@@ -1563,6 +1563,16 @@ function recoveryUpdateStepState(step,status,blocker){
   }
   S.recoveryPlan.updatedAt=now;save();return true;
 }
+
+function recoverySyncTaskSteps(task,done){
+  const plan=S&&S.recoveryPlan;if(!task||!plan||!Array.isArray(plan.steps))return;
+  const now=Date.now(),related=plan.steps.filter(x=>x.taskId===task.id);
+  related.forEach(step=>{
+    if(done){step.status='done';step.blocker='';step.blockedFrom='pending';step.completedAt=now;if(!step.startedAt)step.startedAt=now;}
+    else if(step.status==='done'){step.status='pending';step.blocker='';step.blockedFrom='pending';step.completedAt=0;}
+  });
+  if(related.length)plan.updatedAt=now;
+}
 function recoveryChecklistHtml(){
   const plan=S&&S.recoveryPlan;
   if(!plan||!Array.isArray(plan.steps)||!plan.steps.length)return '';
@@ -3506,16 +3516,16 @@ function runAIAction(a){
       if(a.progress!=null&&isFinite(+a.progress)){t.prog=Math.min(100,Math.max(0,Math.round(+a.progress)));ch.push('progress')}
       if(a.notes!=null){t.notes=String(a.notes).slice(0,5000);ch.push('notes')}
       if(a.append_notes){t.notes=((t.notes?t.notes+'\n':'')+String(a.append_notes)).slice(0,5000);ch.push('notes')}
-      if(typeof a.done==='boolean'){t.done=a.done;if(a.done)t.prog=100;ch.push(a.done?'completed':'reopened')}
+      if(typeof a.done==='boolean'){t.done=a.done;if(a.done)t.prog=100;recoverySyncTaskSteps(t,a.done);ch.push(a.done?'completed':'reopened')}
       if(!ch.length)return null;save();return `Updated task #${t.n} (${ch.join(', ')})`;
     }
     case 'complete_task':{
       const t=findTask(a.n!=null?a.n:title,true);if(!t)return null;
-      t.done=true;t.prog=100;note('Tasks','Completed: '+t.title);save();return `Completed task #${t.n} “${t.title}”`;
+      t.done=true;t.prog=100;recoverySyncTaskSteps(t,true);note('Tasks','Completed: '+t.title);save();return `Completed task #${t.n} “${t.title}”`;
     }
     case 'reopen_task':{
       const t=findTask(a.n!=null?a.n:title,false);if(!t||!t.done)return null;
-      t.done=false;if(t.prog>=100)t.prog=0;save();return `Reopened task #${t.n} “${t.title}”`;
+      t.done=false;if(t.prog>=100)t.prog=0;recoverySyncTaskSteps(t,false);save();return `Reopened task #${t.n} “${t.title}”`;
     }
     case 'delete_task':{
       const t=findTask(a.n,false);if(!t)return null;
@@ -4120,9 +4130,9 @@ const stopIslandDrag=e=>{if(isDragging&&(e.pointerId===undefined||e.pointerId===
 document.addEventListener('pointerup',stopIslandDrag);document.addEventListener('pointercancel',stopIslandDrag);
 
 const X=(i,b)=>{const t=S.tasks.find(x=>x.id==i),delT=()=>{S.tasks=S.tasks.filter(x=>x!==t);save();render()};return{
- tick:()=>{t.done=b.checked;if(t.done){t.prog=100;note('Tasks','Completed: '+t.title)}save();render()},
+ tick:()=>{t.done=b.checked;if(t.done){t.prog=100;note('Tasks','Completed: '+t.title)}recoverySyncTaskSteps(t,t.done);save();render()},
  eventtick:()=>{S.todoEventDone=S.todoEventDone||{};const key=String(i||'');S.todoEventDone[key]=!!b.checked;if(!b.checked)delete S.todoEventDone[key];save();render()},
- tick2:()=>{t.done=!t.done;if(t.done)t.prog=100;save();render()},
+ tick2:()=>{t.done=!t.done;if(t.done)t.prog=100;recoverySyncTaskSteps(t,t.done);save();render()},
  recoveryplan:()=>{const today=ymd(new Date()),late=S.tasks.filter(x=>!x.done&&x.due&&x.due<today).sort((a,b)=>a.due.localeCompare(b.due));if(!late.length){toast('No overdue tasks need recovery right now.');return}const start=()=>{const list=late.map(x=>({taskId:x.id,number:x.n,title:x.title,due:x.due,priority:x.pri||'Medium',progress:x.prog||0,notes:String(x.notes||'').slice(0,900)}));const prompt='Build my persistent overdue-task recovery checklist. These are my actual overdue unfinished tasks (JSON): '+JSON.stringify(list)+'. Assess urgency, dependencies, effort and feasibility. Return a single set_recovery_plan operation in the LifeLink action block. Use the exact taskId for every step. Include at least one concrete, actionable step for every listed task; a task may have several steps. Do not omit, merge away or invent tasks. Keep each step concise with a useful title, optional detail and realistic estimate. Include a short plan title and rationale. Do not mark any parent task complete. After saving, explain the first step and guide me through it.';openAIFull();sendMsg(prompt)};if(S.recoveryPlan&&S.recoveryPlan.steps&&S.recoveryPlan.steps.length)askConfirm('Rebuild recovery checklist','This replaces the saved sequence and resets its step statuses. Completed and blocked steps in the current checklist will not carry over. Continue?',start);else start()},
 
  recoverytask:()=>{const t=S.tasks.find(x=>x.id===i);if(!t)return;openAIFull();sendMsg('Help me recover this overdue task: '+JSON.stringify({taskId:t.id,number:t.n,title:t.title,due:t.due,priority:t.pri||'Medium',notes:t.notes||''})+'. Assess the next practical action and guide me through completing it. Do not mark it complete until I confirm.')},
