@@ -1032,47 +1032,49 @@ function updateLifeLinkMasterVolume(){
   if(!lifeLinkAudioContext||!lifeLinkMasterGain)return;
   lifeLinkMasterGain.gain.setTargetAtTime(lifeLinkSoundLevel(),lifeLinkAudioContext.currentTime,.025);
 }
-function lifeLinkNoiseTap(ctx,at,duration,peak,highpass,lowpass){
+function lifeLinkNoiseSweep(ctx,at,duration,peak,startHz,endHz){
   if(!lifeLinkNoiseBuffer){
-    const length=Math.max(1,Math.ceil(ctx.sampleRate*.12));
+    const length=Math.max(1,Math.ceil(ctx.sampleRate*.16));
     lifeLinkNoiseBuffer=ctx.createBuffer(1,length,ctx.sampleRate);
     const data=lifeLinkNoiseBuffer.getChannelData(0);
     for(let i=0;i<length;i++){
-      const fade=1-i/length;
+      const fade=Math.pow(1-i/length,.7);
       data[i]=(Math.random()*2-1)*fade;
     }
   }
-  const source=ctx.createBufferSource(),hp=ctx.createBiquadFilter(),lp=ctx.createBiquadFilter(),gain=ctx.createGain();
+  const source=ctx.createBufferSource(),filter=ctx.createBiquadFilter(),gain=ctx.createGain();
   source.buffer=lifeLinkNoiseBuffer;
-  hp.type='highpass';hp.frequency.value=highpass;hp.Q.value=.6;
-  lp.type='lowpass';lp.frequency.value=lowpass;lp.Q.value=.55;
+  filter.type='bandpass';filter.Q.value=.7;
+  filter.frequency.setValueAtTime(startHz,at);
+  filter.frequency.exponentialRampToValueAtTime(endHz,at+duration);
   gain.gain.setValueAtTime(.0001,at);
-  gain.gain.exponentialRampToValueAtTime(peak,at+.0015);
+  gain.gain.exponentialRampToValueAtTime(peak,at+.003);
   gain.gain.exponentialRampToValueAtTime(.0001,at+duration);
-  source.connect(hp);hp.connect(lp);lp.connect(gain);gain.connect(lifeLinkMasterGain);
-  source.start(at);source.stop(at+duration+.006);
+  source.connect(filter);filter.connect(gain);gain.connect(lifeLinkMasterGain);
+  source.start(at);source.stop(at+duration+.008);
 }
-function lifeLinkSoftPluck(ctx,at,frequency,duration,peak){
-  // A rounded, softly falling sine pluck with only a restrained overtone.
-  // This keeps the palette bright and friendly without metallic bell or retro UI tones.
-  const fundamental=ctx.createOscillator(),overtone=ctx.createOscillator();
-  const body=ctx.createGain(),harmonic=ctx.createGain(),envelope=ctx.createGain();
-  fundamental.type='sine';
-  fundamental.frequency.setValueAtTime(frequency*1.055,at);
-  fundamental.frequency.exponentialRampToValueAtTime(frequency,at+duration*.56);
-  overtone.type='sine';
-  overtone.frequency.setValueAtTime(frequency*2.02,at);
-  overtone.frequency.exponentialRampToValueAtTime(frequency*2,at+duration*.56);
-  body.gain.value=1;
-  harmonic.gain.value=.13;
+function lifeLinkSynthPulse(ctx,at,frequency,endFrequency,duration,peak,wave='sine',overtone=0){
+  // A rounded synthetic impact: a little weight on the front, then a clean digital tone.
+  const oscillator=ctx.createOscillator(),envelope=ctx.createGain();
+  oscillator.type=wave;
+  oscillator.frequency.setValueAtTime(frequency,at);
+  oscillator.frequency.exponentialRampToValueAtTime(Math.max(1,endFrequency),at+duration*.72);
   envelope.gain.setValueAtTime(.0001,at);
-  envelope.gain.exponentialRampToValueAtTime(peak,at+.005);
+  envelope.gain.exponentialRampToValueAtTime(peak,at+.004);
   envelope.gain.exponentialRampToValueAtTime(.0001,at+duration);
-  fundamental.connect(body);body.connect(envelope);
-  overtone.connect(harmonic);harmonic.connect(envelope);
-  envelope.connect(lifeLinkMasterGain);
-  fundamental.start(at);overtone.start(at);
-  fundamental.stop(at+duration+.008);overtone.stop(at+duration+.008);
+  oscillator.connect(envelope);envelope.connect(lifeLinkMasterGain);
+  oscillator.start(at);oscillator.stop(at+duration+.01);
+  if(overtone){
+    const shimmer=ctx.createOscillator(),shimmerGain=ctx.createGain();
+    shimmer.type='sine';
+    shimmer.frequency.setValueAtTime(frequency*2.01,at);
+    shimmer.frequency.exponentialRampToValueAtTime(Math.max(1,endFrequency*2),at+duration*.68);
+    shimmerGain.gain.setValueAtTime(.0001,at);
+    shimmerGain.gain.exponentialRampToValueAtTime(peak*overtone,at+.006);
+    shimmerGain.gain.exponentialRampToValueAtTime(.0001,at+duration*.82);
+    shimmer.connect(shimmerGain);shimmerGain.connect(lifeLinkMasterGain);
+    shimmer.start(at);shimmer.stop(at+duration+.01);
+  }
 }
 async function playLifeLinkTone(kind){
   if(!S?.p)return false;
@@ -1092,18 +1094,21 @@ async function playLifeLinkTone(kind){
     updateLifeLinkMasterVolume();
     const now=ctx.currentTime+.018;
     if(kind==='click'){
-      // Tiny tactile tick followed by a quiet, rounded pop.
-      lifeLinkNoiseTap(ctx,now,.012,.008,1050,5200);
-      lifeLinkSoftPluck(ctx,now+.003,690,.052,.016);
+      // A crisp, compact "shwink": soft low impact, upward digital sweep, clean tail.
+      lifeLinkSynthPulse(ctx,now,178,112,.078,.052,'sine',.10);
+      lifeLinkSynthPulse(ctx,now+.006,690,510,.072,.026,'triangle',.08);
+      lifeLinkNoiseSweep(ctx,now,.055,.012,1500,5200);
     }else if(kind==='toggle'){
-      // A light two-step bubble: warm contact, then a brighter settle.
-      lifeLinkNoiseTap(ctx,now,.010,.006,950,4700);
-      lifeLinkSoftPluck(ctx,now+.004,610,.068,.018);
-      lifeLinkSoftPluck(ctx,now+.064,790,.074,.014);
+      // A tactile activation: rounded low body with a brighter, glassy synthetic bloom.
+      lifeLinkSynthPulse(ctx,now,205,132,.105,.052,'sine',.10);
+      lifeLinkSynthPulse(ctx,now+.012,535,690,.13,.032,'sine',.16);
+      lifeLinkSynthPulse(ctx,now+.045,820,980,.12,.018,'sine',.10);
+      lifeLinkNoiseSweep(ctx,now+.008,.085,.009,1250,6100);
     }else{
-      // Notifications are the quietest cue: two short, gently rising plucks.
-      lifeLinkSoftPluck(ctx,now,720,.095,.011);
-      lifeLinkSoftPluck(ctx,now+.112,875,.105,.008);
+      // Notification: a short, recognisable rising digital bloom, kept below interaction loudness.
+      lifeLinkSynthPulse(ctx,now,410,470,.13,.025,'sine',.12);
+      lifeLinkSynthPulse(ctx,now+.105,615,760,.17,.021,'sine',.13);
+      lifeLinkNoiseSweep(ctx,now+.09,.105,.0045,1900,5400);
     }
     return true;
   }catch(error){console.warn('LifeLink sound playback failed:',error?.message||error);return false}
