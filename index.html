@@ -36,7 +36,7 @@ input,select,textarea{border:1px solid rgba(0,0,0,.1);background:rgba(255,255,25
 .bar{height:8px;border-radius:9px;background:rgba(0,0,0,.08);overflow:hidden;margin:10px 0}.bar i{display:block;height:100%;background:linear-gradient(90deg,#6aa0ff,#7fe6bd);width:0}
 #dock{position:fixed;bottom:18px;left:0;right:0;margin-inline:auto;width:max-content;max-width:calc(100vw - 24px);display:flex;align-items:center;gap:0;padding:8px;border-radius:99px;z-index:20;transition:transform .3s}#dock.hide{transform:translateY(120px)}
 .it{display:flex;flex:0 1 auto;flex-wrap:wrap;gap:4px;align-items:center;justify-content:center;width:max-content;max-width:calc(100vw - 88px);min-width:0;overflow:visible;transition:opacity .25s}#dock.c1 .it{max-width:0;opacity:0;height:0;overflow:hidden}#dock.c1{height:56px}
-.dk{padding:10px 14px;border-radius:99px;white-space:nowrap;flex:0 0 auto}.dk.on{background:rgba(255,255,255,.9);box-shadow:0 2px 8px rgba(0,0,0,.1);font-weight:600}.dk.go{background:var(--ink);color:#fff;font-weight:600}.vd{flex:0 0 1px;width:1px;height:26px;background:rgba(0,0,0,.15);margin:0 6px}
+.dk{padding:10px 14px;border-radius:99px;white-space:nowrap;flex:0 0 auto}.dk.on{background:rgba(255,255,255,.9);box-shadow:0 2px 8px rgba(0,0,0,.1);font-weight:600}.dk.go{background:var(--ink);color:#fff;font-weight:600;position:relative;overflow:visible}.recovery-count{position:absolute;top:-8px;right:-7px;z-index:3;display:none;align-items:center;justify-content:center;min-width:20px;height:20px;padding:0 5px;border:2px solid var(--g);border-radius:999px;background:#d94b55;color:#fff;font-size:10px;font-weight:800;line-height:1;box-shadow:0 2px 7px rgba(20,25,45,.25)}.vd{flex:0 0 1px;width:1px;height:26px;background:rgba(0,0,0,.15);margin:0 6px}
 @media(max-width:520px){#dock{max-width:calc(100vw - 16px);padding:6px}.it{max-width:calc(100vw - 76px)}.dk{padding:9px 10px;font-size:13px}.vd{margin:0 3px}}
 .cal{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}.cd{min-height:96px;padding:6px;border-radius:14px;background:rgba(255,255,255,.5);cursor:pointer;font-size:12px;overflow:hidden}.cd.t{outline:2px solid var(--ac)}.cd.o{opacity:.45}
 .ev{display:block;margin-top:3px;padding:1px 6px;border-radius:6px;background:rgba(79,124,255,.18);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ev.dl{background:rgba(255,93,143,.2)}
@@ -580,7 +580,7 @@ body::-webkit-scrollbar,
   <button class="ib" id="av" onclick="openIsland('account')" title="Account" aria-label="Account"></button>
 </header>
 <main></main>
-<nav id="dock" class="glass" aria-label="Dock" style="display:none"><button class="ib" id="dt" aria-label="Hide dock" aria-expanded="true"></button><div class="it"><span class="vd"></span><a class="dk" data-r="todo" href="#/todo" aria-label="To Do" aria-keyshortcuts="Alt+1" title="To Do · Alt+1 (Option+1 on Mac; Ctrl+Alt+1 on Chromebook)">☑ <span>To Do</span></a><a class="dk" data-r="calendar" href="#/calendar" aria-label="Calendar" aria-keyshortcuts="Alt+2" title="Calendar · Alt+2 (Option+2 on Mac; Ctrl+Alt+2 on Chromebook)">▦ <span>Calendar</span></a><a class="dk" data-r="notes" href="#/notes" aria-label="Notes" aria-keyshortcuts="Alt+3" title="Notes · Alt+3 (Option+3 on Mac; Ctrl+Alt+3 on Chromebook)">✎ <span>Notes</span></a><a class="dk" data-r="apps" href="#/apps" aria-label="Apps" aria-keyshortcuts="Alt+4" title="Apps · Alt+4 (Option+4 on Mac; Ctrl+Alt+4 on Chromebook)">⊞ <span>Apps</span></a><a class="dk go" href="#/recovery" aria-label="Start Recovery" aria-keyshortcuts="Alt+5" title="Recovery · Alt+5 (Option+5 on Mac; Ctrl+Alt+5 on Chromebook)">▶ <span>Start Recovery</span></a></div></nav>
+<nav id="dock" class="glass" aria-label="Dock" style="display:none"><button class="ib" id="dt" aria-label="Hide dock" aria-expanded="true"></button><div class="it"><span class="vd"></span><a class="dk" data-r="todo" href="#/todo" aria-label="To Do" aria-keyshortcuts="Alt+1" title="To Do · Alt+1 (Option+1 on Mac; Ctrl+Alt+1 on Chromebook)">☑ <span>To Do</span></a><a class="dk" data-r="calendar" href="#/calendar" aria-label="Calendar" aria-keyshortcuts="Alt+2" title="Calendar · Alt+2 (Option+2 on Mac; Ctrl+Alt+2 on Chromebook)">▦ <span>Calendar</span></a><a class="dk" data-r="notes" href="#/notes" aria-label="Notes" aria-keyshortcuts="Alt+3" title="Notes · Alt+3 (Option+3 on Mac; Ctrl+Alt+3 on Chromebook)">✎ <span>Notes</span></a><a class="dk" data-r="apps" href="#/apps" aria-label="Apps" aria-keyshortcuts="Alt+4" title="Apps · Alt+4 (Option+4 on Mac; Ctrl+Alt+4 on Chromebook)">⊞ <span>Apps</span></a><a class="dk go" href="#/recovery" aria-label="Start Recovery" aria-keyshortcuts="Alt+5" title="Recovery · Alt+5 (Option+5 on Mac; Ctrl+Alt+5 on Chromebook)">▶ <span>Start Recovery</span><b class="recovery-count" aria-hidden="true"></b></a></div></nav>
 
 <div id="modal-backdrop" onclick="if(event.target===this)closeModal()">
   <div id="modal-card" role="dialog" aria-modal="true"></div>
@@ -882,6 +882,7 @@ function freshUserData(name){
     name:name||'User',next:1,loggedIn:true,
     tasks:[],
     recoveryPlan:null,
+    recoveryAlert:{seenTaskIds:[]},
     events:[],
     notes:[],
     notifs:[],
@@ -960,6 +961,7 @@ function loadUserSession(){
   ['tasks','events','notes','notifs','sessions','links','chats'].forEach(k=>{if(!Array.isArray(S[k]))S[k]=base[k]||[];});
   ['tasks','events','notes','notifs','sessions','links','chats'].forEach(k=>{S[k]=S[k].filter(item=>item&&typeof item==='object'&&!Array.isArray(item));});
   if(!S.recoveryPlan||typeof S.recoveryPlan!=='object'||Array.isArray(S.recoveryPlan)||!Array.isArray(S.recoveryPlan.steps)){S.recoveryPlan=null;}else{S.recoveryPlan.steps=S.recoveryPlan.steps.filter(x=>x&&typeof x==='object'&&!Array.isArray(x)).slice(0,80).map((x,i)=>({id:String(x.id||('recovery-'+i+'-'+Date.now())).slice(0,100),taskId:String(x.taskId||'').slice(0,100),title:String(x.title||'Recovery step').slice(0,180),detail:String(x.detail||'').slice(0,1200),estimate:String(x.estimate||'').slice(0,80),status:['pending','in_progress','blocked','done'].includes(x.status)?x.status:'pending',blocker:String(x.blocker||'').slice(0,800),blockedFrom:x.blockedFrom==='in_progress'?'in_progress':'pending',createdAt:Number(x.createdAt)||Date.now(),startedAt:Number(x.startedAt)||0,completedAt:Number(x.completedAt)||0}));if(!S.recoveryPlan.steps.length)S.recoveryPlan=null;else{S.recoveryPlan.id=String(S.recoveryPlan.id||uid()).slice(0,100);S.recoveryPlan.title=String(S.recoveryPlan.title||'Overdue task recovery').slice(0,120);S.recoveryPlan.rationale=String(S.recoveryPlan.rationale||'').slice(0,1800);S.recoveryPlan.createdAt=Number(S.recoveryPlan.createdAt)||Date.now();S.recoveryPlan.updatedAt=Number(S.recoveryPlan.updatedAt)||S.recoveryPlan.createdAt;}}
+  if(!S.recoveryAlert||typeof S.recoveryAlert!=='object'||Array.isArray(S.recoveryAlert))S.recoveryAlert={seenTaskIds:[]};if(!Array.isArray(S.recoveryAlert.seenTaskIds))S.recoveryAlert.seenTaskIds=[];S.recoveryAlert.seenTaskIds=S.recoveryAlert.seenTaskIds.map(String).slice(-500);
   if(!S.oauth || typeof S.oauth!=='object') S.oauth = base.oauth;
   if(!S.oauth.connected || typeof S.oauth.connected!=='object') S.oauth.connected = {};
   if(!Array.isArray(S.googleServices))S.googleServices=[];
@@ -1178,7 +1180,11 @@ function showDesktopNotification(notification){
   }catch(error){console.warn('LifeLink desktop notification unavailable:',error?.message||error)}
 }
 
-function ringBell(){const bell=$('#bell');if(!bell)return;bell.classList.remove('is-ringing');void bell.offsetWidth;bell.classList.add('is-ringing')} function badge(){const u=(S.notifs||[]).filter(n=>!n.read).length,b=$('#bell b'),bell=$('#bell');if(b){b.textContent=u>999?'999+':String(u);b.style.display=u?'flex':'none'}if(bell)bell.setAttribute('aria-label',u?`Notifications, ${u} unread`:'Notifications')}
+function recoveryOverdueTasks(){if(!S||!S.loggedIn||!Array.isArray(S.tasks))return [];const today=ymd(new Date());return S.tasks.filter(t=>t&&!t.done&&t.due&&isDate(t.due)&&t.due<today).sort((a,b)=>a.due.localeCompare(b.due))}
+function updateRecoveryButtonBadge(){const a=document.querySelector('.dk.go[href="#/recovery"]'),b=a&&a.querySelector('.recovery-count'),count=recoveryOverdueTasks().length;if(b){b.textContent=count>99?'99+':String(count);b.style.display=count?'flex':'none'}if(a){a.title=count?'Start Recovery · '+count+' overdue task'+(count===1?'':'s')+' need attention':'Recovery · Alt+5 (Option+5 on Mac; Ctrl+Alt+5 on Chromebook)';a.setAttribute('aria-label',count?'Start Recovery, '+count+' overdue task'+(count===1?'':'s'):'Start Recovery')}}
+function checkRecoveryAlerts(){if(!S||!S.loggedIn)return;const overdue=recoveryOverdueTasks(),ids=overdue.map(t=>String(t.id)),state=S.recoveryAlert||(S.recoveryAlert={seenTaskIds:[]}),seen=new Set((state.seenTaskIds||[]).map(String)),fresh=overdue.filter(t=>!seen.has(String(t.id)));state.seenTaskIds=ids.slice(-500);if(fresh.length&&S.p?.nTasks!==false){const count=overdue.length,added=fresh.length,n={id:uid(),type:'Tasks',connector:'LifeLink AI',notificationType:'Recovery required',content:added+' task'+(added===1?' is':'s are')+' newly overdue. You now have '+count+' unfinished overdue task'+(count===1?'':'s')+'. Start Recovery to have LifeLink AI prioritise the work and build your step-by-step recovery checklist.',text:'Recovery required: '+count+' overdue task'+(count===1?'':'s')+'.',ts:Date.now(),read:false,dismissable:true,recoveryAlert:true};S.notifs.unshift(n);if(S.notifs.length>200)S.notifs.length=200;save();ringBell();playLifeLinkTone('notification');showDesktopNotification(n);if(islandMode==='notifications')refreshIsland();if(location.hash==='#/activity')render()}updateRecoveryButtonBadge();badgeNotificationsOnly()}
+function badgeNotificationsOnly(){const u=(S?.notifs||[]).filter(n=>!n.read).length,b=$('#bell b'),bell=$('#bell');if(b){b.textContent=u>999?'999+':String(u);b.style.display=u?'flex':'none'}if(bell)bell.setAttribute('aria-label',u?'Notifications, '+u+' unread':'Notifications')}
+function ringBell(){const bell=$('#bell');if(!bell)return;bell.classList.remove('is-ringing');void bell.offsetWidth;bell.classList.add('is-ringing')} function badge(){badgeNotificationsOnly();updateRecoveryButtonBadge()}
 const NP={Tasks:'nTasks',Messages:'nMsgs',Education:'nEdu',Files:'nFiles',Calendar:'nCal',System:'nSys'};
 function note(type,text,dismissable=true){if(S.p[NP[type]]===false)return;S.notifs.unshift({id:uid(),type,text,ts:Date.now(),read:false,dismissable});if(S.notifs.length>200)S.notifs.length=200;save();badge();ringBell();playLifeLinkTone('notification');showDesktopNotification(S.notifs[0])}
 const expandedNotificationIds=new Set();
@@ -1192,6 +1198,7 @@ function toast(m){
   clearTimeout(toast.t);toast.t=setTimeout(()=>t.classList.remove('open'),3200);
 }
 let browserStatusTimer=null,browserCloseTimer=null,activeBrowserApp=null;
+let recoveryAlertTimer=setInterval(()=>{if(S?.loggedIn)checkRecoveryAlerts()},60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden&&S?.loggedIn)checkRecoveryAlerts()});
 const EMBED_COMPAT_KEY='lifelink.embed.compat.v1';
 function browserOriginKey(url){
   try{return new URL(url).origin}catch{return ''}
@@ -1530,7 +1537,7 @@ function enterApp(msg){
   $('#app-header').style.display='flex';
   $('#dock').style.display='flex';
   location.hash='#/home';
-  render();badge();
+  render();badge();checkRecoveryAlerts();
   if(msg)toast(msg);
 }
 function loginAsDemo(){
@@ -1767,7 +1774,7 @@ function render(){
   document.querySelectorAll('.dk').forEach(a=>a.classList.toggle('on',a.dataset.r==rt));
   updateAvatar();
   applyLanguage(document.body);
-  badge();
+  badge();checkRecoveryAlerts();
   if(rt=='todo')tl();if(rt=='notes')nl();if(rt=='apps')al();if(rt=='settings'&&googleConnectionStatus===null)refreshGoogleConnectionStatus();if(rt==='calendar'&&S.loggedIn&&!googleCalendarSyncing&&(!googleCalendarLastAttempt||Date.now()-googleCalendarLastAttempt>600000))refreshGoogleCalendar();
 }
 function nav(k){const c=U.cm;U.cm=U.cv=='Week'?new Date(c.getFullYear(),c.getMonth(),c.getDate()+7*k):new Date(c.getFullYear(),c.getMonth()+k,1)}
@@ -4158,7 +4165,7 @@ const X=(i,b)=>{const t=S.tasks.find(x=>x.id==i),delT=()=>{S.tasks=S.tasks.filte
  evedit:()=>{const e=S.events.find(x=>x.id==i);if(!e)return;ask('Edit event',EF.slice(0,3),e,o=>saveEv(e,o),()=>{S.events=S.events.filter(x=>x!==e);save();render()})},
  nf:()=>{U.nf=i;render()},readall:()=>{S.notifs.forEach(n=>n.read=true);save();badge();render()},
  nread:()=>{const n=S.notifs.find(x=>x.id==i);if(n)n.read=!n.read;save();badge();render()},
- dismissnotif:()=>{const n=S.notifs.find(x=>x.id==i);if(n){clearResetFlag(n);S.notifs=S.notifs.filter(x=>x.id!=i);save();badge();render();toast('Notification dismissed')}},
+ dismissnotif:()=>dismissNotif(i),
  notifexpand:()=>{if(expandedNotificationIds.has(i))expandedNotificationIds.delete(i);else expandedNotificationIds.add(i);render();if(islandMode==='notifications')refreshIsland()},
  notifopen:()=>{const n=S.notifs.find(x=>x.id==i),url=n&&notificationDetails(n).url;if(url)openBrowser(url)},
  pwreset:()=>startPasswordReset(),resetpw:()=>toast('Use the password-reset link sent by Supabase.'),
