@@ -681,6 +681,7 @@ const LL_CONFIG={
   emailjs:{serviceId:'',templateId:'',publicKey:''}
 };
 let supabaseClient=null, supabaseSession=null, supabaseLoadPromise=null;
+let cloudWorkspaceSyncReady=false,cloudWorkspaceSyncTimer=null,cloudWorkspaceSyncBusy=false;
 
 let googleGISPromise=null, googleConnectionStatus=null, googleConnectionBusy=false, googleStatusPromise=null, googleConnectionError='';
 let activeGoogleService=null, googleServiceLoading=false, googleServiceError='', googleServiceData=null, googleMessageOpen=null, googleServiceQuery='';
@@ -833,6 +834,52 @@ async function ensureSupabaseClient(){
     return false;
   }
 }
+async function syncWorkspaceFromCloud(){
+  cloudWorkspaceSyncReady=false;
+  if(!supabaseClient||!currentEmail)return false;
+  try{
+    const {data:sessionData,error:sessionError}=await supabaseClient.auth.getSession();
+    if(sessionError)throw sessionError;
+    const session=sessionData.session;
+    if(!session?.user?.id)return false;
+    supabaseSession=session;
+    const {data:remote,error:readError}=await supabaseClient.from('lifelink_user_data').select('data').eq('user_id',session.user.id).maybeSingle();
+    if(readError)throw readError;
+    if(remote?.data&&typeof remote.data==='object'&&!Array.isArray(remote.data)){
+      userAccounts[currentEmail].data=cloneData(remote.data);
+      loadUserSession();
+      persistAccounts();
+    }else{
+      const localData=userAccounts[currentEmail]?.data&&typeof userAccounts[currentEmail].data==='object'?userAccounts[currentEmail].data:freshUserData(nameFromEmail(currentEmail));
+      const {error:writeError}=await supabaseClient.from('lifelink_user_data').upsert({user_id:session.user.id,data:cloneData(localData),updated_at:new Date().toISOString()},{onConflict:'user_id'});
+      if(writeError)throw writeError;
+    }
+    cloudWorkspaceSyncReady=true;
+    return true;
+  }catch(error){
+    console.warn('LifeLink cloud workspace sync could not initialise; local data remains available.',error);
+    return false;
+  }
+}
+async function flushCloudWorkspaceSync(){
+  if(!cloudWorkspaceSyncReady||cloudWorkspaceSyncBusy||!supabaseClient||!S?.loggedIn||!currentEmail)return;
+  cloudWorkspaceSyncBusy=true;
+  try{
+    const {data:sessionData,error:sessionError}=await supabaseClient.auth.getSession();
+    if(sessionError)throw sessionError;
+    const session=sessionData.session;
+    if(!session?.user?.id)return;
+    supabaseSession=session;
+    const {error}=await supabaseClient.from('lifelink_user_data').upsert({user_id:session.user.id,data:cloneData(S),updated_at:new Date().toISOString()},{onConflict:'user_id'});
+    if(error)throw error;
+  }catch(error){console.warn('LifeLink cloud save failed; the workspace is still saved on this device.',error)}
+  finally{cloudWorkspaceSyncBusy=false}
+}
+function scheduleCloudWorkspaceSync(){
+  if(!cloudWorkspaceSyncReady)return;
+  clearTimeout(cloudWorkspaceSyncTimer);
+  cloudWorkspaceSyncTimer=setTimeout(flushCloudWorkspaceSync,1200);
+}
 async function finishSupabaseLogin(user){
   if(!user?.email)throw new Error('Authenticated user has no email address');
   currentEmail=user.email.toLowerCase();
@@ -840,6 +887,7 @@ async function finishSupabaseLogin(user){
   if(!userAccounts[currentEmail].data)userAccounts[currentEmail].data=freshUserData(nameFromEmail(currentEmail));
   localStorage.setItem('lifelink.currentEmail',currentEmail);
   supabaseSession=(await supabaseClient.auth.getSession()).data.session;
+  await syncWorkspaceFromCloud();
   enterApp('Welcome to LifeLink');
 }
 async function signInWithGoogle(){
@@ -997,7 +1045,9 @@ const save=()=>{
   if(currentEmail && userAccounts[currentEmail] && S && S.loggedIn){
     S.ownerEmail = currentEmail;
     userAccounts[currentEmail].data = cloneData(S);
-    return persistAccounts();
+    const saved=persistAccounts();
+    if(saved)scheduleCloudWorkspaceSync();
+    return saved;
   }
 };
 
@@ -5012,6 +5062,7 @@ document.addEventListener("click",async e=>{
         if(!userAccounts[currentEmail].data)userAccounts[currentEmail].data=freshUserData(nameFromEmail(currentEmail));
         localStorage.setItem('lifelink.currentEmail',currentEmail);
         loadUserSession();
+        await syncWorkspaceFromCloud();
       }else{
         currentEmail=null;S={loggedIn:false};localStorage.removeItem('lifelink.currentEmail');
       }
