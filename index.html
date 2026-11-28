@@ -881,6 +881,7 @@ function freshUserData(name){
   return{
     name:name||'User',next:1,loggedIn:true,
     tasks:[],
+    recoveryPlan:null,
     events:[],
     notes:[],
     notifs:[],
@@ -958,6 +959,7 @@ function loadUserSession(){
   S.p = Object.assign({},base.p,raw.p&&typeof raw.p==='object'&&!Array.isArray(raw.p)?raw.p:{});
   ['tasks','events','notes','notifs','sessions','links','chats'].forEach(k=>{if(!Array.isArray(S[k]))S[k]=base[k]||[];});
   ['tasks','events','notes','notifs','sessions','links','chats'].forEach(k=>{S[k]=S[k].filter(item=>item&&typeof item==='object'&&!Array.isArray(item));});
+  if(!S.recoveryPlan||typeof S.recoveryPlan!=='object'||Array.isArray(S.recoveryPlan)||!Array.isArray(S.recoveryPlan.steps)){S.recoveryPlan=null;}else{S.recoveryPlan.steps=S.recoveryPlan.steps.filter(x=>x&&typeof x==='object'&&!Array.isArray(x)).slice(0,80).map((x,i)=>({id:String(x.id||('recovery-'+i+'-'+Date.now())).slice(0,100),taskId:String(x.taskId||'').slice(0,100),title:String(x.title||'Recovery step').slice(0,180),detail:String(x.detail||'').slice(0,1200),estimate:String(x.estimate||'').slice(0,80),status:['pending','in_progress','blocked','done'].includes(x.status)?x.status:'pending',blocker:String(x.blocker||'').slice(0,800),blockedFrom:x.blockedFrom==='in_progress'?'in_progress':'pending',createdAt:Number(x.createdAt)||Date.now(),startedAt:Number(x.startedAt)||0,completedAt:Number(x.completedAt)||0}));if(!S.recoveryPlan.steps.length)S.recoveryPlan=null;else{S.recoveryPlan.id=String(S.recoveryPlan.id||uid()).slice(0,100);S.recoveryPlan.title=String(S.recoveryPlan.title||'Overdue task recovery').slice(0,120);S.recoveryPlan.rationale=String(S.recoveryPlan.rationale||'').slice(0,1800);S.recoveryPlan.createdAt=Number(S.recoveryPlan.createdAt)||Date.now();S.recoveryPlan.updatedAt=Number(S.recoveryPlan.updatedAt)||S.recoveryPlan.createdAt;}}
   if(!S.oauth || typeof S.oauth!=='object') S.oauth = base.oauth;
   if(!S.oauth.connected || typeof S.oauth.connected!=='object') S.oauth.connected = {};
   if(!Array.isArray(S.googleServices))S.googleServices=[];
@@ -1538,6 +1540,53 @@ function loginAsDemo(){
   enterApp('Signed in as Demo');
 }
 
+
+function recoveryUpdateStepState(step,status,blocker){
+  if(!S||!S.recoveryPlan||!step||!['pending','in_progress','blocked','done'].includes(status))return false;
+  const now=Date.now();
+  if(status==='blocked'){
+    const reason=String(blocker||'').trim().slice(0,800);
+    if(!reason)return false;
+    step.blockedFrom=step.status==='in_progress'?'in_progress':'pending';
+    step.blocker=reason;step.status='blocked';step.completedAt=0;
+  }else{
+    step.status=status;step.blocker='';step.blockedFrom='pending';
+    if(status==='in_progress'&&!step.startedAt)step.startedAt=now;
+    if(status==='done'){step.completedAt=now;if(!step.startedAt)step.startedAt=now;}
+    else step.completedAt=0;
+  }
+  const task=S.tasks.find(t=>t.id===step.taskId);
+  if(task&&!task.done){
+    const related=S.recoveryPlan.steps.filter(x=>x.taskId===task.id);
+    const completed=related.filter(x=>x.status==='done').length;
+    task.prog=related.length?Math.min(99,Math.round(completed/related.length*100)):0;
+  }
+  S.recoveryPlan.updatedAt=now;save();return true;
+}
+function recoveryChecklistHtml(){
+  const plan=S&&S.recoveryPlan;
+  if(!plan||!Array.isArray(plan.steps)||!plan.steps.length)return '';
+  const steps=plan.steps,done=steps.filter(x=>x.status==='done').length,blocked=steps.filter(x=>x.status==='blocked').length,pct=Math.round(done/steps.length*100),allDone=done===steps.length;
+  const stepHtml=steps.map((step,index)=>{
+    const task=S.tasks.find(t=>t.id===step.taskId),status=step.status||'pending';
+    const statusText={pending:'Not started',in_progress:'In progress',blocked:'Blocked',done:'Completed'}[status]||'Not started';
+    const statusColor=status==='done'?'#23845b':status==='blocked'?'#c17a22':status==='in_progress'?'var(--ac)':'var(--mut)';
+    const taskSteps=steps.filter(x=>x.taskId===step.taskId),lastForTask=steps.map(x=>x.taskId).lastIndexOf(step.taskId)===index;
+    let controls='';
+    if(status==='done')controls+='<button class="btn" data-a="recoveryStepReopen" data-i="'+esc(step.id)+'">Reopen step</button>';
+    else if(status==='blocked')controls+='<button class="btn pri" data-a="recoveryStepUnblock" data-i="'+esc(step.id)+'">Clear blocker</button>';
+    else{
+      if(status==='pending')controls+='<button class="btn" data-a="recoveryStepStart" data-i="'+esc(step.id)+'">Start step</button>';
+      controls+='<button class="btn pri" data-a="recoveryStepComplete" data-i="'+esc(step.id)+'">Mark complete</button><button class="btn" data-a="recoveryStepBlock" data-i="'+esc(step.id)+'">Mark blocked</button>';
+    }
+    controls+='<button class="btn" data-a="recoveryStepAsk" data-i="'+esc(step.id)+'">Ask AI for help</button>';
+    if(task&&task.done)controls+='<span class="tag low">Task complete</span>';
+    else if(task&&lastForTask&&taskSteps.length&&taskSteps.every(x=>x.status==='done'))controls+='<button class="btn" data-a="recoveryTaskComplete" data-i="'+esc(task.id)+'">Confirm task complete</button>';
+    return '<article class="glass" style="padding:14px;margin-top:10px;border-radius:16px;border-color:'+(status==='blocked'?'rgba(193,122,34,.38)':'var(--gb)')+'"><div class="row" style="align-items:flex-start;border:0;padding:0"><span class="tag" style="flex:none">Step '+(index+1)+'</span><div style="flex:1;min-width:0"><b>'+esc(step.title)+'</b><div class="sub" style="font-size:12px;margin:3px 0 0">Task: '+(task?'<a href="#/task/'+encodeURIComponent(task.id)+'" style="text-decoration:underline">'+esc(task.title)+'</a>':'Task no longer exists')+(task&&task.due?' · Due '+esc(task.due):'')+(step.estimate?' · '+esc(step.estimate):'')+'</div></div><span class="tag" style="color:'+statusColor+';flex:none">'+statusText+'</span></div>'+(step.detail?'<p style="margin:10px 0 0;font-size:13px">'+esc(step.detail)+'</p>':'')+(status==='blocked'?'<div style="margin-top:10px;padding:9px 11px;border-radius:10px;background:rgba(193,122,34,.09);font-size:13px"><b>Blocker:</b> '+esc(step.blocker||'No reason supplied')+'</div>':'')+'<div class="row" style="flex-wrap:wrap;border:0;padding:10px 0 0;gap:7px">'+controls+'</div></article>';
+  }).join('');
+  return '<section class="glass card" style="margin-bottom:14px"><div class="row" style="align-items:center;border:0;padding-top:0"><div style="flex:1;min-width:0"><h2 style="margin:0">Recovery checklist</h2><div class="sub" style="margin:4px 0 0;font-size:12px">'+done+' of '+steps.length+' steps complete'+(blocked?' · '+blocked+' blocked':'')+'</div></div><span class="tag">'+(allDone?'Sequence complete':'Saved checklist')+'</span></div><div style="height:7px;background:rgba(120,130,150,.18);border-radius:99px;overflow:hidden;margin:8px 0 14px"><div style="height:100%;width:'+pct+'%;background:var(--ac);border-radius:99px;transition:width .2s"></div></div><h3 style="margin:0 0 5px;font-size:16px">'+esc(plan.title||'Overdue task recovery')+'</h3>'+(plan.rationale?'<p class="sub" style="font-size:13px;margin:0 0 8px">'+esc(plan.rationale)+'</p>':'')+stepHtml+'</section>';
+}
+
 const V={
 home:()=>{const o=openT(),h=new Date().getHours(),wk=(S.sessions||[]).filter(s=>Date.now()-s.ts<6048e5).reduce((a,s)=>a+s.min,0);
  return `<h1>${h<12?'Good morning':h<18?'Good afternoon':'Good evening'}, ${esc(S.name)}</h1>
@@ -1558,7 +1607,7 @@ apps:()=>`<h1>Apps</h1><p class="sub">Your app shelf contains only apps you have
 
  activity:()=>`<h1>Notifications</h1><p class="sub">${S.notifs.filter(n=>!n.read).length} unread · ${S.notifs.length} total</p><div class="row" style="border:0;flex-wrap:wrap">${['All','Tasks','Messages','Education','Files','Calendar','System'].map(f=>`<button class="btn${U.nf==f?' pri':''}" data-a="nf" data-i="${f}">${f}</button>`).join('')}<button class="btn" data-a="readall" style="margin-left:auto">Mark all as read</button></div><div class="ll-notif-list">${renderNotificationList()}</div>`,
 recovery:()=>{const today=ymd(new Date()),late=S.tasks.filter(t=>!t.done&&t.due&&t.due<today).sort((a,b)=>a.due.localeCompare(b.due)),full=T.brk?S.p.bLen*60:T.len*60,tot=(S.sessions||[]).reduce((a,x)=>a+x.min,0),td=(S.sessions||[]).filter(x=>new Date(x.ts).toDateString()==new Date().toDateString()).reduce((a,x)=>a+x.min,0);
- return `<h1>Task Recovery</h1><p class="sub">Catch up on overdue work. LifeLink AI will prioritise what matters, build a realistic sequence, and guide you through it one step at a time.</p><div class="glass card" style="margin-bottom:14px"><div class="row" style="align-items:center;border:0;flex-wrap:wrap"><div style="flex:1;min-width:180px"><h2 style="margin:0">Overdue tasks</h2><p class="sub" style="margin:4px 0 0">${late.length} unfinished task${late.length===1?'':'s'} past their due date</p></div><span class="tag">${late.length?'Needs attention':'All caught up'}</span></div>${late.length?late.map((t,i)=>`<div class="row" style="align-items:center;gap:10px"><span class="tag">${esc(t.due)}</span><a href="#/task/${t.id}" style="flex:1;min-width:0">${esc(t.title)}</a><span class="sub" style="margin:0">${t.pri?esc(t.pri):''}</span><button class="btn" data-a="recoverytask" data-i="${t.id}">Get help</button></div>`).join(''):'<p class="sub">There are no overdue unfinished tasks. Recovery will become available when a task passes its due date.</p>'}<div class="row" style="border:0;margin-top:12px"><button class="btn pri" data-a="recoveryplan" ${late.length?'':'disabled'}>✦ Build my recovery sequence</button><a class="btn" href="#/todo">View all tasks</a></div></div><div class="glass card" style="max-width:620px"><h2>Focus timer</h2><p class="sub">Use a focused session while working through your recovery sequence.</p><div id="tm" style="font-size:64px;font-weight:300;letter-spacing:2px;text-align:center;margin:8px 0">${fmt(T.left)}</div><div class="row" style="justify-content:center;border:0">${[25,45,60].map(m=>`<button class="btn${T.len==m?' pri':''}" data-a="tset" data-i="${m}">${m} min</button>`).join('')}<button class="btn" data-a="tcus">Custom</button><button class="btn pri" data-a="tgo">${T.run?'Pause':T.left<full?'Resume':'Start focus'}</button><button class="btn" data-a="trs">Reset</button></div><details style="margin-top:14px"><summary>Focus statistics &amp; history</summary><div class="stats"><div class="stat"><b>${(S.sessions||[]).length}</b>Sessions</div><div class="stat"><b>${td}m</b>Today</div><div class="stat"><b>${tot}m</b>All time</div></div>${(S.sessions||[]).slice(-8).reverse().map(x=>`<div class="row">${x.min} min session<span class="sub" style="margin:0 0 0 auto">${ago(x.ts)}</span></div>`).join('')||empty('No sessions yet')}</details></div>`},
+ return `<h1>Task Recovery</h1><p class="sub">Catch up on overdue work. LifeLink AI will prioritise what matters, build a realistic sequence, and guide you through it one step at a time.</p><div class="glass card" style="margin-bottom:14px"><div class="row" style="align-items:center;border:0;flex-wrap:wrap"><div style="flex:1;min-width:180px"><h2 style="margin:0">Overdue tasks</h2><p class="sub" style="margin:4px 0 0">${late.length} unfinished task${late.length===1?'':'s'} past their due date</p></div><span class="tag">${late.length?'Needs attention':'All caught up'}</span></div>${late.length?late.map((t,i)=>`<div class="row" style="align-items:center;gap:10px"><span class="tag">${esc(t.due)}</span><a href="#/task/${t.id}" style="flex:1;min-width:0">${esc(t.title)}</a><span class="sub" style="margin:0">${t.pri?esc(t.pri):''}</span><button class="btn" data-a="recoverytask" data-i="${t.id}">Get help</button></div>`).join(''):'<p class="sub">There are no overdue unfinished tasks. Recovery will become available when a task passes its due date.</p>'}<div class="row" style="border:0;margin-top:12px"><button class="btn pri" data-a="recoveryplan" ${late.length?'':'disabled'}>✦ ${S.recoveryPlan&&S.recoveryPlan.steps&&S.recoveryPlan.steps.length?'Rebuild recovery sequence':'Build my recovery sequence'}</button><a class="btn" href="#/todo">View all tasks</a></div></div>${recoveryChecklistHtml()}<div class="glass card" style="max-width:620px"><h2>Focus timer</h2><p class="sub">Use a focused session while working through your recovery sequence.</p><div id="tm" style="font-size:64px;font-weight:300;letter-spacing:2px;text-align:center;margin:8px 0">${fmt(T.left)}</div><div class="row" style="justify-content:center;border:0">${[25,45,60].map(m=>`<button class="btn${T.len==m?' pri':''}" data-a="tset" data-i="${m}">${m} min</button>`).join('')}<button class="btn" data-a="tcus">Custom</button><button class="btn pri" data-a="tgo">${T.run?'Pause':T.left<full?'Resume':'Start focus'}</button><button class="btn" data-a="trs">Reset</button></div><details style="margin-top:14px"><summary>Focus statistics &amp; history</summary><div class="stats"><div class="stat"><b>${(S.sessions||[]).length}</b>Sessions</div><div class="stat"><b>${td}m</b>Today</div><div class="stat"><b>${tot}m</b>All time</div></div>${(S.sessions||[]).slice(-8).reverse().map(x=>`<div class="row">${x.min} min session<span class="sub" style="margin:0 0 0 auto">${ago(x.ts)}</span></div>`).join('')||empty('No sessions yet')}</details></div>`},
 settings:()=>`<h1>Settings</h1><p class="sub">Account: <b>${esc(currentEmail)}</b></p><div class="col"><div class="glass card"><h2>Language</h2><p class="sub" style="font-size:13px">Choose the language used across the LifeLink interface. Your choice is saved to this account.</p><select id="lifelink-language" aria-label="Interface language" style="max-width:320px"><option value="en" ${((S.p||{}).language||"en")==="en"?"selected":""}>English</option><option value="es" ${S.p.language==="es"?"selected":""}>Español</option><option value="fr" ${S.p.language==="fr"?"selected":""}>Français</option><option value="de" ${S.p.language==="de"?"selected":""}>Deutsch</option><option value="ar" ${S.p.language==="ar"?"selected":""}>العربية</option><option value="hi" ${S.p.language==="hi"?"selected":""}>हिन्दी</option></select></div><div class="glass card"><h2>Profile</h2><input id="pn" value="${esc(S.name)}" aria-label="Display name"><p class="sub" style="margin:10px 0 0">Data synced exclusively to account: <code>${esc(currentEmail)}</code></p><button class="btn" data-a="logout" style="margin-top:12px;color:#d6335c">Sign Out</button></div><div class="glass card"><h2>AI Organiser</h2><p class="sub" style="font-size:13px">Automatically checks connected Google and Microsoft sources while LifeLink is open. It learns from your priorities and rewrites AI-managed task briefs when related information changes.</p><div class="row"><label for="ai-org-enabled" style="flex:1">Automatic organisation</label><input id="ai-org-enabled" type="checkbox" ${S.aiOrganizer?.enabled!==false?'checked':''} style="width:auto"></div><div class="row"><label for="ai-org-interval" style="flex:1">Check interval</label><select id="ai-org-interval" style="width:auto">${[10,15,20,30,45,60].map(seconds=>'<option value="'+seconds+'"'+(Number(S.aiOrganizer?.intervalSeconds||30)===seconds?' selected':'')+'>'+seconds+' seconds</option>').join('')}</select></div><label for="ai-org-priorities">Your priorities and rules</label><textarea id="ai-org-priorities" rows="4" placeholder="Example: Work deadlines come first. University assignments are important. Messages from my manager should be treated as urgent. Keep personal errands below work commitments.">${esc(S.aiOrganizer?.preferences||'')}</textarea><p class="sub" style="font-size:12px;margin:6px 0 0">Your instructions guide the AI. It may adapt priorities from context, but it will not silently override a priority you set manually.</p><p class="sub" style="font-size:12px;margin:6px 0 0">Last check: ${S.aiOrganizer?.lastChecked?ago(S.aiOrganizer.lastChecked):'Waiting for first check'} · AI analyses only new or changed source records.</p></div><div class="glass card"><h2>Security</h2><p class="sub" style="font-size:13px;margin-bottom:10px">Want a new password? We’ll email your current one to <b>${esc(currentEmail)}</b>. Enter it to continue, then you can choose a new one.</p><button class="btn" data-a="pwreset">Reset password</button></div><div class="glass card settings-google-card"><h2>Google account manager</h2><div id="settings-google-manager">${googleManagerMarkup()}</div></div><div class="glass card settings-google-card"><h2>Microsoft accounts</h2><p class="sub" style="font-size:13px">Personal accounts connect through Outlook, OneDrive and Excel. Work or school accounts use Microsoft 365, including eligible Teams and SharePoint features. Sign-in and token refresh are managed by Composio; no Entra app registration is required.</p><div id="settings-microsoft-manager"><p class="sub">Checking Microsoft connection…</p></div></div>`
  +SET.map(([h,f])=>`<div class="glass card"><h2>${h}</h2>${f.map(([k,l,t,o])=>`<div class="row"><label for="s_${k}" style="flex:1">${l}</label>${ctl(k,t,o)}</div>`).join('')}${h=='Appearance'?'<div class="row"><span style="flex:1">Profile icon / Custom picture (supports large MB images)</span><label class="btn">Upload<input id="logo" type="file" accept="image/*" hidden></label><button class="btn" data-a="nologo">Reset</button></div>':''}${h=='Notifications & sounds'?'<p class="sub" style="font-size:12px;margin-bottom:12px">A rounded, warm set of interface tones. Set their loudness independently of Windows master volume.</p><div class="row" style="flex-wrap:wrap"><label for="s_soundVolume" style="flex:1;min-width:145px">LifeLink sound volume</label><input id="s_soundVolume" data-s="soundVolume" type="range" min="0" max="100" step="1" value="'+Math.round(Number(S.p.soundVolume??72))+'" style="width:min(260px,48%)"><span id="s_soundVolume_value" class="tag">'+Math.round(Number(S.p.soundVolume??72))+'%</span></div><p class="sub" style="font-size:12px;margin:0 0 10px">Separate controls: Alt + ↑ / ↓ changes LifeLink only. Hardware volume buttons always belong to Windows/device volume and are never intercepted by LifeLink.</p><div class="row" style="border:0;flex-wrap:wrap"><span id="desktop-notification-status" class="sub" style="flex:1;min-width:180px">'+desktopNotificationStatus()+'</span><button class="btn" id="test-lifelink-sounds" type="button" onclick="previewLifeLinkSounds()">Test sounds</button><button class="btn pri" id="request-desktop-notifications" type="button" onclick="enableDesktopNotifications()">Enable desktop alerts</button></div>':''}</div>`).join('')
 +`<div class="glass card">
@@ -3509,6 +3558,32 @@ function runAIAction(a){
       const n=findNote(a.id||a.match);if(!n)return null;
       S.notes=S.notes.filter(x=>x.id!==n.id);if(U.nid===n.id)U.nid=null;save();return `Deleted note “${n.title}”`;
     }
+
+    case 'set_recovery_plan':{
+      const today=ymd(new Date()),late=S.tasks.filter(t=>!t.done&&t.due&&t.due<today),byId=new Map(late.map(t=>[String(t.id),t]));
+      if(!late.length)return 'No checklist was created because there are no overdue unfinished tasks left.';
+      if(!Array.isArray(a.steps)||!a.steps.length||a.steps.length>80)return 'The recovery checklist was not saved: provide between 1 and 80 concrete steps.';
+      const steps=[];
+      for(const raw of a.steps){
+        if(!raw||typeof raw!=='object')return 'The recovery checklist was not saved: one of the steps was invalid.';
+        const taskId=String(raw.taskId||raw.task_id||''),task=byId.get(taskId),stepTitle=String(raw.title||'').trim();
+        if(!task||!stepTitle)return 'The recovery checklist was not saved: every step must have a title and an exact taskId from the overdue-task list.';
+        steps.push({id:uid(),taskId:task.id,title:stepTitle.slice(0,180),detail:String(raw.detail||'').trim().slice(0,1200),estimate:String(raw.estimate||'').trim().slice(0,80),status:'pending',blocker:'',blockedFrom:'pending',createdAt:Date.now(),startedAt:0,completedAt:0});
+      }
+      const covered=new Set(steps.map(x=>String(x.taskId))),missing=late.filter(t=>!covered.has(String(t.id)));
+      if(missing.length)return 'The recovery checklist was not saved because it left out overdue tasks: '+missing.map(t=>'#'+t.n+' '+t.title).join('; ')+'. Rebuild it and include at least one step for every task.';
+      S.recoveryPlan={id:uid(),title:String(a.title||'Overdue task recovery').trim().slice(0,120)||'Overdue task recovery',rationale:String(a.rationale||'').trim().slice(0,1800),createdAt:Date.now(),updatedAt:Date.now(),steps};
+      save();
+      return 'Saved your persistent recovery checklist: '+steps.length+' steps covering all '+late.length+' overdue tasks.';
+    }
+    case 'update_recovery_step':{
+      const plan=S.recoveryPlan,step=plan&&plan.steps&&plan.steps.find(x=>x.id===String(a.stepId||'')),status=String(a.status||'');
+      if(!step||!['pending','in_progress','blocked','done'].includes(status))return null;
+      const blocker=String(a.blocker||'').trim();
+      if(status==='blocked'&&!blocker)return 'The recovery step was not marked blocked because a blocker reason is required.';
+      if(!recoveryUpdateStepState(step,status,blocker))return null;
+      return 'Updated recovery step: '+step.title+' ('+(status==='done'?'completed':status==='in_progress'?'in progress':status==='blocked'?'blocked':'not started')+').';
+    }
     /* ---- quick links ---- */
     case 'add_link':{
       const u=normUrl(a.url);if(!u)return null;
@@ -3607,6 +3682,7 @@ function aiStateText(){
   const open=openT(),doneN=S.tasks.length-open.length;
   const tasks=open.slice(0,80).map(t=>`#${t.n} ${t.title} [${t.pri}${t.due?', due '+t.due:''}${t.prog?', '+t.prog+'% done':''}]${t.notes?' notes: '+clip(t.notes,120):''}`).join('\n')||'(none)';
   const recent=S.tasks.filter(t=>t.done).slice(-8).map(t=>`#${t.n} ${t.title}`).join('; ');
+  const recovery=S.recoveryPlan&&Array.isArray(S.recoveryPlan.steps)?S.recoveryPlan.steps.map((x,i)=>(i+1)+'. '+x.title+' (task '+x.taskId+'; '+x.status+(x.blocker?'; blocker: '+clip(x.blocker,180):'')+')').join('; '):'(no saved recovery checklist)';
   const events=S.events.filter(e=>e.date>=add(-7)&&e.date<=add(90)).sort((a,b)=>(a.date+(a.time||'')).localeCompare(b.date+(b.time||''))).slice(0,60).map(e=>`[${e.id}] ${e.date}${e.time?' '+e.time:''} ${e.title}`).join('\n')||'(none)';
   const notes=[...S.notes].sort((a,b)=>b.ts-a.ts).slice(0,40).map((n,i)=>`[${n.id}] ${n.title||'Untitled'}${i<10&&n.body?': '+clip(n.body,500):''}`).join('\n')||'(none)';
   const links=S.links.map(l=>`${l.t} (${l.u})`).join(', ')||'(none)';
@@ -3625,6 +3701,7 @@ ${notes}
 
 Quick links: ${links}
 Unread notifications: ${unread}
+Saved recovery checklist: ${recovery}
 Focus timer: ${timer}
 Settings: ${settings}
 GitHub connector: ${gh?'connected as @'+gh:'not connected'}
@@ -3637,7 +3714,7 @@ function aiSystemPrompt(){
 
 How to be excellent:
 - Be a capable general-purpose assistant: explain, reason, write and edit, help with code and maths, plan, brainstorm, summarise, compare and recommend. Do not limit yourself to the app's built-in command examples.
-- When the user is on the Task Recovery page (#/recovery), treat the conversation as an overdue-work recovery session. Base the plan on the overdue unfinished tasks supplied in the workspace context. Account for every such task, prioritise by due-date lateness, urgency, dependencies and effort, and do not quietly exclude tasks. Give a realistic ordered sequence and guide the user through only the next step at a time. Ask for clarification only when it materially changes the plan. Never claim a task is complete or change its status without the user's explicit confirmation.
+- When the user is on the Task Recovery page (#/recovery), treat the conversation as an overdue-work recovery session. Base the plan on the overdue unfinished tasks supplied in the workspace context. Account for every such task, prioritise by due-date lateness, urgency, dependencies and effort, and do not quietly exclude tasks. Guide the user through one actionable step at a time. When asked to build or rebuild a sequence, create it using the set_recovery_plan action with concrete steps, each linked using the exact taskId supplied in the workspace snapshot. Include at least one step for every overdue unfinished task; the app rejects incomplete plans. Do not claim a checklist was saved unless the action confirms it. Use update_recovery_step only when the user explicitly reports starting, completing, or being blocked on a specific step; a completion reported in chat is explicit confirmation. Never mark a parent task complete merely because one checklist step is complete.
 - Be accurate, useful and direct. Think through multi-step problems carefully, but show the user a clear answer rather than private chain-of-thought. State assumptions, uncertainty and missing information instead of inventing facts.
 - Verify before answering: check every calculation independently, track units and scale, distinguish per-serving from per-day and total quantities, re-read the user's numeric constraints, and resolve contradictions rather than guessing.
 - For health, nutrition and diabetes-related requests, never make up a clinical plan or medication/insulin dose. Distinguish food mass from grams of protein/carbohydrate, do not assume a safe universal amount, ask for missing essentials, and recommend checking individualized plans with an appropriately qualified clinician or dietitian.
@@ -3666,6 +3743,8 @@ ${FENCE}lifelink
  {"op":"add_event","title":"Dentist","date":"2026-12-03","time":"15:00"}]
 ${FENCE}
 Operations (fields marked ? are optional):
+- Recovery checklist: set_recovery_plan{title,rationale?,steps:[{taskId,title,detail?,estimate?}]} replaces the current checklist and must cover every overdue unfinished task with at least one step; update_recovery_step{stepId,status:pending|in_progress|blocked|done,blocker?} updates one saved step. Use exact task and step IDs from the workspace snapshot.
+
 - Tasks: add_task{title,due?,priority?,notes?} · update_task{n,title?,due?("" clears),priority?,progress?(0-100),notes?,append_notes?,done?} · complete_task{n} · reopen_task{n} · delete_task{n} · add_task_link{n,title?,url}
 - Events: add_event{title,date,time?} · update_event{id,title?,date?,time?} · delete_event{id}
 - Notes: add_note{title,body} · update_note{id,title?,body?,append?} · delete_note{id}
@@ -4044,8 +4123,17 @@ const X=(i,b)=>{const t=S.tasks.find(x=>x.id==i),delT=()=>{S.tasks=S.tasks.filte
  tick:()=>{t.done=b.checked;if(t.done){t.prog=100;note('Tasks','Completed: '+t.title)}save();render()},
  eventtick:()=>{S.todoEventDone=S.todoEventDone||{};const key=String(i||'');S.todoEventDone[key]=!!b.checked;if(!b.checked)delete S.todoEventDone[key];save();render()},
  tick2:()=>{t.done=!t.done;if(t.done)t.prog=100;save();render()},
- recoveryplan:()=>{const today=ymd(new Date()),late=S.tasks.filter(x=>!x.done&&x.due&&x.due<today).sort((a,b)=>a.due.localeCompare(b.due));if(!late.length){toast('No overdue tasks need recovery right now.');return}const list=late.map(x=>({id:x.id,number:x.n,title:x.title,due:x.due,priority:x.pri||'normal',notes:String(x.notes||'').slice(0,900)}));const prompt='Start my overdue-task recovery. These are my actual overdue unfinished tasks (JSON): '+JSON.stringify(list)+'. First assess urgency, dependencies and realistic effort. Build a clear ordered recovery sequence that accounts for every task; do not silently omit or merge tasks. Ask only essential clarifying questions. Then guide me through the first actionable step, one step at a time. Keep the plan updated as I report progress, blockers or completions. Do not mark tasks complete unless I explicitly confirm completion. Use LifeLink task actions when I ask you to update a task.';openAIFull();sendMsg(prompt)},
- recoverytask:()=>{const t=S.tasks.find(x=>x.id===i);if(!t)return;openAIFull();sendMsg('Help me recover this overdue task: '+JSON.stringify({id:t.id,number:t.n,title:t.title,due:t.due,priority:t.pri||'normal',notes:t.notes||''})+'. Assess the next practical action and guide me through completing it. Do not mark it complete until I confirm.')},
+ recoveryplan:()=>{const today=ymd(new Date()),late=S.tasks.filter(x=>!x.done&&x.due&&x.due<today).sort((a,b)=>a.due.localeCompare(b.due));if(!late.length){toast('No overdue tasks need recovery right now.');return}const start=()=>{const list=late.map(x=>({taskId:x.id,number:x.n,title:x.title,due:x.due,priority:x.pri||'Medium',progress:x.prog||0,notes:String(x.notes||'').slice(0,900)}));const prompt='Build my persistent overdue-task recovery checklist. These are my actual overdue unfinished tasks (JSON): '+JSON.stringify(list)+'. Assess urgency, dependencies, effort and feasibility. Return a single set_recovery_plan operation in the LifeLink action block. Use the exact taskId for every step. Include at least one concrete, actionable step for every listed task; a task may have several steps. Do not omit, merge away or invent tasks. Keep each step concise with a useful title, optional detail and realistic estimate. Include a short plan title and rationale. Do not mark any parent task complete. After saving, explain the first step and guide me through it.';openAIFull();sendMsg(prompt)};if(S.recoveryPlan&&S.recoveryPlan.steps&&S.recoveryPlan.steps.length)askConfirm('Rebuild recovery checklist','This replaces the saved sequence and resets its step statuses. Completed and blocked steps in the current checklist will not carry over. Continue?',start);else start()},
+
+ recoverytask:()=>{const t=S.tasks.find(x=>x.id===i);if(!t)return;openAIFull();sendMsg('Help me recover this overdue task: '+JSON.stringify({taskId:t.id,number:t.n,title:t.title,due:t.due,priority:t.pri||'Medium',notes:t.notes||''})+'. Assess the next practical action and guide me through completing it. Do not mark it complete until I confirm.')},
+ recoveryStepStart:()=>{const step=S.recoveryPlan&&S.recoveryPlan.steps.find(x=>x.id===i);if(step){recoveryUpdateStepState(step,'in_progress');render()}},
+ recoveryStepComplete:()=>{const step=S.recoveryPlan&&S.recoveryPlan.steps.find(x=>x.id===i);if(step){recoveryUpdateStepState(step,'done');render();toast('Recovery step completed')}},
+ recoveryStepReopen:()=>{const step=S.recoveryPlan&&S.recoveryPlan.steps.find(x=>x.id===i);if(step){recoveryUpdateStepState(step,'pending');render()}},
+ recoveryStepUnblock:()=>{const step=S.recoveryPlan&&S.recoveryPlan.steps.find(x=>x.id===i);if(step){recoveryUpdateStepState(step,step.blockedFrom==='in_progress'?'in_progress':'pending');render();toast('Recovery step unblocked')}},
+ recoveryStepBlock:()=>{const step=S.recoveryPlan&&S.recoveryPlan.steps.find(x=>x.id===i);if(!step)return;ask('What is blocking this step?',[['reason','Blocker*','text']],{reason:step.blocker||''},o=>{const reason=String(o.reason||'').trim();if(!reason){toast('Please describe the blocker.');return}recoveryUpdateStepState(step,'blocked',reason);render();toast('Blocker saved')})},
+ recoveryStepAsk:()=>{const step=S.recoveryPlan&&S.recoveryPlan.steps.find(x=>x.id===i);if(!step)return;const task=S.tasks.find(x=>x.id===step.taskId);openAIFull();sendMsg('Help me with this recovery checklist step. Step: '+JSON.stringify(step)+'. Linked task: '+JSON.stringify(task?{id:task.id,number:task.n,title:task.title,due:task.due,notes:task.notes||''}:null)+'. Give me the next practical action only. If I later report that I started, completed or am blocked on this step, keep the persistent checklist in sync using update_recovery_step with this exact stepId: '+step.id+'.')},
+ recoveryTaskComplete:()=>{const task=S.tasks.find(x=>x.id===i);if(!task||task.done)return;const related=S.recoveryPlan&&S.recoveryPlan.steps.filter(x=>x.taskId===task.id);if(!related||!related.length||!related.every(x=>x.status==='done')){toast('Complete every recovery step for this task first.');return}askConfirm('Complete task','Mark "'+task.title+'" as completed?',()=>{task.done=true;task.prog=100;note('Tasks','Completed: '+task.title);save();render();toast('Task completed')})},
+
  newtask:()=>ask('New task',F,{pri:S.p.dPri},o=>{addTask(o);render()}),
 
  edit:()=>ask('Edit task',F,t,o=>{if(t.aiManaged&&o.pri!==t.pri)t.priorityManual=true;if(t.aiManaged&&o.due!==t.due)t.dueManual=true;Object.assign(t,o);save();render()},delT),
