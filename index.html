@@ -1094,10 +1094,10 @@ async function playLifeLinkTone(kind){
     updateLifeLinkMasterVolume();
     const now=ctx.currentTime+.018;
     if(kind==='click'){
-      // A crisp, compact "shwink": soft low impact, upward digital sweep, clean tail.
-      lifeLinkSynthPulse(ctx,now,178,112,.078,.052,'sine',.10);
-      lifeLinkSynthPulse(ctx,now+.006,690,510,.072,.026,'triangle',.08);
-      lifeLinkNoiseSweep(ctx,now,.055,.012,1500,5200);
+      // A muted premium-keyboard tap: a compact low thock with a crisp, non-musical keycap transient.
+      lifeLinkSynthPulse(ctx,now,142,78,.052,.058,'triangle',0);
+      lifeLinkSynthPulse(ctx,now+.002,1040,620,.024,.010,'sine',0);
+      lifeLinkNoiseSweep(ctx,now,.026,.016,5200,1250);
     }else if(kind==='toggle'){
       // A tactile activation: rounded low body with a brighter, glassy synthetic bloom.
       lifeLinkSynthPulse(ctx,now,205,132,.105,.052,'sine',.10);
