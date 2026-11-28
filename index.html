@@ -1475,13 +1475,13 @@ const bubbleTasks=()=>sortTasksLikeBubbles(S.tasks.filter(t=>!t.done));
 function bubbleSourceGroup(task){
   if(!task.aiManaged)return 'task:'+task.id;
   let services=Array.isArray(task.aiSourceServices)?task.aiSourceServices:[];
-  if(!services.length){const raw=String(task.src||'').replace(/^AI\\s*·\\s*/i,'');services=raw?raw.split(/\\s*\\+\\s*/):['AI'];}
+  if(!services.length){const raw=String(task.src||'').replace(/^AI\s*·\s*/i,'');services=raw?raw.split(/\s*\\+\s*/):['AI'];}
   services=Array.from(new Set(services.map(value=>String(value||'').trim()).filter(Boolean))).sort((a,b)=>a.localeCompare(b));
   return 'ai:'+services.map(value=>value.toLowerCase()).join('|');
 }
 function bubbleGroups(){
   const groups=new Map();
-  bubbleTasks().forEach(task=>{const key=bubbleSourceGroup(task);if(!groups.has(key))groups.set(key,{key,tasks:[],source:task.aiManaged?(Array.isArray(task.aiSourceServices)&&task.aiSourceServices.length?task.aiSourceServices.join(' + '):String(task.src||'AI').replace(/^AI\\s*·\\s*/i,'')):String(task.src||'LifeLink')});groups.get(key).tasks.push(task)});
+  bubbleTasks().forEach(task=>{const key=bubbleSourceGroup(task);if(!groups.has(key))groups.set(key,{key,tasks:[],source:task.aiManaged?(Array.isArray(task.aiSourceServices)&&task.aiSourceServices.length?task.aiSourceServices.join(' + '):String(task.src||'AI').replace(/^AI\s*·\s*/i,'')):String(task.src||'LifeLink')});groups.get(key).tasks.push(task)});
   return Array.from(groups.values());
 }
 function bubbleGroup(group,index){
@@ -2611,7 +2611,7 @@ async function runAIOrganiser(){
       if(!validDue){skipped.push("unsupported update deadline");continue}
       if(!Array.isArray(task.aiSources))task.aiSources=[];
       task.aiSources=Array.from(new Set([...task.aiSources,...fresh.map(source=>source.id)])).slice(-300);
-      if(task.aiManaged){const priorServices=Array.isArray(task.aiSourceServices)?task.aiSourceServices:String(task.src||"").replace(/^AI\\s*·\\s*/i,"").split(/\\s*\\+\\s*/).filter(Boolean);task.aiSourceServices=Array.from(new Set([...priorServices,...fresh.map(source=>source.service)].filter(Boolean))).sort((a,b)=>a.localeCompare(b));task.src="AI · "+task.aiSourceServices.join(" + ")}
+      if(task.aiManaged){const priorServices=Array.isArray(task.aiSourceServices)?task.aiSourceServices:String(task.src||"").replace(/^AI\s*·\s*/i,"").split(/\s*\\+\s*/).filter(Boolean);task.aiSourceServices=Array.from(new Set([...priorServices,...fresh.map(source=>source.service)].filter(Boolean))).sort((a,b)=>a.localeCompare(b));task.src="AI · "+task.aiSourceServices.join(" + ")}
       fresh.forEach(source=>task.aiSourceHashes[source.id]=aiOrganiserHash(source.title+"|"+source.when+"|"+source.text));
       if(task.aiManaged)task.notes=rewrittenBrief;
       if(due&&task.aiManaged&&!task.dueManual&&due!==task.due){task.aiPreviousDue=task.due||"";task.due=due}
