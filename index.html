@@ -1038,8 +1038,6 @@ function lifeLinkNoiseTap(ctx,at,duration,peak,highpass,lowpass){
     lifeLinkNoiseBuffer=ctx.createBuffer(1,length,ctx.sampleRate);
     const data=lifeLinkNoiseBuffer.getChannelData(0);
     for(let i=0;i<length;i++){
-      // A short, naturally decaying noise source gives the effect a tactile
-      // surface without musical notes, pitch sweeps or synthetic beeps.
       const fade=1-i/length;
       data[i]=(Math.random()*2-1)*fade;
     }
@@ -1049,10 +1047,32 @@ function lifeLinkNoiseTap(ctx,at,duration,peak,highpass,lowpass){
   hp.type='highpass';hp.frequency.value=highpass;hp.Q.value=.6;
   lp.type='lowpass';lp.frequency.value=lowpass;lp.Q.value=.55;
   gain.gain.setValueAtTime(.0001,at);
-  gain.gain.exponentialRampToValueAtTime(peak,at+.0018);
+  gain.gain.exponentialRampToValueAtTime(peak,at+.0015);
   gain.gain.exponentialRampToValueAtTime(.0001,at+duration);
   source.connect(hp);hp.connect(lp);lp.connect(gain);gain.connect(lifeLinkMasterGain);
-  source.start(at);source.stop(at+duration+.008);
+  source.start(at);source.stop(at+duration+.006);
+}
+function lifeLinkSoftPluck(ctx,at,frequency,duration,peak){
+  // A rounded, softly falling sine pluck with only a restrained overtone.
+  // This keeps the palette bright and friendly without metallic bell or retro UI tones.
+  const fundamental=ctx.createOscillator(),overtone=ctx.createOscillator();
+  const body=ctx.createGain(),harmonic=ctx.createGain(),envelope=ctx.createGain();
+  fundamental.type='sine';
+  fundamental.frequency.setValueAtTime(frequency*1.055,at);
+  fundamental.frequency.exponentialRampToValueAtTime(frequency,at+duration*.56);
+  overtone.type='sine';
+  overtone.frequency.setValueAtTime(frequency*2.02,at);
+  overtone.frequency.exponentialRampToValueAtTime(frequency*2,at+duration*.56);
+  body.gain.value=1;
+  harmonic.gain.value=.13;
+  envelope.gain.setValueAtTime(.0001,at);
+  envelope.gain.exponentialRampToValueAtTime(peak,at+.005);
+  envelope.gain.exponentialRampToValueAtTime(.0001,at+duration);
+  fundamental.connect(body);body.connect(envelope);
+  overtone.connect(harmonic);harmonic.connect(envelope);
+  envelope.connect(lifeLinkMasterGain);
+  fundamental.start(at);overtone.start(at);
+  fundamental.stop(at+duration+.008);overtone.stop(at+duration+.008);
 }
 async function playLifeLinkTone(kind){
   if(!S?.p)return false;
@@ -1072,20 +1092,18 @@ async function playLifeLinkTone(kind){
     updateLifeLinkMasterVolume();
     const now=ctx.currentTime+.018;
     if(kind==='click'){
-      // One quiet, crisp tactile click with a muted body.
-      lifeLinkNoiseTap(ctx,now,.019,.032,1150,6200);
-      lifeLinkNoiseTap(ctx,now,.034,.012,180,850);
+      // Tiny tactile tick followed by a quiet, rounded pop.
+      lifeLinkNoiseTap(ctx,now,.012,.008,1050,5200);
+      lifeLinkSoftPluck(ctx,now+.003,690,.052,.016);
     }else if(kind==='toggle'){
-      // A soft mechanical two-part switch: contact, then a damped settle.
-      lifeLinkNoiseTap(ctx,now,.017,.032,900,6500);
-      lifeLinkNoiseTap(ctx,now+.047,.028,.021,650,3900);
-      lifeLinkNoiseTap(ctx,now+.047,.038,.009,150,700);
+      // A light two-step bubble: warm contact, then a brighter settle.
+      lifeLinkNoiseTap(ctx,now,.010,.006,950,4700);
+      lifeLinkSoftPluck(ctx,now+.004,610,.068,.018);
+      lifeLinkSoftPluck(ctx,now+.064,790,.074,.014);
     }else{
-      // A gentle three-pulse notification made from soft tactile transients,
-      // intentionally non-musical and without the familiar Apple-style chime.
-      lifeLinkNoiseTap(ctx,now,.028,.026,800,3600);
-      lifeLinkNoiseTap(ctx,now+.115,.034,.021,1050,4400);
-      lifeLinkNoiseTap(ctx,now+.245,.042,.017,1250,5100);
+      // Notifications are the quietest cue: two short, gently rising plucks.
+      lifeLinkSoftPluck(ctx,now,720,.095,.011);
+      lifeLinkSoftPluck(ctx,now+.112,875,.105,.008);
     }
     return true;
   }catch(error){console.warn('LifeLink sound playback failed:',error?.message||error);return false}
@@ -1110,31 +1128,6 @@ function playLifeLinkInteractionSound(kind='click'){
   lifeLinkLastInteractionSound=now;
   void playLifeLinkTone(kind);
 }
-function adjustLifeLinkSoundVolume(delta,announce=true){
-  if(!S?.p)return;
-  const current=lifeLinkSoundLevel()*100;
-  const next=Math.round(Math.min(100,Math.max(0,current+delta))/5)*5;
-  if(next===Math.round(current))return;
-  S.p.soundVolume=next;save();updateLifeLinkMasterVolume();
-  const slider=document.getElementById('s_soundVolume'),value=document.getElementById('s_soundVolume_value');
-  if(slider)slider.value=String(next);
-  if(value)value.textContent=next+'%';
-  if(announce)toast('LifeLink sound volume · '+next+'%');
-}
-document.addEventListener('keydown',event=>{
-  // Media-volume keys are never handled here: they belong exclusively to
-  // Windows/device audio. Only these modified navigation keys affect LifeLink.
-  if(!event.altKey||event.ctrlKey||event.metaKey)return;
-  const editable=event.target instanceof Element&&!!event.target.closest('input,textarea,select,[contenteditable="true"],[role="textbox"]');
-  if(editable)return;
-  const key=event.key||'';
-  let delta=0;
-  if(key==='ArrowUp')delta=5;
-  else if(key==='ArrowDown')delta=-5;
-  if(!delta)return;
-  event.preventDefault();
-  adjustLifeLinkSoundVolume(delta,!event.repeat);
-},true);
 document.addEventListener('click',event=>{
   const target=event.target instanceof Element?event.target.closest('button,a[href],[role="button"],[role="tab"],[role="menuitem"],summary,[data-a],[data-action],[data-tab],[data-nav],[onclick],.clickable,.nav-item,.tab,.icon-btn,.switch,.toggle,input[type="button"],input[type="submit"],input[type="reset"]'):null;
   if(!target||target.disabled||target.getAttribute('aria-disabled')==='true'||target.getAttribute('aria-hidden')==='true')return;
@@ -1626,7 +1619,7 @@ apps:()=>`<h1>Apps</h1><p class="sub">Your app shelf contains only apps you have
 recovery:()=>{const today=ymd(new Date()),late=S.tasks.filter(t=>!t.done&&t.due&&t.due<today).sort((a,b)=>a.due.localeCompare(b.due)),full=T.brk?S.p.bLen*60:T.len*60,tot=(S.sessions||[]).reduce((a,x)=>a+x.min,0),td=(S.sessions||[]).filter(x=>new Date(x.ts).toDateString()==new Date().toDateString()).reduce((a,x)=>a+x.min,0);
  return `<h1>Task Recovery</h1><p class="sub">Catch up on overdue work. LifeLink AI will prioritise what matters, build a realistic sequence, and guide you through it one step at a time.</p><div class="glass card" style="margin-bottom:14px"><div class="row" style="align-items:center;border:0;flex-wrap:wrap"><div style="flex:1;min-width:180px"><h2 style="margin:0">Overdue tasks</h2><p class="sub" style="margin:4px 0 0">${late.length} unfinished task${late.length===1?'':'s'} past their due date</p></div><span class="tag">${late.length?'Needs attention':'All caught up'}</span></div>${late.length?late.map((t,i)=>`<div class="row" style="align-items:center;gap:10px"><span class="tag">${esc(t.due)}</span><a href="#/task/${t.id}" style="flex:1;min-width:0">${esc(t.title)}</a><span class="sub" style="margin:0">${t.pri?esc(t.pri):''}</span><button class="btn" data-a="recoverytask" data-i="${t.id}">Get help</button></div>`).join(''):'<p class="sub">There are no overdue unfinished tasks. Recovery will become available when a task passes its due date.</p>'}<div class="row" style="border:0;margin-top:12px"><button class="btn pri" data-a="recoveryplan" ${late.length?'':'disabled'}>✦ ${S.recoveryPlan&&S.recoveryPlan.steps&&S.recoveryPlan.steps.length?'Rebuild recovery sequence':'Build my recovery sequence'}</button><a class="btn" href="#/todo">View all tasks</a></div></div>${recoveryChecklistHtml()}<div class="glass card" style="max-width:620px"><h2>Focus timer</h2><p class="sub">Use a focused session while working through your recovery sequence.</p><div id="tm" style="font-size:64px;font-weight:300;letter-spacing:2px;text-align:center;margin:8px 0">${fmt(T.left)}</div><div class="row" style="justify-content:center;border:0">${[25,45,60].map(m=>`<button class="btn${T.len==m?' pri':''}" data-a="tset" data-i="${m}">${m} min</button>`).join('')}<button class="btn" data-a="tcus">Custom</button><button class="btn pri" data-a="tgo">${T.run?'Pause':T.left<full?'Resume':'Start focus'}</button><button class="btn" data-a="trs">Reset</button></div><details style="margin-top:14px"><summary>Focus statistics &amp; history</summary><div class="stats"><div class="stat"><b>${(S.sessions||[]).length}</b>Sessions</div><div class="stat"><b>${td}m</b>Today</div><div class="stat"><b>${tot}m</b>All time</div></div>${(S.sessions||[]).slice(-8).reverse().map(x=>`<div class="row">${x.min} min session<span class="sub" style="margin:0 0 0 auto">${ago(x.ts)}</span></div>`).join('')||empty('No sessions yet')}</details></div>`},
 settings:()=>`<h1>Settings</h1><p class="sub">Account: <b>${esc(currentEmail)}</b></p><div class="col"><div class="glass card"><h2>Language</h2><p class="sub" style="font-size:13px">Choose the language used across the LifeLink interface. Your choice is saved to this account.</p><select id="lifelink-language" aria-label="Interface language" style="max-width:320px"><option value="en" ${((S.p||{}).language||"en")==="en"?"selected":""}>English</option><option value="es" ${S.p.language==="es"?"selected":""}>Español</option><option value="fr" ${S.p.language==="fr"?"selected":""}>Français</option><option value="de" ${S.p.language==="de"?"selected":""}>Deutsch</option><option value="ar" ${S.p.language==="ar"?"selected":""}>العربية</option><option value="hi" ${S.p.language==="hi"?"selected":""}>हिन्दी</option></select></div><div class="glass card"><h2>Profile</h2><input id="pn" value="${esc(S.name)}" aria-label="Display name"><p class="sub" style="margin:10px 0 0">Data synced exclusively to account: <code>${esc(currentEmail)}</code></p><button class="btn" data-a="logout" style="margin-top:12px;color:#d6335c">Sign Out</button></div><div class="glass card"><h2>AI Organiser</h2><p class="sub" style="font-size:13px">Automatically checks connected Google and Microsoft sources while LifeLink is open. It learns from your priorities and rewrites AI-managed task briefs when related information changes.</p><div class="row"><label for="ai-org-enabled" style="flex:1">Automatic organisation</label><input id="ai-org-enabled" type="checkbox" ${S.aiOrganizer?.enabled!==false?'checked':''} style="width:auto"></div><div class="row"><label for="ai-org-interval" style="flex:1">Check interval</label><select id="ai-org-interval" style="width:auto">${[10,15,20,30,45,60].map(seconds=>'<option value="'+seconds+'"'+(Number(S.aiOrganizer?.intervalSeconds||30)===seconds?' selected':'')+'>'+seconds+' seconds</option>').join('')}</select></div><label for="ai-org-priorities">Your priorities and rules</label><textarea id="ai-org-priorities" rows="4" placeholder="Example: Work deadlines come first. University assignments are important. Messages from my manager should be treated as urgent. Keep personal errands below work commitments.">${esc(S.aiOrganizer?.preferences||'')}</textarea><p class="sub" style="font-size:12px;margin:6px 0 0">Your instructions guide the AI. It may adapt priorities from context, but it will not silently override a priority you set manually.</p><p class="sub" style="font-size:12px;margin:6px 0 0">Last check: ${S.aiOrganizer?.lastChecked?ago(S.aiOrganizer.lastChecked):'Waiting for first check'} · AI analyses only new or changed source records.</p></div><div class="glass card"><h2>Security</h2><p class="sub" style="font-size:13px;margin-bottom:10px">Want a new password? We’ll email your current one to <b>${esc(currentEmail)}</b>. Enter it to continue, then you can choose a new one.</p><button class="btn" data-a="pwreset">Reset password</button></div><div class="glass card settings-google-card"><h2>Google account manager</h2><div id="settings-google-manager">${googleManagerMarkup()}</div></div><div class="glass card settings-google-card"><h2>Microsoft accounts</h2><p class="sub" style="font-size:13px">Personal accounts connect through Outlook, OneDrive and Excel. Work or school accounts use Microsoft 365, including eligible Teams and SharePoint features. Sign-in and token refresh are managed by Composio; no Entra app registration is required.</p><div id="settings-microsoft-manager"><p class="sub">Checking Microsoft connection…</p></div></div>`
- +SET.map(([h,f])=>`<div class="glass card"><h2>${h}</h2>${f.map(([k,l,t,o])=>`<div class="row"><label for="s_${k}" style="flex:1">${l}</label>${ctl(k,t,o)}</div>`).join('')}${h=='Appearance'?'<div class="row"><span style="flex:1">Profile icon / Custom picture (supports large MB images)</span><label class="btn">Upload<input id="logo" type="file" accept="image/*" hidden></label><button class="btn" data-a="nologo">Reset</button></div>':''}${h=='Notifications & sounds'?'<p class="sub" style="font-size:12px;margin-bottom:12px">A rounded, warm set of interface tones. Set their loudness independently of Windows master volume.</p><div class="row" style="flex-wrap:wrap"><label for="s_soundVolume" style="flex:1;min-width:145px">LifeLink sound volume</label><input id="s_soundVolume" data-s="soundVolume" type="range" min="0" max="100" step="1" value="'+Math.round(Number(S.p.soundVolume??72))+'" style="width:min(260px,48%)"><span id="s_soundVolume_value" class="tag">'+Math.round(Number(S.p.soundVolume??72))+'%</span></div><p class="sub" style="font-size:12px;margin:0 0 10px">Separate controls: Alt + ↑ / ↓ changes LifeLink only. Hardware volume buttons always belong to Windows/device volume and are never intercepted by LifeLink.</p><div class="row" style="border:0;flex-wrap:wrap"><span id="desktop-notification-status" class="sub" style="flex:1;min-width:180px">'+desktopNotificationStatus()+'</span><button class="btn" id="test-lifelink-sounds" type="button" onclick="previewLifeLinkSounds()">Test sounds</button><button class="btn pri" id="request-desktop-notifications" type="button" onclick="enableDesktopNotifications()">Enable desktop alerts</button></div>':''}</div>`).join('')
+ +SET.map(([h,f])=>`<div class="glass card"><h2>${h}</h2>${f.map(([k,l,t,o])=>`<div class="row"><label for="s_${k}" style="flex:1">${l}</label>${ctl(k,t,o)}</div>`).join('')}${h=='Appearance'?'<div class="row"><span style="flex:1">Profile icon / Custom picture (supports large MB images)</span><label class="btn">Upload<input id="logo" type="file" accept="image/*" hidden></label><button class="btn" data-a="nologo">Reset</button></div>':''}${h=='Notifications & sounds'?'<p class="sub" style="font-size:12px;margin-bottom:12px">Bright, friendly learning-app-inspired feedback. Notifications are softer than everyday interaction sounds.</p><div class="row" style="flex-wrap:wrap"><label for="s_soundVolume" style="flex:1;min-width:145px">LifeLink sound volume</label><input id="s_soundVolume" data-s="soundVolume" type="range" min="0" max="100" step="1" value="'+Math.round(Number(S.p.soundVolume??72))+'" style="width:min(260px,48%)"><span id="s_soundVolume_value" class="tag">'+Math.round(Number(S.p.soundVolume??72))+'%</span></div><p class="sub" style="font-size:12px;margin:0 0 10px">This slider changes LifeLink sound volume only. Windows/device volume remains separate and is controlled by your device’s hardware buttons.</p><div class="row" style="border:0;flex-wrap:wrap"><span id="desktop-notification-status" class="sub" style="flex:1;min-width:180px">'+desktopNotificationStatus()+'</span><button class="btn" id="test-lifelink-sounds" type="button" onclick="previewLifeLinkSounds()">Test sounds</button><button class="btn pri" id="request-desktop-notifications" type="button" onclick="enableDesktopNotifications()">Enable desktop alerts</button></div>':''}</div>`).join('')
 +`<div class="glass card">
   <h2>AI model</h2>
   <p class="sub" style="font-size:13px;margin-bottom:10px">Choose an available model in the chat header. Auto tries every connected model, starting with Groq and Gemini, then uses LifeLink's built-in fallback if none are working.</p>
