@@ -1659,7 +1659,6 @@ function taskOutcomeChart(period){
   }).length;
   return {label:bucket.label,completed,notCompleted,overdue};
  });
- const hasOverdue=values.some(row=>row.overdue!==null&&row.overdue>0);
  const series=[
   {key:'completed',label:'Completed',color:'#269b70'},
   {key:'notCompleted',label:'Not completed',color:'#5988e8'},
@@ -1708,7 +1707,7 @@ function taskOutcomeChart(period){
     '<circle class="task-chart-point" cx="'+cx.toFixed(1)+'" cy="'+cy.toFixed(1)+'" r="'+radius+'" fill="url(#'+gradientId+')" stroke="rgba(255,255,255,.95)" stroke-width="1.2"><title>'+esc(title)+'</title></circle>';
   });
  });
- const svg='<svg class="task-chart-svg" viewBox="0 0 800 322" role="img" aria-label="Line graph of completed, not completed'+(hasOverdue?' and overdue':'')+' tasks">'+
+ const svg='<svg class="task-chart-svg" viewBox="0 0 800 322" role="img" aria-label="Line graph of completed, not completed'+' and overdue'+' tasks">'+
   '<g>'+grid+'</g>'+lines+'<g>'+labels+'</g></svg>';
  const legend=series.map(line=>'<span class="task-chart-legend-item"><i style="background:'+line.color+'"></i>'+line.label+'</span>').join('');
  const heading=period==='weekly'?'Daily task outcomes · '+buckets[0].start.toLocaleDateString(undefined,{day:'numeric',month:'short'})+' – '+buckets[6].start.toLocaleDateString(undefined,{day:'numeric',month:'short'}):'Monthly task outcomes · '+now.getFullYear();
