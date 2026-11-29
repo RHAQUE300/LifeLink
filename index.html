@@ -1648,10 +1648,12 @@ function taskOutcomeChart(period){
   const cutoff=current?nowTime:endTime;
   const dueLimit=current?today:to;
   const completed=records.filter(item=>item.completedAt>=bucket.start.getTime()&&item.completedAt<(current?nowTime+1:endTime)).length;
-  const notCompleted=records.filter(item=>{
-   const openDate=item.due||(item.createdAt?ymd(new Date(item.createdAt)):'');
-   return item.status==='open'&&openDate>=from&&openDate<to;
-  }).length;
+  const notCompleted=period==='weekly'
+   ?records.filter(item=>item.status==='open').length
+   :records.filter(item=>{
+    const openedAt=item.createdAt;
+    return item.status==='open'&&openedAt>=bucket.start.getTime()&&openedAt<endTime;
+   }).length;
   const overdue=records.filter(item=>{
    const reason=String(item.reason||'');
    return item.status==='dismissed'&&/overdue/i.test(reason)&&item.closedAt>=bucket.start.getTime()&&item.closedAt<endTime;
@@ -1711,7 +1713,7 @@ function taskOutcomeChart(period){
   '<g>'+grid+'</g>'+lines+'<g>'+labels+'</g></svg>';
  const legend=series.map(line=>'<span class="task-chart-legend-item"><i style="background:'+line.color+'"></i>'+line.label+'</span>').join('');
  const heading=period==='weekly'?'Daily task outcomes · '+buckets[0].start.toLocaleDateString(undefined,{day:'numeric',month:'short'})+' – '+buckets[6].start.toLocaleDateString(undefined,{day:'numeric',month:'short'}):'Monthly task outcomes · '+now.getFullYear();
- const note='Completed counts tasks completed during each day or month. Not completed counts tasks that are still open, grouped by due date (or creation date when no due date is set). Overdue counts overdue dismissals logged during each period. Future periods have no data yet.';
+ const note=period==='weekly'?'Not completed shows the total number of currently open tasks, regardless of when they were created or due. Completed counts tasks completed on each day. Overdue counts overdue dismissals logged during each day. Future dates have no data yet.':'Completed counts tasks completed during each month. Not completed counts tasks created during that month that are still open. Overdue counts overdue dismissals logged during that month. Future months have no data yet.';
  return '<div class="task-period-view task-chart-view"><div class="task-chart-heading">'+
   '<div><h3>'+heading+'</h3><p class="sub">Task counts over time</p></div></div>'+
   '<div class="task-chart-wrap">'+svg+'</div><div class="task-chart-legend">'+legend+'</div>'+
