@@ -1619,7 +1619,10 @@ function taskOutcomeDataset(){
   const due=String(task.due||'').slice(0,10),completedAt=task.done?(Number(task.completedAt)||0):0;
   const createdAt=Number(task.createdAt)||(due?new Date(due+'T00:00:00').getTime():0);
   records.set(id,{id,due,status:task.done?'completed':'open',completedAt,closedAt:completedAt,createdAt,reason:''});
- });function taskOutcomeChart(period){
+ });
+ return Array.from(records.values());
+}
+function taskOutcomeChart(period){
  const now=new Date(),nowTime=now.getTime(),todayStart=new Date(now.getFullYear(),now.getMonth(),now.getDate()).getTime(),today=ymd(new Date(todayStart)),buckets=[];
  if(period==='weekly'){
   const first=new Date(now.getFullYear(),now.getMonth(),now.getDate());
@@ -1692,7 +1695,6 @@ function taskOutcomeDataset(){
   '<div><h3>'+heading+'</h3><p class="sub">Task counts over time</p></div></div>'+
   '<div class="task-chart-wrap">'+svg+'</div><div class="task-chart-legend">'+legend+'</div>'+
   '<p class="task-chart-note">'+note+'</p></div>';
-}="task-chart-note">'+note+'</p></div>';
 }
 function taskStatsHtml(){
  const period=['daily','weekly','monthly'].includes(U.taskPeriod)?U.taskPeriod:'daily';
