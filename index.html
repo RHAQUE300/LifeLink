@@ -1649,8 +1649,8 @@ function animateTaskChart(from,svg){
  const markers=Array.from(svg.querySelectorAll('.task-chart-point[data-series]')).map(el=>{
   const b=el.getBBox(),x=b.x+b.width/2,y=b.y+b.height/2,idx=Number(el.dataset.index),oldCount=from.counts[el.dataset.series]||0,newCount=Number(svg.dataset.pointCount)||1,ratio=idx/Math.max(1,newCount-1);
   const prior=from.markers.filter(m=>m.series===el.dataset.series).sort((a,b)=>Math.abs(a.index/Math.max(1,oldCount-1)-ratio)-Math.abs(b.index/Math.max(1,oldCount-1)-ratio))[0];
-  el.style.animation='none';el.style.opacity='1';
-  if(prior){el.style.transition='none';el.style.transform='translate('+(prior.x-x)*scale+'px,'+(prior.y-y)*scale+'px)'}
+  el.style.animation='none';el.style.opacity=prior?'1':'0';
+  if(prior){el.style.transition='none';el.style.transform='translate('+(prior.x-x)*scale+'px,'+(prior.y-y)*scale+'px)'}else{el.style.transition='none';el.style.transform='scale(.35)'}
   return {el,hasPrior:!!prior};
  });
  const frame=now=>{
@@ -1659,7 +1659,7 @@ function animateTaskChart(from,svg){
   if(t<1)requestAnimationFrame(frame);
   else markers.forEach(({el})=>{el.style.transition='';el.style.transform=''});
  };
- requestAnimationFrame(()=>{markers.forEach(({el,hasPrior})=>{if(hasPrior){el.style.transition='transform '+duration+'ms cubic-bezier(.22,1,.36,1)';el.style.transform='translate(0px,0px)'}});requestAnimationFrame(frame)});
+ requestAnimationFrame(()=>{markers.forEach(({el,hasPrior})=>{el.style.transition=hasPrior?'transform '+duration+'ms cubic-bezier(.22,1,.36,1)':'opacity .28s ease, transform .38s cubic-bezier(.16,1,.3,1)';el.style.opacity='1';el.style.transform=hasPrior?'translate(0px,0px)':'scale(1)'});requestAnimationFrame(frame)});
 }
 function taskOutcomeChart(period){
  const now=new Date(),nowTime=now.getTime(),todayStart=new Date(now.getFullYear(),now.getMonth(),now.getDate()).getTime(),today=ymd(new Date(todayStart)),buckets=[];
