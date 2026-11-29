@@ -123,7 +123,7 @@ input,select,textarea{border:1px solid rgba(0,0,0,.1);background:rgba(255,255,25
 .task-daily-heading,.task-chart-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:10px}
 .task-daily-heading h3,.task-chart-heading h3{font-size:14px;font-weight:650;margin:0}
 .task-daily-heading .sub,.task-chart-heading .sub{font-size:11px;margin:2px 0 0}
-.task-daily-view>.bub-group:last-of-type{margin-bottom:12px}
+.task-daily-view>.bub-group:last-of-type{margin-bottom:12px}.task-daily-progress{height:10px;border-radius:99px;background:rgba(105,120,150,.18);overflow:hidden;margin:0 0 18px}.task-daily-progress i{display:block;height:100%;width:0;border-radius:inherit;background:linear-gradient(90deg,#6aa0ff,#7fe6bd);transition:width .7s cubic-bezier(.22,1,.36,1)}[data-theme=dark] .task-daily-progress{background:rgba(255,255,255,.12)}[data-theme=dark] .task-daily-progress i{background:#f5f5f7}
 .task-chart-wrap{width:100%;border-radius:16px;background:rgba(255,255,255,.26);padding:10px 8px 0;overflow:hidden}
 .task-chart-svg{display:block;width:100%;height:auto;overflow:visible}
 .task-chart-grid{stroke:rgba(105,120,150,.18);stroke-width:1}
@@ -1611,18 +1611,15 @@ function taskOutcomeDataset(){
   const due=String(item.due||'').slice(0,10),status=String(item.status||'');
   const completedAt=Number(item.completedAt)||(status.indexOf('completed_')===0?Number(item.closedAt)||0:0);
   const createdAt=Number(item.createdAt)||(due?new Date(due+'T00:00:00').getTime():0);
-  records.set(id,{id,due,status,completedAt,closedAt:Number(item.closedAt)||0,createdAt});
+  records.set(id,{id,due,status,completedAt,closedAt:Number(item.closedAt)||0,createdAt,reason:String(item.reason||'')});
  });
  (S.tasks||[]).forEach(task=>{
   if(!task||!task.id)return;
   const id=String(task.id);if(records.has(id))return;
   const due=String(task.due||'').slice(0,10),completedAt=task.done?(Number(task.completedAt)||0):0;
   const createdAt=Number(task.createdAt)||(due?new Date(due+'T00:00:00').getTime():0);
-  records.set(id,{id,due,status:task.done?'completed':'open',completedAt,closedAt:completedAt,createdAt});
- });
- return Array.from(records.values());
-}
-function taskOutcomeChart(period){
+  records.set(id,{id,due,status:task.done?'completed':'open',completedAt,closedAt:completedAt,createdAt,reason:''});
+ });function taskOutcomeChart(period){
  const now=new Date(),nowTime=now.getTime(),todayStart=new Date(now.getFullYear(),now.getMonth(),now.getDate()).getTime(),today=ymd(new Date(todayStart)),buckets=[];
  if(period==='weekly'){
   const first=new Date(now.getFullYear(),now.getMonth(),now.getDate());
@@ -1647,28 +1644,24 @@ function taskOutcomeChart(period){
   const current=bucket.start.getTime()<=nowTime&&nowTime<endTime;
   const cutoff=current?nowTime:endTime;
   const dueLimit=current?today:to;
-  const completed=records.filter(item=>{
-   const at=item.completedAt||(String(item.status).indexOf('completed')===0?item.closedAt:0);
-   return at>=bucket.start.getTime()&&at<=(current?nowTime:endTime-1);
-  }).length;
+  const completed=records.filter(item=>item.completedAt>=bucket.start.getTime()&&item.completedAt<(current?nowTime+1:endTime)).length;
   const notCompleted=records.filter(item=>{
    if(!item.due||item.due<from||item.due>=to||item.due>=dueLimit)return false;
    const deadlineEnd=new Date(item.due+'T00:00:00');deadlineEnd.setDate(deadlineEnd.getDate()+1);
    return deadlineEnd.getTime()<=cutoff&&!(item.completedAt&&item.completedAt<deadlineEnd.getTime());
   }).length;
   const overdue=records.filter(item=>{
-   if(!item.due||item.due>=dueLimit||!item.createdAt||item.createdAt>=cutoff)return false;
-   const status=String(item.status||'');
-   const resolvedAt=status.indexOf('completed')===0?(item.completedAt||item.closedAt):status==='dismissed'?item.closedAt:0;
-   return !resolvedAt||resolvedAt>=cutoff;
+   const reason=String(item.reason||'');
+   return item.status==='dismissed'&&/overdue/i.test(reason)&&item.closedAt>=bucket.start.getTime()&&item.closedAt<endTime;
   }).length;
   return {label:bucket.label,completed,notCompleted,overdue};
  });
+ const hasOverdue=values.some(row=>row.overdue!==null&&row.overdue>0);
  const series=[
   {key:'completed',label:'Completed',color:'#269b70'},
-  {key:'notCompleted',label:'Not completed',color:'#5988e8'},
-  {key:'overdue',label:'Overdue',color:'#d65b70'}
+  {key:'notCompleted',label:'Not completed',color:'#5988e8'}
  ];
+ if(hasOverdue)series.push({key:'overdue',label:'Overdue',color:'#d65b70'});
  const maxValue=Math.max(0,...values.flatMap(row=>series.map(line=>row[line.key]||0)));
  const yMax=Math.max(4,Math.ceil(maxValue*1.18));
  const left=52,right=18,top=20,bottom=278,width=800-left-right,height=bottom-top;
@@ -1690,15 +1683,16 @@ function taskOutcomeChart(period){
    lines+='<circle class="task-chart-point" cx="'+point.x.toFixed(1)+'" cy="'+point.y.toFixed(1)+'" r="4" style="fill:'+line.color+'"><title>'+esc(line.label)+' · '+esc(point.label)+': '+point.value+'</title></circle>';
   });
  });
- const svg='<svg class="task-chart-svg" viewBox="0 0 800 322" role="img" aria-label="Line graph of completed, not completed and overdue tasks">'+
+ const svg='<svg class="task-chart-svg" viewBox="0 0 800 322" role="img" aria-label="Line graph of completed, not completed'+(hasOverdue?' and overdue':'')+' tasks">'+
   '<g>'+grid+'</g>'+lines+'<g>'+labels+'</g></svg>';
  const legend=series.map(line=>'<span class="task-chart-legend-item"><i style="background:'+line.color+'"></i>'+line.label+'</span>').join('');
  const heading=period==='weekly'?'Daily task outcomes · '+buckets[0].start.toLocaleDateString(undefined,{day:'numeric',month:'short'})+' – '+buckets[6].start.toLocaleDateString(undefined,{day:'numeric',month:'short'}):'Monthly task outcomes · '+now.getFullYear();
- const note='Not completed counts tasks due in that day or month that were not completed by the deadline. Overdue is the unfinished overdue backlog at the end of each completed period; the current period is shown as it stands so far. Future dates have no data yet.';
+ const note='Completed counts tasks completed during each day or month. Not completed counts tasks that passed their due date without being completed. Overdue appears only when an overdue dismissal has actually been logged. Future dates have no data yet.';
  return '<div class="task-period-view task-chart-view"><div class="task-chart-heading">'+
   '<div><h3>'+heading+'</h3><p class="sub">Task counts over time</p></div></div>'+
   '<div class="task-chart-wrap">'+svg+'</div><div class="task-chart-legend">'+legend+'</div>'+
   '<p class="task-chart-note">'+note+'</p></div>';
+}="task-chart-note">'+note+'</p></div>';
 }
 function taskStatsHtml(){
  const period=['daily','weekly','monthly'].includes(U.taskPeriod)?U.taskPeriod:'daily';
@@ -1706,7 +1700,11 @@ function taskStatsHtml(){
  let view='';
  if(period==='daily'){
   const groups=bubbleGroups().slice(0,10).map((group,index)=>bubbleGroup(group,index)).join('');
-  view='<div class="task-period-view task-daily-view"><div class="task-daily-heading"><div><h3>Active task bubbles</h3><p class="sub">Your open tasks, grouped by source</p></div><span class="tag">'+openT().length+' active</span></div>'+
+  const now=new Date(),start=new Date(now.getFullYear(),now.getMonth(),now.getDate()),end=new Date(now.getFullYear(),now.getMonth(),now.getDate()+1),today=ymd(start);
+  const records=taskOutcomeDataset(),completedToday=records.filter(item=>item.completedAt>=start.getTime()&&item.completedAt<end.getTime()).length;
+  const trackedToday=records.filter(item=>(item.createdAt>=start.getTime()&&item.createdAt<end.getTime())||item.due===today||(item.completedAt>=start.getTime()&&item.completedAt<end.getTime())).length;
+  const progress=trackedToday?Math.min(100,Math.round(completedToday/trackedToday*100)):0;
+  view='<div class="task-period-view task-daily-view"><div class="task-daily-heading"><div><h3>Daily progress</h3><p class="sub">'+completedToday+' of '+trackedToday+' task'+(trackedToday===1?'':'s')+' completed today</p></div><strong>'+progress+'%</strong></div><div class="task-daily-progress" role="progressbar" aria-label="Tasks completed today" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+progress+'"><i style="width:'+progress+'%"></i></div><div class="task-daily-heading" style="margin-top:18px"><div><h3>Active task bubbles</h3><p class="sub">Your open tasks, grouped by source</p></div><span class="tag">'+openT().length+' active</span></div>'+
    (groups||empty('No open tasks'))+'<button class="btn pri" data-a="newtask">New task</button></div>';
  }else view=taskOutcomeChart(period);
  return '<section class="glass card task-outcomes-card"><div class="task-outcomes-header"><div><h2 style="margin:0">Task outcomes</h2><p class="sub" style="font-size:12px;margin:3px 0 0">Completed, missed deadlines and overdue workload</p></div><div class="task-outcomes-tabs">'+tabs+'</div></div>'+view+'</section>';
