@@ -1644,7 +1644,7 @@ function taskOutcomeChart(period){
  const openTaskCount=records.filter(item=>item.status==='open').length;
  const values=buckets.map(bucket=>{
   const from=ymd(bucket.start),to=ymd(bucket.end),endTime=bucket.end.getTime();
-  if(bucket.start.getTime()>todayStart)return {label:bucket.label,completed:null,notCompleted:null,overdue:null};
+  if(bucket.start.getTime()>todayStart||(period==='monthly'&&bucket.start.getMonth()<9))return {label:bucket.label,completed:null,notCompleted:null,overdue:null};
   const current=bucket.start.getTime()<=nowTime&&nowTime<endTime;
   const cutoff=current?nowTime:endTime;
   const dueLimit=current?today:to;
