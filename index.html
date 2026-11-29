@@ -1697,14 +1697,15 @@ function taskOutcomeChart(period){
     lines+='<circle class="task-chart-point" cx="'+cx.toFixed(1)+'" cy="'+cy.toFixed(1)+'" r="4" style="fill:'+group[0].color+'"><title>'+esc(title)+'</title></circle>';
     return;
    }
-   const radius=5,gradientId='task-point-gradient-'+i+'-'+String(value);
-   let stops='';
+   const radius=5,step=360/group.length;
    group.forEach((line,index)=>{
-    const offset=group.length===1?0:index*100/(group.length-1);
-    stops+='<stop offset="'+offset+'%" stop-color="'+line.color+'"></stop>';
+    const start=(-90+index*step)*Math.PI/180,end=(-90+(index+1)*step)*Math.PI/180;
+    const x1=cx+radius*Math.cos(start),y1=cy+radius*Math.sin(start);
+    const x2=cx+radius*Math.cos(end),y2=cy+radius*Math.sin(end);
+    const path='M '+cx.toFixed(2)+' '+cy.toFixed(2)+' L '+x1.toFixed(2)+' '+y1.toFixed(2)+' A '+radius+' '+radius+' 0 0 1 '+x2.toFixed(2)+' '+y2.toFixed(2)+' Z';
+    lines+='<path class="task-chart-point" d="'+path+'" fill="'+line.color+'" stroke="rgba(255,255,255,.9)" stroke-width=".7">'+(index===0?'<title>'+esc(title)+'</title>':'')+'</path>';
    });
-   lines+='<defs><linearGradient id="'+gradientId+'" x1="0%" y1="0%" x2="100%" y2="0%">'+stops+'</linearGradient></defs>'+
-    '<circle class="task-chart-point" cx="'+cx.toFixed(1)+'" cy="'+cy.toFixed(1)+'" r="'+radius+'" fill="url(#'+gradientId+')" stroke="rgba(255,255,255,.95)" stroke-width="1.2"><title>'+esc(title)+'</title></circle>';
+   lines+='<circle cx="'+cx.toFixed(1)+'" cy="'+cy.toFixed(1)+'" r="'+radius+'" fill="none" stroke="rgba(255,255,255,.95)" stroke-width="1.1"></circle>';
   });
  });
  const svg='<svg class="task-chart-svg" viewBox="0 0 800 322" role="img" aria-label="Line graph of completed, not completed'+' and overdue'+' tasks">'+
