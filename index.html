@@ -126,6 +126,12 @@ input,select,textarea{border:1px solid rgba(0,0,0,.1);background:rgba(255,255,25
 .task-daily-view>.bub-group:last-of-type{margin-bottom:12px}.task-daily-progress{height:10px;border-radius:99px;background:rgba(105,120,150,.18);overflow:hidden;margin:0 0 18px}.task-daily-progress i{display:block;height:100%;width:0;border-radius:inherit;background:linear-gradient(90deg,#6aa0ff,#7fe6bd);transition:width .7s cubic-bezier(.22,1,.36,1)}[data-theme=dark] .task-daily-progress{background:rgba(255,255,255,.12)}[data-theme=dark] .task-daily-progress i{background:#f5f5f7}
 .task-chart-wrap{width:100%;border-radius:16px;background:rgba(255,255,255,.26);padding:10px 8px 0;overflow:hidden}
 .task-chart-svg{display:block;width:100%;height:auto;overflow:visible}
+::view-transition-old(task-outcome-graph),::view-transition-new(task-outcome-graph){animation-duration:.48s;animation-timing-function:cubic-bezier(.22,1,.36,1)}
+::view-transition-old(task-outcome-graph){animation-name:taskGraphOld}
+::view-transition-new(task-outcome-graph){animation-name:taskGraphNew}
+@keyframes taskGraphOld{to{opacity:0;transform:scale(.985)}}
+@keyframes taskGraphNew{from{opacity:0;transform:scale(1.015)}to{opacity:1;transform:scale(1)}}
+@media(prefers-reduced-motion:reduce){::view-transition-old(task-outcome-graph),::view-transition-new(task-outcome-graph){animation:none}}
 .task-chart-grid{stroke:rgba(105,120,150,.18);stroke-width:1}
 .task-chart-axis{fill:var(--mut);font-size:11px}
 .task-chart-xlabel{font-size:10px}
@@ -1705,7 +1711,7 @@ function taskOutcomeChart(period){
    lines+='<circle cx="'+cx.toFixed(1)+'" cy="'+cy.toFixed(1)+'" r="'+radius+'" fill="none" stroke="rgba(255,255,255,.95)" stroke-width="1.1"></circle>';
   });
  });
- const svg='<svg class="task-chart-svg" viewBox="0 0 800 322" role="img" aria-label="Line graph of completed, not completed'+' and overdue'+' tasks">'+
+ const svg='<svg class="task-chart-svg" style="view-transition-name:task-outcome-graph" viewBox="0 0 800 322" role="img" aria-label="Line graph of completed, not completed'+' and overdue'+' tasks">'+
   '<g>'+grid+'</g>'+lines+'<g>'+labels+'</g></svg>';
  const legend=series.map(line=>'<span class="task-chart-legend-item"><i style="background:'+line.color+'"></i>'+line.label+'</span>').join('');
  const heading=period==='weekly'?'Daily task outcomes · '+buckets[0].start.toLocaleDateString(undefined,{day:'numeric',month:'short'})+' – '+buckets[6].start.toLocaleDateString(undefined,{day:'numeric',month:'short'}):'Monthly task outcomes · '+now.getFullYear();
@@ -4434,7 +4440,7 @@ const X=(i,b)=>{const t=S.tasks.find(x=>x.id==i),delT=()=>{removeTask(t,'Deleted
  recoveryStepAsk:()=>{const step=S.recoveryPlan&&S.recoveryPlan.steps.find(x=>x.id===i);if(!step)return;const task=S.tasks.find(x=>x.id===step.taskId);openAIFull();sendMsg('Help me with this recovery checklist step. Step: '+JSON.stringify(step)+'. Linked task: '+JSON.stringify(task?{id:task.id,number:task.n,title:task.title,due:task.due,notes:task.notes||''}:null)+'. Give me the next practical action only. If I later report that I started, completed or am blocked on this step, keep the persistent checklist in sync using update_recovery_step with this exact stepId: '+step.id+'.')},
  recoveryTaskComplete:()=>{const task=S.tasks.find(x=>x.id===i);if(!task||task.done)return;const related=S.recoveryPlan&&S.recoveryPlan.steps.filter(x=>x.taskId===task.id);if(!related||!related.length||!related.every(x=>x.status==='done')){toast('Complete every recovery step for this task first.');return}askConfirm('Complete task','Mark "'+task.title+'" as completed?',()=>{completeTask(task);save();render();toast('Task completed')})},
  dismiss:()=>{if(!t||t.done)return;askConfirm('Dismiss overdue task','Log this task as overdue and not to be completed? It will be removed from your task list and calendar, but retained in Task outcomes.',()=>dismissTask(t))},
- taskperiod:()=>{U.taskPeriod=['daily','weekly','monthly'].includes(i)?i:'daily';render()},
+ taskperiod:()=>{const next=['daily','weekly','monthly'].includes(i)?i:'daily';if(next===U.taskPeriod)return;const update=()=>{U.taskPeriod=next;render()};if(document.startViewTransition&&!window.matchMedia('(prefers-reduced-motion: reduce)').matches){document.startViewTransition(update)}else update()},
  bubblecollapse:()=>{let key;try{key=decodeURIComponent(i)}catch(error){return}U.taskGroupsCollapsed=U.taskGroupsCollapsed||{};U.taskGroupsCollapsed[key]=!U.taskGroupsCollapsed[key];render()},
 
  newtask:()=>ask('New task',F,{pri:S.p.dPri},o=>{addTask(o);render()}),
