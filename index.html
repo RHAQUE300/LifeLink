@@ -929,6 +929,7 @@ function freshUserData(name){
   return{
     name:name||'User',next:1,loggedIn:true,
     tasks:[],
+    taskHistory:[],
     recoveryPlan:null,
     recoveryAlert:{seenTaskIds:[]},
     events:[],
@@ -964,10 +965,7 @@ if(!userAccounts||typeof userAccounts!=='object'||Array.isArray(userAccounts))us
       const data=account.data;
       if(Array.isArray(data.notifs)){notificationsRemoved+=data.notifs.length;data.notifs=[];accountsChanged=true}
       if(Array.isArray(data.tasks)){
-        const before=data.tasks.length;
-        data.tasks=data.tasks.filter(task=>task&&task.done!==true);
-        completedRemoved+=before-data.tasks.length;
-        if(before!==data.tasks.length)accountsChanged=true;
+        /* Keep completed tasks; their outcomes are now preserved in taskHistory. */
       }
       if(Array.isArray(data.recentActivity)&&data.recentActivity.length){data.recentActivity=[];accountsChanged=true}
     });
@@ -1006,8 +1004,10 @@ function loadUserSession(){
   S.ownerEmail = currentEmail;
   S.loggedIn = true;
   S.p = Object.assign({},base.p,raw.p&&typeof raw.p==='object'&&!Array.isArray(raw.p)?raw.p:{});
-  ['tasks','events','notes','notifs','sessions','links','chats'].forEach(k=>{if(!Array.isArray(S[k]))S[k]=base[k]||[];});
-  ['tasks','events','notes','notifs','sessions','links','chats'].forEach(k=>{S[k]=S[k].filter(item=>item&&typeof item==='object'&&!Array.isArray(item));});
+  ['tasks','taskHistory','events','notes','notifs','sessions','links','chats'].forEach(k=>{if(!Array.isArray(S[k]))S[k]=base[k]||[];});
+  ['tasks','taskHistory','events','notes','notifs','sessions','links','chats'].forEach(k=>{S[k]=S[k].filter(item=>item&&typeof item==='object'&&!Array.isArray(item));});
+  S.taskHistory=S.taskHistory.filter(item=>item.id&&['completed_ontime','completed_late','dismissed'].includes(item.status)).map(item=>({id:String(item.id),taskId:String(item.taskId||item.id),number:Number(item.number)||0,title:String(item.title||'Untitled task').slice(0,180),due:String(item.due||''),status:item.status,closedAt:Number(item.closedAt)||Date.now(),completedAt:Number(item.completedAt)||0,source:String(item.source||'Manual'),reason:String(item.reason||'').slice(0,180)}));
+  S.tasks.filter(task=>task.done).forEach(task=>archiveTaskOutcome(task,'completed'));
   if(!S.recoveryPlan||typeof S.recoveryPlan!=='object'||Array.isArray(S.recoveryPlan)||!Array.isArray(S.recoveryPlan.steps)){S.recoveryPlan=null;}else{S.recoveryPlan.steps=S.recoveryPlan.steps.filter(x=>x&&typeof x==='object'&&!Array.isArray(x)).slice(0,80).map((x,i)=>({id:String(x.id||('recovery-'+i+'-'+Date.now())).slice(0,100),taskId:String(x.taskId||'').slice(0,100),title:String(x.title||'Recovery step').slice(0,180),detail:String(x.detail||'').slice(0,1200),estimate:String(x.estimate||'').slice(0,80),status:['pending','in_progress','blocked','done'].includes(x.status)?x.status:'pending',blocker:String(x.blocker||'').slice(0,800),blockedFrom:x.blockedFrom==='in_progress'?'in_progress':'pending',createdAt:Number(x.createdAt)||Date.now(),startedAt:Number(x.startedAt)||0,completedAt:Number(x.completedAt)||0}));if(!S.recoveryPlan.steps.length)S.recoveryPlan=null;else{S.recoveryPlan.id=String(S.recoveryPlan.id||uid()).slice(0,100);S.recoveryPlan.title=String(S.recoveryPlan.title||'Overdue task recovery').slice(0,120);S.recoveryPlan.rationale=String(S.recoveryPlan.rationale||'').slice(0,1800);S.recoveryPlan.createdAt=Number(S.recoveryPlan.createdAt)||Date.now();S.recoveryPlan.updatedAt=Number(S.recoveryPlan.updatedAt)||S.recoveryPlan.createdAt;}}
   if(!S.recoveryAlert||typeof S.recoveryAlert!=='object'||Array.isArray(S.recoveryAlert))S.recoveryAlert={seenTaskIds:[]};if(!Array.isArray(S.recoveryAlert.seenTaskIds))S.recoveryAlert.seenTaskIds=[];S.recoveryAlert.seenTaskIds=S.recoveryAlert.seenTaskIds.map(String).slice(-500);
   if(!S.oauth || typeof S.oauth!=='object') S.oauth = base.oauth;
@@ -1051,7 +1051,7 @@ const save=()=>{
   }
 };
 
-const U={q:'',f:'All',s:'Deadline',aq:'',ac:'All',appTab:'mine',nq:'',nid:null,nf:'All',cm:new Date(),cv:'Month',tid:null};
+const U={q:'',f:'All',s:'Deadline',aq:'',ac:'All',appTab:'mine',nq:'',nid:null,nf:'All',cm:new Date(),cv:'Month',tid:null,taskPeriod:'daily'};
 let T={len:25,left:25*60,run:false,end:0,brk:false},iv;
 const CATS=['Productivity','Communication','Email & calendars','Cloud storage','Education','AI','Creative & media','Browsers & search','Google'],
 A=[
@@ -1540,6 +1540,43 @@ function closeBrowser(){
   },420);
 }
 
+function archiveTaskOutcome(task,outcome,reason=''){
+ if(!task||!task.id)return null;
+ if(!Array.isArray(S.taskHistory))S.taskHistory=[];
+ const existing=S.taskHistory.find(entry=>String(entry.taskId)===String(task.id));
+ if(existing)return existing;
+ const now=Date.now(),completed=outcome==='completed',completedAt=completed?(Number(task.completedAt)||now):0;
+ const due=String(task.due||'');
+ const status=completed?(due&&ymd(new Date(completedAt))>due?'completed_late':'completed_ontime'):'dismissed';
+ const entry={id:uid(),taskId:String(task.id),number:Number(task.n)||0,title:String(task.title||'Untitled task').slice(0,180),due,status,closedAt:now,completedAt,source:String(task.src||'Manual'),reason:String(reason||'').slice(0,180)};
+ S.taskHistory.push(entry);task.historyLogged=true;return entry;
+}
+function completeTask(task){
+ if(!task)return false;
+ if(!task.done){task.done=true;task.prog=100;task.completedAt=Date.now();note('Tasks','Completed: '+task.title)}
+ archiveTaskOutcome(task,'completed');return true;
+}
+function removeTask(task,reason='Deleted'){
+ if(!task)return false;
+ archiveTaskOutcome(task,task.done?'completed':'dismissed',reason);
+ S.tasks=S.tasks.filter(item=>item.id!==task.id);return true;
+}
+function dismissTask(task){
+ if(!task||task.done)return false;
+ archiveTaskOutcome(task,'dismissed','Overdue — will not be completed');
+ S.tasks=S.tasks.filter(item=>item.id!==task.id);note('Tasks','Dismissed: '+task.title);save();render();return true;
+}
+function taskStatsHtml(){
+ const now=new Date(),period=U.taskPeriod||'daily';let start=new Date(now.getFullYear(),now.getMonth(),now.getDate()),end=new Date(now.getFullYear(),now.getMonth(),now.getDate()+1);
+ if(period==='weekly'){const day=(start.getDay()+6)%7;start.setDate(start.getDate()-day);end=new Date(start);end.setDate(start.getDate()+7)}
+ if(period==='monthly'){start=new Date(now.getFullYear(),now.getMonth(),1);end=new Date(now.getFullYear(),now.getMonth()+1,1)}
+ if(period==='annually'){start=new Date(now.getFullYear(),0,1);end=new Date(now.getFullYear()+1,0,1)}
+ const from=ymd(start),to=ymd(end),records=(S.taskHistory||[]).filter(item=>{const d=ymd(new Date(item.closedAt));return d>=from&&d<to});
+ const on=records.filter(x=>x.status==='completed_ontime').length,late=records.filter(x=>x.status==='completed_late').length,dismissed=records.filter(x=>x.status==='dismissed').length,total=records.length,pct=n=>total?Math.round(n/total*100):0;
+ const tabs=[['daily','Daily'],['weekly','Weekly'],['monthly','Monthly'],['annually','Annual']].map(([key,label])=>'<button class="btn '+(period===key?'pri':'')+'" data-a="taskperiod" data-i="'+key+'">'+label+'</button>').join('');
+ const recent=records.slice().sort((a,b)=>b.closedAt-a.closedAt).slice(0,4).map(x=>'<div class="row" style="gap:8px"><span class="tag '+(x.status==='dismissed'?'low':x.status==='completed_late'?'med':'high')+'">'+(x.status==='dismissed'?'Dismissed':x.status==='completed_late'?'Late':'On time')+'</span><span style="flex:1;min-width:0">'+esc(x.title)+'</span><span class="sub" style="margin:0">'+new Date(x.closedAt).toLocaleDateString()+'</span></div>').join('');
+ return '<section class="glass card task-outcomes-card"><div class="row" style="border:0;align-items:center;flex-wrap:wrap"><div style="flex:1"><h2 style="margin:0">Task outcomes</h2><p class="sub" style="font-size:12px;margin:3px 0 0">Completed and dismissed tasks stay in this history, even after deletion</p></div><div class="row" style="border:0;padding:0;gap:6px;flex-wrap:wrap">'+tabs+'</div></div><div class="stats" style="margin-top:12px"><div class="stat"><b>'+pct(on)+'%</b>Completed on time · '+on+'</div><div class="stat"><b>'+pct(late)+'%</b>Completed late · '+late+'</div><div class="stat"><b>'+pct(dismissed)+'%</b>Dismissed · '+dismissed+'</div></div><div style="display:flex;height:12px;overflow:hidden;border-radius:99px;background:var(--gb);margin:12px 0 8px"><span style="width:'+pct(on)+'%;background:#269b70"></span><span style="width:'+pct(late)+'%;background:#d69a36"></span><span style="width:'+pct(dismissed)+'%;background:#d65b70"></span></div><p class="sub" style="font-size:12px;margin:0 0 8px">'+total+' total task outcome'+(total===1?'':'s')+' · '+from+' to '+ymd(new Date(end.getTime()-86400000))+'</p>'+(recent||empty('No tasks were completed or dismissed in this period yet.'))+'</section>';
+}
 function addTask(o){
  if(S.tasks.filter(t=>!t.done).length>=25){toast('Task limit reached');return null}
  const t={id:uid(),n:S.next++,title:o.title,src:o.src||'Manual',pri:o.pri||'Medium',due:o.due||'',prog:0,done:false,notes:'',links:[],sid:o.sid||''};
@@ -1700,7 +1737,8 @@ function recoveryChecklistHtml(){
 const V={
 home:()=>{const o=openT(),h=new Date().getHours(),wk=(S.sessions||[]).filter(s=>Date.now()-s.ts<6048e5).reduce((a,s)=>a+s.min,0);
  return `<h1>${h<12?'Good morning':h<18?'Good afternoon':'Good evening'}, ${esc(S.name)}</h1>
-<div class="grid"><div class="col"><div class="glass card"><div class="stats"><div class="stat"><b>${Math.floor(wk/60)}h ${wk%60}m</b>Focus this week</div><div class="stat"><b>${o.length}</b>Task bubbles</div><div class="stat"><b>${S.tasks.length-o.length}</b>Completed</div></div></div>
+<div class="grid"><div class="col"><div class="glass card"><div class="stats"><div class="stat"><b>${Math.floor(wk/60)}h ${wk%60}m</b>Focus this week</div><div class="stat"><b>${o.length}</b>Task bubbles</div><div class="stat"><b>${(S.taskHistory||[]).filter(x=>x.status!=='dismissed').length}</b>Completed</div></div></div>
+${taskStatsHtml()}
 <div class="glass card"><div style="display:flex;align-items:center;justify-content:space-between"><h2>Quick Links</h2><button class="btn" data-a="addlinkhome" style="font-size:12px;padding:2px 10px">+ Add Link</button></div><div class="row" style="flex-wrap:wrap;border:0">${S.links.map((l,idx)=>`<span style="display:inline-flex;align-items:center;gap:6px"><a class="btn" href="#" data-a="openlink" data-k="home" data-i="${idx}">${esc(l.t)} ↗</a><button class="btn" onclick="S.links.splice(${idx},1);save();render()" style="padding:2px 6px;font-size:10px" title="Remove">×</button></span>`).join('')}</div></div>
 <div class="glass card"><h2>Upcoming Tasks</h2>${o.slice(0,5).map(t=>`<div class="row"><span class="tag">${t.due||'—'}</span><a href="#/task/${t.id}" style="flex:1">${esc(t.title)}</a></div>`).join('')||empty('Nothing due. Add a task to get started.')}</div>
 <div class="glass card"><h2>Recent Activity</h2>${S.notifs.slice(0,4).map(n=>`<div class="row"><span style="flex:1">${esc(n.text)}</span><span class="sub" style="margin:0">${ago(n.ts)}</span></div>`).join('')||empty('No activity yet')}</div></div>
@@ -1728,7 +1766,7 @@ settings:()=>`<h1>Settings</h1><p class="sub">Account: <b>${esc(currentEmail)}</
 <div class="glass card"><h2>AI learning &amp; memory</h2><p class="sub" style="font-size:13px">LifeLink can learn from explicit preferences and your feedback. Memories are stored locally with this prototype’s account data; they do not retrain the underlying model.</p><div class="row"><label style="flex:1">Automatically learn explicit preferences and corrections</label><input id="ai-learn-enabled" type="checkbox" ${S.aiLearning?.enabled!==false?'checked':''} style="width:auto"></div><p class="sub" style="font-size:12px">${(S.aiLearning?.memories||[]).length} saved memories · ${(S.aiLearning?.feedback||[]).length} feedback examples</p><div style="max-height:220px;overflow:auto">${(S.aiLearning?.memories||[]).length?S.aiLearning.memories.slice(-12).reverse().map(m=>`<div class="row" style="align-items:flex-start"><span style="flex:1;font-size:12px">${esc(m.text||'')}</span><button class="btn" data-a="aimemdel" data-i="${m.id}" style="padding:2px 7px">×</button></div>`).join(''):'<p class="sub">No saved memories yet. Explicit preferences and corrections can be learned from chat.</p>'}</div><div class="row" style="border:0;flex-wrap:wrap"><button class="btn" data-a="aimemclear">Clear learned memories &amp; feedback</button></div></div>
 <div class="glass card"><h2>Data</h2><div class="row" style="border:0;flex-wrap:wrap"><button class="btn" data-a="exp">Export JSON</button><label class="btn">Import JSON<input id="imp" type="file" accept=".json" hidden></label><button class="btn" data-a="rmdemo">Remove sample data</button><button class="btn" data-a="reset">Reset account data</button></div></div></div>`,
 task:id=>{const t=S.tasks.find(x=>x.id==id);if(!t)return `<h1>Task not found</h1><a class="btn" href="#/todo">Back to To Do</a>`;U.tid=id;
- return `<h1>${esc(t.title)}</h1><p class="sub">${esc(t.src)} · <span class="tag ${PC[t.pri]}">${t.pri}</span> · Due ${t.due||'—'} · ${t.done?'Completed':'In progress'}</p><div class="grid" style="grid-template-columns:1fr 300px"><div class="col"><div class="glass card"><h2>Progress <span id="wpv">${t.prog}%</span></h2><input id="wp" type="range" min="0" max="100" value="${t.prog}" aria-label="Progress"><div class="row" style="border:0"><button class="btn${t.done?'':' pri'}" data-a="tick2" data-i="${t.id}">${t.done?'Reopen':'Mark complete'}</button><button class="btn" data-a="edit" data-i="${t.id}">Edit details</button></div></div><div class="glass card"><h2>Notes</h2><textarea id="wn" rows="10" placeholder="Write here. Saved automatically.">${esc(t.notes)}</textarea></div><div class="glass card"><h2>Resources and links</h2>${t.links.map((l,li)=>`<div class="row"><a href="#" data-a="openlink" data-k="task" data-i="${li}">${esc(l.t)} ↗</a></div>`).join('')||empty('No links yet')}<button class="btn" data-a="addlink" data-i="${t.id}">Add link</button></div></div><aside class="glass card"><h2>Switch task</h2>${bubbleTasks().map((x,i)=>`<div class="bub" onclick="openTaskBubble('${x.id}')" style="${x.id==id?'outline:2px solid var(--ac)':''}"><span class="num">${i+1}</span><b>${esc(x.title)}</b></div>`).join('')||empty('No open tasks')}</aside></div>`}};
+ return `<h1>${esc(t.title)}</h1><p class="sub">${esc(t.src)} · <span class="tag ${PC[t.pri]}">${t.pri}</span> · Due ${t.due||'—'} · ${t.done?'Completed':'In progress'}</p><div class="grid" style="grid-template-columns:1fr 300px"><div class="col"><div class="glass card"><h2>Progress <span id="wpv">${t.prog}%</span></h2><input id="wp" type="range" min="0" max="100" value="${t.prog}" aria-label="Progress"><div class="row" style="border:0"><button class="btn${t.done?'':' pri'}" data-a="tick2" data-i="${t.id}">${t.done?'Reopen':'Mark complete'}</button>${!t.done?'<button class="btn" data-a="dismiss" data-i="'+t.id+'">Incompleted · dismiss</button>':''}<button class="btn" data-a="edit" data-i="${t.id}">Edit details</button></div></div><div class="glass card"><h2>Notes</h2><textarea id="wn" rows="10" placeholder="Write here. Saved automatically.">${esc(t.notes)}</textarea></div><div class="glass card"><h2>Resources and links</h2>${t.links.map((l,li)=>`<div class="row"><a href="#" data-a="openlink" data-k="task" data-i="${li}">${esc(l.t)} ↗</a></div>`).join('')||empty('No links yet')}<button class="btn" data-a="addlink" data-i="${t.id}">Add link</button></div></div><aside class="glass card"><h2>Switch task</h2>${bubbleTasks().map((x,i)=>`<div class="bub" onclick="openTaskBubble('${x.id}')" style="${x.id==id?'outline:2px solid var(--ac)':''}"><span class="num">${i+1}</span><b>${esc(x.title)}</b></div>`).join('')||empty('No open tasks')}</aside></div>`}};
 
 function tl(){
  const q=U.q.toLowerCase();
@@ -3587,7 +3625,7 @@ function setSetting(k,v){
 const AI_PAGES={home:'#/home',todo:'#/todo',tasks:'#/todo',task:'#/todo',calendar:'#/calendar',notes:'#/notes',note:'#/notes',apps:'#/apps',timer:'#/recovery',focus:'#/recovery',focustimer:'#/recovery',recovery:'#/recovery',notifications:'#/activity',activity:'#/activity',settings:'#/settings'};
 
 /* snapshots power the Undo link under every change the AI makes */
-const aiUndo={},SNAP_KEYS=['tasks','events','notes','notifs','links','p','name','next','sessions'];
+const aiUndo={},SNAP_KEYS=['tasks','taskHistory','events','notes','notifs','links','p','name','next','sessions'];
 const aiSnap=()=>{const o={};SNAP_KEYS.forEach(k=>o[k]=S[k]);return JSON.stringify(o)};
 function aiRestore(str){const o=JSON.parse(str);SNAP_KEYS.forEach(k=>{S[k]=o[k]});save();applyPrefs();syncTimer();render();badge();refreshAIFull();if(islandMode&&islandMode!=='ai')refreshIsland()}
 function stashUndo(snap){
@@ -3616,12 +3654,12 @@ function runAIAction(a){
       if(a.progress!=null&&isFinite(+a.progress)){t.prog=Math.min(100,Math.max(0,Math.round(+a.progress)));ch.push('progress')}
       if(a.notes!=null){t.notes=String(a.notes).slice(0,5000);ch.push('notes')}
       if(a.append_notes){t.notes=((t.notes?t.notes+'\n':'')+String(a.append_notes)).slice(0,5000);ch.push('notes')}
-      if(typeof a.done==='boolean'){t.done=a.done;if(a.done)t.prog=100;recoverySyncTaskSteps(t,a.done);ch.push(a.done?'completed':'reopened')}
+      if(typeof a.done==='boolean'){if(a.done)completeTask(t);else{t.done=false;if(t.prog>=100)t.prog=0}recoverySyncTaskSteps(t,a.done);ch.push(a.done?'completed':'reopened')}
       if(!ch.length)return null;save();return `Updated task #${t.n} (${ch.join(', ')})`;
     }
     case 'complete_task':{
       const t=findTask(a.n!=null?a.n:title,true);if(!t)return null;
-      t.done=true;t.prog=100;recoverySyncTaskSteps(t,true);note('Tasks','Completed: '+t.title);save();return `Completed task #${t.n} “${t.title}”`;
+      completeTask(t);recoverySyncTaskSteps(t,true);save();return `Completed task #${t.n} “${t.title}”`;
     }
     case 'reopen_task':{
       const t=findTask(a.n!=null?a.n:title,false);if(!t||!t.done)return null;
@@ -3629,7 +3667,7 @@ function runAIAction(a){
     }
     case 'delete_task':{
       const t=findTask(a.n,false);if(!t)return null;
-      S.tasks=S.tasks.filter(x=>x.id!==t.id);save();return `Deleted task #${t.n} “${t.title}”`;
+      removeTask(t,'Deleted by LifeLink AI');save();return `Deleted task #${t.n} “${t.title}”`;
     }
     case 'add_task_link':{
       const t=findTask(a.n,false),u=normUrl(a.url);if(!t||!u)return null;
@@ -4004,7 +4042,7 @@ function workspaceCommand(raw,strict){
   if(m){
     const explicit=!!m[1]||/^#?\d+$/.test(m[2].trim()),match=(explicit||!strict)?resolveTask(m[2],true):{task:undefined,matches:[],ambiguous:false},t=match.task;
     if(match.ambiguous)return taskChoiceMessage(match.matches);
-    if(t){t.done=true;t.prog=100;note('Tasks','Completed: '+t.title);save();render();return `🎉 Marked <b>#${t.n} ${esc(t.title)}</b> as complete!`}
+    if(t){completeTask(t);save();render();return `🎉 Marked <b>#${t.n} ${esc(t.title)}</b> as complete!`}
     if(m[1])return `I couldn’t find an open task matching “<b>${esc(m[2].trim())}</b>”.`;
   }
   // Destructive commands always require explicit confirmation.
@@ -4015,7 +4053,7 @@ function workspaceCommand(raw,strict){
     if(t){
       const snap=aiSnap();
       askConfirm('Delete task',`Delete task #${t.n} “${t.title}” permanently?`,()=>{
-        S.tasks=S.tasks.filter(x=>x.id!==t.id);save();stashUndo(snap);render();toast('Task deleted.');
+        removeTask(t,'Deleted by user');save();stashUndo(snap);render();toast('Task deleted.');
       });
       return '⏳ Waiting for your confirmation before deleting task #'+t.n+'.';
     }
@@ -4229,10 +4267,10 @@ document.addEventListener('pointermove',e=>{
 const stopIslandDrag=e=>{if(isDragging&&(e.pointerId===undefined||e.pointerId===dragPointerId)){isDragging=false;dragPointerId=null;isl.classList.remove('dragging')}};
 document.addEventListener('pointerup',stopIslandDrag);document.addEventListener('pointercancel',stopIslandDrag);
 
-const X=(i,b)=>{const t=S.tasks.find(x=>x.id==i),delT=()=>{S.tasks=S.tasks.filter(x=>x!==t);save();render()};return{
- tick:()=>{t.done=b.checked;if(t.done){t.prog=100;note('Tasks','Completed: '+t.title)}recoverySyncTaskSteps(t,t.done);save();render()},
+const X=(i,b)=>{const t=S.tasks.find(x=>x.id==i),delT=()=>{removeTask(t,'Deleted by user');save();render()};return{
+ tick:()=>{if(b.checked)completeTask(t);else{t.done=false;if(t.prog>=100)t.prog=0}recoverySyncTaskSteps(t,t.done);save();render()},
  eventtick:()=>{S.todoEventDone=S.todoEventDone||{};const key=String(i||'');S.todoEventDone[key]=!!b.checked;if(!b.checked)delete S.todoEventDone[key];save();render()},
- tick2:()=>{t.done=!t.done;if(t.done)t.prog=100;recoverySyncTaskSteps(t,t.done);save();render()},
+ tick2:()=>{if(t.done){t.done=false;if(t.prog>=100)t.prog=0}else completeTask(t);recoverySyncTaskSteps(t,t.done);save();render()},
  recoveryplan:()=>{const today=ymd(new Date()),late=S.tasks.filter(x=>!x.done&&x.due&&x.due<today).sort((a,b)=>a.due.localeCompare(b.due));if(!late.length){toast('No overdue tasks need recovery right now.');return}const start=()=>{const list=late.map(x=>({taskId:x.id,number:x.n,title:x.title,due:x.due,priority:x.pri||'Medium',progress:x.prog||0,notes:String(x.notes||'').slice(0,900)}));const prompt='Build my persistent overdue-task recovery checklist. These are my actual overdue unfinished tasks (JSON): '+JSON.stringify(list)+'. Assess urgency, dependencies, effort and feasibility. Return a single set_recovery_plan operation in the LifeLink action block. Use the exact taskId for every step. Include at least one concrete, actionable step for every listed task; a task may have several steps. Do not omit, merge away or invent tasks. Keep each step concise with a useful title, optional detail and realistic estimate. Include a short plan title and rationale. Do not mark any parent task complete. After saving, explain the first step and guide me through it.';openAIFull();sendMsg(prompt)};if(S.recoveryPlan&&S.recoveryPlan.steps&&S.recoveryPlan.steps.length)askConfirm('Rebuild recovery checklist','This replaces the saved sequence and resets its step statuses. Completed and blocked steps in the current checklist will not carry over. Continue?',start);else start()},
 
  recoverytask:()=>{const t=S.tasks.find(x=>x.id===i);if(!t)return;openAIFull();sendMsg('Help me recover this overdue task: '+JSON.stringify({taskId:t.id,number:t.n,title:t.title,due:t.due,priority:t.pri||'Medium',notes:t.notes||''})+'. Assess the next practical action and guide me through completing it. Do not mark it complete until I confirm.')},
@@ -4242,7 +4280,9 @@ const X=(i,b)=>{const t=S.tasks.find(x=>x.id==i),delT=()=>{S.tasks=S.tasks.filte
  recoveryStepUnblock:()=>{const step=S.recoveryPlan&&S.recoveryPlan.steps.find(x=>x.id===i);if(step){recoveryUpdateStepState(step,step.blockedFrom==='in_progress'?'in_progress':'pending');render();toast('Recovery step unblocked')}},
  recoveryStepBlock:()=>{const step=S.recoveryPlan&&S.recoveryPlan.steps.find(x=>x.id===i);if(!step)return;ask('What is blocking this step?',[['reason','Blocker*','text']],{reason:step.blocker||''},o=>{const reason=String(o.reason||'').trim();if(!reason){toast('Please describe the blocker.');return}recoveryUpdateStepState(step,'blocked',reason);render();toast('Blocker saved')})},
  recoveryStepAsk:()=>{const step=S.recoveryPlan&&S.recoveryPlan.steps.find(x=>x.id===i);if(!step)return;const task=S.tasks.find(x=>x.id===step.taskId);openAIFull();sendMsg('Help me with this recovery checklist step. Step: '+JSON.stringify(step)+'. Linked task: '+JSON.stringify(task?{id:task.id,number:task.n,title:task.title,due:task.due,notes:task.notes||''}:null)+'. Give me the next practical action only. If I later report that I started, completed or am blocked on this step, keep the persistent checklist in sync using update_recovery_step with this exact stepId: '+step.id+'.')},
- recoveryTaskComplete:()=>{const task=S.tasks.find(x=>x.id===i);if(!task||task.done)return;const related=S.recoveryPlan&&S.recoveryPlan.steps.filter(x=>x.taskId===task.id);if(!related||!related.length||!related.every(x=>x.status==='done')){toast('Complete every recovery step for this task first.');return}askConfirm('Complete task','Mark "'+task.title+'" as completed?',()=>{task.done=true;task.prog=100;note('Tasks','Completed: '+task.title);save();render();toast('Task completed')})},
+ recoveryTaskComplete:()=>{const task=S.tasks.find(x=>x.id===i);if(!task||task.done)return;const related=S.recoveryPlan&&S.recoveryPlan.steps.filter(x=>x.taskId===task.id);if(!related||!related.length||!related.every(x=>x.status==='done')){toast('Complete every recovery step for this task first.');return}askConfirm('Complete task','Mark "'+task.title+'" as completed?',()=>{completeTask(task);save();render();toast('Task completed')})},
+ dismiss:()=>{if(!t||t.done)return;askConfirm('Dismiss overdue task','Log this task as overdue and not to be completed? It will be removed from your task list and calendar, but retained in Task outcomes.',()=>dismissTask(t))},
+ taskperiod:()=>{U.taskPeriod=['daily','weekly','monthly','annually'].includes(i)?i:'daily';render()},
 
  newtask:()=>ask('New task',F,{pri:S.p.dPri},o=>{addTask(o);render()}),
 
