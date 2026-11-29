@@ -1649,9 +1649,8 @@ function taskOutcomeChart(period){
   const dueLimit=current?today:to;
   const completed=records.filter(item=>item.completedAt>=bucket.start.getTime()&&item.completedAt<(current?nowTime+1:endTime)).length;
   const notCompleted=records.filter(item=>{
-   if(!item.due||item.due<from||item.due>=to||item.due>=dueLimit)return false;
-   const deadlineEnd=new Date(item.due+'T00:00:00');deadlineEnd.setDate(deadlineEnd.getDate()+1);
-   return deadlineEnd.getTime()<=cutoff&&!(item.completedAt&&item.completedAt<deadlineEnd.getTime());
+   const openDate=item.due||(item.createdAt?ymd(new Date(item.createdAt)):'');
+   return item.status==='open'&&openDate>=from&&openDate<to;
   }).length;
   const overdue=records.filter(item=>{
    const reason=String(item.reason||'');
@@ -1712,7 +1711,7 @@ function taskOutcomeChart(period){
   '<g>'+grid+'</g>'+lines+'<g>'+labels+'</g></svg>';
  const legend=series.map(line=>'<span class="task-chart-legend-item"><i style="background:'+line.color+'"></i>'+line.label+'</span>').join('');
  const heading=period==='weekly'?'Daily task outcomes · '+buckets[0].start.toLocaleDateString(undefined,{day:'numeric',month:'short'})+' – '+buckets[6].start.toLocaleDateString(undefined,{day:'numeric',month:'short'}):'Monthly task outcomes · '+now.getFullYear();
- const note='Completed counts tasks completed during each day or month. Not completed counts tasks that passed their due date without being completed. Overdue appears only when an overdue dismissal has actually been logged. Future dates have no data yet.';
+ const note='Completed counts tasks completed during each day or month. Not completed counts tasks that are still open, grouped by due date (or creation date when no due date is set). Overdue counts overdue dismissals logged during each period. Future periods have no data yet.';
  return '<div class="task-period-view task-chart-view"><div class="task-chart-heading">'+
   '<div><h3>'+heading+'</h3><p class="sub">Task counts over time</p></div></div>'+
   '<div class="task-chart-wrap">'+svg+'</div><div class="task-chart-legend">'+legend+'</div>'+
