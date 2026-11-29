@@ -1623,7 +1623,7 @@ function taskOutcomeDataset(){
  return Array.from(records.values());
 }
 function taskOutcomeChart(period){
- const now=new Date(),buckets=[];
+ const now=new Date(),nowTime=now.getTime(),todayStart=new Date(now.getFullYear(),now.getMonth(),now.getDate()).getTime(),today=ymd(new Date(todayStart)),buckets=[];
  if(period==='weekly'){
   const first=new Date(now.getFullYear(),now.getMonth(),now.getDate());
   const offset=S.p&&S.p.wk==='Mon'?(first.getDay()+6)%7:first.getDay();
@@ -1643,20 +1643,24 @@ function taskOutcomeChart(period){
  const records=taskOutcomeDataset();
  const values=buckets.map(bucket=>{
   const from=ymd(bucket.start),to=ymd(bucket.end),endTime=bucket.end.getTime();
+  if(bucket.start.getTime()>todayStart)return {label:bucket.label,completed:null,notCompleted:null,overdue:null};
+  const current=bucket.start.getTime()<=nowTime&&nowTime<endTime;
+  const cutoff=current?nowTime:endTime;
+  const dueLimit=current?today:to;
   const completed=records.filter(item=>{
    const at=item.completedAt||(String(item.status).indexOf('completed')===0?item.closedAt:0);
-   return at>=bucket.start.getTime()&&at<endTime;
+   return at>=bucket.start.getTime()&&at<=(current?nowTime:endTime-1);
   }).length;
   const notCompleted=records.filter(item=>{
-   if(!item.due||item.due<from||item.due>=to)return false;
+   if(!item.due||item.due<from||item.due>=to||item.due>=dueLimit)return false;
    const deadlineEnd=new Date(item.due+'T00:00:00');deadlineEnd.setDate(deadlineEnd.getDate()+1);
-   return !(item.completedAt&&item.completedAt<deadlineEnd.getTime());
+   return deadlineEnd.getTime()<=cutoff&&!(item.completedAt&&item.completedAt<deadlineEnd.getTime());
   }).length;
   const overdue=records.filter(item=>{
-   if(!item.due||item.due>=to||!item.createdAt||item.createdAt>=endTime)return false;
+   if(!item.due||item.due>=dueLimit||!item.createdAt||item.createdAt>=cutoff)return false;
    const status=String(item.status||'');
    const resolvedAt=status.indexOf('completed')===0?(item.completedAt||item.closedAt):status==='dismissed'?item.closedAt:0;
-   return !resolvedAt||resolvedAt>=endTime;
+   return !resolvedAt||resolvedAt>=cutoff;
   }).length;
   return {label:bucket.label,completed,notCompleted,overdue};
  });
@@ -1665,7 +1669,7 @@ function taskOutcomeChart(period){
   {key:'notCompleted',label:'Not completed',color:'#5988e8'},
   {key:'overdue',label:'Overdue',color:'#d65b70'}
  ];
- const maxValue=Math.max(0,...values.flatMap(row=>series.map(line=>row[line.key])));
+ const maxValue=Math.max(0,...values.flatMap(row=>series.map(line=>row[line.key]||0)));
  const yMax=Math.max(4,Math.ceil(maxValue*1.18));
  const left=52,right=18,top=20,bottom=278,width=800-left-right,height=bottom-top;
  const xAt=i=>values.length===1?left+width/2:left+i*(width/(values.length-1));
@@ -1679,9 +1683,9 @@ function taskOutcomeChart(period){
  values.forEach((row,i)=>{labels+='<text class="task-chart-axis task-chart-xlabel" x="'+xAt(i).toFixed(1)+'" y="304" text-anchor="middle">'+esc(row.label)+'</text>'});
  let lines='';
  series.forEach(line=>{
-  const points=values.map((row,i)=>({x:xAt(i),y:yAt(row[line.key]),value:row[line.key],label:row.label}));
+  const points=values.map((row,i)=>({x:xAt(i),y:row[line.key]===null?null:yAt(row[line.key]),value:row[line.key],label:row.label})).filter(point=>point.value!==null);
   const d=points.map((point,i)=>(i?'L':'M')+point.x.toFixed(1)+' '+point.y.toFixed(1)).join(' ');
-  lines+='<path class="task-chart-line '+line.key+'" d="'+d+'" style="stroke:'+line.color+'"></path>';
+  if(d)lines+='<path class="task-chart-line '+line.key+'" d="'+d+'" style="stroke:'+line.color+'"></path>';
   points.forEach(point=>{
    lines+='<circle class="task-chart-point" cx="'+point.x.toFixed(1)+'" cy="'+point.y.toFixed(1)+'" r="4" style="fill:'+line.color+'"><title>'+esc(line.label)+' · '+esc(point.label)+': '+point.value+'</title></circle>';
   });
@@ -1690,7 +1694,7 @@ function taskOutcomeChart(period){
   '<g>'+grid+'</g>'+lines+'<g>'+labels+'</g></svg>';
  const legend=series.map(line=>'<span class="task-chart-legend-item"><i style="background:'+line.color+'"></i>'+line.label+'</span>').join('');
  const heading=period==='weekly'?'Daily task outcomes · '+buckets[0].start.toLocaleDateString(undefined,{day:'numeric',month:'short'})+' – '+buckets[6].start.toLocaleDateString(undefined,{day:'numeric',month:'short'}):'Monthly task outcomes · '+now.getFullYear();
- const note='Not completed counts tasks due in that day or month that were not completed by the deadline. Overdue is the unfinished overdue backlog at the end of each day or month.';
+ const note='Not completed counts tasks due in that day or month that were not completed by the deadline. Overdue is the unfinished overdue backlog at the end of each completed period; the current period is shown as it stands so far. Future dates have no data yet.';
  return '<div class="task-period-view task-chart-view"><div class="task-chart-heading">'+
   '<div><h3>'+heading+'</h3><p class="sub">Task counts over time</p></div></div>'+
   '<div class="task-chart-wrap">'+svg+'</div><div class="task-chart-legend">'+legend+'</div>'+
