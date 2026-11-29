@@ -1682,8 +1682,32 @@ function taskOutcomeChart(period){
   const points=values.map((row,i)=>({x:xAt(i),y:row[line.key]===null?null:yAt(row[line.key]),value:row[line.key],label:row.label})).filter(point=>point.value!==null);
   const d=points.map((point,i)=>(i?'L':'M')+point.x.toFixed(1)+' '+point.y.toFixed(1)).join(' ');
   if(d)lines+='<path class="task-chart-line '+line.key+'" d="'+d+'" style="stroke:'+line.color+'"></path>';
-  points.forEach(point=>{
-   lines+='<circle class="task-chart-point" cx="'+point.x.toFixed(1)+'" cy="'+point.y.toFixed(1)+'" r="4" style="fill:'+line.color+'"><title>'+esc(line.label)+' · '+esc(point.label)+': '+point.value+'</title></circle>';
+ });
+ values.forEach((row,i)=>{
+  const overlaps=new Map();
+  series.forEach(line=>{
+   const value=row[line.key];
+   if(value===null)return;
+   const key=String(value);
+   if(!overlaps.has(key))overlaps.set(key,[]);
+   overlaps.get(key).push(line);
+  });
+  overlaps.forEach((group,value)=>{
+   const cx=xAt(i),cy=yAt(Number(value)),title=group.map(line=>line.label+' · '+row.label+': '+value).join(' / ');
+   if(group.length===1){
+    lines+='<circle class="task-chart-point" cx="'+cx.toFixed(1)+'" cy="'+cy.toFixed(1)+'" r="4" style="fill:'+group[0].color+'"><title>'+esc(title)+'</title></circle>';
+    return;
+   }
+   const radius=5,parts=group.length;
+   let marker='<g class="task-chart-point">';
+   group.forEach((line,index)=>{
+    const startAngle=(-90+index*360/parts)*Math.PI/180;
+    const endAngle=(-90+(index+1)*360/parts)*Math.PI/180;
+    const x1=cx+radius*Math.cos(startAngle),y1=cy+radius*Math.sin(startAngle);
+    const x2=cx+radius*Math.cos(endAngle),y2=cy+radius*Math.sin(endAngle);
+    marker+='<path d="M '+cx.toFixed(2)+' '+cy.toFixed(2)+' L '+x1.toFixed(2)+' '+y1.toFixed(2)+' A '+radius+' '+radius+' 0 0 1 '+x2.toFixed(2)+' '+y2.toFixed(2)+' Z" fill="'+line.color+'" stroke="rgba(255,255,255,.95)" stroke-width=".65"></path>';
+   });
+   lines+=marker+'<title>'+esc(title)+'</title></g>';
   });
  });
  const svg='<svg class="task-chart-svg" viewBox="0 0 800 322" role="img" aria-label="Line graph of completed, not completed'+(hasOverdue?' and overdue':'')+' tasks">'+
