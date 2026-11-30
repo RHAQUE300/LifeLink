@@ -40,6 +40,27 @@ main{max-width:1360px;margin:0 auto}h1{font-size:30px;font-weight:700;letter-spa
 .bub-ai-history-entry b{font-weight:650}
 .bub-ai-history-entry ul{margin:3px 0 0;padding-left:16px}
 .bub-ai-history-entry li{margin:2px 0;overflow-wrap:anywhere}
+.task-ai-log{margin-top:14px}
+.task-ai-log details,.task-calendar-disclosure{border:1px solid var(--gb);border-radius:13px;overflow:hidden}
+.task-ai-log summary,.task-calendar-disclosure>summary{list-style:none;cursor:pointer;padding:11px 14px;display:flex;align-items:center;gap:9px;font-weight:650;font-size:13px}
+.task-ai-log summary::-webkit-details-marker,.task-calendar-disclosure>summary::-webkit-details-marker{display:none}
+.task-ai-log summary:before,.task-calendar-disclosure>summary:before{content:'+';font-size:17px;line-height:1;color:var(--mut);font-weight:500}
+.task-ai-log details[open]>summary:before,.task-calendar-disclosure[open]>summary:before{content:'−'}
+.task-ai-log-list{padding:0 14px 12px;display:grid;gap:10px}
+.task-ai-log-entry{border-top:1px solid var(--gb);padding-top:9px;font-size:12px;line-height:1.5}
+.task-ai-log-entry time{display:block;color:var(--mut);font-size:10px;margin-bottom:4px}
+.task-ai-log-entry p{margin:4px 0}
+.task-ai-log-entry ul{margin:3px 0 6px;padding-left:18px}
+.task-ai-log-entry li{margin:2px 0;overflow-wrap:anywhere}
+.task-calendar-card{margin-top:14px}
+.task-calendar-list{padding:0 12px 10px;display:grid;gap:0}
+.task-calendar-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 2px;border-top:1px solid var(--gb)}
+.task-calendar-info{flex:1;min-width:150px}
+.task-calendar-title{font-size:13px;font-weight:650}
+.task-calendar-meta{font-size:11px;color:var(--mut);margin-top:2px}
+.task-calendar-actions{display:flex;gap:6px;flex-wrap:wrap}
+.task-calendar-actions .btn{padding:5px 10px;font-size:11px}
+
 .focus-timer-card{width:100%;max-width:none;box-sizing:border-box}
 .focus-timer-card>.row{flex-wrap:wrap;row-gap:10px}
 .focus-timer-card #tm{margin:18px 0 24px!important}
@@ -1115,7 +1136,7 @@ function loadUserSession(){
   S.ownerEmail = currentEmail;
   S.loggedIn = true;
   S.p = Object.assign({},base.p,raw.p&&typeof raw.p==='object'&&!Array.isArray(raw.p)?raw.p:{});
-  ['tasks','taskHistory','events','notes','notifs','sessions','links','chats','pageProgress'].forEach(k=>{if(!Array.isArray(S[k]))S[k]=base[k]||[];});
+  ['tasks','taskHistory','events','notes','notifs','sessions','links','chats','pageProgress','calendarActivityOutcomes'].forEach(k=>{if(!Array.isArray(S[k]))S[k]=base[k]||[];});
   ['tasks','taskHistory','events','notes','notifs','sessions','links','chats','pageProgress'].forEach(k=>{S[k]=S[k].filter(item=>item&&typeof item==='object'&&!Array.isArray(item));});
   S.notifs=deduplicateStoredNotifications(S.notifs);
   S.taskHistory=S.taskHistory.filter(item=>item.id&&['completed_ontime','completed_late','completed_untimed','dismissed'].includes(item.status)).map(item=>{const completedAt=Number(item.completed_at)||Number(item.completedAt)||0,dismissedAt=Number(item.dismissed_at)||Number(item.dismissedAt)||(item.status==='dismissed'?Number(item.closedAt)||0:0),dueAt=String(item.due_at||item.dueAt||item.due||'');return {id:String(item.id),taskId:String(item.taskId||item.id),number:Number(item.number)||0,title:String(item.title||'Untitled task').slice(0,180),due:dueAt,due_at:dueAt,status:item.status,closedAt:Number(item.closedAt)||completedAt||dismissedAt,createdAt:Number(item.createdAt)||0,completedAt,completed_at:completedAt,dismissedAt,dismissed_at:dismissedAt,source:String(item.source||'Manual'),reason:String(item.reason||'').slice(0,180)}});
@@ -2092,6 +2113,14 @@ function taskOutcomeDataset(){
   const missedDeadline=!!(dueAt&&(!!task.missed_due_at||(completedAt&&ymd(new Date(completedAt))>dueAt)||(dismissedAt&&ymd(new Date(dismissedAt))>dueAt)||(!outcomeAt&&due&&due<today)));
   records.set(id,{id,due,dueAt,status,completedAt,dismissedAt,closedAt:outcomeAt,createdAt,reason:'',title:String(task.title||'Untitled task'),source:String(task.src||'Manual'),missedDeadline});
  });
+ (Array.isArray(S.calendarActivityOutcomes)?S.calendarActivityOutcomes:[]).forEach(activity=>{
+  if(!activity||activity.trackable!==true||!activity.sourceId)return;
+  const due=String(activity.date||'').slice(0,10),status=['completed','dismissed'].includes(activity.status)?activity.status:'open';
+  const completedAt=status==='completed'?(Number(activity.completedAt)||0):0,dismissedAt=status==='dismissed'?(Number(activity.dismissedAt)||0):0;
+  const createdAt=due&&isDate(due)?new Date(due+'T00:00:00').getTime():(Number(activity.createdAt)||0);
+  const id='calendar-activity:'+String(activity.sourceId);
+  records.set(id,{id,sourceId:String(activity.sourceId),due,dueAt:due,status,completedAt,dismissedAt,closedAt:completedAt||dismissedAt,createdAt,reason:String(activity.rationale||''),title:String(activity.title||'Calendar activity'),source:String(activity.service||'Calendar'),missedDeadline:!!(status==='open'&&due&&due<today),calendarActivity:true});
+ });
  return Array.from(records.values());
 }
 function taskChartSnapshot(svg){
@@ -2216,6 +2245,16 @@ function taskOutcomeChart(period){
  const heading=period==='weekly'?'Daily task outcomes · '+buckets[0].start.toLocaleDateString(undefined,{day:'numeric',month:'short'})+' – '+buckets[6].start.toLocaleDateString(undefined,{day:'numeric',month:'short'}):'Monthly task outcomes · '+now.getFullYear();
  return '<div class="task-period-view task-chart-view"><div class="task-chart-heading"><div><h3>'+heading+'</h3><p class="sub">Every day/month is shown. Future buckets stay at a provisional zero until observed.</p></div></div><div class="task-chart-wrap">'+svg+'</div><div class="task-chart-legend">'+legend+'</div></div>';
 }
+function taskCalendarActivitiesHtml(){
+ const activities=(Array.isArray(S.calendarActivityOutcomes)?S.calendarActivityOutcomes:[]).filter(item=>item&&item.trackable===true).slice().sort((a,b)=>String(a.date||'').localeCompare(String(b.date||''))||String(a.title||'').localeCompare(String(b.title||'')));
+ if(!activities.length)return '';
+ const rows=activities.map(item=>{
+  const status=item.status==='completed'?'Completed':item.status==='dismissed'?'Dismissed':item.date&&item.date<ymd(new Date())?'Past date · not marked complete':'Upcoming';
+  const actions=item.status==='completed'||item.status==='dismissed'?'<button class="btn" data-a="calendarActivityReopen" data-i="'+esc(item.sourceId)+'">Reopen</button>':'<button class="btn pri" data-a="calendarActivityComplete" data-i="'+esc(item.sourceId)+'">Complete</button><button class="btn" data-a="calendarActivityDismiss" data-i="'+esc(item.sourceId)+'">Dismiss</button>';
+  return '<div class="task-calendar-row"><div class="task-calendar-info"><div class="task-calendar-title">'+esc(item.title)+'</div><div class="task-calendar-meta">'+esc(item.date||'Date not set')+' · '+esc(item.service||'Calendar')+' · '+esc(status)+'</div></div><div class="task-calendar-actions">'+actions+'</div></div>';
+ }).join('');
+ return '<section class="glass card task-calendar-card"><details class="task-calendar-disclosure"><summary>Optional calendar activities · '+activities.length+'</summary><div class="task-calendar-list">'+rows+'</div></details></section>';
+}
 function taskStatsHtml(){
  const period=['daily','weekly','monthly'].includes(U.taskPeriod)?U.taskPeriod:'daily';
  const tabs=[['daily','Daily'],['weekly','Weekly'],['monthly','Monthly']].map(([key,label])=>'<button class="btn '+(period===key?'pri':'')+'" data-a="taskperiod" data-i="'+key+'" aria-pressed="'+(period===key)+'">'+label+'</button>').join('');
@@ -2240,7 +2279,7 @@ function taskStatsHtml(){
   const progress=trackedToday?Math.min(100,Math.round(completedToday/trackedToday*100)):0;
   view='<div class="task-period-view task-daily-view"><div class="task-daily-heading"><div><h3>Daily progress</h3><p class="sub">'+completedToday+' of '+trackedToday+' tracked items completed today, including page steps</p></div><strong>'+progress+'%</strong></div><div class="task-daily-progress" role="progressbar" aria-label="Daily tasks and tracked page steps" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+progress+'"><i style="width:'+progress+'%"></i></div><div class="task-daily-heading" style="margin-top:18px"><div><h3>Active task bubbles</h3><p class="sub">Your open tasks, grouped by source</p></div><span class="tag">'+openT().length+' active</span></div>'+(groups||empty('No open tasks'))+'<button class="btn pri" data-a="newtask">New task</button></div>';
  }else view=taskOutcomeChart(period);
- return '<section class="glass card task-outcomes-card"><div class="task-outcomes-header"><div><h2 style="margin:0">Task Outcomes</h2><p class="sub" style="margin:4px 0 0">What was completed, dismissed, missed, or is still on track</p></div><div class="task-outcomes-tabs">'+tabs+'</div></div>'+overview+view+'</section>';
+ return '<section class="glass card task-outcomes-card"><div class="task-outcomes-header"><div><h2 style="margin:0">Task Outcomes</h2><p class="sub" style="margin:4px 0 0">Tasks and AI-selected optional calendar activities: completed, dismissed, missed, or still on track</p></div><div class="task-outcomes-tabs">'+tabs+'</div></div>'+overview+view+taskCalendarActivitiesHtml()+'</section>';
 }
 function addTask(o){
  if(S.tasks.filter(t=>!t.done).length>=25){toast('Task limit reached');return null}
@@ -2290,17 +2329,19 @@ function bubbleGroups(){
 }
 function bubbleGroup(group,index){
   const tasks=group.tasks,collapsed=!!(U.taskGroupsCollapsed&&U.taskGroupsCollapsed[group.key]);
-  const children=tasks.map(task=>{
-    const history=(Array.isArray(task.aiChangeLog)?task.aiChangeLog:[]).slice(-8).reverse();
-    const log=task.aiManaged&&history.length?'<details class="bub-ai-history"><summary>AI update history · '+history.length+'</summary><div class="bub-ai-history-list">'+history.map(entry=>{
-      const when=Number(entry.at)?new Date(entry.at).toLocaleString():'Previous update';
-      const found=(Array.isArray(entry.found)?entry.found:[]).map(item=>'<li>'+esc(item)+'</li>').join('');
-      const changed=(Array.isArray(entry.changed)?entry.changed:[]).map(item=>'<li>'+esc(item)+'</li>').join('');
-      return '<div class="bub-ai-history-entry"><time>'+esc(when)+'</time><b>'+esc(entry.kind==='created'?'Task identified':'What changed')+'</b>'+(entry.summary?'<div>'+esc(entry.summary)+'</div>':'')+(found?'<div><b>Found</b><ul>'+found+'</ul></div>':'')+(changed?'<div><b>Changed</b><ul>'+changed+'</ul></div>':'')+'</div>';
-    }).join('')+'</div></details>':'';
-    return '<a class="bub-task" href="#/task/'+encodeURIComponent(task.id)+'"><span class="bub-task-title">'+esc(task.title)+'</span><span class="bub-task-meta">'+(task.due?esc(task.due):'No deadline')+'</span><span class="tag '+(PC[task.pri]||'')+'">'+esc(task.pri||'Medium')+'</span></a>'+log;
-  }).join('');
+  const children=tasks.map(task=>'<a class="bub-task" href="#/task/'+encodeURIComponent(task.id)+'"><span class="bub-task-title">'+esc(task.title)+'</span><span class="bub-task-meta">'+(task.due?esc(task.due):'No deadline')+'</span><span class="tag '+(PC[task.pri]||'')+'">'+esc(task.pri||'Medium')+'</span></a>').join('');
   return '<div class="bub-group'+(collapsed?' is-collapsed':'')+'"><button type="button" class="bub-group-toggle" data-a="bubblecollapse" data-i="'+encodeURIComponent(group.key)+'" aria-expanded="'+(!collapsed)+'"><span class="num">'+(index+1)+'</span><span class="bub-group-title">'+esc(group.source)+'</span><span class="bub-group-count">'+tasks.length+' task'+(tasks.length===1?'':'s')+'</span><span class="bub-group-chevron" aria-hidden="true">▾</span></button><div class="bub-group-content"><div class="bub-group-content-inner">'+children+'</div></div></div>';
+}
+function taskAiLogHtml(task){
+ const history=(Array.isArray(task.aiChangeLog)?task.aiChangeLog:[]).slice(-30).reverse();
+ if(!task.aiManaged||!history.length)return '';
+ const entries=history.map(entry=>{
+  const when=Number(entry.at)?new Date(entry.at).toLocaleString():'Previous update';
+  const found=(Array.isArray(entry.found)?entry.found:[]).map(item=>'<li>'+esc(item)+'</li>').join('');
+  const changed=(Array.isArray(entry.changed)?entry.changed:[]).map(item=>'<li>'+esc(item)+'</li>').join('');
+  return '<article class="task-ai-log-entry"><time>'+esc(when)+'</time><b>'+esc(entry.kind==='created'?'Task identified':'AI update')+'</b>'+(entry.summary?'<p>'+esc(entry.summary)+'</p>':'')+(found?'<div><b>Found</b><ul>'+found+'</ul></div>':'')+(changed?'<div><b>Changed</b><ul>'+changed+'</ul></div>':'')+'</article>';
+ }).join('');
+ return '<div class="glass card task-ai-log"><details><summary>AI log · '+history.length+' entr'+(history.length===1?'y':'ies')+'</summary><div class="task-ai-log-list">'+entries+'</div></details></div>';
 }
 function openTaskBubble(id){location.hash='#/task/'+id}
 
@@ -2413,7 +2454,7 @@ home:()=>{const h=new Date().getHours(),wk=(S.sessions||[]).filter(s=>Date.now()
  return `<h1>${h<12?'Good morning':h<18?'Good afternoon':'Good evening'}, ${esc(S.name)}</h1>
 <div class="grid" style="grid-template-columns:1fr"><div class="col">${taskStatsHtml()}
 <div class="glass card"><div style="display:flex;align-items:center;justify-content:space-between"><h2>Quick Links</h2><button class="btn" data-a="addlinkhome" style="font-size:12px;padding:2px 10px">+ Add Link</button></div><div class="row" style="flex-wrap:wrap;border:0">${S.links.map((l,idx)=>`<span style="display:inline-flex;align-items:center;gap:6px"><a class="btn" href="#" data-a="openlink" data-k="home" data-i="${idx}">${esc(l.t)} ↗</a><button class="btn" onclick="S.links.splice(${idx},1);save();render()" style="padding:2px 6px;font-size:10px" title="Remove">×</button></span>`).join('')}</div></div>
-<div class="glass card"><h2>Recent Activity</h2>${S.notifs.slice(0,4).map(n=>`<div class="row"><span style="flex:1">${esc(n.text)}</span><span class="sub" style="margin:0">${ago(n.ts)}</span></div>`).join('')||empty('No activity yet')}</div></div>
+</div>
 </div>`},
 todo:()=>`<h1>To Do</h1><p class="sub">A single place for upcoming events and the tasks you need to finish.</p><div class="glass card todo-hub"><div class="todo-controls"><input id="q" type="search" placeholder="Search tasks and events…" value="${esc(U.q)}" aria-label="Search tasks and events"><div class="todo-control-actions"><select id="todo-range" aria-label="Date range" style="width:auto"><option value="upcoming"${U.todoRange==='upcoming'?' selected':''}>Upcoming</option><option value="today"${U.todoRange==='today'?' selected':''}>Today</option><option value="all"${U.todoRange==='all'?' selected':''}>All dates</option></select><select id="f" aria-label="Task status" style="width:auto">${['All','Open','Done'].map(x=>`<option${U.f==x?' selected':''}>${x}</option>`).join('')}</select><button class="btn pri" data-a="newtask">＋ Add task</button><button class="btn" data-a="evnew" data-i="${ymd(new Date())}">＋ Add event</button></div></div><div class="todo-progress"><div class="todo-progress-copy"><b>Overall progress</b><span id="pg" class="sub"></span></div><div class="bar"><i id="pb"></i></div></div><div id="tl" class="todo-sections"></div></div>`,
 calendar:()=>{const c=U.cm,y=c.getFullYear(),m=c.getMonth(),wk=U.cv=='Week',W=S.p.wk=='Mon'?1:0,st=wk?new Date(y,m,c.getDate()-(c.getDay()-W+7)%7):new Date(y,m,1-(new Date(y,m,1).getDay()-W+7)%7),td=ymd(new Date()),calendarOutcomes=taskOutcomeDataset();let cells='';
@@ -2445,7 +2486,7 @@ settings:()=>`<h1>Settings</h1><p class="sub">Account: <b>${esc(currentEmail)}</
 <div class="glass card"><h2>AI learning &amp; memory</h2><p class="sub" style="font-size:13px">LifeLink can learn from explicit preferences and your feedback. Memories are stored locally with this prototype’s account data; they do not retrain the underlying model.</p><div class="row"><label style="flex:1">Automatically learn explicit preferences and corrections</label><input id="ai-learn-enabled" type="checkbox" ${S.aiLearning?.enabled!==false?'checked':''} style="width:auto"></div><p class="sub" style="font-size:12px">${(S.aiLearning?.memories||[]).length} saved memories · ${(S.aiLearning?.feedback||[]).length} feedback examples</p><div style="max-height:220px;overflow:auto">${(S.aiLearning?.memories||[]).length?S.aiLearning.memories.slice(-12).reverse().map(m=>`<div class="row" style="align-items:flex-start"><span style="flex:1;font-size:12px">${esc(m.text||'')}</span><button class="btn" data-a="aimemdel" data-i="${m.id}" style="padding:2px 7px">×</button></div>`).join(''):'<p class="sub">No saved memories yet. Explicit preferences and corrections can be learned from chat.</p>'}</div><div class="row" style="border:0;flex-wrap:wrap"><button class="btn" data-a="aimemclear">Clear learned memories &amp; feedback</button></div></div>
 <div class="glass card"><h2>Data</h2><div class="row" style="border:0;flex-wrap:wrap"><button class="btn" data-a="exp">Export JSON</button><label class="btn">Import JSON<input id="imp" type="file" accept=".json" hidden></label><button class="btn" data-a="rmdemo">Remove sample data</button><button class="btn" data-a="reset">Reset account data</button></div></div></div>`,
 task:id=>{const t=S.tasks.find(x=>x.id==id);if(!t)return `<h1>Task not found</h1><a class="btn" href="#/todo">Back to To Do</a>`;U.tid=id;
- return `<h1>${esc(t.title)}</h1><p class="sub">${esc(t.src)} · <span class="tag ${PC[t.pri]}">${t.pri}</span> · Due ${t.due||'—'} · ${t.done?'Completed':'In progress'}</p><div class="grid" style="grid-template-columns:1fr 300px"><div class="col"><div class="glass card"><h2>Progress <span id="wpv">${t.prog}%</span></h2><input id="wp" type="range" min="0" max="100" value="${t.prog}" aria-label="Progress"><div class="row" style="border:0"><button class="btn${t.done?'':' pri'}" data-a="tick2" data-i="${t.id}">${t.done?'Reopen':'Mark complete'}</button>${!t.done?'<button class="btn" data-a="dismiss" data-i="'+t.id+'">Dismiss</button>':''}<button class="btn" data-a="edit" data-i="${t.id}">Edit details</button></div></div><div class="glass card"><h2>Notes</h2><textarea id="wn" rows="10" placeholder="Write here. Saved automatically.">${esc(t.notes)}</textarea></div><div class="glass card"><h2>Resources and links</h2>${t.links.map((l,li)=>`<div class="row"><a href="#" data-a="openlink" data-k="task" data-i="${li}">${esc(l.t)} ↗</a></div>`).join('')||empty('No links yet')}<button class="btn" data-a="addlink" data-i="${t.id}">Add link</button></div></div><aside class="glass card"><h2>Switch task</h2>${bubbleTasks().map((x,i)=>`<div class="bub" onclick="openTaskBubble('${x.id}')" style="${x.id==id?'outline:2px solid var(--ac)':''}"><span class="num">${i+1}</span><b>${esc(x.title)}</b></div>`).join('')||empty('No open tasks')}</aside></div>`}};
+ return `<h1>${esc(t.title)}</h1><p class="sub">${esc(t.src)} · <span class="tag ${PC[t.pri]}">${t.pri}</span> · Due ${t.due||'—'} · ${t.done?'Completed':'In progress'}</p><div class="grid" style="grid-template-columns:1fr 300px"><div class="col"><div class="glass card"><h2>Progress <span id="wpv">${t.prog}%</span></h2><input id="wp" type="range" min="0" max="100" value="${t.prog}" aria-label="Progress"><div class="row" style="border:0"><button class="btn${t.done?'':' pri'}" data-a="tick2" data-i="${t.id}">${t.done?'Reopen':'Mark complete'}</button>${!t.done?'<button class="btn" data-a="dismiss" data-i="'+t.id+'">Dismiss</button>':''}<button class="btn" data-a="edit" data-i="${t.id}">Edit details</button></div></div><div class="glass card"><h2>Notes</h2><textarea id="wn" rows="10" placeholder="Write here. Saved automatically.">${esc(t.notes)}</textarea></div><div class="glass card"><h2>Resources and links</h2>${t.links.map((l,li)=>`<div class="row"><a href="#" data-a="openlink" data-k="task" data-i="${li}">${esc(l.t)} ↗</a></div>`).join('')||empty('No links yet')}<button class="btn" data-a="addlink" data-i="${t.id}">Add link</button></div>${taskAiLogHtml(t)}</div><aside class="glass card"><h2>Switch task</h2>${bubbleTasks().map((x,i)=>`<div class="bub" onclick="openTaskBubble('${x.id}')" style="${x.id==id?'outline:2px solid var(--ac)':''}"><span class="num">${i+1}</span><b>${esc(x.title)}</b></div>`).join('')||empty('No open tasks')}</aside></div>`}};
 
 function animateTodoDisclosure(panel,body,collapsed){
  if(!panel||!body)return;
@@ -3459,6 +3500,10 @@ async function runAIOrganiser(){
   const warnings=[],sources=[];
   try{
     if(!await ensureSupabaseClient())throw new Error("LifeLink AI sign-in is unavailable. Sign in again.");
+    (Array.isArray(S.events)?S.events:[]).forEach(event=>{
+      if(!event||!event.id||!event.date)return;
+      aiOrganiserAddSource(sources,{id:"lifelink:calendar:"+event.id,service:"LifeLink Calendar",kind:"event",title:event.title||"Calendar event",when:String(event.date)+(event.time?"T"+event.time:""),text:"User-created LifeLink calendar event. Title: "+(event.title||"")+". Date: "+event.date+". Time: "+(event.time||"All day")+". Details: "+String(event.description||event.notes||"")});
+    });
     await Promise.all([
       aiOrganiserCollectGoogle(sources,warnings).catch(error=>warnings.push("Google: "+String(error&&error.message||error).slice(0,150))),
       aiOrganiserCollectMicrosoft(sources,warnings).catch(error=>warnings.push("Microsoft: "+String(error&&error.message||error).slice(0,150)))
@@ -3466,7 +3511,11 @@ async function runAIOrganiser(){
     const usable=sources.filter(source=>source.kind!=="file"||source.text.length>90);
     const state=S.aiOrganizer||(S.aiOrganizer={enabled:true,intervalSeconds:30,preferences:"",sourceHashes:{},lastChecked:0,lastRun:0});
     const hashes=state.sourceHashes||(state.sourceHashes={});
-    const changed=usable.filter(source=>aiOrganiserHash(source.title+"|"+source.when+"|"+source.text)!==hashes[source.id]);
+    const eventReviewHashes=state.eventReviewHashes||(state.eventReviewHashes={});
+    const changed=usable.filter(source=>{
+      const hash=aiOrganiserHash(source.title+"|"+source.when+"|"+source.text);
+      return hash!==hashes[source.id]||(source.kind==="event"&&eventReviewHashes[source.id]!==hash);
+    });
     state.lastChecked=Date.now();
     if(!changed.length){state.lastStatus=warnings.length?"Some connectors could not be checked":"Up to date";save();return}
     const rank={email:5,event:4,spreadsheet:4,"existing-task":3,file:1};
@@ -3494,10 +3543,12 @@ async function runAIOrganiser(){
       "First decide whether each changed source adds information to an existing task. If so, return an update using that exact task id. For an AI-managed task, rewrite the entire Notes brief as one concise, coherent, current brief that incorporates all still-relevant existing information plus the new evidence. Do not append updates, change logs, source lists, timestamps, or dated history. Remove superseded or outdated details. Do not create a duplicate task for that information. If it is a separate obligation, propose a new task.",
       "Preserve user-written notes on tasks that are not AI-managed. Never overwrite a completed task, manual priority choice, or manually set deadline. A changed deadline can be reflected in the rewritten brief; set due only when an explicit new date is supported by an exact dueEvidence quote. Never infer dates.",
       "Create tasks only for concrete actionable obligations, requests, commitments or preparation with explicit evidence. Ignore FYI, newsletters, completed work and generic events.",
+      "Separately classify EVERY supplied calendar event source in calendarActivities. Track only genuinely optional, self-directed activities that represent effort a person can choose to do or defer, such as flute practice, independent exercise, reading, revision or homework. Do not track fixed/non-negotiable commitments: excursions, conferences, meetings, appointments, exams, classes, lessons, performances, ceremonies, travel, shifts, competitions, or externally scheduled obligations. Be conservative: if it appears to be an appointment or fixed commitment, trackable=false. Do not infer optionality from a vague title. Return the exact sourceId, trackable boolean, confidence from 0 to 1, short rationale, and category. This is only an assessment; never mark an activity completed or dismissed automatically.",
+
       "Keep separate actionable obligations as separate independently completable tasks. When multiple tasks come from the same connected service set, cite their relevant sourceIds; LifeLink groups tasks with the same source set into one visual Task Bubble. Do not merge distinct obligations into one task merely to group them.",
       "Every update/task must cite exact sourceIds from supplied records, confidence >= 0.78. For updates, brief is the COMPLETE rewritten Notes brief, not a delta. For new tasks, brief is the complete initial Notes brief. Maximum 8 updates and 8 new tasks.",
       "Return ONLY valid JSON with this exact shape:",
-      JSON.stringify({summary:"Short summary",updates:[{taskId:"existing exact task id",brief:"Complete rewritten task brief incorporating all current relevant information",priority:"High",due:"",dueEvidence:"",confidence:0.9,sourceIds:["exact source id"]}],tasks:[{title:"Verb-led task",brief:"Complete concise task brief",priority:"Medium",due:"",dueEvidence:"",rationale:"Evidence-grounded reason",steps:["Next step"],confidence:0.85,sourceIds:["exact source id"]}]}),
+      JSON.stringify({summary:"Short summary",updates:[{taskId:"existing exact task id",brief:"Complete rewritten task brief incorporating all current relevant information",priority:"High",due:"",dueEvidence:"",confidence:0.9,sourceIds:["exact source id"]}],tasks:[{title:"Verb-led task",brief:"Complete concise task brief",priority:"Medium",due:"",dueEvidence:"",rationale:"Evidence-grounded reason",steps:["Next step"],confidence:0.85,sourceIds:["exact source id"]}],calendarActivities:[{sourceId:"exact calendar event source id",trackable:true,confidence:0.9,rationale:"Self-directed optional practice",category:"practice"}]}),
       "Current local date: "+ymd(new Date())+".",
       "Existing LifeLink tasks and update history: "+JSON.stringify(localTasks),
       "Changed connector records: "+JSON.stringify(sourcePayload)
@@ -3570,6 +3621,29 @@ async function runAIOrganiser(){
       task.links=cited.filter(source=>source.url).map(source=>({t:(source.service+": "+source.title).slice(0,100),u:source.url})).slice(0,8);
       task.aiChangeLog=[{at:Date.now(),kind:'created',summary:rationale,found:cited.slice(0,5).map(source=>(source.service?source.service+': ':'')+source.title+(source.when?' · '+source.when:'')),changed:['Created task: '+title,'Priority: '+priority,...(due?['Deadline: '+due]:[])]}];
       cited.forEach(source=>acceptedSourceIds.add(source.id));created.push(task);
+    }
+    const fixedCommitment=/\b(excursion|conference|meeting|appointment|exam|examination|test|assessment|ceremony|graduation|wedding|funeral|flight|airport|holiday|trip|travel|concert|performance|assembly|work shift|shift|class|lesson|workshop|interview|dentist|doctor|medical|parent[- ]teacher|sports match|competition|tournament|open day)\b/i;
+    if(!Array.isArray(S.calendarActivityOutcomes))S.calendarActivityOutcomes=[];
+    for(const decision of (Array.isArray(parsed.calendarActivities)?parsed.calendarActivities:[])){
+      const sourceId=String(decision&&decision.sourceId||""),source=sourceById.get(sourceId);
+      if(!source||source.kind!=="event")continue;
+      const confidence=Number(decision.confidence);
+      if(!Number.isFinite(confidence)||confidence<0.78)continue;
+      const hash=aiOrganiserHash(source.title+"|"+source.when+"|"+source.text);
+      const excluded=fixedCommitment.test(source.title+" "+source.text);
+      const trackable=decision.trackable===true&&!excluded;
+      const existing=S.calendarActivityOutcomes.find(item=>item.sourceId===sourceId);
+      const dateMatch=String(source.when||"").match(/\d{4}-\d{2}-\d{2}/);
+      const date=dateMatch?dateMatch[0]:"";
+      const eventTime=(String(source.when||"").match(/T(\d{2}:\d{2})/)||[])[1]||"";
+      if(existing){
+        existing.trackable=trackable;existing.title=source.title;existing.date=date||existing.date||"";existing.time=eventTime||existing.time||"";
+        existing.service=source.service;existing.category=aiOrganiserClean(decision.category||existing.category||"activity",50);
+        existing.rationale=aiOrganiserClean(decision.rationale||"",300);existing.reviewedAt=Date.now();existing.reviewHash=hash;
+      }else{
+        S.calendarActivityOutcomes.push({id:uid(),sourceId,title:source.title,date,time:eventTime,service:source.service,category:aiOrganiserClean(decision.category||"activity",50),rationale:aiOrganiserClean(decision.rationale||"",300),trackable,status:"open",createdAt:date&&isDate(date)?new Date(date+"T00:00:00").getTime():Date.now(),completedAt:0,dismissedAt:0,reviewedAt:Date.now(),reviewHash:hash});
+      }
+      eventReviewHashes[sourceId]=hash;
     }
     for(const source of sourcePayload)hashes[source.id]=aiOrganiserHash(source.title+"|"+source.when+"|"+source.text);
     const hashKeys=Object.keys(hashes);if(hashKeys.length>600)hashKeys.slice(0,hashKeys.length-600).forEach(key=>delete hashes[key]);
@@ -5002,6 +5076,9 @@ const X=(i,b)=>{const t=S.tasks.find(x=>x.id==i),delT=()=>{removeTask(t,'Deleted
  lpeStepToggle:()=>{const page=(S.pageProgress||[]).find(item=>item.steps.some(step=>String(step.id)===String(i)));const step=page&&page.steps.find(item=>String(item.id)===String(i));if(!step)return;step.checked=!!b.checked;step.completedAt=step.checked?Date.now():0;page.updatedAt=Date.now();save();lpeRenderProgressPanel();render()},
  tick:()=>{if(b.checked)completeTask(t);else reopenTask(t);recoverySyncTaskSteps(t,t.done);save();render()},
  eventtick:()=>{S.todoEventDone=S.todoEventDone||{};const key=String(i||'');S.todoEventDone[key]=!!b.checked;if(!b.checked)delete S.todoEventDone[key];save();render()},
+ calendarActivityComplete:()=>{const item=(S.calendarActivityOutcomes||[]).find(entry=>entry.sourceId===String(i));if(!item)return;item.status='completed';item.completedAt=Date.now();item.dismissedAt=0;item.updatedAt=Date.now();save();render()},
+ calendarActivityDismiss:()=>{const item=(S.calendarActivityOutcomes||[]).find(entry=>entry.sourceId===String(i));if(!item)return;item.status='dismissed';item.dismissedAt=Date.now();item.completedAt=0;item.updatedAt=Date.now();save();render()},
+ calendarActivityReopen:()=>{const item=(S.calendarActivityOutcomes||[]).find(entry=>entry.sourceId===String(i));if(!item)return;item.status='open';item.completedAt=0;item.dismissedAt=0;item.updatedAt=Date.now();save();render()},
  tick2:()=>{if(t.done)reopenTask(t);else completeTask(t);recoverySyncTaskSteps(t,t.done);save();render()},
  recoveryplan:()=>{const today=ymd(new Date()),late=S.tasks.filter(x=>!x.done&&x.due&&x.due<today).sort((a,b)=>a.due.localeCompare(b.due));if(!late.length){toast('No overdue tasks need recovery right now.');return}const start=()=>{const list=late.map(x=>({taskId:x.id,number:x.n,title:x.title,due:x.due,priority:x.pri||'Medium',progress:x.prog||0,notes:String(x.notes||'').slice(0,900)}));const prompt='Build my persistent overdue-task recovery checklist. These are my actual overdue unfinished tasks (JSON): '+JSON.stringify(list)+'. Assess urgency, dependencies, effort and feasibility. Return a single set_recovery_plan operation in the LifeLink action block. Use the exact taskId for every step. Include at least one concrete, actionable step for every listed task; a task may have several steps. Do not omit, merge away or invent tasks. Keep each step concise with a useful title, optional detail and realistic estimate. Include a short plan title and rationale. Do not mark any parent task complete. After saving, explain the first step and guide me through it.';openAIFull();sendMsg(prompt)};if(S.recoveryPlan&&S.recoveryPlan.steps&&S.recoveryPlan.steps.length)askConfirm('Rebuild recovery checklist','This replaces the saved sequence and resets its step statuses. Completed and blocked steps in the current checklist will not carry over. Continue?',start);else start()},
 
