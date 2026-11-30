@@ -1,0 +1,243 @@
+# LifeLink Implementation Plan
+
+**Status:** Approved build sequence  
+**Updated:** 30 November 2026  
+**Companion:** [Architecture](ARCHITECTURE.md)
+
+This plan adds the Reality vs. Intention task model and the action-bound LifeLink Page Engine to the existing LifeLink implementation. Work is incremental: preserve current behaviour, migrate existing records safely, and ship testable slices. Do not replace the application shell or remove the iframe fallback before its successor is usable.
+
+## Build order at a glance
+
+1. Protect and test the current baseline.
+2. Introduce explicit, timestamped task outcomes and migrate legacy history.
+3. Update task actions and the Reality vs. Intention Dashboard.
+4. Make calendar outcome markers immutable and timestamp-anchored.
+5. Make weekly/monthly analytics continuous and gap-free.
+6. Add persistent Page Progress and task-step binding.
+7. Build the shared LPE navigation and adaptive rendering foundation.
+8. Add Hybrid Mode's LifeLink top bar and quick actions.
+9. Add quiet Smart Nudges and browser-native session continuity.
+10. Harden security, accessibility, performance, and regression coverage.
+
+The first five steps improve and stabilise the existing task product. Steps 6–9 extend that foundation into the Page Engine. Steps 1–5 should not wait for the full Page Engine.
+
+---
+
+## Phase 0 — Baseline protection and test fixtures
+
+**Goal:** Keep the current working application and user data safe before touching the outcome model.
+
+Tasks:
+- Fetch the current default-branch implementation before each edit and use the latest file SHA for updates.
+- Record current task, calendar, overview, chart, task-detail, and browser-modal behaviour.
+- Add fixtures for: open/future task, open/overdue task, completed on time, completed late, dismissed before due, dismissed after due, task with no due date, and legacy history record.
+- Preserve existing task history, calendar events, app links, settings, chart animation, and browser diagnostics.
+- Identify all task-completion and task-removal entry points, including recovery, card/list actions, keyboard actions, and future Page Engine calls.
+
+Acceptance:
+- Existing account data loads unchanged.
+- Existing completed and dismissed history remains readable.
+- No broad storage reset or destructive migration is introduced.
+
+## Phase 1 — First-class task outcome data and migration
+
+**Goal:** Make Complete and Dismiss separate persisted outcomes.
+
+Canonical persisted event timestamps:
+- `due_at`: immutable original deadline used for historical overdue anchoring.
+- `completed_at`: set when the task is explicitly completed.
+- `dismissed_at`: set when the task is explicitly dismissed.
+
+The live application currently uses camelCase and legacy fields such as `due`, `completedAt`, and `closedAt`. During migration, either introduce the canonical snake_case fields with compatibility readers/writers, or keep a single canonical internal representation and map it explicitly at persistence boundaries. Do not leave two competing timestamp sources. Keep legacy fields readable until every stored account has been migrated.
+
+Tasks:
+1. Define one outcome transition function; reject contradictory terminal outcomes.
+2. On Complete, set `completed_at` once, retain the historical `due_at`, and archive a completed outcome.
+3. On Dismiss, set `dismissed_at` once, preserve the reason, archive the dismissed outcome, and remove it from active work.
+4. Treat overdue as a derived state: task is still open and its applicable deadline is in the past.
+5. Make deletion semantics explicit; generic delete must not silently fake completion.
+6. Add a versioned, idempotent migration:
+   - legacy completed records: use `completedAt`; if absent, use documented `closedAt` fallback;
+   - legacy dismissed records: map `closedAt` to `dismissed_at`;
+   - legacy `due` becomes the preserved original `due_at`;
+   - preserve IDs, titles, reasons, source, created time, and all unrelated fields.
+7. Preserve legacy history and avoid duplicate archive entries when the migration or transition function runs more than once.
+
+Tests:
+- Complete and dismiss set only their own terminal timestamp.
+- Repeated actions do not overwrite the original outcome timestamp.
+- A dismissed task is not counted as completed.
+- A late completed task retains its original due date.
+- Legacy migrations are idempotent and preserve all user records.
+
+## Phase 2 — Task actions and Reality vs. Intention Dashboard
+
+**Goal:** Give users a truthful view of the work they planned and what actually happened.
+
+Tasks:
+- Ensure every task surface exposes the correct explicit action: **Complete** and **Dismiss**.
+- Dismissal removes an item from active work without recording a completion.
+- Replace a completion-only summary with a **Reality vs. Intention** overview.
+- Show Completed, Dismissed, and Overdue counts and percentages, with Open / on-track context and an explicit denominator.
+- Use a clearly defined cohort and selected time period. Do not divide event counts from one period by a different all-time task total.
+- For weekly/monthly historical snapshots, classify each task exactly once at each cutoff: completed, dismissed, overdue, or open/on track.
+- Keep dismissal distinct from overdue after the dismissal timestamp; before dismissal, a task that had missed its deadline remains overdue in historical snapshots.
+- Keep the existing daily progress indicator, but ensure dismissed tasks do not inflate completion progress.
+
+Acceptance:
+- Dashboard labels and percentages explain what is counted.
+- Completed + dismissed + overdue + open/on-track reconcile to the selected cohort when using the same snapshot definition.
+- Dismissed never increases the completed count or completion percentage.
+
+## Phase 3 — Immutable historical calendar anchoring
+
+**Goal:** Calendar history records when each outcome occurred and never rewrites past dates.
+
+Tasks:
+- Render green completed markers from `completed_at`.
+- Render purple dismissed markers from `dismissed_at`.
+- Render red missed-deadline markers on the original `due_at`, provided the task remained unresolved after the deadline.
+- Render a red due-date marker even after the task is later completed or dismissed.
+- A late completion may show both red on the deadline and green on the completion date.
+- A dismissal after a missed deadline may show both red on the deadline and purple on dismissal date.
+- Dismissal or completion before the due date must not create a red missed-deadline marker.
+- Keep future planned due dates in the existing upcoming-task style; do not confuse planned work with historical overdue.
+- Make the calendar source its history from the persisted outcome ledger, not only active tasks.
+- Use a single timezone conversion rule for timestamp-to-calendar-day rendering. Store the event timestamp/date, never a moving "Today" anchor.
+
+Acceptance scenarios:
+- A task due on Monday and still open Tuesday has a red marker on Monday.
+- Completing it on Wednesday adds green on Wednesday; red remains Monday.
+- Dismissing it on Wednesday adds purple on Wednesday; red remains Monday.
+- Reloading next week does not move any marker.
+- Existing Google/local calendar events and upcoming task markers remain unchanged.
+
+## Phase 4 — Zero-gap weekly and monthly analytics
+
+**Goal:** Every observed date/month appears in chronological order, even when no event occurred.
+
+Tasks:
+- Generate a complete weekly range respecting the user's week-start preference.
+- Generate all 12 months for the selected year (or the app's explicitly selected monthly range).
+- Use numeric zero values for observed buckets with no activity.
+- Include zero-baseline points and line segments for zero-activity days; do not filter zero points out of the geometry.
+- Keep future dates/months in the axis, but represent them as future/unobserved rather than as actual zero activity.
+- Distinguish pre-tracking dates from tracked no-activity dates when the account has no history yet.
+- Preserve series labels, colours, animation transitions, and reduced-motion preference.
+- Ensure empty series still render a valid baseline rather than disappearing because all values are missing.
+
+Acceptance:
+- A week with activity only Monday and Friday still has all seven dates plotted.
+- An inactive month still appears as a flat 0.
+- No line bridges a missing bucket.
+- No future or pre-account period is falsely represented as observed inactivity.
+
+## Phase 5 — Persistent Page Progress and native action extraction
+
+**Goal:** Page content can become real LifeLink progress, not decorative checkboxes.
+
+Tasks:
+1. Introduce a local `PageProgress` model keyed by source/page identity, with title, URL/origin, linked task ID, creation/update timestamps, and ordered steps.
+2. Each step has stable ID, text, section, order, checked state, and optional checked timestamp.
+3. In Native Mode, recognise genuine actionable structures: recipe instructions, ordered guide steps, checklists, procedural documentation, and explicitly task-like sections.
+4. Convert only high-confidence steps into checkboxes automatically.
+5. For low-confidence extraction, show a one-click **Track Progress** prompt and an editable checklist preview.
+6. Persist every check/uncheck immediately and restore it on reload.
+7. Reflect checked steps in the daily progress bar and daily progress total.
+8. Prevent double-counting when a PageProgress checklist is linked to a parent task.
+9. Keep **Complete Task** as an explicit terminal action. Merely viewing a page or checking a step must not silently complete the parent task.
+10. Allow explicit dismissal through the normal `dismissed_at` workflow.
+
+Acceptance:
+- Open a recipe, check one step, navigate away, return, and see that step still checked.
+- The daily progress bar increments once per step and decrements when unchecked.
+- Re-opening a page does not create duplicate progress records.
+- Plain article paragraphs are not indiscriminately converted to checkboxes.
+- Completing/dismissing the linked task preserves step history.
+
+## Phase 6 — LPE navigation and adaptive rendering foundation
+
+**Goal:** Every link opened by LifeLink uses one navigation pipeline, with no user-facing renderer choice.
+
+Tasks:
+- Introduce LPE Navigator and unified viewer state: URL, title, back, forward, refresh, loading, errors, permissions, and compatibility status.
+- Route My Apps, user links, task resources, notes, and in-app external links through the LPE entry point.
+- Add safe URL validation and navigation policy checks.
+- Define the normalised Page Model and analyser interface.
+- Add per-page/per-component strategy planning for Native, Original browser runtime, and Hybrid.
+- Keep the existing iframe viewer as a temporary fallback during migration; preserve current diagnostics, Google Drive previews/streams, and recovery buttons until their replacements are verified.
+- Add Native Mode first for accessible and permitted content.
+- Add Original Mode through a local embedded browser runtime in a desktop/native package where supported.
+- In web/PWA, use normal browser capabilities and allowed embedding only. If a site blocks framing or cross-origin access, explain it and provide a normal browser fallback. Do not build a paid remote browser/proxy or claim to bypass browser security.
+- Keep page JavaScript isolated from LifeLink's user data and task APIs.
+
+Deployment direction:
+- Keep one shared Page Model, Navigator contract, analyser, strategy planner, and action-binding model.
+- Support both the web app and a dedicated desktop runtime where feasible. The web build remains constrained by browser isolation; the desktop runtime supplies stronger original-site compatibility and a persistent local browser profile.
+- The current target is a shared architecture with platform-specific adapters, not two independent implementations.
+
+Acceptance:
+- Every LifeLink-originated URL passes through the Navigator.
+- A blocked iframe is reported honestly and can be opened through a supported browser fallback.
+- The user sees one viewer and does not have to choose Native/Original/Hybrid.
+- No website script can read LifeLink account storage.
+
+## Phase 7 — Hybrid Mode and LifeLink action bar
+
+**Goal:** Preserve complex live interactions while keeping LifeLink actions available.
+
+Tasks:
+- Wrap original/live content in a native LifeLink top bar.
+- Show **Complete Task**, **Dismiss**, and **Track Progress** triggers.
+- Bind Complete/Dismiss to an explicitly linked task; prompt to link or create a task if none exists.
+- Track Progress invokes the analyser and creates/opens a persistent checklist.
+- Compose native page sections and live components in a single view.
+- Preserve navigation state when changing a page component's rendering strategy.
+- Ensure browser content cannot invoke the native actions without a user gesture and narrow validated bridge call.
+
+Acceptance:
+- Hybrid pages display the native bar around the live view.
+- Each quick action performs the correct explicit LifeLink action.
+- Track Progress produces a stable checklist and updates daily progress.
+- Website JavaScript cannot call privileged task functions directly.
+
+## Phase 8 — Zero-cost Smart Nudge and session continuity
+
+**Goal:** Reduce setup friction without building credential infrastructure or charging for hosted services.
+
+Tasks:
+- Detect blank/unavailable pages and likely login walls heuristically.
+- Show a small non-blocking Smart Nudge with one-click quick setup actions (create/link task, Track Progress, or open sign-in).
+- Add per-origin cooldown and dismissal preferences stored locally.
+- Respect user intent; never repeatedly interrupt a site.
+- Do not collect, store, autofill, or submit website passwords in LifeLink.
+- Use system/browser autofill and the user's configured password manager (Keychain, Google Password Manager, Bitwarden, etc.) where supported by the host browser.
+- Use the underlying browser runtime's persistent local profile and normal session cookies.
+- Do not copy session cookies into LifeLink localStorage or its user-account database.
+- Provide clear site-data/session-clearing controls for the desktop runtime.
+- Explain web/PWA cookie restrictions and that session continuity depends on browser settings, same profile, and the site's own session expiry.
+
+Acceptance:
+- A nudge appears only when useful and can be dismissed.
+- A returning user can remain signed in when the underlying browser profile and site session permit it.
+- No password database or paid third-party dependency is introduced.
+- Clearing a site's browser data ends that local session without affecting unrelated LifeLink data.
+
+## Phase 9 — Security, accessibility, performance, and regression pass
+
+Tasks:
+- Sanitize acquired content before Native Mode rendering.
+- Enforce origin isolation and narrow, explicit action bridges.
+- Restrict navigation to HTTP(S) unless a platform-specific trusted handler explicitly allows another scheme.
+- Require explicit permission flows for camera, microphone, clipboard, downloads, and notifications.
+- Respect authentication, provider framing policy, CORS, same-origin rules, and source terms.
+- Test keyboard operation, accessible checkbox labels, focus order, contrast, screen readers, and reduced motion.
+- Test large pages, slow networks, offline cache recovery, repeated navigation, and browser-runtime restart.
+- Verify free/local operation: no paid API, hosted proxy, custom password vault, or cloud browser is silently required.
+- Validate all migrations against representative existing local-account snapshots.
+
+## Release gates
+
+A phase is not complete until its acceptance scenarios pass on existing data, and all earlier gates still pass. Each change should be narrowly scoped, tested, and committed independently where practical. Keep a short migration/rollback note for any persisted schema change.
+
+**Immediate next build steps:** start with Phase 1's idempotent task-history migration, then Phase 2's explicit actions and dashboard. Phase 3 and Phase 4 follow before starting new Page Engine UI. This order gives the current LifeLink task/calendar experience a trustworthy data foundation that the Page Engine can reuse.
