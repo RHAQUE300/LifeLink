@@ -1682,23 +1682,26 @@ function taskOutcomeChart(period){
  const records=taskOutcomeDataset();
  const openTaskCount=records.filter(item=>item.status==='open').length;
  const values=buckets.map(bucket=>{
-  const from=ymd(bucket.start),to=ymd(bucket.end),endTime=bucket.end.getTime();
-  if(bucket.start.getTime()>todayStart||(period==='monthly'&&bucket.start.getMonth()<9))return {label:bucket.label,completed:null,notCompleted:null,overdue:null};
+  const endTime=bucket.end.getTime();
+  if(bucket.start.getTime()>todayStart||(period==='monthly'&&bucket.start.getMonth()<9))return {label:bucket.label,completed:null,notCompleted:null,overdue:null,dismissed:null};
   const current=bucket.start.getTime()<=nowTime&&nowTime<endTime;
-  const cutoff=current?nowTime:endTime;
-  const dueLimit=current?today:to;
+  const cutoff=current?nowTime:endTime-1;
   const completed=records.filter(item=>item.completedAt>=bucket.start.getTime()&&item.completedAt<(current?nowTime+1:endTime)).length;
   const notCompleted=openTaskCount;
   const overdue=records.filter(item=>{
-   const reason=String(item.reason||'');
-   return item.status==='dismissed'&&/overdue/i.test(reason)&&item.closedAt>=bucket.start.getTime()&&item.closedAt<endTime;
+   if(!item.due||!isDate(item.due)||item.due>=ymd(new Date(cutoff)))return false;
+   if(item.createdAt&&item.createdAt>cutoff)return false;
+   const resolvedAt=item.status==='dismissed'?item.closedAt:item.completedAt;
+   return !(resolvedAt&&resolvedAt<=cutoff);
   }).length;
-  return {label:bucket.label,completed,notCompleted,overdue};
+  const dismissed=records.filter(item=>item.status==='dismissed'&&item.closedAt>=bucket.start.getTime()&&item.closedAt<endTime).length;
+  return {label:bucket.label,completed,notCompleted,overdue,dismissed};
  });
  const series=[
   {key:'completed',label:'Completed',color:'#269b70'},
   {key:'notCompleted',label:'Not completed',color:'#5988e8'},
-  {key:'overdue',label:'Overdue',color:'#d65b70'}
+  {key:'overdue',label:'Overdue',color:'#d65b70'},
+  {key:'dismissed',label:'Dismissed',color:'#a477d1'}
  ];
  const maxValue=Math.max(0,...values.flatMap(row=>series.map(line=>row[line.key]||0)));
  const yMax=Math.max(4,Math.ceil(maxValue*1.18));
@@ -1748,11 +1751,9 @@ function taskOutcomeChart(period){
   '<g>'+grid+'</g>'+lines+'<g>'+labels+'</g></svg>';
  const legend=series.map(line=>'<span class="task-chart-legend-item"><i style="background:'+line.color+'"></i>'+line.label+'</span>').join('');
  const heading=period==='weekly'?'Daily task outcomes · '+buckets[0].start.toLocaleDateString(undefined,{day:'numeric',month:'short'})+' – '+buckets[6].start.toLocaleDateString(undefined,{day:'numeric',month:'short'}):'Monthly task outcomes · '+now.getFullYear();
- const note=period==='weekly'?'Not completed shows the total number of currently open tasks, repeated across the week. Completed counts tasks completed on each day. Overdue counts overdue dismissals logged during each day. Future dates have no data yet.':'Not completed shows the total number of currently open tasks, repeated across the months. Completed counts tasks completed during each month. Overdue counts overdue dismissals logged during each month. Future months have no data yet.';
  return '<div class="task-period-view task-chart-view"><div class="task-chart-heading">'+
   '<div><h3>'+heading+'</h3><p class="sub">Task counts over time</p></div></div>'+
-  '<div class="task-chart-wrap">'+svg+'</div><div class="task-chart-legend">'+legend+'</div>'+
-  '<p class="task-chart-note">'+note+'</p></div>';
+  '<div class="task-chart-wrap">'+svg+'</div><div class="task-chart-legend">'+legend+'</div></div>';
 }
 function taskStatsHtml(){
  const period=['daily','weekly','monthly'].includes(U.taskPeriod)?U.taskPeriod:'daily';
@@ -1927,11 +1928,10 @@ function recoveryChecklistHtml(){
 }
 
 const V={
-home:()=>{const o=openT(),h=new Date().getHours(),wk=(S.sessions||[]).filter(s=>Date.now()-s.ts<6048e5).reduce((a,s)=>a+s.min,0);
+home:()=>{const h=new Date().getHours(),wk=(S.sessions||[]).filter(s=>Date.now()-s.ts<6048e5).reduce((a,s)=>a+s.min,0);
  return `<h1>${h<12?'Good morning':h<18?'Good afternoon':'Good evening'}, ${esc(S.name)}</h1>
 <div class="grid" style="grid-template-columns:1fr"><div class="col">${taskStatsHtml()}
 <div class="glass card"><div style="display:flex;align-items:center;justify-content:space-between"><h2>Quick Links</h2><button class="btn" data-a="addlinkhome" style="font-size:12px;padding:2px 10px">+ Add Link</button></div><div class="row" style="flex-wrap:wrap;border:0">${S.links.map((l,idx)=>`<span style="display:inline-flex;align-items:center;gap:6px"><a class="btn" href="#" data-a="openlink" data-k="home" data-i="${idx}">${esc(l.t)} ↗</a><button class="btn" onclick="S.links.splice(${idx},1);save();render()" style="padding:2px 6px;font-size:10px" title="Remove">×</button></span>`).join('')}</div></div>
-<div class="glass card"><h2>Upcoming Tasks</h2>${o.slice(0,5).map(t=>`<div class="row"><span class="tag">${t.due||'—'}</span><a href="#/task/${t.id}" style="flex:1">${esc(t.title)}</a></div>`).join('')||empty('Nothing due. Add a task to get started.')}</div>
 <div class="glass card"><h2>Recent Activity</h2>${S.notifs.slice(0,4).map(n=>`<div class="row"><span style="flex:1">${esc(n.text)}</span><span class="sub" style="margin:0">${ago(n.ts)}</span></div>`).join('')||empty('No activity yet')}</div></div>
 </div>`},
 todo:()=>`<h1>To Do</h1><p class="sub" id="pg"></p><div class="glass card"><div class="row" style="border:0"><input id="q" placeholder="Search tasks" value="${esc(U.q)}"><select id="f" style="width:auto">${['All','Open','Done'].map(x=>`<option${U.f==x?' selected':''}>${x}</option>`).join('')}</select><button class="btn pri" data-a="newtask">Add task</button></div><div class="bar"><i id="pb"></i></div><div id="tl"></div></div>`,
