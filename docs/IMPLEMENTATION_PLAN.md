@@ -15,7 +15,7 @@ The following changes have been committed to `index.html`:
 | Reality vs. Intention | Implemented | Overview counts and percentages for Completed, Dismissed, Overdue, and Open/on track |
 | Calendar history | Implemented | Green completion, purple dismissal, and red missed-deadline markers are rendered from historical outcome records, using the preserved deadline anchor |
 | Continuous analytics | Implemented | Weekly and monthly charts emit all 7/12 buckets, including quiet periods at zero and future buckets at a labelled provisional zero |
-| Page progress | Partially implemented | Persistent PageProgress records, editable step lists, task-bound checkboxes, daily/global progress integration, and parent-task double-count prevention |
+| Page progress | Partially implemented | Persistent PageProgress records, editable step lists, task-bound checkboxes, daily/global progress integration, parent-task double-count prevention, and checklist activation/closure tied to Complete, Dismiss and Reopen |
 | Native page analysis/rendering | Partially implemented | CORS-permitted HTML fetch, safe read-only article reconstruction, preserved HTTP(S) links/images, and checkbox extraction from ordered/named instruction lists and clearly imperative paragraphs; blocked sources fall back |
 | Hybrid viewer | Partially implemented | Native LifeLink action strip with Complete Task, Dismiss, Track Progress and Open in browser; complex form/media pages retain the live iframe |
 | External link routing | Implemented | External HTTP(S) links inside LifeLink route through the Page Engine; local app routes, downloads and explicit action links are preserved |
