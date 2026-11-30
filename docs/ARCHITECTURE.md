@@ -231,6 +231,25 @@ The current single-page implementation already contains useful foundations:
 - Important gaps to close: dismissal currently relies on `closedAt`; red overdue markers are currently rendered from active tasks only and disappear after closure; some chart buckets are represented as `null` and omitted from line geometry; early monthly buckets are suppressed.
 - The current `openBrowser()` flow assigns the target URL to `#browser-frame`. This is a transitional iframe viewer, not the finished Page Engine.
 
+The current `openBrowser()` flow assigns the target URL to `#browser-frame`. The viewer now has a LifeLink action strip and a persistent page-progress companion panel, but the iframe remains the web build's original-site fallback rather than a full browser runtime.
+
+### 8.1 Implementation state
+
+The current `index.html` now includes:
+- timestamped task outcomes and legacy-field migration;
+- task-row and task-detail dismissal actions, with deletion kept distinct;
+- the Reality vs. Intention overview;
+- calendar markers derived from completed, dismissed, and missed-deadline timestamps;
+- full weekly/monthly chart buckets;
+- persistent PageProgress records and progress checkboxes;
+- semantic ordered-list / checkbox extraction when same-origin access is permitted;
+- a Hybrid viewer action strip, task linking, quick setup, and open-in-browser fallback.
+
+The current web implementation does **not** provide a universal Native renderer or a dedicated Chromium process. Cross-origin website DOM is inaccessible to ordinary page JavaScript unless the source explicitly grants access, and browser framing/CORS/cookie policies cannot be bypassed by LifeLink. As a result, semantic page extraction is currently limited to accessible documents; otherwise users can create/edit a page checklist through the local Track Progress flow. Full Native/Original/Hybrid composition and the desktop persistent-profile runtime remain subsequent build work.
+
+Static syntax compilation and isolated migration/task/chart/PageProgress tests have been run. A live browser and desktop runtime regression pass is still required before calling the Page Engine production-complete.
+
+
 Migrate existing data in place and preserve current task history, calendar events, chart animation, app navigation, and user preferences. Do not wipe existing user records or rewrite unrelated UI.
 
 ## 9. Definition of done
