@@ -3622,7 +3622,7 @@ async function runAIOrganiser(){
       task.aiChangeLog=[{at:Date.now(),kind:'created',summary:rationale,found:cited.slice(0,5).map(source=>(source.service?source.service+': ':'')+source.title+(source.when?' · '+source.when:'')),changed:['Created task: '+title,'Priority: '+priority,...(due?['Deadline: '+due]:[])]}];
       cited.forEach(source=>acceptedSourceIds.add(source.id));created.push(task);
     }
-    const fixedCommitment=/\b(excursion|conference|meeting|appointment|exam|examination|test|assessment|ceremony|graduation|wedding|funeral|flight|airport|holiday|trip|travel|concert|performance|assembly|work shift|shift|class|lesson|workshop|interview|dentist|doctor|medical|parent[- ]teacher|sports match|competition|tournament|open day)\b/i;
+    const fixedCommitment=/\b(excursions?|conferences?|meetings?|appointments?|exams?|examinations?|tests?|assessments?|ceremonies|graduations?|weddings?|funerals?|flights?|airports?|holidays?|trips?|travel|concerts?|performances?|assemblies|work shifts?|shifts?|classes|lessons?|workshops?|interviews?|dentists?|doctors?|medical|parent[- ]teacher|sports matches|competitions?|tournaments?|open days)\b/i;
     if(!Array.isArray(S.calendarActivityOutcomes))S.calendarActivityOutcomes=[];
     for(const decision of (Array.isArray(parsed.calendarActivities)?parsed.calendarActivities:[])){
       const sourceId=String(decision&&decision.sourceId||""),source=sourceById.get(sourceId);
