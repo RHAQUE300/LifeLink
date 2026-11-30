@@ -97,10 +97,13 @@ input,select,textarea{border:1px solid rgba(0,0,0,.1);background:rgba(255,255,25
 .todo-section-name{font-weight:750;font-size:14px}
 .todo-section-count{font-size:11px;padding:3px 8px;border-radius:99px;background:rgba(79,124,255,.12);font-weight:650}
 .todo-section-meta{margin-left:auto;color:var(--mut);font-size:11px}
-.todo-section-chevron,.todo-event-group-chevron{font-size:18px;color:var(--mut);transition:transform .2s}
-.todo-section.is-collapsed .todo-section-chevron,.todo-event-group.is-collapsed .todo-event-group-chevron{transform:rotate(-90deg)}
-.todo-section-body{padding:10px 12px 13px}
-.todo-section.is-collapsed .todo-section-body{display:none}
+.todo-section-chevron,.todo-event-group-chevron{position:relative;display:inline-block;width:16px;height:16px;flex:none;color:var(--mut)}
+.todo-section-chevron:before,.todo-section-chevron:after,.todo-event-group-chevron:before,.todo-event-group-chevron:after{content:'';position:absolute;left:2px;top:7px;width:12px;height:2px;border-radius:2px;background:currentColor;transition:transform .42s cubic-bezier(.2,.85,.25,1),opacity .3s ease}
+.todo-section-chevron:after,.todo-event-group-chevron:after{transform:rotate(90deg)}
+.todo-section.is-collapsed .todo-section-chevron:after,.todo-event-group.is-collapsed .todo-event-group-chevron:after{transform:rotate(0deg);opacity:1}
+.todo-section:not(.is-collapsed) .todo-section-chevron:after,.todo-event-group:not(.is-collapsed) .todo-event-group-chevron:after{transform:rotate(90deg) scaleX(.12);opacity:0}
+.todo-section-body{padding:10px 12px 13px;max-height:4000px;overflow:hidden;opacity:1;transition:max-height .65s cubic-bezier(.2,.85,.25,1),opacity .4s ease,padding .55s cubic-bezier(.2,.85,.25,1)}
+.todo-section.is-collapsed .todo-section-body{max-height:0;opacity:0;padding-top:0;padding-bottom:0}
 .todo-event-group{border:1px solid var(--gb);border-radius:12px;overflow:hidden;margin:0 0 8px;background:var(--g)}
 .todo-event-group:last-child{margin-bottom:0}
 .todo-event-group-bar{width:100%;display:flex;align-items:center;gap:10px;padding:11px 12px;border:0;background:rgba(79,124,255,.055);color:var(--tx);text-align:left;cursor:pointer;font:inherit}
@@ -109,8 +112,8 @@ input,select,textarea{border:1px solid rgba(0,0,0,.1);background:rgba(255,255,25
 .todo-stack-visual{position:relative;width:28px;height:24px;flex:none;display:inline-block}
 .todo-stack-visual i{position:absolute;left:calc(var(--stack)*3px);top:calc(var(--stack)*2px);width:21px;height:16px;border-radius:5px;border:1px solid var(--gb);background:var(--g);box-shadow:0 1px 4px rgba(40,60,100,.1)}
 .todo-stack-visual i:last-child{background:rgba(79,124,255,.19);border-color:rgba(79,124,255,.4)}
-.todo-event-group-body{padding:5px 10px 9px}
-.todo-event-group.is-collapsed .todo-event-group-body{display:none}
+.todo-event-group-body{padding:5px 10px 9px;max-height:2400px;overflow:hidden;opacity:1;transition:max-height .58s cubic-bezier(.2,.85,.25,1),opacity .38s ease,padding .5s cubic-bezier(.2,.85,.25,1)}
+.todo-event-group.is-collapsed .todo-event-group-body{max-height:0;opacity:0;padding-top:0;padding-bottom:0}
 .todo-event-occurrence{display:flex;align-items:center;gap:10px;padding:7px 3px;border-bottom:1px solid var(--gb)}
 .todo-event-occurrence:last-child{border-bottom:0}
 .todo-event-open{display:flex;align-items:center;gap:12px;flex:1;min-width:0;padding:7px 9px;border:0;border-radius:9px;background:rgba(120,130,150,.055);color:var(--tx);text-align:left;cursor:pointer}
@@ -1147,7 +1150,7 @@ const save=()=>{
   }
 };
 
-const U={q:'',f:'All',s:'Deadline',aq:'',ac:'All',appTab:'mine',nq:'',nid:null,nf:'All',cm:new Date(),cv:'Month',tid:null,taskPeriod:'daily',todoRange:'upcoming',todoSections:{events:false,tasks:false},todoEventGroups:{}};
+const U={q:'',f:'All',s:'Deadline',aq:'',ac:'All',appTab:'mine',nq:'',nid:null,nf:'All',cm:new Date(),cv:'Month',tid:null,taskPeriod:'daily',todoRange:'upcoming',todoSections:{events:true,tasks:true},todoEventGroups:{}};
 let T={len:25,left:25*60,run:false,end:0,brk:false},iv;
 const CATS=['Productivity','Communication','Email & calendars','Cloud storage','Education','AI','Creative & media','Browsers & search','Google'],
 A=[
@@ -2393,19 +2396,22 @@ function tl(){
  const pageTaskIds=new Set(activePages.map(page=>String(page.taskId||'')).filter(Boolean));
  const progressTasks=(S.tasks||[]).filter(task=>!pageTaskIds.has(String(task.id)));
  const pageSteps=activePages.flatMap(page=>Array.isArray(page.steps)?page.steps:[]);
- const tracked=progressTasks.length+pageSteps.length,completed=progressTasks.filter(task=>task.done).length+pageSteps.filter(step=>step.checked).length,pct=tracked?Math.round(completed/tracked*100):0;
- const pb=$('#pb');if(pb)pb.style.width=pct+'%';
- const pg=$('#pg');if(pg)pg.textContent=completed+' of '+tracked+' items · '+pct+'%';
- const eventCollapsed=!!U.todoSections?.events,taskCollapsed=!!U.todoSections?.tasks;
- const section=(key,label,count,collapsed,content,meta)=>'<section class="todo-section'+(collapsed?' is-collapsed':'')+'"><button type="button" class="todo-section-bar" data-a="todoSection" data-i="'+key+'" aria-expanded="'+(!collapsed)+'"><span class="todo-section-icon">'+(key==='events'?'▦':'✓')+'</span><span class="todo-section-name">'+label+'</span><span class="todo-section-count">'+count+' '+(key==='events'?(count===1?'event':'events'):(count===1?'task':'tasks'))+'</span><span class="todo-section-meta">'+meta+'</span><span class="todo-section-chevron" aria-hidden="true">⌄</span></button><div class="todo-section-body">'+content+'</div></section>';
+ const monthStart=new Date(new Date().getFullYear(),new Date().getMonth(),1),monthEnd=new Date(new Date().getFullYear(),new Date().getMonth()+1,1),monthKey=ymd(monthStart),inThisMonth=value=>{if(!value)return false;const d=typeof value==='number'?new Date(value):new Date(value);return !Number.isNaN(d.getTime())&&d>=monthStart&&d<monthEnd;};
+ const monthTasks=(S.tasks||[]).filter(task=>inThisMonth(task.due||task.createdAt||task.created_at));
+ const monthEvents=[...(S.events||[]).filter(event=>String(event.date||'').startsWith(monthKey.slice(0,7))).map(event=>({kind:'local',id:event.id})),...(googleCalendarEvents||[]).filter(event=>event.status!=='cancelled'&&String(googleEventDay(event)||'').startsWith(monthKey.slice(0,7))).map(event=>({kind:'google',id:event.id}))];
+ const monthTracked=monthTasks.length+monthEvents.length,monthCompleted=monthTasks.filter(task=>task.done).length+monthEvents.filter(event=>S.todoEventDone?.[event.kind+':'+event.id]).length,monthPct=monthTracked?Math.round(monthCompleted/monthTracked*100):0;
+ const pb=$('#pb');if(pb)pb.style.width=monthPct+'%';
+ const pg=$('#pg');if(pg)pg.textContent=monthCompleted+' of '+monthTracked+' items · '+monthPct+'% this month';
+ const eventCollapsed=U.todoSections?.events!==false,taskCollapsed=U.todoSections?.tasks!==false;
+ const section=(key,label,count,collapsed,content,meta)=>'<section class="todo-section'+(collapsed?' is-collapsed':'')+'"><button type="button" class="todo-section-bar" data-a="todoSection" data-i="'+key+'" aria-expanded="'+(!collapsed)+'"><span class="todo-section-icon">'+(key==='events'?'▦':'✓')+'</span><span class="todo-section-name">'+label+'</span><span class="todo-section-count">'+count+' '+(key==='events'?(count===1?'event':'events'):(count===1?'task':'tasks'))+'</span><span class="todo-section-meta">'+meta+'</span><span class="todo-section-chevron" aria-hidden="true"></span></button><div class="todo-section-body">'+content+'</div></section>';
  const eventHtml=groups.map((group,index)=>{
-  const collapsed=!!U.todoEventGroups?.[group.key],count=group.items.length;
+  const collapsed=U.todoEventGroups?.[group.key]!==false,count=group.items.length;
   const dots='<span class="todo-stack-visual" aria-label="'+count+' grouped occurrence'+(count===1?'':'s')+'">'+Array.from({length:Math.min(count,4)},(_,n)=>'<i style="--stack:'+n+'"></i>').join('')+'</span>';
   const occurrences=group.items.map(item=>{
    const action=item.kind==='local'?'evedit':'gcalopen',eventKey=item.kind+':'+item.id,checked=!!(S.todoEventDone&&S.todoEventDone[eventKey]);
    return '<div class="todo-event-occurrence'+(checked?' is-done':'')+'"><input type="checkbox" style="width:auto;flex:none" data-a="eventtick" data-i="'+esc(eventKey)+'" '+(checked?'checked':'')+' aria-label="Mark '+esc(group.title)+' on '+esc(item.date)+' complete"><button class="todo-event-open" data-a="'+action+'" data-i="'+esc(item.id)+'"><span class="todo-event-date">'+esc(item.date||'Date not set')+'</span><b>'+esc(item.time||'All day')+'</b><span class="todo-event-source">'+esc(item.source)+'</span><span class="todo-event-open-label">Open ↗</span></button></div>';
   }).join('');
-  return '<article class="todo-event-group'+(collapsed?' is-collapsed':'')+'"><button type="button" class="todo-event-group-bar" data-a="todoEventGroup" data-i="'+encodeURIComponent(group.key)+'" aria-expanded="'+(!collapsed)+'">'+dots+'<span class="todo-event-group-title">'+esc(group.title)+'</span><span class="todo-event-group-count">'+count+'×</span><span class="todo-event-group-chevron">⌄</span></button><div class="todo-event-group-body">'+occurrences+'</div></article>';
+  return '<article class="todo-event-group'+(collapsed?' is-collapsed':'')+'"><button type="button" class="todo-event-group-bar" data-a="todoEventGroup" data-i="'+encodeURIComponent(group.key)+'" aria-expanded="'+(!collapsed)+'">'+dots+'<span class="todo-event-group-title">'+esc(group.title)+'</span><span class="todo-event-group-count">'+count+'×</span><span class="todo-event-group-chevron" aria-hidden="true"></span></button><div class="todo-event-group-body">'+occurrences+'</div></article>';
  }).join('')||empty('No events in this date range.');
  const taskHtml=tasks.map((task,index)=>'<div class="todo-task-item'+(task.done?' is-done':'')+'"><input type="checkbox" style="width:auto;flex:none" data-a="tick" data-i="'+esc(task.id)+'" '+(task.done?'checked':'')+' aria-label="Complete '+esc(task.title)+'"><span class="todo-task-index">'+(index+1)+'</span><a class="todo-task-main" href="#/task/'+encodeURIComponent(task.id)+'"><b>'+esc(task.title||'Untitled task')+'</b><span>'+esc(task.src||'LifeLink')+' · '+(task.due?esc(task.due):'No deadline')+'</span></a><span class="tag '+(PC[task.pri]||'')+'">'+esc(task.pri||'Medium')+'</span><button class="btn" data-a="edit" data-i="'+esc(task.id)+'">Edit</button>'+(!task.done?'<button class="btn" data-a="dismiss" data-i="'+esc(task.id)+'">Dismiss</button>':'')+'<button class="btn" data-a="del" data-i="'+esc(task.id)+'" aria-label="Delete task">×</button></div>').join('')||empty('No tasks match these filters.');
  const eventMeta=eventCount?'Grouped by event name':'Calendar is clear',taskMeta=taskCount?done+' completed':'Your task list';
