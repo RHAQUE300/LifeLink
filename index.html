@@ -644,7 +644,7 @@ body::-webkit-scrollbar,
     <input id="browser-url" readonly style="flex:1;background:rgba(0,0,0,.04);font-size:13px">
     <span class="sub" id="browser-mode-label" style="font-size:11px;white-space:nowrap">LifeLink inline app</span>
   </div>
-  <div id="lpe-actionbar" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 14px;border-bottom:1px solid var(--gb);background:var(--g)"><strong style="font-size:11px;margin-right:auto">LifeLink Page Engine</strong><button class="btn" onclick="lpeToolbarAction(&quot;complete&quot;)" style="padding:6px 10px;font-size:11px">Complete Task</button><button class="btn" onclick="lpeToolbarAction(&quot;dismiss&quot;)" style="padding:6px 10px;font-size:11px">Dismiss</button><button class="btn pri" onclick="lpeToolbarAction(&quot;progress&quot;)" style="padding:6px 10px;font-size:11px">Track Progress</button><button class="btn" onclick="lpeOpenExternal()" style="padding:6px 10px;font-size:11px">Open in browser</button><span class="sub" style="font-size:10px">Sign in with your browser password manager; sessions follow browser cookie settings.</span></div>
+  <div id="lpe-actionbar" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 14px;border-bottom:1px solid var(--gb);background:var(--g)"><strong style="font-size:11px;margin-right:4px">Page Engine</strong><span id="lpe-task-context" class="tag" style="font-size:10px;max-width:190px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">No task linked</span><button id="lpe-complete-btn" class="btn pri" onclick="lpeToolbarAction(&quot;complete&quot;)" style="padding:6px 10px;font-size:11px">✓ Finish task</button><button id="lpe-dismiss-btn" class="btn" onclick="lpeToolbarAction(&quot;dismiss&quot;)" style="padding:6px 10px;font-size:11px">Dismiss task</button><button id="lpe-progress-btn" class="btn" onclick="lpeToolbarAction(&quot;progress&quot;)" style="padding:6px 10px;font-size:11px">＋ Start checklist</button><button class="btn" onclick="lpeOpenExternal()" style="padding:6px 10px;font-size:11px">↗ Open original</button><span class="sub" style="font-size:10px">Sign in with your browser password manager; sessions follow browser cookie settings.</span></div>
   <div id="lpe-progress-panel" style="display:none;padding:10px 14px;border-bottom:1px solid var(--gb);max-height:190px;overflow:auto"></div>
   <div id="browser-fallback" role="status" aria-live="polite" style="display:none;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 14px;border-bottom:1px solid var(--gb);background:rgba(79,124,255,.06)">
     <div style="flex:1;min-width:180px"><b id="bf-title" style="font-size:12px">Inline compatibility check</b><div id="bf-description" class="sub" style="font-size:11px;margin:3px 0 0">LifeLink cannot inspect another website's page. Tell us whether this embedded app is working.</div></div>
@@ -1369,9 +1369,17 @@ function setBrowserLoading(label){
 function clearBrowserLoading(){const loading=$('#browser-loading');if(loading)loading.classList.remove('open')}
 function showBrowserDiagnostics(title,description){
   const panel=$('#browser-fallback');
+  panel?.querySelectorAll('button').forEach(button=>button.style.display='');
+  const quick=panel?.querySelector('button[onclick="lpeSmartSetup()"]');if(quick)quick.textContent='Quick setup';
   if($('#bf-title'))$('#bf-title').textContent=title||'Inline compatibility check';
   if($('#bf-description'))$('#bf-description').textContent=description||'LifeLink cannot inspect another website’s page. Tell us whether this embedded app is working.';
   if(panel)panel.style.display='flex';
+}
+function showLpeSmartNudge(title,description){
+ showBrowserDiagnostics(title,description);
+ const panel=$('#browser-fallback');if(!panel)return;
+ panel.querySelectorAll('button').forEach(button=>{const action=button.getAttribute('onclick')||'';if(action.includes('forceEmbedBrowser')||action.includes('lpeOpenExternal')||action.includes('recordBrowserCompatibility'))button.style.display='none'});
+ const quick=panel.querySelector('button[onclick="lpeSmartSetup()"]');if(quick)quick.textContent='Create checklist';
 }
 function hideBrowserDiagnostics(){const panel=$('#browser-fallback');if(panel)panel.style.display='none'}
 function recordBrowserCompatibility(result){
@@ -1398,6 +1406,13 @@ function lpeCurrentPage(){
  const pages=S&&Array.isArray(S.pageProgress)?S.pageProgress:[];
  return pages.find(page=>page.url===url)||null;
 }
+function lpeRefreshToolbar(){
+ const page=lpeCurrentPage(),task=lpeFindLinkedTask(),context=$('#lpe-task-context'),complete=$('#lpe-complete-btn'),dismiss=$('#lpe-dismiss-btn'),progress=$('#lpe-progress-btn');
+ if(context)context.textContent=task?(task.title||'Linked task'):'No task linked';
+ if(complete)complete.textContent=task&&task.done?'✓ Task finished':'✓ Finish task';
+ if(dismiss)dismiss.textContent=task&&task.status==='dismissed'?'Dismissed':'Dismiss task';
+ if(progress)progress.textContent=page?'☷ View checklist':'＋ Start checklist';
+}
 function lpeHideProgress(){const panel=$('#lpe-progress-panel');if(panel)panel.style.display='none'}
 function lpeAddPageSteps(){
  const page=lpeCurrentPage();if(!page)return;
@@ -1408,6 +1423,7 @@ function lpeAddPageSteps(){
  });
 }
 function lpeRenderProgressPanel(){
+ lpeRefreshToolbar();
  const panel=$('#lpe-progress-panel'),page=lpeCurrentPage();
  if(!panel)return;
  if(activeLPEModel?.strategy==='native'){panel.style.display='none';panel.innerHTML='';return}
@@ -1441,6 +1457,7 @@ function lpeSafePageUrl(value,base){
  try{const url=new URL(String(value||''),base);return ['http:','https:'].includes(url.protocol)?url.href:''}catch(error){return ''}
 }
 function lpeRenderNativeView(){
+ lpeRefreshToolbar();
  const panel=$('#lpe-native-view'),model=activeLPEModel;
  if(!panel)return;
  if(!model||model.strategy!=='native'){panel.style.display='none';panel.innerHTML='';return}
@@ -1543,6 +1560,7 @@ async function lpeLoadPage(target){
   if(model.strategy==='native'){
    lpeRenderNativeView();
    const frame=$('#browser-frame');if(frame)frame.style.display='none';
+   lpeMaybeSmartNudge();
   }else{
    const panel=$('#lpe-native-view');if(panel){panel.style.display='none';panel.innerHTML=''}
    const frame=$('#browser-frame');if(frame)frame.style.display='block';
@@ -1655,12 +1673,12 @@ function lpeMaybeSmartNudge(){
   const blank=!text.trim(),login=/\b(sign in|log in|login|create account|password)\b/.test(text);
   const steps=lpeExtractSteps();
   if(steps.length>=2){
-   if(lpeNudgeAllowed('steps',url))showBrowserDiagnostics('Actionable steps found','LifeLink found '+steps.length+' numbered/checklist steps on this accessible page. Quick setup can turn them into saved LifeLink checkboxes.');
+   if(lpeNudgeAllowed('steps',url))showLpeSmartNudge('Checklist opportunity','LifeLink found '+steps.length+' actionable steps on this page. Create a checklist and tick them off as you go.');
    return true;
   }
   if(blank||login){
    const kind=blank?'blank':'login';
-   if(lpeNudgeAllowed(kind,url))showBrowserDiagnostics(blank?'This page appears blank':'This page may require sign-in',blank?'LifeLink could not read any page content. Quick setup creates a local page tracker.':'Use your browser or operating-system password manager to sign in. LifeLink does not store website passwords.');
+   if(lpeNudgeAllowed(kind,url))showLpeSmartNudge(blank?'Page tracker suggestion':'Sign-in tip',blank?'LifeLink cannot read this page yet. You can still create a simple tracker for it.':'Use your browser or operating-system password manager to sign in. LifeLink does not store website passwords.');
    return true;
   }
  }catch(error){/* Cross-origin pages are intentionally not inspected. */}
@@ -2103,7 +2121,7 @@ function taskStatsHtml(){
   const progress=trackedToday?Math.min(100,Math.round(completedToday/trackedToday*100)):0;
   view='<div class="task-period-view task-daily-view"><div class="task-daily-heading"><div><h3>Daily progress</h3><p class="sub">'+completedToday+' of '+trackedToday+' tracked items completed today, including page steps</p></div><strong>'+progress+'%</strong></div><div class="task-daily-progress" role="progressbar" aria-label="Daily tasks and tracked page steps" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+progress+'"><i style="width:'+progress+'%"></i></div><div class="task-daily-heading" style="margin-top:18px"><div><h3>Active task bubbles</h3><p class="sub">Your open tasks, grouped by source</p></div><span class="tag">'+openT().length+' active</span></div>'+(groups||empty('No open tasks'))+'<button class="btn pri" data-a="newtask">New task</button></div>';
  }else view=taskOutcomeChart(period);
- return '<section class="glass card task-outcomes-card"><div class="task-outcomes-header"><div><h2 style="margin:0">Overview · Reality vs. Intention</h2><p class="sub" style="margin:4px 0 0">What was completed, dismissed, missed, or is still on track</p></div><div class="task-outcomes-tabs">'+tabs+'</div></div>'+overview+view+'</section>';
+ return '<section class="glass card task-outcomes-card"><div class="task-outcomes-header"><div><h2 style="margin:0">Task Outcomes</h2><p class="sub" style="margin:4px 0 0">What was completed, dismissed, missed, or is still on track</p></div><div class="task-outcomes-tabs">'+tabs+'</div></div>'+overview+view+'</section>';
 }
 function addTask(o){
  if(S.tasks.filter(t=>!t.done).length>=25){toast('Task limit reached');return null}
