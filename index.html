@@ -3278,9 +3278,9 @@ async function aiOrganiserCollectGoogle(sources,warnings){
         if(event.status==="cancelled")return;
         aiOrganiserAddSource(sources,{
           id:"google:calendar:"+event.id,service:"Google Calendar",kind:"event",
-          title:event.summary||"Calendar event",when:event.start||"",
-          text:"Account: "+accountLabel+"\nTitle: "+(event.summary||"")+"\nStarts: "+(event.start||"")+
-            "\nEnds: "+(event.end||"")+"\nLocation: "+(event.location||"")+
+          title:event.summary||"Calendar event",when:googleEventStart(event),
+          text:"Account: "+accountLabel+"\nTitle: "+(event.summary||"")+"\nStarts: "+googleEventStart(event)+
+            "\nEnds: "+(typeof event.end==="string"?event.end:(event.end?.dateTime||event.end?.date||""))+"\nLocation: "+(event.location||"")+
             "\nDescription: "+(event.description||"")+"\nAttendees: "+JSON.stringify(event.attendees||[]),
           url:event.htmlLink||""
         });
@@ -3383,9 +3383,9 @@ async function aiOrganiserCollectMicrosoft(sources,warnings){
               id:"microsoft:"+account.id+":event:"+event.id,
               service:toolkit==="outlook"?"Outlook Calendar":"Microsoft 365 Calendar",
               kind:"event",title:event.subject||"Calendar event",
-              when:aiOrganiserGetText(event.start),
+              when:typeof event.start==="string"?event.start:String(event.start?.dateTime||event.start?.date||aiOrganiserGetText(event.start)),
               text:"Account: "+(account.alias||toolkit)+"\nTitle: "+(event.subject||"")+
-                "\nStarts: "+aiOrganiserGetText(event.start)+"\nEnds: "+aiOrganiserGetText(event.end)+
+                "\nStarts: "+(typeof event.start==="string"?event.start:String(event.start?.dateTime||event.start?.date||aiOrganiserGetText(event.start)))+"\nEnds: "+(typeof event.end==="string"?event.end:String(event.end?.dateTime||event.end?.date||aiOrganiserGetText(event.end)))+
                 "\nLocation: "+aiOrganiserGetText(event.location)+"\nOrganiser: "+aiOrganiserGetText(event.organizer)+
                 "\nDetails: "+aiOrganiserGetText(event.bodyPreview)+"\nResponse: "+aiOrganiserGetText(event.responseStatus),
               url:event.webLink||""
@@ -3766,8 +3766,9 @@ function googleContactDelete(person){
   return `<div class="google-workspace drive-workspace">${header}<div class="google-app-layout"><aside class="google-app-sidebar">${driveNav}<div class="google-sidebar-foot">Files stay in your Google Drive. Upload images, videos and other files, and preview supported documents and media inside LifeLink.</div></aside><section class="google-app-content"><div class="google-toolbar">${folderBack}<button class="btn" data-a="drivecreatefolder">＋ New folder</button><label class="btn" for="google-drive-upload">↑ Upload files</label><input id="google-drive-upload" type="file" multiple hidden><input id="google-app-search" type="search" placeholder="Search in Drive" value="${esc(googleServiceQuery)}"><button class="btn pri" data-a="googlesearch">Search</button></div><div class="google-section-heading"><div><h2>${esc(title)}</h2><span>${files.length} items shown · synced with Google Drive</span></div><button class="btn" data-a="googlerefreshapp">↻</button></div><div class="drive-files-head"><span>Name</span><span>Last modified</span><span></span></div><div class="drive-file-list">${files.length?fileRows:'<div class="google-workspace-empty">This location is empty, or no files match your search.</div>'}</div></section></div></div>`;
 }
 function renderGoogleService(){const service=GOOGLE_SERVICE_CATALOG.find(item=>item.id===activeGoogleService);if(!service)return;$('#island-title').textContent=service.name;$('#island-expand').style.display='inline-block';$('#island-expand').textContent='Google apps';$('#island-expand').onclick=()=>openIsland('google');$('#island-body').innerHTML=googleServiceMarkup()}
-function googleEventDay(e){return String(e?.start||'').slice(0,10)}
-function googleEventTime(e){const v=String(e?.start||'');if(v.length<=10)return '';try{return new Date(v).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'})}catch{return ''}}
+function googleEventStart(e){const start=e?.start;return typeof start==='string'?start:String(start?.dateTime||start?.date||'')}
+function googleEventDay(e){return googleEventStart(e).slice(0,10)}
+function googleEventTime(e){const v=googleEventStart(e);if(v.length<=10)return '';try{return new Date(v).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'})}catch{return ''}}
 async function refreshGoogleCalendar(){
  if(!S?.loggedIn)return;
  googleCalendarSyncing=true;googleCalendarError='';googleCalendarLastAttempt=Date.now();if(location.hash==='#/calendar')render();
