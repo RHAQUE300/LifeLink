@@ -33,9 +33,9 @@ The canonical persisted timestamps are:
 
 | Field | Meaning | Mutability |
 |---|---|---|
-| `dueAt` | Original due date/time used for deadline history | Immutable once the deadline is recorded |
-| `completedAt` | Time the user completed the task | Set once on completion |
-| `dismissedAt` | Time the user dismissed the task | Set once on dismissal |
+| `due_at` | Original due date/time used for deadline history | Immutable once the deadline is recorded |
+| `completed_at` | Time the user completed the task | Set once on completion |
+| `dismissed_at` | Time the user dismissed the task | Set once on dismissal |
 
 The implementation may retain compatibility aliases while migrating, but new history records must not use a generic `closedAt` as the only source of truth. Keep task identity, title, source, creation time, due-date revisions (if rescheduling is supported), and dismissal reason in the outcome snapshot.
 
@@ -44,10 +44,10 @@ A reschedule must not rewrite a deadline that has already been missed. Preserve 
 ### 2.2 User actions and history
 
 - Provide **Complete** and **Dismiss** as explicit, distinct actions anywhere a task can be resolved, including task detail, task lists, recovery flows, and Page Engine integrations.
-- Completing sets `completedAt`, marks the task complete, and records a completed outcome.
-- Dismissing sets `dismissedAt`, archives the task as dismissed, and removes it from active work without pretending it was completed.
+- Completing sets `completed_at`, marks the task complete, and records a completed outcome.
+- Dismissing sets `dismissed_at`, archives the task as dismissed, and removes it from active work without pretending it was completed.
 - A generic remove/delete action must not silently convert a completion into a dismissal or vice versa. Where removal is intended to close active work, use the explicit Dismiss action and preserve the reason.
-- Preserve the current task-history records and migrate legacy fields: for legacy `status: dismissed`, map `closedAt` to `dismissedAt`; for legacy completed statuses, use `completedAt` and only use `closedAt` as a documented fallback when the former is absent. Retain the original `due` value as the historical due date.
+- Preserve the current task-history records and migrate legacy fields: for legacy `status: dismissed`, map `closedAt` to `dismissed_at`; for legacy completed statuses, use `completedAt` and only use `closedAt` as a documented fallback when the former is absent. Retain the original `due` value as the historical due date.
 
 ### 2.3 Dashboard: Reality vs. Intention
 
