@@ -1547,12 +1547,14 @@ async function lpeLoadPage(target){
    const panel=$('#lpe-native-view');if(panel){panel.style.display='none';panel.innerHTML=''}
    const frame=$('#browser-frame');if(frame)frame.style.display='block';
    const mode=$('#browser-mode-label');if(mode)mode.textContent='Hybrid · live controls retained';
-   if(lpeMaybeSmartNudge())lpeRenderProgressPanel();else lpeRenderProgressPanel();
+   lpeMaybeSmartNudge();lpeRenderProgressPanel();
   }
   return true;
  }catch(error){
   if(token===lpeFetchToken)activeLPEModel=null;
   return false;
+ }finally{
+  if(token===lpeFetchToken&&!activeLPEModel){const mode=$('#browser-mode-label');if(mode)mode.textContent='Original · live browser fallback';}
  }
 }
 function lpeSavePageProgress(title,rawSteps){
@@ -1725,6 +1727,7 @@ function forceEmbedBrowser(){
   setBrowserLoading('Retrying '+(activeBrowserApp?.name||'app')+' inside LifeLink…');
   if(status)status.textContent='Retrying inline…';
   const info=appIntegrationInfo(activeBrowserApp||{url:target});
+  const mode=$('#browser-mode-label');if(mode)mode.textContent='Original · manual browser fallback';
   setBrowserFrameHandlers(target,info);
   iframe.src=target;
   browserStatusTimer=setTimeout(()=>{
