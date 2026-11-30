@@ -647,7 +647,7 @@ body::-webkit-scrollbar,
   <div id="lpe-progress-panel" style="display:none;padding:10px 14px;border-bottom:1px solid var(--gb);max-height:190px;overflow:auto"></div>
   <div id="browser-fallback" role="status" aria-live="polite" style="display:none;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 14px;border-bottom:1px solid var(--gb);background:rgba(79,124,255,.06)">
     <div style="flex:1;min-width:180px"><b id="bf-title" style="font-size:12px">Inline compatibility check</b><div id="bf-description" class="sub" style="font-size:11px;margin:3px 0 0">LifeLink cannot inspect another website's page. Tell us whether this embedded app is working.</div></div>
-    <button class="btn" onclick="forceEmbedBrowser()" style="padding:6px 10px;font-size:11px">Retry inline</button><button class="btn pri" onclick="lpeSmartSetup()" style="padding:6px 10px;font-size:11px">Quick setup</button>
+    <button class="btn" onclick="forceEmbedBrowser()" style="padding:6px 10px;font-size:11px">Retry inline</button><button class="btn pri" onclick="lpeSmartSetup()" style="padding:6px 10px;font-size:11px">Quick setup</button><button class="btn" onclick="lpeOpenExternal()" style="padding:6px 10px;font-size:11px">Open in browser</button>
     <button class="btn" onclick="recordBrowserCompatibility('working')" style="padding:6px 10px;font-size:11px">Works</button>
     <button class="btn" onclick="recordBrowserCompatibility('not-working')" style="padding:6px 10px;font-size:11px">Not working</button>
   </div>
@@ -1384,7 +1384,12 @@ function recordBrowserCompatibility(result){
   toast(result==='working'?'Inline compatibility saved':'Compatibility issue saved');
 }
 function lpeCurrentUrl(){
+ if(activeBrowserApp?.kind==='drive-file')return '';
  return String(activeBrowserApp?.url||$('#browser-url')?.value||'').trim();
+}
+function lpeOpenExternal(){
+ const url=lpeCurrentUrl();if(!/^https?:\/\//i.test(url)){toast('There is no website URL to open');return}
+ window.open(url,'_blank','noopener,noreferrer');
 }
 function lpeCurrentPage(){
  const url=lpeCurrentUrl();if(!url)return null;
@@ -1427,12 +1432,12 @@ function lpeSavePageProgress(title,rawSteps){
  const existing=lpeCurrentPage();
  if(existing){
   existing.steps=steps.map((item,index)=>({id:existing.steps[index]?.id||uid(),text:String(item.text).trim().slice(0,500),section:String(item.section||'').slice(0,180),checked:!!existing.steps[index]?.checked,completedAt:Number(existing.steps[index]?.completedAt)||0}));
-  existing.updatedAt=Date.now();save();lpeRenderProgressPanel();toast('Page checklist updated');return true;
+  existing.updatedAt=Date.now();save();lpeRenderProgressPanel();render();toast('Page checklist updated');return true;
  }
  const task=addTask({title:String(title||activeBrowserApp?.name||'Tracked page').trim().slice(0,160),src:'Page Engine'});
  const page={id:uid(),url,title:String(title||activeBrowserApp?.name||'Tracked page').slice(0,180),taskId:task?.id||'',createdAt:Date.now(),updatedAt:Date.now(),steps:steps.map(item=>({id:uid(),text:String(item.text).trim().slice(0,500),section:String(item.section||'').slice(0,180),checked:false,completedAt:0}))};
  S.pageProgress.push(page);if(activeBrowserApp)activeBrowserApp.linkedTaskId=page.taskId;
- save();lpeRenderProgressPanel();toast('Page progress is now linked to LifeLink');return true;
+ save();lpeRenderProgressPanel();render();toast('Page progress is now linked to LifeLink');return true;
 }
 function lpeTrackProgress(){
  const existing=lpeCurrentPage();
@@ -1536,6 +1541,7 @@ function openBrowser(u,app=null){
   setBrowserFrameHandlers(target,info);
   iframe.src=target;
   $('#browser-modal').classList.add('open');
+  const lpeBar=$('#lpe-actionbar');if(lpeBar)lpeBar.style.display='flex';
   lpeRenderProgressPanel();
   browserStatusTimer=setTimeout(()=>{
     if($('#browser-url').value!==target||!status||!status.textContent.startsWith('Opening '))return;
@@ -1566,6 +1572,7 @@ function forceEmbedBrowser(){
 function prepareDrivePreview(file){
   clearTimeout(browserCloseTimer);
   activeBrowserApp={name:String(file?.name||'Drive file'),fileId:file?.id,kind:'drive-file'};
+  const lpeBar=$('#lpe-actionbar');if(lpeBar)lpeBar.style.display='none';lpeHideProgress();
   const iframe=$('#browser-frame'),fb=$('#browser-fallback'),status=$('#browser-status');
   iframe.referrerPolicy='no-referrer';
   fb.style.display='none';iframe.style.display='block';
@@ -4612,7 +4619,7 @@ const stopIslandDrag=e=>{if(isDragging&&(e.pointerId===undefined||e.pointerId===
 document.addEventListener('pointerup',stopIslandDrag);document.addEventListener('pointercancel',stopIslandDrag);
 
 const X=(i,b)=>{const t=S.tasks.find(x=>x.id==i),delT=()=>{removeTask(t,'Deleted by user');save();render()};return{
- lpeStepToggle:()=>{const page=(S.pageProgress||[]).find(item=>item.steps.some(step=>String(step.id)===String(i)));const step=page&&page.steps.find(item=>String(item.id)===String(i));if(!step)return;step.checked=!!b.checked;step.completedAt=step.checked?Date.now():0;page.updatedAt=Date.now();save();lpeRenderProgressPanel();if(location.hash==='#/stats'||location.hash==='#/dashboard')render()},
+ lpeStepToggle:()=>{const page=(S.pageProgress||[]).find(item=>item.steps.some(step=>String(step.id)===String(i)));const step=page&&page.steps.find(item=>String(item.id)===String(i));if(!step)return;step.checked=!!b.checked;step.completedAt=step.checked?Date.now():0;page.updatedAt=Date.now();save();lpeRenderProgressPanel();render()},
  tick:()=>{if(b.checked)completeTask(t);else{t.done=false;if(t.prog>=100)t.prog=0}recoverySyncTaskSteps(t,t.done);save();render()},
  eventtick:()=>{S.todoEventDone=S.todoEventDone||{};const key=String(i||'');S.todoEventDone[key]=!!b.checked;if(!b.checked)delete S.todoEventDone[key];save();render()},
  tick2:()=>{if(t.done){t.done=false;if(t.prog>=100)t.prog=0}else completeTask(t);recoverySyncTaskSteps(t,t.done);save();render()},
