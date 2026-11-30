@@ -1397,13 +1397,21 @@ function lpeCurrentPage(){
  return pages.find(page=>page.url===url)||null;
 }
 function lpeHideProgress(){const panel=$('#lpe-progress-panel');if(panel)panel.style.display='none'}
+function lpeAddPageSteps(){
+ const page=lpeCurrentPage();if(!page)return;
+ ask('Add page steps',[['steps','New steps separated by semicolons*','text']],{steps:''},data=>{
+  const additions=String(data.steps||'').split(/[;\n]+/).map(text=>text.trim()).filter(Boolean).slice(0,40);
+  additions.forEach(text=>page.steps.push({id:uid(),text:text.slice(0,500),section:'',checked:false,completedAt:0}));
+  if(additions.length){page.updatedAt=Date.now();save();lpeRenderProgressPanel();render();toast(additions.length+' page step'+(additions.length===1?'':'s')+' added')}
+ });
+}
 function lpeRenderProgressPanel(){
  const panel=$('#lpe-progress-panel'),page=lpeCurrentPage();
  if(!panel)return;
  if(!page){panel.style.display='none';panel.innerHTML='';return}
  const done=page.steps.filter(step=>step.checked).length,total=page.steps.length;
  panel.style.display='block';
- panel.innerHTML='<div style="display:flex;align-items:center;gap:10px;margin-bottom:8px"><b style="font-size:12px">'+esc(page.title)+'</b><span class="sub" style="font-size:11px">'+done+'/'+total+' steps</span><button class="btn" onclick="lpeHideProgress()" style="margin-left:auto;padding:4px 8px">Hide</button></div>'+
+ panel.innerHTML='<div style="display:flex;align-items:center;gap:10px;margin-bottom:8px"><b style="font-size:12px">'+esc(page.title)+'</b><span class="sub" style="font-size:11px">'+done+'/'+total+' steps</span><button class="btn" onclick="lpeAddPageSteps()" style="padding:4px 8px">Add steps</button><button class="btn" onclick="lpeHideProgress()" style="margin-left:auto;padding:4px 8px">Hide</button></div>'+
   (page.steps.map(step=>'<label style="display:flex;align-items:flex-start;gap:8px;padding:5px 0;font-size:12px"><input type="checkbox" data-a="lpeStepToggle" data-i="'+esc(step.id)+'" '+(step.checked?'checked':'')+' style="width:auto;margin-top:2px"><span style="'+(step.checked?'text-decoration:line-through;opacity:.65':'')+'">'+esc(step.text)+'</span></label>').join('')||'<p class="sub">No steps have been added.</p>');
 }
 function lpeExtractSteps(){
@@ -1491,15 +1499,21 @@ function lpeToolbarAction(action){
 function lpeSmartSetup(){
  if(!lpeCurrentUrl())return;
  if(lpeCurrentPage()){lpeRenderProgressPanel();return}
- lpeTrackProgress();
+ const extracted=lpeExtractSteps();
+ const steps=extracted.length>=2?extracted:[{text:'Review this page and decide the next action',section:'Quick setup'}];
+ lpeSavePageProgress(activeBrowserApp?.name||'Tracked page',steps);
 }
 function lpeMaybeSmartNudge(){
+ const url=lpeCurrentUrl();
+ if(url&&/\/(login|signin|sign-in|auth|account\/login)(\/|[?#]|$)/i.test(url))showBrowserDiagnostics('This page may require sign-in','Use your browser or operating-system password manager to sign in. LifeLink does not store website passwords.');
  try{
   const doc=$('#browser-frame')?.contentDocument;if(!doc||!doc.body)return;
   const text=String(doc.body.innerText||'').slice(0,12000).toLowerCase();
   const blank=!text.trim()&&!doc.body.children.length;
   const login=/\b(sign in|log in|login|create account|password)\b/.test(text);
-  if(blank||login)showBrowserDiagnostics(blank?'This page appears blank':'This page may require sign-in',blank?'LifeLink could not read any page content. You can create a tracked page checklist or retry.':'Use your browser or operating-system password manager to sign in. LifeLink does not store website passwords.');
+  const steps=lpeExtractSteps();
+  if(steps.length>=2)showBrowserDiagnostics('Actionable steps found','LifeLink found '+steps.length+' numbered/checklist steps on this accessible page. Quick setup can turn them into saved LifeLink checkboxes.');
+  else if(blank||login)showBrowserDiagnostics(blank?'This page appears blank':'This page may require sign-in',blank?'LifeLink could not read any page content. Quick setup creates a local page tracker.':'Use your browser or operating-system password manager to sign in. LifeLink does not store website passwords.');
  }catch(error){/* Cross-origin pages are intentionally not inspected. */}
 }
 
