@@ -1,0 +1,249 @@
+# LifeLink Architecture
+
+**Status:** Approved product and technical direction  
+**Updated:** 30 November 2026  
+**Scope:** Core task outcomes, calendar and analytics, LifeLink Page Engine (LPE), page-bound actions, and zero-cost local session setup.
+
+This document extends the established LifeLink design. It does not replace the existing application, task system, calendar, analytics, navigation, or Page Engine direction. Existing functionality remains in place while the implementation is migrated in controlled steps.
+
+## 1. Product principles
+
+1. **Reality over optimistic reporting.** Completion, dismissal, overdue work, and work still in progress are distinct states. A dismissed task is never counted as completed.
+2. **Historical facts do not move.** A completion belongs to its completion timestamp, a dismissal belongs to its dismissal timestamp, and a missed deadline belongs to its original due date.
+3. **No missing time buckets.** Past and currently observed periods have continuous daily or monthly positions. A quiet period is represented by zero, not silently omitted.
+4. **One page-opening pipeline.** Every link opened inside LifeLink passes through the Page Engine. Users do not have to select Native, Original, or Hybrid mode manually.
+5. **Adaptive rendering, one viewer.** Native reconstruction, original browser rendering, and Hybrid rendering are strategies within one viewer; a page can use more than one strategy at once.
+6. **Actions are real LifeLink actions.** Reconstructed checkboxes and viewer-toolbar actions update LifeLink's task/progress records, not just the appearance of a page.
+7. **Free, local-first operation.** Do not introduce paid page-rendering APIs, paid proxy services, hosted browser sessions, or a custom password vault. Use local browser/runtime capabilities and existing OS/browser facilities.
+8. **Graceful and honest fallback.** Never claim that a page is reconstructed or working when it is not. If a browser-only environment cannot access or display a page, explain the limitation and offer a supported browser fallback.
+
+## 2. First-class task outcomes: Reality vs. Intention
+
+### 2.1 Outcome model
+
+A task has one current lifecycle state:
+
+- `open`: not yet completed or dismissed. It may be on track or overdue.
+- `completed`: explicitly completed.
+- `dismissed`: explicitly dismissed by the user; it is not a completion.
+
+Overdue is a derived condition of an open task whose due date has passed. It is not a terminal outcome.
+
+The canonical persisted timestamps are:
+
+| Field | Meaning | Mutability |
+|---|---|---|
+| `dueAt` | Original due date/time used for deadline history | Immutable once the deadline is recorded |
+| `completedAt` | Time the user completed the task | Set once on completion |
+| `dismissedAt` | Time the user dismissed the task | Set once on dismissal |
+
+The implementation may retain compatibility aliases while migrating, but new history records must not use a generic `closedAt` as the only source of truth. Keep task identity, title, source, creation time, due-date revisions (if rescheduling is supported), and dismissal reason in the outcome snapshot.
+
+A reschedule must not rewrite a deadline that has already been missed. Preserve the original deadline and any subsequent deadline revisions so calendar history can show what was due when. If a task was not overdue before a future reschedule, the new deadline becomes the active planning deadline; a previously recorded miss remains immutable.
+
+### 2.2 User actions and history
+
+- Provide **Complete** and **Dismiss** as explicit, distinct actions anywhere a task can be resolved, including task detail, task lists, recovery flows, and Page Engine integrations.
+- Completing sets `completedAt`, marks the task complete, and records a completed outcome.
+- Dismissing sets `dismissedAt`, archives the task as dismissed, and removes it from active work without pretending it was completed.
+- A generic remove/delete action must not silently convert a completion into a dismissal or vice versa. Where removal is intended to close active work, use the explicit Dismiss action and preserve the reason.
+- Preserve the current task-history records and migrate legacy fields: for legacy `status: dismissed`, map `closedAt` to `dismissedAt`; for legacy completed statuses, use `completedAt` and only use `closedAt` as a documented fallback when the former is absent. Retain the original `due` value as the historical due date.
+
+### 2.3 Dashboard: Reality vs. Intention
+
+The Dashboard Overview must make the distribution of work visible, not present a completion count as the whole story.
+
+Show three highlighted measures:
+
+- **Completed** — tasks completed in the selected period/cohort.
+- **Dismissed** — tasks explicitly dismissed in the selected period/cohort.
+- **Overdue** — tasks still open after their due date, measured at the selected period's cutoff.
+
+Also show **Open / on track** as the denominator context. This prevents a three-number ratio from hiding work that has not yet reached its deadline. Each measure should show a count and a percentage of the same clearly defined task cohort. The three highlighted measures must never be added together as if they were mutually exclusive when using different event-time and snapshot-time definitions.
+
+For historical chart buckets, evaluate each task at that bucket's cutoff:
+1. completed if `completedAt` is at or before the cutoff;
+2. dismissed if `dismissedAt` is at or before the cutoff;
+3. overdue if it is still open at the cutoff and its applicable deadline has passed;
+4. otherwise open/on track.
+
+This creates mutually exclusive historical state snapshots. A task dismissed after becoming overdue is shown as overdue in snapshots before dismissal and dismissed in snapshots after dismissal. The Dashboard should be labelled **Reality vs. Intention** (or **Overview — Reality vs. Intention**) and retain the weekly/monthly trend view.
+
+## 3. Immutable historical calendar
+
+Calendar markers are anchored to source timestamps, never to the date on which the app happens to be opened.
+
+| Marker | Colour | Anchor |
+|---|---|---|
+| Completed | Green | `completedAt` |
+| Missed deadline / overdue | Red | Original `dueAt` |
+| Dismissed | Purple | `dismissedAt` |
+
+Rules:
+
+- A red marker is placed on the original due date when the task was still unresolved after that deadline passed. It stays on that date permanently; it is never moved to Today.
+- A task completed late can therefore have a red marker on its due date and a green marker on its actual completion date.
+- A task dismissed after it became overdue can have a red marker on its due date and a purple marker on its dismissal date.
+- A task completed on time, or dismissed before its deadline, does not receive a missed-deadline marker.
+- A task that remains overdue keeps its red marker on the original due date even if it is later completed or dismissed.
+- Active future tasks may continue to appear on their planned due date using the existing upcoming-task style. That is a planning marker, not a historical red outcome.
+- Use the user's calendar timezone consistently when deriving a calendar day from timestamps. Store the timestamp/date source, not a precomputed "today" label.
+
+Historical calendar markers must be rendered from the task outcome ledger, not only from the active task list. Legacy history remains visible after migration.
+
+## 4. Zero-gap analytics
+
+Weekly and monthly views must use continuous, ordered time buckets.
+
+- Include every day in the weekly range and every month in the monthly range.
+- For an observed period with no activity, emit a numeric `0` and draw the point on the zero baseline. Do not filter the point out or bridge over it as if it did not exist.
+- Completed and dismissed series count events in the bucket. Overdue is a historical state snapshot at the bucket cutoff. Open/on-track is the corresponding state count.
+- Do not substitute zero for time that has not happened yet. Future buckets may be visually marked as future/unobserved, but remain in the axis so the range is continuous.
+- Do not misrepresent time before an account began tracking. Keep the axis continuous and mark pre-tracking buckets as **Not tracked** (or visually distinguish them); from the tracking start onward, quiet buckets are genuine zeroes.
+- Preserve the selected weekly start-day preference and existing chart transitions, legends, and reduced-motion behaviour.
+
+## 5. LifeLink Page Engine (LPE)
+
+### 5.1 Goal and pipeline
+
+LPE is a core LifeLink subsystem, not an iframe feature. Every link opened from LifeLink—My Apps, task resources, notes, external links, and supported embedded services—enters one navigation and rendering pipeline:
+
+**URL opened → Navigator → safety/policy checks → Page acquisition → Page analysis → Page Model → adaptive strategy planner → Native / Original / Hybrid renderer → action binding → local persistence.**
+
+Core responsibilities:
+
+- **Navigator:** URL validation, in-view navigation, back/forward, refresh, page identity, and history.
+- **Fetcher / acquisition:** retrieve markup, styles, scripts, metadata, and assets when the source permits access.
+- **Analyser:** inspect page structure, layout, semantics, links, interactive controls, media, and action-like sections.
+- **Page Model:** normalised, origin-aware representation of the content and its renderable components.
+- **Strategy planner:** choose a rendering strategy per page or component, and record why a fallback was selected.
+- **Renderers:** native reconstruction, original browser-runtime rendering, and the hybrid compositor.
+- **Action Binder:** connect extracted steps and toolbar actions to LifeLink tasks and progress records.
+- **Compatibility / recovery:** detect unsupported features, preserve navigation state, retry safely, and provide clear fallbacks.
+- **Cache:** cache eligible static resources and analysis locally, with origin-aware invalidation.
+
+Suggested module boundaries:
+
+| Module | Responsibility |
+|---|---|
+| `LPE.Navigator` | In-app navigation and history |
+| `LPE.Fetcher` | Page/resource acquisition |
+| `LPE.Analyser` | HTML/CSS/metadata/interaction analysis |
+| `LPE.PageModel` | Normalised page representation |
+| `LPE.StrategyPlanner` | Per-component rendering decisions |
+| `LPE.NativeRenderer` | LifeLink-native reconstructed content |
+| `LPE.BrowserRuntime` | Isolated original website runtime |
+| `LPE.HybridRenderer` | Native chrome plus mixed page content |
+| `LPE.ActionBinder` | Task, checkbox, and progress actions |
+| `LPE.Security` | Origin isolation, sanitisation, and permissions |
+| `LPE.Compatibility` | Unsupported-feature detection and recovery |
+| `LPE.Cache` | Local resource and analysis cache |
+
+### 5.2 Three strategies in one viewer
+
+**Native Mode**
+- Reconstruct supported articles, guides, recipes, documentation, and other content using LifeLink's own components.
+- Preserve source content, hierarchy, links, imagery, tables, and meaningful styling as accurately as the available source allows.
+- Convert recognised actionable sections, ordered steps, and checklists into interactive LifeLink checkboxes.
+- Every checkbox is bound to a persisted Page Progress record and updates the user's Daily Progress calculation immediately.
+- Never check a step merely because it was viewed. Do not mark a whole task completed just because all content was loaded. Completion remains an explicit user action.
+- Keep the source URL and section reference so the user can return to the original source.
+
+**Original Mode**
+- Preserve the site's own DOM, CSS, JavaScript, and interaction behaviour using a real browser runtime.
+- In the desktop/native build, use a local embedded engine/runtime (for example, a platform-supported WebView/Chromium runtime) with a persistent local profile. Do not require a paid hosted browser or remote rendering proxy.
+- In the web/PWA build, use browser-native capabilities only where allowed. A web page cannot bypass CORS, the same-origin policy, or a site's anti-framing policy. If the browser cannot embed or inspect a site, make the limitation clear and provide a normal-browser fallback rather than promising a reconstruction.
+- The LifeLink app's privileged context must remain separate from website scripts.
+
+**Hybrid Mode**
+- Combine Native Mode components with Original Mode components on the same page.
+- Put a native LifeLink top bar around the live browser view, with the current URL/title and quick triggers: **Complete Task**, **Dismiss**, and **Track Progress**.
+- Complete/Dismiss act on an explicitly linked LifeLink task; when no task is linked, offer a small task-link/create step rather than silently completing or dismissing unrelated work.
+- Track Progress analyses the current page and creates/opens its LifeLink checklist.
+- A live video, login flow, map, editor, or complex widget may stay in the original browser runtime while surrounding article text, headings, or navigation are rendered natively.
+
+The strategy planner may select the best renderer for each component. Native, Original, and Hybrid are not mutually exclusive user modes.
+
+### 5.3 Action-bound page progress
+
+When a user opens a supported guide/article/recipe/document in Native or Hybrid Mode, LPE should identify meaningful actionable content such as ordered recipe steps, procedural instructions, checklist items, and task-like sections.
+
+Persist a local record conceptually equivalent to:
+
+- `PageProgress`: ID, source URL/origin, page title, created/updated timestamps, linked LifeLink task (when applicable), and ordered steps.
+- Each step: stable ID, text/label, section, order, completion boolean, and optional `completedAt`.
+
+Checkbox behaviour:
+- Checking or unchecking a step updates its stored state immediately.
+- The Daily Progress bar includes tracked page steps as actionable progress units, alongside ordinary tasks, without double-counting a parent page task.
+- Show the page's completed-step count and percentage.
+- Keep the page's checklist stable across reloads and navigation.
+- Provide a clear **Complete Task** action for finalising the associated task; checking boxes alone does not silently fabricate a terminal outcome.
+- Dismissal uses the task's explicit `dismissedAt` path and removes it from active work while preserving its history.
+
+Extraction must be conservative: prefer semantic lists, checklists, recipe/procedure structures, and clearly imperative steps. Do not turn every paragraph or heading into a checkbox. If confidence is low, offer **Track Progress** as a one-click prompt with an editable checklist preview.
+
+### 5.4 Unified viewer UI
+
+The LifeLink viewer owns its navigation chrome and state: back, forward, refresh, URL/title, loading state, rendering strategy, compatibility status, and permission prompts. Hybrid Mode also displays the three action triggers. The user stays in one LifeLink navigation environment wherever the platform permits.
+
+The existing iframe-based modal is a transitional implementation only. It should be replaced progressively, not removed before a working local BrowserRuntime and fallback path exist.
+
+## 6. Zero-cost Smart Setup and sign-in continuity
+
+### 6.1 Smart Nudge
+
+Provide small, non-blocking Smart Nudge prompts when LPE detects a genuinely blank/unavailable page, an obvious sign-in wall, or a page that cannot be reconstructed.
+
+- Explain the issue in plain language and offer a one-click quick setup, such as creating a tracked page, extracting a checklist, linking a task, or opening the sign-in flow.
+- Do not repeatedly interrupt the same user/site. Persist per-origin dismissal/cooldown preferences locally.
+- Do not claim to detect every login wall; detection is heuristic and may be unavailable for cross-origin pages.
+- Never bypass authentication, automate credential submission, or scrape password fields.
+
+### 6.2 Credentials and cookies
+
+- LifeLink will **not** implement a custom password manager or store third-party website passwords.
+- Use the user's existing OS/browser autofill and password manager (such as Keychain, Google Password Manager, or Bitwarden) when supported by the host runtime.
+- Keep each site's session in the underlying browser's normal persistent local profile/cookie store. LifeLink should not copy site cookies into its app database or localStorage.
+- In a desktop runtime, use the engine's persistent profile and its native storage protections. Provide controls to clear a site's session/profile data.
+- In a normal web/PWA build, persistence is bounded by the user's browser context, cookie policy, privacy settings, and third-party restrictions. Do not promise that a session will cross browser profiles or private sessions.
+- "Auto-login" means a previously authenticated site session remains valid and the browser can use its own autofill. It does not mean LifeLink captures passwords or silently submits credentials.
+- Session persistence is opt-in where appropriate and must be origin-isolated.
+
+## 7. Security, privacy, and platform boundaries
+
+- Only allow `http:` and `https:` page navigation. Reject script/data/file or other unsafe schemes from untrusted links.
+- Sanitize all content before native rendering. Never insert untrusted page HTML into LifeLink's privileged DOM without sanitisation.
+- Run original website JavaScript in a separate origin/process/profile context with no direct access to LifeLink account data or task APIs.
+- Bridge website content to LifeLink only through explicit, narrow, user-triggered actions.
+- Keep permissions (camera, microphone, clipboard, downloads, notifications) disabled until the user or platform permission flow grants them.
+- Respect source access controls, authentication, robots/usage restrictions, framing policies, and copyright. Do not promise that every page can be perfectly reconstructed.
+- Do not add a paid proxy, cloud browser, hosted scraping service, or external password vault to satisfy the zero-cost/local requirement.
+
+## 8. Current implementation baseline and migration notes
+
+The current single-page implementation already contains useful foundations:
+
+- `dismissTask()` exists and the task detail view exposes a dismiss action.
+- `S.taskHistory` stores archived task outcomes. Current legacy records use `closedAt`, `completedAt`, `due`, and statuses such as `completed_ontime`, `completed_late`, and `dismissed`.
+- The Overview chart already has Completed, Not completed, Overdue, and Dismissed series, and weekly/monthly tabs.
+- The calendar already renders green completed markers, purple dismissed markers, red overdue markers, and upcoming due tasks.
+- Important gaps to close: dismissal currently relies on `closedAt`; red overdue markers are currently rendered from active tasks only and disappear after closure; some chart buckets are represented as `null` and omitted from line geometry; early monthly buckets are suppressed.
+- The current `openBrowser()` flow assigns the target URL to `#browser-frame`. This is a transitional iframe viewer, not the finished Page Engine.
+
+Migrate existing data in place and preserve current task history, calendar events, chart animation, app navigation, and user preferences. Do not wipe existing user records or rewrite unrelated UI.
+
+## 9. Definition of done
+
+The architecture is realised when:
+- Complete and Dismiss are explicit, distinct, persisted outcomes.
+- Completed, dismissed, overdue, and on-track work are represented honestly in the Dashboard and historical charts.
+- Calendar outcomes remain pinned to immutable source timestamps after tasks leave the active list.
+- Observed empty analytics buckets render as zero without gaps.
+- Every LifeLink-opened link uses the LPE navigation pipeline.
+- Native pages can create persistent, actionable checklists tied to Daily Progress.
+- Hybrid pages have the LifeLink action bar and correctly bound task actions.
+- Original rendering uses a local browser runtime where available, with honest web-platform fallbacks.
+- Smart Nudge is useful, quiet, and locally configurable.
+- External passwords are never stored by LifeLink, and session continuity uses the underlying browser profile.
+- No paid rendering, proxy, or password-storage service is required.
