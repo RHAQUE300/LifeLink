@@ -1459,8 +1459,9 @@ function lpeRenderNativeView(){
 }
 function lpeNativeHtml(root,baseUrl){
  const steps=[],limits={nodes:0,chars:0};
- const stepText=li=>String(li?.textContent||'').replace(/\s+/g,' ').trim().slice(0,500);
- const render=(node,depth=0)=>{
+ const stepText=node=>String(node?.textContent||'').replace(/\s+/g,' ').trim().slice(0,500);
+ const actionStart=/^(?:first|next|then|finally|preheat|mix|add|combine|stir|pour|place|bake|cook|chop|heat|measure|install|open|select|click|create|configure|run|build|save|review|check|test|deploy|download|upload|connect|sign in|log in|write|read|copy|paste|remove|delete|update|set|choose|ensure|verify|make|prepare|start|stop)\b/i;
+ const render=(node,depth=0,suppressAction=false)=>{
   if(!node||depth>18||limits.nodes++>3500||limits.chars>180000)return '';
   if(node.nodeType===Node.TEXT_NODE){const text=String(node.nodeValue||'');limits.chars+=text.length;return esc(text)}
   if(node.nodeType!==Node.ELEMENT_NODE)return '';
@@ -1473,23 +1474,40 @@ function lpeNativeHtml(root,baseUrl){
    return '<figure><img loading="lazy" src="'+esc(src)+'" alt="'+esc(alt)+'"></figure>';
   }
   if(tag==='a'){
-   const href=lpeSafePageUrl(node.getAttribute('href'),baseUrl),content=Array.from(node.childNodes).map(child=>render(child,depth+1)).join('');
+   const href=lpeSafePageUrl(node.getAttribute('href'),baseUrl),content=Array.from(node.childNodes).map(child=>render(child,depth+1,suppressAction)).join('');
    return href?'<a href="'+esc(href)+'" data-a="lpeNavigate" data-i="'+esc(encodeURIComponent(href))+'">'+content+'</a>':content;
   }
-  if(tag==='ol'){
+  if(tag==='ol'||tag==='ul'){
    const items=Array.from(node.children).filter(child=>String(child.tagName||'').toLowerCase()==='li');
    const labels=items.map(stepText);
-   if(items.length>=2&&labels.every(text=>text.length>=8&&text.length<=500)&&steps.length+items.length<=80){
+   const previous=node.previousElementSibling;
+   const parentPrevious=node.parentElement?.previousElementSibling;
+   const context=[previous?.textContent||'',parentPrevious?.textContent||'',node.parentElement?.getAttribute?.('class')||'',node.getAttribute('aria-label')||''].join(' ');
+   const namedActionList=/\b(steps?|instructions?|directions?|procedure|checklist|to[\s-]?do|actions?)\b/i.test(context);
+   const isActionList=tag==='ol'||namedActionList;
+   if(isActionList&&items.length>=2&&labels.every(text=>text.length>=8&&text.length<=500)&&steps.length+items.length<=80){
     const output=items.map((li,index)=>{
-     const stepIndex=steps.length;steps.push({text:labels[index],section:String(node.parentElement?.previousElementSibling?.textContent||'').trim().slice(0,180)});
-     return '<label class="lpe-native-step"><input type="checkbox" data-a="lpeNativeStepToggle" data-i="'+stepIndex+'" data-step-slot="'+stepIndex+'"><span>'+Array.from(li.childNodes).map(child=>render(child,depth+1)).join('')+'</span></label>';
+     const stepIndex=steps.length;steps.push({text:labels[index],section:String(previous?.textContent||parentPrevious?.textContent||'').trim().slice(0,180)});
+     const content=Array.from(li.childNodes).map(child=>render(child,depth+1,true)).join('');
+     return '<label class="lpe-native-step"><input type="checkbox" data-a="lpeNativeStepToggle" data-i="'+stepIndex+'" data-step-slot="'+stepIndex+'"><span>'+content+'</span></label>';
     }).join('');
     return '<div class="lpe-native-steps">'+output+'</div>';
    }
-   return '<ol>'+items.map(li=>'<li>'+Array.from(li.childNodes).map(child=>render(child,depth+1)).join('')+'</li>').join('')+'</ol>';
+   const listTag=tag==='ol'?'ol':'ul';
+   return '<'+listTag+'>'+items.map(li=>'<li>'+Array.from(li.childNodes).map(child=>render(child,depth+1,suppressAction)).join('')+'</li>').join('')+'</'+listTag+'>';
+  }
+  if(tag==='p'&&!suppressAction&&steps.length<80){
+   const text=stepText(node),previous=node.previousElementSibling;
+   const heading=String(previous?.textContent||'').trim();
+   const stepHeading=/^(?:step|phase|task|action)\s*[\d:.-]/i.test(heading);
+   if(text.length>=18&&text.length<=500&&(stepHeading||actionStart.test(text))){
+    const index=steps.length;steps.push({text,section:heading.slice(0,180)});
+    const content=Array.from(node.childNodes).map(child=>render(child,depth+1,true)).join('');
+    return '<label class="lpe-native-step"><input type="checkbox" data-a="lpeNativeStepToggle" data-i="'+index+'" data-step-slot="'+index+'"><span>'+content+'</span></label>';
+   }
   }
   const allowed={h1:'h2',h2:'h2',h3:'h3',h4:'h4',h5:'h4',h6:'h4',p:'p',ul:'ul',li:'li',blockquote:'blockquote',pre:'pre',code:'code',strong:'strong',b:'b',em:'em',i:'i',br:'br',hr:'hr',table:'table',thead:'thead',tbody:'tbody',tfoot:'tfoot',tr:'tr',th:'th',td:'td',figure:'figure',figcaption:'figcaption',section:'section',article:'section',main:'section',div:'div',span:'span',dl:'dl',dt:'dt',dd:'dd',sup:'sup',sub:'sub'};
-  const mapped=allowed[tag],children=Array.from(node.childNodes).map(child=>render(child,depth+1)).join('');
+  const mapped=allowed[tag],children=Array.from(node.childNodes).map(child=>render(child,depth+1,suppressAction)).join('');
   if(!mapped)return children;
   if(mapped==='br'||mapped==='hr')return '<'+mapped+'>';
   return '<'+mapped+'>'+children+'</'+mapped+'>';
