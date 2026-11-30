@@ -1447,7 +1447,8 @@ function lpeTrackProgress(){
 }
 function lpeFindLinkedTask(){
  const page=lpeCurrentPage(),id=page?.taskId||activeBrowserApp?.linkedTaskId||'';
- return (S.tasks||[]).find(task=>String(task.id)===String(id)&&!task.done)||null;
+ if(!id)return null;
+ return (S.tasks||[]).find(task=>String(task.id)===String(id))||(S.taskHistory||[]).find(item=>String(item.taskId||item.id)===String(id))||null;
 }
 function lpePerformTaskAction(action,task){
  if(!task)return;
@@ -1479,7 +1480,7 @@ function lpeChooseTask(action){
 function lpeToolbarAction(action){
  if(!S||!S.loggedIn||!lpeCurrentUrl())return;
  if(action==='progress'){lpeTrackProgress();return}
- const task=lpeFindLinkedTask();if(task){lpePerformTaskAction(action,task);return}
+ const task=lpeFindLinkedTask();if(task){if(task.done||String(task.status||'').indexOf('completed_')===0){toast('The linked task is already completed');return}if(task.status==='dismissed'){toast('The linked task has already been dismissed');return}lpePerformTaskAction(action,task);return}
  lpeChooseTask(action);
 }
 function lpeSmartSetup(){
@@ -1713,9 +1714,12 @@ function archiveTaskOutcome(task,outcome,reason=''){
  if(!Array.isArray(S.taskHistory))S.taskHistory=[];
  const existing=S.taskHistory.find(entry=>String(entry.taskId)===String(task.id));
  if(existing)return existing;
- const now=Date.now(),completed=outcome==='completed',dueAt=String(task.due_at||task.dueAt||task.due||'').slice(0,10);
+ const now=Date.now(),completed=outcome==='completed',activeDue=String(task.due||'').slice(0,10);
  const completedAt=completed?(Number(task.completed_at)||Number(task.completedAt)||now):0;
  const dismissedAt=completed?0:(Number(task.dismissed_at)||Number(task.dismissedAt)||now);
+ if(completed&&activeDue&&ymd(new Date(completedAt))>activeDue)task.missed_due_at=task.missed_due_at||activeDue;
+ if(!completed&&activeDue&&ymd(new Date(dismissedAt))>activeDue)task.missed_due_at=task.missed_due_at||activeDue;
+ const dueAt=String(task.missed_due_at||task.due_at||task.dueAt||activeDue).slice(0,10);
  const status=completed?(dueAt&&ymd(new Date(completedAt))>dueAt?'completed_late':'completed_ontime'):'dismissed';
  task.due_at=task.due_at||dueAt;
  if(completed){task.completed_at=completedAt;task.completedAt=completedAt}
@@ -1757,12 +1761,12 @@ function taskOutcomeDataset(){
  (S.tasks||[]).forEach(task=>{
   if(!task||!task.id)return;
   const id=String(task.id);if(records.has(id))return;
-  const due=String(task.due_at||task.dueAt||task.due||'').slice(0,10),completedAt=task.done?(Number(task.completed_at)||Number(task.completedAt)||0):0,dismissedAt=Number(task.dismissed_at)||Number(task.dismissedAt)||0;
+  const due=String(task.due||'').slice(0,10),dueAt=String(task.missed_due_at||task.due_at||task.dueAt||due).slice(0,10),completedAt=task.done?(Number(task.completed_at)||Number(task.completedAt)||0):0,dismissedAt=Number(task.dismissed_at)||Number(task.dismissedAt)||0;
   const status=completedAt?'completed':dismissedAt?'dismissed':'open';
   const createdAt=Number(task.createdAt)||(due?new Date(due+'T00:00:00').getTime():0);
   const outcomeAt=completedAt||dismissedAt;
-  const missedDeadline=!!(due&&((completedAt&&ymd(new Date(completedAt))>due)||(dismissedAt&&ymd(new Date(dismissedAt))>due)||(!outcomeAt&&due<today)));
-  records.set(id,{id,due,dueAt:due,status,completedAt,dismissedAt,closedAt:outcomeAt,createdAt,reason:'',title:String(task.title||'Untitled task'),source:String(task.src||'Manual'),missedDeadline});
+  const missedDeadline=!!(dueAt&&(!!task.missed_due_at||(completedAt&&ymd(new Date(completedAt))>dueAt)||(dismissedAt&&ymd(new Date(dismissedAt))>dueAt)||(!outcomeAt&&due&&due<today)));
+  records.set(id,{id,due,dueAt,status,completedAt,dismissedAt,closedAt:outcomeAt,createdAt,reason:'',title:String(task.title||'Untitled task'),source:String(task.src||'Manual'),missedDeadline});
  });
  return Array.from(records.values());
 }
@@ -1903,9 +1907,9 @@ function taskStatsHtml(){
   const now=new Date(),start=new Date(now.getFullYear(),now.getMonth(),now.getDate()),end=new Date(now.getFullYear(),now.getMonth(),now.getDate()+1),todayKey=ymd(start);
   const completedTasks=records.filter(item=>item.completedAt>=start.getTime()&&item.completedAt<end.getTime()).length;
   const trackedTasks=records.filter(item=>(item.createdAt>=start.getTime()&&item.createdAt<end.getTime())||item.due===todayKey||(item.completedAt>=start.getTime()&&item.completedAt<end.getTime())).length;
-  const activePages=(S.pageProgress||[]).filter(page=>(Number(page.createdAt)>=start.getTime()&&Number(page.createdAt)<end.getTime())||(page.steps||[]).some(step=>Number(step.completedAt)>=start.getTime()&&Number(step.completedAt)<end.getTime()));
+  const activePages=(S.pageProgress||[]).filter(page=>(Number(page.createdAt)>=start.getTime()&&Number(page.createdAt)<end.getTime())||(Number(page.updatedAt)>=start.getTime()&&Number(page.updatedAt)<end.getTime()));
   const pageSteps=activePages.flatMap(page=>Array.isArray(page.steps)?page.steps:[]);
-  const pageDone=pageSteps.filter(step=>step.checked).length;
+  const pageDone=pageSteps.filter(step=>step.checked&&Number(step.completedAt)>=start.getTime()&&Number(step.completedAt)<end.getTime()).length;
   const trackedToday=trackedTasks+pageSteps.length,completedToday=completedTasks+pageDone;
   const progress=trackedToday?Math.min(100,Math.round(completedToday/trackedToday*100)):0;
   view='<div class="task-period-view task-daily-view"><div class="task-daily-heading"><div><h3>Daily progress</h3><p class="sub">'+completedToday+' of '+trackedToday+' tracked items completed today, including page steps</p></div><strong>'+progress+'%</strong></div><div class="task-daily-progress" role="progressbar" aria-label="Daily tasks and tracked page steps" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+progress+'"><i style="width:'+progress+'%"></i></div><div class="task-daily-heading" style="margin-top:18px"><div><h3>Active task bubbles</h3><p class="sub">Your open tasks, grouped by source</p></div><span class="tag">'+openT().length+' active</span></div>'+(groups||empty('No open tasks'))+'<button class="btn pri" data-a="newtask">New task</button></div>';
@@ -4628,7 +4632,7 @@ const X=(i,b)=>{const t=S.tasks.find(x=>x.id==i),delT=()=>{removeTask(t,'Deleted
 
  newtask:()=>ask('New task',F,{pri:S.p.dPri},o=>{addTask(o);render()}),
 
- edit:()=>ask('Edit task',F,t,o=>{if(t.aiManaged&&o.pri!==t.pri)t.priorityManual=true;if(t.aiManaged&&o.due!==t.due)t.dueManual=true;Object.assign(t,o);save();render()},delT),
+ edit:()=>ask('Edit task',F,t,o=>{if(t.aiManaged&&o.pri!==t.pri)t.priorityManual=true;if(t.aiManaged&&o.due!==t.due)t.dueManual=true;const previousDue=String(t.due||''),nextDue=String(o.due||'');if(previousDue!==nextDue){if(previousDue&&isDate(previousDue)&&previousDue<ymd(new Date()))t.missed_due_at=t.missed_due_at||t.due_at||previousDue;else if(!t.missed_due_at)t.due_at=nextDue}Object.assign(t,o);save();render()},delT),
  del:()=>{if(S.p.confirmDel)askConfirm('Delete task',`Remove "${t.title}" permanently?`,delT);else delT()},
  addlink:()=>ask('Add link',[['t','Label*','text'],['u','URL*','text']],{},o=>{t.links.push({t:o.t,u:/^https?:\/\//i.test(o.u)?o.u:'https://'+o.u});save();render()}),
  addlinkhome:()=>ask('Add Quick Link',[['t','Label*','text'],['u','URL*','text']],{},o=>{S.links.push({t:o.t,u:/^https?:\/\//i.test(o.u)?o.u:'https://'+o.u});save();render()}),
