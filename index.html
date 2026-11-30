@@ -1649,7 +1649,7 @@ function lpeSmartSetup(){
  lpeSavePageProgress(activeBrowserApp?.name||'Tracked page',steps);
 }
 function lpeNudgeAllowed(kind,url){
- const origin=browserOriginKey(url)||'local',key=origin+'|'+kind,now=Date.now();
+ const pageKey=String(url||'local').split('#')[0],key=pageKey+'|'+kind,now=Date.now();
  try{
   const state=JSON.parse(localStorage.getItem(LPE_NUDGE_KEY)||'{}');
   if(Number(state[key])&&now-Number(state[key])<12*60*60*1000)return false;
