@@ -1455,7 +1455,7 @@ function lpeRenderNativeView(){
  const frame=$('#browser-frame');if(frame)frame.style.display='none';
  const status=$('#browser-status');if(status)status.textContent='Native Mode · reconstructed page with LifeLink progress';
  const mode=$('#browser-mode-label');if(mode)mode.textContent='Native · content view';
- clearBrowserLoading();hideBrowserDiagnostics();
+ clearBrowserLoading();clearTimeout(browserStatusTimer);hideBrowserDiagnostics();
 }
 function lpeNativeHtml(root,baseUrl){
  const steps=[],limits={nodes:0,chars:0};
@@ -1482,7 +1482,7 @@ function lpeNativeHtml(root,baseUrl){
    if(items.length>=2&&labels.every(text=>text.length>=8&&text.length<=500)&&steps.length+items.length<=80){
     const output=items.map((li,index)=>{
      const stepIndex=steps.length;steps.push({text:labels[index],section:String(node.parentElement?.previousElementSibling?.textContent||'').trim().slice(0,180)});
-     return '<label class="lpe-native-step"><input type="checkbox" data-a="lpeNativeStepToggle" data-i="'+stepIndex+'"><span>'+render(li,depth+1)+'</span></label>';
+     return '<label class="lpe-native-step"><input type="checkbox" data-a="lpeNativeStepToggle" data-i="'+stepIndex+'" data-step-slot="'+stepIndex+'"><span>'+Array.from(li.childNodes).map(child=>render(child,depth+1)).join('')+'</span></label>';
     }).join('');
     return '<div class="lpe-native-steps">'+output+'</div>';
    }
@@ -1502,7 +1502,8 @@ async function lpeLoadPage(target){
  activeLPEModel=null;
  try{
   if(!window.fetch||!window.DOMParser)return false;
-  const response=await fetch(target,{method:'GET',mode:'cors',credentials:'include',redirect:'follow',headers:{Accept:'text/html,application/xhtml+xml'}});
+  const requestOrigin=new URL(target).origin,requestCredentials=requestOrigin===location.origin?'same-origin':'omit';
+  const response=await fetch(target,{method:'GET',mode:'cors',credentials:requestCredentials,redirect:'follow',headers:{Accept:'text/html,application/xhtml+xml'}});
   if(token!==lpeFetchToken||lpeCurrentUrl()!==target)return false;
   if(!response.ok)return false;
   const contentType=String(response.headers.get('content-type')||'').toLowerCase();
@@ -2044,8 +2045,9 @@ function taskStatsHtml(){
  if(period==='daily'){
   const groups=bubbleGroups().slice(0,10).map((group,index)=>bubbleGroup(group,index)).join('');
   const now=new Date(),start=new Date(now.getFullYear(),now.getMonth(),now.getDate()),end=new Date(now.getFullYear(),now.getMonth(),now.getDate()+1),todayKey=ymd(start);
-  const completedTasks=records.filter(item=>item.completedAt>=start.getTime()&&item.completedAt<end.getTime()).length;
-  const trackedTasks=records.filter(item=>(item.createdAt>=start.getTime()&&item.createdAt<end.getTime())||item.due===todayKey||(item.completedAt>=start.getTime()&&item.completedAt<end.getTime())).length;
+  const pageTaskIds=new Set((S.pageProgress||[]).map(page=>String(page.taskId||'')).filter(Boolean)),progressRecords=records.filter(item=>!pageTaskIds.has(String(item.id)));
+  const completedTasks=progressRecords.filter(item=>item.completedAt>=start.getTime()&&item.completedAt<end.getTime()).length;
+  const trackedTasks=progressRecords.filter(item=>(item.createdAt>=start.getTime()&&item.createdAt<end.getTime())||item.due===todayKey||(item.completedAt>=start.getTime()&&item.completedAt<end.getTime())).length;
   const activePages=(S.pageProgress||[]).filter(page=>(Number(page.createdAt)>=start.getTime()&&Number(page.createdAt)<end.getTime())||(Number(page.updatedAt)>=start.getTime()&&Number(page.updatedAt)<end.getTime()));
   const pageSteps=activePages.flatMap(page=>Array.isArray(page.steps)?page.steps:[]);
   const pageDone=pageSteps.filter(step=>step.checked&&Number(step.completedAt)>=start.getTime()&&Number(step.completedAt)<end.getTime()).length;
@@ -2259,7 +2261,7 @@ function tl(){
  }
  const today=ymd(new Date());
  const tasks=S.tasks.filter(t=>(U.f=='All'?!(S.p.hideDone&&t.done):(U.f=='Done')==t.done)&&(t.title+t.src).toLowerCase().includes(q));
- const d=S.tasks.filter(t=>t.done).length,pageSteps=(S.pageProgress||[]).flatMap(page=>Array.isArray(page.steps)?page.steps:[]),pageDone=pageSteps.filter(step=>step.checked).length,trackedItems=S.tasks.length+pageSteps.length,doneItems=d+pageDone,p=trackedItems?Math.round(doneItems/trackedItems*100):0;
+ const pageTaskIds=new Set((S.pageProgress||[]).map(page=>String(page.taskId||'')).filter(Boolean)),progressTasks=S.tasks.filter(task=>!pageTaskIds.has(String(task.id))),d=progressTasks.filter(task=>task.done).length,pageSteps=(S.pageProgress||[]).flatMap(page=>Array.isArray(page.steps)?page.steps:[]),pageDone=pageSteps.filter(step=>step.checked).length,trackedItems=progressTasks.length+pageSteps.length,doneItems=d+pageDone,p=trackedItems?Math.round(doneItems/trackedItems*100):0;
  $('#pb').style.width=p+'%';$('#pg').textContent=`${doneItems} of ${trackedItems} tracked items complete (${p}%)`;
  const taskItems=tasks.map(task=>({kind:'task',id:task.id,title:task.title||'Untitled task',date:task.due||'',sort:(task.due||'9999-12-31')+'T00:00',task}));
  const localEvents=(S.events||[]).filter(event=>event.date>=today&&(String(event.title||'')+' '+event.date+' '+(event.time||'')).toLowerCase().includes(q))
