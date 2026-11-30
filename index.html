@@ -81,6 +81,52 @@ input,select,textarea{border:1px solid rgba(0,0,0,.1);background:rgba(255,255,25
 #modal-backdrop.open #modal-card{transform:translateY(0) scale(1)}
 #modal-card label{display:block;font-size:12px;color:var(--mut);margin:10px 0 3px;font-weight:500}
 
+
+/* To Do hub: grouped events first, with compact collapsible section bars. */
+.todo-hub{padding:clamp(12px,2vw,20px)}
+.todo-controls{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.todo-controls>input{flex:1 1 240px;min-width:180px}
+.todo-control-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.todo-progress{margin:14px 0 16px;padding:12px 14px;border:1px solid var(--gb);border-radius:14px;background:rgba(120,130,150,.045)}
+.todo-progress-copy{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px;font-size:12px}
+.todo-progress-copy .sub{margin:0}
+.todo-sections{display:flex;flex-direction:column;gap:10px}
+.todo-section{border:1px solid var(--gb);border-radius:15px;overflow:hidden;background:rgba(120,130,150,.025)}
+.todo-section-bar{width:100%;display:flex;align-items:center;gap:10px;padding:13px 15px;text-align:left;border:0;background:rgba(120,130,150,.07);color:var(--tx);cursor:pointer;font:inherit}
+.todo-section-icon{width:28px;height:28px;display:grid;place-items:center;border-radius:9px;background:rgba(79,124,255,.13);font-weight:800}
+.todo-section-name{font-weight:750;font-size:14px}
+.todo-section-count{font-size:11px;padding:3px 8px;border-radius:99px;background:rgba(79,124,255,.12);font-weight:650}
+.todo-section-meta{margin-left:auto;color:var(--mut);font-size:11px}
+.todo-section-chevron,.todo-event-group-chevron{font-size:18px;color:var(--mut);transition:transform .2s}
+.todo-section.is-collapsed .todo-section-chevron,.todo-event-group.is-collapsed .todo-event-group-chevron{transform:rotate(-90deg)}
+.todo-section-body{padding:10px 12px 13px}
+.todo-section.is-collapsed .todo-section-body{display:none}
+.todo-event-group{border:1px solid var(--gb);border-radius:12px;overflow:hidden;margin:0 0 8px;background:var(--g)}
+.todo-event-group:last-child{margin-bottom:0}
+.todo-event-group-bar{width:100%;display:flex;align-items:center;gap:10px;padding:11px 12px;border:0;background:rgba(79,124,255,.055);color:var(--tx);text-align:left;cursor:pointer;font:inherit}
+.todo-event-group-title{font-size:13px;font-weight:700;flex:1;min-width:0;overflow-wrap:anywhere}
+.todo-event-group-count{font-size:11px;font-weight:800;padding:3px 8px;border-radius:8px;background:rgba(79,124,255,.14);color:var(--ac)}
+.todo-stack-visual{position:relative;width:28px;height:24px;flex:none;display:inline-block}
+.todo-stack-visual i{position:absolute;left:calc(var(--stack)*3px);top:calc(var(--stack)*2px);width:21px;height:16px;border-radius:5px;border:1px solid var(--gb);background:var(--g);box-shadow:0 1px 4px rgba(40,60,100,.1)}
+.todo-stack-visual i:last-child{background:rgba(79,124,255,.19);border-color:rgba(79,124,255,.4)}
+.todo-event-group-body{padding:5px 10px 9px}
+.todo-event-group.is-collapsed .todo-event-group-body{display:none}
+.todo-event-occurrence{display:flex;align-items:center;gap:10px;padding:7px 3px;border-bottom:1px solid var(--gb)}
+.todo-event-occurrence:last-child{border-bottom:0}
+.todo-event-open{display:flex;align-items:center;gap:12px;flex:1;min-width:0;padding:7px 9px;border:0;border-radius:9px;background:rgba(120,130,150,.055);color:var(--tx);text-align:left;cursor:pointer}
+.todo-event-date{font-size:12px;font-weight:700;min-width:104px}
+.todo-event-open b{font-size:12px}
+.todo-event-source{font-size:11px;color:var(--mut);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.todo-event-open-label{margin-left:auto;font-size:11px;color:var(--ac);white-space:nowrap}
+.todo-event-occurrence.is-done .todo-event-open{text-decoration:line-through;opacity:.58}
+.todo-task-item{display:flex;align-items:center;gap:9px;padding:10px 7px;border-bottom:1px solid var(--gb);min-width:0}
+.todo-task-item:last-child{border-bottom:0}
+.todo-task-index{width:24px;height:24px;display:grid;place-items:center;flex:none;border-radius:8px;background:rgba(120,130,150,.12);font-size:11px;font-weight:700}
+.todo-task-main{display:flex;flex-direction:column;gap:3px;flex:1;min-width:0;color:var(--tx);text-decoration:none}
+.todo-task-main b{font-size:13px;overflow-wrap:anywhere}
+.todo-task-main span{font-size:11px;color:var(--mut)}
+.todo-task-item.is-done .todo-task-main b{text-decoration:line-through;opacity:.55}
+@media(max-width:680px){.todo-controls{align-items:stretch}.todo-control-actions{width:100%}.todo-control-actions select{flex:1}.todo-control-actions .btn{flex:1}.todo-section-meta{display:none}.todo-event-open{flex-wrap:wrap;gap:5px}.todo-event-date{min-width:0;width:100%}.todo-event-source{max-width:110px}.todo-task-item{flex-wrap:wrap}.todo-task-main{flex-basis:calc(100% - 75px)}.todo-task-item>.tag{margin-left:33px}}
 #browser-modal{
   position:fixed;inset:40px;z-index:100;background:rgba(255,255,255,.96);backdrop-filter:blur(24px);
   border-radius:24px;border:1px solid var(--gb);box-shadow:0 30px 80px rgba(20,30,70,.35);
@@ -1101,7 +1147,7 @@ const save=()=>{
   }
 };
 
-const U={q:'',f:'All',s:'Deadline',aq:'',ac:'All',appTab:'mine',nq:'',nid:null,nf:'All',cm:new Date(),cv:'Month',tid:null,taskPeriod:'daily'};
+const U={q:'',f:'All',s:'Deadline',aq:'',ac:'All',appTab:'mine',nq:'',nid:null,nf:'All',cm:new Date(),cv:'Month',tid:null,taskPeriod:'daily',todoRange:'upcoming',todoSections:{events:false,tasks:false},todoEventGroups:{}};
 let T={len:25,left:25*60,run:false,end:0,brk:false},iv;
 const CATS=['Productivity','Communication','Email & calendars','Cloud storage','Education','AI','Creative & media','Browsers & search','Google'],
 A=[
@@ -2287,7 +2333,7 @@ home:()=>{const h=new Date().getHours(),wk=(S.sessions||[]).filter(s=>Date.now()
 <div class="glass card"><div style="display:flex;align-items:center;justify-content:space-between"><h2>Quick Links</h2><button class="btn" data-a="addlinkhome" style="font-size:12px;padding:2px 10px">+ Add Link</button></div><div class="row" style="flex-wrap:wrap;border:0">${S.links.map((l,idx)=>`<span style="display:inline-flex;align-items:center;gap:6px"><a class="btn" href="#" data-a="openlink" data-k="home" data-i="${idx}">${esc(l.t)} ↗</a><button class="btn" onclick="S.links.splice(${idx},1);save();render()" style="padding:2px 6px;font-size:10px" title="Remove">×</button></span>`).join('')}</div></div>
 <div class="glass card"><h2>Recent Activity</h2>${S.notifs.slice(0,4).map(n=>`<div class="row"><span style="flex:1">${esc(n.text)}</span><span class="sub" style="margin:0">${ago(n.ts)}</span></div>`).join('')||empty('No activity yet')}</div></div>
 </div>`},
-todo:()=>`<h1>To Do</h1><p class="sub" id="pg"></p><div class="glass card"><div class="row" style="border:0"><input id="q" placeholder="Search tasks" value="${esc(U.q)}"><select id="f" style="width:auto">${['All','Open','Done'].map(x=>`<option${U.f==x?' selected':''}>${x}</option>`).join('')}</select><button class="btn pri" data-a="newtask">Add task</button></div><div class="bar"><i id="pb"></i></div><div id="tl"></div></div>`,
+todo:()=>`<h1>To Do</h1><p class="sub">A single place for upcoming events and the tasks you need to finish.</p><div class="glass card todo-hub"><div class="todo-controls"><input id="q" type="search" placeholder="Search tasks and events…" value="${esc(U.q)}" aria-label="Search tasks and events"><div class="todo-control-actions"><select id="todo-range" aria-label="Date range" style="width:auto"><option value="upcoming"${U.todoRange==='upcoming'?' selected':''}>Upcoming</option><option value="today"${U.todoRange==='today'?' selected':''}>Today</option><option value="all"${U.todoRange==='all'?' selected':''}>All dates</option></select><select id="f" aria-label="Task status" style="width:auto">${['All','Open','Done'].map(x=>`<option${U.f==x?' selected':''}>${x}</option>`).join('')}</select><button class="btn pri" data-a="newtask">＋ Add task</button><button class="btn" data-a="evnew" data-i="${ymd(new Date())}">＋ Add event</button></div></div><div class="todo-progress"><div class="todo-progress-copy"><b>Overall progress</b><span id="pg" class="sub"></span></div><div class="bar"><i id="pb"></i></div></div><div id="tl" class="todo-sections"></div></div>`,
 calendar:()=>{const c=U.cm,y=c.getFullYear(),m=c.getMonth(),wk=U.cv=='Week',W=S.p.wk=='Mon'?1:0,st=wk?new Date(y,m,c.getDate()-(c.getDay()-W+7)%7):new Date(y,m,1-(new Date(y,m,1).getDay()-W+7)%7),td=ymd(new Date()),calendarOutcomes=taskOutcomeDataset();let cells='';
  for(let i=0;i<(wk?7:42);i++){const d=new Date(st);d.setDate(st.getDate()+i);const k=ymd(d);
   const local=S.events.filter(e=>e.date==k).sort((a,b)=>(a.time||'').localeCompare(b.time||'')).map(e=>`<span class="ev" data-a="evedit" data-i="${e.id}">${e.time||''} ${esc(e.title)}</span>`).join('');
@@ -2320,34 +2366,50 @@ task:id=>{const t=S.tasks.find(x=>x.id==id);if(!t)return `<h1>Task not found</h1
  return `<h1>${esc(t.title)}</h1><p class="sub">${esc(t.src)} · <span class="tag ${PC[t.pri]}">${t.pri}</span> · Due ${t.due||'—'} · ${t.done?'Completed':'In progress'}</p><div class="grid" style="grid-template-columns:1fr 300px"><div class="col"><div class="glass card"><h2>Progress <span id="wpv">${t.prog}%</span></h2><input id="wp" type="range" min="0" max="100" value="${t.prog}" aria-label="Progress"><div class="row" style="border:0"><button class="btn${t.done?'':' pri'}" data-a="tick2" data-i="${t.id}">${t.done?'Reopen':'Mark complete'}</button>${!t.done?'<button class="btn" data-a="dismiss" data-i="'+t.id+'">Dismiss</button>':''}<button class="btn" data-a="edit" data-i="${t.id}">Edit details</button></div></div><div class="glass card"><h2>Notes</h2><textarea id="wn" rows="10" placeholder="Write here. Saved automatically.">${esc(t.notes)}</textarea></div><div class="glass card"><h2>Resources and links</h2>${t.links.map((l,li)=>`<div class="row"><a href="#" data-a="openlink" data-k="task" data-i="${li}">${esc(l.t)} ↗</a></div>`).join('')||empty('No links yet')}<button class="btn" data-a="addlink" data-i="${t.id}">Add link</button></div></div><aside class="glass card"><h2>Switch task</h2>${bubbleTasks().map((x,i)=>`<div class="bub" onclick="openTaskBubble('${x.id}')" style="${x.id==id?'outline:2px solid var(--ac)':''}"><span class="num">${i+1}</span><b>${esc(x.title)}</b></div>`).join('')||empty('No open tasks')}</aside></div>`}};
 
 function tl(){
- const q=U.q.toLowerCase();
+ const q=String(U.q||'').toLowerCase(),today=ymd(new Date()),range=U.todoRange||'upcoming';
  if(S?.loggedIn&&!googleCalendarLoaded&&!googleCalendarSyncing){
    if(googleConnectionStatus===null)refreshGoogleConnectionStatus().then(()=>{if(googleConnectionStatus?.accounts?.length)refreshGoogleCalendar()}).catch(()=>{});
    else if(googleConnectionStatus?.accounts?.length)refreshGoogleCalendar();
  }
- const today=ymd(new Date());
- const tasks=S.tasks.filter(t=>(U.f=='All'?!(S.p.hideDone&&t.done):(U.f=='Done')==t.done)&&(t.title+t.src).toLowerCase().includes(q));
- const activePageProgress=(S.pageProgress||[]).filter(page=>!['completed','dismissed','archived'].includes(page.status||'open')),pageTaskIds=new Set(activePageProgress.map(page=>String(page.taskId||'')).filter(Boolean)),progressTasks=S.tasks.filter(task=>!pageTaskIds.has(String(task.id))),d=progressTasks.filter(task=>task.done).length,pageSteps=activePageProgress.flatMap(page=>Array.isArray(page.steps)?page.steps:[]),pageDone=pageSteps.filter(step=>step.checked).length,trackedItems=progressTasks.length+pageSteps.length,doneItems=d+pageDone,p=trackedItems?Math.round(doneItems/trackedItems*100):0;
- $('#pb').style.width=p+'%';$('#pg').textContent=`${doneItems} of ${trackedItems} tracked items complete (${p}%)`;
- const taskItems=tasks.map(task=>({kind:'task',id:task.id,title:task.title||'Untitled task',date:task.due||'',sort:(task.due||'9999-12-31')+'T00:00',task}));
- const localEvents=(S.events||[]).filter(event=>event.date>=today&&(String(event.title||'')+' '+event.date+' '+(event.time||'')).toLowerCase().includes(q))
-   .map(event=>({kind:'local',id:event.id,title:event.title||'Untitled event',date:event.date||'',time:event.time||'',source:'LifeLink calendar',sort:(event.date||'')+'T'+(event.time||'00:00'),event}));
- const remoteEvents=(googleCalendarEvents||[]).filter(event=>event.status!=='cancelled'&&googleEventDay(event)>=today&&
-   (String(event.summary||'')+' '+googleEventDay(event)+' '+(googleEventTime(event)||'')+' '+(event.location||'')).toLowerCase().includes(q))
-   .map(event=>({kind:'google',id:event.id,title:event.summary||'Untitled event',date:googleEventDay(event),time:googleEventTime(event),source:'Google Calendar',sort:(googleEventDay(event)||'9999-12-31')+'T'+(String(event.start||'').length>10?new Date(event.start).toISOString().slice(11,16):'00:00'),event}));
- const items=[...taskItems,...localEvents,...remoteEvents].sort((a,b)=>a.sort.localeCompare(b.sort)||(a.kind==='task'?-1:b.kind==='task'?1:a.title.localeCompare(b.title)));
- const rows=items.map((item,index)=>{
-   const number=index+1;
-   if(item.kind==='task'){
-     const t=item.task;
-     return `<div class="bub todo-task-row"><input type="checkbox" style="width:auto;flex:none" data-a="tick" data-i="${t.id}" ${t.done?'checked':''} aria-label="Complete ${esc(t.title)}"><span class="num">${number}</span><a href="#/task/${t.id}" style="flex:1;min-width:0;${t.done?'text-decoration:line-through;opacity:.5':''}"><b>${esc(t.title)}</b><div class="sub" style="margin:0;font-size:12px">${esc(t.src)} · ${t.due||'No deadline'}</div></a><span class="tag ${PC[t.pri]}">${t.pri}</span><button class="btn" data-a="edit" data-i="${t.id}">Edit</button>${!t.done?'<button class="btn" data-a="dismiss" data-i="'+t.id+'">Dismiss</button>':''}<button class="btn" data-a="del" data-i="${t.id}" aria-label="Delete task">✕</button></div>`;
-   }
-   const eventAction=item.kind==='local'?'evedit':'gcalopen';
-   const eventKey=item.kind+':'+item.id;
-   const eventDone=!!(S.todoEventDone&&S.todoEventDone[eventKey]);
-   return `<div class="bub todo-task-row todo-calendar-row"><input type="checkbox" style="width:auto;flex:none" data-a="eventtick" data-i="${esc(eventKey)}" ${eventDone?'checked':''} aria-label="Complete ${esc(item.title)}"><span class="num" style="background:rgba(79,124,255,.16);color:var(--ink)">${number}</span><button class="todo-event-open" data-a="${eventAction}" data-i="${esc(item.id)}" style="flex:1;min-width:0;text-align:left;border:0;background:none;cursor:pointer;padding:0;${eventDone?'text-decoration:line-through;opacity:.5':''}"><b>${esc(item.title)}</b><div class="sub" style="margin:0;font-size:12px">${esc(item.date)}${item.time?' · '+esc(item.time):' · All day'} · ${esc(item.source)}</div></button><span class="tag">Event</span></div>`;
- }).join('');
- $('#tl').innerHTML=rows||empty('No tasks or calendar events match.');
+ const dateAllowed=date=>range==='all'||(range==='today'?date===today:!date||date>=today);
+ const taskMatches=task=>(U.f==='All'?!(S.p.hideDone&&task.done):(U.f==='Done')===!!task.done)&&
+  (String(task.title||'')+' '+String(task.src||'')+' '+String(task.notes||'')).toLowerCase().includes(q)&&dateAllowed(String(task.due||''));
+ const tasks=(S.tasks||[]).filter(taskMatches).sort((a,b)=>(a.due||'9999-12-31').localeCompare(b.due||'9999-12-31')||String(a.title||'').localeCompare(String(b.title||'')));
+ const local=(S.events||[]).filter(event=>dateAllowed(String(event.date||''))&&(String(event.title||'')+' '+String(event.date||'')+' '+String(event.time||'')).toLowerCase().includes(q))
+  .map(event=>({kind:'local',id:event.id,title:event.title||'Untitled event',date:event.date||'',time:event.time||'',source:'LifeLink calendar',event}));
+ const remote=(googleCalendarEvents||[]).filter(event=>event.status!=='cancelled'&&dateAllowed(googleEventDay(event))&&
+  (String(event.summary||'')+' '+googleEventDay(event)+' '+(googleEventTime(event)||'')+' '+(event.location||'')).toLowerCase().includes(q))
+  .map(event=>({kind:'google',id:event.id,title:event.summary||'Untitled event',date:googleEventDay(event),time:googleEventTime(event),source:'Google Calendar',event}));
+ const eventItems=[...local,...remote].sort((a,b)=>(a.date+'T'+(a.time||'00:00')).localeCompare(b.date+'T'+(b.time||'00:00')));
+ const eventGroups=new Map();
+ eventItems.forEach(item=>{
+  const key=String(item.title||'Untitled event').trim().toLocaleLowerCase()||'untitled event';
+  if(!eventGroups.has(key))eventGroups.set(key,{key,title:item.title,items:[]});
+  eventGroups.get(key).items.push(item);
+ });
+ const groups=Array.from(eventGroups.values()).sort((a,b)=>(a.items[0]?.date||'').localeCompare(b.items[0]?.date||'')||a.title.localeCompare(b.title));
+ const eventCount=eventItems.length,taskCount=tasks.length,done=tasks.filter(task=>task.done).length;
+ const activePages=(S.pageProgress||[]).filter(page=>!['completed','dismissed','archived'].includes(page.status||'open'));
+ const pageTaskIds=new Set(activePages.map(page=>String(page.taskId||'')).filter(Boolean));
+ const progressTasks=(S.tasks||[]).filter(task=>!pageTaskIds.has(String(task.id)));
+ const pageSteps=activePages.flatMap(page=>Array.isArray(page.steps)?page.steps:[]);
+ const tracked=progressTasks.length+pageSteps.length,completed=progressTasks.filter(task=>task.done).length+pageSteps.filter(step=>step.checked).length,pct=tracked?Math.round(completed/tracked*100):0;
+ const pb=$('#pb');if(pb)pb.style.width=pct+'%';
+ const pg=$('#pg');if(pg)pg.textContent=completed+' of '+tracked+' items · '+pct+'%';
+ const eventCollapsed=!!U.todoSections?.events,taskCollapsed=!!U.todoSections?.tasks;
+ const section=(key,label,count,collapsed,content,meta)=>'<section class="todo-section'+(collapsed?' is-collapsed':'')+'"><button type="button" class="todo-section-bar" data-a="todoSection" data-i="'+key+'" aria-expanded="'+(!collapsed)+'"><span class="todo-section-icon">'+(key==='events'?'▦':'✓')+'</span><span class="todo-section-name">'+label+'</span><span class="todo-section-count">'+count+' '+(key==='events'?(count===1?'event':'events'):(count===1?'task':'tasks'))+'</span><span class="todo-section-meta">'+meta+'</span><span class="todo-section-chevron" aria-hidden="true">⌄</span></button><div class="todo-section-body">'+content+'</div></section>';
+ const eventHtml=groups.map((group,index)=>{
+  const collapsed=!!U.todoEventGroups?.[group.key],count=group.items.length;
+  const dots='<span class="todo-stack-visual" aria-label="'+count+' grouped occurrence'+(count===1?'':'s')+'">'+Array.from({length:Math.min(count,4)},(_,n)=>'<i style="--stack:'+n+'"></i>').join('')+'</span>';
+  const occurrences=group.items.map(item=>{
+   const action=item.kind==='local'?'evedit':'gcalopen',eventKey=item.kind+':'+item.id,checked=!!(S.todoEventDone&&S.todoEventDone[eventKey]);
+   return '<div class="todo-event-occurrence'+(checked?' is-done':'')+'"><input type="checkbox" style="width:auto;flex:none" data-a="eventtick" data-i="'+esc(eventKey)+'" '+(checked?'checked':'')+' aria-label="Mark '+esc(group.title)+' on '+esc(item.date)+' complete"><button class="todo-event-open" data-a="'+action+'" data-i="'+esc(item.id)+'"><span class="todo-event-date">'+esc(item.date||'Date not set')+'</span><b>'+esc(item.time||'All day')+'</b><span class="todo-event-source">'+esc(item.source)+'</span><span class="todo-event-open-label">Open ↗</span></button></div>';
+  }).join('');
+  return '<article class="todo-event-group'+(collapsed?' is-collapsed':'')+'"><button type="button" class="todo-event-group-bar" data-a="todoEventGroup" data-i="'+encodeURIComponent(group.key)+'" aria-expanded="'+(!collapsed)+'">'+dots+'<span class="todo-event-group-title">'+esc(group.title)+'</span><span class="todo-event-group-count">'+count+'×</span><span class="todo-event-group-chevron">⌄</span></button><div class="todo-event-group-body">'+occurrences+'</div></article>';
+ }).join('')||empty('No events in this date range.');
+ const taskHtml=tasks.map((task,index)=>'<div class="todo-task-item'+(task.done?' is-done':'')+'"><input type="checkbox" style="width:auto;flex:none" data-a="tick" data-i="'+esc(task.id)+'" '+(task.done?'checked':'')+' aria-label="Complete '+esc(task.title)+'"><span class="todo-task-index">'+(index+1)+'</span><a class="todo-task-main" href="#/task/'+encodeURIComponent(task.id)+'"><b>'+esc(task.title||'Untitled task')+'</b><span>'+esc(task.src||'LifeLink')+' · '+(task.due?esc(task.due):'No deadline')+'</span></a><span class="tag '+(PC[task.pri]||'')+'">'+esc(task.pri||'Medium')+'</span><button class="btn" data-a="edit" data-i="'+esc(task.id)+'">Edit</button>'+(!task.done?'<button class="btn" data-a="dismiss" data-i="'+esc(task.id)+'">Dismiss</button>':'')+'<button class="btn" data-a="del" data-i="'+esc(task.id)+'" aria-label="Delete task">×</button></div>').join('')||empty('No tasks match these filters.');
+ const eventMeta=eventCount?'Grouped by event name':'Calendar is clear',taskMeta=taskCount?done+' completed':'Your task list';
+ $('#tl').innerHTML=section('events','Events',eventCount,eventCollapsed,eventHtml,eventMeta)+section('tasks','Tasks',taskCount,taskCollapsed,taskHtml,taskMeta);
 }
 function nl(){const q=U.nq.toLowerCase();$('#nl').innerHTML=S.notes.filter(n=>(n.title+n.body).toLowerCase().includes(q)).sort((a,b)=>b.ts-a.ts).map(n=>`<div class="row" data-a="pick" data-i="${n.id}" style="cursor:pointer;${n.id==U.nid?'font-weight:600':''}"><div style="min-width:0"><div>${esc(n.title||'Untitled')}</div><div class="sub" style="margin:0;font-size:12px">${ago(n.ts)}</div></div></div>`).join('')||empty('No matches')}
 function appCardNode(app, mode, stateText, actionLabel, actionName, actionId, secondAction) {
@@ -4838,6 +4900,8 @@ const X=(i,b)=>{const t=S.tasks.find(x=>x.id==i),delT=()=>{removeTask(t,'Deleted
  dismiss:()=>{if(!t||t.done)return;askConfirm('Dismiss task','Dismiss “'+t.title+'”? It will leave active work and remain in your history. It will not be counted as completed.',()=>dismissTask(t,'User dismissed task'))},
  taskperiod:()=>{const next=['daily','weekly','monthly'].includes(i)?i:'daily';if(next===U.taskPeriod)return;const oldSvg=document.querySelector('.task-chart-svg'),snapshot=oldSvg?taskChartSnapshot(oldSvg):null;U.taskPeriod=next;render();const newSvg=document.querySelector('.task-chart-svg');if(snapshot&&newSvg)animateTaskChart(snapshot,newSvg)},
  bubblecollapse:()=>{let key;try{key=decodeURIComponent(i)}catch(error){return}U.taskGroupsCollapsed=U.taskGroupsCollapsed||{};U.taskGroupsCollapsed[key]=!U.taskGroupsCollapsed[key];render()},
+ todoSection:()=>{if(!['events','tasks'].includes(i))return;U.todoSections=U.todoSections||{};U.todoSections[i]=!U.todoSections[i];tl()},
+ todoEventGroup:()=>{let key;try{key=decodeURIComponent(i)}catch(error){return}U.todoEventGroups=U.todoEventGroups||{};U.todoEventGroups[key]=!U.todoEventGroups[key];tl()},
 
  newtask:()=>ask('New task',F,{pri:S.p.dPri},o=>{addTask(o);render()}),
 
@@ -4936,7 +5000,7 @@ document.addEventListener('click',event=>{
 },true);
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target?.id==='google-app-search'&&S?.loggedIn){e.preventDefault();googleServiceQuery=e.target.value.trim();refreshGoogleService(googleServiceQuery)}});
 document.addEventListener('input',e=>{if(!S.loggedIn)return;const el=e.target,id=el.id,v=el.value,t=S.tasks.find(x=>x.id==U.tid),n=S.notes.find(x=>x.id==U.nid);
- if(id==='google-service-search'){filterGoogleServices(v)}else if(id==='google-app-search'){googleServiceQuery=v}else if(id=='q'){U.q=v;tl()}else if(id=='f'){U.f=v;tl()}else if(id=='aq'){U.aq=v;al()}else if(id=='nq'){U.nq=v;nl()}else if(id=='cv'){U.cv=v;render()}
+ if(id==='google-service-search'){filterGoogleServices(v)}else if(id==='google-app-search'){googleServiceQuery=v}else if(id=='q'){U.q=v;tl()}else if(id=='f'){U.f=v;tl()}else if(id==='todo-range'){U.todoRange=v;tl()}else if(id=='aq'){U.aq=v;al()}else if(id=='nq'){U.nq=v;nl()}else if(id=='cv'){U.cv=v;render()}
  else if((id=='nt'||id=='nb')&&n){n[id=='nt'?'title':'body']=v;n.ts=Date.now();save();$('#sv').textContent='Saved '+new Date().toLocaleTimeString();nl()}
  else if(id=='wn'&&t){t.notes=v;save()}else if(id=='wp'&&t){t.prog=+v;$('#wpv').textContent=v+'%';save()}else if(id=='pn'){S.name=v.trim()||'User';save();updateAvatar()}else if(id==='ai-learn-enabled'){S.aiLearning.enabled=el.checked;save();toast(el.checked?'Adaptive learning enabled':'Adaptive learning paused')}});
 
