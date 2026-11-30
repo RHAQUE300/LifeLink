@@ -643,9 +643,11 @@ body::-webkit-scrollbar,
     <input id="browser-url" readonly style="flex:1;background:rgba(0,0,0,.04);font-size:13px">
     <span class="sub" id="browser-mode-label" style="font-size:11px;white-space:nowrap">LifeLink inline app</span>
   </div>
+  <div id="lpe-actionbar" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 14px;border-bottom:1px solid var(--gb);background:var(--g)"><strong style="font-size:11px;margin-right:auto">LifeLink Page Engine</strong><button class="btn" onclick="lpeToolbarAction(&quot;complete&quot;)" style="padding:6px 10px;font-size:11px">Complete Task</button><button class="btn" onclick="lpeToolbarAction(&quot;dismiss&quot;)" style="padding:6px 10px;font-size:11px">Dismiss</button><button class="btn pri" onclick="lpeToolbarAction(&quot;progress&quot;)" style="padding:6px 10px;font-size:11px">Track Progress</button><span class="sub" style="font-size:10px">Sign in with your browser password manager; sessions follow browser cookie settings.</span></div>
+  <div id="lpe-progress-panel" style="display:none;padding:10px 14px;border-bottom:1px solid var(--gb);max-height:190px;overflow:auto"></div>
   <div id="browser-fallback" role="status" aria-live="polite" style="display:none;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 14px;border-bottom:1px solid var(--gb);background:rgba(79,124,255,.06)">
     <div style="flex:1;min-width:180px"><b id="bf-title" style="font-size:12px">Inline compatibility check</b><div id="bf-description" class="sub" style="font-size:11px;margin:3px 0 0">LifeLink cannot inspect another website's page. Tell us whether this embedded app is working.</div></div>
-    <button class="btn" onclick="forceEmbedBrowser()" style="padding:6px 10px;font-size:11px">Retry inline</button>
+    <button class="btn" onclick="forceEmbedBrowser()" style="padding:6px 10px;font-size:11px">Retry inline</button><button class="btn pri" onclick="lpeSmartSetup()" style="padding:6px 10px;font-size:11px">Quick setup</button>
     <button class="btn" onclick="recordBrowserCompatibility('working')" style="padding:6px 10px;font-size:11px">Works</button>
     <button class="btn" onclick="recordBrowserCompatibility('not-working')" style="padding:6px 10px;font-size:11px">Not working</button>
   </div>
@@ -1381,18 +1383,133 @@ function recordBrowserCompatibility(result){
   showBrowserDiagnostics(result==='working'?'Thanks — inline confirmed':'Thanks — compatibility issue recorded',result==='working'?'This origin is now recorded as user-confirmed working on this browser. Individual pages may still behave differently.':'This origin is recorded as not working inline. LifeLink will not claim it is compatible; a supported native integration may be the next route.');
   toast(result==='working'?'Inline compatibility saved':'Compatibility issue saved');
 }
+function lpeCurrentUrl(){
+ return String(activeBrowserApp?.url||$('#browser-url')?.value||'').trim();
+}
+function lpeCurrentPage(){
+ const url=lpeCurrentUrl();if(!url)return null;
+ const pages=S&&Array.isArray(S.pageProgress)?S.pageProgress:[];
+ return pages.find(page=>page.url===url)||null;
+}
+function lpeHideProgress(){const panel=$('#lpe-progress-panel');if(panel)panel.style.display='none'}
+function lpeRenderProgressPanel(){
+ const panel=$('#lpe-progress-panel'),page=lpeCurrentPage();
+ if(!panel)return;
+ if(!page){panel.style.display='none';panel.innerHTML='';return}
+ const done=page.steps.filter(step=>step.checked).length,total=page.steps.length;
+ panel.style.display='block';
+ panel.innerHTML='<div style="display:flex;align-items:center;gap:10px;margin-bottom:8px"><b style="font-size:12px">'+esc(page.title)+'</b><span class="sub" style="font-size:11px">'+done+'/'+total+' steps</span><button class="btn" onclick="lpeHideProgress()" style="margin-left:auto;padding:4px 8px">Hide</button></div>'+
+  (page.steps.map(step=>'<label style="display:flex;align-items:flex-start;gap:8px;padding:5px 0;font-size:12px"><input type="checkbox" data-a="lpeStepToggle" data-i="'+esc(step.id)+'" '+(step.checked?'checked':'')+' style="width:auto;margin-top:2px"><span style="'+(step.checked?'text-decoration:line-through;opacity:.65':'')+'">'+esc(step.text)+'</span></label>').join('')||'<p class="sub">No steps have been added.</p>');
+}
+function lpeExtractSteps(){
+ try{
+  const frame=$('#browser-frame'),doc=frame&&frame.contentDocument;
+  if(!doc||!doc.body)return [];
+  const lists=Array.from(doc.querySelectorAll('ol')).slice(0,12),steps=[];
+  lists.forEach(list=>Array.from(list.querySelectorAll(':scope > li')).forEach(li=>{
+   const text=String(li.innerText||li.textContent||'').replace(/\s+/g,' ').trim();
+   if(text.length>=8&&text.length<=500)steps.push({text,section:String(list.parentElement?.previousElementSibling?.innerText||'').trim().slice(0,180)});
+  }));
+  if(steps.length>=2)return steps.slice(0,80);
+  const checks=Array.from(doc.querySelectorAll('input[type="checkbox"],[role="checkbox"]')).slice(0,80);
+  checks.forEach(control=>{
+   const label=control.labels&&control.labels[0]||control.closest('label');
+   const text=String(label?.innerText||label?.textContent||control.getAttribute('aria-label')||'').replace(/\s+/g,' ').trim();
+   if(text.length>=3&&text.length<=500)steps.push({text,section:''});
+  });
+  return steps.slice(0,80);
+ }catch(error){return []}
+}
+function lpeSavePageProgress(title,rawSteps){
+ const url=lpeCurrentUrl();if(!url||!S||!S.loggedIn)return false;
+ const steps=rawSteps.map(item=>typeof item==='string'?{text:item,section:''}:item).filter(item=>item&&String(item.text||'').trim()).slice(0,80);
+ if(!steps.length){toast('Add at least one actionable step');return false}
+ const existing=lpeCurrentPage();
+ if(existing){
+  existing.steps=steps.map((item,index)=>({id:existing.steps[index]?.id||uid(),text:String(item.text).trim().slice(0,500),section:String(item.section||'').slice(0,180),checked:!!existing.steps[index]?.checked,completedAt:Number(existing.steps[index]?.completedAt)||0}));
+  existing.updatedAt=Date.now();save();lpeRenderProgressPanel();toast('Page checklist updated');return true;
+ }
+ const task=addTask({title:String(title||activeBrowserApp?.name||'Tracked page').trim().slice(0,160),src:'Page Engine'});
+ const page={id:uid(),url,title:String(title||activeBrowserApp?.name||'Tracked page').slice(0,180),taskId:task?.id||'',createdAt:Date.now(),updatedAt:Date.now(),steps:steps.map(item=>({id:uid(),text:String(item.text).trim().slice(0,500),section:String(item.section||'').slice(0,180),checked:false,completedAt:0}))};
+ S.pageProgress.push(page);if(activeBrowserApp)activeBrowserApp.linkedTaskId=page.taskId;
+ save();lpeRenderProgressPanel();toast('Page progress is now linked to LifeLink');return true;
+}
+function lpeTrackProgress(){
+ const existing=lpeCurrentPage();
+ if(existing){lpeRenderProgressPanel();return}
+ const extracted=lpeExtractSteps();
+ if(extracted.length>=2){lpeSavePageProgress(activeBrowserApp?.name||'Tracked page',extracted);return}
+ const title=String(activeBrowserApp?.name||'Tracked page');
+ ask('Track page progress',[['title','Checklist title*','text'],['steps','Action steps separated by semicolons*','text']],{title,steps:''},data=>{
+  const steps=String(data.steps||'').split(/[;\n]+/).map(text=>text.trim()).filter(Boolean);
+  lpeSavePageProgress(data.title,steps);
+ });
+}
+function lpeFindLinkedTask(){
+ const page=lpeCurrentPage(),id=page?.taskId||activeBrowserApp?.linkedTaskId||'';
+ return (S.tasks||[]).find(task=>String(task.id)===String(id)&&!task.done)||null;
+}
+function lpePerformTaskAction(action,task){
+ if(!task)return;
+ if(action==='complete'){
+  if(!completeTask(task))return;
+  const page=lpeCurrentPage();if(page)page.updatedAt=Date.now();
+  save();render();toast('Linked task completed');
+ }else if(action==='dismiss'){
+  askConfirm('Dismiss linked task','Dismiss “'+task.title+'”? This will not be counted as completed.',()=>dismissTask(task,'Dismissed from Page Engine'));
+ }
+}
+function lpeChooseTask(action){
+ const candidates=(S.tasks||[]).filter(task=>!task.done);
+ if(!candidates.length){
+  ask('Create a task for this page',[['title','Task title*','text']],{title:String(activeBrowserApp?.name||'Work on this page')},data=>{
+   const task=addTask({title:data.title,src:'Page Engine'});if(!task)return;
+   const page=lpeCurrentPage();if(page){page.taskId=task.id;page.updatedAt=Date.now()}if(activeBrowserApp)activeBrowserApp.linkedTaskId=task.id;
+   save();lpePerformTaskAction(action,task);
+  });
+  return;
+ }
+ const labels=candidates.map((task,index)=>String(task.title||'Untitled task')+' · #'+(task.n||index+1));
+ ask('Link a LifeLink task',[['taskLabel','Choose the task*','select',labels]],{taskLabel:labels[0]},data=>{
+  const task=candidates[labels.indexOf(data.taskLabel)];if(!task)return;
+  const page=lpeCurrentPage();if(page){page.taskId=task.id;page.updatedAt=Date.now()}if(activeBrowserApp)activeBrowserApp.linkedTaskId=task.id;
+  save();lpePerformTaskAction(action,task);
+ });
+}
+function lpeToolbarAction(action){
+ if(!S||!S.loggedIn||!lpeCurrentUrl())return;
+ if(action==='progress'){lpeTrackProgress();return}
+ const task=lpeFindLinkedTask();if(task){lpePerformTaskAction(action,task);return}
+ lpeChooseTask(action);
+}
+function lpeSmartSetup(){
+ if(!lpeCurrentUrl())return;
+ if(lpeCurrentPage()){lpeRenderProgressPanel();return}
+ lpeTrackProgress();
+}
+function lpeMaybeSmartNudge(){
+ try{
+  const doc=$('#browser-frame')?.contentDocument;if(!doc||!doc.body)return;
+  const text=String(doc.body.innerText||'').slice(0,12000).toLowerCase();
+  const blank=!text.trim()&&!doc.body.children.length;
+  const login=/\b(sign in|log in|login|create account|password)\b/.test(text);
+  if(blank||login)showBrowserDiagnostics(blank?'This page appears blank':'This page may require sign-in',blank?'LifeLink could not read any page content. You can create a tracked page checklist or retry.':'Use your browser or operating-system password manager to sign in. LifeLink does not store website passwords.');
+ }catch(error){/* Cross-origin pages are intentionally not inspected. */}
+}
+
 function setBrowserFrameHandlers(target,info){
   const iframe=$('#browser-frame'),status=$('#browser-status');
   iframe.onload=()=>{
     if($('#browser-url').value!==target)return;
     iframe.classList.add('loaded');clearBrowserLoading();
     if(status)status.textContent='Frame response received · confirm that the app is visible and interactive';
+    lpeMaybeSmartNudge();lpeRenderProgressPanel();
     showBrowserDiagnostics('Did this app open correctly?',info.knownWorking?'Crimson Education is your known-working inline reference. Please confirm this page too.':'A frame response does not prove the website rendered. Confirm whether you can see and use the app.');
   };
   iframe.onerror=()=>{
     clearBrowserLoading();
     if(status)status.textContent='The browser reported an inline loading error';
-    showBrowserDiagnostics('Inline loading error','The browser reported a frame error. The provider may be unavailable or may restrict embedding. LifeLink cannot override the provider’s framing policy.');
+    showBrowserDiagnostics('Inline loading error','The provider may be unavailable or may restrict embedding. LifeLink cannot override framing policy. Use Quick setup or open the site in its normal browser.');
   };
 }
 function openBrowser(u,app=null){
@@ -1418,11 +1535,12 @@ function openBrowser(u,app=null){
   setBrowserFrameHandlers(target,info);
   iframe.src=target;
   $('#browser-modal').classList.add('open');
+  lpeRenderProgressPanel();
   browserStatusTimer=setTimeout(()=>{
     if($('#browser-url').value!==target||!status||!status.textContent.startsWith('Opening '))return;
     clearBrowserLoading();iframe.classList.add('loaded');
     status.textContent='Still waiting · page may be slow, require sign-in, or restrict framing';
-    showBrowserDiagnostics('Still waiting for the embedded app','LifeLink cannot read cross-origin page contents or reliably distinguish a slow page from a framing restriction. Keep the app here, retry inline, or report whether it works.');
+    showBrowserDiagnostics('Still waiting for the embedded app','This page may be slow, blank, or require sign-in. LifeLink cannot inspect cross-origin pages or bypass framing restrictions. Use Quick setup or open the site in its normal browser.');
   },18000);
 }
 function forceEmbedBrowser(){
@@ -4490,6 +4608,7 @@ const stopIslandDrag=e=>{if(isDragging&&(e.pointerId===undefined||e.pointerId===
 document.addEventListener('pointerup',stopIslandDrag);document.addEventListener('pointercancel',stopIslandDrag);
 
 const X=(i,b)=>{const t=S.tasks.find(x=>x.id==i),delT=()=>{removeTask(t,'Deleted by user');save();render()};return{
+ lpeStepToggle:()=>{const page=(S.pageProgress||[]).find(item=>item.steps.some(step=>String(step.id)===String(i)));const step=page&&page.steps.find(item=>String(item.id)===String(i));if(!step)return;step.checked=!!b.checked;step.completedAt=step.checked?Date.now():0;page.updatedAt=Date.now();save();lpeRenderProgressPanel();if(location.hash==='#/stats'||location.hash==='#/dashboard')render()},
  tick:()=>{if(b.checked)completeTask(t);else{t.done=false;if(t.prog>=100)t.prog=0}recoverySyncTaskSteps(t,t.done);save();render()},
  eventtick:()=>{S.todoEventDone=S.todoEventDone||{};const key=String(i||'');S.todoEventDone[key]=!!b.checked;if(!b.checked)delete S.todoEventDone[key];save();render()},
  tick2:()=>{if(t.done){t.done=false;if(t.prog>=100)t.prog=0}else completeTask(t);recoverySyncTaskSteps(t,t.done);save();render()},
