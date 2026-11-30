@@ -1051,7 +1051,7 @@ function loadUserSession(){
   S.p = Object.assign({},base.p,raw.p&&typeof raw.p==='object'&&!Array.isArray(raw.p)?raw.p:{});
   ['tasks','taskHistory','events','notes','notifs','sessions','links','chats','pageProgress'].forEach(k=>{if(!Array.isArray(S[k]))S[k]=base[k]||[];});
   ['tasks','taskHistory','events','notes','notifs','sessions','links','chats','pageProgress'].forEach(k=>{S[k]=S[k].filter(item=>item&&typeof item==='object'&&!Array.isArray(item));});
-  S.taskHistory=S.taskHistory.filter(item=>item.id&&['completed_ontime','completed_late','dismissed'].includes(item.status)).map(item=>{const completedAt=Number(item.completed_at)||Number(item.completedAt)||0,dismissedAt=Number(item.dismissed_at)||Number(item.dismissedAt)||(item.status==='dismissed'?Number(item.closedAt)||0:0),dueAt=String(item.due_at||item.dueAt||item.due||'');return {id:String(item.id),taskId:String(item.taskId||item.id),number:Number(item.number)||0,title:String(item.title||'Untitled task').slice(0,180),due:dueAt,due_at:dueAt,status:item.status,closedAt:Number(item.closedAt)||completedAt||dismissedAt,createdAt:Number(item.createdAt)||0,completedAt,completed_at:completedAt,dismissedAt,dismissed_at:dismissedAt,source:String(item.source||'Manual'),reason:String(item.reason||'').slice(0,180)}});
+  S.taskHistory=S.taskHistory.filter(item=>item.id&&['completed_ontime','completed_late','completed_untimed','dismissed'].includes(item.status)).map(item=>{const completedAt=Number(item.completed_at)||Number(item.completedAt)||0,dismissedAt=Number(item.dismissed_at)||Number(item.dismissedAt)||(item.status==='dismissed'?Number(item.closedAt)||0:0),dueAt=String(item.due_at||item.dueAt||item.due||'');return {id:String(item.id),taskId:String(item.taskId||item.id),number:Number(item.number)||0,title:String(item.title||'Untitled task').slice(0,180),due:dueAt,due_at:dueAt,status:item.status,closedAt:Number(item.closedAt)||completedAt||dismissedAt,createdAt:Number(item.createdAt)||0,completedAt,completed_at:completedAt,dismissedAt,dismissed_at:dismissedAt,source:String(item.source||'Manual'),reason:String(item.reason||'').slice(0,180)}});
   const currentTaskYear=new Date().getFullYear(),historyBeforeYear=S.taskHistory.length;S.taskHistory=S.taskHistory.filter(item=>!(String(item.reason||'').toLowerCase().includes('deleted')&&new Date(item.closedAt).getFullYear()<currentTaskYear));if(S.taskHistory.length!==historyBeforeYear)console.info('LifeLink cleared deleted task records from previous years.');
   S.tasks=S.tasks.map(task=>{const dueAt=String(task.due_at||task.dueAt||task.due||'');const completedAt=Number(task.completed_at)||Number(task.completedAt)||0;const dismissedAt=Number(task.dismissed_at)||Number(task.dismissedAt)||0;return Object.assign({},task,{due_at:dueAt,completed_at:completedAt,completedAt,dismissed_at:dismissedAt,dismissedAt})});
   S.pageProgress=S.pageProgress.filter(page=>page&&typeof page.url==='string'&&Array.isArray(page.steps)).slice(-300).map(page=>({id:String(page.id||uid()),url:String(page.url).slice(0,2048),title:String(page.title||'Tracked page').slice(0,180),taskId:String(page.taskId||''),createdAt:Number(page.createdAt)||Date.now(),updatedAt:Number(page.updatedAt)||Date.now(),steps:page.steps.filter(step=>step&&typeof step==='object').slice(0,250).map(step=>({id:String(step.id||uid()),text:String(step.text||'').slice(0,500),checked:!!step.checked,completedAt:Number(step.completedAt)||0,section:String(step.section||'').slice(0,180)}))}));
@@ -1736,12 +1736,12 @@ function archiveTaskOutcome(task,outcome,reason=''){
  const existing=S.taskHistory.find(entry=>String(entry.taskId)===String(task.id));
  if(existing)return existing;
  const now=Date.now(),completed=outcome==='completed',activeDue=String(task.due||'').slice(0,10);
- const completedAt=completed?(Number(task.completed_at)||Number(task.completedAt)||now):0;
+ const completedAt=completed?(Number(task.completed_at)||Number(task.completedAt)||0):0;
  const dismissedAt=completed?0:(Number(task.dismissed_at)||Number(task.dismissedAt)||now);
  if(completed&&activeDue&&ymd(new Date(completedAt))>activeDue)task.missed_due_at=task.missed_due_at||activeDue;
  if(!completed&&activeDue&&ymd(new Date(dismissedAt))>activeDue)task.missed_due_at=task.missed_due_at||activeDue;
  const dueAt=String(task.missed_due_at||task.due_at||task.dueAt||activeDue).slice(0,10);
- const status=completed?(dueAt&&ymd(new Date(completedAt))>dueAt?'completed_late':'completed_ontime'):'dismissed';
+ const status=completed?(completedAt?(dueAt&&ymd(new Date(completedAt))>dueAt?'completed_late':'completed_ontime'):'completed_untimed'):'dismissed';
  task.due_at=task.due_at||dueAt;
  if(completed){task.completed_at=completedAt;task.completedAt=completedAt}
  else{task.dismissed_at=dismissedAt;task.dismissedAt=dismissedAt}
@@ -1780,7 +1780,7 @@ function taskOutcomeDataset(){
   const closedAt=Number(item.closedAt)||0;
   const completedAt=Number(item.completed_at)||Number(item.completedAt)||(rawStatus.indexOf('completed_')===0?closedAt:0);
   const dismissedAt=Number(item.dismissed_at)||Number(item.dismissedAt)||(rawStatus==='dismissed'?closedAt:0);
-  const status=completedAt?'completed':dismissedAt?'dismissed':'open';
+  const status=(completedAt||rawStatus.indexOf('completed_')===0)?'completed':(dismissedAt||rawStatus==='dismissed')?'dismissed':'open';
   const createdAt=Number(item.createdAt)||(due?new Date(due+'T00:00:00').getTime():0);
   const outcomeAt=completedAt||dismissedAt;
   const missedDeadline=!!(due&&((completedAt&&ymd(new Date(completedAt))>due)||(dismissedAt&&ymd(new Date(dismissedAt))>due)||(!outcomeAt&&due<today)));
