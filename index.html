@@ -1783,7 +1783,8 @@ function taskOutcomeDataset(){
   const status=(completedAt||rawStatus.indexOf('completed_')===0)?'completed':(dismissedAt||rawStatus==='dismissed')?'dismissed':'open';
   const createdAt=Number(item.createdAt)||(due?new Date(due+'T00:00:00').getTime():0);
   const outcomeAt=completedAt||dismissedAt;
-  const missedDeadline=!!(due&&((completedAt&&ymd(new Date(completedAt))>due)||(dismissedAt&&ymd(new Date(dismissedAt))>due)||(!outcomeAt&&due<today)));
+  const terminal=rawStatus.indexOf('completed_')===0||rawStatus==='dismissed';
+  const missedDeadline=!!(due&&((completedAt&&ymd(new Date(completedAt))>due)||(dismissedAt&&ymd(new Date(dismissedAt))>due)||(!terminal&&!outcomeAt&&due<today)));
   records.set(id,{id,due,dueAt:due,status,completedAt,dismissedAt,closedAt:outcomeAt,createdAt,reason:String(item.reason||''),title:String(item.title||'Untitled task'),source:String(item.source||'Manual'),missedDeadline});
  });
  (S.tasks||[]).forEach(task=>{
