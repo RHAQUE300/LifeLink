@@ -1392,7 +1392,7 @@ function notificationTextFingerprint(n){
  const type=String(n.type||'System').trim().toLowerCase();
  const connector=String(n.connector||n.service||n.provider||'lifelink').trim().toLowerCase();
  const kind=String(n.notificationType||n.subtype||n.kind||'').trim().toLowerCase();
- const content=String(n.content||n.message||n.text||'').replace(/\\s+/g,' ').trim().toLowerCase();
+ const content=String(n.content||n.message||n.text||'').replace(/\s+/g,' ').trim().toLowerCase();
  return [type,connector,kind,content].join('|');
 }
 function notificationStableKey(n){
@@ -2043,7 +2043,7 @@ function archiveTaskOutcome(task,outcome,reason=''){
 function completeTask(task){
  if(!task||task.done)return false;
  task.done=true;task.prog=100;task.completed_at=Date.now();task.completedAt=task.completed_at;
- note('Tasks','Completed: '+task.title,true,'task:completed:'+task.id+':'+task.completed_at);
+ note('Tasks','Completed: '+task.title,true,'task:completed:'+task.id);
  (S.pageProgress||[]).forEach(page=>{if(String(page.taskId)===String(task.id)){page.status='completed';page.completedAt=task.completed_at;page.dismissedAt=0;page.updatedAt=Date.now()}});
  archiveTaskOutcome(task,'completed');return true;
 }
