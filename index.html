@@ -972,6 +972,7 @@ function freshUserData(name){
     name:name||'User',next:1,loggedIn:true,
     tasks:[],
     taskHistory:[],
+    pageProgress:[],
     recoveryPlan:null,
     recoveryAlert:{seenTaskIds:[]},
     events:[],
@@ -1046,10 +1047,12 @@ function loadUserSession(){
   S.ownerEmail = currentEmail;
   S.loggedIn = true;
   S.p = Object.assign({},base.p,raw.p&&typeof raw.p==='object'&&!Array.isArray(raw.p)?raw.p:{});
-  ['tasks','taskHistory','events','notes','notifs','sessions','links','chats'].forEach(k=>{if(!Array.isArray(S[k]))S[k]=base[k]||[];});
-  ['tasks','taskHistory','events','notes','notifs','sessions','links','chats'].forEach(k=>{S[k]=S[k].filter(item=>item&&typeof item==='object'&&!Array.isArray(item));});
-  S.taskHistory=S.taskHistory.filter(item=>item.id&&['completed_ontime','completed_late','dismissed'].includes(item.status)).map(item=>({id:String(item.id),taskId:String(item.taskId||item.id),number:Number(item.number)||0,title:String(item.title||'Untitled task').slice(0,180),due:String(item.due||''),status:item.status,closedAt:Number(item.closedAt)||Date.now(),createdAt:Number(item.createdAt)||0,completedAt:Number(item.completedAt)||0,source:String(item.source||'Manual'),reason:String(item.reason||'').slice(0,180)}));
+  ['tasks','taskHistory','events','notes','notifs','sessions','links','chats','pageProgress'].forEach(k=>{if(!Array.isArray(S[k]))S[k]=base[k]||[];});
+  ['tasks','taskHistory','events','notes','notifs','sessions','links','chats','pageProgress'].forEach(k=>{S[k]=S[k].filter(item=>item&&typeof item==='object'&&!Array.isArray(item));});
+  S.taskHistory=S.taskHistory.filter(item=>item.id&&['completed_ontime','completed_late','dismissed'].includes(item.status)).map(item=>{const completedAt=Number(item.completed_at)||Number(item.completedAt)||0,dismissedAt=Number(item.dismissed_at)||Number(item.dismissedAt)||(item.status==='dismissed'?Number(item.closedAt)||0:0),dueAt=String(item.due_at||item.dueAt||item.due||'');return {id:String(item.id),taskId:String(item.taskId||item.id),number:Number(item.number)||0,title:String(item.title||'Untitled task').slice(0,180),due:dueAt,due_at:dueAt,status:item.status,closedAt:Number(item.closedAt)||completedAt||dismissedAt,createdAt:Number(item.createdAt)||0,completedAt,completed_at:completedAt,dismissedAt,dismissed_at:dismissedAt,source:String(item.source||'Manual'),reason:String(item.reason||'').slice(0,180)}});
   const currentTaskYear=new Date().getFullYear(),historyBeforeYear=S.taskHistory.length;S.taskHistory=S.taskHistory.filter(item=>!(String(item.reason||'').toLowerCase().includes('deleted')&&new Date(item.closedAt).getFullYear()<currentTaskYear));if(S.taskHistory.length!==historyBeforeYear)console.info('LifeLink cleared deleted task records from previous years.');
+  S.tasks=S.tasks.map(task=>{const dueAt=String(task.due_at||task.dueAt||task.due||'');const completedAt=Number(task.completed_at)||Number(task.completedAt)||0;const dismissedAt=Number(task.dismissed_at)||Number(task.dismissedAt)||0;return Object.assign({},task,{due_at:dueAt,completed_at:completedAt,completedAt,dismissed_at:dismissedAt,dismissedAt})});
+  S.pageProgress=S.pageProgress.filter(page=>page&&typeof page.url==='string'&&Array.isArray(page.steps)).slice(-300).map(page=>({id:String(page.id||uid()),url:String(page.url).slice(0,2048),title:String(page.title||'Tracked page').slice(0,180),taskId:String(page.taskId||''),createdAt:Number(page.createdAt)||Date.now(),updatedAt:Number(page.updatedAt)||Date.now(),steps:page.steps.filter(step=>step&&typeof step==='object').slice(0,250).map(step=>({id:String(step.id||uid()),text:String(step.text||'').slice(0,500),checked:!!step.checked,completedAt:Number(step.completedAt)||0,section:String(step.section||'').slice(0,180)}))}));
   S.tasks.filter(task=>task.done).forEach(task=>archiveTaskOutcome(task,'completed'));
   if(!S.recoveryPlan||typeof S.recoveryPlan!=='object'||Array.isArray(S.recoveryPlan)||!Array.isArray(S.recoveryPlan.steps)){S.recoveryPlan=null;}else{S.recoveryPlan.steps=S.recoveryPlan.steps.filter(x=>x&&typeof x==='object'&&!Array.isArray(x)).slice(0,80).map((x,i)=>({id:String(x.id||('recovery-'+i+'-'+Date.now())).slice(0,100),taskId:String(x.taskId||'').slice(0,100),title:String(x.title||'Recovery step').slice(0,180),detail:String(x.detail||'').slice(0,1200),estimate:String(x.estimate||'').slice(0,80),status:['pending','in_progress','blocked','done'].includes(x.status)?x.status:'pending',blocker:String(x.blocker||'').slice(0,800),blockedFrom:x.blockedFrom==='in_progress'?'in_progress':'pending',createdAt:Number(x.createdAt)||Date.now(),startedAt:Number(x.startedAt)||0,completedAt:Number(x.completedAt)||0}));if(!S.recoveryPlan.steps.length)S.recoveryPlan=null;else{S.recoveryPlan.id=String(S.recoveryPlan.id||uid()).slice(0,100);S.recoveryPlan.title=String(S.recoveryPlan.title||'Overdue task recovery').slice(0,120);S.recoveryPlan.rationale=String(S.recoveryPlan.rationale||'').slice(0,1800);S.recoveryPlan.createdAt=Number(S.recoveryPlan.createdAt)||Date.now();S.recoveryPlan.updatedAt=Number(S.recoveryPlan.updatedAt)||S.recoveryPlan.createdAt;}}
   if(!S.recoveryAlert||typeof S.recoveryAlert!=='object'||Array.isArray(S.recoveryAlert))S.recoveryAlert={seenTaskIds:[]};if(!Array.isArray(S.recoveryAlert.seenTaskIds))S.recoveryAlert.seenTaskIds=[];S.recoveryAlert.seenTaskIds=S.recoveryAlert.seenTaskIds.map(String).slice(-500);
@@ -1592,42 +1595,56 @@ function archiveTaskOutcome(task,outcome,reason=''){
  if(!Array.isArray(S.taskHistory))S.taskHistory=[];
  const existing=S.taskHistory.find(entry=>String(entry.taskId)===String(task.id));
  if(existing)return existing;
- const now=Date.now(),completed=outcome==='completed',completedAt=completed?(Number(task.completedAt)||now):0;
- const due=String(task.due||'');
- const status=completed?(due&&ymd(new Date(completedAt))>due?'completed_late':'completed_ontime'):'dismissed';
- const entry={id:uid(),taskId:String(task.id),number:Number(task.n)||0,title:String(task.title||'Untitled task').slice(0,180),due,status,closedAt:now,createdAt:Number(task.createdAt)||(due?new Date(due+'T00:00:00').getTime():now),completedAt,source:String(task.src||'Manual'),reason:String(reason||'').slice(0,180)};
+ const now=Date.now(),completed=outcome==='completed',dueAt=String(task.due_at||task.dueAt||task.due||'').slice(0,10);
+ const completedAt=completed?(Number(task.completed_at)||Number(task.completedAt)||now):0;
+ const dismissedAt=completed?0:(Number(task.dismissed_at)||Number(task.dismissedAt)||now);
+ const status=completed?(dueAt&&ymd(new Date(completedAt))>dueAt?'completed_late':'completed_ontime'):'dismissed';
+ task.due_at=task.due_at||dueAt;
+ if(completed){task.completed_at=completedAt;task.completedAt=completedAt}
+ else{task.dismissed_at=dismissedAt;task.dismissedAt=dismissedAt}
+ const entry={id:uid(),taskId:String(task.id),number:Number(task.n)||0,title:String(task.title||'Untitled task').slice(0,180),due:dueAt,due_at:dueAt,status,closedAt:completed?completedAt:dismissedAt,createdAt:Number(task.createdAt)||(dueAt?new Date(dueAt+'T00:00:00').getTime():now),completedAt,completed_at:completedAt,dismissedAt,dismissed_at:dismissedAt,source:String(task.src||'Manual'),reason:String(reason||'').slice(0,180)};
  S.taskHistory.push(entry);task.historyLogged=true;return entry;
 }
 function completeTask(task){
- if(!task)return false;
- if(!task.done){task.done=true;task.prog=100;task.completedAt=Date.now();note('Tasks','Completed: '+task.title)}
+ if(!task||task.done)return false;
+ task.done=true;task.prog=100;task.completed_at=Date.now();task.completedAt=task.completed_at;
+ note('Tasks','Completed: '+task.title);
  archiveTaskOutcome(task,'completed');return true;
 }
 function removeTask(task,reason='Deleted'){
  if(!task)return false;
- archiveTaskOutcome(task,task.done?'completed':'dismissed',reason);
+ if(task.done)archiveTaskOutcome(task,'completed',reason);
  S.tasks=S.tasks.filter(item=>item.id!==task.id);return true;
 }
-function dismissTask(task){
+function dismissTask(task,reason='User chose not to complete this task'){
  if(!task||task.done)return false;
- archiveTaskOutcome(task,'dismissed','Overdue — will not be completed');
+ task.dismissed_at=Date.now();task.dismissedAt=task.dismissed_at;
+ archiveTaskOutcome(task,'dismissed',reason);
  S.tasks=S.tasks.filter(item=>item.id!==task.id);note('Tasks','Dismissed: '+task.title);save();render();return true;
 }
 function taskOutcomeDataset(){
- const records=new Map();
+ const records=new Map(),today=ymd(new Date());
  (S.taskHistory||[]).forEach(item=>{
   const id=String(item.taskId||item.id||'');if(!id||records.has(id))return;
-  const due=String(item.due||'').slice(0,10),status=String(item.status||'');
-  const completedAt=Number(item.completedAt)||(status.indexOf('completed_')===0?Number(item.closedAt)||0:0);
+  const due=String(item.due_at||item.dueAt||item.due||'').slice(0,10),rawStatus=String(item.status||'');
+  const closedAt=Number(item.closedAt)||0;
+  const completedAt=Number(item.completed_at)||Number(item.completedAt)||(rawStatus.indexOf('completed_')===0?closedAt:0);
+  const dismissedAt=Number(item.dismissed_at)||Number(item.dismissedAt)||(rawStatus==='dismissed'?closedAt:0);
+  const status=completedAt?'completed':dismissedAt?'dismissed':'open';
   const createdAt=Number(item.createdAt)||(due?new Date(due+'T00:00:00').getTime():0);
-  records.set(id,{id,due,status,completedAt,closedAt:Number(item.closedAt)||0,createdAt,reason:String(item.reason||'')});
+  const outcomeAt=completedAt||dismissedAt;
+  const missedDeadline=!!(due&&((completedAt&&ymd(new Date(completedAt))>due)||(dismissedAt&&ymd(new Date(dismissedAt))>due)||(!outcomeAt&&due<today)));
+  records.set(id,{id,due,dueAt:due,status,completedAt,dismissedAt,closedAt:outcomeAt,createdAt,reason:String(item.reason||''),title:String(item.title||'Untitled task'),source:String(item.source||'Manual'),missedDeadline});
  });
  (S.tasks||[]).forEach(task=>{
   if(!task||!task.id)return;
   const id=String(task.id);if(records.has(id))return;
-  const due=String(task.due||'').slice(0,10),completedAt=task.done?(Number(task.completedAt)||0):0;
+  const due=String(task.due_at||task.dueAt||task.due||'').slice(0,10),completedAt=task.done?(Number(task.completed_at)||Number(task.completedAt)||0):0,dismissedAt=Number(task.dismissed_at)||Number(task.dismissedAt)||0;
+  const status=completedAt?'completed':dismissedAt?'dismissed':'open';
   const createdAt=Number(task.createdAt)||(due?new Date(due+'T00:00:00').getTime():0);
-  records.set(id,{id,due,status:task.done?'completed':'open',completedAt,closedAt:completedAt,createdAt,reason:''});
+  const outcomeAt=completedAt||dismissedAt;
+  const missedDeadline=!!(due&&((completedAt&&ymd(new Date(completedAt))>due)||(dismissedAt&&ymd(new Date(dismissedAt))>due)||(!outcomeAt&&due<today)));
+  records.set(id,{id,due,dueAt:due,status,completedAt,dismissedAt,closedAt:outcomeAt,createdAt,reason:'',title:String(task.title||'Untitled task'),source:String(task.src||'Manual'),missedDeadline});
  });
  return Array.from(records.values());
 }
@@ -1665,7 +1682,7 @@ function animateTaskChart(from,svg){
  requestAnimationFrame(()=>{markers.forEach(({el,hasPrior})=>{el.style.transition=hasPrior?'transform '+duration+'ms cubic-bezier(.22,1,.36,1)':'opacity .28s ease, transform .38s cubic-bezier(.16,1,.3,1)';el.style.opacity='1';el.style.transform=hasPrior?'translate(0px,0px)':'scale(1)'});requestAnimationFrame(frame)});
 }
 function taskOutcomeChart(period){
- const now=new Date(),nowTime=now.getTime(),todayStart=new Date(now.getFullYear(),now.getMonth(),now.getDate()).getTime(),today=ymd(new Date(todayStart)),buckets=[];
+ const now=new Date(),nowTime=now.getTime(),buckets=[];
  if(period==='weekly'){
   const first=new Date(now.getFullYear(),now.getMonth(),now.getDate());
   const offset=S.p&&S.p.wk==='Mon'?(first.getDay()+6)%7:first.getDay();
@@ -1683,28 +1700,27 @@ function taskOutcomeChart(period){
   }
  }
  const records=taskOutcomeDataset();
- const openTaskCount=records.filter(item=>item.status==='open').length;
  const values=buckets.map(bucket=>{
-  const endTime=bucket.end.getTime();
-  if(bucket.start.getTime()>todayStart||(period==='monthly'&&bucket.start.getMonth()<9))return {label:bucket.label,completed:null,notCompleted:null,overdue:null,dismissed:null};
-  const current=bucket.start.getTime()<=nowTime&&nowTime<endTime;
-  const cutoff=current?nowTime:endTime-1;
-  const completed=records.filter(item=>item.completedAt>=bucket.start.getTime()&&item.completedAt<(current?nowTime+1:endTime)).length;
-  const notCompleted=openTaskCount;
-  const overdue=records.filter(item=>{
-   if(!item.due||!isDate(item.due)||item.due>=ymd(new Date(cutoff)))return false;
-   if(item.createdAt&&item.createdAt>cutoff)return false;
-   const resolvedAt=item.status==='dismissed'?item.closedAt:item.completedAt;
-   return !(resolvedAt&&resolvedAt<=cutoff);
-  }).length;
-  const dismissed=records.filter(item=>item.status==='dismissed'&&item.closedAt>=bucket.start.getTime()&&item.closedAt<endTime).length;
-  return {label:bucket.label,completed,notCompleted,overdue,dismissed};
+  const endTime=bucket.end.getTime(),future=bucket.start.getTime()>nowTime;
+  const cutoff=future?bucket.start.getTime()-1:Math.min(endTime-1,nowTime);
+  const cutoffDate=ymd(new Date(Math.max(0,cutoff)));
+  const completed=future?0:records.filter(item=>item.completedAt>=bucket.start.getTime()&&item.completedAt<Math.min(endTime,nowTime+1)).length;
+  const dismissed=future?0:records.filter(item=>item.dismissedAt>=bucket.start.getTime()&&item.dismissedAt<Math.min(endTime,nowTime+1)).length;
+  let overdue=0,notCompleted=0;
+  if(!future)records.forEach(item=>{
+   if(item.createdAt&&item.createdAt>cutoff)return;
+   const resolvedAt=item.completedAt||item.dismissedAt;
+   if(resolvedAt&&resolvedAt<=cutoff)return;
+   if(item.due&&isDate(item.due)&&item.due<cutoffDate)overdue++;
+   else notCompleted++;
+  });
+  return {label:bucket.label,completed,dismissed,overdue,notCompleted,future};
  });
  const series=[
   {key:'completed',label:'Completed',color:'#269b70'},
-  {key:'notCompleted',label:'Not completed',color:'#5988e8'},
+  {key:'dismissed',label:'Dismissed',color:'#a477d1'},
   {key:'overdue',label:'Overdue',color:'#d65b70'},
-  {key:'dismissed',label:'Dismissed',color:'#a477d1'}
+  {key:'notCompleted',label:'Open / on track',color:'#5988e8'}
  ];
  const maxValue=Math.max(0,...values.flatMap(row=>series.map(line=>row[line.key]||0)));
  const yMax=Math.max(4,Math.ceil(maxValue*1.18));
@@ -1720,21 +1736,19 @@ function taskOutcomeChart(period){
  values.forEach((row,i)=>{labels+='<text class="task-chart-axis task-chart-xlabel" x="'+xAt(i).toFixed(1)+'" y="304" text-anchor="middle">'+esc(row.label)+'</text>'});
  let lines='';
  series.forEach(line=>{
-  const points=values.map((row,i)=>({x:xAt(i),y:row[line.key]===null?null:yAt(row[line.key]),value:row[line.key],label:row.label})).filter(point=>point.value!==null);
+  const points=values.map((row,i)=>({x:xAt(i),y:yAt(row[line.key]),value:row[line.key]}));
   const d=points.map((point,i)=>(i?'L':'M')+point.x.toFixed(1)+' '+point.y.toFixed(1)).join(' ');
   if(d)lines+='<path class="task-chart-line '+line.key+'" data-series="'+line.key+'" d="'+d+'" style="stroke:'+line.color+'"></path>';
  });
  values.forEach((row,i)=>{
   const overlaps=new Map();
   series.forEach(line=>{
-   const value=row[line.key];
-   if(value===null)return;
-   const key=String(value);
+   const value=row[line.key],key=String(value);
    if(!overlaps.has(key))overlaps.set(key,[]);
    overlaps.get(key).push(line);
   });
   overlaps.forEach((group,value)=>{
-   const cx=xAt(i),cy=yAt(Number(value)),title=group.map(line=>line.label+' · '+row.label+': '+value).join(' / ');
+   const cx=xAt(i),cy=yAt(Number(value)),title=(row.future?'Future bucket · provisional zero · ':'')+group.map(line=>line.label+' · '+row.label+': '+value).join(' / ');
    if(group.length===1){
     lines+='<circle class="task-chart-point" data-series="'+group[0].key+'" data-index="'+i+'" cx="'+cx.toFixed(1)+'" cy="'+cy.toFixed(1)+'" r="4" style="fill:'+group[0].color+'"><title>'+esc(title)+'</title></circle>';
     return;
@@ -1742,40 +1756,47 @@ function taskOutcomeChart(period){
    const radius=5,step=360/group.length;
    group.forEach((line,index)=>{
     const start=(-90+index*step)*Math.PI/180,end=(-90+(index+1)*step)*Math.PI/180;
-    const x1=cx+radius*Math.cos(start),y1=cy+radius*Math.sin(start);
-    const x2=cx+radius*Math.cos(end),y2=cy+radius*Math.sin(end);
+    const x1=cx+radius*Math.cos(start),y1=cy+radius*Math.sin(start),x2=cx+radius*Math.cos(end),y2=cy+radius*Math.sin(end);
     const path='M '+cx.toFixed(2)+' '+cy.toFixed(2)+' L '+x1.toFixed(2)+' '+y1.toFixed(2)+' A '+radius+' '+radius+' 0 0 1 '+x2.toFixed(2)+' '+y2.toFixed(2)+' Z';
     lines+='<path class="task-chart-point" data-series="'+line.key+'" data-index="'+i+'" d="'+path+'" fill="'+line.color+'" stroke="rgba(255,255,255,.9)" stroke-width=".7">'+(index===0?'<title>'+esc(title)+'</title>':'')+'</path>';
    });
    lines+='<circle cx="'+cx.toFixed(1)+'" cy="'+cy.toFixed(1)+'" r="'+radius+'" fill="none" stroke="rgba(255,255,255,.95)" stroke-width="1.1"></circle>';
   });
  });
- const svg='<svg class="task-chart-svg" data-point-count="'+values.length+'" viewBox="0 0 800 322" role="img" aria-label="Line graph of completed, not completed'+' and overdue'+' tasks">'+
+ const svg='<svg class="task-chart-svg" data-point-count="'+values.length+'" viewBox="0 0 800 322" role="img" aria-label="Continuous chart of completed, dismissed, overdue and open on-track tasks">'+
   '<g>'+grid+'</g>'+lines+'<g>'+labels+'</g></svg>';
  const legend=series.map(line=>'<span class="task-chart-legend-item"><i style="background:'+line.color+'"></i>'+line.label+'</span>').join('');
  const heading=period==='weekly'?'Daily task outcomes · '+buckets[0].start.toLocaleDateString(undefined,{day:'numeric',month:'short'})+' – '+buckets[6].start.toLocaleDateString(undefined,{day:'numeric',month:'short'}):'Monthly task outcomes · '+now.getFullYear();
- return '<div class="task-period-view task-chart-view"><div class="task-chart-heading">'+
-  '<div><h3>'+heading+'</h3><p class="sub">Task counts over time</p></div></div>'+
-  '<div class="task-chart-wrap">'+svg+'</div><div class="task-chart-legend">'+legend+'</div></div>';
+ return '<div class="task-period-view task-chart-view"><div class="task-chart-heading"><div><h3>'+heading+'</h3><p class="sub">Every day/month is shown. Future buckets stay at a provisional zero until observed.</p></div></div><div class="task-chart-wrap">'+svg+'</div><div class="task-chart-legend">'+legend+'</div></div>';
 }
 function taskStatsHtml(){
  const period=['daily','weekly','monthly'].includes(U.taskPeriod)?U.taskPeriod:'daily';
  const tabs=[['daily','Daily'],['weekly','Weekly'],['monthly','Monthly']].map(([key,label])=>'<button class="btn '+(period===key?'pri':'')+'" data-a="taskperiod" data-i="'+key+'" aria-pressed="'+(period===key)+'">'+label+'</button>').join('');
+ const records=taskOutcomeDataset(),today=ymd(new Date()),total=records.length;
+ const completedCount=records.filter(item=>item.status==='completed').length;
+ const dismissedCount=records.filter(item=>item.status==='dismissed').length;
+ const overdueCount=records.filter(item=>item.status==='open'&&item.due&&isDate(item.due)&&item.due<today).length;
+ const onTrackCount=Math.max(0,total-completedCount-dismissedCount-overdueCount);
+ const metric=(label,count,color)=>'<div style="padding:12px 14px;border:1px solid var(--gb);border-radius:14px;min-width:0"><div class="sub" style="font-size:11px">'+label+'</div><div style="font-size:25px;font-weight:750;color:'+color+'">'+count+'</div><div class="sub" style="font-size:11px">'+(total?Math.round(count/total*100):0)+'% of '+total+' tracked</div></div>';
+ const overview='<div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(128px,1fr));gap:10px;margin:12px 0 16px">'+metric('Completed',completedCount,'#269b70')+metric('Dismissed',dismissedCount,'#a477d1')+metric('Overdue',overdueCount,'#d65b70')+metric('Open / on track',onTrackCount,'var(--tx)')+'</div>';
  let view='';
  if(period==='daily'){
   const groups=bubbleGroups().slice(0,10).map((group,index)=>bubbleGroup(group,index)).join('');
-  const now=new Date(),start=new Date(now.getFullYear(),now.getMonth(),now.getDate()),end=new Date(now.getFullYear(),now.getMonth(),now.getDate()+1),today=ymd(start);
-  const records=taskOutcomeDataset(),completedToday=records.filter(item=>item.completedAt>=start.getTime()&&item.completedAt<end.getTime()).length;
-  const trackedToday=records.filter(item=>(item.createdAt>=start.getTime()&&item.createdAt<end.getTime())||item.due===today||(item.completedAt>=start.getTime()&&item.completedAt<end.getTime())).length;
+  const now=new Date(),start=new Date(now.getFullYear(),now.getMonth(),now.getDate()),end=new Date(now.getFullYear(),now.getMonth(),now.getDate()+1),todayKey=ymd(start);
+  const completedTasks=records.filter(item=>item.completedAt>=start.getTime()&&item.completedAt<end.getTime()).length;
+  const trackedTasks=records.filter(item=>(item.createdAt>=start.getTime()&&item.createdAt<end.getTime())||item.due===todayKey||(item.completedAt>=start.getTime()&&item.completedAt<end.getTime())).length;
+  const activePages=(S.pageProgress||[]).filter(page=>(Number(page.createdAt)>=start.getTime()&&Number(page.createdAt)<end.getTime())||(page.steps||[]).some(step=>Number(step.completedAt)>=start.getTime()&&Number(step.completedAt)<end.getTime()));
+  const pageSteps=activePages.flatMap(page=>Array.isArray(page.steps)?page.steps:[]);
+  const pageDone=pageSteps.filter(step=>step.checked).length;
+  const trackedToday=trackedTasks+pageSteps.length,completedToday=completedTasks+pageDone;
   const progress=trackedToday?Math.min(100,Math.round(completedToday/trackedToday*100)):0;
-  view='<div class="task-period-view task-daily-view"><div class="task-daily-heading"><div><h3>Daily progress</h3><p class="sub">'+completedToday+' of '+trackedToday+' task'+(trackedToday===1?'':'s')+' completed today</p></div><strong>'+progress+'%</strong></div><div class="task-daily-progress" role="progressbar" aria-label="Tasks completed today" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+progress+'"><i style="width:'+progress+'%"></i></div><div class="task-daily-heading" style="margin-top:18px"><div><h3>Active task bubbles</h3><p class="sub">Your open tasks, grouped by source</p></div><span class="tag">'+openT().length+' active</span></div>'+
-   (groups||empty('No open tasks'))+'<button class="btn pri" data-a="newtask">New task</button></div>';
+  view='<div class="task-period-view task-daily-view"><div class="task-daily-heading"><div><h3>Daily progress</h3><p class="sub">'+completedToday+' of '+trackedToday+' tracked items completed today, including page steps</p></div><strong>'+progress+'%</strong></div><div class="task-daily-progress" role="progressbar" aria-label="Daily tasks and tracked page steps" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+progress+'"><i style="width:'+progress+'%"></i></div><div class="task-daily-heading" style="margin-top:18px"><div><h3>Active task bubbles</h3><p class="sub">Your open tasks, grouped by source</p></div><span class="tag">'+openT().length+' active</span></div>'+(groups||empty('No open tasks'))+'<button class="btn pri" data-a="newtask">New task</button></div>';
  }else view=taskOutcomeChart(period);
- return '<section class="glass card task-outcomes-card"><div class="task-outcomes-header"><div><h2 style="margin:0">Overview</h2></div><div class="task-outcomes-tabs">'+tabs+'</div></div>'+view+'</section>';
+ return '<section class="glass card task-outcomes-card"><div class="task-outcomes-header"><div><h2 style="margin:0">Overview · Reality vs. Intention</h2><p class="sub" style="margin:4px 0 0">What was completed, dismissed, missed, or is still on track</p></div><div class="task-outcomes-tabs">'+tabs+'</div></div>'+overview+view+'</section>';
 }
 function addTask(o){
  if(S.tasks.filter(t=>!t.done).length>=25){toast('Task limit reached');return null}
- const t={id:uid(),n:S.next++,title:o.title,createdAt:Date.now(),src:o.src||'Manual',pri:o.pri||'Medium',due:o.due||'',prog:0,done:false,notes:'',links:[],sid:o.sid||''};
+ const t={id:uid(),n:S.next++,title:o.title,createdAt:Date.now(),src:o.src||'Manual',pri:o.pri||'Medium',due:o.due||'',due_at:o.due||'',completed_at:0,dismissed_at:0,prog:0,done:false,notes:'',links:[],sid:o.sid||''};
  S.tasks.push(t);note('Tasks','New task: '+t.title);save();return t;
 }
 
@@ -1938,17 +1959,17 @@ home:()=>{const h=new Date().getHours(),wk=(S.sessions||[]).filter(s=>Date.now()
 <div class="glass card"><h2>Recent Activity</h2>${S.notifs.slice(0,4).map(n=>`<div class="row"><span style="flex:1">${esc(n.text)}</span><span class="sub" style="margin:0">${ago(n.ts)}</span></div>`).join('')||empty('No activity yet')}</div></div>
 </div>`},
 todo:()=>`<h1>To Do</h1><p class="sub" id="pg"></p><div class="glass card"><div class="row" style="border:0"><input id="q" placeholder="Search tasks" value="${esc(U.q)}"><select id="f" style="width:auto">${['All','Open','Done'].map(x=>`<option${U.f==x?' selected':''}>${x}</option>`).join('')}</select><button class="btn pri" data-a="newtask">Add task</button></div><div class="bar"><i id="pb"></i></div><div id="tl"></div></div>`,
-calendar:()=>{const c=U.cm,y=c.getFullYear(),m=c.getMonth(),wk=U.cv=='Week',W=S.p.wk=='Mon'?1:0,st=wk?new Date(y,m,c.getDate()-(c.getDay()-W+7)%7):new Date(y,m,1-(new Date(y,m,1).getDay()-W+7)%7),td=ymd(new Date());let cells='';
+calendar:()=>{const c=U.cm,y=c.getFullYear(),m=c.getMonth(),wk=U.cv=='Week',W=S.p.wk=='Mon'?1:0,st=wk?new Date(y,m,c.getDate()-(c.getDay()-W+7)%7):new Date(y,m,1-(new Date(y,m,1).getDay()-W+7)%7),td=ymd(new Date()),calendarOutcomes=taskOutcomeDataset();let cells='';
  for(let i=0;i<(wk?7:42);i++){const d=new Date(st);d.setDate(st.getDate()+i);const k=ymd(d);
   const local=S.events.filter(e=>e.date==k).sort((a,b)=>(a.time||'').localeCompare(b.time||'')).map(e=>`<span class="ev" data-a="evedit" data-i="${e.id}">${e.time||''} ${esc(e.title)}</span>`).join('');
   const remote=googleCalendarEvents.filter(e=>googleEventDay(e)==k).sort((a,b)=>(googleEventTime(a)||'').localeCompare(googleEventTime(b)||'')).map(e=>`<span class="ev gcal" data-a="gcalopen" data-i="${e.id}" title="Google Calendar · ${esc(e.location||'')}">${googleEventTime(e)||''} ▣ ${esc(e.summary||'Untitled event')}</span>`).join('');
-  const completedHistory=(S.taskHistory||[]).filter(t=>String(t.status||'').indexOf('completed_')===0&&ymd(new Date(Number(t.completedAt)||Number(t.closedAt)||0))===k);
-  const completedIds=new Set(completedHistory.map(t=>String(t.taskId||t.id||'')));
-  const completedLive=(S.tasks||[]).filter(t=>t.done&&t.completedAt&&ymd(new Date(Number(t.completedAt)))===k&&!completedIds.has(String(t.id)));
-  const completed=[...completedHistory.map(t=>`<span class="ev done" title="Completed task">✓ ${esc(t.title||'Completed task')}</span>`),...completedLive.map(t=>`<span class="ev done" title="Completed task">✓ ${esc(t.title||'Completed task')}</span>`)].join('');
-  const dismissed=(S.taskHistory||[]).filter(t=>t.status==='dismissed'&&ymd(new Date(Number(t.closedAt)||0))===k).map(t=>`<span class="ev dismissed" title="Dismissed task">× ${esc(t.title||'Dismissed task')}</span>`).join('');
-  const overdue=(S.tasks||[]).filter(t=>!t.done&&t.due===k&&k<td).map(t=>`<a class="ev overdue" href="#/task/${t.id}" title="Overdue task">! Overdue · ${esc(t.title)}</a>`).join('');
-  const dueTasks=(S.tasks||[]).filter(t=>t.due===k&&!t.done&&t.due>=td).map(t=>`<a class="ev dl" href="#/task/${t.id}">⚑ ${esc(t.title)}</a>`).join('');
+  const completed=calendarOutcomes.filter(item=>item.completedAt&&ymd(new Date(item.completedAt))===k).map(item=>'<span class="ev done" title="Completed on '+k+'">✓ '+esc(item.title)+'</span>').join('');
+  const dismissed=calendarOutcomes.filter(item=>item.dismissedAt&&ymd(new Date(item.dismissedAt))===k).map(item=>'<span class="ev dismissed" title="Dismissed on '+k+'">× '+esc(item.title)+'</span>').join('');
+  const overdue=calendarOutcomes.filter(item=>item.missedDeadline&&item.dueAt===k).map(item=>{
+   const active=S.tasks.find(task=>String(task.id)===String(item.id));
+   return active?'<a class="ev overdue" href="#/task/'+encodeURIComponent(active.id)+'" title="Missed original deadline">! Overdue · '+esc(item.title)+'</a>':'<span class="ev overdue" title="Missed original deadline">! Overdue · '+esc(item.title)+'</span>';
+  }).join('');
+  const dueTasks=(S.tasks||[]).filter(t=>String(t.due||'')===k&&!t.done&&String(t.due||'')>=td).map(t=>'<a class="ev dl" href="#/task/'+encodeURIComponent(t.id)+'">⚑ '+esc(t.title)+'</a>').join('');
   cells+=`<div class="cd${k==td?' t':''}${!wk&&d.getMonth()!=m?' o':''}" data-a="evnew" data-i="${k}"><b>${d.getDate()}</b>${local}${remote}${dueTasks}${overdue}${completed}${dismissed}</div>`}
  return `<h1>Calendar</h1><div class="row" style="border:0;flex-wrap:wrap"><button class="btn" data-a="cprev" aria-label="Previous">‹</button><h2 style="margin:0;min-width:170px;text-align:center">${c.toLocaleString((S.p&&S.p.language)||'en',{month:'long',year:'numeric'})}</h2><button class="btn" data-a="cnext" aria-label="Next">›</button><button class="btn" data-a="ctoday">Today</button><select id="cv" style="width:auto">${['Month','Week'].map(x=>`<option${U.cv==x?' selected':''}>${x}</option>`).join('')}</select><button class="btn" data-a="gcalrefresh">↻ Sync Google</button><button class="btn pri" data-a="evnew" data-i="${td}" style="margin-left:auto">New event</button></div><p class="sub" style="margin:0 0 8px">${googleCalendarSyncing?'Syncing Google Calendar…':googleCalendarError?esc(googleCalendarError):googleCalendarLoaded?'Google Calendar synced · '+googleCalendarEvents.length+' events loaded':'Connect Google in Settings to show your Google events here.'}</p><div class="glass card"><div class="cal">${'Sun Mon Tue Wed Thu Fri Sat Sun'.split(' ').slice(W,W+7).map(d=>`<b class="sub" style="margin:0">${d}</b>`).join('')}${cells}</div></div>`},notes:()=>{if(!S.notes.some(n=>n.id==U.nid))U.nid=S.notes[0]?.id;const n=S.notes.find(x=>x.id==U.nid);
  return `<h1>Notes</h1><p class="sub">Changes save automatically for ${esc(currentEmail)}.</p><div class="grid" style="grid-template-columns:300px 1fr"><div class="glass card"><input id="nq" placeholder="Search notes" value="${esc(U.nq)}"><button class="btn pri" data-a="newnote" style="margin:10px 0;width:100%">New note</button><div id="nl"></div></div><div class="glass card">${n?`<input id="nt" value="${esc(n.title)}" style="font-size:20px;font-weight:600;background:none;border:0"><textarea id="nb" rows="16" style="background:none;border:0;resize:vertical">${esc(n.body)}</textarea><div class="row" style="border:0"><span class="sub" id="sv" style="margin:0">Edited ${new Date(n.ts).toLocaleString((S.p&&S.p.language)||'en')}</span><button class="btn" data-a="delnote" style="margin-left:auto">Delete note</button></div>`:empty('No notes yet. Create one to start writing.')}</div></div>`},
@@ -4482,7 +4503,7 @@ const X=(i,b)=>{const t=S.tasks.find(x=>x.id==i),delT=()=>{removeTask(t,'Deleted
  recoveryStepBlock:()=>{const step=S.recoveryPlan&&S.recoveryPlan.steps.find(x=>x.id===i);if(!step)return;ask('What is blocking this step?',[['reason','Blocker*','text']],{reason:step.blocker||''},o=>{const reason=String(o.reason||'').trim();if(!reason){toast('Please describe the blocker.');return}recoveryUpdateStepState(step,'blocked',reason);render();toast('Blocker saved')})},
  recoveryStepAsk:()=>{const step=S.recoveryPlan&&S.recoveryPlan.steps.find(x=>x.id===i);if(!step)return;const task=S.tasks.find(x=>x.id===step.taskId);openAIFull();sendMsg('Help me with this recovery checklist step. Step: '+JSON.stringify(step)+'. Linked task: '+JSON.stringify(task?{id:task.id,number:task.n,title:task.title,due:task.due,notes:task.notes||''}:null)+'. Give me the next practical action only. If I later report that I started, completed or am blocked on this step, keep the persistent checklist in sync using update_recovery_step with this exact stepId: '+step.id+'.')},
  recoveryTaskComplete:()=>{const task=S.tasks.find(x=>x.id===i);if(!task||task.done)return;const related=S.recoveryPlan&&S.recoveryPlan.steps.filter(x=>x.taskId===task.id);if(!related||!related.length||!related.every(x=>x.status==='done')){toast('Complete every recovery step for this task first.');return}askConfirm('Complete task','Mark "'+task.title+'" as completed?',()=>{completeTask(task);save();render();toast('Task completed')})},
- dismiss:()=>{if(!t||t.done)return;askConfirm('Dismiss overdue task','Log this task as overdue and not to be completed? It will be removed from your task list and calendar, but retained in Task outcomes.',()=>dismissTask(t))},
+ dismiss:()=>{if(!t||t.done)return;askConfirm('Dismiss task','Dismiss “'+t.title+'”? It will leave active work and remain in your history. It will not be counted as completed.',()=>dismissTask(t,'User dismissed task'))},
  taskperiod:()=>{const next=['daily','weekly','monthly'].includes(i)?i:'daily';if(next===U.taskPeriod)return;const oldSvg=document.querySelector('.task-chart-svg'),snapshot=oldSvg?taskChartSnapshot(oldSvg):null;U.taskPeriod=next;render();const newSvg=document.querySelector('.task-chart-svg');if(snapshot&&newSvg)animateTaskChart(snapshot,newSvg)},
  bubblecollapse:()=>{let key;try{key=decodeURIComponent(i)}catch(error){return}U.taskGroupsCollapsed=U.taskGroupsCollapsed||{};U.taskGroupsCollapsed[key]=!U.taskGroupsCollapsed[key];render()},
 
