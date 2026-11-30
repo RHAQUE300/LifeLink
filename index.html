@@ -798,7 +798,7 @@ let activeGoogleService=null, googleServiceLoading=false, googleServiceError='',
 let googleMailFolder='in:inbox',googleMailFolderName='Inbox';
 let googleDriveView='mydrive',googleDriveFolderId='',googleDriveFolderName='';
 let googleCalendarViewDate=new Date(),googleCalendarView='month',googleCalendarSelectedEventId='';
-let googleCalendarEvents=[],googleCalendarSyncing=false,googleCalendarError='',googleCalendarLastSync=0,googleCalendarLastAttempt=0,googleCalendarLoaded=false,googleMailPollTimer=null,googleCalendarPollTimer=null,googleMailBaselineDone=false;
+let googleCalendarEvents=[],googleCalendarSyncing=false,googleCalendarError='',googleCalendarLastSync=0,googleCalendarLastAttempt=0,googleCalendarLoaded=false,googleMailPollTimer=null,googleCalendarPollTimer=null,googleMailBaselineDone=false,googleMailPolling=false;
 let googleTaskLists=[],googleSelectedTaskListId='',googleServicePollTimer=null,googleServiceLastSync=0,googleServiceSyncing=false;
 function loadGoogleGIS(){
   if(window.google?.accounts?.oauth2)return Promise.resolve(true);
@@ -1117,6 +1117,7 @@ function loadUserSession(){
   S.p = Object.assign({},base.p,raw.p&&typeof raw.p==='object'&&!Array.isArray(raw.p)?raw.p:{});
   ['tasks','taskHistory','events','notes','notifs','sessions','links','chats','pageProgress'].forEach(k=>{if(!Array.isArray(S[k]))S[k]=base[k]||[];});
   ['tasks','taskHistory','events','notes','notifs','sessions','links','chats','pageProgress'].forEach(k=>{S[k]=S[k].filter(item=>item&&typeof item==='object'&&!Array.isArray(item));});
+  S.notifs=deduplicateStoredNotifications(S.notifs);
   S.taskHistory=S.taskHistory.filter(item=>item.id&&['completed_ontime','completed_late','completed_untimed','dismissed'].includes(item.status)).map(item=>{const completedAt=Number(item.completed_at)||Number(item.completedAt)||0,dismissedAt=Number(item.dismissed_at)||Number(item.dismissedAt)||(item.status==='dismissed'?Number(item.closedAt)||0:0),dueAt=String(item.due_at||item.dueAt||item.due||'');return {id:String(item.id),taskId:String(item.taskId||item.id),number:Number(item.number)||0,title:String(item.title||'Untitled task').slice(0,180),due:dueAt,due_at:dueAt,status:item.status,closedAt:Number(item.closedAt)||completedAt||dismissedAt,createdAt:Number(item.createdAt)||0,completedAt,completed_at:completedAt,dismissedAt,dismissed_at:dismissedAt,source:String(item.source||'Manual'),reason:String(item.reason||'').slice(0,180)}});
   const currentTaskYear=new Date().getFullYear(),historyBeforeYear=S.taskHistory.length;S.taskHistory=S.taskHistory.filter(item=>!(String(item.reason||'').toLowerCase().includes('deleted')&&new Date(item.closedAt).getFullYear()<currentTaskYear));if(S.taskHistory.length!==historyBeforeYear)console.info('LifeLink cleared deleted task records from previous years.');
   S.tasks=S.tasks.map(task=>{const dueAt=String(task.due_at||task.dueAt||task.due||'');const completedAt=Number(task.completed_at)||Number(task.completedAt)||0;const dismissedAt=Number(task.dismissed_at)||Number(task.dismissedAt)||0;return Object.assign({},task,{due_at:dueAt,completed_at:completedAt,completedAt,dismissed_at:dismissedAt,dismissedAt})});
@@ -1387,15 +1388,69 @@ function showDesktopNotification(notification){
   }catch(error){console.warn('LifeLink desktop notification unavailable:',error?.message||error)}
 }
 
+function notificationTextFingerprint(n){
+ const type=String(n.type||'System').trim().toLowerCase();
+ const connector=String(n.connector||n.service||n.provider||'lifelink').trim().toLowerCase();
+ const kind=String(n.notificationType||n.subtype||n.kind||'').trim().toLowerCase();
+ const content=String(n.content||n.message||n.text||'').replace(/\\s+/g,' ').trim().toLowerCase();
+ return [type,connector,kind,content].join('|');
+}
+function notificationStableKey(n){
+ if(n?.dedupeKey)return 'key:'+String(n.dedupeKey);
+ if(n?.gmailId)return 'gmail:'+String(n.accountId||'')+':'+String(n.gmailId);
+ if(n?.recoveryAlert&&Array.isArray(n.recoveryTaskIds))return 'recovery:'+n.recoveryTaskIds.map(String).sort().join('|');
+ return '';
+}
+function deduplicateStoredNotifications(items){
+ const kept=[],stable=new Set(),recent=new Map();
+ for(const item of Array.isArray(items)?items:[]){
+  const key=notificationStableKey(item),fingerprint=key||'text:'+notificationTextFingerprint(item),ts=Number(item.ts)||0;
+  if(key){if(stable.has(fingerprint))continue;stable.add(fingerprint);kept.push(item);continue}
+  const prior=recent.get(fingerprint);
+  if(prior&&ts&&prior&&Math.abs(prior-ts)<=120000)continue;
+  if(ts)recent.set(fingerprint,ts);
+  kept.push(item);
+ }
+ return kept.slice(0,200);
+}
+function claimNotificationKey(key,ttl){
+ if(!key)return true;
+ const now=Date.now(),storageKey='lifelink.notification-dedupe-v1.'+encodeURIComponent(String(currentEmail||S?.ownerEmail||'local'));
+ try{
+  const ledger=JSON.parse(localStorage.getItem(storageKey)||'{}');
+  const previous=Number(ledger[key])||0;
+  if(previous&&now-previous<ttl)return false;
+  ledger[key]=now;
+  for(const [entry,stamp] of Object.entries(ledger))if(!Number.isFinite(+stamp)||now-(+stamp)>7*86400000)delete ledger[entry];
+  const ordered=Object.entries(ledger).sort((a,b)=>b[1]-a[1]).slice(0,600);
+  localStorage.setItem(storageKey,JSON.stringify(Object.fromEntries(ordered)));
+ }catch(error){/* The in-memory notification list still provides a safe fallback. */}
+ return true;
+}
+function pushLifeLinkNotification(notification,dedupeKey){
+ if(!S?.notifs)S.notifs=[];
+ const n=notification,key=dedupeKey?'key:'+String(dedupeKey):notificationStableKey(n);
+ const fingerprint=key||'text:'+notificationTextFingerprint(n),ttl=key?7*86400000:120000;
+ const duplicate=S.notifs.some(existing=>{
+  const existingKey=notificationStableKey(existing);
+  if(key)return existingKey===fingerprint;
+  return !existingKey&&notificationTextFingerprint(existing)===notificationTextFingerprint(n)&&Math.abs((Number(existing.ts)||0)-(Number(n.ts)||Date.now()))<=ttl;
+ });
+ if(duplicate||!claimNotificationKey(fingerprint,ttl))return false;
+ n.dedupeKey=key?String(dedupeKey):'';
+ S.notifs.unshift(n);if(S.notifs.length>200)S.notifs.length=200;
+ save();badge();ringBell();playLifeLinkTone('notification');showDesktopNotification(n);
+ return true;
+}
 function recoveryOverdueTasks(){if(!S||!S.loggedIn||!Array.isArray(S.tasks))return [];const today=ymd(new Date());return S.tasks.filter(t=>t&&!t.done&&t.due&&isDate(t.due)&&t.due<today).sort((a,b)=>a.due.localeCompare(b.due))}
 function updateRecoveryButtonBadge(){const a=document.querySelector('.dk.go[href="#/recovery"]'),b=a&&a.querySelector('.recovery-count'),count=recoveryOverdueTasks().length;if(b){b.textContent=count>99?'99+':String(count);b.style.display=count?'flex':'none'}if(a){a.title=count?'Start Recovery · '+count+' overdue task'+(count===1?'':'s')+' need attention':'Recovery · Alt+5 (Option+5 on Mac; Ctrl+Alt+5 on Chromebook)';a.setAttribute('aria-label',count?'Start Recovery, '+count+' overdue task'+(count===1?'':'s'):'Start Recovery')}}
-function checkRecoveryAlerts(){if(!S||!S.loggedIn)return;const overdue=recoveryOverdueTasks(),ids=overdue.map(t=>String(t.id)),state=S.recoveryAlert||(S.recoveryAlert={seenTaskIds:[]});if(S.p?.nTasks===false){updateRecoveryButtonBadge();badgeNotificationsOnly();return}const seen=new Set((state.seenTaskIds||[]).map(String)),fresh=overdue.filter(t=>!seen.has(String(t.id)));state.seenTaskIds=ids.slice(-500);if(fresh.length){const count=overdue.length,added=fresh.length,n={id:uid(),type:'Tasks',connector:'LifeLink AI',notificationType:'Recovery required',content:added+' task'+(added===1?' is':'s are')+' newly overdue. You now have '+count+' unfinished overdue task'+(count===1?'':'s')+'. Start Recovery to have LifeLink AI prioritise the work and build your step-by-step recovery checklist.',text:'Recovery required: '+count+' overdue task'+(count===1?'':'s')+'.',ts:Date.now(),read:false,dismissable:true,recoveryAlert:true};S.notifs.unshift(n);if(S.notifs.length>200)S.notifs.length=200;save();ringBell();playLifeLinkTone('notification');showDesktopNotification(n);if(islandMode==='notifications')refreshIsland();if(location.hash==='#/activity')render()}updateRecoveryButtonBadge();badgeNotificationsOnly()}
+function checkRecoveryAlerts(){if(!S||!S.loggedIn)return;const overdue=recoveryOverdueTasks(),ids=overdue.map(t=>String(t.id)),state=S.recoveryAlert||(S.recoveryAlert={seenTaskIds:[]});if(S.p?.nTasks===false){updateRecoveryButtonBadge();badgeNotificationsOnly();return}const seen=new Set((state.seenTaskIds||[]).map(String)),fresh=overdue.filter(t=>!seen.has(String(t.id)));state.seenTaskIds=ids.slice(-500);if(fresh.length){const count=overdue.length,added=fresh.length,n={id:uid(),type:'Tasks',connector:'LifeLink AI',notificationType:'Recovery required',content:added+' task'+(added===1?' is':'s are')+' newly overdue. You now have '+count+' unfinished overdue task'+(count===1?'':'s')+'. Start Recovery to have LifeLink AI prioritise the work and build your step-by-step recovery checklist.',text:'Recovery required: '+count+' overdue task'+(count===1?'':'s')+'.',ts:Date.now(),read:false,dismissable:true,recoveryAlert:true,recoveryTaskIds:fresh.map(t=>String(t.id))};const addedNotification=pushLifeLinkNotification(n,'recovery-alert:'+fresh.map(t=>String(t.id)).sort().join('|'));if(addedNotification){if(islandMode==='notifications')refreshIsland();if(location.hash==='#/activity')render()}}updateRecoveryButtonBadge();badgeNotificationsOnly()}
 function badgeNotificationsOnly(){const u=(S?.notifs||[]).filter(n=>!n.read).length,b=$('#bell b'),bell=$('#bell');if(b){b.textContent=u>999?'999+':String(u);b.style.display=u?'flex':'none'}if(bell)bell.setAttribute('aria-label',u?'Notifications, '+u+' unread':'Notifications')}
 function ringBell(){const bell=$('#bell');if(!bell)return;bell.classList.remove('is-ringing');void bell.offsetWidth;bell.classList.add('is-ringing')} function badge(){badgeNotificationsOnly();updateRecoveryButtonBadge()}
 const NP={Tasks:'nTasks',Messages:'nMsgs',Education:'nEdu',Files:'nFiles',Calendar:'nCal',System:'nSys'};
-function note(type,text,dismissable=true){if(S.p[NP[type]]===false)return;S.notifs.unshift({id:uid(),type,text,ts:Date.now(),read:false,dismissable});if(S.notifs.length>200)S.notifs.length=200;save();badge();ringBell();playLifeLinkTone('notification');showDesktopNotification(S.notifs[0])}
+function note(type,text,dismissable=true,dedupeKey=''){if(S?.p&&S.p[NP[type]]===false)return false;return pushLifeLinkNotification({id:uid(),type,text,ts:Date.now(),read:false,dismissable},dedupeKey||'');}
 const expandedNotificationIds=new Set();
-function connectorNote(connector,notificationType,content,options={}){const n={id:uid(),type:options.category||'Messages',connector:String(connector||'Connector'),notificationType:String(notificationType||'Update'),content:String(content||''),text:String(content||''),ts:Date.now(),read:false,dismissable:options.dismissable!==false,url:options.url||'',gmailId:options.gmailId||'',action:options.action||''};S.notifs.unshift(n);if(S.notifs.length>200)S.notifs.length=200;save();badge();ringBell();playLifeLinkTone('notification');showDesktopNotification(n);return n}
+function connectorNote(connector,notificationType,content,options={}){const n={id:uid(),type:options.category||'Messages',connector:String(connector||'Connector'),notificationType:String(notificationType||'Update'),content:String(content||''),text:String(content||''),ts:Date.now(),read:false,dismissable:options.dismissable!==false,url:options.url||'',gmailId:options.gmailId||'',accountId:options.accountId||'',action:options.action||''};const key=options.dedupeKey||(n.gmailId?'gmail:'+n.accountId+':'+n.gmailId:'');const pushed=pushLifeLinkNotification(n,key);return pushed?n:null}
 function notificationDetails(n){return{connector:String(n.connector||n.service||n.provider||(n.action==='gmail'?'Google Gmail':'LifeLink')),kind:String(n.notificationType||n.subtype||n.kind||(n.action==='gmail'?'New email':n.type||'Notification')),content:String(n.content||n.message||n.text||''),url:String(n.url||n.webLink||n.link||'')}}
 function notificationCard(n){const d=notificationDetails(n),expanded=expandedNotificationIds.has(n.id),excerpt=d.content.replace(/\\s+/g,' ').trim();let safeUrl=false;try{safeUrl=['http:','https:'].includes(new URL(d.url).protocol)}catch{}const hasOpen=safeUrl||!!n.gmailId||n.action==='resetpw';let controls='';if(hasOpen)controls+=n.gmailId?'<button class="btn ll-notif-open" data-a="gmailto" data-i="'+esc(n.gmailId)+'">Open</button>':n.action==='resetpw'?'<button class="btn ll-notif-open pri" data-a="resetpw">Reset now</button>':'<button class="btn ll-notif-open" data-a="notifopen" data-i="'+esc(n.id)+'">Open</button>';if(excerpt.length>100)controls+='<button class="ll-notif-more" data-a="notifexpand" data-i="'+esc(n.id)+'">'+(expanded?'Show less':'Show more')+'</button>';if(n.dismissable)controls+='<button class="ll-notif-dismiss" data-a="dismissnotif" data-i="'+esc(n.id)+'" aria-label="Dismiss">×</button>';return '<article class="ll-notif-card'+(n.read?' is-read':'')+'" data-notif-id="'+esc(n.id)+'"><div class="ll-notif-heading">'+esc(d.connector)+'</div><div class="ll-notif-type">'+esc(d.kind)+'</div><div class="ll-notif-content'+(expanded?' expanded':'')+'">'+esc(excerpt||'No additional details.')+'</div><div class="ll-notif-controls">'+controls+'</div></article>'}
 function renderNotificationList(){const list=S.notifs.filter(n=>U.nf==='All'||n.type===U.nf);return list.length?list.map(notificationCard).join(''):empty('No notifications here')}
@@ -1988,7 +2043,7 @@ function archiveTaskOutcome(task,outcome,reason=''){
 function completeTask(task){
  if(!task||task.done)return false;
  task.done=true;task.prog=100;task.completed_at=Date.now();task.completedAt=task.completed_at;
- note('Tasks','Completed: '+task.title);
+ note('Tasks','Completed: '+task.title,true,'task:completed:'+task.id+':'+task.completed_at);
  (S.pageProgress||[]).forEach(page=>{if(String(page.taskId)===String(task.id)){page.status='completed';page.completedAt=task.completed_at;page.dismissedAt=0;page.updatedAt=Date.now()}});
  archiveTaskOutcome(task,'completed');return true;
 }
@@ -2010,7 +2065,7 @@ function dismissTask(task,reason='User chose not to complete this task'){
  task.dismissed_at=Date.now();task.dismissedAt=task.dismissed_at;
  (S.pageProgress||[]).forEach(page=>{if(String(page.taskId)===String(task.id)){page.status='dismissed';page.dismissedAt=task.dismissed_at;page.updatedAt=Date.now()}});
  archiveTaskOutcome(task,'dismissed',reason);
- S.tasks=S.tasks.filter(item=>item.id!==task.id);note('Tasks','Dismissed: '+task.title);save();render();return true;
+ S.tasks=S.tasks.filter(item=>item.id!==task.id);note('Tasks','Dismissed: '+task.title,true,'task:dismissed:'+task.id);save();render();return true;
 }
 function taskOutcomeDataset(){
  const records=new Map(),today=ymd(new Date());
@@ -2190,7 +2245,7 @@ function taskStatsHtml(){
 function addTask(o){
  if(S.tasks.filter(t=>!t.done).length>=25){toast('Task limit reached');return null}
  const t={id:uid(),n:S.next++,title:o.title,createdAt:Date.now(),src:o.src||'Manual',pri:o.pri||'Medium',due:o.due||'',due_at:o.due||'',completed_at:0,dismissed_at:0,prog:0,done:false,notes:'',links:[],sid:o.sid||''};
- S.tasks.push(t);note('Tasks','New task: '+t.title);save();return t;
+ S.tasks.push(t);note('Tasks','New task: '+t.title,true,'task:created:'+t.id);save();return t;
 }
 
 const fld=([k,l,t,o],v)=>`<label>${l.replace('*','')}</label>`+(t=='select'?`<select name="${k}">${o.map(x=>`<option${v[k]==x?' selected':''}>${x}</option>`).join('')}</select>`:t=='checkbox'?`<input type="checkbox" name="${k}" style="width:auto">`:`<input name="${k}" type="${t}" value="${esc(v[k]||'')}"${l.endsWith('*')?' required':''}>`);
@@ -2568,9 +2623,9 @@ function render(){
   if(rt=='todo')tl();if(rt=='notes')nl();if(rt=='apps')al();if(rt=='settings'&&googleConnectionStatus===null)refreshGoogleConnectionStatus();if(rt==='calendar'&&S.loggedIn&&!googleCalendarSyncing&&(!googleCalendarLastAttempt||Date.now()-googleCalendarLastAttempt>600000))refreshGoogleCalendar();
 }
 function nav(k){const c=U.cm;U.cm=U.cv=='Week'?new Date(c.getFullYear(),c.getMonth(),c.getDate()+7*k):new Date(c.getFullYear(),c.getMonth()+k,1)}
-function saveEv(e,o){const isNew=!S.events.includes(e);Object.assign(e,{title:o.title,date:o.date,time:o.time||''});if(isNew)S.events.push(e);if(o.task&&isNew)addTask({title:e.title,src:'Calendar',due:e.date,sid:'cal:'+e.id});note('Calendar','Event saved: '+e.title);save();render()}
+function saveEv(e,o){const isNew=!S.events.includes(e);Object.assign(e,{title:o.title,date:o.date,time:o.time||''});if(isNew)S.events.push(e);if(o.task&&isNew)addTask({title:e.title,src:'Calendar',due:e.date,sid:'cal:'+e.id});note('Calendar','Event saved: '+e.title,true,'event:saved:'+e.id+':'+e.date+':'+e.time);save();render()}
 function tick(){T.left=Math.max(0,Math.round((T.end-Date.now())/1000));const e=$('#tm');if(e)e.textContent=fmt(T.left);document.title=T.run?fmt(T.left)+' · LifeLink':'LifeLink';
- if(T.left<=0){clearInterval(iv);T.run=false;if(T.brk){toast('Break over');T.brk=false;T.left=T.len*60}else{(S.sessions=S.sessions||[]).push({ts:Date.now(),min:T.len});note('System','Focus session complete: '+T.len+' min');toast('Session complete.');T.brk=true;T.left=S.p.bLen*60;if(S.p.autoB){T.run=true;T.end=Date.now()+T.left*1000;iv=setInterval(tick,500)}}save();document.title=T.run?fmt(T.left)+' · LifeLink':'LifeLink';if(location.hash=='#/recovery')render()}}
+ if(T.left<=0){clearInterval(iv);T.run=false;if(T.brk){toast('Break over');T.brk=false;T.left=T.len*60}else{(S.sessions=S.sessions||[]).push({ts:Date.now(),min:T.len});note('System','Focus session complete: '+T.len+' min',true,'session:complete:'+((S.sessions||[]).at(-1)?.ts||Date.now()));toast('Session complete.');T.brk=true;T.left=S.p.bLen*60;if(S.p.autoB){T.run=true;T.end=Date.now()+T.left*1000;iv=setInterval(tick,500)}}save();document.title=T.run?fmt(T.left)+' · LifeLink':'LifeLink';if(location.hash=='#/recovery')render()}}
 
 const SET=[['Appearance',[['theme','Theme','select',['light','dark']],['bg','Background','select',['pastel','sunset','mint','slate']],['blur','Glass blur (px)','range',[0,40]],['op','Glass opacity (%)','range',[20,90]],['fs','Text size (px)','range',[13,19]],['motion','Animations','select',['on','reduced']],['density','Density','select',['cozy','compact']]]],
 ['Tasks',[['dPri','Default priority','select',['High','Medium','Low']],['hideDone','Hide completed tasks in "All"','checkbox'],['confirmDel','Confirm before deleting','checkbox']]] ,
@@ -3647,7 +3702,8 @@ async function refreshGoogleCalendar(){
  finally{googleCalendarSyncing=false;if(location.hash==='#/calendar')render()}
 }
 async function pollGoogleMail(){
- if(!S?.loggedIn)return;
+ if(!S?.loggedIn||googleMailPolling)return;
+ googleMailPolling=true;
  try{
   if(googleConnectionStatus===null)await refreshGoogleConnectionStatus();
   const accounts=googleConnectionStatus?.accounts||[];
@@ -3659,16 +3715,16 @@ async function pollGoogleMail(){
   let seen=[];try{seen=JSON.parse(localStorage.getItem(storageKey)||'[]')}catch{}
   const ids=msgs.map(m=>m.id).filter(Boolean);
   if(!googleMailBaselineDone&&!localStorage.getItem(storageKey)){seen=ids;googleMailBaselineDone=true;localStorage.setItem(storageKey,JSON.stringify(seen.slice(0,500)));return}
-  const fresh=ids.filter(id=>!seen.includes(id));let addedNotifications=0;
+  const fresh=ids.filter(id=>!seen.includes(id)&&!S.notifs.some(notification=>String(notification.gmailId||'')===String(id)&&String(notification.accountId||accountId)===String(accountId)));let addedNotifications=0;
   for(const id of fresh){
    const m=msgs.find(x=>x.id===id);
-   const notif={id:uid(),type:'Messages',text:'New email: '+String(m?.subject||'(no subject)')+' — '+String(m?.from||'Unknown sender'),ts:Date.now(),read:false,dismissable:true,action:'gmail',gmailId:id};
-   if(S.p.nMsgs!==false){S.notifs.unshift(notif);if(S.notifs.length>200)S.notifs.length=200;addedNotifications++}
+   const notif={id:uid(),type:'Messages',text:'New email: '+String(m?.subject||'(no subject)')+' — '+String(m?.from||'Unknown sender'),ts:Date.now(),read:false,dismissable:true,action:'gmail',gmailId:id,accountId};
+   if(S.p.nMsgs!==false&&pushLifeLinkNotification(notif,'gmail:'+accountId+':'+id))addedNotifications++;
   }
   const merged=[...ids,...seen.filter(id=>!ids.includes(id))].slice(0,500);
   localStorage.setItem(storageKey,JSON.stringify(merged));googleMailBaselineDone=true;
-  if(fresh.length){save();badge();if(addedNotifications){ringBell();playLifeLinkTone('notification');const newest=S.notifs.find(n=>n.gmailId&&ids.includes(n.gmailId));if(newest)showDesktopNotification(newest)}if(islandMode==='notifications')refreshIsland();if(location.hash==='#/activity')render();toast(fresh.length===1?'New Gmail message':'New Gmail messages')}
- }catch(e){console.warn('LifeLink Gmail notification sync:',e?.message||e)}
+  if(fresh.length){save();badge();if(addedNotifications){if(islandMode==='notifications')refreshIsland();if(location.hash==='#/activity')render();toast(addedNotifications===1?'New Gmail message':'New Gmail messages')}}
+ }catch(e){console.warn('LifeLink Gmail notification sync:',e?.message||e)}finally{googleMailPolling=false}
 }
 function startGoogleBackgroundSync(){
  if(!S?.loggedIn)return;
@@ -4245,7 +4301,7 @@ function parsePriority(s){
 /* ---------- workspace helpers shared by chat commands and LLM actions ---------- */
 function createEvent(o){
   const e={id:uid(),title:o.title,date:o.date,time:o.time||''};
-  S.events.push(e);note('Calendar','Event saved: '+e.title);save();return e;
+  S.events.push(e);note('Calendar','Event saved: '+e.title,true,'event:saved:'+e.id+':'+e.date+':'+e.time);save();return e;
 }
 function createNote(title,body){
   const n={id:uid(),title:(title||'Untitled').slice(0,80),body:body||'',ts:Date.now()};
