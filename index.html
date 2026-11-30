@@ -650,7 +650,7 @@ body::-webkit-scrollbar,
     <div style="flex:1;min-width:180px"><b id="bf-title" style="font-size:12px">Inline compatibility check</b><div id="bf-description" class="sub" style="font-size:11px;margin:3px 0 0">LifeLink cannot inspect another website's page. Tell us whether this embedded app is working.</div></div>
     <button class="btn" onclick="forceEmbedBrowser()" style="padding:6px 10px;font-size:11px">Retry inline</button><button class="btn pri" onclick="lpeSmartSetup()" style="padding:6px 10px;font-size:11px">Quick setup</button><button class="btn" onclick="lpeOpenExternal()" style="padding:6px 10px;font-size:11px">Open in browser</button>
     <button class="btn" onclick="recordBrowserCompatibility('working')" style="padding:6px 10px;font-size:11px">Works</button>
-    <button class="btn" onclick="recordBrowserCompatibility('not-working')" style="padding:6px 10px;font-size:11px">Not working</button>
+    <button class="btn" onclick="recordBrowserCompatibility('not-working')" style="padding:6px 10px;font-size:11px">Not working</button><button class="btn" onclick="hideBrowserDiagnostics()" style="padding:6px 10px;font-size:11px">Not now</button>
   </div>
   <div id="browser-loading" aria-live="polite"><div class="browser-loading-card"><span class="browser-spinner" aria-hidden="true"></span><span id="browser-loading-text">Opening inside LifeLink…</span></div></div>
   <div id="lpe-native-view" style="display:none;flex:1;overflow:auto;background:var(--bg);padding:clamp(18px,4vw,42px)"></div>
@@ -1346,7 +1346,7 @@ function toast(m){
 }
 let browserStatusTimer=null,browserCloseTimer=null,activeBrowserApp=null,activeLPEModel=null,lpeFetchToken=0;
 let recoveryAlertTimer=setInterval(()=>{if(S?.loggedIn)checkRecoveryAlerts()},60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden&&S?.loggedIn)checkRecoveryAlerts()});
-const EMBED_COMPAT_KEY='lifelink.embed.compat.v1';
+const EMBED_COMPAT_KEY='lifelink.embed.compat.v1',LPE_NUDGE_KEY='lifelink.page-engine.nudges.v1';
 function browserOriginKey(url){
   try{return new URL(url).origin}catch{return ''}
 }
@@ -1537,7 +1537,7 @@ async function lpeLoadPage(target){
   const complex=!!root.querySelector('form,input,textarea,select,button,video,audio,canvas,iframe,object,embed,[contenteditable="true"],[role="application"]');
   const extracted=lpeNativeHtml(root,finalUrl);
   const title=String(doc.querySelector('meta[property="og:title"]')?.content||doc.title||activeBrowserApp?.name||new URL(finalUrl).hostname).trim().slice(0,180);
-  const model={url:target,finalUrl,title,html:extracted.html,steps:extracted.steps,strategy:complex?'hybrid':'native',sourceLength:source.length};
+  const model={url:target,finalUrl,title,html:extracted.html,steps:extracted.steps,strategy:complex?'hybrid':'native',sourceLength:source.length,text:readable.slice(0,12000)};
   activeLPEModel=model;
   if(token!==lpeFetchToken)return false;
   if(model.strategy==='native'){
@@ -1547,7 +1547,7 @@ async function lpeLoadPage(target){
    const panel=$('#lpe-native-view');if(panel){panel.style.display='none';panel.innerHTML=''}
    const frame=$('#browser-frame');if(frame)frame.style.display='block';
    const mode=$('#browser-mode-label');if(mode)mode.textContent='Hybrid · live controls retained';
-   lpeRenderProgressPanel();
+   if(lpeMaybeSmartNudge())lpeRenderProgressPanel();else lpeRenderProgressPanel();
   }
   return true;
  }catch(error){
@@ -1628,27 +1628,50 @@ function lpeSmartSetup(){
  const steps=extracted.length>=2?extracted:[{text:'Review this page and decide the next action',section:'Quick setup'}];
  lpeSavePageProgress(activeBrowserApp?.name||'Tracked page',steps);
 }
-function lpeMaybeSmartNudge(){
- const url=lpeCurrentUrl();
- if(url&&/\/(login|signin|sign-in|auth|account\/login)(\/|[?#]|$)/i.test(url))showBrowserDiagnostics('This page may require sign-in','Use your browser or operating-system password manager to sign in. LifeLink does not store website passwords.');
+function lpeNudgeAllowed(kind,url){
+ const origin=browserOriginKey(url)||'local',key=origin+'|'+kind,now=Date.now();
  try{
-  const doc=$('#browser-frame')?.contentDocument;if(!doc||!doc.body)return;
-  const text=String(doc.body.innerText||'').slice(0,12000).toLowerCase();
-  const blank=!text.trim()&&!doc.body.children.length;
-  const login=/\b(sign in|log in|login|create account|password)\b/.test(text);
+  const state=JSON.parse(localStorage.getItem(LPE_NUDGE_KEY)||'{}');
+  if(Number(state[key])&&now-Number(state[key])<12*60*60*1000)return false;
+  state[key]=now;
+  const keys=Object.keys(state).sort((x,y)=>Number(state[y])-Number(state[x]));
+  keys.slice(80).forEach(old=>delete state[old]);
+  localStorage.setItem(LPE_NUDGE_KEY,JSON.stringify(state));
+  return true;
+ }catch(error){return true}
+}
+function lpeMaybeSmartNudge(){
+ const url=lpeCurrentUrl(),pathLogin=!!(url&&/\/(login|signin|sign-in|auth|account\/login)(\/|[?#]|$)/i.test(url));
+ if(pathLogin){
+  if(lpeNudgeAllowed('login',url))showBrowserDiagnostics('This page may require sign-in','Use your browser or operating-system password manager to sign in. LifeLink does not store website passwords. Quick setup can create a local page tracker; it never stores or submits your password.');
+  return true;
+ }
+ try{
+  const doc=$('#browser-frame')?.contentDocument;
+  const text=String(activeLPEModel?.text||doc?.body?.innerText||'').slice(0,12000).toLowerCase();
+  if(!text.trim()&&!doc?.body&&!activeLPEModel)return false;
+  const blank=!text.trim(),login=/\b(sign in|log in|login|create account|password)\b/.test(text);
   const steps=lpeExtractSteps();
-  if(steps.length>=2)showBrowserDiagnostics('Actionable steps found','LifeLink found '+steps.length+' numbered/checklist steps on this accessible page. Quick setup can turn them into saved LifeLink checkboxes.');
-  else if(blank||login)showBrowserDiagnostics(blank?'This page appears blank':'This page may require sign-in',blank?'LifeLink could not read any page content. Quick setup creates a local page tracker.':'Use your browser or operating-system password manager to sign in. LifeLink does not store website passwords.');
+  if(steps.length>=2){
+   if(lpeNudgeAllowed('steps',url))showBrowserDiagnostics('Actionable steps found','LifeLink found '+steps.length+' numbered/checklist steps on this accessible page. Quick setup can turn them into saved LifeLink checkboxes.');
+   return true;
+  }
+  if(blank||login){
+   const kind=blank?'blank':'login';
+   if(lpeNudgeAllowed(kind,url))showBrowserDiagnostics(blank?'This page appears blank':'This page may require sign-in',blank?'LifeLink could not read any page content. Quick setup creates a local page tracker.':'Use your browser or operating-system password manager to sign in. LifeLink does not store website passwords.');
+   return true;
+  }
  }catch(error){/* Cross-origin pages are intentionally not inspected. */}
+ return false;
 }
 function setBrowserFrameHandlers(target,info){
   const iframe=$('#browser-frame'),status=$('#browser-status');
   iframe.onload=()=>{
     if($('#browser-url').value!==target)return;
     iframe.classList.add('loaded');clearBrowserLoading();
-    if(activeLPEModel&&activeLPEModel.url===target){if(activeLPEModel.strategy==='native'){lpeRenderNativeView();return}if(status)status.textContent='Hybrid Mode · live website loaded';return}
+    if(activeLPEModel&&activeLPEModel.url===target){if(activeLPEModel.strategy==='native'){lpeRenderNativeView();return}if(lpeMaybeSmartNudge())return;if(status)status.textContent='Hybrid Mode · live website loaded';lpeRenderProgressPanel();return}
     if(status)status.textContent='Frame response received · confirm that the app is visible and interactive';
-    lpeMaybeSmartNudge();lpeRenderProgressPanel();
+    if(lpeMaybeSmartNudge()){lpeRenderProgressPanel();return}lpeRenderProgressPanel();
     showBrowserDiagnostics('Did this app open correctly?',info.knownWorking?'Crimson Education is your known-working inline reference. Please confirm this page too.':'A frame response does not prove the website rendered. Confirm whether you can see and use the app.');
   };
   iframe.onerror=()=>{
