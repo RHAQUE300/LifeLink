@@ -2015,6 +2015,7 @@ function taskOutcomeChart(period){
   let overdue=0,notCompleted=0;
   if(!future)records.forEach(item=>{
    if(item.createdAt&&item.createdAt>cutoff)return;
+   if((item.status==='completed'&&!item.completedAt)||(item.status==='dismissed'&&!item.dismissedAt))return;
    const resolvedAt=item.completedAt||item.dismissedAt;
    if(resolvedAt&&resolvedAt<=cutoff)return;
    if(item.due&&isDate(item.due)&&item.due<cutoffDate)overdue++;
