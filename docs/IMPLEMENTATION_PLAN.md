@@ -4,6 +4,41 @@
 **Updated:** 30 November 2026  
 **Companion:** [Architecture](ARCHITECTURE.md)
 
+## Current build status — 30 November 2026
+
+The following changes have been committed to `index.html`:
+
+| Area | Status | What is in the current build |
+|---|---|---|
+| Task outcomes | Implemented | Explicit Complete/Dismiss timestamps; dismiss controls in task detail and task rows; deleting is no longer silently recorded as dismissal; reopening clears the active terminal outcome |
+| Legacy data migration | Implemented | Existing task/history records are normalised to `due_at`, `completed_at`, and `dismissed_at` while retaining compatibility fields |
+| Reality vs. Intention | Implemented | Overview counts and percentages for Completed, Dismissed, Overdue, and Open/on track |
+| Calendar history | Implemented | Green completion, purple dismissal, and red missed-deadline markers are rendered from historical outcome records, using the preserved deadline anchor |
+| Continuous analytics | Implemented | Weekly and monthly charts emit all 7/12 buckets, including quiet periods at zero and future buckets at a labelled provisional zero |
+| Page progress | Partially implemented | Local persistent PageProgress records, editable step lists, checkboxes, linked tasks, and progress-bar accounting |
+| Page analysis | Partially implemented | Ordered-list and existing checkbox extraction works only where the browser grants same-origin document access; cross-origin pages use a user-entered checklist |
+| Hybrid viewer | Partially implemented | Native LifeLink action strip around the existing iframe with Complete Task, Dismiss, Track Progress, and external-browser fallback |
+| Smart Nudge | Partially implemented | Non-modal compatibility/blank/login prompts, URL-based sign-in heuristics, same-origin content hints, and one-click local quick setup |
+| Browser sign-in continuity | Platform-dependent | LifeLink stores no third-party passwords; the embedded browser relies on the host browser's autofill and cookie policy |
+| Full Native / Original / Hybrid renderer | Not yet complete | The current web app does not include a separate Chromium runtime, per-component compositor, or universal cross-origin page reconstruction |
+
+### Validation performed
+
+- All four inline JavaScript blocks in the current `index.html` passed JavaScript syntax compilation after the changes.
+- Isolated tests passed for legacy timestamp migration, complete/dismiss/delete transitions, late completion and late dismissal classification, weekly 7-point and monthly 12-point chart continuity, and PageProgress persistence/update.
+- These checks do **not** replace testing the deployed application in a real browser. No claim is made that every site can be inspected, reconstructed, or kept signed in: same-origin policy, CORS, framing policy, third-party-cookie restrictions, authentication and provider behaviour still apply.
+
+### Remaining work before calling the Page Engine first-class
+
+1. Build or integrate the dedicated desktop browser host and persistent local profile. This is required for a real original-site runtime beyond the web app's iframe capabilities.
+2. Implement the Native Page Model/renderer and per-component strategy planner, including safe acquisition for pages that explicitly permit it.
+3. Connect the web and desktop adapters to the same action-binding and progress model.
+4. Add automated browser tests for task actions, historical calendar states, chart rendering, PageProgress, Smart Nudge, session persistence, and Drive-preview regression.
+5. Perform a manual cross-browser and desktop-runtime pass, including mobile layout, accessibility, reduced motion, cookie settings, and site-specific sign-in/embedding behaviour.
+
+The existing iframe and Google Drive preview path remain in place as compatibility fallbacks; they must not be removed until the desktop/runtime replacement and its recovery paths have passed the release gates.
+
+
 This plan adds the Reality vs. Intention task model and the action-bound LifeLink Page Engine to the existing LifeLink implementation. Work is incremental: preserve current behaviour, migrate existing records safely, and ship testable slices. Do not replace the application shell or remove the iframe fallback before its successor is usable.
 
 ## Build order at a glance
