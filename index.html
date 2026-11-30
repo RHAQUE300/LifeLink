@@ -1056,7 +1056,7 @@ function loadUserSession(){
   S.taskHistory=S.taskHistory.filter(item=>item.id&&['completed_ontime','completed_late','completed_untimed','dismissed'].includes(item.status)).map(item=>{const completedAt=Number(item.completed_at)||Number(item.completedAt)||0,dismissedAt=Number(item.dismissed_at)||Number(item.dismissedAt)||(item.status==='dismissed'?Number(item.closedAt)||0:0),dueAt=String(item.due_at||item.dueAt||item.due||'');return {id:String(item.id),taskId:String(item.taskId||item.id),number:Number(item.number)||0,title:String(item.title||'Untitled task').slice(0,180),due:dueAt,due_at:dueAt,status:item.status,closedAt:Number(item.closedAt)||completedAt||dismissedAt,createdAt:Number(item.createdAt)||0,completedAt,completed_at:completedAt,dismissedAt,dismissed_at:dismissedAt,source:String(item.source||'Manual'),reason:String(item.reason||'').slice(0,180)}});
   const currentTaskYear=new Date().getFullYear(),historyBeforeYear=S.taskHistory.length;S.taskHistory=S.taskHistory.filter(item=>!(String(item.reason||'').toLowerCase().includes('deleted')&&new Date(item.closedAt).getFullYear()<currentTaskYear));if(S.taskHistory.length!==historyBeforeYear)console.info('LifeLink cleared deleted task records from previous years.');
   S.tasks=S.tasks.map(task=>{const dueAt=String(task.due_at||task.dueAt||task.due||'');const completedAt=Number(task.completed_at)||Number(task.completedAt)||0;const dismissedAt=Number(task.dismissed_at)||Number(task.dismissedAt)||0;return Object.assign({},task,{due_at:dueAt,completed_at:completedAt,completedAt,dismissed_at:dismissedAt,dismissedAt})});
-  S.pageProgress=S.pageProgress.filter(page=>page&&typeof page.url==='string'&&Array.isArray(page.steps)).slice(-300).map(page=>({id:String(page.id||uid()),url:String(page.url).slice(0,2048),title:String(page.title||'Tracked page').slice(0,180),taskId:String(page.taskId||''),createdAt:Number(page.createdAt)||Date.now(),updatedAt:Number(page.updatedAt)||Date.now(),steps:page.steps.filter(step=>step&&typeof step==='object').slice(0,250).map(step=>({id:String(step.id||uid()),text:String(step.text||'').slice(0,500),checked:!!step.checked,completedAt:Number(step.completedAt)||0,section:String(step.section||'').slice(0,180)}))}));
+  S.pageProgress=S.pageProgress.filter(page=>page&&typeof page.url==='string'&&Array.isArray(page.steps)).slice(-300).map(page=>{const task=S.tasks.find(item=>String(item.id)===String(page.taskId||'')),history=S.taskHistory.find(item=>String(item.taskId||item.id)===String(page.taskId||'')),status=['completed','dismissed'].includes(page.status)?page.status:task?.done?'completed':history?.status==='dismissed'?'dismissed':'open';return {id:String(page.id||uid()),url:String(page.url).slice(0,2048),title:String(page.title||'Tracked page').slice(0,180),taskId:String(page.taskId||''),status,completedAt:Number(page.completedAt)||(status==='completed'?Number(task?.completed_at)||Number(task?.completedAt)||Number(history?.completed_at)||Number(history?.completedAt)||0:0),dismissedAt:Number(page.dismissedAt)||(status==='dismissed'?Number(history?.dismissed_at)||Number(history?.dismissedAt)||Number(history?.closedAt)||0:0),createdAt:Number(page.createdAt)||Date.now(),updatedAt:Number(page.updatedAt)||Date.now(),steps:page.steps.filter(step=>step&&typeof step==='object').slice(0,250).map(step=>({id:String(step.id||uid()),text:String(step.text||'').slice(0,500),checked:!!step.checked,completedAt:Number(step.completedAt)||0,section:String(step.section||'').slice(0,180)}))}});
   S.tasks.filter(task=>task.done).forEach(task=>archiveTaskOutcome(task,'completed'));
   if(!S.recoveryPlan||typeof S.recoveryPlan!=='object'||Array.isArray(S.recoveryPlan)||!Array.isArray(S.recoveryPlan.steps)){S.recoveryPlan=null;}else{S.recoveryPlan.steps=S.recoveryPlan.steps.filter(x=>x&&typeof x==='object'&&!Array.isArray(x)).slice(0,80).map((x,i)=>({id:String(x.id||('recovery-'+i+'-'+Date.now())).slice(0,100),taskId:String(x.taskId||'').slice(0,100),title:String(x.title||'Recovery step').slice(0,180),detail:String(x.detail||'').slice(0,1200),estimate:String(x.estimate||'').slice(0,80),status:['pending','in_progress','blocked','done'].includes(x.status)?x.status:'pending',blocker:String(x.blocker||'').slice(0,800),blockedFrom:x.blockedFrom==='in_progress'?'in_progress':'pending',createdAt:Number(x.createdAt)||Date.now(),startedAt:Number(x.startedAt)||0,completedAt:Number(x.completedAt)||0}));if(!S.recoveryPlan.steps.length)S.recoveryPlan=null;else{S.recoveryPlan.id=String(S.recoveryPlan.id||uid()).slice(0,100);S.recoveryPlan.title=String(S.recoveryPlan.title||'Overdue task recovery').slice(0,120);S.recoveryPlan.rationale=String(S.recoveryPlan.rationale||'').slice(0,1800);S.recoveryPlan.createdAt=Number(S.recoveryPlan.createdAt)||Date.now();S.recoveryPlan.updatedAt=Number(S.recoveryPlan.updatedAt)||S.recoveryPlan.createdAt;}}
   if(!S.recoveryAlert||typeof S.recoveryAlert!=='object'||Array.isArray(S.recoveryAlert))S.recoveryAlert={seenTaskIds:[]};if(!Array.isArray(S.recoveryAlert.seenTaskIds))S.recoveryAlert.seenTaskIds=[];S.recoveryAlert.seenTaskIds=S.recoveryAlert.seenTaskIds.map(String).slice(-500);
@@ -1567,7 +1567,7 @@ function lpeSavePageProgress(title,rawSteps){
   existing.updatedAt=Date.now();save();lpeRenderProgressPanel();lpeRenderNativeView();render();toast('Page checklist updated');return true;
  }
  const task=addTask({title:String(title||activeBrowserApp?.name||'Tracked page').trim().slice(0,160),src:'Page Engine'});
- const page={id:uid(),url,title:String(title||activeBrowserApp?.name||'Tracked page').slice(0,180),taskId:task?.id||'',createdAt:Date.now(),updatedAt:Date.now(),steps:steps.map(item=>({id:uid(),text:String(item.text).trim().slice(0,500),section:String(item.section||'').slice(0,180),checked:false,completedAt:0}))};
+ const page={id:uid(),url,title:String(title||activeBrowserApp?.name||'Tracked page').slice(0,180),taskId:task?.id||'',status:'open',completedAt:0,dismissedAt:0,createdAt:Date.now(),updatedAt:Date.now(),steps:steps.map(item=>({id:uid(),text:String(item.text).trim().slice(0,500),section:String(item.section||'').slice(0,180),checked:false,completedAt:0}))};
  S.pageProgress.push(page);if(activeBrowserApp)activeBrowserApp.linkedTaskId=page.taskId;
  save();lpeRenderProgressPanel();lpeRenderNativeView();render();toast('Page progress is now linked to LifeLink');return true;
 }
@@ -1907,12 +1907,14 @@ function completeTask(task){
  if(!task||task.done)return false;
  task.done=true;task.prog=100;task.completed_at=Date.now();task.completedAt=task.completed_at;
  note('Tasks','Completed: '+task.title);
+ (S.pageProgress||[]).forEach(page=>{if(String(page.taskId)===String(task.id)){page.status='completed';page.completedAt=task.completed_at;page.dismissedAt=0;page.updatedAt=Date.now()}});
  archiveTaskOutcome(task,'completed');return true;
 }
 function reopenTask(task){
  if(!task)return false;
  task.done=false;if(Number(task.prog)>=100)task.prog=0;
  task.completed_at=0;task.completedAt=0;task.historyLogged=false;
+ (S.pageProgress||[]).forEach(page=>{if(String(page.taskId)===String(task.id)){page.status='open';page.completedAt=0;page.dismissedAt=0;page.updatedAt=Date.now()}});
  S.taskHistory=(S.taskHistory||[]).filter(item=>String(item.taskId||item.id)!==String(task.id));
  return true;
 }
@@ -1924,6 +1926,7 @@ function removeTask(task,reason='Deleted'){
 function dismissTask(task,reason='User chose not to complete this task'){
  if(!task||task.done)return false;
  task.dismissed_at=Date.now();task.dismissedAt=task.dismissed_at;
+ (S.pageProgress||[]).forEach(page=>{if(String(page.taskId)===String(task.id)){page.status='dismissed';page.dismissedAt=task.dismissed_at;page.updatedAt=Date.now()}});
  archiveTaskOutcome(task,'dismissed',reason);
  S.tasks=S.tasks.filter(item=>item.id!==task.id);note('Tasks','Dismissed: '+task.title);save();render();return true;
 }
@@ -2090,10 +2093,10 @@ function taskStatsHtml(){
  if(period==='daily'){
   const groups=bubbleGroups().slice(0,10).map((group,index)=>bubbleGroup(group,index)).join('');
   const now=new Date(),start=new Date(now.getFullYear(),now.getMonth(),now.getDate()),end=new Date(now.getFullYear(),now.getMonth(),now.getDate()+1),todayKey=ymd(start);
-  const pageTaskIds=new Set((S.pageProgress||[]).map(page=>String(page.taskId||'')).filter(Boolean)),progressRecords=records.filter(item=>!pageTaskIds.has(String(item.id)));
+  const activePages=(S.pageProgress||[]).filter(page=>!['completed','dismissed','archived'].includes(page.status||'open')&&((Number(page.createdAt)>=start.getTime()&&Number(page.createdAt)<end.getTime())||(Number(page.updatedAt)>=start.getTime()&&Number(page.updatedAt)<end.getTime())));
+  const pageTaskIds=new Set(activePages.map(page=>String(page.taskId||'')).filter(Boolean)),progressRecords=records.filter(item=>!pageTaskIds.has(String(item.id)));
   const completedTasks=progressRecords.filter(item=>item.completedAt>=start.getTime()&&item.completedAt<end.getTime()).length;
   const trackedTasks=progressRecords.filter(item=>(item.createdAt>=start.getTime()&&item.createdAt<end.getTime())||item.due===todayKey||(item.completedAt>=start.getTime()&&item.completedAt<end.getTime())).length;
-  const activePages=(S.pageProgress||[]).filter(page=>(Number(page.createdAt)>=start.getTime()&&Number(page.createdAt)<end.getTime())||(Number(page.updatedAt)>=start.getTime()&&Number(page.updatedAt)<end.getTime()));
   const pageSteps=activePages.flatMap(page=>Array.isArray(page.steps)?page.steps:[]);
   const pageDone=pageSteps.filter(step=>step.checked&&Number(step.completedAt)>=start.getTime()&&Number(step.completedAt)<end.getTime()).length;
   const trackedToday=trackedTasks+pageSteps.length,completedToday=completedTasks+pageDone;
@@ -2306,7 +2309,7 @@ function tl(){
  }
  const today=ymd(new Date());
  const tasks=S.tasks.filter(t=>(U.f=='All'?!(S.p.hideDone&&t.done):(U.f=='Done')==t.done)&&(t.title+t.src).toLowerCase().includes(q));
- const pageTaskIds=new Set((S.pageProgress||[]).map(page=>String(page.taskId||'')).filter(Boolean)),progressTasks=S.tasks.filter(task=>!pageTaskIds.has(String(task.id))),d=progressTasks.filter(task=>task.done).length,pageSteps=(S.pageProgress||[]).flatMap(page=>Array.isArray(page.steps)?page.steps:[]),pageDone=pageSteps.filter(step=>step.checked).length,trackedItems=progressTasks.length+pageSteps.length,doneItems=d+pageDone,p=trackedItems?Math.round(doneItems/trackedItems*100):0;
+ const activePageProgress=(S.pageProgress||[]).filter(page=>!['completed','dismissed','archived'].includes(page.status||'open')),pageTaskIds=new Set(activePageProgress.map(page=>String(page.taskId||'')).filter(Boolean)),progressTasks=S.tasks.filter(task=>!pageTaskIds.has(String(task.id))),d=progressTasks.filter(task=>task.done).length,pageSteps=activePageProgress.flatMap(page=>Array.isArray(page.steps)?page.steps:[]),pageDone=pageSteps.filter(step=>step.checked).length,trackedItems=progressTasks.length+pageSteps.length,doneItems=d+pageDone,p=trackedItems?Math.round(doneItems/trackedItems*100):0;
  $('#pb').style.width=p+'%';$('#pg').textContent=`${doneItems} of ${trackedItems} tracked items complete (${p}%)`;
  const taskItems=tasks.map(task=>({kind:'task',id:task.id,title:task.title||'Untitled task',date:task.due||'',sort:(task.due||'9999-12-31')+'T00:00',task}));
  const localEvents=(S.events||[]).filter(event=>event.date>=today&&(String(event.title||'')+' '+event.date+' '+(event.time||'')).toLowerCase().includes(q))
