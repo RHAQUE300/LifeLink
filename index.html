@@ -4902,6 +4902,17 @@ document.addEventListener('click',e=>{
   if(b.tagName==='A')e.preventDefault();
   const f=X(b.dataset.i,b)[b.dataset.a];if(f)f();
 });
+document.addEventListener('click',event=>{
+ const link=event.target instanceof Element?event.target.closest('a[href]'):null;
+ if(!link||link.hasAttribute('data-a')||link.hasAttribute('download')||link.hasAttribute('onclick')||link.closest('#browser-modal'))return;
+ let url;
+ try{url=new URL(link.href,location.href)}catch(error){return}
+ if(!['http:','https:'].includes(url.protocol)||url.origin===location.origin)return;
+ if(!S?.loggedIn)return;
+ event.preventDefault();
+ const label=String(link.textContent||'').replace(/\s+/g,' ').trim().slice(0,90)||url.hostname.replace(/^www\./,'');
+ openBrowser(url.href,{name:label,url:url.href,kind:'web-link'});
+},true);
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target?.id==='google-app-search'&&S?.loggedIn){e.preventDefault();googleServiceQuery=e.target.value.trim();refreshGoogleService(googleServiceQuery)}});
 document.addEventListener('input',e=>{if(!S.loggedIn)return;const el=e.target,id=el.id,v=el.value,t=S.tasks.find(x=>x.id==U.tid),n=S.notes.find(x=>x.id==U.nid);
  if(id==='google-service-search'){filterGoogleServices(v)}else if(id==='google-app-search'){googleServiceQuery=v}else if(id=='q'){U.q=v;tl()}else if(id=='f'){U.f=v;tl()}else if(id=='aq'){U.aq=v;al()}else if(id=='nq'){U.nq=v;nl()}else if(id=='cv'){U.cv=v;render()}
