@@ -5724,8 +5724,8 @@ function openQuickCommand(){
     if(quickCommandAIController===controller)quickCommandAIController=null;
     if(sequence!==quickCommandSearchSequence||!$("lifelink-command-palette"))return;
     const deterministic=local.filter(item=>item.type==="Date"||item.type==="Page Engine"),merged=[],seen=new Set();
-    [...aiResults,...deterministic].forEach(item=>{const key=item.type+"|"+JSON.stringify(item.action);if(!seen.has(key)){seen.add(key);merged.push(item)}});
-    draw(merged,merged.length?"AI-ranked results":"AI found no strong match in your workspace.");
+    [...aiResults,...deterministic,...local.slice(0,4)].forEach(item=>{const key=item.type+"|"+JSON.stringify(item.action);if(!seen.has(key)){seen.add(key);merged.push(item)}});
+    draw(merged,aiResults.length?"AI-ranked results · exact matches also shown":"No strong AI match · showing exact local and date matches.");
    }catch(error){
     if(quickCommandAIController===controller)quickCommandAIController=null;
     if(sequence!==quickCommandSearchSequence||!$("lifelink-command-palette"))return;
