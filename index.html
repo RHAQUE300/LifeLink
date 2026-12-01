@@ -505,10 +505,11 @@ pre,code{max-width:100%;overflow-wrap:anywhere;white-space:pre-wrap}
 .af-note-content p{margin:0}
 .af-note-content .af-disclaimer{font-size:9px;font-style:italic}
 
-/* Consistent plus/minus disclosure affordance across every native dropdown. */
-details>summary{list-style:none;display:flex;align-items:center;gap:8px}
+/* Minimal, consistent disclosure glyph: no tile, border, padding or surrounding badge. */
+details>summary{list-style:none;cursor:pointer}
 details>summary::-webkit-details-marker{display:none}
-details>summary::before{content:'+';display:inline-flex;align-items:center;justify-content:center;flex:0 0 19px;width:19px;height:19px;border-radius:6px;background:rgba(105,120,150,.13);font-size:15px;font-weight:800;line-height:1;color:var(--mut)}
+details>summary::marker{content:''}
+details>summary::before{content:'+';display:inline-block;width:.78em;height:1em;margin:0 .22em 0 0;padding:0;border:0;border-radius:0;background:none;box-shadow:none;color:var(--mut);font-size:1.04em;font-weight:600;line-height:1;text-align:center;vertical-align:-.04em;flex:0 0 .78em}
 details[open]>summary::before{content:'−'}
  .af-note-arrow{display:none!important}
 .ai-search-results{margin:8px 0;padding:14px;border:1px solid var(--gb);border-radius:17px;background:rgba(255,255,255,.42);box-shadow:0 5px 18px rgba(40,55,100,.06)}
@@ -520,7 +521,36 @@ details[open]>summary::before{content:'−'}
 .ai-search-result .sub{font-size:11px;color:var(--mut)}
 .ll-notif-section{margin:12px 0;padding:12px;border:1px solid var(--gb);border-radius:16px;background:rgba(255,255,255,.24)}
 .ll-notif-section>details>summary{font-weight:700;cursor:pointer}
-.ll-notif-section .ll-notif-list{margin-top:10px}
+ .ll-notif-section .ll-notif-list{margin-top:10px}
+/* Shared motion language across LifeLink. Short, quiet movement; one easing curve. */
+:root{--motion-ease:cubic-bezier(.22,1,.36,1);--ll-motion-fast:180ms;--ll-motion-normal:300ms;--ll-motion-slow:420ms}
+body:not(.rm) :is(button,a,.btn,.dk,.ib,.bub,.cd,.ev,.glass.card,input,select,textarea,summary,.ai-msg,.ll-notif-card,.google-nav-item,.google-workspace-item){
+ transition-duration:var(--ll-motion-normal)!important;
+ transition-timing-function:var(--motion-ease)!important;
+}
+body:not(.rm) details>summary{transition:color var(--ll-motion-normal) var(--motion-ease),opacity var(--ll-motion-normal) var(--motion-ease)}
+body:not(.rm) details>summary:hover{color:var(--ac)}
+body:not(.rm) .bub-group-content{transition:grid-template-rows var(--ll-motion-slow) var(--motion-ease),opacity var(--ll-motion-normal) var(--motion-ease)}
+body:not(.rm) .task-period-view{animation:taskPeriodEnter var(--ll-motion-slow) var(--motion-ease) both}
+body:not(.rm) .task-chart-line{animation-timing-function:var(--motion-ease)}
+body:not(.rm) .task-chart-point{animation-timing-function:var(--motion-ease)}
+@supports selector(details::details-content){
+ body:not(.rm) details{interpolate-size:allow-keywords}
+ body:not(.rm) details::details-content{block-size:0;opacity:0;overflow:clip;transition:block-size var(--ll-motion-slow) var(--motion-ease),opacity var(--ll-motion-normal) var(--motion-ease),content-visibility var(--ll-motion-slow) allow-discrete}
+ body:not(.rm) details[open]::details-content{block-size:auto;opacity:1}
+ @starting-style{body:not(.rm) details[open]::details-content{block-size:0;opacity:0}}
+}
+@media(prefers-reduced-motion:reduce){:root{--ll-motion-fast:0ms;--ll-motion-normal:0ms;--ll-motion-slow:0ms}}
+/* Notes: freehand pen/touch input, stored as editable vector strokes. */
+.note-editor-toolbar{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:12px 0 8px}
+.note-editor-toolbar .btn{padding:6px 12px;font-size:12px}
+.note-editor-toolbar .btn[aria-pressed=true]{background:var(--ink);color:#fff;border-color:var(--ink)}
+.note-ink-wrap{border:1px solid var(--gb);border-radius:15px;background:rgba(255,255,255,.58);overflow:hidden}
+[data-theme=dark] .note-ink-wrap{background:rgba(255,255,255,.045)}
+#note-ink-canvas{display:block;width:100%;height:min(54vh,460px);min-height:280px;touch-action:none;user-select:none;-webkit-user-select:none;cursor:crosshair;outline:none}
+.note-ink-help{padding:8px 12px;border-top:1px solid var(--gb);font-size:11px;line-height:1.45;color:var(--mut)}
+.note-ink-empty{display:none}
+
 /* Smooth motion additions for previously static controls and content.
    Existing animation and transition declarations above are intentionally left unchanged. */
 @media (prefers-reduced-motion:no-preference){
@@ -1330,7 +1360,7 @@ const save=()=>{
   }
 };
 
-const U={q:'',f:'All',s:'Deadline',aq:'',ac:'All',appTab:'mine',nq:'',nid:null,nf:'All',cm:new Date(),cv:'Month',tid:null,taskPeriod:'daily',todoRange:'upcoming',todoSections:{events:true,tasks:true},todoEventGroups:{}};
+const U={q:'',f:'All',s:'Deadline',aq:'',ac:'All',appTab:'mine',nq:'',nid:null,nf:'All',cm:new Date(),cv:'Month',tid:null,taskPeriod:'daily',todoRange:'upcoming',todoSections:{events:true,tasks:true},todoEventGroups:{},noteEditorMode:'type'};
 let T={len:25,left:25*60,run:false,end:0,brk:false},iv;
 const CATS=['Productivity','Communication','Email & calendars','Cloud storage','Education','AI','Creative & media','Browsers & search','Google'],
 A=[
@@ -2707,8 +2737,7 @@ calendar:()=>{const c=U.cm,y=c.getFullYear(),m=c.getMonth(),wk=U.cv=='Week',W=S.
   }).join('');
   const dueTasks=(S.tasks||[]).filter(t=>String(t.due||'')===k&&!t.done&&String(t.due||'')>=td).map(t=>'<a class="ev dl" href="#/task/'+encodeURIComponent(t.id)+'">⚑ '+esc(t.title)+'</a>').join('');
   cells+=`<div class="cd${k==td?' t':''}${!wk&&d.getMonth()!=m?' o':''}${recoveryModeIsActive()&&S.recoveryMode.date===k?' recovery-neutral':''}" data-a="evnew" data-i="${k}"><b>${d.getDate()}</b>${local}${remote}${dueTasks}${overdue}${completed}${dismissed}</div>`}
- return `<h1>Calendar</h1><div class="row" style="border:0;flex-wrap:wrap"><button class="btn" data-a="cprev" aria-label="Previous">‹</button><h2 style="margin:0;min-width:170px;text-align:center">${c.toLocaleString((S.p&&S.p.language)||'en',{month:'long',year:'numeric'})}</h2><button class="btn" data-a="cnext" aria-label="Next">›</button><button class="btn" data-a="ctoday">Today</button><select id="cv" style="width:auto">${['Month','Week'].map(x=>`<option${U.cv==x?' selected':''}>${x}</option>`).join('')}</select><button class="btn" data-a="gcalrefresh">↻ Sync Google</button><button class="btn pri" data-a="evnew" data-i="${td}" style="margin-left:auto">New event</button></div><p class="sub" style="margin:0 0 8px">${googleCalendarSyncing?'Syncing Google Calendar…':googleCalendarError?esc(googleCalendarError):googleCalendarLoaded?'Google Calendar synced · '+googleCalendarEvents.length+' events loaded':'Connect Google in Settings to show your Google events here.'}</p><div class="glass card"><div class="cal">${'Sun Mon Tue Wed Thu Fri Sat Sun'.split(' ').slice(W,W+7).map(d=>`<b class="sub" style="margin:0">${d}</b>`).join('')}${cells}</div></div>`},notes:()=>{if(!S.notes.some(n=>n.id==U.nid))U.nid=S.notes[0]?.id;const n=S.notes.find(x=>x.id==U.nid);
- return `<h1>Notes</h1><p class="sub">Changes save automatically for ${esc(currentEmail)}.</p><div class="grid" style="grid-template-columns:300px 1fr"><div class="glass card"><input id="nq" placeholder="Search notes" value="${esc(U.nq)}"><button class="btn pri" data-a="newnote" style="margin:10px 0;width:100%">New note</button><div id="nl"></div></div><div class="glass card">${n?`<input id="nt" value="${esc(n.title)}" style="font-size:20px;font-weight:600;background:none;border:0"><textarea id="nb" rows="16" style="background:none;border:0;resize:vertical">${esc(n.body)}</textarea><div class="row" style="border:0"><span class="sub" id="sv" style="margin:0">Edited ${new Date(n.ts).toLocaleString((S.p&&S.p.language)||'en')}</span><button class="btn" data-a="delnote" style="margin-left:auto">Delete note</button></div>`:empty('No notes yet. Create one to start writing.')}</div></div>`},
+ return `<h1>Calendar</h1><div class="row" style="border:0;flex-wrap:wrap"><button class="btn" data-a="cprev" aria-label="Previous">‹</button><h2 style="margin:0;min-width:170px;text-align:center">${c.toLocaleString((S.p&&S.p.language)||'en',{month:'long',year:'numeric'})}</h2><button class="btn" data-a="cnext" aria-label="Next">›</button><button class="btn" data-a="ctoday">Today</button><select id="cv" style="width:auto">${['Month','Week'].map(x=>`<option${U.cv==x?' selected':''}>${x}</option>`).join('')}</select><button class="btn" data-a="gcalrefresh">↻ Sync Google</button><button class="btn pri" data-a="evnew" data-i="${td}" style="margin-left:auto">New event</button></div><p class="sub" style="margin:0 0 8px">${googleCalendarSyncing?'Syncing Google Calendar…':googleCalendarError?esc(googleCalendarError):googleCalendarLoaded?'Google Calendar synced · '+googleCalendarEvents.length+' events loaded':'Connect Google in Settings to show your Google events here.'}</p><div class="glass card"><div class="cal">${'Sun Mon Tue Wed Thu Fri Sat Sun'.split(' ').slice(W,W+7).map(d=>`<b class="sub" style="margin:0">${d}</b>`).join('')}${cells}</div></div>`},notes:()=>{if(!S.notes.some(n=>n.id==U.nid))U.nid=S.notes[0]?.id;const n=S.notes.find(x=>x.id==U.nid),ink=U.noteEditorMode==='ink';return `<h1>Notes</h1><p class="sub">Changes save automatically for ${esc(currentEmail)}. Use the keyboard, your device’s handwriting panel, or write directly with a pen.</p><div class="grid" style="grid-template-columns:300px 1fr"><div class="glass card"><input id="nq" placeholder="Search notes" value="${esc(U.nq)}"><button class="btn pri" data-a="newnote" style="margin:10px 0;width:100%">New note</button><div id="nl"></div></div><div class="glass card">${n?`<input id="nt" value="${esc(n.title)}" style="font-size:20px;font-weight:600;background:none;border:0"><div class="note-editor-toolbar"><button class="btn ${!ink?'pri':''}" data-a="noteEditorMode" data-i="type" aria-pressed="${!ink}">Type</button><button class="btn ${ink?'pri':''}" data-a="noteEditorMode" data-i="ink" aria-pressed="${ink}">Handwrite</button>${ink?`<button class="btn" data-a="noteInkUndo">Undo stroke</button><button class="btn" data-a="noteInkClear">Clear ink</button>`:''}</div>${ink?`<div class="note-ink-wrap"><canvas id="note-ink-canvas" aria-label="Handwriting area. Draw using a stylus, pen or finger." role="img"></canvas><div class="note-ink-help">Write naturally with a stylus or finger. Strokes save automatically with this note. Switch to Type to use your keyboard or the Windows handwriting panel.</div></div>`:`<textarea id="nb" rows="16" style="background:none;border:0;resize:vertical" placeholder="Write with your keyboard, or focus here and use your device’s handwriting input.">${esc(n.body)}</textarea>`}<div class="row" style="border:0"><span class="sub" id="sv" style="margin:0">Edited ${new Date(n.ts).toLocaleString((S.p&&S.p.language)||'en')}</span><button class="btn" data-a="delnote" style="margin-left:auto">Delete note</button></div>`:empty('No notes yet. Create one to start writing.')}</div></div>`},
 apps:()=>`<h1>Apps</h1><p class="sub">Your app shelf contains only apps you have added and accounts you have connected.</p><div id="app-tabs"></div><div id="app-tools"></div><div id="al" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:12px"></div>`,
 
  activity:()=>{const normal=S.notifs.filter(n=>!notificationIsSystem(n)),unread=normal.filter(n=>!n.read).length,allRead=unread===0;return `<h1>Notifications</h1><p class="sub">${unread} unread · ${normal.length} regular notifications · system notices are in the corner bubble</p><div class="row" style="border:0;flex-wrap:wrap">${['All','Tasks','Messages','Education','Files','Calendar'].map(f=>`<button class="btn${U.nf==f?' pri':''}" data-a="nf" data-i="${f}">${f}</button>`).join('')}<button class="btn" data-a="readall" style="margin-left:auto">${allRead?'Mark all as unread':'Mark all as read'}</button><button class="btn" data-a="dismissall">Dismiss all</button></div><p class="ll-notif-swipe-hint">Swipe a notification left or right to toggle its read status.</p>${renderNotificationList()}`},
@@ -2948,6 +2977,69 @@ function al(){
     const importButton=document.createElement('button');importButton.className='btn';importButton.textContent='Import bookmarks';importButton.dataset.a='importbookmarks';emptyNode.appendChild(importButton);grid.appendChild(emptyNode);
   }
 }
+
+let noteInkObserver=null;
+function initNoteInkCanvas(noteId){
+ const canvas=$('#note-ink-canvas'),note=(S?.notes||[]).find(item=>String(item.id)===String(noteId));
+ if(!canvas||!note)return;
+ if(noteInkObserver){noteInkObserver.disconnect();noteInkObserver=null}
+ const ctx=canvas.getContext('2d',{alpha:true});
+ if(!ctx)return;
+ if(!Array.isArray(note.inkStrokes))note.inkStrokes=[];
+ const color=()=>document.documentElement.dataset.theme==='dark'?'#f1f3f8':'#202a3a';
+ let activeStroke=null,activePointer=null,cssWidth=0,cssHeight=0,dpr=1;
+ const drawSegment=(a,b)=>{
+  const x1=a.x*cssWidth,y1=a.y*cssHeight,x2=b.x*cssWidth,y2=b.y*cssHeight;
+  ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);
+  ctx.strokeStyle=color();ctx.lineCap='round';ctx.lineJoin='round';
+  ctx.lineWidth=1.05+Math.max(.08,(Number(a.p)||.45)*2.35+ (Number(b.p)||.45)*1.15);
+  ctx.stroke();
+ };
+ const drawDot=p=>{
+  ctx.beginPath();ctx.arc(p.x*cssWidth,p.y*cssHeight,Math.max(.8,1.05+(Number(p.p)||.45)*1.15),0,Math.PI*2);ctx.fillStyle=color();ctx.fill();
+ };
+ const redraw=()=>{
+  ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,cssWidth,cssHeight);
+  (note.inkStrokes||[]).forEach(stroke=>{
+   if(!Array.isArray(stroke)||!stroke.length)return;
+   if(stroke.length===1)drawDot(stroke[0]);
+   else for(let i=1;i<stroke.length;i++)drawSegment(stroke[i-1],stroke[i]);
+  });
+ };
+ const resize=()=>{
+  const rect=canvas.getBoundingClientRect();if(!rect.width||!rect.height)return;
+  cssWidth=rect.width;cssHeight=rect.height;dpr=Math.max(1,Math.min(3,window.devicePixelRatio||1));
+  const width=Math.round(cssWidth*dpr),height=Math.round(cssHeight*dpr);
+  if(canvas.width!==width||canvas.height!==height){canvas.width=width;canvas.height=height}
+  redraw();
+ };
+ const pointFrom=e=>{
+  const rect=canvas.getBoundingClientRect();
+  return {x:Math.min(1,Math.max(0,(e.clientX-rect.left)/Math.max(1,rect.width))),y:Math.min(1,Math.max(0,(e.clientY-rect.top)/Math.max(1,rect.height))),p:Math.min(1,Math.max(.08,Number(e.pressure)||.45))};
+ };
+ const finish=()=>{
+  if(!activeStroke)return;
+  if(activeStroke.length)note.inkStrokes.push(activeStroke);
+  activeStroke=null;activePointer=null;save();
+  const status=$('#sv');if(status)status.textContent='Saved '+new Date().toLocaleTimeString();
+ };
+ canvas.addEventListener('pointerdown',e=>{
+  if(e.button!==undefined&&e.button!==0)return;
+  e.preventDefault();activePointer=e.pointerId;activeStroke=[pointFrom(e)];
+  try{canvas.setPointerCapture(e.pointerId)}catch(error){}
+  drawDot(activeStroke[0]);
+ });
+ canvas.addEventListener('pointermove',e=>{
+  if(activePointer!==e.pointerId||!activeStroke)return;
+  e.preventDefault();
+  const events=typeof e.getCoalescedEvents==='function'?e.getCoalescedEvents():[e];
+  events.forEach(sample=>{const point=pointFrom(sample);const previous=activeStroke[activeStroke.length-1];activeStroke.push(point);drawSegment(previous,point)});
+ });
+ const stop=e=>{if(activePointer!==null&&e.pointerId!==activePointer)return;finish()};
+ canvas.addEventListener('pointerup',stop);canvas.addEventListener('pointercancel',stop);canvas.addEventListener('lostpointercapture',()=>{if(activeStroke)finish()});
+ if(typeof ResizeObserver==='function'){noteInkObserver=new ResizeObserver(resize);noteInkObserver.observe(canvas)}
+ resize();redraw();
+}
 function render(){
   if(!S || !S.loggedIn){
     $('#app-header').style.display='none';
@@ -2989,6 +3081,7 @@ function render(){
   const [r,id]=(location.hash.slice(2)||'home').split('/');
   const rt=Object.prototype.hasOwnProperty.call(V,r)?r:'home';
   $('main').innerHTML=V[rt](id);
+  if(rt==='notes'&&U.noteEditorMode==='ink'&&U.nid)initNoteInkCanvas(U.nid);
   applyLanguage($('main'));
   document.querySelectorAll('.dk').forEach(a=>a.classList.toggle('on',a.dataset.r==rt));
   updateAvatar();
@@ -5477,8 +5570,11 @@ const X=(i,b)=>{const t=S.tasks.find(x=>x.id==i),delT=()=>{removeTask(t,'Deleted
  del:()=>{if(S.p.confirmDel)askConfirm('Delete task',`Remove "${t.title}" permanently?`,delT);else delT()},
  addlink:()=>ask('Add link',[['t','Label*','text'],['u','URL*','text']],{},o=>{t.links.push({t:o.t,u:/^https?:\/\//i.test(o.u)?o.u:'https://'+o.u});save();render()}),
  addlinkhome:()=>ask('Add Quick Link',[['t','Label*','text'],['u','URL*','text']],{},o=>{S.links.push({t:o.t,u:/^https?:\/\//i.test(o.u)?o.u:'https://'+o.u});save();render()}),
- newnote:()=>{const n={id:uid(),title:'Untitled',body:'',ts:Date.now()};S.notes.push(n);U.nid=n.id;save();render()},
- pick:()=>{U.nid=i;render()},
+ newnote:()=>{const n={id:uid(),title:'Untitled',body:'',inkStrokes:[],ts:Date.now()};S.notes.push(n);U.nid=n.id;save();render()},
+ pick:()=>{U.nid=i;U.noteEditorMode='type';render()},
+ noteEditorMode:()=>{U.noteEditorMode=i==='ink'?'ink':'type';render()},
+ noteInkUndo:()=>{const n=S.notes.find(x=>x.id==U.nid);if(!n||!Array.isArray(n.inkStrokes)||!n.inkStrokes.length)return;n.inkStrokes.pop();save();render()},
+ noteInkClear:()=>{const n=S.notes.find(x=>x.id==U.nid);if(!n||!Array.isArray(n.inkStrokes)||!n.inkStrokes.length)return;askConfirm('Clear handwriting','Remove all handwritten strokes from this note?',()=>{n.inkStrokes=[];save();render()})},
  delnote:()=>askConfirm('Delete note','Delete this note permanently?',()=>{S.notes=S.notes.filter(n=>n.id!=U.nid);U.nid=null;save();render()}),
  cprev:()=>{nav(-1);render()},cnext:()=>{nav(1);render()},ctoday:()=>{U.cm=new Date();render()},
  evnew:()=>ask('New event',EF,{date:i},o=>saveEv({id:uid()},o)),
