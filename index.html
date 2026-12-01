@@ -678,57 +678,10 @@ body::-webkit-scrollbar,
 }
 </style>
 <style id="lifelink-ui-refinements">
-#bell .bell-setup-dot{position:absolute;right:2px;bottom:2px;width:7px;height:7px;border:1.5px solid rgba(255,255,255,.9);border-radius:50%;background:#ff9b55;box-shadow:0 1px 5px rgba(20,25,45,.2);pointer-events:none}
-#bell .bell-setup-dot[hidden]{display:none!important}
-.notification-tools{display:grid;gap:10px;margin-bottom:14px;padding:12px;border:1px solid var(--gb);border-radius:16px;background:rgba(255,255,255,.32)}
-.notification-tools-heading{font-size:11px;font-weight:750;color:var(--mut);letter-spacing:.04em;text-transform:uppercase}
-#notification-tools #pwa-install-notice{position:relative;inset:auto;display:block!important;width:100%;max-width:none;margin:0;padding:13px 14px;border-radius:14px;box-shadow:none;animation:none}
-#notification-tools #pwa-install-notice[hidden]{display:none!important}
-#notification-tools #pwa-install-notice .pwa-notice-actions{margin-top:10px}
-.notification-engine-tools{border:1px solid var(--gb);border-radius:13px;padding:10px 12px;background:rgba(255,255,255,.23)}
-.notification-engine-tools>summary{cursor:pointer;list-style:none;font-size:12px;font-weight:700;display:flex;align-items:center;justify-content:space-between;gap:8px}
-.notification-engine-tools>summary::-webkit-details-marker{display:none}
-.notification-engine-tools>summary:after{content:'＋';font-size:16px;color:var(--mut)}
-.notification-engine-tools[open]>summary:after{content:'−'}
-.notification-engine-tools #browser-fallback{margin-top:10px;border-radius:11px;padding:10px;display:flex!important}
-.notification-engine-tools #browser-fallback button{min-height:38px}
 #lpe-actionbar button[disabled]{opacity:.45;cursor:not-allowed}
 .bub-task{position:relative;min-height:44px;touch-action:pan-y;transition:background .2s,transform .2s,box-shadow .2s}
 .bub-task.swipe-complete{background:rgba(38,155,112,.22);box-shadow:inset 4px 0 #269b70;transform:translateX(10px)}
 .bub-task.swipe-dismiss{background:rgba(164,119,209,.22);box-shadow:inset 4px 0 #a477d1;transform:translateX(-10px)}
-#ai-sheet-handle{display:none}
-@media(max-width:767px){
- body{padding-bottom:calc(82px + env(safe-area-inset-bottom))}
- #dock{left:0;right:0;bottom:0;top:auto;transform:none;width:100%!important;max-width:100vw;min-width:0;min-height:calc(66px + env(safe-area-inset-bottom));height:auto;padding:7px 8px calc(7px + env(safe-area-inset-bottom));gap:0;border-radius:20px 20px 0 0;justify-content:stretch;box-shadow:0 -8px 28px rgba(30,45,85,.12)}
- #dock.hide{transform:translateY(120%)!important}
- #dock #dt{display:none}
- #dock .it,#dock.c1 .it{display:flex;width:100%!important;max-width:100%!important;min-width:0;flex:1 1 100%;flex-basis:100%;height:auto;opacity:1;overflow:visible;pointer-events:auto;justify-content:space-around;gap:4px}
- #dock.c1{width:100%;min-width:0;max-width:100vw;height:auto;min-height:calc(66px + env(safe-area-inset-bottom));border-radius:20px 20px 0 0;padding:7px 8px calc(7px + env(safe-area-inset-bottom))}
- #dock .dk{display:flex;flex:1 1 0;min-width:0;max-width:none;min-height:48px;align-items:center;justify-content:center;flex-direction:column;gap:2px;padding:6px 3px;font-size:16px;line-height:1.1;border-radius:14px}
- #dock .dk span{display:inline;font-size:10px;white-space:nowrap}
- #dock .dk.go{display:none}
- #dock .vd{display:none}
- button,.btn,.ib,.dk,.bub,.bub-task,.ai-chip,.ai-copy-btn{min-height:44px}
- .ib{width:44px;height:44px;flex:0 0 44px}
- .bub{min-height:56px;padding:12px}
- .bub-task{padding:9px 6px}
- #ai-full{inset:auto 0 0;width:100%;height:min(94dvh,920px);max-height:calc(100dvh - env(safe-area-inset-top) - 6px);min-height:65dvh;display:flex;flex-direction:column;overflow:hidden;border-radius:24px 24px 0 0;transform:translate3d(0,105%,0);transform-origin:bottom center;transition:transform .42s cubic-bezier(.16,1,.3,1),opacity .38s ease,visibility .42s,border-radius .42s}
- #ai-full.open{transform:translate3d(0,0,0);border-radius:24px 24px 0 0}
- #ai-sheet-handle{display:flex;align-items:center;justify-content:center;flex-direction:column;gap:5px;flex:none;min-height:34px;padding:8px 12px 5px;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none}
- #ai-sheet-handle>span{display:block;width:42px;height:4px;border-radius:99px;background:rgba(100,110,130,.45)}
- #ai-sheet-handle>small{font-size:9px;line-height:1;color:var(--mut);letter-spacing:.02em}
- #af-main{flex:1;min-height:0;width:100%;display:flex;flex-direction:column;overflow:hidden}
- #af-head{flex:none;min-height:54px}
- #af-msgs{flex:1;min-height:0;overflow:auto}
- #af-side{position:absolute;left:0;right:0;top:40px;bottom:auto;width:100%;max-height:45%;z-index:4;border-right:0;border-bottom:1px solid var(--gb);border-radius:0 0 16px 16px}
- #ai-full.collapsed #af-side,#ai-full.nohist #af-side{height:0;max-height:0;width:100%;overflow:hidden}
- #af-input{flex:none;padding-bottom:max(10px,env(safe-area-inset-bottom))}
- #browser-modal{inset:8px;border-radius:16px}
- #lpe-actionbar{gap:6px;padding:9px!important}
- #lpe-actionbar .sub{flex-basis:100%}
- #lpe-actionbar button{min-height:44px}
- .notification-tools{padding:10px}
-}
 @media(prefers-reduced-motion:reduce){.bub-task{transition:none!important}}
 </style>
 <style id="lifelink-dismiss-reasons">
@@ -853,6 +806,19 @@ body::-webkit-scrollbar,
 .todo-event-single .todo-event-open{background:transparent}
 .af-note-content,.ai-process-body,.ai-export-menu{animation:llDisclosureIn .32s var(--motion-ease) both}
 @media(prefers-reduced-motion:reduce){#lifelink-motion-finish *,#lifelink-motion-finish *:before,#lifelink-motion-finish *:after{animation:none!important;transition:none!important}}
+</style><style id="lifelink-cleanup-blue-ocean">
+.notification-install-slot:empty{display:none}
+.notification-install-slot:not(:empty){margin-bottom:14px}
+#notification-install-slot #pwa-install-notice{position:relative;inset:auto;display:block!important;width:100%;max-width:none;margin:0;padding:13px 14px;border-radius:14px;box-shadow:none;animation:none}
+#notification-install-slot #pwa-install-notice[hidden]{display:none!important}
+#notification-install-slot #pwa-install-notice .pwa-notice-actions{margin-top:10px}
+.cd.recovery-neutral{background:rgba(130,140,155,.14);box-shadow:inset 0 0 0 1px rgba(130,140,155,.22)}
+.cd.recovery-neutral>b:first-child{display:inline-grid;place-items:center;min-width:22px;height:22px;padding:0 4px;border-radius:8px;background:rgba(130,140,155,.24)}
+.lpe-auto-complete-rule{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:14px 0 18px;padding:11px 13px;border:1px solid var(--gb);border-radius:13px;background:rgba(120,130,150,.055)}
+.lpe-auto-complete-rule>span{flex:1;min-width:180px;font-size:11px;color:var(--mut)}
+.lpe-auto-complete-rule>b{font-size:12px}
+.lpe-auto-complete-rule button[aria-pressed=true]{background:rgba(38,155,112,.13);border-color:rgba(38,155,112,.3)}
+@media(prefers-reduced-motion:reduce){.lpe-auto-complete-rule *{transition:none!important}}
 </style></head><body>
 
 <header class="glass" id="app-header" style="display:none">
@@ -863,7 +829,7 @@ body::-webkit-scrollbar,
   <span class="sp"></span>
   <button class="ib" onclick="openIsland('ai')" title="AI assistant · Alt+A (Option+A on Mac; Ctrl+Alt+A on Chromebook)" aria-label="AI assistant" aria-keyshortcuts="Alt+A">✦</button>
   <button class="ib" id="dev-mode-launcher" hidden onclick="loadDeveloperMode(this)" title="Developer Mode · open coding workspace" aria-label="Developer Mode" aria-keyshortcuts="Alt+D"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m8 8-4 4 4 4M16 8l4 4-4 4M14 4l-4 16"/></svg></button>
-  <button class="ib" id="bell" onclick="openIsland('notifications')" title="Notifications · Alt+N (Option+N on Mac; Ctrl+Alt+N on Chromebook)" aria-label="Notifications" aria-keyshortcuts="Alt+N"><span class="bell-icon" aria-hidden="true">🔔</span><i id="bell-setup-dot" class="bell-setup-dot" aria-hidden="true" hidden></i><b></b></button>
+  <button class="ib" id="bell" onclick="openIsland('notifications')" title="Notifications · Alt+N (Option+N on Mac; Ctrl+Alt+N on Chromebook)" aria-label="Notifications" aria-keyshortcuts="Alt+N"><span class="bell-icon" aria-hidden="true">🔔</span><b></b></button>
   <button class="ib" onclick="openIsland('settings')" title="Settings" aria-label="Settings">⚙</button>
   <button class="ib" id="av" onclick="openIsland('account')" title="Account" aria-label="Account"></button>
 </header>
@@ -903,7 +869,6 @@ body::-webkit-scrollbar,
 </div>
 
 <div id="ai-full" role="dialog" aria-modal="true" aria-label="LifeLink AI">
-  <div id="ai-sheet-handle" aria-hidden="true"><span></span><small>LifeLink AI · drag to move</small></div>
   <aside id="af-side" aria-label="Chat history">
     <div class="af-side-h"><b>Chats</b><button class="btn" onclick="clearAI()" style="padding:5px 12px;font-size:13px">＋ New chat</button></div>
     <div id="af-list"></div>
@@ -2471,13 +2436,12 @@ function taskStatsHtml(){
   const progress=trackedToday?Math.min(100,Math.round(completedToday/trackedToday*100)):0;
   view='<div class="task-period-view task-daily-view">'+recoveryNudge+capacityWarning+'<div class="task-daily-heading"><div><h3>Daily progress</h3><p class="sub">'+completedToday+' of '+trackedToday+' tracked items completed today, including page steps</p></div><strong>'+progress+'%</strong></div><div class="task-daily-progress" role="progressbar" aria-label="Daily tasks and tracked page steps" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+progress+'"><i style="width:'+progress+'%"></i></div><div class="task-daily-heading" style="margin-top:18px"><div><h3>Active task bubbles</h3><p class="sub">Your open tasks, grouped by source</p></div><span class="tag">'+openT().length+' active</span></div>'+(groups||smartNudgeHtml('tasks'))+localBookmarkBubblesHtml()+'<button class="btn pri" data-a="newtask">New task</button></div>';
  }else view=taskOutcomeChart(period);
- const recoveryButton='<button class="btn '+(recoveryActive?'':'pri')+'" data-a="recovermode">'+(recoveryActive?'■ End Recovery':'▶ Start Recovery')+'</button>';
- return '<section class="glass card task-outcomes-card"><div class="task-outcomes-header"><div><h2 style="margin:0">Task Outcomes</h2><p class="sub" style="margin:4px 0 0">Tasks and AI-selected optional calendar activities: completed, dismissed, missed, or still on track</p></div><div class="task-outcomes-tabs">'+recoveryButton+tabs+'</div></div>'+overview+reasonInsights+view+taskCalendarActivitiesHtml()+'</section>';
+ return '<section class="glass card task-outcomes-card"><div class="task-outcomes-header"><div><h2 style="margin:0">Task Outcomes</h2><p class="sub" style="margin:4px 0 0">Tasks and AI-selected optional calendar activities: completed, dismissed, missed, or still on track</p></div><div class="task-outcomes-tabs">'+tabs+'</div></div>'+overview+reasonInsights+view+taskCalendarActivitiesHtml()+'</section>';
 }
 function addTask(o){
  if(S.tasks.filter(t=>!t.done).length>=25){toast('Task limit reached');return null}
  const t={id:uid(),n:S.next++,title:o.title,createdAt:Date.now(),src:o.src||'Manual',pri:o.pri||'Medium',due:o.due||'',due_at:o.due||'',completed_at:0,dismissed_at:0,prog:0,done:false,notes:'',links:[],sid:o.sid||''};
- S.tasks.push(t);note('Tasks','New task: '+t.title,true,'task:created:'+t.id);save();return t;
+ S.tasks.push(t);if(o.notify!==false)note('Tasks','New task: '+t.title,true,'task:created:'+t.id);save();return t;
 }
 
 const fld=([k,l,t,o],v)=>`<label>${l.replace('*','')}</label>`+(t=='select'?`<select name="${k}">${o.map(x=>`<option${v[k]==x?' selected':''}>${x}</option>`).join('')}</select>`:t=='checkbox'?`<input type="checkbox" name="${k}" style="width:auto">`:`<input name="${k}" type="${t}" value="${esc(v[k]||'')}"${l.endsWith('*')?' required':''}>`);
@@ -2576,12 +2540,6 @@ function openTaskBubble(id){location.hash='#/task/'+id}
  },{passive:false});
  document.addEventListener('click',event=>{if(Date.now()-lastSwipeAt<550&&event.target.closest('.bub-task')){event.preventDefault();event.stopPropagation();}},true);
 })();
-(function wireAISheetDrag(){
- let startY=0,currentY=0,dragging=false;const handle=$('ai-sheet-handle'),sheet=$('ai-full');if(!handle||!sheet)return;
- handle.addEventListener('touchstart',event=>{if(!sheet.classList.contains('open')||!event.touches.length)return;startY=currentY=event.touches[0].clientY;dragging=true;sheet.style.transition='none';},{passive:true});
- handle.addEventListener('touchmove',event=>{if(!dragging||!event.touches.length)return;currentY=Math.max(0,event.touches[0].clientY-startY);sheet.style.transform='translate3d(0,'+currentY+'px,0)';},{passive:true});
- const end=()=>{if(!dragging)return;dragging=false;sheet.style.transition='';if(currentY>110){closeAIFull(true)}else{sheet.style.transform='';}currentY=0};
- handle.addEventListener('touchend',end,{passive:true});handle.addEventListener('touchcancel',end,{passive:true});
 })();
 
 /* Login View */
@@ -2707,7 +2665,7 @@ calendar:()=>{const c=U.cm,y=c.getFullYear(),m=c.getMonth(),wk=U.cv=='Week',W=S.
    return active?'<a class="ev overdue" href="#/task/'+encodeURIComponent(active.id)+'" title="Missed original deadline">! Overdue · '+esc(item.title)+'</a>':'<span class="ev overdue" title="Missed original deadline">! Overdue · '+esc(item.title)+'</span>';
   }).join('');
   const dueTasks=(S.tasks||[]).filter(t=>String(t.due||'')===k&&!t.done&&String(t.due||'')>=td).map(t=>'<a class="ev dl" href="#/task/'+encodeURIComponent(t.id)+'">⚑ '+esc(t.title)+'</a>').join('');
-  cells+=`<div class="cd${k==td?' t':''}${!wk&&d.getMonth()!=m?' o':''}" data-a="evnew" data-i="${k}"><b>${d.getDate()}</b>${local}${remote}${dueTasks}${overdue}${completed}${dismissed}</div>`}
+  cells+=`<div class="cd${k==td?' t':''}${!wk&&d.getMonth()!=m?' o':''}${recoveryModeIsActive()&&S.recoveryMode.date===k?' recovery-neutral':''}" data-a="evnew" data-i="${k}"><b>${d.getDate()}</b>${local}${remote}${dueTasks}${overdue}${completed}${dismissed}</div>`}
  return `<h1>Calendar</h1><div class="row" style="border:0;flex-wrap:wrap"><button class="btn" data-a="cprev" aria-label="Previous">‹</button><h2 style="margin:0;min-width:170px;text-align:center">${c.toLocaleString((S.p&&S.p.language)||'en',{month:'long',year:'numeric'})}</h2><button class="btn" data-a="cnext" aria-label="Next">›</button><button class="btn" data-a="ctoday">Today</button><select id="cv" style="width:auto">${['Month','Week'].map(x=>`<option${U.cv==x?' selected':''}>${x}</option>`).join('')}</select><button class="btn" data-a="gcalrefresh">↻ Sync Google</button><button class="btn pri" data-a="evnew" data-i="${td}" style="margin-left:auto">New event</button></div><p class="sub" style="margin:0 0 8px">${googleCalendarSyncing?'Syncing Google Calendar…':googleCalendarError?esc(googleCalendarError):googleCalendarLoaded?'Google Calendar synced · '+googleCalendarEvents.length+' events loaded':'Connect Google in Settings to show your Google events here.'}</p><div class="glass card"><div class="cal">${'Sun Mon Tue Wed Thu Fri Sat Sun'.split(' ').slice(W,W+7).map(d=>`<b class="sub" style="margin:0">${d}</b>`).join('')}${cells}</div></div>`},notes:()=>{if(!S.notes.some(n=>n.id==U.nid))U.nid=S.notes[0]?.id;const n=S.notes.find(x=>x.id==U.nid);
  return `<h1>Notes</h1><p class="sub">Changes save automatically for ${esc(currentEmail)}.</p><div class="grid" style="grid-template-columns:300px 1fr"><div class="glass card"><input id="nq" placeholder="Search notes" value="${esc(U.nq)}"><button class="btn pri" data-a="newnote" style="margin:10px 0;width:100%">New note</button><div id="nl"></div></div><div class="glass card">${n?`<input id="nt" value="${esc(n.title)}" style="font-size:20px;font-weight:600;background:none;border:0"><textarea id="nb" rows="16" style="background:none;border:0;resize:vertical">${esc(n.body)}</textarea><div class="row" style="border:0"><span class="sub" id="sv" style="margin:0">Edited ${new Date(n.ts).toLocaleString((S.p&&S.p.language)||'en')}</span><button class="btn" data-a="delnote" style="margin-left:auto">Delete note</button></div>`:empty('No notes yet. Create one to start writing.')}</div></div>`},
 apps:()=>`<h1>Apps</h1><p class="sub">Your app shelf contains only apps you have added and accounts you have connected.</p><div id="app-tabs"></div><div id="app-tools"></div><div id="al" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:12px"></div>`,
@@ -3912,7 +3870,7 @@ async function runAIOrganiser(){
       const rationale=aiOrganiserClean(proposal.rationale||"Action identified in connected information.",500);
       const steps=Array.isArray(proposal.steps)?proposal.steps.map(step=>aiOrganiserClean(step,180)).filter(Boolean).slice(0,4):[];
       const brief=aiOrganiserClean(proposal.brief||"",3000);
-      const task=addTask({title,src:"AI · "+services.join(" + "),pri:priority,due,sid:fingerprint});
+      const task=addTask({title,src:"AI · "+services.join(" + "),pri:priority,due,sid:fingerprint,notify:false});
       if(!task){skipped.push("task could not be saved");continue}
       task.aiManaged=true;task.priorityManual=false;task.aiSources=sourceIds;task.aiSourceHashes=Object.fromEntries(cited.map(source=>[source.id,aiOrganiserHash(source.title+'|'+source.when+'|'+source.text)]));
       task.aiSourceServices=services.slice().sort((a,b)=>a.localeCompare(b));
@@ -4213,12 +4171,9 @@ function openIsland(mode){
   else if(mode=='notifications'){
     tit.textContent='Notifications';exp.textContent='Show more';
     exp.onclick=()=>{closeIsland();location.hash='#/activity'};
-    body.innerHTML='<div id="notification-tools" class="notification-tools"><div class="notification-tools-heading">LifeLink setup & help</div><div id="notification-install-slot"></div><details class="notification-engine-tools"><summary>Page Engine · compatibility & quick setup</summary><div id="notification-engine-slot"></div></details></div><div class="ll-notif-list">'+(S.notifs.map(n=>notificationCard(n)).join('')||empty('No notifications'))+'</div>';
-    const install=$('pwa-install-notice'),installSlot=$('notification-install-slot'),fallback=$('browser-fallback'),engineSlot=$('notification-engine-slot');
+    body.innerHTML='<div id="notification-install-slot" class="notification-install-slot"></div><div class="ll-notif-list">'+(S.notifs.map(n=>notificationCard(n)).join('')||empty('No notifications'))+'</div>';
+    const install=$('pwa-install-notice'),installSlot=$('notification-install-slot');
     if(install&&installSlot){installSlot.appendChild(install);if(window.updateLifeLinkPwaInstallButton)window.updateLifeLinkPwaInstallButton();}
-    if(fallback&&engineSlot){engineSlot.appendChild(fallback);fallback.style.display='flex';}
-    try{localStorage.setItem('lifelink.notification-tools-seen-v1','1')}catch(error){}
-    if(window.updateLifeLinkSetupDot)window.updateLifeLinkSetupDot();
   }
   else if(mode=='settings'){
     tit.textContent='Settings';exp.textContent='Show more';
@@ -6341,6 +6296,7 @@ document.addEventListener('keydown', function(event) {
 });
 window.loadDeveloperMode = async function(button) {
   if (typeof S==='undefined' || S?.p?.developerModeEnabled!==true) { if(typeof window.toast==='function')window.toast('Enable Developer Mode in Settings first.'); return; }
+  if(window.matchMedia('(max-width: 767px)').matches){if(typeof window.toast==='function')window.toast('Developer Mode needs a wider workspace. Rotate your device to landscape, then try again.');return;}
   if (window.LifeLinkDevMode) { window.LifeLinkDevMode.open(); return; }
   if (window.__lifeLinkDevLoading) return;
   window.__lifeLinkDevLoading = true;
@@ -6388,13 +6344,11 @@ window.loadDeveloperMode = async function(button) {
   const isStandalone=()=>window.matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
   const wasDismissed=()=>{try{return localStorage.getItem(dismissedKey)==='1'}catch(error){return false}};
   const markDismissed=()=>{try{localStorage.setItem(dismissedKey,'1')}catch(error){}};
-  function updateSetupDot(){const dot=document.getElementById('bell-setup-dot');let seen=false;try{seen=localStorage.getItem('lifelink.notification-tools-seen-v1')==='1'}catch(error){}if(dot)dot.hidden=seen}
-  function hideNotice(){if(notice)notice.hidden=true;updateSetupDot()}
+  function hideNotice(){if(notice)notice.hidden=true}
   function showNotice(){
     if(!notice)return;
     const available=!isStandalone()&&!wasDismissed(),insideBell=notice.parentElement?.id==='notification-install-slot';
     notice.hidden=!(available&&insideBell);
-    updateSetupDot();
   }
   function dismissNotice(){markDismissed();hideNotice()}
   dismissButtons.forEach(button=>button&&button.addEventListener('click',dismissNotice));
@@ -6439,8 +6393,6 @@ window.loadDeveloperMode = async function(button) {
   });
   if(isIOS())showNotice();
   window.updateLifeLinkPwaInstallButton=showNotice;
-  window.updateLifeLinkSetupDot=updateSetupDot;
-  updateSetupDot();
 
   if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol)){
     window.addEventListener('load',()=>{
