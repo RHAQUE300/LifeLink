@@ -1604,7 +1604,12 @@ function updateRecoveryButtonBadge(){const a=document.querySelector('.dk.go[href
 function checkRecoveryAlerts(){
  if(!S||!S.loggedIn)return;
  const before=(S.notifs||[]).length;
- S.notifs=(S.notifs||[]).filter(item=>!item.recoveryAlert&&item.notificationType!=='Recovery required');
+ const aiTaskIds=new Set([...(S.tasks||[]),...(S.taskHistory||[])].filter(task=>/^AI\\s*·/i.test(String(task.src||task.source||''))).map(task=>String(task.taskId||task.id||'')));
+ S.notifs=(S.notifs||[]).filter(item=>{
+  if(item.recoveryAlert||item.notificationType==='Recovery required')return false;
+  const match=String(item.dedupeKey||'').match(/^task:created:(.+)$/);
+  return !(match&&aiTaskIds.has(match[1]));
+ });
  if(S.notifs.length!==before)save();
  updateRecoveryButtonBadge();badgeNotificationsOnly();
 }
@@ -6505,11 +6510,13 @@ window.loadDeveloperMode = async function(button) {
   const isStandalone=()=>window.matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
   const wasDismissed=()=>{try{return localStorage.getItem(dismissedKey)==='1'}catch(error){return false}};
   const markDismissed=()=>{try{localStorage.setItem(dismissedKey,'1')}catch(error){}};
-  function hideNotice(){if(notice)notice.hidden=true}
+  function hideNotice(){if(notice)notice.hidden=true;const slot=document.getElementById('notification-install-slot');if(slot)slot.hidden=true}
   function showNotice(){
     if(!notice)return;
     const available=!isStandalone()&&!wasDismissed(),insideBell=notice.parentElement?.id==='notification-install-slot';
     notice.hidden=!(available&&insideBell);
+    const slot=notice.parentElement?.id==='notification-install-slot'?notice.parentElement:null;
+    if(slot)slot.hidden=notice.hidden;
   }
   function dismissNotice(){markDismissed();hideNotice()}
   dismissButtons.forEach(button=>button&&button.addEventListener('click',dismissNotice));
