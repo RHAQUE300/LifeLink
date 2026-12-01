@@ -820,6 +820,12 @@ body::-webkit-scrollbar,
 .lpe-auto-complete-rule>b{font-size:12px}
 .lpe-auto-complete-rule button[aria-pressed=true]{background:rgba(38,155,112,.13);border-color:rgba(38,155,112,.3)}
 @media(prefers-reduced-motion:reduce){.lpe-auto-complete-rule *{transition:none!important}}
+</style><style id="lifelink-focus-bubble-workspaces">
+.bub-group-head-row{display:flex;align-items:center;gap:8px;min-width:0}
+.bub-group-head-row>.bub-group-toggle{flex:1;min-width:0}
+.focus-bubble-launch{flex:none;min-height:44px;padding:7px 11px;font-size:11px;white-space:nowrap}
+.focus-workspace-overlay{animation:llCardArrive .32s var(--motion-ease,cubic-bezier(.22,1,.36,1))}
+@media(max-width:480px){.bub-group-head-row{align-items:stretch;flex-wrap:wrap}.bub-group-head-row>.bub-group-toggle{flex-basis:100%}.focus-bubble-launch{margin-left:auto}}
 </style></head><body>
 
 <header class="glass" id="app-header" style="display:none">
@@ -2548,7 +2554,8 @@ function bubbleGroups(){
 function bubbleGroup(group,index){
   const tasks=group.tasks,collapsed=!!(U.taskGroupsCollapsed&&U.taskGroupsCollapsed[group.key]);
   const children=tasks.map(task=>'<a class="bub-task" data-task-id="'+esc(task.id)+'" href="#/task/'+encodeURIComponent(task.id)+'"><span class="bub-task-title">'+esc(task.title)+'</span><span class="bub-task-meta">'+(task.due?esc(task.due):'No deadline')+'</span><span class="tag '+(PC[task.pri]||'')+'">'+esc(task.pri||'Medium')+'</span></a>').join('');
-  return '<div class="bub-group'+(collapsed?' is-collapsed':'')+'"><button type="button" class="bub-group-toggle" data-a="bubblecollapse" data-i="'+encodeURIComponent(group.key)+'" aria-expanded="'+(!collapsed)+'"><span class="num">'+(index+1)+'</span><span class="bub-group-title">'+esc(group.source)+'</span><span class="bub-group-count">'+tasks.length+' task'+(tasks.length===1?'':'s')+'</span><span class="bub-group-chevron" aria-hidden="true">▾</span></button><div class="bub-group-content"><div class="bub-group-content-inner">'+children+'</div></div></div>';
+  const pages=taskBubblePageItems(tasks),launch=pages.length?'<button type="button" class="btn focus-bubble-launch" data-a="bubbleworkspace" data-i="'+encodeURIComponent(group.key)+'" title="Open linked pages side by side">Focus workspace</button>':'';
+  return '<div class="bub-group'+(collapsed?' is-collapsed':'')+'"><div class="bub-group-head-row"><button type="button" class="bub-group-toggle" data-a="bubblecollapse" data-i="'+encodeURIComponent(group.key)+'" aria-expanded="'+(!collapsed)+'"><span class="num">'+(index+1)+'</span><span class="bub-group-title">'+esc(group.source)+'</span><span class="bub-group-count">'+tasks.length+' task'+(tasks.length===1?'':'s')+'</span><span class="bub-group-chevron" aria-hidden="true">▾</span></button>'+launch+'</div><div class="bub-group-content"><div class="bub-group-content-inner">'+children+'</div></div></div>';
 }
 function taskAiLogHtml(task){
  const history=(Array.isArray(task.aiChangeLog)?task.aiChangeLog:[]).slice(-30).reverse();
@@ -2831,13 +2838,48 @@ function localBookmarkBubblesHtml(){
  const groups=new Map();bookmarks.forEach(item=>{const key=item.folder||'Bookmarks';if(!groups.has(key))groups.set(key,[]);groups.get(key).push(item)});
  return '<section class="local-bookmark-bubbles"><div class="task-daily-heading" style="margin-top:18px"><div><h3>Local bookmark bubbles</h3><p class="sub">Imported on this device · never uploaded</p></div><span class="tag">'+bookmarks.length+' links</span></div>'+Array.from(groups.entries()).map(([folder,items])=>'<details class="local-bookmark-group"><summary><b>'+esc(folder)+'</b><span>'+items.length+' links</span></summary><div class="local-bookmark-list">'+items.slice(0,20).map(item=>'<a href="#" data-a="localbookmarkopen" data-i="'+esc(item.id)+'"><span>↗</span><b>'+esc(item.title)+'</b><small>'+esc(new URL(item.url).hostname.replace(/^www\./,''))+'</small></a>').join('')+'</div><button class="btn pri" data-a="bookmarkworkspace" data-i="'+esc(folder)+'">Open focus workspace</button></details>').join('')+'</section>';
 }
-function openLocalBookmarkWorkspace(folder){
- const items=readLocalBookmarks().filter(item=>item.folder===folder).slice(0,4);if(!items.length)return;
- const overlay=document.createElement('div');overlay.className='focus-workspace-overlay';overlay.id='lifelink-focus-workspace';
- const head=document.createElement('div');head.className='focus-workspace-head';const title=document.createElement('b');title.textContent=folder+' · Focus workspace';const close=document.createElement('button');close.className='btn';close.textContent='Close';close.onclick=()=>overlay.remove();head.append(title,close);
- const grid=document.createElement('div');grid.className='focus-workspace-grid';
- items.forEach(item=>{const panel=document.createElement('section');panel.className='focus-workspace-panel';const bar=document.createElement('div');bar.className='focus-workspace-toolbar';const name=document.createElement('b');name.textContent=item.title;const open=document.createElement('button');open.className='btn';open.textContent='Open original ↗';open.onclick=()=>window.open(item.url,'_blank','noopener,noreferrer');bar.append(name,open);const frame=document.createElement('iframe');frame.src=item.url;frame.title=item.title;frame.loading='lazy';frame.referrerPolicy='strict-origin-when-cross-origin';panel.append(bar,frame);grid.appendChild(panel)});
+function renderFocusWorkspace(titleText,items){
+ const valid=(Array.isArray(items)?items:[]).filter(item=>item&&/^https?:\/\//i.test(String(item.url||""))).slice(0,4);
+ if(!valid.length){toast("No linked pages are available in this Focus Bubble yet.");return}
+ const previous=$("lifelink-focus-workspace");if(previous)previous.remove();
+ const overlay=document.createElement("div");overlay.className="focus-workspace-overlay";overlay.id="lifelink-focus-workspace";
+ const head=document.createElement("div");head.className="focus-workspace-head";
+ const title=document.createElement("b");title.textContent=titleText+" · Focus workspace";
+ const close=document.createElement("button");close.className="btn";close.textContent="Close";close.onclick=()=>overlay.remove();head.append(title,close);
+ const grid=document.createElement("div");grid.className="focus-workspace-grid";
+ valid.forEach(item=>{
+  const panel=document.createElement("section");panel.className="focus-workspace-panel";
+  const bar=document.createElement("div");bar.className="focus-workspace-toolbar";
+  const name=document.createElement("b");name.textContent=String(item.title||item.name||item.url).slice(0,120);
+  const open=document.createElement("button");open.className="btn";open.textContent="Open original ↗";open.onclick=()=>window.open(item.url,"_blank","noopener,noreferrer");
+  bar.append(name,open);
+  const frame=document.createElement("iframe");frame.src=item.url;frame.title=name.textContent;frame.loading="lazy";frame.referrerPolicy="strict-origin-when-cross-origin";
+  panel.append(bar,frame);grid.appendChild(panel);
+ });
  overlay.append(head,grid);document.body.appendChild(overlay);
+}
+function openLocalBookmarkWorkspace(folder){
+ const items=readLocalBookmarks().filter(item=>item.folder===folder).slice(0,4);
+ renderFocusWorkspace(folder,items);
+}
+function taskBubblePageItems(tasks){
+ const items=[],seen=new Set();
+ const add=(title,url)=>{
+  const safe=lpeSafePageUrl(String(url||""));
+  if(!safe||seen.has(safe))return;
+  seen.add(safe);items.push({title:String(title||new URL(safe).hostname).slice(0,120),url:safe});
+ };
+ (tasks||[]).forEach(task=>{
+  (S.pageProgress||[]).filter(page=>String(page.taskId||"")===String(task.id)).forEach(page=>add(page.title||task.title,page.url));
+  (Array.isArray(task.links)?task.links:[]).forEach(link=>add(link&&(link.t||link.title)||task.title,link&&(link.u||link.url||link.href)));
+ });
+ return items.slice(0,4);
+}
+function openTaskFocusWorkspace(encodedKey){
+ let key=String(encodedKey||"");try{key=decodeURIComponent(key)}catch(error){}
+ const group=bubbleGroups().find(item=>item.key===key);
+ if(!group){toast("This Focus Bubble is no longer available.");return}
+ renderFocusWorkspace(group.source,taskBubblePageItems(group.tasks));
 }
 function smartNudgeHtml(kind){
  const content=kind==='notes'?{title:'Start with one thought',body:'Capture an idea, a reminder or something you want to remember. It stays in your LifeLink notes.',action:'newnote',label:'＋ Write a note'}:kind==='tasks'?{title:'Nothing on your task list yet',body:'Add one small next action. You can set a deadline later and let Focus Bubbles organise related work.',action:'newtask',label:'＋ Create a task'}:{title:'Make this space yours',body:'Add a website, or import a browser bookmarks export to create local Focus Bubbles on this device.',action:'apptab',label:'Explore apps'};
@@ -5393,6 +5435,7 @@ const X=(i,b)=>{const t=S.tasks.find(x=>x.id==i),delT=()=>{removeTask(t,'Deleted
  recoveryTaskComplete:()=>{const task=S.tasks.find(x=>x.id===i);if(!task||task.done)return;const related=S.recoveryPlan&&S.recoveryPlan.steps.filter(x=>x.taskId===task.id);if(!related||!related.length||!related.every(x=>x.status==='done')){toast('Complete every recovery step for this task first.');return}askConfirm('Complete task','Mark "'+task.title+'" as completed?',()=>{completeTask(task);save();render();toast('Task completed')})},
  dismiss:()=>{if(!t||t.done)return;dismissTask(t)},
  taskperiod:()=>{const next=['daily','weekly','monthly'].includes(i)?i:'daily';if(next===U.taskPeriod)return;const oldSvg=document.querySelector('.task-chart-svg'),snapshot=oldSvg?taskChartSnapshot(oldSvg):null;U.taskPeriod=next;render();const newSvg=document.querySelector('.task-chart-svg');if(snapshot&&newSvg)animateTaskChart(snapshot,newSvg)},
+ bubbleworkspace:()=>openTaskFocusWorkspace(i),
  bubblecollapse:()=>{let key;try{key=decodeURIComponent(i)}catch(error){return}U.taskGroupsCollapsed=U.taskGroupsCollapsed||{};U.taskGroupsCollapsed[key]=!U.taskGroupsCollapsed[key];render()},
  todoSection:()=>{if(!['events','tasks'].includes(i))return;const panel=b.closest('.todo-section'),body=panel?.querySelector('.todo-section-body');if(!panel||!body)return;U.todoSections=U.todoSections||{};const collapsed=!panel.classList.contains('is-collapsed');U.todoSections[i]=collapsed;b.setAttribute('aria-expanded',String(!collapsed));animateTodoDisclosure(panel,body,collapsed)},
  todoEventGroup:()=>{let key;try{key=decodeURIComponent(i)}catch(error){return}const panel=b.closest('.todo-event-group'),body=panel?.querySelector('.todo-event-group-body');if(!panel||!body)return;U.todoEventGroups=U.todoEventGroups||{};const collapsed=!panel.classList.contains('is-collapsed');U.todoEventGroups[key]=collapsed;b.setAttribute('aria-expanded',String(!collapsed));animateTodoDisclosure(panel,body,collapsed)},
