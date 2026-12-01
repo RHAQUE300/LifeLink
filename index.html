@@ -714,7 +714,8 @@ body::-webkit-scrollbar,
 </style>
 <style id="lifelink-command-backup">
 .quick-command-overlay{position:fixed;inset:0;z-index:11000;display:block;pointer-events:auto;background:rgba(27,34,50,.36);backdrop-filter:blur(7px) saturate(.82);-webkit-backdrop-filter:blur(7px) saturate(.82);animation:quickBackdropIn .2s ease both}
-.quick-command-panel{position:fixed;top:88px;right:22px;width:min(620px,calc(100vw - 28px));max-height:calc(100vh - 112px);display:flex;flex-direction:column;overflow:hidden;border:1px solid var(--gb);border-radius:20px;background:var(--g);box-shadow:0 28px 90px rgba(12,20,38,.32),inset 0 1px 0 rgba(255,255,255,.62);color:var(--tx);pointer-events:auto;transform-origin:top right;animation:quickIslandIn .28s cubic-bezier(.22,1,.36,1) both;touch-action:pan-y}
+.quick-command-panel{position:fixed;top:88px;right:22px;width:min(620px,calc(100vw - 28px));max-height:calc(100vh - 112px);display:flex;flex-direction:column;overflow:hidden;border:1px solid var(--gb);border-radius:20px;background:var(--g);box-shadow:0 28px 90px rgba(12,20,38,.32),inset 0 1px 0 rgba(255,255,255,.62);color:var(--tx);pointer-events:auto;transform-origin:top right;animation:quickIslandIn .28s cubic-bezier(.22,1,.36,1) both;touch-action:none}
+.quick-command-results{touch-action:pan-y}
 .quick-command-panel.dragging{transition:none!important;cursor:grabbing;user-select:none;-webkit-user-select:none}
 .quick-command-panel.dragging .quick-command-results{pointer-events:none}
 .quick-command-top{display:flex;align-items:center;gap:10px;padding:12px 14px;border-bottom:1px solid var(--gb)}
@@ -5108,7 +5109,7 @@ async function callLLM(msgs,opts={}){
     method:'POST',
     headers:{'Content-Type':'application/json','Authorization':'Bearer '+session.access_token},
     body:JSON.stringify({messages:fullMsgs.map(m=>({role:m.role,content:m.text})),attachments:Array.isArray(opts.attachments)?opts.attachments:[],model:($('#af-model')&&$('#af-model').value)||'auto',webSearch}),
-    signal:AbortSignal.timeout(opts.timeout||90000)
+    signal:opts.signal?(typeof AbortSignal.any==="function"?AbortSignal.any([opts.signal,AbortSignal.timeout(opts.timeout||90000)]):opts.signal):AbortSignal.timeout(opts.timeout||90000)
   });
   let data={};try{data=await res.json()}catch{}
   if(!res.ok)throw new Error(data.error||('AI backend HTTP '+res.status));
@@ -5643,10 +5644,10 @@ function quickCommandSearchCorpus(){
  (typeof googleCalendarEvents!=="undefined"&&Array.isArray(googleCalendarEvents)?googleCalendarEvents:[]).slice(-80).forEach(event=>{const date=googleEventDay(event)||"",time=googleEventTime(event)||"";if(event.status!=="cancelled")add("google-event:"+event.id,"Google Calendar",event.summary||"Untitled event",date+(time?" · "+time:""),[event.summary,date,time,event.location,event.description].join(" "),{kind:"date",date})});
  return items.slice(-280);
 }
-async function quickCommandAISearch(query,candidates){
+async function quickCommandAISearch(query,candidates,signal){
  if(!candidates.length)return [];
  const prompt="Find the best matching records for this natural-language LifeLink workspace search. Query: "+JSON.stringify(query)+"\nReturn at most 10 matches, ranked by semantic relevance. Search for concepts, synonyms, context, intent, dates and related wording, not just exact words. Use only candidate ids exactly as supplied; never invent ids. Return JSON only in this format: {\"matches\":[{\"id\":\"exact candidate id\",\"reason\":\"brief relevance explanation\"}]}. If nothing is relevant, return {\"matches\":[]} . Candidate records:\n"+JSON.stringify(candidates.map(item=>({id:item.id,type:item.type,title:item.label,detail:item.detail,content:item.text})));
- const raw=await callLLM([{role:"user",text:prompt}],{sys:"You are LifeLink's private workspace search engine. Rank only the supplied records for semantic relevance to the query. Never create or guess records, ids, dates, links, or facts. Output strictly valid JSON with a matches array and no markdown.",webSearch:false,timeout:35000});
+ const raw=await callLLM([{role:"user",text:prompt}],{sys:"You are LifeLink's private workspace search engine. Rank only the supplied records for semantic relevance to the query. Never create or guess records, ids, dates, links, or facts. Output strictly valid JSON with a matches array and no markdown.",webSearch:false,timeout:35000,signal});
  const match=String(raw||"").match(/\{[\s\S]*\}/);if(!match)throw new Error("AI search returned an unreadable result");
  const parsed=JSON.parse(match[0]),ranked=Array.isArray(parsed.matches)?parsed.matches:Array.isArray(parsed.results)?parsed.results:[];
  const byId=new Map(candidates.map(item=>[item.id,item])),seen=new Set(),out=[];
@@ -5666,10 +5667,11 @@ function runQuickCommand(action){
  if(action.kind==="note"){navigateQuickCommand("#/notes",()=>{U.nid=action.id});return}
  if(action.kind==="date"){const date=new Date(String(action.date||"")+"T12:00:00");if(!Number.isNaN(date.getTime()))navigateQuickCommand("#/calendar",()=>{U.cm=date})}
 }
-let quickCommandSearchSequence=0,quickCommandSearchTimer=null,quickCommandBodyOverflow="";
+let quickCommandSearchSequence=0,quickCommandSearchTimer=null,quickCommandBodyOverflow="",quickCommandAIController=null;
 function closeQuickCommand(){
  const overlay=$("lifelink-command-palette");
  if(quickCommandSearchTimer){clearTimeout(quickCommandSearchTimer);quickCommandSearchTimer=null}
+ if(quickCommandAIController){quickCommandAIController.abort();quickCommandAIController=null}
  quickCommandSearchSequence++;
  if(overlay)overlay.remove();
  document.body.classList.remove("quick-command-open");
@@ -5708,6 +5710,7 @@ function openQuickCommand(){
  const scheduleSearch=()=>{
   const query=input.value.trim(),sequence=++quickCommandSearchSequence;
   if(quickCommandSearchTimer){clearTimeout(quickCommandSearchTimer);quickCommandSearchTimer=null}
+  if(quickCommandAIController){quickCommandAIController.abort();quickCommandAIController=null}
   const local=directAndLocal(query);
   if(!query){draw([],"Search your workspace in natural language.");return}
   if(/^https?:\/\//i.test(query)||/^(?:[a-z0-9-]+\.)+[a-z]{2,}(?:\/\S*)?$/i.test(query)){draw(local,"");return}
@@ -5715,13 +5718,16 @@ function openQuickCommand(){
   draw(local,"LifeLink AI is understanding your search…");
   quickCommandSearchTimer=setTimeout(async()=>{
    if(sequence!==quickCommandSearchSequence||!$("lifelink-command-palette"))return;
+   const controller=new AbortController();quickCommandAIController=controller;
    try{
-    const candidates=quickCommandSearchCorpus(),aiResults=await quickCommandAISearch(query,candidates);
+    const candidates=quickCommandSearchCorpus(),aiResults=await quickCommandAISearch(query,candidates,controller.signal);
+    if(quickCommandAIController===controller)quickCommandAIController=null;
     if(sequence!==quickCommandSearchSequence||!$("lifelink-command-palette"))return;
     const deterministic=local.filter(item=>item.type==="Date"||item.type==="Page Engine"),merged=[],seen=new Set();
     [...aiResults,...deterministic].forEach(item=>{const key=item.type+"|"+JSON.stringify(item.action);if(!seen.has(key)){seen.add(key);merged.push(item)}});
     draw(merged,merged.length?"AI-ranked results":"AI found no strong match in your workspace.");
    }catch(error){
+    if(quickCommandAIController===controller)quickCommandAIController=null;
     if(sequence!==quickCommandSearchSequence||!$("lifelink-command-palette"))return;
     draw(local,local.length?"AI search is unavailable right now · showing exact local matches.":"AI search is unavailable. Check your selected provider connection.");
    }
@@ -5736,7 +5742,7 @@ function openQuickCommand(){
  results.addEventListener("click",event=>{const row=event.target.closest("[data-index]");if(row&&!dragged)runQuickCommand(current[Number(row.dataset.index)]?.action)});
  panel.addEventListener("pointerdown",event=>{
   if(event.button!==0&&event.pointerType==="mouse")return;
-  if(event.target.closest("input,button,a,select,textarea,[contenteditable=true],.quick-command-item,.quick-command-results"))return;
+  if(event.target.closest("input,button,a,select,textarea,[contenteditable=true],.quick-command-item"))return;
   const rect=panel.getBoundingClientRect();drag={id:event.pointerId,dx:event.clientX-rect.left,dy:event.clientY-rect.top,x:event.clientX,y:event.clientY,moved:false};
   dragged=false;try{panel.setPointerCapture(event.pointerId)}catch(error){}
  });
