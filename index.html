@@ -725,6 +725,7 @@ body::-webkit-scrollbar,
 .quick-command-top input{flex:1;min-width:0;border:0!important;box-shadow:none!important;background:transparent!important;font-size:16px!important;padding:8px 2px!important}
 .quick-command-top>button{width:40px;height:40px;border:0;border-radius:10px;background:transparent;color:var(--mut);font-size:22px;cursor:pointer}
 .quick-command-results{max-height:min(55vh,480px);overflow:auto;padding:7px;overscroll-behavior:contain}
+.quick-command-privacy{padding:7px 14px;border-bottom:1px solid var(--gb);font-size:10px;line-height:1.35;color:var(--mut)}
 .quick-command-item{display:flex;align-items:center;gap:10px;width:100%;min-height:54px;padding:8px 10px;border:0;border-radius:11px;background:transparent;color:var(--tx);text-align:left;cursor:pointer}
 .quick-command-item.active,.quick-command-item:hover{background:rgba(100,130,180,.12)}
 .quick-command-type{min-width:100px;font-size:10px;color:var(--mut);font-weight:700;text-transform:uppercase;letter-spacing:.04em}
@@ -5690,7 +5691,7 @@ function openQuickCommand(){
  document.body.style.overflow="hidden";
  document.body.classList.add("quick-command-open");
  const overlay=document.createElement("div");overlay.id="lifelink-command-palette";overlay.className="quick-command-overlay";
- overlay.innerHTML='<section class="quick-command-panel" role="dialog" aria-modal="true" aria-label="LifeLink AI search"><div class="quick-command-top"><input id="lifelink-command-input" type="search" autocomplete="off" aria-keyshortcuts="Alt+S" placeholder="Ask LifeLink to find a task, note, date or page…"><button type="button" aria-label="Close search">×</button></div><div id="lifelink-command-results" class="quick-command-results"><p class="quick-command-hint">Search your workspace in natural language.</p></div></section>';
+ overlay.innerHTML='<section class="quick-command-panel" role="dialog" aria-modal="true" aria-label="LifeLink AI search"><div class="quick-command-top"><input id="lifelink-command-input" type="search" autocomplete="off" aria-keyshortcuts="Alt+S" aria-describedby="lifelink-command-privacy" placeholder="Ask LifeLink to find a task, note, date or page…"><button type="button" aria-label="Close search">×</button></div><div id="lifelink-command-privacy" class="quick-command-privacy">AI search ranks short task, note and calendar previews with your selected AI provider.</div><div id="lifelink-command-results" class="quick-command-results"><p class="quick-command-hint">Search your workspace in natural language.</p></div></section>';
  document.body.appendChild(overlay);
  const panel=overlay.querySelector(".quick-command-panel"),input=overlay.querySelector("#lifelink-command-input"),results=overlay.querySelector("#lifelink-command-results");
  overlay.querySelector(".quick-command-top>button").addEventListener("click",closeQuickCommand);
