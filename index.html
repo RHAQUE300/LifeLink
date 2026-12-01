@@ -1604,6 +1604,7 @@ function pushLifeLinkNotification(notification,dedupeKey){
  n.dedupeKey=key?String(dedupeKey):'';
  S.notifs.unshift(n);if(S.notifs.length>200)S.notifs.length=200;
  save();badge();ringBell();playLifeLinkTone('notification');showDesktopNotification(n);
+ if(!notificationIsSystem(n))setTimeout(()=>classifyNotificationsWithAI(),1200);
  return true;
 }
 function recoveryOverdueTasks(){if(!S||!S.loggedIn||!Array.isArray(S.tasks))return [];const today=ymd(new Date());return S.tasks.filter(t=>t&&!t.done&&t.due&&isDate(t.due)&&t.due<today).sort((a,b)=>a.due.localeCompare(b.due))}
