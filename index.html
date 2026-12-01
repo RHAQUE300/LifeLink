@@ -4591,7 +4591,7 @@ async function quickCommandAISearch(query,candidates){
  if(!candidates.length)return [];
  const prompt="Find the best matching records for this natural-language LifeLink workspace search. Query: "+JSON.stringify(query)+"\\nReturn at most 10 matches, ranked by semantic relevance. Use only exact candidate ids; return JSON {\\"matches\\":[{\\"id\\":\\"exact id\\",\\"reason\\":\\"brief reason\\"}]}. Candidates: "+JSON.stringify(candidates.map(item=>({id:item.id,type:item.type,title:item.label,detail:item.detail,content:item.text})));
  const raw=await callLLM([{role:"user",text:prompt}],{sys:"You are LifeLink's private workspace search engine. Rank only supplied local records. Never invent ids or facts. Return strict JSON.",webSearch:false,timeout:35000});
- const match=String(raw||"").match(/\\{[\\s\\S]*\\}/);if(!match)throw new Error("AI search returned unreadable results");
+ const match=String(raw||"").match(/\{[\s\S]*\}/);if(!match)throw new Error("AI search returned unreadable results");
  const parsed=JSON.parse(match[0]),byId=new Map(candidates.map(item=>[item.id,item])),seen=new Set(),out=[];
  (Array.isArray(parsed.matches)?parsed.matches:[]).slice(0,20).forEach(row=>{const item=byId.get(String(row&&row.id||""));if(!item||seen.has(item.id))return;seen.add(item.id);out.push({...item,detail:String(row.reason||item.detail).slice(0,180)})});
  return out.slice(0,10);
