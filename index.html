@@ -2540,7 +2540,6 @@ function openTaskBubble(id){location.hash='#/task/'+id}
  },{passive:false});
  document.addEventListener('click',event=>{if(Date.now()-lastSwipeAt<550&&event.target.closest('.bub-task')){event.preventDefault();event.stopPropagation();}},true);
 })();
-})();
 
 /* Login View */
 const V_login=()=>`<div style="display:grid;place-items:center;min-height:75vh"><div class="glass card" style="width:min(440px,94vw);padding:36px;text-align:center">
