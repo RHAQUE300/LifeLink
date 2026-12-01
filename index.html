@@ -731,6 +731,25 @@ body::-webkit-scrollbar,
 }
 @media(prefers-reduced-motion:reduce){.bub-task{transition:none!important}}
 </style>
+<style id="lifelink-dismiss-reasons">
+.dismiss-reason-picker{position:fixed;z-index:10050;left:50%;bottom:28px;transform:translateX(-50%);width:min(620px,calc(100vw - 28px));padding:13px 14px;border:1px solid var(--gb);border-radius:18px;box-shadow:0 16px 48px rgba(25,35,60,.22);animation:dismissPickerIn .2s ease both}
+.dismiss-reason-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:9px;font-size:12px}
+.dismiss-reason-head span{font-size:10px;color:var(--mut)}
+.dismiss-reason-pills{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:7px}
+.dismiss-reason-pills button{border:1px solid var(--gb);border-radius:999px;padding:7px 12px;min-height:38px;background:var(--g);font-size:12px;font-weight:650;cursor:pointer;transition:background .15s,border-color .15s,transform .15s}
+.dismiss-reason-pills button:active{transform:scale(.96);background:rgba(164,119,209,.15);border-color:#a477d1}
+.dismiss-reason-timer{height:2px;border-radius:9px;overflow:hidden;background:rgba(120,130,150,.15);margin-top:10px}
+.dismiss-reason-timer i{display:block;width:100%;height:100%;background:#a477d1;transform-origin:left;animation:dismissReasonCountdown 2s linear forwards}
+.dismiss-reason-insights{margin:0 0 14px;padding:11px 13px;border:1px solid var(--gb);border-radius:13px;background:rgba(164,119,209,.055)}
+.dismiss-reason-insights>b{font-size:11px;color:var(--mut)}
+.dismiss-reason-insights>div{display:flex;flex-wrap:wrap;gap:7px;margin-top:8px}
+.dismiss-reason-insights span{display:inline-flex;align-items:center;gap:5px;padding:5px 9px;border-radius:999px;background:rgba(164,119,209,.1);font-size:11px}
+.dismiss-reason-insights strong{color:#a477d1}
+@keyframes dismissPickerIn{from{opacity:0;transform:translate(-50%,8px)}to{opacity:1;transform:translate(-50%,0)}}
+@keyframes dismissReasonCountdown{to{transform:scaleX(0)}}
+@media(max-width:767px){.dismiss-reason-picker{bottom:calc(84px + env(safe-area-inset-bottom));width:calc(100vw - 20px)}.dismiss-reason-pills button{min-height:44px;flex:1 1 calc(50% - 7px)}}
+@media(prefers-reduced-motion:reduce){.dismiss-reason-picker{animation:none}.dismiss-reason-timer i{animation:none}}
+</style>
 <link rel="icon" type="image/svg+xml" href="./favicon.svg?v=20261128-2"><link rel="shortcut icon" type="image/svg+xml" href="./favicon.svg?v=20261128-2"><link rel="apple-touch-icon" sizes="192x192" href="./lifelink-icon-192.png"><style id="lifelink-pwa-styles">
 #pwa-install-notice{position:fixed;right:20px;bottom:22px;z-index:1200;width:min(360px,calc(100vw - 32px));padding:17px 18px;border:1px solid var(--border,rgba(130,145,175,.28));border-radius:20px;background:var(--surface,rgba(255,255,255,.96));color:var(--text,#20283a);box-shadow:0 18px 55px rgba(20,30,55,.2);backdrop-filter:blur(22px);-webkit-backdrop-filter:blur(22px);font:500 13px/1.5 "Plus Jakarta Sans","Segoe UI",system-ui,sans-serif;animation:pwaNoticeIn .38s cubic-bezier(.22,1,.36,1)}
 #pwa-install-notice[hidden]{display:none!important}
@@ -1811,7 +1830,7 @@ function lpePerformTaskAction(action,task){
   save();render();toast('Linked task completed');
  }else if(action==='dismiss'){
   if(task.done||task.status==='dismissed'){toast('The linked task is already resolved');return}
-  askConfirm('Dismiss linked task','Dismiss “'+task.title+'”? This will not be counted as completed.',()=>dismissTask(task,'Dismissed from Page Engine'));
+  dismissTask(task);
  }
 }
 function lpeChooseTask(action){
@@ -2141,12 +2160,25 @@ function removeTask(task,reason='Deleted'){
  if(task.done)archiveTaskOutcome(task,'completed',reason);
  S.tasks=S.tasks.filter(item=>item.id!==task.id);return true;
 }
-function dismissTask(task,reason='User chose not to complete this task'){
+function commitTaskDismissal(task,reason=''){
  if(!task||task.done)return false;
  task.dismissed_at=Date.now();task.dismissedAt=task.dismissed_at;
  (S.pageProgress||[]).forEach(page=>{if(String(page.taskId)===String(task.id)){page.status='dismissed';page.dismissedAt=task.dismissed_at;page.updatedAt=Date.now()}});
- archiveTaskOutcome(task,'dismissed',reason);
+ archiveTaskOutcome(task,'dismissed',reason||'');
  S.tasks=S.tasks.filter(item=>item.id!==task.id);note('Tasks','Dismissed: '+task.title,true,'task:dismissed:'+task.id);save();render();return true;
+}
+function dismissTask(task,reason){
+ if(!task||task.done)return false;
+ if(typeof reason==='string'&&reason.trim())return commitTaskDismissal(task,reason.trim());
+ const existing=$('#dismiss-reason-picker');if(existing)existing.remove();
+ const picker=document.createElement('div');picker.id='dismiss-reason-picker';picker.className='glass dismiss-reason-picker';picker.setAttribute('role','group');picker.setAttribute('aria-label','Optional dismissal reason');
+ const options=['Too Tired','No Longer Matters','Took Too Long','Blocked'];
+ picker.innerHTML='<div class="dismiss-reason-head"><b>Why dismiss?</b><span>Choose a reason · 2s</span></div><div class="dismiss-reason-pills">'+options.map((label,index)=>'<button type="button" data-dismiss-reason="'+index+'">'+label+'</button>').join('')+'</div><div class="dismiss-reason-timer"><i></i></div>';
+ document.body.appendChild(picker);
+ let finished=false;const finish=value=>{if(finished)return;finished=true;clearTimeout(timer);picker.remove();commitTaskDismissal(task,value||'')};
+ picker.querySelectorAll('[data-dismiss-reason]').forEach(button=>button.addEventListener('click',()=>finish(options[Number(button.dataset.dismissReason)]||'')));
+ const timer=setTimeout(()=>finish(''),2000);
+ return true;
 }
 function taskOutcomeDataset(){
  const records=new Map(),today=ymd(new Date());
@@ -2325,6 +2357,9 @@ function taskStatsHtml(){
  const dismissedCount=records.filter(item=>item.status==='dismissed').length;
  const overdueCount=records.filter(item=>item.status==='open'&&item.due&&isDate(item.due)&&item.due<today).length;
  const onTrackCount=Math.max(0,total-completedCount-dismissedCount-overdueCount);
+ const reasonLabels=['Too Tired','No Longer Matters','Took Too Long','Blocked'];
+ const reasonWindow=Date.now()-30*86400000,reasonCounts=reasonLabels.map(label=>({label,count:records.filter(item=>item.status==='dismissed'&&String(item.reason||'').toLowerCase()===label.toLowerCase()&&(item.dismissedOnAt||item.dismissedAt)>=reasonWindow).length})).filter(item=>item.count>0);
+ const reasonInsights=reasonCounts.length?'<div class="dismiss-reason-insights"><b>Why tasks were dismissed · last 30 days</b><div>'+reasonCounts.map(item=>'<span><strong>'+item.count+'</strong> '+esc(item.label)+'</span>').join('')+'</div></div>':'';
  const metric=(label,count,color)=>'<div style="padding:12px 14px;border:1px solid var(--gb);border-radius:14px;min-width:0"><div class="sub" style="font-size:11px">'+label+'</div><div style="font-size:25px;font-weight:750;color:'+color+'">'+count+'</div><div class="sub" style="font-size:11px">'+(total?Math.round(count/total*100):0)+'% of '+total+' tracked</div></div>';
  const overview='<div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(128px,1fr));gap:10px;margin:12px 0 16px">'+metric('Completed',completedCount,'#269b70')+metric('Dismissed',dismissedCount,'#a477d1')+metric('Overdue',overdueCount,'#d65b70')+metric('Open / on track',onTrackCount,'var(--tx)')+'</div>';
  let view='';
@@ -2341,7 +2376,7 @@ function taskStatsHtml(){
   const progress=trackedToday?Math.min(100,Math.round(completedToday/trackedToday*100)):0;
   view='<div class="task-period-view task-daily-view"><div class="task-daily-heading"><div><h3>Daily progress</h3><p class="sub">'+completedToday+' of '+trackedToday+' tracked items completed today, including page steps</p></div><strong>'+progress+'%</strong></div><div class="task-daily-progress" role="progressbar" aria-label="Daily tasks and tracked page steps" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+progress+'"><i style="width:'+progress+'%"></i></div><div class="task-daily-heading" style="margin-top:18px"><div><h3>Active task bubbles</h3><p class="sub">Your open tasks, grouped by source</p></div><span class="tag">'+openT().length+' active</span></div>'+(groups||empty('No open tasks'))+'<button class="btn pri" data-a="newtask">New task</button></div>';
  }else view=taskOutcomeChart(period);
- return '<section class="glass card task-outcomes-card"><div class="task-outcomes-header"><div><h2 style="margin:0">Task Outcomes</h2><p class="sub" style="margin:4px 0 0">Tasks and AI-selected optional calendar activities: completed, dismissed, missed, or still on track</p></div><div class="task-outcomes-tabs">'+tabs+'</div></div>'+overview+view+taskCalendarActivitiesHtml()+'</section>';
+ return '<section class="glass card task-outcomes-card"><div class="task-outcomes-header"><div><h2 style="margin:0">Task Outcomes</h2><p class="sub" style="margin:4px 0 0">Tasks and AI-selected optional calendar activities: completed, dismissed, missed, or still on track</p></div><div class="task-outcomes-tabs">'+tabs+'</div></div>'+overview+reasonInsights+view+taskCalendarActivitiesHtml()+'</section>';
 }
 function addTask(o){
  if(S.tasks.filter(t=>!t.done).length>=25){toast('Task limit reached');return null}
@@ -5178,7 +5213,7 @@ const X=(i,b)=>{const t=S.tasks.find(x=>x.id==i),delT=()=>{removeTask(t,'Deleted
  recoveryStepBlock:()=>{const step=S.recoveryPlan&&S.recoveryPlan.steps.find(x=>x.id===i);if(!step)return;ask('What is blocking this step?',[['reason','Blocker*','text']],{reason:step.blocker||''},o=>{const reason=String(o.reason||'').trim();if(!reason){toast('Please describe the blocker.');return}recoveryUpdateStepState(step,'blocked',reason);render();toast('Blocker saved')})},
  recoveryStepAsk:()=>{const step=S.recoveryPlan&&S.recoveryPlan.steps.find(x=>x.id===i);if(!step)return;const task=S.tasks.find(x=>x.id===step.taskId);openAIFull();sendMsg('Help me with this recovery checklist step. Step: '+JSON.stringify(step)+'. Linked task: '+JSON.stringify(task?{id:task.id,number:task.n,title:task.title,due:task.due,notes:task.notes||''}:null)+'. Give me the next practical action only. If I later report that I started, completed or am blocked on this step, keep the persistent checklist in sync using update_recovery_step with this exact stepId: '+step.id+'.')},
  recoveryTaskComplete:()=>{const task=S.tasks.find(x=>x.id===i);if(!task||task.done)return;const related=S.recoveryPlan&&S.recoveryPlan.steps.filter(x=>x.taskId===task.id);if(!related||!related.length||!related.every(x=>x.status==='done')){toast('Complete every recovery step for this task first.');return}askConfirm('Complete task','Mark "'+task.title+'" as completed?',()=>{completeTask(task);save();render();toast('Task completed')})},
- dismiss:()=>{if(!t||t.done)return;askConfirm('Dismiss task','Dismiss “'+t.title+'”? It will leave active work and remain in your history. It will not be counted as completed.',()=>dismissTask(t,'User dismissed task'))},
+ dismiss:()=>{if(!t||t.done)return;dismissTask(t)},
  taskperiod:()=>{const next=['daily','weekly','monthly'].includes(i)?i:'daily';if(next===U.taskPeriod)return;const oldSvg=document.querySelector('.task-chart-svg'),snapshot=oldSvg?taskChartSnapshot(oldSvg):null;U.taskPeriod=next;render();const newSvg=document.querySelector('.task-chart-svg');if(snapshot&&newSvg)animateTaskChart(snapshot,newSvg)},
  bubblecollapse:()=>{let key;try{key=decodeURIComponent(i)}catch(error){return}U.taskGroupsCollapsed=U.taskGroupsCollapsed||{};U.taskGroupsCollapsed[key]=!U.taskGroupsCollapsed[key];render()},
  todoSection:()=>{if(!['events','tasks'].includes(i))return;const panel=b.closest('.todo-section'),body=panel?.querySelector('.todo-section-body');if(!panel||!body)return;U.todoSections=U.todoSections||{};const collapsed=!panel.classList.contains('is-collapsed');U.todoSections[i]=collapsed;b.setAttribute('aria-expanded',String(!collapsed));animateTodoDisclosure(panel,body,collapsed)},
