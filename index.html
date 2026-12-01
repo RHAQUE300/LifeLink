@@ -767,6 +767,12 @@ body::-webkit-scrollbar,
 @keyframes dismissReasonCountdown{to{transform:scaleX(0)}}
 @media(max-width:767px){.dismiss-reason-picker{bottom:calc(84px + env(safe-area-inset-bottom));width:calc(100vw - 20px)}.dismiss-reason-pills button{min-height:44px;flex:1 1 calc(50% - 7px)}}
 @media(prefers-reduced-motion:reduce){.dismiss-reason-picker{animation:none}.dismiss-reason-timer i{animation:none}}
+/* Compact circular coffee recovery launcher beside AI in the header. */
+header .recovery-launcher{position:relative;flex:0 0 38px;width:38px;height:38px;min-width:38px;padding:0!important;border-radius:50%!important;display:inline-grid;place-items:center;background:var(--g);border:1px solid var(--gb);font-size:19px;line-height:1;overflow:visible;transition:background 300ms var(--motion-ease,cubic-bezier(.22,1,.36,1)),transform 300ms var(--motion-ease,cubic-bezier(.22,1,.36,1)),box-shadow 300ms var(--motion-ease,cubic-bezier(.22,1,.36,1))}
+header .recovery-launcher:hover{transform:translateY(-1px);background:rgba(160,130,95,.13);box-shadow:0 4px 14px rgba(70,55,35,.12)}
+header .recovery-launcher:active{transform:scale(.94)}
+header .recovery-launcher .recovery-count{top:-5px;right:-5px}
+@media(max-width:520px){header .recovery-launcher{flex-basis:36px;width:36px;height:36px;min-width:36px}}
 </style>
 <style id="lifelink-recovery-capacity">
 .capacity-nudge{display:grid;gap:3px;padding:11px 13px;margin:10px 0;border:1px solid rgba(193,144,72,.24);border-radius:13px;background:rgba(193,144,72,.055)}
@@ -888,13 +894,14 @@ body::-webkit-scrollbar,
   </a>
   <span class="sp"></span>
   <button class="ib" onclick="openIsland('ai')" title="AI assistant · Alt+A (Option+A on Mac; Ctrl+Alt+A on Chromebook)" aria-label="AI assistant" aria-keyshortcuts="Alt+A">✦</button>
+  <button class="ib recovery-launcher" id="recovery-launcher" onclick="location.hash='#/recovery'" title="Start Recovery · Alt+5" aria-label="Start Recovery" aria-keyshortcuts="Alt+5"><span aria-hidden="true">☕</span><b class="recovery-count" aria-hidden="true"></b></button>
   <button class="ib" id="dev-mode-launcher" hidden onclick="loadDeveloperMode(this)" title="Developer Mode · open coding workspace" aria-label="Developer Mode" aria-keyshortcuts="Alt+D"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m8 8-4 4 4 4M16 8l4 4-4 4M14 4l-4 16"/></svg></button>
   <button class="ib" id="bell" onclick="openIsland('notifications')" title="Notifications · Alt+N (Option+N on Mac; Ctrl+Alt+N on Chromebook)" aria-label="Notifications" aria-keyshortcuts="Alt+N"><span class="bell-icon" aria-hidden="true">🔔</span><b></b></button>
   <button class="ib" onclick="openIsland('settings')" title="Settings" aria-label="Settings">⚙</button>
   <button class="ib" id="av" onclick="openIsland('account')" title="Account" aria-label="Account"></button>
 </header>
 <main></main>
-<nav id="dock" class="glass" aria-label="Dock" style="display:none"><button class="ib" id="dt" aria-label="Hide dock" aria-expanded="true"></button><div class="it"><span class="vd"></span><a class="dk" data-r="todo" href="#/todo" aria-label="To Do" aria-keyshortcuts="Alt+1" title="To Do · Alt+1 (Option+1 on Mac; Ctrl+Alt+1 on Chromebook)">☑ <span>To Do</span></a><a class="dk" data-r="calendar" href="#/calendar" aria-label="Calendar" aria-keyshortcuts="Alt+2" title="Calendar · Alt+2 (Option+2 on Mac; Ctrl+Alt+2 on Chromebook)">▦ <span>Calendar</span></a><a class="dk" data-r="notes" href="#/notes" aria-label="Notes" aria-keyshortcuts="Alt+3" title="Notes · Alt+3 (Option+3 on Mac; Ctrl+Alt+3 on Chromebook)">✎ <span>Notes</span></a><a class="dk" data-r="apps" href="#/apps" aria-label="Apps" aria-keyshortcuts="Alt+4" title="Apps · Alt+4 (Option+4 on Mac; Ctrl+Alt+4 on Chromebook)">⊞ <span>Apps</span></a><a class="dk go" href="#/recovery" aria-label="Recovery" aria-keyshortcuts="Alt+5" title="Recovery · Alt+5 (Option+5 on Mac; Ctrl+Alt+5 on Chromebook)">↺ <span>Recovery</span><b class="recovery-count" aria-hidden="true"></b></a></div></nav>
+<nav id="dock" class="glass" aria-label="Dock" style="display:none"><button class="ib" id="dt" aria-label="Hide dock" aria-expanded="true"></button><div class="it"><span class="vd"></span><a class="dk" data-r="todo" href="#/todo" aria-label="To Do" aria-keyshortcuts="Alt+1" title="To Do · Alt+1 (Option+1 on Mac; Ctrl+Alt+1 on Chromebook)">☑ <span>To Do</span></a><a class="dk" data-r="calendar" href="#/calendar" aria-label="Calendar" aria-keyshortcuts="Alt+2" title="Calendar · Alt+2 (Option+2 on Mac; Ctrl+Alt+2 on Chromebook)">▦ <span>Calendar</span></a><a class="dk" data-r="notes" href="#/notes" aria-label="Notes" aria-keyshortcuts="Alt+3" title="Notes · Alt+3 (Option+3 on Mac; Ctrl+Alt+3 on Chromebook)">✎ <span>Notes</span></a><a class="dk" data-r="apps" href="#/apps" aria-label="Apps" aria-keyshortcuts="Alt+4" title="Apps · Alt+4 (Option+4 on Mac; Ctrl+Alt+4 on Chromebook)">⊞ <span>Apps</span></a></div></nav>
 
 <div id="modal-backdrop" onclick="if(event.target===this)closeModal()">
   <div id="modal-card" role="dialog" aria-modal="true"></div>
@@ -1654,7 +1661,7 @@ function pushLifeLinkNotification(notification,dedupeKey){
  return true;
 }
 function recoveryOverdueTasks(){if(!S||!S.loggedIn||!Array.isArray(S.tasks))return [];const today=ymd(new Date());return S.tasks.filter(t=>t&&!t.done&&t.due&&isDate(t.due)&&t.due<today).sort((a,b)=>a.due.localeCompare(b.due))}
-function updateRecoveryButtonBadge(){const a=document.querySelector('.dk.go[href="#/recovery"]'),b=a&&a.querySelector('.recovery-count'),count=recoveryOverdueTasks().length;if(b){b.textContent=count>99?'99+':String(count);b.style.display=count?'flex':'none'}if(a){a.title=count?'Recovery · '+count+' overdue task'+(count===1?'':'s')+' to review':'Recovery · Alt+5 (Option+5 on Mac; Ctrl+Alt+5 on Chromebook)';a.setAttribute('aria-label',count?'Recovery, '+count+' overdue task'+(count===1?'':'s'):'Recovery')}}
+function updateRecoveryButtonBadge(){const a=document.querySelector('#recovery-launcher'),b=a&&a.querySelector('.recovery-count'),count=recoveryOverdueTasks().length;if(b){b.textContent=count>99?'99+':String(count);b.style.display=count?'flex':'none'}if(a){a.title=count?'Start Recovery · '+count+' overdue task'+(count===1?'':'s')+' to review':'Start Recovery · Alt+5 (Option+5 on Mac; Ctrl+Alt+5 on Chromebook)';a.setAttribute('aria-label',count?'Start Recovery, '+count+' overdue task'+(count===1?'':'s'):'Start Recovery')}}
 function checkRecoveryAlerts(){
  if(!S||!S.loggedIn)return;
  const before=(S.notifs||[]).length;
