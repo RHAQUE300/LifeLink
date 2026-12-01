@@ -767,7 +767,7 @@ body::-webkit-scrollbar,
 @keyframes dismissReasonCountdown{to{transform:scaleX(0)}}
 @media(max-width:767px){.dismiss-reason-picker{bottom:calc(84px + env(safe-area-inset-bottom));width:calc(100vw - 20px)}.dismiss-reason-pills button{min-height:44px;flex:1 1 calc(50% - 7px)}}
 @media(prefers-reduced-motion:reduce){.dismiss-reason-picker{animation:none}.dismiss-reason-timer i{animation:none}}
-header .recovery-launcher{display:inline-grid;place-items:center;flex:0 0 38px;width:38px;height:38px;min-width:38px;padding:0!important;border-radius:50%;transition:background 260ms cubic-bezier(.22,1,.36,1),transform 260ms cubic-bezier(.22,1,.36,1),color 260ms cubic-bezier(.22,1,.36,1)}header .recovery-launcher:hover{transform:translateY(-1px);background:var(--g)}header .recovery-launcher:active{transform:scale(.94)}header .recovery-launcher.is-active{color:var(--ac);background:var(--g)}header .recovery-launcher svg{display:block}
+header .smart-break-launcher{display:inline-grid;place-items:center;flex:0 0 38px;width:38px;height:38px;min-width:38px;padding:0!important;border-radius:50%;transition:background 260ms cubic-bezier(.22,1,.36,1),transform 260ms cubic-bezier(.22,1,.36,1),color 260ms cubic-bezier(.22,1,.36,1)}header .smart-break-launcher:hover{transform:translateY(-1px);background:var(--g)}header .smart-break-launcher:active{transform:scale(.94)}header .smart-break-launcher.is-active{color:var(--ac);background:var(--g)}header .smart-break-launcher svg{display:block}
 </style>
 <style id="lifelink-recovery-capacity">
 .capacity-nudge{display:grid;gap:3px;padding:11px 13px;margin:10px 0;border:1px solid rgba(193,144,72,.24);border-radius:13px;background:rgba(193,144,72,.055)}
@@ -880,7 +880,38 @@ header .recovery-launcher{display:inline-grid;place-items:center;flex:0 0 38px;w
 @keyframes taskBarRise{from{opacity:0;transform:scaleY(.03)}to{opacity:.94;transform:scaleY(1)}}
 @keyframes taskZeroIn{to{opacity:.85}}
 @media(prefers-reduced-motion:reduce){.task-chart-bar,.task-chart-zero-label{animation:none;opacity:1}}
-</style></head><body>
+</style>
+<style id="lifelink-smart-break-and-bubble-motion">
+.smart-break-panel{position:fixed;z-index:61;top:70px;right:max(12px,calc((100vw - 1360px)/2));width:min(350px,calc(100vw - 24px));padding:15px;border:1px solid var(--gb);border-radius:19px;background:var(--g);backdrop-filter:blur(var(--bl,18px)) saturate(1.5);-webkit-backdrop-filter:blur(var(--bl,18px)) saturate(1.5);box-shadow:0 18px 55px rgba(35,48,85,.2),inset 0 1px 0 rgba(255,255,255,.72);display:grid;gap:10px;animation:smartBreakIn 360ms cubic-bezier(.22,1,.36,1) both}
+.smart-break-panel[hidden]{display:none!important}
+.smart-break-head{display:flex;align-items:center;gap:10px;min-width:0}
+.smart-break-icon{width:36px;height:36px;display:grid;place-items:center;flex:none;border-radius:12px;background:rgba(79,124,255,.1);font-size:19px}
+.smart-break-heading{display:grid;gap:2px;min-width:0;flex:1}
+.smart-break-heading b{font-size:13px}.smart-break-heading span{font-size:10px;color:var(--mut)}
+.smart-break-close{width:28px;height:28px;border:0;background:transparent;color:var(--mut);font-size:20px;line-height:1;cursor:pointer;border-radius:8px}
+.smart-break-close:hover{background:rgba(120,130,150,.12);color:var(--tx)}
+.smart-break-loading{display:flex;align-items:center;gap:9px;padding:11px;border-radius:11px;background:rgba(120,140,170,.07);font-size:11px;color:var(--mut)}
+.smart-break-loading i{width:14px;height:14px;border:2px solid rgba(79,124,255,.2);border-top-color:var(--ac);border-radius:50%;animation:smartBreakSpin .8s linear infinite}
+.smart-break-countdown{font-size:49px;font-weight:350;letter-spacing:1.4px;text-align:center;line-height:1.15;padding:4px 0;color:var(--tx);font-variant-numeric:tabular-nums}
+.smart-break-reason{font-size:12px;line-height:1.5;margin:0;color:var(--tx)}
+.smart-break-foot{font-size:10px;line-height:1.45;color:var(--mut);margin:0}
+.smart-break-actions{display:flex;justify-content:flex-end;padding-top:2px}
+.smart-break-actions .btn{font-size:11px;padding:7px 12px}
+@keyframes smartBreakSpin{to{transform:rotate(360deg)}}
+@keyframes smartBreakIn{from{opacity:0;transform:translateY(-7px) scale(.985)}to{opacity:1;transform:translateY(0) scale(1)}}
+.bub-group-content{display:block!important;grid-template-rows:none!important;height:auto;overflow:hidden;opacity:1;transition:height var(--ll-motion-slow) var(--motion-ease),opacity var(--ll-motion-normal) var(--motion-ease)!important;will-change:height}
+.bub-group.is-collapsed .bub-group-content{height:0;grid-template-rows:none!important;opacity:0}
+.bub-group-content-inner{transform:translateY(0);transition:transform var(--ll-motion-slow) var(--motion-ease)}
+.bub-group.is-collapsed .bub-group-content-inner{transform:translateY(-5px)}
+.bub-group-chevron{width:12px!important;height:12px!important;border:0!important;border-radius:0!important;background:none!important;box-shadow:none!important;transform:none!important}
+.bub-group-chevron:before,.bub-group-chevron:after{width:10px!important;height:1.6px!important;transition:opacity var(--ll-motion-normal) var(--motion-ease),transform var(--ll-motion-normal) var(--motion-ease)!important}
+.bub-group:not(.is-collapsed) .bub-group-chevron:after{transform:rotate(0);opacity:0}
+.bub-group.is-collapsed .bub-group-chevron:after{transform:rotate(90deg);opacity:1}
+.bub-group-toggle:hover .bub-group-chevron{background:none!important;border-color:transparent!important;transform:none!important}
+@media(max-width:620px){.smart-break-panel{top:68px;right:10px;width:calc(100vw - 20px);padding:13px}}
+@media(prefers-reduced-motion:reduce){.smart-break-panel{animation:none}.smart-break-loading i{animation:none}.bub-group-content,.bub-group-content-inner,.bub-group-chevron:before,.bub-group-chevron:after{transition:none!important}}
+</style>
+</head><body>
 
 <header class="glass" id="app-header" style="display:none">
   <a class="logo" href="#/home" aria-label="LifeLink home" aria-keyshortcuts="Alt+H" title="Home · Alt+H (Option+H on Mac; Ctrl+Alt+H on Chromebook)">
@@ -889,13 +920,14 @@ header .recovery-launcher{display:inline-grid;place-items:center;flex:0 0 38px;w
   </a>
   <span class="sp"></span>
   <button class="ib" onclick="openIsland('ai')" title="AI assistant · Alt+A (Option+A on Mac; Ctrl+Alt+A on Chromebook)" aria-label="AI assistant" aria-keyshortcuts="Alt+A">✦</button>
-  <button class="ib recovery-launcher" id="recovery-launcher" onclick="toggleRecoveryMode()" title="Start Recovery Mode · 24 hours" aria-label="Start Recovery Mode for 24 hours"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h13v8a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4V8Z"/><path d="M17 10h1.5a2.5 2.5 0 0 1 0 5H17M8 3c0 1 1 1 1 2M12 3c0 1 1 1 1 2"/></svg></button>
+  <button class="ib smart-break-launcher" id="smart-break-launcher" onclick="openSmartBreak()" title="Smart break · calculated from your active LifeLink work" aria-label="Take an AI-calculated break"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h13v8a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4V8Z"/><path d="M17 10h1.5a2.5 2.5 0 0 1 0 5H17M8 3c0 1 1 1 1 2M12 3c0 1 1 1 1 2"/></svg></button>
   <button class="ib" id="dev-mode-launcher" hidden onclick="loadDeveloperMode(this)" title="Developer Mode · open coding workspace" aria-label="Developer Mode" aria-keyshortcuts="Alt+D"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m8 8-4 4 4 4M16 8l4 4-4 4M14 4l-4 16"/></svg></button>
   <button class="ib" id="bell" onclick="openIsland('notifications')" title="Notifications · Alt+N (Option+N on Mac; Ctrl+Alt+N on Chromebook)" aria-label="Notifications" aria-keyshortcuts="Alt+N"><span class="bell-icon" aria-hidden="true">🔔</span><b></b></button>
   <button class="ib" onclick="openIsland('settings')" title="Settings" aria-label="Settings">⚙</button>
   <button class="ib" id="av" onclick="openIsland('account')" title="Account" aria-label="Account"></button>
 </header>
 <main></main>
+<section id="smart-break-panel" class="smart-break-panel glass" hidden aria-live="polite" aria-label="Smart break"></section>
 <nav id="dock" class="glass" aria-label="Dock" style="display:none"><button class="ib" id="dt" aria-label="Hide dock" aria-expanded="true"></button><div class="it"><span class="vd"></span><a class="dk" data-r="todo" href="#/todo" aria-label="To Do" aria-keyshortcuts="Alt+1" title="To Do · Alt+1 (Option+1 on Mac; Ctrl+Alt+1 on Chromebook)">☑ <span>To Do</span></a><a class="dk" data-r="calendar" href="#/calendar" aria-label="Calendar" aria-keyshortcuts="Alt+2" title="Calendar · Alt+2 (Option+2 on Mac; Ctrl+Alt+2 on Chromebook)">▦ <span>Calendar</span></a><a class="dk" data-r="notes" href="#/notes" aria-label="Notes" aria-keyshortcuts="Alt+3" title="Notes · Alt+3 (Option+3 on Mac; Ctrl+Alt+3 on Chromebook)">✎ <span>Notes</span></a><a class="dk" data-r="apps" href="#/apps" aria-label="Apps" aria-keyshortcuts="Alt+4" title="Apps · Alt+4 (Option+4 on Mac; Ctrl+Alt+4 on Chromebook)">⊞ <span>Apps</span></a><a class="dk go" href="#/recovery" aria-label="Recovery" aria-keyshortcuts="Alt+5" title="Recovery · Alt+5 (Option+5 on Mac; Ctrl+Alt+5 on Chromebook)">↺ <span>Recovery</span><b class="recovery-count" aria-hidden="true"></b></a></div></nav>
 
 <div id="modal-backdrop" onclick="if(event.target===this)closeModal()">
@@ -1380,6 +1412,7 @@ const save=()=>{
 
 const U={q:'',f:'All',s:'Deadline',aq:'',ac:'All',appTab:'mine',nq:'',nid:null,nf:'All',cm:new Date(),cv:'Month',tid:null,taskPeriod:'daily',todoRange:'upcoming',todoSections:{events:true,tasks:true},todoEventGroups:{},noteEditorMode:'type'};
 let T={len:25,left:25*60,run:false,end:0,brk:false},iv;
+let smartWorkTrackingTimer=null,smartWorkTrackingBound=false,smartWorkLastSave=0,smartBreakPlanning=false;
 const CATS=['Productivity','Communication','Email & calendars','Cloud storage','Education','AI','Creative & media','Browsers & search','Google'],
 A=[
   ['Google',8,'Available','oauth:google'],
@@ -1656,7 +1689,7 @@ function pushLifeLinkNotification(notification,dedupeKey){
  return true;
 }
 function recoveryOverdueTasks(){if(!S||!S.loggedIn||!Array.isArray(S.tasks))return [];const today=ymd(new Date());return S.tasks.filter(t=>t&&!t.done&&t.due&&isDate(t.due)&&t.due<today).sort((a,b)=>a.due.localeCompare(b.due))}
-function updateRecoveryButtonBadge(){const a=document.querySelector('.dk.go[href="#/recovery"]'),b=a&&a.querySelector('.recovery-count'),count=recoveryOverdueTasks().length;if(b){b.textContent=count>99?'99+':String(count);b.style.display=count?'flex':'none'}if(a){a.title=count?'Recovery · '+count+' overdue task'+(count===1?'':'s')+' to review':'Recovery · Alt+5 (Option+5 on Mac; Ctrl+Alt+5 on Chromebook)';a.setAttribute('aria-label',count?'Recovery, '+count+' overdue task'+(count===1?'':'s'):'Recovery')}const launcher=document.querySelector('#recovery-launcher');if(launcher){launcher.title=recoveryModeIsActive()?'End Recovery Mode · 24-hour session active':'Start Recovery Mode · 24 hours';launcher.setAttribute('aria-label',recoveryModeIsActive()?'End 24-hour Recovery Mode':'Start Recovery Mode for 24 hours');launcher.classList.toggle('is-active',recoveryModeIsActive())}}
+function updateRecoveryButtonBadge(){const a=document.querySelector('.dk.go[href="#/recovery"]'),b=a&&a.querySelector('.recovery-count'),count=recoveryOverdueTasks().length;if(b){b.textContent=count>99?'99+':String(count);b.style.display=count?'flex':'none'}if(a){a.title=count?'Recovery · '+count+' overdue task'+(count===1?'':'s')+' to review':'Recovery · Alt+5 (Option+5 on Mac; Ctrl+Alt+5 on Chromebook)';a.setAttribute('aria-label',count?'Recovery, '+count+' overdue task'+(count===1?'':'s'):'Recovery')}updateSmartBreakLauncher()}
 function checkRecoveryAlerts(){
  if(!S||!S.loggedIn)return;
  const before=(S.notifs||[]).length;
@@ -2556,6 +2589,122 @@ const openT=()=>S.tasks.filter(t=>!t.done).sort((a,b)=>(a.due||'9').localeCompar
 const sortTasksLikeBubbles=tasks=>tasks.slice().sort((a,b)=>{const rank={High:0,Medium:1,Low:2};const priority=(rank[a.pri]??1)-(rank[b.pri]??1);if(priority)return priority;const dueA=a.due||'9999-12-31',dueB=b.due||'9999-12-31';return dueA.localeCompare(dueB)||(a.n||0)-(b.n||0)});
 function recoveryModeIsActive(){return !!(S&&S.recoveryMode&&Number(S.recoveryMode.until)>Date.now())}
 function recoveryModeTaskIds(){return recoveryModeIsActive()&&Array.isArray(S.recoveryMode.essentialTaskIds)?S.recoveryMode.essentialTaskIds.map(String):[]}
+
+const SMART_BREAK_IDLE_MS=120000;
+function workTrackingState(){
+ if(!S||!S.loggedIn)return null;
+ const now=Date.now(),today=ymd(new Date());
+ if(!S.workTracking||typeof S.workTracking!=='object'||Array.isArray(S.workTracking))S.workTracking={date:today,todayActiveMs:0,workBlockMs:0,lastActivityAt:0,lastTickAt:now,lastBreakAt:0,breakUntil:0,breakStartedAt:0,breakMinutes:0,breakReason:'',breakSource:''};
+ const w=S.workTracking;
+ if(w.date!==today){w.date=today;w.todayActiveMs=0;w.workBlockMs=0;w.lastActivityAt=0;w.lastTickAt=now;}
+ ['todayActiveMs','workBlockMs','lastActivityAt','lastTickAt','lastBreakAt','breakUntil','breakStartedAt','breakMinutes'].forEach(key=>{w[key]=Math.max(0,Number(w[key])||0)});
+ w.breakReason=String(w.breakReason||'').slice(0,240);w.breakSource=String(w.breakSource||'').slice(0,40);
+ return w;
+}
+function smartBreakIsActive(){return !!(S&&S.workTracking&&Number(S.workTracking.breakUntil)>Date.now())}
+function smartBreakSnapshot(){
+ const w=workTrackingState();if(!w)return {todayMinutes:0,continuousMinutes:0,minutesSinceBreak:null};
+ return {todayMinutes:Math.floor(w.todayActiveMs/60000),continuousMinutes:Math.floor(w.workBlockMs/60000),minutesSinceBreak:w.lastBreakAt?Math.floor((Date.now()-w.lastBreakAt)/60000):null};
+}
+function recordLifeLinkActivity(){
+ if(!S||!S.loggedIn)return;
+ const w=workTrackingState(),now=Date.now();if(!w||w.breakUntil>now)return;
+ if(w.lastActivityAt&&now-w.lastActivityAt>15*60000)w.workBlockMs=0;
+ w.lastActivityAt=now;if(!w.lastTickAt)w.lastTickAt=now;
+}
+function renderSmartBreakPanel(mode){
+ const panel=$('#smart-break-panel');if(!panel)return;
+ const w=workTrackingState(),stats=smartBreakSnapshot();
+ panel.hidden=false;
+ if(mode==='planning'){
+  panel.innerHTML='<div class="smart-break-head"><div class="smart-break-icon">☕</div><div class="smart-break-heading"><b>Smart break</b><span>Checking your active LifeLink work…</span></div><button type="button" class="smart-break-close" data-a="smartbreakclose" aria-label="Close">×</button></div><div class="smart-break-loading"><i></i><span>Asking LifeLink AI to choose a suitable pause</span></div><p class="smart-break-foot">Only time spent actively using LifeLink is counted.</p>';
+  return;
+ }
+ if(mode==='complete'){
+  panel.innerHTML='<div class="smart-break-head"><div class="smart-break-icon">☕</div><div class="smart-break-heading"><b>Break complete</b><span>Your recommended pause is finished.</span></div><button type="button" class="smart-break-close" data-a="smartbreakclose" aria-label="Close">×</button></div><p class="smart-break-reason">Take a breath, then return when you’re ready.</p><div class="smart-break-actions"><button type="button" class="btn pri" data-a="smartbreakclose">Back to work</button></div>';
+  return;
+ }
+ if(!w||w.breakUntil<=Date.now()){panel.hidden=true;return}
+ const remaining=Math.max(0,Math.ceil((w.breakUntil-Date.now())/1000));
+ const source=w.breakSource==='AI'?'LifeLink AI recommendation':'LifeLink estimate';
+ panel.innerHTML='<div class="smart-break-head"><div class="smart-break-icon">☕</div><div class="smart-break-heading"><b>Time for a break</b><span>'+esc(source)+' · '+w.breakMinutes+' min</span></div><button type="button" class="smart-break-close" data-a="smartbreakclose" aria-label="Close">×</button></div><div class="smart-break-countdown" id="smart-break-countdown">'+fmt(remaining)+'</div><p class="smart-break-reason">'+esc(w.breakReason||'Step away for a moment and recharge.')+'</p><p class="smart-break-foot">You’ve actively worked '+stats.todayMinutes+' min in LifeLink today · '+stats.continuousMinutes+' min since your last break.</p><div class="smart-break-actions"><button type="button" class="btn" data-a="smartbreakend">End break early</button></div>';
+}
+function updateSmartBreakLauncher(){
+ const launcher=$('#smart-break-launcher');if(!launcher)return;
+ const active=smartBreakIsActive(),remaining=active?Math.max(0,Math.ceil((Number(S.workTracking.breakUntil)-Date.now())/60000)):0;
+ launcher.title=active?'Smart break in progress · '+remaining+' min remaining':'Smart break · AI-calculated from active LifeLink work';
+ launcher.setAttribute('aria-label',active?'Smart break in progress, '+remaining+' minutes remaining':'Take an AI-calculated break');
+ launcher.classList.toggle('is-active',active);
+}
+function smartWorkTrackingPulse(){
+ const w=workTrackingState();if(!w)return;
+ const now=Date.now(),previous=w.lastTickAt||now,elapsed=Math.min(5000,Math.max(0,now-previous));w.lastTickAt=now;
+ let changed=false,breakFinished=false;
+ if(w.breakUntil&&now>=w.breakUntil){w.breakUntil=0;w.breakStartedAt=0;w.lastBreakAt=now;w.workBlockMs=0;w.lastActivityAt=0;breakFinished=true;changed=true}
+ const active=!document.hidden&&document.hasFocus()&&!smartBreakIsActive()&&w.lastActivityAt>0&&now-w.lastActivityAt<=SMART_BREAK_IDLE_MS;
+ if(active&&elapsed>0){w.todayActiveMs+=elapsed;w.workBlockMs+=elapsed;changed=true}
+ if(w.lastActivityAt&&now-w.lastActivityAt>15*60000)w.workBlockMs=0;
+ if(!$('#smart-break-panel')?.hidden&&smartBreakIsActive()){
+  const clock=$('#smart-break-countdown');if(clock)clock.textContent=fmt(Math.max(0,Math.ceil((w.breakUntil-now)/1000)));
+ }
+ if(changed&&now-smartWorkLastSave>=60000){smartWorkLastSave=now;save()}
+ if(breakFinished){save();renderSmartBreakPanel('complete');toast('Break complete · ready when you are')}
+ updateSmartBreakLauncher();
+}
+function startSmartWorkTracking(){
+ if(!S||!S.loggedIn)return;
+ workTrackingState();
+ if(!smartWorkTrackingBound){
+  smartWorkTrackingBound=true;
+  ['pointerdown','keydown','input','scroll','wheel','touchstart'].forEach(name=>document.addEventListener(name,recordLifeLinkActivity,{passive:true}));
+  window.addEventListener('focus',recordLifeLinkActivity);
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)recordLifeLinkActivity();else smartWorkTrackingPulse()});
+ }
+ if(!smartWorkTrackingTimer){recordLifeLinkActivity();smartWorkTrackingTimer=setInterval(smartWorkTrackingPulse,1000)}
+ updateSmartBreakLauncher();
+}
+function fallbackSmartBreak(stats){
+ const n=Math.max(0,stats.continuousMinutes);
+ const minutes=n<10?2:n<25?4:n<45?6:n<70?8:n<100?12:15;
+ const reason=n<10?'A short reset is enough for the work time LifeLink has recorded so far.':n<45?'A few minutes away should help you reset before continuing.':n<75?'You have had a sustained stretch of focused work; give yourself time to recharge.':'You have been focused for a long stretch. Take a proper pause before returning.';
+ return {minutes:minutes,reason:reason,source:'local'};
+}
+async function calculateSmartBreak(stats){
+ const fallback=fallbackSmartBreak(stats);
+ try{
+  const prompt='Recommend a short restorative break using only these LifeLink activity measurements (minutes): '+JSON.stringify(stats)+'. Choose a whole number from 2 to 20. Base the duration primarily on continuous active time since the last break, and consider total active LifeLink time today. Do not assume any activity outside LifeLink. Return strict JSON only: {"breakMinutes": number, "reason": "one concise sentence"}.';
+  const raw=await callLLM([{role:'user',text:prompt}],{sys:'You are LifeLink’s Smart Break planner. Give proportionate, practical breaks based only on the supplied active-use measurements. Never invent tracked time. Use 2–20 minutes, with longer breaks for longer continuous work. Return valid JSON only.',webSearch:false,timeout:15000});
+  const match=String(raw||'').match(/\{[\s\S]*\}/);if(!match)throw new Error('AI returned no JSON');
+  const parsed=JSON.parse(match[0]),minutes=Math.round(Number(parsed.breakMinutes));
+  if(!Number.isFinite(minutes)||minutes<2||minutes>20)throw new Error('AI break duration was outside the safe range');
+  return {minutes:minutes,reason:String(parsed.reason||fallback.reason).trim().slice(0,220)||fallback.reason,source:'AI'};
+ }catch(error){console.warn('LifeLink Smart Break AI unavailable; using the local duration guide:',error?.message||error);return fallback}
+}
+function startSmartBreak(recommendation){
+ const w=workTrackingState();if(!w)return;
+ const now=Date.now(),minutes=Math.min(20,Math.max(2,Math.round(Number(recommendation.minutes)||fallbackSmartBreak(smartBreakSnapshot()).minutes)));
+ w.breakStartedAt=now;w.breakMinutes=minutes;w.breakUntil=now+minutes*60000;w.breakReason=String(recommendation.reason||'Step away for a moment and recharge.').slice(0,220);w.breakSource=recommendation.source==='AI'?'AI':'local';w.lastBreakAt=now;w.workBlockMs=0;w.lastActivityAt=0;w.lastTickAt=now;
+ save();renderSmartBreakPanel('active');updateSmartBreakLauncher();toast('Smart break started · '+minutes+' min');
+}
+function endSmartBreakEarly(){
+ const w=workTrackingState();if(!w||!smartBreakIsActive())return;
+ w.breakUntil=0;w.breakStartedAt=0;w.lastBreakAt=Date.now();w.workBlockMs=0;w.lastActivityAt=0;w.lastTickAt=Date.now();
+ save();renderSmartBreakPanel('complete');updateSmartBreakLauncher();toast('Break ended · welcome back');
+}
+function closeSmartBreakPanel(){const panel=$('#smart-break-panel');if(panel)panel.hidden=true}
+async function openSmartBreak(){
+ if(!S||!S.loggedIn)return;
+ const panel=$('#smart-break-panel');if(!panel)return;
+ if(!panel.hidden){panel.hidden=true;return}
+ panel.hidden=false;
+ if(smartBreakIsActive()){renderSmartBreakPanel('active');return}
+ if(smartBreakPlanning)return;
+ smartWorkTrackingPulse();
+ const stats=smartBreakSnapshot();smartBreakPlanning=true;renderSmartBreakPanel('planning');
+ try{const recommendation=await calculateSmartBreak(stats);if(!S||!S.loggedIn)return;startSmartBreak(recommendation)}
+ finally{smartBreakPlanning=false}
+}
+
 function toggleRecoveryMode(){
  if(!S)return;
  const mode=S.recoveryMode||(S.recoveryMode={startedAt:0,until:0,date:'',essentialTaskIds:[]});
@@ -2603,7 +2752,7 @@ function bubbleGroup(group,index){
   const tasks=group.tasks,collapsed=!!(U.taskGroupsCollapsed&&U.taskGroupsCollapsed[group.key]);
   const children=tasks.map(task=>'<a class="bub-task" data-task-id="'+esc(task.id)+'" href="#/task/'+encodeURIComponent(task.id)+'"><span class="bub-task-title">'+esc(task.title)+'</span><span class="bub-task-meta">'+(task.due?esc(task.due):'No deadline')+'</span><span class="tag '+(PC[task.pri]||'')+'">'+esc(task.pri||'Medium')+'</span></a>').join('');
   const pages=taskBubblePageItems(tasks),launch=pages.length?'<button type="button" class="btn focus-bubble-launch" data-a="bubbleworkspace" data-i="'+encodeURIComponent(group.key)+'" title="Open linked pages side by side">Focus workspace</button>':'';
-  return '<div class="bub-group'+(collapsed?' is-collapsed':'')+'"><div class="bub-group-head-row"><button type="button" class="bub-group-toggle" data-a="bubblecollapse" data-i="'+encodeURIComponent(group.key)+'" aria-expanded="'+(!collapsed)+'"><span class="num">'+(index+1)+'</span><span class="bub-group-title">'+esc(group.source)+'</span><span class="bub-group-count">'+tasks.length+' task'+(tasks.length===1?'':'s')+'</span><span class="bub-group-chevron" aria-hidden="true">▾</span></button>'+launch+'</div><div class="bub-group-content"><div class="bub-group-content-inner">'+children+'</div></div></div>';
+  return '<div class="bub-group'+(collapsed?' is-collapsed':'')+'"><div class="bub-group-head-row"><button type="button" class="bub-group-toggle" data-a="bubblecollapse" data-i="'+encodeURIComponent(group.key)+'" aria-expanded="'+(!collapsed)+'"><span class="num">'+(index+1)+'</span><span class="bub-group-title">'+esc(group.source)+'</span><span class="bub-group-count">'+tasks.length+' task'+(tasks.length===1?'':'s')+'</span><span class="bub-group-chevron" aria-hidden="true"></span></button>'+launch+'</div><div class="bub-group-content"><div class="bub-group-content-inner">'+children+'</div></div></div>';
 }
 function taskAiLogHtml(task){
  const history=(Array.isArray(task.aiChangeLog)?task.aiChangeLog:[]).slice(-30).reverse();
@@ -2616,7 +2765,29 @@ function taskAiLogHtml(task){
  }).join('');
  return '<div class="glass card task-ai-log"><details><summary>AI log · '+history.length+' entr'+(history.length===1?'y':'ies')+'</summary><div class="task-ai-log-list">'+entries+'</div></details></div>';
 }
-function openTaskBubble(id){location.hash='#/task/'+id}
+function animateBubbleGroup(panel,body,collapsed){
+ if(!panel||!body)return;
+ const inner=body.querySelector('.bub-group-content-inner'),reduced=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+ if(body._bubbleTransitionEnd)body.removeEventListener('transitionend',body._bubbleTransitionEnd);
+ if(body._bubbleTransitionTimer)clearTimeout(body._bubbleTransitionTimer);
+ const from=body.getBoundingClientRect().height,to=collapsed?0:(inner?inner.scrollHeight:body.scrollHeight);
+ body.style.overflow='hidden';body.style.height=from+'px';
+ panel.classList.toggle('is-collapsed',collapsed);
+ if(reduced){body.style.height=collapsed?'0px':'auto';body.style.overflow=collapsed?'hidden':'';return}
+ void body.offsetHeight;
+ requestAnimationFrame(()=>{body.style.height=to+'px'});
+ const finish=()=>{
+  if(body._bubbleTransitionEnd)body.removeEventListener('transitionend',body._bubbleTransitionEnd);
+  if(body._bubbleTransitionTimer)clearTimeout(body._bubbleTransitionTimer);
+  body._bubbleTransitionEnd=null;body._bubbleTransitionTimer=null;
+  if(panel.classList.contains('is-collapsed')){body.style.height='0px';body.style.overflow='hidden'}
+  else{body.style.height='auto';body.style.overflow=''}
+ };
+ body._bubbleTransitionEnd=event=>{if(event.target===body&&event.propertyName==='height')finish()};
+ body.addEventListener('transitionend',body._bubbleTransitionEnd);
+ body._bubbleTransitionTimer=setTimeout(finish,520);
+}
+function openTaskBubble(id){location.hash='#/task/'+id;}
 (function wireFocusBubbleGestures(){
  let touch=null,lastSwipeAt=0;
  document.addEventListener('touchstart',event=>{const row=event.target.closest('.bub-task');if(!row||!event.touches||event.touches.length!==1)return;touch={row,x:event.touches[0].clientX,y:event.touches[0].clientY};},{passive:true});
@@ -3095,6 +3266,7 @@ function render(){
   // This also covers sessions restored by bootAuth() after a page refresh.
   $('#app-header').style.display='flex';
   $('#dock').style.display='flex';
+  startSmartWorkTracking();
 
   const [r,id]=(location.hash.slice(2)||'home').split('/');
   const rt=Object.prototype.hasOwnProperty.call(V,r)?r:'home';
@@ -5565,6 +5737,8 @@ const X=(i,b)=>{const t=S.tasks.find(x=>x.id==i),delT=()=>{removeTask(t,'Deleted
  importbookmarks:()=>openBookmarkImportPicker(),
  localbookmarkopen:()=>{const item=readLocalBookmarks().find(bookmark=>bookmark.id===i);if(item)openBrowser(item.url,{name:item.title,url:item.url,kind:'web-link'})},
  bookmarkworkspace:()=>openLocalBookmarkWorkspace(i),
+ smartbreakclose:()=>closeSmartBreakPanel(),
+ smartbreakend:()=>endSmartBreakEarly(),
  recovermode:()=>toggleRecoveryMode(),
  recoveryplan:()=>{const today=ymd(new Date()),late=S.tasks.filter(x=>!x.done&&x.due&&x.due<today).sort((a,b)=>a.due.localeCompare(b.due));if(!late.length){toast('No overdue tasks need recovery right now.');return}const start=()=>{const list=late.map(x=>({taskId:x.id,number:x.n,title:x.title,due:x.due,priority:x.pri||'Medium',progress:x.prog||0,notes:String(x.notes||'').slice(0,900)}));const prompt='Build my persistent overdue-task recovery checklist. These are my actual overdue unfinished tasks (JSON): '+JSON.stringify(list)+'. Assess urgency, dependencies, effort and feasibility. Return a single set_recovery_plan operation in the LifeLink action block. Use the exact taskId for every step. Include at least one concrete, actionable step for every listed task; a task may have several steps. Do not omit, merge away or invent tasks. Keep each step concise with a useful title, optional detail and realistic estimate. Include a short plan title and rationale. Do not mark any parent task complete. After saving, explain the first step and guide me through it.';openAIFull();sendMsg(prompt)};if(S.recoveryPlan&&S.recoveryPlan.steps&&S.recoveryPlan.steps.length)askConfirm('Rebuild recovery checklist','This replaces the saved sequence and resets its step statuses. Completed and blocked steps in the current checklist will not carry over. Continue?',start);else start()},
 
@@ -5579,7 +5753,7 @@ const X=(i,b)=>{const t=S.tasks.find(x=>x.id==i),delT=()=>{removeTask(t,'Deleted
  dismiss:()=>{if(!t||t.done)return;dismissTask(t)},
  taskperiod:()=>{const next=['daily','weekly','monthly'].includes(i)?i:'daily';if(next===U.taskPeriod)return;const oldSvg=document.querySelector('.task-chart-svg'),snapshot=oldSvg?taskChartSnapshot(oldSvg):null;U.taskPeriod=next;render();const newSvg=document.querySelector('.task-chart-svg');if(snapshot&&newSvg)animateTaskChart(snapshot,newSvg)},
  bubbleworkspace:()=>openTaskFocusWorkspace(i),
- bubblecollapse:()=>{let key;try{key=decodeURIComponent(i)}catch(error){return}U.taskGroupsCollapsed=U.taskGroupsCollapsed||{};U.taskGroupsCollapsed[key]=!U.taskGroupsCollapsed[key];render()},
+ bubblecollapse:()=>{let key;try{key=decodeURIComponent(i)}catch(error){return}const panel=b.closest('.bub-group'),body=panel&&panel.querySelector('.bub-group-content');if(!panel||!body)return;U.taskGroupsCollapsed=U.taskGroupsCollapsed||{};const collapsed=!panel.classList.contains('is-collapsed');U.taskGroupsCollapsed[key]=collapsed;b.setAttribute('aria-expanded',String(!collapsed));animateBubbleGroup(panel,body,collapsed)},
  todoSection:()=>{if(!['events','tasks'].includes(i))return;const panel=b.closest('.todo-section'),body=panel?.querySelector('.todo-section-body');if(!panel||!body)return;U.todoSections=U.todoSections||{};const collapsed=!panel.classList.contains('is-collapsed');U.todoSections[i]=collapsed;b.setAttribute('aria-expanded',String(!collapsed));animateTodoDisclosure(panel,body,collapsed)},
  todoEventGroup:()=>{let key;try{key=decodeURIComponent(i)}catch(error){return}const panel=b.closest('.todo-event-group'),body=panel?.querySelector('.todo-event-group-body');if(!panel||!body)return;U.todoEventGroups=U.todoEventGroups||{};const collapsed=!panel.classList.contains('is-collapsed');U.todoEventGroups[key]=collapsed;b.setAttribute('aria-expanded',String(!collapsed));animateTodoDisclosure(panel,body,collapsed)},
 
