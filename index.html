@@ -2617,7 +2617,7 @@ function renderSmartBreakPanel(mode){
  const w=workTrackingState(),stats=smartBreakSnapshot();
  panel.hidden=false;
  if(mode==='planning'){
-  panel.innerHTML='<div class="smart-break-head"><div class="smart-break-icon">☕</div><div class="smart-break-heading"><b>Smart break</b><span>Checking your active LifeLink work…</span></div><button type="button" class="smart-break-close" data-a="smartbreakclose" aria-label="Close">×</button></div><div class="smart-break-loading"><i></i><span>Asking LifeLink AI to choose a suitable pause</span></div><p class="smart-break-foot">Only time spent actively using LifeLink is counted.</p>';
+  panel.innerHTML='<div class="smart-break-head"><div class="smart-break-icon">☕</div><div class="smart-break-heading"><b>Smart break</b><span>Checking your active LifeLink work…</span></div><button type="button" class="smart-break-close" data-a="smartbreakclose" aria-label="Close">×</button></div><div class="smart-break-loading"><i></i><span>Asking LifeLink AI to choose a suitable pause</span></div><p class="smart-break-foot">Only foreground LifeLink time with recent activity is counted; other apps aren’t tracked.</p>';
   return;
  }
  if(mode==='complete'){
@@ -2636,6 +2636,7 @@ function updateSmartBreakLauncher(){
  launcher.setAttribute('aria-label',active?'Smart break in progress, '+remaining+' minutes remaining':'Take an AI-calculated break');
  launcher.classList.toggle('is-active',active);
 }
+function saveSmartWorkTrackingLocal(){if(!S||!S.loggedIn||!currentEmail||!userAccounts[currentEmail])return;S.ownerEmail=currentEmail;userAccounts[currentEmail].data=cloneData(S);persistAccounts()}
 function smartWorkTrackingPulse(){
  const w=workTrackingState();if(!w)return;
  const now=Date.now(),previous=w.lastTickAt||now,elapsed=Math.min(5000,Math.max(0,now-previous));w.lastTickAt=now;
@@ -2647,8 +2648,8 @@ function smartWorkTrackingPulse(){
  if(!$('#smart-break-panel')?.hidden&&smartBreakIsActive()){
   const clock=$('#smart-break-countdown');if(clock)clock.textContent=fmt(Math.max(0,Math.ceil((w.breakUntil-now)/1000)));
  }
- if(changed&&now-smartWorkLastSave>=60000){smartWorkLastSave=now;save()}
- if(breakFinished){save();renderSmartBreakPanel('complete');toast('Break complete · ready when you are')}
+ if(changed&&now-smartWorkLastSave>=60000){smartWorkLastSave=now;saveSmartWorkTrackingLocal()}
+ if(breakFinished){saveSmartWorkTrackingLocal();renderSmartBreakPanel('complete');toast('Break complete · ready when you are')}
  updateSmartBreakLauncher();
 }
 function startSmartWorkTracking(){
@@ -2659,6 +2660,7 @@ function startSmartWorkTracking(){
   ['pointerdown','keydown','input','scroll','wheel','touchstart'].forEach(name=>document.addEventListener(name,recordLifeLinkActivity,{passive:true}));
   window.addEventListener('focus',recordLifeLinkActivity);
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)recordLifeLinkActivity();else smartWorkTrackingPulse()});
+  window.addEventListener('pagehide',()=>{if(S&&S.loggedIn){smartWorkTrackingPulse();saveSmartWorkTrackingLocal()}});
  }
  if(!smartWorkTrackingTimer){recordLifeLinkActivity();smartWorkTrackingTimer=setInterval(smartWorkTrackingPulse,1000)}
  updateSmartBreakLauncher();
@@ -2684,12 +2686,12 @@ function startSmartBreak(recommendation){
  const w=workTrackingState();if(!w)return;
  const now=Date.now(),minutes=Math.min(20,Math.max(2,Math.round(Number(recommendation.minutes)||fallbackSmartBreak(smartBreakSnapshot()).minutes)));
  w.breakStartedAt=now;w.breakMinutes=minutes;w.breakUntil=now+minutes*60000;w.breakReason=String(recommendation.reason||'Step away for a moment and recharge.').slice(0,220);w.breakSource=recommendation.source==='AI'?'AI':'local';w.lastBreakAt=now;w.workBlockMs=0;w.lastActivityAt=0;w.lastTickAt=now;
- save();renderSmartBreakPanel('active');updateSmartBreakLauncher();toast('Smart break started · '+minutes+' min');
+ saveSmartWorkTrackingLocal();renderSmartBreakPanel('active');updateSmartBreakLauncher();toast('Smart break started · '+minutes+' min');
 }
 function endSmartBreakEarly(){
  const w=workTrackingState();if(!w||!smartBreakIsActive())return;
  w.breakUntil=0;w.breakStartedAt=0;w.lastBreakAt=Date.now();w.workBlockMs=0;w.lastActivityAt=0;w.lastTickAt=Date.now();
- save();renderSmartBreakPanel('complete');updateSmartBreakLauncher();toast('Break ended · welcome back');
+ saveSmartWorkTrackingLocal();renderSmartBreakPanel('complete');updateSmartBreakLauncher();toast('Break ended · welcome back');
 }
 function closeSmartBreakPanel(){const panel=$('#smart-break-panel');if(panel)panel.hidden=true}
 async function openSmartBreak(){
