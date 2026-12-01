@@ -1601,7 +1601,13 @@ function pushLifeLinkNotification(notification,dedupeKey){
 }
 function recoveryOverdueTasks(){if(!S||!S.loggedIn||!Array.isArray(S.tasks))return [];const today=ymd(new Date());return S.tasks.filter(t=>t&&!t.done&&t.due&&isDate(t.due)&&t.due<today).sort((a,b)=>a.due.localeCompare(b.due))}
 function updateRecoveryButtonBadge(){const a=document.querySelector('.dk.go[href="#/recovery"]'),b=a&&a.querySelector('.recovery-count'),count=recoveryOverdueTasks().length;if(b){b.textContent=count>99?'99+':String(count);b.style.display=count?'flex':'none'}if(a){a.title=count?'Start Recovery · '+count+' overdue task'+(count===1?'':'s')+' need attention':'Recovery · Alt+5 (Option+5 on Mac; Ctrl+Alt+5 on Chromebook)';a.setAttribute('aria-label',count?'Start Recovery, '+count+' overdue task'+(count===1?'':'s'):'Start Recovery')}}
-function checkRecoveryAlerts(){if(!S||!S.loggedIn)return;const overdue=recoveryOverdueTasks(),ids=overdue.map(t=>String(t.id)),state=S.recoveryAlert||(S.recoveryAlert={seenTaskIds:[]});if(S.p?.nTasks===false){updateRecoveryButtonBadge();badgeNotificationsOnly();return}const seen=new Set((state.seenTaskIds||[]).map(String)),fresh=overdue.filter(t=>!seen.has(String(t.id)));state.seenTaskIds=ids.slice(-500);if(fresh.length){const count=overdue.length,added=fresh.length,n={id:uid(),type:'Tasks',connector:'LifeLink AI',notificationType:'Recovery required',content:added+' task'+(added===1?' is':'s are')+' newly overdue. You now have '+count+' unfinished overdue task'+(count===1?'':'s')+'. Start Recovery to have LifeLink AI prioritise the work and build your step-by-step recovery checklist.',text:'Recovery required: '+count+' overdue task'+(count===1?'':'s')+'.',ts:Date.now(),read:false,dismissable:true,recoveryAlert:true,recoveryTaskIds:fresh.map(t=>String(t.id))};const addedNotification=pushLifeLinkNotification(n,'recovery-alert:'+fresh.map(t=>String(t.id)).sort().join('|'));if(addedNotification){if(islandMode==='notifications')refreshIsland();if(location.hash==='#/activity')render()}}updateRecoveryButtonBadge();badgeNotificationsOnly()}
+function checkRecoveryAlerts(){
+ if(!S||!S.loggedIn)return;
+ const before=(S.notifs||[]).length;
+ S.notifs=(S.notifs||[]).filter(item=>!item.recoveryAlert&&item.notificationType!=='Recovery required');
+ if(S.notifs.length!==before)save();
+ updateRecoveryButtonBadge();badgeNotificationsOnly();
+}
 function badgeNotificationsOnly(){const u=(S?.notifs||[]).filter(n=>!n.read).length,b=$('#bell b'),bell=$('#bell');if(b){b.textContent=u>999?'999+':String(u);b.style.display=u?'flex':'none'}if(bell)bell.setAttribute('aria-label',u?'Notifications, '+u+' unread':'Notifications')}
 function ringBell(){const bell=$('#bell');if(!bell)return;bell.classList.remove('is-ringing');void bell.offsetWidth;bell.classList.add('is-ringing')} function badge(){badgeNotificationsOnly();updateRecoveryButtonBadge()}
 const NP={Tasks:'nTasks',Messages:'nMsgs',Education:'nEdu',Files:'nFiles',Calendar:'nCal',System:'nSys'};
@@ -1764,6 +1770,7 @@ function lpeRenderNativeView(){
  const panel=$('#lpe-native-view'),model=activeLPEModel;
  if(!panel)return;
  if(!model||model.strategy!=='native'){panel.style.display='none';panel.innerHTML='';panel.onscroll=null;return}
+ const priorScroll=panel.scrollTop;
  const page=lpeCurrentPage(),saved=page&&Array.isArray(page.steps)?page.steps:[];
  let html=model.html||'';
  model.steps.forEach((step,index)=>{
@@ -1773,7 +1780,7 @@ function lpeRenderNativeView(){
  const autoEnabled=!!(page&&page.autoCompleteOnBottom),autoDone=!!(page&&page.status==='completed');
  const autoControl='<div class="lpe-auto-complete-rule"><b>Page completion rule</b><span>When enabled, LifeLink finishes the linked task only after every checklist step is ticked and you reach the bottom.</span><button type="button" class="btn" data-a="lpeAutoBottom" aria-pressed="'+autoEnabled+'" '+(autoDone?'disabled':'')+'>'+(autoEnabled?'On · Auto-finish':'Enable auto-finish')+'</button></div>';
  panel.innerHTML='<article class="lpe-native-article"><div class="sub" style="font-size:11px;margin-bottom:10px">LifeLink Native Mode · reconstructed readable content · <a href="'+esc(model.finalUrl)+'" target="_blank" rel="noopener noreferrer">View source</a></div><h1>'+esc(model.title)+'</h1>'+autoControl+html+'<p class="sub" style="margin-top:24px;font-size:11px">This is a content reconstruction. Original page scripts and interactive widgets are not executed in Native Mode.</p></article>';
- panel.style.display='block';panel.onscroll=()=>lpeCheckNativeAutoComplete();
+ panel.style.display='block';panel.scrollTop=priorScroll;panel.onscroll=()=>lpeCheckNativeAutoComplete();
  const frame=$('#browser-frame');if(frame)frame.style.display='none';
  const status=$('#browser-status');if(status)status.textContent='Native Mode · reconstructed page with LifeLink progress';
  const mode=$('#browser-mode-label');if(mode)mode.textContent='Native · content view';
@@ -6450,7 +6457,7 @@ document.addEventListener('keydown', function(event) {
 });
 window.loadDeveloperMode = async function(button) {
   if (typeof S==='undefined' || S?.p?.developerModeEnabled!==true) { if(typeof window.toast==='function')window.toast('Enable Developer Mode in Settings first.'); return; }
-  if(window.matchMedia('(max-width: 767px)').matches){if(typeof window.toast==='function')window.toast('Developer Mode needs a wider workspace. Rotate your device to landscape, then try again.');return;}
+  if(window.matchMedia('(max-width: 767px) and (orientation: portrait)').matches){if(typeof window.toast==='function')window.toast('Developer Mode needs a wider workspace. Rotate your device to landscape, then try again.');return;}
   if (window.LifeLinkDevMode) { window.LifeLinkDevMode.open(); return; }
   if (window.__lifeLinkDevLoading) return;
   window.__lifeLinkDevLoading = true;
