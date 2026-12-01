@@ -677,6 +677,60 @@ body::-webkit-scrollbar,
   #dock #dt{width:32px;height:32px;min-width:32px;flex-basis:32px}
 }
 </style>
+<style id="lifelink-ui-refinements">
+#bell .bell-setup-dot{position:absolute;right:2px;bottom:2px;width:7px;height:7px;border:1.5px solid rgba(255,255,255,.9);border-radius:50%;background:#ff9b55;box-shadow:0 1px 5px rgba(20,25,45,.2);pointer-events:none}
+#bell .bell-setup-dot[hidden]{display:none!important}
+.notification-tools{display:grid;gap:10px;margin-bottom:14px;padding:12px;border:1px solid var(--gb);border-radius:16px;background:rgba(255,255,255,.32)}
+.notification-tools-heading{font-size:11px;font-weight:750;color:var(--mut);letter-spacing:.04em;text-transform:uppercase}
+#notification-tools #pwa-install-notice{position:relative;inset:auto;display:block!important;width:100%;max-width:none;margin:0;padding:13px 14px;border-radius:14px;box-shadow:none;animation:none}
+#notification-tools #pwa-install-notice[hidden]{display:none!important}
+#notification-tools #pwa-install-notice .pwa-notice-actions{margin-top:10px}
+.notification-engine-tools{border:1px solid var(--gb);border-radius:13px;padding:10px 12px;background:rgba(255,255,255,.23)}
+.notification-engine-tools>summary{cursor:pointer;list-style:none;font-size:12px;font-weight:700;display:flex;align-items:center;justify-content:space-between;gap:8px}
+.notification-engine-tools>summary::-webkit-details-marker{display:none}
+.notification-engine-tools>summary:after{content:'＋';font-size:16px;color:var(--mut)}
+.notification-engine-tools[open]>summary:after{content:'−'}
+.notification-engine-tools #browser-fallback{margin-top:10px;border-radius:11px;padding:10px;display:flex!important}
+.notification-engine-tools #browser-fallback button{min-height:38px}
+#lpe-actionbar button[disabled]{opacity:.45;cursor:not-allowed}
+.bub-task{position:relative;min-height:44px;touch-action:pan-y;transition:background .2s,transform .2s,box-shadow .2s}
+.bub-task.swipe-complete{background:rgba(38,155,112,.22);box-shadow:inset 4px 0 #269b70;transform:translateX(10px)}
+.bub-task.swipe-dismiss{background:rgba(164,119,209,.22);box-shadow:inset 4px 0 #a477d1;transform:translateX(-10px)}
+#ai-sheet-handle{display:none}
+@media(max-width:767px){
+ body{padding-bottom:calc(82px + env(safe-area-inset-bottom))}
+ #dock{left:0;right:0;bottom:0;top:auto;transform:none;width:100%!important;max-width:100vw;min-width:0;min-height:calc(66px + env(safe-area-inset-bottom));height:auto;padding:7px 8px calc(7px + env(safe-area-inset-bottom));gap:0;border-radius:20px 20px 0 0;justify-content:stretch;box-shadow:0 -8px 28px rgba(30,45,85,.12)}
+ #dock.hide{transform:translateY(120%)!important}
+ #dock #dt{display:none}
+ #dock .it,#dock.c1 .it{display:flex;width:100%!important;max-width:100%!important;min-width:0;flex:1 1 100%;flex-basis:100%;height:auto;opacity:1;overflow:visible;pointer-events:auto;justify-content:space-around;gap:4px}
+ #dock.c1{width:100%;min-width:0;max-width:100vw;height:auto;min-height:calc(66px + env(safe-area-inset-bottom));border-radius:20px 20px 0 0;padding:7px 8px calc(7px + env(safe-area-inset-bottom))}
+ #dock .dk{display:flex;flex:1 1 0;min-width:0;max-width:none;min-height:48px;align-items:center;justify-content:center;flex-direction:column;gap:2px;padding:6px 3px;font-size:16px;line-height:1.1;border-radius:14px}
+ #dock .dk span{display:inline;font-size:10px;white-space:nowrap}
+ #dock .dk.go{display:none}
+ #dock .vd{display:none}
+ button,.btn,.ib,.dk,.bub,.bub-task,.ai-chip,.ai-copy-btn{min-height:44px}
+ .ib{width:44px;height:44px;flex:0 0 44px}
+ .bub{min-height:56px;padding:12px}
+ .bub-task{padding:9px 6px}
+ #ai-full{inset:auto 0 0;width:100%;height:min(94dvh,920px);max-height:calc(100dvh - env(safe-area-inset-top) - 6px);min-height:65dvh;display:flex;flex-direction:column;overflow:hidden;border-radius:24px 24px 0 0;transform:translate3d(0,105%,0);transform-origin:bottom center;transition:transform .42s cubic-bezier(.16,1,.3,1),opacity .38s ease,visibility .42s,border-radius .42s}
+ #ai-full.open{transform:translate3d(0,0,0);border-radius:24px 24px 0 0}
+ #ai-sheet-handle{display:flex;align-items:center;justify-content:center;flex-direction:column;gap:5px;flex:none;min-height:34px;padding:8px 12px 5px;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none}
+ #ai-sheet-handle>span{display:block;width:42px;height:4px;border-radius:99px;background:rgba(100,110,130,.45)}
+ #ai-sheet-handle>small{font-size:9px;line-height:1;color:var(--mut);letter-spacing:.02em}
+ #af-main{flex:1;min-height:0;width:100%;display:flex;flex-direction:column;overflow:hidden}
+ #af-head{flex:none;min-height:54px}
+ #af-msgs{flex:1;min-height:0;overflow:auto}
+ #af-side{position:absolute;left:0;right:0;top:40px;bottom:auto;width:100%;max-height:45%;z-index:4;border-right:0;border-bottom:1px solid var(--gb);border-radius:0 0 16px 16px}
+ #ai-full.collapsed #af-side,#ai-full.nohist #af-side{height:0;max-height:0;width:100%;overflow:hidden}
+ #af-input{flex:none;padding-bottom:max(10px,env(safe-area-inset-bottom))}
+ #browser-modal{inset:8px;border-radius:16px}
+ #lpe-actionbar{gap:6px;padding:9px!important}
+ #lpe-actionbar .sub{flex-basis:100%}
+ #lpe-actionbar button{min-height:44px}
+ .notification-tools{padding:10px}
+}
+@media(prefers-reduced-motion:reduce){.bub-task{transition:none!important}}
+</style>
 <link rel="icon" type="image/svg+xml" href="./favicon.svg?v=20261128-2"><link rel="shortcut icon" type="image/svg+xml" href="./favicon.svg?v=20261128-2"><link rel="apple-touch-icon" sizes="192x192" href="./lifelink-icon-192.png"><style id="lifelink-pwa-styles">
 #pwa-install-notice{position:fixed;right:20px;bottom:22px;z-index:1200;width:min(360px,calc(100vw - 32px));padding:17px 18px;border:1px solid var(--border,rgba(130,145,175,.28));border-radius:20px;background:var(--surface,rgba(255,255,255,.96));color:var(--text,#20283a);box-shadow:0 18px 55px rgba(20,30,55,.2);backdrop-filter:blur(22px);-webkit-backdrop-filter:blur(22px);font:500 13px/1.5 "Plus Jakarta Sans","Segoe UI",system-ui,sans-serif;animation:pwaNoticeIn .38s cubic-bezier(.22,1,.36,1)}
 #pwa-install-notice[hidden]{display:none!important}
@@ -703,7 +757,7 @@ body::-webkit-scrollbar,
   <span class="sp"></span>
   <button class="ib" onclick="openIsland('ai')" title="AI assistant · Alt+A (Option+A on Mac; Ctrl+Alt+A on Chromebook)" aria-label="AI assistant" aria-keyshortcuts="Alt+A">✦</button>
   <button class="ib" id="dev-mode-launcher" hidden onclick="loadDeveloperMode(this)" title="Developer Mode · open coding workspace" aria-label="Developer Mode" aria-keyshortcuts="Alt+D"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m8 8-4 4 4 4M16 8l4 4-4 4M14 4l-4 16"/></svg></button>
-  <button class="ib" id="bell" onclick="openIsland('notifications')" title="Notifications · Alt+N (Option+N on Mac; Ctrl+Alt+N on Chromebook)" aria-label="Notifications" aria-keyshortcuts="Alt+N"><span class="bell-icon" aria-hidden="true">🔔</span><b></b></button>
+  <button class="ib" id="bell" onclick="openIsland('notifications')" title="Notifications · Alt+N (Option+N on Mac; Ctrl+Alt+N on Chromebook)" aria-label="Notifications" aria-keyshortcuts="Alt+N"><span class="bell-icon" aria-hidden="true">🔔</span><i id="bell-setup-dot" class="bell-setup-dot" aria-hidden="true" hidden></i><b></b></button>
   <button class="ib" onclick="openIsland('settings')" title="Settings" aria-label="Settings">⚙</button>
   <button class="ib" id="av" onclick="openIsland('account')" title="Account" aria-label="Account"></button>
 </header>
@@ -729,7 +783,7 @@ body::-webkit-scrollbar,
     <input id="browser-url" readonly style="flex:1;background:rgba(0,0,0,.04);font-size:13px">
     <span class="sub" id="browser-mode-label" style="font-size:11px;white-space:nowrap">LifeLink inline app</span>
   </div>
-  <div id="lpe-actionbar" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 14px;border-bottom:1px solid var(--gb);background:var(--g)"><strong style="font-size:11px;margin-right:4px">Page Engine</strong><span id="lpe-task-context" class="tag" style="font-size:10px;max-width:190px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">No task linked</span><button id="lpe-complete-btn" class="btn pri" onclick="lpeToolbarAction(&quot;complete&quot;)" style="padding:6px 10px;font-size:11px">✓ Finish task</button><button id="lpe-dismiss-btn" class="btn" onclick="lpeToolbarAction(&quot;dismiss&quot;)" style="padding:6px 10px;font-size:11px">Dismiss task</button><button id="lpe-progress-btn" class="btn" onclick="lpeToolbarAction(&quot;progress&quot;)" style="padding:6px 10px;font-size:11px">＋ Start checklist</button><button class="btn" onclick="lpeOpenExternal()" style="padding:6px 10px;font-size:11px">↗ Open original</button><span class="sub" style="font-size:10px">Sign in with your browser password manager; sessions follow browser cookie settings.</span></div>
+  <div id="lpe-actionbar" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 14px;border-bottom:1px solid var(--gb);background:var(--g)"><strong style="font-size:11px;margin-right:4px">Page Engine</strong><span id="lpe-task-context" class="tag" style="font-size:10px;max-width:190px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">No task linked</span><button id="lpe-link-btn" class="btn pri" onclick="lpeToolbarAction(&quot;link&quot;)" style="padding:6px 12px;font-size:11px">＋ Link to task</button><button id="lpe-complete-btn" class="btn pri" onclick="lpeToolbarAction(&quot;complete&quot;)" style="display:none;padding:6px 10px;font-size:11px">✓ Finish task</button><button id="lpe-dismiss-btn" class="btn" onclick="lpeToolbarAction(&quot;dismiss&quot;)" style="display:none;padding:6px 10px;font-size:11px">Dismiss task</button><button id="lpe-progress-btn" class="btn" onclick="lpeToolbarAction(&quot;progress&quot;)" style="display:none;padding:6px 10px;font-size:11px">＋ Start checklist</button><button class="btn" onclick="lpeOpenExternal()" style="padding:6px 10px;font-size:11px">↗ Open original</button><span class="sub" style="font-size:10px">Sign in with your browser password manager; sessions follow browser cookie settings.</span></div>
   <div id="lpe-progress-panel" style="display:none;padding:10px 14px;border-bottom:1px solid var(--gb);max-height:190px;overflow:auto"></div>
   <div id="browser-fallback" role="status" aria-live="polite" style="display:none;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 14px;border-bottom:1px solid var(--gb);background:rgba(79,124,255,.06)">
     <div style="flex:1;min-width:180px"><b id="bf-title" style="font-size:12px">Inline compatibility check</b><div id="bf-description" class="sub" style="font-size:11px;margin:3px 0 0">LifeLink cannot inspect another website's page. Tell us whether this embedded app is working.</div></div>
@@ -743,6 +797,7 @@ body::-webkit-scrollbar,
 </div>
 
 <div id="ai-full" role="dialog" aria-modal="true" aria-label="LifeLink AI">
+  <div id="ai-sheet-handle" aria-hidden="true"><span></span><small>LifeLink AI · drag to move</small></div>
   <aside id="af-side" aria-label="Chat history">
     <div class="af-side-h"><b>Chats</b><button class="btn" onclick="clearAI()" style="padding:5px 12px;font-size:13px">＋ New chat</button></div>
     <div id="af-list"></div>
@@ -1139,7 +1194,7 @@ function loadUserSession(){
   ['tasks','taskHistory','events','notes','notifs','sessions','links','chats','pageProgress','calendarActivityOutcomes'].forEach(k=>{if(!Array.isArray(S[k]))S[k]=base[k]||[];});
   ['tasks','taskHistory','events','notes','notifs','sessions','links','chats','pageProgress'].forEach(k=>{S[k]=S[k].filter(item=>item&&typeof item==='object'&&!Array.isArray(item));});
   S.notifs=deduplicateStoredNotifications(S.notifs);
-  S.taskHistory=S.taskHistory.filter(item=>item.id&&['completed_ontime','completed_late','completed_untimed','dismissed'].includes(item.status)).map(item=>{const completedAt=Number(item.completed_at)||Number(item.completedAt)||0,dismissedAt=Number(item.dismissed_at)||Number(item.dismissedAt)||(item.status==='dismissed'?Number(item.closedAt)||0:0),dueAt=String(item.due_at||item.dueAt||item.due||'');return {id:String(item.id),taskId:String(item.taskId||item.id),number:Number(item.number)||0,title:String(item.title||'Untitled task').slice(0,180),due:dueAt,due_at:dueAt,status:item.status,closedAt:Number(item.closedAt)||completedAt||dismissedAt,createdAt:Number(item.createdAt)||0,completedAt,completed_at:completedAt,dismissedAt,dismissed_at:dismissedAt,source:String(item.source||'Manual'),reason:String(item.reason||'').slice(0,180)}});
+  S.taskHistory=S.taskHistory.filter(item=>item.id&&['completed_ontime','completed_late','completed_untimed','dismissed'].includes(item.status)).map(item=>{const completedAt=Number(item.completed_at)||Number(item.completedAt)||0,dismissedAt=Number(item.dismissed_at)||Number(item.dismissedAt)||(item.status==='dismissed'?Number(item.closedAt)||0:0),dueAt=String(item.due_at||item.dueAt||item.due||''),dismissalDate=String(item.dismissal_date||item.dismissalDate||'');return {id:String(item.id),taskId:String(item.taskId||item.id),number:Number(item.number)||0,title:String(item.title||'Untitled task').slice(0,180),due:dueAt,due_at:dueAt,status:item.status,closedAt:Number(item.closedAt)||completedAt||dismissedAt,createdAt:Number(item.createdAt)||0,completedAt,completed_at:completedAt,dismissedAt,dismissed_at:dismissedAt,dismissal_date:dismissalDate,source:String(item.source||'Manual'),reason:String(item.reason||'').slice(0,180)}});
   const currentTaskYear=new Date().getFullYear(),historyBeforeYear=S.taskHistory.length;S.taskHistory=S.taskHistory.filter(item=>!(String(item.reason||'').toLowerCase().includes('deleted')&&new Date(item.closedAt).getFullYear()<currentTaskYear));if(S.taskHistory.length!==historyBeforeYear)console.info('LifeLink cleared deleted task records from previous years.');
   S.tasks=S.tasks.map(task=>{const dueAt=String(task.due_at||task.dueAt||task.due||'');const completedAt=Number(task.completed_at)||Number(task.completedAt)||0;const dismissedAt=Number(task.dismissed_at)||Number(task.dismissedAt)||0;return Object.assign({},task,{due_at:dueAt,completed_at:completedAt,completedAt,dismissed_at:dismissedAt,dismissedAt})});
   S.pageProgress=S.pageProgress.filter(page=>page&&typeof page.url==='string'&&Array.isArray(page.steps)).slice(-300).map(page=>{const task=S.tasks.find(item=>String(item.id)===String(page.taskId||'')),history=S.taskHistory.find(item=>String(item.taskId||item.id)===String(page.taskId||'')),status=['completed','dismissed'].includes(page.status)?page.status:task?.done?'completed':history?.status==='dismissed'?'dismissed':'open';return {id:String(page.id||uid()),url:String(page.url).slice(0,2048),title:String(page.title||'Tracked page').slice(0,180),taskId:String(page.taskId||''),status,completedAt:Number(page.completedAt)||(status==='completed'?Number(task?.completed_at)||Number(task?.completedAt)||Number(history?.completed_at)||Number(history?.completedAt)||0:0),dismissedAt:Number(page.dismissedAt)||(status==='dismissed'?Number(history?.dismissed_at)||Number(history?.dismissedAt)||Number(history?.closedAt)||0:0),createdAt:Number(page.createdAt)||Date.now(),updatedAt:Number(page.updatedAt)||Date.now(),steps:page.steps.filter(step=>step&&typeof step==='object').slice(0,250).map(step=>({id:String(step.id||uid()),text:String(step.text||'').slice(0,500),checked:!!step.checked,completedAt:Number(step.completedAt)||0,section:String(step.section||'').slice(0,180)}))}});
@@ -1547,11 +1602,13 @@ function lpeCurrentPage(){
  return pages.find(page=>page.url===url)||null;
 }
 function lpeRefreshToolbar(){
- const page=lpeCurrentPage(),task=lpeFindLinkedTask(),context=$('#lpe-task-context'),complete=$('#lpe-complete-btn'),dismiss=$('#lpe-dismiss-btn'),progress=$('#lpe-progress-btn');
- if(context)context.textContent=task?(task.title||'Linked task'):'No task linked';
- if(complete)complete.textContent=task&&task.done?'✓ Task finished':'✓ Finish task';
- if(dismiss)dismiss.textContent=task&&task.status==='dismissed'?'Dismissed':'Dismiss task';
- if(progress)progress.textContent=page?'☷ View checklist':'＋ Start checklist';
+ const page=lpeCurrentPage(),task=lpeFindLinkedTask(),context=$('#lpe-task-context'),link=$('#lpe-link-btn'),complete=$('#lpe-complete-btn'),dismiss=$('#lpe-dismiss-btn'),progress=$('#lpe-progress-btn');
+ const linked=!!task,completed=!!(task&&(task.done||String(task.status||'').indexOf('completed_')===0)),dismissed=!!(task&&task.status==='dismissed');
+ if(context)context.textContent=linked?(task.title||'Linked task'):'No task linked';
+ if(link)link.style.display=linked?'none':'inline-flex';
+ if(complete){complete.style.display=linked?'inline-flex':'none';complete.textContent=completed?'✓ Task finished':'✓ Finish task';complete.disabled=completed||dismissed;}
+ if(dismiss){dismiss.style.display=linked?'inline-flex':'none';dismiss.textContent=dismissed?'Dismissed':'Dismiss task';dismiss.disabled=completed||dismissed;}
+ if(progress){progress.style.display=linked?'inline-flex':'none';progress.textContent=page?'☷ View checklist':'＋ Start checklist';}
 }
 function lpeHideProgress(){const panel=$('#lpe-progress-panel');if(panel)panel.style.display='none'}
 function lpeAddPageSteps(){
@@ -1763,7 +1820,7 @@ function lpeChooseTask(action){
   ask('Create a task for this page',[['title','Task title*','text']],{title:String(activeBrowserApp?.name||'Work on this page')},data=>{
    const task=addTask({title:data.title,src:'Page Engine'});if(!task)return;
    const page=lpeCurrentPage();if(page){page.taskId=task.id;page.updatedAt=Date.now()}if(activeBrowserApp)activeBrowserApp.linkedTaskId=task.id;
-   save();lpePerformTaskAction(action,task);
+   save();if(action==='link'){lpeRefreshToolbar();toast('Page linked to task');}else lpePerformTaskAction(action,task);
   });
   return;
  }
@@ -1771,12 +1828,13 @@ function lpeChooseTask(action){
  ask('Link a LifeLink task',[['taskLabel','Choose the task*','select',labels]],{taskLabel:labels[0]},data=>{
   const task=candidates[labels.indexOf(data.taskLabel)];if(!task)return;
   const page=lpeCurrentPage();if(page){page.taskId=task.id;page.updatedAt=Date.now()}if(activeBrowserApp)activeBrowserApp.linkedTaskId=task.id;
-  save();lpePerformTaskAction(action,task);
+  save();if(action==='link'){lpeRefreshToolbar();toast('Page linked to task');}else lpePerformTaskAction(action,task);
  });
 }
 function lpeToolbarAction(action){
  if(!S||!S.loggedIn||!lpeCurrentUrl())return;
- if(action==='progress'){lpeTrackProgress();return}
+ if(action==='link'){lpeChooseTask('link');return}
+ if(action==='progress'){if(!lpeFindLinkedTask())return;lpeTrackProgress();return}
  const task=lpeFindLinkedTask();
  if(task){if(task.done||String(task.status||'').indexOf('completed_')===0){toast('The linked task is already completed');return}if(task.status==='dismissed'){toast('The linked task has already been dismissed');return}lpePerformTaskAction(action,task);return}
  lpeChooseTask(action);
@@ -2051,14 +2109,16 @@ function archiveTaskOutcome(task,outcome,reason=''){
  const now=Date.now(),completed=outcome==='completed',activeDue=String(task.due||'').slice(0,10);
  const completedAt=completed?(Number(task.completed_at)||Number(task.completedAt)||0):0;
  const dismissedAt=completed?0:(Number(task.dismissed_at)||Number(task.dismissedAt)||now);
- if(completed&&activeDue&&ymd(new Date(completedAt))>activeDue)task.missed_due_at=task.missed_due_at||activeDue;
- if(!completed&&activeDue&&ymd(new Date(dismissedAt))>activeDue)task.missed_due_at=task.missed_due_at||activeDue;
- const dueAt=String(task.missed_due_at||task.due_at||task.dueAt||activeDue).slice(0,10);
+ const originalDue=String(task.missed_due_at||task.due_at||task.dueAt||activeDue).slice(0,10);
+ if(completed&&originalDue&&ymd(new Date(completedAt))>originalDue)task.missed_due_at=task.missed_due_at||originalDue;
+ if(!completed&&originalDue&&ymd(new Date(dismissedAt))>originalDue)task.missed_due_at=task.missed_due_at||originalDue;
+ const dueAt=String(task.missed_due_at||originalDue).slice(0,10);
+ const dismissalDate=!completed&&dismissedAt?(dueAt&&ymd(new Date(dismissedAt))>dueAt?dueAt:ymd(new Date(dismissedAt))):'';
  const status=completed?(completedAt?(dueAt&&ymd(new Date(completedAt))>dueAt?'completed_late':'completed_ontime'):'completed_untimed'):'dismissed';
  task.due_at=task.due_at||dueAt;
  if(completed){task.completed_at=completedAt;task.completedAt=completedAt}
  else{task.dismissed_at=dismissedAt;task.dismissedAt=dismissedAt}
- const entry={id:uid(),taskId:String(task.id),number:Number(task.n)||0,title:String(task.title||'Untitled task').slice(0,180),due:dueAt,due_at:dueAt,status,closedAt:completed?completedAt:dismissedAt,createdAt:Number(task.createdAt)||(dueAt?new Date(dueAt+'T00:00:00').getTime():now),completedAt,completed_at:completedAt,dismissedAt,dismissed_at:dismissedAt,source:String(task.src||'Manual'),reason:String(reason||'').slice(0,180)};
+ const entry={id:uid(),taskId:String(task.id),number:Number(task.n)||0,title:String(task.title||'Untitled task').slice(0,180),due:dueAt,due_at:dueAt,status,closedAt:completed?completedAt:dismissedAt,createdAt:Number(task.createdAt)||(dueAt?new Date(dueAt+'T00:00:00').getTime():now),completedAt,completed_at:completedAt,dismissedAt,dismissed_at:dismissedAt,dismissal_date:dismissalDate,source:String(task.src||'Manual'),reason:String(reason||'').slice(0,180)};
  S.taskHistory.push(entry);task.historyLogged=true;return entry;
 }
 function completeTask(task){
@@ -2096,12 +2156,14 @@ function taskOutcomeDataset(){
   const closedAt=Number(item.closedAt)||0;
   const completedAt=Number(item.completed_at)||Number(item.completedAt)||(rawStatus.indexOf('completed_')===0?closedAt:0);
   const dismissedAt=Number(item.dismissed_at)||Number(item.dismissedAt)||(rawStatus==='dismissed'?closedAt:0);
+  const dismissalDate=String(item.dismissal_date||item.dismissalDate||(dismissedAt&&due&&ymd(new Date(dismissedAt))>due?due:dismissedAt?ymd(new Date(dismissedAt)):'' )).slice(0,10);
+  const dismissedOnAt=dismissalDate?new Date(dismissalDate+'T12:00:00').getTime():dismissedAt;
   const status=(completedAt||rawStatus.indexOf('completed_')===0)?'completed':(dismissedAt||rawStatus==='dismissed')?'dismissed':'open';
   const createdAt=Number(item.createdAt)||(due?new Date(due+'T00:00:00').getTime():0);
   const outcomeAt=completedAt||dismissedAt;
   const terminal=rawStatus.indexOf('completed_')===0||rawStatus==='dismissed';
   const missedDeadline=!!(due&&((completedAt&&ymd(new Date(completedAt))>due)||(dismissedAt&&ymd(new Date(dismissedAt))>due)||(!terminal&&!outcomeAt&&due<today)));
-  records.set(id,{id,due,dueAt:due,status,completedAt,dismissedAt,closedAt:outcomeAt,createdAt,reason:String(item.reason||''),title:String(item.title||'Untitled task'),source:String(item.source||'Manual'),missedDeadline});
+  records.set(id,{id,due,dueAt:due,status,completedAt,dismissedAt,dismissedOnAt,closedAt:outcomeAt,createdAt,reason:String(item.reason||''),title:String(item.title||'Untitled task'),source:String(item.source||'Manual'),missedDeadline});
  });
  (S.tasks||[]).forEach(task=>{
   if(!task||!task.id)return;
@@ -2180,7 +2242,7 @@ function taskOutcomeChart(period){
   const cutoff=future?bucket.start.getTime()-1:Math.min(endTime-1,nowTime);
   const cutoffDate=ymd(new Date(Math.max(0,cutoff)));
   const completed=future?0:records.filter(item=>item.completedAt>=bucket.start.getTime()&&item.completedAt<Math.min(endTime,nowTime+1)).length;
-  const dismissed=future?0:records.filter(item=>item.dismissedAt>=bucket.start.getTime()&&item.dismissedAt<Math.min(endTime,nowTime+1)).length;
+  const dismissed=future?0:records.filter(item=>(item.dismissedOnAt||item.dismissedAt)>=bucket.start.getTime()&&(item.dismissedOnAt||item.dismissedAt)<Math.min(endTime,nowTime+1)).length;
   let overdue=0,notCompleted=0;
   if(!future)records.forEach(item=>{
    if(item.createdAt&&item.createdAt>cutoff)return;
@@ -2329,7 +2391,7 @@ function bubbleGroups(){
 }
 function bubbleGroup(group,index){
   const tasks=group.tasks,collapsed=!!(U.taskGroupsCollapsed&&U.taskGroupsCollapsed[group.key]);
-  const children=tasks.map(task=>'<a class="bub-task" href="#/task/'+encodeURIComponent(task.id)+'"><span class="bub-task-title">'+esc(task.title)+'</span><span class="bub-task-meta">'+(task.due?esc(task.due):'No deadline')+'</span><span class="tag '+(PC[task.pri]||'')+'">'+esc(task.pri||'Medium')+'</span></a>').join('');
+  const children=tasks.map(task=>'<a class="bub-task" data-task-id="'+esc(task.id)+'" href="#/task/'+encodeURIComponent(task.id)+'"><span class="bub-task-title">'+esc(task.title)+'</span><span class="bub-task-meta">'+(task.due?esc(task.due):'No deadline')+'</span><span class="tag '+(PC[task.pri]||'')+'">'+esc(task.pri||'Medium')+'</span></a>').join('');
   return '<div class="bub-group'+(collapsed?' is-collapsed':'')+'"><button type="button" class="bub-group-toggle" data-a="bubblecollapse" data-i="'+encodeURIComponent(group.key)+'" aria-expanded="'+(!collapsed)+'"><span class="num">'+(index+1)+'</span><span class="bub-group-title">'+esc(group.source)+'</span><span class="bub-group-count">'+tasks.length+' task'+(tasks.length===1?'':'s')+'</span><span class="bub-group-chevron" aria-hidden="true">▾</span></button><div class="bub-group-content"><div class="bub-group-content-inner">'+children+'</div></div></div>';
 }
 function taskAiLogHtml(task){
@@ -2344,6 +2406,26 @@ function taskAiLogHtml(task){
  return '<div class="glass card task-ai-log"><details><summary>AI log · '+history.length+' entr'+(history.length===1?'y':'ies')+'</summary><div class="task-ai-log-list">'+entries+'</div></details></div>';
 }
 function openTaskBubble(id){location.hash='#/task/'+id}
+(function wireFocusBubbleGestures(){
+ let touch=null,lastSwipeAt=0;
+ document.addEventListener('touchstart',event=>{const row=event.target.closest('.bub-task');if(!row||!event.touches||event.touches.length!==1)return;touch={row,x:event.touches[0].clientX,y:event.touches[0].clientY};},{passive:true});
+ document.addEventListener('touchmove',event=>{if(!touch||!event.touches||event.touches.length!==1)return;const dx=event.touches[0].clientX-touch.x,dy=event.touches[0].clientY-touch.y;if(Math.abs(dx)>16&&Math.abs(dx)>Math.abs(dy)*1.2)event.preventDefault();},{passive:false});
+ document.addEventListener('touchend',event=>{
+  if(!touch)return;const state=touch;touch=null;const point=event.changedTouches&&event.changedTouches[0];if(!point)return;
+  const dx=point.clientX-state.x,dy=point.clientY-state.y;if(Math.abs(dx)<68||Math.abs(dx)<Math.abs(dy)*1.25)return;
+  const task=(S?.tasks||[]).find(item=>String(item.id)===String(state.row.dataset.taskId));if(!task||task.done)return;
+  event.preventDefault();lastSwipeAt=Date.now();state.row.classList.add(dx>0?'swipe-complete':'swipe-dismiss');
+  setTimeout(()=>{if(dx>0){if(completeTask(task)){save();render();toast('Completed · '+task.title)}}else{dismissTask(task,'Dismissed by left swipe')}},150);
+ },{passive:false});
+ document.addEventListener('click',event=>{if(Date.now()-lastSwipeAt<550&&event.target.closest('.bub-task')){event.preventDefault();event.stopPropagation();}},true);
+})();
+(function wireAISheetDrag(){
+ let startY=0,currentY=0,dragging=false;const handle=$('ai-sheet-handle'),sheet=$('ai-full');if(!handle||!sheet)return;
+ handle.addEventListener('touchstart',event=>{if(!sheet.classList.contains('open')||!event.touches.length)return;startY=currentY=event.touches[0].clientY;dragging=true;sheet.style.transition='none';},{passive:true});
+ handle.addEventListener('touchmove',event=>{if(!dragging||!event.touches.length)return;currentY=Math.max(0,event.touches[0].clientY-startY);sheet.style.transform='translate3d(0,'+currentY+'px,0)';},{passive:true});
+ const end=()=>{if(!dragging)return;dragging=false;sheet.style.transition='';if(currentY>110){closeAIFull(true)}else{sheet.style.transform='';}currentY=0};
+ handle.addEventListener('touchend',end,{passive:true});handle.addEventListener('touchcancel',end,{passive:true});
+})();
 
 /* Login View */
 const V_login=()=>`<div style="display:grid;place-items:center;min-height:75vh"><div class="glass card" style="width:min(440px,94vw);padding:36px;text-align:center">
@@ -3914,7 +3996,12 @@ function openIsland(mode){
   else if(mode=='notifications'){
     tit.textContent='Notifications';exp.textContent='Show more';
     exp.onclick=()=>{closeIsland();location.hash='#/activity'};
-    body.innerHTML='<div class="ll-notif-list">'+(S.notifs.map(n=>notificationCard(n)).join('')||empty('No notifications'))+'</div>';
+    body.innerHTML='<div id="notification-tools" class="notification-tools"><div class="notification-tools-heading">LifeLink setup & help</div><div id="notification-install-slot"></div><details class="notification-engine-tools"><summary>Page Engine · compatibility & quick setup</summary><div id="notification-engine-slot"></div></details></div><div class="ll-notif-list">'+(S.notifs.map(n=>notificationCard(n)).join('')||empty('No notifications'))+'</div>';
+    const install=$('pwa-install-notice'),installSlot=$('notification-install-slot'),fallback=$('browser-fallback'),engineSlot=$('notification-engine-slot');
+    if(install&&installSlot){installSlot.appendChild(install);if(window.updateLifeLinkPwaInstallButton)window.updateLifeLinkPwaInstallButton();}
+    if(fallback&&engineSlot){engineSlot.appendChild(fallback);fallback.style.display='flex';}
+    try{localStorage.setItem('lifelink.notification-tools-seen-v1','1')}catch(error){}
+    if(window.updateLifeLinkSetupDot)window.updateLifeLinkSetupDot();
   }
   else if(mode=='settings'){
     tit.textContent='Settings';exp.textContent='Show more';
@@ -6010,10 +6097,13 @@ window.loadDeveloperMode = async function(button) {
   const isStandalone=()=>window.matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
   const wasDismissed=()=>{try{return localStorage.getItem(dismissedKey)==='1'}catch(error){return false}};
   const markDismissed=()=>{try{localStorage.setItem(dismissedKey,'1')}catch(error){}};
-  function hideNotice(){if(notice)notice.hidden=true}
+  function updateSetupDot(){const dot=document.getElementById('bell-setup-dot');let seen=false;try{seen=localStorage.getItem('lifelink.notification-tools-seen-v1')==='1'}catch(error){}if(dot)dot.hidden=seen}
+  function hideNotice(){if(notice)notice.hidden=true;updateSetupDot()}
   function showNotice(){
-    if(!notice||isStandalone()||wasDismissed())return;
-    notice.hidden=false;
+    if(!notice)return;
+    const available=!isStandalone()&&!wasDismissed(),insideBell=notice.parentElement?.id==='notification-install-slot';
+    notice.hidden=!(available&&insideBell);
+    updateSetupDot();
   }
   function dismissNotice(){markDismissed();hideNotice()}
   dismissButtons.forEach(button=>button&&button.addEventListener('click',dismissNotice));
@@ -6058,6 +6148,8 @@ window.loadDeveloperMode = async function(button) {
   });
   if(isIOS())showNotice();
   window.updateLifeLinkPwaInstallButton=showNotice;
+  window.updateLifeLinkSetupDot=updateSetupDot;
+  updateSetupDot();
 
   if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol)){
     window.addEventListener('load',()=>{
