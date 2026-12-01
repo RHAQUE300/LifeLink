@@ -510,7 +510,17 @@ details>summary{list-style:none;display:flex;align-items:center;gap:8px}
 details>summary::-webkit-details-marker{display:none}
 details>summary::before{content:'+';display:inline-flex;align-items:center;justify-content:center;flex:0 0 19px;width:19px;height:19px;border-radius:6px;background:rgba(105,120,150,.13);font-size:15px;font-weight:800;line-height:1;color:var(--mut)}
 details[open]>summary::before{content:'−'}
-.af-note-arrow{display:none!important}
+ .af-note-arrow{display:none!important}
+.ai-search-results{margin:8px 0;padding:14px;border:1px solid var(--gb);border-radius:17px;background:rgba(255,255,255,.42);box-shadow:0 5px 18px rgba(40,55,100,.06)}
+.ai-search-title{font-size:15px;font-weight:750;margin-bottom:4px}
+.ai-search-result{padding:11px 0;border-top:1px solid var(--gb);display:grid;gap:6px}
+.ai-search-result-top{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.ai-search-result-top>b{font-size:13px}
+.ai-search-result>p{font-size:12px;line-height:1.5;overflow-wrap:anywhere;margin:0}
+.ai-search-result .sub{font-size:11px;color:var(--mut)}
+.ll-notif-section{margin:12px 0;padding:12px;border:1px solid var(--gb);border-radius:16px;background:rgba(255,255,255,.24)}
+.ll-notif-section>details>summary{font-weight:700;cursor:pointer}
+.ll-notif-section .ll-notif-list{margin-top:10px}
 /* Smooth motion additions for previously static controls and content.
    Existing animation and transition declarations above are intentionally left unchanged. */
 @media (prefers-reduced-motion:no-preference){
@@ -4234,7 +4244,7 @@ function openIsland(mode){
   else if(mode=='notifications'){
     tit.textContent='Notifications';exp.textContent='Show more';
     exp.onclick=()=>{closeIsland();location.hash='#/activity'};
-    body.innerHTML='<div id="notification-install-slot" class="notification-install-slot"></div><div class="ll-notif-list">'+(S.notifs.map(n=>notificationCard(n)).join('')||empty('No notifications'))+'</div>';
+    const systemNotifs=S.notifs.filter(notificationIsSystem);body.innerHTML='<div id="notification-install-slot" class="notification-install-slot"></div><div class="ll-notif-list">'+(systemNotifs.map(n=>notificationCard(n)).join('')||empty('No system notices'))+'</div>';
     const install=$('pwa-install-notice'),installSlot=$('notification-install-slot');
     if(install&&installSlot){installSlot.appendChild(install);if(window.updateLifeLinkPwaInstallButton)window.updateLifeLinkPwaInstallButton();}
   }
@@ -4591,6 +4601,9 @@ function setupAI(){renderAI();$('#ag').onclick=()=>sendMsg($('#aiq').value);$('#
 function sendAI(t){return sendMsg(t)}
 function sendModalAI(t){return sendMsg(t)}
 
+let pendingWorkspaceSearch=null;
+function isNaturalWorkspaceSearch(text){const q=String(text||'').trim();if(!q||q.length<4)return false;return /\b(find|search|look\s+for|look\s+up|show\s+me|where\s+(?:is|are|did)|what(?:'s|\s+is|\s+are)\s+(?:my|the)\s+(?:tasks?|notes?|events?|calendar|schedule|deadlines?)|what\s+do\s+i\s+have|when\s+is\s+my|anything\s+about|did\s+i\s+(?:add|write|create|save)|remind\s+me\s+what|do\s+i\s+have\s+(?:any|a|an)?\s*(?:task|event|meeting|deadline)|my\s+(?:tasks?|notes?|events?|calendar|schedule))\b/i.test(q)}
+function workspaceSearchResultHtml(items){if(!items.length)return '<section class="ai-search-results"><div class="ai-search-title">I couldn’t find a matching item</div><p class="sub">I searched your saved tasks, notes and calendar records. Try another phrase or a more specific title.</p></section>';const cards=items.slice(0,6).map((item,index)=>'<article class="ai-search-result"><div class="ai-search-result-top"><span class="tag">'+esc(item.type)+'</span><b>'+esc(item.label)+'</b></div>'+(item.detail?'<p class="sub">'+esc(item.detail)+'</p>':'')+'<p>'+esc(item.text||'') .slice(0,230)+'</p><button class="btn pri" data-a="workspaceSearchOpen" data-i="'+esc(item.id)+'">Open this</button></article>').join('');return '<section class="ai-search-results"><div class="ai-search-title">Here’s what I found</div><p class="sub">I searched your LifeLink workspace. Choose a result if you want me to take you there.</p>'+cards+'</section>'}
 function quickCommandSearchCorpus(){
  const items=[],add=(id,type,label,detail,text)=>items.push({id,type,label:String(label||"").slice(0,160),detail:String(detail||"").slice(0,220),text:String(text||"").slice(0,280)});
  (S.tasks||[]).slice(-180).forEach(task=>add("task:"+task.id,"Task",task.title||"Untitled task",[task.due,task.priority,task.status].filter(Boolean).join(" · "),[task.title,task.notes,task.description,task.due].join(" ")));
@@ -4626,12 +4639,13 @@ async function sendMsg(text){
   try{
     if(picked.length)prepared=await aiPrepareFiles(picked);
     promptText=displayText+(prepared.textBlock?'\n\n'+prepared.textBlock:'');
-    const searchRequest=promptText.match(/^\/(?:search|find)\s+([\s\S]+)$/i);
-    if(searchRequest){
-      const query=searchRequest[1].trim(),candidates=quickCommandSearchCorpus();
-      const ranked=await quickCommandAISearch(query,candidates);
-      const context=ranked.map((item,index)=>({rank:index+1,type:item.type,title:item.label,detail:item.detail,record:item.text}));
-      promptText='The user asked LifeLink to search their local workspace for: '+query+'\\n\\nVerified local search results (only these records were matched; do not invent additional records):\\n'+JSON.stringify(context,null,2)+'\\n\\nSummarise the best matches and explain why they are relevant. If no matches were found, say so. If the user wants to open one, ask which result they mean.';
+    const searchRequest=promptText.match(/^\/(?:search|find)\s+([\s\S]+)$/i),naturalSearch=!searchRequest&&!picked.length&&isNaturalWorkspaceSearch(displayText);
+    if(searchRequest||naturalSearch){
+      const query=(searchRequest?searchRequest[1]:displayText).trim(),candidates=quickCommandSearchCorpus(),ranked=await quickCommandAISearch(query,candidates);
+      const resultHtml=workspaceSearchResultHtml(ranked),resultText=ranked.length?'Found '+ranked.length+' matching workspace item(s). Choose one to open it.':'No matching workspace items were found.';
+      const loadingIndex=aiHistory.findIndex(m=>m.id===loadId);const resultMessage={role:'bot',html:resultHtml,text:resultText};aiMotionNewMessages.add(resultMessage);if(loadingIndex!==-1)aiHistory[loadingIndex]=resultMessage;else aiHistory.push(resultMessage);
+      const userMessage={role:'user',html:esc(displayText),text:displayText,attachments:prepared.names};const userIndex=aiHistory.findIndex(m=>m.role==='user'&&m.html===esc(displayText)&&m.id===undefined);if(userIndex===-1)aiHistory.splice(Math.max(0,loadingIndex),0,userMessage);
+      renderAI();persistAI();return;
     }
     const attachHtml=prepared.names.length?'<div class="ai-attachment-line">'+prepared.names.map(n=>'<span class="ai-attachment-tag">📎 '+esc(n)+'</span>').join('')+'</div>':'';
     const userMessage={role:'user',html:esc(displayText),text:promptText,attachments:prepared.names};
@@ -5419,6 +5433,7 @@ const stopIslandDrag=e=>{if(isDragging&&(e.pointerId===undefined||e.pointerId===
 document.addEventListener('pointerup',stopIslandDrag);document.addEventListener('pointercancel',stopIslandDrag);
 
 const X=(i,b)=>{const t=S.tasks.find(x=>x.id==i),delT=()=>{removeTask(t,'Deleted by user');save();render()};return{
+ workspaceSearchOpen:()=>{const id=String(i||''),[kind,...rest]=id.split(':'),recordId=rest.join(':'),found=quickCommandSearchCorpus().find(item=>item.id===id);if(!found){toast('That workspace item is no longer available.');return}if(kind==='task'){location.hash='#/task/'+encodeURIComponent(recordId);return}if(kind==='note'){U.nid=recordId;location.hash='#/notes';render();return}if(kind==='event'||kind==='google-event'){U.cm=new Date();location.hash='#/calendar';render();return}toast('This result cannot be opened directly yet.')},
  lpeNavigate:()=>{let url='';try{url=decodeURIComponent(String(i||''))}catch(error){return}if(lpeSafePageUrl(url,lpeCurrentUrl()))openBrowser(url)},
  lpeAutoBottom:()=>lpeToggleNativeAutoComplete(),
  lpeNativeStepToggle:()=>{const index=Number(i);if(!Number.isInteger(index)||!activeLPEModel?.steps?.[index])return;let page=lpeCurrentPage();if(!page){if(!lpeSavePageProgress(activeLPEModel.title,activeLPEModel.steps))return;page=lpeCurrentPage()}const step=page&&page.steps[index];if(!step)return;step.checked=!!b.checked;step.completedAt=step.checked?Date.now():0;page.updatedAt=Date.now();save();lpeRenderNativeView();render()},
