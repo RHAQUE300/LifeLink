@@ -714,13 +714,13 @@ body::-webkit-scrollbar,
 @media(prefers-reduced-motion:reduce){.capacity-nudge,.recovery-mode-banner{transition:none}}
 </style>
 <style id="lifelink-command-backup">
-.quick-command-overlay{position:fixed;inset:0;z-index:11000;display:flex;align-items:flex-start;justify-content:center;padding:12vh 14px 24px;background:rgba(20,27,45,.36);backdrop-filter:blur(10px)}
-.quick-command-panel{width:min(680px,100%);overflow:hidden;border:1px solid var(--gb);border-radius:20px;background:var(--g);box-shadow:0 24px 80px rgba(20,30,55,.25);color:var(--tx)}
+.quick-command-overlay{position:fixed;inset:0;z-index:11000;display:block;pointer-events:none;background:transparent}
+.quick-command-panel{position:fixed;top:88px;right:22px;width:min(620px,calc(100vw - 28px));max-height:calc(100vh - 112px);display:flex;flex-direction:column;overflow:hidden;border:1px solid var(--gb);border-radius:20px;background:var(--g);box-shadow:0 24px 80px rgba(20,30,55,.25);color:var(--tx);pointer-events:auto;transform-origin:top right;animation:quickIslandIn .28s cubic-bezier(.22,1,.36,1) both}
 .quick-command-top{display:flex;align-items:center;gap:10px;padding:12px 14px;border-bottom:1px solid var(--gb)}
-.quick-command-top>span{display:grid;place-items:center;min-width:32px;height:28px;border:1px solid var(--gb);border-radius:8px;font-size:11px;color:var(--mut)}
+.quick-command-top>span{display:grid;place-items:center;min-width:66px;height:32px;padding:0 9px;border:1px solid var(--gb);border-radius:9px;font-size:10px;font-weight:750;letter-spacing:.02em;color:var(--mut);cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none}.quick-command-top>span:active{cursor:grabbing;background:rgba(79,124,255,.1)}
 .quick-command-top input{flex:1;min-width:0;border:0!important;box-shadow:none!important;background:transparent!important;font-size:16px!important;padding:8px 2px!important}
 .quick-command-top>button{width:40px;height:40px;border:0;border-radius:10px;background:transparent;color:var(--mut);font-size:22px;cursor:pointer}
-.quick-command-results{max-height:min(55vh,480px);overflow:auto;padding:7px}
+.quick-command-results{max-height:min(55vh,480px);overflow:auto;padding:7px;overscroll-behavior:contain}
 .quick-command-item{display:flex;align-items:center;gap:10px;width:100%;min-height:54px;padding:8px 10px;border:0;border-radius:11px;background:transparent;color:var(--tx);text-align:left;cursor:pointer}
 .quick-command-item.active,.quick-command-item:hover{background:rgba(100,130,180,.12)}
 .quick-command-type{min-width:100px;font-size:10px;color:var(--mut);font-weight:700;text-transform:uppercase;letter-spacing:.04em}
@@ -730,7 +730,8 @@ body::-webkit-scrollbar,
 .quick-command-enter{color:var(--mut);font-size:13px}
 .quick-command-hint{padding:20px 14px;margin:0;text-align:center;color:var(--mut);font-size:12px}
 .quick-command-foot{padding:9px 14px;border-top:1px solid var(--gb);font-size:10px;color:var(--mut)}
-@media(max-width:767px){.quick-command-overlay{padding:8vh 10px 10px}.quick-command-panel{border-radius:17px}.quick-command-type{min-width:74px}.quick-command-copy b{font-size:12px}}
+@keyframes quickIslandIn{from{opacity:0;transform:translateY(-9px) scale(.975)}to{opacity:1;transform:translateY(0) scale(1)}}
+@media(max-width:767px){.quick-command-panel{top:78px;right:10px;width:calc(100vw - 20px);max-height:calc(100vh - 94px);border-radius:17px}.quick-command-type{min-width:74px}.quick-command-copy b{font-size:12px}.quick-command-top{padding:9px}.quick-command-top input{font-size:14px!important}.quick-command-item{min-height:52px}}
 </style>
 <style id="lifelink-smart-nudges-bookmarks">
 .smart-nudge{display:grid;justify-items:start;gap:7px;padding:16px;border:1px solid var(--gb);background:rgba(120,140,170,.035)}
@@ -1269,7 +1270,7 @@ function loadUserSession(){
   S.taskHistory=S.taskHistory.filter(item=>item.id&&['completed_ontime','completed_late','completed_untimed','dismissed'].includes(item.status)).map(item=>{const completedAt=Number(item.completed_at)||Number(item.completedAt)||0,dismissedAt=Number(item.dismissed_at)||Number(item.dismissedAt)||(item.status==='dismissed'?Number(item.closedAt)||0:0),dueAt=String(item.due_at||item.dueAt||item.due||''),dismissalDate=String(item.dismissal_date||item.dismissalDate||'');return {id:String(item.id),taskId:String(item.taskId||item.id),number:Number(item.number)||0,title:String(item.title||'Untitled task').slice(0,180),due:dueAt,due_at:dueAt,status:item.status,closedAt:Number(item.closedAt)||completedAt||dismissedAt,createdAt:Number(item.createdAt)||0,completedAt,completed_at:completedAt,dismissedAt,dismissed_at:dismissedAt,dismissal_date:dismissalDate,source:String(item.source||'Manual'),reason:String(item.reason||'').slice(0,180)}});
   const currentTaskYear=new Date().getFullYear(),historyBeforeYear=S.taskHistory.length;S.taskHistory=S.taskHistory.filter(item=>!(String(item.reason||'').toLowerCase().includes('deleted')&&new Date(item.closedAt).getFullYear()<currentTaskYear));if(S.taskHistory.length!==historyBeforeYear)console.info('LifeLink cleared deleted task records from previous years.');
   S.tasks=S.tasks.map(task=>{const dueAt=String(task.due_at||task.dueAt||task.due||'');const completedAt=Number(task.completed_at)||Number(task.completedAt)||0;const dismissedAt=Number(task.dismissed_at)||Number(task.dismissedAt)||0;return Object.assign({},task,{due_at:dueAt,completed_at:completedAt,completedAt,dismissed_at:dismissedAt,dismissedAt})});
-  S.pageProgress=S.pageProgress.filter(page=>page&&typeof page.url==='string'&&Array.isArray(page.steps)).slice(-300).map(page=>{const task=S.tasks.find(item=>String(item.id)===String(page.taskId||'')),history=S.taskHistory.find(item=>String(item.taskId||item.id)===String(page.taskId||'')),status=['completed','dismissed'].includes(page.status)?page.status:task?.done?'completed':history?.status==='dismissed'?'dismissed':'open';return {id:String(page.id||uid()),url:String(page.url).slice(0,2048),title:String(page.title||'Tracked page').slice(0,180),taskId:String(page.taskId||''),status,completedAt:Number(page.completedAt)||(status==='completed'?Number(task?.completed_at)||Number(task?.completedAt)||Number(history?.completed_at)||Number(history?.completedAt)||0:0),dismissedAt:Number(page.dismissedAt)||(status==='dismissed'?Number(history?.dismissed_at)||Number(history?.dismissedAt)||Number(history?.closedAt)||0:0),createdAt:Number(page.createdAt)||Date.now(),updatedAt:Number(page.updatedAt)||Date.now(),steps:page.steps.filter(step=>step&&typeof step==='object').slice(0,250).map(step=>({id:String(step.id||uid()),text:String(step.text||'').slice(0,500),checked:!!step.checked,completedAt:Number(step.completedAt)||0,section:String(step.section||'').slice(0,180)}))}});
+  S.pageProgress=S.pageProgress.filter(page=>page&&typeof page.url==='string'&&Array.isArray(page.steps)).slice(-300).map(page=>{const task=S.tasks.find(item=>String(item.id)===String(page.taskId||'')),history=S.taskHistory.find(item=>String(item.taskId||item.id)===String(page.taskId||'')),status=['completed','dismissed'].includes(page.status)?page.status:task?.done?'completed':history?.status==='dismissed'?'dismissed':'open';return {id:String(page.id||uid()),url:String(page.url).slice(0,2048),title:String(page.title||'Tracked page').slice(0,180),taskId:String(page.taskId||''),autoCompleteOnBottom:!!page.autoCompleteOnBottom,autoCompleteTriggeredAt:Number(page.autoCompleteTriggeredAt)||0,status,completedAt:Number(page.completedAt)||(status==='completed'?Number(task?.completed_at)||Number(task?.completedAt)||Number(history?.completed_at)||Number(history?.completedAt)||0:0),dismissedAt:Number(page.dismissedAt)||(status==='dismissed'?Number(history?.dismissed_at)||Number(history?.dismissedAt)||Number(history?.closedAt)||0:0),createdAt:Number(page.createdAt)||Date.now(),updatedAt:Number(page.updatedAt)||Date.now(),steps:page.steps.filter(step=>step&&typeof step==='object').slice(0,250).map(step=>({id:String(step.id||uid()),text:String(step.text||'').slice(0,500),checked:!!step.checked,completedAt:Number(step.completedAt)||0,section:String(step.section||'').slice(0,180)}))}});
   S.tasks.filter(task=>task.done).forEach(task=>archiveTaskOutcome(task,'completed'));
   if(!S.recoveryPlan||typeof S.recoveryPlan!=='object'||Array.isArray(S.recoveryPlan)||!Array.isArray(S.recoveryPlan.steps)){S.recoveryPlan=null;}else{S.recoveryPlan.steps=S.recoveryPlan.steps.filter(x=>x&&typeof x==='object'&&!Array.isArray(x)).slice(0,80).map((x,i)=>({id:String(x.id||('recovery-'+i+'-'+Date.now())).slice(0,100),taskId:String(x.taskId||'').slice(0,100),title:String(x.title||'Recovery step').slice(0,180),detail:String(x.detail||'').slice(0,1200),estimate:String(x.estimate||'').slice(0,80),status:['pending','in_progress','blocked','done'].includes(x.status)?x.status:'pending',blocker:String(x.blocker||'').slice(0,800),blockedFrom:x.blockedFrom==='in_progress'?'in_progress':'pending',createdAt:Number(x.createdAt)||Date.now(),startedAt:Number(x.startedAt)||0,completedAt:Number(x.completedAt)||0}));if(!S.recoveryPlan.steps.length)S.recoveryPlan=null;else{S.recoveryPlan.id=String(S.recoveryPlan.id||uid()).slice(0,100);S.recoveryPlan.title=String(S.recoveryPlan.title||'Overdue task recovery').slice(0,120);S.recoveryPlan.rationale=String(S.recoveryPlan.rationale||'').slice(0,1800);S.recoveryPlan.createdAt=Number(S.recoveryPlan.createdAt)||Date.now();S.recoveryPlan.updatedAt=Number(S.recoveryPlan.updatedAt)||S.recoveryPlan.createdAt;}}
   if(!S.recoveryAlert||typeof S.recoveryAlert!=='object'||Array.isArray(S.recoveryAlert))S.recoveryAlert={seenTaskIds:[]};if(!Array.isArray(S.recoveryAlert.seenTaskIds))S.recoveryAlert.seenTaskIds=[];S.recoveryAlert.seenTaskIds=S.recoveryAlert.seenTaskIds.map(String).slice(-500);
@@ -1727,23 +1728,51 @@ function lpeExtractSteps(){
 function lpeSafePageUrl(value,base){
  try{const url=new URL(String(value||''),base);return ['http:','https:'].includes(url.protocol)?url.href:''}catch(error){return ''}
 }
+function lpeToggleNativeAutoComplete(){
+ let page=lpeCurrentPage();
+ if(!page){
+  if(!activeLPEModel||!Array.isArray(activeLPEModel.steps)||!activeLPEModel.steps.length){toast('No actionable checklist is available on this page.');return}
+  if(!lpeSavePageProgress(activeLPEModel.title,activeLPEModel.steps))return;
+  page=lpeCurrentPage();
+ }
+ if(!page||!page.taskId){toast('Link this page to a task before enabling automatic completion.');return}
+ page.autoCompleteOnBottom=!page.autoCompleteOnBottom;page.autoCompleteTriggeredAt=0;page.updatedAt=Date.now();
+ save();lpeRenderNativeView();
+ toast(page.autoCompleteOnBottom?'Auto-complete enabled · finish every step and reach the bottom.':'Auto-complete disabled');
+}
+function lpeCheckNativeAutoComplete(){
+ const panel=$('#lpe-native-view'),page=lpeCurrentPage();
+ if(!panel||!page||!page.autoCompleteOnBottom||page.status!=='open'||page.autoCompleteTriggeredAt)return;
+ const task=(S.tasks||[]).find(item=>String(item.id)===String(page.taskId));
+ if(!task||task.done)return;
+ const steps=Array.isArray(page.steps)?page.steps:[];
+ if(!steps.length||!steps.every(step=>step.checked))return;
+ if(panel.scrollTop+panel.clientHeight<panel.scrollHeight-48)return;
+ const at=Date.now();page.autoCompleteTriggeredAt=at;page.updatedAt=at;
+ if(!completeTask(task)){page.autoCompleteTriggeredAt=0;return}
+ page.status='completed';page.completedAt=Number(task.completed_at)||Number(task.completedAt)||at;
+ save();lpeRefreshToolbar();lpeRenderNativeView();render();toast('Page checklist complete · linked task finished');
+}
 function lpeRenderNativeView(){
  lpeRefreshToolbar();
  const panel=$('#lpe-native-view'),model=activeLPEModel;
  if(!panel)return;
- if(!model||model.strategy!=='native'){panel.style.display='none';panel.innerHTML='';return}
+ if(!model||model.strategy!=='native'){panel.style.display='none';panel.innerHTML='';panel.onscroll=null;return}
  const page=lpeCurrentPage(),saved=page&&Array.isArray(page.steps)?page.steps:[];
  let html=model.html||'';
  model.steps.forEach((step,index)=>{
   const stored=saved[index],checked=!!stored?.checked;
   html=html.replace('data-step-slot="'+index+'"','data-step-slot="'+index+'" '+(checked?'checked':''));
  });
- panel.innerHTML='<article class="lpe-native-article"><div class="sub" style="font-size:11px;margin-bottom:10px">LifeLink Native Mode · reconstructed readable content · <a href="'+esc(model.finalUrl)+'" target="_blank" rel="noopener noreferrer">View source</a></div><h1>'+esc(model.title)+'</h1>'+html+'<p class="sub" style="margin-top:24px;font-size:11px">This is a content reconstruction. Original page scripts and interactive widgets are not executed in Native Mode.</p></article>';
- panel.style.display='block';
+ const autoEnabled=!!(page&&page.autoCompleteOnBottom),autoDone=!!(page&&page.status==='completed');
+ const autoControl='<div class="lpe-auto-complete-rule"><b>Page completion rule</b><span>When enabled, LifeLink finishes the linked task only after every checklist step is ticked and you reach the bottom.</span><button type="button" class="btn" data-a="lpeAutoBottom" aria-pressed="'+autoEnabled+'" '+(autoDone?'disabled':'')+'>'+(autoEnabled?'On · Auto-finish':'Enable auto-finish')+'</button></div>';
+ panel.innerHTML='<article class="lpe-native-article"><div class="sub" style="font-size:11px;margin-bottom:10px">LifeLink Native Mode · reconstructed readable content · <a href="'+esc(model.finalUrl)+'" target="_blank" rel="noopener noreferrer">View source</a></div><h1>'+esc(model.title)+'</h1>'+autoControl+html+'<p class="sub" style="margin-top:24px;font-size:11px">This is a content reconstruction. Original page scripts and interactive widgets are not executed in Native Mode.</p></article>';
+ panel.style.display='block';panel.onscroll=()=>lpeCheckNativeAutoComplete();
  const frame=$('#browser-frame');if(frame)frame.style.display='none';
  const status=$('#browser-status');if(status)status.textContent='Native Mode · reconstructed page with LifeLink progress';
  const mode=$('#browser-mode-label');if(mode)mode.textContent='Native · content view';
  clearBrowserLoading();clearTimeout(browserStatusTimer);hideBrowserDiagnostics();
+ requestAnimationFrame(()=>lpeCheckNativeAutoComplete());
 }
 function lpeNativeHtml(root,baseUrl){
  const steps=[],limits={nodes:0,chars:0};
@@ -1856,7 +1885,7 @@ function lpeSavePageProgress(title,rawSteps){
   existing.updatedAt=Date.now();save();lpeRenderProgressPanel();lpeRenderNativeView();render();toast('Page checklist updated');return true;
  }
  const task=addTask({title:String(title||activeBrowserApp?.name||'Tracked page').trim().slice(0,160),src:'Page Engine'});
- const page={id:uid(),url,title:String(title||activeBrowserApp?.name||'Tracked page').slice(0,180),taskId:task?.id||'',status:'open',completedAt:0,dismissedAt:0,createdAt:Date.now(),updatedAt:Date.now(),steps:steps.map(item=>({id:uid(),text:String(item.text).trim().slice(0,500),section:String(item.section||'').slice(0,180),checked:false,completedAt:0}))};
+ const page={id:uid(),url,title:String(title||activeBrowserApp?.name||'Tracked page').slice(0,180),taskId:task?.id||'',status:'open',completedAt:0,dismissedAt:0,autoCompleteOnBottom:false,autoCompleteTriggeredAt:0,createdAt:Date.now(),updatedAt:Date.now(),steps:steps.map(item=>({id:uid(),text:String(item.text).trim().slice(0,500),section:String(item.section||'').slice(0,180),checked:false,completedAt:0}))};
  S.pageProgress.push(page);if(activeBrowserApp)activeBrowserApp.linkedTaskId=page.taskId;
  save();lpeRenderProgressPanel();lpeRenderNativeView();render();toast('Page progress is now linked to LifeLink');return true;
 }
@@ -2501,6 +2530,12 @@ function bubbleGroupInfo(task,tasks){
  if(matches.length){const topic=matches[0].token;return {key:'topic:'+topic,label:'Topic · '+topic.charAt(0).toUpperCase()+topic.slice(1)}}
  const sameDay=task.due?tasks.filter(other=>other.id!==task.id&&String(other.due||'').slice(0,10)===String(task.due).slice(0,10)):[];
  if(sameDay.length)return {key:'date:'+String(task.due).slice(0,10),label:'Due '+String(task.due).slice(0,10)}
+ const pageHosts=item=>{
+  const urls=[...(S.pageProgress||[]).filter(page=>String(page.taskId||'')===String(item.id)).map(page=>page.url),...(Array.isArray(item.links)?item.links.map(link=>link&&(link.u||link.url||link.href)):[])];
+  return Array.from(new Set(urls.map(value=>{try{return new URL(String(value)).hostname.replace(/^www\\./i,'').toLowerCase()}catch(error){return ''}}).filter(Boolean)));
+ };
+ const sharedHost=pageHosts(task).find(host=>tasks.some(other=>other.id!==task.id&&pageHosts(other).includes(host)));
+ if(sharedHost)return {key:'page-host:'+sharedHost,label:'Page Engine · '+sharedHost};
  const source=String(task.src||'LifeLink').trim(),sameSource=tasks.filter(other=>other.id!==task.id&&String(other.src||'LifeLink').trim().toLowerCase()===source.toLowerCase());
  if(source&&sameSource.length&&!['manual','lifelink'].includes(source.toLowerCase()))return {key:'source:'+source.toLowerCase(),label:'Together · '+source}
  return {key:'task:'+task.id,label:source||'LifeLink'}
@@ -5331,6 +5366,7 @@ document.addEventListener('pointerup',stopIslandDrag);document.addEventListener(
 
 const X=(i,b)=>{const t=S.tasks.find(x=>x.id==i),delT=()=>{removeTask(t,'Deleted by user');save();render()};return{
  lpeNavigate:()=>{let url='';try{url=decodeURIComponent(String(i||''))}catch(error){return}if(lpeSafePageUrl(url,lpeCurrentUrl()))openBrowser(url)},
+ lpeAutoBottom:()=>lpeToggleNativeAutoComplete(),
  lpeNativeStepToggle:()=>{const index=Number(i);if(!Number.isInteger(index)||!activeLPEModel?.steps?.[index])return;let page=lpeCurrentPage();if(!page){if(!lpeSavePageProgress(activeLPEModel.title,activeLPEModel.steps))return;page=lpeCurrentPage()}const step=page&&page.steps[index];if(!step)return;step.checked=!!b.checked;step.completedAt=step.checked?Date.now():0;page.updatedAt=Date.now();save();lpeRenderNativeView();render()},
  lpeStepToggle:()=>{const page=(S.pageProgress||[]).find(item=>item.steps.some(step=>String(step.id)===String(i)));const step=page&&page.steps.find(item=>String(item.id)===String(i));if(!step)return;step.checked=!!b.checked;step.completedAt=step.checked?Date.now():0;page.updatedAt=Date.now();save();lpeRenderProgressPanel();render()},
  tick:()=>{if(b.checked)completeTask(t);else reopenTask(t);recoverySyncTaskSteps(t,t.done);save();render()},
@@ -5464,7 +5500,7 @@ document.addEventListener('input',e=>{if(!S.loggedIn)return;const el=e.target,id
 
 const llPlatformText=[navigator.platform,navigator.userAgent,(navigator.userAgentData&&navigator.userAgentData.platform)||''].join(' ');const llKeyboardPlatform=/CrOS|Chrome OS/i.test(llPlatformText)?'chromeos':/Mac|iPhone|iPad|iPod/i.test(llPlatformText)?'mac':'other';
 addEventListener('keydown',e=>{
-  if((e.metaKey||e.ctrlKey)&&!e.altKey&&!e.shiftKey&&String(e.key||'').toLowerCase()==='k'){e.preventDefault();openQuickCommand();return}
+  if(e.altKey&&!e.ctrlKey&&!e.metaKey&&!e.shiftKey&&(e.code==='KeyS'||String(e.key||'').toLowerCase()==='s')){e.preventDefault();openQuickCommand();return}
   if(e.key==='Enter'&&e.target&&e.target.id==='google-app-search'){e.preventDefault();googleServiceQuery=e.target.value||'';refreshGoogleService(googleServiceQuery);return}
   if(e.key=='Escape'){
     const mo=$('#modal-backdrop').classList.contains('open'),bo=$('#browser-modal').classList.contains('open');
@@ -5516,40 +5552,116 @@ function importLifeLinkBackup(file){
  reader.readAsText(file);
 }
 function closeQuickCommand(){const panel=$('lifelink-command-palette');if(panel)panel.remove()}
+function quickCommandParseDate(value){
+ const q=String(value||"").trim(),lower=q.toLowerCase(),now=new Date();
+ if(lower==="today")return ymd(now);
+ if(lower==="tomorrow"){const d=new Date(now);d.setDate(d.getDate()+1);return ymd(d)}
+ if(lower==="yesterday"){const d=new Date(now);d.setDate(d.getDate()-1);return ymd(d)}
+ if(/^\d{4}-\d{2}-\d{2}$/.test(q)){const d=new Date(q+"T12:00:00");return Number.isNaN(d.getTime())?"":ymd(d)}
+ const numeric=q.match(/^(\d{1,2})[./-](\d{1,2})[./-](\d{2,4})$/);
+ if(numeric){let year=Number(numeric[3]);if(year<100)year+=2000;const d=new Date(year,Number(numeric[2])-1,Number(numeric[1]),12);return d.getFullYear()===year&&d.getMonth()===Number(numeric[2])-1&&d.getDate()===Number(numeric[1])?ymd(d):""}
+ if(/\b(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:tember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\b/i.test(q)){
+  const d=new Date(q);if(!Number.isNaN(d.getTime()))return ymd(d);
+ }
+ return "";
+}
 function quickCommandResults(query){
- const q=String(query||'').trim(),needle=q.toLowerCase(),items=[];
- const push=(type,label,detail,action)=>items.push({type,label:String(label||'').slice(0,180),detail:String(detail||'').slice(0,180),action});
+ const q=String(query||"").trim(),needle=q.toLowerCase(),items=[];
+ const push=(type,label,detail,action)=>items.push({type,label:String(label||"").slice(0,180),detail:String(detail||"").slice(0,180),action});
  if(/^https?:\/\//i.test(q)||/^(?:[a-z0-9-]+\.)+[a-z]{2,}(?:\/\S*)?$/i.test(q)){
-  try{const url=new URL(/^https?:\/\//i.test(q)?q:'https://'+q);if(['http:','https:'].includes(url.protocol))push('URL','Open in Page Engine',url.href,{kind:'url',url:url.href})}catch(error){}
+  try{const url=new URL(/^https?:\/\//i.test(q)?q:"https://"+q);if(["http:","https:"].includes(url.protocol))push("Page Engine","Open URL",url.href,{kind:"url",url:url.href})}catch(error){}
  }
  if(!needle)return items;
- (S.tasks||[]).forEach(task=>{if((String(task.title||'')+' '+String(task.notes||'')+' '+String(task.due||'')).toLowerCase().includes(needle))push('Task',task.title,(task.due?'Due '+task.due+' · ':'')+(task.done?'Completed':'Open'),{kind:'task',id:task.id})});
- (S.notes||[]).forEach(note=>{if((String(note.title||'')+' '+String(note.body||'')).toLowerCase().includes(needle))push('Note',note.title||'Untitled note',String(note.body||'').replace(/\s+/g,' ').slice(0,110),{kind:'note',id:note.id})});
- (S.events||[]).forEach(event=>{if((String(event.title||'')+' '+String(event.date||'')+' '+String(event.time||'')).toLowerCase().includes(needle))push('Calendar',event.title||'Untitled event',String(event.date||'')+(event.time?' · '+event.time:''),{kind:'date',date:event.date})});
- (typeof googleCalendarEvents!=='undefined'&&Array.isArray(googleCalendarEvents)?googleCalendarEvents:[]).forEach(event=>{const date=googleEventDay(event)||'';if(event.status!=='cancelled'&&(String(event.summary||'')+' '+date+' '+(googleEventTime(event)||'')).toLowerCase().includes(needle))push('Google Calendar',event.summary||'Untitled event',date+(googleEventTime(event)?' · '+googleEventTime(event):''),{kind:'date',date})});
- if(/^\d{4}-\d{2}-\d{2}$/.test(q))push('Date','Open calendar date',q,{kind:'date',date:q});
- const seen=new Set();return items.filter(item=>{const key=item.type+'|'+item.label+'|'+JSON.stringify(item.action);if(seen.has(key))return false;seen.add(key);return true}).slice(0,9);
+ (S.tasks||[]).forEach(task=>{
+  const haystack=[task.title,task.notes,task.due,task.src,task.pri,task.done?"completed":"open"].join(" ").toLowerCase();
+  if(haystack.includes(needle))push("Task",task.title,(task.due?"Due "+task.due+" · ":"")+(task.done?"Completed":"Open")+" · "+String(task.src||"LifeLink"),{kind:"task",id:task.id});
+ });
+ (S.notes||[]).forEach(note=>{
+  const haystack=[note.title,note.body].join(" ").toLowerCase();
+  if(haystack.includes(needle))push("Note",note.title||"Untitled note",String(note.body||"").replace(/\s+/g," ").slice(0,110),{kind:"note",id:note.id});
+ });
+ (S.events||[]).forEach(event=>{
+  const haystack=[event.title,event.date,event.time,event.description,event.notes].join(" ").toLowerCase();
+  if(haystack.includes(needle))push("Calendar",event.title||"Untitled event",String(event.date||"")+(event.time?" · "+event.time:""),{kind:"date",date:event.date});
+ });
+ (typeof googleCalendarEvents!=="undefined"&&Array.isArray(googleCalendarEvents)?googleCalendarEvents:[]).forEach(event=>{
+  const date=googleEventDay(event)||"",time=googleEventTime(event)||"";
+  const haystack=[event.summary,date,time,event.location,event.description].join(" ").toLowerCase();
+  if(event.status!=="cancelled"&&haystack.includes(needle))push("Google Calendar",event.summary||"Untitled event",date+(time?" · "+time:""),{kind:"date",date});
+ });
+ const requestedDate=quickCommandParseDate(q);
+ if(requestedDate)push("Date","Open calendar date",requestedDate,{kind:"date",date:requestedDate});
+ const seen=new Set();
+ return items.filter(item=>{const key=item.type+"|"+item.label+"|"+JSON.stringify(item.action);if(seen.has(key))return false;seen.add(key);return true}).slice(0,12);
+}
+function navigateQuickCommand(hash,update){
+ if(typeof update==="function")update();
+ if(location.hash===hash){render();return}
+ location.hash=hash;
 }
 function runQuickCommand(action){
  if(!action)return;
  closeQuickCommand();
- if(action.kind==='url'){openBrowser(action.url);return}
- if(action.kind==='task'){location.hash='#/task/'+encodeURIComponent(action.id);return}
- if(action.kind==='note'){U.nid=action.id;location.hash='#/notes';return}
- if(action.kind==='date'){const date=new Date(String(action.date||'')+'T12:00:00');if(!Number.isNaN(date.getTime()))U.cm=date;location.hash='#/calendar';return}
+ if(action.kind==="url"){openBrowser(action.url);return}
+ if(action.kind==="task"){navigateQuickCommand("#/task/"+encodeURIComponent(action.id));return}
+ if(action.kind==="note"){navigateQuickCommand("#/notes",()=>{U.nid=action.id});return}
+ if(action.kind==="date"){
+  const date=new Date(String(action.date||"")+"T12:00:00");
+  if(!Number.isNaN(date.getTime()))navigateQuickCommand("#/calendar",()=>{U.cm=date});
+ }
 }
 function openQuickCommand(){
  if(!S||!S.loggedIn)return;
  closeQuickCommand();
- const overlay=document.createElement('div');overlay.id='lifelink-command-palette';overlay.className='quick-command-overlay';
- overlay.innerHTML='<section class="quick-command-panel" role="dialog" aria-modal="true" aria-label="Quick command"><div class="quick-command-top"><span>⌘K</span><input id="lifelink-command-input" type="search" autocomplete="off" placeholder="Search tasks, notes, dates or paste a URL…"><button type="button" aria-label="Close command bar">×</button></div><div id="lifelink-command-results" class="quick-command-results"><p class="quick-command-hint">Search your LifeLink workspace or paste a website address to open it in Page Engine.</p></div><div class="quick-command-foot">↑ ↓ to move · Enter to open · Esc to close</div></section>';
+ const overlay=document.createElement("div");overlay.id="lifelink-command-palette";overlay.className="quick-command-overlay";
+ overlay.innerHTML='<section class="quick-command-panel" role="dialog" aria-modal="false" aria-label="Quick command"><div class="quick-command-top"><span class="quick-command-drag-handle" title="Drag to move">ALT+S · MOVE</span><input id="lifelink-command-input" type="search" autocomplete="off" aria-keyshortcuts="Alt+S" placeholder="Search tasks, notes, calendar dates or paste a URL…"><button type="button" aria-label="Close command bar">×</button></div><div id="lifelink-command-results" class="quick-command-results"><p class="quick-command-hint">Search your LifeLink workspace or paste a website address to open it in Page Engine.</p></div><div class="quick-command-foot">↑ ↓ to move · Enter to open · Esc to close · Drag the left handle to move</div></section>';
  document.body.appendChild(overlay);
- overlay.addEventListener('click',event=>{if(event.target===overlay||event.target.closest('.quick-command-top button'))closeQuickCommand()});
- const input=$('lifelink-command-input'),results=$('lifelink-command-results');let selected=0,current=[];
- const draw=()=>{current=quickCommandResults(input.value);selected=Math.min(selected,Math.max(0,current.length-1));results.innerHTML=current.length?current.map((item,index)=>'<button type="button" class="quick-command-item'+(index===selected?' active':'')+'" data-index="'+index+'"><span class="quick-command-type">'+esc(item.type)+'</span><span class="quick-command-copy"><b>'+esc(item.label)+'</b><small>'+esc(item.detail)+'</small></span><span class="quick-command-enter">↵</span></button>').join(''):'<p class="quick-command-hint">'+(input.value.trim()?'No matching LifeLink items. Paste a full URL to open it in Page Engine.':'Start typing to search your workspace.')+'</p>'};
- input.addEventListener('input',()=>{selected=0;draw()});
- input.addEventListener('keydown',event=>{if(event.key==='Escape'){event.preventDefault();closeQuickCommand()}else if(event.key==='ArrowDown'){event.preventDefault();selected=Math.min(current.length-1,selected+1);draw()}else if(event.key==='ArrowUp'){event.preventDefault();selected=Math.max(0,selected-1);draw()}else if(event.key==='Enter'){event.preventDefault();runQuickCommand(current[selected]?.action)}});
- results.addEventListener('click',event=>{const row=event.target.closest('[data-index]');if(row)runQuickCommand(current[Number(row.dataset.index)]?.action)});
+ const panel=overlay.querySelector(".quick-command-panel"),handle=overlay.querySelector(".quick-command-drag-handle");
+ const input=overlay.querySelector("#lifelink-command-input"),results=overlay.querySelector("#lifelink-command-results");
+ overlay.querySelector(".quick-command-top>button").addEventListener("click",closeQuickCommand);
+ let selected=0,current=[];
+ const draw=()=>{
+  current=quickCommandResults(input.value);
+  selected=current.length?Math.max(0,Math.min(selected,current.length-1)):0;
+  results.innerHTML=current.length?current.map((item,index)=>'<button type="button" class="quick-command-item'+(index===selected?' active':'')+'" data-index="'+index+'"><span class="quick-command-type">'+esc(item.type)+'</span><span class="quick-command-copy"><b>'+esc(item.label)+'</b><small>'+esc(item.detail)+'</small></span><span class="quick-command-enter">↵</span></button>').join(""):'<p class="quick-command-hint">'+(input.value.trim()?"No matching LifeLink items. Paste a full URL to open it in Page Engine.":"Start typing to search your workspace.")+'</p>';
+  const active=results.querySelector('[data-index="'+selected+'"]');if(active)active.scrollIntoView({block:"nearest"});
+ };
+ input.addEventListener("input",()=>{selected=0;draw()});
+ input.addEventListener("keydown",event=>{
+  if(event.key==="Escape"){event.preventDefault();closeQuickCommand()}
+  else if(event.key==="ArrowDown"&&current.length){event.preventDefault();selected=Math.min(current.length-1,selected+1);draw()}
+  else if(event.key==="ArrowUp"&&current.length){event.preventDefault();selected=Math.max(0,selected-1);draw()}
+  else if(event.key==="Enter"){event.preventDefault();runQuickCommand(current[selected]?.action)}
+ });
+ results.addEventListener("click",event=>{const row=event.target.closest("[data-index]");if(row)runQuickCommand(current[Number(row.dataset.index)]?.action)});
+ let drag=null;
+ const positionKey="lifelink.quick-command-position.v1."+encodeURIComponent(String(currentEmail||"anonymous"));
+ const clampPosition=(x,y)=>{
+  const width=panel.offsetWidth||600,height=panel.offsetHeight||360;
+  return {x:Math.max(8,Math.min(Math.max(8,innerWidth-width-8),x)),y:Math.max(8,Math.min(Math.max(8,innerHeight-height-8),y))};
+ };
+ try{
+  const saved=JSON.parse(localStorage.getItem(positionKey)||"null");
+  if(saved&&Number.isFinite(saved.x)&&Number.isFinite(saved.y)){
+   const point=clampPosition(saved.x,saved.y);panel.style.left=point.x+"px";panel.style.top=point.y+"px";panel.style.right="auto";
+  }
+ }catch(error){}
+ handle.addEventListener("pointerdown",event=>{
+  if(event.button!==0)return;
+  const rect=panel.getBoundingClientRect();drag={id:event.pointerId,dx:event.clientX-rect.left,dy:event.clientY-rect.top};
+  handle.setPointerCapture(event.pointerId);event.preventDefault();
+ });
+ handle.addEventListener("pointermove",event=>{
+  if(!drag||event.pointerId!==drag.id)return;
+  const point=clampPosition(event.clientX-drag.dx,event.clientY-drag.dy);
+  panel.style.left=point.x+"px";panel.style.top=point.y+"px";panel.style.right="auto";
+ });
+ const finishDrag=event=>{
+  if(!drag||event.pointerId!==drag.id)return;
+  drag=null;const rect=panel.getBoundingClientRect();
+  try{localStorage.setItem(positionKey,JSON.stringify({x:Math.round(rect.left),y:Math.round(rect.top)}))}catch(error){}
+ };
+ handle.addEventListener("pointerup",finishDrag);handle.addEventListener("pointercancel",finishDrag);
  input.focus();draw();
 }
 const IC=a=>`<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${a}</svg>`,EYE=IC('<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/>'),OFF=IC('<path d="M17.9 17.9A10.1 10.1 0 0 1 12 20C5 20 1 12 1 12a18.5 18.5 0 0 1 5.1-5.9M9.9 4.2A9 9 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.2 3.2M14.1 14.1a3 3 0 1 1-4.2-4.2M1 1l22 22"/>');
