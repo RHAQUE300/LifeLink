@@ -1,0 +1,414 @@
+using System.Diagnostics;
+using System.Text.Json;
+using System.Windows;
+using System.Windows.Threading;
+using Microsoft.Web.WebView2.Core;
+
+namespace LifeLink.Desktop;
+
+public partial class MainWindow : Window
+{
+    private const string LifeLinkUrl = "https://rhaque300.github.io/LifeLink/";
+    private static readonly Uri LifeLinkRoot = new(LifeLinkUrl);
+    private readonly string _appDataDirectory = Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "LifeLink");
+    private readonly string _profileDirectory;
+    private CoreWebView2Environment? _environment;
+    private IReadOnlyList<LocalAppCard> _localApps = Array.Empty<LocalAppCard>();
+    private string _returnUrl = LifeLinkUrl;
+    private string _activeAppName = "App";
+    private bool _shellReady;
+    private bool _initializing;
+
+    public MainWindow()
+    {
+        InitializeComponent();
+        _profileDirectory = Path.Combine(_appDataDirectory, "WebView2");
+        Loaded += MainWindow_Loaded;
+        Closed += MainWindow_Closed;
+    }
+
+    private async void MainWindow_Loaded(object sender, RoutedEventArgs e)
+    {
+        if (_initializing) return;
+        _initializing = true;
+
+        try
+        {
+            Directory.CreateDirectory(_appDataDirectory);
+            _localApps = LocalAppLauncher.Load(_appDataDirectory);
+
+            StatusText.Text = "Preparing the local browser profile…";
+            _environment = await CoreWebView2Environment.CreateAsync(
+                userDataFolder: _profileDirectory);
+
+            await LifeLinkView.EnsureCoreWebView2Async(_environment);
+            await AppView.EnsureCoreWebView2Async(_environment);
+
+            ConfigureLifeLinkView();
+            ConfigureAppView();
+
+            LifeLinkView.Visibility = Visibility.Visible;
+            AppView.Visibility = Visibility.Collapsed;
+            AppToolbar.Visibility = Visibility.Collapsed;
+            StatusText.Text = "LifeLink ready · local browser profile is active";
+            LifeLinkView.CoreWebView2.Navigate(LifeLinkUrl);
+        }
+        catch (Exception ex)
+        {
+            StatusText.Text = "Browser startup failed";
+            MessageBox.Show(
+                "LifeLink could not start its local browser runtime. Make sure the Microsoft Edge WebView2 Evergreen Runtime is installed.\n\n" +
+                ex.Message,
+                "LifeLink startup error",
+                MessageBoxButton.OK,
+                MessageBoxImage.Error);
+        }
+    }
+
+    private void ConfigureLifeLinkView()
+    {
+        var core = LifeLinkView.CoreWebView2;
+        ConfigureCommonSettings(core, enableBridge: true);
+        core.WebMessageReceived += LifeLink_WebMessageReceived;
+        core.NavigationStarting += LifeLink_NavigationStarting;
+        core.NavigationCompleted += (_, args) =>
+        {
+            if (args.IsSuccess)
+                StatusText.Text = "LifeLink ready · " + LifeLinkRoot.Host;
+            else
+                StatusText.Text = "LifeLink could not finish loading · " + args.WebErrorStatus;
+        };
+        core.NewWindowRequested += (_, args) =>
+        {
+            // External pop-ups requested by LifeLink are opened in a normal
+            // WebView2 app window, with no privileged LifeLink message bridge.
+            HandlePopupRequest(args);
+        };
+    }
+
+    private void ConfigureAppView()
+    {
+        var core = AppView.CoreWebView2;
+        ConfigureCommonSettings(core, enableBridge: false);
+        core.NavigationStarting += App_NavigationStarting;
+        core.SourceChanged += (_, _) => UpdateAppAddress();
+        core.NavigationCompleted += (_, args) =>
+        {
+            UpdateAppAddress();
+            StatusText.Text = args.IsSuccess
+                ? _activeAppName + " · page loaded"
+                : _activeAppName + " · navigation error: " + args.WebErrorStatus;
+            UpdateNavigationButtons();
+        };
+        core.NewWindowRequested += (_, args) => HandlePopupRequest(args);
+        core.PermissionRequested += App_PermissionRequested;
+        core.DownloadStarting += (_, args) =>
+        {
+            StatusText.Text = "Download requested · WebView2 will use the Windows download flow";
+        };
+    }
+
+    private static void ConfigureCommonSettings(CoreWebView2 core, bool enableBridge)
+    {
+        core.Settings.IsWebMessageEnabled = enableBridge;
+        core.Settings.AreDevToolsEnabled = false;
+        core.Settings.IsStatusBarEnabled = false;
+        core.Settings.IsZoomControlEnabled = true;
+        core.Settings.AreDefaultContextMenusEnabled = true;
+        core.Settings.AreDefaultScriptDialogsEnabled = true;
+    }
+
+    private void LifeLink_WebMessageReceived(object? sender, CoreWebView2WebMessageReceivedEventArgs e)
+    {
+        if (!IsLifeLinkShellUri(e.Source))
+        {
+            StatusText.Text = "Ignored a message from a non-LifeLink page";
+            return;
+        }
+
+        try
+        {
+            using var message = JsonDocument.Parse(e.WebMessageAsJson);
+            var root = message.RootElement;
+            var type = GetString(root, "type");
+
+            switch (type)
+            {
+                case "lifelink.hello":
+                    _shellReady = true;
+                    SendHostReady();
+                    break;
+
+                case "lifelink.openWebApp":
+                    OpenWebApp(
+                        GetString(root, "url"),
+                        GetString(root, "name"),
+                        GetString(root, "returnUrl"));
+                    break;
+
+                case "lifelink.launchLocalApp":
+                    LaunchLocalApp(GetString(root, "appId"));
+                    break;
+            }
+        }
+        catch (Exception ex)
+        {
+            StatusText.Text = "LifeLink bridge message was rejected: " + ex.Message;
+        }
+    }
+
+    private void SendHostReady()
+    {
+        if (!_shellReady || LifeLinkView.CoreWebView2 is null) return;
+        var payload = JsonSerializer.Serialize(new
+        {
+            type = "lifelink.hostReady",
+            version = 1,
+            runtime = "WebView2",
+            localApps = _localApps
+        });
+        LifeLinkView.CoreWebView2.PostWebMessageAsJson(payload);
+    }
+
+    private void LifeLink_NavigationStarting(object? sender, CoreWebView2NavigationStartingEventArgs e)
+    {
+        if (!Uri.TryCreate(e.Uri, UriKind.Absolute, out var target))
+        {
+            e.Cancel = true;
+            return;
+        }
+
+        if (IsLifeLinkShellUri(target)) return;
+
+        e.Cancel = true;
+        Dispatcher.BeginInvoke(() => OpenWebApp(target.AbsoluteUri, target.Host, _returnUrl),
+            DispatcherPriority.Normal);
+    }
+
+    private void App_NavigationStarting(object? sender, CoreWebView2NavigationStartingEventArgs e)
+    {
+        if (!Uri.TryCreate(e.Uri, UriKind.Absolute, out var target))
+        {
+            e.Cancel = true;
+            return;
+        }
+
+        if (IsLifeLinkShellUri(target))
+        {
+            e.Cancel = true;
+            Dispatcher.BeginInvoke(() => ReturnToLifeLink(target.AbsoluteUri), DispatcherPriority.Normal);
+            return;
+        }
+
+        if (target.Scheme.Equals(Uri.UriSchemeHttp, StringComparison.OrdinalIgnoreCase) ||
+            target.Scheme.Equals(Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase))
+            return;
+
+        e.Cancel = true;
+        if (target.Scheme is "mailto" or "tel")
+            TryOpenSystemBrowser(target.AbsoluteUri);
+    }
+
+    private void OpenWebApp(string rawUrl, string name, string returnUrl)
+    {
+        if (!TryGetSafeWebUri(rawUrl, out var target))
+        {
+            SendLaunchResult(false, "LifeLink rejected that URL. Only normal HTTP and HTTPS websites can open here.");
+            return;
+        }
+
+        if (IsLifeLinkShellUri(target))
+        {
+            ReturnToLifeLink(target.AbsoluteUri);
+            return;
+        }
+
+        if (IsLifeLinkShellUri(returnUrl)) _returnUrl = returnUrl;
+        else _returnUrl = LifeLinkUrl;
+
+        _activeAppName = string.IsNullOrWhiteSpace(name) ? target.Host : name.Trim()[..Math.Min(name.Trim().Length, 80)];
+        AppTitleText.Text = _activeAppName;
+        AppUrlText.Text = target.Host;
+        AppToolbar.Visibility = Visibility.Visible;
+        LifeLinkView.Visibility = Visibility.Collapsed;
+        AppView.Visibility = Visibility.Visible;
+        AppView.CoreWebView2.Navigate(target.AbsoluteUri);
+        StatusText.Text = "Opening " + _activeAppName + " in the local browser runtime…";
+        UpdateNavigationButtons();
+    }
+
+    private void ReturnToLifeLink(string? destination = null)
+    {
+        var target = IsLifeLinkShellUri(destination) ? destination! : _returnUrl;
+        if (!IsLifeLinkShellUri(target)) target = LifeLinkUrl;
+
+        AppView.CoreWebView2.Stop();
+        AppView.CoreWebView2.Navigate("about:blank");
+        AppView.Visibility = Visibility.Collapsed;
+        LifeLinkView.Visibility = Visibility.Visible;
+        AppToolbar.Visibility = Visibility.Collapsed;
+        StatusText.Text = "Returned to LifeLink";
+        LifeLinkView.CoreWebView2.Navigate(target);
+    }
+
+    private void LaunchLocalApp(string appId)
+    {
+        var result = LocalAppLauncher.Launch(appId, _appDataDirectory);
+        StatusText.Text = result.Message;
+        SendLaunchResult(result.Success, result.Message);
+    }
+
+    private void SendLaunchResult(bool success, string message)
+    {
+        if (!_shellReady || LifeLinkView.CoreWebView2 is null) return;
+        var payload = JsonSerializer.Serialize(new
+        {
+            type = "lifelink.launchResult",
+            success,
+            message
+        });
+        LifeLinkView.CoreWebView2.PostWebMessageAsJson(payload);
+    }
+
+    private void HandlePopupRequest(CoreWebView2NewWindowRequestedEventArgs args)
+    {
+        if (!TryGetSafeWebUri(args.Uri, out var target))
+        {
+            args.Handled = true;
+            return;
+        }
+
+        // Use the same local WebView2 environment/profile for real popup flows.
+        // Popups never receive the LifeLink native message bridge.
+        var deferral = args.GetDeferral();
+        _ = CreatePopupAsync(target, args, deferral);
+    }
+
+    private async Task CreatePopupAsync(
+        Uri target,
+        CoreWebView2NewWindowRequestedEventArgs args,
+        CoreWebView2Deferral deferral)
+    {
+        try
+        {
+            if (_environment is null) throw new InvalidOperationException("The browser environment is not ready.");
+            var popup = new BrowserPopupWindow(_environment, target);
+            await popup.InitializeAsync();
+            args.NewWindow = popup.PopupView.CoreWebView2;
+            args.Handled = true;
+            popup.Show();
+        }
+        catch (Exception ex)
+        {
+            args.Handled = true;
+            StatusText.Text = "The popup could not open inside LifeLink: " + ex.Message;
+            TryOpenSystemBrowser(target.AbsoluteUri);
+        }
+        finally
+        {
+            deferral.Complete();
+        }
+    }
+
+    private void App_PermissionRequested(object? sender, CoreWebView2PermissionRequestedEventArgs e)
+    {
+        var host = Uri.TryCreate(e.Uri, UriKind.Absolute, out var uri) ? uri.Host : "this website";
+        var choice = MessageBox.Show(
+            host + " is requesting " + e.PermissionKind + ".\n\nAllow this permission for this request?",
+            "Website permission",
+            MessageBoxButton.YesNo,
+            MessageBoxImage.Question);
+        e.State = choice == MessageBoxResult.Yes
+            ? CoreWebView2PermissionState.Allow
+            : CoreWebView2PermissionState.Deny;
+        e.Handled = true;
+    }
+
+    private void Back_Click(object sender, RoutedEventArgs e)
+    {
+        if (AppView.CoreWebView2?.CanGoBack == true) AppView.CoreWebView2.GoBack();
+        UpdateNavigationButtons();
+    }
+
+    private void Forward_Click(object sender, RoutedEventArgs e)
+    {
+        if (AppView.CoreWebView2?.CanGoForward == true) AppView.CoreWebView2.GoForward();
+        UpdateNavigationButtons();
+    }
+
+    private void Refresh_Click(object sender, RoutedEventArgs e)
+    {
+        AppView.CoreWebView2?.Reload();
+    }
+
+    private void Return_Click(object sender, RoutedEventArgs e) => ReturnToLifeLink();
+
+    private void OpenInBrowser_Click(object sender, RoutedEventArgs e)
+    {
+        var current = AppView.Source?.AbsoluteUri;
+        if (!string.IsNullOrWhiteSpace(current)) TryOpenSystemBrowser(current);
+    }
+
+    private void UpdateAppAddress()
+    {
+        if (AppView.Source is null) return;
+        AppUrlText.Text = AppView.Source.Host;
+        UpdateNavigationButtons();
+    }
+
+    private void UpdateNavigationButtons()
+    {
+        BackButton.IsEnabled = AppView.CoreWebView2?.CanGoBack == true;
+        ForwardButton.IsEnabled = AppView.CoreWebView2?.CanGoForward == true;
+    }
+
+    private static bool TryGetSafeWebUri(string raw, out Uri target)
+    {
+        return Uri.TryCreate(raw, UriKind.Absolute, out target!) &&
+            (target.Scheme.Equals(Uri.UriSchemeHttp, StringComparison.OrdinalIgnoreCase) ||
+             target.Scheme.Equals(Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase));
+    }
+
+    private static bool IsLifeLinkShellUri(string? raw)
+    {
+        return Uri.TryCreate(raw, UriKind.Absolute, out var uri) && IsLifeLinkShellUri(uri);
+    }
+
+    private static bool IsLifeLinkShellUri(Uri uri)
+    {
+        return uri.Scheme.Equals(Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase) &&
+            uri.Host.Equals(LifeLinkRoot.Host, StringComparison.OrdinalIgnoreCase) &&
+            uri.AbsolutePath.StartsWith("/LifeLink", StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static string GetString(JsonElement root, string property)
+    {
+        return root.TryGetProperty(property, out var value) && value.ValueKind == JsonValueKind.String
+            ? value.GetString() ?? ""
+            : "";
+    }
+
+    private static void TryOpenSystemBrowser(string url)
+    {
+        try
+        {
+            Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
+        }
+        catch
+        {
+            // The status text remains the recovery path; do not execute any
+            // arbitrary command or scheme supplied by a website.
+        }
+    }
+
+    private void MainWindow_Closed(object? sender, EventArgs e)
+    {
+        try
+        {
+            LifeLinkView.Dispose();
+            AppView.Dispose();
+        }
+        catch { }
+    }
+}
