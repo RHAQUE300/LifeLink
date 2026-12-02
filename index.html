@@ -1729,6 +1729,36 @@ function toast(m){
 let browserStatusTimer=null,browserCloseTimer=null,activeBrowserApp=null,activeLPEModel=null,lpeFetchToken=0;
 let recoveryAlertTimer=setInterval(()=>{if(S?.loggedIn)checkRecoveryAlerts()},60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden&&S?.loggedIn)checkRecoveryAlerts()});
 const EMBED_COMPAT_KEY='lifelink.embed.compat.v1',LPE_NUDGE_KEY='lifelink.page-engine.nudges.v1';
+
+// The desktop companion provides a real top-level WebView2 surface and optional
+// local Windows/Waydroid launchers. A normal browser never receives this bridge.
+let lifeLinkDesktopHostReady=false,lifeLinkDesktopApps=[];
+function lifeLinkDesktopSend(message){
+ const bridge=window.chrome&&window.chrome.webview;
+ if(!lifeLinkDesktopHostReady||!bridge||typeof bridge.postMessage!=='function')return false;
+ try{bridge.postMessage(message);return true}catch(error){console.warn('LifeLink desktop bridge unavailable:',error?.message||error);return false}
+}
+function lifeLinkDesktopMessage(event){
+ let message=event&&event.data;
+ if(typeof message==='string'){try{message=JSON.parse(message)}catch(error){return}}
+ if(!message||typeof message!=='object')return;
+ if(message.type==='lifelink.hostReady'){
+  lifeLinkDesktopHostReady=true;
+  lifeLinkDesktopApps=Array.isArray(message.localApps)?message.localApps.filter(app=>app&&typeof app.id==='string'&&typeof app.name==='string').map(app=>({id:app.id,name:app.name,category:String(app.category||'Local app'),detail:String(app.detail||'')})):[];
+  if(location.hash.startsWith('#/apps')&&S?.loggedIn)al();
+  toast('LifeLink desktop runtime connected');
+ }else if(message.type==='lifelink.launchResult'){
+  const result=String(message.message||'Local app launch requested');
+  if(message.success)toast(result);else toast('Could not launch app: '+result);
+ }
+}
+(function connectLifeLinkDesktopHost(){
+ const bridge=window.chrome&&window.chrome.webview;
+ if(!bridge||typeof bridge.postMessage!=='function'||typeof bridge.addEventListener!=='function')return;
+ bridge.addEventListener('message',lifeLinkDesktopMessage);
+ const hello=()=>{try{bridge.postMessage({type:'lifelink.hello',version:1,returnUrl:location.href})}catch(error){console.warn('LifeLink desktop handshake failed:',error?.message||error)}};
+ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',hello,{once:true});else hello();
+})();
 function browserOriginKey(url){
   try{return new URL(url).origin}catch{return ''}
 }
