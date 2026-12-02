@@ -365,9 +365,16 @@ public partial class MainWindow : Window
 
     private static bool TryGetSafeWebUri(string raw, out Uri target)
     {
-        return Uri.TryCreate(raw, UriKind.Absolute, out target!) &&
-            (target.Scheme.Equals(Uri.UriSchemeHttp, StringComparison.OrdinalIgnoreCase) ||
-             target.Scheme.Equals(Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase));
+        if (Uri.TryCreate(raw, UriKind.Absolute, out var parsed) &&
+            (parsed.Scheme.Equals(Uri.UriSchemeHttp, StringComparison.OrdinalIgnoreCase) ||
+             parsed.Scheme.Equals(Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase)))
+        {
+            target = parsed;
+            return true;
+        }
+
+        target = null!;
+        return false;
     }
 
     private static bool IsLifeLinkShellUri(string? raw)
