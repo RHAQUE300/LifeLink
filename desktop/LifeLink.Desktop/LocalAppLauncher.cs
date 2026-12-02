@@ -50,7 +50,31 @@ internal static class LocalAppLauncher
     {
         var path = Path.Combine(appDataDirectory, "local-apps.json");
         if (!File.Exists(path))
-            File.WriteAllText(path, "{\n  \"apps\": []\n}\n");
+        {
+            var starter = new LocalAppConfiguration
+            {
+                Apps =
+                [
+                    new LocalAppDefinition
+                    {
+                        Id = "android:edge",
+                        Name = "Microsoft Edge (Android)",
+                        Kind = "waydroid",
+                        PackageId = "com.microsoft.emmx",
+                        Distribution = "Ubuntu-24.04"
+                    },
+                    new LocalAppDefinition
+                    {
+                        Id = "android:play-store",
+                        Name = "Google Play Store",
+                        Kind = "waydroid",
+                        PackageId = "com.android.vending",
+                        Distribution = "Ubuntu-24.04"
+                    }
+                ]
+            };
+            File.WriteAllText(path, JsonSerializer.Serialize(starter, new JsonSerializerOptions { WriteIndented = true }));
+        }
 
         var cards = new List<LocalAppCard>();
         if (File.Exists(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System), "wsl.exe")))
@@ -129,12 +153,8 @@ internal static class LocalAppLauncher
     {
         try
         {
-            var start = new ProcessStartInfo("wsl.exe") { UseShellExecute = true };
-            start.ArgumentList.Add("-d");
-            start.ArgumentList.Add(distribution);
-            start.ArgumentList.Add("--");
-            start.ArgumentList.Add("waydroid");
-            start.ArgumentList.Add("show-full-ui");
+            var start = CreateWaydroidCommand(distribution,
+                "waydroid session start >/dev/null 2>&1 & sleep 2; exec waydroid show-full-ui");
             Process.Start(start);
             return new(true, "Sent the Waydroid launch command to WSL. Its Android window should appear separately.");
         }
@@ -148,14 +168,9 @@ internal static class LocalAppLauncher
     {
         try
         {
-            var start = new ProcessStartInfo("wsl.exe") { UseShellExecute = true };
-            start.ArgumentList.Add("-d");
-            start.ArgumentList.Add(distribution);
-            start.ArgumentList.Add("--");
-            start.ArgumentList.Add("waydroid");
-            start.ArgumentList.Add("app");
-            start.ArgumentList.Add("launch");
-            start.ArgumentList.Add(packageId);
+            var start = CreateWaydroidCommand(distribution,
+                "waydroid session start >/dev/null 2>&1 & sleep 2; exec waydroid app launch \"$1\"",
+                packageId);
             Process.Start(start);
             return new(true, "Sent the Android app launch command for " + packageId + " to WSL.");
         }
@@ -163,6 +178,27 @@ internal static class LocalAppLauncher
         {
             return new(false, "Could not launch the Android app through Waydroid: " + ex.Message);
         }
+    }
+
+    private static ProcessStartInfo CreateWaydroidCommand(string distribution, string shellCommand, string? packageId = null)
+    {
+        // Keep the shell command constant. Package IDs are passed as a separate
+        // positional argument and validated before reaching this method.
+        var start = new ProcessStartInfo("wsl.exe")
+        {
+            UseShellExecute = false,
+            CreateNoWindow = true,
+            WindowStyle = ProcessWindowStyle.Hidden
+        };
+        start.ArgumentList.Add("-d");
+        start.ArgumentList.Add(distribution);
+        start.ArgumentList.Add("--");
+        start.ArgumentList.Add("bash");
+        start.ArgumentList.Add("-lc");
+        start.ArgumentList.Add(shellCommand);
+        start.ArgumentList.Add("lifelink");
+        if (packageId is not null) start.ArgumentList.Add(packageId);
+        return start;
     }
 
     private static LocalLaunchResult LaunchWindowsApp(LocalAppDefinition app)
