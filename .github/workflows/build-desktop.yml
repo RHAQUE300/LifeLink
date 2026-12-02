@@ -1,0 +1,40 @@
+name: Build LifeLink Desktop
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'desktop/**'
+      - '.github/workflows/build-desktop.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        rid: [win-arm64, win-x64]
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up .NET 10
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Restore and publish
+        run: >
+          dotnet publish desktop/LifeLink.Desktop/LifeLink.Desktop.csproj
+          --configuration Release
+          --runtime ${{ matrix.rid }}
+          --self-contained true
+          --output artifacts/LifeLink-Desktop-${{ matrix.rid }}
+      - name: Upload desktop runtime
+        uses: actions/upload-artifact@v4
+        with:
+          name: LifeLink-Desktop-${{ matrix.rid }}
+          path: artifacts/LifeLink-Desktop-${{ matrix.rid }}/
+          if-no-files-found: error
+          retention-days: 30
