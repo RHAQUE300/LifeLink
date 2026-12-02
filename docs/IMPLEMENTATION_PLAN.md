@@ -18,27 +18,31 @@ The following changes have been committed to `index.html`:
 | Page progress | Partially implemented | Persistent PageProgress records, editable step lists, task-bound checkboxes, daily/global progress integration, parent-task double-count prevention, and checklist activation/closure tied to Complete, Dismiss and Reopen |
 | Native page analysis/rendering | Partially implemented | CORS-permitted HTML fetch, safe read-only article reconstruction, preserved HTTP(S) links/images, and checkbox extraction from ordered/named instruction lists and clearly imperative paragraphs; blocked sources fall back |
 | Hybrid viewer | Partially implemented | Native LifeLink action strip with Complete Task, Dismiss, Track Progress and Open in browser; complex form/media pages retain the live iframe |
-| External link routing | Implemented | External HTTP(S) links inside LifeLink route through the Page Engine; local app routes, downloads and explicit action links are preserved |
+| External link routing | Implemented | Desktop-hosted LifeLink opens web apps as top-level WebView2 pages; a normal PWA opens the original site in a separate browser tab instead of pretending every site works in an iframe |
 | Smart Nudge | Partially implemented | Blank/login/actionable-content heuristics, a one-click quick setup, a Not now control, and per-origin 12-hour cooldown |
-| Browser sign-in continuity | Platform-dependent | LifeLink stores no third-party passwords; cross-origin fetch omits cookies, while the iframe/original browser relies on host autofill and cookie policy |
-| Full Original / Hybrid runtime | Not yet complete | The web app still uses an iframe for original site behaviour; no dedicated desktop Chromium runtime or universal per-component compositor is included |
+| Browser sign-in continuity | Platform-dependent | Desktop WebView2 has a persistent local profile separate from normal Edge; provider OAuth policies and site cookie/session rules still apply; no passwords are stored by LifeLink |
+| Desktop Original runtime | First implementation built | WPF/WebView2 host, persistent profile, separate LifeLink/app surfaces, isolated native bridge, browser navigation controls, and Windows/Waydroid local launch adapter; ARM64 and x64 artifacts publish in CI |
+| Universal Native/Hybrid compositor | Not yet complete | The web build cannot bypass browser security; page reading/checklists remain separate from original application execution, and arbitrary Android/Windows windows are not composited into the LifeLink surface |
 
 ### Validation performed
 
 - All four inline JavaScript blocks in the current `index.html` passed JavaScript syntax compilation after the changes.
 - Isolated tests passed for legacy timestamp migration, Complete/Dismiss/Delete/Reopen transitions, late completion and late dismissal classification, immutable missed-deadline anchoring, weekly 7-point and monthly 12-point chart continuity, PageProgress persistence/update, Native renderer sanitisation/step extraction/checkbox restoration, Native loader success, Original fallback on a CORS failure, and Smart Nudge cooldown.
 - Native page acquisition uses CORS and does not forward cross-origin cookies. Source scripts and source CSS are not executed or injected in Native Mode.
-- These checks do **not** replace testing the deployed application in a real browser. No claim is made that every site can be inspected, reconstructed, or kept signed in: same-origin policy, CORS, framing policy, third-party-cookie restrictions, authentication and provider behaviour still apply.
+- The LifeLink Desktop build workflow successfully published both `win-arm64` and `win-x64` artifacts. This confirms restore, compile and publish; it is not a physical-device test.
+- The desktop bridge accepts commands only from the LifeLink Pages origin, and the original website WebView has no LifeLink message bridge.
+- These checks do **not** replace testing the deployed application in a real browser or on the Surface. No claim is made that every site can be embedded, signed in, or kept authenticated: same-origin policy, CORS, framing policy, OAuth provider rules, third-party-cookie restrictions and site behaviour still apply.
 
 ### Remaining work before calling the Page Engine first-class
 
-1. Build or integrate the dedicated desktop browser host and persistent local profile. This is required for a real original-site runtime beyond the web app's iframe capabilities.
-2. Extend Native reconstruction into a richer per-component Page Model/compositor; the current web renderer is a safe article-focused reconstruction, not a universal pixel-perfect clone.
-3. Connect the web and desktop adapters to the same navigation, action-binding, and progress model.
-4. Add automated browser tests for real DOM interactions, task actions, historical calendar states, chart rendering, PageProgress, Smart Nudge, session persistence, and Drive-preview regression.
-5. Perform a manual cross-browser and desktop-runtime pass, including mobile layout, accessibility, reduced motion, cookie settings, and site-specific sign-in/embedding behaviour.
+1. Run the ARM64 desktop artifact on the Surface Pro 11 and smoke-test LifeLink login, navigation, return-to-LifeLink state, popup handling, persistent site data, permissions, and the preconfigured Edge/Play Store Waydroid launchers.
+2. Add a controlled system-browser handoff for provider sign-in flows that prohibit embedded user agents; do not scrape or transfer OAuth cookies/tokens back into LifeLink.
+3. Connect desktop navigation events to the shared PageProgress/action-binding model so task link, Complete/Dismiss, and Track Progress can be used from the desktop browser chrome without giving website scripts privileged access.
+4. Extend Native reconstruction into a richer per-component Page Model/compositor; the current web renderer is a safe article-focused reconstruction, not a universal pixel-perfect clone.
+5. Add automated browser tests for real DOM interactions, task actions, historical calendar states, chart rendering, PageProgress, Smart Nudge, session persistence, Android app launch failures and Drive-preview regression.
+6. Perform a manual desktop and cross-browser pass, including mobile layout, accessibility, reduced motion, permission handling, cookie/session clearing, and site-specific sign-in/embedding behaviour.
 
-The existing iframe and Google Drive preview path remain in place as compatibility fallbacks; they must not be removed until the desktop/runtime replacement and its recovery paths have passed the release gates.
+The iframe and Google Drive preview paths remain compatibility/preview mechanisms; they are not the default app runner. The regular PWA opens original sites in separate browser tabs, while the desktop companion provides the local browser runtime.
 
 
 This plan adds the Reality vs. Intention task model and the action-bound LifeLink Page Engine to the existing LifeLink implementation. Work is incremental: preserve current behaviour, migrate existing records safely, and ship testable slices. Do not replace the application shell or remove the iframe fallback before its successor is usable.
