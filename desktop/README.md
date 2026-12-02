@@ -1,0 +1,60 @@
+# LifeLink Desktop
+
+LifeLink Desktop is the local Windows companion for the LifeLink PWA. It adds a real, local browser runtime and a small native app-launch bridge without replacing the hosted PWA or adding a paid browser/proxy service.
+
+## Why this exists
+
+A website loaded in an iframe is still subject to the provider's framing policy. A PWA also cannot run arbitrary Windows or Android binaries. LifeLink Desktop uses Microsoft Edge WebView2 as a top-level browser surface for websites, while a local adapter starts configured Windows or Waydroid applications as separate OS windows.
+
+- Websites run their original HTML, CSS, JavaScript, navigation and form controls in WebView2.
+- The LifeLink PWA remains loaded in a separate WebView2 control, so returning to LifeLink restores the existing workspace view.
+- WebView2 uses a persistent local profile at `%LOCALAPPDATA%\LifeLink\WebView2`. Site sessions are separate from your normal Edge profile; sign in to each site once in LifeLink Desktop.
+- Local Windows and Waydroid app launchers are allow-listed in `%LOCALAPPDATA%\LifeLink\local-apps.json`.
+- The external website view does not receive LifeLink's native message bridge. The host only accepts native launch messages from the LifeLink Pages origin.
+
+## Build
+
+Requirements: Windows 11, .NET 10 SDK, and Microsoft Edge WebView2 Evergreen Runtime.
+
+From the repository root:
+
+```powershell
+dotnet restore .\desktop\LifeLink.Desktop\LifeLink.Desktop.csproj
+dotnet publish .\desktop\LifeLink.Desktop\LifeLink.Desktop.csproj -c Release -r win-arm64 --self-contained true
+```
+
+For a conventional x64 Windows system, replace `win-arm64` with `win-x64`.
+
+The GitHub Actions workflow `.github/workflows/build-desktop.yml` publishes both architectures and stores the results as build artifacts. The app is self-contained for .NET; WebView2 Evergreen Runtime remains a Windows prerequisite. Windows 11 normally includes the runtime. If it is missing, install the official Evergreen Runtime from Microsoft.
+
+## Run
+
+1. Download the `LifeLink-Desktop-win-arm64` workflow artifact for the Surface Pro 11.
+2. Extract it and run `LifeLink.Desktop.exe`.
+3. Sign in to LifeLink in the desktop window. This is a separate browser profile from Edge.
+4. Open **Apps** and use **Open app**. Web apps open in the desktop's full browser surface; select **Return to LifeLink** in the native toolbar to go back.
+5. The **On this device** section shows local launchers provided by the desktop companion.
+
+## Configure local apps
+
+On first run, the companion creates:
+
+`%LOCALAPPDATA%\LifeLink\local-apps.json`
+
+Copy the structure from [local-apps.example.json](local-apps.example.json) and add the apps installed on this PC. The file supports:
+
+- `kind: "windows"` with an absolute `.exe` path. Environment variables such as `%WINDIR%` are expanded. Optional `args` are passed as separate process arguments.
+- `kind: "waydroid"` with an Android package ID and WSL distribution name. For example, use `Ubuntu-24.04` for a Waydroid installation in that distro.
+
+The Waydroid system tile opens the Android environment using `waydroid show-full-ui`. Package launchers call `waydroid app launch <packageId>`. Android apps appear in their own WSLg windows; they are launched by LifeLink but are not composited inside the WebView2 surface. Waydroid must be installed and usable in the selected WSL distribution.
+
+Restart LifeLink Desktop after editing the local app list.
+
+## Boundaries
+
+- This is a Windows desktop runtime, not a web-only iframe workaround. It does not bypass site authentication, provider policy, DRM, anti-bot checks, or OAuth rules. Some identity providers require the system browser; use **Open in browser** where a provider blocks embedded authentication.
+- Apps that require camera, microphone, location or other WebView2 permissions ask before access.
+- Native Windows/Android apps launch as separate windows. Embedding arbitrary native app windows inside a browser surface requires app-specific window hosting or a remote-display protocol and is not part of this first version.
+- The normal LifeLink website remains usable in Edge, mobile browsers and as an installed PWA. Those environments open external apps in a regular browser tab because browser security does not allow a PWA to host an unrestricted browser engine.
+
+No passwords are collected by the local launcher. Browser cookies and site storage stay in WebView2's user data folder on this PC.
