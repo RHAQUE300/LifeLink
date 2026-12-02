@@ -2162,31 +2162,43 @@ function openBrowser(u,app=null){
     if(!['http:','https:'].includes(parsed.protocol))throw new Error('Invalid protocol');
     target=parsed.href;
   }catch(e){toast('Enter a valid website URL');return}
+
+  const selectedApp=app||{name:new URL(target).hostname.replace(/^www\./,'') ,url:target};
+  // In the desktop companion, keep the LifeLink PWA alive in its own WebView2
+  // and open the app in a second, top-level browser surface.
+  if(lifeLinkDesktopHostReady&&lifeLinkDesktopSend({
+    type:'lifelink.openWebApp',url:target,name:String(selectedApp.name||new URL(target).hostname),
+    appId:String(selectedApp.id||''),returnUrl:location.href
+  }))return;
+
+  // The ordinary PWA cannot create an unrestricted browser runtime. Open the
+  // original application in a real tab instead of pretending an iframe works.
+  const opened=window.open(target,'_blank');
+  if(opened){
+    try{opened.opener=null}catch(error){}
+    toast('Opened '+(selectedApp.name||new URL(target).hostname)+' in a browser tab');
+    return;
+  }
+
+  // Popup blockers sometimes prevent a new tab. Show an honest fallback with
+  // a user-gesture button; never fall back to the same broken iframe route.
+  lpeFetchToken++;activeLPEModel=null;activeBrowserApp=selectedApp;activeBrowserApp.url=target;
   $('#browser-url').value=target;
-  activeBrowserApp=app||{name:new URL(target).hostname.replace(/^www\./,'') ,url:target};
-  activeBrowserApp.url=target;
-  const info=appIntegrationInfo(activeBrowserApp);
-  clearTimeout(browserCloseTimer);clearTimeout(browserStatusTimer);
-  const iframe=$('#browser-frame'),status=$('#browser-status');
-  iframe.referrerPolicy='strict-origin-when-cross-origin';
-  hideBrowserDiagnostics();iframe.style.display='block';iframe.classList.remove('loaded');
-  setBrowserLoading('Opening '+info.name+' inside LifeLink…');
-  if(status)status.textContent='Opening '+info.name+' inside LifeLink…';
-  const mode=$('#browser-mode-label');
-  if(mode)mode.textContent=info.profile?.status==='working'?'Inline · previously confirmed':info.knownWorking?'Inline · user-reported working':'Inline · checking compatibility';
-  setBrowserFrameHandlers(target,info);
-  activeLPEModel=null;const nativeView=$('#lpe-native-view');if(nativeView){nativeView.style.display='none';nativeView.innerHTML=''}
-  iframe.style.display='block';iframe.src=target;
+  clearTimeout(browserCloseTimer);clearTimeout(browserStatusTimer);clearBrowserLoading();
+  const frame=$('#browser-frame'),nativeView=$('#lpe-native-view'),status=$('#browser-status');
+  if(frame){frame.onload=null;frame.onerror=null;frame.style.display='none';frame.removeAttribute('src')}
+  if(nativeView){nativeView.style.display='none';nativeView.innerHTML=''}
+  if(status)status.textContent='Browser tab blocked · external browser required';
+  const mode=$('#browser-mode-label');if(mode)mode.textContent='Browser · external fallback';
   $('#browser-modal').classList.add('open');
-  const lpeBar=$('#lpe-actionbar');if(lpeBar)lpeBar.style.display='flex';
-  lpeRenderProgressPanel();
-  lpeLoadPage(target);
-  browserStatusTimer=setTimeout(()=>{
-    if($('#browser-url').value!==target||!status||!status.textContent.startsWith('Opening '))return;
-    clearBrowserLoading();iframe.classList.add('loaded');
-    status.textContent='Still waiting · page may be slow, require sign-in, or restrict framing';
-    showBrowserDiagnostics('Still waiting for the embedded app','This page may be slow, blank, or require sign-in. LifeLink cannot inspect cross-origin pages or bypass framing restrictions. Use Quick setup or open the site in its normal browser.');
-  },18000);
+  const lpeBar=$('#lpe-actionbar');if(lpeBar)lpeBar.style.display='none';
+  showBrowserDiagnostics('Your browser blocked the new tab','A normal PWA cannot embed every website. Open the original app in a browser tab; use LifeLink Desktop for the integrated local browser runtime.');
+  const panel=$('#browser-fallback');
+  panel?.querySelectorAll('button').forEach(button=>{
+    const action=button.getAttribute('onclick')||'';
+    button.style.display=action.includes('lpeOpenExternal')||action.includes('hideBrowserDiagnostics')?'':'none';
+    if(action.includes('lpeOpenExternal'))button.textContent='Open website';
+  });
 }
 function forceEmbedBrowser(){
   if(activeBrowserApp?.kind==='drive-file')return;
