@@ -111,9 +111,12 @@ internal static class LocalAppLauncher
 
     private static bool IsValidDefinition(LocalAppDefinition app)
     {
-        if (app is null || !IdPattern.IsMatch(app.Id) || string.IsNullOrWhiteSpace(app.Name)) return false;
+        if (app is null || !IdPattern.IsMatch(app.Id) || string.IsNullOrWhiteSpace(app.Name) ||
+            string.IsNullOrWhiteSpace(app.Kind)) return false;
         if (app.Kind.Equals("waydroid", StringComparison.OrdinalIgnoreCase))
-            return PackagePattern.IsMatch(app.PackageId) && DistributionPattern.IsMatch(app.Distribution);
+            return !string.IsNullOrWhiteSpace(app.PackageId) &&
+                !string.IsNullOrWhiteSpace(app.Distribution) &&
+                PackagePattern.IsMatch(app.PackageId) && DistributionPattern.IsMatch(app.Distribution);
         if (app.Kind.Equals("windows", StringComparison.OrdinalIgnoreCase))
         {
             var expanded = Environment.ExpandEnvironmentVariables(app.Path);
@@ -171,7 +174,7 @@ internal static class LocalAppLauncher
                 return new(false, "The configured Windows app was not found: " + executable);
 
             var start = new ProcessStartInfo(executable) { UseShellExecute = true };
-            foreach (var argument in app.Args.Take(32))
+            foreach (var argument in (app.Args ?? []).Take(32))
                 start.ArgumentList.Add(argument ?? "");
             Process.Start(start);
             return new(true, "Started " + app.Name + " as a Windows application.");
