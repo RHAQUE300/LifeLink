@@ -8,6 +8,13 @@
       "distribution": "Ubuntu-24.04"
     },
     {
+      "id": "android:play-store",
+      "name": "Google Play Store",
+      "kind": "waydroid",
+      "packageId": "com.android.vending",
+      "distribution": "Ubuntu-24.04"
+    },
+    {
       "id": "windows:notepad",
       "name": "Notepad",
       "kind": "windows",
