@@ -178,7 +178,7 @@ input,select,textarea{border:1px solid rgba(0,0,0,.1);background:rgba(255,255,25
 #browser-fallback{flex:0 0 auto}
 #browser-fallback .btn{white-space:nowrap}
 #browser-frame{flex:1;border:0;width:100%;background:#fff;opacity:0;transition:opacity .34s var(--motion-ease, cubic-bezier(.22,1,.36,1))}#browser-frame.loaded{opacity:1}
-#lpe-native-view{color:var(--tx);line-height:1.72}#lpe-native-view .lpe-native-article{max-width:900px;margin:0 auto;padding:clamp(18px,3vw,34px);border:1px solid var(--gb);border-radius:22px;background:var(--g);box-shadow:0 14px 40px rgba(35,45,85,.07)}#lpe-native-view h1{font-size:clamp(26px,4vw,38px);line-height:1.16;margin:0 0 12px}#lpe-native-view h2{font-size:clamp(20px,3vw,27px);margin:28px 0 8px}#lpe-native-view h3,#lpe-native-view h4{margin:22px 0 8px}#lpe-native-view p{margin:12px 0}#lpe-native-view a{color:var(--ac);text-decoration:underline}#lpe-native-view img{max-width:100%;height:auto;border-radius:12px}#lpe-native-view pre{white-space:pre-wrap;overflow-wrap:anywhere;padding:14px;border-radius:12px;background:rgba(100,110,130,.1)}#lpe-native-view table{display:block;max-width:100%;overflow:auto;border-collapse:collapse}#lpe-native-view th,#lpe-native-view td{border:1px solid var(--gb);padding:7px 10px;text-align:left}#lpe-native-view .lpe-native-step{display:flex;align-items:flex-start;gap:10px;padding:9px 12px;margin:8px 0;border:1px solid var(--gb);border-radius:12px;background:rgba(100,110,130,.045)}#lpe-native-view .lpe-native-step input{width:auto;flex:none;margin-top:5px}#lpe-native-view .lpe-native-step span{flex:1;min-width:0}#lpe-native-view .lpe-native-step input:checked+span{text-decoration:line-through;opacity:.62}
+#lpe-native-view{color:var(--tx);line-height:1.72;min-width:0;overscroll-behavior:contain}#lpe-native-view .lpe-native-article{max-width:900px;margin:0 auto;padding:clamp(18px,3vw,34px);border:1px solid var(--gb);border-radius:22px;background:var(--g);box-shadow:0 14px 40px rgba(35,45,85,.07)}#lpe-native-view .lpe-native-article>*{max-width:100%;min-width:0}#lpe-native-view .lpe-native-article section{margin:14px 0}#lpe-native-view .lpe-native-article ul,#lpe-native-view .lpe-native-article ol{padding-left:1.5em}#lpe-native-view .lpe-native-article li{margin:5px 0}#lpe-native-view .lpe-native-article figure{margin:18px 0}#lpe-native-view .lpe-native-article img{display:block;max-height:560px;object-fit:contain}#lpe-native-view .lpe-native-steps{display:grid;gap:7px;margin:14px 0}#lpe-native-view .lpe-native-step{cursor:pointer}#lpe-native-view .lpe-native-step:focus-within{outline:2px solid var(--ac);outline-offset:2px}#lpe-native-view .lpe-native-notice{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:14px 0 20px;padding:12px 14px;border:1px solid var(--gb);border-radius:13px;background:rgba(100,110,130,.06);font-size:12px}#lpe-native-view .lpe-native-notice span{flex:1;min-width:180px}#lpe-native-view .lpe-auto-complete-rule{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:16px 0;padding:12px;border:1px solid var(--gb);border-radius:13px;background:rgba(100,110,130,.05)}#lpe-native-view .lpe-auto-complete-rule span{flex:1;min-width:200px;font-size:11px;color:var(--mut)}@media(max-width:600px){#lpe-native-view{padding:12px!important}#lpe-native-view .lpe-native-article{padding:18px;border-radius:16px}#lpe-native-view h1{font-size:26px}}#lpe-native-view h1{font-size:clamp(26px,4vw,38px);line-height:1.16;margin:0 0 12px}#lpe-native-view h2{font-size:clamp(20px,3vw,27px);margin:28px 0 8px}#lpe-native-view h3,#lpe-native-view h4{margin:22px 0 8px}#lpe-native-view p{margin:12px 0}#lpe-native-view a{color:var(--ac);text-decoration:underline}#lpe-native-view img{max-width:100%;height:auto;border-radius:12px}#lpe-native-view pre{white-space:pre-wrap;overflow-wrap:anywhere;padding:14px;border-radius:12px;background:rgba(100,110,130,.1)}#lpe-native-view table{display:block;max-width:100%;overflow:auto;border-collapse:collapse}#lpe-native-view th,#lpe-native-view td{border:1px solid var(--gb);padding:7px 10px;text-align:left}#lpe-native-view .lpe-native-step{display:flex;align-items:flex-start;gap:10px;padding:9px 12px;margin:8px 0;border:1px solid var(--gb);border-radius:12px;background:rgba(100,110,130,.045)}#lpe-native-view .lpe-native-step input{width:auto;flex:none;margin-top:5px}#lpe-native-view .lpe-native-step span{flex:1;min-width:0}#lpe-native-view .lpe-native-step input:checked+span{text-decoration:line-through;opacity:.62}
 #browser-loading{position:absolute;inset:58px 0 0;z-index:3;display:grid;place-items:center;background:rgba(245,248,255,.48);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);opacity:0;visibility:hidden;pointer-events:none;transition:opacity .28s var(--motion-ease),visibility .28s}
 #browser-loading.open{opacity:1;visibility:visible}
 .browser-loading-card{display:flex;align-items:center;gap:12px;padding:15px 20px;border:1px solid var(--gb);border-radius:18px;background:var(--g);box-shadow:0 12px 36px rgba(30,40,90,.12);font-size:13px}
@@ -949,7 +949,7 @@ header .smart-break-launcher{display:inline-grid;place-items:center;flex:0 0 38p
     <input id="browser-url" readonly style="flex:1;background:rgba(0,0,0,.04);font-size:13px">
     <span class="sub" id="browser-mode-label" style="font-size:11px;white-space:nowrap">LifeLink inline app</span>
   </div>
-  <div id="lpe-actionbar" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 14px;border-bottom:1px solid var(--gb);background:var(--g)"><strong style="font-size:11px;margin-right:4px">Page Engine</strong><span id="lpe-task-context" class="tag" style="font-size:10px;max-width:190px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">No task linked</span><button id="lpe-link-btn" class="btn pri" onclick="lpeToolbarAction(&quot;link&quot;)" style="padding:6px 12px;font-size:11px">＋ Link to task</button><button id="lpe-complete-btn" class="btn pri" onclick="lpeToolbarAction(&quot;complete&quot;)" style="display:none;padding:6px 10px;font-size:11px">✓ Finish task</button><button id="lpe-dismiss-btn" class="btn" onclick="lpeToolbarAction(&quot;dismiss&quot;)" style="display:none;padding:6px 10px;font-size:11px">Dismiss task</button><button id="lpe-progress-btn" class="btn" onclick="lpeToolbarAction(&quot;progress&quot;)" style="display:none;padding:6px 10px;font-size:11px">＋ Start checklist</button><button class="btn" onclick="lpeOpenExternal()" style="padding:6px 10px;font-size:11px">↗ Open original</button><span class="sub" style="font-size:10px">Sign in with your browser password manager; sessions follow browser cookie settings.</span></div>
+  <div id="lpe-actionbar" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 14px;border-bottom:1px solid var(--gb);background:var(--g)"><strong style="font-size:11px;margin-right:4px">Page Engine</strong><span id="lpe-task-context" class="tag" style="font-size:10px;max-width:190px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">No task linked</span><button id="lpe-link-btn" class="btn pri" onclick="lpeToolbarAction(&quot;link&quot;)" style="padding:6px 12px;font-size:11px">＋ Link to task</button><button id="lpe-complete-btn" class="btn pri" onclick="lpeToolbarAction(&quot;complete&quot;)" style="display:none;padding:6px 10px;font-size:11px">✓ Finish task</button><button id="lpe-dismiss-btn" class="btn" onclick="lpeToolbarAction(&quot;dismiss&quot;)" style="display:none;padding:6px 10px;font-size:11px">Dismiss task</button><button id="lpe-progress-btn" class="btn" onclick="lpeToolbarAction(&quot;progress&quot;)" style="display:none;padding:6px 10px;font-size:11px">＋ Start checklist</button><button id="lpe-live-btn" class="btn" data-a="lpeShowLiveView" style="display:none;padding:6px 10px;font-size:11px">↗ Interactive view</button><button class="btn" onclick="lpeOpenExternal()" style="padding:6px 10px;font-size:11px">↗ Open original</button><span class="sub" style="font-size:10px">Sign in with your browser password manager; sessions follow browser cookie settings.</span></div>
   <div id="lpe-progress-panel" style="display:none;padding:10px 14px;border-bottom:1px solid var(--gb);max-height:190px;overflow:auto"></div>
   <div id="browser-fallback" role="status" aria-live="polite" style="display:none;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 14px;border-bottom:1px solid var(--gb);background:rgba(79,124,255,.06)">
     <div style="flex:1;min-width:180px"><b id="bf-title" style="font-size:12px">Inline compatibility check</b><div id="bf-description" class="sub" style="font-size:11px;margin:3px 0 0">LifeLink cannot inspect another website's page. Tell us whether this embedded app is working.</div></div>
@@ -1789,13 +1789,13 @@ function lpeCurrentPage(){
  return pages.find(page=>page.url===url)||null;
 }
 function lpeRefreshToolbar(){
- const page=lpeCurrentPage(),task=lpeFindLinkedTask(),context=$('#lpe-task-context'),link=$('#lpe-link-btn'),complete=$('#lpe-complete-btn'),dismiss=$('#lpe-dismiss-btn'),progress=$('#lpe-progress-btn');
+ const page=lpeCurrentPage(),task=lpeFindLinkedTask(),context=$('#lpe-task-context'),link=$('#lpe-link-btn'),complete=$('#lpe-complete-btn'),dismiss=$('#lpe-dismiss-btn'),progress=$('#lpe-progress-btn'),live=$('#lpe-live-btn');
  const linked=!!task,completed=!!(task&&(task.done||String(task.status||'').indexOf('completed_')===0)),dismissed=!!(task&&task.status==='dismissed');
  if(context)context.textContent=linked?(task.title||'Linked task'):'No task linked';
  if(link)link.style.display=linked?'none':'inline-flex';
  if(complete){complete.style.display=linked?'inline-flex':'none';complete.textContent=completed?'✓ Task finished':'✓ Finish task';complete.disabled=completed||dismissed;}
  if(dismiss){dismiss.style.display=linked?'inline-flex':'none';dismiss.textContent=dismissed?'Dismissed':'Dismiss task';dismiss.disabled=completed||dismissed;}
- if(progress){progress.style.display=linked?'inline-flex':'none';progress.textContent=page?'☷ View checklist':'＋ Start checklist';}
+ if(progress){progress.style.display=linked?'inline-flex':'none';progress.textContent=page?'☷ View checklist':'＋ Start checklist';}if(live){live.style.display=activeLPEModel?.requiresLive?'inline-flex':'none';live.textContent=$('#lpe-native-view')?.style.display==='none'?'↶ Native view':'↗ Interactive view';}
 }
 function lpeHideProgress(){const panel=$('#lpe-progress-panel');if(panel)panel.style.display='none'}
 function lpeAddPageSteps(){
@@ -1865,6 +1865,20 @@ function lpeCheckNativeAutoComplete(){
  page.status='completed';page.completedAt=Number(task.completed_at)||Number(task.completedAt)||at;
  save();lpeRefreshToolbar();lpeRenderNativeView();render();toast('Page checklist complete · linked task finished');
 }
+function lpeShowLiveView(){
+ const model=activeLPEModel,frame=$('#browser-frame'),panel=$('#lpe-native-view');
+ if(!model?.requiresLive||!frame){toast('This page has no separate interactive view.');return}
+ if(panel)panel.style.display='none';frame.style.display='block';frame.classList.remove('loaded');
+ const status=$('#browser-status');if(status)status.textContent='Interactive view · original website';
+ const mode=$('#browser-mode-label');if(mode)mode.textContent='Original · interactive fallback';
+ const live=$('#lpe-live-btn');if(live){live.textContent='↶ Native view';live.style.display='inline-flex'}
+ if(!frame.src||frame.src==='about:blank'||frame.src!==model.url){setBrowserFrameHandlers(model.url,appIntegrationInfo(activeBrowserApp||{url:model.url}));frame.src=model.url}
+}
+function lpeShowNativeView(){
+ if(!activeLPEModel||activeLPEModel.strategy!=='native')return;
+ const frame=$('#browser-frame');if(frame)frame.style.display='none';
+ lpeRenderNativeView();
+}
 function lpeRenderNativeView(){
  lpeRefreshToolbar();
  const panel=$('#lpe-native-view'),model=activeLPEModel;
@@ -1879,7 +1893,8 @@ function lpeRenderNativeView(){
  });
  const autoEnabled=!!(page&&page.autoCompleteOnBottom),autoDone=!!(page&&page.status==='completed');
  const autoControl='<div class="lpe-auto-complete-rule"><b>Page completion rule</b><span>When enabled, LifeLink finishes the linked task only after every checklist step is ticked and you reach the bottom.</span><button type="button" class="btn" data-a="lpeAutoBottom" aria-pressed="'+autoEnabled+'" '+(autoDone?'disabled':'')+'>'+(autoEnabled?'On · Auto-finish':'Enable auto-finish')+'</button></div>';
- panel.innerHTML='<article class="lpe-native-article"><div class="sub" style="font-size:11px;margin-bottom:10px">LifeLink Native Mode · reconstructed readable content · <a href="'+esc(model.finalUrl)+'" target="_blank" rel="noopener noreferrer">View source</a></div><h1>'+esc(model.title)+'</h1>'+autoControl+html+'<p class="sub" style="margin-top:24px;font-size:11px">This is a content reconstruction. Original page scripts and interactive widgets are not executed in Native Mode.</p></article>';
+ const liveNotice=model.requiresLive?'<div class="lpe-native-notice"><span><b>Interactive controls are available on the original page.</b><br>This native view keeps the readable content and LifeLink checklist together; forms, sign-in and live widgets need the original site.</span><button type="button" class="btn" data-a="lpeShowLiveView">↗ Open interactive view</button></div>':'';
+ panel.innerHTML='<article class="lpe-native-article"><div class="sub" style="font-size:11px;margin-bottom:10px">LifeLink Native Mode · reconstructed page · <a href="'+esc(model.finalUrl)+'" target="_blank" rel="noopener noreferrer">View source</a></div><h1>'+esc(model.title)+'</h1>'+liveNotice+autoControl+html+'<p class="sub" style="margin-top:24px;font-size:11px">Content is reconstructed into LifeLink components. Original scripts, account sessions and embedded widgets are not run in this view.</p></article>';
  panel.style.display='block';panel.scrollTop=priorScroll;panel.onscroll=()=>lpeCheckNativeAutoComplete();
  const frame=$('#browser-frame');if(frame)frame.style.display='none';
  const status=$('#browser-status');if(status)status.textContent='Native Mode · reconstructed page with LifeLink progress';
@@ -1966,20 +1981,15 @@ async function lpeLoadPage(target){
   if(readable.length<240)return false;
   const complex=!!root.querySelector('form,input,textarea,select,button,video,audio,canvas,iframe,object,embed,[contenteditable="true"],[role="application"]');
   const extracted=lpeNativeHtml(root,finalUrl);
+  if(!String(extracted.html||'').replace(/<[^>]+>/g,'').trim()||readable.length<240)return false;
   const title=String(doc.querySelector('meta[property="og:title"]')?.content||doc.title||activeBrowserApp?.name||new URL(finalUrl).hostname).trim().slice(0,180);
-  const model={url:target,finalUrl,title,html:extracted.html,steps:extracted.steps,strategy:complex?'hybrid':'native',sourceLength:source.length,text:readable.slice(0,12000)};
+  const model={url:target,finalUrl,title,html:extracted.html,steps:extracted.steps,strategy:'native',requiresLive:complex,sourceLength:source.length,text:readable.slice(0,12000)};
   activeLPEModel=model;
   if(token!==lpeFetchToken)return false;
-  if(model.strategy==='native'){
-   lpeRenderNativeView();
-   const frame=$('#browser-frame');if(frame)frame.style.display='none';
-   lpeMaybeSmartNudge();
-  }else{
-   const panel=$('#lpe-native-view');if(panel){panel.style.display='none';panel.innerHTML=''}
-   const frame=$('#browser-frame');if(frame)frame.style.display='block';
-   const mode=$('#browser-mode-label');if(mode)mode.textContent='Hybrid · live controls retained';
-   lpeMaybeSmartNudge();lpeRenderProgressPanel();
-  }
+  lpeRenderNativeView();
+  const frame=$('#browser-frame');if(frame)frame.style.display='none';
+  const live=$('#lpe-live-btn');if(live)live.style.display=complex?'inline-flex':'none';
+  lpeMaybeSmartNudge();
   return true;
  }catch(error){
   if(token===lpeFetchToken)activeLPEModel=null;
@@ -5725,6 +5735,7 @@ document.addEventListener('pointerup',stopIslandDrag);document.addEventListener(
 const X=(i,b)=>{const t=S.tasks.find(x=>x.id==i),delT=()=>{removeTask(t,'Deleted by user');save();render()};return{
  workspaceSearchOpen:()=>{const id=String(i||''),[kind,...rest]=id.split(':'),recordId=rest.join(':'),found=quickCommandSearchCorpus().find(item=>item.id===id);if(!found){toast('That workspace item is no longer available.');return}if(kind==='task'){location.hash='#/task/'+encodeURIComponent(recordId);return}if(kind==='note'){U.nid=recordId;location.hash='#/notes';render();return}if(kind==='event'||kind==='google-event'){U.cm=new Date();location.hash='#/calendar';render();return}toast('This result cannot be opened directly yet.')},
  lpeNavigate:()=>{let url='';try{url=decodeURIComponent(String(i||''))}catch(error){return}if(lpeSafePageUrl(url,lpeCurrentUrl()))openBrowser(url)},
+ lpeShowLiveView:()=>{if($('#lpe-native-view')?.style.display==='none')lpeShowNativeView();else lpeShowLiveView()},
  lpeAutoBottom:()=>lpeToggleNativeAutoComplete(),
  lpeNativeStepToggle:()=>{const index=Number(i);if(!Number.isInteger(index)||!activeLPEModel?.steps?.[index])return;let page=lpeCurrentPage();if(!page){if(!lpeSavePageProgress(activeLPEModel.title,activeLPEModel.steps))return;page=lpeCurrentPage()}const step=page&&page.steps[index];if(!step)return;step.checked=!!b.checked;step.completedAt=step.checked?Date.now():0;page.updatedAt=Date.now();save();lpeRenderNativeView();render()},
  lpeStepToggle:()=>{const page=(S.pageProgress||[]).find(item=>item.steps.some(step=>String(step.id)===String(i)));const step=page&&page.steps.find(item=>String(item.id)===String(i));if(!step)return;step.checked=!!b.checked;step.completedAt=step.checked?Date.now():0;page.updatedAt=Date.now();save();lpeRenderProgressPanel();render()},
