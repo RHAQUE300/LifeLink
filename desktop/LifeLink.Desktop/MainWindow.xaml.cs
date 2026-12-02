@@ -209,7 +209,10 @@ public partial class MainWindow : Window
             return;
         }
 
-        if (target.Scheme.Equals(Uri.UriSchemeHttp, StringComparison.OrdinalIgnoreCase) ||
+        // about:blank is the safe empty document used to clear the previous
+        // app view and is also a normal primitive for JavaScript-created tabs.
+        if (target.AbsoluteUri.Equals("about:blank", StringComparison.OrdinalIgnoreCase) ||
+            target.Scheme.Equals(Uri.UriSchemeHttp, StringComparison.OrdinalIgnoreCase) ||
             target.Scheme.Equals(Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase))
             return;
 
