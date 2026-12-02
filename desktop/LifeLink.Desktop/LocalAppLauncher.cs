@@ -91,7 +91,7 @@ internal static class LocalAppLauncher
         try
         {
             var config = JsonSerializer.Deserialize<LocalAppConfiguration>(File.ReadAllText(path));
-            var app = config?.Apps.FirstOrDefault(item => string.Equals(item.Id, appId, StringComparison.Ordinal));
+            var app = (config?.Apps ?? []).FirstOrDefault(item => string.Equals(item.Id, appId, StringComparison.Ordinal));
             if (app is null || !IsValidDefinition(app))
                 return new(false, "That local app is not present in the trusted device app list.");
 
@@ -111,8 +111,8 @@ internal static class LocalAppLauncher
 
     private static bool IsValidDefinition(LocalAppDefinition app)
     {
-        if (app is null || !IdPattern.IsMatch(app.Id) || string.IsNullOrWhiteSpace(app.Name) ||
-            string.IsNullOrWhiteSpace(app.Kind)) return false;
+        if (app is null || string.IsNullOrWhiteSpace(app.Id) || !IdPattern.IsMatch(app.Id) ||
+            string.IsNullOrWhiteSpace(app.Name) || string.IsNullOrWhiteSpace(app.Kind)) return false;
         if (app.Kind.Equals("waydroid", StringComparison.OrdinalIgnoreCase))
             return !string.IsNullOrWhiteSpace(app.PackageId) &&
                 !string.IsNullOrWhiteSpace(app.Distribution) &&
