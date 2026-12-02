@@ -41,7 +41,7 @@ On first run, the companion creates:
 
 `%LOCALAPPDATA%\LifeLink\local-apps.json`
 
-Copy the structure from [local-apps.example.json](local-apps.example.json) and add the apps installed on this PC. The file supports:
+The starter file includes Microsoft Edge for Android and Google Play Store package IDs for the existing `Ubuntu-24.04` Waydroid setup. Verify those packages are present on this device, then use [local-apps.example.json](local-apps.example.json) as a template for additional Windows or Android apps. The file supports:
 
 - `kind: "windows"` with an absolute `.exe` path. Environment variables such as `%WINDIR%` are expanded. Optional `args` are passed as separate process arguments.
 - `kind: "waydroid"` with an Android package ID and WSL distribution name. For example, use `Ubuntu-24.04` for a Waydroid installation in that distro.
