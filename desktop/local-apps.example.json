@@ -1,0 +1,18 @@
+{
+  "apps": [
+    {
+      "id": "android:edge",
+      "name": "Microsoft Edge (Android)",
+      "kind": "waydroid",
+      "packageId": "com.microsoft.emmx",
+      "distribution": "Ubuntu-24.04"
+    },
+    {
+      "id": "windows:notepad",
+      "name": "Notepad",
+      "kind": "windows",
+      "path": "%WINDIR%\\System32\\notepad.exe",
+      "args": []
+    }
+  ]
+}
