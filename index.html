@@ -1868,11 +1868,11 @@ function lpeCheckNativeAutoComplete(){
 function lpeShowLiveView(){
  const model=activeLPEModel,frame=$('#browser-frame'),panel=$('#lpe-native-view');
  if(!model?.requiresLive||!frame){toast('This page has no separate interactive view.');return}
- if(panel)panel.style.display='none';frame.style.display='block';frame.classList.remove('loaded');
+ if(panel)panel.style.display='none';frame.style.display='block';
  const status=$('#browser-status');if(status)status.textContent='Interactive view · original website';
  const mode=$('#browser-mode-label');if(mode)mode.textContent='Original · interactive fallback';
  const live=$('#lpe-live-btn');if(live){live.textContent='↶ Native view';live.style.display='inline-flex'}
- if(!frame.src||frame.src==='about:blank'||frame.src!==model.url){setBrowserFrameHandlers(model.url,appIntegrationInfo(activeBrowserApp||{url:model.url}));frame.src=model.url}
+ if(!frame.src||frame.src==='about:blank'||frame.src!==model.url){frame.classList.remove('loaded');setBrowserFrameHandlers(model.url,appIntegrationInfo(activeBrowserApp||{url:model.url}));frame.src=model.url}else if(frame.contentWindow&&frame.classList.contains('loaded')){const liveStatus=$('#browser-status');if(liveStatus)liveStatus.textContent='Interactive view · original website'}
 }
 function lpeShowNativeView(){
  if(!activeLPEModel||activeLPEModel.strategy!=='native')return;
@@ -2113,7 +2113,7 @@ function setBrowserFrameHandlers(target,info){
   iframe.onload=()=>{
     if($('#browser-url').value!==target)return;
     iframe.classList.add('loaded');clearBrowserLoading();
-    if(activeLPEModel&&activeLPEModel.url===target){if(activeLPEModel.strategy==='native'){lpeRenderNativeView();return}if(lpeMaybeSmartNudge())return;if(status)status.textContent='Hybrid Mode · live website loaded';lpeRenderProgressPanel();return}
+    if(activeLPEModel&&activeLPEModel.url===target){if(activeLPEModel.strategy==='native'){if($('#lpe-native-view')?.style.display!=='none'){lpeRenderNativeView();return}if(status)status.textContent='Interactive view · original website';return}if(lpeMaybeSmartNudge())return;if(status)status.textContent='Hybrid Mode · live website loaded';lpeRenderProgressPanel();return}
     if(status)status.textContent='Frame response received · confirm that the app is visible and interactive';
     if(lpeMaybeSmartNudge()){lpeRenderProgressPanel();return}lpeRenderProgressPanel();
     showBrowserDiagnostics('Did this app open correctly?',info.knownWorking?'Crimson Education is your known-working inline reference. Please confirm this page too.':'A frame response does not prove the website rendered. Confirm whether you can see and use the app.');
