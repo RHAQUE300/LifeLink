@@ -3180,7 +3180,7 @@ function al(){
   if(count)count.textContent=appShelfRecords().length+' added';
   grid.replaceChildren();
   if(U.appTab==='discover'){
-    tools.innerHTML='<div class="row" style="border:0;gap:8px;flex-wrap:wrap"><input id="aq" type="search" placeholder="Search apps, services or websites…" autocomplete="off" style="flex:1;min-width:220px"><button class="btn" data-a="appcustom">＋ Add website</button></div><p class="sub" style="margin-top:0">Search the catalogue or add any website by its URL. LifeLink will always try to open it inside the inline app window.</p>';
+    tools.innerHTML='<div class="row" style="border:0;gap:8px;flex-wrap:wrap"><input id="aq" type="search" placeholder="Search apps, services or websites…" autocomplete="off" style="flex:1;min-width:220px"><button class="btn" data-a="appcustom">＋ Add website</button></div><p class="sub" style="margin-top:0">Search the catalogue or add any website by its URL. LifeLink Desktop opens sites in a full local browser window; the web version opens the original site in a normal browser tab.</p>';
     const search=$('#aq');if(search)search.value=U.aq||'';
     const q=String(U.aq||'').trim().toLowerCase();
     const results=APP_DISCOVERY_CATALOG.filter(app=>!q||(app.name+' '+app.detail+' '+app.category+' '+app.url).toLowerCase().includes(q));
@@ -3200,7 +3200,7 @@ function al(){
     if(!results.length&&!isUrl){const emptyNode=document.createElement('p');emptyNode.className='sub';emptyNode.textContent='No catalogue match. You can still add any website by name and URL.';grid.appendChild(emptyNode)}
     return;
   }
-  tools.innerHTML='<p class="sub" style="margin-top:0">Only apps you have added and accounts you have connected appear here.</p>';
+  tools.innerHTML='<p class="sub" style="margin-top:0">Only apps you have added and accounts you have connected appear here. '+(lifeLinkDesktopHostReady?'Desktop runtime connected · websites use the local browser and device apps launch through Windows/WSL.':'In a normal browser, websites open in a separate tab. LifeLink Desktop adds an integrated local browser and device-app launchers.')+'</p>';
   const github=S.oauth&&S.oauth.connected&&S.oauth.connected.github;
   if(github){
     const card=appCardNode({name:'GitHub',category:'Connected account',detail:'Connected as @'+github,url:'https://github.com/'},'mine','Connected','Open ↗','appopen','connected:github',{name:'ghdisc',id:'',label:'Disconnect'});
@@ -3209,9 +3209,22 @@ function al(){
   }
   const entries=appShelfRecords();
   entries.forEach(app=>{
-    const card=appCardNode(app,'mine','Added to My Apps','Open inline ↗','appopen',app.id,{name:'appremove',id:app.id,label:'Remove'});
+    const card=appCardNode(app,'mine','Added to My Apps','Open app ↗','appopen',app.id,{name:'appremove',id:app.id,label:'Remove'});
     grid.appendChild(card);
   });
+  if(lifeLinkDesktopHostReady){
+    const heading=document.createElement('div');heading.style.gridColumn='1 / -1';heading.style.marginTop='12px';heading.innerHTML='<h2 style="margin:0 0 3px">On this device</h2><p class="sub" style="margin:0;font-size:12px">Local Windows and Android apps managed by the LifeLink Desktop companion.</p>';grid.appendChild(heading);
+    if(lifeLinkDesktopApps.length){
+      lifeLinkDesktopApps.forEach(app=>{
+        const card=appCardNode(app,'mine','On this device','Launch ↗','desktopopen',app.id);
+        grid.appendChild(card);
+      });
+    }else{
+      const emptyNode=document.createElement('div');emptyNode.className='glass card';emptyNode.style.gridColumn='1 / -1';emptyNode.style.padding='14px';
+      emptyNode.textContent='No local apps are configured yet. Add Windows or Waydroid app entries to %LOCALAPPDATA%\\LifeLink\\local-apps.json and restart LifeLink Desktop.';
+      grid.appendChild(emptyNode);
+    }
+  }
   if(!github&&!entries.length){
     const emptyNode=document.createElement('div');emptyNode.className='glass card smart-nudge';emptyNode.style.padding='20px';
     const title=document.createElement('b');title.textContent='Your app shelf is empty';emptyNode.appendChild(title);
@@ -5845,6 +5858,7 @@ const X=(i,b)=>{const t=S.tasks.find(x=>x.id==i),delT=()=>{removeTask(t,'Deleted
  appadd:()=>addAppToShelf(i),
  appremove:()=>removeAppFromShelf(i),
  appopen:()=>{if(i==='connected:github'){openBrowser('https://github.com/',{id:'connected:github',name:'GitHub',url:'https://github.com/'});return}const app=appShelfRecords().find(item=>item.id===i);if(app&&String(i).startsWith('google:')){openGoogleService(String(i).slice(7));return}if(app)openBrowser(app.url,app)},
+ desktopopen:()=>{if(!lifeLinkDesktopHostReady){toast('Launch local apps through LifeLink Desktop');return}if(!lifeLinkDesktopSend({type:'lifelink.launchLocalApp',appId:String(i||'')}))toast('The desktop companion is not connected')},
  appcustom:()=>ask('Add a website to My Apps',[['name','App name*','text'],['url','Website URL*','url']],{name:U.aq.trim(),url:/^https?:\/\//i.test(U.aq.trim())?U.aq.trim():''},data=>{
    const name=String(data.name||'').trim(),raw=String(data.url||'').trim();
    if(!name||!raw){toast('Enter an app name and website URL');return}
