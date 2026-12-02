@@ -182,7 +182,8 @@ public partial class MainWindow : Window
         if (IsLifeLinkShellUri(target)) return;
 
         e.Cancel = true;
-        Dispatcher.BeginInvoke(() => OpenWebApp(target.AbsoluteUri, target.Host, _returnUrl),
+        var currentShellUrl = LifeLinkView.Source?.AbsoluteUri ?? _returnUrl;
+        Dispatcher.BeginInvoke(() => OpenWebApp(target.AbsoluteUri, target.Host, currentShellUrl),
             DispatcherPriority.Normal);
     }
 
@@ -240,7 +241,8 @@ public partial class MainWindow : Window
 
     private void ReturnToLifeLink(string? destination = null)
     {
-        var target = IsLifeLinkShellUri(destination) ? destination! : _returnUrl;
+        var redirectedBackToLifeLink = IsLifeLinkShellUri(destination);
+        var target = redirectedBackToLifeLink ? destination! : _returnUrl;
         if (!IsLifeLinkShellUri(target)) target = LifeLinkUrl;
 
         AppView.CoreWebView2.Stop();
@@ -249,7 +251,13 @@ public partial class MainWindow : Window
         LifeLinkView.Visibility = Visibility.Visible;
         AppToolbar.Visibility = Visibility.Collapsed;
         StatusText.Text = "Returned to LifeLink";
-        LifeLinkView.CoreWebView2.Navigate(target);
+
+        // Manual return preserves the live PWA document and its current view.
+        // A real redirect back to LifeLink (for example an auth callback) must
+        // navigate the shell so the callback route can be processed.
+        if (redirectedBackToLifeLink &&
+            !string.Equals(LifeLinkView.Source?.AbsoluteUri, target, StringComparison.OrdinalIgnoreCase))
+            LifeLinkView.CoreWebView2.Navigate(target);
     }
 
     private void LaunchLocalApp(string appId)
@@ -384,9 +392,12 @@ public partial class MainWindow : Window
 
     private static bool IsLifeLinkShellUri(Uri uri)
     {
+        var path = uri.AbsolutePath;
+        var isLifeLinkPath = path.Equals("/LifeLink", StringComparison.OrdinalIgnoreCase) ||
+            path.StartsWith("/LifeLink/", StringComparison.OrdinalIgnoreCase);
         return uri.Scheme.Equals(Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase) &&
             uri.Host.Equals(LifeLinkRoot.Host, StringComparison.OrdinalIgnoreCase) &&
-            uri.AbsolutePath.StartsWith("/LifeLink", StringComparison.OrdinalIgnoreCase);
+            isLifeLinkPath;
     }
 
     private static string GetString(JsonElement root, string property)
