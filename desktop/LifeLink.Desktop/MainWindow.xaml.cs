@@ -166,7 +166,13 @@ public partial class MainWindow : Window
             type = "lifelink.hostReady",
             version = 1,
             runtime = "WebView2",
-            localApps = _localApps
+            localApps = _localApps.Select(app => new
+            {
+                id = app.Id,
+                name = app.Name,
+                category = app.Category,
+                detail = app.Detail
+            })
         });
         LifeLinkView.CoreWebView2.PostWebMessageAsJson(payload);
     }
