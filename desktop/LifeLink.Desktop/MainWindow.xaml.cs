@@ -288,7 +288,13 @@ public partial class MainWindow : Window
 
     private void HandlePopupRequest(CoreWebView2NewWindowRequestedEventArgs args)
     {
-        if (!TryGetSafeWebUri(args.Uri, out var target))
+        // A number of legitimate sign-in/payment flows open about:blank first
+        // and navigate the new window after JavaScript has initialised it.
+        // Allow that exact empty document, but no other non-HTTP(S) schemes.
+        Uri target;
+        if (string.Equals(args.Uri, "about:blank", StringComparison.OrdinalIgnoreCase))
+            target = new Uri("about:blank");
+        else if (!TryGetSafeWebUri(args.Uri, out target))
         {
             args.Handled = true;
             return;
@@ -308,7 +314,13 @@ public partial class MainWindow : Window
         try
         {
             if (_environment is null) throw new InvalidOperationException("The browser environment is not ready.");
-            var popup = new BrowserPopupWindow(_environment, target);
+            var popup = new BrowserPopupWindow(_environment, target, (window, destination) =>
+                Dispatcher.BeginInvoke(() =>
+                {
+                    window.Close();
+                    ReturnToLifeLink(destination.AbsoluteUri);
+                }, DispatcherPriority.Normal));
+            popup.Owner = this;
             await popup.InitializeAsync();
             args.NewWindow = popup.PopupView.CoreWebView2;
             args.Handled = true;
