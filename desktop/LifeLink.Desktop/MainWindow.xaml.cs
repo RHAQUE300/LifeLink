@@ -3,6 +3,9 @@ using System.Diagnostics;
 using System.Text.Json;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Media;
+using System.Windows.Media.Animation;
 using System.Windows.Threading;
 using Microsoft.Web.WebView2.Core;
 
@@ -26,6 +29,7 @@ public partial class MainWindow : Window
     private bool _shellReady;
     private bool _initializing;
     private bool _appViewConfigured;
+    private readonly DispatcherTimer _toolbarHideTimer = new() { Interval = TimeSpan.FromMilliseconds(1350) };
 
     public MainWindow()
     {
@@ -36,6 +40,7 @@ public partial class MainWindow : Window
         _profileRecoveryMarker = Path.Combine(_appDataDirectory, "use-recovery-profile");
         Loaded += MainWindow_Loaded;
         Closed += MainWindow_Closed;
+        _toolbarHideTimer.Tick += (_, _) => { _toolbarHideTimer.Stop(); if (!AppToolbar.IsMouseOver) SetToolbarVisible(false); };
     }
 
     private async void MainWindow_Loaded(object sender, RoutedEventArgs e)
