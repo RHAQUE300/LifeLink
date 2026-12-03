@@ -3452,6 +3452,21 @@ document.addEventListener('input',e=>{const el=e.target,k=el.dataset.s;if(!k)ret
  let v=el.type=='checkbox'?el.checked:el.type=='range'||el.type=='number'?+el.value:el.value;if(el.type=='number')v=Math.min(180,Math.max(1,Math.round(v)||1));S.p[k]=v;if(k=='fLen')syncTimer();if(k=='aiHistory')refreshAIFull();if(el.type=='range'&&el.nextElementSibling)el.nextElementSibling.textContent=k=='soundVolume'?v+'%':v;if(k=='soundVolume')updateLifeLinkMasterVolume();save();applyPrefs()});
 document.addEventListener('change',e=>{if(e.target?.id==='s_ambientSound')selectLifeLinkAmbience(e.target.value)});
 document.addEventListener('change',e=>{
+ const el=e.target;if(!(el instanceof HTMLElement))return;
+ if(el instanceof HTMLSelectElement){
+  const k=el.dataset.s;
+  if(k){
+   const v=el.value;
+   S.p[k]=v;if(k==='fLen')syncTimer();if(k==='aiHistory')refreshAIFull();save();applyPrefs();
+  }
+  if(el.id==='cv'){U.cv=el.value;render()}
+  else if(el.id==='todo-range'){U.todoRange=el.value;tl()}
+  else if(el.id==='f'){U.f=el.value;tl()}
+  else if(el.id==='lifelink-language'){S.p.language=el.value;save();render();toast('Language preference saved')}
+ }
+});
+
+document.addEventListener('change',e=>{
   if(e.target.id=='logo'&&e.target.files[0]){
     const f=e.target.files[0];
     if(f.size>25*1024*1024)return toast('Image must be under 25 MB');
@@ -5898,7 +5913,24 @@ const X=(i,b)=>{const t=S.tasks.find(x=>x.id==i),delT=()=>{removeTask(t,'Deleted
  addlinkhome:()=>ask('Add Quick Link',[['t','Label*','text'],['u','URL*','text']],{},o=>{S.links.push({t:o.t,u:/^https?:\/\//i.test(o.u)?o.u:'https://'+o.u});save();render()}),
  newnote:()=>{const n={id:uid(),title:'Untitled',body:'',inkStrokes:[],ts:Date.now()};S.notes.push(n);U.nid=n.id;save();render()},
  pick:()=>{U.nid=i;U.noteEditorMode='type';render()},
- noteEditorMode:()=>{U.noteEditorMode=i==='ink'?'ink':'type';render()},
+ noteEditorMode:()=>{U.noteEditorMode=i==='ink'?'ink':'type';render()},noteInkTool:()=>{U.noteInkTool=['draw','scribble','erase'].includes(i)?i:'draw';render()},
+ noteTaskSuggest:()=>suggestTasksFromNote(),
+ noteTaskCreate:()=>{
+  const items=pendingNoteTaskSuggestions||[],selected=Array.from(document.querySelectorAll('[data-note-task-index]:checked')).map(el=>items[Number(el.dataset.noteTaskIndex)]).filter(Boolean);
+  if(!selected.length){toast('Select at least one task');return}
+  const note=(S.notes||[]).find(item=>String(item.id)===String(U.nid)),existing=new Set((S.tasks||[]).filter(task=>!task.done).map(task=>String(task.title||'').trim().toLowerCase()));
+  const additions=selected.filter(item=>!existing.has(item.title.trim().toLowerCase()));
+  let added=0;
+  additions.forEach(item=>{
+   const task=addTask({title:item.title,src:'Note suggestion',pri:item.priority,due:item.due,notify:false});
+   if(task){task.notes=(item.notes?item.notes+'\n':'')+'Suggested from note: '+String(note?.title||'Untitled').slice(0,160);task.noteId=note?.id||'';added++}
+  });
+  pendingNoteTaskSuggestions=null;save();closeModal();render();
+  toast(added?('Added '+added+' task'+(added===1?'':'s')+' from your note'):'Those suggested tasks already exist');
+ },
+ closeNoteTaskSuggestions:()=>{pendingNoteTaskSuggestions=null;closeModal()},
+ uninstallHelp:()=>showLifeLinkUninstallHelp(),
+ desktopOpenFolder:()=>{closeModal();if(!lifeLinkDesktopSend({type:'lifelink.openDesktopFolder'}))toast('Desktop folder access is available only in LifeLink Desktop')},
  noteInkUndo:()=>{const n=S.notes.find(x=>x.id==U.nid);if(!n||!Array.isArray(n.inkStrokes)||!n.inkStrokes.length)return;n.inkStrokes.pop();save();render()},
  noteInkClear:()=>{const n=S.notes.find(x=>x.id==U.nid);if(!n||!Array.isArray(n.inkStrokes)||!n.inkStrokes.length)return;askConfirm('Clear handwriting','Remove all handwritten strokes from this note?',()=>{n.inkStrokes=[];save();render()})},
  delnote:()=>askConfirm('Delete note','Delete this note permanently?',()=>{S.notes=S.notes.filter(n=>n.id!=U.nid);U.nid=null;save();render()}),
