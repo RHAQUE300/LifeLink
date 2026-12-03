@@ -41,10 +41,9 @@
         <Border x:Name="AppPane" Width="1080" Height="760"
                 MinWidth="520" MinHeight="360"
                 Background="#FFFFFF" BorderBrush="Transparent" BorderThickness="0"
-                CornerRadius="20" ClipToBounds="True" RenderTransformOrigin="0.5,0.5"
+                CornerRadius="20" ClipToBounds="True"
                 Canvas.Left="180" Canvas.Top="70" Visibility="Visible"
                 PreviewMouseMove="AppPane_PreviewMouseMove">
-          <Border.Effect><DropShadowEffect BlurRadius="36" ShadowDepth="10" Opacity="0.24" Color="#17243B" /></Border.Effect>
           <Grid ClipToBounds="True">
             <wv2:WebView2CompositionControl x:Name="AppView" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Visibility="Visible" />
             <Border x:Name="AppToolbar" Height="54" Margin="10,10,66,0"
