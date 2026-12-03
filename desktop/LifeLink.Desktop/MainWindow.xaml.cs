@@ -20,6 +20,8 @@ public partial class MainWindow : Window
     private string _activeAppName = "App";
     private bool _shellReady;
     private bool _initializing;
+    private bool _appPaneMaximized;
+    private Rect _appPaneRestoreBounds;
 
     public MainWindow()
     {
@@ -50,10 +52,8 @@ public partial class MainWindow : Window
             ConfigureAppView();
 
             LifeLinkView.Visibility = Visibility.Visible;
-            AppPane.Visibility = Visibility.Collapsed;
-            AppSplitter.Visibility = Visibility.Collapsed;
-            LifeLinkColumn.Width = new GridLength(1, GridUnitType.Star);
-            AppColumn.Width = new GridLength(0, GridUnitType.Star);
+            AppOverlayCanvas.Visibility = Visibility.Collapsed;
+            AppOverlayScrim.Visibility = Visibility.Collapsed;
             StatusText.Text = "LifeLink ready · local browser profile is active";
             LifeLinkView.CoreWebView2.Navigate(LifeLinkUrl);
         }
@@ -246,10 +246,12 @@ public partial class MainWindow : Window
         // Keep the LifeLink workspace alive beside the original app. This is
         // a real second WebView2 surface, not a cross-origin iframe or proxy.
         LifeLinkView.Visibility = Visibility.Visible;
-        LifeLinkColumn.Width = new GridLength(42, GridUnitType.Star);
-        AppColumn.Width = new GridLength(58, GridUnitType.Star);
+        AppOverlayCanvas.Visibility = Visibility.Visible;
+        AppOverlayScrim.Visibility = Visibility.Visible;
+        _appPaneMaximized = false;
+        MaximizeButton.Content = "□";
+        PositionAppPane(center: true);
         AppPane.Visibility = Visibility.Visible;
-        AppSplitter.Visibility = Visibility.Visible;
         AppView.CoreWebView2.Navigate(target.AbsoluteUri);
         StatusText.Text = "Opening " + _activeAppName + " in the local browser runtime…";
         UpdateNavigationButtons();
@@ -264,9 +266,9 @@ public partial class MainWindow : Window
         AppView.CoreWebView2.Stop();
         AppView.CoreWebView2.Navigate("about:blank");
         AppPane.Visibility = Visibility.Collapsed;
-        AppSplitter.Visibility = Visibility.Collapsed;
-        LifeLinkColumn.Width = new GridLength(1, GridUnitType.Star);
-        AppColumn.Width = new GridLength(0, GridUnitType.Star);
+        AppOverlayCanvas.Visibility = Visibility.Collapsed;
+        AppOverlayScrim.Visibility = Visibility.Collapsed;
+        _appPaneMaximized = false;
         LifeLinkView.Visibility = Visibility.Visible;
         StatusText.Text = "Returned to LifeLink";
 
@@ -361,6 +363,79 @@ public partial class MainWindow : Window
             ? CoreWebView2PermissionState.Allow
             : CoreWebView2PermissionState.Deny;
         e.Handled = true;
+    }
+
+    private void AppOverlayCanvas_SizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        if (_appPaneMaximized)
+        {
+            AppPane.Width = Math.Max(520, AppOverlayCanvas.ActualWidth - 28);
+            AppPane.Height = Math.Max(360, AppOverlayCanvas.ActualHeight - 28);
+            Canvas.SetLeft(AppPane, 14);
+            Canvas.SetTop(AppPane, 14);
+        }
+        else
+        {
+            PositionAppPane(center: false);
+        }
+    }
+
+    private void PositionAppPane(bool center)
+    {
+        var width = AppOverlayCanvas.ActualWidth;
+        var height = AppOverlayCanvas.ActualHeight;
+        if (width <= 0 || height <= 0) return;
+        AppPane.Width = Math.Min(1080, Math.Max(520, width - 48));
+        AppPane.Height = Math.Min(760, Math.Max(360, height - 48));
+        var left = center ? (width - AppPane.Width) / 2 : Canvas.GetLeft(AppPane);
+        var top = center ? (height - AppPane.Height) / 2 : Canvas.GetTop(AppPane);
+        if (double.IsNaN(left)) left = (width - AppPane.Width) / 2;
+        if (double.IsNaN(top)) top = (height - AppPane.Height) / 2;
+        Canvas.SetLeft(AppPane, Math.Clamp(left, 0, Math.Max(0, width - AppPane.Width)));
+        Canvas.SetTop(AppPane, Math.Clamp(top, 0, Math.Max(0, height - AppPane.Height)));
+    }
+
+    private void AppToolbar_MouseLeftButtonDown(object sender, System.Windows.Input.MouseButtonEventArgs e)
+    {
+        if (e.ChangedButton != System.Windows.Input.MouseButton.Left || _appPaneMaximized) return;
+        if (e.OriginalSource is System.Windows.Controls.Button) return;
+        try { DragMove(); } catch (InvalidOperationException) { }
+        // DragMove moves the top-level window, so reposition the floating app
+        // window using a canvas drag when the pointer is on the title bar.
+    }
+
+    private void MaximizeAppPane_Click(object sender, RoutedEventArgs e)
+    {
+        if (!_appPaneMaximized)
+        {
+            _appPaneRestoreBounds = new Rect(Canvas.GetLeft(AppPane), Canvas.GetTop(AppPane), AppPane.Width, AppPane.Height);
+            _appPaneMaximized = true;
+            MaximizeButton.Content = "❐";
+            PositionAppPane(center: false);
+            AppPane.Width = Math.Max(520, AppOverlayCanvas.ActualWidth - 28);
+            AppPane.Height = Math.Max(360, AppOverlayCanvas.ActualHeight - 28);
+            Canvas.SetLeft(AppPane, 14);
+            Canvas.SetTop(AppPane, 14);
+        }
+        else
+        {
+            _appPaneMaximized = false;
+            MaximizeButton.Content = "□";
+            AppPane.Width = _appPaneRestoreBounds.Width;
+            AppPane.Height = _appPaneRestoreBounds.Height;
+            Canvas.SetLeft(AppPane, _appPaneRestoreBounds.X);
+            Canvas.SetTop(AppPane, _appPaneRestoreBounds.Y);
+            PositionAppPane(center: false);
+        }
+    }
+
+    private void AppResizeThumb_DragDelta(object sender, System.Windows.Controls.Primitives.DragDeltaEventArgs e)
+    {
+        if (_appPaneMaximized) return;
+        var maxWidth = Math.Max(520, AppOverlayCanvas.ActualWidth - Canvas.GetLeft(AppPane));
+        var maxHeight = Math.Max(360, AppOverlayCanvas.ActualHeight - Canvas.GetTop(AppPane));
+        AppPane.Width = Math.Clamp(AppPane.Width + e.HorizontalChange, 520, maxWidth);
+        AppPane.Height = Math.Clamp(AppPane.Height + e.VerticalChange, 360, maxHeight);
     }
 
     private void Back_Click(object sender, RoutedEventArgs e)
