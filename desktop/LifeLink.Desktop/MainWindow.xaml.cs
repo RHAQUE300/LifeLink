@@ -267,6 +267,11 @@ public partial class MainWindow : Window
         PositionAppPane(center: true);
         AppPane.Visibility = Visibility.Visible;
         ShowAppChrome(scheduleHide: true);
+        Dispatcher.BeginInvoke(() =>
+        {
+            if (AppPane.Visibility == Visibility.Visible && !_appPaneMaximized)
+                PositionAppPane(center: true);
+        }, DispatcherPriority.Loaded);
         AppView.CoreWebView2.Navigate(target.AbsoluteUri);
         StatusText.Text = "Opening " + _activeAppName + " in the local browser runtime…";
         UpdateNavigationButtons();
