@@ -7,8 +7,8 @@ LifeLink Desktop is the local Windows companion for the LifeLink PWA. It adds a 
 A website loaded in an iframe is still subject to the provider's framing policy. A PWA also cannot run arbitrary Windows or Android binaries. LifeLink Desktop uses Microsoft Edge WebView2 as a top-level browser surface for websites, while a local adapter starts configured Windows or Waydroid applications as separate OS windows.
 
 - Websites run their original HTML, CSS, JavaScript, navigation and form controls in WebView2.
-- The LifeLink PWA remains visible in the left pane while the original website runs in a separate WebView2 surface on the right. Drag the divider to resize the two panes; close the app pane to return to the full LifeLink workspace.
-- This is an integrated split viewer: the app's original JavaScript, forms, navigation and sign-in run in their own top-level browser context while LifeLink stays on screen. It is not an iframe, DOM injection, or a security-policy bypass.
+- The LifeLink PWA remains underneath while the original website opens in a floating window above it, matching the original inline-window interaction. Drag its title bar to move it, use the lower-right grip to resize, maximize it when needed, or close it to return to the workspace.
+- This is an integrated floating viewer: the app's original JavaScript, forms, navigation and sign-in run in their own top-level browser context while LifeLink stays on screen. It is not an iframe, DOM injection, or a security-policy bypass.
 - WebView2 uses a persistent local profile at `%LOCALAPPDATA%\LifeLink\WebView2`. Site sessions are separate from your normal Edge profile; sign in to each site once in LifeLink Desktop.
 - Local Windows and Waydroid app launchers are allow-listed in `%LOCALAPPDATA%\LifeLink\local-apps.json`.
 - The external website view does not receive LifeLink's native message bridge. The host only accepts native launch messages from the LifeLink Pages origin.
@@ -33,7 +33,7 @@ The GitHub Actions workflow `.github/workflows/build-desktop.yml` publishes both
 1. Download the `LifeLink-Desktop-win-arm64` workflow artifact for the Surface Pro 11.
 2. Extract it and run `LifeLink.Desktop.exe`.
 3. Sign in to LifeLink in the desktop window. This is a separate browser profile from Edge.
-4. Open **Apps** and use **Open app**. LifeLink stays visible on the left and the original app opens on the right. Drag the divider to resize; use **Close app pane** to return to full-width LifeLink.
+4. Open **Apps** and use **Open app**. LifeLink stays underneath and the original app opens in a centered floating window. Drag the title bar to move it, resize from the lower-right corner, maximize it, or close it to return to the workspace.
 5. Try a site that refuses iframe embedding (for example, a normal Google account page or another app you use). Its own sign-in and controls should run in the right-hand pane where the provider permits WebView2. If the provider blocks embedded sign-in, use **Open in browser**.
 5. The **On this device** section shows local launchers provided by the desktop companion.
 
