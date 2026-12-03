@@ -71,6 +71,7 @@ public partial class MainWindow : Window
             await AppView.EnsureCoreWebView2Async(_environment)
                 .WaitAsync(TimeSpan.FromSeconds(BrowserInitializationTimeoutSeconds));
 
+            SaveSuccessfulProfilePreference();
             ConfigureLifeLinkView();
             ConfigureAppView();
 
@@ -126,20 +127,6 @@ public partial class MainWindow : Window
                 var environment = await CreateEnvironmentWithTimeoutAsync(candidate.Directory);
                 _usingRecoveryProfile = candidate.IsRecovery;
 
-                // Remember a working recovery profile so subsequent launches do not
-                // repeatedly wait for a saved profile that may be locked or damaged.
-                try
-                {
-                    if (_usingRecoveryProfile)
-                        File.WriteAllText(_profileRecoveryMarker, "recovery");
-                    else if (File.Exists(_profileRecoveryMarker))
-                        File.Delete(_profileRecoveryMarker);
-                }
-                catch
-                {
-                    // Failure to persist this preference must not block startup.
-                }
-
                 return environment;
             }
             catch (Exception profileError)
@@ -154,6 +141,22 @@ public partial class MainWindow : Window
             "WebView2 could not initialize either the saved or recovery browser profile. " +
             "The saved profile and its site sessions were left untouched.",
             errors);
+    }
+
+    private void SaveSuccessfulProfilePreference()
+    {
+        // Do not prefer a profile until both browser controls are confirmed usable.
+        try
+        {
+            if (_usingRecoveryProfile)
+                File.WriteAllText(_profileRecoveryMarker, "recovery");
+            else if (File.Exists(_profileRecoveryMarker))
+                File.Delete(_profileRecoveryMarker);
+        }
+        catch
+        {
+            // Failure to persist this preference must not block startup.
+        }
     }
 
     private static async Task<CoreWebView2Environment> CreateEnvironmentWithTimeoutAsync(string profileDirectory)
