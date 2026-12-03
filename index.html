@@ -2047,14 +2047,13 @@ function lpeNativeHtml(root,baseUrl){
 async function lpeLoadPage(target){
  const token=++lpeFetchToken;
  activeLPEModel=null;
+ let timeoutId=null;
  try{
   if(!window.fetch||!window.DOMParser)return false;
   const requestOrigin=new URL(target).origin,requestCredentials=requestOrigin===location.origin?'same-origin':'omit';
-  const controller=new AbortController(),timeoutId=setTimeout(()=>controller.abort(),12000);
-  let response;
-  try{
-   response=await fetch(target,{method:'GET',mode:'cors',credentials:requestCredentials,redirect:'follow',headers:{Accept:'text/html,application/xhtml+xml'},signal:controller.signal});
-  }finally{clearTimeout(timeoutId)}
+  const controller=new AbortController();
+  timeoutId=setTimeout(()=>controller.abort(),12000);
+  const response=await fetch(target,{method:'GET',mode:'cors',credentials:requestCredentials,redirect:'follow',headers:{Accept:'text/html,application/xhtml+xml'},signal:controller.signal});
   if(token!==lpeFetchToken||lpeCurrentUrl()!==target)return false;
   if(!response.ok)return false;
   const contentType=String(response.headers.get('content-type')||'').toLowerCase();
@@ -2083,6 +2082,7 @@ async function lpeLoadPage(target){
   if(token===lpeFetchToken)activeLPEModel=null;
   return false;
  }finally{
+  if(timeoutId!==null)clearTimeout(timeoutId);
   if(token===lpeFetchToken&&!activeLPEModel){const mode=$('#browser-mode-label');if(mode)mode.textContent='Original · live browser fallback';}
  }
 }
