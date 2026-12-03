@@ -189,12 +189,30 @@ public partial class MainWindow : Window
         ConfigureCommonSettings(core, enableBridge: true);
         core.WebMessageReceived += LifeLink_WebMessageReceived;
         core.NavigationStarting += LifeLink_NavigationStarting;
-        core.NavigationCompleted += (_, args) =>
+        core.NavigationCompleted += async (_, args) =>
         {
             if (args.IsSuccess)
+            {
                 StatusText.Text = "LifeLink ready · " + LifeLinkRoot.Host;
-            else
-                StatusText.Text = "LifeLink could not finish loading · " + args.WebErrorStatus;
+                try
+                {
+                    await core.ExecuteScriptAsync(@"(() => {
+                        const publish = () => window.chrome.webview.postMessage({
+                            type: 'lifelink.theme',
+                            theme: document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light'
+                        });
+                        publish();
+                        if (!window.__lifelinkThemeObserver) {
+                            window.__lifelinkThemeObserver = new MutationObserver(publish);
+                            window.__lifelinkThemeObserver.observe(document.documentElement, {
+                                attributes: true, attributeFilter: ['data-theme']
+                            });
+                        }
+                    })();");
+                }
+                catch { }
+            }
+            else StatusText.Text = "LifeLink could not finish loading · " + args.WebErrorStatus;
         };
         core.NewWindowRequested += (_, args) =>
         {
@@ -213,9 +231,10 @@ public partial class MainWindow : Window
         core.NavigationStarting += App_NavigationStarting;
         core.NavigationCompleted += (_, args) =>
         {
-            StatusText.Text = args.IsSuccess
-                ? "Website ready"
-                : "Website navigation error: " + args.WebErrorStatus;
+            if (Uri.TryCreate(core.Source, UriKind.Absolute, out var current))
+                AddressBox.Text = current.AbsoluteUri;
+            UpdateNavigationButtons();
+            StatusText.Text = args.IsSuccess ? "Website ready" : "Website navigation error: " + args.WebErrorStatus;
         };
         core.NewWindowRequested += (_, args) => HandlePopupRequest(args);
         core.PermissionRequested += App_PermissionRequested;
@@ -254,6 +273,10 @@ public partial class MainWindow : Window
                 case "lifelink.hello":
                     _shellReady = true;
                     SendHostReady();
+                    break;
+
+                case "lifelink.theme":
+                    ApplyViewerTheme(string.Equals(GetString(root, "theme"), "dark", StringComparison.OrdinalIgnoreCase));
                     break;
 
                 case "lifelink.openWebApp":
@@ -329,6 +352,8 @@ public partial class MainWindow : Window
             return;
         }
 
+        AddressBox.Text = target.AbsoluteUri;
+
         // about:blank is the safe empty document used to clear the previous
         // app view and is also a normal primitive for JavaScript-created tabs.
         if (target.AbsoluteUri.Equals("about:blank", StringComparison.OrdinalIgnoreCase) ||
@@ -381,6 +406,9 @@ public partial class MainWindow : Window
                 _appViewConfigured = true;
             }
             PositionAppPane(center: true);
+            AddressBox.Text = target.AbsoluteUri;
+            UpdateNavigationButtons();
+            SetToolbarVisible(false);
             AppView.CoreWebView2.Navigate(target.AbsoluteUri);
             StatusText.Text = "Running " + _activeAppName + " in LifeLink's native website surface…";
         }
@@ -399,6 +427,7 @@ public partial class MainWindow : Window
         var redirectedBackToLifeLink = IsLifeLinkShellUri(destination);
         var target = redirectedBackToLifeLink ? destination! : _returnUrl;
         if (!IsLifeLinkShellUri(target)) target = LifeLinkUrl;
+        _toolbarHideTimer.Stop();
         AppPane.Visibility = Visibility.Collapsed;
         AppOverlayCanvas.Visibility = Visibility.Collapsed;
         AppOverlayScrim.Visibility = Visibility.Collapsed;
@@ -736,6 +765,7 @@ public partial class MainWindow : Window
     {
         try
         {
+            _toolbarHideTimer.Stop();
             LifeLinkView.Dispose();
             AppView.Dispose();
         }
