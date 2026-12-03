@@ -3049,12 +3049,13 @@ function tl(){
    else if(googleConnectionStatus?.accounts?.length)refreshGoogleCalendar();
  }
  const dateAllowed=date=>range==='all'||(range==='today'?date===today:!date||date>=today);
+ const dismissedCalendarSources=new Set((S.calendarActivityOutcomes||[]).filter(item=>item&&item.status==='dismissed').map(item=>String(item.sourceId||'')));
  const taskMatches=task=>(U.f==='All'?!(S.p.hideDone&&task.done):(U.f==='Done')===!!task.done)&&
   (String(task.title||'')+' '+String(task.src||'')+' '+String(task.notes||'')).toLowerCase().includes(q)&&dateAllowed(String(task.due||''));
  const tasks=(S.tasks||[]).filter(taskMatches).sort((a,b)=>(a.due||'9999-12-31').localeCompare(b.due||'9999-12-31')||String(a.title||'').localeCompare(String(b.title||'')));
- const local=(S.events||[]).filter(event=>dateAllowed(String(event.date||''))&&(String(event.title||'')+' '+String(event.date||'')+' '+String(event.time||'')).toLowerCase().includes(q))
+ const local=(S.events||[]).filter(event=>!dismissedCalendarSources.has('lifelink:calendar:'+String(event.id))&&dateAllowed(String(event.date||''))&&(String(event.title||'')+' '+String(event.date||'')+' '+String(event.time||'')).toLowerCase().includes(q))
   .map(event=>({kind:'local',id:event.id,title:event.title||'Untitled event',date:event.date||'',time:event.time||'',source:'LifeLink calendar',event}));
- const remote=(googleCalendarEvents||[]).filter(event=>event.status!=='cancelled'&&dateAllowed(googleEventDay(event))&&
+ const remote=(googleCalendarEvents||[]).filter(event=>event.status!=='cancelled'&&!dismissedCalendarSources.has('google:calendar:'+String(event.id))&&dateAllowed(googleEventDay(event))&&
   (String(event.summary||'')+' '+googleEventDay(event)+' '+(googleEventTime(event)||'')+' '+(event.location||'')).toLowerCase().includes(q))
   .map(event=>({kind:'google',id:event.id,title:event.summary||'Untitled event',date:googleEventDay(event),time:googleEventTime(event),source:'Google Calendar',event}));
  const eventItems=[...local,...remote].sort((a,b)=>(a.date+'T'+(a.time||'00:00')).localeCompare(b.date+'T'+(b.time||'00:00')));
