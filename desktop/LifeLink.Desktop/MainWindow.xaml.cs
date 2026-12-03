@@ -515,6 +515,155 @@ public partial class MainWindow : Window
         }
     }
 
+
+    private void ApplyViewerTheme(bool dark)
+    {
+        var edge = new SolidColorBrush(dark ? Colors.Black : Colors.White);
+        var foreground = new SolidColorBrush(dark ? Color.FromRgb(245, 245, 247) : Color.FromRgb(32, 41, 56));
+        var surface = new SolidColorBrush(dark ? Color.FromArgb(244, 20, 20, 22) : Color.FromArgb(244, 255, 255, 255));
+        var inner = new SolidColorBrush(dark ? Color.FromArgb(232, 42, 42, 45) : Color.FromArgb(232, 248, 250, 253));
+        AppPane.BorderBrush = edge;
+        AppToolbar.BorderBrush = edge;
+        AppToolbar.Background = surface;
+        CloseAppButton.BorderBrush = edge;
+        CloseAppButton.Background = surface;
+        CloseAppButton.Foreground = foreground;
+        AddressBox.Background = inner;
+        AddressBox.Foreground = foreground;
+        AddressBox.CaretBrush = foreground;
+        AddressBox.BorderBrush = edge;
+        foreach (var button in new[] { BackButton, ForwardButton, RefreshButton })
+        {
+            button.Background = inner;
+            button.Foreground = foreground;
+            button.BorderBrush = edge;
+        }
+    }
+
+    private void UpdateNavigationButtons()
+    {
+        if (AppView.CoreWebView2 is not { } core) return;
+        BackButton.IsEnabled = core.CanGoBack;
+        ForwardButton.IsEnabled = core.CanGoForward;
+        RefreshButton.IsEnabled = true;
+    }
+
+    private void SetToolbarVisible(bool visible)
+    {
+        if (visible) _toolbarHideTimer.Stop();
+        var transform = AppToolbar.RenderTransform as TranslateTransform;
+        if (transform is null)
+        {
+            transform = new TranslateTransform(0, -58);
+            AppToolbar.RenderTransform = transform;
+        }
+        transform.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation
+        {
+            To = visible ? 0 : -58,
+            Duration = TimeSpan.FromMilliseconds(170),
+            EasingFunction = new CubicEase { EasingMode = visible ? EasingMode.EaseOut : EasingMode.EaseIn }
+        });
+        if (visible && !AppToolbar.IsMouseOver)
+        {
+            _toolbarHideTimer.Stop();
+            _toolbarHideTimer.Start();
+        }
+    }
+
+    private void AppPane_PreviewMouseMove(object sender, MouseEventArgs e)
+    {
+        if (AppPane.Visibility != Visibility.Visible) return;
+        if (e.GetPosition(AppPane).Y <= 30) SetToolbarVisible(true);
+        else if (!AppToolbar.IsMouseOver && !_toolbarHideTimer.IsEnabled) _toolbarHideTimer.Start();
+    }
+
+    private void AppToolbar_MouseEnter(object sender, MouseEventArgs e)
+    {
+        _toolbarHideTimer.Stop();
+        SetToolbarVisible(true);
+    }
+
+    private void AppToolbar_MouseLeave(object sender, MouseEventArgs e)
+    {
+        _toolbarHideTimer.Stop();
+        _toolbarHideTimer.Start();
+    }
+
+    private void Back_Click(object sender, RoutedEventArgs e)
+    {
+        if (AppView.CoreWebView2?.CanGoBack == true) AppView.CoreWebView2.GoBack();
+        UpdateNavigationButtons();
+    }
+
+    private void Forward_Click(object sender, RoutedEventArgs e)
+    {
+        if (AppView.CoreWebView2?.CanGoForward == true) AppView.CoreWebView2.GoForward();
+        UpdateNavigationButtons();
+    }
+
+    private void Refresh_Click(object sender, RoutedEventArgs e) => AppView.CoreWebView2?.Reload();
+
+    private void AddressBox_KeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.Enter) return;
+        NavigateAddress();
+        e.Handled = true;
+    }
+
+    private void AddressBox_GotKeyboardFocus(object sender, KeyboardFocusChangedEventArgs e) => AddressBox.SelectAll();
+
+    private void NavigateAddress()
+    {
+        var raw = AddressBox.Text.Trim();
+        if (string.IsNullOrWhiteSpace(raw)) return;
+        var candidate = raw.Contains("://", StringComparison.Ordinal)
+            ? raw
+            : raw.Contains(".", StringComparison.Ordinal) && !raw.Contains(" ", StringComparison.Ordinal)
+                ? "https://" + raw
+                : "https://www.google.com/search?q=" + Uri.EscapeDataString(raw);
+        if (!TryGetSafeWebUri(candidate, out var target))
+        {
+            StatusText.Text = "Enter a valid HTTP or HTTPS address";
+            return;
+        }
+        AppView.CoreWebView2?.Navigate(target.AbsoluteUri);
+        AppView.Focus();
+    }
+
+    private void Window_PreviewKeyDown(object sender, KeyEventArgs e)
+    {
+        if (AppPane.Visibility != Visibility.Visible) return;
+        var control = (Keyboard.Modifiers & ModifierKeys.Control) != 0;
+        var alt = (Keyboard.Modifiers & ModifierKeys.Alt) != 0;
+        if (e.Key == Key.Escape)
+        {
+            ReturnToLifeLink();
+            e.Handled = true;
+        }
+        else if (control && e.Key == Key.L)
+        {
+            SetToolbarVisible(true);
+            AddressBox.Focus();
+            AddressBox.SelectAll();
+            e.Handled = true;
+        }
+        else if (alt && e.Key == Key.Left)
+        {
+            Back_Click(this, new RoutedEventArgs());
+            e.Handled = true;
+        }
+        else if (alt && e.Key == Key.Right)
+        {
+            Forward_Click(this, new RoutedEventArgs());
+            e.Handled = true;
+        }
+        else if ((control && e.Key == Key.R) || e.Key == Key.F5)
+        {
+            Refresh_Click(this, new RoutedEventArgs());
+            e.Handled = true;
+        }
+    }
+
     private void AppOverlayCanvas_SizeChanged(object sender, SizeChangedEventArgs e)
     {
         PositionAppPane(center: true);
