@@ -29,12 +29,7 @@
     </Style>
   </Window.Resources>
   <Grid PreviewKeyDown="Window_PreviewKeyDown">
-    <Grid.RowDefinitions>
-      <RowDefinition Height="*" />
-      <RowDefinition Height="Auto" />
-    </Grid.RowDefinitions>
-
-    <Grid Grid.Row="0" ClipToBounds="True">
+    <Grid ClipToBounds="True">
       <!-- Composition controls avoid WPF HwndHost airspace, so the app pane can render above the LifeLink view. -->
       <wv2:WebView2CompositionControl x:Name="LifeLinkView" Visibility="Visible" />
 
@@ -45,8 +40,8 @@
               Panel.ZIndex="11" SizeChanged="AppOverlayCanvas_SizeChanged">
         <Border x:Name="AppPane" Width="1080" Height="760"
                 MinWidth="520" MinHeight="360"
-                Background="#FFFFFF" BorderBrush="#FFFFFF" BorderThickness="1.5"
-                CornerRadius="20" ClipToBounds="True"
+                Background="#FFFFFF" BorderBrush="Transparent" BorderThickness="0"
+                CornerRadius="20" ClipToBounds="True" RenderTransformOrigin="0.5,0.5"
                 Canvas.Left="180" Canvas.Top="70" Visibility="Visible"
                 PreviewMouseMove="AppPane_PreviewMouseMove">
           <Border.Effect><DropShadowEffect BlurRadius="36" ShadowDepth="10" Opacity="0.24" Color="#17243B" /></Border.Effect>
@@ -98,10 +93,6 @@
       </Canvas>
     </Grid>
 
-    <Border Grid.Row="1" Padding="8,4" Background="#F8FAFD"
-            BorderBrush="#DCE3EF" BorderThickness="0,1,0,0">
-      <TextBlock x:Name="StatusText" Text="Starting LifeLink…" FontSize="11"
-                 Foreground="#6D778B" />
-    </Border>
+    <TextBlock x:Name="StatusText" Visibility="Collapsed" />
   </Grid>
 </Window>
