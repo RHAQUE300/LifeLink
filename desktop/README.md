@@ -4,7 +4,7 @@ LifeLink for Windows is the optional local companion for the LifeLink PWA. It ad
 
 ## Why this exists
 
-A website loaded in an iframe is still subject to the provider's framing policy. A PWA also cannot run arbitrary Windows or Android binaries. LifeLink Desktop uses Microsoft Edge WebView2 as a top-level browser surface for websites, while a local adapter starts configured Windows or Waydroid applications as separate OS windows.
+A website loaded in an iframe is still subject to the provider's framing policy. A PWA also cannot run arbitrary Windows or Android binaries. LifeLink uses Microsoft Edge WebView2 as a top-level browser surface for websites, while a local adapter starts configured Windows or Waydroid applications as separate OS windows.
 
 - Websites run their original HTML, CSS, JavaScript, navigation and form controls in WebView2.
 - The LifeLink PWA remains underneath while the original website opens in a floating window above it, matching the original inline-window interaction. Drag its title bar to move it, use the lower-right grip to resize, maximize it when needed, or close it to return to the workspace. The translucent controls bar auto-hides and reappears when the pointer reaches the top edge.
@@ -35,7 +35,7 @@ The GitHub Actions workflow `.github/workflows/build-desktop.yml` publishes both
 3. Sign in to LifeLink in the app window. This is a separate browser profile from Edge.
 4. Open **Apps** and use **Open app**. LifeLink stays underneath and the original app opens in a centered floating window. Drag the title bar to move it, resize from the lower-right corner, maximize it, or close it to return to the workspace.
 5. Try a site that refuses iframe embedding (for example, a normal Google account page or another app you use). Its own sign-in and controls should run in the floating app window where the provider permits WebView2. If the provider blocks embedded sign-in, use **Open in browser**.
-5. The **On this device** section shows local launchers provided by the desktop companion.
+6. The **On this device** section shows local launchers provided by LifeLink.
 
 ## Configure local apps
 
@@ -50,11 +50,11 @@ The starter file includes Microsoft Edge for Android and Google Play Store packa
 
 The Waydroid system tile opens the Android environment using `waydroid show-full-ui`. Package launchers call `waydroid app launch <packageId>`. Android apps appear in their own WSLg windows; they are launched by LifeLink but are not composited inside the WebView2 surface. Waydroid must be installed and usable in the selected WSL distribution.
 
-Restart LifeLink Desktop after editing the local app list.
+Restart LifeLink after editing the local app list.
 
 ## Remove LifeLink for Windows
 
-The current release is a portable ZIP, not a system installer. In **Settings → Uninstall LifeLink**, choose **Open program folder**, close LifeLink, then delete the extracted program folder. The separate `%LOCALAPPDATA%\\LifeLink` folder contains the WebView2 profile and local launcher configuration; delete it only when you also want to remove those local settings and site sessions. A one-file downloader/installer is planned separately and is not part of this ZIP release.
+The current release is a portable ZIP, not a system installer. In **Settings → Uninstall LifeLink**, choose **Open program folder**, close LifeLink, then delete the extracted program folder. The separate `%LOCALAPPDATA%\\LifeLink` folder contains the WebView2 profile and local launcher configuration; delete it only when you also want to remove those local settings and site sessions. The one-file downloader/installer is deferred; this release continues to use ZIP artifacts.
 
 ## Boundaries
 
