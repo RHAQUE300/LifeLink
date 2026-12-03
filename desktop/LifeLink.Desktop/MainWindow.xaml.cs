@@ -15,6 +15,10 @@ public partial class MainWindow : Window
     private readonly string _appDataDirectory = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "LifeLink");
     private readonly string _profileDirectory;
+    private readonly string _recoveryProfileDirectory;
+    private readonly string _profileRecoveryMarker;
+    private const int BrowserInitializationTimeoutSeconds = 30;
+    private bool _usingRecoveryProfile;
     private CoreWebView2Environment? _environment;
     private IReadOnlyList<LocalAppCard> _localApps = Array.Empty<LocalAppCard>();
     private string _returnUrl = LifeLinkUrl;
@@ -35,6 +39,8 @@ public partial class MainWindow : Window
         Title = "LifeLink";
         _chromeAutoHideTimer.Tick += (_, _) => HideAppChrome();
         _profileDirectory = Path.Combine(_appDataDirectory, "WebView2");
+        _recoveryProfileDirectory = Path.Combine(_appDataDirectory, "WebView2-Recovery");
+        _profileRecoveryMarker = Path.Combine(_appDataDirectory, "use-recovery-profile");
         Loaded += MainWindow_Loaded;
         Closed += MainWindow_Closed;
     }
@@ -49,12 +55,21 @@ public partial class MainWindow : Window
             Directory.CreateDirectory(_appDataDirectory);
             _localApps = LocalAppLauncher.Load(_appDataDirectory);
 
-            StatusText.Text = "Preparing the local browser profile…";
-            _environment = await CoreWebView2Environment.CreateAsync(
-                userDataFolder: _profileDirectory);
+            StatusText.Text = "Checking the Microsoft Edge browser runtime…";
+            var availableBrowserVersion = CoreWebView2Environment.GetAvailableBrowserVersionString();
+            if (string.IsNullOrWhiteSpace(availableBrowserVersion))
+                throw new InvalidOperationException("The Microsoft Edge WebView2 Evergreen Runtime was not found.");
 
-            await LifeLinkView.EnsureCoreWebView2Async(_environment);
-            await AppView.EnsureCoreWebView2Async(_environment);
+            StatusText.Text = "Preparing the local browser profile…";
+            _environment = await CreateBrowserEnvironmentAsync();
+
+            StatusText.Text = "Connecting the LifeLink workspace…";
+            await LifeLinkView.EnsureCoreWebView2Async(_environment)
+                .WaitAsync(TimeSpan.FromSeconds(BrowserInitializationTimeoutSeconds));
+
+            StatusText.Text = "Preparing the website viewer…";
+            await AppView.EnsureCoreWebView2Async(_environment)
+                .WaitAsync(TimeSpan.FromSeconds(BrowserInitializationTimeoutSeconds));
 
             ConfigureLifeLinkView();
             ConfigureAppView();
@@ -64,18 +79,111 @@ public partial class MainWindow : Window
             AppOverlayScrim.Visibility = Visibility.Collapsed;
             AppToolbar.Visibility = Visibility.Visible;
             ChromeRevealZone.Visibility = Visibility.Collapsed;
-            StatusText.Text = "LifeLink ready · local browser profile is active";
+            StatusText.Text = "LifeLink ready · WebView2 " + _environment.BrowserVersionString +
+                (_usingRecoveryProfile ? " · recovery profile" : " · saved profile");
             LifeLinkView.CoreWebView2.Navigate(LifeLinkUrl);
         }
         catch (Exception ex)
         {
             StatusText.Text = "Browser startup failed";
+            var details = ex is AggregateException aggregate
+                ? string.Join("\\n\\n", aggregate.Flatten().InnerExceptions.Select(error => error.Message))
+                : ex.Message + (ex.InnerException is null ? "" : "\\n" + ex.InnerException.Message);
             MessageBox.Show(
-                "LifeLink could not start its local browser runtime. Make sure the Microsoft Edge WebView2 Evergreen Runtime is installed.\n\n" +
-                ex.Message,
+                "LifeLink could not initialize Microsoft Edge WebView2. The saved browser profile was not deleted. " +
+                "Close any other LifeLink windows and check that the Microsoft Edge WebView2 Evergreen Runtime is installed.\\n\\n" +
+                details,
                 "LifeLink startup error",
                 MessageBoxButton.OK,
                 MessageBoxImage.Error);
+        }
+    }
+
+    private async Task<CoreWebView2Environment> CreateBrowserEnvironmentAsync()
+    {
+        var errors = new List<Exception>();
+        var recoveryFirst = File.Exists(_profileRecoveryMarker);
+        var candidates = recoveryFirst
+            ? new[]
+            {
+                (Directory: _recoveryProfileDirectory, IsRecovery: true),
+                (Directory: _profileDirectory, IsRecovery: false)
+            }
+            : new[]
+            {
+                (Directory: _profileDirectory, IsRecovery: false),
+                (Directory: _recoveryProfileDirectory, IsRecovery: true)
+            };
+
+        foreach (var candidate in candidates)
+        {
+            StatusText.Text = candidate.IsRecovery
+                ? "Trying a clean recovery browser profile…"
+                : "Opening the saved local browser profile…";
+
+            try
+            {
+                var environment = await CreateEnvironmentWithTimeoutAsync(candidate.Directory);
+                _usingRecoveryProfile = candidate.IsRecovery;
+
+                // Remember a working recovery profile so subsequent launches do not
+                // repeatedly wait for a saved profile that may be locked or damaged.
+                try
+                {
+                    if (_usingRecoveryProfile)
+                        File.WriteAllText(_profileRecoveryMarker, "recovery");
+                    else if (File.Exists(_profileRecoveryMarker))
+                        File.Delete(_profileRecoveryMarker);
+                }
+                catch
+                {
+                    // Failure to persist this preference must not block startup.
+                }
+
+                return environment;
+            }
+            catch (Exception profileError)
+            {
+                errors.Add(new IOException(
+                    "Profile '" + candidate.Directory + "' failed: " + profileError.Message,
+                    profileError));
+            }
+        }
+
+        throw new AggregateException(
+            "WebView2 could not initialize either the saved or recovery browser profile. " +
+            "The saved profile and its site sessions were left untouched.",
+            errors);
+    }
+
+    private static async Task<CoreWebView2Environment> CreateEnvironmentWithTimeoutAsync(string profileDirectory)
+    {
+        Directory.CreateDirectory(profileDirectory);
+
+        // Fail quickly with a useful access error instead of letting WebView2
+        // wait indefinitely when the profile folder cannot be written.
+        var probePath = Path.Combine(profileDirectory, ".lifelink-write-test-" + Guid.NewGuid().ToString("N"));
+        using (File.Create(probePath)) { }
+        File.Delete(probePath);
+
+        var creation = CoreWebView2Environment.CreateAsync(userDataFolder: profileDirectory);
+        try
+        {
+            return await creation.WaitAsync(TimeSpan.FromSeconds(BrowserInitializationTimeoutSeconds));
+        }
+        catch (TimeoutException)
+        {
+            // Observe a late fault after the timeout; do not leave an unobserved task exception.
+            _ = creation.ContinueWith(
+                task => { _ = task.Exception; },
+                CancellationToken.None,
+                TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously,
+                TaskScheduler.Default);
+
+            throw new TimeoutException(
+                "WebView2 did not prepare the profile within " +
+                BrowserInitializationTimeoutSeconds +
+                " seconds. Another LifeLink process may still be using it, or the browser runtime may be stalled.");
         }
     }
 
