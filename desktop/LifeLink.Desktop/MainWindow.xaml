@@ -5,7 +5,30 @@
         Title="LifeLink" Icon="pack://application:,,,/Assets/lifelink-icon-192.png"
         Width="1440" Height="920" MinWidth="760" MinHeight="560"
         WindowStartupLocation="CenterScreen" Background="#EEF3FB">
-  <Grid>
+  <Window.Resources>
+    <Style x:Key="ViewerRoundButton" TargetType="{x:Type Button}">
+      <Setter Property="Width" Value="34" /><Setter Property="Height" Value="34" />
+      <Setter Property="Margin" Value="1,0" /><Setter Property="Padding" Value="0" />
+      <Setter Property="FontSize" Value="23" /><Setter Property="FontWeight" Value="Light" />
+      <Setter Property="Foreground" Value="#202938" /><Setter Property="Background" Value="#EFFFFFFF" />
+      <Setter Property="BorderBrush" Value="#FFFFFF" /><Setter Property="BorderThickness" Value="1" />
+      <Setter Property="Cursor" Value="Hand" /><Setter Property="FocusVisualStyle" Value="{x:Null}" />
+      <Setter Property="Template">
+        <Setter.Value><ControlTemplate TargetType="{x:Type Button}">
+          <Border x:Name="Surface" CornerRadius="17" Background="{TemplateBinding Background}"
+                  BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}">
+            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+          </Border>
+          <ControlTemplate.Triggers>
+            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Surface" Property="Opacity" Value="0.78" /></Trigger>
+            <Trigger Property="IsPressed" Value="True"><Setter TargetName="Surface" Property="Opacity" Value="0.58" /></Trigger>
+            <Trigger Property="IsEnabled" Value="False"><Setter TargetName="Surface" Property="Opacity" Value="0.32" /></Trigger>
+          </ControlTemplate.Triggers>
+        </ControlTemplate></Setter.Value>
+      </Setter>
+    </Style>
+  </Window.Resources>
+  <Grid PreviewKeyDown="Window_PreviewKeyDown">
     <Grid.RowDefinitions>
       <RowDefinition Height="*" />
       <RowDefinition Height="Auto" />
@@ -22,56 +45,56 @@
               Panel.ZIndex="11" SizeChanged="AppOverlayCanvas_SizeChanged">
         <Border x:Name="AppPane" Width="1080" Height="760"
                 MinWidth="520" MinHeight="360"
-                Background="#FFFFFF" BorderBrush="#DCE5F0" BorderThickness="1"
+                Background="#FFFFFF" BorderBrush="#FFFFFF" BorderThickness="1.5"
                 CornerRadius="20" ClipToBounds="True"
-                Canvas.Left="180" Canvas.Top="70"
-                Visibility="Visible">
-          <Border.Effect>
-            <DropShadowEffect BlurRadius="36" ShadowDepth="10" Opacity="0.24" Color="#17243B" />
-          </Border.Effect>
+                Canvas.Left="180" Canvas.Top="70" Visibility="Visible"
+                PreviewMouseMove="AppPane_PreviewMouseMove">
+          <Border.Effect><DropShadowEffect BlurRadius="36" ShadowDepth="10" Opacity="0.24" Color="#17243B" /></Border.Effect>
           <Grid ClipToBounds="True">
-            <wv2:WebView2CompositionControl x:Name="AppView"
-                          HorizontalAlignment="Stretch"
-                          VerticalAlignment="Stretch"
-                          Visibility="Visible" />
-            <Button x:Name="CloseAppButton" Content="×"
-                    Width="44" Height="44" Margin="14"
-                    HorizontalAlignment="Right" VerticalAlignment="Top"
-                    Panel.ZIndex="20"
-                    Background="#F5FFFFFF" BorderBrush="#DCE5F0" BorderThickness="1"
-                    Foreground="#26364A" FontSize="25" FontWeight="Light"
-                    Padding="0" Cursor="Hand" ToolTip="Close website viewer"
-                    FocusVisualStyle="{x:Null}" Click="Return_Click">
+            <wv2:WebView2CompositionControl x:Name="AppView" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Visibility="Visible" />
+            <Border x:Name="AppToolbar" Height="54" Margin="10,10,66,0"
+                    HorizontalAlignment="Stretch" VerticalAlignment="Top"
+                    CornerRadius="15" Background="#F2FFFFFF" BorderBrush="#FFFFFF" BorderThickness="1"
+                    Panel.ZIndex="19" MouseEnter="AppToolbar_MouseEnter" MouseLeave="AppToolbar_MouseLeave">
+              <Border.RenderTransform><TranslateTransform Y="-58" /></Border.RenderTransform>
+              <Border.Effect><DropShadowEffect BlurRadius="18" ShadowDepth="3" Opacity="0.18" Color="#17243B" /></Border.Effect>
+              <Grid Margin="8,0">
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="40" /><ColumnDefinition Width="40" /><ColumnDefinition Width="40" />
+                  <ColumnDefinition Width="10" /><ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <Button x:Name="BackButton" Grid.Column="0" Content="‹" Click="Back_Click" ToolTip="Back (Alt+Left)" Style="{StaticResource ViewerRoundButton}" />
+                <Button x:Name="ForwardButton" Grid.Column="1" Content="›" Click="Forward_Click" ToolTip="Forward (Alt+Right)" Style="{StaticResource ViewerRoundButton}" />
+                <Button x:Name="RefreshButton" Grid.Column="2" Content="↻" Click="Refresh_Click" ToolTip="Refresh (F5 or Ctrl+R)" Style="{StaticResource ViewerRoundButton}" />
+                <TextBox x:Name="AddressBox" Grid.Column="4" VerticalContentAlignment="Center" Margin="4,5,2,5"
+                         Padding="12,0" FontSize="13" Background="#EFFFFFFF" Foreground="#202938"
+                         BorderBrush="#FFFFFF" BorderThickness="1" CaretBrush="#202938" SelectionBrush="#8AAEFF"
+                         Text="https://" KeyDown="AddressBox_KeyDown" GotKeyboardFocus="AddressBox_GotKeyboardFocus"
+                         ToolTip="Address (Ctrl+L)" />
+              </Grid>
+            </Border>
+            <Button x:Name="CloseAppButton" Content="×" Width="44" Height="44" Margin="14"
+                    HorizontalAlignment="Right" VerticalAlignment="Top" Panel.ZIndex="20"
+                    Background="#F5FFFFFF" BorderBrush="#FFFFFF" BorderThickness="1"
+                    Foreground="#202938" FontSize="25" FontWeight="Light" Padding="0" Cursor="Hand"
+                    ToolTip="Close website viewer (Esc)" FocusVisualStyle="{x:Null}" Click="Return_Click">
               <Button.Template>
                 <ControlTemplate TargetType="{x:Type Button}">
-                  <Border x:Name="CloseSurface"
-                          Width="44" Height="44" CornerRadius="22"
-                          Background="{TemplateBinding Background}"
-                          BorderBrush="{TemplateBinding BorderBrush}"
+                  <Border x:Name="CloseSurface" Width="44" Height="44" CornerRadius="22"
+                          Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
                           BorderThickness="{TemplateBinding BorderThickness}">
-                    <Border.Effect>
-                      <DropShadowEffect BlurRadius="16" ShadowDepth="2" Opacity="0.18" Color="#17243B" />
-                    </Border.Effect>
-                    <ContentPresenter HorizontalAlignment="Center"
-                                      VerticalAlignment="Center"
-                                      RecognizesAccessKey="True" />
+                    <Border.Effect><DropShadowEffect BlurRadius="16" ShadowDepth="2" Opacity="0.18" Color="#17243B" /></Border.Effect>
+                    <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" RecognizesAccessKey="True" />
                   </Border>
                   <ControlTemplate.Triggers>
-                    <Trigger Property="IsMouseOver" Value="True">
-                      <Setter TargetName="CloseSurface" Property="Background" Value="#FFFFFFFF" />
-                      <Setter TargetName="CloseSurface" Property="BorderBrush" Value="#B9C8DC" />
-                    </Trigger>
-                    <Trigger Property="IsPressed" Value="True">
-                      <Setter TargetName="CloseSurface" Property="Opacity" Value="0.78" />
-                    </Trigger>
-                    <Trigger Property="IsEnabled" Value="False">
-                      <Setter TargetName="CloseSurface" Property="Opacity" Value="0.45" />
-                    </Trigger>
+                    <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="CloseSurface" Property="Opacity" Value="0.82" /></Trigger>
+                    <Trigger Property="IsPressed" Value="True"><Setter TargetName="CloseSurface" Property="Opacity" Value="0.68" /></Trigger>
                   </ControlTemplate.Triggers>
                 </ControlTemplate>
               </Button.Template>
             </Button>
-          </Grid>        </Border>
+          </Grid>
+        </Border>>
       </Canvas>
     </Grid>
 
