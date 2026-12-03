@@ -1756,7 +1756,7 @@ function lifeLinkDesktopMessage(event){
   lifeLinkDesktopHostReady=true;
   lifeLinkDesktopApps=Array.isArray(message.localApps)?message.localApps.filter(app=>app&&typeof app.id==='string'&&typeof app.name==='string').map(app=>({id:app.id,name:app.name,category:String(app.category||'Local app'),detail:String(app.detail||'')})):[];
   if(location.hash.startsWith('#/apps')&&S?.loggedIn)al();
-  toast('LifeLink desktop runtime connected');
+  toast('LifeLink is ready');
  }else if(message.type==='lifelink.launchResult'){
   const result=String(message.message||'Local app launch requested');
   if(message.success)toast(result);else toast('Could not launch app: '+result);
@@ -3352,7 +3352,7 @@ async function suggestTasksFromNote(){
 function showLifeLinkUninstallHelp(){
  const mc=$('#modal-card'),bd=$('#modal-backdrop');mc.style.width='';
  if(lifeLinkDesktopHostReady){
-  mc.innerHTML='<h2>Remove LifeLink Desktop</h2><p class="sub">This version is distributed as a portable ZIP, not a system installer. Close LifeLink Desktop, then delete the extracted LifeLink folder. Your workspace and WebView2 profile are stored separately in <code>%LOCALAPPDATA%\\LifeLink</code>.</p><p class="sub">To open the program folder, use the button below, then close the app and delete that extracted folder in File Explorer. Keep the LocalAppData folder unless you also want to remove the local browser profile and launcher settings.</p><div class="row" style="border:0"><button class="btn pri" data-a="desktopOpenFolder">Open program folder</button><button class="btn" data-a="closeNoteTaskSuggestions">Close</button></div>';
+  mc.innerHTML='<h2>Remove LifeLink</h2><p class="sub">This version is distributed as a portable ZIP, not a system installer. Close LifeLink, then delete the extracted LifeLink folder. Your workspace and WebView2 profile are stored separately in <code>%LOCALAPPDATA%\\LifeLink</code>.</p><p class="sub">To open the program folder, use the button below, then close the app and delete that extracted folder in File Explorer. Keep the LocalAppData folder unless you also want to remove the local browser profile and launcher settings.</p><div class="row" style="border:0"><button class="btn pri" data-a="desktopOpenFolder">Open program folder</button><button class="btn" data-a="closeNoteTaskSuggestions">Close</button></div>';
  }else{
   const edge=/Edg\//i.test(navigator.userAgent),chrome=/Chrome\//i.test(navigator.userAgent);
   const browser=edge?'Microsoft Edge':chrome?'Google Chrome':'your browser';
