@@ -706,6 +706,7 @@ public partial class MainWindow : Window
         if (width <= 0 || height <= 0) return;
         AppPane.Width = Math.Max(520, width - inset * 2);
         AppPane.Height = Math.Max(360, height - inset * 2);
+        AppPane.Clip = new RectangleGeometry(new Rect(0, 0, AppPane.Width, AppPane.Height), 20, 20);
         Canvas.SetLeft(AppPane, Math.Max(0, (width - AppPane.Width) / 2));
         Canvas.SetTop(AppPane, Math.Max(0, (height - AppPane.Height) / 2));
     }
