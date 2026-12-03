@@ -1786,7 +1786,7 @@ const EMBED_COMPAT_KEY='lifelink.embed.compat.v1',LPE_NUDGE_KEY='lifelink.page-e
 
 // The desktop companion provides a real top-level WebView2 surface and optional
 // local Windows/Waydroid launchers. A normal browser never receives this bridge.
-let lifeLinkDesktopHostReady=false,lifeLinkDesktopApps=[];
+let lifeLinkDesktopHostReady=false,lifeLinkDesktopInlineWebsiteViewer=false,lifeLinkDesktopApps=[];
 function lifeLinkDesktopSend(message){
  const bridge=window.chrome&&window.chrome.webview;
  if(!lifeLinkDesktopHostReady||!bridge||typeof bridge.postMessage!=='function')return false;
@@ -1798,6 +1798,7 @@ function lifeLinkDesktopMessage(event){
  if(!message||typeof message!=='object')return;
  if(message.type==='lifelink.hostReady'){
   lifeLinkDesktopHostReady=true;
+  lifeLinkDesktopInlineWebsiteViewer=message.inlineWebsiteViewer===true;
   lifeLinkDesktopApps=Array.isArray(message.localApps)?message.localApps.filter(app=>app&&typeof app.id==='string'&&typeof app.name==='string').map(app=>({id:app.id,name:app.name,category:String(app.category||'Local app'),detail:String(app.detail||'')})):[];
   if(location.hash.startsWith('#/apps')&&S?.loggedIn)al();
   toast('LifeLink is ready');
@@ -2214,6 +2215,54 @@ function lpeShowExternalFallback(target,app,reason){
  hideBrowserDiagnostics();
  lpeRefreshToolbar();
 }
+async function openBrowserInInlineFrame(target,app){
+ activeBrowserApp=app;
+ $('#browser-url').value=target;
+ clearTimeout(browserCloseTimer);clearTimeout(browserStatusTimer);
+ const frame=$('#browser-frame'),panel=$('#lpe-native-view'),fallback=$('#browser-fallback');
+ if(!frame){lpeShowExternalFallback(target,app,'The inline website frame is unavailable in this browser runtime.');return}
+ lpeFetchToken++;activeLPEModel=null;
+ if(panel){panel.style.display='none';panel.innerHTML=''}
+ if(fallback)fallback.style.display='none';
+ const actionbar=$('#lpe-actionbar');if(actionbar)actionbar.style.display='flex';
+ $('#browser-modal').classList.add('open');
+ hideBrowserDiagnostics();lpeHideProgress();lpeRefreshToolbar();
+ const status=$('#browser-status'),mode=$('#browser-mode-label');
+ if(status)status.textContent='Opening website inside LifeLink…';
+ if(mode)mode.textContent='Inline website window';
+ frame.onload=null;frame.onerror=null;frame.classList.remove('loaded');
+ frame.style.display='block';frame.referrerPolicy='strict-origin-when-cross-origin';
+ setBrowserLoading('Opening '+app.name+'…');
+ let settled=false;
+ const finish=(message)=>{
+  if(settled)return;settled=true;clearTimeout(browserStatusTimer);clearBrowserLoading();
+  frame.classList.add('loaded');
+  if(status)status.textContent=message;
+ };
+ frame.onload=()=>finish('Inline frame loaded · some websites restrict embedded sign-in');
+ frame.onerror=()=>{
+  if(settled)return;settled=true;clearTimeout(browserStatusTimer);clearBrowserLoading();
+  lpeShowExternalFallback(target,app,'The website refused or failed to load inside an inline frame.');
+ };
+ frame.removeAttribute('src');
+ frame.src=target;
+ browserStatusTimer=setTimeout(async()=>{
+  if(settled||!$('#browser-modal').classList.contains('open')||lpeCurrentUrl()!==target)return;
+  settled=true;frame.onload=null;frame.onerror=null;clearBrowserLoading();
+  if(status)status.textContent='Inline frame timed out · checking the Page Engine fallback…';
+  if(panel){panel.style.display='block';panel.innerHTML='<article class="lpe-native-article"><h1>'+esc(app.name)+'</h1><p class="sub">The embedded frame did not finish loading. Checking whether LifeLink can show a readable version instead…</p></article>'}
+  const loaded=await lpeLoadPage(target);
+  if(!$('#browser-modal').classList.contains('open')||lpeCurrentUrl()!==target)return;
+  if(loaded&&activeLPEModel?.url===target){
+   if(status)status.textContent=activeLPEModel.requiresLive?'Readable page reconstructed · original interactive site remains available separately':'Readable page reconstructed';
+   if(mode)mode.textContent='Page Engine · fallback preview';
+   lpeRenderNativeView();
+  }else{
+   lpeShowExternalFallback(target,app,'The website did not finish loading in the inline frame or permit a readable Page Engine preview. Use Open original to continue in a browser tab.');
+  }
+ },30000);
+ lpeRefreshToolbar();
+}
 async function openBrowser(u,app=null){
  let target=String(u||'').trim();
  if(!/^https?:\/\//i.test(target))target='https://'+target;
@@ -2224,8 +2273,12 @@ async function openBrowser(u,app=null){
  }catch(error){toast('Enter a valid website URL');return}
 
  const selectedApp={...(app&&typeof app==='object'?app:{}),name:String(app?.name||new URL(target).hostname.replace(/^www\./,'')),url:target,kind:app?.kind||'web'};
- // The desktop companion opens the original site in its own top-level
- // WebView2 surface. The PWA never tries to fake this with a cross-origin iframe.
+ // Desktop mode uses this same in-page window and iframe rather than
+ // starting a second native WebView2 control during app launch.
+ if(lifeLinkDesktopHostReady&&lifeLinkDesktopInlineWebsiteViewer){
+  await openBrowserInInlineFrame(target,selectedApp);
+  return;
+ }
  if(lifeLinkDesktopHostReady&&lifeLinkDesktopSend({
   type:'lifelink.openWebApp',url:target,name:selectedApp.name,
   appId:String(selectedApp.id||''),returnUrl:location.href
