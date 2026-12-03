@@ -13,7 +13,8 @@
     </Grid.RowDefinitions>
 
     <Grid Grid.Row="0" ClipToBounds="True">
-      <wv2:WebView2 x:Name="LifeLinkView" Visibility="Visible" />
+      <!-- Composition controls avoid WPF HwndHost airspace, so the app pane can render above the LifeLink view. -->
+      <wv2:WebView2CompositionControl x:Name="LifeLinkView" Visibility="Visible" />
 
       <Border x:Name="AppOverlayScrim" Background="#660B1428"
               Visibility="Collapsed" Panel.ZIndex="10" />
@@ -67,7 +68,7 @@
               </DockPanel>
             </Border>
 
-            <wv2:WebView2 x:Name="AppView" Grid.Row="1" Visibility="Visible"
+            <wv2:WebView2CompositionControl x:Name="AppView" Grid.Row="1" Visibility="Visible"
                           MouseMove="AppView_MouseMove" />
             <primitives:Thumb x:Name="AppResizeThumb" Grid.Row="1"
                              Width="20" Height="20" HorizontalAlignment="Right"
