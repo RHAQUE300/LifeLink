@@ -203,14 +203,11 @@ public partial class MainWindow : Window
         };
         core.NewWindowRequested += (_, args) =>
         {
+            // "Open original" and website pop-ups must escape the inline iframe;
+            // sending them back through OpenWebApp would reopen the same iframe.
             args.Handled = true;
             if (TryGetSafeWebUri(args.Uri, out var popupTarget))
-            {
-                var currentShellUrl = LifeLinkView.Source?.AbsoluteUri ?? LifeLinkUrl;
-                Dispatcher.BeginInvoke(() =>
-                    OpenWebApp(popupTarget.AbsoluteUri, popupTarget.Host, currentShellUrl),
-                    DispatcherPriority.Normal);
-            }
+                TryOpenSystemBrowser(popupTarget.AbsoluteUri);
         };
     }
 
