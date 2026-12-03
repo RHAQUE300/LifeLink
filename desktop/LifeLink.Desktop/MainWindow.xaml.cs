@@ -67,20 +67,18 @@ public partial class MainWindow : Window
             await LifeLinkView.EnsureCoreWebView2Async(_environment)
                 .WaitAsync(TimeSpan.FromSeconds(BrowserInitializationTimeoutSeconds));
 
-            StatusText.Text = "Preparing the website viewer…";
-            await AppView.EnsureCoreWebView2Async(_environment)
-                .WaitAsync(TimeSpan.FromSeconds(BrowserInitializationTimeoutSeconds));
-
+            // The LifeLink workspace is the only browser surface required at startup.
+            // Website windows are rendered by the PWA's inline iframe modal, so a second
+            // WebView2 control cannot hold the entire app at its loading screen.
             SaveSuccessfulProfilePreference();
             ConfigureLifeLinkView();
-            ConfigureAppView();
 
             LifeLinkView.Visibility = Visibility.Visible;
             AppOverlayCanvas.Visibility = Visibility.Collapsed;
             AppOverlayScrim.Visibility = Visibility.Collapsed;
             AppToolbar.Visibility = Visibility.Visible;
             ChromeRevealZone.Visibility = Visibility.Collapsed;
-            StatusText.Text = "LifeLink ready · WebView2 " + _environment.BrowserVersionString +
+            StatusText.Text = "LifeLink ready · inline website windows enabled" +
                 (_usingRecoveryProfile ? " · recovery profile" : " · saved profile");
             LifeLinkView.CoreWebView2.Navigate(LifeLinkUrl);
         }
@@ -205,9 +203,14 @@ public partial class MainWindow : Window
         };
         core.NewWindowRequested += (_, args) =>
         {
-            // External pop-ups requested by LifeLink are opened in a normal
-            // WebView2 app window, with no privileged LifeLink message bridge.
-            HandlePopupRequest(args);
+            args.Handled = true;
+            if (TryGetSafeWebUri(args.Uri, out var popupTarget))
+            {
+                var currentShellUrl = LifeLinkView.Source?.AbsoluteUri ?? LifeLinkUrl;
+                Dispatcher.BeginInvoke(() =>
+                    OpenWebApp(popupTarget.AbsoluteUri, popupTarget.Host, currentShellUrl),
+                    DispatcherPriority.Normal);
+            }
         };
     }
 
@@ -294,6 +297,7 @@ public partial class MainWindow : Window
             type = "lifelink.hostReady",
             version = 1,
             runtime = "WebView2",
+            inlineWebsiteViewer = true,
             localApps = _localApps.Select(app => new
             {
                 id = app.Id,
@@ -362,30 +366,25 @@ public partial class MainWindow : Window
             return;
         }
 
-        if (IsLifeLinkShellUri(returnUrl)) _returnUrl = returnUrl;
-        else _returnUrl = LifeLinkUrl;
+        _returnUrl = IsLifeLinkShellUri(returnUrl) ? returnUrl : LifeLinkUrl;
+        _activeAppName = string.IsNullOrWhiteSpace(name)
+            ? target.Host
+            : name.Trim()[..Math.Min(name.Trim().Length, 80)];
 
-        _activeAppName = string.IsNullOrWhiteSpace(name) ? target.Host : name.Trim()[..Math.Min(name.Trim().Length, 80)];
-        AppTitleText.Text = _activeAppName;
-        AppUrlText.Text = target.Host;
-        // Keep the LifeLink workspace visible underneath a real, independent
-        // browser surface. This is a floating window, not a cross-origin iframe.
-        LifeLinkView.Visibility = Visibility.Visible;
-        AppOverlayCanvas.Visibility = Visibility.Visible;
-        AppOverlayScrim.Visibility = Visibility.Visible;
-        _appPaneMaximized = false;
-        MaximizeButton.Content = "□";
-        PositionAppPane(center: true);
-        AppPane.Visibility = Visibility.Visible;
-        ShowAppChrome(scheduleHide: true);
-        Dispatcher.BeginInvoke(() =>
+        if (LifeLinkView.CoreWebView2 is null)
         {
-            if (AppPane.Visibility == Visibility.Visible && !_appPaneMaximized)
-                PositionAppPane(center: true);
-        }, DispatcherPriority.Loaded);
-        AppView.CoreWebView2.Navigate(target.AbsoluteUri);
-        StatusText.Text = "Opening " + _activeAppName + " in the local browser runtime…";
-        UpdateNavigationButtons();
+            StatusText.Text = "The LifeLink workspace is not ready to open that website yet.";
+            return;
+        }
+
+        // Use the same inline modal and iframe as the browser/PWA version.
+        // The secondary native WebView2 control is deliberately not part of boot.
+        var script = "openBrowser(" +
+            JsonSerializer.Serialize(target.AbsoluteUri) + "," +
+            JsonSerializer.Serialize(new { name = _activeAppName, url = target.AbsoluteUri, kind = "web" }) +
+            ");";
+        _ = LifeLinkView.CoreWebView2.ExecuteScriptAsync(script);
+        StatusText.Text = "Opening " + _activeAppName + " in LifeLink's inline website window…";
     }
 
     private void ReturnToLifeLink(string? destination = null)
@@ -394,8 +393,8 @@ public partial class MainWindow : Window
         var target = redirectedBackToLifeLink ? destination! : _returnUrl;
         if (!IsLifeLinkShellUri(target)) target = LifeLinkUrl;
 
-        AppView.CoreWebView2.Stop();
-        AppView.CoreWebView2.Navigate("about:blank");
+        if (LifeLinkView.CoreWebView2 is not null)
+            _ = LifeLinkView.CoreWebView2.ExecuteScriptAsync("if(typeof closeBrowser==='function')closeBrowser();");
         _chromeAutoHideTimer.Stop();
         AppToolbar.Visibility = Visibility.Visible;
         ChromeRevealZone.Visibility = Visibility.Collapsed;
