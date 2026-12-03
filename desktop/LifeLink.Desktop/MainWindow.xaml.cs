@@ -22,6 +22,10 @@ public partial class MainWindow : Window
     private bool _initializing;
     private bool _appPaneMaximized;
     private Rect _appPaneRestoreBounds;
+    private Point _appDragStart;
+    private double _appDragLeft;
+    private double _appDragTop;
+    private bool _appDragging;
 
     public MainWindow()
     {
@@ -399,9 +403,28 @@ public partial class MainWindow : Window
     {
         if (e.ChangedButton != System.Windows.Input.MouseButton.Left || _appPaneMaximized) return;
         if (e.OriginalSource is System.Windows.Controls.Button) return;
-        try { DragMove(); } catch (InvalidOperationException) { }
-        // DragMove moves the top-level window, so reposition the floating app
-        // window using a canvas drag when the pointer is on the title bar.
+        _appDragging = true;
+        _appDragStart = e.GetPosition(AppOverlayCanvas);
+        _appDragLeft = Canvas.GetLeft(AppPane);
+        _appDragTop = Canvas.GetTop(AppPane);
+        AppToolbar.CaptureMouse();
+        e.Handled = true;
+    }
+
+    private void AppToolbar_MouseMove(object sender, System.Windows.Input.MouseEventArgs e)
+    {
+        if (!_appDragging || e.LeftButton != System.Windows.Input.MouseButtonState.Pressed) return;
+        var current = e.GetPosition(AppOverlayCanvas);
+        var left = _appDragLeft + current.X - _appDragStart.X;
+        var top = _appDragTop + current.Y - _appDragStart.Y;
+        Canvas.SetLeft(AppPane, Math.Clamp(left, 0, Math.Max(0, AppOverlayCanvas.ActualWidth - AppPane.Width)));
+        Canvas.SetTop(AppPane, Math.Clamp(top, 0, Math.Max(0, AppOverlayCanvas.ActualHeight - AppPane.Height)));
+    }
+
+    private void AppToolbar_MouseLeftButtonUp(object sender, System.Windows.Input.MouseButtonEventArgs e)
+    {
+        _appDragging = false;
+        AppToolbar.ReleaseMouseCapture();
     }
 
     private void MaximizeAppPane_Click(object sender, RoutedEventArgs e)
