@@ -3,7 +3,8 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:wv2="clr-namespace:Microsoft.Web.WebView2.Wpf;assembly=Microsoft.Web.WebView2.Wpf"
         xmlns:primitives="clr-namespace:System.Windows.Controls.Primitives;assembly=PresentationFramework"
-        Title="LifeLink" Width="1440" Height="920" MinWidth="760" MinHeight="560"
+        Title="LifeLink" Icon="pack://application:,,,/Assets/lifelink-icon-192.png"
+        Width="1440" Height="920" MinWidth="760" MinHeight="560"
         WindowStartupLocation="CenterScreen" Background="#EEF3FB">
   <Grid>
     <Grid.RowDefinitions>
@@ -14,7 +15,6 @@
     <Grid Grid.Row="0" ClipToBounds="True">
       <wv2:WebView2 x:Name="LifeLinkView" Visibility="Visible" />
 
-      <!-- The original LifeLink inline-browser window, hosted above the PWA. -->
       <Border x:Name="AppOverlayScrim" Background="#660B1428"
               Visibility="Collapsed" Panel.ZIndex="10" />
 
@@ -22,18 +22,29 @@
               Panel.ZIndex="11" SizeChanged="AppOverlayCanvas_SizeChanged">
         <Border x:Name="AppPane" Width="1080" Height="760"
                 MinWidth="520" MinHeight="360"
-                Background="#FFFFFF" BorderBrush="#DCE3EF" BorderThickness="1"
-                CornerRadius="16" ClipToBounds="True"
+                Background="#FFFFFF" BorderThickness="0"
+                CornerRadius="0" ClipToBounds="True"
                 Canvas.Left="180" Canvas.Top="70"
-                Visibility="Visible" Effect="{x:Null}">
+                Visibility="Visible">
           <Grid>
             <Grid.RowDefinitions>
               <RowDefinition Height="Auto" />
               <RowDefinition Height="*" />
             </Grid.RowDefinitions>
+
+            <Border x:Name="ChromeRevealZone" Grid.Row="0" Height="8"
+                    Background="Transparent" Visibility="Collapsed"
+                    MouseEnter="ChromeRevealZone_MouseEnter" Panel.ZIndex="5" />
+
             <Border x:Name="AppToolbar" Grid.Row="0" Padding="10,8"
-                    Background="#F8FAFD" BorderBrush="#DCE3EF" BorderThickness="0,0,0,1"
-                    MouseLeftButtonDown="AppToolbar_MouseLeftButtonDown" MouseMove="AppToolbar_MouseMove" MouseLeftButtonUp="AppToolbar_MouseLeftButtonUp">
+                    Margin="12,8,12,0"
+                    Background="#DDF4F8FC" BorderThickness="0"
+                    CornerRadius="14" Opacity="0.96"
+                    MouseLeftButtonDown="AppToolbar_MouseLeftButtonDown"
+                    MouseMove="AppToolbar_MouseMove"
+                    MouseLeftButtonUp="AppToolbar_MouseLeftButtonUp"
+                    MouseEnter="AppToolbar_MouseEnter"
+                    MouseLeave="AppToolbar_MouseLeave">
               <DockPanel LastChildFill="True">
                 <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center">
                   <Button x:Name="BackButton" Content="←" ToolTip="Back" Click="Back_Click" />
@@ -42,23 +53,26 @@
                 </StackPanel>
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
                   <Button Content="Open in browser" Click="OpenInBrowser_Click" />
+                  <Button Content="⌄" ToolTip="Hide controls" Click="HideAppChrome_Click" />
                   <Button x:Name="MaximizeButton" Content="□" ToolTip="Maximize window"
                           Click="MaximizeAppPane_Click" />
                   <Button Content="×" ToolTip="Close window" FontWeight="SemiBold"
                           Click="Return_Click" />
                 </StackPanel>
                 <StackPanel Margin="12,0" VerticalAlignment="Center">
-                  <TextBlock x:Name="AppTitleText" Text="App" FontWeight="SemiBold" />
+                  <TextBlock x:Name="AppTitleText" Text="Website" FontWeight="SemiBold" />
                   <TextBlock x:Name="AppUrlText" Text="" FontSize="11" Foreground="#6D778B"
                              TextTrimming="CharacterEllipsis" />
                 </StackPanel>
               </DockPanel>
             </Border>
-            <wv2:WebView2 x:Name="AppView" Grid.Row="1" Visibility="Visible" />
+
+            <wv2:WebView2 x:Name="AppView" Grid.Row="1" Visibility="Visible"
+                          MouseMove="AppView_MouseMove" />
             <primitives:Thumb x:Name="AppResizeThumb" Grid.Row="1"
                              Width="20" Height="20" HorizontalAlignment="Right"
                              VerticalAlignment="Bottom" Cursor="SizeNWSE"
-                             Background="#DCE3EF" Opacity="0.85"
+                             Background="#BFDDE7EF" Opacity="0.85"
                              DragDelta="AppResizeThumb_DragDelta" />
           </Grid>
         </Border>
