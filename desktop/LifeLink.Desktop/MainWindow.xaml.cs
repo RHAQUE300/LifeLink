@@ -50,8 +50,10 @@ public partial class MainWindow : Window
             ConfigureAppView();
 
             LifeLinkView.Visibility = Visibility.Visible;
-            AppView.Visibility = Visibility.Collapsed;
-            AppToolbar.Visibility = Visibility.Collapsed;
+            AppPane.Visibility = Visibility.Collapsed;
+            AppSplitter.Visibility = Visibility.Collapsed;
+            LifeLinkColumn.Width = new GridLength(1, GridUnitType.Star);
+            AppColumn.Width = new GridLength(0, GridUnitType.Star);
             StatusText.Text = "LifeLink ready · local browser profile is active";
             LifeLinkView.CoreWebView2.Navigate(LifeLinkUrl);
         }
@@ -241,9 +243,13 @@ public partial class MainWindow : Window
         _activeAppName = string.IsNullOrWhiteSpace(name) ? target.Host : name.Trim()[..Math.Min(name.Trim().Length, 80)];
         AppTitleText.Text = _activeAppName;
         AppUrlText.Text = target.Host;
-        AppToolbar.Visibility = Visibility.Visible;
-        LifeLinkView.Visibility = Visibility.Collapsed;
-        AppView.Visibility = Visibility.Visible;
+        // Keep the LifeLink workspace alive beside the original app. This is
+        // a real second WebView2 surface, not a cross-origin iframe or proxy.
+        LifeLinkView.Visibility = Visibility.Visible;
+        LifeLinkColumn.Width = new GridLength(42, GridUnitType.Star);
+        AppColumn.Width = new GridLength(58, GridUnitType.Star);
+        AppPane.Visibility = Visibility.Visible;
+        AppSplitter.Visibility = Visibility.Visible;
         AppView.CoreWebView2.Navigate(target.AbsoluteUri);
         StatusText.Text = "Opening " + _activeAppName + " in the local browser runtime…";
         UpdateNavigationButtons();
@@ -257,9 +263,11 @@ public partial class MainWindow : Window
 
         AppView.CoreWebView2.Stop();
         AppView.CoreWebView2.Navigate("about:blank");
-        AppView.Visibility = Visibility.Collapsed;
+        AppPane.Visibility = Visibility.Collapsed;
+        AppSplitter.Visibility = Visibility.Collapsed;
+        LifeLinkColumn.Width = new GridLength(1, GridUnitType.Star);
+        AppColumn.Width = new GridLength(0, GridUnitType.Star);
         LifeLinkView.Visibility = Visibility.Visible;
-        AppToolbar.Visibility = Visibility.Collapsed;
         StatusText.Text = "Returned to LifeLink";
 
         // Manual return preserves the live PWA document and its current view.
