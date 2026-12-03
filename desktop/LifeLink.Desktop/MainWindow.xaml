@@ -25,7 +25,7 @@
                 Background="#FFFFFF" BorderBrush="#DCE3EF" BorderThickness="1"
                 CornerRadius="16" ClipToBounds="True"
                 Canvas.Left="180" Canvas.Top="70"
-                Visibility="Visible" Effect="{DynamicResource {x:Static SystemParameters.DropShadowKey}}">
+                Visibility="Visible" Effect="{x:Null}">
           <Grid>
             <Grid.RowDefinitions>
               <RowDefinition Height="Auto" />
