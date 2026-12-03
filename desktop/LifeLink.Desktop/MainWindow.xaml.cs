@@ -143,7 +143,7 @@ public partial class MainWindow : Window
 
     private void SaveSuccessfulProfilePreference()
     {
-        // Do not prefer a profile until both browser controls are confirmed usable.
+        // Do not prefer a profile until the LifeLink workspace WebView is confirmed usable.
         try
         {
             if (_usingRecoveryProfile)
