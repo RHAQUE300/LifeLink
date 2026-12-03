@@ -627,6 +627,7 @@ public partial class MainWindow : Window
 
     private void MainWindow_Closed(object? sender, EventArgs e)
     {
+        _chromeAutoHideTimer.Stop();
         try
         {
             LifeLinkView.Dispose();
