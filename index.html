@@ -5911,15 +5911,15 @@ const X=(i,b)=>{const t=S.tasks.find(x=>x.id==i),delT=()=>{removeTask(t,'Deleted
  del:()=>{if(S.p.confirmDel)askConfirm('Delete task',`Remove "${t.title}" permanently?`,delT);else delT()},
  addlink:()=>ask('Add link',[['t','Label*','text'],['u','URL*','text']],{},o=>{t.links.push({t:o.t,u:/^https?:\/\//i.test(o.u)?o.u:'https://'+o.u});save();render()}),
  addlinkhome:()=>ask('Add Quick Link',[['t','Label*','text'],['u','URL*','text']],{},o=>{S.links.push({t:o.t,u:/^https?:\/\//i.test(o.u)?o.u:'https://'+o.u});save();render()}),
- newnote:()=>{const n={id:uid(),title:'Untitled',body:'',inkStrokes:[],ts:Date.now()};S.notes.push(n);U.nid=n.id;save();render()},
- pick:()=>{U.nid=i;U.noteEditorMode='type';render()},
+ newnote:()=>{const n={id:uid(),title:'Untitled',body:'',inkStrokes:[],ts:Date.now()};S.notes.push(n);U.nid=n.id;U.noteInkTool='draw';save();render()},
+ pick:()=>{U.nid=i;U.noteEditorMode='type';U.noteInkTool='draw';render()},
  noteEditorMode:()=>{U.noteEditorMode=i==='ink'?'ink':'type';render()},noteInkTool:()=>{U.noteInkTool=['draw','scribble','erase'].includes(i)?i:'draw';render()},
  noteTaskSuggest:()=>suggestTasksFromNote(),
  noteTaskCreate:()=>{
   const items=pendingNoteTaskSuggestions||[],selected=Array.from(document.querySelectorAll('[data-note-task-index]:checked')).map(el=>items[Number(el.dataset.noteTaskIndex)]).filter(Boolean);
   if(!selected.length){toast('Select at least one task');return}
-  const note=(S.notes||[]).find(item=>String(item.id)===String(U.nid)),existing=new Set((S.tasks||[]).filter(task=>!task.done).map(task=>String(task.title||'').trim().toLowerCase()));
-  const additions=selected.filter(item=>!existing.has(item.title.trim().toLowerCase()));
+  const note=(S.notes||[]).find(item=>String(item.id)===String(U.nid)),seen=new Set((S.tasks||[]).filter(task=>!task.done).map(task=>String(task.title||'').trim().toLowerCase()));
+  const additions=selected.filter(item=>{const key=item.title.trim().toLowerCase();if(seen.has(key))return false;seen.add(key);return true});
   let added=0;
   additions.forEach(item=>{
    const task=addTask({title:item.title,src:'Note suggestion',pri:item.priority,due:item.due,notify:false});
