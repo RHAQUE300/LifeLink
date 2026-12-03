@@ -26,6 +26,7 @@ public partial class MainWindow : Window
     private bool _shellReady;
     private bool _initializing;
     private bool _appPaneMaximized;
+    private bool _appViewConfigured;
     private Rect _appPaneRestoreBounds;
     private Point _appDragStart;
     private double _appDragLeft;
@@ -67,9 +68,8 @@ public partial class MainWindow : Window
             await LifeLinkView.EnsureCoreWebView2Async(_environment)
                 .WaitAsync(TimeSpan.FromSeconds(BrowserInitializationTimeoutSeconds));
 
-            // The LifeLink workspace is the only browser surface required at startup.
-            // Website windows are rendered by the PWA's inline iframe modal, so a second
-            // WebView2 control cannot hold the entire app at its loading screen.
+            // Keep startup responsive. The real website surface is initialized lazily
+            // on first use and shares this browser profile with the LifeLink workspace.
             SaveSuccessfulProfilePreference();
             ConfigureLifeLinkView();
 
@@ -78,7 +78,7 @@ public partial class MainWindow : Window
             AppOverlayScrim.Visibility = Visibility.Collapsed;
             AppToolbar.Visibility = Visibility.Visible;
             ChromeRevealZone.Visibility = Visibility.Collapsed;
-            StatusText.Text = "LifeLink ready · inline website windows enabled" +
+            StatusText.Text = "LifeLink ready · native website viewer available" +
                 (_usingRecoveryProfile ? " · recovery profile" : " · saved profile");
             LifeLinkView.CoreWebView2.Navigate(LifeLinkUrl);
         }
@@ -203,8 +203,8 @@ public partial class MainWindow : Window
         };
         core.NewWindowRequested += (_, args) =>
         {
-            // "Open original" and website pop-ups must escape the inline iframe;
-            // sending them back through OpenWebApp would reopen the same iframe.
+            // Pop-ups from the LifeLink shell open in the system browser. The native
+            // website surface handles its own pop-ups through the shared WebView2 profile.
             args.Handled = true;
             if (TryGetSafeWebUri(args.Uri, out var popupTarget))
                 TryOpenSystemBrowser(popupTarget.AbsoluteUri);
@@ -294,7 +294,7 @@ public partial class MainWindow : Window
             type = "lifelink.hostReady",
             version = 1,
             runtime = "WebView2",
-            inlineWebsiteViewer = true,
+            nativeWebsiteViewer = _environment is not null,
             localApps = _localApps.Select(app => new
             {
                 id = app.Id,
@@ -349,7 +349,7 @@ public partial class MainWindow : Window
             TryOpenSystemBrowser(target.AbsoluteUri);
     }
 
-    private void OpenWebApp(string rawUrl, string name, string returnUrl)
+    private async void OpenWebApp(string rawUrl, string name, string returnUrl)
     {
         if (!TryGetSafeWebUri(rawUrl, out var target))
         {
@@ -368,20 +368,44 @@ public partial class MainWindow : Window
             ? target.Host
             : name.Trim()[..Math.Min(name.Trim().Length, 80)];
 
-        if (LifeLinkView.CoreWebView2 is null)
+        try
         {
-            StatusText.Text = "The LifeLink workspace is not ready to open that website yet.";
-            return;
-        }
+            if (_environment is null)
+                throw new InvalidOperationException("The LifeLink browser environment is not ready.");
 
-        // Use the same inline modal and iframe as the browser/PWA version.
-        // The secondary native WebView2 control is deliberately not part of boot.
-        var script = "openBrowser(" +
-            JsonSerializer.Serialize(target.AbsoluteUri) + "," +
-            JsonSerializer.Serialize(new { name = _activeAppName, url = target.AbsoluteUri, kind = "web" }) +
-            ");";
-        _ = LifeLinkView.CoreWebView2.ExecuteScriptAsync(script);
-        StatusText.Text = "Opening " + _activeAppName + " in LifeLink's inline website window…";
+            AppOverlayCanvas.Visibility = Visibility.Visible;
+            AppOverlayScrim.Visibility = Visibility.Visible;
+            AppPane.Visibility = Visibility.Visible;
+            AppView.Visibility = Visibility.Visible;
+            LifeLinkView.Visibility = Visibility.Visible;
+
+            // The original website is rendered directly by WebView2, not by copied DOM.
+            await AppView.EnsureCoreWebView2Async(_environment)
+                .WaitAsync(TimeSpan.FromSeconds(BrowserInitializationTimeoutSeconds));
+
+            if (!_appViewConfigured)
+            {
+                ConfigureAppView();
+                _appViewConfigured = true;
+            }
+
+            AppTitleText.Text = _activeAppName;
+            AppUrlText.Text = target.Host;
+            if (!_appPaneMaximized) PositionAppPane(center: true);
+            ShowAppChrome(scheduleHide: true);
+            AppView.CoreWebView2.Navigate(target.AbsoluteUri);
+            UpdateNavigationButtons();
+            StatusText.Text = "Running " + _activeAppName + " in LifeLink's native website surface…";
+        }
+        catch (Exception ex)
+        {
+            _chromeAutoHideTimer.Stop();
+            AppPane.Visibility = Visibility.Collapsed;
+            AppOverlayCanvas.Visibility = Visibility.Collapsed;
+            AppOverlayScrim.Visibility = Visibility.Collapsed;
+            StatusText.Text = "The native website surface could not open " + _activeAppName + ": " + ex.Message;
+            TryOpenSystemBrowser(target.AbsoluteUri);
+        }
     }
 
     private void ReturnToLifeLink(string? destination = null)
@@ -390,8 +414,6 @@ public partial class MainWindow : Window
         var target = redirectedBackToLifeLink ? destination! : _returnUrl;
         if (!IsLifeLinkShellUri(target)) target = LifeLinkUrl;
 
-        if (LifeLinkView.CoreWebView2 is not null)
-            _ = LifeLinkView.CoreWebView2.ExecuteScriptAsync("if(typeof closeBrowser==='function')closeBrowser();");
         _chromeAutoHideTimer.Stop();
         AppToolbar.Visibility = Visibility.Visible;
         ChromeRevealZone.Visibility = Visibility.Collapsed;
@@ -399,6 +421,7 @@ public partial class MainWindow : Window
         AppOverlayCanvas.Visibility = Visibility.Collapsed;
         AppOverlayScrim.Visibility = Visibility.Collapsed;
         _appPaneMaximized = false;
+        MaximizeButton.Content = "□";
         LifeLinkView.Visibility = Visibility.Visible;
         StatusText.Text = "Returned to LifeLink";
 
