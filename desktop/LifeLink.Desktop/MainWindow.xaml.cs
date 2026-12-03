@@ -392,10 +392,10 @@ public partial class MainWindow : Window
         if (scheduleHide) _chromeAutoHideTimer.Start();
     }
 
-    private void HideAppChrome()
+    private void HideAppChrome(bool force = false)
     {
         if (AppPane.Visibility != Visibility.Visible || _appDragging ||
-            AppToolbar.IsMouseOver || AppToolbar.IsKeyboardFocusWithin)
+            (!force && (AppToolbar.IsMouseOver || AppToolbar.IsKeyboardFocusWithin)))
             return;
         AppToolbar.Visibility = Visibility.Collapsed;
         ChromeRevealZone.Visibility = Visibility.Visible;
@@ -427,7 +427,7 @@ public partial class MainWindow : Window
     private void HideAppChrome_Click(object sender, RoutedEventArgs e)
     {
         _chromeAutoHideTimer.Stop();
-        HideAppChrome();
+        HideAppChrome(force: true);
     }
 
     private void OpenDesktopProgramFolder()
