@@ -29,11 +29,19 @@ public partial class MainWindow : Window
     private bool _shellReady;
     private bool _initializing;
     private bool _appViewConfigured;
-    private readonly DispatcherTimer _toolbarHideTimer = new() { Interval = TimeSpan.FromMilliseconds(1350) };
+    private readonly DispatcherTimer _toolbarHideTimer = new() { Interval = TimeSpan.FromMilliseconds(1500) };
+    private readonly ScaleTransform _appPaneScale = new(1, 1);
+    private readonly TranslateTransform _appPaneTranslation = new(0, 0);
+    private int _overlayTransitionVersion;
 
     public MainWindow()
     {
         InitializeComponent();
+        var paneTransform = new TransformGroup();
+        paneTransform.Children.Add(_appPaneScale);
+        paneTransform.Children.Add(_appPaneTranslation);
+        AppPane.RenderTransform = paneTransform;
+        AppPane.RenderTransformOrigin = new Point(0.5, 0.5);
         Title = "LifeLink";
         _profileDirectory = Path.Combine(_appDataDirectory, "WebView2");
         _recoveryProfileDirectory = Path.Combine(_appDataDirectory, "WebView2-Recovery");
@@ -390,11 +398,7 @@ public partial class MainWindow : Window
             if (_environment is null)
                 throw new InvalidOperationException("The LifeLink browser environment is not ready.");
 
-            AppOverlayCanvas.Visibility = Visibility.Visible;
-            AppOverlayScrim.Visibility = Visibility.Visible;
-            AppPane.Visibility = Visibility.Visible;
-            AppView.Visibility = Visibility.Visible;
-            LifeLinkView.Visibility = Visibility.Visible;
+            AnimateAppPaneIn();
 
             // The original website is rendered directly by WebView2, not by copied DOM.
             await AppView.EnsureCoreWebView2Async(_environment)
@@ -414,9 +418,7 @@ public partial class MainWindow : Window
         }
         catch (Exception ex)
         {
-            AppPane.Visibility = Visibility.Collapsed;
-            AppOverlayCanvas.Visibility = Visibility.Collapsed;
-            AppOverlayScrim.Visibility = Visibility.Collapsed;
+            CollapseAppPaneImmediately();
             StatusText.Text = "The native website surface could not open " + _activeAppName + ": " + ex.Message;
             TryOpenSystemBrowser(target.AbsoluteUri);
         }
@@ -427,10 +429,7 @@ public partial class MainWindow : Window
         var redirectedBackToLifeLink = IsLifeLinkShellUri(destination);
         var target = redirectedBackToLifeLink ? destination! : _returnUrl;
         if (!IsLifeLinkShellUri(target)) target = LifeLinkUrl;
-        _toolbarHideTimer.Stop();
-        AppPane.Visibility = Visibility.Collapsed;
-        AppOverlayCanvas.Visibility = Visibility.Collapsed;
-        AppOverlayScrim.Visibility = Visibility.Collapsed;
+        AnimateAppPaneOut();
         LifeLinkView.Visibility = Visibility.Visible;
         StatusText.Text = "Returned to LifeLink";
 
@@ -551,7 +550,9 @@ public partial class MainWindow : Window
         var foreground = new SolidColorBrush(dark ? Color.FromRgb(245, 245, 247) : Color.FromRgb(32, 41, 56));
         var surface = new SolidColorBrush(dark ? Color.FromArgb(244, 20, 20, 22) : Color.FromArgb(244, 255, 255, 255));
         var inner = new SolidColorBrush(dark ? Color.FromArgb(232, 42, 42, 45) : Color.FromArgb(232, 248, 250, 253));
-        AppPane.BorderBrush = edge;
+        // The outer native window is intentionally frameless; only its controls keep themed edges.
+        AppPane.BorderBrush = Brushes.Transparent;
+        AppPane.BorderThickness = new Thickness(0);
         AppToolbar.BorderBrush = edge;
         AppToolbar.Background = surface;
         CloseAppButton.BorderBrush = edge;
@@ -589,7 +590,7 @@ public partial class MainWindow : Window
         transform.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation
         {
             To = visible ? 0 : -58,
-            Duration = TimeSpan.FromMilliseconds(170),
+            Duration = TimeSpan.FromMilliseconds(260),
             EasingFunction = new CubicEase { EasingMode = visible ? EasingMode.EaseOut : EasingMode.EaseIn }
         });
         if (visible && !AppToolbar.IsMouseOver)
@@ -691,6 +692,91 @@ public partial class MainWindow : Window
             Refresh_Click(this, new RoutedEventArgs());
             e.Handled = true;
         }
+    }
+
+
+    private void AnimateAppPaneIn()
+    {
+        ++_overlayTransitionVersion;
+        AppOverlayCanvas.Visibility = Visibility.Visible;
+        AppOverlayScrim.Visibility = Visibility.Visible;
+        AppPane.Visibility = Visibility.Visible;
+        AppView.Visibility = Visibility.Visible;
+        LifeLinkView.Visibility = Visibility.Visible;
+
+        AppOverlayScrim.BeginAnimation(UIElement.OpacityProperty, null);
+        AppPane.BeginAnimation(UIElement.OpacityProperty, null);
+        _appPaneScale.BeginAnimation(ScaleTransform.ScaleXProperty, null);
+        _appPaneScale.BeginAnimation(ScaleTransform.ScaleYProperty, null);
+        _appPaneTranslation.BeginAnimation(TranslateTransform.YProperty, null);
+
+        AppOverlayScrim.Opacity = 0;
+        AppPane.Opacity = 0;
+        _appPaneScale.ScaleX = 0.975;
+        _appPaneScale.ScaleY = 0.975;
+        _appPaneTranslation.Y = 16;
+
+        var duration = TimeSpan.FromMilliseconds(460);
+        var easing = new CubicEase { EasingMode = EasingMode.EaseOut };
+        AppOverlayScrim.BeginAnimation(UIElement.OpacityProperty,
+            new DoubleAnimation(1, duration) { EasingFunction = easing });
+        AppPane.BeginAnimation(UIElement.OpacityProperty,
+            new DoubleAnimation(1, duration) { EasingFunction = easing });
+        _appPaneScale.BeginAnimation(ScaleTransform.ScaleXProperty,
+            new DoubleAnimation(1, duration) { EasingFunction = easing });
+        _appPaneScale.BeginAnimation(ScaleTransform.ScaleYProperty,
+            new DoubleAnimation(1, duration) { EasingFunction = easing });
+        _appPaneTranslation.BeginAnimation(TranslateTransform.YProperty,
+            new DoubleAnimation(0, duration) { EasingFunction = easing });
+    }
+
+    private void AnimateAppPaneOut()
+    {
+        _toolbarHideTimer.Stop();
+        var transition = ++_overlayTransitionVersion;
+        if (AppPane.Visibility != Visibility.Visible)
+        {
+            CollapseAppPaneImmediately();
+            return;
+        }
+
+        var duration = TimeSpan.FromMilliseconds(260);
+        var easing = new CubicEase { EasingMode = EasingMode.EaseIn };
+        var fade = new DoubleAnimation(0, duration) { EasingFunction = easing };
+        fade.Completed += (_, _) =>
+        {
+            if (transition != _overlayTransitionVersion) return;
+            CollapseAppPaneImmediately();
+        };
+
+        AppOverlayScrim.BeginAnimation(UIElement.OpacityProperty,
+            new DoubleAnimation(0, duration) { EasingFunction = easing });
+        AppPane.BeginAnimation(UIElement.OpacityProperty, fade);
+        _appPaneScale.BeginAnimation(ScaleTransform.ScaleXProperty,
+            new DoubleAnimation(0.985, duration) { EasingFunction = easing });
+        _appPaneScale.BeginAnimation(ScaleTransform.ScaleYProperty,
+            new DoubleAnimation(0.985, duration) { EasingFunction = easing });
+        _appPaneTranslation.BeginAnimation(TranslateTransform.YProperty,
+            new DoubleAnimation(8, duration) { EasingFunction = easing });
+    }
+
+    private void CollapseAppPaneImmediately()
+    {
+        ++_overlayTransitionVersion;
+        _toolbarHideTimer.Stop();
+        AppPane.BeginAnimation(UIElement.OpacityProperty, null);
+        AppOverlayScrim.BeginAnimation(UIElement.OpacityProperty, null);
+        _appPaneScale.BeginAnimation(ScaleTransform.ScaleXProperty, null);
+        _appPaneScale.BeginAnimation(ScaleTransform.ScaleYProperty, null);
+        _appPaneTranslation.BeginAnimation(TranslateTransform.YProperty, null);
+        AppPane.Opacity = 1;
+        AppOverlayScrim.Opacity = 1;
+        _appPaneScale.ScaleX = 1;
+        _appPaneScale.ScaleY = 1;
+        _appPaneTranslation.Y = 0;
+        AppPane.Visibility = Visibility.Collapsed;
+        AppOverlayCanvas.Visibility = Visibility.Collapsed;
+        AppOverlayScrim.Visibility = Visibility.Collapsed;
     }
 
     private void AppOverlayCanvas_SizeChanged(object sender, SizeChangedEventArgs e)
