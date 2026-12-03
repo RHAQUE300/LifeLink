@@ -88,11 +88,11 @@ public partial class MainWindow : Window
         {
             StatusText.Text = "Browser startup failed";
             var details = ex is AggregateException aggregate
-                ? string.Join("\\n\\n", aggregate.Flatten().InnerExceptions.Select(error => error.Message))
-                : ex.Message + (ex.InnerException is null ? "" : "\\n" + ex.InnerException.Message);
+                ? string.Join(Environment.NewLine + Environment.NewLine, aggregate.Flatten().InnerExceptions.Select(error => error.Message))
+                : ex.Message + (ex.InnerException is null ? "" : Environment.NewLine + ex.InnerException.Message);
             MessageBox.Show(
                 "LifeLink could not initialize Microsoft Edge WebView2. The saved browser profile was not deleted. " +
-                "Close any other LifeLink windows and check that the Microsoft Edge WebView2 Evergreen Runtime is installed.\\n\\n" +
+                "Close any other LifeLink windows and check that the Microsoft Edge WebView2 Evergreen Runtime is installed." + Environment.NewLine + Environment.NewLine +
                 details,
                 "LifeLink startup error",
                 MessageBoxButton.OK,
