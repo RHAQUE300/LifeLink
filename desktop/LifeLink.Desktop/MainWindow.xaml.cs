@@ -26,10 +26,13 @@ public partial class MainWindow : Window
     private double _appDragLeft;
     private double _appDragTop;
     private bool _appDragging;
+    private readonly DispatcherTimer _chromeAutoHideTimer = new() { Interval = TimeSpan.FromSeconds(3) };
 
     public MainWindow()
     {
         InitializeComponent();
+        Title = "LifeLink";
+        _chromeAutoHideTimer.Tick += (_, _) => HideAppChrome();
         _profileDirectory = Path.Combine(_appDataDirectory, "WebView2");
         Loaded += MainWindow_Loaded;
         Closed += MainWindow_Closed;
@@ -58,6 +61,8 @@ public partial class MainWindow : Window
             LifeLinkView.Visibility = Visibility.Visible;
             AppOverlayCanvas.Visibility = Visibility.Collapsed;
             AppOverlayScrim.Visibility = Visibility.Collapsed;
+            AppToolbar.Visibility = Visibility.Visible;
+            ChromeRevealZone.Visibility = Visibility.Collapsed;
             StatusText.Text = "LifeLink ready · local browser profile is active";
             LifeLinkView.CoreWebView2.Navigate(LifeLinkUrl);
         }
@@ -157,6 +162,10 @@ public partial class MainWindow : Window
                 case "lifelink.launchLocalApp":
                     LaunchLocalApp(GetString(root, "appId"));
                     break;
+
+                case "lifelink.openDesktopFolder":
+                    OpenDesktopProgramFolder();
+                    break;
             }
         }
         catch (Exception ex)
@@ -247,8 +256,8 @@ public partial class MainWindow : Window
         _activeAppName = string.IsNullOrWhiteSpace(name) ? target.Host : name.Trim()[..Math.Min(name.Trim().Length, 80)];
         AppTitleText.Text = _activeAppName;
         AppUrlText.Text = target.Host;
-        // Keep the LifeLink workspace alive beside the original app. This is
-        // a real second WebView2 surface, not a cross-origin iframe or proxy.
+        // Keep the LifeLink workspace visible underneath a real, independent
+        // browser surface. This is a floating window, not a cross-origin iframe.
         LifeLinkView.Visibility = Visibility.Visible;
         AppOverlayCanvas.Visibility = Visibility.Visible;
         AppOverlayScrim.Visibility = Visibility.Visible;
@@ -256,6 +265,7 @@ public partial class MainWindow : Window
         MaximizeButton.Content = "□";
         PositionAppPane(center: true);
         AppPane.Visibility = Visibility.Visible;
+        ShowAppChrome(scheduleHide: true);
         AppView.CoreWebView2.Navigate(target.AbsoluteUri);
         StatusText.Text = "Opening " + _activeAppName + " in the local browser runtime…";
         UpdateNavigationButtons();
@@ -269,6 +279,9 @@ public partial class MainWindow : Window
 
         AppView.CoreWebView2.Stop();
         AppView.CoreWebView2.Navigate("about:blank");
+        _chromeAutoHideTimer.Stop();
+        AppToolbar.Visibility = Visibility.Visible;
+        ChromeRevealZone.Visibility = Visibility.Collapsed;
         AppPane.Visibility = Visibility.Collapsed;
         AppOverlayCanvas.Visibility = Visibility.Collapsed;
         AppOverlayScrim.Visibility = Visibility.Collapsed;
@@ -367,6 +380,70 @@ public partial class MainWindow : Window
             ? CoreWebView2PermissionState.Allow
             : CoreWebView2PermissionState.Deny;
         e.Handled = true;
+    }
+
+    private void ShowAppChrome(bool scheduleHide)
+    {
+        if (AppPane.Visibility != Visibility.Visible) return;
+        _chromeAutoHideTimer.Stop();
+        AppToolbar.Visibility = Visibility.Visible;
+        ChromeRevealZone.Visibility = Visibility.Collapsed;
+        if (scheduleHide) _chromeAutoHideTimer.Start();
+    }
+
+    private void HideAppChrome()
+    {
+        if (AppPane.Visibility != Visibility.Visible || _appDragging ||
+            AppToolbar.IsMouseOver || AppToolbar.IsKeyboardFocusWithin)
+            return;
+        AppToolbar.Visibility = Visibility.Collapsed;
+        ChromeRevealZone.Visibility = Visibility.Visible;
+    }
+
+    private void ChromeRevealZone_MouseEnter(object sender, System.Windows.Input.MouseEventArgs e)
+    {
+        ShowAppChrome(scheduleHide: true);
+    }
+
+    private void AppToolbar_MouseEnter(object sender, System.Windows.Input.MouseEventArgs e)
+    {
+        _chromeAutoHideTimer.Stop();
+        ShowAppChrome(scheduleHide: false);
+    }
+
+    private void AppToolbar_MouseLeave(object sender, System.Windows.Input.MouseEventArgs e)
+    {
+        ShowAppChrome(scheduleHide: true);
+    }
+
+    private void AppView_MouseMove(object sender, System.Windows.Input.MouseEventArgs e)
+    {
+        var point = e.GetPosition(AppPane);
+        if (point.Y <= 14 && AppToolbar.Visibility != Visibility.Visible)
+            ShowAppChrome(scheduleHide: true);
+    }
+
+    private void HideAppChrome_Click(object sender, RoutedEventArgs e)
+    {
+        _chromeAutoHideTimer.Stop();
+        HideAppChrome();
+    }
+
+    private void OpenDesktopProgramFolder()
+    {
+        try
+        {
+            var executable = Environment.ProcessPath ?? AppContext.BaseDirectory;
+            var arguments = executable.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)
+                ? "/select,\"" + executable + "\""
+                : "\"" + AppContext.BaseDirectory + "\"";
+            Process.Start(new ProcessStartInfo("explorer.exe", arguments) { UseShellExecute = true });
+            StatusText.Text = "Opened the LifeLink program folder";
+        }
+        catch (Exception ex)
+        {
+            StatusText.Text = "Could not open the program folder: " + ex.Message;
+        }
     }
 
     private void AppOverlayCanvas_SizeChanged(object sender, SizeChangedEventArgs e)
