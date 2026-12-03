@@ -2,6 +2,7 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:wv2="clr-namespace:Microsoft.Web.WebView2.Wpf;assembly=Microsoft.Web.WebView2.Wpf"
+        xmlns:primitives="clr-namespace:System.Windows.Controls.Primitives;assembly=PresentationFramework"
         Title="LifeLink" Width="1440" Height="920" MinWidth="760" MinHeight="560"
         WindowStartupLocation="CenterScreen" Background="#EEF3FB">
   <Grid>
@@ -11,49 +12,57 @@
     </Grid.RowDefinitions>
 
     <Grid Grid.Row="0" ClipToBounds="True">
-      <Grid.ColumnDefinitions>
-        <ColumnDefinition x:Name="LifeLinkColumn" Width="*" />
-        <ColumnDefinition Width="6" />
-        <ColumnDefinition x:Name="AppColumn" Width="0" />
-      </Grid.ColumnDefinitions>
+      <wv2:WebView2 x:Name="LifeLinkView" Visibility="Visible" />
 
-      <wv2:WebView2 x:Name="LifeLinkView" Grid.Column="0" Visibility="Visible" />
+      <!-- The original LifeLink inline-browser window, hosted above the PWA. -->
+      <Border x:Name="AppOverlayScrim" Background="#660B1428"
+              Visibility="Collapsed" Panel.ZIndex="10" />
 
-      <GridSplitter x:Name="AppSplitter" Grid.Column="1" Width="6"
-                    HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
-                    ResizeDirection="Columns" ResizeBehavior="PreviousAndNext"
-                    Background="#DCE3EF" Visibility="Collapsed" />
-
-      <Border x:Name="AppPane" Grid.Column="2" Background="#FFFFFF"
-              BorderBrush="#DCE3EF" BorderThickness="1,0,0,0"
-              Visibility="Collapsed">
-        <Grid>
-          <Grid.RowDefinitions>
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="*" />
-          </Grid.RowDefinitions>
-          <Border x:Name="AppToolbar" Grid.Row="0" Padding="10,8"
-                  Background="#F8FAFD" BorderBrush="#DCE3EF" BorderThickness="0,0,0,1">
-            <DockPanel LastChildFill="True">
-              <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center">
-                <Button x:Name="BackButton" Content="←" ToolTip="Back" Click="Back_Click" />
-                <Button x:Name="ForwardButton" Content="→" ToolTip="Forward" Click="Forward_Click" />
-                <Button Content="↻" ToolTip="Refresh" Click="Refresh_Click" />
-              </StackPanel>
-              <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-                <Button Content="Open in browser" Click="OpenInBrowser_Click" />
-                <Button Content="Close app pane" FontWeight="SemiBold" Click="Return_Click" />
-              </StackPanel>
-              <StackPanel Margin="12,0" VerticalAlignment="Center">
-                <TextBlock x:Name="AppTitleText" Text="App" FontWeight="SemiBold" />
-                <TextBlock x:Name="AppUrlText" Text="" FontSize="11" Foreground="#6D778B"
-                           TextTrimming="CharacterEllipsis" />
-              </StackPanel>
-            </DockPanel>
-          </Border>
-          <wv2:WebView2 x:Name="AppView" Grid.Row="1" Visibility="Visible" />
-        </Grid>
-      </Border>
+      <Canvas x:Name="AppOverlayCanvas" Visibility="Collapsed"
+              Panel.ZIndex="11" SizeChanged="AppOverlayCanvas_SizeChanged">
+        <Border x:Name="AppPane" Width="1080" Height="760"
+                MinWidth="520" MinHeight="360"
+                Background="#FFFFFF" BorderBrush="#DCE3EF" BorderThickness="1"
+                CornerRadius="16" ClipToBounds="True"
+                Canvas.Left="180" Canvas.Top="70"
+                Visibility="Visible" Effect="{DynamicResource {x:Static SystemParameters.DropShadowKey}}">
+          <Grid>
+            <Grid.RowDefinitions>
+              <RowDefinition Height="Auto" />
+              <RowDefinition Height="*" />
+            </Grid.RowDefinitions>
+            <Border x:Name="AppToolbar" Grid.Row="0" Padding="10,8"
+                    Background="#F8FAFD" BorderBrush="#DCE3EF" BorderThickness="0,0,0,1"
+                    MouseLeftButtonDown="AppToolbar_MouseLeftButtonDown">
+              <DockPanel LastChildFill="True">
+                <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center">
+                  <Button x:Name="BackButton" Content="←" ToolTip="Back" Click="Back_Click" />
+                  <Button x:Name="ForwardButton" Content="→" ToolTip="Forward" Click="Forward_Click" />
+                  <Button Content="↻" ToolTip="Refresh" Click="Refresh_Click" />
+                </StackPanel>
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                  <Button Content="Open in browser" Click="OpenInBrowser_Click" />
+                  <Button x:Name="MaximizeButton" Content="□" ToolTip="Maximize window"
+                          Click="MaximizeAppPane_Click" />
+                  <Button Content="×" ToolTip="Close window" FontWeight="SemiBold"
+                          Click="Return_Click" />
+                </StackPanel>
+                <StackPanel Margin="12,0" VerticalAlignment="Center">
+                  <TextBlock x:Name="AppTitleText" Text="App" FontWeight="SemiBold" />
+                  <TextBlock x:Name="AppUrlText" Text="" FontSize="11" Foreground="#6D778B"
+                             TextTrimming="CharacterEllipsis" />
+                </StackPanel>
+              </DockPanel>
+            </Border>
+            <wv2:WebView2 x:Name="AppView" Grid.Row="1" Visibility="Visible" />
+            <primitives:Thumb x:Name="AppResizeThumb" Grid.Row="1"
+                             Width="20" Height="20" HorizontalAlignment="Right"
+                             VerticalAlignment="Bottom" Cursor="SizeNWSE"
+                             Background="#DCE3EF" Opacity="0.85"
+                             DragDelta="AppResizeThumb_DragDelta" />
+          </Grid>
+        </Border>
+      </Canvas>
     </Grid>
 
     <Border Grid.Row="1" Padding="8,4" Background="#F8FAFD"
