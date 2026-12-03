@@ -25,20 +25,12 @@ public partial class MainWindow : Window
     private string _activeAppName = "App";
     private bool _shellReady;
     private bool _initializing;
-    private bool _appPaneMaximized;
     private bool _appViewConfigured;
-    private Rect _appPaneRestoreBounds;
-    private Point _appDragStart;
-    private double _appDragLeft;
-    private double _appDragTop;
-    private bool _appDragging;
-    private readonly DispatcherTimer _chromeAutoHideTimer = new() { Interval = TimeSpan.FromSeconds(3) };
 
     public MainWindow()
     {
         InitializeComponent();
         Title = "LifeLink";
-        _chromeAutoHideTimer.Tick += (_, _) => HideAppChrome();
         _profileDirectory = Path.Combine(_appDataDirectory, "WebView2");
         _recoveryProfileDirectory = Path.Combine(_appDataDirectory, "WebView2-Recovery");
         _profileRecoveryMarker = Path.Combine(_appDataDirectory, "use-recovery-profile");
@@ -76,8 +68,6 @@ public partial class MainWindow : Window
             LifeLinkView.Visibility = Visibility.Visible;
             AppOverlayCanvas.Visibility = Visibility.Collapsed;
             AppOverlayScrim.Visibility = Visibility.Collapsed;
-            AppToolbar.Visibility = Visibility.Visible;
-            ChromeRevealZone.Visibility = Visibility.Collapsed;
             StatusText.Text = "LifeLink ready · native website viewer available" +
                 (_usingRecoveryProfile ? " · recovery profile" : " · saved profile");
             LifeLinkView.CoreWebView2.Navigate(LifeLinkUrl);
@@ -216,14 +206,11 @@ public partial class MainWindow : Window
         var core = AppView.CoreWebView2;
         ConfigureCommonSettings(core, enableBridge: false);
         core.NavigationStarting += App_NavigationStarting;
-        core.SourceChanged += (_, _) => UpdateAppAddress();
         core.NavigationCompleted += (_, args) =>
         {
-            UpdateAppAddress();
             StatusText.Text = args.IsSuccess
-                ? _activeAppName + " · page loaded"
-                : _activeAppName + " · navigation error: " + args.WebErrorStatus;
-            UpdateNavigationButtons();
+                ? "Website ready"
+                : "Website navigation error: " + args.WebErrorStatus;
         };
         core.NewWindowRequested += (_, args) => HandlePopupRequest(args);
         core.PermissionRequested += App_PermissionRequested;
@@ -388,18 +375,12 @@ public partial class MainWindow : Window
                 ConfigureAppView();
                 _appViewConfigured = true;
             }
-
-            AppTitleText.Text = _activeAppName;
-            AppUrlText.Text = target.Host;
-            if (!_appPaneMaximized) PositionAppPane(center: true);
-            ShowAppChrome(scheduleHide: true);
+            PositionAppPane(center: true);
             AppView.CoreWebView2.Navigate(target.AbsoluteUri);
-            UpdateNavigationButtons();
             StatusText.Text = "Running " + _activeAppName + " in LifeLink's native website surface…";
         }
         catch (Exception ex)
         {
-            _chromeAutoHideTimer.Stop();
             AppPane.Visibility = Visibility.Collapsed;
             AppOverlayCanvas.Visibility = Visibility.Collapsed;
             AppOverlayScrim.Visibility = Visibility.Collapsed;
@@ -413,15 +394,9 @@ public partial class MainWindow : Window
         var redirectedBackToLifeLink = IsLifeLinkShellUri(destination);
         var target = redirectedBackToLifeLink ? destination! : _returnUrl;
         if (!IsLifeLinkShellUri(target)) target = LifeLinkUrl;
-
-        _chromeAutoHideTimer.Stop();
-        AppToolbar.Visibility = Visibility.Visible;
-        ChromeRevealZone.Visibility = Visibility.Collapsed;
         AppPane.Visibility = Visibility.Collapsed;
         AppOverlayCanvas.Visibility = Visibility.Collapsed;
         AppOverlayScrim.Visibility = Visibility.Collapsed;
-        _appPaneMaximized = false;
-        MaximizeButton.Content = "□";
         LifeLinkView.Visibility = Visibility.Visible;
         StatusText.Text = "Returned to LifeLink";
 
@@ -518,53 +493,6 @@ public partial class MainWindow : Window
         e.Handled = true;
     }
 
-    private void ShowAppChrome(bool scheduleHide)
-    {
-        if (AppPane.Visibility != Visibility.Visible) return;
-        _chromeAutoHideTimer.Stop();
-        AppToolbar.Visibility = Visibility.Visible;
-        ChromeRevealZone.Visibility = Visibility.Collapsed;
-        if (scheduleHide) _chromeAutoHideTimer.Start();
-    }
-
-    private void HideAppChrome(bool force = false)
-    {
-        if (AppPane.Visibility != Visibility.Visible || _appDragging ||
-            (!force && (AppToolbar.IsMouseOver || AppToolbar.IsKeyboardFocusWithin)))
-            return;
-        AppToolbar.Visibility = Visibility.Collapsed;
-        ChromeRevealZone.Visibility = Visibility.Visible;
-    }
-
-    private void ChromeRevealZone_MouseEnter(object sender, System.Windows.Input.MouseEventArgs e)
-    {
-        ShowAppChrome(scheduleHide: true);
-    }
-
-    private void AppToolbar_MouseEnter(object sender, System.Windows.Input.MouseEventArgs e)
-    {
-        _chromeAutoHideTimer.Stop();
-        ShowAppChrome(scheduleHide: false);
-    }
-
-    private void AppToolbar_MouseLeave(object sender, System.Windows.Input.MouseEventArgs e)
-    {
-        ShowAppChrome(scheduleHide: true);
-    }
-
-    private void AppView_MouseMove(object sender, System.Windows.Input.MouseEventArgs e)
-    {
-        var point = e.GetPosition(AppPane);
-        if (point.Y <= 14 && AppToolbar.Visibility != Visibility.Visible)
-            ShowAppChrome(scheduleHide: true);
-    }
-
-    private void HideAppChrome_Click(object sender, RoutedEventArgs e)
-    {
-        _chromeAutoHideTimer.Stop();
-        HideAppChrome(force: true);
-    }
-
     private void OpenDesktopProgramFolder()
     {
         try
@@ -584,133 +512,22 @@ public partial class MainWindow : Window
 
     private void AppOverlayCanvas_SizeChanged(object sender, SizeChangedEventArgs e)
     {
-        if (_appPaneMaximized)
-        {
-            AppPane.Width = Math.Max(520, AppOverlayCanvas.ActualWidth - 28);
-            AppPane.Height = Math.Max(360, AppOverlayCanvas.ActualHeight - 28);
-            Canvas.SetLeft(AppPane, 14);
-            Canvas.SetTop(AppPane, 14);
-        }
-        else
-        {
-            PositionAppPane(center: false);
-        }
+        PositionAppPane(center: true);
     }
 
     private void PositionAppPane(bool center)
     {
+        const double inset = 18;
         var width = AppOverlayCanvas.ActualWidth;
         var height = AppOverlayCanvas.ActualHeight;
         if (width <= 0 || height <= 0) return;
-        AppPane.Width = Math.Min(1080, Math.Max(520, width - 48));
-        AppPane.Height = Math.Min(760, Math.Max(360, height - 48));
-        var left = center ? (width - AppPane.Width) / 2 : Canvas.GetLeft(AppPane);
-        var top = center ? (height - AppPane.Height) / 2 : Canvas.GetTop(AppPane);
-        if (double.IsNaN(left)) left = (width - AppPane.Width) / 2;
-        if (double.IsNaN(top)) top = (height - AppPane.Height) / 2;
-        Canvas.SetLeft(AppPane, Math.Clamp(left, 0, Math.Max(0, width - AppPane.Width)));
-        Canvas.SetTop(AppPane, Math.Clamp(top, 0, Math.Max(0, height - AppPane.Height)));
-    }
-
-    private void AppToolbar_MouseLeftButtonDown(object sender, System.Windows.Input.MouseButtonEventArgs e)
-    {
-        if (e.ChangedButton != System.Windows.Input.MouseButton.Left || _appPaneMaximized) return;
-        if (e.OriginalSource is System.Windows.Controls.Button) return;
-        _appDragging = true;
-        _appDragStart = e.GetPosition(AppOverlayCanvas);
-        _appDragLeft = Canvas.GetLeft(AppPane);
-        _appDragTop = Canvas.GetTop(AppPane);
-        AppToolbar.CaptureMouse();
-        e.Handled = true;
-    }
-
-    private void AppToolbar_MouseMove(object sender, System.Windows.Input.MouseEventArgs e)
-    {
-        if (!_appDragging || e.LeftButton != System.Windows.Input.MouseButtonState.Pressed) return;
-        var current = e.GetPosition(AppOverlayCanvas);
-        var left = _appDragLeft + current.X - _appDragStart.X;
-        var top = _appDragTop + current.Y - _appDragStart.Y;
-        Canvas.SetLeft(AppPane, Math.Clamp(left, 0, Math.Max(0, AppOverlayCanvas.ActualWidth - AppPane.Width)));
-        Canvas.SetTop(AppPane, Math.Clamp(top, 0, Math.Max(0, AppOverlayCanvas.ActualHeight - AppPane.Height)));
-    }
-
-    private void AppToolbar_MouseLeftButtonUp(object sender, System.Windows.Input.MouseButtonEventArgs e)
-    {
-        _appDragging = false;
-        AppToolbar.ReleaseMouseCapture();
-    }
-
-    private void MaximizeAppPane_Click(object sender, RoutedEventArgs e)
-    {
-        if (!_appPaneMaximized)
-        {
-            _appPaneRestoreBounds = new Rect(Canvas.GetLeft(AppPane), Canvas.GetTop(AppPane), AppPane.Width, AppPane.Height);
-            _appPaneMaximized = true;
-            MaximizeButton.Content = "❐";
-            PositionAppPane(center: false);
-            AppPane.Width = Math.Max(520, AppOverlayCanvas.ActualWidth - 28);
-            AppPane.Height = Math.Max(360, AppOverlayCanvas.ActualHeight - 28);
-            Canvas.SetLeft(AppPane, 14);
-            Canvas.SetTop(AppPane, 14);
-        }
-        else
-        {
-            _appPaneMaximized = false;
-            MaximizeButton.Content = "□";
-            AppPane.Width = _appPaneRestoreBounds.Width;
-            AppPane.Height = _appPaneRestoreBounds.Height;
-            Canvas.SetLeft(AppPane, _appPaneRestoreBounds.X);
-            Canvas.SetTop(AppPane, _appPaneRestoreBounds.Y);
-            PositionAppPane(center: false);
-        }
-    }
-
-    private void AppResizeThumb_DragDelta(object sender, System.Windows.Controls.Primitives.DragDeltaEventArgs e)
-    {
-        if (_appPaneMaximized) return;
-        var maxWidth = Math.Max(520, AppOverlayCanvas.ActualWidth - Canvas.GetLeft(AppPane));
-        var maxHeight = Math.Max(360, AppOverlayCanvas.ActualHeight - Canvas.GetTop(AppPane));
-        AppPane.Width = Math.Clamp(AppPane.Width + e.HorizontalChange, 520, maxWidth);
-        AppPane.Height = Math.Clamp(AppPane.Height + e.VerticalChange, 360, maxHeight);
-    }
-
-    private void Back_Click(object sender, RoutedEventArgs e)
-    {
-        if (AppView.CoreWebView2?.CanGoBack == true) AppView.CoreWebView2.GoBack();
-        UpdateNavigationButtons();
-    }
-
-    private void Forward_Click(object sender, RoutedEventArgs e)
-    {
-        if (AppView.CoreWebView2?.CanGoForward == true) AppView.CoreWebView2.GoForward();
-        UpdateNavigationButtons();
-    }
-
-    private void Refresh_Click(object sender, RoutedEventArgs e)
-    {
-        AppView.CoreWebView2?.Reload();
+        AppPane.Width = Math.Max(520, width - inset * 2);
+        AppPane.Height = Math.Max(360, height - inset * 2);
+        Canvas.SetLeft(AppPane, Math.Max(0, (width - AppPane.Width) / 2));
+        Canvas.SetTop(AppPane, Math.Max(0, (height - AppPane.Height) / 2));
     }
 
     private void Return_Click(object sender, RoutedEventArgs e) => ReturnToLifeLink();
-
-    private void OpenInBrowser_Click(object sender, RoutedEventArgs e)
-    {
-        var current = AppView.Source?.AbsoluteUri;
-        if (!string.IsNullOrWhiteSpace(current)) TryOpenSystemBrowser(current);
-    }
-
-    private void UpdateAppAddress()
-    {
-        if (AppView.Source is null) return;
-        AppUrlText.Text = AppView.Source.Host;
-        UpdateNavigationButtons();
-    }
-
-    private void UpdateNavigationButtons()
-    {
-        BackButton.IsEnabled = AppView.CoreWebView2?.CanGoBack == true;
-        ForwardButton.IsEnabled = AppView.CoreWebView2?.CanGoForward == true;
-    }
 
     private static bool TryGetSafeWebUri(string raw, out Uri target)
     {
@@ -763,7 +580,6 @@ public partial class MainWindow : Window
 
     private void MainWindow_Closed(object? sender, EventArgs e)
     {
-        _chromeAutoHideTimer.Stop();
         try
         {
             LifeLinkView.Dispose();
