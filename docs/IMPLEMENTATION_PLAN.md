@@ -21,7 +21,7 @@ The following changes have been committed to `index.html`:
 | External link routing | Implemented | Desktop-hosted LifeLink opens web apps as top-level WebView2 pages; a normal PWA opens the original site in a separate browser tab instead of pretending every site works in an iframe |
 | Smart Nudge | Partially implemented | Blank/login/actionable-content heuristics, a one-click quick setup, a Not now control, and per-origin 12-hour cooldown |
 | Browser sign-in continuity | Platform-dependent | Desktop WebView2 has a persistent local profile separate from normal Edge; provider OAuth policies and site cookie/session rules still apply; no passwords are stored by LifeLink |
-| Desktop Original runtime | First implementation built | WPF/WebView2 host, persistent profile, separate LifeLink/app surfaces, isolated native bridge, browser navigation controls, and Windows/Waydroid local launch adapter; ARM64 and x64 artifacts publish in CI |
+| Desktop Original runtime | Integrated split-view implemented; device validation pending | WPF/WebView2 host keeps LifeLink visible beside the original app in a resizable two-pane workspace; persistent profile, isolated native bridge, browser navigation controls, and Windows/Waydroid local launch adapter; ARM64 and x64 artifacts publish in CI |
 | Universal Native/Hybrid compositor | Not yet complete | The web build cannot bypass browser security; page reading/checklists remain separate from original application execution, and arbitrary Android/Windows windows are not composited into the LifeLink surface |
 
 ### Validation performed
@@ -31,11 +31,12 @@ The following changes have been committed to `index.html`:
 - Native page acquisition uses CORS and does not forward cross-origin cookies. Source scripts and source CSS are not executed or injected in Native Mode.
 - The LifeLink Desktop build workflow successfully published both `win-arm64` and `win-x64` artifacts. This confirms restore, compile and publish; it is not a physical-device test.
 - The desktop bridge accepts commands only from the LifeLink Pages origin, and the original website WebView has no LifeLink message bridge.
+- Desktop web apps now open in a resizable split view: the LifeLink PWA stays live on the left and the original app runs in a separate WebView2 surface on the right. This is the reliable desktop inline-style experience; it does not depend on iframe permission or unsafe DOM injection.
 - These checks do **not** replace testing the deployed application in a real browser or on the Surface. No claim is made that every site can be embedded, signed in, or kept authenticated: same-origin policy, CORS, framing policy, OAuth provider rules, third-party-cookie restrictions and site behaviour still apply.
 
 ### Remaining work before calling the Page Engine first-class
 
-1. Run the ARM64 desktop artifact on the Surface Pro 11 and smoke-test LifeLink login, navigation, return-to-LifeLink state, popup handling, persistent site data, permissions, and the preconfigured Edge/Play Store Waydroid launchers.
+1. Run the ARM64 desktop artifact on the Surface Pro 11 and smoke-test the integrated split view: LifeLink remains usable on the left, the app works on the right, divider resizing, close/return, navigation, popup handling, persistent site data, permissions, and the preconfigured Edge/Play Store Waydroid launchers.
 2. Add a controlled system-browser handoff for provider sign-in flows that prohibit embedded user agents; do not scrape or transfer OAuth cookies/tokens back into LifeLink.
 3. Connect desktop navigation events to the shared PageProgress/action-binding model so task link, Complete/Dismiss, and Track Progress can be used from the desktop browser chrome without giving website scripts privileged access.
 4. Extend Native reconstruction into a richer per-component Page Model/compositor; the current web renderer is a safe article-focused reconstruction, not a universal pixel-perfect clone.
