@@ -1,6 +1,6 @@
 # LifeLink
 
-LifeLink for Windows is the optional local companion for the LifeLink PWA. It adds a real, local browser runtime and a small native app-launch bridge without replacing the hosted PWA or adding a paid browser/proxy service.
+The LifeLink Windows app is an optional local companion for the LifeLink PWA. It adds a real, local browser runtime and a small native app-launch bridge without replacing the hosted PWA or adding a paid browser/proxy service.
 
 ## Why this exists
 
