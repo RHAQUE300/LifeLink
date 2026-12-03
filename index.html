@@ -3303,7 +3303,7 @@ function initNoteInkCanvas(noteId){
  const ctx=canvas.getContext('2d',{alpha:true});
  if(!ctx)return;
  if(!Array.isArray(note.inkStrokes))note.inkStrokes=[];
- const color=()=>document.documentElement.dataset.theme==='dark'?'#f1f3f8':'#202a3a';
+ const color=()=>'#172033';
  let activeStroke=null,activePointer=null,activeTool='draw',cssWidth=0,cssHeight=0,dpr=1;
  const strokeParts=stroke=>Array.isArray(stroke)?{points:stroke,tool:'draw'}:{points:Array.isArray(stroke?.points)?stroke.points:[],tool:['draw','scribble','erase'].includes(stroke?.tool)?stroke.tool:'draw'};
  const brushWidth=(point,tool)=>tool==='erase'?18:tool==='scribble'?4.2+Math.max(.1,point.p||.45)*6:1.15+Math.max(.08,point.p||.45)*3.2;
@@ -3346,7 +3346,7 @@ function initNoteInkCanvas(noteId){
   const status=$('#sv');if(status)status.textContent='Saved '+new Date().toLocaleTimeString();
  };
  canvas.addEventListener('pointerdown',e=>{
-  if(e.pointerType==='touch')return;
+  
   const hardwareEraser=e.pointerType==='pen'&&(e.button===5||(e.buttons&32)!==0);
   if(e.button!==undefined&&e.button!==0&&!hardwareEraser)return;
   e.preventDefault();activePointer=e.pointerId;
