@@ -33,7 +33,7 @@
             </Grid.RowDefinitions>
             <Border x:Name="AppToolbar" Grid.Row="0" Padding="10,8"
                     Background="#F8FAFD" BorderBrush="#DCE3EF" BorderThickness="0,0,0,1"
-                    MouseLeftButtonDown="AppToolbar_MouseLeftButtonDown">
+                    MouseLeftButtonDown="AppToolbar_MouseLeftButtonDown" MouseMove="AppToolbar_MouseMove" MouseLeftButtonUp="AppToolbar_MouseLeftButtonUp">
               <DockPanel LastChildFill="True">
                 <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center">
                   <Button x:Name="BackButton" Content="←" ToolTip="Back" Click="Back_Click" />
