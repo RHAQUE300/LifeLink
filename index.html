@@ -1003,8 +1003,8 @@ select{appearance:auto;-webkit-appearance:menulist;cursor:pointer;pointer-events
   <div id="lpe-actionbar" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 14px;border-bottom:1px solid var(--gb);background:var(--g)"><strong style="font-size:11px;margin-right:4px">Page Engine</strong><span id="lpe-task-context" class="tag" style="font-size:10px;max-width:190px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">No task linked</span><button id="lpe-link-btn" class="btn pri" onclick="lpeToolbarAction(&quot;link&quot;)" style="padding:6px 12px;font-size:11px">＋ Link to task</button><button id="lpe-complete-btn" class="btn pri" onclick="lpeToolbarAction(&quot;complete&quot;)" style="display:none;padding:6px 10px;font-size:11px">✓ Finish task</button><button id="lpe-dismiss-btn" class="btn" onclick="lpeToolbarAction(&quot;dismiss&quot;)" style="display:none;padding:6px 10px;font-size:11px">Dismiss task</button><button id="lpe-progress-btn" class="btn" onclick="lpeToolbarAction(&quot;progress&quot;)" style="display:none;padding:6px 10px;font-size:11px">＋ Start checklist</button><button id="lpe-live-btn" class="btn" data-a="lpeShowLiveView" style="display:none;padding:6px 10px;font-size:11px">↗ Interactive view</button><button class="btn" onclick="lpeOpenExternal()" style="padding:6px 10px;font-size:11px">↗ Open original</button><span class="sub" style="font-size:10px">Sign in with your browser password manager; sessions follow browser cookie settings.</span></div>
   <div id="lpe-progress-panel" style="display:none;padding:10px 14px;border-bottom:1px solid var(--gb);max-height:190px;overflow:auto"></div>
   <div id="browser-fallback" role="status" aria-live="polite" style="display:none;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 14px;border-bottom:1px solid var(--gb);background:rgba(79,124,255,.06)">
-    <div style="flex:1;min-width:180px"><b id="bf-title" style="font-size:12px">Inline compatibility check</b><div id="bf-description" class="sub" style="font-size:11px;margin:3px 0 0">LifeLink cannot inspect another website's page. Tell us whether this embedded app is working.</div></div>
-    <button class="btn" onclick="forceEmbedBrowser()" style="padding:6px 10px;font-size:11px">Retry inline</button><button class="btn pri" onclick="lpeSmartSetup()" style="padding:6px 10px;font-size:11px">Quick setup</button><button class="btn" onclick="lpeOpenExternal()" style="padding:6px 10px;font-size:11px">Open in browser</button>
+    <div style="flex:1;min-width:180px"><b id="bf-title" style="font-size:12px">Page preview status</b><div id="bf-description" class="sub" style="font-size:11px;margin:3px 0 0">LifeLink can reconstruct readable content only when the website permits cross-origin access. The original site remains available in a browser tab.</div></div>
+    <button class="btn" onclick="retryNativePagePreview()" style="padding:6px 10px;font-size:11px">Retry page preview</button><button class="btn pri" onclick="lpeSmartSetup()" style="padding:6px 10px;font-size:11px">Quick setup</button><button class="btn" onclick="lpeOpenExternal()" style="padding:6px 10px;font-size:11px">Open in browser</button>
     <button class="btn" onclick="recordBrowserCompatibility('working')" style="padding:6px 10px;font-size:11px">Works</button>
     <button class="btn" onclick="recordBrowserCompatibility('not-working')" style="padding:6px 10px;font-size:11px">Not working</button><button class="btn" onclick="hideBrowserDiagnostics()" style="padding:6px 10px;font-size:11px">Not now</button>
   </div>
@@ -1834,14 +1834,14 @@ function showBrowserDiagnostics(title,description){
   const panel=$('#browser-fallback');
   panel?.querySelectorAll('button').forEach(button=>button.style.display='');
   const quick=panel?.querySelector('button[onclick="lpeSmartSetup()"]');if(quick)quick.textContent='Quick setup';
-  if($('#bf-title'))$('#bf-title').textContent=title||'Inline compatibility check';
+  if($('#bf-title'))$('#bf-title').textContent=title||'Page preview status';
   if($('#bf-description'))$('#bf-description').textContent=description||'LifeLink cannot inspect another website’s page. Tell us whether this embedded app is working.';
   if(panel)panel.style.display='flex';
 }
 function showLpeSmartNudge(title,description){
  showBrowserDiagnostics(title,description);
  const panel=$('#browser-fallback');if(!panel)return;
- panel.querySelectorAll('button').forEach(button=>{const action=button.getAttribute('onclick')||'';if(action.includes('forceEmbedBrowser')||action.includes('lpeOpenExternal')||action.includes('recordBrowserCompatibility'))button.style.display='none'});
+ panel.querySelectorAll('button').forEach(button=>{const action=button.getAttribute('onclick')||'';if(action.includes('retryNativePagePreview')||action.includes('lpeOpenExternal')||action.includes('recordBrowserCompatibility'))button.style.display='none'});
  const quick=panel.querySelector('button[onclick="lpeSmartSetup()"]');if(quick)quick.textContent='Create checklist';
 }
 function hideBrowserDiagnostics(){const panel=$('#browser-fallback');if(panel)panel.style.display='none'}
@@ -1861,8 +1861,16 @@ function lpeCurrentUrl(){
  return String(activeBrowserApp?.url||$('#browser-url')?.value||'').trim();
 }
 function lpeOpenExternal(){
- const url=lpeCurrentUrl();if(!/^https?:\/\//i.test(url)){toast('There is no website URL to open');return}
- window.open(url,'_blank','noopener,noreferrer');
+ const url=lpeCurrentUrl();
+ if(!/^https?:\/\//i.test(url)){toast('There is no website URL to open');return}
+ const opened=window.open(url,'_blank');
+ if(opened){
+  try{opened.opener=null;opened.focus()}catch(error){}
+  toast('Opened '+(activeBrowserApp?.name||new URL(url).hostname)+' in a browser tab');
+  return;
+ }
+ const status=$('#browser-status');if(status)status.textContent='Browser blocked the new tab · use the visible Open original link below';
+ toast('Your browser blocked the new tab · use Open original below');
 }
 function lpeCurrentPage(){
  const url=lpeCurrentUrl();if(!url)return null;
@@ -1876,7 +1884,7 @@ function lpeRefreshToolbar(){
  if(link)link.style.display=linked?'none':'inline-flex';
  if(complete){complete.style.display=linked?'inline-flex':'none';complete.textContent=completed?'✓ Task finished':'✓ Finish task';complete.disabled=completed||dismissed;}
  if(dismiss){dismiss.style.display=linked?'inline-flex':'none';dismiss.textContent=dismissed?'Dismissed':'Dismiss task';dismiss.disabled=completed||dismissed;}
- if(progress){progress.style.display=linked?'inline-flex':'none';progress.textContent=page?'☷ View checklist':'＋ Start checklist';}if(live){live.style.display=activeLPEModel?.requiresLive?'inline-flex':'none';live.textContent=$('#lpe-native-view')?.style.display==='none'?'↶ Native view':'↗ Interactive view';}
+ if(progress){progress.style.display=linked?'inline-flex':'none';progress.textContent=page?'☷ View checklist':'＋ Start checklist';}if(live){live.style.display=activeLPEModel?.requiresLive?'inline-flex':'none';live.textContent='↗ Open interactive site';}
 }
 function lpeHideProgress(){const panel=$('#lpe-progress-panel');if(panel)panel.style.display='none'}
 function lpeAddPageSteps(){
@@ -1947,13 +1955,8 @@ function lpeCheckNativeAutoComplete(){
  save();lpeRefreshToolbar();lpeRenderNativeView();render();toast('Page checklist complete · linked task finished');
 }
 function lpeShowLiveView(){
- const model=activeLPEModel,frame=$('#browser-frame'),panel=$('#lpe-native-view');
- if(!model?.requiresLive||!frame){toast('This page has no separate interactive view.');return}
- if(panel)panel.style.display='none';frame.style.display='block';
- const status=$('#browser-status');if(status)status.textContent='Interactive view · original website';
- const mode=$('#browser-mode-label');if(mode)mode.textContent='Original · interactive fallback';
- const live=$('#lpe-live-btn');if(live){live.textContent='↶ Native view';live.style.display='inline-flex'}
- if(!frame.src||frame.src==='about:blank'||frame.src!==model.url){frame.classList.remove('loaded');setBrowserFrameHandlers(model.url,appIntegrationInfo(activeBrowserApp||{url:model.url}));frame.src=model.url}else if(frame.contentWindow&&frame.classList.contains('loaded')){const liveStatus=$('#browser-status');if(liveStatus)liveStatus.textContent='Interactive view · original website'}
+ if(!activeLPEModel?.requiresLive){toast('This page has no separate interactive view.');return}
+ lpeOpenExternal();
 }
 function lpeShowNativeView(){
  if(!activeLPEModel||activeLPEModel.strategy!=='native')return;
@@ -1974,7 +1977,7 @@ function lpeRenderNativeView(){
  });
  const autoEnabled=!!(page&&page.autoCompleteOnBottom),autoDone=!!(page&&page.status==='completed');
  const autoControl='<div class="lpe-auto-complete-rule"><b>Page completion rule</b><span>When enabled, LifeLink finishes the linked task only after every checklist step is ticked and you reach the bottom.</span><button type="button" class="btn" data-a="lpeAutoBottom" aria-pressed="'+autoEnabled+'" '+(autoDone?'disabled':'')+'>'+(autoEnabled?'On · Auto-finish':'Enable auto-finish')+'</button></div>';
- const liveNotice=model.requiresLive?'<div class="lpe-native-notice"><span><b>Interactive controls are available on the original page.</b><br>This native view keeps the readable content and LifeLink checklist together; forms, sign-in and live widgets need the original site.</span><button type="button" class="btn" data-a="lpeShowLiveView">↗ Open interactive view</button></div>':'';
+ const liveNotice=model.requiresLive?'<div class="lpe-native-notice"><span><b>This page also needs its original interactive site.</b><br>LifeLink reconstructed the readable content here. Forms, sign-in and live widgets open separately in your browser, because sites control whether another page can embed them.</span><button type="button" class="btn" data-a="lpeShowLiveView">↗ Open interactive site</button></div>':'';
  panel.innerHTML='<article class="lpe-native-article"><div class="sub" style="font-size:11px;margin-bottom:10px">LifeLink Native Mode · reconstructed page · <a href="'+esc(model.finalUrl)+'" target="_blank" rel="noopener noreferrer">View source</a></div><h1>'+esc(model.title)+'</h1>'+liveNotice+autoControl+html+'<p class="sub" style="margin-top:24px;font-size:11px">Content is reconstructed into LifeLink components. Original scripts, account sessions and embedded widgets are not run in this view.</p></article>';
  panel.style.display='block';panel.scrollTop=priorScroll;panel.onscroll=()=>lpeCheckNativeAutoComplete();lpeRefreshToolbar();
  const frame=$('#browser-frame');if(frame)frame.style.display='none';
@@ -2047,7 +2050,11 @@ async function lpeLoadPage(target){
  try{
   if(!window.fetch||!window.DOMParser)return false;
   const requestOrigin=new URL(target).origin,requestCredentials=requestOrigin===location.origin?'same-origin':'omit';
-  const response=await fetch(target,{method:'GET',mode:'cors',credentials:requestCredentials,redirect:'follow',headers:{Accept:'text/html,application/xhtml+xml'}});
+  const controller=new AbortController(),timeoutId=setTimeout(()=>controller.abort(),12000);
+  let response;
+  try{
+   response=await fetch(target,{method:'GET',mode:'cors',credentials:requestCredentials,redirect:'follow',headers:{Accept:'text/html,application/xhtml+xml'},signal:controller.signal});
+  }finally{clearTimeout(timeoutId)}
   if(token!==lpeFetchToken||lpeCurrentUrl()!==target)return false;
   if(!response.ok)return false;
   const contentType=String(response.headers.get('content-type')||'').toLowerCase();
@@ -2205,72 +2212,82 @@ function setBrowserFrameHandlers(target,info){
     showBrowserDiagnostics('Inline loading error','The provider may be unavailable or may restrict embedding. LifeLink cannot override framing policy. Use Quick setup or open the site in its normal browser.');
   };
 }
-function openBrowser(u,app=null){
-  let target=String(u||'').trim();
-  if(!/^https?:\/\//i.test(target))target='https://'+target;
-  try{
-    const parsed=new URL(target);
-    if(!['http:','https:'].includes(parsed.protocol))throw new Error('Invalid protocol');
-    target=parsed.href;
-  }catch(e){toast('Enter a valid website URL');return}
-
-  const selectedApp=app||{name:new URL(target).hostname.replace(/^www\./,'') ,url:target};
-  // In the desktop companion, keep the LifeLink PWA alive in its own WebView2
-  // and open the app in a second, top-level browser surface.
-  if(lifeLinkDesktopHostReady&&lifeLinkDesktopSend({
-    type:'lifelink.openWebApp',url:target,name:String(selectedApp.name||new URL(target).hostname),
-    appId:String(selectedApp.id||''),returnUrl:location.href
-  }))return;
-
-  // The ordinary PWA cannot create an unrestricted browser runtime. Open the
-  // original application in a real tab instead of pretending an iframe works.
-  const opened=window.open(target,'_blank');
-  if(opened){
-    try{opened.opener=null}catch(error){}
-    toast('Opened '+(selectedApp.name||new URL(target).hostname)+' in a browser tab');
-    return;
-  }
-
-  // Popup blockers sometimes prevent a new tab. Show an honest fallback with
-  // a user-gesture button; never fall back to the same broken iframe route.
-  lpeFetchToken++;activeLPEModel=null;activeBrowserApp=selectedApp;activeBrowserApp.url=target;
-  $('#browser-url').value=target;
-  clearTimeout(browserCloseTimer);clearTimeout(browserStatusTimer);clearBrowserLoading();
-  const frame=$('#browser-frame'),nativeView=$('#lpe-native-view'),status=$('#browser-status');
-  if(frame){frame.onload=null;frame.onerror=null;frame.style.display='none';frame.removeAttribute('src')}
-  if(nativeView){nativeView.style.display='none';nativeView.innerHTML=''}
-  if(status)status.textContent='Browser tab blocked · external browser required';
-  const mode=$('#browser-mode-label');if(mode)mode.textContent='Browser · external fallback';
-  $('#browser-modal').classList.add('open');
-  const lpeBar=$('#lpe-actionbar');if(lpeBar)lpeBar.style.display='none';
-  showBrowserDiagnostics('Your browser blocked the new tab','A normal PWA cannot embed every website. Open the original app in a browser tab; use LifeLink for the integrated local browser runtime.');
-  const panel=$('#browser-fallback');
-  panel?.querySelectorAll('button').forEach(button=>{
-    const action=button.getAttribute('onclick')||'';
-    button.style.display=action.includes('lpeOpenExternal')||action.includes('hideBrowserDiagnostics')?'':'none';
-    if(action.includes('lpeOpenExternal'))button.textContent='Open website';
-  });
+function lpeShowExternalFallback(target,app,reason){
+ const safeUrl=lpeSafePageUrl(target,location.href);
+ const panel=$('#lpe-native-view'),frame=$('#browser-frame');
+ if(frame){frame.onload=null;frame.onerror=null;frame.style.display='none';frame.removeAttribute('src')}
+ if(!panel||!safeUrl)return;
+ const name=String(app?.name||new URL(safeUrl).hostname).slice(0,180);
+ const explanation=String(reason||'This website did not allow LifeLink to retrieve a readable preview.').slice(0,500);
+ panel.innerHTML='<article class="lpe-native-article"><div class="sub" style="font-size:11px;margin-bottom:10px">LifeLink · external website</div><h1>'+esc(name)+'</h1><div class="lpe-native-notice"><span><b>The original website is not embeddable here.</b><br>'+esc(explanation)+' The browser can still open it directly in a normal tab.</span></div><p>LifeLink will not show a blank frame and claim that the page loaded. Use the button below to view the actual website.</p><p style="margin-top:20px"><a class="btn pri" href="'+esc(safeUrl)+'" target="_blank" rel="noopener noreferrer">↗ Open original website</a></p><p class="sub" style="font-size:11px;margin-top:18px;overflow-wrap:anywhere">'+esc(safeUrl)+'</p></article>';
+ panel.style.display='block';
+ const status=$('#browser-status');if(status)status.textContent='Original website · separate browser tab';
+ const mode=$('#browser-mode-label');if(mode)mode.textContent='External site · secure fallback';
+ const progress=$('#lpe-progress-panel');if(progress){progress.style.display='none';progress.innerHTML=''}
+ hideBrowserDiagnostics();
+ lpeRefreshToolbar();
 }
-function forceEmbedBrowser(){
-  if(activeBrowserApp?.kind==='drive-file')return;
-  lpeFetchToken++;activeLPEModel=null;const nativeView=$('#lpe-native-view');if(nativeView){nativeView.style.display='none';nativeView.innerHTML=''}
-  const target=String(activeBrowserApp?.url||$('#browser-url').value||'');
-  if(!/^https?:\/\//i.test(target)){toast('There is no website to retry');return}
-  clearTimeout(browserStatusTimer);
-  const iframe=$('#browser-frame'),status=$('#browser-status');
-  hideBrowserDiagnostics();iframe.style.display='block';iframe.classList.remove('loaded');
-  setBrowserLoading('Retrying '+(activeBrowserApp?.name||'app')+' inside LifeLink…');
-  if(status)status.textContent='Retrying inline…';
-  const info=appIntegrationInfo(activeBrowserApp||{url:target});
-  const mode=$('#browser-mode-label');if(mode)mode.textContent='Original · manual browser fallback';
-  setBrowserFrameHandlers(target,info);
-  iframe.src=target;
-  browserStatusTimer=setTimeout(()=>{
-    if($('#browser-url').value!==target||!status||!status.textContent.startsWith('Retrying '))return;
-    clearBrowserLoading();iframe.classList.add('loaded');
-    status.textContent='Still waiting · compatibility cannot yet be confirmed';
-    showBrowserDiagnostics('Still waiting for the embedded app','This may be a slow response, a sign-in issue or a provider framing restriction. LifeLink will keep the app inside this window.');
-  },18000);
+async function openBrowser(u,app=null){
+ let target=String(u||'').trim();
+ if(!/^https?:\/\//i.test(target))target='https://'+target;
+ try{
+  const parsed=new URL(target);
+  if(!['http:','https:'].includes(parsed.protocol))throw new Error('Invalid protocol');
+  target=parsed.href;
+ }catch(error){toast('Enter a valid website URL');return}
+
+ const selectedApp={...(app&&typeof app==='object'?app:{}),name:String(app?.name||new URL(target).hostname.replace(/^www\./,'')),url:target,kind:app?.kind||'web'};
+ // The desktop companion opens the original site in its own top-level
+ // WebView2 surface. The PWA never tries to fake this with a cross-origin iframe.
+ if(lifeLinkDesktopHostReady&&lifeLinkDesktopSend({
+  type:'lifelink.openWebApp',url:target,name:selectedApp.name,
+  appId:String(selectedApp.id||''),returnUrl:location.href
+ }))return;
+
+ activeBrowserApp=selectedApp;
+ $('#browser-url').value=target;
+ clearTimeout(browserCloseTimer);clearTimeout(browserStatusTimer);
+ const frame=$('#browser-frame'),panel=$('#lpe-native-view'),fallback=$('#browser-fallback');
+ if(frame){frame.onload=null;frame.onerror=null;frame.style.display='none';frame.removeAttribute('src')}
+ if(panel){
+  panel.style.display='block';
+  panel.innerHTML='<article class="lpe-native-article"><div class="sub" style="font-size:11px;margin-bottom:10px">LifeLink · Page Engine</div><h1>'+esc(selectedApp.name)+'</h1><p class="sub">Checking whether this website allows a safe readable preview…</p></article>';
+ }
+ if(fallback)fallback.style.display='none';
+ const actionbar=$('#lpe-actionbar');if(actionbar)actionbar.style.display='flex';
+ $('#browser-modal').classList.add('open');
+ hideBrowserDiagnostics();
+ lpeHideProgress();
+ const status=$('#browser-status');if(status)status.textContent='Preparing a safe page preview…';
+ const mode=$('#browser-mode-label');if(mode)mode.textContent='Page Engine · checking preview';
+ lpeRefreshToolbar();
+ setBrowserLoading('Preparing '+selectedApp.name+'…');
+ const loaded=await lpeLoadPage(target);
+ if(!$('#browser-modal').classList.contains('open')||lpeCurrentUrl()!==target)return;
+ clearBrowserLoading();
+ if(loaded&&activeLPEModel?.url===target){
+  const currentStatus=$('#browser-status');
+  if(currentStatus)currentStatus.textContent=activeLPEModel.requiresLive?'Readable page reconstructed · interactive site available separately':'Readable page reconstructed';
+  const currentMode=$('#browser-mode-label');if(currentMode)currentMode.textContent='Native · reconstructed page';
+  return;
+ }
+ lpeShowExternalFallback(target,selectedApp,'The website did not permit LifeLink to retrieve a readable preview. This is usually caused by the site’s cross-origin security policy or a page that needs a full browser session.');
+}
+async function retryNativePagePreview(){
+ if(activeBrowserApp?.kind==='drive-file')return;
+ const target=String(activeBrowserApp?.url||$('#browser-url')?.value||'');
+ if(!/^https?:\/\//i.test(target)){toast('There is no website URL to preview');return}
+ clearTimeout(browserStatusTimer);
+ const panel=$('#lpe-native-view'),status=$('#browser-status'),frame=$('#browser-frame');
+ if(frame){frame.onload=null;frame.onerror=null;frame.style.display='none';frame.removeAttribute('src')}
+ if(panel){panel.style.display='block';panel.innerHTML='<article class="lpe-native-article"><h1>Retrying page preview</h1><p class="sub">Checking the website again…</p></article>'}
+ hideBrowserDiagnostics();setBrowserLoading('Retrying the readable preview…');
+ if(status)status.textContent='Retrying page preview…';
+ const app={...activeBrowserApp};
+ const loaded=await lpeLoadPage(target);
+ if(!$('#browser-modal').classList.contains('open')||lpeCurrentUrl()!==target)return;
+ clearBrowserLoading();
+ if(!loaded||!activeLPEModel)lpeShowExternalFallback(target,app,'The website still does not permit a readable preview inside LifeLink. Open the original site in a browser tab instead.');
 }
 function prepareDrivePreview(file){
   clearTimeout(browserCloseTimer);
@@ -5921,7 +5938,7 @@ document.addEventListener('pointerup',stopIslandDrag);document.addEventListener(
 const X=(i,b)=>{const t=S.tasks.find(x=>x.id==i),delT=()=>{removeTask(t,'Deleted by user');save();render()};return{
  workspaceSearchOpen:()=>{const id=String(i||''),[kind,...rest]=id.split(':'),recordId=rest.join(':'),found=quickCommandSearchCorpus().find(item=>item.id===id);if(!found){toast('That workspace item is no longer available.');return}if(kind==='task'){location.hash='#/task/'+encodeURIComponent(recordId);return}if(kind==='note'){U.nid=recordId;location.hash='#/notes';render();return}if(kind==='event'||kind==='google-event'){U.cm=new Date();location.hash='#/calendar';render();return}toast('This result cannot be opened directly yet.')},
  lpeNavigate:()=>{let url='';try{url=decodeURIComponent(String(i||''))}catch(error){return}if(lpeSafePageUrl(url,lpeCurrentUrl()))openBrowser(url)},
- lpeShowLiveView:()=>{if($('#lpe-native-view')?.style.display==='none')lpeShowNativeView();else lpeShowLiveView()},
+ lpeShowLiveView:()=>{lpeShowLiveView()},
  lpeAutoBottom:()=>lpeToggleNativeAutoComplete(),
  lpeNativeStepToggle:()=>{const index=Number(i);if(!Number.isInteger(index)||!activeLPEModel?.steps?.[index])return;let page=lpeCurrentPage();if(!page){if(!lpeSavePageProgress(activeLPEModel.title,activeLPEModel.steps))return;page=lpeCurrentPage()}const step=page&&page.steps[index];if(!step)return;step.checked=!!b.checked;step.completedAt=step.checked?Date.now():0;page.updatedAt=Date.now();save();lpeRenderNativeView();render()},
  lpeStepToggle:()=>{const page=(S.pageProgress||[]).find(item=>item.steps.some(step=>String(step.id)===String(i)));const step=page&&page.steps.find(item=>String(item.id)===String(i));if(!step)return;step.checked=!!b.checked;step.completedAt=step.checked?Date.now():0;page.updatedAt=Date.now();save();lpeRenderProgressPanel();render()},
