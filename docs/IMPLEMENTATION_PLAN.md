@@ -1,7 +1,7 @@
 # LifeLink Implementation Plan
 
-**Status:** Approved build sequence  
-**Updated:** 30 November 2026  
+**Status:** Approved build sequence with implementation addendum  
+**Updated:** 4 December 2026  
 **Companion:** [Architecture](ARCHITECTURE.md)
 
 ## Current build status — 30 November 2026
@@ -16,12 +16,12 @@ The following changes have been committed to `index.html`:
 | Calendar history | Implemented | Green completion, purple dismissal, and red missed-deadline markers are rendered from historical outcome records, using the preserved deadline anchor |
 | Continuous analytics | Implemented | Weekly and monthly charts emit all 7/12 buckets, including quiet periods at zero and future buckets at a labelled provisional zero |
 | Page progress | Partially implemented | Persistent PageProgress records, editable step lists, task-bound checkboxes, daily/global progress integration, parent-task double-count prevention, and checklist activation/closure tied to Complete, Dismiss and Reopen |
-| Native page analysis/rendering | Partially implemented | CORS-permitted HTML fetch, safe read-only article reconstruction, preserved HTTP(S) links/images, and checkbox extraction from ordered/named instruction lists and clearly imperative paragraphs; blocked sources fall back |
-| Hybrid viewer | Partially implemented | Native LifeLink action strip with Complete Task, Dismiss, Track Progress and Open in browser; complex form/media pages retain the live iframe |
+| Native page analysis/rendering | Implemented baseline + semantic layer | CORS-permitted HTML fetch and desktop DOM snapshot, safe Div reconstruction, schema.org classification/facts, headings/outline, conservative action extraction, and user-created PageProgress checklist; blocked sources use an honest fallback |
+| Hybrid viewer | Implemented baseline | Native LifeLink action strip and safe Div content renderer; complex controls remain in the isolated desktop WebView2 runtime. The native renderer does not use an iframe fallback |
 | External link routing | Implemented | Desktop-hosted LifeLink opens web apps as top-level WebView2 pages; a normal PWA opens the original site in a separate browser tab instead of pretending every site works in an iframe |
 | Smart Nudge | Partially implemented | Blank/login/actionable-content heuristics, a one-click quick setup, a Not now control, and per-origin 12-hour cooldown |
 | Browser sign-in continuity | Platform-dependent | Desktop WebView2 has a persistent local profile separate from normal Edge; provider OAuth policies and site cookie/session rules still apply; no passwords are stored by LifeLink |
-| Desktop Original runtime | Integrated split-view implemented; device validation pending | WPF/WebView2 host keeps LifeLink visible beside the original app in a resizable two-pane workspace; persistent profile, isolated native bridge, browser navigation controls, and Windows/Waydroid local launch adapter; ARM64 and x64 artifacts publish in CI |
+| Desktop Original runtime | Floating WebView2 island integrated; device validation pending | WPF/WebView2 host runs the original site in an isolated floating surface; persistent profile, LifeLink-only native bridge, browser controls, URL navigation hand-back, and Windows/Waydroid launch adapter; ARM64 and x64 artifacts publish in CI |
 | Universal Native/Hybrid compositor | Not yet complete | The web build cannot bypass browser security; page reading/checklists remain separate from original application execution, and arbitrary Android/Windows windows are not composited into the LifeLink surface |
 
 ### Validation performed
@@ -283,3 +283,35 @@ Tasks:
 A phase is not complete until its acceptance scenarios pass on existing data, and all earlier gates still pass. Each change should be narrowly scoped, tested, and committed independently where practical. Keep a short migration/rollback note for any persisted schema change.
 
 **Immediate next build steps:** start with Phase 1's idempotent task-history migration, then Phase 2's explicit actions and dashboard. Phase 3 and Phase 4 follow before starting new Page Engine UI. This order gives the current LifeLink task/calendar experience a trustworthy data foundation that the Page Engine can reuse.
+
+
+## Implementation addendum — 4 December 2026
+
+The deferred work has now been implemented to the browser/API boundary:
+
+| Area | Current implementation | Remaining dependency |
+|---|---|---|
+| Semantic Page Engine | Separate analyser for supported structured page types, headings, selected facts, and conservative actionable steps; checklist creation uses the existing PageProgress/task model | Content that is not present in the captured DOM or structured data still cannot be inferred reliably |
+| Website/live navigation continuity | Desktop WebView2 sends successful/failed navigation state back to the LifeLink reader; stale page context is cleared when the original site changes URL | Manual Surface validation, provider sign-in behaviour, pop-ups and media permissions |
+| REST service backends | User-configured API base URL, request actions, query/body JSON, public/API-key/OAuth-PKCE auth, safe same-origin paths, read/write confirmation and selectable AI context | Each provider's endpoint documentation, OAuth client registration, scopes and CORS policy |
+| Credential handling | API keys and OAuth tokens are session-only; no client secret field; results redact common secret fields before AI context selection | A provider may require a confidential-client secret or a native app registration; this browser PKCE flow cannot support that |
+| Windows app inventory | Start Menu apps plus registered desktop programs from machine and current-user uninstall registry views; launches resolve to exact executable paths | Packaged apps not exposed by Start Menu/registry, portable apps, and other Windows user accounts |
+| Browser profiles | Chromium, Yandex Browser, Edge, Chrome, Brave, Vivaldi, Opera, Firefox and selected Firefox-family profile roots | Vendor changes, unsupported browser forks, private/portable profiles and other Windows users |
+| Browser data | Explicit bookmarks and recent history import; automatic refresh remains opt-in | Passwords, cookies, tokens, autofill/payment data and authenticated sessions are intentionally excluded |
+
+### Connector setup and operating boundaries
+
+A user creates a service connector in **Apps → Connected services**, enters its API base URL and authentication mode, then adds one or more documented relative API actions. A GET action can read a resource. POST/PUT/PATCH/DELETE actions require confirmation before the request is sent. The user can then deliberately select a result for AI context. Connector definitions are local to the current browser profile/account; credentials are session scoped.
+
+OAuth providers must register the exact redirect URI shown in the connector form. LifeLink uses Authorization Code + PKCE and does not ask for a client secret. A desktop sign-in can open the Windows default browser; when the system browser and WebView2 use separate sessions, the user pastes the returned redirect URL back into the connector. Both the provider's authorization/token endpoint and API endpoint must permit the LifeLink origin where browser CORS applies.
+
+The connector framework is not an automatic integration with every online service: it makes a service usable once its API and permissions are configured. APIs that prohibit browser CORS need a provider-supported application flow or a later local-native adapter. No paid proxy or third-party relay is introduced.
+
+### Still requires real-device/provider validation
+
+- Publish and install the new ARM64 desktop artifact on the Surface Pro 11 and test registry enumeration/launching, WSL/Waydroid launchers, WebView2 navigation, sign-in callbacks, and browser profile imports.
+- Configure a real OAuth provider and verify its redirect policy, PKCE support, CORS behaviour, scopes and token refresh.
+- Test representative public, API-key and OAuth-protected REST APIs, including write confirmation and failure paths.
+- Validate semantic extraction against real pages containing recipe/HowTo schema, article content, mixed navigation, long lists, media, and inaccessible embeds.
+- Add provider-specific connector presets only where an API is officially documented and its permission model can be handled safely.
+- Keep arbitrary app-window composition, private browser data access and protected-frame reconstruction out of scope: they are operating-system/browser security boundaries, not missing UI toggles.

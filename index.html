@@ -984,6 +984,7 @@ select{appearance:auto;-webkit-appearance:menulist;cursor:pointer;pointer-events
 }
 @keyframes llDropdownStableFade{from{opacity:.75}to{opacity:1}}
 </style>
+<link rel="stylesheet" href="./lifelink-extensions.css" id="lifelink-extension-styles">
 </head><body>
 
 <header class="glass" id="app-header" style="display:none">
@@ -1799,6 +1800,7 @@ function toast(m){
   clearTimeout(toast.t);toast.t=setTimeout(()=>t.classList.remove('open'),3200);
 }
 let browserStatusTimer=null,browserCloseTimer=null,activeBrowserApp=null,activeLPEModel=null,lpeFetchToken=0;
+Object.defineProperty(window,'activeLPEModel',{configurable:true,get:()=>activeLPEModel});
 let recoveryAlertTimer=setInterval(()=>{if(S?.loggedIn)checkRecoveryAlerts()},60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden&&S?.loggedIn)checkRecoveryAlerts()});
 const NATIVE_COMPAT_KEY='lifelink.native.viewer.compat.v1',LPE_NUDGE_KEY='lifelink.page-engine.nudges.v1';
 
@@ -1862,6 +1864,15 @@ function lifeLinkDesktopMessage(event){
   toast('LifeLink is ready');
  }else if(message.type==='lifelink.websiteClosed'){
   closeBrowser();
+ }else if(message.type==='lifelink.websiteNavigation'){
+  const navigated=lpeSafePageUrl(message.url,location.href);
+  if(navigated&&activeBrowserApp&&activeBrowserApp.kind!=='drive-file'){
+   activeBrowserApp.url=navigated;$('#browser-url').value=navigated;lpeFetchToken++;activeLPEModel=null;
+   const panel=$('#lpe-native-view');
+   if(panel){panel.style.display='block';panel.innerHTML='<article class="lpe-native-article"><div class="sub" style="font-size:11px;margin-bottom:10px">LifeLink · Page Engine</div><h1>'+esc(message.title||new URL(navigated).hostname)+'</h1><p class="sub">The live website navigated. Choose Read in the desktop toolbar to capture this page into LifeLink.</p></article>';}
+   const status=$('#browser-status');if(status)status.textContent=message.succeeded===false?'Website navigation failed':'Website changed · ready to read';
+   lpeRefreshToolbar();
+  }
  }else if(message.type==='lifelink.browserImportResult'){
   lifeLinkHandleBrowserImport(message);
  }else if(message.type==='lifelink.websiteSnapshot'){
@@ -3342,21 +3353,27 @@ function appCardNode(app, mode, stateText, actionLabel, actionName, actionId, se
 function al(){
   if(S?.loggedIn&&googleConnectionStatus===null)refreshGoogleConnectionStatus();
   const grid=$('#al'),tabs=$('#app-tabs'),tools=$('#app-tools');if(!grid||!tabs||!tools)return;
-  tabs.innerHTML='<div class="row" style="border:0;gap:8px;flex-wrap:wrap"><button class="btn" data-a="apptab" data-i="mine" id="app-tab-mine">My Apps</button><button class="btn" data-a="apptab" data-i="discover" id="app-tab-discover">Discover</button><button class="btn" data-a="apptab" data-i="device" id="app-tab-device">On this device</button><span class="sp"></span><span class="tag" id="app-count"></span></div>';
-  const mine=$('#app-tab-mine'),discover=$('#app-tab-discover'),device=$('#app-tab-device'),count=$('#app-count');
+  tabs.innerHTML='<div class="row" style="border:0;gap:8px;flex-wrap:wrap"><button class="btn" data-a="apptab" data-i="mine" id="app-tab-mine">My Apps</button><button class="btn" data-a="apptab" data-i="discover" id="app-tab-discover">Discover</button><button class="btn" data-a="apptab" data-i="device" id="app-tab-device">On this device</button><button class="btn" data-a="apptab" data-i="connectors" id="app-tab-connectors">Connected services</button><span class="sp"></span><span class="tag" id="app-count"></span></div>';
+  const mine=$('#app-tab-mine'),discover=$('#app-tab-discover'),device=$('#app-tab-device'),connectors=$('#app-tab-connectors'),count=$('#app-count');
   if(mine)mine.classList.toggle('pri',U.appTab==='mine');
   if(discover)discover.classList.toggle('pri',U.appTab==='discover');
   if(device)device.classList.toggle('pri',U.appTab==='device');
+  if(connectors)connectors.classList.toggle('pri',U.appTab==='connectors');
   if(count)count.textContent=appShelfRecords().length+' added';
   grid.replaceChildren();
+  if(U.appTab==='connectors'){
+    if(window.LifeLinkIntegrations)window.LifeLinkIntegrations.mount({grid,tools,account:currentEmail||S?.ownerEmail||'local',toast,confirm:askConfirm,refresh:al});
+    else tools.textContent='The connected-service module could not be loaded.';
+    return;
+  }
   if(U.appTab==='device'){
     lifeLinkMaybeAutoImportBrowserData();
     tools.innerHTML='<p class="sub" style="margin-top:0">LifeLink Desktop discovers installed Windows apps and browser profiles for the current Windows user. Launching apps requires a click. Browser imports include bookmarks and recent HTTP/HTTPS history; passwords, cookies, payment details and sign-in tokens are excluded.</p>';
     if(!lifeLinkDesktopHostReady){const notice=document.createElement('div');notice.className='glass card';notice.style.gridColumn='1 / -1';notice.style.padding='16px';notice.textContent='Open this workspace in LifeLink Desktop to scan installed apps and browser profiles. The PWA cannot read local Windows app or browser profile files.';grid.appendChild(notice);return;}
-    const appHeading=document.createElement('div');appHeading.style.gridColumn='1 / -1';appHeading.innerHTML='<h2 style="margin:0 0 4px">Installed apps</h2><p class="sub" style="margin:0;font-size:12px">Discovered from the Windows Start menu and LifeLink’s local launcher list.</p>';grid.appendChild(appHeading);
+    const appHeading=document.createElement('div');appHeading.style.gridColumn='1 / -1';appHeading.innerHTML='<h2 style="margin:0 0 4px">Installed apps</h2><p class="sub" style="margin:0;font-size:12px">Discovered from the Windows Start menu, registered desktop programs and LifeLink’s local launcher list.</p>';grid.appendChild(appHeading);
     if(lifeLinkDesktopApps.length)lifeLinkDesktopApps.forEach(app=>grid.appendChild(appCardNode(app,'mine','Installed on this device','Launch ↗','desktopopen',app.id)));
-    else{const none=document.createElement('p');none.className='sub';none.textContent='No supported Start-menu apps were discovered. Configured Waydroid and local apps may still appear after a rescan.';grid.appendChild(none);}
-    const browserHeading=document.createElement('div');browserHeading.style.gridColumn='1 / -1';browserHeading.style.marginTop='14px';browserHeading.innerHTML='<h2 style="margin:0 0 4px">Browser profiles and accounts</h2><p class="sub" style="margin:0;font-size:12px">Detected profiles across supported browsers, including separate signed-in profiles where account labels are available.</p>';grid.appendChild(browserHeading);
+    else{const none=document.createElement('p');none.className='sub';none.textContent='No supported installed programs were discovered. Configured Waydroid and local apps may still appear after a rescan.';grid.appendChild(none);}
+    const browserHeading=document.createElement('div');browserHeading.style.gridColumn='1 / -1';browserHeading.style.marginTop='14px';browserHeading.innerHTML='<h2 style="margin:0 0 4px">Browser profiles and accounts</h2><p class="sub" style="margin:0;font-size:12px">Detected profiles across supported browsers and profiles, including Chromium, Yandex Browser, Firefox and compatible Firefox forks where account labels are available.</p>';grid.appendChild(browserHeading);
     if(lifeLinkDesktopBrowserProfiles.length){
       lifeLinkDesktopBrowserProfiles.forEach(profile=>{
         const card=document.createElement('div');card.className='glass card app-library-card';card.style.padding='14px';
@@ -5260,7 +5277,8 @@ async function sendMsg(text){
     if(picked.length)prepared=await aiPrepareFiles(picked);
     const currentWebsite=activeLPEModel&&$('#browser-modal')?.classList.contains('open')?activeLPEModel:null;
     const websiteContext=currentWebsite?'\n\n[LifeLink website integration · current page]\nSource: '+String(currentWebsite.title||'Website')+' ('+String(currentWebsite.finalUrl||currentWebsite.url||'')+')\n'+String(currentWebsite.text||'').slice(0,16000):'';
-    promptText=displayText+websiteContext+(prepared.textBlock?'\n\n'+prepared.textBlock:'');
+    const connectorContext=window.LifeLinkIntegrations?.getAIContext?.()||'';
+    promptText=displayText+websiteContext+(connectorContext?'\n\n[Connected service data explicitly selected for AI]\n'+connectorContext:'')+(prepared.textBlock?'\n\n'+prepared.textBlock:'');
     const searchRequest=promptText.match(/^\/(?:search|find)\s+([\s\S]+)$/i);let naturalQuery=!searchRequest&&!picked.length&&isNaturalWorkspaceSearch(displayText)?displayText:(!searchRequest&&!picked.length?await detectWorkspaceSearchIntent(displayText):null);
     if(searchRequest||naturalQuery){
       const query=(searchRequest?searchRequest[1]:naturalQuery).trim(),candidates=quickCommandSearchCorpus(),ranked=await quickCommandAISearch(query,candidates);
@@ -6138,7 +6156,7 @@ const X=(i,b)=>{const t=S.tasks.find(x=>x.id==i),delT=()=>{removeTask(t,'Deleted
  openlink:()=>{const arr=b.dataset.k==='home'?S.links:((S.tasks.find(x=>x.id==U.tid)||{}).links||[]);const l=arr[+i];if(l)openBrowser(l.u)},
  nologo:()=>{S.logo='';save();applyPrefs();updateAvatar();if(islandMode=='account')refreshIsland();toast('Profile picture reset')},
  microsoftconnect:()=>startMicrosoftConnect(b.dataset.k||"work"),microsoftrefresh:()=>refreshMicrosoftConnectionStatus(),microsoftdisconnect:()=>disconnectMicrosoft(i),ghconn:()=>startGitHubConnect(),ghdisc:()=>disconnectGitHub(),googlepopup:()=>{closeIsland();location.hash='#/settings'},googleconn:()=>startGoogleConnect(),googleswitch:()=>showGoogleAccountSwitcher(),googleaccountselect:()=>{S.googleActiveAccountId=i;save();closeModal();googleServiceData=null;refreshGoogleService();},googleaccountadd:()=>{closeModal();startGoogleConnect(true)},gmailcompose:()=>googleCompose(),gmailtrash:()=>googleMessageAction(i,'trash'),gmailarchive:()=>googleMessageAction(i,'archive'),gmailread:()=>googleMessageAction(i,b.dataset.k||'unread'),gmailstar:()=>googleMessageAction(i,b.dataset.k||'star'),gmailreply:()=>{const m=googleServiceData?.message;if(m)ask('Reply to email',[['to','To','email'],['subject','Subject','text'],['message','Message*','text']],{to:m.from,subject:'Re: '+(m.subject||''),message:''},d=>googleWrite('gmail.send',d).catch(e=>toast(e.message)))},gcalcreate:()=>googleCalendarCreate(null),gcaledit:()=>{const ev=(googleServiceData?.events||[]).find(x=>x.id===i);if(ev)googleCalendarCreate(ev)},drivecreatefolder:()=>googleDriveCreateFolder(),drivepreview:()=>{const f=(googleServiceData?.files||[]).find(x=>x.id===i);if(f)googleDrivePreviewFile(f)},driverename:()=>{const f=(googleServiceData?.files||[]).find(x=>x.id===i);if(f)googleDriveRename(f)},drivestar:()=>{const f=(googleServiceData?.files||[]).find(x=>x.id===i);if(f)googleDriveAction(f,b.dataset.k==='star'?'star':'unstar')},drivetrash:()=>{const f=(googleServiceData?.files||[]).find(x=>x.id===i);if(f)googleDriveAction(f,'trash')},googleopen:()=>openGoogleService(i),googlehome:()=>openIsland('google'),googleexternal:()=>openGoogleOfficialApp(),googleauthservice:()=>requestGoogleServiceAccess(activeGoogleService),googletasknewlist:()=>googleTaskCreateList(),googletaskcreate:()=>googleTaskCreate(),googletasklist:()=>{googleSelectedTaskListId=i;refreshGoogleService()},googletasktoggle:()=>{const task=(googleServiceData?.tasks||[]).find(item=>item.id===i);if(task)googleTaskToggle(task)},googletaskdelete:()=>{const task=(googleServiceData?.tasks||[]).find(item=>item.id===i);if(task)googleTaskDelete(task)},googlecontactcreate:()=>googleContactCreate(),googlecontactdelete:()=>{const person=(googleServiceData?.people||[]).find(item=>item.resourceName===i);if(person)googleContactDelete(person)},googlerefreshapp:()=>refreshGoogleService(),googlesearch:()=>{googleServiceQuery=$('#google-app-search')?.value?.trim()||'';refreshGoogleService(googleServiceQuery)},googlemsg:()=>openGoogleMessage(i),gmailto:()=>{activeGoogleService='gmail';googleMailFolder='in:inbox';googleMailFolderName='Inbox';googleServiceQuery='';googleMessageOpen=i;openIsland('google-service');openGoogleMessage(i)},gmailfolder:()=>{googleMailFolder=i;googleMailFolderName=b.dataset.k||'Inbox';googleServiceQuery='';googleMessageOpen=null;refreshGoogleService('')},driveview:()=>{googleDriveView=i;googleDriveFolderId='';googleDriveFolderName='';googleServiceQuery='';refreshGoogleService('')},drivefolder:()=>{googleDriveFolderId=i;googleDriveFolderName=b.dataset.k||'Folder';googleServiceQuery='';refreshGoogleService('')},gcalprev:()=>{googleCalendarViewDate=new Date(googleCalendarViewDate.getFullYear(),googleCalendarViewDate.getMonth()-1,1);googleCalendarSelectedEventId='';refreshGoogleService()},gcalnext:()=>{googleCalendarViewDate=new Date(googleCalendarViewDate.getFullYear(),googleCalendarViewDate.getMonth()+1,1);googleCalendarSelectedEventId='';refreshGoogleService()},gcalnow:()=>{googleCalendarViewDate=new Date();googleCalendarSelectedEventId='';refreshGoogleService()},gcalview:()=>{googleCalendarView=i;renderGoogleService()},gcalevent:()=>{googleCalendarSelectedEventId=i;renderGoogleService()},gcaleventclose:()=>{googleCalendarSelectedEventId='';renderGoogleService()},gcalrefresh:()=>refreshGoogleCalendar(),gcalopen:()=>{const ev=googleCalendarEvents.find(e=>e.id===i);if(ev?.htmlLink)window.open(ev.htmlLink,'_blank','noopener');else openGoogleService('calendar')},googleback:()=>{googleMessageOpen=null;refreshGoogleService('')},googleservice:()=>setGoogleService(i,b.dataset.k==='add'),googleserviceremove:()=>setGoogleService(i,false),googlerefresh:()=>{googleConnectionStatus=null;googleConnectionError='';refreshGoogleConnectionStatus()},googleuse:()=>{S.googleActiveAccountId=i;save();renderGoogleManager();if(location.hash.includes('/apps'))al()},googledisc:()=>disconnectGoogleAccount(i),
- apptab:()=>{U.appTab=['discover','device'].includes(i)?i:'mine';if(U.appTab==='mine')U.aq='';al()},
+ apptab:()=>{U.appTab=['discover','device','connectors'].includes(i)?i:'mine';if(U.appTab==='mine')U.aq='';al()},
   deviceimportall:()=>lifeLinkRequestBrowserImport(),
   devicerescan:()=>{if(!lifeLinkDesktopSend({type:'lifelink.refreshDeviceInventory'}))toast('The desktop companion is not connected')},
  appadd:()=>addAppToShelf(i),
@@ -7122,4 +7140,6 @@ window.loadDeveloperMode = async function(button) {
   window.addEventListener('offline',()=>notify('You are offline. LifeLink can load its saved app shell, but sign-in, syncing, AI and connected services need internet.'));
   window.addEventListener('online',()=>notify('Connection restored.'));
 })();</script>
+<script src="./lifelink-page-intelligence.js"></script>
+<script src="./lifelink-integrations.js"></script>
 </body></html>

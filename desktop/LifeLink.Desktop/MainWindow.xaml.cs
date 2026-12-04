@@ -239,7 +239,10 @@ public partial class MainWindow : Window
         core.NavigationCompleted += (_, args) =>
         {
             if (Uri.TryCreate(core.Source, UriKind.Absolute, out var current))
+            {
                 AddressBox.Text = current.AbsoluteUri;
+                SendWebsiteNavigation(current.AbsoluteUri, args.IsSuccess, core.DocumentTitle);
+            }
             UpdateNavigationButtons();
             StatusText.Text = args.IsSuccess ? "Website ready" : "Website navigation error: " + args.WebErrorStatus;
         };
@@ -291,6 +294,18 @@ public partial class MainWindow : Window
                         GetString(root, "url"),
                         GetString(root, "name"),
                         GetString(root, "returnUrl"));
+                    break;
+
+                case "lifelink.openSystemBrowser":
+                    if (TryGetSafeWebUri(GetString(root, "url"), out var systemBrowserTarget))
+                    {
+                        TryOpenSystemBrowser(systemBrowserTarget.AbsoluteUri);
+                        StatusText.Text = "Opened the sign-in page in the Windows default browser";
+                    }
+                    else
+                    {
+                        SendLaunchResult(false, "LifeLink rejected the external browser URL. Only HTTPS websites are allowed.");
+                    }
                     break;
 
                 case "lifelink.refreshDeviceInventory":
@@ -527,6 +542,19 @@ public partial class MainWindow : Window
     {
         if (!_shellReady || LifeLinkView.CoreWebView2 is null) return;
         var payload = JsonSerializer.Serialize(new { type = "lifelink.websiteClosed" });
+        LifeLinkView.CoreWebView2.PostWebMessageAsJson(payload);
+    }
+
+    private void SendWebsiteNavigation(string url, bool succeeded, string title)
+    {
+        if (!_shellReady || LifeLinkView.CoreWebView2 is null) return;
+        var payload = JsonSerializer.Serialize(new
+        {
+            type = "lifelink.websiteNavigation",
+            url,
+            title,
+            succeeded
+        });
         LifeLinkView.CoreWebView2.PostWebMessageAsJson(payload);
     }
 

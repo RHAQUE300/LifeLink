@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Security.Cryptography;
+using Microsoft.Win32;
 using System.Text;
 using System.Text.Json;
 
@@ -22,18 +23,46 @@ internal static class DeviceInventory
 {
     private sealed record BrowserRoot(string Name, string Path, bool Firefox = false);
     private sealed record StartMenuApp(string Name, string AppId, string Id);
+    private sealed record RegisteredApp(string Name, string Executable, string Id);
 
     private static readonly StringComparison IgnoreCase = StringComparison.OrdinalIgnoreCase;
 
     public static IReadOnlyList<LocalAppCard> DiscoverStartMenuApps()
     {
-        return ReadStartMenuApps().Select(app =>
+        var cards = ReadStartMenuApps().Select(app =>
             new LocalAppCard(app.Id, app.Name, "Windows application",
-                "Installed in Windows · Start menu")).ToArray();
+                "Installed in Windows · Start menu")).ToList();
+        cards.AddRange(ReadRegisteredApplications().Select(app =>
+            new LocalAppCard(app.Id, app.Name, "Windows application",
+                "Installed desktop program · " + app.Executable)));
+        return cards.GroupBy(card => card.Id, StringComparer.Ordinal)
+            .Select(group => group.First()).Take(600).ToArray();
     }
 
     public static LocalLaunchResult LaunchStartMenuApp(string appId)
     {
+        if (appId.StartsWith("registryapp:", StringComparison.Ordinal))
+        {
+            var registered = ReadRegisteredApplications().FirstOrDefault(item => item.Id == appId);
+            if (registered is null)
+                return new(false, "This installed program is no longer available. Refresh the device inventory.");
+            try
+            {
+                if (!File.Exists(registered.Executable))
+                    return new(false, "The installed program executable could not be found.");
+                Process.Start(new ProcessStartInfo(registered.Executable)
+                {
+                    UseShellExecute = true,
+                    WorkingDirectory = Path.GetDirectoryName(registered.Executable) ?? Environment.CurrentDirectory
+                });
+                return new(true, "Started " + registered.Name + " as a Windows application.");
+            }
+            catch (Exception ex)
+            {
+                return new(false, "Windows could not launch " + registered.Name + ": " + ex.Message);
+            }
+        }
+
         var app = ReadStartMenuApps().FirstOrDefault(item => item.Id == appId);
         if (app is null)
             return new(false, "This installed app is no longer available in the Windows Start menu. Refresh the device inventory.");
@@ -112,6 +141,72 @@ internal static class DeviceInventory
             // Device discovery is optional and must never prevent LifeLink startup.
         }
         return result;
+    }
+
+    private static IReadOnlyList<RegisteredApp> ReadRegisteredApplications()
+    {
+        if (!OperatingSystem.IsWindows()) return [];
+        var result = new List<RegisteredApp>();
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var locations = new[]
+        {
+            (RegistryHive.LocalMachine, RegistryView.Registry64),
+            (RegistryHive.LocalMachine, RegistryView.Registry32),
+            (RegistryHive.CurrentUser, RegistryView.Default)
+        };
+
+        foreach (var (hive, view) in locations)
+        {
+            try
+            {
+                using var baseKey = RegistryKey.OpenBaseKey(hive, view);
+                using var uninstall = baseKey.OpenSubKey(@"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall");
+                if (uninstall is null) continue;
+
+                foreach (var keyName in uninstall.GetSubKeyNames().Take(2500))
+                {
+                    if (result.Count >= 500) break;
+                    try
+                    {
+                        using var entry = uninstall.OpenSubKey(keyName);
+                        if (entry is null || Convert.ToInt32(entry.GetValue("SystemComponent", 0)) == 1) continue;
+                        var name = Convert.ToString(entry.GetValue("DisplayName"))?.Trim() ?? "";
+                        if (string.IsNullOrWhiteSpace(name) || name.Length > 140) continue;
+                        var rawIcon = Convert.ToString(entry.GetValue("DisplayIcon")) ?? "";
+                        var executable = ExtractExecutablePath(rawIcon);
+                        if (string.IsNullOrWhiteSpace(executable) || !File.Exists(executable)) continue;
+                        var fileName = Path.GetFileName(executable);
+                        if (fileName.Equals("msiexec.exe", IgnoreCase) ||
+                            fileName.StartsWith("unins", IgnoreCase) ||
+                            fileName.Contains("uninstall", IgnoreCase) ||
+                            fileName.Equals("setup.exe", IgnoreCase)) continue;
+                        if (seen.Contains(executable)) continue;
+                        seen.Add(executable);
+                        result.Add(new RegisteredApp(name, executable,
+                            "registryapp:" + ShortHash(name + "|" + executable)));
+                    }
+                    catch { /* A single damaged registry entry must not stop discovery. */ }
+                }
+            }
+            catch { /* Registry access is optional and can be restricted by policy. */ }
+        }
+
+        return result.OrderBy(app => app.Name, StringComparer.OrdinalIgnoreCase).ToArray();
+    }
+
+    private static string ExtractExecutablePath(string rawValue)
+    {
+        if (string.IsNullOrWhiteSpace(rawValue)) return "";
+        var expanded = Environment.ExpandEnvironmentVariables(rawValue.Trim());
+        var extension = expanded.IndexOf(".exe", StringComparison.OrdinalIgnoreCase);
+        if (extension < 0) return "";
+        var candidate = expanded[..(extension + 4)].Trim().Trim('"');
+        try
+        {
+            if (!Path.IsPathFullyQualified(candidate)) return "";
+            return Path.GetFullPath(candidate);
+        }
+        catch { return ""; }
     }
 
     public static IReadOnlyList<BrowserProfileCard> DiscoverBrowserProfiles()
@@ -220,9 +315,14 @@ internal static class DeviceInventory
             new("Google Chrome", Path.Combine(local, "Google", "Chrome", "User Data")),
             new("Brave", Path.Combine(local, "BraveSoftware", "Brave-Browser", "User Data")),
             new("Vivaldi", Path.Combine(local, "Vivaldi", "User Data")),
+            new("Chromium", Path.Combine(local, "Chromium", "User Data")),
+            new("Yandex Browser", Path.Combine(local, "Yandex", "YandexBrowser", "User Data")),
             new("Opera", Path.Combine(roaming, "Opera Software", "Opera Stable")),
             new("Opera GX", Path.Combine(roaming, "Opera Software", "Opera GX Stable")),
-            new("Mozilla Firefox", Path.Combine(roaming, "Mozilla", "Firefox", "Profiles"), true)
+            new("Mozilla Firefox", Path.Combine(roaming, "Mozilla", "Firefox", "Profiles"), true),
+            new("LibreWolf", Path.Combine(roaming, "librewolf", "Profiles"), true),
+            new("Waterfox", Path.Combine(roaming, "Waterfox", "Profiles"), true),
+            new("Floorp", Path.Combine(roaming, "Floorp", "Profiles"), true)
         ];
     }
 

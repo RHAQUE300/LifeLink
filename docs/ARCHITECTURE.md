@@ -1,7 +1,7 @@
 # LifeLink Architecture
 
 **Status:** Approved product and technical direction  
-**Updated:** 30 November 2026  
+**Updated:** 4 December 2026  
 **Scope:** Core task outcomes, calendar and analytics, LifeLink Page Engine (LPE), page-bound actions, and zero-cost local session setup.
 
 This document extends the established LifeLink design. It does not replace the existing application, task system, calendar, analytics, navigation, or Page Engine direction. Existing functionality remains in place while the implementation is migrated in controlled steps.
@@ -268,3 +268,20 @@ The architecture is realised when:
 - Smart Nudge is useful, quiet, and locally configurable.
 - External passwords are never stored by LifeLink, and session continuity uses the underlying browser profile.
 - No paid rendering, proxy, or password-storage service is required.
+
+
+## 10. Semantic page intelligence and service integrations — implementation addendum
+
+The Page Engine now has a separate, read-only semantic analysis module. It parses captured HTML as data and inspects supported Schema.org JSON-LD types, including `Recipe`, `HowTo`, `FAQPage`, article types, `Product`, and `Course`. It also extracts page headings, concise descriptions, selected structured facts, and conservative action candidates from structured instructions and clearly imperative lists. The user can inspect these results and create a real PageProgress checklist using the existing task/progress model.
+
+The analyser does not execute source scripts, inspect passwords or hidden form values, bypass same-origin rules, or claim that a protected widget has been reconstructed. A type label is a classification, not a guarantee that every field of that schema was present or understood. Candidate instructions remain user-reviewable.
+
+A new **Apps → Connected services** workspace provides configurable REST API connectors. Connector definitions and action descriptions are stored in the browser's local account-scoped storage. API keys, OAuth access tokens, refresh tokens, PKCE verifiers and pending OAuth state are kept in session storage rather than the synced LifeLink workspace. The connector supports public endpoints, configurable API-key headers, and OAuth 2.0 Authorization Code with PKCE for public clients. Actions use relative paths constrained to the configured API origin and support GET, POST, PUT, PATCH and DELETE. Write operations require an explicit confirmation. API results are displayed as text; only results deliberately selected with **Use result in AI** enter a subsequent AI prompt, with sensitive response fields redacted.
+
+This is a user-configured connector framework, not a universal adapter for every commercial product. Each service still needs its own API endpoint definitions, scopes and provider registration. Browser fetches and OAuth token exchanges require the provider to allow CORS from the LifeLink origin; no remote proxy is used. A service that disallows browser access must use a provider-supported integration or a future local native adapter. Confidential OAuth clients requiring a client secret are not supported by this public-client PKCE flow.
+
+The desktop companion now also discovers registered Windows desktop programs from the 64-bit, 32-bit and current-user uninstall registry views, in addition to Start Menu apps and the existing configured Waydroid launchers. It launches only a discovered executable path or a validated Start Menu application identifier. Browser-profile discovery has been broadened to Chromium, Yandex Browser, and additional Firefox-family profile locations. The import boundary remains the current Windows user's browser-profile folders: bookmarks and recent HTTP(S) history may be imported with explicit user approval, but passwords, cookies, payment data, autofill secrets and authentication tokens are excluded.
+
+The native WebView2 host now reports completed website navigation back to the LifeLink shell so the reader URL and page context do not silently remain attached to an earlier page. OAuth can request the Windows default browser from the desktop host, with a redirect URL paste-back path when the external browser and LifeLink use separate browser sessions.
+
+These additions do not remove platform boundaries. Windows registry enumeration is not a guarantee that every installed or packaged application is discoverable. Other Windows user profiles are not scanned. Arbitrary native application windows are not universally composited into LifeLink, and no PWA can read protected cross-origin frames, closed shadow roots or a website's private JavaScript state. Provider-specific setup and physical device validation remain required.

@@ -4,6 +4,10 @@ on:
   push:
     paths:
       - 'index.html'
+      - 'lifelink-page-intelligence.js'
+      - 'lifelink-integrations.js'
+      - 'lifelink-extensions.css'
+      - 'tests/**'
       - 'dev-mode.js'
       - 'dev-mode.css'
       - 'cloudflare-worker.js'
@@ -26,6 +30,12 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: Check Page Intelligence module
+        run: node --check lifelink-page-intelligence.js
+      - name: Check REST integrations module
+        run: node --check lifelink-integrations.js
+      - name: Run deferred-feature regression tests
+        run: node tests/lifelink-deferred-features.test.js
       - name: Check Cloudflare Worker JavaScript
         run: node --check cloudflare-worker.js
       - name: Check LifeLink Developer Mode JavaScript

@@ -11,8 +11,8 @@ A browser-only PWA cannot run arbitrary cross-origin websites inside ordinary pa
 - The original website runs in its own top-level browser context with its real HTML, CSS, JavaScript, forms, sign-in, navigation, cookies and browser APIs. LifeLink does not rewrite the site or bypass its security policies.
 - In browser-only LifeLink, the Page Engine can reconstruct readable HTML into native Div-based content when the site allows cross-origin reads. That reconstruction is a content view: source JavaScript, protected sessions and live widgets are not executed there.
 - WebView2 uses a persistent local profile at `%LOCALAPPDATA%\LifeLink\WebView2`. Site sessions are separate from your normal Edge profile; sign in to each site once in LifeLink.
-- Local Windows and Waydroid app launchers can be configured in `%LOCALAPPDATA%\LifeLink\local-apps.json`. LifeLink also discovers installed Start-menu applications and launches them only after the user selects Launch.
-- The **On this device** page discovers browser profiles under the current Windows user for Microsoft Edge, Chrome, Brave, Vivaldi, Opera and Firefox. With explicit approval, it imports bookmarks and recent HTTP/HTTPS history into the currently signed-in LifeLink account, grouped by browser and profile.
+- Local Windows and Waydroid app launchers can be configured in `%LOCALAPPDATA%\LifeLink\local-apps.json`. LifeLink discovers installed Start-menu applications and registered desktop programs through the 64-bit, 32-bit and current-user uninstall registry views; launch is only available after the user selects Launch.
+- The **On this device** page discovers browser profiles under the current Windows user for Microsoft Edge, Chrome, Brave, Vivaldi, Opera, Chromium, Yandex Browser, Firefox and selected Firefox-family profiles. With explicit approval, it imports bookmarks and recent HTTP/HTTPS history into the currently signed-in LifeLink account, grouped by browser and profile.
 - LifeLink does not read or import saved passwords, cookies, autofill secrets, payment information or authentication tokens. Browser sessions stay in their original browser profiles; imported links do not carry a sign-in session.
 - The external website view does not receive LifeLink's native message bridge. The host only accepts native launch messages from the LifeLink Pages origin.
 
@@ -69,3 +69,14 @@ The current release is a portable ZIP, not a system installer. In **Settings →
 - The normal LifeLink website remains usable in Edge, mobile browsers and as an installed PWA. Those browser-only environments cannot host this unrestricted second browser surface, so external apps open in a regular browser tab there. The integrated floating viewer requires LifeLink for Windows.
 
 No passwords are collected by the local launcher. Browser cookies and site storage stay in WebView2's user data folder on this PC.
+
+
+## Semantic reading and connected services
+
+The native Page Engine now performs a read-only semantic pass over the HTML it has captured. It recognises supported Schema.org page types such as Recipe, HowTo, FAQPage, article, Product and Course; extracts headings, selected metadata and structured facts; and offers conservative instructions as a LifeLink checklist. This analysis never runs a source website's scripts and cannot access protected frames or private application state.
+
+**Apps → Connected services** supports user-configured REST API backends. It accepts public APIs, API-key headers and OAuth 2.0 Authorization Code with PKCE for public clients; connector actions are relative to the configured API origin. Write methods prompt for confirmation. API keys and OAuth tokens live in the WebView2 session storage and are not copied into the account's synced data. A result is only sent to AI after the user chooses **Use result in AI**.
+
+OAuth providers must register the exact redirect URI shown in LifeLink and permit the browser-based PKCE token exchange. The desktop app can open the Windows default browser. When that browser has a separate session from WebView2, paste the full redirect URL back into the connector's **Finish sign-in** field. Browser-based API requests require the provider to allow CORS from LifeLink; there is no proxy to bypass provider policy.
+
+The expanded device inventory still does not enumerate every possible Windows app, scan other Windows accounts, or embed arbitrary native app windows. Browser imports remain bookmarks and recent history only. Credentials, cookies, autofill and payment details are intentionally excluded. These boundaries are deliberate security choices, not incomplete import toggles.
