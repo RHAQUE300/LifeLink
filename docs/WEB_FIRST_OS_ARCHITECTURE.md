@@ -1,0 +1,193 @@
+# LifeLink Web-First OS Architecture
+
+**Updated:** 4 December 2026  
+**Status:** Target architecture for the next implementation phases
+
+## 1. Product definition
+
+LifeLink is a web-first personal operating environment. It discovers the applications and digital resources a person already uses, organises related resources into actionable Bubbles, and provides a unified workspace for opening those resources and completing the associated activity.
+
+LifeLink is not intended to replace the applications it discovers. External applications remain responsible for their own features, data models, authentication and rendering. LifeLink provides the shell, discovery, organisation, navigation, task context and system-level coordination.
+
+The guiding principle is:
+
+> **LifeLink manages the environment. Applications manage themselves.**
+
+## 2. Core system layers
+
+1. **LifeLink Shell** — navigation, desktop/workspace, taskbar or dock, window/panel management, settings and notifications.
+2. **Apps** — the user's application catalogue, populated from supported browser and operating-system discovery sources.
+3. **Resource Index** — a deduplicated catalogue of URLs, bookmarks, quicklinks, documents, emails, calendar events and other permitted resources.
+4. **Resource Intelligence** — identifies relationships between resources and proposes activities using metadata and permitted content.
+5. **Bubble Engine** — creates, updates and groups activity Bubbles from sufficiently strong evidence.
+6. **Bubble Resource Manager** — maintains the many-to-many links between Bubbles and the resources needed to complete them.
+7. **Workspace Runtime** — opens web applications as first-class web views and uses supported native launch methods for applications that cannot run on the web.
+8. **LifeLink-native tools** — tasks, calendar, notes, checklists, analytics and other functionality that genuinely belongs to LifeLink.
+9. **AI services** — optional providers that help interpret, group and prioritise information. AI is not required for basic browsing, indexing or task management.
+10. **Update Manager** — checks compatible releases and, in the future desktop installer, stages, verifies, applies and rolls back signed updates.
+
+## 3. Apps: automatic application and browser discovery
+
+The Apps area is the inventory and synchronisation centre, not merely a manually maintained icon grid.
+
+### Sources
+
+- Installed Windows applications discoverable through supported Start Menu and registry sources.
+- Browser profiles that the user explicitly selects.
+- Bookmarks/favourites and supported browser quicklinks or new-tab shortcuts.
+- Recent browsing history when the user enables it.
+- Open tabs or active browser context only where a supported browser extension or desktop bridge exposes them.
+- Connected services through provider APIs and OAuth.
+- User-added web applications and URLs.
+
+### Synchronisation behaviour
+
+- Discover supported sources and show the user what will be imported.
+- Allow automatic refresh to be enabled per source; manual refresh remains available.
+- Use incremental refresh where source formats permit it.
+- Preserve source identity, profile, folder, URL, title and last-seen timestamps.
+- Canonicalise URLs conservatively and deduplicate repeated resources without merging distinct query-dependent destinations.
+- Mark resources unavailable when their source disappears; do not silently delete user-created links.
+- Never infer that every installed program has a web version. Prefer a known official web URL only when it is verified or user-supplied.
+- Do not scan other Windows users' profiles or bypass operating-system permissions.
+
+The current desktop inventory already discovers supported installed applications and selected browser profiles, and can import bookmarks and recent HTTP(S) history with user approval. Automatic/incremental sync, broader quicklink support and resource-graph integration are subsequent work.
+
+## 4. Credentials, cookies, autofill and authentication
+
+LifeLink should reuse the user's existing browser and operating-system security facilities, not become a credential collector.
+
+- **Passwords:** never import, scrape, store or synchronise website passwords into LifeLink. Use the browser's or OS password manager.
+- **Cookies and sessions:** keep them in the browser runtime's normal persistent profile store. Do not copy cookies into LifeLink localStorage, cloud sync or its task database.
+- **Autofill:** let the browser or OS password manager provide autofill through its supported UI and permission model. LifeLink must not inspect form values or automate credential submission.
+- **Authentication:** use OAuth/PKCE for connected services. For websites, retain the session in the same browser profile where the site and provider permit it.
+- **Profile isolation:** use an explicit, persistent profile for the LifeLink desktop browser runtime. Do not silently merge it with the user's normal Edge profile or another app's profile.
+- **User controls:** explain which profile is used and provide controls to clear site data or sign out.
+- **PWA limits:** a normal web/PWA cannot read protected browser credential stores, arbitrarily access another browser profile, or guarantee cross-profile cookies. A desktop bridge can expose approved discovery metadata, but it must not expose secrets.
+
+Bookmarks and quicklinks are navigation references; they do not contain the corresponding password, cookie, autofill or authentication state. These systems must remain separate.
+
+## 5. Resource Index and Resource Intelligence
+
+Each resource should have a stable internal ID and, where available:
+
+- source application and source profile;
+- resource type (bookmark, quicklink, page, document, email, event, file, app launch target, etc.);
+- title and canonical URL or provider resource ID;
+- folder/collection and parent context;
+- created, last-seen and last-visited timestamps;
+- permissions and acquisition method;
+- optional safe metadata or permitted text summary;
+- availability and last-sync state.
+
+Resource Intelligence creates relationships such as:
+- same assignment referenced by a course page, email and document;
+- an event connected to its agenda and meeting link;
+- a recipe connected to its source page and shopping list;
+- a project connected to its documents, tasks and relevant websites.
+
+Do not treat a bookmark, website visit or app installation alone as proof that a task exists. Activity candidates need meaningful evidence such as an explicit instruction, deadline, commitment, repeated project context or user confirmation.
+
+## 6. Bubbles: activity containers
+
+A Bubble represents an activity or outcome, not an individual URL or app.
+
+- One Bubble can contain multiple resources.
+- One resource can be linked to multiple Bubbles.
+- Bubbles can be created from high-confidence activity evidence or proposed for user review when confidence is lower.
+- Related discoveries update an existing Bubble instead of creating duplicates.
+- The user can rename, merge, split, dismiss or unlink a proposed Bubble.
+- Bubbles retain the existing LifeLink task states: open, completed and dismissed, with overdue derived from due dates.
+- Due dates require explicit source evidence; browsing timestamps must not become invented deadlines.
+- Resource links should open their original resource through the Workspace Runtime.
+- Missing or inaccessible resources remain visible with an honest unavailable state.
+
+AI can propose a title, summary, deadline and resource grouping, but all important changes must be explainable and reversible. User edits and explicit decisions take precedence over inferred data.
+
+## 7. Web-first Workspace Runtime
+
+Prefer a resource's official web application when one exists and can be opened safely.
+
+- In the regular PWA, open external sites in a normal browser tab when browser security or framing rules prevent reliable in-app display.
+- In LifeLink Desktop, use the persistent WebView2 browser runtime as a top-level web application surface, separate from LifeLink's privileged shell.
+- Keep navigation, back/forward, refresh, URL, loading state, permission prompts and close/return controls consistent.
+- Native Windows or Android apps remain launchable through supported launch adapters when no suitable web version exists.
+- Do not promise universal composition of arbitrary native windows inside LifeLink.
+- Do not force external applications through the Native Content renderer.
+- The Page Engine is reserved for LifeLink-native pages and permitted semantic reading/checklist experiences. It must not pretend to recreate an application's complete behaviour.
+- Website scripts must not receive the privileged LifeLink bridge or direct access to task/account data. Any bridge action must be narrow, validated and user-initiated.
+
+## 8. Update Manager and future installer
+
+The web/PWA and installed desktop app have different update mechanisms.
+
+### Web/PWA
+
+GitHub Pages deployment and the service worker deliver web updates. The PWA may detect a new deployed build and notify the user or refresh at a safe point; it must not download and execute arbitrary repository source as an updater.
+
+### Installed desktop application
+
+The future installer should use GitHub Releases and a versioned release manifest. The manifest should identify:
+
+- semantic version and release channel (stable/beta);
+- supported platform and architecture (including Windows ARM64 and x64);
+- minimum supported installed version;
+- artifact URL and SHA-256 digest;
+- signature metadata and signing-key identity;
+- release-notes URL and publication timestamp.
+
+The updater should:
+1. Check for compatible releases on a configurable schedule and on demand.
+2. Compare installed and available versions.
+3. Download to a staging location.
+4. Verify the release signature and cryptographic digest before execution.
+5. Apply updates atomically with minimal required privileges.
+6. Preserve user data and configuration.
+7. Verify startup/health after applying the update.
+8. Roll back to the last known-good version if installation or startup fails.
+9. Record update history and expose automatic-update, channel and restart controls.
+
+Never trust a branch head or an unsigned manifest as an installable release. The updater must not overwrite user data or run an unverified binary.
+
+## 9. Implementation sequence
+
+### Phase A — immediate reliability
+- Stabilise disclosure/dropdown controls and their plus/minus indicators.
+- Fix weekly chart line visibility and retain the existing daily/weekly/monthly data model.
+- Add regression coverage for both issues.
+
+### Phase B — Apps and Resource Index
+- Define stable resource and source schemas.
+- Add opt-in browser quicklink/bookmark synchronisation.
+- Add incremental sync and deduplication.
+- Keep credentials, cookies and autofill outside the import boundary.
+- Unify desktop application inventory and web-app entries in Apps.
+
+### Phase C — Bubble Engine
+- Add resource-to-resource relationships.
+- Detect high-confidence activities and create reviewable suggestions for ambiguous cases.
+- Add many-to-many Bubble/resource links and duplicate prevention.
+- Preserve existing task/calendar/analytics semantics.
+
+### Phase D — Web-first workspace
+- Prefer verified web app URLs.
+- Improve the desktop WebView2 workspace and PWA browser handoff.
+- Add session/profile controls and clear site-data actions.
+- Keep native launch adapters as a fallback.
+
+### Phase E — installer and Update Manager
+- Finalise desktop packaging and release channels.
+- Publish signed ARM64/x64 artifacts and manifests.
+- Implement staged updates, verification, rollback and update history.
+
+## 10. Acceptance criteria
+
+- Apps can be populated from supported sources with explicit, understandable permissions.
+- No passwords, cookies, authentication tokens or autofill values are copied into LifeLink's resource database.
+- A resource is not automatically treated as a task without meaningful activity evidence.
+- Related resources can be attached to one Bubble without duplication.
+- Bubble links open the original resource using the appropriate web or native runtime.
+- Existing task outcomes, calendar anchoring, analytics, checklists and user data remain compatible.
+- Weekly and monthly chart lines remain visible after switching periods.
+- Disclosure menus open and close without parent/container shrink, and plus/minus indicators remain legible.
+- Desktop updates verify signed artifacts and can roll back; the PWA relies on its deployment/service-worker update path.
