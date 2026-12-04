@@ -32,7 +32,7 @@ The Apps area is the inventory and synchronisation centre, not merely a manually
 
 ### Sources
 
-- Installed Windows applications discoverable through supported Start Menu and registry sources.
+- Installed Windows applications discoverable through supported Start Menu and registry sources, including installed PWAs where their app identity and launch URL can be safely resolved.
 - Browser profiles that the user explicitly selects.
 - Bookmarks/favourites and supported browser quicklinks or new-tab shortcuts.
 - Recent browsing history when the user enables it.
@@ -111,6 +111,10 @@ Prefer a resource's official web application when one exists and can be opened s
 - In the regular PWA, open external sites in a normal browser tab when browser security or framing rules prevent reliable in-app display.
 - In LifeLink Desktop, use the persistent WebView2 browser runtime as a top-level web application surface, separate from LifeLink's privileged shell.
 - Keep navigation, back/forward, refresh, URL, loading state, permission prompts and close/return controls consistent.
+- A discovered PWA, bookmark, quicklink or web-app catalogue entry should resolve to one canonical web-app record and launch URL. When that URL is available, LifeLink Desktop opens the original site directly in its embedded WebView2 workspace; it does not show a separate legacy Apps tile or rebuild the site's interface.
+- Installed-PWA metadata (such as its display name, app identity and start URL) is discovery information, not a requirement to launch the separately installed PWA window. LifeLink uses the resolved URL in its own WebView2 surface so the user gets one consistent LifeLink workspace.
+- WebView2 should provide normal browser controls and site capabilities, including navigation, back/forward, refresh, loading, popups where safely supported, downloads and permission handling. Website content remains isolated from LifeLink's privileged shell.
+- Use a persistent, explicitly managed WebView2 user-data profile for site storage and sign-in within LifeLink. Do not silently copy or promise to reuse cookies or authenticated sessions from Edge or another installed PWA; the user may need to sign in once in LifeLink's WebView2 profile. Keep profile/site-data clearing controls available.
 - Native Windows or Android apps remain launchable through supported launch adapters when no suitable web version exists.
 - Do not promise universal composition of arbitrary native windows inside LifeLink.
 - Do not force external applications through the Native Content renderer.
@@ -170,8 +174,10 @@ Never trust a branch head or an unsigned manifest as an installable release. The
 - Preserve existing task/calendar/analytics semantics.
 
 ### Phase D — Web-first workspace
-- Prefer verified web app URLs.
-- Improve the desktop WebView2 workspace and PWA browser handoff.
+- Resolve discovered installed PWAs, bookmarks, quicklinks and catalogue entries to one canonical web-app record and verified launch URL.
+- Open those original web apps as top-level embedded WebView2 surfaces in LifeLink Desktop, rather than launching a duplicate PWA window or rendering a substitute interface.
+- Improve WebView2 navigation, persistent profile, sign-in, popup/download/permission handling and site-data controls; do not copy cookies or sessions from other browsers.
+- Keep PWA browser handoff for the regular browser-only LifeLink build.
 - Add session/profile controls and clear site-data actions.
 - Keep native launch adapters as a fallback.
 
@@ -186,7 +192,8 @@ Never trust a branch head or an unsigned manifest as an installable release. The
 - No passwords, cookies, authentication tokens or autofill values are copied into LifeLink's resource database.
 - A resource is not automatically treated as a task without meaningful activity evidence.
 - Related resources can be attached to one Bubble without duplication.
-- Bubble links open the original resource using the appropriate web or native runtime.
+- A PWA or web-app resource opens its original launch URL inside LifeLink Desktop's WebView2 workspace; native-only apps use supported native launch adapters.
+- The same web app discovered through an installed PWA, bookmark, quicklink and old Apps catalogue entry appears once in the unified Apps inventory.
 - Existing task outcomes, calendar anchoring, analytics, checklists and user data remain compatible.
 - Weekly and monthly chart lines remain visible after switching periods.
 - Disclosure menus open and close without parent/container shrink, and plus/minus indicators remain legible.
