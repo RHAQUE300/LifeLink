@@ -3418,7 +3418,7 @@ function appCardNode(app, mode, stateText, actionLabel, actionName, actionId, se
     const modeLabel=document.createElement('label');modeLabel.className='sub';modeLabel.style.fontSize='11px';modeLabel.textContent='Launch preference';
     const modeSelect=document.createElement('select');modeSelect.className='input';modeSelect.dataset.appLaunchMode=app.id;modeSelect.style.width='100%';modeSelect.style.padding='8px';
     const webOption=document.createElement('option');webOption.value='web';webOption.textContent='Web · open inside LifeLink';webOption.disabled=!app.url;modeSelect.appendChild(webOption);
-    const desktopOption=document.createElement('option');desktopOption.value='desktop';desktopOption.textContent='Desktop · launch Windows app';desktopOption.disabled=!lifeLinkDesktopHostReady||!candidates.length;modeSelect.appendChild(desktopOption);
+    const desktopOption=document.createElement('option');desktopOption.value='desktop';desktopOption.textContent='Desktop · launch installed app';desktopOption.disabled=!lifeLinkDesktopHostReady||!candidates.length;modeSelect.appendChild(desktopOption);
     modeSelect.value=preference.mode;modeLabel.appendChild(modeSelect);settings.appendChild(modeLabel);
     if(candidates.length){
       const targetLabel=document.createElement('label');targetLabel.className='sub';targetLabel.style.fontSize='11px';targetLabel.textContent='Desktop app';
@@ -3428,7 +3428,7 @@ function appCardNode(app, mode, stateText, actionLabel, actionName, actionId, se
       targetSelect.value=candidates.some(item=>item.id===preference.desktopAppId)?preference.desktopAppId:(app.localAppId&&candidates.some(item=>item.id===app.localAppId)?app.localAppId:'');
       targetLabel.appendChild(targetSelect);settings.appendChild(targetLabel);
     }else{
-      const hint=document.createElement('div');hint.className='sub';hint.style.fontSize='10px';hint.textContent=lifeLinkDesktopHostReady?'No matching Windows app detected. Rescan or choose Web.':'Desktop launch choices appear in LifeLink Desktop.';settings.appendChild(hint);
+      const hint=document.createElement('div');hint.className='sub';hint.style.fontSize='10px';hint.textContent=lifeLinkDesktopHostReady?'No installed app detected. Rescan or choose Web.':'Desktop launch choices appear in LifeLink Desktop.';settings.appendChild(hint);
     }
     card.appendChild(settings);
   }
@@ -6280,6 +6280,7 @@ const X=(i,b)=>{const t=S.tasks.find(x=>x.id==i),delT=()=>{removeTask(t,'Deleted
    if(preference.mode==='desktop'){
      const target=preference.desktopAppId||app.localAppId||'';
      if(!target){toast('Choose an installed desktop app for this tile first.');return}
+     if(!lifeLinkDesktopApps.some(item=>item.id===target)){toast('That desktop app is no longer detected. Rescan the device or choose another app.');return}
      if(!lifeLinkDesktopSend({type:'lifelink.launchLocalApp',appId:target})){toast('Desktop launch is available in LifeLink Desktop.');return}
      return;
    }
