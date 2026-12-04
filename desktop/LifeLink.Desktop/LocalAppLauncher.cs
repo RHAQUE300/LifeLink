@@ -102,11 +102,15 @@ internal static class LocalAppLauncher
             // A malformed optional manifest should not prevent LifeLink from starting.
         }
 
+        cards.AddRange(DeviceInventory.DiscoverStartMenuApps());
         return cards;
     }
 
     public static LocalLaunchResult Launch(string appId, string appDataDirectory)
     {
+        if (appId.StartsWith("startapp:", StringComparison.Ordinal))
+            return DeviceInventory.LaunchStartMenuApp(appId);
+
         if (string.Equals(appId, WaydroidSystemId, StringComparison.Ordinal))
             return LaunchWaydroidUi("Ubuntu-24.04");
 

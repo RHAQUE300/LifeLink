@@ -293,6 +293,15 @@ public partial class MainWindow : Window
                         GetString(root, "returnUrl"));
                     break;
 
+                case "lifelink.refreshDeviceInventory":
+                    _localApps = LocalAppLauncher.Load(_appDataDirectory);
+                    SendHostReady();
+                    break;
+
+                case "lifelink.importBrowserData":
+                    ImportBrowserData(root);
+                    break;
+
                 case "lifelink.launchLocalApp":
                     LaunchLocalApp(GetString(root, "appId"));
                     break;
@@ -323,6 +332,16 @@ public partial class MainWindow : Window
                 name = app.Name,
                 category = app.Category,
                 detail = app.Detail
+            }),
+            browserProfiles = DeviceInventory.DiscoverBrowserProfiles().Select(profile => new
+            {
+                id = profile.Id,
+                browser = profile.Browser,
+                profile = profile.Profile,
+                account = profile.Account,
+                email = profile.Email,
+                bookmarkCount = profile.BookmarkCount,
+                hasHistory = profile.HasHistory
             })
         });
         LifeLinkView.CoreWebView2.PostWebMessageAsJson(payload);
@@ -425,8 +444,9 @@ public partial class MainWindow : Window
         }
     }
 
-    private void ReturnToLifeLink(string? destination = null)
+    private void ReturnToLifeLink(string? destination = null, bool preservePageReader = false)
     {
+        if (!preservePageReader) SendWebsiteClosed();
         var redirectedBackToLifeLink = IsLifeLinkShellUri(destination);
         var target = redirectedBackToLifeLink ? destination! : _returnUrl;
         if (!IsLifeLinkShellUri(target)) target = LifeLinkUrl;
@@ -447,6 +467,67 @@ public partial class MainWindow : Window
         var result = LocalAppLauncher.Launch(appId, _appDataDirectory);
         StatusText.Text = result.Message;
         SendLaunchResult(result.Success, result.Message);
+    }
+
+    private void ImportBrowserData(JsonElement message)
+    {
+        try
+        {
+            var ids = new List<string>();
+            if (message.TryGetProperty("profileIds", out var profileIds) &&
+                profileIds.ValueKind == JsonValueKind.Array)
+            {
+                foreach (var item in profileIds.EnumerateArray())
+                {
+                    if (item.ValueKind == JsonValueKind.String &&
+                        item.GetString() is { Length: > 0 } id)
+                        ids.Add(id);
+                }
+            }
+
+            var includeHistory = message.TryGetProperty("includeHistory", out var history) &&
+                                 history.ValueKind == JsonValueKind.True;
+            var result = DeviceInventory.ImportBrowserData(ids, includeHistory);
+            var payload = JsonSerializer.Serialize(new
+            {
+                type = "lifelink.browserImportResult",
+                profilesRead = result.ProfilesRead,
+                items = result.Items.Select(item => new
+                {
+                    title = item.Title,
+                    url = item.Url,
+                    folder = item.Folder,
+                    browser = item.Browser,
+                    profile = item.Profile,
+                    kind = item.Kind,
+                    lastVisitedAt = item.LastVisitedAt
+                }),
+                warnings = result.Warnings
+            }, new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase });
+
+            LifeLinkView.CoreWebView2?.PostWebMessageAsJson(payload);
+            StatusText.Text = "Browser data read from " + result.ProfilesRead +
+                              " profile(s) · " + result.Items.Count + " item(s)";
+        }
+        catch (Exception ex)
+        {
+            var payload = JsonSerializer.Serialize(new
+            {
+                type = "lifelink.browserImportResult",
+                profilesRead = 0,
+                items = Array.Empty<object>(),
+                warnings = new[] { "Browser import failed: " + ex.Message }
+            });
+            LifeLinkView.CoreWebView2?.PostWebMessageAsJson(payload);
+            StatusText.Text = "Browser import failed: " + ex.Message;
+        }
+    }
+
+    private void SendWebsiteClosed()
+    {
+        if (!_shellReady || LifeLinkView.CoreWebView2 is null) return;
+        var payload = JsonSerializer.Serialize(new { type = "lifelink.websiteClosed" });
+        LifeLinkView.CoreWebView2.PostWebMessageAsJson(payload);
     }
 
     private void SendLaunchResult(bool success, string message)
@@ -775,7 +856,7 @@ public partial class MainWindow : Window
             LifeLinkView.CoreWebView2.PostWebMessageAsJson(payload);
             StatusText.Text = "Page snapshot sent to LifeLink · " + pageTitle;
             await Task.Delay(140);
-            ReturnToLifeLink();
+            ReturnToLifeLink(preservePageReader: true);
         }
         catch (Exception ex)
         {

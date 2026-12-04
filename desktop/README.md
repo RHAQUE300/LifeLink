@@ -11,7 +11,9 @@ A browser-only PWA cannot run arbitrary cross-origin websites inside ordinary pa
 - The original website runs in its own top-level browser context with its real HTML, CSS, JavaScript, forms, sign-in, navigation, cookies and browser APIs. LifeLink does not rewrite the site or bypass its security policies.
 - In browser-only LifeLink, the Page Engine can reconstruct readable HTML into native Div-based content when the site allows cross-origin reads. That reconstruction is a content view: source JavaScript, protected sessions and live widgets are not executed there.
 - WebView2 uses a persistent local profile at `%LOCALAPPDATA%\LifeLink\WebView2`. Site sessions are separate from your normal Edge profile; sign in to each site once in LifeLink.
-- Local Windows and Waydroid app launchers are allow-listed in `%LOCALAPPDATA%\LifeLink\local-apps.json`.
+- Local Windows and Waydroid app launchers can be configured in `%LOCALAPPDATA%\LifeLink\local-apps.json`. LifeLink also discovers installed Start-menu applications and launches them only after the user selects Launch.
+- The **On this device** page discovers browser profiles under the current Windows user for Microsoft Edge, Chrome, Brave, Vivaldi, Opera and Firefox. With explicit approval, it imports bookmarks and recent HTTP/HTTPS history into the currently signed-in LifeLink account, grouped by browser and profile.
+- LifeLink does not read or import saved passwords, cookies, autofill secrets, payment information or authentication tokens. Browser sessions stay in their original browser profiles; imported links do not carry a sign-in session.
 - The external website view does not receive LifeLink's native message bridge. The host only accepts native launch messages from the LifeLink Pages origin.
 
 ## Build
@@ -36,7 +38,7 @@ The GitHub Actions workflow `.github/workflows/build-desktop.yml` publishes both
 3. Sign in to LifeLink in the app window. This is a separate browser profile from Edge.
 4. Open **Apps** and use **Open app**. LifeLink stays underneath and the original app opens in a centered floating window. Drag the title bar to move it, resize from the lower-right corner, maximize it, or close it to return to the workspace.
 5. Try a site that previously refused to load as an inline preview (for example, a Google account page or another app you use). Its original sign-in and controls now run in the native floating website surface where the provider permits WebView2. If the provider requires the system browser, use **Open in browser**.
-6. The **On this device** section shows local launchers provided by LifeLink.
+6. Open **Apps → On this device** to review installed apps and detected browser profiles. You can launch apps individually, or explicitly import bookmarks and recent history from all detected profiles. Automatic refresh is off until you enable it.
 
 ## Configure local apps
 
@@ -62,6 +64,8 @@ The current release is a portable ZIP, not a system installer. In **Settings →
 - This is a Windows desktop runtime, not a web-only embedded frame workaround. It does not bypass site authentication, provider policy, DRM, anti-bot checks, or OAuth rules. Some identity providers require the system browser; use **Open in browser** where a provider blocks embedded authentication.
 - Apps that require camera, microphone, location or other WebView2 permissions ask before access.
 - Native Windows/Android apps launch as separate windows. Embedding arbitrary native app windows inside a browser surface requires app-specific window hosting or a remote-display protocol and is not part of this first version.
+- Browser discovery is limited to profiles under the current Windows user. It does not read other Windows user accounts, browser passwords, cookies, private browsing sessions or protected account data. History import uses the Windows SQLite runtime when available; unsupported profiles are reported as skipped rather than guessed.
+- Content read from a website is available to LifeLink AI as context while the Page Engine reader remains open. This is a read-only content integration, not a generic API integration; an app-specific backend still needs a supported API or explicit connector contract.
 - The normal LifeLink website remains usable in Edge, mobile browsers and as an installed PWA. Those browser-only environments cannot host this unrestricted second browser surface, so external apps open in a regular browser tab there. The integrated floating viewer requires LifeLink for Windows.
 
 No passwords are collected by the local launcher. Browser cookies and site storage stay in WebView2's user data folder on this PC.
