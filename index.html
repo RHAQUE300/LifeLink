@@ -3436,6 +3436,9 @@ function appCardNode(app, mode, stateText, actionLabel, actionName, actionId, se
     card.appendChild(settings);
   }
   const button=document.createElement('button');button.className='btn pri';button.textContent=actionName==='appopen'?(preferredLaunch==='desktop'?'Launch desktop app ↗':'Open web app ↗'):actionLabel;button.dataset.a=actionName;if(actionId)button.dataset.i=actionId;button.style.marginTop='8px';button.style.width='100%';card.appendChild(button);
+  if(actionName==='appopen'&&preferredLaunch==='desktop'&&String(app.url||'').trim()){
+    const webButton=document.createElement('button');webButton.className='btn';webButton.textContent='Launch web version ↗';webButton.dataset.a='appweb';if(actionId)webButton.dataset.i=actionId;webButton.style.marginTop='6px';webButton.style.width='100%';card.appendChild(webButton);
+  }
   if(secondAction){const remove=document.createElement('button');remove.className='btn';remove.textContent=secondAction.label;remove.dataset.a=secondAction.name;remove.dataset.i=secondAction.id;remove.style.marginTop='6px';remove.style.width='100%';card.appendChild(remove)}
   return card;
 }
@@ -6297,6 +6300,14 @@ const X=(i,b)=>{const t=S.tasks.find(x=>x.id==i),delT=()=>{removeTask(t,'Deleted
    if(app.url)openBrowser(app.url,app);
    else if(String(i).startsWith('google:'))openGoogleService(String(i).slice(7));
    else toast('This tile has no web destination yet.');
+ },
+ appweb:()=>{
+   const app=i==='connected:github'
+     ?{id:'connected:github',name:'GitHub',category:'Connected account',url:'https://github.com/'}
+     :appShelfRecords().find(item=>item.id===i);
+   if(app?.url){openBrowser(app.url,app);return}
+   if(String(i).startsWith('google:')){openGoogleService(String(i).slice(7));return}
+   toast('This tile has no web destination yet.');
  },
  desktopopen:()=>{if(!lifeLinkDesktopHostReady){toast('Launch local apps through LifeLink');return}if(!lifeLinkDesktopSend({type:'lifelink.launchLocalApp',appId:String(i||'')}))toast('The desktop companion is not connected')},
  deviceappadd:()=>addDeviceAppToShelf(i),
