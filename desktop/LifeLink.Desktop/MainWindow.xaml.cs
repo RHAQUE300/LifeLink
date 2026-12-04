@@ -31,10 +31,13 @@ public partial class MainWindow : Window
     private bool _appViewConfigured;
     private readonly DispatcherTimer _toolbarHideTimer = new() { Interval = TimeSpan.FromMilliseconds(1500) };
     private bool _toolbarVisible;
+    private readonly TranslateTransform _appPaneMotion = new(0, 0);
+    private int _overlayTransitionVersion;
 
     public MainWindow()
     {
         InitializeComponent();
+        AppPane.RenderTransform = _appPaneMotion;
         Title = "LifeLink";
         _profileDirectory = Path.Combine(_appDataDirectory, "WebView2");
         _recoveryProfileDirectory = Path.Combine(_appDataDirectory, "WebView2-Recovery");
@@ -391,9 +394,8 @@ public partial class MainWindow : Window
             if (_environment is null)
                 throw new InvalidOperationException("The LifeLink browser environment is not ready.");
 
-            AnimateAppPaneIn();
-
-            // The original website is rendered directly by WebView2, not by copied DOM.
+            // Initialize WebView2 before revealing the viewer so first-open
+            // browser startup does not compete with the entrance animation.
             await AppView.EnsureCoreWebView2Async(_environment)
                 .WaitAsync(TimeSpan.FromSeconds(BrowserInitializationTimeoutSeconds));
 
@@ -403,6 +405,7 @@ public partial class MainWindow : Window
                 _appViewConfigured = true;
             }
             PositionAppPane(center: true);
+            AnimateAppPaneIn();
             AddressBox.Text = target.AbsoluteUri;
             UpdateNavigationButtons();
             SetToolbarVisible(false);
@@ -703,11 +706,18 @@ public partial class MainWindow : Window
 
     private void AnimateAppPaneIn()
     {
+        var wasVisible = AppPane.Visibility == Visibility.Visible &&
+                         AppOverlayCanvas.Visibility == Visibility.Visible;
+        var currentY = wasVisible ? _appPaneMotion.Y : 12d;
+        var currentScrimOpacity = wasVisible ? AppOverlayScrim.Opacity : 0d;
+        var transition = ++_overlayTransitionVersion;
+
+        StopOverlayAnimations();
+        _appPaneMotion.Y = currentY;
+        AppOverlayScrim.Opacity = currentScrimOpacity;
         _toolbarHideTimer.Stop();
         ResetToolbarPosition();
 
-        // Keep the live WebView at native size and full opacity. Scaling or
-        // fading its full-window surface creates unnecessary GPU/compositor work.
         AppOverlayCanvas.Visibility = Visibility.Visible;
         AppOverlayScrim.Visibility = Visibility.Visible;
         AppPane.Visibility = Visibility.Visible;
@@ -715,33 +725,88 @@ public partial class MainWindow : Window
         AppView.Visibility = Visibility.Visible;
         LifeLinkView.Visibility = Visibility.Hidden;
 
-        AppOverlayScrim.BeginAnimation(UIElement.OpacityProperty, null);
-        AppOverlayScrim.Opacity = 0;
-        AppOverlayScrim.BeginAnimation(UIElement.OpacityProperty,
-            new DoubleAnimation(1, TimeSpan.FromMilliseconds(140))
-            {
-                EasingFunction = new QuadraticEase { EasingMode = EasingMode.EaseOut }
-            });
+        // Only translate the already-composited WebView by a few pixels. No
+        // scale, blur, shadow, or opacity animation is applied to the web surface.
+        var slide = new DoubleAnimation
+        {
+            To = 0,
+            Duration = TimeSpan.FromMilliseconds(185),
+            EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
+        };
+        slide.Completed += (_, _) =>
+        {
+            if (transition != _overlayTransitionVersion) return;
+            _appPaneMotion.BeginAnimation(TranslateTransform.YProperty, null);
+            _appPaneMotion.Y = 0;
+        };
+        _appPaneMotion.BeginAnimation(TranslateTransform.YProperty, slide);
+
+        var dim = new DoubleAnimation
+        {
+            To = 1,
+            Duration = TimeSpan.FromMilliseconds(160),
+            EasingFunction = new QuadraticEase { EasingMode = EasingMode.EaseOut }
+        };
+        dim.Completed += (_, _) =>
+        {
+            if (transition != _overlayTransitionVersion) return;
+            AppOverlayScrim.BeginAnimation(UIElement.OpacityProperty, null);
+            AppOverlayScrim.Opacity = 1;
+        };
+        AppOverlayScrim.BeginAnimation(UIElement.OpacityProperty, dim);
     }
 
     private void AnimateAppPaneOut()
     {
-        _toolbarHideTimer.Stop();
         if (AppPane.Visibility != Visibility.Visible)
         {
             CollapseAppPaneImmediately();
             return;
         }
 
-        // Fade only the lightweight dimmer; do not animate the live WebView.
-        AppOverlayScrim.BeginAnimation(UIElement.OpacityProperty, null);
-        AppOverlayScrim.Opacity = 1;
-        var fade = new DoubleAnimation(0, TimeSpan.FromMilliseconds(120))
+        var currentY = _appPaneMotion.Y;
+        var currentScrimOpacity = AppOverlayScrim.Opacity;
+        var transition = ++_overlayTransitionVersion;
+
+        StopOverlayAnimations();
+        _appPaneMotion.Y = currentY;
+        AppOverlayScrim.Opacity = currentScrimOpacity;
+        _toolbarHideTimer.Stop();
+
+        // Esc/Close reverses the same short slide and fades the dimmer. The
+        // website stays at native size and full opacity for the entire motion.
+        var slide = new DoubleAnimation
         {
+            To = 12,
+            Duration = TimeSpan.FromMilliseconds(145),
+            EasingFunction = new CubicEase { EasingMode = EasingMode.EaseIn }
+        };
+        slide.Completed += (_, _) =>
+        {
+            if (transition != _overlayTransitionVersion) return;
+            CollapseAppPaneImmediately();
+        };
+        _appPaneMotion.BeginAnimation(TranslateTransform.YProperty, slide);
+
+        var dim = new DoubleAnimation
+        {
+            To = 0,
+            Duration = TimeSpan.FromMilliseconds(135),
             EasingFunction = new QuadraticEase { EasingMode = EasingMode.EaseIn }
         };
-        fade.Completed += (_, _) => CollapseAppPaneImmediately();
-        AppOverlayScrim.BeginAnimation(UIElement.OpacityProperty, fade);
+        dim.Completed += (_, _) =>
+        {
+            if (transition != _overlayTransitionVersion) return;
+            AppOverlayScrim.BeginAnimation(UIElement.OpacityProperty, null);
+            AppOverlayScrim.Opacity = 0;
+        };
+        AppOverlayScrim.BeginAnimation(UIElement.OpacityProperty, dim);
+    }
+
+    private void StopOverlayAnimations()
+    {
+        _appPaneMotion.BeginAnimation(TranslateTransform.YProperty, null);
+        AppOverlayScrim.BeginAnimation(UIElement.OpacityProperty, null);
     }
 
     private void ResetToolbarPosition()
@@ -757,8 +822,11 @@ public partial class MainWindow : Window
 
     private void CollapseAppPaneImmediately()
     {
+        ++_overlayTransitionVersion;
+        StopOverlayAnimations();
         _toolbarHideTimer.Stop();
         ResetToolbarPosition();
+        _appPaneMotion.Y = 0;
         AppOverlayScrim.BeginAnimation(UIElement.OpacityProperty, null);
         AppOverlayScrim.Opacity = 1;
         AppPane.Opacity = 1;
