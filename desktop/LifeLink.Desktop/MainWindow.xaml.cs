@@ -1,6 +1,9 @@
 using System.IO;
+using System.IO.Compression;
+using System.Text;
 using System.Diagnostics;
 using System.Text.Json;
+using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -644,6 +647,137 @@ public partial class MainWindow : Window
 
     private void Refresh_Click(object sender, RoutedEventArgs e) => AppView.CoreWebView2?.Reload();
 
+    private async void ReadPage_Click(object sender, RoutedEventArgs e)
+    {
+        await ReadCurrentWebsiteIntoLifeLinkAsync();
+    }
+
+    private async Task ReadCurrentWebsiteIntoLifeLinkAsync()
+    {
+        var core = AppView.CoreWebView2;
+        if (core is null || LifeLinkView.CoreWebView2 is null)
+        {
+            StatusText.Text = "The website reader is not ready yet.";
+            return;
+        }
+
+        ReadPageButton.IsEnabled = false;
+        StatusText.Text = "Reading the rendered website into LifeLink…";
+
+        try
+        {
+            // Runs in the isolated website WebView2. It reads rendered DOM only;
+            // cookies, storage and site scripts are never transferred to LifeLink.
+            var raw = await core.ExecuteScriptAsync(@"(() => {
+                const source = document.documentElement;
+                if (!source) return { error: 'The page has no document root.' };
+                const clone = source.cloneNode(true);
+                const originalFrames = document.querySelectorAll('iframe').length;
+
+                const copyOpenShadowRoots = (from, to) => {
+                    const sourceChildren = Array.from(from.children || []);
+                    const targetChildren = Array.from(to.children || []);
+                    if (from.shadowRoot) {
+                        const holder = document.createElement('div');
+                        holder.setAttribute('data-lpe-shadow-root', 'open');
+                        for (const child of Array.from(from.shadowRoot.children || []))
+                            holder.appendChild(child.cloneNode(true));
+                        to.appendChild(holder);
+                    }
+                    for (let i = 0; i < Math.min(sourceChildren.length, targetChildren.length); i++)
+                        copyOpenShadowRoots(sourceChildren[i], targetChildren[i]);
+                };
+                copyOpenShadowRoots(source, clone);
+
+                clone.querySelectorAll('script:not([type=""application/ld+json""]),style,noscript,template,iframe,object,embed,svg,canvas')
+                    .forEach(node => node.remove());
+                clone.querySelectorAll('[hidden],[aria-hidden=""true""]').forEach(node => node.remove());
+                clone.querySelectorAll('input,textarea,select').forEach(node => {
+                    node.removeAttribute('value');
+                    node.removeAttribute('checked');
+                    node.removeAttribute('selected');
+                    if (node.tagName === 'TEXTAREA') node.textContent = '';
+                });
+                clone.querySelectorAll('*').forEach(node => {
+                    for (const attribute of Array.from(node.attributes || [])) {
+                        const name = attribute.name.toLowerCase();
+                        if (name.startsWith('on') || name === 'srcdoc' || name === 'nonce' || name === 'integrity')
+                            node.removeAttribute(attribute.name);
+                    }
+                    for (const name of ['src','data-src','data-lazy-src','data-original','poster']) {
+                        const value = node.getAttribute(name) || '';
+                        if (/^data:/i.test(value)) node.removeAttribute(name);
+                    }
+                });
+
+                const html = '<!doctype html>' + clone.outerHTML;
+                if (html.length > 4500000) return {
+                    error: 'This page is too large for a single reader snapshot (' + html.length + ' characters).',
+                    tooLarge: true,
+                    url: location.href
+                };
+                return { url: location.href, title: document.title || '', html,
+                    unavailableFrames: originalFrames, capturedAt: Date.now(), truncated: false };
+            })()");
+
+            using var snapshot = JsonDocument.Parse(raw);
+            var root = snapshot.RootElement;
+            var error = root.TryGetProperty("error", out var errorValue) ? errorValue.GetString() : null;
+            if (!string.IsNullOrWhiteSpace(error))
+            {
+                StatusText.Text = error;
+                return;
+            }
+
+            var url = GetString(root, "url");
+            if (!TryGetSafeWebUri(url, out var safeUrl) ||
+                !Uri.TryCreate(core.Source, UriKind.Absolute, out var currentUrl) ||
+                !string.Equals(safeUrl.AbsoluteUri, currentUrl.AbsoluteUri, StringComparison.OrdinalIgnoreCase))
+            {
+                StatusText.Text = "The page changed during capture. Try Read again.";
+                return;
+            }
+
+            var pageTitle = GetString(root, "title");
+            var pageHtml = GetString(root, "html");
+            if (string.IsNullOrWhiteSpace(pageHtml))
+            {
+                StatusText.Text = "LifeLink could not find a readable page document.";
+                return;
+            }
+
+            var htmlBytes = Encoding.UTF8.GetBytes(pageHtml);
+            using var compressed = new MemoryStream();
+            using (var gzip = new GZipStream(compressed, CompressionLevel.Fastest, leaveOpen: true))
+                gzip.Write(htmlBytes, 0, htmlBytes.Length);
+
+            var payload = JsonSerializer.Serialize(new
+            {
+                type = "lifelink.websiteSnapshot",
+                url = safeUrl.AbsoluteUri,
+                title = pageTitle,
+                htmlGzipBase64 = Convert.ToBase64String(compressed.ToArray()),
+                unavailableFrames = root.TryGetProperty("unavailableFrames", out var frames) ? frames.GetInt32() : 0,
+                capturedAt = root.TryGetProperty("capturedAt", out var captured) ? captured.GetInt64() : DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
+                truncated = false
+            });
+
+            LifeLinkView.CoreWebView2.PostWebMessageAsJson(payload);
+            StatusText.Text = "Page snapshot sent to LifeLink · " + pageTitle;
+            await Task.Delay(140);
+            ReturnToLifeLink();
+        }
+        catch (Exception ex)
+        {
+            StatusText.Text = "Could not read this website: " + ex.Message;
+        }
+        finally
+        {
+            ReadPageButton.IsEnabled = true;
+        }
+    }
+
+
     private void AddressBox_KeyDown(object sender, KeyEventArgs e)
     {
         if (e.Key != Key.Enter) return;
@@ -676,6 +810,7 @@ public partial class MainWindow : Window
         if (AppPane.Visibility != Visibility.Visible) return;
         var control = (Keyboard.Modifiers & ModifierKeys.Control) != 0;
         var alt = (Keyboard.Modifiers & ModifierKeys.Alt) != 0;
+        var shift = (Keyboard.Modifiers & ModifierKeys.Shift) != 0;
         if (e.Key == Key.Escape)
         {
             ReturnToLifeLink();
@@ -696,6 +831,11 @@ public partial class MainWindow : Window
         else if (alt && e.Key == Key.Right)
         {
             Forward_Click(this, new RoutedEventArgs());
+            e.Handled = true;
+        }
+        else if (control && shift && e.Key == Key.R)
+        {
+            ReadPage_Click(this, new RoutedEventArgs());
             e.Handled = true;
         }
         else if ((control && e.Key == Key.R) || e.Key == Key.F5)

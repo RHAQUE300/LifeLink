@@ -1811,6 +1811,8 @@ function lifeLinkDesktopMessage(event){
   lifeLinkDesktopApps=Array.isArray(message.localApps)?message.localApps.filter(app=>app&&typeof app.id==='string'&&typeof app.name==='string').map(app=>({id:app.id,name:app.name,category:String(app.category||'Local app'),detail:String(app.detail||'')})):[];
   if(location.hash.startsWith('#/apps')&&S?.loggedIn)al();
   toast('LifeLink is ready');
+ }else if(message.type==='lifelink.websiteSnapshot'){
+  lpeAcceptDesktopSnapshot(message);
  }else if(message.type==='lifelink.launchResult'){
   const result=String(message.message||'Local app launch requested');
   if(message.success)toast(result);else toast('Could not launch app: '+result);
@@ -1953,6 +1955,7 @@ function lpeCheckNativeAutoComplete(){
 }
 function lpeShowLiveView(){
  if(!activeLPEModel?.requiresLive){toast('This page has no separate interactive view.');return}
+ if(lifeLinkDesktopHostReady&&lifeLinkDesktopNativeWebsiteViewer&&activeBrowserApp?.url){openBrowser(activeBrowserApp.url,activeBrowserApp);return}
  lpeOpenExternal();
 }
 function lpeShowNativeView(){
@@ -1961,125 +1964,196 @@ function lpeShowNativeView(){
 }
 function lpeRenderNativeView(){
  lpeRefreshToolbar();
- const panel=$('#lpe-native-view'),model=activeLPEModel;
- if(!panel)return;
+ const panel=$('#lpe-native-view'),model=activeLPEModel;if(!panel)return;
  if(!model||model.strategy!=='native'){panel.style.display='none';panel.innerHTML='';panel.onscroll=null;return}
- const priorScroll=panel.scrollTop;
- const page=lpeCurrentPage(),saved=page&&Array.isArray(page.steps)?page.steps:[];
+ const priorScroll=panel.scrollTop,page=lpeCurrentPage(),saved=page&&Array.isArray(page.steps)?page.steps:[];
  let html=model.html||'';
- model.steps.forEach((step,index)=>{
-  const stored=saved[index],checked=!!stored?.checked;
-  html=html.replace('data-step-slot="'+index+'"','data-step-slot="'+index+'" '+(checked?'checked':''));
- });
- const autoEnabled=!!(page&&page.autoCompleteOnBottom),autoDone=!!(page&&page.status==='completed');
+ model.steps.forEach((step,index)=>{const stored=saved[index];html=html.replace('data-step-slot="'+index+'"','data-step-slot="'+index+'" '+(stored?.checked?'checked':''))});
+ const meta=model.metadata||{},autoEnabled=!!(page&&page.autoCompleteOnBottom),autoDone=!!(page&&page.status==='completed');
  const autoControl='<div class="lpe-auto-complete-rule"><b>Page completion rule</b><span>When enabled, LifeLink finishes the linked task only after every checklist step is ticked and you reach the bottom.</span><button type="button" class="btn" data-a="lpeAutoBottom" aria-pressed="'+autoEnabled+'" '+(autoDone?'disabled':'')+'>'+(autoEnabled?'On · Auto-finish':'Enable auto-finish')+'</button></div>';
- const liveNotice=model.requiresLive?'<div class="lpe-native-notice"><span><b>Interactive features were detected on this page.</b><br>This Div reconstruction preserves readable content and links, but it does not execute the original website scripts or sign-in flows. Use LifeLink Desktop for the full interactive website.</span><button type="button" class="btn" data-a="lpeShowLiveView">↗ Open original site</button></div>':'';
- panel.innerHTML='<article class="lpe-native-article"><div class="sub" style="font-size:11px;margin-bottom:10px">LifeLink Native Mode · reconstructed page · <a href="'+esc(model.finalUrl)+'" target="_blank" rel="noopener noreferrer">View source</a></div><h1>'+esc(model.title)+'</h1>'+liveNotice+autoControl+html+'<p class="sub" style="margin-top:24px;font-size:11px">Content is reconstructed into LifeLink components. Original scripts, account sessions and protected widgets run only in the native desktop website surface.</p></article>';
+ const liveNotice=model.requiresLive?'<div class="lpe-native-notice"><span><b>Interactive features were detected on this page.</b><br>This is a readable reconstruction. Site scripts, sign-in flows, live editors and protected widgets remain in the original website runtime.</span><button type="button" class="btn" data-a="lpeShowLiveView">↗ Open original site</button></div>':'';
+ const details=[meta.siteName,meta.author?'By '+meta.author:'',meta.publishedAt?'Published '+meta.publishedAt:'',meta.modifiedAt?'Updated '+meta.modifiedAt:''].filter(Boolean);
+ const description=meta.description?'<p class="lpe-page-description">'+esc(meta.description)+'</p>':'';
+ const metadataLine=details.length?'<p class="sub" style="font-size:12px;margin:6px 0 10px">'+esc(details.join(' · '))+'</p>':'';
+ const coverage=[(Number(meta.wordCount)||0).toLocaleString()+' words',Number(meta.headingCount||0)+' headings',Number(meta.linkCount||0)+' links',Number(meta.imageCount||0)+' images',Number(meta.tableCount||0)+' tables'].join(' · ');
+ const summary='<p class="sub" style="font-size:11px;margin:8px 0 14px">'+esc(coverage)+'</p>';
+ const structures=Array.isArray(meta.structuredTypes)&&meta.structuredTypes.length?'<p class="sub" style="font-size:11px;margin:4px 0">Structured data: '+esc(meta.structuredTypes.slice(0,8).join(' · '))+'</p>':'';
+ const limits=[];if(meta.unavailableFrames)limits.push(meta.unavailableFrames+' embedded frame'+(meta.unavailableFrames===1?'':'s')+' could not be inspected');if(meta.truncated)limits.push('the page exceeded the reader’s capture limit and may be incomplete');
+ const limitation=limits.length?'<div class="lpe-native-notice"><span><b>Partial page read.</b><br>'+esc(limits.join('; '))+'. The original site remains available.</span></div>':'';
+ const sourceLabel=model.sourceKind==='desktop-webview2'?'Rendered page · desktop browser':'Public page HTML';
+ const source='<div class="sub" style="font-size:11px;margin-bottom:10px">LifeLink Native Mode · '+esc(sourceLabel)+' · <a href="'+esc(model.finalUrl)+'" target="_blank" rel="noopener noreferrer">View source</a></div>';
+ panel.innerHTML='<article class="lpe-native-article">'+source+'<h1>'+esc(model.title)+'</h1>'+description+metadataLine+summary+structures+liveNotice+limitation+autoControl+html+'<p class="sub" style="margin-top:24px;font-size:11px">LifeLink reconstructed the readable page structure. Original scripts, authenticated sessions and protected interactive features stay in the website’s isolated browser runtime.</p></article>';
  panel.style.display='block';panel.scrollTop=priorScroll;panel.onscroll=()=>lpeCheckNativeAutoComplete();lpeRefreshToolbar();
- const status=$('#browser-status');if(status)status.textContent='Native Mode · reconstructed page with LifeLink progress';
+ const status=$('#browser-status');if(status)status.textContent='Native Mode · whole-page readable reconstruction';
  const mode=$('#browser-mode-label');if(mode)mode.textContent='Native · content view';
- clearBrowserLoading();clearTimeout(browserStatusTimer);hideBrowserDiagnostics();
- requestAnimationFrame(()=>lpeCheckNativeAutoComplete());
+ clearBrowserLoading();clearTimeout(browserStatusTimer);hideBrowserDiagnostics();requestAnimationFrame(()=>lpeCheckNativeAutoComplete());
 }
 function lpeNativeHtml(root,baseUrl){
- const steps=[],limits={nodes:0,chars:0};
+ const steps=[],limits={nodes:0,chars:0,maxNodes:14000,maxChars:480000};
  const stepText=node=>String(node?.textContent||'').replace(/\s+/g,' ').trim().slice(0,500);
  const actionStart=/^(?:first|next|then|finally|preheat|mix|add|combine|stir|pour|place|bake|cook|chop|heat|measure|install|open|select|click|create|configure|run|build|save|review|check|test|deploy|download|upload|connect|sign in|log in|write|read|copy|paste|remove|delete|update|set|choose|ensure|verify|make|prepare|start|stop)\b/i;
  const render=(node,depth=0,suppressAction=false)=>{
-  if(!node||depth>18||limits.nodes++>3500||limits.chars>180000)return '';
+  if(!node||depth>22||limits.nodes++>limits.maxNodes||limits.chars>limits.maxChars)return '';
   if(node.nodeType===Node.TEXT_NODE){const text=String(node.nodeValue||'');limits.chars+=text.length;return esc(text)}
   if(node.nodeType!==Node.ELEMENT_NODE)return '';
   const tag=String(node.tagName||'').toLowerCase();
-  if(['script','style','noscript','template','svg','canvas','video','audio','iframe','object','embed','form','input','button','select','textarea','link','meta','base','nav','footer','header'].includes(tag))return '';
+  if(['script','style','template','svg','object','embed','link','meta','base'].includes(tag))return '';
+  if(node.hidden||String(node.getAttribute('aria-hidden')||'').toLowerCase()==='true')return '';
+  if(/(?:display\s*:\s*none|visibility\s*:\s*hidden)/i.test(String(node.getAttribute('style')||'')))return '';
+  if(tag==='dialog'&&!node.hasAttribute('open'))return '';
+  if(tag==='input'){
+   const type=String(node.getAttribute('type')||'text').toLowerCase();
+   if(type==='password'||type==='hidden'||type==='file')return '';
+   const label=String(node.getAttribute('aria-label')||node.getAttribute('placeholder')||node.closest('label')?.textContent||'Form field').replace(/\s+/g,' ').trim().slice(0,160);
+   if(type==='checkbox'||type==='radio')return '<span class="lpe-native-control">'+(node.checked?'☑ ':'☐ ')+esc(label)+'</span>';
+   return '<span class="lpe-native-control">'+esc(label)+' · input field (value not copied)</span>';
+  }
+  if(tag==='textarea'){
+   const label=String(node.getAttribute('aria-label')||node.getAttribute('placeholder')||'Text field').replace(/\s+/g,' ').trim().slice(0,160);
+   return '<span class="lpe-native-control">'+esc(label)+' · text area (entered text not copied)</span>';
+  }
+  if(tag==='select'){
+   const options=Array.from(node.options||[]).map(option=>String(option.textContent||'').trim()).filter(Boolean).slice(0,40);
+   return '<span class="lpe-native-control">'+esc(String(node.getAttribute('aria-label')||'Options').slice(0,100))+': '+esc(options.join(' · '))+'</span>';
+  }
   if(tag==='img'){
-   const src=lpeSafePageUrl(node.getAttribute('src')||node.getAttribute('data-src'),baseUrl);
-   if(!src)return '';
-   const alt=String(node.getAttribute('alt')||'').slice(0,240);
+   const raw=node.getAttribute('src')||node.getAttribute('data-src')||node.getAttribute('data-lazy-src')||node.getAttribute('data-original')||'';
+   const src=lpeSafePageUrl(raw,baseUrl);if(!src)return '';
+   const alt=String(node.getAttribute('alt')||node.getAttribute('aria-label')||'').slice(0,300);
    return '<figure><img loading="lazy" src="'+esc(src)+'" alt="'+esc(alt)+'"></figure>';
+  }
+  if(tag==='picture'){const img=node.querySelector('img');if(img)return render(img,depth+1,suppressAction)}
+  if(tag==='video'||tag==='audio'){
+   const raw=node.getAttribute('src')||node.querySelector('source[src]')?.getAttribute('src')||'';
+   const src=lpeSafePageUrl(raw,baseUrl),poster=lpeSafePageUrl(node.getAttribute('poster'),baseUrl),label=tag==='video'?'Video':'Audio';
+   return '<div class="lpe-native-media">'+(poster?'<img loading="lazy" src="'+esc(poster)+'" alt="'+label+' preview">':'')+(src?'<a href="'+esc(src)+'" data-a="lpeNavigate" data-i="'+esc(encodeURIComponent(src))+'">Open '+label.toLowerCase()+'</a>':'<span>'+label+' content · original player required</span>')+'</div>';
+  }
+  if(tag==='iframe'){
+   const src=lpeSafePageUrl(node.getAttribute('src'),baseUrl),label=String(node.getAttribute('title')||'Embedded content').slice(0,160);
+   return '<div class="lpe-native-embed"><span>'+esc(label)+' · embedded content</span>'+(src?' <a href="'+esc(src)+'" data-a="lpeNavigate" data-i="'+esc(encodeURIComponent(src))+'">Open embed</a>':'')+'</div>';
+  }
+  if(tag==='canvas')return '<div class="lpe-native-embed">Interactive canvas graphic · original website required</div>';
+  if(tag==='button'){
+   const label=stepText(node)||String(node.getAttribute('aria-label')||node.getAttribute('title')||'Button').slice(0,160);
+   return label?'<span class="lpe-native-control">'+esc(label)+'</span>':'';
   }
   if(tag==='a'){
    const href=lpeSafePageUrl(node.getAttribute('href'),baseUrl),content=Array.from(node.childNodes).map(child=>render(child,depth+1,suppressAction)).join('');
-   return href?'<a href="'+esc(href)+'" data-a="lpeNavigate" data-i="'+esc(encodeURIComponent(href))+'">'+content+'</a>':content;
+   return href?'<a href="'+esc(href)+'" data-a="lpeNavigate" data-i="'+esc(encodeURIComponent(href))+'">'+(content||esc(node.getAttribute('aria-label')||href))+'</a>':content;
   }
   if(tag==='ol'||tag==='ul'){
-   const items=Array.from(node.children).filter(child=>String(child.tagName||'').toLowerCase()==='li');
-   const labels=items.map(stepText);
-   const previous=node.previousElementSibling;
-   const parentPrevious=node.parentElement?.previousElementSibling;
+   const items=Array.from(node.children).filter(child=>String(child.tagName||'').toLowerCase()==='li'),labels=items.map(stepText);
+   const previous=node.previousElementSibling,parentPrevious=node.parentElement?.previousElementSibling;
    const context=[previous?.textContent||'',parentPrevious?.textContent||'',node.parentElement?.getAttribute?.('class')||'',node.getAttribute('aria-label')||''].join(' ');
-   const namedActionList=/\b(steps?|instructions?|directions?|procedure|checklist|to[\s-]?do|actions?)\b/i.test(context);
-   const isActionList=tag==='ol'||namedActionList;
-   if(isActionList&&items.length>=2&&labels.every(text=>text.length>=8&&text.length<=500)&&steps.length+items.length<=80){
-    const output=items.map((li,index)=>{
-     const stepIndex=steps.length;steps.push({text:labels[index],section:String(previous?.textContent||parentPrevious?.textContent||'').trim().slice(0,180)});
+   const actionList=tag==='ol'||/\b(steps?|instructions?|directions?|procedure|checklist|to[\s-]?do|actions?)\b/i.test(context);
+   if(actionList&&items.length>=2&&labels.every(t=>t.length>=8&&t.length<=500)&&steps.length+items.length<=100){
+    return '<div class="lpe-native-steps">'+items.map((li,index)=>{
+     const slot=steps.length;steps.push({text:labels[index],section:String(previous?.textContent||parentPrevious?.textContent||'').trim().slice(0,180)});
      const content=Array.from(li.childNodes).map(child=>render(child,depth+1,true)).join('');
-     return '<label class="lpe-native-step"><input type="checkbox" data-a="lpeNativeStepToggle" data-i="'+stepIndex+'" data-step-slot="'+stepIndex+'"><span>'+content+'</span></label>';
-    }).join('');
-    return '<div class="lpe-native-steps">'+output+'</div>';
+     return '<label class="lpe-native-step"><input type="checkbox" data-a="lpeNativeStepToggle" data-i="'+slot+'" data-step-slot="'+slot+'"><span>'+content+'</span></label>';
+    }).join('')+'</div>';
    }
    const listTag=tag==='ol'?'ol':'ul';
    return '<'+listTag+'>'+items.map(li=>'<li>'+Array.from(li.childNodes).map(child=>render(child,depth+1,suppressAction)).join('')+'</li>').join('')+'</'+listTag+'>';
   }
-  if(tag==='p'&&!suppressAction&&steps.length<80){
-   const text=stepText(node),previous=node.previousElementSibling;
-   const heading=String(previous?.textContent||'').trim();
-   const stepHeading=/^(?:step|phase|task|action)\s*[\d:.-]/i.test(heading);
-   if(text.length>=18&&text.length<=500&&(stepHeading||actionStart.test(text))){
-    const index=steps.length;steps.push({text,section:heading.slice(0,180)});
+  if(tag==='p'&&!suppressAction&&steps.length<100){
+   const text=stepText(node),heading=String(node.previousElementSibling?.textContent||'').trim();
+   if(text.length>=18&&text.length<=500&&(/^(?:step|phase|task|action)\s*[\d:.-]/i.test(heading)||actionStart.test(text))){
+    const slot=steps.length;steps.push({text,section:heading.slice(0,180)});
     const content=Array.from(node.childNodes).map(child=>render(child,depth+1,true)).join('');
-    return '<label class="lpe-native-step"><input type="checkbox" data-a="lpeNativeStepToggle" data-i="'+index+'" data-step-slot="'+index+'"><span>'+content+'</span></label>';
+    return '<label class="lpe-native-step"><input type="checkbox" data-a="lpeNativeStepToggle" data-i="'+slot+'" data-step-slot="'+slot+'"><span>'+content+'</span></label>';
    }
   }
-  const allowed={h1:'h2',h2:'h2',h3:'h3',h4:'h4',h5:'h4',h6:'h4',p:'p',ul:'ul',li:'li',blockquote:'blockquote',pre:'pre',code:'code',strong:'strong',b:'b',em:'em',i:'i',br:'br',hr:'hr',table:'table',thead:'thead',tbody:'tbody',tfoot:'tfoot',tr:'tr',th:'th',td:'td',figure:'figure',figcaption:'figcaption',section:'section',article:'section',main:'section',div:'div',span:'span',dl:'dl',dt:'dt',dd:'dd',sup:'sup',sub:'sub'};
+  if(tag==='details'){
+   const summary=node.querySelector(':scope > summary');
+   const children=Array.from(node.childNodes).filter(child=>child!==summary).map(child=>render(child,depth+1,suppressAction)).join('');
+   return '<section class="lpe-native-details">'+(summary?'<h4>'+esc(stepText(summary))+'</h4>':'')+children+'</section>';
+  }
+  const allowed={h1:'h2',h2:'h2',h3:'h3',h4:'h4',h5:'h4',h6:'h4',p:'p',ul:'ul',ol:'ol',li:'li',blockquote:'blockquote',pre:'pre',code:'code',strong:'strong',b:'b',em:'em',i:'i',br:'br',hr:'hr',table:'table',thead:'thead',tbody:'tbody',tfoot:'tfoot',tr:'tr',th:'th',td:'td',figure:'figure',figcaption:'figcaption',section:'section',article:'section',main:'section',div:'div',span:'span',dl:'dl',dt:'dt',dd:'dd',sup:'sup',sub:'sub',header:'section',footer:'section',nav:'section',aside:'section',form:'section',label:'span',summary:'h4',address:'p',time:'time',mark:'mark',small:'small',caption:'caption'};
   const mapped=allowed[tag],children=Array.from(node.childNodes).map(child=>render(child,depth+1,suppressAction)).join('');
   if(!mapped)return children;
   if(mapped==='br'||mapped==='hr')return '<'+mapped+'>';
+  if(mapped==='td'||mapped==='th'){
+   const colspan=Math.max(1,Math.min(12,Number(node.getAttribute('colspan'))||1)),rowspan=Math.max(1,Math.min(30,Number(node.getAttribute('rowspan'))||1));
+   return '<'+mapped+(colspan>1?' colspan="'+colspan+'"':'')+(rowspan>1?' rowspan="'+rowspan+'"':'')+'>'+children+'</'+mapped+'>';
+  }
   return '<'+mapped+'>'+children+'</'+mapped+'>';
  };
  const html=Array.from(root.childNodes).map(node=>render(node)).join('');
- return {html,steps};
+ return {html,steps,truncated:limits.nodes>limits.maxNodes||limits.chars>limits.maxChars,nodeCount:limits.nodes,charCount:limits.chars};
+}
+function lpeExtractPageMetadata(doc,finalUrl,captureInfo={}){
+ const meta=(...selectors)=>{for(const selector of selectors){const node=doc.querySelector(selector),value=String(node?.content||node?.getAttribute('datetime')||'').trim();if(value)return value.slice(0,600)}return ''};
+ const canonical=lpeSafePageUrl(doc.querySelector('link[rel~="canonical"]')?.getAttribute('href')||'',finalUrl),structuredTypes=[];
+ for(const node of Array.from(doc.querySelectorAll('script[type="application/ld+json"]')).slice(0,12)){
+  try{const data=JSON.parse(node.textContent||'null');const collect=value=>{if(!value||typeof value!=='object')return;if(Array.isArray(value)){value.slice(0,30).forEach(collect);return}const type=value['@type'];(Array.isArray(type)?type:[type]).filter(Boolean).forEach(item=>{if(structuredTypes.length<30&&!structuredTypes.includes(String(item).slice(0,80)))structuredTypes.push(String(item).slice(0,80))});if(value['@graph'])collect(value['@graph'])};collect(data)}catch(error){}
+ }
+ const headings=Array.from(doc.querySelectorAll('h1,h2,h3,h4,h5,h6')).map(node=>String(node.textContent||'').replace(/\s+/g,' ').trim()).filter(Boolean).slice(0,120);
+ const bodyText=String(doc.body?.innerText||doc.body?.textContent||'').replace(/\s+/g,' ').trim();
+ return {
+  description:meta('meta[name="description"]','meta[property="og:description"]','meta[name="twitter:description"]'),
+  siteName:meta('meta[property="og:site_name"]','meta[name="application-name"]'),
+  author:meta('meta[name="author"]','meta[property="article:author"]','meta[name="parsely-author"]'),
+  publishedAt:meta('meta[property="article:published_time"]','meta[name="datePublished"]','meta[itemprop="datePublished"]','time[pubdate]'),
+  modifiedAt:meta('meta[property="article:modified_time"]','meta[name="dateModified"]','meta[itemprop="dateModified"]'),
+  keywords:meta('meta[name="keywords"]'),canonical,language:String(doc.documentElement?.lang||'').slice(0,30),
+  favicon:lpeSafePageUrl(doc.querySelector('link[rel~="icon"]')?.getAttribute('href')||'',finalUrl),
+  structuredTypes,headings,headingCount:doc.querySelectorAll('h1,h2,h3,h4,h5,h6').length,
+  linkCount:doc.querySelectorAll('a[href]').length,imageCount:doc.querySelectorAll('img').length,
+  videoCount:doc.querySelectorAll('video').length,audioCount:doc.querySelectorAll('audio').length,
+  tableCount:doc.querySelectorAll('table').length,wordCount:bodyText?bodyText.split(/\s+/).length:0,
+  unavailableFrames:Number(captureInfo.unavailableFrames)||0,capturedAt:Number(captureInfo.capturedAt)||0,
+  truncated:!!captureInfo.truncated
+ };
+}
+function lpeBuildPageModel(source,target,sourceKind='browser-fetch',captureInfo={}){
+ if(typeof source!=='string'||!source.trim()||source.length>6000000)return null;
+ const finalUrl=lpeSafePageUrl(captureInfo.finalUrl||target,target);if(!finalUrl)return null;
+ const doc=new DOMParser().parseFromString(source,'text/html'),root=doc.body||doc.documentElement;if(!root)return null;
+ const readable=String(root.textContent||'').replace(/\s+/g,' ').trim();if(readable.length<70)return null;
+ const extracted=lpeNativeHtml(root,finalUrl);if(!String(extracted.html||'').replace(/<[^>]+>/g,'').trim())return null;
+ const metadata=lpeExtractPageMetadata(doc,finalUrl,captureInfo);
+ const title=String(captureInfo.title||doc.querySelector('meta[property="og:title"]')?.content||doc.title||activeBrowserApp?.name||new URL(finalUrl).hostname).trim().slice(0,180);
+ const complex=!!root.querySelector('form,input,textarea,select,button,video,audio,canvas,object,embed,[contenteditable="true"],[role="application"],iframe');
+ return {url:target,finalUrl,title,html:extracted.html,steps:extracted.steps,strategy:'native',requiresLive:complex,sourceLength:source.length,text:readable.slice(0,20000),metadata:{...metadata,truncated:metadata.truncated||extracted.truncated},sourceKind,createdAt:Date.now(),nodeCount:extracted.nodeCount};
 }
 async function lpeLoadPage(target){
- const token=++lpeFetchToken;
- activeLPEModel=null;
- let timeoutId=null;
+ const token=++lpeFetchToken;activeLPEModel=null;let timeoutId=null;
  try{
   if(!window.fetch||!window.DOMParser)return false;
   const requestOrigin=new URL(target).origin,requestCredentials=requestOrigin===location.origin?'same-origin':'omit';
-  const controller=new AbortController();
-  timeoutId=setTimeout(()=>controller.abort(),12000);
-  const response=await fetch(target,{method:'GET',mode:'cors',credentials:requestCredentials,redirect:'follow',headers:{Accept:'text/html,application/xhtml+xml'},signal:controller.signal});
-  if(token!==lpeFetchToken||lpeCurrentUrl()!==target)return false;
-  if(!response.ok)return false;
+  const controller=new AbortController();timeoutId=setTimeout(()=>controller.abort(),15000);
+  const response=await fetch(target,{method:'GET',mode:'cors',credentials:requestCredentials,redirect:'follow',headers:{Accept:'text/html,application/xhtml+xml'},signal:controller.signal,cache:'no-store'});
+  if(token!==lpeFetchToken||lpeCurrentUrl()!==target||!response.ok)return false;
   const contentType=String(response.headers.get('content-type')||'').toLowerCase();
   if(contentType&&!contentType.includes('text/html')&&!contentType.includes('application/xhtml+xml'))return false;
   const finalUrl=lpeSafePageUrl(response.url||target,target);if(!finalUrl)return false;
   const source=await response.text();if(token!==lpeFetchToken||lpeCurrentUrl()!==target)return false;
-  if(source.length>2500000)return false;
-  const doc=new DOMParser().parseFromString(source,'text/html');
-  const root=doc.querySelector('article, main, [role="main"]')||doc.body;
-  if(!root)return false;
-  const readable=String(root.textContent||'').replace(/\s+/g,' ').trim();
-  if(readable.length<240)return false;
-  const complex=!!root.querySelector('form,input,textarea,select,button,video,audio,canvas,object,embed,[contenteditable="true"],[role="application"]');
-  const extracted=lpeNativeHtml(root,finalUrl);
-  if(!String(extracted.html||'').replace(/<[^>]+>/g,'').trim()||readable.length<240)return false;
-  const title=String(doc.querySelector('meta[property="og:title"]')?.content||doc.title||activeBrowserApp?.name||new URL(finalUrl).hostname).trim().slice(0,180);
-  const model={url:target,finalUrl,title,html:extracted.html,steps:extracted.steps,strategy:'native',requiresLive:complex,sourceLength:source.length,text:readable.slice(0,12000)};
-  activeLPEModel=model;
-  if(token!==lpeFetchToken)return false;
-  lpeRenderNativeView();
-   const live=$('#lpe-live-btn');if(live)live.style.display=complex?'inline-flex':'none';
-  lpeMaybeSmartNudge();
-  return true;
- }catch(error){
-  if(token===lpeFetchToken)activeLPEModel=null;
-  return false;
- }finally{
-  if(timeoutId!==null)clearTimeout(timeoutId);
-  if(token===lpeFetchToken&&!activeLPEModel){const mode=$('#browser-mode-label');if(mode)mode.textContent='Original · live browser fallback';}
- }
+  const model=lpeBuildPageModel(source,target,'browser-fetch',{finalUrl});if(!model)return false;
+  activeLPEModel=model;lpeRenderNativeView();const live=$('#lpe-live-btn');if(live)live.style.display=model.requiresLive?'inline-flex':'none';
+  lpeMaybeSmartNudge();return true;
+ }catch(error){if(token===lpeFetchToken)activeLPEModel=null;return false}
+ finally{if(timeoutId!==null)clearTimeout(timeoutId);if(token===lpeFetchToken&&!activeLPEModel){const mode=$('#browser-mode-label');if(mode)mode.textContent='Original · live browser fallback'}}
 }
+async function lpeAcceptDesktopSnapshot(message){
+ try{
+  const url=lpeSafePageUrl(message?.url,location.href);if(!url||url!==lpeCurrentUrl())return false;
+  const encoded=String(message?.htmlGzipBase64||'');if(!encoded||encoded.length>8000000)throw new Error('The compressed page snapshot is missing or too large.');
+  if(typeof DecompressionStream!=='function')throw new Error('This browser does not support compressed page snapshots.');
+  const binary=atob(encoded),bytes=new Uint8Array(binary.length);for(let i=0;i<binary.length;i++)bytes[i]=binary.charCodeAt(i);
+  const stream=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip')),source=await new Response(stream).text();
+  if(source.length>6000000)throw new Error('The page snapshot exceeds LifeLink’s reader limit.');
+  const model=lpeBuildPageModel(source,url,'desktop-webview2',{title:String(message.title||''),finalUrl:url,unavailableFrames:Number(message.unavailableFrames)||0,capturedAt:Number(message.capturedAt)||Date.now(),truncated:!!message.truncated});
+  if(!model)throw new Error('LifeLink could not find enough readable content in this page snapshot.');
+  activeLPEModel=model;$('#browser-modal').classList.add('open');
+  const actionbar=$('#lpe-actionbar');if(actionbar)actionbar.style.display='flex';
+  const fallback=$('#browser-fallback');if(fallback)fallback.style.display='none';
+  lpeRenderNativeView();const status=$('#browser-status');if(status)status.textContent='Rendered website content read into LifeLink';
+  const mode=$('#browser-mode-label');if(mode)mode.textContent='Native · desktop DOM snapshot';
+  toast('Page read into LifeLink · '+model.metadata.wordCount.toLocaleString()+' words');return true;
+ }catch(error){toast('LifeLink could not read this page: '+String(error?.message||error).slice(0,180));return false}
+}
+
 function lpeSavePageProgress(title,rawSteps){
  const url=lpeCurrentUrl();if(!url||!S||!S.loggedIn)return false;
  const steps=rawSteps.map(item=>typeof item==='string'?{text:item,section:''}:item).filter(item=>item&&String(item.text||'').trim()).slice(0,80);
@@ -2204,48 +2278,40 @@ function lpeShowExternalFallback(target,app,reason){
  lpeRefreshToolbar();
 }
 async function openBrowser(u,app=null){
- let target=String(u||'').trim();
- if(!/^https?:\/\//i.test(target))target='https://'+target;
- try{
-  const parsed=new URL(target);
-  if(!['http:','https:'].includes(parsed.protocol))throw new Error('Invalid protocol');
-  target=parsed.href;
- }catch(error){toast('Enter a valid website URL');return}
-
+ let target=String(u||'').trim();if(!/^https?:\/\//i.test(target))target='https://'+target;
+ try{const parsed=new URL(target);if(!['http:','https:'].includes(parsed.protocol))throw new Error('Invalid protocol');target=parsed.href}
+ catch(error){toast('Enter a valid website URL');return}
  const selectedApp={...(app&&typeof app==='object'?app:{}),name:String(app?.name||new URL(target).hostname.replace(/^www\./,'')),url:target,kind:app?.kind||'web'};
- // Desktop runs the original site in its native WebView2 surface.
- if(lifeLinkDesktopHostReady&&lifeLinkDesktopNativeWebsiteViewer&&lifeLinkDesktopSend({
-  type:'lifelink.openWebApp',url:target,name:selectedApp.name,
-  appId:String(selectedApp.id||''),returnUrl:location.href
- }))return;
-
- activeBrowserApp=selectedApp;
- $('#browser-url').value=target;
+ activeBrowserApp=selectedApp;$('#browser-url').value=target;
+ // The live desktop site stays isolated in WebView2. Keep the LifeLink reader
+ // open underneath it so the host can hand a compressed DOM snapshot back here.
+ if(lifeLinkDesktopHostReady&&lifeLinkDesktopNativeWebsiteViewer){
+  const panel=$('#lpe-native-view');
+  if(panel){panel.style.display='block';panel.innerHTML='<article class="lpe-native-article"><div class="sub" style="font-size:11px;margin-bottom:10px">LifeLink · Page Engine</div><h1>'+esc(selectedApp.name)+'</h1><p class="sub">The live website is open in LifeLink’s native browser surface. Use <b>Read</b> in the auto-hiding top toolbar to bring its rendered content into this native reader.</p></article>'}
+  const actionbar=$('#lpe-actionbar');if(actionbar)actionbar.style.display='flex';
+  $('#browser-modal').classList.add('open');hideBrowserDiagnostics();lpeHideProgress();lpeRefreshToolbar();
+  const status=$('#browser-status');if(status)status.textContent='Live website open · ready to read into LifeLink';
+  const mode=$('#browser-mode-label');if(mode)mode.textContent='Original · WebView2';
+  if(lifeLinkDesktopSend({type:'lifelink.openWebApp',url:target,name:selectedApp.name,appId:String(selectedApp.id||''),returnUrl:location.href}))return;
+ }
  clearTimeout(browserCloseTimer);clearTimeout(browserStatusTimer);
  const panel=$('#lpe-native-view'),fallback=$('#browser-fallback');
- if(panel){
-  panel.style.display='block';
-  panel.innerHTML='<article class="lpe-native-article"><div class="sub" style="font-size:11px;margin-bottom:10px">LifeLink · Page Engine</div><h1>'+esc(selectedApp.name)+'</h1><p class="sub">Preparing a native Div-based page reconstruction…</p></article>';
- }
+ if(panel){panel.style.display='block';panel.innerHTML='<article class="lpe-native-article"><div class="sub" style="font-size:11px;margin-bottom:10px">LifeLink · Page Engine</div><h1>'+esc(selectedApp.name)+'</h1><p class="sub">Preparing a whole-page native reconstruction…</p></article>'}
  if(fallback)fallback.style.display='none';
  const actionbar=$('#lpe-actionbar');if(actionbar)actionbar.style.display='flex';
- $('#browser-modal').classList.add('open');
- hideBrowserDiagnostics();
- lpeHideProgress();
+ $('#browser-modal').classList.add('open');hideBrowserDiagnostics();lpeHideProgress();
  const status=$('#browser-status');if(status)status.textContent='Preparing the native page reconstruction…';
  const mode=$('#browser-mode-label');if(mode)mode.textContent='Page Engine · checking preview';
- lpeRefreshToolbar();
- setBrowserLoading('Preparing '+selectedApp.name+'…');
+ lpeRefreshToolbar();setBrowserLoading('Reading '+selectedApp.name+'…');
  const loaded=await lpeLoadPage(target);
  if(!$('#browser-modal').classList.contains('open')||lpeCurrentUrl()!==target)return;
  clearBrowserLoading();
  if(loaded&&activeLPEModel?.url===target){
-  const currentStatus=$('#browser-status');
-  if(currentStatus)currentStatus.textContent=activeLPEModel.requiresLive?'Readable page reconstructed · interactive site available separately':'Readable page reconstructed';
+  const currentStatus=$('#browser-status');if(currentStatus)currentStatus.textContent='Readable page reconstructed · interactive site available separately';
   const currentMode=$('#browser-mode-label');if(currentMode)currentMode.textContent='Native · reconstructed page';
   return;
  }
- lpeShowExternalFallback(target,selectedApp,'This browser could not read the website HTML. Full interactive rendering requires LifeLink Desktop’s native WebView2 website surface.');
+ lpeShowExternalFallback(target,selectedApp,'This browser could not read the website HTML. Some websites block cross-origin reading; full interactive rendering remains available in LifeLink Desktop.');
 }
 async function retryNativePagePreview(){
  if(activeBrowserApp?.kind==='drive-file')return;
