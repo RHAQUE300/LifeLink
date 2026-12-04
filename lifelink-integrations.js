@@ -53,9 +53,50 @@
     return value;
   }
   function readToken(connector) { try { return JSON.parse(root.sessionStorage.getItem(tokenKey(connector.id)) || 'null'); } catch (_) { return null; } }
+  function hasNativeBridge() {
+    return !!(root.chrome && root.chrome.webview && typeof root.lifeLinkDesktopSend === 'function');
+  }
+  function nativeRequest(url, init, baseUrl) {
+    return new Promise((resolve, reject) => {
+      const requestId = id();
+      let finished = false;
+      const finish = (error, response) => {
+        if (finished) return;
+        finished = true;
+        root.clearTimeout(timer);
+        root.chrome.webview.removeEventListener('message', listener);
+        if (error) reject(error); else resolve(response);
+      };
+      const listener = event => {
+        let message = event.data;
+        if (typeof message === 'string') { try { message = JSON.parse(message); } catch (_) { return; } }
+        if (!message || message.type !== 'lifelink.apiResult' || message.requestId !== requestId) return;
+        if (message.error) { finish(new Error(message.error)); return; }
+        const body = String(message.body || '');
+        finish(null, {
+          ok:!!message.ok, status:Number(message.status)||0, statusText:'',
+          headers:{ get:name => String(name).toLowerCase()==='content-type' ? String(message.contentType||'') : null },
+          text:async()=>body, json:async()=>JSON.parse(body)
+        });
+      };
+      root.chrome.webview.addEventListener('message', listener);
+      const timer = root.setTimeout(() => finish(new Error('The LifeLink desktop API request timed out.')), 35000);
+      try {
+        const accepted = root.lifeLinkDesktopSend({
+          type:'lifelink.apiRequest', requestId, baseUrl, url,
+          method:String(init.method||'GET').toUpperCase(),
+          headers:init.headers||{}, body:init.body==null?'':String(init.body)
+        });
+        if (!accepted) finish(new Error('The LifeLink desktop bridge is not ready.'));
+      } catch(error) { finish(error); }
+    });
+  }
+  function request(url, init, baseUrl) {
+    return hasNativeBridge() ? nativeRequest(url, init, baseUrl) : root.fetch(url, init);
+  }
   async function refreshToken(connector, token) {
     const body = new URLSearchParams({ grant_type:'refresh_token', refresh_token:token.refresh_token, client_id:connector.clientId });
-    const response = await root.fetch(connector.tokenUrl, { method:'POST', mode:'cors', credentials:'omit', redirect:'error', headers:{'Content-Type':'application/x-www-form-urlencoded','Accept':'application/json'}, body:body.toString(), signal:AbortSignal.timeout(25000) });
+    const response = await request(connector.tokenUrl, { method:'POST', mode:'cors', credentials:'omit', redirect:'error', headers:{'Content-Type':'application/x-www-form-urlencoded','Accept':'application/json'}, body:body.toString(), signal:AbortSignal.timeout(25000) }, connector.tokenUrl);
     const result = await response.json();
     if (!response.ok || !result.access_token) throw new Error('OAuth token refresh failed: ' + text(result.error_description || result.error || response.statusText, 220));
     const next = { access_token:result.access_token, refresh_token:result.refresh_token || token.refresh_token, token_type:result.token_type || 'Bearer', expires_at:Date.now() + Math.max(60, Number(result.expires_in) || 3600) * 1000 };
@@ -88,7 +129,7 @@
       const body = action.body ? JSON.parse(action.body) : {};
       headers['Content-Type'] = 'application/json'; init.body = JSON.stringify(body);
     }
-    const response = await root.fetch(url.href, init);
+    const response = await request(url.href, init, connector.baseUrl);
     const raw = await response.text();
     let data; try { data = raw ? JSON.parse(raw) : null; } catch (_) { data = raw; }
     if (!response.ok) {
@@ -139,7 +180,7 @@
     const callbackUrl = callback.origin + callback.pathname, expected = new URL(pending.redirectUri);
     if (callbackUrl !== expected.origin + expected.pathname) throw new Error('The redirect URL does not match the registered redirect URI.');
     const body = new URLSearchParams({ grant_type:'authorization_code', code, redirect_uri:pending.redirectUri, client_id:connector.clientId, code_verifier:pending.verifier });
-    const response = await root.fetch(connector.tokenUrl, { method:'POST', mode:'cors', credentials:'omit', redirect:'error', headers:{'Content-Type':'application/x-www-form-urlencoded','Accept':'application/json'}, body:body.toString(), signal:AbortSignal.timeout(25000) });
+    const response = await request(connector.tokenUrl, { method:'POST', mode:'cors', credentials:'omit', redirect:'error', headers:{'Content-Type':'application/x-www-form-urlencoded','Accept':'application/json'}, body:body.toString(), signal:AbortSignal.timeout(25000) }, connector.tokenUrl);
     const result = await response.json();
     if (!response.ok || !result.access_token) throw new Error('Token exchange failed: ' + text(result.error_description || result.error || response.statusText, 240) + '. The provider must allow CORS from LifeLink for this browser-based exchange.');
     root.sessionStorage.setItem(tokenKey(connector.id), JSON.stringify({ access_token:result.access_token, refresh_token:result.refresh_token || '', token_type:result.token_type || 'Bearer', expires_at:Date.now() + Math.max(60, Number(result.expires_in) || 3600) * 1000 }));

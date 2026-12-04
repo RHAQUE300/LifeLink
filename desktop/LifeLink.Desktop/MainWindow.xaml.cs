@@ -2,6 +2,9 @@ using System.IO;
 using System.IO.Compression;
 using System.Text;
 using System.Diagnostics;
+using System.Net;
+using System.Net.Http;
+using System.Threading;
 using System.Text.Json;
 using System.Threading.Tasks;
 using System.Windows;
@@ -18,6 +21,13 @@ public partial class MainWindow : Window
 {
     private const string LifeLinkUrl = "https://rhaque300.github.io/LifeLink/";
     private static readonly Uri LifeLinkRoot = new(LifeLinkUrl);
+    private static readonly HttpClient ConnectorHttpClient = new(new HttpClientHandler
+    {
+        AllowAutoRedirect = false,
+        UseCookies = false,
+        UseDefaultCredentials = false,
+        AutomaticDecompression = DecompressionMethods.GZip | DecompressionMethods.Deflate | DecompressionMethods.Brotli
+    }) { Timeout = TimeSpan.FromSeconds(35) };
     private readonly string _appDataDirectory = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "LifeLink");
     private readonly string _profileDirectory;
@@ -315,6 +325,10 @@ public partial class MainWindow : Window
 
                 case "lifelink.importBrowserData":
                     ImportBrowserData(root);
+                    break;
+
+                case "lifelink.apiRequest":
+                    _ = HandleConnectorApiRequestAsync(root.Clone());
                     break;
 
                 case "lifelink.launchLocalApp":
