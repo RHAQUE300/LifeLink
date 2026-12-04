@@ -3404,6 +3404,7 @@ function appDesktopCandidates(app){
   return exact.length?exact:candidates;
 }
 function appCardNode(app, mode, stateText, actionLabel, actionName, actionId, secondAction) {
+  let preferredLaunch='web';
   const card=document.createElement('div');
   card.className='glass card app-library-card';
   card.style.padding='14px';
@@ -3412,7 +3413,7 @@ function appCardNode(app, mode, stateText, actionLabel, actionName, actionId, se
   detail.textContent=[app.category||'Website',app.detail||app.url||''].filter(Boolean).join(' · ');card.appendChild(detail);
   const tag=document.createElement('span');tag.className='tag'+(mode==='mine'?' low':'');tag.textContent=stateText;card.appendChild(tag);
   if(actionName==='appopen'){
-    const preference=appLaunchPreference(app),candidates=appDesktopCandidates(app);
+    const preference=appLaunchPreference(app),candidates=appDesktopCandidates(app);preferredLaunch=preference.mode;
     const settings=document.createElement('div');settings.style.display='grid';settings.style.gridTemplateColumns='minmax(0,1fr)';settings.style.gap='6px';settings.style.marginTop='10px';
     const modeLabel=document.createElement('label');modeLabel.className='sub';modeLabel.style.fontSize='11px';modeLabel.textContent='Launch preference';
     const modeSelect=document.createElement('select');modeSelect.className='input';modeSelect.dataset.appLaunchMode=app.id;modeSelect.style.width='100%';modeSelect.style.padding='8px';
@@ -3430,7 +3431,7 @@ function appCardNode(app, mode, stateText, actionLabel, actionName, actionId, se
     }
     card.appendChild(settings);
   }
-  const button=document.createElement('button');button.className='btn pri';button.textContent=actionLabel;button.dataset.a=actionName;if(actionId)button.dataset.i=actionId;button.style.marginTop='8px';button.style.width='100%';card.appendChild(button);
+  const button=document.createElement('button');button.className='btn pri';button.textContent=actionName==='appopen'?(preferredLaunch==='desktop'?'Launch desktop app ↗':'Open web app ↗'):actionLabel;button.dataset.a=actionName;if(actionId)button.dataset.i=actionId;button.style.marginTop='8px';button.style.width='100%';card.appendChild(button);
   if(secondAction){const remove=document.createElement('button');remove.className='btn';remove.textContent=secondAction.label;remove.dataset.a=secondAction.name;remove.dataset.i=secondAction.id;remove.style.marginTop='6px';remove.style.width='100%';card.appendChild(remove)}
   return card;
 }
