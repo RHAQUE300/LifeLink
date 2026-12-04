@@ -93,9 +93,18 @@ internal static class DeviceInventory
             if (string.IsNullOrWhiteSpace(app.AppId))
                 return new(false, "Windows did not provide a launch identity for this app.");
 
-            var start = new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "explorer.exe"))
+            // Explorer.exe lives in the Windows directory, not System32.
+            // Resolve it explicitly instead of assuming Environment.SystemDirectory.
+            var explorer = Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.Windows),
+                "explorer.exe");
+            if (!File.Exists(explorer))
+                return new(false, "Windows Explorer could not be found, so Windows could not open this app.");
+
+            var start = new ProcessStartInfo(explorer)
             {
-                UseShellExecute = true
+                UseShellExecute = true,
+                WorkingDirectory = Environment.GetFolderPath(Environment.SpecialFolder.Windows)
             };
             start.ArgumentList.Add(@"shell:AppsFolder\" + app.AppId);
             Process.Start(start);
@@ -221,6 +230,46 @@ internal static class DeviceInventory
         }
     }
 
+    private static bool IsUserFacingApp(string rawName)
+    {
+        var name = rawName.Trim();
+        if (name.Length < 2 || name.StartsWith(".", StringComparison.Ordinal)) return false;
+
+        var normalised = NormaliseAppName(name);
+        if (normalised.Length == 0) return false;
+
+        // Exclude Windows management surfaces, installers, maintenance entries,
+        // runtimes, drivers and developer components from the everyday Apps shelf.
+        string[] exactExclusions =
+        [
+            "settings", "control panel", "windows tools", "windows administrative tools",
+            "windows security", "get help", "tips", "feedback hub", "quick assist",
+            "task manager", "registry editor", "event viewer", "services",
+            "computer management", "device manager", "disk cleanup", "defragment and optimize drives",
+            "resource monitor", "performance monitor", "system configuration",
+            "windows powershell", "powershell ise", "command prompt", "terminal (administrator)",
+            "remote desktop connection", "odbc data sources", "print management",
+            "windows memory diagnostic", "character map", "steps recorder"
+        ];
+        if (exactExclusions.Any(item => item.Equals(name, StringComparison.OrdinalIgnoreCase)))
+            return false;
+
+        string[] excludedPhrases =
+        [
+            "visual c++", "redistributable", "runtime", "driver package", "device driver",
+            "firmware", "language pack", "sdk", "software development kit",
+            "update for", "security update", "hotfix", "setup", "installer",
+            "uninstall", "repair tool", "crash handler", "webview2 runtime",
+            "edge update", "chrome update", "windows app runtime"
+        ];
+        if (excludedPhrases.Any(item => name.Contains(item, StringComparison.OrdinalIgnoreCase)))
+            return false;
+
+        // These are useful apps despite being supplied by Microsoft/Windows.
+        // The filter is intentionally not a blanket "hide Microsoft" rule.
+        return true;
+    }
+
     private static string NormaliseAppName(string value) =>
         new(value.Where(char.IsLetterOrDigit).Select(char.ToLowerInvariant).ToArray());
 
@@ -270,7 +319,8 @@ internal static class DeviceInventory
                 var name = GetString(entry, "Name");
                 var appId = GetString(entry, "AppID");
                 if (string.IsNullOrWhiteSpace(name) || string.IsNullOrWhiteSpace(appId) ||
-                    appId.Length > 240 || appId.Contains('/') || appId.Contains('\\')) continue;
+                    appId.Length > 240 || appId.Contains('/') || appId.Contains('\\') ||
+                    !IsUserFacingApp(name)) continue;
                 var id = "startapp:" + ShortHash(appId);
                 if (result.Any(item => item.Id == id)) continue;
                 result.Add(new StartMenuApp(name.Trim()[..Math.Min(100, name.Trim().Length)], appId, id));
@@ -312,7 +362,8 @@ internal static class DeviceInventory
                         using var entry = uninstall.OpenSubKey(keyName);
                         if (entry is null || Convert.ToInt32(entry.GetValue("SystemComponent", 0)) == 1) continue;
                         var name = Convert.ToString(entry.GetValue("DisplayName"))?.Trim() ?? "";
-                        if (string.IsNullOrWhiteSpace(name) || name.Length > 140) continue;
+                        if (string.IsNullOrWhiteSpace(name) || name.Length > 140 ||
+                            !IsUserFacingApp(name)) continue;
                         var rawIcon = Convert.ToString(entry.GetValue("DisplayIcon")) ?? "";
                         var executable = ExtractExecutablePath(rawIcon);
                         if (string.IsNullOrWhiteSpace(executable) || !File.Exists(executable)) continue;
