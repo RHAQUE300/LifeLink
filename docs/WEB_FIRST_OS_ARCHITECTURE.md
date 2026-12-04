@@ -47,7 +47,10 @@ The Apps area is the inventory and synchronisation centre, not merely a manually
 - Use incremental refresh where source formats permit it.
 - Preserve source identity, profile, folder, URL, title and last-seen timestamps.
 - Canonicalise URLs conservatively and deduplicate repeated resources without merging distinct query-dependent destinations.
-- Mark resources unavailable when their source disappears; do not silently delete user-created links.
+- Mark a discovery source as absent or stale when it disappears; never interpret an uninstall, missing bookmark, disconnected browser profile or failed scan as permission to delete the user's LifeLink app tile or saved resource.
+- Keep the app tile as a user-owned, durable record independent of its discovery sources. If an installed PWA is uninstalled, update its installed state to unavailable/not installed while retaining its canonical web URL, icon, title, associations, Bubble links and tile placement.
+- If a source is removed, detach or mark only that source record. Remove the app tile only after an explicit user deletion or a separately confirmed cleanup action. A tile with a working web URL remains launchable in WebView2 even when its installed PWA source disappears.
+- Distinguish `not installed`, `not detected`, `source disconnected`, `web reachable`, and `unavailable` rather than collapsing these into a destructive missing state.
 - Never infer that every installed program has a web version. Prefer a known official web URL only when it is verified or user-supplied.
 - Do not scan other Windows users' profiles or bypass operating-system permissions.
 
@@ -97,6 +100,7 @@ A Bubble represents an activity or outcome, not an individual URL or app.
 - Bubbles can be created from high-confidence activity evidence or proposed for user review when confidence is lower.
 - Related discoveries update an existing Bubble instead of creating duplicates.
 - The user can rename, merge, split, dismiss or unlink a proposed Bubble.
+- AI can manage Apps tiles when enabled: propose or perform user-authorised additions, metadata/icon/title refreshes, category and grouping changes, duplicate merges, source-link updates, availability annotations and stale-source cleanup. AI must preserve the durable tile and its web launch URL when an installation disappears. It must not uninstall native apps, delete browser bookmarks, remove user-owned tiles or discard Bubble/resource associations without explicit confirmation. Provide a visible, reviewable activity log and undo for reversible tile changes.
 - Bubbles retain the existing LifeLink task states: open, completed and dismissed, with overdue derived from due dates.
 - Due dates require explicit source evidence; browsing timestamps must not become invented deadlines.
 - Resource links should open their original resource through the Workspace Runtime.
@@ -161,9 +165,10 @@ Never trust a branch head or an unsigned manifest as an installable release. The
 - Add regression coverage for both issues.
 
 ### Phase B — Apps and Resource Index
-- Define stable resource and source schemas.
+- Define stable resource and source schemas, separating durable user-owned app tiles from ephemeral discovery-source observations.
 - Add opt-in browser quicklink/bookmark synchronisation.
-- Add incremental sync and deduplication.
+- Add incremental sync and deduplication while retaining app tiles when individual discovery sources disappear or apps are uninstalled.
+- Add AI-assisted, permission-aware tile management with reviewable changes, audit history and undo; destructive actions require explicit confirmation.
 - Keep credentials, cookies and autofill outside the import boundary.
 - Unify desktop application inventory and web-app entries in Apps.
 
@@ -191,6 +196,8 @@ Never trust a branch head or an unsigned manifest as an installable release. The
 - Apps can be populated from supported sources with explicit, understandable permissions.
 - No passwords, cookies, authentication tokens or autofill values are copied into LifeLink's resource database.
 - A resource is not automatically treated as a task without meaningful activity evidence.
+- Uninstalling a PWA or disconnecting/removing a browser source changes source/availability status only; it does not delete the corresponding LifeLink tile or its web launch URL.
+- AI tile management preserves user-owned records and requires confirmation for destructive removal, with reversible changes logged.
 - Related resources can be attached to one Bubble without duplication.
 - A PWA or web-app resource opens its original launch URL inside LifeLink Desktop's WebView2 workspace; native-only apps use supported native launch adapters.
 - The same web app discovered through an installed PWA, bookmark, quicklink and old Apps catalogue entry appears once in the unified Apps inventory.
