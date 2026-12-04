@@ -15,6 +15,8 @@ A browser-only PWA cannot run arbitrary cross-origin websites inside ordinary pa
 - The **On this device** page discovers browser profiles under the current Windows user for Microsoft Edge, Chrome, Brave, Vivaldi, Opera, Chromium, Yandex Browser, Firefox and selected Firefox-family profiles. With explicit approval, it imports bookmarks and recent HTTP/HTTPS history into the currently signed-in LifeLink account, grouped by browser and profile.
 - LifeLink does not read or import saved passwords, cookies, autofill secrets, payment information or authentication tokens. Browser sessions stay in their original browser profiles; imported links do not carry a sign-in session.
 - The external website view does not receive LifeLink's native message bridge. The host only accepts native launch messages from the LifeLink Pages origin.
+- **Desktop app-surface rule:** Web launches open the destination's original website in WebView2; Desktop launches execute the selected installed app. Google Workspace destinations (including Gmail, Drive and Calendar) always use Google's official website in Desktop. Desktop does not render LifeLink-made replacements for Google interfaces. The normal browser/PWA edition may continue to offer its existing connected-service panels.
+- The everyday installed-app inventory is filtered to user-facing applications; Windows administration panels, settings pages, installers, runtimes, driver packages and maintenance utilities are not presented as ordinary apps. Launches resolve through the original Windows app identity or original PWA shortcut rather than recreating the app UI.
 
 ## Build
 

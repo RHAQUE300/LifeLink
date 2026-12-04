@@ -22,7 +22,8 @@ internal sealed record BrowserDataImportResult(
 internal static class DeviceInventory
 {
     private sealed record BrowserRoot(string Name, string Path, bool Firefox = false);
-    private sealed record StartMenuApp(string Name, string AppId, string Id);
+    private sealed record StartMenuApp(string Name, string AppId, string Id, string Kind = "windows", string ShortcutPath = "", string Browser = "");
+    private sealed record InstalledPwaShortcut(string Name, string Path, string Browser);
     private sealed record RegisteredApp(string Name, string Executable, string Id);
 
     private static readonly StringComparison IgnoreCase = StringComparison.OrdinalIgnoreCase;
@@ -30,11 +31,22 @@ internal static class DeviceInventory
     public static IReadOnlyList<LocalAppCard> DiscoverStartMenuApps()
     {
         var cards = ReadStartMenuApps().Select(app =>
-            new LocalAppCard(app.Id, app.Name, "Windows application",
-                "Installed in Windows · Start menu")).ToList();
+            new LocalAppCard(
+                app.Id,
+                app.Name,
+                app.Kind.Equals("pwa", StringComparison.OrdinalIgnoreCase)
+                    ? "Installed PWA"
+                    : "Windows application",
+                app.Kind.Equals("pwa", StringComparison.OrdinalIgnoreCase)
+                    ? "Installed PWA · " + app.Browser + " · Start menu"
+                    : "Installed in Windows · Start menu",
+                app.Kind,
+                app.Kind.Equals("pwa", StringComparison.OrdinalIgnoreCase))).ToList();
+
         cards.AddRange(ReadRegisteredApplications().Select(app =>
             new LocalAppCard(app.Id, app.Name, "Windows application",
-                "Installed desktop program · " + app.Executable)));
+                "Installed desktop program · " + app.Executable, "windows", false)));
+
         return cards.GroupBy(card => card.Id, StringComparer.Ordinal)
             .Select(group => group.First()).Take(600).ToArray();
     }
@@ -69,9 +81,30 @@ internal static class DeviceInventory
 
         try
         {
-            var start = new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "explorer.exe"))
+            if (app.Kind.Equals("pwa", StringComparison.OrdinalIgnoreCase))
             {
-                UseShellExecute = true
+                if (string.IsNullOrWhiteSpace(app.ShortcutPath) || !File.Exists(app.ShortcutPath))
+                    return new(false, "This installed PWA shortcut is no longer available. Refresh the device inventory.");
+
+                Process.Start(new ProcessStartInfo(app.ShortcutPath) { UseShellExecute = true });
+                return new(true, "Opened " + app.Name + " as an installed " + app.Browser + " PWA.");
+            }
+
+            if (string.IsNullOrWhiteSpace(app.AppId))
+                return new(false, "Windows did not provide a launch identity for this app.");
+
+            // Explorer.exe lives in the Windows directory, not System32.
+            // Resolve it explicitly instead of assuming Environment.SystemDirectory.
+            var explorer = Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.Windows),
+                "explorer.exe");
+            if (!File.Exists(explorer))
+                return new(false, "Windows Explorer could not be found, so Windows could not open this app.");
+
+            var start = new ProcessStartInfo(explorer)
+            {
+                UseShellExecute = true,
+                WorkingDirectory = Environment.GetFolderPath(Environment.SpecialFolder.Windows)
             };
             start.ArgumentList.Add(@"shell:AppsFolder\" + app.AppId);
             Process.Start(start);
@@ -84,6 +117,164 @@ internal static class DeviceInventory
     }
 
     private static IReadOnlyList<StartMenuApp> ReadStartMenuApps()
+    {
+        var result = ReadWindowsStartApps().ToList();
+        foreach (var shortcut in ReadInstalledPwaShortcuts())
+        {
+            var matchingIndex = result.FindIndex(item =>
+                NormaliseAppName(item.Name).Equals(NormaliseAppName(shortcut.Name), StringComparison.Ordinal));
+            var id = matchingIndex >= 0 ? result[matchingIndex].Id : "pwa:" + ShortHash(shortcut.Path);
+            var app = new StartMenuApp(
+                shortcut.Name,
+                matchingIndex >= 0 ? result[matchingIndex].AppId : "",
+                id,
+                "pwa",
+                shortcut.Path,
+                shortcut.Browser);
+            if (matchingIndex >= 0) result[matchingIndex] = app;
+            else result.Add(app);
+        }
+
+        return result
+            .GroupBy(item => item.Id, StringComparer.Ordinal)
+            .Select(group => group.First())
+            .OrderBy(item => item.Name, StringComparer.OrdinalIgnoreCase)
+            .Take(500)
+            .ToArray();
+    }
+
+    private static IReadOnlyList<InstalledPwaShortcut> ReadInstalledPwaShortcuts()
+    {
+        if (!OperatingSystem.IsWindows()) return [];
+
+        const string script = """
+            $roots = @(
+              "$env:APPDATA\Microsoft\Windows\Start Menu\Programs",
+              "$env:ProgramData\Microsoft\Windows\Start Menu\Programs"
+            )
+            $shell = New-Object -ComObject WScript.Shell
+            $files = foreach ($root in $roots) {
+              if (Test-Path -LiteralPath $root) {
+                Get-ChildItem -LiteralPath $root -Filter '*.lnk' -File -Recurse -ErrorAction SilentlyContinue |
+                  Select-Object -First 800
+              }
+            }
+            $items = foreach ($file in $files) {
+              try {
+                $shortcut = $shell.CreateShortcut($file.FullName)
+                $target = [Environment]::ExpandEnvironmentVariables($shortcut.TargetPath)
+                $arguments = [string]$shortcut.Arguments
+                if ($target -match '(?i)\\(msedge|chrome)_proxy\.exe$' -and
+                    $arguments -match '(?i)(?:^|\s)--app-id=[a-p]{32}(?:\s|$)') {
+                  $browser = if ($target -match '(?i)msedge_proxy\.exe$') { 'Microsoft Edge' } else { 'Google Chrome' }
+                  [pscustomobject]@{ Name = $file.BaseName; Path = $file.FullName; Browser = $browser }
+                }
+              } catch { }
+            }
+            @($items) | ConvertTo-Json -Compress
+            """;
+
+        try
+        {
+            var powershell = Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.System),
+                @"WindowsPowerShell\v1.0\powershell.exe");
+            if (!File.Exists(powershell)) powershell = "powershell.exe";
+            using var process = new Process
+            {
+                StartInfo = new ProcessStartInfo
+                {
+                    FileName = powershell,
+                    UseShellExecute = false,
+                    CreateNoWindow = true,
+                    WindowStyle = ProcessWindowStyle.Hidden,
+                    RedirectStandardOutput = true,
+                    RedirectStandardError = true,
+                    ArgumentList = { "-NoLogo", "-NoProfile", "-NonInteractive", "-Command", script }
+                }
+            };
+
+            process.Start();
+            var outputTask = process.StandardOutput.ReadToEndAsync();
+            if (!process.WaitForExit(10000))
+            {
+                try { process.Kill(entireProcessTree: true); } catch { }
+                return [];
+            }
+
+            var output = outputTask.GetAwaiter().GetResult();
+            if (process.ExitCode != 0 || string.IsNullOrWhiteSpace(output)) return [];
+            using var document = JsonDocument.Parse(output);
+            var entries = document.RootElement.ValueKind == JsonValueKind.Array
+                ? document.RootElement.EnumerateArray().ToArray()
+                : document.RootElement.ValueKind == JsonValueKind.Object
+                    ? [document.RootElement]
+                    : [];
+
+            return entries
+                .Select(entry => new InstalledPwaShortcut(
+                    GetString(entry, "Name").Trim(),
+                    GetString(entry, "Path"),
+                    GetString(entry, "Browser")))
+                .Where(item => !string.IsNullOrWhiteSpace(item.Name) &&
+                    !string.IsNullOrWhiteSpace(item.Path) && File.Exists(item.Path) &&
+                    IsUserFacingApp(item.Name))
+                .GroupBy(item => item.Path, StringComparer.OrdinalIgnoreCase)
+                .Select(group => group.First())
+                .Take(300)
+                .ToArray();
+        }
+        catch
+        {
+            // PWA shortcut inspection is optional and must not block Windows app discovery.
+            return [];
+        }
+    }
+
+    private static bool IsUserFacingApp(string rawName)
+    {
+        var name = rawName.Trim();
+        if (name.Length < 2 || name.StartsWith(".", StringComparison.Ordinal)) return false;
+
+        var normalised = NormaliseAppName(name);
+        if (normalised.Length == 0) return false;
+
+        // Exclude Windows management surfaces, installers, maintenance entries,
+        // runtimes, drivers and developer components from the everyday Apps shelf.
+        string[] exactExclusions =
+        [
+            "settings", "control panel", "windows tools", "windows administrative tools",
+            "windows security", "get help", "tips", "feedback hub", "quick assist",
+            "task manager", "registry editor", "event viewer", "services",
+            "computer management", "device manager", "disk cleanup", "defragment and optimize drives",
+            "resource monitor", "performance monitor", "system configuration",
+            "windows powershell", "powershell ise", "command prompt", "terminal (administrator)",
+            "remote desktop connection", "odbc data sources", "print management",
+            "windows memory diagnostic", "character map", "steps recorder"
+        ];
+        if (exactExclusions.Any(item => item.Equals(name, StringComparison.OrdinalIgnoreCase)))
+            return false;
+
+        string[] excludedPhrases =
+        [
+            "visual c++", "redistributable", "runtime", "driver package", "device driver",
+            "firmware", "language pack", "sdk", "software development kit",
+            "update for", "security update", "hotfix", "setup", "installer",
+            "uninstall", "repair tool", "crash handler", "webview2 runtime",
+            "edge update", "chrome update", "windows app runtime"
+        ];
+        if (excludedPhrases.Any(item => name.Contains(item, StringComparison.OrdinalIgnoreCase)))
+            return false;
+
+        // These are useful apps despite being supplied by Microsoft/Windows.
+        // The filter is intentionally not a blanket "hide Microsoft" rule.
+        return true;
+    }
+
+    private static string NormaliseAppName(string value) =>
+        new(value.Where(char.IsLetterOrDigit).Select(char.ToLowerInvariant).ToArray());
+
+    private static IReadOnlyList<StartMenuApp> ReadWindowsStartApps()
     {
         var result = new List<StartMenuApp>();
         try
@@ -129,7 +320,8 @@ internal static class DeviceInventory
                 var name = GetString(entry, "Name");
                 var appId = GetString(entry, "AppID");
                 if (string.IsNullOrWhiteSpace(name) || string.IsNullOrWhiteSpace(appId) ||
-                    appId.Length > 240 || appId.Contains('/') || appId.Contains('\\')) continue;
+                    appId.Length > 240 || appId.Contains('/') || appId.Contains('\\') ||
+                    !IsUserFacingApp(name)) continue;
                 var id = "startapp:" + ShortHash(appId);
                 if (result.Any(item => item.Id == id)) continue;
                 result.Add(new StartMenuApp(name.Trim()[..Math.Min(100, name.Trim().Length)], appId, id));
@@ -171,7 +363,8 @@ internal static class DeviceInventory
                         using var entry = uninstall.OpenSubKey(keyName);
                         if (entry is null || Convert.ToInt32(entry.GetValue("SystemComponent", 0)) == 1) continue;
                         var name = Convert.ToString(entry.GetValue("DisplayName"))?.Trim() ?? "";
-                        if (string.IsNullOrWhiteSpace(name) || name.Length > 140) continue;
+                        if (string.IsNullOrWhiteSpace(name) || name.Length > 140 ||
+                            !IsUserFacingApp(name)) continue;
                         var rawIcon = Convert.ToString(entry.GetValue("DisplayIcon")) ?? "";
                         var executable = ExtractExecutablePath(rawIcon);
                         if (string.IsNullOrWhiteSpace(executable) || !File.Exists(executable)) continue;

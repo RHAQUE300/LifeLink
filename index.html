@@ -225,7 +225,7 @@ input,select,textarea{border:1px solid rgba(0,0,0,.1);background:rgba(255,255,25
 .task-chart-wrap{width:100%;border-radius:16px;background:rgba(255,255,255,.26);padding:10px 8px 0;overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;scrollbar-width:thin}
 .task-chart-svg{display:block;width:100%;height:auto;min-width:0;overflow:visible}
 .task-chart-line{fill:none;stroke-width:3;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:1800;stroke-dashoffset:1800;animation:taskLineDraw .9s cubic-bezier(.22,1,.36,1) .06s forwards}
-.task-chart-svg[data-point-count="12"] .task-chart-line{stroke-dasharray:none;stroke-dashoffset:0;animation:none;opacity:1}
+.task-chart-svg[data-point-count="7"] .task-chart-line,.task-chart-svg[data-point-count="12"] .task-chart-line{stroke-dasharray:none;stroke-dashoffset:0;animation:none;opacity:1}
 @keyframes taskLineDraw{to{stroke-dashoffset:0}}
 .task-chart-point{stroke:rgba(255,255,255,.9);stroke-width:1.6;opacity:0;transform-box:fill-box;transform-origin:center;animation:taskPointIn .32s cubic-bezier(.16,1,.3,1) .45s forwards}
 @keyframes taskPointIn{from{opacity:0;transform:scale(.35)}to{opacity:1;transform:scale(1)}}
@@ -985,6 +985,51 @@ select{appearance:auto;-webkit-appearance:menulist;cursor:pointer;pointer-events
 @keyframes llDropdownStableFade{from{opacity:.75}to{opacity:1}}
 </style>
 <link rel="stylesheet" href="./lifelink-extensions.css" id="lifelink-extension-styles">
+
+<style id="lifelink-disclosure-stability-v1">
+/* Stable native disclosures: avoid browser block-size interpolation that can collapse/reflow menus during a toggle. */
+@supports selector(details::details-content){
+  body:not(.rm) details{interpolate-size:normal!important}
+  body:not(.rm) details::details-content,
+  body:not(.rm) details[open]::details-content{
+    block-size:auto!important;
+    transition:none!important;
+    animation:none!important;
+  }
+}
+/* Use one predictable plus/minus control for every disclosure. Older per-component pseudo-icons
+   competed with the global summary glyph and could overlap or change the summary's flex sizing. */
+details>summary{
+  display:flex;
+  align-items:center;
+  gap:8px!important;
+  min-width:0;
+}
+details>summary>*+*{margin-inline-start:0!important}
+details>summary::before{
+  content:'+'!important;
+  display:inline-grid!important;
+  place-items:center;
+  position:static!important;
+  flex:0 0 18px!important;
+  width:18px!important;
+  height:18px!important;
+  margin:0!important;
+  padding:0!important;
+  border:1px solid var(--gb)!important;
+  border-radius:50%!important;
+  background:rgba(120,130,150,.07)!important;
+  box-shadow:none!important;
+  color:var(--mut)!important;
+  font-size:14px!important;
+  font-weight:650!important;
+  line-height:1!important;
+  transform:none!important;
+}
+details[open]>summary::before{content:'−'!important}
+details>summary::after{content:none!important;display:none!important;background:none!important}
+@media(prefers-reduced-motion:reduce){details>summary::before{transition:none!important}}
+</style>
 </head><body>
 
 <header class="glass" id="app-header" style="display:none">
@@ -1355,6 +1400,10 @@ function freshUserData(name){
     tasks:[],
     taskHistory:[],
     pageProgress:[],
+    bubbles:[],
+    resources:[],
+    bubbleSuggestions:[],
+    bubbleEngine:{version:1,lastReconciledAt:0},
     recoveryPlan:null,
     recoveryMode:{startedAt:0,until:0,date:'',essentialTaskIds:[]},
     recoveryAlert:{seenTaskIds:[]},
@@ -1368,7 +1417,7 @@ function freshUserData(name){
     customApps:[],
     links:[{t:'Google Classroom',u:'https://classroom.google.com'},{t:'Gmail',u:'https://mail.google.com'},{t:'Google Drive',u:'https://drive.google.com'},{t:'Notion',u:'https://www.notion.so'}],
     aiOrganizer:{enabled:true,intervalSeconds:30,preferences:'',sourceHashes:{},lastChecked:0,lastRun:0},
-    p:{theme:'light',cursor:'chroma',bg:'pastel',blur:18,op:55,fs:15,motion:'on',density:'cozy',nTasks:true,nMsgs:true,nEdu:true,nFiles:true,nCal:true,nSys:true,nBrowser:false,desktopNotifs:true,notificationSounds:true,clickSounds:true,soundVolume:72,ambientSound:'brown',dPri:'Medium',hideDone:false,confirmDel:true,wk:'Sun',fLen:25,bLen:5,autoB:false,aiHistory:true,aiSidebar:true,logoSize:28,logoIcon:'default'}
+    p:{theme:'light',cursor:'chroma',bg:'pastel',blur:18,op:55,fs:15,motion:'on',density:'cozy',nTasks:true,nMsgs:true,nEdu:true,nFiles:true,nCal:true,nSys:true,nBrowser:false,desktopNotifs:true,notificationSounds:true,clickSounds:true,soundVolume:72,ambientSound:'brown',dPri:'Medium',hideDone:false,confirmDel:true,wk:'Sun',fLen:25,bLen:5,autoB:false,automaticBubbles:true,aiHistory:true,aiSidebar:true,logoSize:28,logoIcon:'default'}
   };
 }
 
@@ -1430,7 +1479,7 @@ function loadUserSession(){
   S.ownerEmail = currentEmail;
   S.loggedIn = true;
   S.p = Object.assign({},base.p,raw.p&&typeof raw.p==='object'&&!Array.isArray(raw.p)?raw.p:{});
-  ['tasks','taskHistory','events','notes','notifs','sessions','links','chats','pageProgress','calendarActivityOutcomes'].forEach(k=>{if(!Array.isArray(S[k]))S[k]=base[k]||[];});
+  ['tasks','taskHistory','events','notes','notifs','sessions','links','chats','pageProgress','calendarActivityOutcomes','bubbles','resources','bubbleSuggestions'].forEach(k=>{if(!Array.isArray(S[k]))S[k]=base[k]||[];});
   ['tasks','taskHistory','events','notes','notifs','sessions','links','chats','pageProgress'].forEach(k=>{S[k]=S[k].filter(item=>item&&typeof item==='object'&&!Array.isArray(item));});
   S.notifs=deduplicateStoredNotifications(S.notifs);
   S.taskHistory=S.taskHistory.filter(item=>item.id&&['completed_ontime','completed_late','completed_untimed','dismissed'].includes(item.status)).map(item=>{const completedAt=Number(item.completed_at)||Number(item.completedAt)||0,dismissedAt=Number(item.dismissed_at)||Number(item.dismissedAt)||(item.status==='dismissed'?Number(item.closedAt)||0:0),dueAt=String(item.due_at||item.dueAt||item.due||''),dismissalDate=String(item.dismissal_date||item.dismissalDate||'');return {id:String(item.id),taskId:String(item.taskId||item.id),number:Number(item.number)||0,title:String(item.title||'Untitled task').slice(0,180),due:dueAt,due_at:dueAt,status:item.status,closedAt:Number(item.closedAt)||completedAt||dismissedAt,createdAt:Number(item.createdAt)||0,completedAt,completed_at:completedAt,dismissedAt,dismissed_at:dismissedAt,dismissal_date:dismissalDate,source:String(item.source||'Manual'),reason:String(item.reason||'').slice(0,180)}});
@@ -1475,6 +1524,7 @@ function persistAccounts(){
 }
 const save=()=>{
   if(currentEmail && userAccounts[currentEmail] && S && S.loggedIn){
+    if(window.LifeLinkBubbleEngine){window.LifeLinkBubbleEngine.bindState(S);window.LifeLinkBubbleEngine.reconcile(S)}
     S.ownerEmail = currentEmail;
     userAccounts[currentEmail].data = cloneData(S);
     const saved=persistAccounts();
@@ -1858,7 +1908,7 @@ function lifeLinkDesktopMessage(event){
  if(message.type==='lifelink.hostReady'){
   lifeLinkDesktopHostReady=true;
   lifeLinkDesktopNativeWebsiteViewer=message.nativeWebsiteViewer===true;
-  lifeLinkDesktopApps=Array.isArray(message.localApps)?message.localApps.filter(app=>app&&typeof app.id==='string'&&typeof app.name==='string').map(app=>({id:app.id,name:app.name,category:String(app.category||'Local app'),detail:String(app.detail||'')})):[];
+  lifeLinkDesktopApps=Array.isArray(message.localApps)?message.localApps.filter(app=>app&&typeof app.id==='string'&&typeof app.name==='string').map(app=>({id:app.id,name:app.name,category:String(app.category||'Local app'),detail:String(app.detail||''),kind:String(app.kind||'windows'),isPwa:app.isPwa===true||String(app.kind||'').toLowerCase()==='pwa'})):[];
   lifeLinkDesktopBrowserProfiles=Array.isArray(message.browserProfiles)?message.browserProfiles.filter(profile=>profile&&typeof profile.id==='string').map(profile=>({id:profile.id,browser:String(profile.browser||'Browser'),profile:String(profile.profile||'Profile'),account:String(profile.account||''),email:String(profile.email||''),bookmarks:Number(profile.bookmarkCount),historyAvailable:!!profile.hasHistory})):[];
   if(location.hash.startsWith('#/apps')&&S?.loggedIn)al();
   toast('LifeLink is ready');
@@ -2767,7 +2817,7 @@ function taskStatsHtml(){
   const pageDone=pageSteps.filter(step=>step.checked&&Number(step.completedAt)>=start.getTime()&&Number(step.completedAt)<end.getTime()).length;
   const trackedToday=trackedTasks+pageSteps.length,completedToday=completedTasks+pageDone;
   const progress=trackedToday?Math.min(100,Math.round(completedToday/trackedToday*100)):0;
-  view='<div class="task-period-view task-daily-view">'+recoveryNudge+capacityWarning+'<div class="task-daily-heading"><div><h3>Daily progress</h3><p class="sub">'+completedToday+' of '+trackedToday+' tracked items completed today, including page steps</p></div><strong>'+progress+'%</strong></div><div class="task-daily-progress" role="progressbar" aria-label="Daily tasks and tracked page steps" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+progress+'"><i style="width:'+progress+'%"></i></div><div class="task-daily-heading" style="margin-top:18px"><div><h3>Active task bubbles</h3><p class="sub">Your open tasks, grouped by source</p></div><span class="tag">'+openT().length+' active</span></div>'+(groups||smartNudgeHtml('tasks'))+localBookmarkBubblesHtml()+'<button class="btn pri" data-a="newtask">New task</button></div>';
+  view='<div class="task-period-view task-daily-view">'+recoveryNudge+capacityWarning+'<div class="task-daily-heading"><div><h3>Daily progress</h3><p class="sub">'+completedToday+' of '+trackedToday+' tracked items completed today, including page steps</p></div><strong>'+progress+'%</strong></div><div class="task-daily-progress" role="progressbar" aria-label="Daily tasks and tracked page steps" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+progress+'"><i style="width:'+progress+'%"></i></div><div class="task-daily-heading" style="margin-top:18px"><div><h3>Active task bubbles</h3><p class="sub">Your open tasks, grouped by source</p></div><span class="tag">'+openT().length+' active</span></div>'+(groups||smartNudgeHtml('tasks'))+(window.LifeLinkBubbleEngine?window.LifeLinkBubbleEngine.suggestionsHtml():'')+localBookmarkBubblesHtml()+'<button class="btn pri" data-a="newtask">New task</button></div>';
  }else view=taskOutcomeChart(period);
  return '<section class="glass card task-outcomes-card"><div class="task-outcomes-header"><div><h2 style="margin:0">Task Outcomes</h2><p class="sub" style="margin:4px 0 0">Tasks and AI-selected optional calendar activities: completed, dismissed, missed, or still on track</p></div><div class="task-outcomes-tabs">'+tabs+'</div></div>'+overview+reasonInsights+view+taskCalendarActivitiesHtml()+'</section>';
 }
@@ -2963,15 +3013,25 @@ function bubbleGroupInfo(task,tasks){
  return {key:'task:'+task.id,label:source||'LifeLink'}
 }
 function bubbleGroups(){
- const tasks=bubbleTasks(),groups=new Map();
+ const tasks=bubbleTasks(),engine=window.LifeLinkBubbleEngine;
+ if(engine&&typeof engine.taskGroups==='function'){
+  engine.bindState(S);
+  return engine.taskGroups(tasks);
+ }
+ const groups=new Map();
  tasks.forEach(task=>{const info=bubbleGroupInfo(task,tasks);if(!groups.has(info.key))groups.set(info.key,{key:info.key,tasks:[],source:info.label});groups.get(info.key).tasks.push(task)});
  return Array.from(groups.values());
 }
 function bubbleGroup(group,index){
   const tasks=group.tasks,collapsed=!!(U.taskGroupsCollapsed&&U.taskGroupsCollapsed[group.key]);
   const children=tasks.map(task=>'<a class="bub-task" data-task-id="'+esc(task.id)+'" href="#/task/'+encodeURIComponent(task.id)+'"><span class="bub-task-title">'+esc(task.title)+'</span><span class="bub-task-meta">'+(task.due?esc(task.due):'No deadline')+'</span><span class="tag '+(PC[task.pri]||'')+'">'+esc(task.pri||'Medium')+'</span></a>').join('');
+  const engine=window.LifeLinkBubbleEngine;
+  const resources=engine&&typeof engine.resourcesForBubble==='function'?engine.resourcesForBubble(group.key):[];
+  const resourceRows=resources.map(resource=>'<button type="button" class="btn" style="min-height:34px;font-size:11px;padding:6px 10px" data-a="bubbleOpenResource" data-i="'+esc(resource.id)+'">↗ '+esc(resource.title||'Open resource')+'</button>').join('');
+  const resourcePanel=resourceRows?'<div style="display:flex;gap:6px;flex-wrap:wrap;margin:5px 0 2px"><span class="sub" style="width:100%;font-size:10px">Linked resources</span>'+resourceRows+'</div>':'';
   const pages=taskBubblePageItems(tasks),launch=pages.length?'<button type="button" class="btn focus-bubble-launch" data-a="bubbleworkspace" data-i="'+encodeURIComponent(group.key)+'" title="Open linked pages side by side">Focus workspace</button>':'';
-  return '<div class="bub-group'+(collapsed?' is-collapsed':'')+'"><div class="bub-group-head-row"><button type="button" class="bub-group-toggle" data-a="bubblecollapse" data-i="'+encodeURIComponent(group.key)+'" aria-expanded="'+(!collapsed)+'"><span class="num">'+(index+1)+'</span><span class="bub-group-title">'+esc(group.source)+'</span><span class="bub-group-count">'+tasks.length+' task'+(tasks.length===1?'':'s')+'</span><span class="bub-group-chevron" aria-hidden="true"></span></button>'+launch+'</div><div class="bub-group-content"><div class="bub-group-content-inner">'+children+'</div></div></div>';
+  const resourceCount=resources.length?' · '+resources.length+' resource'+(resources.length===1?'':'s'):'';
+  return '<div class="bub-group'+(collapsed?' is-collapsed':'')+'"><div class="bub-group-head-row"><button type="button" class="bub-group-toggle" data-a="bubblecollapse" data-i="'+encodeURIComponent(group.key)+'" aria-expanded="'+(!collapsed)+'"><span class="num">'+(index+1)+'</span><span class="bub-group-title">'+esc(group.source)+'</span><span class="bub-group-count">'+tasks.length+' task'+(tasks.length===1?'':'s')+resourceCount+'</span><span class="bub-group-chevron" aria-hidden="true"></span></button>'+launch+'</div><div class="bub-group-content"><div class="bub-group-content-inner">'+children+resourcePanel+'</div></div></div>';
 }
 function taskAiLogHtml(task){
  const history=(Array.isArray(task.aiChangeLog)?task.aiChangeLog:[]).slice(-30).reverse();
@@ -3338,7 +3398,33 @@ function smartNudgeHtml(kind){
  return '<div class="glass card smart-nudge"><b>'+content.title+'</b><p class="sub">'+content.body+'</p><button class="btn pri" data-a="'+content.action+'"'+(kind==='notes'?'':' data-i="discover"')+'>'+content.label+'</button>'+(kind==='apps'?'<button class="btn" data-a="importbookmarks">Import bookmarks</button>':'')+'</div>';
 }
 function nl(){const q=U.nq.toLowerCase();$('#nl').innerHTML=S.notes.filter(n=>(n.title+n.body).toLowerCase().includes(q)).sort((a,b)=>b.ts-a.ts).map(n=>`<div class="row" data-a="pick" data-i="${n.id}" style="cursor:pointer;${n.id==U.nid?'font-weight:600':''}"><div style="min-width:0"><div>${esc(n.title||'Untitled')}</div><div class="sub" style="margin:0;font-size:12px">${ago(n.ts)}</div></div></div>`).join('')||(S.notes.length?empty('No matches'):smartNudgeHtml('notes'))}
+function appLaunchPreference(app){
+  if(!S.appLaunchPreferences||typeof S.appLaunchPreferences!=='object')S.appLaunchPreferences={};
+  const saved=S.appLaunchPreferences[String(app.id)]||{};
+  const hasWeb=!!String(app.url||'').trim();
+  const candidates=Array.isArray(lifeLinkDesktopApps)?lifeLinkDesktopApps:[];
+  const normalise=value=>String(value||'').toLowerCase().replace(/[^a-z0-9]/g,'');
+  const exact=candidates.find(item=>normalise(item.name)===normalise(app.name));
+  const savedTarget=String(saved.desktopAppId||app.localAppId||'');
+  const hasExactDesktop=!!(exact||savedTarget&&candidates.some(item=>item.id===savedTarget));
+  const mode=saved.mode==='desktop'?'desktop':saved.mode==='web'?'web':(lifeLinkDesktopHostReady&&hasExactDesktop?'desktop':(hasWeb?'web':'desktop'));
+  const desktopAppId=String(saved.desktopAppId||app.localAppId||exact?.id||'');
+  return {mode:hasWeb?mode:'desktop',desktopAppId};
+}
+function setAppLaunchPreference(appId,patch){
+  if(!S.appLaunchPreferences||typeof S.appLaunchPreferences!=='object')S.appLaunchPreferences={};
+  const current=S.appLaunchPreferences[String(appId)]||{};
+  S.appLaunchPreferences[String(appId)]={...current,...patch,updatedAt:Date.now()};
+  save();
+}
+function appDesktopCandidates(app){
+  const candidates=Array.isArray(lifeLinkDesktopApps)?lifeLinkDesktopApps:[];
+  const normalise=value=>String(value||'').toLowerCase().replace(/[^a-z0-9]/g,'');
+  const exact=candidates.filter(item=>normalise(item.name)===normalise(app.name));
+  return exact.length?exact:candidates;
+}
 function appCardNode(app, mode, stateText, actionLabel, actionName, actionId, secondAction) {
+  let preferredLaunch='web';
   const card=document.createElement('div');
   card.className='glass card app-library-card';
   card.style.padding='14px';
@@ -3346,7 +3432,33 @@ function appCardNode(app, mode, stateText, actionLabel, actionName, actionId, se
   const detail=document.createElement('div');detail.className='sub';detail.style.margin='4px 0 10px';detail.style.fontSize='12px';
   detail.textContent=[app.category||'Website',app.detail||app.url||''].filter(Boolean).join(' · ');card.appendChild(detail);
   const tag=document.createElement('span');tag.className='tag'+(mode==='mine'?' low':'');tag.textContent=stateText;card.appendChild(tag);
-  const button=document.createElement('button');button.className='btn pri';button.textContent=actionLabel;button.dataset.a=actionName;if(actionId)button.dataset.i=actionId;button.style.marginTop='8px';button.style.width='100%';card.appendChild(button);
+  if(actionName==='appopen'){
+    const preference=appLaunchPreference(app),candidates=appDesktopCandidates(app);preferredLaunch=preference.mode;
+    const settings=document.createElement('div');settings.style.display='grid';settings.style.gridTemplateColumns='minmax(0,1fr)';settings.style.gap='6px';settings.style.marginTop='10px';
+    const modeLabel=document.createElement('label');modeLabel.className='sub';modeLabel.style.fontSize='11px';modeLabel.textContent='Launch preference';
+    const modeSelect=document.createElement('select');modeSelect.className='input';modeSelect.dataset.appLaunchMode=app.id;modeSelect.style.width='100%';modeSelect.style.padding='8px';
+    const webOption=document.createElement('option');webOption.value='web';webOption.textContent='Web · open inside LifeLink';webOption.disabled=!app.url;modeSelect.appendChild(webOption);
+    const desktopOption=document.createElement('option');desktopOption.value='desktop';desktopOption.textContent='Desktop · launch installed app';desktopOption.disabled=!lifeLinkDesktopHostReady||!candidates.length;modeSelect.appendChild(desktopOption);
+    modeSelect.value=preference.mode;modeLabel.appendChild(modeSelect);settings.appendChild(modeLabel);
+    if(candidates.length){
+      const targetLabel=document.createElement('label');targetLabel.className='sub';targetLabel.style.fontSize='11px';targetLabel.textContent='Desktop launch target';
+      const targetSelect=document.createElement('select');targetSelect.className='input';targetSelect.dataset.appLaunchTarget=app.id;targetSelect.style.width='100%';targetSelect.style.padding='8px';
+      const placeholder=document.createElement('option');placeholder.value='';placeholder.textContent='Choose a desktop app…';targetSelect.appendChild(placeholder);
+      candidates.forEach(candidate=>{const option=document.createElement('option');option.value=candidate.id;const targetType=candidate.isPwa?'Installed PWA':candidate.kind==='android'?'Android app':'Windows app';option.textContent=candidate.name+' · '+targetType;targetSelect.appendChild(option)});
+      targetSelect.value=candidates.some(item=>item.id===preference.desktopAppId)?preference.desktopAppId:(app.localAppId&&candidates.some(item=>item.id===app.localAppId)?app.localAppId:'');
+      targetLabel.appendChild(targetSelect);settings.appendChild(targetLabel);
+      if(preference.desktopAppId&&!candidates.some(item=>item.id===preference.desktopAppId)){
+        const unavailable=document.createElement('div');unavailable.className='sub';unavailable.style.fontSize='10px';unavailable.textContent='The previously selected desktop app is no longer detected. Choose another target or switch to Web.';settings.appendChild(unavailable);
+      }
+    }else{
+      const hint=document.createElement('div');hint.className='sub';hint.style.fontSize='10px';hint.textContent=lifeLinkDesktopHostReady?'No installed app detected. Rescan or choose Web.':'Desktop launch choices appear in LifeLink Desktop.';settings.appendChild(hint);
+    }
+    card.appendChild(settings);
+  }
+  const button=document.createElement('button');button.className='btn pri';button.textContent=actionName==='appopen'?(preferredLaunch==='desktop'?'Launch desktop app ↗':(lifeLinkDesktopHostReady?'Launch web version ↗':'Open web app ↗')):actionLabel;button.dataset.a=actionName;if(actionId)button.dataset.i=actionId;button.style.marginTop='8px';button.style.width='100%';card.appendChild(button);
+  if(actionName==='appopen'&&preferredLaunch==='desktop'&&String(app.url||'').trim()){
+    const webButton=document.createElement('button');webButton.className='btn';webButton.textContent='Launch web version ↗';webButton.dataset.a='appweb';if(actionId)webButton.dataset.i=actionId;webButton.style.marginTop='6px';webButton.style.width='100%';card.appendChild(webButton);
+  }
   if(secondAction){const remove=document.createElement('button');remove.className='btn';remove.textContent=secondAction.label;remove.dataset.a=secondAction.name;remove.dataset.i=secondAction.id;remove.style.marginTop='6px';remove.style.width='100%';card.appendChild(remove)}
   return card;
 }
@@ -3371,7 +3483,12 @@ function al(){
     tools.innerHTML='<p class="sub" style="margin-top:0">LifeLink Desktop discovers installed Windows apps and browser profiles for the current Windows user. Launching apps requires a click. Browser imports include bookmarks and recent HTTP/HTTPS history; passwords, cookies, payment details and sign-in tokens are excluded.</p>';
     if(!lifeLinkDesktopHostReady){const notice=document.createElement('div');notice.className='glass card';notice.style.gridColumn='1 / -1';notice.style.padding='16px';notice.textContent='Open this workspace in LifeLink Desktop to scan installed apps and browser profiles. The PWA cannot read local Windows app or browser profile files.';grid.appendChild(notice);return;}
     const appHeading=document.createElement('div');appHeading.style.gridColumn='1 / -1';appHeading.innerHTML='<h2 style="margin:0 0 4px">Installed apps</h2><p class="sub" style="margin:0;font-size:12px">Discovered from the Windows Start menu, registered desktop programs and LifeLink’s local launcher list.</p>';grid.appendChild(appHeading);
-    if(lifeLinkDesktopApps.length)lifeLinkDesktopApps.forEach(app=>grid.appendChild(appCardNode(app,'mine','Installed on this device','Launch ↗','desktopopen',app.id)));
+    if(lifeLinkDesktopApps.length)lifeLinkDesktopApps.forEach(app=>{
+      const added=(S.apps||[]).includes('device:'+app.id);
+      const card=appCardNode(app,'mine',added?'Added to My Apps':'Installed on this device',added?'Open in My Apps':'＋ Add tile','deviceappadd',app.id);
+      if(added){const button=card.querySelector('[data-a="deviceappadd"]');if(button){button.textContent='Already in My Apps ✓';button.disabled=true}}
+      grid.appendChild(card);
+    });
     else{const none=document.createElement('p');none.className='sub';none.textContent='No supported installed programs were discovered. Configured Waydroid and local apps may still appear after a rescan.';grid.appendChild(none);}
     const browserHeading=document.createElement('div');browserHeading.style.gridColumn='1 / -1';browserHeading.style.marginTop='14px';browserHeading.innerHTML='<h2 style="margin:0 0 4px">Browser profiles and accounts</h2><p class="sub" style="margin:0;font-size:12px">Detected profiles across supported browsers and profiles, including Chromium, Yandex Browser, Firefox and compatible Firefox forks where account labels are available.</p>';grid.appendChild(browserHeading);
     if(lifeLinkDesktopBrowserProfiles.length){
@@ -3428,7 +3545,9 @@ function al(){
     const heading=document.createElement('div');heading.style.gridColumn='1 / -1';heading.style.marginTop='12px';heading.innerHTML='<h2 style="margin:0 0 3px">On this device</h2><p class="sub" style="margin:0;font-size:12px">Local Windows and Android apps managed by the LifeLink companion.</p>';grid.appendChild(heading);
     if(lifeLinkDesktopApps.length){
       lifeLinkDesktopApps.forEach(app=>{
-        const card=appCardNode(app,'mine','On this device','Launch ↗','desktopopen',app.id);
+        const added=(S.apps||[]).includes('device:'+app.id);
+        const card=appCardNode(app,'mine',added?'Tile saved':'Available on device',added?'Open in My Apps':'＋ Add tile','deviceappadd',app.id);
+        if(added){const button=card.querySelector('[data-a="deviceappadd"]');if(button){button.textContent='Already in My Apps ✓';button.disabled=true}}
         grid.appendChild(card);
       });
     }else{
@@ -3622,6 +3741,7 @@ function tick(){T.left=Math.max(0,Math.round((T.end-Date.now())/1000));const e=$
 
 const SET=[['Appearance',[['theme','Theme','select',['light','dark']],['bg','Background','select',['pastel','sunset','mint','slate']],['blur','Glass blur (px)','range',[0,40]],['op','Glass opacity (%)','range',[20,90]],['fs','Text size (px)','range',[13,19]],['motion','Animations','select',['on','reduced']],['density','Density','select',['cozy','compact']]]],
 ['Tasks',[['dPri','Default priority','select',['High','Medium','Low']],['hideDone','Hide completed tasks in "All"','checkbox'],['confirmDel','Confirm before deleting','checkbox']]] ,
+['Bubbles',[['automaticBubbles','Automatically organise related tasks and resources','checkbox']]],
 ['Calendar',[['wk','Week starts on','select',['Sun','Mon']]]],
 ['AI Assistant',[['aiHistory','Save chat history (adds a history sidebar to full-screen chat)','checkbox']]],
 ['Notifications & sounds',[['desktopNotifs','Desktop notifications','checkbox'],['notificationSounds','Notification sounds','checkbox'],['clickSounds','Interface click sounds','checkbox']]],
@@ -3934,7 +4054,22 @@ const APP_DISCOVERY_CATALOG=(()=>{
 })();
 function appShelfRecords(){
  const selected=Array.isArray(S.apps)?S.apps:[];
- return selected.map(id=>(S.customApps||[]).find(app=>app.id===id)||APP_DISCOVERY_CATALOG.find(app=>app.id===id)).filter(Boolean);
+ return selected.map(id=>(S.customApps||[]).find(app=>app.id===id)||(S.deviceApps||[]).find(app=>app.id===id)||APP_DISCOVERY_CATALOG.find(app=>app.id===id)).filter(Boolean);
+}
+function addDeviceAppToShelf(appId){
+ const local=lifeLinkDesktopApps.find(item=>item.id===appId);if(!local)return;
+ if(!Array.isArray(S.deviceApps))S.deviceApps=[];
+ if(!Array.isArray(S.apps))S.apps=[];
+ let tile=S.deviceApps.find(item=>item.id==='device:'+appId);
+ if(!tile){
+  const normalise=value=>String(value||'').toLowerCase().replace(/[^a-z0-9]/g,'');
+  const web=APP_DISCOVERY_CATALOG.find(item=>normalise(item.name)===normalise(local.name));
+  tile={id:'device:'+appId,localAppId:appId,name:local.name,category:local.category||'Desktop app',detail:local.detail||'Installed on this device',url:web?.url||'',webAppId:web?.id||'',kind:'device'};
+  S.deviceApps.push(tile);
+ }
+ if(!S.apps.includes(tile.id))S.apps.push(tile.id);
+ setAppLaunchPreference(tile.id,{mode:tile.url?'web':'desktop',desktopAppId:appId});
+ save();U.appTab='mine';al();toast(local.name+' added to My Apps');
 }
 function addAppToShelf(appId){
  const app=APP_DISCOVERY_CATALOG.find(item=>item.id===appId);if(!app)return;
@@ -3947,7 +4082,9 @@ function removeAppFromShelf(appId){
  S.apps=(S.apps||[]).filter(id=>id!==appId);
  if(String(appId).startsWith('google:'))S.googleServices=(S.googleServices||[]).filter(id=>id!==String(appId).slice(7));
  S.customApps=(S.customApps||[]).filter(app=>app.id!==appId);
- save();al();toast('App removed from My Apps');
+ S.deviceApps=(S.deviceApps||[]).filter(app=>app.id!==appId);
+ if(S.appLaunchPreferences)delete S.appLaunchPreferences[String(appId)];
+ save();al();toast('App tile removed from My Apps');
 }
 
 function setGoogleService(serviceId,add){
@@ -4820,6 +4957,12 @@ function startGoogleServiceBackgroundSync(){
 async function openGoogleService(serviceId){
   const service=GOOGLE_SERVICE_CATALOG.find(item=>item.id===serviceId);
   if(!service)return;
+  // In LifeLink Desktop, Google apps are real websites in the native WebView2
+  // surface. Do not render the LifeLink-built Google service UI in the desktop app.
+  if(lifeLinkDesktopHostReady&&lifeLinkDesktopNativeWebsiteViewer&&service.url){
+    openBrowser(service.url,{id:'google:'+serviceId,name:service.name,url:service.url,kind:'web'});
+    return;
+  }
   activeGoogleService=serviceId;googleServiceQuery='';googleMessageOpen=null;googleServiceData=null;googleServiceError='';googleServiceLoading=false;googleServiceLastSync=0;googleCalendarSelectedEventId='';
   if(serviceId==='gmail'){googleMailFolder='in:inbox';googleMailFolderName='Inbox'}
   if(serviceId==='drive'){googleDriveView='mydrive';googleDriveFolderId='';googleDriveFolderName=''}
@@ -6107,6 +6250,9 @@ const X=(i,b)=>{const t=S.tasks.find(x=>x.id==i),delT=()=>{removeTask(t,'Deleted
  dismiss:()=>{if(!t||t.done)return;dismissTask(t)},
  taskperiod:()=>{const next=['daily','weekly','monthly'].includes(i)?i:'daily';if(next===U.taskPeriod)return;const oldSvg=document.querySelector('.task-chart-svg'),snapshot=oldSvg?taskChartSnapshot(oldSvg):null;U.taskPeriod=next;render();const newSvg=document.querySelector('.task-chart-svg');if(snapshot&&newSvg)animateTaskChart(snapshot,newSvg)},
  bubbleworkspace:()=>openTaskFocusWorkspace(i),
+ bubbleOpenResource:()=>{if(window.LifeLinkBubbleEngine){window.LifeLinkBubbleEngine.bindState(S);window.LifeLinkBubbleEngine.openResource(i)}},
+ bubbleSuggestionAccept:()=>{if(window.LifeLinkBubbleEngine&&window.LifeLinkBubbleEngine.acceptSuggestion(i)){save();render();toast('Resource linked to Bubble')}},
+ bubbleSuggestionDismiss:()=>{if(window.LifeLinkBubbleEngine&&window.LifeLinkBubbleEngine.dismissSuggestion(i)){save();render();}},
  bubblecollapse:()=>{let key;try{key=decodeURIComponent(i)}catch(error){return}const panel=b.closest('.bub-group'),body=panel&&panel.querySelector('.bub-group-content');if(!panel||!body)return;U.taskGroupsCollapsed=U.taskGroupsCollapsed||{};const collapsed=!panel.classList.contains('is-collapsed');U.taskGroupsCollapsed[key]=collapsed;b.setAttribute('aria-expanded',String(!collapsed));animateBubbleGroup(panel,body,collapsed)},
  todoSection:()=>{if(!['events','tasks'].includes(i))return;const panel=b.closest('.todo-section'),body=panel?.querySelector('.todo-section-body');if(!panel||!body)return;U.todoSections=U.todoSections||{};const collapsed=!panel.classList.contains('is-collapsed');U.todoSections[i]=collapsed;b.setAttribute('aria-expanded',String(!collapsed));animateTodoDisclosure(panel,body,collapsed)},
  todoEventGroup:()=>{let key;try{key=decodeURIComponent(i)}catch(error){return}const panel=b.closest('.todo-event-group'),body=panel?.querySelector('.todo-event-group-body');if(!panel||!body)return;U.todoEventGroups=U.todoEventGroups||{};const collapsed=!panel.classList.contains('is-collapsed');U.todoEventGroups[key]=collapsed;b.setAttribute('aria-expanded',String(!collapsed));animateTodoDisclosure(panel,body,collapsed)},
@@ -6162,8 +6308,33 @@ const X=(i,b)=>{const t=S.tasks.find(x=>x.id==i),delT=()=>{removeTask(t,'Deleted
   devicerescan:()=>{if(!lifeLinkDesktopSend({type:'lifelink.refreshDeviceInventory'}))toast('The desktop companion is not connected')},
  appadd:()=>addAppToShelf(i),
  appremove:()=>removeAppFromShelf(i),
- appopen:()=>{if(i==='connected:github'){openBrowser('https://github.com/',{id:'connected:github',name:'GitHub',url:'https://github.com/'});return}const app=appShelfRecords().find(item=>item.id===i);if(app&&String(i).startsWith('google:')){openGoogleService(String(i).slice(7));return}if(app)openBrowser(app.url,app)},
+ appopen:()=>{
+   const app=i==='connected:github'
+     ?{id:'connected:github',name:'GitHub',category:'Connected account',url:'https://github.com/'}
+     :appShelfRecords().find(item=>item.id===i);
+   if(!app)return;
+   const preference=appLaunchPreference(app);
+   if(preference.mode==='desktop'){
+     const target=preference.desktopAppId||app.localAppId||'';
+     if(!target){toast('Choose an installed desktop app for this tile first.');return}
+     if(!lifeLinkDesktopApps.some(item=>item.id===target)){toast('That desktop app is no longer detected. Rescan the device or choose another app.');return}
+     if(!lifeLinkDesktopSend({type:'lifelink.launchApp',mode:'desktop',appId:target,name:app.name})){toast('Desktop launch is available in LifeLink Desktop.');return}
+     return;
+   }
+   if(app.url)openBrowser(app.url,app);
+   else if(String(i).startsWith('google:'))openGoogleService(String(i).slice(7));
+   else toast('This tile has no web destination yet.');
+ },
+ appweb:()=>{
+   const app=i==='connected:github'
+     ?{id:'connected:github',name:'GitHub',category:'Connected account',url:'https://github.com/'}
+     :appShelfRecords().find(item=>item.id===i);
+   if(app?.url){openBrowser(app.url,app);return}
+   if(String(i).startsWith('google:')){openGoogleService(String(i).slice(7));return}
+   toast('This tile has no web destination yet.');
+ },
  desktopopen:()=>{if(!lifeLinkDesktopHostReady){toast('Launch local apps through LifeLink');return}if(!lifeLinkDesktopSend({type:'lifelink.launchLocalApp',appId:String(i||'')}))toast('The desktop companion is not connected')},
+ deviceappadd:()=>addDeviceAppToShelf(i),
  appcustom:()=>ask('Add a website to My Apps',[['name','App name*','text'],['url','Website URL*','url']],{name:U.aq.trim(),url:/^https?:\/\//i.test(U.aq.trim())?U.aq.trim():''},data=>{
    const name=String(data.name||'').trim(),raw=String(data.url||'').trim();
    if(!name||!raw){toast('Enter an app name and website URL');return}
@@ -6206,6 +6377,10 @@ const X=(i,b)=>{const t=S.tasks.find(x=>x.id==i),delT=()=>{removeTask(t,'Deleted
  })}};
 
 document.addEventListener('change',e=>{
+  const mode=e.target?.dataset?.appLaunchMode;
+  if(mode){setAppLaunchPreference(mode,{mode:e.target.value});al();return}
+  const target=e.target?.dataset?.appLaunchTarget;
+  if(target){setAppLaunchPreference(target,{desktopAppId:e.target.value});al();return}
   if(e.target&&e.target.id==='google-drive-upload'){
     const files=Array.from(e.target.files||[]);
     e.target.value='';
@@ -7141,6 +7316,7 @@ window.loadDeveloperMode = async function(button) {
   window.addEventListener('offline',()=>notify('You are offline. LifeLink can load its saved app shell, but sign-in, syncing, AI and connected services need internet.'));
   window.addEventListener('online',()=>notify('Connection restored.'));
 })();</script>
+<script src="./lifelink-bubble-engine.js"></script>
 <script src="./lifelink-page-intelligence.js"></script>
 <script src="./lifelink-integrations.js"></script>
 </body></html>

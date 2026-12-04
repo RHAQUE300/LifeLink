@@ -1,0 +1,508 @@
+(function () {
+  "use strict";
+
+  const STOP_WORDS = new Set([
+    "the","and","for","with","from","into","about","after","before","today","tomorrow",
+    "task","work","more","make","get","finish","complete","need","this","that","your","you",
+    "due","new","life","link","please","need","have","want","when","where","what","how",
+    "all","any","some","each","other","their","there","then","than","was","were","are",
+    "not","but","can","will","should","could","would","also","just","very","over","under",
+    "using","use","used","via","per","one","two","three","first","next","last","open",
+    "app","apps","website","web","page","pages","site","online","local","link","links",
+    "file","files","document","documents","drive","gmail","google","microsoft","outlook",
+    "classroom","calendar","email","message","messages","event","events","meeting","meetings",
+    "assignment","homework","study","studies","notes","note","research","review","draft"
+  ]);
+
+  const now = () => Date.now();
+  const asText = (value, limit = 300) => String(value == null ? "" : value).replace(/\s+/g, " ").trim().slice(0, limit);
+  const unique = values => Array.from(new Set((values || []).filter(Boolean).map(String)));
+  const hash = value => {
+    let result = 2166136261;
+    for (const char of String(value)) {
+      result ^= char.charCodeAt(0);
+      result = Math.imul(result, 16777619);
+    }
+    return (result >>> 0).toString(36);
+  };
+  const safeUrl = value => {
+    try {
+      const url = new URL(String(value || "").trim());
+      if (!["http:", "https:"].includes(url.protocol) || url.username || url.password) return "";
+      url.hash = "";
+      return url.href;
+    } catch (_) {
+      return "";
+    }
+  };
+  const tokens = value => unique(
+    (asText(value, 5000).toLowerCase().match(/[a-z0-9]{3,}/g) || [])
+      .filter(token => !STOP_WORDS.has(token) && !/^\d+$/.test(token))
+  ).slice(0, 80);
+  const intersection = (a, b) => a.filter(item => b.includes(item));
+  const jaccard = (a, b) => {
+    if (!a.length || !b.length) return 0;
+    const shared = intersection(a, b).length;
+    return shared / (a.length + b.length - shared);
+  };
+  const escapeHtml = value => String(value == null ? "" : value).replace(/[&<>"']/g, char => ({
+    "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
+  })[char]);
+
+  function ensureArrays(state) {
+    let changed = false;
+    for (const key of ["bubbles", "resources", "bubbleSuggestions"]) {
+      if (!Array.isArray(state[key])) {
+        state[key] = [];
+        changed = true;
+      }
+    }
+    if (!state.bubbleEngine || typeof state.bubbleEngine !== "object" || Array.isArray(state.bubbleEngine)) {
+      state.bubbleEngine = { version: 1, lastReconciledAt: 0 };
+      changed = true;
+    }
+    if (state.bubbleEngine.version !== 1) {
+      state.bubbleEngine.version = 1;
+      changed = true;
+    }
+    return changed;
+  }
+
+  function upsertResource(state, input) {
+    const url = safeUrl(input.url);
+    if (!url) return null;
+    const id = "resource:" + hash(url);
+    let resource = state.resources.find(item => item && item.id === id);
+    const sourceRef = asText(input.sourceRef, 240);
+    const taskId = asText(input.taskId, 120);
+    let changed = false;
+    if (!resource) {
+      resource = {
+        id, type: input.type || "web",
+        title: asText(input.title, 180) || new URL(url).hostname,
+        url, sourceRefs: [], sourceTypes: [], taskIds: [], bubbleIds: [],
+        availability: "available", createdAt: now(), updatedAt: now(),
+        acquisition: "local-metadata"
+      };
+      state.resources.push(resource);
+      changed = true;
+    }
+    if (!Array.isArray(resource.sourceRefs)) resource.sourceRefs = [];
+    if (sourceRef && !resource.sourceRefs.includes(sourceRef)) {
+      resource.sourceRefs.push(sourceRef);
+      changed = true;
+    }
+    if (!Array.isArray(resource.sourceTypes)) resource.sourceTypes = [];
+    const type = asText(input.type || "web", 40);
+    if (type && !resource.sourceTypes.includes(type)) {
+      resource.sourceTypes.push(type);
+      changed = true;
+    }
+    if (!Array.isArray(resource.taskIds)) resource.taskIds = [];
+    if (taskId && !resource.taskIds.includes(taskId)) {
+      resource.taskIds.push(taskId);
+      changed = true;
+    }
+    if (input.title && !resource.userEditedTitle && (!resource.title || resource.title === new URL(url).hostname)) {
+      const title = asText(input.title, 180);
+      if (title && title !== resource.title) {
+        resource.title = title;
+        changed = true;
+      }
+    }
+    if (!resource.url) { resource.url = url; changed = true; }
+    if (changed) resource.updatedAt = now();
+    return { resource, changed };
+  }
+
+  function collectResources(state) {
+    let changed = false;
+    const add = input => {
+      const result = upsertResource(state, input);
+      if (result && result.changed) changed = true;
+    };
+
+    (Array.isArray(state.tasks) ? state.tasks : []).forEach(task => {
+      if (!task || !task.id) return;
+      (Array.isArray(task.links) ? task.links : []).forEach((link, index) => {
+        if (!link) return;
+        add({
+          type: "task-link",
+          title: link.t || link.title || task.title,
+          url: link.u || link.url || link.href,
+          sourceRef: "task:" + task.id + ":link:" + index,
+          taskId: task.id
+        });
+      });
+    });
+
+    (Array.isArray(state.pageProgress) ? state.pageProgress : []).forEach(page => {
+      if (!page || !page.url) return;
+      add({
+        type: "tracked-page",
+        title: page.title || page.url,
+        url: page.url,
+        sourceRef: "page-progress:" + (page.id || hash(page.url)),
+        taskId: page.taskId || ""
+      });
+    });
+
+    (Array.isArray(state.links) ? state.links : []).forEach((link, index) => {
+      if (!link) return;
+      add({
+        type: "quicklink",
+        title: link.t || link.title || link.name,
+        url: link.u || link.url || link.href,
+        sourceRef: "quicklink:" + (link.id || index)
+      });
+    });
+
+    (Array.isArray(state.customApps) ? state.customApps : []).forEach(app => {
+      if (!app) return;
+      add({
+        type: "app",
+        title: app.name || app.title,
+        url: app.url || app.startUrl,
+        sourceRef: "custom-app:" + (app.id || hash(app.url || app.name))
+      });
+    });
+
+    try {
+      if (typeof appShelfRecords === "function") {
+        appShelfRecords().forEach(app => {
+          if (!app) return;
+          add({
+            type: "app",
+            title: app.name || app.title,
+            url: app.url || app.startUrl,
+            sourceRef: "app-shelf:" + (app.id || hash(app.url || app.name))
+          });
+        });
+      }
+    } catch (_) {
+      // Resource indexing must never prevent the workspace from opening.
+    }
+    return changed;
+  }
+
+  function taskResourceIds(state, taskId) {
+    return state.resources
+      .filter(resource => Array.isArray(resource.taskIds) && resource.taskIds.includes(String(taskId)))
+      .map(resource => resource.id);
+  }
+
+  function taskRelation(a, b, resourcesByTask) {
+    if (a.sid && b.sid && String(a.sid) === String(b.sid)) return { strong: true, reason: "same-source-activity" };
+    const sharedSources = intersection(
+      Array.isArray(a.aiSources) ? a.aiSources.map(String) : [],
+      Array.isArray(b.aiSources) ? b.aiSources.map(String) : []
+    );
+    if (sharedSources.length) return { strong: true, reason: "shared-source-record" };
+    const sharedResources = intersection(resourcesByTask.get(String(a.id)) || [], resourcesByTask.get(String(b.id)) || []);
+    if (sharedResources.length) return { strong: true, reason: "shared-resource" };
+
+    const aTokens = tokens(String(a.title || "") + " " + String(a.notes || ""));
+    const bTokens = tokens(String(b.title || "") + " " + String(b.notes || ""));
+    const shared = intersection(aTokens, bTokens);
+    const score = jaccard(aTokens, bTokens);
+    if (shared.length >= 2 && score >= 0.5) return { strong: true, reason: "shared-topic", topic: shared.slice(0, 2).join(" ") };
+    return { strong: false, weak: shared.length > 0 && score >= 0.18, reason: "possible-topic", topic: shared[0] || "" };
+  }
+
+  function inferBubbleTitle(tasks, reason) {
+    const titleTokens = tasks.map(task => tokens(task.title || ""));
+    const shared = titleTokens.length > 1
+      ? titleTokens.reduce((common, current) => intersection(common, current), titleTokens[0].slice())
+      : [];
+    if (shared.length) return shared.slice(0, 2).map(word => word.charAt(0).toUpperCase() + word.slice(1)).join(" ") + " · activity";
+    if (reason === "shared-resource") return asText(tasks[0].title, 100) || "Shared activity";
+    return asText(tasks[0].title, 100) || "Activity";
+  }
+
+  function buildClusters(tasks, state) {
+    const parent = tasks.map((_, index) => index);
+    const find = index => {
+      while (parent[index] !== index) {
+        parent[index] = parent[parent[index]];
+        index = parent[index];
+      }
+      return index;
+    };
+    const join = (a, b) => {
+      const rootA = find(a), rootB = find(b);
+      if (rootA !== rootB) parent[rootB] = rootA;
+    };
+    const resourceMap = new Map(tasks.map(task => [String(task.id), taskResourceIds(state, task.id)]));
+    const reasons = new Map();
+    for (let i = 0; i < tasks.length; i++) {
+      for (let j = i + 1; j < tasks.length; j++) {
+        const relation = taskRelation(tasks[i], tasks[j], resourceMap);
+        if (relation.strong) {
+          join(i, j);
+          reasons.set(find(i), relation);
+        }
+      }
+    }
+    const groups = new Map();
+    tasks.forEach((task, index) => {
+      const root = find(index);
+      if (!groups.has(root)) groups.set(root, []);
+      groups.get(root).push(task);
+    });
+    return Array.from(groups.values()).map(group => {
+      let relation = { reason: "single-task-activity" };
+      if (group.length > 1) {
+        for (let i = 0; i < group.length && relation.reason === "single-task-activity"; i++) {
+          for (let j = i + 1; j < group.length; j++) {
+            const candidate = taskRelation(group[i], group[j], resourceMap);
+            if (candidate.strong) { relation = candidate; break; }
+          }
+        }
+      }
+      return { tasks: group, reason: relation.reason, topic: relation.topic || "" };
+    });
+  }
+
+  function attachResourceToBubble(state, resource, bubble) {
+    let changed = false;
+    if (!Array.isArray(resource.bubbleIds)) resource.bubbleIds = [];
+    if (!resource.bubbleIds.includes(bubble.id)) {
+      resource.bubbleIds.push(bubble.id);
+      changed = true;
+    }
+    if (!Array.isArray(bubble.resourceIds)) bubble.resourceIds = [];
+    if (!bubble.resourceIds.includes(resource.id)) {
+      bubble.resourceIds.push(resource.id);
+      changed = true;
+    }
+    return changed;
+  }
+
+  function suggestResourceLink(state, resource, bubble, confidence, reason) {
+    const id = "bubble-suggestion:" + hash(resource.id + "|" + bubble.id);
+    let suggestion = state.bubbleSuggestions.find(item => item && item.id === id);
+    if (suggestion) return false;
+    suggestion = {
+      id, type: "resource-to-bubble", resourceId: resource.id, bubbleId: bubble.id,
+      confidence: Math.max(0, Math.min(1, Number(confidence) || 0)),
+      reason: asText(reason, 180) || "This resource may relate to the activity.",
+      status: "pending", createdAt: now()
+    };
+    state.bubbleSuggestions.push(suggestion);
+    return true;
+  }
+
+  function reconcile(state) {
+    if (!state || typeof state !== "object") return false;
+    const before = JSON.stringify([
+      state.bubbles || [], state.resources || [], state.bubbleSuggestions || [],
+      (state.tasks || []).map(task => [task.id, task.autoBubbleId, task.bubbleIds])
+    ]);
+    ensureArrays(state);
+    collectResources(state);
+
+    const tasks = (Array.isArray(state.tasks) ? state.tasks : [])
+      .filter(task => task && task.id)
+      .slice(-300);
+    if (state.p && state.p.automaticBubbles === false) {
+      return before !== JSON.stringify([
+        state.bubbles, state.resources, state.bubbleSuggestions,
+        tasks.map(task => [task.id, task.autoBubbleId, task.bubbleIds])
+      ]);
+    }
+
+    const clusters = buildClusters(tasks, state);
+    const usedBubbleIds = new Set();
+    const assignedBubbles = [];
+    clusters.forEach(cluster => {
+      const taskIds = cluster.tasks.map(task => String(task.id));
+      const oldCandidates = state.bubbles
+        .filter(bubble => bubble && bubble.autoGenerated === true && !usedBubbleIds.has(bubble.id))
+        .map(bubble => ({ bubble, overlap: intersection((bubble.taskIds || []).map(String), taskIds).length }))
+        .filter(item => item.overlap > 0)
+        .sort((a, b) => b.overlap - a.overlap);
+      let bubble = oldCandidates.length ? oldCandidates[0].bubble : null;
+      if (!bubble) {
+        const first = cluster.tasks.slice().sort((a, b) =>
+          Number(a.createdAt || 0) - Number(b.createdAt || 0) || String(a.id).localeCompare(String(b.id))
+        )[0];
+        bubble = {
+          id: "bubble:auto:" + hash(first.id),
+          title: "",
+          type: "activity",
+          autoGenerated: true,
+          confidence: 1,
+          taskIds: [],
+          resourceIds: [],
+          createdAt: now(),
+          updatedAt: now(),
+          origin: "local-resource-intelligence"
+        };
+        state.bubbles.push(bubble);
+      }
+      usedBubbleIds.add(bubble.id);
+      const oldTitle = String(bubble.title || "");
+      if (!bubble.titleManual) bubble.title = inferBubbleTitle(cluster.tasks, cluster.reason);
+      bubble.type = "activity";
+      bubble.autoGenerated = true;
+      bubble.confidence = 1;
+      bubble.reason = cluster.reason;
+      bubble.taskIds = unique(taskIds);
+      if (!Array.isArray(bubble.resourceIds)) bubble.resourceIds = [];
+      if (!Number.isFinite(Number(bubble.createdAt))) bubble.createdAt = now();
+      if (oldTitle !== bubble.title || JSON.stringify(bubble.taskIds) !== JSON.stringify(taskIds)) bubble.updatedAt = now();
+      assignedBubbles.push(bubble);
+
+      cluster.tasks.forEach(task => {
+        const previous = Array.isArray(task.bubbleIds) ? task.bubbleIds.map(String) : [];
+        const manual = previous.filter(id => {
+          const existing = state.bubbles.find(item => item && item.id === id);
+          return existing && existing.autoGenerated !== true;
+        });
+        task.autoBubbleId = bubble.id;
+        task.bubbleIds = unique(manual.concat([bubble.id]));
+      });
+
+      cluster.tasks.forEach(task => {
+        taskResourceIds(state, task.id).forEach(resourceId => {
+          const resource = state.resources.find(item => item && item.id === resourceId);
+          if (resource) attachResourceToBubble(state, resource, bubble);
+        });
+      });
+    });
+
+    // A resource can be useful in several activity Bubbles. Attach it automatically
+    // only when its title strongly overlaps the activity; weaker matches are reviewable.
+    const pending = state.bubbleSuggestions.filter(item => item && item.status === "pending").length;
+    state.resources.forEach(resource => {
+      const resourceTokens = tokens(resource.title || "");
+      if (!resourceTokens.length) return;
+      assignedBubbles.forEach(bubble => {
+        const bubbleTasks = tasks.filter(task => (bubble.taskIds || []).includes(String(task.id)));
+        const activityTokens = unique(bubbleTasks.flatMap(task => tokens(String(task.title || "") + " " + String(task.notes || ""))));
+        const shared = intersection(resourceTokens, activityTokens);
+        if (!shared.length) return;
+        const score = jaccard(resourceTokens, activityTokens);
+        if ((shared.length >= 2 && score >= 0.35) || shared.length >= 3) {
+          attachResourceToBubble(state, resource, bubble);
+        } else if (pending < 50 && score >= 0.18) {
+          suggestResourceLink(state, resource, bubble, Math.min(0.74, 0.35 + score), "Shares the topic “" + shared[0] + "”; confirm before linking.");
+        }
+      });
+    });
+
+    state.bubbleEngine.lastReconciledAt = now();
+    return before !== JSON.stringify([
+      state.bubbles, state.resources, state.bubbleSuggestions,
+      tasks.map(task => [task.id, task.autoBubbleId, task.bubbleIds])
+    ]);
+  }
+
+  function taskGroups(tasks) {
+    const groups = new Map();
+    (Array.isArray(tasks) ? tasks : []).forEach(task => {
+      const bubbleId = String(task.autoBubbleId || (Array.isArray(task.bubbleIds) ? task.bubbleIds.find(Boolean) : "") || "bubble:auto:" + hash(task.id));
+      const bubble = (Array.isArray(window.__lifelinkBubbleState?.bubbles) ? window.__lifelinkBubbleState.bubbles : [])
+        .find(item => item && item.id === bubbleId);
+      if (!groups.has(bubbleId)) {
+        groups.set(bubbleId, { key: bubbleId, tasks: [], source: bubble?.title || asText(task.title, 100), bubble });
+      }
+      groups.get(bubbleId).tasks.push(task);
+    });
+    return Array.from(groups.values());
+  }
+
+  function bindState(state) {
+    window.__lifelinkBubbleState = state;
+  }
+
+  function resourcesForBubble(bubbleId) {
+    const state = window.__lifelinkBubbleState;
+    if (!state || !Array.isArray(state.resources)) return [];
+    return state.resources.filter(resource =>
+      resource && Array.isArray(resource.bubbleIds) && resource.bubbleIds.includes(String(bubbleId))
+    ).slice(0, 12);
+  }
+
+  function suggestionsHtml() {
+    const state = window.__lifelinkBubbleState;
+    const pending = state && Array.isArray(state.bubbleSuggestions)
+      ? state.bubbleSuggestions.filter(item => item && item.status === "pending").slice(0, 5)
+      : [];
+    if (!pending.length) return "";
+    const rows = pending.map(item => {
+      const resource = state.resources.find(entry => entry && entry.id === item.resourceId);
+      const bubble = state.bubbles.find(entry => entry && entry.id === item.bubbleId);
+      if (!resource || !bubble) return "";
+      return '<div class="row" style="align-items:center;gap:8px;flex-wrap:wrap;border:0;padding:8px 0">' +
+        '<div style="min-width:0;flex:1"><b>' + escapeHtml(resource.title) + '</b><div class="sub" style="font-size:11px;margin:2px 0">' +
+        escapeHtml(item.reason) + ' · ' + escapeHtml(bubble.title) + '</div></div>' +
+        '<button class="btn pri" data-a="bubbleSuggestionAccept" data-i="' + escapeHtml(item.id) + '">Link</button>' +
+        '<button class="btn" data-a="bubbleSuggestionDismiss" data-i="' + escapeHtml(item.id) + '">Not now</button></div>';
+    }).join("");
+    return '<section class="glass card" style="margin-top:10px;padding:12px"><div class="row" style="align-items:center;justify-content:space-between;border:0;padding:0 0 5px"><b>Suggested Bubble links</b><span class="tag">' + pending.length + '</span></div>' +
+      '<p class="sub" style="font-size:11px;margin:0">LifeLink found a possible connection. Nothing is linked until you approve it.</p>' + rows + '</section>';
+  }
+
+  function acceptSuggestion(id) {
+    const state = window.__lifelinkBubbleState;
+    const item = state?.bubbleSuggestions?.find(entry => entry && entry.id === String(id));
+    if (!item || item.status !== "pending") return false;
+    const resource = state.resources.find(entry => entry && entry.id === item.resourceId);
+    const bubble = state.bubbles.find(entry => entry && entry.id === item.bubbleId);
+    if (!resource || !bubble) return false;
+    item.status = "accepted";
+    item.decidedAt = now();
+    attachResourceToBubble(state, resource, bubble);
+    return true;
+  }
+
+  function dismissSuggestion(id) {
+    const state = window.__lifelinkBubbleState;
+    const item = state?.bubbleSuggestions?.find(entry => entry && entry.id === String(id));
+    if (!item || item.status !== "pending") return false;
+    item.status = "dismissed";
+    item.decidedAt = now();
+    return true;
+  }
+
+  function openResource(id) {
+    const state = window.__lifelinkBubbleState;
+    const resource = state?.resources?.find(item => item && item.id === String(id));
+    if (!resource || !safeUrl(resource.url)) {
+      if (typeof toast === "function") toast("This resource no longer has a valid web destination.");
+      return false;
+    }
+    const app = { id: "bubble-resource:" + resource.id, name: resource.title || "Bubble resource", url: resource.url, category: "Bubble resource" };
+    if (typeof openBrowser === "function") {
+      openBrowser(resource.url, app);
+      return true;
+    }
+    window.open(resource.url, "_blank", "noopener");
+    return true;
+  }
+
+  const api = {
+    reconcile,
+    bindState,
+    taskGroups,
+    resourcesForBubble,
+    suggestionsHtml,
+    acceptSuggestion,
+    dismissSuggestion,
+    openResource,
+    safeUrl
+  };
+  window.LifeLinkBubbleEngine = api;
+
+  try {
+    if (typeof S !== "undefined" && S?.loggedIn) {
+      bindState(S);
+      const changed = reconcile(S);
+      if (changed && typeof save === "function") save();
+      if (typeof render === "function") render();
+    }
+  } catch (error) {
+    console.warn("LifeLink Bubble Engine initialisation was skipped; workspace data remains intact.", error);
+  }
+})();

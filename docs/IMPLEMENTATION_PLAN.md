@@ -315,3 +315,25 @@ The connector framework is not an automatic integration with every online servic
 - Validate semantic extraction against real pages containing recipe/HowTo schema, article content, mixed navigation, long lists, media, and inaccessible embeds.
 - Add provider-specific connector presets only where an API is officially documented and its permission model can be handled safely.
 - Keep arbitrary app-window composition, private browser data access and protected-frame reconstruction out of scope: they are operating-system/browser security boundaries, not missing UI toggles.
+
+## 12. Web-first LifeLink OS implementation direction
+
+The next architecture phase is defined in [WEB_FIRST_OS_ARCHITECTURE.md](./WEB_FIRST_OS_ARCHITECTURE.md). This is the product-level direction for Apps, Resource Index, Resource Intelligence, Bubbles, Workspace Runtime and the future installer Update Manager.
+
+### Immediate reliability work
+
+- Stabilise native disclosure/dropdown behaviour. Avoid generic browser `details::details-content` block-size interpolation that causes layout collapse, and use one consistent plus/minus indicator without competing component pseudo-elements.
+- Fix the seven-point weekly chart: the long line-drawing dash offset previously used for weekly paths could leave them invisible. Monthly and weekly charts must both explicitly render their lines.
+- Keep regression tests for the chart renderer and disclosure CSS.
+
+### Architecture work
+
+1. Make Apps the unified application and browser-resource inventory, with opt-in incremental sync for supported bookmarks, quicklinks, history and connected-service resources.
+2. Introduce a stable Resource Index and conservative deduplication.
+3. Build Resource Intelligence and a Bubble Engine that distinguishes actual activities from passive browsing/bookmark discovery.
+4. Attach resources to Bubbles through a many-to-many relationship and open the original resource from the web-first Workspace Runtime.
+5. Preserve existing task states, calendar date anchoring, analytics, checklists and user-authored decisions.
+6. Keep passwords, cookies, autofill values and authentication tokens out of LifeLink's resource/account data. Reuse browser/OS password managers and persistent browser profiles without extracting secrets.
+7. Design the installer Update Manager now, but implement native installation/update execution with the desktop installer. Verify signed release manifests and artifacts, preserve user data, and support rollback.
+
+The immediate UI/chart fixes are implemented in the current branch. The resource graph, automatic Bubble generation, expanded browser quicklink sync and native installer updater remain planned implementation phases rather than being represented as finished functionality.

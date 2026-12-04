@@ -335,6 +335,10 @@ public partial class MainWindow : Window
                     LaunchLocalApp(GetString(root, "appId"));
                     break;
 
+                case "lifelink.launchApp":
+                    LaunchApp(root);
+                    break;
+
                 case "lifelink.openDesktopFolder":
                     OpenDesktopProgramFolder();
                     break;
@@ -352,7 +356,7 @@ public partial class MainWindow : Window
         var payload = JsonSerializer.Serialize(new
         {
             type = "lifelink.hostReady",
-            version = 1,
+            version = 2,
             runtime = "WebView2",
             nativeWebsiteViewer = _environment is not null,
             localApps = _localApps.Select(app => new
@@ -360,7 +364,9 @@ public partial class MainWindow : Window
                 id = app.Id,
                 name = app.Name,
                 category = app.Category,
-                detail = app.Detail
+                detail = app.Detail,
+                kind = app.Kind,
+                isPwa = app.IsPwa
             }),
             browserProfiles = DeviceInventory.DiscoverBrowserProfiles().Select(profile => new
             {
@@ -496,6 +502,27 @@ public partial class MainWindow : Window
         var result = LocalAppLauncher.Launch(appId, _appDataDirectory);
         StatusText.Text = result.Message;
         SendLaunchResult(result.Success, result.Message);
+    }
+
+    private void LaunchApp(JsonElement message)
+    {
+        var mode = GetString(message, "mode").Trim().ToLowerInvariant();
+        if (mode == "desktop")
+        {
+            LaunchLocalApp(GetString(message, "appId"));
+            return;
+        }
+
+        if (mode == "web")
+        {
+            OpenWebApp(
+                GetString(message, "url"),
+                GetString(message, "name"),
+                GetString(message, "returnUrl"));
+            return;
+        }
+
+        SendLaunchResult(false, "LifeLink received an unsupported app launch mode.");
     }
 
     private void ImportBrowserData(JsonElement message)
