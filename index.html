@@ -3383,6 +3383,26 @@ function smartNudgeHtml(kind){
  return '<div class="glass card smart-nudge"><b>'+content.title+'</b><p class="sub">'+content.body+'</p><button class="btn pri" data-a="'+content.action+'"'+(kind==='notes'?'':' data-i="discover"')+'>'+content.label+'</button>'+(kind==='apps'?'<button class="btn" data-a="importbookmarks">Import bookmarks</button>':'')+'</div>';
 }
 function nl(){const q=U.nq.toLowerCase();$('#nl').innerHTML=S.notes.filter(n=>(n.title+n.body).toLowerCase().includes(q)).sort((a,b)=>b.ts-a.ts).map(n=>`<div class="row" data-a="pick" data-i="${n.id}" style="cursor:pointer;${n.id==U.nid?'font-weight:600':''}"><div style="min-width:0"><div>${esc(n.title||'Untitled')}</div><div class="sub" style="margin:0;font-size:12px">${ago(n.ts)}</div></div></div>`).join('')||(S.notes.length?empty('No matches'):smartNudgeHtml('notes'))}
+function appLaunchPreference(app){
+  if(!S.appLaunchPreferences||typeof S.appLaunchPreferences!=='object')S.appLaunchPreferences={};
+  const saved=S.appLaunchPreferences[String(app.id)]||{};
+  const hasWeb=!!String(app.url||'').trim();
+  const mode=saved.mode==='desktop'?'desktop':saved.mode==='web'?'web':(hasWeb?'web':'desktop');
+  const desktopAppId=String(saved.desktopAppId||app.localAppId||'');
+  return {mode:hasWeb?mode:'desktop',desktopAppId};
+}
+function setAppLaunchPreference(appId,patch){
+  if(!S.appLaunchPreferences||typeof S.appLaunchPreferences!=='object')S.appLaunchPreferences={};
+  const current=S.appLaunchPreferences[String(appId)]||{};
+  S.appLaunchPreferences[String(appId)]={...current,...patch,updatedAt:Date.now()};
+  save();
+}
+function appDesktopCandidates(app){
+  const candidates=Array.isArray(lifeLinkDesktopApps)?lifeLinkDesktopApps:[];
+  const normalise=value=>String(value||'').toLowerCase().replace(/[^a-z0-9]/g,'');
+  const exact=candidates.filter(item=>normalise(item.name)===normalise(app.name));
+  return exact.length?exact:candidates;
+}
 function appCardNode(app, mode, stateText, actionLabel, actionName, actionId, secondAction) {
   const card=document.createElement('div');
   card.className='glass card app-library-card';
@@ -3391,6 +3411,25 @@ function appCardNode(app, mode, stateText, actionLabel, actionName, actionId, se
   const detail=document.createElement('div');detail.className='sub';detail.style.margin='4px 0 10px';detail.style.fontSize='12px';
   detail.textContent=[app.category||'Website',app.detail||app.url||''].filter(Boolean).join(' · ');card.appendChild(detail);
   const tag=document.createElement('span');tag.className='tag'+(mode==='mine'?' low':'');tag.textContent=stateText;card.appendChild(tag);
+  if(actionName==='appopen'){
+    const preference=appLaunchPreference(app),candidates=appDesktopCandidates(app);
+    const settings=document.createElement('div');settings.style.display='grid';settings.style.gridTemplateColumns='minmax(0,1fr)';settings.style.gap='6px';settings.style.marginTop='10px';
+    const modeLabel=document.createElement('label');modeLabel.className='sub';modeLabel.style.fontSize='11px';modeLabel.textContent='Launch preference';
+    const modeSelect=document.createElement('select');modeSelect.className='input';modeSelect.dataset.appLaunchMode=app.id;modeSelect.style.width='100%';modeSelect.style.padding='8px';
+    const webOption=document.createElement('option');webOption.value='web';webOption.textContent='Web · open inside LifeLink';webOption.disabled=!app.url;modeSelect.appendChild(webOption);
+    const desktopOption=document.createElement('option');desktopOption.value='desktop';desktopOption.textContent='Desktop · launch Windows app';desktopOption.disabled=!lifeLinkDesktopHostReady||!candidates.length;modeSelect.appendChild(desktopOption);
+    modeSelect.value=preference.mode;modeLabel.appendChild(modeSelect);settings.appendChild(modeLabel);
+    if(candidates.length){
+      const targetLabel=document.createElement('label');targetLabel.className='sub';targetLabel.style.fontSize='11px';targetLabel.textContent='Desktop app';
+      const targetSelect=document.createElement('select');targetSelect.className='input';targetSelect.dataset.appLaunchTarget=app.id;targetSelect.style.width='100%';targetSelect.style.padding='8px';
+      candidates.forEach(candidate=>{const option=document.createElement('option');option.value=candidate.id;option.textContent=candidate.name+' · '+candidate.category;targetSelect.appendChild(option)});
+      targetSelect.value=candidates.some(item=>item.id===preference.desktopAppId)?preference.desktopAppId:(app.localAppId&&candidates.some(item=>item.id===app.localAppId)?app.localAppId:(candidates[0]?.id||''));
+      targetLabel.appendChild(targetSelect);settings.appendChild(targetLabel);
+    }else{
+      const hint=document.createElement('div');hint.className='sub';hint.style.fontSize='10px';hint.textContent=lifeLinkDesktopHostReady?'No matching Windows app detected. Rescan or choose Web.':'Desktop launch choices appear in LifeLink Desktop.';settings.appendChild(hint);
+    }
+    card.appendChild(settings);
+  }
   const button=document.createElement('button');button.className='btn pri';button.textContent=actionLabel;button.dataset.a=actionName;if(actionId)button.dataset.i=actionId;button.style.marginTop='8px';button.style.width='100%';card.appendChild(button);
   if(secondAction){const remove=document.createElement('button');remove.className='btn';remove.textContent=secondAction.label;remove.dataset.a=secondAction.name;remove.dataset.i=secondAction.id;remove.style.marginTop='6px';remove.style.width='100%';card.appendChild(remove)}
   return card;
@@ -3416,7 +3455,12 @@ function al(){
     tools.innerHTML='<p class="sub" style="margin-top:0">LifeLink Desktop discovers installed Windows apps and browser profiles for the current Windows user. Launching apps requires a click. Browser imports include bookmarks and recent HTTP/HTTPS history; passwords, cookies, payment details and sign-in tokens are excluded.</p>';
     if(!lifeLinkDesktopHostReady){const notice=document.createElement('div');notice.className='glass card';notice.style.gridColumn='1 / -1';notice.style.padding='16px';notice.textContent='Open this workspace in LifeLink Desktop to scan installed apps and browser profiles. The PWA cannot read local Windows app or browser profile files.';grid.appendChild(notice);return;}
     const appHeading=document.createElement('div');appHeading.style.gridColumn='1 / -1';appHeading.innerHTML='<h2 style="margin:0 0 4px">Installed apps</h2><p class="sub" style="margin:0;font-size:12px">Discovered from the Windows Start menu, registered desktop programs and LifeLink’s local launcher list.</p>';grid.appendChild(appHeading);
-    if(lifeLinkDesktopApps.length)lifeLinkDesktopApps.forEach(app=>grid.appendChild(appCardNode(app,'mine','Installed on this device','Launch ↗','desktopopen',app.id)));
+    if(lifeLinkDesktopApps.length)lifeLinkDesktopApps.forEach(app=>{
+      const added=(S.apps||[]).includes('device:'+app.id);
+      const card=appCardNode(app,'mine',added?'Added to My Apps':'Installed on this device',added?'Open in My Apps':'＋ Add tile','deviceappadd',app.id);
+      if(added){const button=card.querySelector('[data-a="deviceappadd"]');if(button){button.textContent='Already in My Apps ✓';button.disabled=true}}
+      grid.appendChild(card);
+    });
     else{const none=document.createElement('p');none.className='sub';none.textContent='No supported installed programs were discovered. Configured Waydroid and local apps may still appear after a rescan.';grid.appendChild(none);}
     const browserHeading=document.createElement('div');browserHeading.style.gridColumn='1 / -1';browserHeading.style.marginTop='14px';browserHeading.innerHTML='<h2 style="margin:0 0 4px">Browser profiles and accounts</h2><p class="sub" style="margin:0;font-size:12px">Detected profiles across supported browsers and profiles, including Chromium, Yandex Browser, Firefox and compatible Firefox forks where account labels are available.</p>';grid.appendChild(browserHeading);
     if(lifeLinkDesktopBrowserProfiles.length){
@@ -3473,7 +3517,9 @@ function al(){
     const heading=document.createElement('div');heading.style.gridColumn='1 / -1';heading.style.marginTop='12px';heading.innerHTML='<h2 style="margin:0 0 3px">On this device</h2><p class="sub" style="margin:0;font-size:12px">Local Windows and Android apps managed by the LifeLink companion.</p>';grid.appendChild(heading);
     if(lifeLinkDesktopApps.length){
       lifeLinkDesktopApps.forEach(app=>{
-        const card=appCardNode(app,'mine','On this device','Launch ↗','desktopopen',app.id);
+        const added=(S.apps||[]).includes('device:'+app.id);
+        const card=appCardNode(app,'mine',added?'Tile saved':'Available on device',added?'Open in My Apps':'＋ Add tile','deviceappadd',app.id);
+        if(added){const button=card.querySelector('[data-a="deviceappadd"]');if(button){button.textContent='Already in My Apps ✓';button.disabled=true}}
         grid.appendChild(card);
       });
     }else{
@@ -3979,7 +4025,22 @@ const APP_DISCOVERY_CATALOG=(()=>{
 })();
 function appShelfRecords(){
  const selected=Array.isArray(S.apps)?S.apps:[];
- return selected.map(id=>(S.customApps||[]).find(app=>app.id===id)||APP_DISCOVERY_CATALOG.find(app=>app.id===id)).filter(Boolean);
+ return selected.map(id=>(S.customApps||[]).find(app=>app.id===id)||(S.deviceApps||[]).find(app=>app.id===id)||APP_DISCOVERY_CATALOG.find(app=>app.id===id)).filter(Boolean);
+}
+function addDeviceAppToShelf(appId){
+ const local=lifeLinkDesktopApps.find(item=>item.id===appId);if(!local)return;
+ if(!Array.isArray(S.deviceApps))S.deviceApps=[];
+ if(!Array.isArray(S.apps))S.apps=[];
+ let tile=S.deviceApps.find(item=>item.id==='device:'+appId);
+ if(!tile){
+  const normalise=value=>String(value||'').toLowerCase().replace(/[^a-z0-9]/g,'');
+  const web=APP_DISCOVERY_CATALOG.find(item=>normalise(item.name)===normalise(local.name));
+  tile={id:'device:'+appId,localAppId:appId,name:local.name,category:local.category||'Desktop app',detail:local.detail||'Installed on this device',url:web?.url||'',webAppId:web?.id||'',kind:'device'};
+  S.deviceApps.push(tile);
+ }
+ if(!S.apps.includes(tile.id))S.apps.push(tile.id);
+ setAppLaunchPreference(tile.id,{mode:tile.url?'web':'desktop',desktopAppId:appId});
+ save();U.appTab='mine';al();toast(local.name+' added to My Apps');
 }
 function addAppToShelf(appId){
  const app=APP_DISCOVERY_CATALOG.find(item=>item.id===appId);if(!app)return;
@@ -3992,7 +4053,9 @@ function removeAppFromShelf(appId){
  S.apps=(S.apps||[]).filter(id=>id!==appId);
  if(String(appId).startsWith('google:'))S.googleServices=(S.googleServices||[]).filter(id=>id!==String(appId).slice(7));
  S.customApps=(S.customApps||[]).filter(app=>app.id!==appId);
- save();al();toast('App removed from My Apps');
+ S.deviceApps=(S.deviceApps||[]).filter(app=>app.id!==appId);
+ if(S.appLaunchPreferences)delete S.appLaunchPreferences[String(appId)];
+ save();al();toast('App tile removed from My Apps');
 }
 
 function setGoogleService(serviceId,add){
@@ -6207,8 +6270,21 @@ const X=(i,b)=>{const t=S.tasks.find(x=>x.id==i),delT=()=>{removeTask(t,'Deleted
   devicerescan:()=>{if(!lifeLinkDesktopSend({type:'lifelink.refreshDeviceInventory'}))toast('The desktop companion is not connected')},
  appadd:()=>addAppToShelf(i),
  appremove:()=>removeAppFromShelf(i),
- appopen:()=>{if(i==='connected:github'){openBrowser('https://github.com/',{id:'connected:github',name:'GitHub',url:'https://github.com/'});return}const app=appShelfRecords().find(item=>item.id===i);if(app&&String(i).startsWith('google:')){openGoogleService(String(i).slice(7));return}if(app)openBrowser(app.url,app)},
+ appopen:()=>{
+   if(i==='connected:github'){openBrowser('https://github.com/',{id:'connected:github',name:'GitHub',url:'https://github.com/'});return}
+   const app=appShelfRecords().find(item=>item.id===i);if(!app)return;
+   if(String(i).startsWith('google:')){openGoogleService(String(i).slice(7));return}
+   const preference=appLaunchPreference(app);
+   if(preference.mode==='desktop'){
+     const target=preference.desktopAppId||app.localAppId||'';
+     if(!target){toast('Choose an installed desktop app for this tile first.');return}
+     if(!lifeLinkDesktopSend({type:'lifelink.launchLocalApp',appId:target})){toast('Desktop launch is available in LifeLink Desktop.');return}
+     return;
+   }
+   if(app.url)openBrowser(app.url,app);else toast('This tile has no web destination yet.');
+ },
  desktopopen:()=>{if(!lifeLinkDesktopHostReady){toast('Launch local apps through LifeLink');return}if(!lifeLinkDesktopSend({type:'lifelink.launchLocalApp',appId:String(i||'')}))toast('The desktop companion is not connected')},
+ deviceappadd:()=>addDeviceAppToShelf(i),
  appcustom:()=>ask('Add a website to My Apps',[['name','App name*','text'],['url','Website URL*','url']],{name:U.aq.trim(),url:/^https?:\/\//i.test(U.aq.trim())?U.aq.trim():''},data=>{
    const name=String(data.name||'').trim(),raw=String(data.url||'').trim();
    if(!name||!raw){toast('Enter an app name and website URL');return}
@@ -6251,6 +6327,10 @@ const X=(i,b)=>{const t=S.tasks.find(x=>x.id==i),delT=()=>{removeTask(t,'Deleted
  })}};
 
 document.addEventListener('change',e=>{
+  const mode=e.target?.dataset?.appLaunchMode;
+  if(mode){setAppLaunchPreference(mode,{mode:e.target.value});al();return}
+  const target=e.target?.dataset?.appLaunchTarget;
+  if(target){setAppLaunchPreference(target,{desktopAppId:e.target.value});al();return}
   if(e.target&&e.target.id==='google-drive-upload'){
     const files=Array.from(e.target.files||[]);
     e.target.value='';
