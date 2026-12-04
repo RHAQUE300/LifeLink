@@ -113,6 +113,7 @@ internal static class LocalAppLauncher
     public static LocalLaunchResult Launch(string appId, string appDataDirectory)
     {
         if (appId.StartsWith("startapp:", StringComparison.Ordinal) ||
+            appId.StartsWith("pwa:", StringComparison.Ordinal) ||
             appId.StartsWith("registryapp:", StringComparison.Ordinal))
             return DeviceInventory.LaunchStartMenuApp(appId);
 
