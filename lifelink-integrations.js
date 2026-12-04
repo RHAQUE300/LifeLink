@@ -146,25 +146,37 @@
   async function startOAuth(connector) {
     const check = validateConnector(connector); if (!check.ok) throw new Error(check.error);
     if (!root.crypto || !root.crypto.subtle) throw new Error('Secure cryptography is unavailable. Use HTTPS.');
-    const verifier = randomBase64Url(64), state = randomBase64Url(32);
-    const digest = await root.crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier));
-    const challenge = root.btoa(String.fromCharCode(...new Uint8Array(digest))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
-    const redirectUri = connector.redirectUri || (root.location.origin + root.location.pathname);
-    const pending = { connectorId:connector.id, state, verifier, redirectUri, createdAt:Date.now(), account };
-    root.sessionStorage.setItem(pendingKey(), JSON.stringify(pending));
-    root.sessionStorage.setItem(globalPendingKey, JSON.stringify(pending));
-    const url = new URL(connector.authorizationUrl);
-    url.searchParams.set('response_type','code'); url.searchParams.set('client_id',connector.clientId);
-    url.searchParams.set('redirect_uri',redirectUri); if (connector.scopes) url.searchParams.set('scope',connector.scopes);
-    url.searchParams.set('state',state); url.searchParams.set('code_challenge',challenge); url.searchParams.set('code_challenge_method','S256');
-    if (root.chrome && root.chrome.webview && typeof root.lifeLinkDesktopSend === 'function') {
-      if (!root.lifeLinkDesktopSend({ type:'lifelink.openSystemBrowser', url:url.href })) throw new Error('LifeLink Desktop could not open the system browser.');
-    } else {
-      const popup = root.open(url.href, '_blank');
+    const desktop = !!(root.chrome && root.chrome.webview && typeof root.lifeLinkDesktopSend === 'function');
+    let popup = null;
+    if (!desktop) {
+      // Reserve the tab while the click still has transient user activation.
+      popup = root.open('about:blank', '_blank');
       if (!popup) throw new Error('The browser blocked the sign-in window. Allow pop-ups and try again.');
       try { popup.opener = null; } catch (_) {}
     }
-    return 'Sign-in opened. Return here and paste the redirect URL if it opened outside this LifeLink session.';
+    try {
+      const verifier = randomBase64Url(64), state = randomBase64Url(32);
+      const digest = await root.crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier));
+      const challenge = root.btoa(String.fromCharCode(...new Uint8Array(digest))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+      const redirectUri = connector.redirectUri || (root.location.origin + root.location.pathname);
+      const pending = { connectorId:connector.id, state, verifier, redirectUri, createdAt:Date.now(), account };
+      root.sessionStorage.setItem(pendingKey(), JSON.stringify(pending));
+      root.sessionStorage.setItem(globalPendingKey, JSON.stringify(pending));
+      const url = new URL(connector.authorizationUrl);
+      url.searchParams.set('response_type','code'); url.searchParams.set('client_id',connector.clientId);
+      url.searchParams.set('redirect_uri',redirectUri); if (connector.scopes) url.searchParams.set('scope',connector.scopes);
+      url.searchParams.set('state',state); url.searchParams.set('code_challenge',challenge); url.searchParams.set('code_challenge_method','S256');
+      if (desktop) {
+        if (!root.lifeLinkDesktopSend({ type:'lifelink.openSystemBrowser', url:url.href }))
+          throw new Error('LifeLink Desktop could not open the sign-in page.');
+      } else {
+        popup.location.replace(url.href);
+      }
+      return 'Sign-in opened. Return here and paste the redirect URL if it opened outside this LifeLink session.';
+    } catch (error) {
+      try { if (popup && !popup.closed) popup.close(); } catch (_) {}
+      throw error;
+    }
   }
   async function finishOAuth(rawUrl) {
     const pending = JSON.parse(root.sessionStorage.getItem(pendingKey()) || root.sessionStorage.getItem(globalPendingKey) || 'null');

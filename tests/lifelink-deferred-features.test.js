@@ -15,6 +15,9 @@ assert.equal(guide.pageType, 'Procedural guide');
 assert.equal(guide.actions.length, 3);
 const bland = analyse('<title>Home</title><p>Welcome to our website. We provide information.</p>');
 assert.equal(bland.actions.length, 0);
+const integrationsSource = fs.readFileSync('lifelink-integrations.js', 'utf8');
+const oauthStart = integrationsSource.slice(integrationsSource.indexOf('async function startOAuth'), integrationsSource.indexOf('async function finishOAuth'));
+assert.ok(oauthStart.indexOf("root.open('about:blank'") < oauthStart.indexOf('await root.crypto.subtle.digest'), 'Browser OAuth tab must be reserved before the first asynchronous PKCE operation.');
 const integrationWindow = {
   crypto: { getRandomValues: a => a }, location: { search:'', origin:'https://example.test', pathname:'/LifeLink/' },
   localStorage: { getItem:()=>null }, sessionStorage: { getItem:()=>null }
