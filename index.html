@@ -2138,7 +2138,10 @@ async function lpeLoadPage(target){
 }
 async function lpeAcceptDesktopSnapshot(message){
  try{
-  const url=lpeSafePageUrl(message?.url,location.href);if(!url||url!==lpeCurrentUrl())return false;
+  const url=lpeSafePageUrl(message?.url,location.href);if(!url)return false;
+  // The live browser may have followed redirects or in-site links since it opened.
+  // The host sends the currently loaded URL, so align the reader with that page.
+  if(activeBrowserApp&&activeBrowserApp.kind!=='drive-file'){activeBrowserApp.url=url;$('#browser-url').value=url;}
   const encoded=String(message?.htmlGzipBase64||'');if(!encoded||encoded.length>8000000)throw new Error('The compressed page snapshot is missing or too large.');
   if(typeof DecompressionStream!=='function')throw new Error('This browser does not support compressed page snapshots.');
   const binary=atob(encoded),bytes=new Uint8Array(binary.length);for(let i=0;i<binary.length;i++)bytes[i]=binary.charCodeAt(i);
