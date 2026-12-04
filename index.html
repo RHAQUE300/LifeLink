@@ -225,7 +225,7 @@ input,select,textarea{border:1px solid rgba(0,0,0,.1);background:rgba(255,255,25
 .task-chart-wrap{width:100%;border-radius:16px;background:rgba(255,255,255,.26);padding:10px 8px 0;overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;scrollbar-width:thin}
 .task-chart-svg{display:block;width:100%;height:auto;min-width:0;overflow:visible}
 .task-chart-line{fill:none;stroke-width:3;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:1800;stroke-dashoffset:1800;animation:taskLineDraw .9s cubic-bezier(.22,1,.36,1) .06s forwards}
-.task-chart-svg[data-point-count="12"] .task-chart-line{stroke-dasharray:none;stroke-dashoffset:0;animation:none;opacity:1}
+.task-chart-svg[data-point-count="7"] .task-chart-line,.task-chart-svg[data-point-count="12"] .task-chart-line{stroke-dasharray:none;stroke-dashoffset:0;animation:none;opacity:1}
 @keyframes taskLineDraw{to{stroke-dashoffset:0}}
 .task-chart-point{stroke:rgba(255,255,255,.9);stroke-width:1.6;opacity:0;transform-box:fill-box;transform-origin:center;animation:taskPointIn .32s cubic-bezier(.16,1,.3,1) .45s forwards}
 @keyframes taskPointIn{from{opacity:0;transform:scale(.35)}to{opacity:1;transform:scale(1)}}
@@ -985,6 +985,51 @@ select{appearance:auto;-webkit-appearance:menulist;cursor:pointer;pointer-events
 @keyframes llDropdownStableFade{from{opacity:.75}to{opacity:1}}
 </style>
 <link rel="stylesheet" href="./lifelink-extensions.css" id="lifelink-extension-styles">
+
+<style id="lifelink-disclosure-stability-v1">
+/* Stable native disclosures: avoid browser block-size interpolation that can collapse/reflow menus during a toggle. */
+@supports selector(details::details-content){
+  body:not(.rm) details{interpolate-size:normal!important}
+  body:not(.rm) details::details-content,
+  body:not(.rm) details[open]::details-content{
+    block-size:auto!important;
+    transition:none!important;
+    animation:none!important;
+  }
+}
+/* Use one predictable plus/minus control for every disclosure. Older per-component pseudo-icons
+   competed with the global summary glyph and could overlap or change the summary's flex sizing. */
+details>summary{
+  display:flex;
+  align-items:center;
+  gap:8px!important;
+  min-width:0;
+}
+details>summary>*+*{margin-inline-start:0!important}
+details>summary::before{
+  content:'+'!important;
+  display:inline-grid!important;
+  place-items:center;
+  position:static!important;
+  flex:0 0 18px!important;
+  width:18px!important;
+  height:18px!important;
+  margin:0!important;
+  padding:0!important;
+  border:1px solid var(--gb)!important;
+  border-radius:50%!important;
+  background:rgba(120,130,150,.07)!important;
+  box-shadow:none!important;
+  color:var(--mut)!important;
+  font-size:14px!important;
+  font-weight:650!important;
+  line-height:1!important;
+  transform:none!important;
+}
+details[open]>summary::before{content:'−'!important}
+details>summary::after{content:none!important;display:none!important;background:none!important}
+@media(prefers-reduced-motion:reduce){details>summary::before{transition:none!important}}
+</style>
 </head><body>
 
 <header class="glass" id="app-header" style="display:none">
