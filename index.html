@@ -6078,6 +6078,7 @@ const X=(i,b)=>{const t=S.tasks.find(x=>x.id==i),delT=()=>{removeTask(t,'Deleted
  lpeShowLiveView:()=>{lpeShowLiveView()},
  lpeAutoBottom:()=>lpeToggleNativeAutoComplete(),
  lpeNativeStepToggle:()=>{const index=Number(i);if(!Number.isInteger(index)||!activeLPEModel?.steps?.[index])return;let page=lpeCurrentPage();if(!page){if(!lpeSavePageProgress(activeLPEModel.title,activeLPEModel.steps))return;page=lpeCurrentPage()}const step=page&&page.steps[index];if(!step)return;step.checked=!!b.checked;step.completedAt=step.checked?Date.now():0;page.updatedAt=Date.now();save();lpeRenderNativeView();render()},
+ lpeSemanticStepToggle:()=>{const page=(S.pageProgress||[]).find(item=>item.steps.some(step=>String(step.id)===String(i)));const step=page&&page.steps.find(item=>String(item.id)===String(i));if(!step)return;step.checked=!!b.checked;step.completedAt=step.checked?Date.now():0;page.updatedAt=Date.now();save();lpeRenderNativeView();render()},
  lpeStepToggle:()=>{const page=(S.pageProgress||[]).find(item=>item.steps.some(step=>String(step.id)===String(i)));const step=page&&page.steps.find(item=>String(item.id)===String(i));if(!step)return;step.checked=!!b.checked;step.completedAt=step.checked?Date.now():0;page.updatedAt=Date.now();save();lpeRenderProgressPanel();render()},
  tick:()=>{if(b.checked)completeTask(t);else reopenTask(t);recoverySyncTaskSteps(t,t.done);save();render()},
  eventtick:()=>{S.todoEventDone=S.todoEventDone||{};const key=String(i||'');S.todoEventDone[key]=!!b.checked;if(!b.checked)delete S.todoEventDone[key];save();render()},

@@ -13,6 +13,9 @@ assert.equal(recipe.summary, 'A useful soup.');
 const guide = analyse('<title>Setup guide</title><h1>Setup</h1><h2>Install</h2><h3>Launch</h3><ol><li>Download the package.</li><li>Install the app.</li><li>Open the app.</li></ol>');
 assert.equal(guide.pageType, 'Procedural guide');
 assert.equal(guide.actions.length, 3);
+const faq = analyse('<title>Questions</title><script type="application/ld+json">{"@type":"FAQPage","mainEntity":[{"@type":"Question","name":"How do I start?","acceptedAnswer":{"@type":"Answer","text":"Create an account."}}]}</script><h1>Questions</h1>');
+assert.equal(faq.pageType, 'FAQ');
+assert.ok(faq.schemaTypes.includes('Question'));
 const bland = analyse('<title>Home</title><p>Welcome to our website. We provide information.</p>');
 assert.equal(bland.actions.length, 0);
 const integrationsSource = fs.readFileSync('lifelink-integrations.js', 'utf8');
@@ -31,4 +34,7 @@ assert.throws(()=>api.safeEndpoint({baseUrl:'https://api.example.com/'},'https:/
 assert.throws(()=>api.safeEndpoint({baseUrl:'https://api.example.com/'},'//evil.example/x'),/relative API path/);
 assert.equal(api.safeEndpoint({baseUrl:'https://api.example.com/v1/'},'tasks',{limit:5}).href,'https://api.example.com/v1/tasks?limit=5');
 assert.deepEqual(JSON.parse(JSON.stringify(api.redact({title:'safe',access_token:'secret',nested:{api_key:'hidden'}},0))),{title:'safe',access_token:'[redacted]',nested:{api_key:'[redacted]'}});
+const appSource = fs.readFileSync('index.html', 'utf8');
+assert.ok(appSource.includes('lpeSemanticStepToggle:()=>'), 'Native Page Engine must provide a working handler for semantic checklist checkboxes.');
+assert.ok(pageSource.includes('lpe-intelligence-checklist-item'), 'Semantic suggestions must render as persisted checklist items once saved.');
 console.log('LifeLink deferred-feature tests passed.');

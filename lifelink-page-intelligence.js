@@ -154,6 +154,22 @@
         data.actions.slice(0, 20).forEach(action => { const li = root.document.createElement('li'); li.textContent = action.text; list.appendChild(li); });
         details.appendChild(list); card.appendChild(details);
       }
+      const currentPage = typeof root.lpeCurrentPage === 'function' ? root.lpeCurrentPage() : null;
+      if (currentPage && Array.isArray(currentPage.steps) && currentPage.steps.length) {
+        const checklist = root.document.createElement('details'); checklist.className = 'lpe-intelligence-checklist'; checklist.open = true;
+        const done = currentPage.steps.filter(step => step.checked).length;
+        const summary = root.document.createElement('summary'); summary.textContent = 'LifeLink checklist · ' + done + '/' + currentPage.steps.length + ' complete'; checklist.appendChild(summary);
+        const list = root.document.createElement('div'); list.className = 'lpe-intelligence-checklist-items';
+        currentPage.steps.forEach(step => {
+          const label = root.document.createElement('label'); label.className = 'lpe-intelligence-checklist-item';
+          const input = root.document.createElement('input'); input.type = 'checkbox'; input.checked = !!step.checked;
+          input.dataset.a = 'lpeSemanticStepToggle'; input.dataset.i = String(step.id);
+          const text = root.document.createElement('span'); text.textContent = step.text;
+          if (step.checked) text.className = 'is-complete';
+          label.append(input, text); list.appendChild(label);
+        });
+        checklist.appendChild(list); card.appendChild(checklist);
+      }
       if (data.outline.length) {
         const details = root.document.createElement('details'); details.className = 'lpe-intelligence-outline';
         const summary = root.document.createElement('summary'); summary.textContent = 'Page structure · ' + data.outline.length + ' headings'; details.appendChild(summary);
