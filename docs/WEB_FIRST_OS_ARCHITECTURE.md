@@ -54,7 +54,7 @@ The Apps area is the inventory and synchronisation centre, not merely a manually
 - Never infer that every installed program has a web version. Prefer a known official web URL only when it is verified or user-supplied.
 - Do not scan other Windows users' profiles or bypass operating-system permissions.
 
-The current desktop inventory already discovers supported installed applications and selected browser profiles, and can import bookmarks and recent HTTP(S) history with user approval. Automatic/incremental sync, broader quicklink support and resource-graph integration are subsequent work.
+The current desktop inventory already discovers supported installed applications and selected browser profiles, and can import bookmarks and recent HTTP(S) history with user approval. Automatic/incremental sync, broader quicklink support and resource-graph integration are subsequent work. The Windows companion now also inspects current-user and common Start Menu shortcuts for Chromium-style installed PWAs (Edge/Chrome proxy shortcuts with an app ID), classifies them separately, and launches the original installed shortcut. This discovery is best-effort and limited to supported Start Menu shortcuts; it does not read browser cookies or private profile databases, and it does not yet extract the PWA manifest start URL.
 
 ## 4. Credentials, cookies, autofill and authentication
 
