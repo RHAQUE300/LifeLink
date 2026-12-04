@@ -4933,6 +4933,12 @@ function startGoogleServiceBackgroundSync(){
 async function openGoogleService(serviceId){
   const service=GOOGLE_SERVICE_CATALOG.find(item=>item.id===serviceId);
   if(!service)return;
+  // In LifeLink Desktop, Google apps are real websites in the native WebView2
+  // surface. Do not render the LifeLink-built Google service UI in the desktop app.
+  if(lifeLinkDesktopHostReady&&lifeLinkDesktopNativeWebsiteViewer&&service.url){
+    openBrowser(service.url,{id:'google:'+serviceId,name:service.name,url:service.url,kind:'web'});
+    return;
+  }
   activeGoogleService=serviceId;googleServiceQuery='';googleMessageOpen=null;googleServiceData=null;googleServiceError='';googleServiceLoading=false;googleServiceLastSync=0;googleCalendarSelectedEventId='';
   if(serviceId==='gmail'){googleMailFolder='in:inbox';googleMailFolderName='Inbox'}
   if(serviceId==='drive'){googleDriveView='mydrive';googleDriveFolderId='';googleDriveFolderName=''}
