@@ -1400,6 +1400,10 @@ function freshUserData(name){
     tasks:[],
     taskHistory:[],
     pageProgress:[],
+    bubbles:[],
+    resources:[],
+    bubbleSuggestions:[],
+    bubbleEngine:{version:1,lastReconciledAt:0},
     recoveryPlan:null,
     recoveryMode:{startedAt:0,until:0,date:'',essentialTaskIds:[]},
     recoveryAlert:{seenTaskIds:[]},
@@ -1413,7 +1417,7 @@ function freshUserData(name){
     customApps:[],
     links:[{t:'Google Classroom',u:'https://classroom.google.com'},{t:'Gmail',u:'https://mail.google.com'},{t:'Google Drive',u:'https://drive.google.com'},{t:'Notion',u:'https://www.notion.so'}],
     aiOrganizer:{enabled:true,intervalSeconds:30,preferences:'',sourceHashes:{},lastChecked:0,lastRun:0},
-    p:{theme:'light',cursor:'chroma',bg:'pastel',blur:18,op:55,fs:15,motion:'on',density:'cozy',nTasks:true,nMsgs:true,nEdu:true,nFiles:true,nCal:true,nSys:true,nBrowser:false,desktopNotifs:true,notificationSounds:true,clickSounds:true,soundVolume:72,ambientSound:'brown',dPri:'Medium',hideDone:false,confirmDel:true,wk:'Sun',fLen:25,bLen:5,autoB:false,aiHistory:true,aiSidebar:true,logoSize:28,logoIcon:'default'}
+    p:{theme:'light',cursor:'chroma',bg:'pastel',blur:18,op:55,fs:15,motion:'on',density:'cozy',nTasks:true,nMsgs:true,nEdu:true,nFiles:true,nCal:true,nSys:true,nBrowser:false,desktopNotifs:true,notificationSounds:true,clickSounds:true,soundVolume:72,ambientSound:'brown',dPri:'Medium',hideDone:false,confirmDel:true,wk:'Sun',fLen:25,bLen:5,autoB:false,automaticBubbles:true,aiHistory:true,aiSidebar:true,logoSize:28,logoIcon:'default'}
   };
 }
 
@@ -1475,7 +1479,7 @@ function loadUserSession(){
   S.ownerEmail = currentEmail;
   S.loggedIn = true;
   S.p = Object.assign({},base.p,raw.p&&typeof raw.p==='object'&&!Array.isArray(raw.p)?raw.p:{});
-  ['tasks','taskHistory','events','notes','notifs','sessions','links','chats','pageProgress','calendarActivityOutcomes'].forEach(k=>{if(!Array.isArray(S[k]))S[k]=base[k]||[];});
+  ['tasks','taskHistory','events','notes','notifs','sessions','links','chats','pageProgress','calendarActivityOutcomes','bubbles','resources','bubbleSuggestions'].forEach(k=>{if(!Array.isArray(S[k]))S[k]=base[k]||[];});
   ['tasks','taskHistory','events','notes','notifs','sessions','links','chats','pageProgress'].forEach(k=>{S[k]=S[k].filter(item=>item&&typeof item==='object'&&!Array.isArray(item));});
   S.notifs=deduplicateStoredNotifications(S.notifs);
   S.taskHistory=S.taskHistory.filter(item=>item.id&&['completed_ontime','completed_late','completed_untimed','dismissed'].includes(item.status)).map(item=>{const completedAt=Number(item.completed_at)||Number(item.completedAt)||0,dismissedAt=Number(item.dismissed_at)||Number(item.dismissedAt)||(item.status==='dismissed'?Number(item.closedAt)||0:0),dueAt=String(item.due_at||item.dueAt||item.due||''),dismissalDate=String(item.dismissal_date||item.dismissalDate||'');return {id:String(item.id),taskId:String(item.taskId||item.id),number:Number(item.number)||0,title:String(item.title||'Untitled task').slice(0,180),due:dueAt,due_at:dueAt,status:item.status,closedAt:Number(item.closedAt)||completedAt||dismissedAt,createdAt:Number(item.createdAt)||0,completedAt,completed_at:completedAt,dismissedAt,dismissed_at:dismissedAt,dismissal_date:dismissalDate,source:String(item.source||'Manual'),reason:String(item.reason||'').slice(0,180)}});
@@ -1520,6 +1524,7 @@ function persistAccounts(){
 }
 const save=()=>{
   if(currentEmail && userAccounts[currentEmail] && S && S.loggedIn){
+    if(window.LifeLinkBubbleEngine){window.LifeLinkBubbleEngine.bindState(S);window.LifeLinkBubbleEngine.reconcile(S)}
     S.ownerEmail = currentEmail;
     userAccounts[currentEmail].data = cloneData(S);
     const saved=persistAccounts();
@@ -2812,7 +2817,7 @@ function taskStatsHtml(){
   const pageDone=pageSteps.filter(step=>step.checked&&Number(step.completedAt)>=start.getTime()&&Number(step.completedAt)<end.getTime()).length;
   const trackedToday=trackedTasks+pageSteps.length,completedToday=completedTasks+pageDone;
   const progress=trackedToday?Math.min(100,Math.round(completedToday/trackedToday*100)):0;
-  view='<div class="task-period-view task-daily-view">'+recoveryNudge+capacityWarning+'<div class="task-daily-heading"><div><h3>Daily progress</h3><p class="sub">'+completedToday+' of '+trackedToday+' tracked items completed today, including page steps</p></div><strong>'+progress+'%</strong></div><div class="task-daily-progress" role="progressbar" aria-label="Daily tasks and tracked page steps" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+progress+'"><i style="width:'+progress+'%"></i></div><div class="task-daily-heading" style="margin-top:18px"><div><h3>Active task bubbles</h3><p class="sub">Your open tasks, grouped by source</p></div><span class="tag">'+openT().length+' active</span></div>'+(groups||smartNudgeHtml('tasks'))+localBookmarkBubblesHtml()+'<button class="btn pri" data-a="newtask">New task</button></div>';
+  view='<div class="task-period-view task-daily-view">'+recoveryNudge+capacityWarning+'<div class="task-daily-heading"><div><h3>Daily progress</h3><p class="sub">'+completedToday+' of '+trackedToday+' tracked items completed today, including page steps</p></div><strong>'+progress+'%</strong></div><div class="task-daily-progress" role="progressbar" aria-label="Daily tasks and tracked page steps" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+progress+'"><i style="width:'+progress+'%"></i></div><div class="task-daily-heading" style="margin-top:18px"><div><h3>Active task bubbles</h3><p class="sub">Your open tasks, grouped by source</p></div><span class="tag">'+openT().length+' active</span></div>'+(groups||smartNudgeHtml('tasks'))+(window.LifeLinkBubbleEngine?window.LifeLinkBubbleEngine.suggestionsHtml():'')+localBookmarkBubblesHtml()+'<button class="btn pri" data-a="newtask">New task</button></div>';
  }else view=taskOutcomeChart(period);
  return '<section class="glass card task-outcomes-card"><div class="task-outcomes-header"><div><h2 style="margin:0">Task Outcomes</h2><p class="sub" style="margin:4px 0 0">Tasks and AI-selected optional calendar activities: completed, dismissed, missed, or still on track</p></div><div class="task-outcomes-tabs">'+tabs+'</div></div>'+overview+reasonInsights+view+taskCalendarActivitiesHtml()+'</section>';
 }
@@ -3008,15 +3013,25 @@ function bubbleGroupInfo(task,tasks){
  return {key:'task:'+task.id,label:source||'LifeLink'}
 }
 function bubbleGroups(){
- const tasks=bubbleTasks(),groups=new Map();
+ const tasks=bubbleTasks(),engine=window.LifeLinkBubbleEngine;
+ if(engine&&typeof engine.taskGroups==='function'){
+  engine.bindState(S);
+  return engine.taskGroups(tasks);
+ }
+ const groups=new Map();
  tasks.forEach(task=>{const info=bubbleGroupInfo(task,tasks);if(!groups.has(info.key))groups.set(info.key,{key:info.key,tasks:[],source:info.label});groups.get(info.key).tasks.push(task)});
  return Array.from(groups.values());
 }
 function bubbleGroup(group,index){
   const tasks=group.tasks,collapsed=!!(U.taskGroupsCollapsed&&U.taskGroupsCollapsed[group.key]);
   const children=tasks.map(task=>'<a class="bub-task" data-task-id="'+esc(task.id)+'" href="#/task/'+encodeURIComponent(task.id)+'"><span class="bub-task-title">'+esc(task.title)+'</span><span class="bub-task-meta">'+(task.due?esc(task.due):'No deadline')+'</span><span class="tag '+(PC[task.pri]||'')+'">'+esc(task.pri||'Medium')+'</span></a>').join('');
+  const engine=window.LifeLinkBubbleEngine;
+  const resources=engine&&typeof engine.resourcesForBubble==='function'?engine.resourcesForBubble(group.key):[];
+  const resourceRows=resources.map(resource=>'<button type="button" class="btn" style="min-height:34px;font-size:11px;padding:6px 10px" data-a="bubbleOpenResource" data-i="'+esc(resource.id)+'">↗ '+esc(resource.title||'Open resource')+'</button>').join('');
+  const resourcePanel=resourceRows?'<div style="display:flex;gap:6px;flex-wrap:wrap;margin:5px 0 2px"><span class="sub" style="width:100%;font-size:10px">Linked resources</span>'+resourceRows+'</div>':'';
   const pages=taskBubblePageItems(tasks),launch=pages.length?'<button type="button" class="btn focus-bubble-launch" data-a="bubbleworkspace" data-i="'+encodeURIComponent(group.key)+'" title="Open linked pages side by side">Focus workspace</button>':'';
-  return '<div class="bub-group'+(collapsed?' is-collapsed':'')+'"><div class="bub-group-head-row"><button type="button" class="bub-group-toggle" data-a="bubblecollapse" data-i="'+encodeURIComponent(group.key)+'" aria-expanded="'+(!collapsed)+'"><span class="num">'+(index+1)+'</span><span class="bub-group-title">'+esc(group.source)+'</span><span class="bub-group-count">'+tasks.length+' task'+(tasks.length===1?'':'s')+'</span><span class="bub-group-chevron" aria-hidden="true"></span></button>'+launch+'</div><div class="bub-group-content"><div class="bub-group-content-inner">'+children+'</div></div></div>';
+  const resourceCount=resources.length?' · '+resources.length+' resource'+(resources.length===1?'':'s'):'';
+  return '<div class="bub-group'+(collapsed?' is-collapsed':'')+'"><div class="bub-group-head-row"><button type="button" class="bub-group-toggle" data-a="bubblecollapse" data-i="'+encodeURIComponent(group.key)+'" aria-expanded="'+(!collapsed)+'"><span class="num">'+(index+1)+'</span><span class="bub-group-title">'+esc(group.source)+'</span><span class="bub-group-count">'+tasks.length+' task'+(tasks.length===1?'':'s')+resourceCount+'</span><span class="bub-group-chevron" aria-hidden="true"></span></button>'+launch+'</div><div class="bub-group-content"><div class="bub-group-content-inner">'+children+resourcePanel+'</div></div></div>';
 }
 function taskAiLogHtml(task){
  const history=(Array.isArray(task.aiChangeLog)?task.aiChangeLog:[]).slice(-30).reverse();
@@ -3387,8 +3402,13 @@ function appLaunchPreference(app){
   if(!S.appLaunchPreferences||typeof S.appLaunchPreferences!=='object')S.appLaunchPreferences={};
   const saved=S.appLaunchPreferences[String(app.id)]||{};
   const hasWeb=!!String(app.url||'').trim();
-  const mode=saved.mode==='desktop'?'desktop':saved.mode==='web'?'web':(hasWeb?'web':'desktop');
-  const desktopAppId=String(saved.desktopAppId||app.localAppId||'');
+  const candidates=Array.isArray(lifeLinkDesktopApps)?lifeLinkDesktopApps:[];
+  const normalise=value=>String(value||'').toLowerCase().replace(/[^a-z0-9]/g,'');
+  const exact=candidates.find(item=>normalise(item.name)===normalise(app.name));
+  const savedTarget=String(saved.desktopAppId||app.localAppId||'');
+  const hasExactDesktop=!!(exact||savedTarget&&candidates.some(item=>item.id===savedTarget));
+  const mode=saved.mode==='desktop'?'desktop':saved.mode==='web'?'web':(lifeLinkDesktopHostReady&&hasExactDesktop?'desktop':(hasWeb?'web':'desktop'));
+  const desktopAppId=String(saved.desktopAppId||app.localAppId||exact?.id||'');
   return {mode:hasWeb?mode:'desktop',desktopAppId};
 }
 function setAppLaunchPreference(appId,patch){
@@ -3435,7 +3455,7 @@ function appCardNode(app, mode, stateText, actionLabel, actionName, actionId, se
     }
     card.appendChild(settings);
   }
-  const button=document.createElement('button');button.className='btn pri';button.textContent=actionName==='appopen'?(preferredLaunch==='desktop'?'Launch desktop app ↗':'Open web app ↗'):actionLabel;button.dataset.a=actionName;if(actionId)button.dataset.i=actionId;button.style.marginTop='8px';button.style.width='100%';card.appendChild(button);
+  const button=document.createElement('button');button.className='btn pri';button.textContent=actionName==='appopen'?(preferredLaunch==='desktop'?'Launch desktop app ↗':(lifeLinkDesktopHostReady?'Launch web version ↗':'Open web app ↗')):actionLabel;button.dataset.a=actionName;if(actionId)button.dataset.i=actionId;button.style.marginTop='8px';button.style.width='100%';card.appendChild(button);
   if(actionName==='appopen'&&preferredLaunch==='desktop'&&String(app.url||'').trim()){
     const webButton=document.createElement('button');webButton.className='btn';webButton.textContent='Launch web version ↗';webButton.dataset.a='appweb';if(actionId)webButton.dataset.i=actionId;webButton.style.marginTop='6px';webButton.style.width='100%';card.appendChild(webButton);
   }
@@ -3721,6 +3741,7 @@ function tick(){T.left=Math.max(0,Math.round((T.end-Date.now())/1000));const e=$
 
 const SET=[['Appearance',[['theme','Theme','select',['light','dark']],['bg','Background','select',['pastel','sunset','mint','slate']],['blur','Glass blur (px)','range',[0,40]],['op','Glass opacity (%)','range',[20,90]],['fs','Text size (px)','range',[13,19]],['motion','Animations','select',['on','reduced']],['density','Density','select',['cozy','compact']]]],
 ['Tasks',[['dPri','Default priority','select',['High','Medium','Low']],['hideDone','Hide completed tasks in "All"','checkbox'],['confirmDel','Confirm before deleting','checkbox']]] ,
+['Bubbles',[['automaticBubbles','Automatically organise related tasks and resources','checkbox']]],
 ['Calendar',[['wk','Week starts on','select',['Sun','Mon']]]],
 ['AI Assistant',[['aiHistory','Save chat history (adds a history sidebar to full-screen chat)','checkbox']]],
 ['Notifications & sounds',[['desktopNotifs','Desktop notifications','checkbox'],['notificationSounds','Notification sounds','checkbox'],['clickSounds','Interface click sounds','checkbox']]],
@@ -6229,6 +6250,9 @@ const X=(i,b)=>{const t=S.tasks.find(x=>x.id==i),delT=()=>{removeTask(t,'Deleted
  dismiss:()=>{if(!t||t.done)return;dismissTask(t)},
  taskperiod:()=>{const next=['daily','weekly','monthly'].includes(i)?i:'daily';if(next===U.taskPeriod)return;const oldSvg=document.querySelector('.task-chart-svg'),snapshot=oldSvg?taskChartSnapshot(oldSvg):null;U.taskPeriod=next;render();const newSvg=document.querySelector('.task-chart-svg');if(snapshot&&newSvg)animateTaskChart(snapshot,newSvg)},
  bubbleworkspace:()=>openTaskFocusWorkspace(i),
+ bubbleOpenResource:()=>{if(window.LifeLinkBubbleEngine){window.LifeLinkBubbleEngine.bindState(S);window.LifeLinkBubbleEngine.openResource(i)}},
+ bubbleSuggestionAccept:()=>{if(window.LifeLinkBubbleEngine&&window.LifeLinkBubbleEngine.acceptSuggestion(i)){save();render();toast('Resource linked to Bubble')}},
+ bubbleSuggestionDismiss:()=>{if(window.LifeLinkBubbleEngine&&window.LifeLinkBubbleEngine.dismissSuggestion(i)){save();render();}},
  bubblecollapse:()=>{let key;try{key=decodeURIComponent(i)}catch(error){return}const panel=b.closest('.bub-group'),body=panel&&panel.querySelector('.bub-group-content');if(!panel||!body)return;U.taskGroupsCollapsed=U.taskGroupsCollapsed||{};const collapsed=!panel.classList.contains('is-collapsed');U.taskGroupsCollapsed[key]=collapsed;b.setAttribute('aria-expanded',String(!collapsed));animateBubbleGroup(panel,body,collapsed)},
  todoSection:()=>{if(!['events','tasks'].includes(i))return;const panel=b.closest('.todo-section'),body=panel?.querySelector('.todo-section-body');if(!panel||!body)return;U.todoSections=U.todoSections||{};const collapsed=!panel.classList.contains('is-collapsed');U.todoSections[i]=collapsed;b.setAttribute('aria-expanded',String(!collapsed));animateTodoDisclosure(panel,body,collapsed)},
  todoEventGroup:()=>{let key;try{key=decodeURIComponent(i)}catch(error){return}const panel=b.closest('.todo-event-group'),body=panel?.querySelector('.todo-event-group-body');if(!panel||!body)return;U.todoEventGroups=U.todoEventGroups||{};const collapsed=!panel.classList.contains('is-collapsed');U.todoEventGroups[key]=collapsed;b.setAttribute('aria-expanded',String(!collapsed));animateTodoDisclosure(panel,body,collapsed)},
@@ -7292,6 +7316,7 @@ window.loadDeveloperMode = async function(button) {
   window.addEventListener('offline',()=>notify('You are offline. LifeLink can load its saved app shell, but sign-in, syncing, AI and connected services need internet.'));
   window.addEventListener('online',()=>notify('Connection restored.'));
 })();</script>
+<script src="./lifelink-bubble-engine.js"></script>
 <script src="./lifelink-page-intelligence.js"></script>
 <script src="./lifelink-integrations.js"></script>
 </body></html>
