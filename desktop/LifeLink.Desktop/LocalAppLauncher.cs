@@ -6,7 +6,7 @@ using System.Text.RegularExpressions;
 
 namespace LifeLink.Desktop;
 
-public sealed record LocalAppCard(string Id, string Name, string Category, string Detail);
+public sealed record LocalAppCard(string Id, string Name, string Category, string Detail, string Kind = "windows", bool IsPwa = false);
 
 internal sealed class LocalAppConfiguration
 {
@@ -79,7 +79,8 @@ internal static class LocalAppLauncher
 
         var cards = new List<LocalAppCard>();
         if (File.Exists(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System), "wsl.exe")))
-            cards.Add(new LocalAppCard(WaydroidSystemId, "Waydroid", "Android · WSL", "Open the Android environment in its own window"));
+            cards.Add(new LocalAppCard(WaydroidSystemId, "Waydroid", "Android · WSL",
+                "Open the Android environment in its own window", "android", false));
 
         try
         {
@@ -94,7 +95,10 @@ internal static class LocalAppLauncher
                 var detail = app.Kind.Equals("waydroid", StringComparison.OrdinalIgnoreCase)
                     ? app.PackageId
                     : app.Path;
-                cards.Add(new LocalAppCard(app.Id, app.Name, category, detail));
+                var kind = app.Kind.Equals("waydroid", StringComparison.OrdinalIgnoreCase)
+                    ? "android"
+                    : "windows";
+                cards.Add(new LocalAppCard(app.Id, app.Name, category, detail, kind, false));
             }
         }
         catch
