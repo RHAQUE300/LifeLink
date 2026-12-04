@@ -6276,9 +6276,10 @@ const X=(i,b)=>{const t=S.tasks.find(x=>x.id==i),delT=()=>{removeTask(t,'Deleted
  appadd:()=>addAppToShelf(i),
  appremove:()=>removeAppFromShelf(i),
  appopen:()=>{
-   if(i==='connected:github'){openBrowser('https://github.com/',{id:'connected:github',name:'GitHub',url:'https://github.com/'});return}
-   const app=appShelfRecords().find(item=>item.id===i);if(!app)return;
-   if(String(i).startsWith('google:')){openGoogleService(String(i).slice(7));return}
+   const app=i==='connected:github'
+     ?{id:'connected:github',name:'GitHub',category:'Connected account',url:'https://github.com/'}
+     :appShelfRecords().find(item=>item.id===i);
+   if(!app)return;
    const preference=appLaunchPreference(app);
    if(preference.mode==='desktop'){
      const target=preference.desktopAppId||app.localAppId||'';
@@ -6287,7 +6288,9 @@ const X=(i,b)=>{const t=S.tasks.find(x=>x.id==i),delT=()=>{removeTask(t,'Deleted
      if(!lifeLinkDesktopSend({type:'lifelink.launchApp',mode:'desktop',appId:target,name:app.name})){toast('Desktop launch is available in LifeLink Desktop.');return}
      return;
    }
-   if(app.url)openBrowser(app.url,app);else toast('This tile has no web destination yet.');
+   if(app.url)openBrowser(app.url,app);
+   else if(String(i).startsWith('google:'))openGoogleService(String(i).slice(7));
+   else toast('This tile has no web destination yet.');
  },
  desktopopen:()=>{if(!lifeLinkDesktopHostReady){toast('Launch local apps through LifeLink');return}if(!lifeLinkDesktopSend({type:'lifelink.launchLocalApp',appId:String(i||'')}))toast('The desktop companion is not connected')},
  deviceappadd:()=>addDeviceAppToShelf(i),
