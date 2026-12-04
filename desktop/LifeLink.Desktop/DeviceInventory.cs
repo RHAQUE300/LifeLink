@@ -217,7 +217,8 @@ internal static class DeviceInventory
                     GetString(entry, "Path"),
                     GetString(entry, "Browser")))
                 .Where(item => !string.IsNullOrWhiteSpace(item.Name) &&
-                    !string.IsNullOrWhiteSpace(item.Path) && File.Exists(item.Path))
+                    !string.IsNullOrWhiteSpace(item.Path) && File.Exists(item.Path) &&
+                    IsUserFacingApp(item.Name))
                 .GroupBy(item => item.Path, StringComparer.OrdinalIgnoreCase)
                 .Select(group => group.First())
                 .Take(300)
