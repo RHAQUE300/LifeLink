@@ -2018,8 +2018,9 @@ function lpeNativeHtml(root,baseUrl){
   }
   if(tag==='img'){
    const raw=node.getAttribute('src')||node.getAttribute('data-src')||node.getAttribute('data-lazy-src')||node.getAttribute('data-original')||'';
-   const src=lpeSafePageUrl(raw,baseUrl);if(!src)return '';
+   const src=lpeSafePageUrl(raw,baseUrl);
    const alt=String(node.getAttribute('alt')||node.getAttribute('aria-label')||'').slice(0,300);
+   if(!src)return alt?'<div class="lpe-native-embed">Image unavailable · '+esc(alt)+'</div>':'';
    return '<figure><img loading="lazy" src="'+esc(src)+'" alt="'+esc(alt)+'"></figure>';
   }
   if(tag==='picture'){const img=node.querySelector('img');if(img)return render(img,depth+1,suppressAction)}

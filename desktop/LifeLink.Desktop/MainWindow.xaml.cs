@@ -689,12 +689,22 @@ public partial class MainWindow : Window
                 };
                 copyOpenShadowRoots(source, clone);
 
-                clone.querySelectorAll('script:not([type=""application/ld+json""]),style,noscript,template,iframe,object,embed,svg,canvas')
+                // Copy the responsive source selected by the live browser before
+                // sanitising the clone; lazy-loading attributes alone are unreliable.
+                const liveImages = Array.from(document.images);
+                const clonedImages = Array.from(clone.querySelectorAll('img'));
+                for (let i = 0; i < Math.min(liveImages.length, clonedImages.length); i++) {
+                    const current = liveImages[i].currentSrc || '';
+                    if (current && !/^data:/i.test(current)) clonedImages[i].setAttribute('src', current);
+                }
+
+                // Keep metadata links, noscript text, iframes and canvas placeholders.
+                // LifeLink renders embeds as safe links/cards rather than executing them.
+                clone.querySelectorAll('script:not([type=""application/ld+json""]),style,template,object,embed,svg')
                     .forEach(node => node.remove());
                 clone.querySelectorAll('[hidden],[aria-hidden=""true""]').forEach(node => node.remove());
                 clone.querySelectorAll('input,textarea,select').forEach(node => {
                     node.removeAttribute('value');
-                    node.removeAttribute('checked');
                     node.removeAttribute('selected');
                     if (node.tagName === 'TEXTAREA') node.textContent = '';
                 });
