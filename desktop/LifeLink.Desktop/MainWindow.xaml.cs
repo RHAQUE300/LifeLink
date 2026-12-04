@@ -394,8 +394,11 @@ public partial class MainWindow : Window
             if (_environment is null)
                 throw new InvalidOperationException("The LifeLink browser environment is not ready.");
 
-            // Initialize WebView2 before revealing the viewer so first-open
-            // browser startup does not compete with the entrance animation.
+            // Reveal the visual host before initialising WebView2. The viewer
+            // canvas starts Collapsed, and the composition control must enter
+            // the loaded visual tree before its first EnsureCoreWebView2Async call.
+            AnimateAppPaneIn();
+
             await AppView.EnsureCoreWebView2Async(_environment)
                 .WaitAsync(TimeSpan.FromSeconds(BrowserInitializationTimeoutSeconds));
 
@@ -405,7 +408,6 @@ public partial class MainWindow : Window
                 _appViewConfigured = true;
             }
             PositionAppPane(center: true);
-            AnimateAppPaneIn();
             AddressBox.Text = target.AbsoluteUri;
             UpdateNavigationButtons();
             SetToolbarVisible(false);
