@@ -125,6 +125,23 @@ Prefer a resource's official web application when one exists and can be opened s
 - The Page Engine is reserved for LifeLink-native pages and permitted semantic reading/checklist experiences. It must not pretend to recreate an application's complete behaviour.
 - Website scripts must not receive the privileged LifeLink bridge or direct access to task/account data. Any bridge action must be narrow, validated and user-initiated.
 
+## 7.1 Per-tile launch preference (desktop and web)
+
+Every durable app tile owns its own launch preference. This is not a global device setting.
+
+- **Web:** open the app's canonical official/user-provided URL. In LifeLink Desktop, route it into the original-site WebView2 workspace; in the PWA, use the normal browser handoff.
+- **Desktop:** launch the user-selected installed Windows/Android app through its supported native launch adapter. A tile may map to a desktop app even when its web and desktop names differ.
+- The user can change the preference at any time from that tile. The primary launch button always follows the currently selected preference.
+- A tile with both destinations can switch between them without creating a second tile. Its URL, desktop target, icon, title, placement and Bubble/resource associations remain attached to the same tile.
+- The desktop target is an explicit user selection. Do not silently map an unrelated installed program merely because it is the first item in the inventory.
+- If the selected desktop app is uninstalled or no longer detected, retain the tile and preference, show the target as unavailable, and offer remapping or Web mode. Never delete the tile or its associations.
+- If a tile has no web destination, Web mode is unavailable. If it has no desktop target or the desktop runtime is absent, Desktop mode is unavailable with a clear explanation; do not silently launch a different app.
+- Persist preferences per tile in the user's LifeLink data so they survive app rescans and are independent across tiles.
+- Discovery of a PWA or Windows app is separate from the user's launch choice. Installed PWA discovery can supply a desktop launch target while the same tile's Web choice continues to open its canonical URL inside LifeLink.
+
+The current Apps implementation adds a per-tile Web/Desktop preference, an explicit desktop target selector, a primary launch button that reflects the saved choice, and a path to add discovered local apps as durable My Apps tiles. Full installed-PWA start-URL resolution and source reconciliation remain follow-up work.
+
+
 ## 8. Update Manager and future installer
 
 The web/PWA and installed desktop app have different update mechanisms.
@@ -206,19 +223,3 @@ Never trust a branch head or an unsigned manifest as an installable release. The
 - Disclosure menus open and close without parent/container shrink, and plus/minus indicators remain legible.
 - Desktop updates verify signed artifacts and can roll back; the PWA relies on its deployment/service-worker update path.
 
-
-## 7.1 Per-tile launch preference (desktop and web)
-
-Every durable app tile owns its own launch preference. This is not a global device setting.
-
-- **Web:** open the app's canonical official/user-provided URL. In LifeLink Desktop, route it into the original-site WebView2 workspace; in the PWA, use the normal browser handoff.
-- **Desktop:** launch the user-selected installed Windows/Android app through its supported native launch adapter. A tile may map to a desktop app even when its web and desktop names differ.
-- The user can change the preference at any time from that tile. The primary launch button always follows the currently selected preference.
-- A tile with both destinations can switch between them without creating a second tile. Its URL, desktop target, icon, title, placement and Bubble/resource associations remain attached to the same tile.
-- The desktop target is an explicit user selection. Do not silently map an unrelated installed program merely because it is the first item in the inventory.
-- If the selected desktop app is uninstalled or no longer detected, retain the tile and preference, show the target as unavailable, and offer remapping or Web mode. Never delete the tile or its associations.
-- If a tile has no web destination, Web mode is unavailable. If it has no desktop target or the desktop runtime is absent, Desktop mode is unavailable with a clear explanation; do not silently launch a different app.
-- Persist preferences per tile in the user's LifeLink data so they survive app rescans and are independent across tiles.
-- Discovery of a PWA or Windows app is separate from the user's launch choice. Installed PWA discovery can supply a desktop launch target while the same tile's Web choice continues to open its canonical URL inside LifeLink.
-
-The current Apps implementation adds a per-tile Web/Desktop preference, an explicit desktop target selector, a primary launch button that reflects the saved choice, and a path to add discovered local apps as durable My Apps tiles. Full installed-PWA start-URL resolution and source reconciliation remain follow-up work.
