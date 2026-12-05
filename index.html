@@ -1365,17 +1365,18 @@ async function syncWorkspaceFromCloud(){
   }
 }
 async function flushCloudWorkspaceSync(){
-  if(!cloudWorkspaceSyncReady||cloudWorkspaceSyncBusy||!supabaseClient||!S?.loggedIn||!currentEmail)return;
+  if(!cloudWorkspaceSyncReady||cloudWorkspaceSyncBusy||!supabaseClient||!S?.loggedIn||!currentEmail)return false;
   cloudWorkspaceSyncBusy=true;
   try{
     const {data:sessionData,error:sessionError}=await supabaseClient.auth.getSession();
     if(sessionError)throw sessionError;
     const session=sessionData.session;
-    if(!session?.user?.id)return;
+    if(!session?.user?.id)return false;
     supabaseSession=session;
     const {error}=await supabaseClient.from('lifelink_user_data').upsert({user_id:session.user.id,data:cloneData(S),updated_at:new Date().toISOString()},{onConflict:'user_id'});
     if(error)throw error;
-  }catch(error){console.warn('LifeLink cloud save failed; the workspace is still saved on this device.',error)}
+    return true;
+  }catch(error){console.warn('LifeLink cloud save failed; the workspace is still saved on this device.',error);return false}
   finally{cloudWorkspaceSyncBusy=false}
 }
 function scheduleCloudWorkspaceSync(){
@@ -1951,7 +1952,7 @@ async function lifeLinkBrowserRuntimeSyncToEdge(){
  toast('Synced to Edge · '+addedBookmarks+' bookmark(s), '+addedHistory+' history item(s) added');
  return {addedBookmarks,addedHistory};
 }
-let lifeLinkBrowserVaultKey=null,lifeLinkBrowserVaultRecords=[],lifeLinkBrowserVaultBusy=false;
+let lifeLinkBrowserVaultKey=null,lifeLinkBrowserVaultRecords=[],lifeLinkBrowserVaultBusy=false,lifeLinkBrowserVaultLastCloudSync=false;
 function lifeLinkBrowserVaultLocalKey(){return 'lifelink.browser-vault.v1.'+encodeURIComponent(String(currentEmail||S?.ownerEmail||'local'))}
 function lifeLinkBrowserVaultLocalRead(){try{const v=JSON.parse(localStorage.getItem(lifeLinkBrowserVaultLocalKey())||'null');return v&&v.version===1?v:null}catch{return null}}
 function lifeLinkBrowserVaultCloudRead(){return S?.browserVaultCloud&&S.browserVaultCloud.version===1?S.browserVaultCloud:null}
@@ -1972,6 +1973,7 @@ async function lifeLinkBrowserVaultUnlockPrompt(){
 }
 async function lifeLinkBrowserVaultSave(){
  if(!lifeLinkBrowserVaultKey)throw new Error('Unlock the browser vault first.');
+ lifeLinkBrowserVaultLastCloudSync=false;
  const remote=lifeLinkBrowserVaultCloudRead();
  if(remote){
   // Never replace a cloud snapshot that this device cannot decrypt. A wrong
@@ -1982,7 +1984,16 @@ async function lifeLinkBrowserVaultSave(){
  const previous=remote||lifeLinkBrowserVaultLocalRead();
  const encrypted=await window.LifeLinkBrowserVault.seal(lifeLinkBrowserVaultRecords,lifeLinkBrowserVaultKey,previous);
  localStorage.setItem(lifeLinkBrowserVaultLocalKey(),JSON.stringify(encrypted));
- if(S?.loggedIn){S.browserVaultCloud=encrypted;save()}
+ if(S?.loggedIn){
+  S.browserVaultCloud=encrypted;
+  if(!save())throw new Error('The encrypted vault is saved locally, but LifeLink could not save the account record. Check available storage.');
+  if(cloudWorkspaceSyncReady){
+   const deadline=Date.now()+15000;
+   while(cloudWorkspaceSyncBusy&&Date.now()<deadline)await new Promise(resolve=>setTimeout(resolve,50));
+   if(!await flushCloudWorkspaceSync())throw new Error('The encrypted vault is saved locally, but account cloud sync failed. Check your connection and try again.');
+   lifeLinkBrowserVaultLastCloudSync=true;
+  }
+ }
  lifeLinkBrowserVaultRenderStatus();return encrypted.recordCount;
 }
 async function lifeLinkBrowserVaultMergeAndSave(items){
@@ -1995,7 +2006,7 @@ async function lifeLinkBrowserVaultMergeAndSave(items){
 async function lifeLinkBrowserVaultSync(){
  if(lifeLinkBrowserVaultBusy)return;
  if(!lifeLinkBrowserVaultKey){await lifeLinkBrowserVaultUnlockPrompt();if(!lifeLinkBrowserVaultKey)return}
- lifeLinkBrowserVaultBusy=true;try{const n=await lifeLinkBrowserVaultSave();toast('Encrypted browser vault synced · '+n+' item(s). Unlock it with the same passphrase on other signed-in devices.')}catch(error){toast(String(error?.message||error))}finally{lifeLinkBrowserVaultBusy=false}
+ lifeLinkBrowserVaultBusy=true;try{const n=await lifeLinkBrowserVaultSave();toast(lifeLinkBrowserVaultLastCloudSync?'Encrypted browser vault synced to your LifeLink account · '+n+' item(s).':'Encrypted browser vault saved on this device · '+n+' item(s). Sign in with account cloud sync to use another device.')}catch(error){toast(String(error?.message||error))}finally{lifeLinkBrowserVaultBusy=false}
 }
 
 window.LifeLinkBrowserRuntime={
@@ -2042,11 +2053,11 @@ async function lifeLinkHandleBrowserImport(message){
  try{
   const count=await lifeLinkBrowserVaultMergeAndSave(received);
   const warnings=Array.isArray(message.warnings)?message.warnings:[];
-  toast('Imported '+received.length+' browser records · '+count+' encrypted vault items synced to your LifeLink account.');
+  toast('Imported '+received.length+' browser records · '+count+' encrypted vault items '+(lifeLinkBrowserVaultLastCloudSync?'synced to your LifeLink account.':'saved locally on this device only.'));
   if(warnings.length)console.warn('LifeLink browser import notices:',warnings);
   if(location.hash.startsWith('#/apps')&&S?.loggedIn)al();else render();
   return received.length;
- }catch(error){toast('Browser data could not be encrypted: '+String(error?.message||error).slice(0,160));return 0}
+ }catch(error){toast('Browser data was not fully synced: '+String(error?.message||error).slice(0,160));return 0}
 }
 function lifeLinkDesktopSend(message){
  const bridge=window.chrome&&window.chrome.webview;
