@@ -3710,8 +3710,7 @@ function al(){
     tools.appendChild(runtimeCard);
     if(!lifeLinkDesktopHostReady){const notice=document.createElement('div');notice.className='glass card';notice.style.gridColumn='1 / -1';notice.style.padding='16px';notice.textContent='Open this workspace in LifeLink Desktop to scan installed apps and browser profiles. The PWA cannot read local Windows app or browser profile files.';grid.appendChild(notice);return;}
     const appHeading=document.createElement('div');appHeading.style.gridColumn='1 / -1';appHeading.innerHTML='<h2 style="margin:0 0 4px">On this device</h2>';grid.appendChild(appHeading);
-    const addedDeviceIds=new Set((S.deviceApps||[]).filter(tile=>(S.apps||[]).includes(tile.id)).map(tile=>String(tile.localAppId||String(tile.id||'').replace(/^device:/,''))));
-    const deviceApps=[...lifeLinkDesktopApps].filter(app=>!addedDeviceIds.has(String(app.id))).sort((a,b)=>a.name.localeCompare(b.name,undefined,{sensitivity:'base',numeric:true}));
+    const deviceApps=lifeLinkUnaddedDeviceApps(lifeLinkDesktopApps,S.deviceApps,S.apps);
     if(deviceApps.length)deviceApps.forEach(app=>{
       const card=appCardNode(app,'device','Installed','＋ Add to My Apps','deviceappadd',app.id);
       grid.appendChild(card);
@@ -4266,6 +4265,11 @@ function appShelfRecords(){
   const saved=S.appLaunchPreferences?.[String(id)]||{};
   return saved.url?{...app,url:saved.url}:app;
  }).filter(app=>app&&!String(app.id||'').startsWith('never-device:'));
+}
+function lifeLinkUnaddedDeviceApps(localApps,deviceTiles,selectedIds){
+ const selected=new Set((Array.isArray(selectedIds)?selectedIds:[]).map(String));
+ const added=new Set((Array.isArray(deviceTiles)?deviceTiles:[]).filter(tile=>tile&&selected.has(String(tile.id))).map(tile=>String(tile.localAppId||String(tile.id||'').replace(/^device:/,''))));
+ return (Array.isArray(localApps)?localApps:[]).filter(app=>app&&!added.has(String(app.id))).slice().sort((a,b)=>String(a.name||'').localeCompare(String(b.name||''),undefined,{sensitivity:'base',numeric:true}));
 }
 function addDeviceAppToShelf(appId){
  const local=lifeLinkDesktopApps.find(item=>item.id===appId);if(!local)return;
@@ -5605,19 +5609,26 @@ function quickCommandSearchCorpus(){
 }
 function quickCommandLocalSearch(query,candidates){
  const parsed=parseWhen(query),rest=String(parsed.rest||query).toLowerCase().replace(/[^a-z0-9\s]/g,' ');
- const stop=new Set(['a','an','and','are','as','at','by','do','due','find','for','get','i','in','is','it','me','my','of','on','show','task','tasks','the','to','what','whats','when','where','which','with']);
+ const today=ymd(new Date()),weekday=new Date().getDay();let range=null;
+ if(/\bnext\s+week\b/i.test(query))range={from:add(weekday===0?7:7-weekday),to:add(weekday===0?13:13-weekday)};
+ else if(/\bthis\s+week\b/i.test(query))range={from:today,to:add(6-weekday)};
+ const stop=new Set(['a','an','and','are','as','at','by','do','due','find','for','get','i','in','is','it','me','my','of','on','show','task','tasks','the','to','what','whats','when','where','which','with','week']);
  const tokens=[...new Set(rest.split(/\s+/).filter(word=>word.length>1&&!stop.has(word)))],out=[];
  for(const item of candidates){
   const label=String(item.label||'').toLowerCase(),detail=String(item.detail||'').toLowerCase(),content=String(item.text||'').toLowerCase(),hay=label+' '+detail+' '+content;
   let score=0;
-  if(parsed.date){if(!hay.includes(parsed.date))continue;score+=100}
+  if(range){
+   const dates=hay.match(/\d{4}-\d{2}-\d{2}/g)||[];
+   if(!dates.some(date=>date>=range.from&&date<=range.to))continue;
+   score+=100;
+  }else if(parsed.date){if(!hay.includes(parsed.date))continue;score+=100}
   if(tokens.length){
    const labelHits=tokens.filter(word=>label.includes(word)).length,allHits=tokens.filter(word=>hay.includes(word)).length;
    if(label===rest.trim())score+=100;
    else if(rest.trim().length>=4&&label.includes(rest.trim()))score+=70;
    score+=labelHits*22+allHits*4;
    if(labelHits===tokens.length)score+=30;
-   if(!parsed.date&&allHits===0)continue;
+   if(!parsed.date&&!range&&allHits===0)continue;
   }
   if(/\b(task|tasks|assignment|homework)\b/i.test(query)&&item.type==='Task')score+=5;
   if(/\b(event|calendar|meeting|appointment)\b/i.test(query)&&/calendar/i.test(item.type))score+=5;
