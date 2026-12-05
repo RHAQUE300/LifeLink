@@ -1892,7 +1892,7 @@ function lifeLinkHandleBrowserImport(message){
   fresh.push({id:uid(),title:String(item.title||url).slice(0,180),url,folder,kind,sourceBrowser:browser,sourceProfile:profile,lastVisitedAt:Number(item.lastVisitedAt)||0});
  }
  let total=existing.length;try{total=writeLocalBookmarks(existing.concat(fresh))}catch(error){toast('Browser data was read, but LifeLink could not save it locally: '+String(error?.message||error).slice(0,140));return}
- const warnings=Array.isArray(message.warnings)?message.warnings:[];toast('Imported '+fresh.length+' new browser item(s) from '+(Number(message.profilesRead)||0)+' profile(s) · '+total+' saved');
+ const warnings=Array.isArray(message.warnings)?message.warnings:[];toast('Imported '+fresh.length+' new browser item(s) from '+(Number(message.profilesRead)||0)+' profile(s) · '+total+' saved'+(message.vaultProtected===true?' · encrypted in this Windows user vault':''));
  if(warnings.length)console.warn('LifeLink browser import notices:',warnings);
  if(location.hash.startsWith('#/apps')&&S?.loggedIn)al();else render();
 }
@@ -1911,6 +1911,7 @@ function lifeLinkDesktopMessage(event){
   lifeLinkDesktopApps=Array.isArray(message.localApps)?message.localApps.filter(app=>app&&typeof app.id==='string'&&typeof app.name==='string').map(app=>({id:app.id,name:app.name,category:String(app.category||'Local app'),detail:String(app.detail||''),kind:String(app.kind||'windows'),isPwa:app.isPwa===true||String(app.kind||'').toLowerCase()==='pwa'})):[];
   lifeLinkDesktopBrowserProfiles=Array.isArray(message.browserProfiles)?message.browserProfiles.filter(profile=>profile&&typeof profile.id==='string').map(profile=>({id:profile.id,browser:String(profile.browser||'Browser'),profile:String(profile.profile||'Profile'),account:String(profile.account||''),email:String(profile.email||''),bookmarks:Number(profile.bookmarkCount),historyAvailable:!!profile.hasHistory})):[];
   if(location.hash.startsWith('#/apps')&&S?.loggedIn)al();
+  if(S?.loggedIn)lifeLinkMaybeAutoImportBrowserData();
   toast('LifeLink is ready');
  }else if(message.type==='lifelink.websiteClosed'){
   closeBrowser();
@@ -3499,7 +3500,7 @@ function al(){
   }
   if(U.appTab==='device'){
     lifeLinkMaybeAutoImportBrowserData();
-    tools.innerHTML='<p class="sub" style="margin-top:0">LifeLink Desktop discovers installed Windows apps and browser profiles for the current Windows user. Launching apps requires a click. Browser imports include bookmarks and recent HTTP/HTTPS history; passwords, cookies, payment details and sign-in tokens are excluded.</p>';
+    tools.innerHTML='<p class="sub" style="margin-top:0">LifeLink Desktop discovers installed Windows apps and supported browser profiles. Imported bookmarks and recent HTTP/HTTPS history are additionally stored in a Windows DPAPI-protected vault, scoped to this Windows account. Browser passwords, cookies, payment details and live sign-in tokens are not copied.</p>';
     if(!lifeLinkDesktopHostReady){const notice=document.createElement('div');notice.className='glass card';notice.style.gridColumn='1 / -1';notice.style.padding='16px';notice.textContent='Open this workspace in LifeLink Desktop to scan installed apps and browser profiles. The PWA cannot read local Windows app or browser profile files.';grid.appendChild(notice);return;}
     const appHeading=document.createElement('div');appHeading.style.gridColumn='1 / -1';appHeading.innerHTML='<h2 style="margin:0 0 4px">Installed apps</h2><p class="sub" style="margin:0;font-size:12px">Discovered from the Windows Start menu, registered desktop programs and LifeLink’s local launcher list.</p>';grid.appendChild(appHeading);
     if(lifeLinkDesktopApps.length)lifeLinkDesktopApps.forEach(app=>{
@@ -3519,11 +3520,11 @@ function al(){
       });
       const box=document.createElement('div');box.className='glass card';box.style.gridColumn='1 / -1';box.style.padding='14px';
       const title=document.createElement('b');title.textContent='Bring browser data into LifeLink';box.appendChild(title);
-      const copy=document.createElement('p');copy.className='sub';copy.textContent='Import bookmarks and up to 300 recent visits per profile. Data is grouped by browser, profile and type, and saved locally in this LifeLink account.';box.appendChild(copy);
+      const copy=document.createElement('p');copy.className='sub';copy.textContent='Import bookmarks and up to 300 recent visits per profile. LifeLink merges duplicates and stores an encrypted copy in the local Windows Browser Vault, protected by DPAPI for this Windows user.';box.appendChild(copy);
       const button=document.createElement('button');button.className='btn pri';button.textContent='Import from all browser profiles';button.dataset.a='deviceimportall';box.appendChild(button);
       const label=document.createElement('label');label.style.display='flex';label.style.alignItems='center';label.style.gap='9px';label.style.marginTop='12px';label.style.fontSize='12px';
       const check=document.createElement('input');check.type='checkbox';check.checked=lifeLinkDeviceAutoImportEnabled();check.addEventListener('change',()=>lifeLinkEnableDeviceAutoImport(check.checked));label.append(check,document.createTextNode('Automatically refresh imported browser data when I open this section'));box.appendChild(label);
-      const privacy=document.createElement('p');privacy.className='sub';privacy.style.fontSize='10px';privacy.textContent='Passwords, cookies, payment information, autofill secrets and authentication tokens are never read or imported.';box.appendChild(privacy);grid.appendChild(box);
+      const privacy=document.createElement('p');privacy.className='sub';privacy.style.fontSize='10px';privacy.textContent='The vault currently stores bookmarks and recent history only. Passwords, cookies, payment information, autofill secrets and authentication tokens are not read or copied. Full two-way browser sync is not enabled yet.';box.appendChild(privacy);grid.appendChild(box);
     }else{const none=document.createElement('div');none.className='glass card';none.style.gridColumn='1 / -1';none.style.padding='14px';none.textContent='No supported browser profiles were found for the current Windows user.';grid.appendChild(none);}
     const refresh=document.createElement('button');refresh.className='btn';refresh.textContent='↻ Rescan device';refresh.dataset.a='devicerescan';grid.appendChild(refresh);return;
   }
