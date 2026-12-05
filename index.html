@@ -3596,6 +3596,13 @@ function al(){
       const url=prompt('Website sign-in URL');if(!url)return;
       window.LifeLinkBrowserRuntime.request('auth.open',{url,active:true}).then(()=>toast('Opened in Edge. The browser can use its saved sign-in details.')).catch(error=>toast(String(error?.message||error)));
     });runtimeCard.appendChild(authButton);
+    if(lifeLinkDesktopHostReady){
+      runtimeButton.hidden=true;importButton.hidden=true;syncButton.hidden=true;authButton.hidden=true;
+      runtimeStatus.textContent='Open this workspace in Edge to connect the browser runtime.';
+      const openEdge=document.createElement('button');openEdge.className='btn pri';openEdge.textContent='Open LifeLink in browser';openEdge.addEventListener('click',()=>{
+        if(!lifeLinkDesktopSend({type:'lifelink.openSystemBrowser',url:location.href}))toast('Could not open the browser.');
+      });runtimeCard.appendChild(openEdge);
+    }
     tools.appendChild(runtimeCard);
     if(!lifeLinkDesktopHostReady){const notice=document.createElement('div');notice.className='glass card';notice.style.gridColumn='1 / -1';notice.style.padding='16px';notice.textContent='Open this workspace in LifeLink Desktop to scan installed apps and browser profiles. The PWA cannot read local Windows app or browser profile files.';grid.appendChild(notice);return;}
     const appHeading=document.createElement('div');appHeading.style.gridColumn='1 / -1';appHeading.innerHTML='<h2 style="margin:0 0 4px">On this device</h2>';grid.appendChild(appHeading);
