@@ -5628,7 +5628,7 @@ function quickCommandLocalSearch(query,candidates){
    else if(rest.trim().length>=4&&label.includes(rest.trim()))score+=70;
    score+=labelHits*22+allHits*4;
    if(labelHits===tokens.length)score+=30;
-   if(!parsed.date&&!range&&allHits===0)continue;
+   if(tokens.length&&allHits===0)continue;
   }
   if(/\b(task|tasks|assignment|homework)\b/i.test(query)&&item.type==='Task')score+=5;
   if(/\b(event|calendar|meeting|appointment)\b/i.test(query)&&/calendar/i.test(item.type))score+=5;
@@ -5809,7 +5809,7 @@ const findTaskMatches=(q,openOnly)=>{
       else if(phrase.length>=4&&title.includes(phrase))score+=90;
       score+=titleHits*24+noteHits*5;
       if(titleHits===tokens.length)score+=35;
-      if(titleHits===0&&noteHits===0&&!(parsed.date||range))continue;
+      if(tokens.length&&titleHits===0&&noteHits===0)continue;
     }else if(!parsed.date&&!range){
       const raw=q.toLowerCase();
       if(title!==raw&&!title.includes(raw))continue;
