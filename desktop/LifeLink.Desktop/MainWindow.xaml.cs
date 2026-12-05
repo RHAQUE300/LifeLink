@@ -892,7 +892,7 @@ public partial class MainWindow : Window
         transform.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation
         {
             To = visible ? 0 : -58,
-            Duration = TimeSpan.FromMilliseconds(150),
+            Duration = TimeSpan.FromMilliseconds(SystemParameters.ClientAreaAnimation ? 190 : 0),
             EasingFunction = new CubicEase { EasingMode = visible ? EasingMode.EaseOut : EasingMode.EaseIn }
         });
 
@@ -1171,7 +1171,7 @@ public partial class MainWindow : Window
         var slide = new DoubleAnimation
         {
             To = 0,
-            Duration = TimeSpan.FromMilliseconds(185),
+            Duration = TimeSpan.FromMilliseconds(SystemParameters.ClientAreaAnimation ? 230 : 0),
             EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
         };
         slide.Completed += (_, _) =>
@@ -1185,7 +1185,7 @@ public partial class MainWindow : Window
         var dim = new DoubleAnimation
         {
             To = 1,
-            Duration = TimeSpan.FromMilliseconds(160),
+            Duration = TimeSpan.FromMilliseconds(SystemParameters.ClientAreaAnimation ? 210 : 0),
             EasingFunction = new QuadraticEase { EasingMode = EasingMode.EaseOut }
         };
         dim.Completed += (_, _) =>
@@ -1219,7 +1219,7 @@ public partial class MainWindow : Window
         var slide = new DoubleAnimation
         {
             To = 12,
-            Duration = TimeSpan.FromMilliseconds(145),
+            Duration = TimeSpan.FromMilliseconds(SystemParameters.ClientAreaAnimation ? 190 : 0),
             EasingFunction = new CubicEase { EasingMode = EasingMode.EaseIn }
         };
         slide.Completed += (_, _) =>
@@ -1232,7 +1232,7 @@ public partial class MainWindow : Window
         var dim = new DoubleAnimation
         {
             To = 0,
-            Duration = TimeSpan.FromMilliseconds(135),
+            Duration = TimeSpan.FromMilliseconds(SystemParameters.ClientAreaAnimation ? 180 : 0),
             EasingFunction = new QuadraticEase { EasingMode = EasingMode.EaseIn }
         };
         dim.Completed += (_, _) =>
