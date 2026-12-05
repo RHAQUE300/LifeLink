@@ -2261,6 +2261,11 @@ async function lpeAcceptDesktopSnapshot(message){
   const model=lpeBuildPageModel(source,url,'desktop-webview2',{title:String(message.title||''),finalUrl:url,unavailableFrames:Number(message.unavailableFrames)||0,capturedAt:Number(message.capturedAt)||Date.now(),truncated:!!message.truncated});
   if(!model)throw new Error('LifeLink could not find enough readable content in this page snapshot.');
   activeLPEModel=model;$('#browser-modal').classList.add('open');
+  const existingPage=lpeCurrentPage();
+  if(!existingPage&&Array.isArray(model.steps)&&model.steps.length>=2){
+   const created=lpeSavePageProgress(model.title,model.steps);
+   if(created)toast('Website read · '+model.steps.length+' actionable steps added to a new Bubble');
+  }
   const actionbar=$('#lpe-actionbar');if(actionbar)actionbar.style.display='flex';
   const fallback=$('#browser-fallback');if(fallback)fallback.style.display='none';
   lpeRenderNativeView();const status=$('#browser-status');if(status)status.textContent='Rendered website content read into LifeLink';
@@ -3401,7 +3406,8 @@ function nl(){const q=U.nq.toLowerCase();$('#nl').innerHTML=S.notes.filter(n=>(n
 function appLaunchPreference(app){
   if(!S.appLaunchPreferences||typeof S.appLaunchPreferences!=='object')S.appLaunchPreferences={};
   const saved=S.appLaunchPreferences[String(app.id)]||{};
-  const hasWeb=!!String(app.url||'').trim();
+  const effectiveUrl=String(saved.url||app.url||app.startUrl||'').trim();
+  const hasWeb=!!effectiveUrl;
   const candidates=Array.isArray(lifeLinkDesktopApps)?lifeLinkDesktopApps:[];
   const normalise=value=>String(value||'').toLowerCase().replace(/[^a-z0-9]/g,'');
   const exact=candidates.find(item=>normalise(item.name)===normalise(app.name));
@@ -3409,7 +3415,7 @@ function appLaunchPreference(app){
   const hasExactDesktop=!!(exact||savedTarget&&candidates.some(item=>item.id===savedTarget));
   const mode=saved.mode==='desktop'?'desktop':saved.mode==='web'?'web':(lifeLinkDesktopHostReady&&hasExactDesktop?'desktop':(hasWeb?'web':'desktop'));
   const desktopAppId=String(saved.desktopAppId||app.localAppId||exact?.id||'');
-  return {mode:hasWeb?mode:'desktop',desktopAppId};
+  return {mode:hasWeb?mode:'desktop',desktopAppId,url:effectiveUrl};
 }
 function setAppLaunchPreference(appId,patch){
   if(!S.appLaunchPreferences||typeof S.appLaunchPreferences!=='object')S.appLaunchPreferences={};
@@ -3437,9 +3443,12 @@ function appCardNode(app, mode, stateText, actionLabel, actionName, actionId, se
     const settings=document.createElement('div');settings.style.display='grid';settings.style.gridTemplateColumns='minmax(0,1fr)';settings.style.gap='6px';settings.style.marginTop='10px';
     const modeLabel=document.createElement('label');modeLabel.className='sub';modeLabel.style.fontSize='11px';modeLabel.textContent='Launch preference';
     const modeSelect=document.createElement('select');modeSelect.className='input';modeSelect.dataset.appLaunchMode=app.id;modeSelect.style.width='100%';modeSelect.style.padding='8px';
-    const webOption=document.createElement('option');webOption.value='web';webOption.textContent='Web · open inside LifeLink';webOption.disabled=!app.url;modeSelect.appendChild(webOption);
+    const webOption=document.createElement('option');webOption.value='web';webOption.textContent='Web · open inside LifeLink';webOption.disabled=!preference.url;modeSelect.appendChild(webOption);
     const desktopOption=document.createElement('option');desktopOption.value='desktop';desktopOption.textContent='Desktop · launch installed app';desktopOption.disabled=!lifeLinkDesktopHostReady||!candidates.length;modeSelect.appendChild(desktopOption);
     modeSelect.value=preference.mode;modeLabel.appendChild(modeSelect);settings.appendChild(modeLabel);
+    const urlLabel=document.createElement('label');urlLabel.className='sub';urlLabel.style.fontSize='11px';urlLabel.textContent='Website URL (used by WebView2)';
+    const urlInput=document.createElement('input');urlInput.type='url';urlInput.className='input';urlInput.placeholder='https://example.com';urlInput.value=preference.url||'';urlInput.dataset.appLaunchUrl=app.id;urlInput.autocomplete='url';urlInput.spellcheck=false;
+    urlLabel.appendChild(urlInput);settings.appendChild(urlLabel);
     if(candidates.length){
       const targetLabel=document.createElement('label');targetLabel.className='sub';targetLabel.style.fontSize='11px';targetLabel.textContent='Desktop launch target';
       const targetSelect=document.createElement('select');targetSelect.className='input';targetSelect.dataset.appLaunchTarget=app.id;targetSelect.style.width='100%';targetSelect.style.padding='8px';
@@ -4054,7 +4063,12 @@ const APP_DISCOVERY_CATALOG=(()=>{
 })();
 function appShelfRecords(){
  const selected=Array.isArray(S.apps)?S.apps:[];
- return selected.map(id=>(S.customApps||[]).find(app=>app.id===id)||(S.deviceApps||[]).find(app=>app.id===id)||APP_DISCOVERY_CATALOG.find(app=>app.id===id)).filter(Boolean);
+ return selected.map(id=>{
+  const app=(S.customApps||[]).find(item=>item.id===id)||(S.deviceApps||[]).find(item=>item.id===id)||APP_DISCOVERY_CATALOG.find(item=>item.id===id);
+  if(!app)return null;
+  const saved=S.appLaunchPreferences?.[String(id)]||{};
+  return saved.url?{...app,url:saved.url}:app;
+ }).filter(Boolean);
 }
 function addDeviceAppToShelf(appId){
  const local=lifeLinkDesktopApps.find(item=>item.id===appId);if(!local)return;
@@ -6377,6 +6391,16 @@ const X=(i,b)=>{const t=S.tasks.find(x=>x.id==i),delT=()=>{removeTask(t,'Deleted
  })}};
 
 document.addEventListener('change',e=>{
+  const website=e.target?.dataset?.appLaunchUrl;
+  if(website){
+    const value=String(e.target.value||'').trim();
+    if(value){
+      try{const parsed=new URL(value);if(!['http:','https:'].includes(parsed.protocol)||parsed.username||parsed.password)throw new Error('invalid');}
+      catch(error){toast('Enter a valid HTTP or HTTPS website URL.');e.target.value=S.appLaunchPreferences?.[String(website)]?.url||'';return}
+    }
+    setAppLaunchPreference(website,{url:value,mode:value?(S.appLaunchPreferences?.[String(website)]?.mode||'web'):'desktop'});
+    al();toast(value?'Website destination saved.':'Website destination cleared.');return;
+  }
   const mode=e.target?.dataset?.appLaunchMode;
   if(mode){setAppLaunchPreference(mode,{mode:e.target.value});al();return}
   const target=e.target?.dataset?.appLaunchTarget;
