@@ -1940,7 +1940,7 @@ function lifeLinkSendBrowserImport(){
 }
 function lifeLinkRequestBrowserImport(){
  if(!lifeLinkDesktopBrowserProfiles.length){toast('No browser profiles were found on this device.');return}
- askConfirm('Import browser data','LifeLink will import bookmarks and recent browsing history from detected profiles. Saved passwords and active sign-in sessions remain available through the browser's own password manager and profile; they are not bulk-exported into LifeLink.',()=>lifeLinkSendBrowserImport());
+ askConfirm('Import browser data','LifeLink will import bookmarks and recent browsing history from detected profiles. Saved passwords and active sign-in sessions remain available through the browser’s own password manager and profile; they are not bulk-exported into LifeLink.',()=>lifeLinkSendBrowserImport());
 }
 function lifeLinkEnableDeviceAutoImport(enabled){
  if(!enabled){lifeLinkSetDeviceAutoImport(false);toast('Automatic browser import disabled.');return}
