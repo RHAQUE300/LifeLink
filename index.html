@@ -3444,8 +3444,10 @@ function appCardNode(app, mode, stateText, actionLabel, actionName, actionId, se
   card.className='glass card app-library-card';
   card.style.padding='14px';
   const title=document.createElement('b');title.textContent=app.name;card.appendChild(title);
-  const detail=document.createElement('div');detail.className='sub';detail.style.margin='4px 0 10px';detail.style.fontSize='12px';
-  detail.textContent=[app.category||'Website',app.detail||app.url||''].filter(Boolean).join(' · ');card.appendChild(detail);
+  if(mode!=='device'){
+    const detail=document.createElement('div');detail.className='sub';detail.style.margin='4px 0 10px';detail.style.fontSize='12px';
+    detail.textContent=[app.category||'Website',app.detail||app.url||''].filter(Boolean).join(' · ');card.appendChild(detail);
+  }
   const tag=document.createElement('span');tag.className='tag'+(mode==='mine'?' low':'');tag.textContent=stateText;card.appendChild(tag);
   if(actionName==='appopen'){
     const preference=appLaunchPreference(app),candidates=appDesktopCandidates(app);preferredLaunch=preference.mode;
@@ -3502,14 +3504,13 @@ function al(){
     lifeLinkMaybeAutoImportBrowserData();
     tools.innerHTML='<p class="sub" style="margin-top:0">LifeLink Desktop discovers installed Windows apps and supported browser profiles. Imported bookmarks and recent HTTP/HTTPS history are additionally stored in a Windows DPAPI-protected vault, scoped to this Windows account. Browser passwords, cookies, payment details and live sign-in tokens are not copied.</p>';
     if(!lifeLinkDesktopHostReady){const notice=document.createElement('div');notice.className='glass card';notice.style.gridColumn='1 / -1';notice.style.padding='16px';notice.textContent='Open this workspace in LifeLink Desktop to scan installed apps and browser profiles. The PWA cannot read local Windows app or browser profile files.';grid.appendChild(notice);return;}
-    const appHeading=document.createElement('div');appHeading.style.gridColumn='1 / -1';appHeading.innerHTML='<h2 style="margin:0 0 4px">Installed apps</h2><p class="sub" style="margin:0;font-size:12px">Discovered from the Windows Start menu, registered desktop programs and LifeLink’s local launcher list.</p>';grid.appendChild(appHeading);
-    if(lifeLinkDesktopApps.length)lifeLinkDesktopApps.forEach(app=>{
-      const added=(S.apps||[]).includes('device:'+app.id);
-      const card=appCardNode(app,'mine',added?'Added to My Apps':'Installed on this device',added?'Open in My Apps':'＋ Add tile','deviceappadd',app.id);
-      if(added){const button=card.querySelector('[data-a="deviceappadd"]');if(button){button.textContent='Already in My Apps ✓';button.disabled=true}}
+    const appHeading=document.createElement('div');appHeading.style.gridColumn='1 / -1';appHeading.innerHTML='<h2 style="margin:0 0 4px">On this device</h2>';grid.appendChild(appHeading);
+    const deviceApps=[...lifeLinkDesktopApps].sort((a,b)=>a.name.localeCompare(b.name,undefined,{sensitivity:'base',numeric:true}));
+    if(deviceApps.length)deviceApps.forEach(app=>{
+      const card=appCardNode(app,'device','Installed','Open','desktopopen',app.id);
       grid.appendChild(card);
     });
-    else{const none=document.createElement('p');none.className='sub';none.textContent='No supported installed programs were discovered. Configured Waydroid and local apps may still appear after a rescan.';grid.appendChild(none);}
+    else{const none=document.createElement('p');none.className='sub';none.textContent='No installed apps found.';grid.appendChild(none);}
     const browserHeading=document.createElement('div');browserHeading.style.gridColumn='1 / -1';browserHeading.style.marginTop='14px';browserHeading.innerHTML='<h2 style="margin:0 0 4px">Browser profiles and accounts</h2><p class="sub" style="margin:0;font-size:12px">Detected profiles across supported browsers and profiles, including Chromium, Yandex Browser, Firefox and compatible Firefox forks where account labels are available.</p>';grid.appendChild(browserHeading);
     if(lifeLinkDesktopBrowserProfiles.length){
       lifeLinkDesktopBrowserProfiles.forEach(profile=>{
@@ -3561,21 +3562,6 @@ function al(){
     const card=appCardNode(app,'mine','Added to My Apps','Open app ↗','appopen',app.id,{name:'appremove',id:app.id,label:'Remove'});
     grid.appendChild(card);
   });
-  if(lifeLinkDesktopHostReady){
-    const heading=document.createElement('div');heading.style.gridColumn='1 / -1';heading.style.marginTop='12px';heading.innerHTML='<h2 style="margin:0 0 3px">On this device</h2><p class="sub" style="margin:0;font-size:12px">Local Windows and Android apps managed by the LifeLink companion.</p>';grid.appendChild(heading);
-    if(lifeLinkDesktopApps.length){
-      lifeLinkDesktopApps.forEach(app=>{
-        const added=(S.apps||[]).includes('device:'+app.id);
-        const card=appCardNode(app,'mine',added?'Tile saved':'Available on device',added?'Open in My Apps':'＋ Add tile','deviceappadd',app.id);
-        if(added){const button=card.querySelector('[data-a="deviceappadd"]');if(button){button.textContent='Already in My Apps ✓';button.disabled=true}}
-        grid.appendChild(card);
-      });
-    }else{
-      const emptyNode=document.createElement('div');emptyNode.className='glass card';emptyNode.style.gridColumn='1 / -1';emptyNode.style.padding='14px';
-      emptyNode.textContent='No local apps are configured yet. Add Windows or Waydroid app entries to %LOCALAPPDATA%\\LifeLink\\local-apps.json and restart LifeLink.';
-      grid.appendChild(emptyNode);
-    }
-  }
   if(!github&&!entries.length){
     const emptyNode=document.createElement('div');emptyNode.className='glass card smart-nudge';emptyNode.style.padding='20px';
     const title=document.createElement('b');title.textContent='Your app shelf is empty';emptyNode.appendChild(title);
@@ -4079,7 +4065,7 @@ function appShelfRecords(){
   if(!app)return null;
   const saved=S.appLaunchPreferences?.[String(id)]||{};
   return saved.url?{...app,url:saved.url}:app;
- }).filter(Boolean);
+ }).filter(app=>app&&!String(app.id||'').startsWith('device:'));
 }
 function addDeviceAppToShelf(appId){
  const local=lifeLinkDesktopApps.find(item=>item.id===appId);if(!local)return;
