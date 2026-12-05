@@ -2229,6 +2229,18 @@ function lpeBuildPageModel(source,target,sourceKind='browser-fetch',captureInfo=
  const complex=!!root.querySelector('form,input,textarea,select,button,video,audio,canvas,object,embed,[contenteditable="true"],[role="application"],iframe');
  return {url:target,finalUrl,title,html:extracted.html,steps:extracted.steps,strategy:'native',requiresLive:complex,sourceLength:source.length,text:readable.slice(0,20000),metadata:{...metadata,truncated:metadata.truncated||extracted.truncated},sourceKind,createdAt:Date.now(),nodeCount:extracted.nodeCount};
 }
+function lpeAutoTrackReadPage(model){
+ if(!model||!S?.loggedIn||!Array.isArray(model.steps)||model.steps.length<2)return false;
+ const currentUrl=lpeSafePageUrl(model.finalUrl||model.url,location.href);if(!currentUrl)return false;
+ if(activeBrowserApp)activeBrowserApp.url=currentUrl;
+ const existing=(S.pageProgress||[]).find(page=>lpeSafePageUrl(page.url,location.href)===currentUrl);
+ if(existing)return false;
+ const steps=model.steps.slice(0,80).filter(step=>step&&String(step.text||'').trim());
+ if(steps.length<2)return false;
+ const created=lpeSavePageProgress(String(model.title||activeBrowserApp?.name||'Website activity'),steps);
+ if(created)toast('Website read · '+steps.length+' actionable steps added to a new Bubble');
+ return !!created;
+}
 async function lpeLoadPage(target){
  const token=++lpeFetchToken;activeLPEModel=null;let timeoutId=null;
  try{
@@ -2242,7 +2254,7 @@ async function lpeLoadPage(target){
   const finalUrl=lpeSafePageUrl(response.url||target,target);if(!finalUrl)return false;
   const source=await response.text();if(token!==lpeFetchToken||lpeCurrentUrl()!==target)return false;
   const model=lpeBuildPageModel(source,target,'browser-fetch',{finalUrl});if(!model)return false;
-  activeLPEModel=model;lpeRenderNativeView();const live=$('#lpe-live-btn');if(live)live.style.display=model.requiresLive?'inline-flex':'none';
+  activeLPEModel=model;lpeAutoTrackReadPage(model);lpeRenderNativeView();const live=$('#lpe-live-btn');if(live)live.style.display=model.requiresLive?'inline-flex':'none';
   lpeMaybeSmartNudge();return true;
  }catch(error){if(token===lpeFetchToken)activeLPEModel=null;return false}
  finally{if(timeoutId!==null)clearTimeout(timeoutId);if(token===lpeFetchToken&&!activeLPEModel){const mode=$('#browser-mode-label');if(mode)mode.textContent='Original · live browser fallback'}}
@@ -2261,11 +2273,7 @@ async function lpeAcceptDesktopSnapshot(message){
   const model=lpeBuildPageModel(source,url,'desktop-webview2',{title:String(message.title||''),finalUrl:url,unavailableFrames:Number(message.unavailableFrames)||0,capturedAt:Number(message.capturedAt)||Date.now(),truncated:!!message.truncated});
   if(!model)throw new Error('LifeLink could not find enough readable content in this page snapshot.');
   activeLPEModel=model;$('#browser-modal').classList.add('open');
-  const existingPage=lpeCurrentPage();
-  if(!existingPage&&Array.isArray(model.steps)&&model.steps.length>=2){
-   const created=lpeSavePageProgress(model.title,model.steps);
-   if(created)toast('Website read · '+model.steps.length+' actionable steps added to a new Bubble');
-  }
+  lpeAutoTrackReadPage(model);
   const actionbar=$('#lpe-actionbar');if(actionbar)actionbar.style.display='flex';
   const fallback=$('#browser-fallback');if(fallback)fallback.style.display='none';
   lpeRenderNativeView();const status=$('#browser-status');if(status)status.textContent='Rendered website content read into LifeLink';
