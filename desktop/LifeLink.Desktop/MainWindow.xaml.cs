@@ -544,9 +544,14 @@ public partial class MainWindow : Window
             var includeHistory = message.TryGetProperty("includeHistory", out var history) &&
                                  history.ValueKind == JsonValueKind.True;
             var result = DeviceInventory.ImportBrowserData(ids, includeHistory);
+            // Persist the imported records in a Windows DPAPI-protected vault before
+            // returning them to the workspace. The vault is scoped to this Windows user.
+            var vault = BrowserVault.Store(_appDataDirectory, result.Items);
             var payload = JsonSerializer.Serialize(new
             {
                 type = "lifelink.browserImportResult",
+                vaultProtected = true,
+                vaultItemCount = vault.Stored,
                 profilesRead = result.ProfilesRead,
                 items = result.Items.Select(item => new
                 {
@@ -562,8 +567,8 @@ public partial class MainWindow : Window
             }, new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase });
 
             LifeLinkView.CoreWebView2?.PostWebMessageAsJson(payload);
-            StatusText.Text = "Browser data read from " + result.ProfilesRead +
-                              " profile(s) · " + result.Items.Count + " item(s)";
+            StatusText.Text = "Browser data encrypted in the local vault · " + vault.Stored +
+                              " item(s) across " + result.ProfilesRead + " profile(s)";
         }
         catch (Exception ex)
         {
