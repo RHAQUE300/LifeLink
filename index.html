@@ -1044,9 +1044,17 @@ details>summary::after{content:none!important;display:none!important;background:
 @media(max-width:767px){.app-library-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.app-library-card{padding:12px!important}.device-app-card{min-height:165px}.device-app-icon{width:32px;height:32px}}
 @media(max-width:420px){.app-library-grid{grid-template-columns:minmax(0,1fr)}.device-app-card{min-height:0}}
 </style>
-<style id="lifelink-motion-final-v1">
-:root{--ll-motion-fast:150ms;--ll-motion-normal:260ms;--ll-motion-slow:380ms}
-@media(prefers-reduced-motion:no-preference){body:not(.rm) .app-library-card{animation:llCardArrive .38s var(--motion-ease) both}body:not(.rm) .app-library-card:nth-child(3n+2){animation-delay:18ms}body:not(.rm) .app-library-card:nth-child(3n){animation-delay:36ms}}
+<style id="lifelink-motion-final-v2">
+:root{--ll-motion-fast:150ms;--ll-motion-normal:260ms;--ll-motion-slow:380ms;--ll-motion-ease:cubic-bezier(.2,.75,.25,1)}
+@media(prefers-reduced-motion:no-preference){
+ body:not(.rm) .app-library-card{animation:llCardArrive .38s var(--ll-motion-ease) both}
+ body:not(.rm) .app-library-card:nth-child(3n+2){animation-delay:18ms}
+ body:not(.rm) .app-library-card:nth-child(3n){animation-delay:36ms}
+ body:not(.rm) .glass.card,body:not(.rm) .btn,body:not(.rm) .device-app-mode,body:not(.rm) details>summary{transition:transform var(--ll-motion-normal) var(--ll-motion-ease),box-shadow var(--ll-motion-normal) var(--ll-motion-ease),border-color var(--ll-motion-normal) var(--ll-motion-ease),background-color var(--ll-motion-normal) var(--ll-motion-ease),color var(--ll-motion-fast) ease,opacity var(--ll-motion-normal) ease}
+ body:not(.rm) .glass.card:hover{border-color:color-mix(in srgb,var(--ac) 22%,var(--gb))}
+ body:not(.rm) .btn:active,body:not(.rm) .device-app-mode:active{transform:scale(.975)}
+ body:not(.rm) .app-library-card{will-change:transform,opacity}
+}
 details>summary::before{border:0!important;border-radius:0!important;background:transparent!important;box-shadow:none!important;width:14px!important;height:18px!important;flex:0 0 14px!important;font-size:18px!important;font-weight:500!important;line-height:1!important;color:var(--mut)!important}
 .browser-vault-controls{display:flex;gap:7px;flex-wrap:wrap}
 .browser-vault-status{flex:1 1 100%;padding:8px 10px;border:1px solid var(--gb);border-radius:10px;background:rgba(79,124,255,.055);font-size:11px}
@@ -1054,7 +1062,7 @@ details>summary::before{border:0!important;border-radius:0!important;background:
 @media(max-width:767px){#al{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:9px!important}}
 @media(max-width:420px){#al{grid-template-columns:minmax(0,1fr)!important}}
 details>summary{gap:8px!important}
-@media(prefers-reduced-motion:reduce){.app-library-card,.device-app-mode{animation:none!important;transition:none!important}}
+@media(prefers-reduced-motion:reduce){.app-library-card,.device-app-mode,.glass.card,.btn,details>summary{animation:none!important;transition:none!important}}
 </style>
 </head><body>
 
@@ -1357,17 +1365,18 @@ async function syncWorkspaceFromCloud(){
   }
 }
 async function flushCloudWorkspaceSync(){
-  if(!cloudWorkspaceSyncReady||cloudWorkspaceSyncBusy||!supabaseClient||!S?.loggedIn||!currentEmail)return;
+  if(!cloudWorkspaceSyncReady||cloudWorkspaceSyncBusy||!supabaseClient||!S?.loggedIn||!currentEmail)return false;
   cloudWorkspaceSyncBusy=true;
   try{
     const {data:sessionData,error:sessionError}=await supabaseClient.auth.getSession();
     if(sessionError)throw sessionError;
     const session=sessionData.session;
-    if(!session?.user?.id)return;
+    if(!session?.user?.id)return false;
     supabaseSession=session;
     const {error}=await supabaseClient.from('lifelink_user_data').upsert({user_id:session.user.id,data:cloneData(S),updated_at:new Date().toISOString()},{onConflict:'user_id'});
     if(error)throw error;
-  }catch(error){console.warn('LifeLink cloud save failed; the workspace is still saved on this device.',error)}
+    return true;
+  }catch(error){console.warn('LifeLink cloud save failed; the workspace is still saved on this device.',error);return false}
   finally{cloudWorkspaceSyncBusy=false}
 }
 function scheduleCloudWorkspaceSync(){
@@ -1910,7 +1919,7 @@ async function lifeLinkBrowserRuntimeImport(){
  });
  walk(tree);
  (history||[]).forEach(item=>{if(item.url)items.push({title:item.title||item.url,url:item.url,folder:'History · Microsoft Edge · Current',browser:'Microsoft Edge',profile:'Current',kind:'history',lastVisitedAt:item.lastVisitTime||0})});
- lifeLinkHandleBrowserImport({items,profilesRead:1,warnings:[]});
+ await lifeLinkHandleBrowserImport({items,profilesRead:1,warnings:[]});
  return items.length;
 }
 async function lifeLinkBrowserRuntimeSyncToEdge(){
@@ -1943,7 +1952,7 @@ async function lifeLinkBrowserRuntimeSyncToEdge(){
  toast('Synced to Edge · '+addedBookmarks+' bookmark(s), '+addedHistory+' history item(s) added');
  return {addedBookmarks,addedHistory};
 }
-let lifeLinkBrowserVaultKey=null,lifeLinkBrowserVaultRecords=[],lifeLinkBrowserVaultBusy=false;
+let lifeLinkBrowserVaultKey=null,lifeLinkBrowserVaultRecords=[],lifeLinkBrowserVaultBusy=false,lifeLinkBrowserVaultLastCloudSync=false;
 function lifeLinkBrowserVaultLocalKey(){return 'lifelink.browser-vault.v1.'+encodeURIComponent(String(currentEmail||S?.ownerEmail||'local'))}
 function lifeLinkBrowserVaultLocalRead(){try{const v=JSON.parse(localStorage.getItem(lifeLinkBrowserVaultLocalKey())||'null');return v&&v.version===1?v:null}catch{return null}}
 function lifeLinkBrowserVaultCloudRead(){return S?.browserVaultCloud&&S.browserVaultCloud.version===1?S.browserVaultCloud:null}
@@ -1964,26 +1973,40 @@ async function lifeLinkBrowserVaultUnlockPrompt(){
 }
 async function lifeLinkBrowserVaultSave(){
  if(!lifeLinkBrowserVaultKey)throw new Error('Unlock the browser vault first.');
+ lifeLinkBrowserVaultLastCloudSync=false;
  const remote=lifeLinkBrowserVaultCloudRead();
  if(remote){
-  try{const remoteRecords=await window.LifeLinkBrowserVault.open(remote,lifeLinkBrowserVaultKey);lifeLinkBrowserVaultRecords=window.LifeLinkBrowserVault.mergeRecords(remoteRecords,lifeLinkBrowserVaultRecords)}
-  catch(error){console.warn('Could not merge the latest cloud vault snapshot:',error?.message||error)}
+  // Never replace a cloud snapshot that this device cannot decrypt. A wrong
+  // passphrase, account mismatch or corrupt payload must stop the sync safely.
+  const remoteRecords=await window.LifeLinkBrowserVault.open(remote,lifeLinkBrowserVaultKey);
+  lifeLinkBrowserVaultRecords=window.LifeLinkBrowserVault.mergeRecords(remoteRecords,lifeLinkBrowserVaultRecords);
  }
  const previous=remote||lifeLinkBrowserVaultLocalRead();
  const encrypted=await window.LifeLinkBrowserVault.seal(lifeLinkBrowserVaultRecords,lifeLinkBrowserVaultKey,previous);
  localStorage.setItem(lifeLinkBrowserVaultLocalKey(),JSON.stringify(encrypted));
- if(S?.loggedIn){S.browserVaultCloud=encrypted;save()}
+ if(S?.loggedIn){
+  S.browserVaultCloud=encrypted;
+  if(!save())throw new Error('The encrypted vault is saved locally, but LifeLink could not save the account record. Check available storage.');
+  if(cloudWorkspaceSyncReady){
+   const deadline=Date.now()+15000;
+   while(cloudWorkspaceSyncBusy&&Date.now()<deadline)await new Promise(resolve=>setTimeout(resolve,50));
+   if(!await flushCloudWorkspaceSync())throw new Error('The encrypted vault is saved locally, but account cloud sync failed. Check your connection and try again.');
+   lifeLinkBrowserVaultLastCloudSync=true;
+  }
+ }
  lifeLinkBrowserVaultRenderStatus();return encrypted.recordCount;
 }
 async function lifeLinkBrowserVaultMergeAndSave(items){
  if(!lifeLinkBrowserVaultKey)throw new Error('Unlock the browser vault before importing browser data.');
- lifeLinkBrowserVaultRecords=window.LifeLinkBrowserVault.mergeRecords(lifeLinkBrowserVaultRecords,items);
- return lifeLinkBrowserVaultSave();
+ const previous=lifeLinkBrowserVaultRecords;
+ lifeLinkBrowserVaultRecords=window.LifeLinkBrowserVault.mergeRecords(previous,items);
+ try{return await lifeLinkBrowserVaultSave()}
+ catch(error){lifeLinkBrowserVaultRecords=previous;lifeLinkBrowserVaultRenderStatus();throw error}
 }
 async function lifeLinkBrowserVaultSync(){
  if(lifeLinkBrowserVaultBusy)return;
  if(!lifeLinkBrowserVaultKey){await lifeLinkBrowserVaultUnlockPrompt();if(!lifeLinkBrowserVaultKey)return}
- lifeLinkBrowserVaultBusy=true;try{const n=await lifeLinkBrowserVaultSave();toast('Encrypted browser vault synced · '+n+' item(s). Unlock it with the same passphrase on other signed-in devices.')}catch(error){toast(String(error?.message||error))}finally{lifeLinkBrowserVaultBusy=false}
+ lifeLinkBrowserVaultBusy=true;try{const n=await lifeLinkBrowserVaultSave();toast(lifeLinkBrowserVaultLastCloudSync?'Encrypted browser vault synced to your LifeLink account · '+n+' item(s).':'Encrypted browser vault saved on this device · '+n+' item(s). Sign in with account cloud sync to use another device.')}catch(error){toast(String(error?.message||error))}finally{lifeLinkBrowserVaultBusy=false}
 }
 
 window.LifeLinkBrowserRuntime={
@@ -2030,11 +2053,11 @@ async function lifeLinkHandleBrowserImport(message){
  try{
   const count=await lifeLinkBrowserVaultMergeAndSave(received);
   const warnings=Array.isArray(message.warnings)?message.warnings:[];
-  toast('Imported '+received.length+' browser records · '+count+' encrypted vault items synced to your LifeLink account.');
+  toast('Imported '+received.length+' browser records · '+count+' encrypted vault items '+(lifeLinkBrowserVaultLastCloudSync?'synced to your LifeLink account.':'saved locally on this device only.'));
   if(warnings.length)console.warn('LifeLink browser import notices:',warnings);
   if(location.hash.startsWith('#/apps')&&S?.loggedIn)al();else render();
   return received.length;
- }catch(error){toast('Browser data could not be encrypted: '+String(error?.message||error).slice(0,160));return 0}
+ }catch(error){toast('Browser data was not fully synced: '+String(error?.message||error).slice(0,160));return 0}
 }
 function lifeLinkDesktopSend(message){
  const bridge=window.chrome&&window.chrome.webview;
@@ -3698,12 +3721,12 @@ function al(){
     tools.appendChild(runtimeCard);
     if(!lifeLinkDesktopHostReady){const notice=document.createElement('div');notice.className='glass card';notice.style.gridColumn='1 / -1';notice.style.padding='16px';notice.textContent='Open this workspace in LifeLink Desktop to scan installed apps and browser profiles. The PWA cannot read local Windows app or browser profile files.';grid.appendChild(notice);return;}
     const appHeading=document.createElement('div');appHeading.style.gridColumn='1 / -1';appHeading.innerHTML='<h2 style="margin:0 0 4px">On this device</h2>';grid.appendChild(appHeading);
-    const deviceApps=[...lifeLinkDesktopApps].sort((a,b)=>a.name.localeCompare(b.name,undefined,{sensitivity:'base',numeric:true}));
+    const deviceApps=lifeLinkUnaddedDeviceApps(lifeLinkDesktopApps,S.deviceApps,S.apps);
     if(deviceApps.length)deviceApps.forEach(app=>{
-      const card=appCardNode(app,'device','Installed','Open','desktopopen',app.id);
+      const card=appCardNode(app,'device','Installed','＋ Add to My Apps','deviceappadd',app.id);
       grid.appendChild(card);
     });
-    else{const none=document.createElement('p');none.className='sub';none.textContent='No installed apps found.';grid.appendChild(none);}
+    else{const none=document.createElement('p');none.className='sub';none.textContent=lifeLinkDesktopApps.length?'All detected apps have been added to My Apps.':'No installed apps found.';grid.appendChild(none);}
     const browserHeading=document.createElement('div');browserHeading.style.gridColumn='1 / -1';browserHeading.style.marginTop='14px';browserHeading.innerHTML='<h2 style="margin:0 0 4px">Browser profiles and accounts</h2><p class="sub" style="margin:0;font-size:12px">Detected profiles across supported browsers and profiles, including Chromium, Yandex Browser, Firefox and compatible Firefox forks where account labels are available.</p>';grid.appendChild(browserHeading);
     if(lifeLinkDesktopBrowserProfiles.length){
       lifeLinkDesktopBrowserProfiles.forEach(profile=>{
@@ -3744,18 +3767,12 @@ function al(){
     return;
   }
   tools.innerHTML='<p class="sub" style="margin-top:0">Only apps you have added and accounts you have connected appear here. '+(lifeLinkDesktopHostReady?'Desktop runtime connected · websites use the local browser and device apps launch through Windows/WSL.':'In a normal browser, websites open in a separate tab. LifeLink adds an integrated local browser and device-app launchers.')+'</p>';
-  const github=S.oauth&&S.oauth.connected&&S.oauth.connected.github;
-  if(github){
-    const card=appCardNode({name:'GitHub',category:'Connected account',detail:'Connected as @'+github,url:'https://github.com/'},'mine','Connected','Open ↗','appopen','connected:github',{name:'ghdisc',id:'',label:'Disconnect'});
-    const open=card.querySelector('[data-a="appopen"]');if(open){open.dataset.i='connected:github'}
-    grid.appendChild(card);
-  }
   const entries=appShelfRecords();
   entries.forEach(app=>{
     const card=appCardNode(app,'mine','Added to My Apps','Open app ↗','appopen',app.id,{name:'appremove',id:app.id,label:'Remove'});
     grid.appendChild(card);
   });
-  if(!github&&!entries.length){
+  if(!entries.length){
     const emptyNode=document.createElement('div');emptyNode.className='glass card smart-nudge';emptyNode.style.padding='20px';
     const title=document.createElement('b');title.textContent='Your app shelf is empty';emptyNode.appendChild(title);
     const detail=document.createElement('p');detail.className='sub';detail.textContent='Add a website or import a browser bookmarks export. LifeLink keeps imported bookmarks in this browser.';emptyNode.appendChild(detail);
@@ -4259,6 +4276,11 @@ function appShelfRecords(){
   const saved=S.appLaunchPreferences?.[String(id)]||{};
   return saved.url?{...app,url:saved.url}:app;
  }).filter(app=>app&&!String(app.id||'').startsWith('never-device:'));
+}
+function lifeLinkUnaddedDeviceApps(localApps,deviceTiles,selectedIds){
+ const selected=new Set((Array.isArray(selectedIds)?selectedIds:[]).map(String));
+ const added=new Set((Array.isArray(deviceTiles)?deviceTiles:[]).filter(tile=>tile&&selected.has(String(tile.id))).map(tile=>String(tile.localAppId||String(tile.id||'').replace(/^device:/,''))));
+ return (Array.isArray(localApps)?localApps:[]).filter(app=>app&&!added.has(String(app.id))).slice().sort((a,b)=>String(a.name||'').localeCompare(String(b.name||''),undefined,{sensitivity:'base',numeric:true}));
 }
 function addDeviceAppToShelf(appId){
  const local=lifeLinkDesktopApps.find(item=>item.id===appId);if(!local)return;
@@ -5591,19 +5613,52 @@ function workspaceSearchResultHtml(items){if(!items.length)return '<section clas
 function quickCommandSearchCorpus(){
  const items=[],add=(id,type,label,detail,text)=>items.push({id,type,label:String(label||"").slice(0,160),detail:String(detail||"").slice(0,220),text:String(text||"").slice(0,280)});
  (S.tasks||[]).slice(-180).forEach(task=>add("task:"+task.id,"Task",task.title||"Untitled task",[task.due,task.priority,task.status].filter(Boolean).join(" · "),[task.title,task.notes,task.description,task.due].join(" ")));
- (S.notes||[]).slice(-100).forEach(note=>add("note:"+note.id,"Note",note.title||"Untitled note","",[note.title,note.body].join(" ")));
- (S.events||[]).slice(-90).forEach(event=>add("event:"+event.id,"Calendar",event.title||"Untitled event",String(event.date||"")+(event.time?" · "+event.time:""),[event.title,event.date,event.time,event.description,event.notes].join(" ")));
- (typeof googleCalendarEvents!=="undefined"&&Array.isArray(googleCalendarEvents)?googleCalendarEvents:[]).slice(-80).forEach(event=>{const date=googleEventDay(event)||"",time=googleEventTime(event)||"";if(event.status!=="cancelled")add("google-event:"+event.id,"Google Calendar",event.summary||"Untitled event",date+(time?" · "+time:""),[event.summary,date,time,event.location,event.description].join(" "))});
- return items.slice(-280);
+ (S.notes||[]).slice(-40).forEach(note=>add("note:"+note.id,"Note",note.title||"Untitled note","",[note.title,note.body].join(" ")));
+ (S.events||[]).slice(-35).forEach(event=>add("event:"+event.id,"Calendar",event.title||"Untitled event",String(event.date||"")+(event.time?" · "+event.time:""),[event.title,event.date,event.time,event.description,event.notes].join(" ")));
+ (typeof googleCalendarEvents!=="undefined"&&Array.isArray(googleCalendarEvents)?googleCalendarEvents:[]).slice(-25).forEach(event=>{const date=googleEventDay(event)||"",time=googleEventTime(event)||"";if(event.status!=="cancelled")add("google-event:"+event.id,"Google Calendar",event.summary||"Untitled event",date+(time?" · "+time:""),[event.summary,date,time,event.location,event.description].join(" "))});
+ return items;
+}
+function quickCommandLocalSearch(query,candidates){
+ const parsed=parseWhen(query),rest=String(parsed.rest||query).toLowerCase().replace(/[^a-z0-9\s]/g,' ');
+ const today=ymd(new Date()),weekday=new Date().getDay();let range=null;
+ if(/\bnext\s+week\b/i.test(query))range={from:add(weekday===0?7:7-weekday),to:add(weekday===0?13:13-weekday)};
+ else if(/\bthis\s+week\b/i.test(query))range={from:today,to:add(6-weekday)};
+ const stop=new Set(['a','an','and','are','as','at','by','do','due','find','for','get','i','in','is','it','me','my','of','on','show','task','tasks','the','to','what','whats','when','where','which','with','week']);
+ const tokens=[...new Set(rest.split(/\s+/).filter(word=>word.length>1&&!stop.has(word)))],out=[];
+ for(const item of candidates){
+  const label=String(item.label||'').toLowerCase(),detail=String(item.detail||'').toLowerCase(),content=String(item.text||'').toLowerCase(),hay=label+' '+detail+' '+content;
+  let score=0;
+  if(range){
+   const dates=hay.match(/\d{4}-\d{2}-\d{2}/g)||[];
+   if(!dates.some(date=>date>=range.from&&date<=range.to))continue;
+   score+=100;
+  }else if(parsed.date){if(!hay.includes(parsed.date))continue;score+=100}
+  if(tokens.length){
+   const labelHits=tokens.filter(word=>label.includes(word)).length,allHits=tokens.filter(word=>hay.includes(word)).length;
+   if(label===rest.trim())score+=100;
+   else if(rest.trim().length>=4&&label.includes(rest.trim()))score+=70;
+   score+=labelHits*22+allHits*4;
+   if(labelHits===tokens.length)score+=30;
+   if(tokens.length&&allHits<Math.max(1,Math.ceil(tokens.length*.6)))continue;
+  }
+  if(/\b(task|tasks|assignment|homework)\b/i.test(query)&&item.type==='Task')score+=5;
+  if(/\b(event|calendar|meeting|appointment)\b/i.test(query)&&/calendar/i.test(item.type))score+=5;
+  if(score>0)out.push({item,score});
+ }
+ return out.sort((a,b)=>b.score-a.score).slice(0,10).map(x=>x.item);
 }
 async function quickCommandAISearch(query,candidates){
  if(!candidates.length)return [];
- const prompt="Find the best matching records for this natural-language LifeLink workspace search. Query: "+JSON.stringify(query)+"\nReturn at most 10 matches ranked by semantic relevance. Use only exact candidate ids. Return JSON with a matches array; each match has id and reason. Candidates: "+JSON.stringify(candidates.map(item=>({id:item.id,type:item.type,title:item.label,detail:item.detail,content:item.text})));
- const raw=await callLLM([{role:"user",text:prompt}],{sys:"You are LifeLink's private workspace search engine. Rank only supplied local records. Never invent ids or facts. Return strict JSON.",webSearch:false,timeout:35000});
- const match=String(raw||"").match(/\{[\s\S]*\}/);if(!match)throw new Error("AI search returned unreadable results");
- const parsed=JSON.parse(match[0]),byId=new Map(candidates.map(item=>[item.id,item])),seen=new Set(),out=[];
- (Array.isArray(parsed.matches)?parsed.matches:[]).slice(0,20).forEach(row=>{const item=byId.get(String(row&&row.id||""));if(!item||seen.has(item.id))return;seen.add(item.id);out.push({...item,detail:String(row.reason||item.detail).slice(0,180)})});
- return out.slice(0,10);
+ const fallback=()=>quickCommandLocalSearch(query,candidates);
+ const dateFiltered=quickCommandLocalSearch(query,candidates),dateQuery=!!parseWhen(query).date||/\b(?:this|next)\s+week\b/i.test(query),allowedIds=dateQuery?new Set(dateFiltered.map(item=>item.id)):null;
+ const prompt="Find the best matching records for this natural-language LifeLink workspace search. Query: "+JSON.stringify(query)+"\nReturn at most 10 matches ranked by semantic relevance. Prioritise exact titles and matching explicit dates. If the query specifies a date, only return records whose due/event date matches that date. Use only exact candidate ids. Return JSON with a matches array; each match has id and reason. Candidates: "+JSON.stringify(candidates.map(item=>({id:item.id,type:item.type,title:item.label,detail:item.detail,content:item.text})));
+ try{
+  const raw=await callLLM([{role:"user",text:prompt}],{sys:"You are LifeLink's private workspace search engine. Rank only supplied local records. Never invent ids or facts. A date filter is mandatory when the query contains an explicit date. Return strict JSON.",webSearch:false,timeout:35000});
+  const match=String(raw||"").match(/\{[\s\S]*\}/);if(!match)return fallback();
+  const parsed=JSON.parse(match[0]),byId=new Map(candidates.map(item=>[item.id,item])),seen=new Set(),out=[];
+  (Array.isArray(parsed.matches)?parsed.matches:[]).slice(0,20).forEach(row=>{const item=byId.get(String(row&&row.id||""));if(!item||seen.has(item.id)||(allowedIds&&!allowedIds.has(item.id)))return;seen.add(item.id);out.push({...item,detail:String(row.reason||item.detail).slice(0,180)})});
+  return out.length?out.slice(0,10):fallback();
+ }catch(error){console.warn("AI workspace search fell back to local ranking:",error?.message||error);return fallback()}
 }
 async function sendMsg(text){
   if(aiBusy())return;
@@ -5695,6 +5750,7 @@ function parseWhen(s){
   if(!date){
     if(m=t.match(/\bday after tomorrow\b/i)){date=add(2);cut(m[0])}
     else if(m=t.match(/\bin\s+(\d{1,3})\s+days?\b/i)){date=add(+m[1]);cut(m[0])}
+    else if(m=t.match(/\bin\s+(\d{1,2})\s+weeks?\b/i)){date=add(+m[1]*7);cut(m[0])}
     else if(m=t.match(/\b(?:in\s+(?:a|1)\s+week|next\s+week)\b/i)){date=add(7);cut(m[0])}
     else if(m=t.match(/\b(?:today|tonight)\b/i)){date=add(0);cut(m[0])}
     else if(m=t.match(/\btomorrow\b/i)){date=add(1);cut(m[0])}
@@ -5739,9 +5795,43 @@ const findTaskMatches=(q,openOnly)=>{
   q=String(q).trim().replace(/^#/,'');if(!q)return [];
   const pool=S.tasks.filter(t=>!openOnly||!t.done);
   if(/^\d+$/.test(q))return pool.filter(t=>t.n===+q);
-  const l=q.toLowerCase(),exact=pool.filter(t=>String(t.title||'').toLowerCase()===l);
-  if(exact.length)return exact;
-  return l.length>=4?pool.filter(t=>String(t.title||'').toLowerCase().includes(l)):[];
+  const parsed=parseWhen(q),queryText=String(parsed.rest||q).toLowerCase().replace(/[^a-z0-9\s]/g,' ');
+  const stop=new Set(['a','an','and','are','as','at','by','do','due','for','find','get','give','i','in','is','it','me','my','of','on','please','show','task','tasks','the','to','what','whats','which','with']);
+  const tokens=[...new Set(queryText.split(/\s+/).filter(word=>word.length>1&&!stop.has(word)))];
+  const today=ymd(new Date()),day=new Date().getDay();
+  let range=null;
+  if(/\bnext\s+week\b/i.test(q)){const start=add(7-day||7);range={from:start,to:add(13-day||13)}}
+  else if(/\b(?:this\s+week|by\s+(?:the\s+)?end\s+of\s+(?:this\s+)?week)\b/i.test(q)){range={from:today,to:add(6-day)}}
+  const scored=[];
+  for(const task of pool){
+    const title=String(task.title||'').toLowerCase(),notes=String(task.notes||'').toLowerCase(),due=String(task.due||'');
+    let score=0;
+    if(range){
+      if(!due||due<range.from||due>range.to)continue;
+      score+=75;
+    }else if(parsed.date){
+      if(due!==parsed.date)continue;
+      score+=100;
+    }
+    if(tokens.length){
+      const titleHits=tokens.filter(word=>title.includes(word)).length;
+      const noteHits=tokens.filter(word=>notes.includes(word)).length;
+      const phrase=queryText.trim();
+      if(title===phrase)score+=120;
+      else if(phrase.length>=4&&title.includes(phrase))score+=90;
+      score+=titleHits*24+noteHits*5;
+      if(titleHits===tokens.length)score+=35;
+      const matchedTokens=tokens.filter(word=>title.includes(word)||notes.includes(word)).length;
+      if(tokens.length&&matchedTokens<Math.max(1,Math.ceil(tokens.length*.6)))continue;
+    }else if(!parsed.date&&!range){
+      const raw=q.toLowerCase();
+      if(title!==raw&&!title.includes(raw))continue;
+      score+=80;
+    }
+    if(!parsed.date&&!range&&due)score+=0;
+    if(score>0)scored.push({task,score});
+  }
+  return scored.sort((a,b)=>b.score-a.score||String(a.task.due||'9999-99-99').localeCompare(String(b.task.due||'9999-99-99'))).slice(0,12).map(item=>item.task);
 };
 const resolveTask=(q,openOnly)=>{const matches=findTaskMatches(q,openOnly);return{task:matches.length===1?matches[0]:undefined,matches,ambiguous:matches.length>1}};
 const findTask=(q,openOnly)=>resolveTask(q,openOnly).task;
@@ -5812,6 +5902,12 @@ function runAIAction(a){
     case 'complete_task':{
       const t=findTask(a.n!=null?a.n:title,true);if(!t)return null;
       completeTask(t);recoverySyncTaskSteps(t,true);save();return `Completed task #${t.n} “${t.title}”`;
+    }
+    case 'dismiss_task':{
+      const t=findTask(a.n!=null?a.n:(a.match||title),true);if(!t)return null;
+      const reason=T_STR(a.reason,200)||'Dismissed by LifeLink AI';
+      if(!commitTaskDismissal(t,reason))return null;
+      return `Dismissed task #${t.n} “${t.title}”`;
     }
     case 'reopen_task':{
       const t=findTask(a.n!=null?a.n:title,false);if(!t||!t.done)return null;
@@ -5894,6 +5990,37 @@ function runAIAction(a){
       const i=S.links.findIndex(l=>l.t.toLowerCase()===k||l.t.toLowerCase().includes(k));if(i<0)return null;
       const l=S.links.splice(i,1)[0];save();return `Removed quick link “${l.t}”`;
     }
+    /* ---- My Apps shelf ---- */
+    case 'add_app':{
+      const ref=T_STR(a.id||a.name||a.match||title,180);if(!ref)return null;
+      const catalogue=APP_DISCOVERY_CATALOG.filter(app=>app.id===ref||app.name.toLowerCase()===ref.toLowerCase());
+      if(catalogue.length===1){addAppToShelf(catalogue[0].id);return `Added ${catalogue[0].name} to My Apps`}
+      const local=(lifeLinkDesktopApps||[]).filter(app=>app.id===ref||app.name.toLowerCase()===ref.toLowerCase());
+      if(local.length===1){addDeviceAppToShelf(local[0].id);return `Added ${local[0].name} to My Apps`}
+      if(catalogue.length>1||local.length>1)return 'I found more than one app with that name. Please use its exact app ID from the app list.';
+      return 'I could not find that exact app in the catalogue or on this device. Open Discover to add a website by URL.';
+    }
+    case 'remove_app':{
+      const ref=T_STR(a.id||a.name||a.match||title,180);if(!ref)return null;
+      const matches=appShelfRecords().filter(app=>app.id===ref||app.name.toLowerCase()===ref.toLowerCase());
+      if(matches.length!==1)return matches.length?'More than one My Apps tile matches that name. Use its exact app ID.':null;
+      removeAppFromShelf(matches[0].id);return `Removed ${matches[0].name} from My Apps`;
+    }
+    case 'open_app':{
+      const ref=T_STR(a.id||a.name||a.match||title,180);if(!ref)return null;
+      const matches=appShelfRecords().filter(app=>app.id===ref||app.name.toLowerCase()===ref.toLowerCase());
+      if(matches.length!==1)return matches.length?'More than one My Apps tile matches that name. Use its exact app ID.':'That app is not in My Apps yet. Add it first.';
+      const app=matches[0],preference=appLaunchPreference(app);
+      if(preference.mode==='desktop'){
+        const target=preference.desktopAppId||app.localAppId||'';
+        if(!target||!lifeLinkDesktopApps.some(item=>item.id===target))return 'The selected desktop app is not currently available. Rescan this device or switch the tile to WebView.';
+        if(!lifeLinkDesktopSend({type:'lifelink.launchApp',mode:'desktop',appId:target,name:app.name}))return 'Desktop launching is only available in LifeLink Desktop.';
+        return `Opened ${app.name} in Desktop mode`;
+      }
+      if(app.url){openBrowser(app.url,app);return `Opened ${app.name} in WebView`}
+      if(String(app.id).startsWith('google:')){openGoogleService(String(app.id).slice(7));return `Opened ${app.name}`}
+      return 'This app tile has no launch destination yet.';
+    }
     /* ---- the app itself ---- */
     case 'navigate':{
       const pg=String(a.page||'').toLowerCase().replace(/[^a-z]/g,'');
@@ -5917,7 +6044,7 @@ function runAIAction(a){
   return null;
 }
 function aiActionNeedsConfirmation(a){
-  return ['delete_task','delete_event','delete_note','delete_link','clear_notifications'].includes(String(a&&a.op||''));
+  return ['delete_task','delete_event','delete_note','delete_link','remove_app','clear_notifications'].includes(String(a&&a.op||''));
 }
 function aiActionPreview(a){
   const op=String(a&&a.op||'');
@@ -5926,6 +6053,7 @@ function aiActionPreview(a){
   if(op==='delete_event')return 'Delete calendar event '+ref;
   if(op==='delete_note')return 'Delete note '+ref;
   if(op==='delete_link')return 'Remove quick link '+(a.title||a.match||'selected link');
+  if(op==='remove_app')return 'Remove app tile '+(a.name||a.id||'selected app')+' from My Apps';
   if(op==='clear_notifications')return 'Clear all notifications';
   return 'Destructive action';
 }
@@ -5986,6 +6114,9 @@ function aiStateText(){
   const events=S.events.filter(e=>e.date>=add(-7)&&e.date<=add(90)).sort((a,b)=>(a.date+(a.time||'')).localeCompare(b.date+(b.time||''))).slice(0,60).map(e=>`[${e.id}] ${e.date}${e.time?' '+e.time:''} ${e.title}`).join('\n')||'(none)';
   const notes=[...S.notes].sort((a,b)=>b.ts-a.ts).slice(0,40).map((n,i)=>`[${n.id}] ${n.title||'Untitled'}${i<10&&n.body?': '+clip(n.body,500):''}`).join('\n')||'(none)';
   const links=S.links.map(l=>`${l.t} (${l.u})`).join(', ')||'(none)';
+  const myApps=appShelfRecords().map(app=>app.name+' ['+app.id+']').join('; ')||'(none)';
+  const addedDeviceIds=new Set((S.deviceApps||[]).filter(tile=>(S.apps||[]).includes(tile.id)).map(tile=>String(tile.localAppId||String(tile.id||'').replace(/^device:/,''))));
+  const unaddedDeviceApps=(lifeLinkDesktopApps||[]).filter(app=>!addedDeviceIds.has(String(app.id))).slice(0,60).map(app=>app.name+' ['+app.id+']').join('; ')||'(none detected or all added)';
   const unread=S.notifs.filter(n=>!n.read).length;
   const settings=['theme','bg','density','dPri','wk','fLen','bLen','autoB','hideDone','confirmDel','aiHistory'].map(k=>k+'='+S.p[k]).join(', ');
   const timer=T.run?`running, ${fmt(Math.max(0,Math.round((T.end-Date.now())/1000)))} left (${T.brk?'break':'focus'})`:`idle (${T.len}-minute focus sessions)`;
@@ -6000,6 +6131,8 @@ Notes, as [id] title: start of text:
 ${notes}
 
 Quick links: ${links}
+My Apps (explicitly added shelf items; exact IDs in brackets): ${myApps}
+Installed on this device but not yet added to My Apps: ${unaddedDeviceApps}
 Unread notifications: ${unread}
 Saved recovery checklist: ${recovery}
 Focus timer: ${timer}
@@ -6045,11 +6178,11 @@ ${FENCE}
 Operations (fields marked ? are optional):
 - Recovery checklist: set_recovery_plan{title,rationale?,steps:[{taskId,title,detail?,estimate?}]} replaces the current checklist and must cover every overdue unfinished task with at least one step; update_recovery_step{stepId,status:pending|in_progress|blocked|done,blocker?} updates one saved step. Use exact task and step IDs from the workspace snapshot.
 
-- Tasks: add_task{title,due?,priority?,notes?} · update_task{n,title?,due?("" clears),priority?,progress?(0-100),notes?,append_notes?,done?} · complete_task{n} · reopen_task{n} · delete_task{n} · add_task_link{n,title?,url}
+- Tasks: add_task{title,due?,priority?,notes?} · update_task{n,title?,due?("" clears),priority?,progress?(0-100),notes?,append_notes?,done?} · complete_task{n} · dismiss_task{n,reason?} · reopen_task{n} · delete_task{n} · add_task_link{n,title?,url}
 - Events: add_event{title,date,time?} · update_event{id,title?,date?,time?} · delete_event{id}
 - Notes: add_note{title,body} · update_note{id,title?,body?,append?} · delete_note{id}
 - Quick links: add_link{title?,url} · delete_link{title}
-- App: navigate{page: home|todo|calendar|notes|apps|timer|notifications|settings, or page:"task" with n} · timer{action: start|pause|reset, minutes?} · set_setting{key,value} · mark_notifications_read{} · clear_notifications{} · set_name{name} · open_url{url}
+- Apps & workspace: add_app{name or id} adds an exact catalogue or detected device app to My Apps; remove_app{name or id} removes only its My Apps tile; open_app{name or id} opens an app already in My Apps and respects its WebView/Desktop preference. Use exact names/IDs from the app context. navigate{page: home|todo|calendar|notes|apps|timer|notifications|settings, or page:"task" with n} · timer{action: start|pause|reset, minutes?} · set_setting{key,value} · mark_notifications_read{} · clear_notifications{} · set_name{name} · open_url{url}
 - Setting keys: theme(light|dark), bg(pastel|sunset|mint|slate), density(cozy|compact), motion(on|reduced), dPri(High|Medium|Low), wk(Sun|Mon), blur(0-40), op(20-90), fs(13-19), fLen(1-180), bLen(1-180), autoB, hideDone, confirmDel, aiHistory (true/false), and notification switches nTasks, nMsgs, nEdu, nFiles, nCal, nSys.
 Rules: tasks are referenced by their number n, events and notes by the [id] shown above. priority is High, Medium or Low. Dates are YYYY-MM-DD and times are 24-hour HH:MM; convert relative dates ("Friday", "next week") using today's date. You may include up to 25 operations. Use the block only when the user actually asks for a change, and only perform deletions when they explicitly ask to delete or remove something. Non-destructive changes can be applied when clearly requested. Destructive operations (deleting tasks, events, notes, links, or clearing notifications) always trigger a separate in-app confirmation before execution. Never describe a pending operation as completed. Successful changes provide an Undo option where supported. Also write a normal reply that says in plain words what you did or found. Never mention the block or its format. You cannot see or change passwords, API keys, the account email, or sign-in and sign-out; if asked, explain that those are handled in Settings.`;
 }
