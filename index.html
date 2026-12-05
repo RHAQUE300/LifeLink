@@ -3587,7 +3587,7 @@ function al(){
       finally{runtimeButton.disabled=false}
     });runtimeCard.appendChild(runtimeButton);
     const importButton=document.createElement('button');importButton.className='btn';importButton.textContent='Sync from Edge';importButton.style.marginLeft='8px';importButton.addEventListener('click',async()=>{
-      importButton.disabled=true;try{const count=await window.LifeLinkBrowserRuntime.import();toast('Imported '+count+' browser records from Edge')}catch(error){toast(String(error?.message||error))}finally{importButton.disabled=false}
+      importButton.disabled=true;try{await window.LifeLinkBrowserRuntime.import()}catch(error){toast(String(error?.message||error))}finally{importButton.disabled=false}
     });runtimeCard.appendChild(importButton);
     const syncButton=document.createElement('button');syncButton.className='btn';syncButton.textContent='Sync to Edge';syncButton.style.marginLeft='8px';syncButton.addEventListener('click',async()=>{
       syncButton.disabled=true;try{await window.LifeLinkBrowserRuntime.syncToEdge()}catch(error){toast(String(error?.message||error))}finally{syncButton.disabled=false}
