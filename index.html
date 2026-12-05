@@ -1048,6 +1048,11 @@ details>summary::after{content:none!important;display:none!important;background:
 :root{--ll-motion-fast:150ms;--ll-motion-normal:260ms;--ll-motion-slow:380ms}
 @media(prefers-reduced-motion:no-preference){body:not(.rm) .app-library-card{animation:llCardArrive .38s var(--motion-ease) both}body:not(.rm) .app-library-card:nth-child(3n+2){animation-delay:18ms}body:not(.rm) .app-library-card:nth-child(3n){animation-delay:36ms}}
 details>summary::before{border:0!important;border-radius:0!important;background:transparent!important;box-shadow:none!important;width:14px!important;height:18px!important;flex:0 0 14px!important;font-size:18px!important;font-weight:500!important;line-height:1!important;color:var(--mut)!important}
+.browser-vault-controls{display:flex;gap:7px;flex-wrap:wrap}
+.browser-vault-status{flex:1 1 100%;padding:8px 10px;border:1px solid var(--gb);border-radius:10px;background:rgba(79,124,255,.055);font-size:11px}
+#al{grid-template-columns:repeat(auto-fill,minmax(min(100%,245px),1fr))!important;gap:14px!important}
+@media(max-width:767px){#al{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:9px!important}}
+@media(max-width:420px){#al{grid-template-columns:minmax(0,1fr)!important}}
 details>summary{gap:8px!important}
 @media(prefers-reduced-motion:reduce){.app-library-card,.device-app-mode{animation:none!important;transition:none!important}}
 </style>
@@ -1895,6 +1900,7 @@ window.addEventListener('message',event=>{
  }
 });
 async function lifeLinkBrowserRuntimeImport(){
+ if(!lifeLinkBrowserVaultKey)throw new Error('Unlock the encrypted browser vault before importing browser data.');
  const tree=await window.LifeLinkBrowserRuntime.request('bookmarks.list');
  const history=await window.LifeLinkBrowserRuntime.request('history.search',{maxResults:5000});
  const items=[];
@@ -1908,7 +1914,8 @@ async function lifeLinkBrowserRuntimeImport(){
  return items.length;
 }
 async function lifeLinkBrowserRuntimeSyncToEdge(){
- const local=readLocalBookmarks().filter(item=>/^https?:\/\//i.test(String(item.url||'')));
+ if(!lifeLinkBrowserVaultKey)throw new Error('Unlock the encrypted browser vault before syncing to Edge.');
+ const local=lifeLinkBrowserVaultRecords.filter(item=>/^https?:\/\//i.test(String(item.url||'')));
  const tree=await window.LifeLinkBrowserRuntime.request('bookmarks.list');
  const history=await window.LifeLinkBrowserRuntime.request('history.search',{maxResults:5000});
  const knownBookmarks=new Set(),knownHistory=new Set(),folders=new Map([['Bookmarks','1']]);
@@ -1937,8 +1944,8 @@ async function lifeLinkBrowserRuntimeSyncToEdge(){
  return {addedBookmarks,addedHistory};
 }
 let lifeLinkBrowserVaultKey=null,lifeLinkBrowserVaultRecords=[],lifeLinkBrowserVaultBusy=false;
-const LIFELINK_BROWSER_VAULT_LOCAL_KEY='lifelink.browser-vault.v1.'+encodeURIComponent(String(currentEmail||'anonymous'));
-function lifeLinkBrowserVaultLocalRead(){try{const v=JSON.parse(localStorage.getItem(LIFELINK_BROWSER_VAULT_LOCAL_KEY)||'null');return v&&v.version===1?v:null}catch{return null}}
+function lifeLinkBrowserVaultLocalKey(){return 'lifelink.browser-vault.v1.'+encodeURIComponent(String(currentEmail||S?.ownerEmail||'local'))}
+function lifeLinkBrowserVaultLocalRead(){try{const v=JSON.parse(localStorage.getItem(lifeLinkBrowserVaultLocalKey())||'null');return v&&v.version===1?v:null}catch{return null}}
 function lifeLinkBrowserVaultCloudRead(){return S?.browserVaultCloud&&S.browserVaultCloud.version===1?S.browserVaultCloud:null}
 function lifeLinkBrowserVaultStatus(){return lifeLinkBrowserVaultKey?'Unlocked · '+lifeLinkBrowserVaultRecords.length+' encrypted browser items':(lifeLinkBrowserVaultCloudRead()||lifeLinkBrowserVaultLocalRead()?'Locked · encrypted data is available':'Not set up · create a passphrase')}
 function lifeLinkBrowserVaultRenderStatus(){const el=$('#browser-vault-status');if(el)el.textContent=lifeLinkBrowserVaultStatus()}
@@ -1947,7 +1954,7 @@ async function lifeLinkBrowserVaultUnlock(passphrase){
  const stored=lifeLinkBrowserVaultCloudRead()||lifeLinkBrowserVaultLocalRead();
  if(stored){const opened=await window.LifeLinkBrowserVault.unlock(stored,passphrase);lifeLinkBrowserVaultKey=opened.key;lifeLinkBrowserVaultRecords=opened.records;lifeLinkBrowserVaultRenderStatus();return opened.records.length}
  const created=await window.LifeLinkBrowserVault.create(passphrase,[]);lifeLinkBrowserVaultKey=created.key;lifeLinkBrowserVaultRecords=[];
- localStorage.setItem(LIFELINK_BROWSER_VAULT_LOCAL_KEY,JSON.stringify(created.vault));if(S?.loggedIn){S.browserVaultCloud=created.vault;save()}
+ localStorage.setItem(lifeLinkBrowserVaultLocalKey(),JSON.stringify(created.vault));if(S?.loggedIn){S.browserVaultCloud=created.vault;save()}
  lifeLinkBrowserVaultRenderStatus();return 0
 }
 async function lifeLinkBrowserVaultUnlockPrompt(){
@@ -1957,9 +1964,14 @@ async function lifeLinkBrowserVaultUnlockPrompt(){
 }
 async function lifeLinkBrowserVaultSave(){
  if(!lifeLinkBrowserVaultKey)throw new Error('Unlock the browser vault first.');
- const previous=lifeLinkBrowserVaultCloudRead()||lifeLinkBrowserVaultLocalRead();
+ const remote=lifeLinkBrowserVaultCloudRead();
+ if(remote){
+  try{const remoteRecords=await window.LifeLinkBrowserVault.open(remote,lifeLinkBrowserVaultKey);lifeLinkBrowserVaultRecords=window.LifeLinkBrowserVault.mergeRecords(remoteRecords,lifeLinkBrowserVaultRecords)}
+  catch(error){console.warn('Could not merge the latest cloud vault snapshot:',error?.message||error)}
+ }
+ const previous=remote||lifeLinkBrowserVaultLocalRead();
  const encrypted=await window.LifeLinkBrowserVault.seal(lifeLinkBrowserVaultRecords,lifeLinkBrowserVaultKey,previous);
- localStorage.setItem(LIFELINK_BROWSER_VAULT_LOCAL_KEY,JSON.stringify(encrypted));
+ localStorage.setItem(lifeLinkBrowserVaultLocalKey(),JSON.stringify(encrypted));
  if(S?.loggedIn){S.browserVaultCloud=encrypted;save()}
  lifeLinkBrowserVaultRenderStatus();return encrypted.recordCount;
 }
@@ -1991,6 +2003,7 @@ function lifeLinkDevicePreferenceKey(){return LIFELINK_DEVICE_AUTO_IMPORT_KEY+en
 function lifeLinkDeviceAutoImportEnabled(){try{return localStorage.getItem(lifeLinkDevicePreferenceKey())==='true'}catch{return false}}
 function lifeLinkSetDeviceAutoImport(enabled){try{if(enabled)localStorage.setItem(lifeLinkDevicePreferenceKey(),'true');else localStorage.removeItem(lifeLinkDevicePreferenceKey())}catch(error){toast('LifeLink could not save this device preference.')}}
 function lifeLinkSendBrowserImport(){
+ if(!lifeLinkBrowserVaultKey){toast('Unlock the encrypted browser vault before importing browser data.');return false}
  if(!lifeLinkDesktopHostReady){toast('Browser import is available in LifeLink Desktop.');return false}
  const ids=lifeLinkDesktopBrowserProfiles.map(profile=>profile.id).filter(Boolean);
  if(!ids.length){toast('No supported browser profiles were found for this Windows user.');return false}
@@ -2011,20 +2024,17 @@ function lifeLinkMaybeAutoImportBrowserData(){
  if(Date.now()-last<12*60*60*1000)return;
  if(lifeLinkSendBrowserImport()){try{localStorage.setItem(stampKey,String(Date.now()))}catch{}}
 }
-function lifeLinkHandleBrowserImport(message){
- const received=Array.isArray(message?.items)?message.items:[],existing=readLocalBookmarks(),seen=new Set(existing.map(item=>String(item.url||'')+'|'+String(item.folder||''))),fresh=[];
- for(const item of received){
-  const url=String(item?.url||'').trim();if(!/^https?:\/\//i.test(url))continue;
-  const browser=String(item.browser||'Browser').slice(0,80),profile=String(item.profile||'Profile').slice(0,100),kind=item.kind==='history'?'history':'bookmark';
-  const folder=String(item.folder||((kind==='history'?'History':'Bookmarks')+' · '+browser+' · '+profile)).slice(0,220),key=url+'|'+folder;
-  if(seen.has(key))continue;seen.add(key);
-  fresh.push({id:uid(),title:String(item.title||url).slice(0,180),url,folder,kind,sourceBrowser:browser,sourceProfile:profile,lastVisitedAt:Number(item.lastVisitedAt)||0});
- }
- let total=existing.length;try{total=writeLocalBookmarks(existing.concat(fresh))}catch(error){toast('Browser data was read, but LifeLink could not save it locally: '+String(error?.message||error).slice(0,140));return}
- if(lifeLinkBrowserVaultKey&&fresh.length)lifeLinkBrowserVaultMergeAndSave(fresh).catch(error=>console.warn('Browser vault sync pending:',error?.message||error));
- const warnings=Array.isArray(message.warnings)?message.warnings:[];toast('Imported '+fresh.length+' new browser item(s) from '+(Number(message.profilesRead)||0)+' profile(s) · '+total+' saved'+(message.vaultProtected===true?' · encrypted in this Windows user vault':''));
- if(warnings.length)console.warn('LifeLink browser import notices:',warnings);
- if(location.hash.startsWith('#/apps')&&S?.loggedIn)al();else render();
+async function lifeLinkHandleBrowserImport(message){
+ if(!lifeLinkBrowserVaultKey){toast('Browser data was not imported because the encrypted vault is locked.');return 0}
+ const received=Array.isArray(message?.items)?message.items:[];
+ try{
+  const count=await lifeLinkBrowserVaultMergeAndSave(received);
+  const warnings=Array.isArray(message.warnings)?message.warnings:[];
+  toast('Imported '+received.length+' browser records · '+count+' encrypted vault items synced to your LifeLink account.');
+  if(warnings.length)console.warn('LifeLink browser import notices:',warnings);
+  if(location.hash.startsWith('#/apps')&&S?.loggedIn)al();else render();
+  return received.length;
+ }catch(error){toast('Browser data could not be encrypted: '+String(error?.message||error).slice(0,160));return 0}
 }
 function lifeLinkDesktopSend(message){
  const bridge=window.chrome&&window.chrome.webview;
@@ -3654,6 +3664,10 @@ function al(){
     const runtimeCard=document.createElement('div');runtimeCard.className='glass card';runtimeCard.style.gridColumn='1 / -1';runtimeCard.style.padding='14px';
     const runtimeTitle=document.createElement('b');runtimeTitle.textContent='Browser runtime';runtimeCard.appendChild(runtimeTitle);
     const runtimeStatus=document.createElement('p');runtimeStatus.className='sub';runtimeStatus.style.margin='5px 0 10px';runtimeStatus.textContent='Connect to the active Edge profile.';runtimeCard.appendChild(runtimeStatus);
+     const vaultStatus=document.createElement('p');vaultStatus.id='browser-vault-status';vaultStatus.className='sub browser-vault-status';vaultStatus.textContent=lifeLinkBrowserVaultStatus();runtimeCard.appendChild(vaultStatus);
+     const vaultControls=document.createElement('div');vaultControls.className='browser-vault-controls';
+     const vaultUnlock=document.createElement('button');vaultUnlock.className='btn';vaultUnlock.textContent=lifeLinkBrowserVaultKey?'Lock vault':'Unlock / create vault';vaultUnlock.addEventListener('click',async()=>{if(lifeLinkBrowserVaultKey){lifeLinkBrowserVaultLock();vaultUnlock.textContent='Unlock / create vault';return}await lifeLinkBrowserVaultUnlockPrompt();vaultUnlock.textContent=lifeLinkBrowserVaultKey?'Lock vault':'Unlock / create vault'});vaultControls.appendChild(vaultUnlock);
+     const vaultSync=document.createElement('button');vaultSync.className='btn';vaultSync.textContent='Sync encrypted vault';vaultSync.addEventListener('click',lifeLinkBrowserVaultSync);vaultControls.appendChild(vaultSync);runtimeCard.appendChild(vaultControls);
     const runtimeButton=document.createElement('button');runtimeButton.className='btn pri';runtimeButton.textContent='Connect browser';runtimeButton.addEventListener('click',async()=>{
       runtimeButton.disabled=true;
       try{

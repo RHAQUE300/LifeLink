@@ -79,24 +79,33 @@
     const shell = { version:VERSION, kdf:'PBKDF2-SHA256', iterations:ITERATIONS, salt:bytesToBase64(salt) };
     return { key, vault:await seal(records, key, shell) };
   }
-  async function unlock(vault, passphrase) {
+  async function open(vault, key) {
     if (!vault || vault.version !== VERSION || vault.kdf !== 'PBKDF2-SHA256')
       throw new Error('This browser vault version is not supported.');
     const iterations = Number(vault.iterations), salt = base64ToBytes(vault.salt), iv = base64ToBytes(vault.iv);
     if (!Number.isInteger(iterations) || iterations < 100000 || iterations > 1000000 ||
         salt.length !== 16 || iv.length !== 12 || typeof vault.ciphertext !== 'string' || vault.ciphertext.length > 30000000)
       throw new Error('The encrypted browser vault is incomplete or invalid.');
-    const key = await deriveKey(passphrase, salt, iterations);
     try {
       const plaintext = await root.crypto.subtle.decrypt({
         name:'AES-GCM', iv, additionalData:encoder.encode('LifeLink Browser Vault v1')
       }, key, base64ToBytes(vault.ciphertext));
       const payload = JSON.parse(decoder.decode(plaintext));
       if (!payload || payload.version !== VERSION || !Array.isArray(payload.records)) throw new Error('Invalid vault payload.');
-      return { key, records:cleanRecords(payload.records) };
+      return cleanRecords(payload.records);
     } catch (_) {
       throw new Error('That passphrase did not unlock this browser vault. Check it and try again.');
     }
   }
-  root.LifeLinkBrowserVault = Object.freeze({ version:VERSION, maxRecords:MAX_RECORDS, cleanRecords, mergeRecords, create, unlock, seal });
+  async function unlock(vault, passphrase) {
+    if (!vault || vault.version !== VERSION || vault.kdf !== 'PBKDF2-SHA256')
+      throw new Error('This browser vault version is not supported.');
+    const salt = base64ToBytes(vault.salt), iterations = Number(vault.iterations);
+    if (!Number.isInteger(iterations) || iterations < 100000 || iterations > 1000000 || salt.length !== 16)
+      throw new Error('The encrypted browser vault has invalid encryption settings.');
+    const key = await deriveKey(passphrase, salt, iterations);
+    const records = await open(vault, key);
+    return { key, records };
+  }
+  root.LifeLinkBrowserVault = Object.freeze({ version:VERSION, maxRecords:MAX_RECORDS, cleanRecords, mergeRecords, create, unlock, open, seal });
 })(typeof window !== 'undefined' ? window : globalThis);

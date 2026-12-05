@@ -25,8 +25,15 @@ const { TextEncoder, TextDecoder } = require('node:util');
   ]);
   assert.equal(merged.length, 3);
   assert.equal(merged.find(item => item.kind === 'bookmark' && item.folder === 'School').lastVisitedAt, 1000);
-  const updated = await vault.seal(merged, unlocked.key, created.vault);
+  const remoteUpdate = await vault.seal([
+    { id:'remote', title:'Remote bookmark', url:'https://remote.example/', folder:'Remote', kind:'bookmark' }
+  ], unlocked.key, created.vault);
+  const openedWithExistingKey = await vault.open(remoteUpdate, unlocked.key);
+  assert.equal(openedWithExistingKey.length, 1, 'an already unlocked device should decrypt a newer cloud snapshot without retaining the passphrase');
+  const multiDeviceMerge = vault.mergeRecords(merged, openedWithExistingKey);
+  assert.equal(multiDeviceMerge.length, 4, 'two devices should be able to merge independent additions before re-encrypting');
+  const updated = await vault.seal(multiDeviceMerge, unlocked.key, created.vault);
   const roundTrip = await vault.unlock(updated, 'correct horse battery staple');
-  assert.equal(roundTrip.records.length, 3);
+  assert.equal(roundTrip.records.length, 4);
   console.log('LifeLink encrypted browser vault tests passed.');
 })().catch(error => { console.error(error); process.exitCode = 1; });
