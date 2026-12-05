@@ -1907,7 +1907,7 @@ window.addEventListener('message',event=>{
   else pending.resolve(message.result?.result??message.result);
  }
 });
-async async function lifeLinkBrowserRuntimeImport(){
+async function lifeLinkBrowserRuntimeImport(){
  if(!lifeLinkBrowserVaultKey)throw new Error('Unlock the encrypted browser vault before importing browser data.');
  const tree=await window.LifeLinkBrowserRuntime.request('bookmarks.list');
  const history=await window.LifeLinkBrowserRuntime.request('history.search',{maxResults:5000});
