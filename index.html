@@ -1944,7 +1944,7 @@ function lifeLinkRequestBrowserImport(){
 }
 function lifeLinkEnableDeviceAutoImport(enabled){
  if(!enabled){lifeLinkSetDeviceAutoImport(false);toast('Automatic browser import disabled.');return}
- askConfirm('Enable automatic browser import','LifeLink will refresh bookmarks and recent history from detected browser profiles when you open the Apps area in LifeLink Desktop. Imports stay inside the currently signed-in LifeLink account. Passwords, cookies and authentication tokens are excluded.',()=>{lifeLinkSetDeviceAutoImport(true);lifeLinkSendBrowserImport();toast('Automatic browser import enabled.')});
+ askConfirm('Enable automatic browser import','LifeLink will refresh bookmarks and recent history from detected browser profiles when you open the Apps area in LifeLink Desktop. Imports stay inside the currently signed-in LifeLink account. Passwords and active sessions stay in the browser and remain available to its built-in sign-in flow; they are not bulk-exported.',()=>{lifeLinkSetDeviceAutoImport(true);lifeLinkSendBrowserImport();toast('Automatic browser import enabled.')});
 }
 function lifeLinkMaybeAutoImportBrowserData(){
  if(!lifeLinkDesktopHostReady||!S?.loggedIn||!lifeLinkDeviceAutoImportEnabled())return;
