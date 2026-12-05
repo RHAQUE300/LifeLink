@@ -30,6 +30,9 @@ const { TextEncoder, TextDecoder } = require('node:util');
   ], unlocked.key, created.vault);
   const openedWithExistingKey = await vault.open(remoteUpdate, unlocked.key);
   assert.equal(openedWithExistingKey.length, 1, 'an already unlocked device should decrypt a newer cloud snapshot without retaining the passphrase');
+  const otherDevice = await vault.create('another secure passphrase for device two', []);
+  await assert.rejects(() => vault.open(remoteUpdate, otherDevice.key), /did not unlock/,
+    'a device with the wrong vault key must not read or replace the encrypted cloud snapshot');
   const multiDeviceMerge = vault.mergeRecords(merged, openedWithExistingKey);
   assert.equal(multiDeviceMerge.length, 4, 'two devices should be able to merge independent additions before re-encrypting');
   const updated = await vault.seal(multiDeviceMerge, unlocked.key, created.vault);
