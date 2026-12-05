@@ -1907,7 +1907,7 @@ window.addEventListener('message',event=>{
   else pending.resolve(message.result?.result??message.result);
  }
 });
-async function lifeLinkBrowserRuntimeImport(){
+async async function lifeLinkBrowserRuntimeImport(){
  if(!lifeLinkBrowserVaultKey)throw new Error('Unlock the encrypted browser vault before importing browser data.');
  const tree=await window.LifeLinkBrowserRuntime.request('bookmarks.list');
  const history=await window.LifeLinkBrowserRuntime.request('history.search',{maxResults:5000});
@@ -1918,7 +1918,7 @@ async function lifeLinkBrowserRuntimeImport(){
  });
  walk(tree);
  (history||[]).forEach(item=>{if(item.url)items.push({title:item.title||item.url,url:item.url,folder:'History · Microsoft Edge · Current',browser:'Microsoft Edge',profile:'Current',kind:'history',lastVisitedAt:item.lastVisitTime||0})});
- lifeLinkHandleBrowserImport({items,profilesRead:1,warnings:[]});
+ await lifeLinkHandleBrowserImport({items,profilesRead:1,warnings:[]});
  return items.length;
 }
 async function lifeLinkBrowserRuntimeSyncToEdge(){
@@ -1987,8 +1987,10 @@ async function lifeLinkBrowserVaultSave(){
 }
 async function lifeLinkBrowserVaultMergeAndSave(items){
  if(!lifeLinkBrowserVaultKey)throw new Error('Unlock the browser vault before importing browser data.');
- lifeLinkBrowserVaultRecords=window.LifeLinkBrowserVault.mergeRecords(lifeLinkBrowserVaultRecords,items);
- return lifeLinkBrowserVaultSave();
+ const previous=lifeLinkBrowserVaultRecords;
+ lifeLinkBrowserVaultRecords=window.LifeLinkBrowserVault.mergeRecords(previous,items);
+ try{return await lifeLinkBrowserVaultSave()}
+ catch(error){lifeLinkBrowserVaultRecords=previous;lifeLinkBrowserVaultRenderStatus();throw error}
 }
 async function lifeLinkBrowserVaultSync(){
  if(lifeLinkBrowserVaultBusy)return;
