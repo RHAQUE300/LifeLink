@@ -1858,6 +1858,32 @@ const NATIVE_COMPAT_KEY='lifelink.native.viewer.compat.v1',LPE_NUDGE_KEY='lifeli
 // local Windows/Waydroid launchers. A normal browser never receives this bridge.
 let lifeLinkDesktopHostReady=false,lifeLinkDesktopNativeWebsiteViewer=false,lifeLinkDesktopApps=[],lifeLinkDesktopBrowserProfiles=[];
 const LIFELINK_DEVICE_AUTO_IMPORT_KEY='lifelink.device-browser-auto-import.v1.';
+const lifeLinkBrowserRuntimePending=new Map();
+let lifeLinkBrowserRuntimeAvailable=false;
+window.addEventListener('message',event=>{
+ if(event.source!==window||event.origin!==location.origin)return;
+ const message=event.data;
+ if(!message||message.source!=='lifelink-browser-runtime-extension')return;
+ if(message.type==='available'){lifeLinkBrowserRuntimeAvailable=true;return}
+ if(message.type==='response'&&typeof message.id==='string'){
+  const pending=lifeLinkBrowserRuntimePending.get(message.id);if(!pending)return;
+  clearTimeout(pending.timer);lifeLinkBrowserRuntimePending.delete(message.id);
+  if(message.error)pending.reject(new Error(message.error));
+  else if(message.result&&message.result.ok===false)pending.reject(new Error(message.result.error||'Browser request failed.'));
+  else pending.resolve(message.result?.result??message.result);
+ }
+});
+window.LifeLinkBrowserRuntime={
+ get available(){return lifeLinkBrowserRuntimeAvailable},
+ request(action,payload={}){
+  return new Promise((resolve,reject)=>{
+   const id=(crypto.randomUUID?crypto.randomUUID():String(Date.now())+'-'+Math.random().toString(36).slice(2));
+   const timer=setTimeout(()=>{lifeLinkBrowserRuntimePending.delete(id);reject(new Error('LifeLink Browser Runtime is not connected. Install and enable the Edge extension, then reload LifeLink.'))},7000);
+   lifeLinkBrowserRuntimePending.set(id,{resolve,reject,timer});
+   window.postMessage({source:'lifelink-browser-runtime',type:'request',id,action,payload},location.origin);
+  });
+ }
+};
 function lifeLinkDevicePreferenceKey(){return LIFELINK_DEVICE_AUTO_IMPORT_KEY+encodeURIComponent(String(currentEmail||S?.ownerEmail||'local'))}
 function lifeLinkDeviceAutoImportEnabled(){try{return localStorage.getItem(lifeLinkDevicePreferenceKey())==='true'}catch{return false}}
 function lifeLinkSetDeviceAutoImport(enabled){try{if(enabled)localStorage.setItem(lifeLinkDevicePreferenceKey(),'true');else localStorage.removeItem(lifeLinkDevicePreferenceKey())}catch(error){toast('LifeLink could not save this device preference.')}}
@@ -1870,7 +1896,7 @@ function lifeLinkSendBrowserImport(){
 }
 function lifeLinkRequestBrowserImport(){
  if(!lifeLinkDesktopBrowserProfiles.length){toast('No browser profiles were found on this device.');return}
- askConfirm('Import browser data','LifeLink will import bookmarks and recent browsing history from all detected browser profiles for this Windows user into the currently signed-in LifeLink account. Passwords, cookies, payment data and authentication tokens are never imported.',()=>lifeLinkSendBrowserImport());
+ askConfirm('Import browser data','LifeLink will import bookmarks and recent browsing history from detected profiles. Saved passwords and active sign-in sessions remain available through the browser's own password manager and profile; they are not bulk-exported into LifeLink.',()=>lifeLinkSendBrowserImport());
 }
 function lifeLinkEnableDeviceAutoImport(enabled){
  if(!enabled){lifeLinkSetDeviceAutoImport(false);toast('Automatic browser import disabled.');return}
@@ -3502,7 +3528,25 @@ function al(){
   }
   if(U.appTab==='device'){
     lifeLinkMaybeAutoImportBrowserData();
-    tools.innerHTML='<p class="sub" style="margin-top:0">LifeLink Desktop discovers installed Windows apps and supported browser profiles. Imported bookmarks and recent HTTP/HTTPS history are additionally stored in a Windows DPAPI-protected vault, scoped to this Windows account. Browser passwords, cookies, payment details and live sign-in tokens are not copied.</p>';
+    tools.innerHTML='<p class="sub" style="margin-top:0">Local apps are listed here. Browser access is provided through the connected browser profile when requested.</p>';
+    const runtimeCard=document.createElement('div');runtimeCard.className='glass card';runtimeCard.style.gridColumn='1 / -1';runtimeCard.style.padding='14px';
+    const runtimeTitle=document.createElement('b');runtimeTitle.textContent='Browser runtime';runtimeCard.appendChild(runtimeTitle);
+    const runtimeStatus=document.createElement('p');runtimeStatus.className='sub';runtimeStatus.style.margin='5px 0 10px';runtimeStatus.textContent='Connect to the active Edge profile.';runtimeCard.appendChild(runtimeStatus);
+    const runtimeButton=document.createElement('button');runtimeButton.className='btn pri';runtimeButton.textContent='Connect browser';runtimeButton.addEventListener('click',async()=>{
+      runtimeButton.disabled=true;
+      try{
+        const result=await window.LifeLinkBrowserRuntime.request('status');
+        const permissions=Array.isArray(result?.permissions)?result.permissions:[];
+        runtimeStatus.textContent='Connected · '+(permissions.length?permissions.join(', '):'no optional permissions enabled');
+        runtimeButton.textContent='Refresh connection';
+      }catch(error){runtimeStatus.textContent=String(error?.message||error);runtimeButton.textContent='Retry connection'}
+      finally{runtimeButton.disabled=false}
+    });runtimeCard.appendChild(runtimeButton);
+    const authButton=document.createElement('button');authButton.className='btn';authButton.textContent='Open sign-in in Edge';authButton.style.marginLeft='8px';authButton.addEventListener('click',()=>{
+      const url=prompt('Website sign-in URL');if(!url)return;
+      window.LifeLinkBrowserRuntime.request('auth.open',{url,active:true}).then(()=>toast('Opened in Edge. The browser can use its saved sign-in details.')).catch(error=>toast(String(error?.message||error)));
+    });runtimeCard.appendChild(authButton);
+    tools.appendChild(runtimeCard);
     if(!lifeLinkDesktopHostReady){const notice=document.createElement('div');notice.className='glass card';notice.style.gridColumn='1 / -1';notice.style.padding='16px';notice.textContent='Open this workspace in LifeLink Desktop to scan installed apps and browser profiles. The PWA cannot read local Windows app or browser profile files.';grid.appendChild(notice);return;}
     const appHeading=document.createElement('div');appHeading.style.gridColumn='1 / -1';appHeading.innerHTML='<h2 style="margin:0 0 4px">On this device</h2>';grid.appendChild(appHeading);
     const deviceApps=[...lifeLinkDesktopApps].sort((a,b)=>a.name.localeCompare(b.name,undefined,{sensitivity:'base',numeric:true}));
@@ -3525,7 +3569,7 @@ function al(){
       const button=document.createElement('button');button.className='btn pri';button.textContent='Import from all browser profiles';button.dataset.a='deviceimportall';box.appendChild(button);
       const label=document.createElement('label');label.style.display='flex';label.style.alignItems='center';label.style.gap='9px';label.style.marginTop='12px';label.style.fontSize='12px';
       const check=document.createElement('input');check.type='checkbox';check.checked=lifeLinkDeviceAutoImportEnabled();check.addEventListener('change',()=>lifeLinkEnableDeviceAutoImport(check.checked));label.append(check,document.createTextNode('Automatically refresh imported browser data when I open this section'));box.appendChild(label);
-      const privacy=document.createElement('p');privacy.className='sub';privacy.style.fontSize='10px';privacy.textContent='The vault currently stores bookmarks and recent history only. Passwords, cookies, payment information, autofill secrets and authentication tokens are not read or copied. Full two-way browser sync is not enabled yet.';box.appendChild(privacy);grid.appendChild(box);
+      const privacy=document.createElement('p');privacy.className='sub';privacy.style.fontSize='10px';privacy.textContent='The import reads bookmarks and recent history. For live sign-in, Edge opens pages in its own profile and uses its built-in password manager; passwords and session cookies remain in the browser. The Edge extension also provides two-way bookmark and history operations.';box.appendChild(privacy);grid.appendChild(box);
     }else{const none=document.createElement('div');none.className='glass card';none.style.gridColumn='1 / -1';none.style.padding='14px';none.textContent='No supported browser profiles were found for the current Windows user.';grid.appendChild(none);}
     const refresh=document.createElement('button');refresh.className='btn';refresh.textContent='↻ Rescan device';refresh.dataset.a='devicerescan';grid.appendChild(refresh);return;
   }
