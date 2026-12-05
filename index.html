@@ -5794,12 +5794,12 @@ const findTaskMatches=(q,openOnly)=>{
   for(const task of pool){
     const title=String(task.title||'').toLowerCase(),notes=String(task.notes||'').toLowerCase(),due=String(task.due||'');
     let score=0;
-    if(parsed.date){
-      if(due!==parsed.date)continue;
-      score+=100;
-    }else if(range){
+    if(range){
       if(!due||due<range.from||due>range.to)continue;
       score+=75;
+    }else if(parsed.date){
+      if(due!==parsed.date)continue;
+      score+=100;
     }
     if(tokens.length){
       const titleHits=tokens.filter(word=>title.includes(word)).length;
