@@ -12,6 +12,7 @@ on:
       - 'dev-mode.css'
       - 'cloudflare-worker.js'
       - 'service-worker.js'
+      - 'browser-extension/**'
       - 'manifest.webmanifest'
       - 'offline.html'
       - '.github/workflows/check-lifelink-js.yml'
@@ -42,6 +43,10 @@ jobs:
         run: node --check dev-mode.js
       - name: Check PWA service worker JavaScript
         run: node --check service-worker.js
+      - name: Check browser extension JavaScript
+        run: node --check browser-extension/content.js && node --check browser-extension/service-worker.js && node --check browser-extension/popup.js
+      - name: Validate browser extension manifest
+        run: node -e "JSON.parse(require('node:fs').readFileSync('browser-extension/manifest.json', 'utf8')); console.log('Browser extension manifest JSON is valid.')"
       - name: Validate PWA web app manifest
         run: node -e "JSON.parse(require('node:fs').readFileSync('manifest.webmanifest', 'utf8')); console.log('PWA manifest JSON is valid.')"
       - name: Parse inline JavaScript in index.html
