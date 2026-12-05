@@ -1974,8 +1974,10 @@ async function lifeLinkBrowserVaultSave(){
  if(!lifeLinkBrowserVaultKey)throw new Error('Unlock the browser vault first.');
  const remote=lifeLinkBrowserVaultCloudRead();
  if(remote){
-  try{const remoteRecords=await window.LifeLinkBrowserVault.open(remote,lifeLinkBrowserVaultKey);lifeLinkBrowserVaultRecords=window.LifeLinkBrowserVault.mergeRecords(remoteRecords,lifeLinkBrowserVaultRecords)}
-  catch(error){console.warn('Could not merge the latest cloud vault snapshot:',error?.message||error)}
+  // Never replace a cloud snapshot that this device cannot decrypt. A wrong
+  // passphrase, account mismatch or corrupt payload must stop the sync safely.
+  const remoteRecords=await window.LifeLinkBrowserVault.open(remote,lifeLinkBrowserVaultKey);
+  lifeLinkBrowserVaultRecords=window.LifeLinkBrowserVault.mergeRecords(remoteRecords,lifeLinkBrowserVaultRecords);
  }
  const previous=remote||lifeLinkBrowserVaultLocalRead();
  const encrypted=await window.LifeLinkBrowserVault.seal(lifeLinkBrowserVaultRecords,lifeLinkBrowserVaultKey,previous);
@@ -5744,7 +5746,7 @@ const findTaskMatches=(q,openOnly)=>{
   const pool=S.tasks.filter(t=>!openOnly||!t.done);
   if(/^\d+$/.test(q))return pool.filter(t=>t.n===+q);
   const parsed=parseWhen(q),queryText=String(parsed.rest||q).toLowerCase().replace(/[^a-z0-9\s]/g,' ');
-  const stop=new Set(['a','an','and','are','as','at','by','do','for','find','get','give','i','in','is','it','me','my','of','on','please','show','task','tasks','the','to','what','whats','which','with']);
+  const stop=new Set(['a','an','and','are','as','at','by','do','due','for','find','get','give','i','in','is','it','me','my','of','on','please','show','task','tasks','the','to','what','whats','which','with']);
   const tokens=[...new Set(queryText.split(/\s+/).filter(word=>word.length>1&&!stop.has(word)))];
   const today=ymd(new Date()),day=new Date().getDay();
   let range=null;
