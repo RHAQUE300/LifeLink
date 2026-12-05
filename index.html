@@ -1044,9 +1044,17 @@ details>summary::after{content:none!important;display:none!important;background:
 @media(max-width:767px){.app-library-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.app-library-card{padding:12px!important}.device-app-card{min-height:165px}.device-app-icon{width:32px;height:32px}}
 @media(max-width:420px){.app-library-grid{grid-template-columns:minmax(0,1fr)}.device-app-card{min-height:0}}
 </style>
-<style id="lifelink-motion-final-v1">
-:root{--ll-motion-fast:150ms;--ll-motion-normal:260ms;--ll-motion-slow:380ms}
-@media(prefers-reduced-motion:no-preference){body:not(.rm) .app-library-card{animation:llCardArrive .38s var(--motion-ease) both}body:not(.rm) .app-library-card:nth-child(3n+2){animation-delay:18ms}body:not(.rm) .app-library-card:nth-child(3n){animation-delay:36ms}}
+<style id="lifelink-motion-final-v2">
+:root{--ll-motion-fast:150ms;--ll-motion-normal:260ms;--ll-motion-slow:380ms;--ll-motion-ease:cubic-bezier(.2,.75,.25,1)}
+@media(prefers-reduced-motion:no-preference){
+ body:not(.rm) .app-library-card{animation:llCardArrive .38s var(--ll-motion-ease) both}
+ body:not(.rm) .app-library-card:nth-child(3n+2){animation-delay:18ms}
+ body:not(.rm) .app-library-card:nth-child(3n){animation-delay:36ms}
+ body:not(.rm) .glass.card,body:not(.rm) .btn,body:not(.rm) .device-app-mode,body:not(.rm) details>summary{transition:transform var(--ll-motion-normal) var(--ll-motion-ease),box-shadow var(--ll-motion-normal) var(--ll-motion-ease),border-color var(--ll-motion-normal) var(--ll-motion-ease),background-color var(--ll-motion-normal) var(--ll-motion-ease),color var(--ll-motion-fast) ease,opacity var(--ll-motion-normal) ease}
+ body:not(.rm) .glass.card:hover{border-color:color-mix(in srgb,var(--ac) 22%,var(--gb))}
+ body:not(.rm) .btn:active,body:not(.rm) .device-app-mode:active{transform:scale(.975)}
+ body:not(.rm) .app-library-card{will-change:transform,opacity}
+}
 details>summary::before{border:0!important;border-radius:0!important;background:transparent!important;box-shadow:none!important;width:14px!important;height:18px!important;flex:0 0 14px!important;font-size:18px!important;font-weight:500!important;line-height:1!important;color:var(--mut)!important}
 .browser-vault-controls{display:flex;gap:7px;flex-wrap:wrap}
 .browser-vault-status{flex:1 1 100%;padding:8px 10px;border:1px solid var(--gb);border-radius:10px;background:rgba(79,124,255,.055);font-size:11px}
@@ -1054,7 +1062,7 @@ details>summary::before{border:0!important;border-radius:0!important;background:
 @media(max-width:767px){#al{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:9px!important}}
 @media(max-width:420px){#al{grid-template-columns:minmax(0,1fr)!important}}
 details>summary{gap:8px!important}
-@media(prefers-reduced-motion:reduce){.app-library-card,.device-app-mode{animation:none!important;transition:none!important}}
+@media(prefers-reduced-motion:reduce){.app-library-card,.device-app-mode,.glass.card,.btn,details>summary{animation:none!important;transition:none!important}}
 </style>
 </head><body>
 
@@ -3698,12 +3706,13 @@ function al(){
     tools.appendChild(runtimeCard);
     if(!lifeLinkDesktopHostReady){const notice=document.createElement('div');notice.className='glass card';notice.style.gridColumn='1 / -1';notice.style.padding='16px';notice.textContent='Open this workspace in LifeLink Desktop to scan installed apps and browser profiles. The PWA cannot read local Windows app or browser profile files.';grid.appendChild(notice);return;}
     const appHeading=document.createElement('div');appHeading.style.gridColumn='1 / -1';appHeading.innerHTML='<h2 style="margin:0 0 4px">On this device</h2>';grid.appendChild(appHeading);
-    const deviceApps=[...lifeLinkDesktopApps].sort((a,b)=>a.name.localeCompare(b.name,undefined,{sensitivity:'base',numeric:true}));
+    const addedDeviceIds=new Set((S.deviceApps||[]).filter(tile=>(S.apps||[]).includes(tile.id)).map(tile=>String(tile.localAppId||String(tile.id||'').replace(/^device:/,''))));
+    const deviceApps=[...lifeLinkDesktopApps].filter(app=>!addedDeviceIds.has(String(app.id))).sort((a,b)=>a.name.localeCompare(b.name,undefined,{sensitivity:'base',numeric:true}));
     if(deviceApps.length)deviceApps.forEach(app=>{
-      const card=appCardNode(app,'device','Installed','Open','desktopopen',app.id);
+      const card=appCardNode(app,'device','Installed','＋ Add to My Apps','deviceappadd',app.id);
       grid.appendChild(card);
     });
-    else{const none=document.createElement('p');none.className='sub';none.textContent='No installed apps found.';grid.appendChild(none);}
+    else{const none=document.createElement('p');none.className='sub';none.textContent=lifeLinkDesktopApps.length?'All detected apps have been added to My Apps.':'No installed apps found.';grid.appendChild(none);}
     const browserHeading=document.createElement('div');browserHeading.style.gridColumn='1 / -1';browserHeading.style.marginTop='14px';browserHeading.innerHTML='<h2 style="margin:0 0 4px">Browser profiles and accounts</h2><p class="sub" style="margin:0;font-size:12px">Detected profiles across supported browsers and profiles, including Chromium, Yandex Browser, Firefox and compatible Firefox forks where account labels are available.</p>';grid.appendChild(browserHeading);
     if(lifeLinkDesktopBrowserProfiles.length){
       lifeLinkDesktopBrowserProfiles.forEach(profile=>{
@@ -3744,18 +3753,12 @@ function al(){
     return;
   }
   tools.innerHTML='<p class="sub" style="margin-top:0">Only apps you have added and accounts you have connected appear here. '+(lifeLinkDesktopHostReady?'Desktop runtime connected · websites use the local browser and device apps launch through Windows/WSL.':'In a normal browser, websites open in a separate tab. LifeLink adds an integrated local browser and device-app launchers.')+'</p>';
-  const github=S.oauth&&S.oauth.connected&&S.oauth.connected.github;
-  if(github){
-    const card=appCardNode({name:'GitHub',category:'Connected account',detail:'Connected as @'+github,url:'https://github.com/'},'mine','Connected','Open ↗','appopen','connected:github',{name:'ghdisc',id:'',label:'Disconnect'});
-    const open=card.querySelector('[data-a="appopen"]');if(open){open.dataset.i='connected:github'}
-    grid.appendChild(card);
-  }
   const entries=appShelfRecords();
   entries.forEach(app=>{
     const card=appCardNode(app,'mine','Added to My Apps','Open app ↗','appopen',app.id,{name:'appremove',id:app.id,label:'Remove'});
     grid.appendChild(card);
   });
-  if(!github&&!entries.length){
+  if(!entries.length){
     const emptyNode=document.createElement('div');emptyNode.className='glass card smart-nudge';emptyNode.style.padding='20px';
     const title=document.createElement('b');title.textContent='Your app shelf is empty';emptyNode.appendChild(title);
     const detail=document.createElement('p');detail.className='sub';detail.textContent='Add a website or import a browser bookmarks export. LifeLink keeps imported bookmarks in this browser.';emptyNode.appendChild(detail);
@@ -5695,6 +5698,7 @@ function parseWhen(s){
   if(!date){
     if(m=t.match(/\bday after tomorrow\b/i)){date=add(2);cut(m[0])}
     else if(m=t.match(/\bin\s+(\d{1,3})\s+days?\b/i)){date=add(+m[1]);cut(m[0])}
+    else if(m=t.match(/\bin\s+(\d{1,2})\s+weeks?\b/i)){date=add(+m[1]*7);cut(m[0])}
     else if(m=t.match(/\b(?:in\s+(?:a|1)\s+week|next\s+week)\b/i)){date=add(7);cut(m[0])}
     else if(m=t.match(/\b(?:today|tonight)\b/i)){date=add(0);cut(m[0])}
     else if(m=t.match(/\btomorrow\b/i)){date=add(1);cut(m[0])}
@@ -5739,9 +5743,42 @@ const findTaskMatches=(q,openOnly)=>{
   q=String(q).trim().replace(/^#/,'');if(!q)return [];
   const pool=S.tasks.filter(t=>!openOnly||!t.done);
   if(/^\d+$/.test(q))return pool.filter(t=>t.n===+q);
-  const l=q.toLowerCase(),exact=pool.filter(t=>String(t.title||'').toLowerCase()===l);
-  if(exact.length)return exact;
-  return l.length>=4?pool.filter(t=>String(t.title||'').toLowerCase().includes(l)):[];
+  const parsed=parseWhen(q),queryText=String(parsed.rest||q).toLowerCase().replace(/[^a-z0-9\s]/g,' ');
+  const stop=new Set(['a','an','and','are','as','at','by','do','for','find','get','give','i','in','is','it','me','my','of','on','please','show','task','tasks','the','to','what','whats','which','with']);
+  const tokens=[...new Set(queryText.split(/\s+/).filter(word=>word.length>1&&!stop.has(word)))];
+  const today=ymd(new Date()),day=new Date().getDay();
+  let range=null;
+  if(/\bnext\s+week\b/i.test(q)){const start=add(7-day||7);range={from:start,to:add(13-day||13)}}
+  else if(/\b(?:this\s+week|by\s+(?:the\s+)?end\s+of\s+(?:this\s+)?week)\b/i.test(q)){range={from:today,to:add(6-day)}}
+  const scored=[];
+  for(const task of pool){
+    const title=String(task.title||'').toLowerCase(),notes=String(task.notes||'').toLowerCase(),due=String(task.due||'');
+    let score=0;
+    if(parsed.date){
+      if(due!==parsed.date)continue;
+      score+=100;
+    }else if(range){
+      if(!due||due<range.from||due>range.to)continue;
+      score+=75;
+    }
+    if(tokens.length){
+      const titleHits=tokens.filter(word=>title.includes(word)).length;
+      const noteHits=tokens.filter(word=>notes.includes(word)).length;
+      const phrase=queryText.trim();
+      if(title===phrase)score+=120;
+      else if(phrase.length>=4&&title.includes(phrase))score+=90;
+      score+=titleHits*24+noteHits*5;
+      if(titleHits===tokens.length)score+=35;
+      if(titleHits===0&&noteHits===0&&!(parsed.date||range))continue;
+    }else if(!parsed.date&&!range){
+      const raw=q.toLowerCase();
+      if(title!==raw&&!title.includes(raw))continue;
+      score+=80;
+    }
+    if(!parsed.date&&!range&&due)score+=0;
+    if(score>0)scored.push({task,score});
+  }
+  return scored.sort((a,b)=>b.score-a.score||String(a.task.due||'9999-99-99').localeCompare(String(b.task.due||'9999-99-99'))).slice(0,12).map(item=>item.task);
 };
 const resolveTask=(q,openOnly)=>{const matches=findTaskMatches(q,openOnly);return{task:matches.length===1?matches[0]:undefined,matches,ambiguous:matches.length>1}};
 const findTask=(q,openOnly)=>resolveTask(q,openOnly).task;
