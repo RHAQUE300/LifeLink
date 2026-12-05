@@ -1,6 +1,22 @@
 name: Check LifeLink JavaScript
 
 on:
+  pull_request:
+    paths:
+      - 'index.html'
+      - 'lifelink-browser-vault.js'
+      - 'lifelink-page-intelligence.js'
+      - 'lifelink-integrations.js'
+      - 'lifelink-extensions.css'
+      - 'tests/**'
+      - 'dev-mode.js'
+      - 'dev-mode.css'
+      - 'cloudflare-worker.js'
+      - 'service-worker.js'
+      - 'browser-extension/**'
+      - 'manifest.webmanifest'
+      - 'offline.html'
+      - '.github/workflows/check-lifelink-js.yml'
   push:
     paths:
       - 'index.html'
@@ -35,6 +51,8 @@ jobs:
         run: node --check lifelink-browser-vault.js
       - name: Run encrypted browser vault regression tests
         run: node tests/lifelink-browser-vault.test.js
+      - name: Run app shelf separation regression tests
+        run: node tests/lifelink-app-shelf.test.js
       - name: Check Page Intelligence module
         run: node --check lifelink-page-intelligence.js
       - name: Check REST integrations module
