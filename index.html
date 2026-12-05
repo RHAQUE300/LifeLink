@@ -5639,12 +5639,13 @@ function quickCommandLocalSearch(query,candidates){
 async function quickCommandAISearch(query,candidates){
  if(!candidates.length)return [];
  const fallback=()=>quickCommandLocalSearch(query,candidates);
+ const dateFiltered=quickCommandLocalSearch(query,candidates),dateQuery=!!parseWhen(query).date||/\b(?:this|next)\s+week\b/i.test(query),allowedIds=dateQuery?new Set(dateFiltered.map(item=>item.id)):null;
  const prompt="Find the best matching records for this natural-language LifeLink workspace search. Query: "+JSON.stringify(query)+"\nReturn at most 10 matches ranked by semantic relevance. Prioritise exact titles and matching explicit dates. If the query specifies a date, only return records whose due/event date matches that date. Use only exact candidate ids. Return JSON with a matches array; each match has id and reason. Candidates: "+JSON.stringify(candidates.map(item=>({id:item.id,type:item.type,title:item.label,detail:item.detail,content:item.text})));
  try{
   const raw=await callLLM([{role:"user",text:prompt}],{sys:"You are LifeLink's private workspace search engine. Rank only supplied local records. Never invent ids or facts. A date filter is mandatory when the query contains an explicit date. Return strict JSON.",webSearch:false,timeout:35000});
-  const match=String(raw||"").match(/\{[\s\\S]*\}/);if(!match)return fallback();
+  const match=String(raw||"").match(/\{[\s\S]*\}/);if(!match)return fallback();
   const parsed=JSON.parse(match[0]),byId=new Map(candidates.map(item=>[item.id,item])),seen=new Set(),out=[];
-  (Array.isArray(parsed.matches)?parsed.matches:[]).slice(0,20).forEach(row=>{const item=byId.get(String(row&&row.id||""));if(!item||seen.has(item.id))return;seen.add(item.id);out.push({...item,detail:String(row.reason||item.detail).slice(0,180)})});
+  (Array.isArray(parsed.matches)?parsed.matches:[]).slice(0,20).forEach(row=>{const item=byId.get(String(row&&row.id||""));if(!item||seen.has(item.id)||(allowedIds&&!allowedIds.has(item.id)))return;seen.add(item.id);out.push({...item,detail:String(row.reason||item.detail).slice(0,180)})});
   return out.length?out.slice(0,10):fallback();
  }catch(error){console.warn("AI workspace search fell back to local ranking:",error?.message||error);return fallback()}
 }
