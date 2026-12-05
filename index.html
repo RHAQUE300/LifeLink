@@ -1030,6 +1030,27 @@ details[open]>summary::before{content:'−'!important}
 details>summary::after{content:none!important;display:none!important;background:none!important}
 @media(prefers-reduced-motion:reduce){details>summary::before{transition:none!important}}
 </style>
+<style id="lifelink-device-apps-polish-v1">
+.app-library-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,245px),1fr));gap:14px;align-items:stretch}
+.app-library-card{min-width:0;min-height:150px;display:flex;flex-direction:column;gap:8px;padding:16px!important;border-radius:19px}
+.app-library-card>button{width:100%;min-height:40px;margin:0!important}
+.device-app-card{gap:12px;min-height:174px}
+.device-app-heading{display:flex;align-items:center;gap:11px;min-width:0}.device-app-heading>b{font-size:14px;line-height:1.35;overflow-wrap:anywhere}
+.device-app-icon{width:38px;height:38px;display:grid;place-items:center;flex:none;border-radius:12px;background:linear-gradient(135deg,rgba(79,124,255,.16),rgba(182,156,255,.18));font-weight:750;font-size:16px;color:var(--ink)}
+.device-app-modes{display:grid;grid-template-columns:1fr 1fr;gap:5px;padding:4px;border:1px solid var(--gb);border-radius:12px;background:rgba(120,130,150,.055)}
+.device-app-mode{min-height:34px;border:0;border-radius:8px;background:transparent;color:var(--mut);font-size:11px;font-weight:650;cursor:pointer;transition:background .28s var(--motion-ease),color .28s var(--motion-ease),transform .28s var(--motion-ease)}
+.device-app-mode.is-selected{background:rgba(255,255,255,.86);color:var(--ink);box-shadow:0 2px 7px rgba(30,40,70,.08)}.device-app-mode:disabled{opacity:.34;cursor:not-allowed}
+.device-app-primary{margin-top:auto!important}.device-app-remove{font-size:11px;min-height:34px!important}
+@media(max-width:767px){.app-library-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.app-library-card{padding:12px!important}.device-app-card{min-height:165px}.device-app-icon{width:32px;height:32px}}
+@media(max-width:420px){.app-library-grid{grid-template-columns:minmax(0,1fr)}.device-app-card{min-height:0}}
+</style>
+<style id="lifelink-motion-final-v1">
+:root{--ll-motion-fast:150ms;--ll-motion-normal:260ms;--ll-motion-slow:380ms}
+@media(prefers-reduced-motion:no-preference){body:not(.rm) .app-library-card{animation:llCardArrive .38s var(--motion-ease) both}body:not(.rm) .app-library-card:nth-child(3n+2){animation-delay:18ms}body:not(.rm) .app-library-card:nth-child(3n){animation-delay:36ms}}
+details>summary::before{border:0!important;border-radius:0!important;background:transparent!important;box-shadow:none!important;width:14px!important;height:18px!important;flex:0 0 14px!important;font-size:18px!important;font-weight:500!important;line-height:1!important;color:var(--mut)!important}
+details>summary{gap:8px!important}
+@media(prefers-reduced-motion:reduce){.app-library-card,.device-app-mode{animation:none!important;transition:none!important}}
+</style>
 </head><body>
 
 <header class="glass" id="app-header" style="display:none">
@@ -1915,6 +1936,44 @@ async function lifeLinkBrowserRuntimeSyncToEdge(){
  toast('Synced to Edge · '+addedBookmarks+' bookmark(s), '+addedHistory+' history item(s) added');
  return {addedBookmarks,addedHistory};
 }
+let lifeLinkBrowserVaultKey=null,lifeLinkBrowserVaultRecords=[],lifeLinkBrowserVaultBusy=false;
+const LIFELINK_BROWSER_VAULT_LOCAL_KEY='lifelink.browser-vault.v1.'+encodeURIComponent(String(currentEmail||'anonymous'));
+function lifeLinkBrowserVaultLocalRead(){try{const v=JSON.parse(localStorage.getItem(LIFELINK_BROWSER_VAULT_LOCAL_KEY)||'null');return v&&v.version===1?v:null}catch{return null}}
+function lifeLinkBrowserVaultCloudRead(){return S?.browserVaultCloud&&S.browserVaultCloud.version===1?S.browserVaultCloud:null}
+function lifeLinkBrowserVaultStatus(){return lifeLinkBrowserVaultKey?'Unlocked · '+lifeLinkBrowserVaultRecords.length+' encrypted browser items':(lifeLinkBrowserVaultCloudRead()||lifeLinkBrowserVaultLocalRead()?'Locked · encrypted data is available':'Not set up · create a passphrase')}
+function lifeLinkBrowserVaultRenderStatus(){const el=$('#browser-vault-status');if(el)el.textContent=lifeLinkBrowserVaultStatus()}
+function lifeLinkBrowserVaultLock(){lifeLinkBrowserVaultKey=null;lifeLinkBrowserVaultRecords=[];lifeLinkBrowserVaultRenderStatus()}
+async function lifeLinkBrowserVaultUnlock(passphrase){
+ const stored=lifeLinkBrowserVaultCloudRead()||lifeLinkBrowserVaultLocalRead();
+ if(stored){const opened=await window.LifeLinkBrowserVault.unlock(stored,passphrase);lifeLinkBrowserVaultKey=opened.key;lifeLinkBrowserVaultRecords=opened.records;lifeLinkBrowserVaultRenderStatus();return opened.records.length}
+ const created=await window.LifeLinkBrowserVault.create(passphrase,[]);lifeLinkBrowserVaultKey=created.key;lifeLinkBrowserVaultRecords=[];
+ localStorage.setItem(LIFELINK_BROWSER_VAULT_LOCAL_KEY,JSON.stringify(created.vault));if(S?.loggedIn){S.browserVaultCloud=created.vault;save()}
+ lifeLinkBrowserVaultRenderStatus();return 0
+}
+async function lifeLinkBrowserVaultUnlockPrompt(){
+ const phrase=prompt('Enter your LifeLink browser-vault passphrase. Use the same passphrase on every device. It is never sent to LifeLink.');
+ if(phrase===null)return;if(String(phrase).length<12){toast('Use a vault passphrase with at least 12 characters.');return}
+ try{const n=await lifeLinkBrowserVaultUnlock(phrase);toast('Browser vault unlocked · '+n+' item(s) ready to sync.');al()}catch(error){toast(String(error?.message||error))}
+}
+async function lifeLinkBrowserVaultSave(){
+ if(!lifeLinkBrowserVaultKey)throw new Error('Unlock the browser vault first.');
+ const previous=lifeLinkBrowserVaultCloudRead()||lifeLinkBrowserVaultLocalRead();
+ const encrypted=await window.LifeLinkBrowserVault.seal(lifeLinkBrowserVaultRecords,lifeLinkBrowserVaultKey,previous);
+ localStorage.setItem(LIFELINK_BROWSER_VAULT_LOCAL_KEY,JSON.stringify(encrypted));
+ if(S?.loggedIn){S.browserVaultCloud=encrypted;save()}
+ lifeLinkBrowserVaultRenderStatus();return encrypted.recordCount;
+}
+async function lifeLinkBrowserVaultMergeAndSave(items){
+ if(!lifeLinkBrowserVaultKey)throw new Error('Unlock the browser vault before importing browser data.');
+ lifeLinkBrowserVaultRecords=window.LifeLinkBrowserVault.mergeRecords(lifeLinkBrowserVaultRecords,items);
+ return lifeLinkBrowserVaultSave();
+}
+async function lifeLinkBrowserVaultSync(){
+ if(lifeLinkBrowserVaultBusy)return;
+ if(!lifeLinkBrowserVaultKey){await lifeLinkBrowserVaultUnlockPrompt();if(!lifeLinkBrowserVaultKey)return}
+ lifeLinkBrowserVaultBusy=true;try{const n=await lifeLinkBrowserVaultSave();toast('Encrypted browser vault synced · '+n+' item(s). Unlock it with the same passphrase on other signed-in devices.')}catch(error){toast(String(error?.message||error))}finally{lifeLinkBrowserVaultBusy=false}
+}
+
 window.LifeLinkBrowserRuntime={
  get available(){return lifeLinkBrowserRuntimeAvailable},
  import:lifeLinkBrowserRuntimeImport,
@@ -1962,6 +2021,7 @@ function lifeLinkHandleBrowserImport(message){
   fresh.push({id:uid(),title:String(item.title||url).slice(0,180),url,folder,kind,sourceBrowser:browser,sourceProfile:profile,lastVisitedAt:Number(item.lastVisitedAt)||0});
  }
  let total=existing.length;try{total=writeLocalBookmarks(existing.concat(fresh))}catch(error){toast('Browser data was read, but LifeLink could not save it locally: '+String(error?.message||error).slice(0,140));return}
+ if(lifeLinkBrowserVaultKey&&fresh.length)lifeLinkBrowserVaultMergeAndSave(fresh).catch(error=>console.warn('Browser vault sync pending:',error?.message||error));
  const warnings=Array.isArray(message.warnings)?message.warnings:[];toast('Imported '+fresh.length+' new browser item(s) from '+(Number(message.profilesRead)||0)+' profile(s) · '+total+' saved'+(message.vaultProtected===true?' · encrypted in this Windows user vault':''));
  if(warnings.length)console.warn('LifeLink browser import notices:',warnings);
  if(location.hash.startsWith('#/apps')&&S?.loggedIn)al();else render();
@@ -3508,7 +3568,25 @@ function appDesktopCandidates(app){
   const exact=candidates.filter(item=>normalise(item.name)===normalise(app.name));
   return exact.length?exact:candidates;
 }
+function lifeLinkDeviceAppCardNode(localApp){
+ const id=String(localApp.id||''),tile=(S.deviceApps||[]).find(item=>item.localAppId===id)||(()=>{const normal=value=>String(value||'').toLowerCase().replace(/[^a-z0-9]/g,'');const web=APP_DISCOVERY_CATALOG.find(item=>normal(item.name)===normal(localApp.name));return{id:'device:'+id,localAppId:id,name:localApp.name,category:localApp.category||'Installed app',url:web?.url||'',kind:'device'}})();
+ const card=document.createElement('article');card.className='glass card app-library-card device-app-card';
+ const heading=document.createElement('div');heading.className='device-app-heading';
+ const icon=document.createElement('span');icon.className='device-app-icon';icon.textContent=String(localApp.name||'A').trim().slice(0,1).toUpperCase();
+ const title=document.createElement('b');title.textContent=localApp.name||'Installed app';heading.append(icon,title);card.appendChild(heading);
+ const preference=appLaunchPreference(tile),candidates=appDesktopCandidates({...tile,...localApp}),web=!!preference.url,desktop=lifeLinkDesktopHostReady&&candidates.some(item=>item.id===id);
+ const modes=document.createElement('div');modes.className='device-app-modes';modes.setAttribute('role','group');modes.setAttribute('aria-label','Launch mode');
+ for(const mode of ['web','desktop']){
+  const button=document.createElement('button');button.type='button';button.className='device-app-mode'+(preference.mode===mode?' is-selected':'');button.textContent=mode==='web'?'WebView':'Desktop';button.disabled=mode==='web'?!web:!desktop;button.setAttribute('aria-pressed',String(preference.mode===mode));
+  button.addEventListener('click',event=>{event.stopPropagation();if(button.disabled)return;setAppLaunchPreference(tile.id,{mode,desktopAppId:id});al()});modes.appendChild(button);
+ }
+ card.appendChild(modes);
+ const added=(S.apps||[]).includes(tile.id),action=document.createElement('button');action.type='button';action.className='btn pri device-app-primary';action.textContent=added?(preference.mode==='desktop'?'Open desktop app':'Open in WebView'):'＋ Add to My Apps';action.dataset.a=added?'appopen':'deviceappadd';action.dataset.i=added?tile.id:id;card.appendChild(action);
+ if(added){const remove=document.createElement('button');remove.type='button';remove.className='btn device-app-remove';remove.textContent='Remove from My Apps';remove.dataset.a='appremove';remove.dataset.i=tile.id;card.appendChild(remove)}
+ return card;
+}
 function appCardNode(app, mode, stateText, actionLabel, actionName, actionId, secondAction) {
+  if(mode==='device')return lifeLinkDeviceAppCardNode(app);
   let preferredLaunch='web';
   const card=document.createElement('div');
   card.className='glass card app-library-card';
@@ -4166,7 +4244,7 @@ function appShelfRecords(){
   if(!app)return null;
   const saved=S.appLaunchPreferences?.[String(id)]||{};
   return saved.url?{...app,url:saved.url}:app;
- }).filter(app=>app&&!String(app.id||'').startsWith('device:'));
+ }).filter(app=>app&&!String(app.id||'').startsWith('never-device:'));
 }
 function addDeviceAppToShelf(appId){
  const local=lifeLinkDesktopApps.find(item=>item.id===appId);if(!local)return;
@@ -6473,6 +6551,7 @@ const X=(i,b)=>{const t=S.tasks.find(x=>x.id==i),delT=()=>{removeTask(t,'Deleted
    save();
    try{if(supabaseClient)await supabaseClient.auth.signOut()}catch(e){console.warn('Sign-out error',e)}
    supabaseSession=null;
+   lifeLinkBrowserVaultLock();
    closeIsland();closeModal();closeBrowser();closeAIFull(true);
    clearInterval(iv);T.run=false;T.brk=false;document.title='LifeLink';
    resetTransientState();
@@ -7438,6 +7517,7 @@ window.loadDeveloperMode = async function(button) {
   window.addEventListener('offline',()=>notify('You are offline. LifeLink can load its saved app shell, but sign-in, syncing, AI and connected services need internet.'));
   window.addEventListener('online',()=>notify('Connection restored.'));
 })();</script>
+<script src="./lifelink-browser-vault.js"></script>
 <script src="./lifelink-bubble-engine.js"></script>
 <script src="./lifelink-page-intelligence.js"></script>
 <script src="./lifelink-integrations.js"></script>

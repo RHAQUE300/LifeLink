@@ -20,8 +20,13 @@ const bookmarkTree = nodes => (nodes || []).map(node => ({
 }));
 
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+  let senderUrl;
+  try { senderUrl = new URL(sender && sender.url || ''); } catch (_) { return false; }
   if (!message || message.source !== PAGE_SOURCE || !sender.tab ||
-      !sender.url || !sender.url.startsWith('https://rhaque300.github.io/LifeLink/')) return false;
+      senderUrl.origin !== 'https://rhaque300.github.io' ||
+      !senderUrl.pathname.startsWith('/LifeLink/')) return false;
+  const payloadSize = (() => { try { return JSON.stringify(message.payload || {}).length; } catch (_) { return Infinity; } })();
+  if (payloadSize > 65536) { sendResponse({ok:false,error:'Browser request payload is too large.'}); return false; }
   (async () => {
     const p = message.payload || {};
     switch (message.action) {

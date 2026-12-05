@@ -31,6 +31,10 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: Check encrypted browser vault module
+        run: node --check lifelink-browser-vault.js
+      - name: Run encrypted browser vault regression tests
+        run: node tests/lifelink-browser-vault.test.js
       - name: Check Page Intelligence module
         run: node --check lifelink-page-intelligence.js
       - name: Check REST integrations module
