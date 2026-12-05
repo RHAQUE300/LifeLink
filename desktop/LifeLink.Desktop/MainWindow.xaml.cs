@@ -33,6 +33,8 @@ public partial class MainWindow : Window
     private readonly string _profileDirectory;
     private readonly string _recoveryProfileDirectory;
     private readonly string _profileRecoveryMarker;
+    private readonly string _siteDataConsentFile;
+    private readonly HashSet<string> _siteDataAllowedOrigins = new(StringComparer.OrdinalIgnoreCase);
     private const int BrowserInitializationTimeoutSeconds = 30;
     private bool _usingRecoveryProfile;
     private CoreWebView2Environment? _environment;
@@ -55,6 +57,7 @@ public partial class MainWindow : Window
         _profileDirectory = Path.Combine(_appDataDirectory, "WebView2");
         _recoveryProfileDirectory = Path.Combine(_appDataDirectory, "WebView2-Recovery");
         _profileRecoveryMarker = Path.Combine(_appDataDirectory, "use-recovery-profile");
+        _siteDataConsentFile = Path.Combine(_appDataDirectory, "site-data-consent.json");
         Loaded += MainWindow_Loaded;
         Closed += MainWindow_Closed;
         _toolbarHideTimer.Tick += (_, _) => { _toolbarHideTimer.Stop(); if (!AppToolbar.IsMouseOver) SetToolbarVisible(false); };
@@ -68,6 +71,7 @@ public partial class MainWindow : Window
         try
         {
             Directory.CreateDirectory(_appDataDirectory);
+            LoadSiteDataConsent();
             _localApps = LocalAppLauncher.Load(_appDataDirectory);
 
             StatusText.Text = "Checking the Microsoft Edge browser runtime…";
@@ -413,6 +417,14 @@ public partial class MainWindow : Window
             return;
         }
 
+        if (!target.AbsoluteUri.Equals("about:blank", StringComparison.OrdinalIgnoreCase) &&
+            !EnsureSiteDataConsent(target))
+        {
+            e.Cancel = true;
+            StatusText.Text = "Website navigation blocked · site-data access was not allowed";
+            return;
+        }
+
         AddressBox.Text = target.AbsoluteUri;
 
         // about:blank is the safe empty document used to clear the previous
@@ -438,6 +450,13 @@ public partial class MainWindow : Window
         if (IsLifeLinkShellUri(target))
         {
             ReturnToLifeLink(target.AbsoluteUri);
+            return;
+        }
+
+        if (!EnsureSiteDataConsent(target))
+        {
+            SendLaunchResult(false, "LifeLink was not allowed to use site data for " + target.Host + ".");
+            StatusText.Text = "Website not opened · site-data access was denied";
             return;
         }
 
@@ -761,6 +780,14 @@ public partial class MainWindow : Window
 
         // Use the same local WebView2 environment/profile for real popup flows.
         // Popups never receive the LifeLink native message bridge.
+        if (!target.AbsoluteUri.Equals("about:blank", StringComparison.OrdinalIgnoreCase) &&
+            !EnsureSiteDataConsent(target))
+        {
+            args.Handled = true;
+            StatusText.Text = "Popup blocked · site-data access was not allowed";
+            return;
+        }
+
         var deferral = args.GetDeferral();
         _ = CreatePopupAsync(target, args, deferral);
     }
@@ -778,7 +805,7 @@ public partial class MainWindow : Window
                 {
                     window.Close();
                     ReturnToLifeLink(destination.AbsoluteUri);
-                }, DispatcherPriority.Normal));
+                }, DispatcherPriority.Normal), EnsureSiteDataConsent);
             popup.Owner = this;
             await popup.InitializeAsync();
             args.NewWindow = popup.PopupView.CoreWebView2;
@@ -795,6 +822,69 @@ public partial class MainWindow : Window
         {
             deferral.Complete();
         }
+    }
+
+
+    private void LoadSiteDataConsent()
+    {
+        _siteDataAllowedOrigins.Clear();
+        try
+        {
+            if (!File.Exists(_siteDataConsentFile)) return;
+            var saved = JsonSerializer.Deserialize<string[]>(File.ReadAllText(_siteDataConsentFile)) ?? [];
+            foreach (var value in saved)
+            {
+                if (Uri.TryCreate(value, UriKind.Absolute, out var origin) &&
+                    (origin.Scheme == Uri.UriSchemeHttp || origin.Scheme == Uri.UriSchemeHttps) &&
+                    string.IsNullOrEmpty(origin.UserInfo) &&
+                    string.Equals(origin.GetLeftPart(UriPartial.Authority), value, StringComparison.OrdinalIgnoreCase))
+                    _siteDataAllowedOrigins.Add(value);
+            }
+        }
+        catch
+        {
+            // A damaged consent file must not grant access; ask again per site.
+            _siteDataAllowedOrigins.Clear();
+        }
+    }
+
+    private bool EnsureSiteDataConsent(Uri target)
+    {
+        if (target.Scheme != Uri.UriSchemeHttp && target.Scheme != Uri.UriSchemeHttps)
+            return false;
+
+        var origin = target.GetLeftPart(UriPartial.Authority);
+        if (_siteDataAllowedOrigins.Contains(origin)) return true;
+
+        var choice = MessageBox.Show(
+            "Allow LifeLink to access site data for " + target.Host + "?\n\n" +
+            "This lets the website use cookies, local storage, cache and sign-in sessions inside LifeLink's private WebView2 browser profile. " +
+            "This is separate from your Edge or Chrome profile: LifeLink does not copy browser passwords or authentication cookies. " +
+            "The site data created in LifeLink stays on this Windows device unless the website itself syncs it.",
+            "Allow LifeLink to access site data?",
+            MessageBoxButton.YesNo,
+            MessageBoxImage.Question);
+
+        if (choice != MessageBoxResult.Yes) return false;
+
+        _siteDataAllowedOrigins.Add(origin);
+        try
+        {
+            File.WriteAllText(_siteDataConsentFile,
+                JsonSerializer.Serialize(_siteDataAllowedOrigins.OrderBy(value => value, StringComparer.OrdinalIgnoreCase)));
+        }
+        catch
+        {
+            _siteDataAllowedOrigins.Remove(origin);
+            MessageBox.Show(
+                "LifeLink could not save this site's permission. The website will not be opened so the permission is not lost.",
+                "Could not save site permission",
+                MessageBoxButton.OK,
+                MessageBoxImage.Warning);
+            return false;
+        }
+
+        return true;
     }
 
     private void App_PermissionRequested(object? sender, CoreWebView2PermissionRequestedEventArgs e)

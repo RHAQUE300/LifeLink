@@ -1877,7 +1877,14 @@ function lifeLinkEnableDeviceAutoImport(enabled){
  askConfirm('Enable automatic browser import','LifeLink will refresh bookmarks and recent history from detected browser profiles when you open the Apps area in LifeLink Desktop. Imports stay inside the currently signed-in LifeLink account. Passwords, cookies and authentication tokens are excluded.',()=>{lifeLinkSetDeviceAutoImport(true);lifeLinkSendBrowserImport();toast('Automatic browser import enabled.')});
 }
 function lifeLinkMaybeAutoImportBrowserData(){
- if(!lifeLinkDesktopHostReady||!S?.loggedIn||!lifeLinkDeviceAutoImportEnabled())return;
+ if(!lifeLinkDesktopHostReady||!S?.loggedIn)return;
+ const consentKey=lifeLinkDevicePreferenceKey()+'.consent';let consent='';try{consent=localStorage.getItem(consentKey)||''}catch{}
+ if(!consent){
+  try{localStorage.setItem(consentKey,'asked')}catch{}
+  askConfirm('Allow automatic browser data import?','LifeLink can automatically import bookmarks and recent browsing history from the browser profiles detected on this Windows device. It never imports passwords, authentication cookies, payment details or sign-in tokens. You can turn automatic import off in Apps · On this device.',()=>{lifeLinkSetDeviceAutoImport(true);lifeLinkSendBrowserImport();});
+  return;
+ }
+ if(!lifeLinkDeviceAutoImportEnabled())return;
  const stampKey=lifeLinkDevicePreferenceKey()+'.last';let last=0;try{last=Number(localStorage.getItem(stampKey))||0}catch{}
  if(Date.now()-last<12*60*60*1000)return;
  if(lifeLinkSendBrowserImport()){try{localStorage.setItem(stampKey,String(Date.now()))}catch{}}
@@ -1910,6 +1917,7 @@ function lifeLinkDesktopMessage(event){
   lifeLinkDesktopNativeWebsiteViewer=message.nativeWebsiteViewer===true;
   lifeLinkDesktopApps=Array.isArray(message.localApps)?message.localApps.filter(app=>app&&typeof app.id==='string'&&typeof app.name==='string').map(app=>({id:app.id,name:app.name,category:String(app.category||'Local app'),detail:String(app.detail||''),kind:String(app.kind||'windows'),isPwa:app.isPwa===true||String(app.kind||'').toLowerCase()==='pwa'})):[];
   lifeLinkDesktopBrowserProfiles=Array.isArray(message.browserProfiles)?message.browserProfiles.filter(profile=>profile&&typeof profile.id==='string').map(profile=>({id:profile.id,browser:String(profile.browser||'Browser'),profile:String(profile.profile||'Profile'),account:String(profile.account||''),email:String(profile.email||''),bookmarks:Number(profile.bookmarkCount),historyAvailable:!!profile.hasHistory})):[];
+  if(S?.loggedIn)lifeLinkMaybeAutoImportBrowserData();
   if(location.hash.startsWith('#/apps')&&S?.loggedIn)al();
   toast('LifeLink is ready');
  }else if(message.type==='lifelink.websiteClosed'){
@@ -3123,6 +3131,7 @@ function syncTimer(){
 function enterApp(msg){
   resetTransientState();
   loadUserSession();
+  lifeLinkMaybeAutoImportBrowserData();
   startAIOrganiserLoop();
   syncTimer();
   loadAIHistory();
