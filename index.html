@@ -1873,8 +1873,52 @@ window.addEventListener('message',event=>{
   else pending.resolve(message.result?.result??message.result);
  }
 });
+async function lifeLinkBrowserRuntimeImport(){
+ const tree=await window.LifeLinkBrowserRuntime.request('bookmarks.list');
+ const history=await window.LifeLinkBrowserRuntime.request('history.search',{maxResults:5000});
+ const items=[];
+ const walk=(nodes,folder='Bookmarks')=>(nodes||[]).forEach(node=>{
+  if(node.url)items.push({title:node.title||node.url,url:node.url,folder,browser:'Microsoft Edge',profile:'Current',kind:'bookmark'});
+  else if(node.children){const next=node.id==='1'?'Bookmarks':(folder==='Bookmarks'?node.title:folder+' / '+node.title);walk(node.children,next)}
+ });
+ walk(tree);
+ (history||[]).forEach(item=>{if(item.url)items.push({title:item.title||item.url,url:item.url,folder:'History · Microsoft Edge · Current',browser:'Microsoft Edge',profile:'Current',kind:'history',lastVisitedAt:item.lastVisitTime||0})});
+ lifeLinkHandleBrowserImport({items,profilesRead:1,warnings:[]});
+ return items.length;
+}
+async function lifeLinkBrowserRuntimeSyncToEdge(){
+ const local=readLocalBookmarks().filter(item=>/^https?:\/\//i.test(String(item.url||'')));
+ const tree=await window.LifeLinkBrowserRuntime.request('bookmarks.list');
+ const history=await window.LifeLinkBrowserRuntime.request('history.search',{maxResults:5000});
+ const knownBookmarks=new Set(),knownHistory=new Set(),folders=new Map([['Bookmarks','1']]);
+ const walk=(nodes,path='Bookmarks')=>(nodes||[]).forEach(node=>{
+  if(node.url)knownBookmarks.add(node.url);
+  else if(node.children){const next=node.id==='1'?'Bookmarks':(path==='Bookmarks'?node.title:path+' / '+node.title);folders.set(next,node.id);walk(node.children,next)}
+ });
+ walk(tree);
+ (history||[]).forEach(item=>{if(item.url)knownHistory.add(item.url)});
+ let addedBookmarks=0,addedHistory=0;
+ for(const item of local){
+  if(item.kind==='bookmark'&&!knownBookmarks.has(item.url)){
+   const parts=String(item.folder||'Bookmarks').split('/').map(x=>x.trim()).filter(Boolean);
+   let parentId='1',path='Bookmarks';
+   for(const part of parts){if(part==='Bookmarks'||part.startsWith('History'))continue;path+='/'+part;
+    if(!folders.has(path)){const created=await window.LifeLinkBrowserRuntime.request('bookmarks.create',{parentId,title:part});folders.set(path,created.id)}
+    parentId=folders.get(path);
+   }
+   await window.LifeLinkBrowserRuntime.request('bookmarks.create',{parentId,title:item.title||item.url,url:item.url});
+   knownBookmarks.add(item.url);addedBookmarks++;
+  }else if(item.kind==='history'&&!knownHistory.has(item.url)){
+   await window.LifeLinkBrowserRuntime.request('history.add',{url:item.url});knownHistory.add(item.url);addedHistory++;
+  }
+ }
+ toast('Synced to Edge · '+addedBookmarks+' bookmark(s), '+addedHistory+' history item(s) added');
+ return {addedBookmarks,addedHistory};
+}
 window.LifeLinkBrowserRuntime={
  get available(){return lifeLinkBrowserRuntimeAvailable},
+ import:lifeLinkBrowserRuntimeImport,
+ syncToEdge:lifeLinkBrowserRuntimeSyncToEdge,
  request(action,payload={}){
   return new Promise((resolve,reject)=>{
    const id=(crypto.randomUUID?crypto.randomUUID():String(Date.now())+'-'+Math.random().toString(36).slice(2));
@@ -3542,6 +3586,12 @@ function al(){
       }catch(error){runtimeStatus.textContent=String(error?.message||error);runtimeButton.textContent='Retry connection'}
       finally{runtimeButton.disabled=false}
     });runtimeCard.appendChild(runtimeButton);
+    const importButton=document.createElement('button');importButton.className='btn';importButton.textContent='Sync from Edge';importButton.style.marginLeft='8px';importButton.addEventListener('click',async()=>{
+      importButton.disabled=true;try{const count=await window.LifeLinkBrowserRuntime.import();toast('Imported '+count+' browser records from Edge')}catch(error){toast(String(error?.message||error))}finally{importButton.disabled=false}
+    });runtimeCard.appendChild(importButton);
+    const syncButton=document.createElement('button');syncButton.className='btn';syncButton.textContent='Sync to Edge';syncButton.style.marginLeft='8px';syncButton.addEventListener('click',async()=>{
+      syncButton.disabled=true;try{await window.LifeLinkBrowserRuntime.syncToEdge()}catch(error){toast(String(error?.message||error))}finally{syncButton.disabled=false}
+    });runtimeCard.appendChild(syncButton);
     const authButton=document.createElement('button');authButton.className='btn';authButton.textContent='Open sign-in in Edge';authButton.style.marginLeft='8px';authButton.addEventListener('click',()=>{
       const url=prompt('Website sign-in URL');if(!url)return;
       window.LifeLinkBrowserRuntime.request('auth.open',{url,active:true}).then(()=>toast('Opened in Edge. The browser can use its saved sign-in details.')).catch(error=>toast(String(error?.message||error)));
