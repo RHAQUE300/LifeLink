@@ -5598,19 +5598,44 @@ function workspaceSearchResultHtml(items){if(!items.length)return '<section clas
 function quickCommandSearchCorpus(){
  const items=[],add=(id,type,label,detail,text)=>items.push({id,type,label:String(label||"").slice(0,160),detail:String(detail||"").slice(0,220),text:String(text||"").slice(0,280)});
  (S.tasks||[]).slice(-180).forEach(task=>add("task:"+task.id,"Task",task.title||"Untitled task",[task.due,task.priority,task.status].filter(Boolean).join(" · "),[task.title,task.notes,task.description,task.due].join(" ")));
- (S.notes||[]).slice(-100).forEach(note=>add("note:"+note.id,"Note",note.title||"Untitled note","",[note.title,note.body].join(" ")));
- (S.events||[]).slice(-90).forEach(event=>add("event:"+event.id,"Calendar",event.title||"Untitled event",String(event.date||"")+(event.time?" · "+event.time:""),[event.title,event.date,event.time,event.description,event.notes].join(" ")));
- (typeof googleCalendarEvents!=="undefined"&&Array.isArray(googleCalendarEvents)?googleCalendarEvents:[]).slice(-80).forEach(event=>{const date=googleEventDay(event)||"",time=googleEventTime(event)||"";if(event.status!=="cancelled")add("google-event:"+event.id,"Google Calendar",event.summary||"Untitled event",date+(time?" · "+time:""),[event.summary,date,time,event.location,event.description].join(" "))});
- return items.slice(-280);
+ (S.notes||[]).slice(-40).forEach(note=>add("note:"+note.id,"Note",note.title||"Untitled note","",[note.title,note.body].join(" ")));
+ (S.events||[]).slice(-35).forEach(event=>add("event:"+event.id,"Calendar",event.title||"Untitled event",String(event.date||"")+(event.time?" · "+event.time:""),[event.title,event.date,event.time,event.description,event.notes].join(" ")));
+ (typeof googleCalendarEvents!=="undefined"&&Array.isArray(googleCalendarEvents)?googleCalendarEvents:[]).slice(-25).forEach(event=>{const date=googleEventDay(event)||"",time=googleEventTime(event)||"";if(event.status!=="cancelled")add("google-event:"+event.id,"Google Calendar",event.summary||"Untitled event",date+(time?" · "+time:""),[event.summary,date,time,event.location,event.description].join(" "))});
+ return items;
+}
+function quickCommandLocalSearch(query,candidates){
+ const parsed=parseWhen(query),rest=String(parsed.rest||query).toLowerCase().replace(/[^a-z0-9\\s]/g,' ');
+ const stop=new Set(['a','an','and','are','as','at','by','do','due','find','for','get','i','in','is','it','me','my','of','on','show','task','tasks','the','to','what','whats','when','where','which','with']);
+ const tokens=[...new Set(rest.split(/\\s+/).filter(word=>word.length>1&&!stop.has(word)))],out=[];
+ for(const item of candidates){
+  const label=String(item.label||'').toLowerCase(),detail=String(item.detail||'').toLowerCase(),content=String(item.text||'').toLowerCase(),hay=label+' '+detail+' '+content;
+  let score=0;
+  if(parsed.date){if(!hay.includes(parsed.date))continue;score+=100}
+  if(tokens.length){
+   const labelHits=tokens.filter(word=>label.includes(word)).length,allHits=tokens.filter(word=>hay.includes(word)).length;
+   if(label===rest.trim())score+=100;
+   else if(rest.trim().length>=4&&label.includes(rest.trim()))score+=70;
+   score+=labelHits*22+allHits*4;
+   if(labelHits===tokens.length)score+=30;
+   if(!parsed.date&&allHits===0)continue;
+  }
+  if(/\\b(task|tasks|assignment|homework)\\b/i.test(query)&&item.type==='Task')score+=5;
+  if(/\\b(event|calendar|meeting|appointment)\\b/i.test(query)&&/calendar/i.test(item.type))score+=5;
+  if(score>0)out.push({item,score});
+ }
+ return out.sort((a,b)=>b.score-a.score).slice(0,10).map(x=>x.item);
 }
 async function quickCommandAISearch(query,candidates){
  if(!candidates.length)return [];
- const prompt="Find the best matching records for this natural-language LifeLink workspace search. Query: "+JSON.stringify(query)+"\nReturn at most 10 matches ranked by semantic relevance. Use only exact candidate ids. Return JSON with a matches array; each match has id and reason. Candidates: "+JSON.stringify(candidates.map(item=>({id:item.id,type:item.type,title:item.label,detail:item.detail,content:item.text})));
- const raw=await callLLM([{role:"user",text:prompt}],{sys:"You are LifeLink's private workspace search engine. Rank only supplied local records. Never invent ids or facts. Return strict JSON.",webSearch:false,timeout:35000});
- const match=String(raw||"").match(/\{[\s\S]*\}/);if(!match)throw new Error("AI search returned unreadable results");
- const parsed=JSON.parse(match[0]),byId=new Map(candidates.map(item=>[item.id,item])),seen=new Set(),out=[];
- (Array.isArray(parsed.matches)?parsed.matches:[]).slice(0,20).forEach(row=>{const item=byId.get(String(row&&row.id||""));if(!item||seen.has(item.id))return;seen.add(item.id);out.push({...item,detail:String(row.reason||item.detail).slice(0,180)})});
- return out.slice(0,10);
+ const fallback=()=>quickCommandLocalSearch(query,candidates);
+ const prompt="Find the best matching records for this natural-language LifeLink workspace search. Query: "+JSON.stringify(query)+"\\nReturn at most 10 matches ranked by semantic relevance. Prioritise exact titles and matching explicit dates. If the query specifies a date, only return records whose due/event date matches that date. Use only exact candidate ids. Return JSON with a matches array; each match has id and reason. Candidates: "+JSON.stringify(candidates.map(item=>({id:item.id,type:item.type,title:item.label,detail:item.detail,content:item.text})));
+ try{
+  const raw=await callLLM([{role:"user",text:prompt}],{sys:"You are LifeLink's private workspace search engine. Rank only supplied local records. Never invent ids or facts. A date filter is mandatory when the query contains an explicit date. Return strict JSON.",webSearch:false,timeout:35000});
+  const match=String(raw||"").match(/\\{[\\s\\S]*\\}/);if(!match)return fallback();
+  const parsed=JSON.parse(match[0]),byId=new Map(candidates.map(item=>[item.id,item])),seen=new Set(),out=[];
+  (Array.isArray(parsed.matches)?parsed.matches:[]).slice(0,20).forEach(row=>{const item=byId.get(String(row&&row.id||""));if(!item||seen.has(item.id))return;seen.add(item.id);out.push({...item,detail:String(row.reason||item.detail).slice(0,180)})});
+  return out.length?out.slice(0,10):fallback();
+ }catch(error){console.warn("AI workspace search fell back to local ranking:",error?.message||error);return fallback()}
 }
 async function sendMsg(text){
   if(aiBusy())return;
