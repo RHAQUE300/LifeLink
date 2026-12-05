@@ -5854,6 +5854,12 @@ function runAIAction(a){
       const t=findTask(a.n!=null?a.n:title,true);if(!t)return null;
       completeTask(t);recoverySyncTaskSteps(t,true);save();return `Completed task #${t.n} “${t.title}”`;
     }
+    case 'dismiss_task':{
+      const t=findTask(a.n!=null?a.n:(a.match||title),true);if(!t)return null;
+      const reason=T_STR(a.reason,200)||'Dismissed by LifeLink AI';
+      if(!commitTaskDismissal(t,reason))return null;
+      return `Dismissed task #${t.n} “${t.title}”`;
+    }
     case 'reopen_task':{
       const t=findTask(a.n!=null?a.n:title,false);if(!t||!t.done)return null;
       t.done=false;if(t.prog>=100)t.prog=0;recoverySyncTaskSteps(t,false);save();return `Reopened task #${t.n} “${t.title}”`;
@@ -5935,6 +5941,37 @@ function runAIAction(a){
       const i=S.links.findIndex(l=>l.t.toLowerCase()===k||l.t.toLowerCase().includes(k));if(i<0)return null;
       const l=S.links.splice(i,1)[0];save();return `Removed quick link “${l.t}”`;
     }
+    /* ---- My Apps shelf ---- */
+    case 'add_app':{
+      const ref=T_STR(a.id||a.name||a.match||title,180);if(!ref)return null;
+      const catalogue=APP_DISCOVERY_CATALOG.filter(app=>app.id===ref||app.name.toLowerCase()===ref.toLowerCase());
+      if(catalogue.length===1){addAppToShelf(catalogue[0].id);return `Added ${catalogue[0].name} to My Apps`}
+      const local=(lifeLinkDesktopApps||[]).filter(app=>app.id===ref||app.name.toLowerCase()===ref.toLowerCase());
+      if(local.length===1){addDeviceAppToShelf(local[0].id);return `Added ${local[0].name} to My Apps`}
+      if(catalogue.length>1||local.length>1)return 'I found more than one app with that name. Please use its exact app ID from the app list.';
+      return 'I could not find that exact app in the catalogue or on this device. Open Discover to add a website by URL.';
+    }
+    case 'remove_app':{
+      const ref=T_STR(a.id||a.name||a.match||title,180);if(!ref)return null;
+      const matches=appShelfRecords().filter(app=>app.id===ref||app.name.toLowerCase()===ref.toLowerCase());
+      if(matches.length!==1)return matches.length?'More than one My Apps tile matches that name. Use its exact app ID.':null;
+      removeAppFromShelf(matches[0].id);return `Removed ${matches[0].name} from My Apps`;
+    }
+    case 'open_app':{
+      const ref=T_STR(a.id||a.name||a.match||title,180);if(!ref)return null;
+      const matches=appShelfRecords().filter(app=>app.id===ref||app.name.toLowerCase()===ref.toLowerCase());
+      if(matches.length!==1)return matches.length?'More than one My Apps tile matches that name. Use its exact app ID.':'That app is not in My Apps yet. Add it first.';
+      const app=matches[0],preference=appLaunchPreference(app);
+      if(preference.mode==='desktop'){
+        const target=preference.desktopAppId||app.localAppId||'';
+        if(!target||!lifeLinkDesktopApps.some(item=>item.id===target))return 'The selected desktop app is not currently available. Rescan this device or switch the tile to WebView.';
+        if(!lifeLinkDesktopSend({type:'lifelink.launchApp',mode:'desktop',appId:target,name:app.name}))return 'Desktop launching is only available in LifeLink Desktop.';
+        return `Opened ${app.name} in Desktop mode`;
+      }
+      if(app.url){openBrowser(app.url,app);return `Opened ${app.name} in WebView`}
+      if(String(app.id).startsWith('google:')){openGoogleService(String(app.id).slice(7));return `Opened ${app.name}`}
+      return 'This app tile has no launch destination yet.';
+    }
     /* ---- the app itself ---- */
     case 'navigate':{
       const pg=String(a.page||'').toLowerCase().replace(/[^a-z]/g,'');
@@ -5958,7 +5995,7 @@ function runAIAction(a){
   return null;
 }
 function aiActionNeedsConfirmation(a){
-  return ['delete_task','delete_event','delete_note','delete_link','clear_notifications'].includes(String(a&&a.op||''));
+  return ['delete_task','delete_event','delete_note','delete_link','remove_app','clear_notifications'].includes(String(a&&a.op||''));
 }
 function aiActionPreview(a){
   const op=String(a&&a.op||'');
@@ -5967,6 +6004,7 @@ function aiActionPreview(a){
   if(op==='delete_event')return 'Delete calendar event '+ref;
   if(op==='delete_note')return 'Delete note '+ref;
   if(op==='delete_link')return 'Remove quick link '+(a.title||a.match||'selected link');
+  if(op==='remove_app')return 'Remove app tile '+(a.name||a.id||'selected app')+' from My Apps';
   if(op==='clear_notifications')return 'Clear all notifications';
   return 'Destructive action';
 }
@@ -6027,6 +6065,9 @@ function aiStateText(){
   const events=S.events.filter(e=>e.date>=add(-7)&&e.date<=add(90)).sort((a,b)=>(a.date+(a.time||'')).localeCompare(b.date+(b.time||''))).slice(0,60).map(e=>`[${e.id}] ${e.date}${e.time?' '+e.time:''} ${e.title}`).join('\n')||'(none)';
   const notes=[...S.notes].sort((a,b)=>b.ts-a.ts).slice(0,40).map((n,i)=>`[${n.id}] ${n.title||'Untitled'}${i<10&&n.body?': '+clip(n.body,500):''}`).join('\n')||'(none)';
   const links=S.links.map(l=>`${l.t} (${l.u})`).join(', ')||'(none)';
+  const myApps=appShelfRecords().map(app=>app.name+' ['+app.id+']').join('; ')||'(none)';
+  const addedDeviceIds=new Set((S.deviceApps||[]).filter(tile=>(S.apps||[]).includes(tile.id)).map(tile=>String(tile.localAppId||String(tile.id||'').replace(/^device:/,''))));
+  const unaddedDeviceApps=(lifeLinkDesktopApps||[]).filter(app=>!addedDeviceIds.has(String(app.id))).slice(0,60).map(app=>app.name+' ['+app.id+']').join('; ')||'(none detected or all added)';
   const unread=S.notifs.filter(n=>!n.read).length;
   const settings=['theme','bg','density','dPri','wk','fLen','bLen','autoB','hideDone','confirmDel','aiHistory'].map(k=>k+'='+S.p[k]).join(', ');
   const timer=T.run?`running, ${fmt(Math.max(0,Math.round((T.end-Date.now())/1000)))} left (${T.brk?'break':'focus'})`:`idle (${T.len}-minute focus sessions)`;
@@ -6041,6 +6082,8 @@ Notes, as [id] title: start of text:
 ${notes}
 
 Quick links: ${links}
+My Apps (explicitly added shelf items; exact IDs in brackets): ${myApps}
+Installed on this device but not yet added to My Apps: ${unaddedDeviceApps}
 Unread notifications: ${unread}
 Saved recovery checklist: ${recovery}
 Focus timer: ${timer}
@@ -6086,11 +6129,11 @@ ${FENCE}
 Operations (fields marked ? are optional):
 - Recovery checklist: set_recovery_plan{title,rationale?,steps:[{taskId,title,detail?,estimate?}]} replaces the current checklist and must cover every overdue unfinished task with at least one step; update_recovery_step{stepId,status:pending|in_progress|blocked|done,blocker?} updates one saved step. Use exact task and step IDs from the workspace snapshot.
 
-- Tasks: add_task{title,due?,priority?,notes?} · update_task{n,title?,due?("" clears),priority?,progress?(0-100),notes?,append_notes?,done?} · complete_task{n} · reopen_task{n} · delete_task{n} · add_task_link{n,title?,url}
+- Tasks: add_task{title,due?,priority?,notes?} · update_task{n,title?,due?("" clears),priority?,progress?(0-100),notes?,append_notes?,done?} · complete_task{n} · dismiss_task{n,reason?} · reopen_task{n} · delete_task{n} · add_task_link{n,title?,url}
 - Events: add_event{title,date,time?} · update_event{id,title?,date?,time?} · delete_event{id}
 - Notes: add_note{title,body} · update_note{id,title?,body?,append?} · delete_note{id}
 - Quick links: add_link{title?,url} · delete_link{title}
-- App: navigate{page: home|todo|calendar|notes|apps|timer|notifications|settings, or page:"task" with n} · timer{action: start|pause|reset, minutes?} · set_setting{key,value} · mark_notifications_read{} · clear_notifications{} · set_name{name} · open_url{url}
+- Apps & workspace: add_app{name or id} adds an exact catalogue or detected device app to My Apps; remove_app{name or id} removes only its My Apps tile; open_app{name or id} opens an app already in My Apps and respects its WebView/Desktop preference. Use exact names/IDs from the app context. navigate{page: home|todo|calendar|notes|apps|timer|notifications|settings, or page:"task" with n} · timer{action: start|pause|reset, minutes?} · set_setting{key,value} · mark_notifications_read{} · clear_notifications{} · set_name{name} · open_url{url}
 - Setting keys: theme(light|dark), bg(pastel|sunset|mint|slate), density(cozy|compact), motion(on|reduced), dPri(High|Medium|Low), wk(Sun|Mon), blur(0-40), op(20-90), fs(13-19), fLen(1-180), bLen(1-180), autoB, hideDone, confirmDel, aiHistory (true/false), and notification switches nTasks, nMsgs, nEdu, nFiles, nCal, nSys.
 Rules: tasks are referenced by their number n, events and notes by the [id] shown above. priority is High, Medium or Low. Dates are YYYY-MM-DD and times are 24-hour HH:MM; convert relative dates ("Friday", "next week") using today's date. You may include up to 25 operations. Use the block only when the user actually asks for a change, and only perform deletions when they explicitly ask to delete or remove something. Non-destructive changes can be applied when clearly requested. Destructive operations (deleting tasks, events, notes, links, or clearing notifications) always trigger a separate in-app confirmation before execution. Never describe a pending operation as completed. Successful changes provide an Undo option where supported. Also write a normal reply that says in plain words what you did or found. Never mention the block or its format. You cannot see or change passwords, API keys, the account email, or sign-in and sign-out; if asked, explain that those are handled in Settings.`;
 }
