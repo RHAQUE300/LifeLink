@@ -15,4 +15,4 @@ The extension supports bookmark and history import, bookmark creation/update/rem
 
 Passwords, cookie values, payment secrets and authentication tokens are never returned to LifeLink. They remain under the browser's control. The extension requests bookmark, history, tab and download permissions only after the user enables them from its popup.
 
-The first release performs explicit, additive two-way transfer for bookmarks and history. It does not automatically propagate deletions or overwrite conflicts. Review changes in the browser before removing data.
+The first release performs explicit, additive two-way transfer for bookmarks and history. It also exposes browser-native tab and download operations to LifeLink on demand. It does not automatically propagate deletions or overwrite conflicts. Review changes in the browser before removing data.
