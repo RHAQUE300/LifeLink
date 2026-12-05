@@ -66,17 +66,17 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         return {removed:true};
       case 'history.clearRange':
         await requirePermission('history');
-        return chrome.history.deleteRange({
-          startTime:Math.max(0,Number(p.startTime)||0),
-          endTime:Math.max(0,Number(p.endTime)||Date.now())
-        });
+        const startTime=Number(p.startTime),endTime=Number(p.endTime);
+        if(!Number.isFinite(startTime)||!Number.isFinite(endTime)||startTime<0||endTime<=startTime)
+          throw new Error('Provide an explicit, valid history date range before deleting visits.');
+        return chrome.history.deleteRange({startTime,endTime});
       case 'tabs.list':
         await requirePermission('tabs');
-        return (await chrome.tabs.query({})).map(tab=>({
-          id:tab.id,windowId:tab.windowId,index:tab.index,active:tab.active,
-          pinned:tab.pinned,status:tab.status,title:boundedText(tab.title),
-          url:tab.url ? safeHttpUrl(tab.url) : null
-        }));
+        return (await chrome.tabs.query({})).map(tab=>{
+          let url=null;try{if(tab.url)url=safeHttpUrl(tab.url)}catch{}
+          return {id:tab.id,windowId:tab.windowId,index:tab.index,active:tab.active,
+            pinned:tab.pinned,status:tab.status,title:boundedText(tab.title),url};
+        });
       case 'tabs.open':
       case 'auth.open': {
         const url=safeHttpUrl(p.url);
