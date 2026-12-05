@@ -28,7 +28,7 @@ const tasks = [
   { id:'next-week', n:4, title:'Science project', notes:'Prepare the model', due:add(new Date().getDay() === 0 ? 7 : 7 - new Date().getDay()), done:false },
   { id:'outside-next-week', n:5, title:'Science project extension', notes:'Extra work', due:add(new Date().getDay() === 0 ? 14 : 14 - new Date().getDay()), done:false }
 ];
-const find = vm.runInNewContext('(()=>{const S={tasks};const ymdFn=ymd;const addFn=add;const parseWhenFn=parseWhen;const ymd=ymdFn,add=addFn,parseWhen=parseWhenFn;\n'+match[0]+';return findTaskMatches})()', { tasks, ymd, add, parseWhen, Date, Set, String, Array, Math });
+const find = vm.runInNewContext('(()=>{const S={tasks};\n'+match[0]+';return findTaskMatches})()', { tasks, ymd, add, parseWhen, Date, Set, String, Array, Math });
 assert.deepEqual(Array.from(find('find chemistry homework tomorrow', true), task => task.id), ['chem-tomorrow'],
   'task search should combine title tokens with an explicit due date');
 const nextWeek = find('find tasks due next week', true).map(task => task.id);
