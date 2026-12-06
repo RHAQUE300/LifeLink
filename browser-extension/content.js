@@ -17,5 +17,14 @@
   /Vivaldi/i.test(ua)?'Vivaldi':/Brave/i.test(ua)?'Brave':
   /Firefox\//i.test(ua)?'Mozilla Firefox':
   /Chrome\//i.test(ua)||/Google Chrome/i.test(brands)?'Google Chrome':'Chromium browser';
- window.postMessage({source:EXT_SOURCE,type:'available',version:'1.4.0',browser,profile:'Extension profile'},allowedOrigin);
+ const announcement={source:EXT_SOURCE,type:'available',version:'1.4.0',browser,profile:'Extension profile',permissions:[]};
+ try{
+  const status=await chrome.runtime.sendMessage({source:PAGE_SOURCE,action:'status',payload:{}});
+  if(status?.ok&&status.result){
+   announcement.browser=String(status.result.browser||browser);
+   announcement.profile=String(status.result.profile||'Extension profile');
+   announcement.permissions=Array.isArray(status.result.permissions)?status.result.permissions:[];
+  }
+ }catch(_){}
+ window.postMessage(announcement,allowedOrigin);
 })();
