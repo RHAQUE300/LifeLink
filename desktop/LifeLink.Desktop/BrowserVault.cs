@@ -14,6 +14,43 @@ internal static class BrowserVault
     private sealed record VaultDocument(int Version, DateTimeOffset UpdatedAt, BrowserDataItem[] Items);
     private static readonly object Gate = new();
 
+    public sealed record VaultStatus(bool Exists, int ItemCount, DateTimeOffset? UpdatedAt, string Location);
+
+    public static VaultStatus GetStatus(string appDataDirectory)
+    {
+        if (!OperatingSystem.IsWindows())
+            throw new PlatformNotSupportedException("The encrypted browser vault requires Windows DPAPI.");
+
+        lock (Gate)
+        {
+            var path = Path.Combine(appDataDirectory, "BrowserVault", "browser-data.vault");
+            if (!File.Exists(path))
+                return new VaultStatus(false, 0, null, path);
+
+            // Read decrypts and validates the existing file. If DPAPI cannot open it,
+            // surface the error and never treat it as an empty vault.
+            var items = Read(path);
+            var updatedAt = ReadUpdatedAt(path);
+            return new VaultStatus(true, items.Length, updatedAt, path);
+        }
+    }
+
+    private static DateTimeOffset? ReadUpdatedAt(string path)
+    {
+        var encrypted = File.ReadAllBytes(path);
+        try
+        {
+            var plaintext = Unprotect(encrypted);
+            try
+            {
+                var document = JsonSerializer.Deserialize<VaultDocument>(plaintext);
+                return document?.Version == 1 ? document.UpdatedAt : null;
+            }
+            finally { CryptographicOperations.ZeroMemory(plaintext); }
+        }
+        finally { CryptographicOperations.ZeroMemory(encrypted); }
+    }
+
     public static (int Stored, string Location) Store(string appDataDirectory, IEnumerable<BrowserDataItem> imported)
     {
         if (!OperatingSystem.IsWindows())
