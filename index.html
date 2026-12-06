@@ -2253,11 +2253,6 @@ async function lifeLinkBrowserVaultImportFromExtension(){
   await lifeLinkBrowserVaultApplyCookiesToDesktop();
  }
 }
-async function lifeLinkBrowserVaultSendToExtension(){
- if(!lifeLinkBrowserVaultKey){await lifeLinkBrowserVaultUnlockPrompt();if(!lifeLinkBrowserVaultKey)return}
- const response=await window.LifeLinkBrowserRuntime.request('vault.import',{records:lifeLinkBrowserVaultRecords});
- toast('LifeLink vault sent to the unlocked browser extension · '+Number(response?.recordCount||0)+' record(s).');
-}
 async function lifeLinkBrowserVaultFillWebsiteLogin(){
  if(!lifeLinkBrowserVaultKey){toast('Unlock the LifeLink vault first.');return}
  if(!lifeLinkDesktopHostReady){toast('In-browser autofill is available in LifeLink Desktop.');return}
