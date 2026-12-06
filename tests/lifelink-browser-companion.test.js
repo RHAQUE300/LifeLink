@@ -52,6 +52,6 @@ const popupHtml = fs.readFileSync('browser-extension/popup.html', 'utf8');
 const popupJs = fs.readFileSync('browser-extension/popup.js', 'utf8');
 assert.match(popupHtml, /id="togglePassphrase"/);
 assert.match(popupHtml, /id="openLifeLink"/);
-assert.match(popupJs, /passphraseField\\.type==='text'/);
-assert.match(popupJs, /tabs\\.create\\(\\{url:target,active:true\\}\\)/);
+assert.match(popupJs, /passphraseField\.type==='text'/);
+assert.match(popupJs, /tabs\.create\(\{url:target,active:true\}\)/);
 console.log('LifeLink browser companion and native profile adapter tests passed.');
