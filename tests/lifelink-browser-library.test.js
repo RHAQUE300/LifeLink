@@ -19,6 +19,11 @@ const filterSource = extractFunction('lifeLinkUnaddedDeviceApps', 'addDeviceAppT
 const librarySource = extractFunction('lifeLinkBrowserLibraryEntries', 'lifeLinkBrowserProfilesForRuntime');
 const profilesSource = extractFunction('lifeLinkBrowserProfilesForRuntime', 'lifeLinkBrowserRuntimeSelection');
 const runtimeSource = extractFunction('lifeLinkBrowserRuntimeSelection', 'lifeLinkBrowserEntryIsAdded');
+const assignmentStart = html.indexOf('function lifeLinkBrowserSetRuntimeAssignment(');
+assert.notEqual(assignmentStart, -1, 'per-site runtime assignment function must exist');
+const assignmentEnd = html.indexOf('\\n}', assignmentStart) + 2;
+assert.ok(assignmentEnd > assignmentStart, 'per-site runtime assignment function must have a closing boundary');
+const assignmentSource = html.slice(assignmentStart, assignmentEnd);
 const now = Date.now();
 const context = vm.createContext({
   URL, Date, Set, Array, String, Math,
@@ -34,7 +39,9 @@ const context = vm.createContext({
     { id:'firefox-profile', browser:'Mozilla Firefox', profile:'default-release', account:'Personal', bookmarks:-1, historyAvailable:true },
     { id:'edge-profile', browser:'Microsoft Edge', profile:'Default', account:'Personal', bookmarks:4, historyAvailable:true }
   ],
-  lifeLinkBrowserRuntimeAvailable: false
+  lifeLinkBrowserRuntimeAvailable: false,
+  lifeLinkDesktopNativeWebsiteViewer: true,
+  save: () => true
 });
 vm.runInContext([canonicalSource, duplicateSource, normaliseSource, librarySource, profilesSource, runtimeSource, filterSource].join('\n'), context);
 
@@ -77,6 +84,33 @@ const automaticRuntime = context.lifeLinkBrowserRuntimeSelection(browserEntries[
 assert.equal(automaticRuntime.browser, 'Microsoft Edge', 'the profile with the strongest site-specific session signal should be selected');
 context.S.browserRuntimeAssignments['docs.example.com'] = { profileId:'chrome-profile', browser:'Google Chrome', profile:'Profile 1' };
 assert.equal(context.lifeLinkBrowserRuntimeSelection(browserEntries[0]).browser, 'Google Chrome', 'a manual per-site browser assignment should override automatic ranking');
+
+const edgeCookie = context.lifeLinkBrowserVaultRecords.find(record => record.kind === 'cookie');
+edgeCookie.expirationDate = Math.floor(now / 1000) - 60;
+context.lifeLinkBrowserVaultRecords.push({
+  kind:'tab', id:'docs-site-storage', title:'Docs site data', url:'https://docs.example.com/',
+  sourceBrowser:'Google Chrome', sourceProfile:'Profile 1', updatedAt:now,
+  metadata:{siteStorageVersion:1,origin:'https://docs.example.com',capturedAt:now,
+    localStorage:Array.from({length:20},(_,index)=>({key:'key-'+index,value:'value-'+index})),
+    indexedDB:[{name:'docs-cache',version:1}]}
+});
+delete context.S.browserRuntimeAssignments['docs.example.com'];
+assert.equal(context.lifeLinkBrowserRuntimeSelection(browserEntries[0]).browser, 'Google Chrome',
+  'fresh site-storage signals should outrank an expired cookie in another browser profile');
+context.lifeLinkBrowserSetRuntimeAssignment('docs.example.com','firefox-profile');
+assert.equal(context.lifeLinkBrowserRuntimeSelection(browserEntries[0]).browser, 'Mozilla Firefox',
+  'manual profile selection should override automatic cookie/site-data ranking');
+context.lifeLinkBrowserSetRuntimeAssignment('docs.example.com','webview2');
+assert.equal(context.lifeLinkBrowserRuntimeSelection(browserEntries[0]).id, 'webview2',
+  'an explicit integrated WebView2 assignment should be retained');
+context.lifeLinkBrowserSetRuntimeAssignment('docs.example.com','');
+assert.equal(context.lifeLinkBrowserRuntimeSelection(browserEntries[0]).browser, 'Google Chrome',
+  'clearing a manual assignment should restore automatic ranking');
+context.lifeLinkBrowserVaultRecords = [];
+context.lifeLinkBrowserRuntimeAvailable = true;
+context.lifeLinkBrowserRuntimeInfo = {browser:'Microsoft Edge',profile:'Extension profile'};
+assert.equal(context.lifeLinkBrowserRuntimeSelection(browserEntries[0]).id, 'extension:active',
+  'a connected browser companion should be the initial capture runtime when no site-specific signals exist');
 
 assert.match(html, /id="app-tab-mine">My apps/);
 assert.match(html, /id="app-tab-discover">Discover/);
