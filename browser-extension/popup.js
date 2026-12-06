@@ -7,10 +7,10 @@ async function act(fn){try{say('Working…');const result=await fn();say(typeof 
 $('unlock').onclick=()=>act(()=>request('vault.unlock',{passphrase:$('passphrase').value}));
 $('create').onclick=()=>act(()=>request('vault.create',{passphrase:$('passphrase').value}));
 $('lock').onclick=()=>act(()=>request('vault.lock'));
-$('sync').onclick=()=>act(async()=>{const [tab]=await chrome.tabs.query({active:true,currentWindow:true});if(!tab?.id)throw new Error('Open a LifeLink tab first.');const result=await chrome.tabs.sendMessage(tab.id,{source:'lifelink-popup',action:'sync-vault'});if(!result?.ok)throw new Error(result?.error||'LifeLink tab could not sync.');return result.message});
+$('sync').onclick=()=>say('Open LifeLink → Apps → Browser runtime, then choose Import from extension or Send to extension.');
 $('csv').onchange=async e=>{const file=e.target.files?.[0];if(!file)return;await act(async()=>request('credentials.importCsv',{csv:await file.text()}));e.target.value=''};
-$('fill').onclick=()=>act(()=>request('credentials.fill'));
+$('fill').onclick=()=>act(async()=>{const [tab]=await chrome.tabs.query({active:true,currentWindow:true});if(!tab?.url)throw new Error('No active website tab.');const origin=new URL(tab.url).origin;const granted=await chrome.permissions.request({permissions:['scripting','activeTab'],origins:[origin+'/*']});if(!granted)throw new Error('Grant the requested site and autofill permissions to continue.');return request('credentials.fill')});
 $('list').onclick=()=>act(async()=>{const rows=await request('credentials.list');$('credentials').replaceChildren();rows.forEach(item=>{const row=document.createElement('div');row.style.padding='7px 0';row.style.borderBottom='1px solid var(--line)';row.textContent=(item.title||new URL(item.url).hostname)+' · '+(item.username||'No username');$('credentials').appendChild(row)});return rows.length+' saved login(s).'});
-$('capture').onclick=()=>act(()=>request('cookies.capture',{url:$('site').value}));
-$('restore').onclick=()=>act(()=>request('cookies.restore',{url:$('site').value}));
+$('capture').onclick=()=>act(async()=>{const url=new URL($('site').value);const granted=await chrome.permissions.request({permissions:['cookies'],origins:[url.origin+'/*']});if(!granted)throw new Error('Cookie and site access were not granted.');return request('cookies.capture',{url:url.href})});
+$('restore').onclick=()=>act(async()=>{const url=new URL($('site').value);const granted=await chrome.permissions.request({permissions:['cookies'],origins:[url.origin+'/*']});if(!granted)throw new Error('Cookie and site access were not granted.');return request('cookies.restore',{url:url.href})});
 (async()=>{try{const [tab]=await chrome.tabs.query({active:true,currentWindow:true});if(tab?.url&&/^https?:/.test(tab.url))$('site').value=new URL(tab.url).origin;await refresh()}catch(e){say(e.message,true)}})();
