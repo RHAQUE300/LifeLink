@@ -344,6 +344,10 @@ public partial class MainWindow : Window
                     ImportBrowserData(root);
                     break;
 
+                case "lifelink.openBrowserProfile":
+                    OpenBrowserProfile(root);
+                    break;
+
                 case "lifelink.applyBrowserCookies":
                     ApplyBrowserCookies(root);
                     break;
@@ -405,7 +409,9 @@ public partial class MainWindow : Window
                 account = profile.Account,
                 email = profile.Email,
                 bookmarkCount = profile.BookmarkCount,
-                hasHistory = profile.HasHistory
+                hasHistory = profile.HasHistory,
+                canLaunch = profile.CanLaunch,
+                adapter = profile.CanLaunch ? "native-profile" : "discovery-only"
             }),
             // The desktop's native import vault is separate from the web vault.
             // Report its real DPAPI-backed state so the workspace never mistakes
@@ -613,6 +619,29 @@ public partial class MainWindow : Window
         var result = LocalAppLauncher.Launch(appId, _appDataDirectory);
         StatusText.Text = result.Message;
         SendLaunchResult(result.Success, result.Message);
+    }
+
+    private void OpenBrowserProfile(JsonElement message)
+    {
+        var requestId = GetString(message, "requestId");
+        var profileId = GetString(message, "profileId");
+        var targetUrl = GetString(message, "url");
+
+        var result = DeviceInventory.LaunchBrowserProfile(profileId, targetUrl);
+        StatusText.Text = result.Message;
+        if (!_shellReady || LifeLinkView.CoreWebView2 is null) return;
+        var payload = JsonSerializer.Serialize(new
+        {
+            type = "lifelink.browserProfileLaunchResult",
+            requestId,
+            profileId,
+            browser = result.Browser,
+            profile = result.Profile,
+            success = result.Success,
+            message = result.Message,
+            url = result.Success ? targetUrl : ""
+        });
+        LifeLinkView.CoreWebView2.PostWebMessageAsJson(payload);
     }
 
     private void LaunchApp(JsonElement message)
