@@ -2,6 +2,24 @@
 const $=id=>document.getElementById(id);
 const say=(message,error=false)=>{$('message').textContent=message;$('message').classList.toggle('error',error)};
 async function request(action,payload={}){const response=await chrome.runtime.sendMessage({action,payload});if(!response?.ok)throw new Error(response?.error||'LifeLink request failed.');return response.result}
+const optionalPermissions=[['perm-bookmarks','bookmarks'],['perm-history','history'],['perm-tabs','tabs'],['perm-downloads','downloads']];
+async function refreshPermissions(){
+ try{
+  const granted=await chrome.permissions.getAll(),active=new Set(granted.permissions||[]);
+  optionalPermissions.forEach(([id,permission])=>{const el=$(id);el.checked=active.has(permission);el.disabled=false});
+ }catch(error){optionalPermissions.forEach(([id])=>{$(id).disabled=true});say('Could not read browser permissions: '+error.message,true)}
+}
+optionalPermissions.forEach(([id,permission])=>{
+ $(id).addEventListener('change',async()=>{
+  const control=$(id),enable=control.checked;control.disabled=true;
+  try{
+   const changed=enable?await chrome.permissions.request({permissions:[permission]}):await chrome.permissions.remove({permissions:[permission]});
+   if(!changed)control.checked=!enable;
+   say(changed?(enable?'Enabled ':'Disabled ')+permission+' access.':'Permission was not changed.');
+  }catch(error){control.checked=!enable;say(error.message,true)}
+  finally{control.disabled=false;await refreshPermissions()}
+ });
+});
 async function refresh(){const s=await request('vault.status');$('locked').classList.toggle('hidden',s.unlocked);$('unlocked').classList.toggle('hidden',!s.unlocked);$('status').textContent=s.unlocked?'Unlocked · '+s.recordCount+' encrypted records':s.exists?'Locked · encrypted vault found':'No vault created yet';$('dot').classList.toggle('on',s.unlocked);$('unlock').textContent=s.exists?'Unlock vault':'No vault yet';$('unlock').disabled=!s.exists;$('create').disabled=s.exists}
 async function act(fn){try{say('Working…');const result=await fn();say(typeof result==='string'?result:JSON.stringify(result));await refresh()}catch(e){say(e.message,true)}}
 $('unlock').onclick=()=>act(()=>request('vault.unlock',{passphrase:$('passphrase').value}));
@@ -17,4 +35,4 @@ $('fill').onclick=()=>act(async()=>{const [tab]=await chrome.tabs.query({active:
 $('list').onclick=()=>act(async()=>{const rows=await request('credentials.list');$('credentials').replaceChildren();rows.forEach(item=>{const row=document.createElement('div');row.style.padding='7px 0';row.style.borderBottom='1px solid var(--line)';row.textContent=(item.title||new URL(item.url).hostname)+' · '+(item.username||'No username');$('credentials').appendChild(row)});return rows.length+' saved login(s).'});
 $('capture').onclick=()=>act(async()=>{const url=new URL($('site').value);const granted=await chrome.permissions.request({permissions:['cookies'],origins:[url.origin+'/*']});if(!granted)throw new Error('Cookie and site access were not granted.');return request('cookies.capture',{url:url.href})});
 $('restore').onclick=()=>act(async()=>{const url=new URL($('site').value);const granted=await chrome.permissions.request({permissions:['cookies'],origins:[url.origin+'/*']});if(!granted)throw new Error('Cookie and site access were not granted.');return request('cookies.restore',{url:url.href})});
-(async()=>{try{const [tab]=await chrome.tabs.query({active:true,currentWindow:true});if(tab?.url&&/^https?:/.test(tab.url))$('site').value=new URL(tab.url).origin;await refresh()}catch(e){say(e.message,true)}})();
+(async()=>{try{const [tab]=await chrome.tabs.query({active:true,currentWindow:true});if(tab?.url&&/^https?:/.test(tab.url))$('site').value=new URL(tab.url).origin;await Promise.all([refresh(),refreshPermissions()])}catch(e){say(e.message,true)}})();
