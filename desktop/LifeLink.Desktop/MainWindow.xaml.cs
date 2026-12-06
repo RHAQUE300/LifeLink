@@ -1131,7 +1131,7 @@ public partial class MainWindow : Window
                 {
                     window.Close();
                     ReturnToLifeLink(destination.AbsoluteUri);
-                }, DispatcherPriority.Normal),
+                }, DispatcherPriority.Normal));
 
             popup.Owner = this;
             await popup.InitializeAsync();
