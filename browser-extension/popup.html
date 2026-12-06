@@ -1,15 +1,20 @@
 <!doctype html>
-<html lang="en">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>LifeLink</title><style>
-body{width:290px;margin:0;padding:16px;font:14px system-ui;color:#1d2433;background:#f3f6fc}
-h1{font-size:17px;margin:0 0 8px}p{color:#657087;line-height:1.45;font-size:12px}
-button{width:100%;padding:10px;border:0;border-radius:10px;background:#27334b;color:white;font-weight:650;cursor:pointer}
-#status{margin:12px 0;font-size:12px}
-</style></head>
-<body>
-<h1>LifeLink Browser Runtime</h1>
-<p>Grant access only to the browser data you want LifeLink to manage. Your browser keeps passwords and signed-in sessions; LifeLink never receives password or cookie values.</p>
-<div id="status">Checking permissions…</div>
-<button id="enable">Enable browser data access</button>
-<script src="popup.js"></script>
-</body></html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>LifeLink Browser Runtime</title>
+<style>
+*{box-sizing:border-box}body{width:330px;margin:0;padding:16px;font:14px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;color:#1d2433;background:#f3f6fc}
+h1{font-size:17px;margin:0 0 5px}p{color:#657087;font-size:12px;margin:6px 0 12px}.group{background:#fff;border:1px solid #e1e7f1;border-radius:12px;padding:10px 12px;margin:9px 0}
+label.permission{display:flex;gap:9px;align-items:flex-start;padding:7px 0;cursor:pointer}label.permission+label.permission{border-top:1px solid #edf0f5}input{margin:3px 0 0;accent-color:#344765}
+.name{display:block;font-weight:650;font-size:13px}.detail{display:block;font-size:11px;color:#68758a}
+#status{font-size:11px;color:#58657b;margin:10px 1px;min-height:16px}.notice{background:#eaf0fb;border-radius:10px;padding:10px 11px;font-size:11px;color:#3f4d65}.notice strong{display:block;margin-bottom:3px;color:#26354f}footer{font-size:10px;color:#778297;margin-top:10px}
+</style></head><body>
+<h1>LifeLink Browser Runtime</h1><p>Choose which browser features LifeLink may use. You can revoke each permission here.</p>
+<div class="group" aria-label="Browser permissions">
+<label class="permission"><input type="checkbox" id="bookmarks"><span><span class="name">Bookmarks</span><span class="detail">Import and add bookmark records</span></span></label>
+<label class="permission"><input type="checkbox" id="history"><span><span class="name">Browsing history</span><span class="detail">Import up to 5,000 results and add URLs to history</span></span></label>
+<label class="permission"><input type="checkbox" id="tabs"><span><span class="name">Tabs</span><span class="detail">List, open, update and close tabs on request</span></span></label>
+<label class="permission"><input type="checkbox" id="downloads"><span><span class="name">Downloads</span><span class="detail">View download metadata, start and cancel downloads</span></span></label>
+</div>
+<div id="status" role="status" aria-live="polite">Checking permissions…</div>
+<div class="notice"><strong>Passwords and account secrets stay in Edge</strong>LifeLink does not extract saved passwords, cookies, session tokens, passkeys, autofill profiles or payment details. Edge's own password manager and autofill can use them locally when LifeLink opens a sign-in page.</div>
+<footer>No cookie permission or broad website access is requested.</footer>
+<script src="popup.js"></script></body></html>
