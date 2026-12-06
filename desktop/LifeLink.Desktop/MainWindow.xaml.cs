@@ -233,14 +233,7 @@ public partial class MainWindow : Window
             }
             else StatusText.Text = "LifeLink could not finish loading · " + args.WebErrorStatus;
         };
-        core.NewWindowRequested += (_, args) =>
-        {
-            // Pop-ups from the LifeLink shell open in the system browser. The native
-            // website surface handles its own pop-ups through the shared WebView2 profile.
-            args.Handled = true;
-            if (TryGetSafeWebUri(args.Uri, out var popupTarget))
-                TryOpenSystemBrowser(popupTarget.AbsoluteUri);
-        };
+        core.NewWindowRequested += (_, args) => HandlePopupRequest(args);
     }
 
     private void ConfigureAppView()
@@ -262,12 +255,9 @@ public partial class MainWindow : Window
                     StatusText.Text = args.IsSuccess ? "Sign-in callback returned to LifeLink" : "Sign-in callback navigation failed";
                     return;
                 }
-                if (args.IsSuccess && await IsSignInFormAsync(core))
-                {
-                    SendWebsiteNavigation(current.AbsoluteUri, true, core.DocumentTitle);
-                    RedirectSignInToSystemBrowser(current);
-                    return;
-                }
+                // Login pages stay in this LifeLink-owned WebView2 surface. Do not
+                // redirect them to the Windows default browser: doing so separates
+                // the authenticated cookies from the profile LifeLink is managing.
                 SendWebsiteNavigation(current.AbsoluteUri, args.IsSuccess, core.DocumentTitle);
             }
             UpdateNavigationButtons();
@@ -326,8 +316,8 @@ public partial class MainWindow : Window
                 case "lifelink.openSystemBrowser":
                     if (TryGetSafeWebUri(GetString(root, "url"), out var systemBrowserTarget))
                     {
-                        TryOpenSystemBrowser(systemBrowserTarget.AbsoluteUri);
-                        StatusText.Text = "Opened the sign-in page in the Windows default browser";
+                        _ = OpenInAppBrowserAsync(systemBrowserTarget);
+                        StatusText.Text = "Opened the sign-in page inside LifeLink";
                     }
                     else
                     {
@@ -466,39 +456,6 @@ public partial class MainWindow : Window
             DispatcherPriority.Normal);
     }
 
-    private async Task<bool> IsSignInFormAsync(CoreWebView2 core)
-    {
-        try
-        {
-            var result = await core.ExecuteScriptAsync(BrowserNavigationPolicy.SignInFormDetectionScript);
-            return string.Equals(result, "true", StringComparison.OrdinalIgnoreCase);
-        }
-        catch
-        {
-            return false;
-        }
-    }
-
-    private void RedirectSignInToSystemBrowser(Uri target)
-    {
-        if (!TryOpenSystemBrowser(target.AbsoluteUri))
-        {
-            StatusText.Text = "Sign-in detected, but LifeLink could not open your default browser";
-            return;
-        }
-
-        // Keep the original LifeLink website surface and its return context alive.
-        // Closing the app pane here used to discard the only in-app continuation
-        // point, leaving users on the LifeLink home screen after external sign-in.
-        // The user can return to this still-open browser surface after completing
-        // the provider flow; the website can then continue its own callback/refresh.
-        LifeLinkView.Visibility = Visibility.Visible;
-        AppOverlayCanvas.Visibility = Visibility.Visible;
-        AppOverlayScrim.Visibility = Visibility.Visible;
-        SetToolbarVisible(true);
-        StatusText.Text = "Sign-in opened in your default browser · return here to continue";
-    }
-
     private void App_NavigationStarting(object? sender, CoreWebView2NavigationStartingEventArgs e)
     {
         if (!Uri.TryCreate(e.Uri, UriKind.Absolute, out var target))
@@ -518,13 +475,6 @@ public partial class MainWindow : Window
             string.Equals(target.AbsoluteUri, _pendingAuthCallbackUrl, StringComparison.OrdinalIgnoreCase))
         {
             AddressBox.Text = target.AbsoluteUri;
-            return;
-        }
-
-        if (BrowserNavigationPolicy.IsLikelySignInUrl(target))
-        {
-            e.Cancel = true;
-            RedirectSignInToSystemBrowser(target);
             return;
         }
 
@@ -592,7 +542,8 @@ public partial class MainWindow : Window
         {
             CollapseAppPaneImmediately();
             StatusText.Text = "The native website surface could not open " + _activeAppName + ": " + ex.Message;
-            TryOpenSystemBrowser(target.AbsoluteUri);
+            // Do not silently fall back to an external browser. Keeping navigation
+            // inside LifeLink is important for consistent profile/session capture.
         }
     }
 
@@ -1119,6 +1070,32 @@ public partial class MainWindow : Window
         LifeLinkView.CoreWebView2.PostWebMessageAsJson(payload);
     }
 
+    private async Task OpenInAppBrowserAsync(Uri target)
+    {
+        try
+        {
+            if (_environment is null)
+                throw new InvalidOperationException("The LifeLink browser profile is not ready.");
+
+            var popup = new BrowserPopupWindow(
+                _environment,
+                target,
+                (window, destination) => Dispatcher.BeginInvoke(() =>
+                {
+                    window.Close();
+                    ReturnToLifeLink(destination.AbsoluteUri);
+                }, DispatcherPriority.Normal));
+            popup.Owner = this;
+            await popup.InitializeAsync();
+            popup.Show();
+            StatusText.Text = "Sign-in is running inside LifeLink";
+        }
+        catch (Exception ex)
+        {
+            StatusText.Text = "LifeLink could not open the sign-in page internally: " + ex.Message;
+        }
+    }
+
     private void HandlePopupRequest(CoreWebView2NewWindowRequestedEventArgs args)
     {
         // A number of legitimate sign-in/payment flows open about:blank first
@@ -1130,13 +1107,6 @@ public partial class MainWindow : Window
         else if (!TryGetSafeWebUri(args.Uri, out target))
         {
             args.Handled = true;
-            return;
-        }
-
-        if (BrowserNavigationPolicy.IsLikelySignInUrl(target))
-        {
-            args.Handled = true;
-            RedirectSignInToSystemBrowser(target);
             return;
         }
 
@@ -1162,17 +1132,7 @@ public partial class MainWindow : Window
                     window.Close();
                     ReturnToLifeLink(destination.AbsoluteUri);
                 }, DispatcherPriority.Normal),
-                (window, destination) => Dispatcher.BeginInvoke(() =>
-                {
-                    window.Close();
-                    // Preserve the parent website pane while its sign-in popup
-                    // is completed in the system browser.
-                    LifeLinkView.Visibility = Visibility.Visible;
-                    AppOverlayCanvas.Visibility = Visibility.Visible;
-                    AppOverlayScrim.Visibility = Visibility.Visible;
-                    SetToolbarVisible(true);
-                    StatusText.Text = "Sign-in opened in your default browser · return here to continue";
-                }, DispatcherPriority.Normal));
+
             popup.Owner = this;
             await popup.InitializeAsync();
             args.NewWindow = popup.PopupView.CoreWebView2;
@@ -1183,7 +1143,6 @@ public partial class MainWindow : Window
         {
             args.Handled = true;
             StatusText.Text = "The popup could not open inside LifeLink: " + ex.Message;
-            TryOpenSystemBrowser(target.AbsoluteUri);
         }
         finally
         {
