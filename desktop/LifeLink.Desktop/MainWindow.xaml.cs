@@ -665,8 +665,15 @@ public partial class MainWindow : Window
                     try { cookie.Expires = DateTimeOffset.FromUnixTimeSeconds((long)seconds).UtcDateTime; }
                     catch (ArgumentOutOfRangeException) { }
                 }
-                manager.AddOrUpdateCookie(cookie);
-                applied++;
+                try
+                {
+                    manager.AddOrUpdateCookie(cookie);
+                    applied++;
+                }
+                catch
+                {
+                    skipped++;
+                }
             }
 
             if (applied == 0)
