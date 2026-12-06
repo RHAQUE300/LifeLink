@@ -39,6 +39,7 @@ public partial class MainWindow : Window
     private IReadOnlyList<LocalAppCard> _localApps = Array.Empty<LocalAppCard>();
     private string _returnUrl = LifeLinkUrl;
     private string? _pendingAuthCallbackUrl;
+    private string _activeWebsiteOrigin = "";
     private string _activeAppName = "App";
     private bool _shellReady;
     private bool _initializing;
@@ -550,6 +551,8 @@ public partial class MainWindow : Window
         }
 
         _returnUrl = IsLifeLinkShellUri(returnUrl) ? returnUrl : LifeLinkUrl;
+        _activeWebsiteOrigin = target.Host;
+        _pendingAuthCallbackUrl = null;
         _activeAppName = string.IsNullOrWhiteSpace(name)
             ? target.Host
             : name.Trim()[..Math.Min(name.Trim().Length, 80)];
@@ -710,6 +713,7 @@ public partial class MainWindow : Window
                 throw new InvalidOperationException("No cookie records were supplied.");
 
             var manager = core.CookieManager;
+            var sessionHost = string.IsNullOrWhiteSpace(_activeWebsiteOrigin) ? current.Host : _activeWebsiteOrigin;
             var applied = 0;
             var skipped = 0;
             foreach (var item in cookies.EnumerateArray().Take(2000))
@@ -721,8 +725,8 @@ public partial class MainWindow : Window
                 if (string.IsNullOrWhiteSpace(name) || name.Length > 256 ||
                     name.Any(char.IsWhiteSpace) || value.Length > 4096 ||
                     string.IsNullOrWhiteSpace(domain) || domain.Length > 255 ||
-                    !(current.Host.Equals(domain, StringComparison.OrdinalIgnoreCase) ||
-                      current.Host.EndsWith("." + domain, StringComparison.OrdinalIgnoreCase)) ||
+                    !(sessionHost.Equals(domain, StringComparison.OrdinalIgnoreCase) ||
+                      sessionHost.EndsWith("." + domain, StringComparison.OrdinalIgnoreCase)) ||
                     !domain.All(ch => char.IsAsciiLetterOrDigit(ch) || ch is '.' or '-'))
                 {
                     skipped++;
@@ -765,9 +769,9 @@ public partial class MainWindow : Window
             if (!string.IsNullOrWhiteSpace(returnUrlText))
             {
                 if (!TryGetSafeWebUri(returnUrlText, out var parsedReturn) ||
-                    !(current.Host.Equals(parsedReturn.Host, StringComparison.OrdinalIgnoreCase) ||
-                      current.Host.EndsWith("." + parsedReturn.Host, StringComparison.OrdinalIgnoreCase) ||
-                      parsedReturn.Host.EndsWith("." + current.Host, StringComparison.OrdinalIgnoreCase)))
+                    !(sessionHost.Equals(parsedReturn.Host, StringComparison.OrdinalIgnoreCase) ||
+                      sessionHost.EndsWith("." + parsedReturn.Host, StringComparison.OrdinalIgnoreCase) ||
+                      parsedReturn.Host.EndsWith("." + sessionHost, StringComparison.OrdinalIgnoreCase)))
                     throw new InvalidOperationException("The captured sign-in return URL must remain on the current website's domain.");
                 returnTarget = parsedReturn;
             }
