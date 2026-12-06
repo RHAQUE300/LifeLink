@@ -38,5 +38,21 @@ const { TextEncoder, TextDecoder } = require('node:util');
   const updated = await vault.seal(multiDeviceMerge, unlocked.key, created.vault);
   const roundTrip = await vault.unlock(updated, 'correct horse battery staple');
   assert.equal(roundTrip.records.length, 4);
+  const secrets = [
+    {id:'login-1',kind:'credential',title:'Example login',url:'https://accounts.example/login',username:'ray@example.com',password:'vault-secret'},
+    {id:'cookie-1',kind:'cookie',title:'Session cookie',url:'https://accounts.example/',name:'sid',value:'session-secret',domain:'accounts.example',path:'/',secure:true,httpOnly:true,sameSite:'lax'}
+  ];
+  const secretVault = await vault.create('another strong passphrase', secrets);
+  const secretOpened = await vault.unlock(secretVault.vault, 'another strong passphrase');
+  assert.equal(secretOpened.records.length, 2, 'credential and cookie records must survive encryption');
+  assert.equal(secretOpened.records.find(item=>item.kind==='credential').password, 'vault-secret');
+  assert.equal(secretOpened.records.find(item=>item.kind==='cookie').value, 'session-secret');
+  assert.ok(!secretVault.vault.ciphertext.includes('vault-secret'), 'credential plaintext must not appear in ciphertext');
+  assert.ok(!secretVault.vault.ciphertext.includes('session-secret'), 'cookie plaintext must not appear in ciphertext');
+  const cookieMerge = vault.mergeRecords(secretOpened.records, [
+    {id:'cookie-2',kind:'cookie',url:'https://accounts.example/',name:'sid',value:'new-session',domain:'accounts.example',path:'/',secure:true,httpOnly:true}
+  ]);
+  assert.equal(cookieMerge.length, 2, 'same site cookie identity must merge rather than duplicate');
+  assert.equal(cookieMerge.find(item=>item.kind==='cookie').value, 'new-session');
   console.log('LifeLink encrypted browser vault tests passed.');
 })().catch(error => { console.error(error); process.exitCode = 1; });
