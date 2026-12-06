@@ -2185,19 +2185,22 @@ async function lifeLinkBrowserVaultImportSnapshotFile(file){
   const imported=await window.LifeLinkBrowserVault.unlock(snapshot,phrase);
   const count=await lifeLinkBrowserVaultMergeAndSave(imported.records);
   toast('Imported '+imported.records.length+' encrypted-vault record(s) · '+count+' total.');
-  if(lifeLinkDesktopHostReady&&imported.records.some(item=>item.kind==='cookie'))
-   await lifeLinkBrowserVaultApplyCookiesToDesktop();
+  const handoff=imported.records.filter(item=>item.kind==='tab'&&item.folder==='Session handoff')
+   .sort((a,b)=>Number(b.metadata?.capturedAt||0)-Number(a.metadata?.capturedAt||0))[0];
+  const returnUrl=typeof handoff?.metadata?.returnUrl==='string'?handoff.metadata.returnUrl:'';
+  if(lifeLinkDesktopHostReady&&(imported.records.some(item=>item.kind==='cookie')||returnUrl))
+   lifeLinkBrowserVaultApplyCookiesToDesktop(returnUrl);
   al();
  });
 }
-function lifeLinkBrowserVaultApplyCookiesToDesktop(){
+function lifeLinkBrowserVaultApplyCookiesToDesktop(returnUrl=''){
  if(!lifeLinkBrowserVaultKey)throw new Error('Unlock the LifeLink vault first.');
  const cookies=lifeLinkBrowserVaultRecords.filter(item=>item.kind==='cookie');
- if(!cookies.length)throw new Error('No saved site cookies are in the LifeLink vault yet. Capture them in the extension and import the vault first.');
- if(!lifeLinkDesktopHostReady)throw new Error('Cookie transfer into the native website browser requires LifeLink Desktop.');
- if(!lifeLinkDesktopSend({type:'lifelink.applyBrowserCookies',cookies}))
-  throw new Error('LifeLink Desktop could not receive the cookie transfer.');
- toast('Sending '+cookies.length+' encrypted-vault cookie record(s) to the active LifeLink website…');
+ if(!cookies.length&&!returnUrl)throw new Error('No saved site cookies or sign-in return URL are in the LifeLink vault yet.');
+ if(!lifeLinkDesktopHostReady)throw new Error('Session transfer into the native website browser requires LifeLink Desktop.');
+ if(!lifeLinkDesktopSend({type:'lifelink.applyBrowserCookies',cookies,returnUrl}))
+  throw new Error('LifeLink Desktop could not receive the session transfer.');
+ toast('Sending '+cookies.length+' cookie record(s)'+(returnUrl?' and sign-in return URL':'')+' to the active LifeLink website…');
 }
 function lifeLinkBrowserVaultExportDesktopCookies(){
  if(!lifeLinkBrowserVaultKey){lifeLinkBrowserVaultUnlockPrompt();return}
