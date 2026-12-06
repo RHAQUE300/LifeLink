@@ -1044,6 +1044,92 @@ details>summary::after{content:none!important;display:none!important;background:
 @media(max-width:767px){.app-library-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.app-library-card{padding:12px!important}.device-app-card{min-height:165px}.device-app-icon{width:32px;height:32px}}
 @media(max-width:420px){.app-library-grid{grid-template-columns:minmax(0,1fr)}.device-app-card{min-height:0}}
 </style>
+<style id="lifelink-browser-library-polish-v2">
+#al .ll-app-tile,#al .ll-browser-site-tile{box-sizing:border-box;display:block;min-width:0;min-height:0;padding:0!important;overflow:hidden;border-radius:19px}
+#al .ll-app-tile>summary,#al .ll-browser-site-tile>summary{box-sizing:border-box;display:grid;grid-template-columns:38px minmax(0,1fr) auto 16px;align-items:center;gap:11px;min-height:74px;padding:14px 16px;list-style:none;cursor:pointer}
+#al .ll-app-tile>summary::-webkit-details-marker,#al .ll-browser-site-tile>summary::-webkit-details-marker{display:none}
+#al .ll-app-tile>summary::marker,#al .ll-browser-site-tile>summary::marker{content:""}
+#al .ll-app-tile>summary::before,#al .ll-browser-site-tile>summary::before{display:none!important;content:none!important}
+#al .ll-app-tile>summary::after,#al .ll-browser-site-tile>summary::after{content:"⌄"!important;display:block!important;width:16px;height:20px;color:var(--mut);font-size:18px;line-height:18px;text-align:center;transform:rotate(0);transition:transform .18s ease}
+#al .ll-app-tile[open]>summary::after,#al .ll-browser-site-tile[open]>summary::after{transform:rotate(180deg)}
+.ll-app-tile-icon{width:38px;height:38px;display:grid;place-items:center;border-radius:12px;background:linear-gradient(135deg,rgba(79,124,255,.16),rgba(182,156,255,.18));color:var(--ink);font-size:15px;font-weight:800}
+.ll-app-tile-copy,.ll-browser-site-copy{display:grid;gap:3px;min-width:0}
+.ll-app-tile-title,.ll-browser-site-copy strong{font-size:13px;line-height:1.3;font-weight:760;overflow-wrap:anywhere}
+.ll-app-tile-subtitle,.ll-browser-site-copy span{font-size:10.5px;line-height:1.4;color:var(--mut);overflow-wrap:anywhere}
+.ll-app-tile-status,.ll-browser-site-kind{max-width:105px;padding:5px 8px;border:1px solid var(--gb);border-radius:999px;color:var(--mut);font-size:9.5px;line-height:1.25;text-align:center;white-space:normal}
+.ll-app-tile-body,.ll-browser-site-body{display:grid;gap:11px;padding:0 16px 16px}
+.ll-app-tile-body>.sub,.ll-browser-site-details{margin:0;color:var(--mut);font-size:10.5px;line-height:1.5;overflow-wrap:anywhere}
+.ll-app-tile-body>button{width:100%;min-height:40px;margin:0!important}
+.ll-app-tile-body label,.ll-browser-site-runtime{display:grid;gap:7px}
+.ll-app-tile-body select,.ll-app-tile-body input,.ll-browser-site-runtime select{box-sizing:border-box;width:100%;max-width:100%;min-height:40px}
+.ll-browser-runtime-card{grid-column:1/-1;box-sizing:border-box;display:block!important;min-width:0;padding:0!important;overflow:hidden;border-radius:21px}
+.ll-browser-runtime-card>summary{display:grid;grid-template-columns:44px minmax(0,1fr) auto 18px;align-items:center;gap:13px;padding:18px 20px;min-height:82px;list-style:none;cursor:pointer}
+.ll-browser-runtime-card>summary::-webkit-details-marker{display:none}
+.ll-browser-runtime-card>summary::marker{content:""}
+.ll-browser-runtime-card>summary::before{display:none!important;content:none!important}
+.ll-browser-runtime-card>summary::after{content:"⌄"!important;display:block!important;color:var(--mut);font-size:20px;transition:transform .18s ease}
+.ll-browser-runtime-card[open]>summary::after{transform:rotate(180deg)}
+.ll-browser-runtime-mark{width:44px;height:44px;display:grid;place-items:center;border-radius:15px;background:linear-gradient(135deg,rgba(79,124,255,.17),rgba(142,104,244,.17));font-size:19px}
+.ll-browser-runtime-heading{display:grid;gap:3px;min-width:0}
+.ll-browser-runtime-heading strong{font-size:14px}
+.ll-browser-runtime-heading span{font-size:11px;line-height:1.45;color:var(--mut)}
+.ll-browser-runtime-state{padding:6px 9px;border:1px solid var(--gb);border-radius:999px;font-size:10px;white-space:nowrap;color:var(--mut)}
+.ll-browser-runtime-state.is-ready{border-color:rgba(37,164,112,.25);background:rgba(37,164,112,.08);color:#18865a}
+.ll-browser-runtime-body{display:grid;gap:15px;padding:0 20px 20px}
+.ll-browser-runtime-intro{margin:0;color:var(--mut);font-size:11.5px;line-height:1.6}
+.ll-browser-runtime-section{display:grid;gap:11px;padding:15px;border:1px solid var(--gb);border-radius:16px;background:rgba(120,130,150,.035)}
+.ll-browser-runtime-section h3{margin:0;font-size:12px;font-weight:760}
+.ll-browser-vault-row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:12px}
+.ll-browser-vault-copy{display:grid;gap:4px;min-width:0}
+.ll-browser-vault-copy strong{font-size:12px}
+.ll-browser-vault-copy span{font-size:10.5px;line-height:1.5;color:var(--mut);overflow-wrap:anywhere}
+.ll-browser-runtime-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.ll-browser-runtime-actions .btn{width:100%;min-height:40px;justify-content:center;white-space:normal;line-height:1.35}
+.ll-browser-profile-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:9px}
+.ll-browser-profile-card{min-width:0;padding:12px;border:1px solid var(--gb);border-radius:13px;background:rgba(255,255,255,.28);display:grid;gap:5px}
+.ll-browser-profile-card strong{font-size:11.5px;overflow-wrap:anywhere}
+.ll-browser-profile-card span{font-size:10px;line-height:1.5;color:var(--mut);overflow-wrap:anywhere}
+.ll-browser-profiles{border-top:1px solid var(--gb);padding-top:12px}
+.ll-browser-profiles>summary{font-size:11px;font-weight:700;cursor:pointer}
+.ll-browser-profiles>summary::before,.ll-browser-profiles>summary::after{display:none!important;content:none!important}
+.ll-browser-profiles[open] .ll-browser-profile-list{margin-top:10px}
+.ll-browser-library-toolbar{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+.ll-browser-library-toolbar input{flex:1 1 240px;min-width:170px}
+.ll-browser-site-tile{border-radius:18px!important}
+.ll-browser-site-tile>summary{grid-template-columns:36px minmax(0,1fr) auto 16px;min-height:70px;padding:13px}
+.ll-browser-site-icon{width:36px;height:36px;display:grid;place-items:center;border-radius:11px;background:rgba(79,124,255,.1);font-weight:800;color:var(--ink)}
+.ll-browser-site-copy strong{font-size:12px}
+.ll-browser-site-copy span{font-size:10px}
+.ll-browser-site-kind{font-size:9px;max-width:95px}
+.ll-browser-site-body{padding:0 13px 14px;gap:10px}
+.ll-browser-site-runtime label{font-size:10.5px;font-weight:700}
+.ll-browser-source-list{display:flex;gap:5px;flex-wrap:wrap}
+.ll-browser-source-chip{padding:4px 7px;border:1px solid var(--gb);border-radius:999px;color:var(--mut);font-size:9.5px;max-width:100%;overflow-wrap:anywhere}
+.ll-browser-site-controls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.ll-browser-site-controls .btn{min-height:38px;justify-content:center;white-space:normal;line-height:1.3}
+.ll-browser-site-controls .btn:first-child{grid-column:1/-1}
+.ll-browser-empty{grid-column:1/-1;padding:20px;border:1px dashed var(--gb);border-radius:16px;color:var(--mut);font-size:12px;line-height:1.6}
+@media(max-width:767px){
+ .ll-browser-runtime-card>summary{padding:15px;grid-template-columns:40px minmax(0,1fr) auto 15px;gap:10px}
+ .ll-browser-runtime-body{padding:0 14px 15px}
+ .ll-browser-runtime-mark{width:40px;height:40px}
+ .ll-browser-runtime-actions,.ll-browser-site-controls{grid-template-columns:1fr}
+ .ll-browser-site-controls .btn:first-child{grid-column:auto}
+ .ll-browser-vault-row{grid-template-columns:1fr}
+ .ll-browser-vault-row>.btn{width:100%}
+}
+@media(max-width:420px){
+ #al .ll-app-tile>summary{grid-template-columns:32px minmax(0,1fr) 14px;gap:8px;padding:12px}
+ #al .ll-app-tile>summary .ll-app-tile-status{display:none}
+ .ll-app-tile-icon{width:32px;height:32px}
+ #al .ll-browser-site-tile>summary{grid-template-columns:32px minmax(0,1fr) 14px;gap:8px;padding:11px}
+ #al .ll-browser-site-tile>summary .ll-browser-site-kind{display:none}
+ .ll-browser-site-icon{width:32px;height:32px}
+}
+@media(prefers-reduced-motion:reduce){
+ #al .ll-app-tile>summary::after,#al .ll-browser-site-tile>summary::after,.ll-browser-runtime-card>summary::after{transition:none}
+}
+</style>
 <style id="lifelink-motion-final-v2">
 :root{--ll-motion-fast:150ms;--ll-motion-normal:260ms;--ll-motion-slow:380ms;--ll-motion-ease:cubic-bezier(.2,.75,.25,1)}
 @media(prefers-reduced-motion:no-preference){
@@ -1902,7 +1988,7 @@ window.addEventListener('message',event=>{
  if(event.source!==window||event.origin!==location.origin)return;
  const message=event.data;
  if(!message||message.source!=='lifelink-browser-runtime-extension')return;
- if(message.type==='available'){lifeLinkBrowserRuntimeAvailable=true;return}
+ if(message.type==='available'){lifeLinkBrowserRuntimeAvailable=true;if(location.hash.startsWith('#/apps')&&S?.loggedIn)al();return}
  if(message.type==='response'&&typeof message.id==='string'){
   const pending=lifeLinkBrowserRuntimePending.get(message.id);if(!pending)return;
   clearTimeout(pending.timer);lifeLinkBrowserRuntimePending.delete(message.id);
@@ -2029,52 +2115,69 @@ async function lifeLinkBrowserVaultCreate(passphrase){
 function lifeLinkBrowserVaultDialogStyle(){
  if($('#lifelink-browser-vault-dialog-style'))return;
  const style=document.createElement('style');style.id='lifelink-browser-vault-dialog-style';
- style.textContent=`
- .ll-vault-dialog-backdrop{position:fixed;inset:0;z-index:100500;display:grid;place-items:center;padding:20px;background:rgba(13,19,33,.48);backdrop-filter:blur(12px);animation:llVaultFadeIn .18s ease both}
- .ll-vault-dialog{width:min(100%,430px);max-height:min(90vh,680px);overflow:auto;border:1px solid var(--gb,rgba(255,255,255,.75));border-radius:24px;padding:22px;background:var(--g,rgba(255,255,255,.94));color:var(--ink,#1d2433);box-shadow:0 28px 90px rgba(12,22,48,.3);animation:llVaultDialogIn .24s cubic-bezier(.2,.85,.2,1) both}
- .ll-vault-dialog-head{display:flex;align-items:center;gap:12px;margin-bottom:15px}
- .ll-vault-dialog-mark{width:42px;height:42px;flex:0 0 42px;border-radius:15px;display:grid;place-items:center;color:white;font-size:18px;font-weight:800;background:linear-gradient(140deg,#4f7cff,#8e68f4);box-shadow:0 8px 22px rgba(79,124,255,.28)}
- .ll-vault-dialog-title{margin:0;font-size:18px;font-weight:780;letter-spacing:-.4px}
- .ll-vault-dialog-subtitle{margin:3px 0 0;color:var(--mut,#6b7488);font-size:12px}
- .ll-vault-dialog-note{padding:12px 13px;margin:0 0 15px;border:1px solid rgba(79,124,255,.16);border-radius:14px;background:rgba(79,124,255,.075);color:var(--mut,#536079);font-size:12px;line-height:1.5}
- .ll-vault-dialog-note strong{color:var(--ink,#1d2433)}
- .ll-vault-dialog-label{display:block;margin:12px 0 6px;font-size:12px;font-weight:700}
- .ll-vault-dialog-input-wrap{position:relative}
- .ll-vault-dialog-input{display:block;width:100%;min-height:46px;padding:11px 13px;border:1px solid var(--gb,rgba(100,115,145,.3));border-radius:13px;background:rgba(255,255,255,.68);color:#1d2433;font:inherit;font-size:14px;outline:none;box-shadow:inset 0 1px 2px rgba(20,30,55,.04);transition:border-color .18s,box-shadow .18s}
- .ll-vault-dialog-input:focus{border-color:#4f7cff;box-shadow:0 0 0 3px rgba(79,124,255,.16)}
- .ll-vault-dialog-hint{margin:7px 0 0;color:var(--mut,#6b7488);font-size:11px;line-height:1.45}
- .ll-vault-dialog-error{min-height:18px;margin:10px 0 0;color:#c33d51;font-size:12px;line-height:1.4}
- .ll-vault-dialog-actions{display:flex;justify-content:flex-end;gap:9px;margin-top:17px}
- .ll-vault-dialog-actions .btn{min-width:100px}
- .ll-vault-dialog-actions button[disabled]{opacity:.58;cursor:wait}
- @keyframes llVaultFadeIn{from{opacity:0}to{opacity:1}}
- @keyframes llVaultDialogIn{from{opacity:0;transform:translateY(10px) scale(.985)}to{opacity:1;transform:translateY(0) scale(1)}}
- @media(prefers-color-scheme:dark){.ll-vault-dialog-input{background:rgba(28,32,43,.76);color:#f5f5f7;border-color:rgba(210,220,240,.2)}}
- @media(max-width:520px){.ll-vault-dialog-backdrop{padding:12px}.ll-vault-dialog{padding:18px;border-radius:20px}}
- @media(prefers-reduced-motion:reduce){.ll-vault-dialog-backdrop,.ll-vault-dialog{animation:none}}
- `;
+ style.textContent=[
+  '.ll-vault-dialog-backdrop{position:fixed;inset:0;z-index:100500;display:grid;place-items:center;overflow-y:auto;padding:24px;background:rgba(13,19,33,.58);backdrop-filter:blur(14px);animation:llVaultFadeIn .18s ease both}',
+  '.ll-vault-dialog{box-sizing:border-box;width:min(100%,480px);max-height:min(92vh,760px);overflow:auto;display:flex;flex-direction:column;gap:19px;padding:clamp(22px,4vw,32px);border:1px solid var(--gb,rgba(255,255,255,.75));border-radius:26px;background:var(--g,rgba(255,255,255,.97));color:var(--ink,#1d2433);box-shadow:0 30px 100px rgba(12,22,48,.36);animation:llVaultDialogIn .24s cubic-bezier(.2,.85,.2,1) both}',
+  '.ll-vault-dialog-head{display:flex;align-items:center;gap:14px;margin:0;min-width:0}',
+  '.ll-vault-dialog-mark{width:48px;height:48px;flex:0 0 48px;border-radius:16px;display:grid;place-items:center;color:white;font-size:19px;font-weight:800;background:linear-gradient(140deg,#4f7cff,#8e68f4);box-shadow:0 8px 22px rgba(79,124,255,.28)}',
+  '.ll-vault-dialog-heading{min-width:0;display:grid;gap:5px}',
+  '.ll-vault-dialog-title{margin:0;font-size:19px;line-height:1.25;font-weight:780;letter-spacing:-.45px}',
+  '.ll-vault-dialog-subtitle{margin:0;color:var(--mut,#6b7488);font-size:12px;line-height:1.5}',
+  '.ll-vault-dialog-note{box-sizing:border-box;padding:14px 15px;margin:0;border:1px solid rgba(79,124,255,.18);border-radius:15px;background:rgba(79,124,255,.075);color:var(--mut,#536079);font-size:12px;line-height:1.6}',
+  '.ll-vault-dialog-note strong{color:var(--ink,#1d2433)}',
+  '.ll-vault-dialog-form{display:grid!important;grid-template-columns:minmax(0,1fr)!important;gap:14px!important;width:100%!important;margin:0!important;padding:0!important;border:0!important}',
+  '.ll-vault-dialog-field{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;min-width:0}',
+  '.ll-vault-dialog-label{display:block;margin:0!important;font-size:12px;line-height:1.4;font-weight:750}',
+  '.ll-vault-dialog-input-wrap{display:flex;align-items:stretch;gap:8px;min-width:0}',
+  '.ll-vault-dialog-input{box-sizing:border-box!important;display:block!important;flex:1 1 auto!important;min-width:0!important;width:100%!important;min-height:49px!important;margin:0!important;padding:12px 14px!important;border:1px solid var(--gb,rgba(100,115,145,.3))!important;border-radius:13px!important;background:rgba(255,255,255,.78)!important;color:#1d2433!important;font:inherit!important;font-size:14px!important;line-height:1.4!important;outline:none!important;box-shadow:inset 0 1px 2px rgba(20,30,55,.04)!important;transition:border-color .18s,box-shadow .18s}',
+  '.ll-vault-dialog-input:focus{border-color:#4f7cff!important;box-shadow:0 0 0 3px rgba(79,124,255,.16)!important}',
+  '.ll-vault-dialog-reveal{flex:0 0 66px;min-width:66px;border:1px solid var(--gb);border-radius:12px;background:rgba(120,130,150,.08);color:var(--ink);font-size:11px;font-weight:700;cursor:pointer}',
+  '.ll-vault-dialog-hint{margin:0;color:var(--mut,#6b7488);font-size:11px;line-height:1.55}',
+  '.ll-vault-dialog-error{min-height:0;margin:0;color:#c33d51;font-size:12px;line-height:1.5}',
+  '.ll-vault-dialog-error:empty{display:none}',
+  '.ll-vault-dialog-actions{display:flex!important;justify-content:flex-end;align-items:center;gap:10px;margin:2px 0 0!important;padding-top:15px;border-top:1px solid var(--gb)}',
+  '.ll-vault-dialog-actions .btn{min-width:112px;min-height:43px;justify-content:center}',
+  '.ll-vault-dialog-actions button[disabled]{opacity:.58;cursor:wait}',
+  '@keyframes llVaultFadeIn{from{opacity:0}to{opacity:1}}',
+  '@keyframes llVaultDialogIn{from{opacity:0;transform:translateY(10px) scale(.985)}to{opacity:1;transform:translateY(0) scale(1)}}',
+  '@media(prefers-color-scheme:dark){.ll-vault-dialog-input{background:rgba(28,32,43,.82)!important;color:#f5f5f7!important;border-color:rgba(210,220,240,.2)!important}.ll-vault-dialog-reveal{color:#f5f5f7;background:rgba(28,32,43,.82)}}',
+  '@media(max-width:520px){.ll-vault-dialog-backdrop{place-items:end center;padding:12px}.ll-vault-dialog{width:100%;max-height:94vh;padding:22px 18px;border-radius:23px;gap:16px}.ll-vault-dialog-actions{display:grid!important;grid-template-columns:1fr 1fr}.ll-vault-dialog-actions .btn{width:100%;min-width:0}}',
+  '@media(prefers-reduced-motion:reduce){.ll-vault-dialog-backdrop,.ll-vault-dialog{animation:none}}'
+ ].join('\n');
  document.head.appendChild(style);
 }
 function lifeLinkBrowserVaultShowDialog(exists,onSubmit){
  lifeLinkBrowserVaultDialogStyle();
  return new Promise(resolve=>{
   const backdrop=document.createElement('div');backdrop.className='ll-vault-dialog-backdrop';
-  backdrop.innerHTML=`<section class="ll-vault-dialog" role="dialog" aria-modal="true" aria-labelledby="ll-vault-title" aria-describedby="ll-vault-description">
-   <header class="ll-vault-dialog-head"><span class="ll-vault-dialog-mark" aria-hidden="true">L</span><div><h2 class="ll-vault-dialog-title" id="ll-vault-title">${exists?'Unlock your vault':'Create your vault'}</h2><p class="ll-vault-dialog-subtitle">${exists?'Open your existing encrypted browser vault':'Protect your browser data with a private passphrase'}</p></div></header>
-   <p class="ll-vault-dialog-note" id="ll-vault-description">${exists?'<strong>Existing encrypted vault found.</strong> Your saved records will be kept. LifeLink will not create or replace it.':'<strong>Keep your passphrase safe.</strong> LifeLink cannot recover a forgotten passphrase. Use at least 12 characters.'}</p>
-   <form id="ll-vault-dialog-form" novalidate>
-    <label class="ll-vault-dialog-label" for="ll-vault-passphrase">Passphrase</label>
-    <input class="ll-vault-dialog-input" id="ll-vault-passphrase" type="password" autocomplete="${exists?'current-password':'new-password'}" minlength="12" required>
-    ${exists?'':'<label class="ll-vault-dialog-label" for="ll-vault-confirm">Confirm passphrase</label><input class="ll-vault-dialog-input" id="ll-vault-confirm" type="password" autocomplete="new-password" minlength="12" required>'}
-    <p class="ll-vault-dialog-hint">${exists?'Enter the passphrase you used when this vault was created.':'Use 12 or more characters. A longer unique passphrase is stronger.'}</p>
-    <p class="ll-vault-dialog-error" id="ll-vault-dialog-error" role="alert" aria-live="polite"></p>
-    <div class="ll-vault-dialog-actions"><button type="button" class="btn" id="ll-vault-cancel">Cancel</button><button type="submit" class="btn pri" id="ll-vault-submit">${exists?'Unlock vault':'Create vault'}</button></div>
-   </form>
-  </section>`;
+  backdrop.innerHTML=
+   '<section class="ll-vault-dialog" role="dialog" aria-modal="true" aria-labelledby="ll-vault-title" aria-describedby="ll-vault-description">'+
+    '<header class="ll-vault-dialog-head"><span class="ll-vault-dialog-mark" aria-hidden="true">L</span><div class="ll-vault-dialog-heading"><h2 class="ll-vault-dialog-title" id="ll-vault-title">'+(exists?'Unlock your vault':'Create your vault')+'</h2><p class="ll-vault-dialog-subtitle">'+(exists?'Open your existing encrypted browser vault':'Protect your browser data with a private passphrase')+'</p></div></header>'+
+    '<p class="ll-vault-dialog-note" id="ll-vault-description">'+(exists?'<strong>Existing encrypted vault found.</strong> Your saved records will be kept. LifeLink will not create or replace it.':'<strong>Keep your passphrase safe.</strong> LifeLink cannot recover a forgotten passphrase. Use at least 12 characters.')+'</p>'+
+    '<form class="ll-vault-dialog-form" id="ll-vault-dialog-form" novalidate>'+
+     '<div class="ll-vault-dialog-field"><label class="ll-vault-dialog-label" for="ll-vault-passphrase">Passphrase</label><div class="ll-vault-dialog-input-wrap"><input class="ll-vault-dialog-input" id="ll-vault-passphrase" type="password" autocomplete="'+(exists?'current-password':'new-password')+'" minlength="12" required autocapitalize="off" spellcheck="false"><button type="button" class="ll-vault-dialog-reveal" data-ll-reveal="ll-vault-passphrase">Show</button></div></div>'+
+     (exists?'':'<div class="ll-vault-dialog-field"><label class="ll-vault-dialog-label" for="ll-vault-confirm">Confirm passphrase</label><div class="ll-vault-dialog-input-wrap"><input class="ll-vault-dialog-input" id="ll-vault-confirm" type="password" autocomplete="new-password" minlength="12" required autocapitalize="off" spellcheck="false"><button type="button" class="ll-vault-dialog-reveal" data-ll-reveal="ll-vault-confirm">Show</button></div></div>')+
+     '<p class="ll-vault-dialog-hint">'+(exists?'Enter the passphrase you used when this vault was created.':'Use 12 or more characters. A longer unique passphrase is stronger.')+'</p>'+
+     '<p class="ll-vault-dialog-error" id="ll-vault-dialog-error" role="alert" aria-live="polite"></p>'+
+     '<div class="ll-vault-dialog-actions"><button type="button" class="btn" id="ll-vault-cancel">Cancel</button><button type="submit" class="btn pri" id="ll-vault-submit">'+(exists?'Unlock vault':'Create vault')+'</button></div>'+
+    '</form>'+
+   '</section>';
   const form=backdrop.querySelector('#ll-vault-dialog-form'),pass=backdrop.querySelector('#ll-vault-passphrase'),confirm=backdrop.querySelector('#ll-vault-confirm'),error=backdrop.querySelector('#ll-vault-dialog-error'),submit=backdrop.querySelector('#ll-vault-submit'),cancel=backdrop.querySelector('#ll-vault-cancel');
   let settled=false,busy=false;
   const finish=value=>{if(settled)return;settled=true;document.removeEventListener('keydown',onKeyDown,true);backdrop.remove();resolve(value)};
-  const onKeyDown=event=>{if(event.key==='Escape'&&!busy){event.preventDefault();finish(false)}};
+  const onKeyDown=event=>{
+   if(event.key==='Escape'&&!busy){event.preventDefault();finish(false);return}
+   if(event.key==='Tab'){
+    const focusable=[...backdrop.querySelectorAll('input:not([disabled]),button:not([disabled])')];
+    if(!focusable.length)return;const first=focusable[0],last=focusable[focusable.length-1];
+    if(event.shiftKey&&document.activeElement===first){event.preventDefault();last.focus()}
+    else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first.focus()}
+   }
+  };
+  backdrop.querySelectorAll('[data-ll-reveal]').forEach(button=>{
+   const target=backdrop.querySelector('#'+button.dataset.llReveal);
+   button.addEventListener('click',()=>{if(!target)return;const visible=target.type==='text';target.type=visible?'password':'text';button.textContent=visible?'Show':'Hide';target.focus()});
+  });
   cancel.addEventListener('click',()=>{if(!busy)finish(false)});
   backdrop.addEventListener('pointerdown',event=>{if(event.target===backdrop&&!busy)finish(false)});
   document.addEventListener('keydown',onKeyDown,true);
@@ -2083,14 +2186,20 @@ function lifeLinkBrowserVaultShowDialog(exists,onSubmit){
    const phrase=String(pass.value||'');
    if(phrase.length<12){error.textContent='Use a passphrase with at least 12 characters.';pass.focus();return}
    if(!exists&&phrase!==String(confirm?.value||'')){error.textContent='The passphrases do not match.';confirm.focus();return}
-   busy=true;pass.disabled=true;if(confirm)confirm.disabled=true;cancel.disabled=true;submit.disabled=true;submit.textContent=exists?'Unlocking…':'Creating…';error.textContent=''; 
+   busy=true;pass.disabled=true;if(confirm)confirm.disabled=true;cancel.disabled=true;submit.disabled=true;
+   backdrop.querySelectorAll('[data-ll-reveal]').forEach(button=>button.disabled=true);
+   submit.textContent=exists?'Unlocking…':'Creating…';error.textContent='';
    try{await onSubmit(phrase);finish(true)}
-   catch(failure){busy=false;pass.disabled=false;if(confirm)confirm.disabled=false;cancel.disabled=false;submit.disabled=false;submit.textContent=exists?'Unlock vault':'Create vault';error.textContent=String(failure?.message||failure||'The vault could not be opened.');pass.focus();pass.select()}
+   catch(failure){
+    busy=false;pass.disabled=false;if(confirm)confirm.disabled=false;cancel.disabled=false;submit.disabled=false;
+    backdrop.querySelectorAll('[data-ll-reveal]').forEach(button=>button.disabled=false);
+    submit.textContent=exists?'Unlock vault':'Create vault';error.textContent=String(failure?.message||failure||'The vault could not be opened.');pass.focus();pass.select();
+   }
   });
-  document.body.appendChild(backdrop);
-  requestAnimationFrame(()=>pass.focus());
+  document.body.appendChild(backdrop);requestAnimationFrame(()=>pass.focus());
  });
 }
+
 async function lifeLinkBrowserVaultUnlockPrompt(){
  const exists=lifeLinkBrowserVaultHasStored();
  await lifeLinkBrowserVaultShowDialog(exists,async phrase=>{
@@ -2234,10 +2343,12 @@ function lifeLinkSendBrowserImport(){
  const sent=lifeLinkDesktopSend({type:'lifelink.importBrowserData',profileIds:ids,includeHistory:true});
  if(sent)toast('Reading bookmarks and recent history from '+ids.length+' browser profile(s)…');return sent;
 }
-function lifeLinkRequestBrowserImport(){
+async function lifeLinkRequestBrowserImport(){
  if(!lifeLinkDesktopBrowserProfiles.length){toast('No browser profiles were found on this device.');return}
- askConfirm('Import browser data','LifeLink will import bookmarks and recent browsing history from detected profiles. Saved passwords and active sign-in sessions remain available through the browser’s own password manager and profile; they are not bulk-exported into LifeLink.',()=>lifeLinkSendBrowserImport());
+ if(!lifeLinkBrowserVaultKey){await lifeLinkBrowserVaultUnlockPrompt();if(!lifeLinkBrowserVaultKey)return}
+ askConfirm('Import browser data','LifeLink will import bookmarks and recent browsing history from detected profiles. Existing vault records are merged. Source browser profiles and original browser data are kept unchanged. Saved passwords and active sessions are not bulk-exported.',()=>lifeLinkSendBrowserImport());
 }
+
 function lifeLinkEnableDeviceAutoImport(enabled){
  if(!enabled){lifeLinkSetDeviceAutoImport(false);toast('Automatic browser import disabled.');return}
  askConfirm('Enable automatic browser import','LifeLink will refresh bookmarks and recent history from detected browser profiles when you open the Apps area in LifeLink Desktop. Imports stay inside the currently signed-in LifeLink account. Passwords and active sessions stay in the browser and remain available to its built-in sign-in flow; they are not bulk-exported.',()=>{lifeLinkSetDeviceAutoImport(true);lifeLinkSendBrowserImport();toast('Automatic browser import enabled.')});
@@ -3818,190 +3929,143 @@ function appDesktopCandidates(app){
   return exact.length?exact:candidates;
 }
 function lifeLinkDeviceAppCardNode(localApp){
- const id=String(localApp.id||''),tile=(S.deviceApps||[]).find(item=>item.localAppId===id)||(()=>{const normal=value=>String(value||'').toLowerCase().replace(/[^a-z0-9]/g,'');const web=APP_DISCOVERY_CATALOG.find(item=>normal(item.name)===normal(localApp.name));return{id:'device:'+id,localAppId:id,name:localApp.name,category:localApp.category||'Installed app',url:web?.url||'',kind:'device'}})();
- const card=document.createElement('article');card.className='glass card app-library-card device-app-card';
- const heading=document.createElement('div');heading.className='device-app-heading';
- const icon=document.createElement('span');icon.className='device-app-icon';icon.textContent=String(localApp.name||'A').trim().slice(0,1).toUpperCase();
- const title=document.createElement('b');title.textContent=localApp.name||'Installed app';heading.append(icon,title);card.appendChild(heading);
- const preference=appLaunchPreference(tile),candidates=appDesktopCandidates({...tile,...localApp}),web=!!preference.url,desktop=lifeLinkDesktopHostReady&&candidates.some(item=>item.id===id);
- const modes=document.createElement('div');modes.className='device-app-modes';modes.setAttribute('role','group');modes.setAttribute('aria-label','Launch mode');
- for(const mode of ['web','desktop']){
-  const button=document.createElement('button');button.type='button';button.className='device-app-mode'+(preference.mode===mode?' is-selected':'');button.textContent=mode==='web'?'WebView':'Desktop';button.disabled=mode==='web'?!web:!desktop;button.setAttribute('aria-pressed',String(preference.mode===mode));
-  button.addEventListener('click',event=>{event.stopPropagation();if(button.disabled)return;setAppLaunchPreference(tile.id,{mode,desktopAppId:id});al()});modes.appendChild(button);
+ const id=String(localApp.id||'');
+ const tile=(S.deviceApps||[]).find(item=>item.localAppId===id)||{id:'device:'+id,localAppId:id,name:localApp.name,category:localApp.category||'Desktop app',kind:'device'};
+ const card=document.createElement('details');card.className='glass card app-library-card ll-app-tile';
+ const summary=document.createElement('summary');
+ const icon=document.createElement('span');icon.className='ll-app-tile-icon';icon.textContent=String(localApp.name||'A').trim().slice(0,1).toUpperCase();
+ const copy=document.createElement('span');copy.className='ll-app-tile-copy';
+ const title=document.createElement('strong');title.className='ll-app-tile-title';title.textContent=localApp.name||'Desktop app';
+ const subtitle=document.createElement('span');subtitle.className='ll-app-tile-subtitle';subtitle.textContent=localApp.category||'Installed Windows application';
+ copy.append(title,subtitle);
+ const status=document.createElement('span');status.className='ll-app-tile-status';status.textContent='On device';
+ summary.append(icon,copy,status);card.appendChild(summary);
+ const body=document.createElement('div');body.className='ll-app-tile-body';
+ const detail=document.createElement('p');detail.className='sub';detail.textContent=localApp.detail||'Installed on this Windows device';body.appendChild(detail);
+ const added=(S.apps||[]).includes(tile.id);
+ const action=document.createElement('button');action.type='button';action.className='btn pri';action.textContent=added?'Already in My apps':'＋ Add to My apps';action.dataset.a='deviceappadd';action.dataset.i=id;action.disabled=added;body.appendChild(action);
+ card.appendChild(body);return card;
+}
+
+function appCardNode(app,mode,stateText,actionLabel,actionName,actionId,secondAction){
+ if(mode==='device')return lifeLinkDeviceAppCardNode(app);
+ let preferredLaunch='web';
+ const card=document.createElement('details');card.className='glass card app-library-card ll-app-tile';
+ const summary=document.createElement('summary');
+ const icon=document.createElement('span');icon.className='ll-app-tile-icon';icon.textContent=String(app.name||'A').trim().slice(0,1).toUpperCase();
+ const copy=document.createElement('span');copy.className='ll-app-tile-copy';
+ const title=document.createElement('strong');title.className='ll-app-tile-title';title.textContent=app.name||'App';
+ const subtitle=document.createElement('span');subtitle.className='ll-app-tile-subtitle';subtitle.textContent=[app.category||'Website',app.detail||''].filter(Boolean).join(' · ');
+ copy.append(title,subtitle);
+ const status=document.createElement('span');status.className='ll-app-tile-status';status.textContent=stateText||'Available';
+ summary.append(icon,copy,status);card.appendChild(summary);
+ const body=document.createElement('div');body.className='ll-app-tile-body';
+ if(app.detail||app.url){const detail=document.createElement('p');detail.className='sub';detail.textContent=app.detail||app.url;body.appendChild(detail)}
+ if(actionName==='appopen'){
+  const preference=appLaunchPreference(app),candidates=appDesktopCandidates(app);preferredLaunch=preference.mode;
+  const settings=document.createElement('div');settings.style.display='grid';settings.style.gap='10px';
+  const modeLabel=document.createElement('label');modeLabel.className='sub';modeLabel.textContent='Launch preference';
+  const modeSelect=document.createElement('select');modeSelect.className='input';modeSelect.style.width='100%';modeSelect.style.padding='9px 10px';
+  [{value:'web',text:'WebView2 · open website',disabled:!preference.url},{value:'desktop',text:'Desktop · launch installed app',disabled:!lifeLinkDesktopHostReady||!candidates.length}].forEach(row=>{const option=document.createElement('option');option.value=row.value;option.textContent=row.text;option.disabled=row.disabled;modeSelect.appendChild(option)});
+  modeSelect.value=preference.mode;
+  modeSelect.addEventListener('change',event=>{event.stopPropagation();const next=event.currentTarget.value;if(!['web','desktop'].includes(next))return;if(next==='web'&&!preference.url){toast('Add a website URL first.');return}if(next==='desktop'&&!lifeLinkDesktopHostReady){toast('Desktop launching is available in LifeLink Desktop.');return}setAppLaunchPreference(app.id,{mode:next});al();toast(next==='web'?'WebView2 selected':'Desktop app selected')});
+  modeLabel.appendChild(modeSelect);settings.appendChild(modeLabel);
+  const urlLabel=document.createElement('label');urlLabel.className='sub';urlLabel.textContent='Website URL';
+  const urlInput=document.createElement('input');urlInput.type='url';urlInput.className='input';urlInput.placeholder='https://example.com';urlInput.value=preference.url||'';urlInput.autocomplete='url';urlInput.spellcheck=false;
+  urlInput.addEventListener('change',event=>{event.stopPropagation();const value=String(event.currentTarget.value||'').trim();if(value){try{const parsed=new URL(value);if(!['http:','https:'].includes(parsed.protocol)||parsed.username||parsed.password)throw new Error('invalid')}catch{toast('Enter a valid HTTP or HTTPS website URL.');event.currentTarget.value=preference.url||'';return}}setAppLaunchPreference(app.id,{url:value,mode:value?'web':'desktop'});al();toast(value?'Website destination saved':'Website destination cleared')});
+  urlLabel.appendChild(urlInput);settings.appendChild(urlLabel);
+  if(candidates.length){
+   const targetLabel=document.createElement('label');targetLabel.className='sub';targetLabel.textContent='Desktop launch target';
+   const targetSelect=document.createElement('select');targetSelect.className='input';targetSelect.style.width='100%';targetSelect.style.padding='9px 10px';
+   const placeholder=document.createElement('option');placeholder.value='';placeholder.textContent='Choose a desktop app…';targetSelect.appendChild(placeholder);
+   candidates.forEach(candidate=>{const option=document.createElement('option');option.value=candidate.id;option.textContent=candidate.name+' · '+(candidate.isPwa?'Installed PWA':candidate.kind==='android'?'Android app':'Windows app');targetSelect.appendChild(option)});
+   targetSelect.value=candidates.some(item=>item.id===preference.desktopAppId)?preference.desktopAppId:(app.localAppId&&candidates.some(item=>item.id===app.localAppId)?app.localAppId:'');
+   targetSelect.addEventListener('change',event=>{event.stopPropagation();setAppLaunchPreference(app.id,{desktopAppId:event.currentTarget.value});toast('Desktop launch target saved')});
+   targetLabel.appendChild(targetSelect);settings.appendChild(targetLabel);
+  }else{
+   const hint=document.createElement('p');hint.className='sub';hint.textContent=lifeLinkDesktopHostReady?'No matching installed desktop app was detected.':'Desktop launch choices appear in LifeLink Desktop.';settings.appendChild(hint);
+  }
+  body.appendChild(settings);
  }
- card.appendChild(modes);
- const added=(S.apps||[]).includes(tile.id),action=document.createElement('button');action.type='button';action.className='btn pri device-app-primary';action.textContent=added?(preference.mode==='desktop'?'Open desktop app':'Open in WebView'):'＋ Add to My Apps';action.dataset.a=added?'appopen':'deviceappadd';action.dataset.i=added?tile.id:id;card.appendChild(action);
- if(added){const remove=document.createElement('button');remove.type='button';remove.className='btn device-app-remove';remove.textContent='Remove from My Apps';remove.dataset.a='appremove';remove.dataset.i=tile.id;card.appendChild(remove)}
- return card;
+ const actions=document.createElement('div');actions.className='ll-app-tile-actions';
+ const button=document.createElement('button');button.type='button';button.className='btn pri';button.textContent=actionName==='appopen'?(preferredLaunch==='desktop'?'Launch desktop app ↗':'Open app ↗'):actionLabel;button.dataset.a=actionName;if(actionId)button.dataset.i=actionId;actions.appendChild(button);
+ if(actionName==='appopen'&&preferredLaunch==='desktop'&&String(app.url||'').trim()){const webButton=document.createElement('button');webButton.type='button';webButton.className='btn';webButton.textContent='Open web version';webButton.dataset.a='appweb';if(actionId)webButton.dataset.i=actionId;actions.appendChild(webButton)}
+ if(secondAction){const remove=document.createElement('button');remove.type='button';remove.className='btn';remove.textContent=secondAction.label;remove.dataset.a=secondAction.name;remove.dataset.i=secondAction.id;actions.appendChild(remove)}
+ actions.querySelectorAll('button').forEach(item=>{item.style.width='100%';item.style.margin='0'});
+ body.appendChild(actions);card.appendChild(body);return card;
 }
-function appCardNode(app, mode, stateText, actionLabel, actionName, actionId, secondAction) {
-  if(mode==='device')return lifeLinkDeviceAppCardNode(app);
-  let preferredLaunch='web';
-  const card=document.createElement('div');
-  card.className='glass card app-library-card';
-  card.style.padding='14px';
-  const title=document.createElement('b');title.textContent=app.name;card.appendChild(title);
-  if(mode!=='device'){
-    const detail=document.createElement('div');detail.className='sub';detail.style.margin='4px 0 10px';detail.style.fontSize='12px';
-    detail.textContent=[app.category||'Website',app.detail||app.url||''].filter(Boolean).join(' · ');card.appendChild(detail);
-  }
-  const tag=document.createElement('span');tag.className='tag'+(mode==='mine'?' low':'');tag.textContent=stateText;card.appendChild(tag);
-  if(actionName==='appopen'){
-    const preference=appLaunchPreference(app),candidates=appDesktopCandidates(app);preferredLaunch=preference.mode;
-    const settings=document.createElement('div');settings.style.display='grid';settings.style.gridTemplateColumns='minmax(0,1fr)';settings.style.gap='6px';settings.style.marginTop='10px';
-    const modeLabel=document.createElement('label');modeLabel.className='sub';modeLabel.style.fontSize='11px';modeLabel.textContent='Launch preference';
-    const modeSelect=document.createElement('select');modeSelect.className='input';modeSelect.dataset.appLaunchMode=app.id;modeSelect.style.width='100%';modeSelect.style.padding='8px';
-    modeSelect.addEventListener('change',event=>{event.stopPropagation();const next=event.currentTarget.value;if(!['web','desktop'].includes(next))return;if(next==='web'&&!preference.url){toast('Add a website URL first.');return}if(next==='desktop'&&!lifeLinkDesktopHostReady){toast('Desktop launching is available in LifeLink Desktop.');return}setAppLaunchPreference(app.id,{mode:next});al();toast(next==='web'?'WebView2 selected':'Desktop app selected')});
-    const webOption=document.createElement('option');webOption.value='web';webOption.textContent='WebView2 · open original website';webOption.disabled=!preference.url;modeSelect.appendChild(webOption);
-    const desktopOption=document.createElement('option');desktopOption.value='desktop';desktopOption.textContent='Desktop · launch installed app';desktopOption.disabled=!lifeLinkDesktopHostReady||!candidates.length;modeSelect.appendChild(desktopOption);
-    modeSelect.value=preference.mode;modeLabel.appendChild(modeSelect);settings.appendChild(modeLabel);
-    const urlLabel=document.createElement('label');urlLabel.className='sub';urlLabel.style.fontSize='11px';urlLabel.textContent='Website URL (used by WebView2)';
-    const urlInput=document.createElement('input');urlInput.type='url';urlInput.className='input';urlInput.placeholder='https://example.com';urlInput.value=preference.url||'';urlInput.dataset.appLaunchUrl=app.id;urlInput.autocomplete='url';urlInput.spellcheck=false;
-    urlInput.addEventListener('change',event=>{event.stopPropagation();const value=String(event.currentTarget.value||'').trim();if(value){try{const parsed=new URL(value);if(!['http:','https:'].includes(parsed.protocol)||parsed.username||parsed.password)throw new Error('invalid')}catch(error){toast('Enter a valid HTTP or HTTPS website URL.');event.currentTarget.value=preference.url||'';return}}setAppLaunchPreference(app.id,{url:value,mode:value?'web':'desktop'});al();toast(value?'Website destination saved · WebView2 selected':'Website destination cleared')});
-    urlLabel.appendChild(urlInput);settings.appendChild(urlLabel);
-    if(candidates.length){
-      const targetLabel=document.createElement('label');targetLabel.className='sub';targetLabel.style.fontSize='11px';targetLabel.textContent='Desktop launch target';
-      const targetSelect=document.createElement('select');targetSelect.className='input';targetSelect.dataset.appLaunchTarget=app.id;targetSelect.style.width='100%';targetSelect.style.padding='8px';
-      const placeholder=document.createElement('option');placeholder.value='';placeholder.textContent='Choose a desktop app…';targetSelect.appendChild(placeholder);
-      candidates.forEach(candidate=>{const option=document.createElement('option');option.value=candidate.id;const targetType=candidate.isPwa?'Installed PWA':candidate.kind==='android'?'Android app':'Windows app';option.textContent=candidate.name+' · '+targetType;targetSelect.appendChild(option)});
-      targetSelect.value=candidates.some(item=>item.id===preference.desktopAppId)?preference.desktopAppId:(app.localAppId&&candidates.some(item=>item.id===app.localAppId)?app.localAppId:'');
-      targetLabel.appendChild(targetSelect);settings.appendChild(targetLabel);
-      if(preference.desktopAppId&&!candidates.some(item=>item.id===preference.desktopAppId)){
-        const unavailable=document.createElement('div');unavailable.className='sub';unavailable.style.fontSize='10px';unavailable.textContent='The previously selected desktop app is no longer detected. Choose another target or switch to Web.';settings.appendChild(unavailable);
-      }
-    }else{
-      const hint=document.createElement('div');hint.className='sub';hint.style.fontSize='10px';hint.textContent=lifeLinkDesktopHostReady?'No installed app detected. Rescan or choose Web.':'Desktop launch choices appear in LifeLink Desktop.';settings.appendChild(hint);
-    }
-    card.appendChild(settings);
-  }
-  const button=document.createElement('button');button.className='btn pri';button.textContent=actionName==='appopen'?(preferredLaunch==='desktop'?'Launch desktop app ↗':(lifeLinkDesktopHostReady?'Launch web version ↗':'Open web app ↗')):actionLabel;button.dataset.a=actionName;if(actionId)button.dataset.i=actionId;button.style.marginTop='8px';button.style.width='100%';card.appendChild(button);
-  if(actionName==='appopen'&&preferredLaunch==='desktop'&&String(app.url||'').trim()){
-    const webButton=document.createElement('button');webButton.className='btn';webButton.textContent='Launch web version ↗';webButton.dataset.a='appweb';if(actionId)webButton.dataset.i=actionId;webButton.style.marginTop='6px';webButton.style.width='100%';card.appendChild(webButton);
-  }
-  if(secondAction){const remove=document.createElement('button');remove.className='btn';remove.textContent=secondAction.label;remove.dataset.a=secondAction.name;remove.dataset.i=secondAction.id;remove.style.marginTop='6px';remove.style.width='100%';card.appendChild(remove)}
-  return card;
-}
+
 function al(){
-  if(S?.loggedIn&&googleConnectionStatus===null)refreshGoogleConnectionStatus();
-  const grid=$('#al'),tabs=$('#app-tabs'),tools=$('#app-tools');if(!grid||!tabs||!tools)return;
-  tabs.innerHTML='<div class="row" style="border:0;gap:8px;flex-wrap:wrap"><button class="btn" data-a="apptab" data-i="mine" id="app-tab-mine">My Apps</button><button class="btn" data-a="apptab" data-i="discover" id="app-tab-discover">Discover</button><button class="btn" data-a="apptab" data-i="device" id="app-tab-device">On this device</button><button class="btn" data-a="apptab" data-i="connectors" id="app-tab-connectors">Connected services</button><span class="sp"></span><span class="tag" id="app-count"></span></div>';
-  const mine=$('#app-tab-mine'),discover=$('#app-tab-discover'),device=$('#app-tab-device'),connectors=$('#app-tab-connectors'),count=$('#app-count');
-  if(mine)mine.classList.toggle('pri',U.appTab==='mine');
-  if(discover)discover.classList.toggle('pri',U.appTab==='discover');
-  if(device)device.classList.toggle('pri',U.appTab==='device');
-  if(connectors)connectors.classList.toggle('pri',U.appTab==='connectors');
-  if(count)count.textContent=appShelfRecords().length+' added';
-  grid.replaceChildren();
-  if(U.appTab==='connectors'){
-    if(window.LifeLinkIntegrations)window.LifeLinkIntegrations.mount({grid,tools,account:currentEmail||S?.ownerEmail||'local',toast,confirm:askConfirm,refresh:al});
-    else tools.textContent='The connected-service module could not be loaded.';
-    return;
+ if(S?.loggedIn&&googleConnectionStatus===null)refreshGoogleConnectionStatus();
+ const grid=$('#al'),tabs=$('#app-tabs'),tools=$('#app-tools');if(!grid||!tabs||!tools)return;
+ tabs.innerHTML='<div class="row" style="border:0;gap:8px;flex-wrap:wrap">'+
+  '<button class="btn" data-a="apptab" data-i="mine" id="app-tab-mine">My apps</button>'+
+  '<button class="btn" data-a="apptab" data-i="discover" id="app-tab-discover">Discover</button>'+
+  '<button class="btn" data-a="apptab" data-i="browser" id="app-tab-browser">Browser</button>'+
+  '<button class="btn" data-a="apptab" data-i="device" id="app-tab-device">On device</button>'+
+  '<span class="sp"></span><span class="tag" id="app-count"></span></div>';
+ const mine=$('#app-tab-mine'),discover=$('#app-tab-discover'),browser=$('#app-tab-browser'),device=$('#app-tab-device'),count=$('#app-count');
+ if(mine)mine.classList.toggle('pri',U.appTab==='mine');
+ if(discover)discover.classList.toggle('pri',U.appTab==='discover'||U.appTab==='connectors');
+ if(browser)browser.classList.toggle('pri',U.appTab==='browser');
+ if(device)device.classList.toggle('pri',U.appTab==='device');
+ if(count)count.textContent=appShelfRecords().length+' in My apps';
+ grid.replaceChildren();
+ if(U.appTab==='connectors'){
+  tools.innerHTML='<div class="row" style="border:0;justify-content:flex-end"><button class="btn" data-a="apptab" data-i="discover">← Back to Discover</button></div>';
+  if(window.LifeLinkIntegrations)window.LifeLinkIntegrations.mount({grid,tools,account:currentEmail||S?.ownerEmail||'local',toast,confirm:askConfirm,refresh:al});
+  else tools.textContent='The connected-service module could not be loaded.';
+  return;
+ }
+ if(U.appTab==='device'){
+  tools.innerHTML='<div class="row" style="border:0;gap:8px;flex-wrap:wrap"><p class="sub" style="margin:0;flex:1">Installed Windows desktop applications only. Browser websites and installed PWAs live in the Browser tab.</p><button class="btn" data-a="devicerescan">↻ Rescan device</button></div>';
+  if(!lifeLinkDesktopHostReady){const notice=document.createElement('div');notice.className='ll-browser-empty';notice.textContent='Open this workspace in LifeLink Desktop to scan installed Windows applications. The hosted PWA cannot inspect your local Windows app inventory.';grid.appendChild(notice);return}
+  const apps=lifeLinkUnaddedDeviceApps(lifeLinkDesktopApps,S.deviceApps,S.apps);
+  if(apps.length)apps.forEach(app=>grid.appendChild(appCardNode(app,'device','Installed','＋ Add to My apps','deviceappadd',app.id)));
+  else{const none=document.createElement('div');none.className='ll-browser-empty';none.textContent=lifeLinkDesktopApps.some(app=>!app.isPwa)?'All detected desktop apps have been added to My apps.':'No unadded Windows desktop applications were found.';grid.appendChild(none)}
+  return;
+ }
+ if(U.appTab==='browser'){
+  lifeLinkMaybeAutoImportBrowserData();
+  tools.innerHTML='<div class="ll-browser-library-toolbar"><input id="browser-library-search" type="search" placeholder="Search websites, bookmarks and PWAs…" autocomplete="off"><button class="btn" data-a="deviceimportall">Import from all browsers</button><button class="btn" data-a="devicerescan">↻ Rescan</button></div><p class="sub" style="margin:8px 0 0">Browser profiles and accounts are managed inside Browser runtime. Websites found in several profiles are combined into one entry with their sources retained.</p>';
+  grid.appendChild(lifeLinkBrowserRuntimeCard());
+  const entries=lifeLinkBrowserLibraryEntries();
+  const heading=document.createElement('div');heading.style.gridColumn='1 / -1';heading.style.display='flex';heading.style.alignItems='center';heading.style.justifyContent='space-between';heading.style.gap='10px';
+  const headingTitle=document.createElement('h2');headingTitle.style.margin='8px 0 2px';headingTitle.textContent='Discovered websites and PWAs';heading.appendChild(headingTitle);
+  const total=document.createElement('span');total.className='tag';total.textContent=entries.length+' unique';heading.appendChild(total);grid.appendChild(heading);
+  if(entries.length)entries.forEach(entry=>grid.appendChild(lifeLinkBrowserSiteCard(entry)));
+  else{
+   const empty=document.createElement('div');empty.className='ll-browser-empty';
+   empty.textContent=lifeLinkBrowserVaultHasStored()&&!lifeLinkBrowserVaultKey
+    ?'Your browser vault is locked. Unlock it in Browser runtime to display saved websites and imported browser data.'
+    :'No websites or PWAs have been discovered yet. Connect the Edge companion, import supported browser profiles from LifeLink Desktop, or add quicklinks in LifeLink.';
+   grid.appendChild(empty);
   }
-  if(U.appTab==='device'){
-    lifeLinkMaybeAutoImportBrowserData();
-    tools.innerHTML='<p class="sub" style="margin-top:0">Local apps are listed here. Browser access is provided through the connected browser profile when requested.</p>';
-    const runtimeCard=document.createElement('div');runtimeCard.className='glass card';runtimeCard.style.gridColumn='1 / -1';runtimeCard.style.padding='14px';
-    const runtimeTitle=document.createElement('b');runtimeTitle.textContent='Browser runtime';runtimeCard.appendChild(runtimeTitle);
-    const runtimeStatus=document.createElement('p');runtimeStatus.className='sub';runtimeStatus.style.margin='5px 0 10px';runtimeStatus.textContent='Connect to the active Edge profile.';runtimeCard.appendChild(runtimeStatus);
-     const vaultStatus=document.createElement('p');vaultStatus.id='browser-vault-status';vaultStatus.className='sub browser-vault-status';vaultStatus.textContent=lifeLinkBrowserVaultStatus();runtimeCard.appendChild(vaultStatus);
-     const vaultControls=document.createElement('div');vaultControls.className='browser-vault-controls';
-     const vaultUnlock=document.createElement('button');vaultUnlock.id='browser-vault-action';vaultUnlock.className='btn';vaultUnlock.textContent=lifeLinkBrowserVaultActionLabel();vaultUnlock.addEventListener('click',async()=>{if(lifeLinkBrowserVaultKey){lifeLinkBrowserVaultLock();return}await lifeLinkBrowserVaultUnlockPrompt();lifeLinkBrowserVaultRenderStatus()});vaultControls.appendChild(vaultUnlock);
-     const vaultSync=document.createElement('button');vaultSync.className='btn';vaultSync.textContent='Sync LifeLink account';vaultSync.addEventListener('click',lifeLinkBrowserVaultSync);vaultControls.appendChild(vaultSync);
-     const fillLogin=document.createElement('button');fillLogin.className='btn';fillLogin.hidden=!lifeLinkDesktopHostReady;fillLogin.textContent='Fill login from vault';fillLogin.addEventListener('click',lifeLinkBrowserVaultFillWebsiteLogin);vaultControls.appendChild(fillLogin);
-     const exportCookies=document.createElement('button');exportCookies.className='btn';exportCookies.hidden=!lifeLinkDesktopHostReady;exportCookies.textContent='Export WebView2 session';exportCookies.addEventListener('click',lifeLinkBrowserVaultExportDesktopCookies);vaultControls.appendChild(exportCookies);
-     const applyCookies=document.createElement('button');applyCookies.className='btn';applyCookies.hidden=!lifeLinkDesktopHostReady;applyCookies.textContent='Apply vault session to website';applyCookies.addEventListener('click',()=>lifeLinkBrowserVaultApplyCookiesToDesktop().catch(error=>toast(error.message)));vaultControls.appendChild(applyCookies);
-     const exportVaultFile=document.createElement('button');exportVaultFile.className='btn';exportVaultFile.textContent='Export encrypted vault file';exportVaultFile.addEventListener('click',lifeLinkBrowserVaultDownloadSnapshot);vaultControls.appendChild(exportVaultFile);
-     const importVaultFile=document.createElement('input');importVaultFile.type='file';importVaultFile.accept='.json,application/json';importVaultFile.hidden=true;importVaultFile.addEventListener('change',()=>lifeLinkBrowserVaultImportSnapshotFile(importVaultFile.files?.[0]).catch(error=>toast(error.message)));runtimeCard.appendChild(importVaultFile);
-     const importVaultButton=document.createElement('button');importVaultButton.className='btn';importVaultButton.textContent='Import encrypted vault file';importVaultButton.addEventListener('click',()=>importVaultFile.click());vaultControls.appendChild(importVaultButton);
-     runtimeCard.appendChild(vaultControls);
-    const runtimeButton=document.createElement('button');runtimeButton.className='btn pri';runtimeButton.textContent='Connect browser';runtimeButton.addEventListener('click',async()=>{
-      runtimeButton.disabled=true;
-      try{
-        const result=await window.LifeLinkBrowserRuntime.request('status');
-        const permissions=Array.isArray(result?.permissions)?result.permissions:[];
-        runtimeStatus.textContent='Connected · '+(permissions.length?permissions.join(', '):'no optional permissions enabled');
-        runtimeButton.textContent='Refresh connection';
-      }catch(error){runtimeStatus.textContent=String(error?.message||error);runtimeButton.textContent='Retry connection'}
-      finally{runtimeButton.disabled=false}
-    });runtimeCard.appendChild(runtimeButton);
-    const importButton=document.createElement('button');importButton.className='btn';importButton.textContent='Sync from Edge';importButton.style.marginLeft='8px';importButton.addEventListener('click',async()=>{
-      importButton.disabled=true;try{await window.LifeLinkBrowserRuntime.import()}catch(error){toast(String(error?.message||error))}finally{importButton.disabled=false}
-    });runtimeCard.appendChild(importButton);
-    const syncButton=document.createElement('button');syncButton.className='btn';syncButton.textContent='Sync to Edge';syncButton.style.marginLeft='8px';syncButton.addEventListener('click',async()=>{
-      syncButton.disabled=true;try{await window.LifeLinkBrowserRuntime.syncToEdge()}catch(error){toast(String(error?.message||error))}finally{syncButton.disabled=false}
-    });runtimeCard.appendChild(syncButton);
-    const authButton=document.createElement('button');authButton.className='btn';authButton.textContent='Open sign-in in Edge';authButton.style.marginLeft='8px';authButton.addEventListener('click',()=>{
-      const url=prompt('Website sign-in URL');if(!url)return;
-      window.LifeLinkBrowserRuntime.request('auth.open',{url,active:true}).then(()=>toast('Opened in Edge. The browser can use its saved sign-in details.')).catch(error=>toast(String(error?.message||error)));
-    });runtimeCard.appendChild(authButton);
-    if(lifeLinkDesktopHostReady){
-      runtimeButton.hidden=true;importButton.hidden=true;syncButton.hidden=true;authButton.hidden=true;
-      runtimeStatus.textContent='Open this workspace in Edge to connect the browser runtime.';
-      const openEdge=document.createElement('button');openEdge.className='btn pri';openEdge.textContent='Open LifeLink in browser';openEdge.addEventListener('click',()=>{
-        if(!lifeLinkDesktopSend({type:'lifelink.openSystemBrowser',url:location.href}))toast('Could not open the browser.');
-      });runtimeCard.appendChild(openEdge);
-    }
-    tools.appendChild(runtimeCard);
-    if(!lifeLinkDesktopHostReady){const notice=document.createElement('div');notice.className='glass card';notice.style.gridColumn='1 / -1';notice.style.padding='16px';notice.textContent='Open this workspace in LifeLink Desktop to scan installed apps and browser profiles. The PWA cannot read local Windows app or browser profile files.';grid.appendChild(notice);return;}
-    const appHeading=document.createElement('div');appHeading.style.gridColumn='1 / -1';appHeading.innerHTML='<h2 style="margin:0 0 4px">On this device</h2>';grid.appendChild(appHeading);
-    const deviceApps=lifeLinkUnaddedDeviceApps(lifeLinkDesktopApps,S.deviceApps,S.apps);
-    if(deviceApps.length)deviceApps.forEach(app=>{
-      const card=appCardNode(app,'device','Installed','＋ Add to My Apps','deviceappadd',app.id);
-      grid.appendChild(card);
-    });
-    else{const none=document.createElement('p');none.className='sub';none.textContent=lifeLinkDesktopApps.length?'All detected apps have been added to My Apps.':'No installed apps found.';grid.appendChild(none);}
-    const browserHeading=document.createElement('div');browserHeading.style.gridColumn='1 / -1';browserHeading.style.marginTop='14px';browserHeading.innerHTML='<h2 style="margin:0 0 4px">Browser profiles and accounts</h2><p class="sub" style="margin:0;font-size:12px">Detected profiles across supported browsers and profiles, including Chromium, Yandex Browser, Firefox and compatible Firefox forks where account labels are available.</p>';grid.appendChild(browserHeading);
-    if(lifeLinkDesktopBrowserProfiles.length){
-      lifeLinkDesktopBrowserProfiles.forEach(profile=>{
-        const card=document.createElement('div');card.className='glass card app-library-card';card.style.padding='14px';
-        const title=document.createElement('b');title.textContent=profile.browser+' · '+profile.profile;card.appendChild(title);
-        const account=document.createElement('div');account.className='sub';account.style.margin='4px 0 8px';account.textContent=[profile.account,profile.email].filter(Boolean).join(' · ')||'No account label exposed by this browser profile';card.appendChild(account);
-        const detail=document.createElement('div');detail.className='sub';detail.style.fontSize='11px';detail.textContent=(profile.bookmarks<0?'Bookmarks stored in the browser database':profile.bookmarks+' bookmarks detected')+' · '+(profile.historyAvailable?'history database available':'no history database found');card.appendChild(detail);grid.appendChild(card);
-      });
-      const box=document.createElement('div');box.className='glass card';box.style.gridColumn='1 / -1';box.style.padding='14px';
-      const title=document.createElement('b');title.textContent='Bring browser data into LifeLink';box.appendChild(title);
-      const copy=document.createElement('p');copy.className='sub';copy.textContent='Import bookmarks and up to 300 recent visits per profile. LifeLink merges duplicates and stores an encrypted copy in the local Windows Browser Vault, protected by DPAPI for this Windows user.';box.appendChild(copy);
-      const button=document.createElement('button');button.className='btn pri';button.textContent='Import from all browser profiles';button.dataset.a='deviceimportall';box.appendChild(button);
-      const label=document.createElement('label');label.style.display='flex';label.style.alignItems='center';label.style.gap='9px';label.style.marginTop='12px';label.style.fontSize='12px';
-      const check=document.createElement('input');check.type='checkbox';check.checked=lifeLinkDeviceAutoImportEnabled();check.addEventListener('change',()=>lifeLinkEnableDeviceAutoImport(check.checked));label.append(check,document.createTextNode('Automatically refresh imported browser data when I open this section'));box.appendChild(label);
-      const privacy=document.createElement('p');privacy.className='sub';privacy.style.fontSize='10px';privacy.textContent='The import reads bookmarks and recent history. For live sign-in, Edge opens pages in its own profile and uses its built-in password manager; passwords and session cookies remain in the browser. The Edge extension also provides two-way bookmark and history operations.';box.appendChild(privacy);grid.appendChild(box);
-    }else{const none=document.createElement('div');none.className='glass card';none.style.gridColumn='1 / -1';none.style.padding='14px';none.textContent='No supported browser profiles were found for the current Windows user.';grid.appendChild(none);}
-    const refresh=document.createElement('button');refresh.className='btn';refresh.textContent='↻ Rescan device';refresh.dataset.a='devicerescan';grid.appendChild(refresh);return;
+  const search=$('#browser-library-search');
+  if(search){search.value=U.browserSearch||'';const apply=()=>{const q=String(search.value||'').trim().toLowerCase();U.browserSearch=q;grid.querySelectorAll('.ll-browser-site-tile').forEach(tile=>{tile.hidden=!!q&&!tile.textContent.toLowerCase().includes(q)})};search.addEventListener('input',apply);apply()}
+  return;
+ }
+ if(U.appTab==='discover'){
+  tools.innerHTML='<div class="row" style="border:0;gap:8px;flex-wrap:wrap"><input id="aq" type="search" placeholder="Search apps, services or websites…" autocomplete="off" style="flex:1;min-width:220px"><button class="btn" data-a="appcustom">＋ Add website</button><button class="btn" data-a="apptab" data-i="connectors">Connected services</button></div><p class="sub" style="margin-top:8px">Discover only lists new items. Anything already in My apps, detected as a PWA, or found in the Browser library is left out.</p>';
+  if(lifeLinkBrowserVaultHasStored()&&!lifeLinkBrowserVaultKey){const locked=document.createElement('p');locked.className='sub';locked.style.margin='0 0 8px';locked.textContent='The browser vault is locked, so deduplication currently uses My apps and detected PWAs. Unlock it in Browser for complete matching against imported sites.';tools.appendChild(locked)}
+  const search=$('#aq');if(search)search.value=U.aq||'';
+  const q=String(U.aq||'').trim().toLowerCase();
+  const results=APP_DISCOVERY_CATALOG.filter(app=>!lifeLinkAppIsAlreadyDiscovered(app)&&(!q||(app.name+' '+app.detail+' '+app.category+' '+app.url).toLowerCase().includes(q)));
+  results.forEach(app=>grid.appendChild(appCardNode(app,'discover','Available','＋ Add to My apps','appadd',app.id)));
+  const raw=String(U.aq||'').trim(),isUrl=/^(?:https?:\/\/)?(?:[a-z0-9-]+\.)+[a-z]{2,}(?:[/:?#].*)?$/i.test(raw);
+  if(isUrl){
+   const url=/^https?:\/\//i.test(raw)?raw:'https://'+raw;
+   const duplicate=lifeLinkBrowserIsDuplicateSite(url,appShelfRecords().map(app=>app.url).concat(lifeLinkBrowserLibraryEntries().map(entry=>entry.url)));
+   if(!duplicate){const custom=document.createElement('div');custom.className='glass card app-library-card';custom.style.padding='16px';custom.style.gridColumn='1/-1';const title=document.createElement('b');title.textContent='Add this website';custom.appendChild(title);const detail=document.createElement('div');detail.className='sub';detail.textContent=url;custom.appendChild(detail);const button=document.createElement('button');button.className='btn pri';button.textContent='＋ Add custom website';button.dataset.a='appcustom';custom.appendChild(button);grid.appendChild(custom)}
+   else{const note=document.createElement('p');note.className='sub';note.style.gridColumn='1/-1';note.textContent='This website is already available in My apps or Browser. Open the existing entry rather than adding a duplicate.';grid.appendChild(note)}
   }
-  if(U.appTab==='discover'){
-    tools.innerHTML='<div class="row" style="border:0;gap:8px;flex-wrap:wrap"><input id="aq" type="search" placeholder="Search apps, services or websites…" autocomplete="off" style="flex:1;min-width:220px"><button class="btn" data-a="appcustom">＋ Add website</button></div><p class="sub" style="margin-top:0">Search the catalogue or add any website by its URL. LifeLink opens sites in a full local browser window; the web version opens the original site in a normal browser tab.</p>';
-    const search=$('#aq');if(search)search.value=U.aq||'';
-    const q=String(U.aq||'').trim().toLowerCase();
-    const results=APP_DISCOVERY_CATALOG.filter(app=>!q||(app.name+' '+app.detail+' '+app.category+' '+app.url).toLowerCase().includes(q));
-    results.forEach(app=>{
-      const added=(S.apps||[]).includes(app.id);
-      grid.appendChild(appCardNode(app,'discover',added?'Already in My Apps':'Available to add',added?'Added ✓':'＋ Add to My Apps','appadd',app.id));
-      if(added){const button=grid.lastElementChild.querySelector('button');if(button)button.disabled=true}
-    });
-    const raw=String(U.aq||'').trim();
-    const isUrl=/^(?:https?:\/\/)?(?:[a-z0-9-]+\.)+[a-z]{2,}(?:[/:?#].*)?$/i.test(raw);
-    if(isUrl){
-      const custom=document.createElement('div');custom.className='glass card app-library-card';custom.style.padding='14px';
-      const b=document.createElement('b');b.textContent='Add this website';custom.appendChild(b);
-      const d=document.createElement('div');d.className='sub';d.textContent=raw;custom.appendChild(d);
-      const button=document.createElement('button');button.className='btn pri';button.textContent='＋ Add custom website';button.dataset.a='appcustom';button.style.marginTop='8px';button.style.width='100%';custom.appendChild(button);grid.appendChild(custom);
-    }
-    if(!results.length&&!isUrl){const emptyNode=document.createElement('p');emptyNode.className='sub';emptyNode.textContent='No catalogue match. You can still add any website by name and URL.';grid.appendChild(emptyNode)}
-    return;
-  }
-  tools.innerHTML='<p class="sub" style="margin-top:0">Only apps you have added and accounts you have connected appear here. '+(lifeLinkDesktopHostReady?'Desktop runtime connected · websites use the local browser and device apps launch through Windows/WSL.':'In a normal browser, websites open in a separate tab. LifeLink adds an integrated local browser and device-app launchers.')+'</p>';
-  const entries=appShelfRecords();
-  entries.forEach(app=>{
-    const card=appCardNode(app,'mine','Added to My Apps','Open app ↗','appopen',app.id,{name:'appremove',id:app.id,label:'Remove'});
-    grid.appendChild(card);
-  });
-  if(!entries.length){
-    const emptyNode=document.createElement('div');emptyNode.className='glass card smart-nudge';emptyNode.style.padding='20px';
-    const title=document.createElement('b');title.textContent='Your app shelf is empty';emptyNode.appendChild(title);
-    const detail=document.createElement('p');detail.className='sub';detail.textContent='Add a website or import a browser bookmarks export. LifeLink keeps imported bookmarks in this browser.';emptyNode.appendChild(detail);
-    const button=document.createElement('button');button.className='btn pri';button.textContent='Explore apps';button.dataset.a='apptab';button.dataset.i='discover';emptyNode.appendChild(button);
-    const importButton=document.createElement('button');importButton.className='btn';importButton.textContent='Import bookmarks';importButton.dataset.a='importbookmarks';emptyNode.appendChild(importButton);grid.appendChild(emptyNode);
-  }
+  if(!results.length&&!isUrl){const none=document.createElement('p');none.className='sub';none.textContent='No new catalogue matches. Search for another service or add a website by URL.';grid.appendChild(none)}
+  return;
+ }
+ tools.innerHTML='<p class="sub" style="margin-top:0">My apps contains every app you have added, whether it is a Windows desktop app, an installed PWA or a website from a browser. Expand a tile to see its controls.</p>';
+ const entries=appShelfRecords();
+ entries.forEach(app=>grid.appendChild(appCardNode(app,'mine','Added to My apps','Open app ↗','appopen',app.id,{name:'appremove',id:app.id,label:'Remove from My apps'})));
+ if(!entries.length){const empty=document.createElement('div');empty.className='glass card smart-nudge';empty.style.padding='20px';empty.style.gridColumn='1/-1';const title=document.createElement('b');title.textContent='Your app shelf is empty';empty.appendChild(title);const text=document.createElement('p');text.className='sub';text.textContent='Add a desktop app from On device, a website from Discover, or a discovered site/PWA from Browser.';empty.appendChild(text);const button=document.createElement('button');button.className='btn pri';button.textContent='Explore apps';button.dataset.a='apptab';button.dataset.i='discover';empty.appendChild(button);grid.appendChild(empty)}
 }
 
 let noteInkObserver=null,pendingNoteTaskSuggestions=null;
@@ -4500,33 +4564,230 @@ function appShelfRecords(){
   return saved.url?{...app,url:saved.url}:app;
  }).filter(app=>app&&!String(app.id||'').startsWith('never-device:'));
 }
+function lifeLinkBrowserCanonicalSite(value){
+ try{const parsed=new URL(String(value||''));if(!['http:','https:'].includes(parsed.protocol)||parsed.username||parsed.password)return '';return parsed.hostname.toLowerCase().replace(/^www\./,'').replace(/\.$/,'')}catch{return ''}
+}
+function lifeLinkBrowserIsDuplicateSite(candidateUrl,existingUrls){
+ const key=lifeLinkBrowserCanonicalSite(candidateUrl);if(!key||!Array.isArray(existingUrls))return false;
+ return existingUrls.some(value=>lifeLinkBrowserCanonicalSite(value)===key);
+}
+function lifeLinkBrowserNormaliseName(value){return String(value||'').toLowerCase().replace(/\b(web|website|pwa|app)\b/g,'').replace(/[^a-z0-9]/g,'').trim()}
+function lifeLinkBrowserLibraryEntries(){
+ const byKey=new Map();
+ const add=raw=>{
+  if(!raw||typeof raw!=='object')return;
+  const url=String(raw.url||'').trim(),siteKey=lifeLinkBrowserCanonicalSite(url),name=String(raw.name||raw.title||'').trim()||siteKey||'Website';
+  const fallback=raw.localAppId?'pwa:'+lifeLinkBrowserNormaliseName(name):'';
+  const key=siteKey?'site:'+siteKey:fallback;if(!key)return;
+  let entry=byKey.get(key);
+  if(!entry){entry={id:'browser:'+key.replace(/[^a-z0-9]+/gi,'-'),siteKey,url,name,kind:raw.kind||'bookmark',isPwa:false,localAppId:'',hasBookmark:false,hasHistory:false,hasQuicklink:false,recordCount:0,lastVisitedAt:0,sources:[],_sourceKeys:new Set()};byKey.set(key,entry)}
+  entry.recordCount++;
+  if(raw.kind==='pwa'){entry.isPwa=true;entry.localAppId=raw.localAppId||entry.localAppId;entry.kind='pwa';entry.name=name||entry.name;if(!entry.url&&url)entry.url=url}
+  else if(raw.kind==='bookmark'){entry.hasBookmark=true;if(!entry.isPwa)entry.kind='bookmark';if(!entry.url&&url)entry.url=url;if(!entry.name||entry.name===siteKey)entry.name=name}
+  else if(raw.kind==='history'){entry.hasHistory=true;if(!entry.isPwa&&!entry.hasBookmark)entry.kind='history';if(!entry.url&&url)entry.url=url;if(Number(raw.lastVisitedAt)>=entry.lastVisitedAt){entry.name=name||entry.name;if(url)entry.url=url}}
+  else if(raw.kind==='quicklink'){entry.hasQuicklink=true;if(!entry.isPwa&&!entry.hasBookmark&&!entry.hasHistory)entry.kind='quicklink';if(!entry.url)entry.url=url}
+  entry.lastVisitedAt=Math.max(entry.lastVisitedAt,Number(raw.lastVisitedAt)||0);
+  const browser=String(raw.sourceBrowser||raw.browser||'').trim(),profile=String(raw.sourceProfile||raw.profile||'').trim();
+  const label=browser?(browser+(profile?' · '+profile:'')):(raw.kind==='quicklink'?'LifeLink · Quicklinks':raw.kind==='pwa'?'Installed PWA':'Imported browser data');
+  const sourceKey=(browser+'|'+profile).toLowerCase()||label.toLowerCase();
+  if(!entry._sourceKeys.has(sourceKey)){entry._sourceKeys.add(sourceKey);entry.sources.push({browser:browser||'LifeLink',profile,label})}
+ };
+ (Array.isArray(lifeLinkBrowserVaultRecords)?lifeLinkBrowserVaultRecords:[]).forEach(record=>{
+  if(['bookmark','history'].includes(record?.kind)&&lifeLinkBrowserCanonicalSite(record.url))add({name:record.title,url:record.url,kind:record.kind,sourceBrowser:record.sourceBrowser,sourceProfile:record.sourceProfile,lastVisitedAt:record.lastVisitedAt});
+ });
+ (Array.isArray(S?.links)?S.links:[]).forEach(link=>{if(link?.u&&lifeLinkBrowserCanonicalSite(link.u))add({name:link.t||new URL(link.u).hostname,url:link.u,kind:'quicklink',sourceBrowser:'LifeLink',sourceProfile:'Quicklinks'})});
+ (Array.isArray(lifeLinkDesktopApps)?lifeLinkDesktopApps:[]).filter(app=>app?.isPwa).forEach(app=>add({name:app.name,url:app.url||'',kind:'pwa',localAppId:app.id,sourceBrowser:app.browser||'',sourceProfile:app.profile||''}));
+ return [...byKey.values()].map(entry=>{delete entry._sourceKeys;return entry}).sort((a,b)=>a.name.localeCompare(b.name,undefined,{sensitivity:'base'}));
+}
+function lifeLinkBrowserProfilesForRuntime(){
+ const profiles=[],seen=new Set(),add=profile=>{
+  if(!profile)return;const browser=String(profile.browser||'Browser'),name=String(profile.profile||'Profile'),key=(browser+'|'+name).toLowerCase();
+  if(seen.has(key))return;seen.add(key);profiles.push({...profile,browser,profile:name});
+ };
+ (Array.isArray(lifeLinkDesktopBrowserProfiles)?lifeLinkDesktopBrowserProfiles:[]).forEach(profile=>add({...profile,kind:'detected'}));
+ if(lifeLinkBrowserRuntimeAvailable)add({id:'edge:active',browser:'Microsoft Edge',profile:'Connected profile',account:'Edge extension connected',kind:'live',live:true,bookmarks:0,historyAvailable:false});
+ (Array.isArray(lifeLinkBrowserVaultRecords)?lifeLinkBrowserVaultRecords:[]).forEach(record=>{
+  const browser=String(record?.sourceBrowser||'').trim(),profile=String(record?.sourceProfile||'').trim();if(!browser||!profile)return;
+  if(browser.toLowerCase().includes('edge')&&profile.toLowerCase()==='current'&&lifeLinkBrowserRuntimeAvailable)return;
+  add({id:'source:'+encodeURIComponent(browser+'|'+profile),browser,profile,account:'Imported data source',kind:'source',bookmarks:0,historyAvailable:false});
+ });
+ return profiles;
+}
+function lifeLinkBrowserRuntimeSelection(entry){
+ const key=String(entry?.siteKey||lifeLinkBrowserCanonicalSite(entry?.url)||'');if(!key)return null;
+ const profiles=lifeLinkBrowserProfilesForRuntime(),saved=S?.browserRuntimeAssignments?.[key];
+ if(saved?.profileId){const selected=profiles.find(profile=>profile.id===saved.profileId);if(selected)return selected;if(saved.browser)return{id:saved.profileId,browser:saved.browser,profile:saved.profile||'Saved profile',kind:'saved'}}
+ const scores=new Map();
+ (Array.isArray(lifeLinkBrowserVaultRecords)?lifeLinkBrowserVaultRecords:[]).forEach(record=>{
+  if(lifeLinkBrowserCanonicalSite(record?.url)!==key)return;
+  const browser=String(record.sourceBrowser||'').trim(),profile=String(record.sourceProfile||'').trim();if(!browser)return;
+  let candidate=profiles.find(item=>item.browser.toLowerCase()===browser.toLowerCase()&&item.profile.toLowerCase()===profile.toLowerCase());
+  if(!candidate&&browser.toLowerCase().includes('edge')&&profile.toLowerCase()==='current'&&lifeLinkBrowserRuntimeAvailable)candidate=profiles.find(item=>item.id==='edge:active');
+  if(!candidate)candidate=profiles.find(item=>item.browser.toLowerCase()===browser.toLowerCase());if(!candidate)return;
+  const weight=record.kind==='cookie'?12:record.kind==='credential'?10:record.kind==='tab'?6:record.kind==='history'?4:record.kind==='bookmark'?2:1;
+  const age=record.lastVisitedAt?Math.max(0,Date.now()-Number(record.lastVisitedAt)):0;
+  const recency=record.kind==='history'?Math.max(0,2-Math.min(2,age/(30*86400000))):0;
+  const score=scores.get(candidate.id)||{value:0,latest:0};score.value+=weight+recency;score.latest=Math.max(score.latest,Number(record.lastVisitedAt)||0);scores.set(candidate.id,score);
+ });
+ return profiles.map(profile=>({profile,score:scores.get(profile.id)||{value:0,latest:0}})).filter(item=>item.score.value>0).sort((a,b)=>b.score.value-a.score.value||b.score.latest-a.score.latest)[0]?.profile||null;
+}
+function lifeLinkBrowserEntryIsAdded(entry){
+ const shelf=appShelfRecords();if(entry?.localAppId&&shelf.some(app=>app.localAppId===entry.localAppId))return true;
+ return !!(entry?.siteKey&&shelf.some(app=>lifeLinkBrowserCanonicalSite(app.url)===entry.siteKey));
+}
+function lifeLinkAppIsAlreadyDiscovered(app){
+ const url=String(app?.url||''),shelf=appShelfRecords(),library=lifeLinkBrowserLibraryEntries();
+ if(url&&(lifeLinkBrowserIsDuplicateSite(url,shelf.map(item=>item.url))||lifeLinkBrowserIsDuplicateSite(url,library.map(item=>item.url))))return true;
+ const name=lifeLinkBrowserNormaliseName(app?.name);
+ return !!(name&&(Array.isArray(lifeLinkDesktopApps)?lifeLinkDesktopApps:[]).some(item=>item?.isPwa&&lifeLinkBrowserNormaliseName(item.name)===name));
+}
+function lifeLinkBrowserSetRuntimeAssignment(siteKey,profileId){
+ if(!S.browserRuntimeAssignments||typeof S.browserRuntimeAssignments!=='object')S.browserRuntimeAssignments={};
+ const profiles=lifeLinkBrowserProfilesForRuntime(),profile=profiles.find(item=>item.id===profileId);
+ if(!profile)delete S.browserRuntimeAssignments[siteKey];
+ else S.browserRuntimeAssignments[siteKey]={profileId:profile.id,browser:profile.browser,profile:profile.profile,mode:'manual',updatedAt:Date.now()};
+ save();
+}
+async function lifeLinkBrowserOpenInEdge(entry){
+ if(!entry?.url||!lifeLinkBrowserRuntimeAvailable){toast('Connect the Edge browser companion first.');return}
+ try{await window.LifeLinkBrowserRuntime.request('tabs.open',{url:entry.url,active:true});toast('Opened in the connected Edge profile.')}catch(error){toast(String(error?.message||error))}
+}
+async function lifeLinkBrowserSyncEntry(entry){
+ if(!entry?.url){toast('This browser item does not have a website URL to sync.');return}
+ const profile=lifeLinkBrowserRuntimeSelection(entry);
+ if(profile?.id!=='edge:active'||!lifeLinkBrowserRuntimeAvailable){toast('This browser is currently an imported data source. Its live sync adapter is not connected, so no browser data was changed.');return}
+ try{
+  const tree=await window.LifeLinkBrowserRuntime.request('bookmarks.list'),urls=[];
+  const walk=nodes=>(nodes||[]).forEach(node=>{if(node.url)urls.push(node.url);if(node.children)walk(node.children)});walk(tree);
+  if(lifeLinkBrowserIsDuplicateSite(entry.url,urls)){toast('This website is already bookmarked in the connected Edge profile.');return}
+  await window.LifeLinkBrowserRuntime.request('bookmarks.create',{parentId:'1',title:entry.name||entry.url,url:entry.url});
+  toast('Bookmark added to the connected Edge profile.');
+ }catch(error){toast(String(error?.message||error))}
+}
+function lifeLinkBrowserAddEntryToMyApps(entry){
+ if(entry?.isPwa&&entry.localAppId){addDeviceAppToShelf(entry.localAppId);return}
+ const siteKey=String(entry?.siteKey||lifeLinkBrowserCanonicalSite(entry?.url)||'');if(!siteKey){toast('This browser item does not have a website identity yet.');return}
+ if(!Array.isArray(S.customApps))S.customApps=[];if(!Array.isArray(S.apps))S.apps=[];
+ const existing=appShelfRecords().find(app=>lifeLinkBrowserCanonicalSite(app.url)===siteKey);
+ if(existing){if(!S.apps.includes(existing.id))S.apps.push(existing.id);save();U.appTab='mine';al();toast(existing.name+' added to My apps');return}
+ let item=S.customApps.find(app=>lifeLinkBrowserCanonicalSite(app.url)===siteKey);
+ if(!item){
+  let hash=0;for(let i=0;i<siteKey.length;i++)hash=((hash<<5)-hash+siteKey.charCodeAt(i))|0;
+  item={id:'browser-site:'+Math.abs(hash).toString(36),name:String(entry.name||siteKey).slice(0,80),category:'Browser website',detail:'Discovered in Browser · '+(entry.sources||[]).map(source=>source.label).join(', '),url:entry.url||'https://'+siteKey+'/'};
+  S.customApps.push(item);
+ }
+ if(!S.apps.includes(item.id))S.apps.push(item.id);save();U.appTab='mine';al();toast(item.name+' added to My apps');
+}
+function lifeLinkBrowserSiteCard(entry){
+ const card=document.createElement('details');card.className='glass card ll-browser-site-tile';
+ const summary=document.createElement('summary'),icon=document.createElement('span');icon.className='ll-browser-site-icon';icon.textContent=entry.isPwa?'P':String(entry.name||'W').trim().slice(0,1).toUpperCase();
+ const copy=document.createElement('span');copy.className='ll-browser-site-copy';
+ const title=document.createElement('strong');title.textContent=entry.name||entry.siteKey||'Website';
+ const subtitle=document.createElement('span');subtitle.textContent=entry.siteKey||'Installed PWA';copy.append(title,subtitle);
+ const kind=document.createElement('span');kind.className='ll-browser-site-kind';kind.textContent=entry.isPwa?'Installed PWA':entry.hasBookmark?'Saved website':entry.hasQuicklink?'Quicklink':entry.hasHistory?'Visited website':'Website';
+ summary.append(icon,copy,kind);card.appendChild(summary);
+ const body=document.createElement('div');body.className='ll-browser-site-body';
+ const count=document.createElement('p');count.className='ll-browser-site-details';count.textContent=(entry.recordCount||1)+' record(s) · '+(entry.sources||[]).length+' source(s)'+(entry.lastVisitedAt?' · Last visited '+new Date(entry.lastVisitedAt).toLocaleDateString():'');body.appendChild(count);
+ const chips=document.createElement('div');chips.className='ll-browser-source-list';
+ (entry.sources||[]).forEach(source=>{const chip=document.createElement('span');chip.className='ll-browser-source-chip';chip.textContent=source.label;chips.appendChild(chip)});if(chips.childElementCount)body.appendChild(chips);
+ const runtime=document.createElement('div');runtime.className='ll-browser-site-runtime';
+ const label=document.createElement('label');label.textContent='Browser runtime for this website';runtime.appendChild(label);
+ const select=document.createElement('select');select.className='input';select.setAttribute('aria-label','Browser runtime for '+entry.name);
+ const auto=document.createElement('option');auto.value='';auto.textContent='Automatic · strongest available site data';select.appendChild(auto);
+ const profiles=lifeLinkBrowserProfilesForRuntime(),selected=lifeLinkBrowserRuntimeSelection(entry);
+ profiles.forEach(profile=>{const option=document.createElement('option');option.value=profile.id;const account=[profile.account,profile.email].filter(Boolean).join(' · ');option.textContent=profile.browser+' · '+profile.profile+(account?' · '+account:'');select.appendChild(option)});
+ const saved=S?.browserRuntimeAssignments?.[entry.siteKey];if(saved?.profileId&&!profiles.some(profile=>profile.id===saved.profileId)){const option=document.createElement('option');option.value=saved.profileId;option.textContent=(saved.browser||'Browser')+' · '+(saved.profile||'Saved profile');select.appendChild(option)}
+ select.value=saved?.profileId||selected?.id||'';
+ select.addEventListener('change',()=>{lifeLinkBrowserSetRuntimeAssignment(entry.siteKey,select.value);al()});runtime.appendChild(select);body.appendChild(runtime);
+ const note=document.createElement('p');note.className='ll-browser-site-details';
+ note.textContent=selected?'Automatic selection is based on the site-specific records LifeLink has imported. Credentials and cookies only count when an authorised connector has provided them.':'No site-specific browser records are available yet. Select a detected profile or keep automatic selection.';body.appendChild(note);
+ const controls=document.createElement('div');controls.className='ll-browser-site-controls';
+ if(entry.isPwa&&entry.localAppId){
+  const open=document.createElement('button');open.type='button';open.className='btn pri';open.textContent='Open installed PWA';open.disabled=!lifeLinkDesktopHostReady;open.addEventListener('click',()=>{if(!lifeLinkDesktopSend({type:'lifelink.launchApp',mode:'desktop',appId:entry.localAppId,name:entry.name}))toast('Open the installed PWA through LifeLink Desktop.')});controls.appendChild(open);
+ }else if(entry.url){
+  const open=document.createElement('button');open.type='button';open.className='btn pri';open.textContent='Open in LifeLink';open.addEventListener('click',()=>openBrowser(entry.url,{id:entry.id,name:entry.name,url:entry.url,kind:'browser-library'}));controls.appendChild(open);
+  if(selected?.id==='edge:active'&&lifeLinkBrowserRuntimeAvailable){const edge=document.createElement('button');edge.type='button';edge.className='btn';edge.textContent='Open in Edge';edge.addEventListener('click',()=>lifeLinkBrowserOpenInEdge(entry));controls.appendChild(edge)}
+  const sync=document.createElement('button');sync.type='button';sync.className='btn';sync.textContent='Sync bookmark to selected browser';sync.disabled=selected?.id!=='edge:active'||!lifeLinkBrowserRuntimeAvailable;sync.title=sync.disabled?'Live two-way bookmark sync is currently available only through the connected Edge companion.':'Add this site to the connected Edge bookmarks';sync.addEventListener('click',()=>lifeLinkBrowserSyncEntry(entry));controls.appendChild(sync);
+ }
+ const added=lifeLinkBrowserEntryIsAdded(entry),add=document.createElement('button');add.type='button';add.className='btn';add.textContent=added?'Already in My apps':'＋ Add to My apps';add.disabled=added;add.addEventListener('click',()=>lifeLinkBrowserAddEntryToMyApps(entry));controls.appendChild(add);
+ body.appendChild(controls);card.appendChild(body);return card;
+}
+function lifeLinkBrowserRuntimeCard(){
+ const card=document.createElement('details');card.className='glass card ll-browser-runtime-card';card.open=U.browserRuntimeExpanded!==false;
+ card.addEventListener('toggle',()=>{U.browserRuntimeExpanded=card.open});
+ const summary=document.createElement('summary'),mark=document.createElement('span');mark.className='ll-browser-runtime-mark';mark.textContent='◉';
+ const heading=document.createElement('span');heading.className='ll-browser-runtime-heading';
+ const title=document.createElement('strong');title.textContent='Browser runtime';const subtitle=document.createElement('span');subtitle.textContent='Browser profiles, accounts, site-data matching and synchronisation';heading.append(title,subtitle);
+ const state=document.createElement('span');state.className='ll-browser-runtime-state'+((lifeLinkDesktopHostReady||lifeLinkBrowserRuntimeAvailable)?' is-ready':'');state.textContent=lifeLinkBrowserRuntimeAvailable?'Edge connected':lifeLinkDesktopHostReady?'Desktop ready':'Not connected';summary.append(mark,heading,state);card.appendChild(summary);
+ const body=document.createElement('div');body.className='ll-browser-runtime-body';
+ const intro=document.createElement('p');intro.className='ll-browser-runtime-intro';intro.textContent='LifeLink keeps browser profiles isolated and chooses a website runtime from the strongest imported site-specific data. It never combines browser cookies or account sessions.';body.appendChild(intro);
+ const vault=document.createElement('section');vault.className='ll-browser-runtime-section';
+ const vaultTitle=document.createElement('h3');vaultTitle.textContent='Encrypted browser vault';vault.appendChild(vaultTitle);
+ const row=document.createElement('div');row.className='ll-browser-vault-row';
+ const copy=document.createElement('div');copy.className='ll-browser-vault-copy';
+ const actionLabel=document.createElement('strong');actionLabel.textContent=lifeLinkBrowserVaultActionLabel();
+ const status=document.createElement('span');status.id='browser-vault-status';status.textContent=lifeLinkBrowserVaultStatus();copy.append(actionLabel,status);row.appendChild(copy);
+ const unlock=document.createElement('button');unlock.id='browser-vault-action';unlock.type='button';unlock.className='btn pri';unlock.textContent=lifeLinkBrowserVaultActionLabel();unlock.addEventListener('click',async()=>{if(lifeLinkBrowserVaultKey){lifeLinkBrowserVaultLock();al();return}await lifeLinkBrowserVaultUnlockPrompt();lifeLinkBrowserVaultRenderStatus();al()});row.appendChild(unlock);vault.appendChild(row);
+ const vaultActions=document.createElement('div');vaultActions.className='ll-browser-runtime-actions';
+ const accountSync=document.createElement('button');accountSync.type='button';accountSync.className='btn';accountSync.textContent='Sync encrypted vault to account';accountSync.disabled=!S?.loggedIn;accountSync.addEventListener('click',lifeLinkBrowserVaultSync);vaultActions.appendChild(accountSync);
+ const exportVault=document.createElement('button');exportVault.type='button';exportVault.className='btn';exportVault.textContent='Export encrypted vault';exportVault.addEventListener('click',lifeLinkBrowserVaultDownloadSnapshot);vaultActions.appendChild(exportVault);
+ const file=document.createElement('input');file.type='file';file.accept='.json,application/json';file.hidden=true;file.addEventListener('change',()=>lifeLinkBrowserVaultImportSnapshotFile(file.files?.[0]).then(()=>al()).catch(error=>toast(error.message)));
+ const importVault=document.createElement('button');importVault.type='button';importVault.className='btn';importVault.textContent='Import encrypted vault';importVault.addEventListener('click',()=>file.click());vaultActions.appendChild(importVault);
+ vault.append(vaultActions,file);body.appendChild(vault);
+ const connector=document.createElement('section');connector.className='ll-browser-runtime-section';
+ const connectorTitle=document.createElement('h3');connectorTitle.textContent='Browser connections';connector.appendChild(connectorTitle);
+ const connectorText=document.createElement('p');connectorText.className='ll-browser-runtime-intro';connectorText.textContent=lifeLinkBrowserRuntimeAvailable?'The Edge companion is connected. Windows browser profiles can also be discovered and imported through LifeLink Desktop.':lifeLinkDesktopHostReady?'LifeLink Desktop can discover installed browser profiles. The Edge companion is not connected to this WebView session.':'Open LifeLink Desktop to discover Windows browser profiles, or connect the Edge companion to this page.';connector.appendChild(connectorText);
+ const actions=document.createElement('div');actions.className='ll-browser-runtime-actions';
+ const connect=document.createElement('button');connect.type='button';connect.className='btn pri';connect.textContent='Check Edge connection';connect.addEventListener('click',async()=>{connect.disabled=true;connect.textContent='Checking…';try{const result=await window.LifeLinkBrowserRuntime.request('status');lifeLinkBrowserRuntimeAvailable=!!result?.connected;toast('Connected to '+String(result?.browser||'browser runtime')+'.');al()}catch(error){toast(String(error?.message||error));connect.disabled=false;connect.textContent='Retry connection'}});actions.appendChild(connect);
+ const edgeImport=document.createElement('button');edgeImport.type='button';edgeImport.className='btn';edgeImport.textContent='Import bookmarks and history from Edge';edgeImport.disabled=!lifeLinkBrowserRuntimeAvailable;edgeImport.addEventListener('click',async()=>{if(!lifeLinkBrowserVaultKey){await lifeLinkBrowserVaultUnlockPrompt();if(!lifeLinkBrowserVaultKey)return}try{const count=await lifeLinkBrowserRuntimeImport();toast('Imported '+count+' Edge bookmark/history records.');al()}catch(error){toast(String(error?.message||error))}});actions.appendChild(edgeImport);
+ const allImport=document.createElement('button');allImport.type='button';allImport.className='btn';allImport.textContent='Import from all detected browsers';allImport.disabled=!lifeLinkDesktopHostReady||!lifeLinkDesktopBrowserProfiles.length;allImport.addEventListener('click',lifeLinkRequestBrowserImport);actions.appendChild(allImport);
+ const edgeSync=document.createElement('button');edgeSync.type='button';edgeSync.className='btn';edgeSync.textContent='Sync vault bookmarks to Edge';edgeSync.disabled=!lifeLinkBrowserRuntimeAvailable;edgeSync.addEventListener('click',async()=>{if(!lifeLinkBrowserVaultKey){await lifeLinkBrowserVaultUnlockPrompt();if(!lifeLinkBrowserVaultKey)return}try{await lifeLinkBrowserRuntimeSyncToEdge()}catch(error){toast(String(error?.message||error))}});actions.appendChild(edgeSync);
+ if(lifeLinkDesktopHostReady){const openBrowser=document.createElement('button');openBrowser.type='button';openBrowser.className='btn';openBrowser.textContent='Open LifeLink in system browser';openBrowser.addEventListener('click',()=>{if(!lifeLinkDesktopSend({type:'lifelink.openSystemBrowser',url:location.href}))toast('Could not open the system browser.')});actions.appendChild(openBrowser)}
+ connector.appendChild(actions);body.appendChild(connector);
+ const profiles=lifeLinkBrowserProfilesForRuntime(),details=document.createElement('details');details.className='ll-browser-profiles';
+ const profileSummary=document.createElement('summary');profileSummary.textContent='Browser profiles and accounts · '+profiles.length;details.appendChild(profileSummary);
+ const profileList=document.createElement('div');profileList.className='ll-browser-profile-list';
+ if(profiles.length)profiles.forEach(profile=>{
+  const item=document.createElement('div');item.className='ll-browser-profile-card';
+  const name=document.createElement('strong');name.textContent=profile.browser+' · '+profile.profile;
+  const account=document.createElement('span');account.textContent=[profile.account,profile.email].filter(Boolean).join(' · ')||'No account label exposed by this profile';
+  const info=document.createElement('span');info.textContent=(profile.bookmarks<0?'Bookmarks database available':Number(profile.bookmarks||0)+' bookmarks detected')+' · '+(profile.historyAvailable?'history database available':'history not detected')+(profile.kind==='source'?' · imported data source':profile.kind==='live'?' · live companion':'');
+  item.append(name,account,info);profileList.appendChild(item);
+ });
+ else{const empty=document.createElement('p');empty.className='ll-browser-runtime-intro';empty.textContent='No supported profiles detected yet. Use LifeLink Desktop to scan this Windows user, or connect the Edge companion.';profileList.appendChild(empty)}
+ details.appendChild(profileList);body.appendChild(details);
+ card.appendChild(body);return card;
+}
 function lifeLinkUnaddedDeviceApps(localApps,deviceTiles,selectedIds){
  const selected=new Set((Array.isArray(selectedIds)?selectedIds:[]).map(String));
  const added=new Set((Array.isArray(deviceTiles)?deviceTiles:[]).filter(tile=>tile&&selected.has(String(tile.id))).map(tile=>String(tile.localAppId||String(tile.id||'').replace(/^device:/,''))));
- return (Array.isArray(localApps)?localApps:[]).filter(app=>app&&!added.has(String(app.id))).slice().sort((a,b)=>String(a.name||'').localeCompare(String(b.name||''),undefined,{sensitivity:'base',numeric:true}));
+ return (Array.isArray(localApps)?localApps:[]).filter(app=>app&&!app.isPwa&&!added.has(String(app.id))).slice().sort((a,b)=>String(a.name||'').localeCompare(String(b.name||''),undefined,{sensitivity:'base',numeric:true}));
 }
+
 function addDeviceAppToShelf(appId){
  const local=lifeLinkDesktopApps.find(item=>item.id===appId);if(!local)return;
- if(!Array.isArray(S.deviceApps))S.deviceApps=[];
- if(!Array.isArray(S.apps))S.apps=[];
+ if(!Array.isArray(S.deviceApps))S.deviceApps=[];if(!Array.isArray(S.apps))S.apps=[];
  let tile=S.deviceApps.find(item=>item.id==='device:'+appId);
  if(!tile){
   const normalise=value=>String(value||'').toLowerCase().replace(/[^a-z0-9]/g,'');
   const web=APP_DISCOVERY_CATALOG.find(item=>normalise(item.name)===normalise(local.name));
-  tile={id:'device:'+appId,localAppId:appId,name:local.name,category:local.category||'Desktop app',detail:local.detail||'Installed on this device',url:web?.url||'',webAppId:web?.id||'',kind:'device'};
+  tile={id:'device:'+appId,localAppId:appId,name:local.name,category:local.isPwa?'Installed PWA':(local.category||'Desktop app'),detail:local.detail||'Installed on this device',url:web?.url||'',webAppId:web?.id||'',kind:local.isPwa?'pwa':'device',isPwa:local.isPwa===true};
   S.deviceApps.push(tile);
  }
  if(!S.apps.includes(tile.id))S.apps.push(tile.id);
- setAppLaunchPreference(tile.id,{mode:tile.url?'web':'desktop',desktopAppId:appId});
- save();U.appTab='mine';al();toast(local.name+' added to My Apps');
+ setAppLaunchPreference(tile.id,{mode:local.isPwa?'desktop':(tile.url?'web':'desktop'),desktopAppId:appId});
+ save();U.appTab='mine';al();toast(local.name+' added to My apps');
 }
+
 function addAppToShelf(appId){
  const app=APP_DISCOVERY_CATALOG.find(item=>item.id===appId);if(!app)return;
+ if(lifeLinkAppIsAlreadyDiscovered(app)){toast(app.name+' is already available in My apps or Browser.');return}
  if(!Array.isArray(S.apps))S.apps=[];
  if(!S.apps.includes(appId))S.apps.push(appId);
  if(appId.startsWith('google:')){const googleId=appId.slice(7);if(!S.googleServices.includes(googleId))S.googleServices.push(googleId)}
- save();al();toast(app.name+' added to My Apps');
+ save();al();toast(app.name+' added to My apps');
 }
+
 function removeAppFromShelf(appId){
  S.apps=(S.apps||[]).filter(id=>id!==appId);
  if(String(appId).startsWith('google:'))S.googleServices=(S.googleServices||[]).filter(id=>id!==String(appId).slice(7));
@@ -6863,7 +7124,7 @@ const X=(i,b)=>{const t=S.tasks.find(x=>x.id==i),delT=()=>{removeTask(t,'Deleted
  openlink:()=>{const arr=b.dataset.k==='home'?S.links:((S.tasks.find(x=>x.id==U.tid)||{}).links||[]);const l=arr[+i];if(l)openBrowser(l.u)},
  nologo:()=>{S.logo='';save();applyPrefs();updateAvatar();if(islandMode=='account')refreshIsland();toast('Profile picture reset')},
  microsoftconnect:()=>startMicrosoftConnect(b.dataset.k||"work"),microsoftrefresh:()=>refreshMicrosoftConnectionStatus(),microsoftdisconnect:()=>disconnectMicrosoft(i),ghconn:()=>startGitHubConnect(),ghdisc:()=>disconnectGitHub(),googlepopup:()=>{closeIsland();location.hash='#/settings'},googleconn:()=>startGoogleConnect(),googleswitch:()=>showGoogleAccountSwitcher(),googleaccountselect:()=>{S.googleActiveAccountId=i;save();closeModal();googleServiceData=null;refreshGoogleService();},googleaccountadd:()=>{closeModal();startGoogleConnect(true)},gmailcompose:()=>googleCompose(),gmailtrash:()=>googleMessageAction(i,'trash'),gmailarchive:()=>googleMessageAction(i,'archive'),gmailread:()=>googleMessageAction(i,b.dataset.k||'unread'),gmailstar:()=>googleMessageAction(i,b.dataset.k||'star'),gmailreply:()=>{const m=googleServiceData?.message;if(m)ask('Reply to email',[['to','To','email'],['subject','Subject','text'],['message','Message*','text']],{to:m.from,subject:'Re: '+(m.subject||''),message:''},d=>googleWrite('gmail.send',d).catch(e=>toast(e.message)))},gcalcreate:()=>googleCalendarCreate(null),gcaledit:()=>{const ev=(googleServiceData?.events||[]).find(x=>x.id===i);if(ev)googleCalendarCreate(ev)},drivecreatefolder:()=>googleDriveCreateFolder(),drivepreview:()=>{const f=(googleServiceData?.files||[]).find(x=>x.id===i);if(f)googleDrivePreviewFile(f)},driverename:()=>{const f=(googleServiceData?.files||[]).find(x=>x.id===i);if(f)googleDriveRename(f)},drivestar:()=>{const f=(googleServiceData?.files||[]).find(x=>x.id===i);if(f)googleDriveAction(f,b.dataset.k==='star'?'star':'unstar')},drivetrash:()=>{const f=(googleServiceData?.files||[]).find(x=>x.id===i);if(f)googleDriveAction(f,'trash')},googleopen:()=>openGoogleService(i),googlehome:()=>openIsland('google'),googleexternal:()=>openGoogleOfficialApp(),googleauthservice:()=>requestGoogleServiceAccess(activeGoogleService),googletasknewlist:()=>googleTaskCreateList(),googletaskcreate:()=>googleTaskCreate(),googletasklist:()=>{googleSelectedTaskListId=i;refreshGoogleService()},googletasktoggle:()=>{const task=(googleServiceData?.tasks||[]).find(item=>item.id===i);if(task)googleTaskToggle(task)},googletaskdelete:()=>{const task=(googleServiceData?.tasks||[]).find(item=>item.id===i);if(task)googleTaskDelete(task)},googlecontactcreate:()=>googleContactCreate(),googlecontactdelete:()=>{const person=(googleServiceData?.people||[]).find(item=>item.resourceName===i);if(person)googleContactDelete(person)},googlerefreshapp:()=>refreshGoogleService(),googlesearch:()=>{googleServiceQuery=$('#google-app-search')?.value?.trim()||'';refreshGoogleService(googleServiceQuery)},googlemsg:()=>openGoogleMessage(i),gmailto:()=>{activeGoogleService='gmail';googleMailFolder='in:inbox';googleMailFolderName='Inbox';googleServiceQuery='';googleMessageOpen=i;openIsland('google-service');openGoogleMessage(i)},gmailfolder:()=>{googleMailFolder=i;googleMailFolderName=b.dataset.k||'Inbox';googleServiceQuery='';googleMessageOpen=null;refreshGoogleService('')},driveview:()=>{googleDriveView=i;googleDriveFolderId='';googleDriveFolderName='';googleServiceQuery='';refreshGoogleService('')},drivefolder:()=>{googleDriveFolderId=i;googleDriveFolderName=b.dataset.k||'Folder';googleServiceQuery='';refreshGoogleService('')},gcalprev:()=>{googleCalendarViewDate=new Date(googleCalendarViewDate.getFullYear(),googleCalendarViewDate.getMonth()-1,1);googleCalendarSelectedEventId='';refreshGoogleService()},gcalnext:()=>{googleCalendarViewDate=new Date(googleCalendarViewDate.getFullYear(),googleCalendarViewDate.getMonth()+1,1);googleCalendarSelectedEventId='';refreshGoogleService()},gcalnow:()=>{googleCalendarViewDate=new Date();googleCalendarSelectedEventId='';refreshGoogleService()},gcalview:()=>{googleCalendarView=i;renderGoogleService()},gcalevent:()=>{googleCalendarSelectedEventId=i;renderGoogleService()},gcaleventclose:()=>{googleCalendarSelectedEventId='';renderGoogleService()},gcalrefresh:()=>refreshGoogleCalendar(),gcalopen:()=>{const ev=googleCalendarEvents.find(e=>e.id===i);if(ev?.htmlLink)window.open(ev.htmlLink,'_blank','noopener');else openGoogleService('calendar')},googleback:()=>{googleMessageOpen=null;refreshGoogleService('')},googleservice:()=>setGoogleService(i,b.dataset.k==='add'),googleserviceremove:()=>setGoogleService(i,false),googlerefresh:()=>{googleConnectionStatus=null;googleConnectionError='';refreshGoogleConnectionStatus()},googleuse:()=>{S.googleActiveAccountId=i;save();renderGoogleManager();if(location.hash.includes('/apps'))al()},googledisc:()=>disconnectGoogleAccount(i),
- apptab:()=>{U.appTab=['discover','device','connectors'].includes(i)?i:'mine';if(U.appTab==='mine')U.aq='';al()},
+ apptab:()=>{U.appTab=['discover','browser','device','connectors'].includes(i)?i:'mine';if(U.appTab==='mine')U.aq='';al()},
   deviceimportall:()=>lifeLinkRequestBrowserImport(),
   devicerescan:()=>{if(!lifeLinkDesktopSend({type:'lifelink.refreshDeviceInventory'}))toast('The desktop companion is not connected')},
  appadd:()=>addAppToShelf(i),
@@ -6902,7 +7163,7 @@ const X=(i,b)=>{const t=S.tasks.find(x=>x.id==i),delT=()=>{removeTask(t,'Deleted
    try{
      const parsed=new URL(url);if(!['http:','https:'].includes(parsed.protocol))throw new Error('bad protocol');
      if(!Array.isArray(S.customApps))S.customApps=[];
-     const existing=S.customApps.find(app=>app.url===parsed.href);
+     const siteKey=lifeLinkBrowserCanonicalSite(parsed.href);const shelfDuplicate=appShelfRecords().find(app=>lifeLinkBrowserCanonicalSite(app.url)===siteKey);if(shelfDuplicate){U.appTab='mine';al();toast(shelfDuplicate.name+' is already in My apps');return}const browserDuplicate=lifeLinkBrowserLibraryEntries().find(entry=>entry.siteKey===siteKey);if(browserDuplicate){U.appTab='browser';al();toast(name+' is already discovered in Browser. Add it from that tile instead.');return}const existing=S.customApps.find(app=>lifeLinkBrowserCanonicalSite(app.url)===siteKey);
      if(existing){if(!S.apps.includes(existing.id))S.apps.push(existing.id);U.appTab='mine';save();render();toast('Website added to My Apps');return}
      const app={id:'custom:'+uid(),name:name.slice(0,80),category:'Custom website',detail:parsed.hostname,url:parsed.href};
      S.customApps.push(app);S.apps.push(app.id);U.appTab='mine';save();render();toast(name+' added to My Apps');
