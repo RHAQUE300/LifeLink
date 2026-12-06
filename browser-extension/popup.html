@@ -11,7 +11,7 @@ input[type=password],input[type=text],input[type=url],textarea{box-sizing:border
 label{font-size:11px;font-weight:700;display:block;margin-bottom:5px}.grid{display:grid;grid-template-columns:1fr 1fr;gap:9px}.permission{display:flex;align-items:center;justify-content:space-between;padding:9px 0;border-top:1px solid var(--line)}.permission label{font-size:11px;font-weight:650;margin:0}.permission input{accent-color:var(--accent);width:16px;height:16px}.hidden{display:none!important}.divider{height:1px;background:var(--line);margin:14px 0}.notice{padding:11px 12px;border-radius:12px;background:var(--soft);color:var(--muted);font-size:10.5px;line-height:1.6;margin-top:11px}
 #message{min-height:16px;color:var(--muted);font-size:10.5px;margin-top:9px}.error{color:var(--danger)!important}
 .passphrase-control{display:flex;align-items:stretch;gap:8px;min-width:0}.passphrase-control input{flex:1 1 auto;min-width:0}.passphrase-control button{flex:0 0 66px;min-width:66px;border:1px solid var(--line);border-radius:11px;background:rgba(120,130,150,.08);color:var(--ink);font-size:11px;font-weight:700}
-#locked{display:grid;gap:10px;padding:19px}#locked h2{margin:0}#locked .muted{margin:0}#locked label{margin:2px 0 0}#locked input{margin:0;min-height:46px;padding:12px 13px}#locked .row{gap:10px;margin-top:3px}#locked .row button{min-height:42px}
+#locked{display:grid;gap:10px;padding:19px}#locked h2{margin:0}#locked .muted{margin:0}#locked label{margin:2px 0 0}#locked input{margin:0;min-height:46px;padding:12px 13px}#locked .row{gap:10px;margin-top:3px}#locked .row button{min-height:42px}#locked #resetVault{width:100%;min-height:38px;margin-top:3px;background:rgba(189,64,86,.06);border-color:rgba(189,64,86,.24);font-size:10.5px}
 #unlocked .row{gap:9px;margin-top:8px}#unlocked .divider{margin:16px 0}#unlocked input[type=url]{margin:7px 0 12px}
 @media(max-width:410px){body{width:100%;padding:14px}.panel{padding:15px}}
 @keyframes rise{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:none}}@media(prefers-color-scheme:dark){:root{color-scheme:dark;--ink:#f5f5f7;--muted:#a1a7b4;--surface:rgba(30,34,45,.9);--line:rgba(205,215,238,.13);--wash:#151923;--soft:rgba(79,124,255,.14);--shadow:0 18px 45px rgba(0,0,0,.25)}button,input{background:rgba(28,32,43,.8);color:var(--ink)}}@media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important}}
@@ -31,6 +31,7 @@ label{font-size:11px;font-weight:700;display:block;margin-bottom:5px}.grid{displ
 <label for="passphrase">Vault passphrase</label>
 <div class="passphrase-control"><input id="passphrase" type="password" autocomplete="current-password" placeholder="At least 12 characters" autocapitalize="off" spellcheck="false"><button id="togglePassphrase" type="button" aria-label="Show passphrase" aria-pressed="false">Show</button></div>
 <div class="row"><button class="primary" id="unlock">Unlock vault</button><button id="create">Create vault</button></div>
+<button id="resetVault" class="danger hidden" type="button">Reset this browser vault…</button>
 </section>
 <section class="panel hidden" id="unlocked">
 <h2>Vault controls</h2><div class="row"><button class="danger" id="lock">Lock vault</button><button id="openLifeLink">Open LifeLink</button></div>
