@@ -20,7 +20,7 @@ optionalPermissions.forEach(([id,permission])=>{
   finally{control.disabled=false;await refreshPermissions()}
  });
 });
-async function refresh(){const s=await request('vault.status');$('locked').classList.toggle('hidden',s.unlocked);$('unlocked').classList.toggle('hidden',!s.unlocked);$('status').textContent=s.unlocked?'Unlocked · '+s.recordCount+' encrypted records':s.exists?'Locked · encrypted vault found':'No vault created yet';$('dot').classList.toggle('on',s.unlocked);$('unlock').textContent=s.exists?'Unlock vault':'No vault yet';$('unlock').disabled=!s.exists;$('create').disabled=s.exists}
+async function refresh(){const s=await request('vault.status');$('locked').classList.toggle('hidden',s.unlocked);$('unlocked').classList.toggle('hidden',!s.unlocked);$('status').textContent=s.unlocked?'Unlocked · '+s.recordCount+' encrypted records':s.exists?'Locked · encrypted vault found':'No vault created yet';$('dot').classList.toggle('on',s.unlocked);$('unlock').textContent=s.exists?'Unlock vault':'No vault yet';$('unlock').disabled=!s.exists;$('create').disabled=s.exists;$('resetVault').classList.toggle('hidden',!s.exists)}
 async function act(fn){try{say('Working…');const result=await fn();say(typeof result==='string'?result:JSON.stringify(result));await refresh()}catch(e){say(e.message,true)}}
 const passphraseField=$('passphrase'),revealPassphrase=$('togglePassphrase');
 revealPassphrase.onclick=()=>{
@@ -46,6 +46,11 @@ passphraseField.addEventListener('keydown',event=>{
  if(event.key==='Enter'){event.preventDefault();const button=$('unlock').disabled?$('create'):$('unlock');if(!button.disabled)button.click()}
 });
 $('lock').onclick=()=>act(()=>request('vault.lock'));
+$('resetVault').onclick=async()=>{
+ const approved=confirm('Permanently delete the encrypted vault stored in this browser profile? This cannot be undone. It does not delete the LifeLink account vault or any other browser profile. Export the encrypted vault first if you may need its contents.');
+ if(!approved)return;
+ await act(()=>request('vault.reset'));
+};
 $('openLifeLink').onclick=()=>act(async()=>{
  const target='https://rhaque300.github.io/LifeLink/#/apps';
  try{
