@@ -24,5 +24,5 @@
     }
   });
 
-  window.postMessage({source: EXT_SOURCE, type:'available', version:'1.0.0'}, allowedOrigin);
+  window.postMessage({source: EXT_SOURCE, type:'available', version:'1.2.0'}, allowedOrigin);
 })();
