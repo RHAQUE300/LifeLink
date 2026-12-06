@@ -72,7 +72,7 @@ assert.equal(browserEntries.length, 1, 'same website across browser profiles and
 assert.equal(browserEntries[0].siteKey, 'docs.example.com');
 assert.equal(browserEntries[0].isPwa, true, 'installed PWA identity should be retained when merged with bookmark/history data');
 assert.equal(browserEntries[0].sources.length, 3, 'all source browser profiles should remain attached to the merged entry');
-assert.equal(browserEntries[0].recordCount, 4, 'all imported records should be represented in the merged entry');
+assert.equal(browserEntries[0].recordCount, 3, 'the two website records and installed PWA should be represented in the merged entry; cookie data remains a runtime signal');
 const automaticRuntime = context.lifeLinkBrowserRuntimeSelection(browserEntries[0]);
 assert.equal(automaticRuntime.browser, 'Microsoft Edge', 'the profile with the strongest site-specific session signal should be selected');
 context.S.browserRuntimeAssignments['docs.example.com'] = { profileId:'chrome-profile', browser:'Google Chrome', profile:'Profile 1' };
