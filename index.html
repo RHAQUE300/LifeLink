@@ -2173,6 +2173,7 @@ async function lifeLinkBrowserVaultDownloadSnapshot(){
 }
 async function lifeLinkBrowserVaultImportSnapshotFile(file){
  if(!file)return;
+ if(!lifeLinkBrowserVaultKey){await lifeLinkBrowserVaultUnlockPrompt();if(!lifeLinkBrowserVaultKey)return}
  let snapshot;
  try{snapshot=JSON.parse(await file.text())}catch{throw new Error('The selected vault file is not valid JSON.')}
  if(!snapshot||snapshot.version!==1||snapshot.kdf!=='PBKDF2-SHA256')
@@ -3876,8 +3877,6 @@ function al(){
      const vaultControls=document.createElement('div');vaultControls.className='browser-vault-controls';
      const vaultUnlock=document.createElement('button');vaultUnlock.id='browser-vault-action';vaultUnlock.className='btn';vaultUnlock.textContent=lifeLinkBrowserVaultActionLabel();vaultUnlock.addEventListener('click',async()=>{if(lifeLinkBrowserVaultKey){lifeLinkBrowserVaultLock();return}await lifeLinkBrowserVaultUnlockPrompt();lifeLinkBrowserVaultRenderStatus()});vaultControls.appendChild(vaultUnlock);
      const vaultSync=document.createElement('button');vaultSync.className='btn';vaultSync.textContent='Sync LifeLink account';vaultSync.addEventListener('click',lifeLinkBrowserVaultSync);vaultControls.appendChild(vaultSync);
-     const fromExtension=document.createElement('button');fromExtension.className='btn';fromExtension.textContent='Import from extension';fromExtension.addEventListener('click',()=>lifeLinkBrowserVaultImportFromExtension().catch(error=>toast(error.message)));vaultControls.appendChild(fromExtension);
-     const toExtension=document.createElement('button');toExtension.className='btn';toExtension.textContent='Send to extension';toExtension.addEventListener('click',()=>lifeLinkBrowserVaultSendToExtension().catch(error=>toast(error.message)));vaultControls.appendChild(toExtension);
      const exportCookies=document.createElement('button');exportCookies.className='btn';exportCookies.textContent='Export WebView2 session';exportCookies.addEventListener('click',lifeLinkBrowserVaultExportDesktopCookies);vaultControls.appendChild(exportCookies);
      const applyCookies=document.createElement('button');applyCookies.className='btn';applyCookies.textContent='Apply vault session to website';applyCookies.addEventListener('click',()=>lifeLinkBrowserVaultApplyCookiesToDesktop().catch(error=>toast(error.message)));vaultControls.appendChild(applyCookies);
      const exportVaultFile=document.createElement('button');exportVaultFile.className='btn';exportVaultFile.textContent='Export encrypted vault file';exportVaultFile.addEventListener('click',lifeLinkBrowserVaultDownloadSnapshot);vaultControls.appendChild(exportVaultFile);
