@@ -536,6 +536,7 @@ internal static class DeviceInventory
             {
                 string? profilePath = null;
                 var isRelative = true;
+                // Declare the iterator buffer before the local function captures it.
                 var yieldBuffer = new List<string>();
                 void AddCurrent()
                 {
