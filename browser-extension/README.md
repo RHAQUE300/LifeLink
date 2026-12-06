@@ -1,33 +1,77 @@
-# LifeLink Browser Companion 1.3.0
+# LifeLink Browser Companion 1.4.0
 
-LifeLink Browser Companion adds a passphrase-protected encrypted vault to Edge/Chromium and supports two-way transfer with LifeLink Desktop and the LifeLink website.
+LifeLink Browser Companion connects the LifeLink Browser library to a real browser profile. The same core vault format is used by the Chromium and Firefox packages.
 
-## Install
-1. Open `edge://extensions` and enable Developer mode.
-2. Select **Load unpacked** and choose this `browser-extension` folder (the folder containing `manifest.json`).
-3. Open the extension popup and create a vault with a strong passphrase.
+## Packages
 
-## Two-way LifeLink sync
-The extension and LifeLink Desktop have separate browser profiles. Transfer the encrypted vault snapshot as a file:
-- **Edge → LifeLink:** after completing the external sign-in and returning to the destination website in Edge, choose **Capture sign-in return for LifeLink**. Then choose **Export encrypted vault**. In LifeLink Desktop → Apps → Browser runtime, choose **Import encrypted vault file** and enter the extension vault passphrase. LifeLink merges the records into its own encrypted vault, applies compatible site cookies to the open WebView2 website, and navigates to the captured return URL (when it belongs to the same site). LifeLink lets that exact callback URL complete inside WebView2 instead of redirecting it back out to Edge.
-- **LifeLink → Edge:** in LifeLink Desktop choose **Export encrypted vault file**. In the extension popup choose **Import encrypted vault**, select the file and enter its passphrase.
-- Transfers are encrypted snapshots. The file contains ciphertext, not plaintext credentials or cookie values. Keep the exported file private even though it is encrypted.
+- **Chromium package:** Microsoft Edge, Google Chrome and compatible Chromium browsers.
+- **Firefox package:** Firefox 128 or later, using the Firefox-specific Manifest V3 background configuration.
 
-## Credentials
-- Import a password-manager CSV using **Import credentials CSV**. Supported columns include URL, username, password, name/title and notes.
-- Select **Fill current login** on a site you control. The extension requests temporary site access and fills visible username/password fields only after your click. It does not submit the form.
-- LifeLink Desktop also offers **Fill login from vault** inside its WebView2 browser. It fills matching visible login fields without submitting the form.
-- Credentials are stored inside the AES-256-GCM encrypted vault. The passphrase is not persisted; the derived key remains only in the active extension service-worker session. If the worker suspends, unlock again.
+The GitHub Actions workflow **Build LifeLink Browser Companions** publishes both ZIP packages as the `LifeLink-Browser-Companions` artifact.
+
+## Install on Edge or Chrome
+
+1. Download the **LifeLink-Browser-Companions** artifact from the latest successful browser-companion workflow.
+2. Extract `LifeLink-Browser-Companion-Chromium.zip`.
+3. Open `edge://extensions` in Edge or `chrome://extensions` in Chrome.
+4. Enable **Developer mode**, choose **Load unpacked**, and select the extracted folder containing `manifest.json`.
+5. Open LifeLink and reload the page. The Browser runtime should report the browser companion as connected.
+6. Open its extension popup and create a vault or unlock the existing vault.
+
+The same Chromium package can be loaded into compatible Chromium browsers such as Brave, Vivaldi and Opera. API support and permission prompts can vary by browser; LifeLink reports the connected browser name rather than assuming that every installation is Edge.
+
+## Install on Firefox
+
+1. Download and extract `LifeLink-Browser-Companion-Firefox.zip`.
+2. Open `about:debugging#/runtime/this-firefox`.
+3. Choose **Load Temporary Add-on…** and select the extracted `manifest.json`.
+4. Open LifeLink and reload the page.
+5. Open the LifeLink extension popup and create or unlock the browser vault.
+
+Firefox uses the Firefox-specific Manifest V3 background configuration. A temporary add-on loaded through `about:debugging` is removed when Firefox restarts; a permanently installed signed build requires publishing/signing it through Mozilla Add-ons.
+
+## Browser features and permissions
+
+LifeLink requests optional browser permissions only when the feature is enabled or used.
+
+- **Bookmarks:** inspect, import, create, update and remove bookmarks.
+- **History:** search, import and add history records. Deleting history requires an explicit date range or exact URL.
+- **Tabs:** list, open, update and close tabs. Opening a new tab is supported by the browser tabs API; reading or changing existing tabs requires the optional tabs permission.
+- **Downloads:** inspect and start/cancel downloads. Downloaded file contents are not imported.
+- **Cookies and site access:** requested separately for the website being captured or restored.
+- **Autofill:** requests temporary access to the current site and fills visible login fields only after you select the action. It never submits the login form.
+
+## Encrypted vault and transfers
+
+The extension keeps only an encrypted vault snapshot in its own browser storage. The passphrase is not persisted; the derived key remains in the active extension background session. If the browser unloads the background context, unlock the vault again.
+
+The shared vault format uses PBKDF2-SHA256 (310,000 iterations) and AES-256-GCM.
+
+- **Browser → LifeLink:** unlock the extension vault, then use **Import bookmarks and history from connected browser** in LifeLink → Apps → Browser → Browser runtime. The records are merged into the currently unlocked LifeLink vault.
+- **LifeLink → Browser:** expand a website in the Browser library and choose **Add bookmark to selected browser** when the connected companion is the selected runtime. This is intentionally site-specific; LifeLink does not bulk-copy unrelated profiles into one browser.
+- **Encrypted snapshot transfer:** the popup can export an encrypted JSON snapshot for backup or account/device migration. Importing into an existing extension vault requires that vault to be unlocked and merges records rather than replacing it.
+
+Credentials and cookies remain encrypted in the vault. Keep exported files private even when encrypted.
+
+## Windows desktop browser profiles
+
+LifeLink Desktop scans supported Windows browser profile directories for bookmarks and recent history. When it finds a matching browser executable, it exposes **Open in [browser] profile** for that exact profile.
+
+The desktop profile launcher uses an explicit user-data directory and profile folder for Chromium browsers, or an explicit profile path for Firefox-family browsers. It never silently opens a different profile if the selected profile cannot be launched.
+
+Detected profile support includes Microsoft Edge, Google Chrome, Brave, Vivaldi, Chromium, Yandex Browser, Opera, Opera GX, Mozilla Firefox, LibreWolf, Waterfox and Floorp. A profile that can be read but whose browser executable is missing is shown as an import/discovery source, not as launchable.
 
 ## Cookies and site sessions
-- **Capture site cookies** stores cookies for the selected site's domain in the encrypted vault. The extension asks for the cookies permission and that site's host access when you choose the action.
-- **Restore site cookies** writes matching cookies into the current Edge profile. This can restore a website session for accounts you control.
-- LifeLink Desktop can import the encrypted vault and apply matching cookie records to the active WebView2 website profile, then reload that website. It can also export cookies from the active WebView2 website into its encrypted vault for transfer back to Edge.
-- This is a deliberate, user-initiated session handoff. The sign-in page opened in Edge stays in its own profile; after completing sign-in, capture the destination site's cookies, export the encrypted vault, and import it into LifeLink Desktop. LifeLink keeps the original website pane open while the external sign-in is completed.
-- Some cookies are device-bound, partitioned, short-lived, browser-protected or server-invalidated and cannot be replayed reliably. Restoring cookies is not a guarantee that a server will accept the session.
 
-## Other browser capabilities
-Bookmarks, history, tabs and downloads remain independent optional permissions. Tabs and downloads are operated on demand. Download file contents are not imported.
+- **Capture site cookies** stores cookies for the selected site's domain in the encrypted vault after you grant cookie permission and that site's host access.
+- **Restore site cookies** writes matching cookies into the current connected browser profile.
+- LifeLink Desktop can import supported cookie records from an encrypted snapshot into its WebView2 profile when the user requests a session handoff.
 
-## Security and permissions
-The shared vault format uses PBKDF2-SHA256 (310,000 iterations) and AES-256-GCM. The extension stores only encrypted vault snapshots in extension local storage. LifeLink stores its own encrypted snapshot locally and, when signed in, can sync the encrypted snapshot to its account storage. Bookmarks, history, tabs, downloads, cookies, scripting, activeTab and site access are requested only when the relevant user action is selected; broad site access is not granted automatically.
+Some cookies are device-bound, partitioned, short-lived, browser-protected or server-invalidated and cannot be replayed reliably. Restoring cookies is not a guarantee that a server will accept the session. LifeLink does not bypass a site's authentication or browser security policy.
+
+## Privacy and profile isolation
+
+- Browser profiles remain separate. Site-specific runtime assignments choose one profile; they do not merge its cookies, credentials or history with another profile.
+- Native Windows profile discovery imports bookmarks and recent history only. It does not scrape passwords, payment data or protected browser cookie stores.
+- The extension bridge accepts requests only from the LifeLink Pages origin and path.
+- Browser access is user-initiated and governed by the browser's own permission model. No broad site access is granted automatically.
