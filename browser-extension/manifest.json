@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "LifeLink Browser Companion",
-  "version": "1.4.0",
+  "version": "1.5.0",
   "description": "A passphrase-protected LifeLink browser vault for bookmarks, credentials and site cookies, with explicit sync and autofill.",
   "permissions": ["storage"],
   "optional_permissions": ["bookmarks", "history", "tabs", "downloads", "cookies", "scripting", "activeTab"],
