@@ -457,8 +457,16 @@ public partial class MainWindow : Window
             return;
         }
 
-        ReturnToLifeLink();
-        StatusText.Text = "Sign-in detected · opened in your default browser";
+        // Keep the original LifeLink website surface and its return context alive.
+        // Closing the app pane here used to discard the only in-app continuation
+        // point, leaving users on the LifeLink home screen after external sign-in.
+        // The user can return to this still-open browser surface after completing
+        // the provider flow; the website can then continue its own callback/refresh.
+        LifeLinkView.Visibility = Visibility.Visible;
+        AppOverlayCanvas.Visibility = Visibility.Visible;
+        AppOverlayScrim.Visibility = Visibility.Visible;
+        SetToolbarVisible(true);
+        StatusText.Text = "Sign-in opened in your default browser · return here to continue";
     }
 
     private void App_NavigationStarting(object? sender, CoreWebView2NavigationStartingEventArgs e)
