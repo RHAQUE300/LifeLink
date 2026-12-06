@@ -4639,7 +4639,7 @@ function lifeLinkBrowserProfilesForRuntime(){
   seen.add(key);profiles.push({...profile,browser,profile:name});
  };
  (Array.isArray(lifeLinkDesktopBrowserProfiles)?lifeLinkDesktopBrowserProfiles:[]).forEach(profile=>add({...profile,kind:'native',nativeLaunchable:profile.nativeLaunchable===true}));
- if(lifeLinkDesktopNativeWebsiteViewer)add({id:'webview2',browser:'LifeLink',profile:'WebView2 · integrated',account:'Integrated website surface',kind:'webview2',nativeLaunchable:false});
+ if(typeof lifeLinkDesktopNativeWebsiteViewer!=='undefined'&&lifeLinkDesktopNativeWebsiteViewer)add({id:'webview2',browser:'LifeLink',profile:'WebView2 · integrated',account:'Integrated website surface',kind:'webview2',nativeLaunchable:false});
  if(lifeLinkBrowserRuntimeAvailable)add({id:'extension:active',browser:lifeLinkBrowserRuntimeInfo.browser||'Chromium browser',profile:lifeLinkBrowserRuntimeInfo.profile||'Extension profile',account:'Browser companion connected',kind:'live',live:true,browserExtension:true,nativeLaunchable:false,bookmarks:0,historyAvailable:false});
  (Array.isArray(lifeLinkBrowserVaultRecords)?lifeLinkBrowserVaultRecords:[]).forEach(record=>{
   const browser=String(record?.sourceBrowser||record?.browser||'').trim(),profile=String(record?.sourceProfile||record?.profile||'').trim();if(!browser||!profile)return;
