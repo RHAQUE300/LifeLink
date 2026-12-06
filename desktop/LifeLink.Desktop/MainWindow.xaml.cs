@@ -38,6 +38,7 @@ public partial class MainWindow : Window
     private CoreWebView2Environment? _environment;
     private IReadOnlyList<LocalAppCard> _localApps = Array.Empty<LocalAppCard>();
     private string _returnUrl = LifeLinkUrl;
+    private string? _pendingAuthCallbackUrl;
     private string _activeAppName = "App";
     private bool _shellReady;
     private bool _initializing;
@@ -251,6 +252,15 @@ public partial class MainWindow : Window
             if (Uri.TryCreate(core.Source, UriKind.Absolute, out var current))
             {
                 AddressBox.Text = current.AbsoluteUri;
+                if (!string.IsNullOrWhiteSpace(_pendingAuthCallbackUrl) &&
+                    string.Equals(current.AbsoluteUri, _pendingAuthCallbackUrl, StringComparison.OrdinalIgnoreCase))
+                {
+                    _pendingAuthCallbackUrl = null;
+                    SendWebsiteNavigation(current.AbsoluteUri, args.IsSuccess, core.DocumentTitle);
+                    UpdateNavigationButtons();
+                    StatusText.Text = args.IsSuccess ? "Sign-in callback returned to LifeLink" : "Sign-in callback navigation failed";
+                    return;
+                }
                 if (args.IsSuccess && await IsSignInFormAsync(core))
                 {
                     RedirectSignInToSystemBrowser(current);
@@ -493,6 +503,13 @@ public partial class MainWindow : Window
         {
             e.Cancel = true;
             Dispatcher.BeginInvoke(() => ReturnToLifeLink(target.AbsoluteUri), DispatcherPriority.Normal);
+            return;
+        }
+
+        if (!string.IsNullOrWhiteSpace(_pendingAuthCallbackUrl) &&
+            string.Equals(target.AbsoluteUri, _pendingAuthCallbackUrl, StringComparison.OrdinalIgnoreCase))
+        {
+            AddressBox.Text = target.AbsoluteUri;
             return;
         }
 
@@ -758,7 +775,10 @@ public partial class MainWindow : Window
                 throw new InvalidOperationException("No compatible cookies matched the current website. Check that you are on the same site as the captured session.");
 
             if (returnTarget is not null)
+            {
+                _pendingAuthCallbackUrl = returnTarget.AbsoluteUri;
                 core.Navigate(returnTarget.AbsoluteUri);
+            }
             else
                 core.Reload();
             StatusText.Text = "Applied " + applied + " site cookie(s) to the LifeLink browser" +
@@ -1634,6 +1654,7 @@ public partial class MainWindow : Window
     private static bool TryGetSafeWebUri(string raw, out Uri target)
     {
         if (Uri.TryCreate(raw, UriKind.Absolute, out var parsed) &&
+            string.IsNullOrEmpty(parsed.UserInfo) &&
             (parsed.Scheme.Equals(Uri.UriSchemeHttp, StringComparison.OrdinalIgnoreCase) ||
              parsed.Scheme.Equals(Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase)))
         {
