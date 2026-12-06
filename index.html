@@ -2153,11 +2153,30 @@ async function lifeLinkBrowserVaultImportFromExtension(){
  const records=Array.isArray(response?.records)?response.records:[];
  const count=await lifeLinkBrowserVaultMergeAndSave(records);
  toast('Imported '+records.length+' encrypted-vault record(s) from the browser extension · '+count+' total.');
+ if(lifeLinkDesktopHostReady&&records.some(item=>item?.kind==='cookie')){
+  await lifeLinkBrowserVaultApplyCookiesToDesktop();
+ }
 }
 async function lifeLinkBrowserVaultSendToExtension(){
  if(!lifeLinkBrowserVaultKey){await lifeLinkBrowserVaultUnlockPrompt();if(!lifeLinkBrowserVaultKey)return}
  const response=await window.LifeLinkBrowserRuntime.request('vault.import',{records:lifeLinkBrowserVaultRecords});
  toast('LifeLink vault sent to the unlocked browser extension · '+Number(response?.recordCount||0)+' record(s).');
+}
+async function lifeLinkBrowserVaultApplyCookiesToDesktop(){
+ if(!lifeLinkBrowserVaultKey)throw new Error('Unlock the LifeLink vault first.');
+ const cookies=lifeLinkBrowserVaultRecords.filter(item=>item.kind==='cookie');
+ if(!cookies.length)throw new Error('No saved site cookies are in the LifeLink vault yet. Capture them in the extension and import the vault first.');
+ if(!lifeLinkDesktopHostReady)throw new Error('Cookie transfer into the native website browser requires LifeLink Desktop.');
+ if(!lifeLinkDesktopSend({type:'lifelink.applyBrowserCookies',cookies}))
+  throw new Error('LifeLink Desktop could not receive the cookie transfer.');
+ toast('Sending '+cookies.length+' encrypted-vault cookie record(s) to the active LifeLink website…');
+}
+function lifeLinkBrowserVaultExportDesktopCookies(){
+ if(!lifeLinkBrowserVaultKey){lifeLinkBrowserVaultUnlockPrompt();return}
+ if(!lifeLinkDesktopHostReady){toast('Website cookie export is available in LifeLink Desktop.');return}
+ const requestId=(crypto.randomUUID?crypto.randomUUID():String(Date.now())+'-'+Math.random().toString(36).slice(2));
+ if(!lifeLinkDesktopSend({type:'lifelink.exportWebsiteCookies',requestId})){toast('Could not request cookies from the active LifeLink website.');return}
+ toast('Reading cookies from the active LifeLink website…');
 }
 function lifeLinkDevicePreferenceKey(){return LIFELINK_DEVICE_AUTO_IMPORT_KEY+encodeURIComponent(String(currentEmail||S?.ownerEmail||'local'))}
 function lifeLinkDeviceAutoImportEnabled(){try{return localStorage.getItem(lifeLinkDevicePreferenceKey())==='true'}catch{return false}}
@@ -2226,6 +2245,11 @@ function lifeLinkDesktopMessage(event){
   }
  }else if(message.type==='lifelink.browserImportResult'){
   lifeLinkHandleBrowserImport(message);
+ }else if(message.type==='lifelink.websiteCookiesResult'){
+  if(Array.isArray(message.items)&&message.items.length){
+   lifeLinkHandleBrowserImport({items:message.items,profilesRead:1,warnings:message.warnings||[]});
+   toast('WebView2 website session exported · '+message.items.length+' cookie(s)');
+  }else if(message.warnings?.length)toast(message.warnings.join(' · '));
  }else if(message.type==='lifelink.websiteSnapshot'){
   lpeAcceptDesktopSnapshot(message);
  }else if(message.type==='lifelink.launchResult'){
@@ -3830,6 +3854,8 @@ function al(){
      const vaultSync=document.createElement('button');vaultSync.className='btn';vaultSync.textContent='Sync LifeLink account';vaultSync.addEventListener('click',lifeLinkBrowserVaultSync);vaultControls.appendChild(vaultSync);
      const fromExtension=document.createElement('button');fromExtension.className='btn';fromExtension.textContent='Import from extension';fromExtension.addEventListener('click',()=>lifeLinkBrowserVaultImportFromExtension().catch(error=>toast(error.message)));vaultControls.appendChild(fromExtension);
      const toExtension=document.createElement('button');toExtension.className='btn';toExtension.textContent='Send to extension';toExtension.addEventListener('click',()=>lifeLinkBrowserVaultSendToExtension().catch(error=>toast(error.message)));vaultControls.appendChild(toExtension);
+     const exportCookies=document.createElement('button');exportCookies.className='btn';exportCookies.textContent='Export WebView2 session';exportCookies.addEventListener('click',lifeLinkBrowserVaultExportDesktopCookies);vaultControls.appendChild(exportCookies);
+     const applyCookies=document.createElement('button');applyCookies.className='btn';applyCookies.textContent='Apply vault session to website';applyCookies.addEventListener('click',()=>lifeLinkBrowserVaultApplyCookiesToDesktop().catch(error=>toast(error.message)));vaultControls.appendChild(applyCookies);
      runtimeCard.appendChild(vaultControls);
     const runtimeButton=document.createElement('button');runtimeButton.className='btn pri';runtimeButton.textContent='Connect browser';runtimeButton.addEventListener('click',async()=>{
       runtimeButton.disabled=true;
