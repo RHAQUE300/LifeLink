@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
-  "name": "LifeLink Browser Runtime",
-  "version": "1.1.0",
-  "description": "Connects LifeLink to browser-native tabs, bookmarks, history and downloads with per-feature permissions.",
+  "name": "LifeLink Browser Companion",
+  "version": "1.2.0",
+  "description": "A LifeLink-styled companion for connecting bookmarks, history, tabs and downloads with your permission.",
   "permissions": ["storage"],
   "optional_permissions": ["bookmarks", "history", "tabs", "downloads"],
   "host_permissions": ["https://rhaque300.github.io/LifeLink/*"],
