@@ -10,7 +10,7 @@ namespace LifeLink.Desktop;
 
 internal sealed record BrowserProfileCard(
     string Id, string Browser, string Profile, string Account, string Email,
-    int BookmarkCount, bool HasHistory);
+    int BookmarkCount, bool HasHistory, bool CanLaunch);
 
 internal sealed record BrowserDataItem(
     string Title, string Url, string Folder, string Browser, string Profile,
@@ -425,7 +425,8 @@ internal static class DeviceInventory
                         "browser:" + ShortHash(root.Name + "|" + profilePath),
                         root.Name, profileName,
                         identity.Name, identity.Email,
-                        bookmarkCount, File.Exists(historyPath)));
+                        bookmarkCount, File.Exists(historyPath),
+                        FindBrowserExecutable(root.Name) is not null));
                 }
             }
             catch
@@ -523,9 +524,54 @@ internal static class DeviceInventory
     {
         if (root.Firefox)
         {
+            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var iniDirectory = Directory.GetParent(root.Path)?.FullName;
+            var profileIni = string.IsNullOrWhiteSpace(iniDirectory)
+                ? ""
+                : Path.Combine(iniDirectory, "profiles.ini");
+
+            // Firefox-family browsers can keep profiles outside the default Profiles
+            // directory. Read profiles.ini first, then include conventional folders.
+            if (File.Exists(profileIni))
+            {
+                string? profilePath = null;
+                var isRelative = true;
+                void AddCurrent()
+                {
+                    if (string.IsNullOrWhiteSpace(profilePath)) return;
+                    var resolved = isRelative && !string.IsNullOrWhiteSpace(iniDirectory)
+                        ? Path.GetFullPath(Path.Combine(iniDirectory, profilePath))
+                        : Path.GetFullPath(profilePath);
+                    if (File.Exists(Path.Combine(resolved, "places.sqlite")) && seen.Add(resolved))
+                        yieldBuffer.Add(resolved);
+                }
+                var yieldBuffer = new List<string>();
+                foreach (var rawLine in File.ReadLines(profileIni))
+                {
+                    var line = rawLine.Trim();
+                    if (line.StartsWith("[Profile", StringComparison.OrdinalIgnoreCase) ||
+                        line.StartsWith("[Install", StringComparison.OrdinalIgnoreCase))
+                    {
+                        AddCurrent();
+                        profilePath = null;
+                        isRelative = true;
+                        continue;
+                    }
+                    var separator = line.IndexOf('=');
+                    if (separator <= 0) continue;
+                    var key = line[..separator].Trim();
+                    var value = line[(separator + 1)..].Trim();
+                    if (key.Equals("Path", StringComparison.OrdinalIgnoreCase)) profilePath = value;
+                    else if (key.Equals("IsRelative", StringComparison.OrdinalIgnoreCase))
+                        isRelative = value != "0";
+                }
+                AddCurrent();
+                foreach (var resolved in yieldBuffer) yield return resolved;
+            }
+
             if (!Directory.Exists(root.Path)) yield break;
             foreach (var directory in Directory.EnumerateDirectories(root.Path))
-                if (File.Exists(Path.Combine(directory, "places.sqlite")))
+                if (File.Exists(Path.Combine(directory, "places.sqlite")) && seen.Add(directory))
                     yield return directory;
             yield break;
         }
@@ -549,6 +595,192 @@ internal static class DeviceInventory
                     yield return directory;
             }
         }
+    }
+
+    public static (bool Success, string Browser, string Profile, string Message) LaunchBrowserProfile(
+        string profileId, string targetUrl)
+    {
+        if (!IsSafeHttpUrl(targetUrl))
+            return (false, "", "", "Only HTTP and HTTPS websites can be opened in a browser profile.");
+
+        var profile = DiscoverBrowserProfiles().FirstOrDefault(item =>
+            string.Equals(item.Id, profileId, StringComparison.Ordinal));
+        if (profile is null)
+            return (false, "", "", "That browser profile is no longer available. Rescan the device and try again.");
+        if (!profile.CanLaunch)
+            return (false, profile.Browser, profile.Profile,
+                "LifeLink detected this profile but could not locate its browser executable.");
+
+        var root = BrowserRoots().FirstOrDefault(item => item.Name == profile.Browser);
+        if (root is null)
+            return (false, profile.Browser, profile.Profile, "LifeLink could not resolve this browser adapter.");
+        var profilePath = ResolveProfilePath(root, profile);
+        if (string.IsNullOrWhiteSpace(profilePath) || !Directory.Exists(profilePath))
+            return (false, profile.Browser, profile.Profile, "The browser profile folder is no longer available.");
+
+        var executable = FindBrowserExecutable(profile.Browser);
+        if (string.IsNullOrWhiteSpace(executable))
+            return (false, profile.Browser, profile.Profile, "The browser executable could not be found.");
+
+        try
+        {
+            var start = new ProcessStartInfo(executable)
+            {
+                UseShellExecute = false,
+                WorkingDirectory = Path.GetDirectoryName(executable) ?? Environment.CurrentDirectory
+            };
+
+            if (root.Firefox)
+            {
+                // Use an explicit profile. Never redirect a selected Firefox site into
+                // another profile simply because it is the system default browser.
+                start.ArgumentList.Add("-no-remote");
+                start.ArgumentList.Add("-profile");
+                start.ArgumentList.Add(profilePath);
+                start.ArgumentList.Add("-new-window");
+                start.ArgumentList.Add(targetUrl);
+            }
+            else
+            {
+                // Chromium-family browsers accept an explicit user-data directory and
+                // profile folder. ArgumentList prevents URL/profile data becoming shell code.
+                start.ArgumentList.Add("--user-data-dir=" + root.Path);
+                var profileDirectory = Path.GetFullPath(profilePath)
+                    .TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+                var rootDirectory = Path.GetFullPath(root.Path)
+                    .TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+                if (!profileDirectory.Equals(rootDirectory, StringComparison.OrdinalIgnoreCase))
+                    start.ArgumentList.Add("--profile-directory=" + new DirectoryInfo(profilePath).Name);
+                start.ArgumentList.Add("--new-window");
+                start.ArgumentList.Add(targetUrl);
+            }
+
+            var process = Process.Start(start);
+            if (process is null)
+                return (false, profile.Browser, profile.Profile, "Windows did not start the selected browser profile.");
+            return (true, profile.Browser, profile.Profile,
+                "Opened " + targetUrl + " in " + profile.Browser + " · " + profile.Profile + ".");
+        }
+        catch (Exception ex)
+        {
+            return (false, profile.Browser, profile.Profile,
+                "Windows could not open " + profile.Browser + " · " + profile.Profile + ": " + ex.Message);
+        }
+    }
+
+    private static string? FindBrowserExecutable(string browser)
+    {
+        var local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+        var programFiles = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles);
+        var programFilesX86 = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86);
+        var programData = Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData);
+
+        string[] candidates = browser switch
+        {
+            "Microsoft Edge" =>
+            [
+                Path.Combine(programFilesX86, "Microsoft", "Edge", "Application", "msedge.exe"),
+                Path.Combine(programFiles, "Microsoft", "Edge", "Application", "msedge.exe"),
+                Path.Combine(local, "Microsoft", "Edge", "Application", "msedge.exe")
+            ],
+            "Google Chrome" =>
+            [
+                Path.Combine(programFiles, "Google", "Chrome", "Application", "chrome.exe"),
+                Path.Combine(programFilesX86, "Google", "Chrome", "Application", "chrome.exe"),
+                Path.Combine(local, "Google", "Chrome", "Application", "chrome.exe")
+            ],
+            "Brave" =>
+            [
+                Path.Combine(programFiles, "BraveSoftware", "Brave-Browser", "Application", "brave.exe"),
+                Path.Combine(programFilesX86, "BraveSoftware", "Brave-Browser", "Application", "brave.exe"),
+                Path.Combine(local, "BraveSoftware", "Brave-Browser", "Application", "brave.exe")
+            ],
+            "Vivaldi" =>
+            [
+                Path.Combine(programFiles, "Vivaldi", "Application", "vivaldi.exe"),
+                Path.Combine(programFilesX86, "Vivaldi", "Application", "vivaldi.exe"),
+                Path.Combine(local, "Vivaldi", "Application", "vivaldi.exe")
+            ],
+            "Chromium" =>
+            [
+                Path.Combine(local, "Chromium", "Application", "chrome.exe"),
+                Path.Combine(programFiles, "Chromium", "Application", "chrome.exe")
+            ],
+            "Yandex Browser" =>
+            [
+                Path.Combine(local, "Yandex", "YandexBrowser", "Application", "browser.exe"),
+                Path.Combine(programFiles, "Yandex", "YandexBrowser", "Application", "browser.exe"),
+                Path.Combine(programFilesX86, "Yandex", "YandexBrowser", "Application", "browser.exe")
+            ],
+            "Opera" =>
+            [
+                Path.Combine(local, "Programs", "Opera", "launcher.exe"),
+                Path.Combine(programFiles, "Opera", "launcher.exe"),
+                Path.Combine(programFilesX86, "Opera", "launcher.exe")
+            ],
+            "Opera GX" =>
+            [
+                Path.Combine(local, "Programs", "Opera GX", "launcher.exe"),
+                Path.Combine(programFiles, "Opera GX", "launcher.exe"),
+                Path.Combine(programFilesX86, "Opera GX", "launcher.exe")
+            ],
+            "Mozilla Firefox" =>
+            [
+                Path.Combine(programFiles, "Mozilla Firefox", "firefox.exe"),
+                Path.Combine(programFilesX86, "Mozilla Firefox", "firefox.exe"),
+                Path.Combine(local, "Programs", "Firefox", "firefox.exe")
+            ],
+            "LibreWolf" =>
+            [
+                Path.Combine(programFiles, "LibreWolf", "librewolf.exe"),
+                Path.Combine(programFilesX86, "LibreWolf", "librewolf.exe"),
+                Path.Combine(local, "Programs", "LibreWolf", "librewolf.exe")
+            ],
+            "Waterfox" =>
+            [
+                Path.Combine(programFiles, "Waterfox", "waterfox.exe"),
+                Path.Combine(programFilesX86, "Waterfox", "waterfox.exe"),
+                Path.Combine(local, "Waterfox", "waterfox.exe")
+            ],
+            "Floorp" =>
+            [
+                Path.Combine(local, "Programs", "Floorp", "floorp.exe"),
+                Path.Combine(programFiles, "Floorp", "floorp.exe"),
+                Path.Combine(programFilesX86, "Floorp", "floorp.exe")
+            ],
+            _ => []
+        };
+
+        foreach (var candidate in candidates)
+            if (File.Exists(candidate)) return candidate;
+
+        var executableName = browser switch
+        {
+            "Microsoft Edge" => "msedge.exe",
+            "Google Chrome" or "Chromium" => "chrome.exe",
+            "Brave" => "brave.exe",
+            "Vivaldi" => "vivaldi.exe",
+            "Yandex Browser" => "browser.exe",
+            "Opera" or "Opera GX" => "launcher.exe",
+            "Mozilla Firefox" => "firefox.exe",
+            "LibreWolf" => "librewolf.exe",
+            "Waterfox" => "waterfox.exe",
+            "Floorp" => "floorp.exe",
+            _ => ""
+        };
+        if (string.IsNullOrWhiteSpace(executableName)) return null;
+        foreach (var directory in (Environment.GetEnvironmentVariable("PATH") ?? "")
+                     .Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries))
+        {
+            try
+            {
+                var candidate = Path.Combine(directory.Trim(), executableName);
+                if (File.Exists(candidate)) return candidate;
+            }
+            catch { }
+        }
+        _ = programData;
+        return null;
     }
 
     private static string ResolveProfilePath(BrowserRoot root, BrowserProfileCard card)
