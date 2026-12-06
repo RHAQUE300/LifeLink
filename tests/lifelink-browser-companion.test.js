@@ -52,6 +52,7 @@ assert.match(index, /Enabled optional permissions:/);
 assert.match(index, /vault\.status/);
 assert.match(index, /saved\.profileId==='edge:active'/, 'legacy Edge profile assignments are migrated to the current live adapter');
 assert.match(deviceInventory, /LaunchBrowserProfile\(/);
+assert.match(deviceInventory, /ReadFirefoxProfileName\(/, 'Firefox profile display names should be read from profiles.ini');
 assert.match(deviceInventory, /--user-data-dir=/);
 assert.match(deviceInventory, /--profile-directory=/);
 assert.match(deviceInventory, /ArgumentList\.Add\("-profile"\)/, 'Firefox must launch against the exact profile path');
