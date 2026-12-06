@@ -1,20 +1,71 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>LifeLink Browser Runtime</title>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>LifeLink Browser Companion</title>
 <style>
-*{box-sizing:border-box}body{width:330px;margin:0;padding:16px;font:14px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;color:#1d2433;background:#f3f6fc}
-h1{font-size:17px;margin:0 0 5px}p{color:#657087;font-size:12px;margin:6px 0 12px}.group{background:#fff;border:1px solid #e1e7f1;border-radius:12px;padding:10px 12px;margin:9px 0}
-label.permission{display:flex;gap:9px;align-items:flex-start;padding:7px 0;cursor:pointer}label.permission+label.permission{border-top:1px solid #edf0f5}input{margin:3px 0 0;accent-color:#344765}
-.name{display:block;font-weight:650;font-size:13px}.detail{display:block;font-size:11px;color:#68758a}
-#status{font-size:11px;color:#58657b;margin:10px 1px;min-height:16px}.notice{background:#eaf0fb;border-radius:10px;padding:10px 11px;font-size:11px;color:#3f4d65}.notice strong{display:block;margin-bottom:3px;color:#26354f}footer{font-size:10px;color:#778297;margin-top:10px}
-</style></head><body>
-<h1>LifeLink Browser Runtime</h1><p>Choose which browser features LifeLink may use. You can revoke each permission here.</p>
-<div class="group" aria-label="Browser permissions">
-<label class="permission"><input type="checkbox" id="bookmarks"><span><span class="name">Bookmarks</span><span class="detail">Import and add bookmark records</span></span></label>
-<label class="permission"><input type="checkbox" id="history"><span><span class="name">Browsing history</span><span class="detail">Import up to 5,000 results and add URLs to history</span></span></label>
-<label class="permission"><input type="checkbox" id="tabs"><span><span class="name">Tabs</span><span class="detail">List, open, update and close tabs on request</span></span></label>
-<label class="permission"><input type="checkbox" id="downloads"><span><span class="name">Downloads</span><span class="detail">View download metadata, start and cancel downloads</span></span></label>
-</div>
-<div id="status" role="status" aria-live="polite">Checking permissions…</div>
-<div class="notice"><strong>Passwords and account secrets stay in Edge</strong>LifeLink does not extract saved passwords, cookies, session tokens, passkeys, autofill profiles or payment details. Edge's own password manager and autofill can use them locally when LifeLink opens a sign-in page.</div>
-<footer>No cookie permission or broad website access is requested.</footer>
-<script src="popup.js"></script></body></html>
+:root{color-scheme:light;--ink:#1d2433;--muted:#6b7488;--muted2:#8791a5;--surface:rgba(255,255,255,.82);--surface-solid:#fff;--line:rgba(96,116,154,.17);--accent:#4f7cff;--accent2:#8e68f4;--wash:#f3f6fc;--soft:#edf2ff;--shadow:0 18px 45px rgba(43,67,112,.12)}
+*{box-sizing:border-box}
+body{width:360px;margin:0;padding:17px;color:var(--ink);font:13px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;background:radial-gradient(ellipse at 4% 0%,rgba(79,124,255,.17),transparent 44%),radial-gradient(ellipse at 100% 8%,rgba(142,104,244,.13),transparent 39%),var(--wash)}
+.header{display:flex;align-items:center;gap:11px;margin:1px 1px 16px}
+.mark{width:43px;height:43px;flex:0 0 43px;border-radius:15px;display:grid;place-items:center;color:white;font-weight:800;font-size:19px;letter-spacing:-1px;background:linear-gradient(140deg,#4f7cff 4%,#6c78f5 52%,#9767ee);box-shadow:0 7px 18px rgba(91,112,242,.28)}
+.brand h1{margin:0;font-size:17px;line-height:1.2;font-weight:760;letter-spacing:-.35px}
+.brand p{margin:3px 0 0;color:var(--muted);font-size:11px}
+.version{margin-left:auto;align-self:flex-start;color:var(--muted2);font-size:10px;font-weight:650}
+.intro{margin:0 2px 12px;color:var(--muted);font-size:11.5px}
+.panel{border:1px solid var(--line);border-radius:17px;background:var(--surface);box-shadow:var(--shadow);backdrop-filter:blur(18px);padding:13px 14px}
+.panel-heading{display:flex;align-items:center;justify-content:space-between;margin-bottom:4px}
+.panel-heading h2{font-size:12px;margin:0;font-weight:750;letter-spacing:.1px}
+#count{font-size:10px;color:var(--muted);font-weight:650}
+.permission{display:flex;align-items:center;gap:11px;padding:11px 1px;cursor:pointer}
+.permission+.permission{border-top:1px solid var(--line)}
+.permission-copy{min-width:0;flex:1}
+.name{display:block;font-size:12px;font-weight:680}
+.detail{display:block;margin-top:2px;font-size:10.5px;line-height:1.35;color:var(--muted)}
+.permission input{position:absolute;width:1px;height:1px;opacity:0}
+.switch{width:34px;height:20px;flex:0 0 34px;border-radius:99px;background:#c8cfdb;padding:3px;transition:background .2s ease,box-shadow .2s ease}
+.switch:after{content:"";display:block;width:14px;height:14px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.18);transition:transform .22s cubic-bezier(.2,.8,.2,1)}
+.permission input:checked+.permission-copy+.switch{background:linear-gradient(110deg,var(--accent),var(--accent2))}
+.permission input:checked+.permission-copy+.switch:after{transform:translateX(14px)}
+.permission input:focus-visible+.permission-copy+.switch{outline:3px solid rgba(79,124,255,.25);outline-offset:3px}
+#status{display:flex;align-items:center;gap:7px;min-height:34px;margin:11px 3px 10px;color:var(--muted);font-size:10.5px}
+.dot{width:7px;height:7px;flex:0 0 7px;border-radius:50%;background:#a5adbb}
+#status.has-permissions .dot{background:#29b77b;box-shadow:0 0 0 3px rgba(41,183,123,.13)}
+.notice{display:flex;gap:10px;padding:11px 12px;border-radius:13px;background:var(--soft);color:var(--muted);font-size:10.5px;line-height:1.45}
+.notice-icon{width:22px;height:22px;flex:0 0 22px;border-radius:8px;display:grid;place-items:center;background:rgba(79,124,255,.12);color:var(--accent);font-weight:800}
+.notice strong{display:block;margin-bottom:2px;color:var(--ink);font-size:10.8px}
+footer{margin:12px 3px 0;color:var(--muted2);font-size:9.5px;text-align:center}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--ink:#f5f5f7;--muted:#a1a7b4;--muted2:#858d9d;--surface:rgba(30,34,45,.86);--surface-solid:#222736;--line:rgba(205,215,238,.13);--wash:#151923;--soft:rgba(79,124,255,.13);--shadow:0 18px 45px rgba(0,0,0,.25)}body{background:radial-gradient(ellipse at 4% 0%,rgba(79,124,255,.18),transparent 44%),radial-gradient(ellipse at 100% 8%,rgba(142,104,244,.15),transparent 39%),var(--wash)}.switch{background:#596174}}
+@media(prefers-reduced-motion:reduce){*,*:before,*:after{transition:none!important}}
+</style>
+</head>
+<body>
+<header class="header">
+  <div class="mark" aria-hidden="true">L</div>
+  <div class="brand"><h1>LifeLink</h1><p>Browser Companion</p></div>
+  <span class="version">v1.2.0</span>
+</header>
+<p class="intro">Connect your browser to LifeLink. Each capability is optional and can be switched off at any time.</p>
+<section class="panel" aria-labelledby="permissions-title">
+  <div class="panel-heading"><h2 id="permissions-title">Browser permissions</h2><span id="count">Checking…</span></div>
+  <label class="permission">
+    <input type="checkbox" id="bookmarks"><span class="permission-copy"><span class="name">Bookmarks</span><span class="detail">Import bookmarks and add missing ones back to Edge</span></span><span class="switch" aria-hidden="true"></span>
+  </label>
+  <label class="permission">
+    <input type="checkbox" id="history"><span class="permission-copy"><span class="name">Browsing history</span><span class="detail">Import up to 5,000 visits and add URLs to history</span></span><span class="switch" aria-hidden="true"></span>
+  </label>
+  <label class="permission">
+    <input type="checkbox" id="tabs"><span class="permission-copy"><span class="name">Tabs</span><span class="detail">List, open, update and close tabs when requested</span></span><span class="switch" aria-hidden="true"></span>
+  </label>
+  <label class="permission">
+    <input type="checkbox" id="downloads"><span class="permission-copy"><span class="name">Downloads</span><span class="detail">View download details, start and cancel downloads</span></span><span class="switch" aria-hidden="true"></span>
+  </label>
+</section>
+<div id="status" role="status" aria-live="polite"><span class="dot" aria-hidden="true"></span><span>Checking browser permissions…</span></div>
+<div class="notice"><span class="notice-icon" aria-hidden="true">✓</span><div><strong>Your account secrets stay in Edge</strong>LifeLink never reads saved passwords, cookies, session tokens, passkeys, personal autofill or payment details. Sign-in pages opened in your default browser can use that browser’s own password manager.</div></div>
+<footer>Permissions are independent. You stay in control of what LifeLink can access.</footer>
+<script src="popup.js"></script>
+</body>
+</html>
