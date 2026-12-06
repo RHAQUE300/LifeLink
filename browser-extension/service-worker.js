@@ -116,6 +116,113 @@ async function restoreCookies(url) {
   }
   return {restored,failed,host:parsed.hostname};
 }
+async function findSiteTab(url) {
+  const parsed=new URL(url);
+  const tabs=await chrome.tabs.query({url:parsed.origin+'/*'});
+  const tab=tabs.find(item=>{
+    if(!Number.isInteger(item.id)||!item.url)return false;
+    try{return new URL(item.url).origin===parsed.origin}catch(_){return false}
+  });
+  if(!tab)throw new Error('Open '+parsed.hostname+' in this browser profile first, then retry the site sync.');
+  return tab;
+}
+async function readSiteStorage(tabId, origin) {
+  const result=await chrome.scripting.executeScript({
+    target:{tabId},
+    func:async()=>{
+      const localStorageItems=[];
+      let bytes=0,skipped=0;
+      try{
+        for(let i=0;i<localStorage.length&&localStorageItems.length<500;i++){
+          const key=localStorage.key(i);
+          if(!key)continue;
+          const value=localStorage.getItem(key)||'';
+          const cost=(key.length+value.length)*2;
+          if(key.length>2048||value.length>50000||bytes+cost>750000){skipped++;continue}
+          localStorageItems.push({key,value});bytes+=cost;
+        }
+      }catch(_){ }
+      let databases=[];
+      try{
+        if(typeof indexedDB.databases==='function'){
+          databases=(await indexedDB.databases()).slice(0,80).map(db=>({name:String(db.name||'').slice(0,160),version:Number(db.version)||0}));
+        }
+      }catch(_){ }
+      return {origin:location.origin,localStorage:localStorageItems,indexedDB:databases,localStorageBytes:bytes,skipped};
+    }
+  });
+  const value=result?.[0]?.result;
+  if(!value||value.origin!==origin)throw new Error('The active website storage origin changed. Refresh the page and try again.');
+  return value;
+}
+async function captureSiteData(url) {
+  await requireUnlocked();
+  await requirePermission('cookies');await requirePermission('scripting');await requireHost(url);
+  const parsed=new URL(url),tab=await findSiteTab(url),capturedAt=Date.now();
+  const cookies=await chrome.cookies.getAll({url:parsed.origin+'/'}),storage=await readSiteStorage(tab.id,parsed.origin);
+  const items=cookies.map(cookie=>({
+    kind:'cookie',url:parsed.origin+'/',title:cookie.name,name:cookie.name,value:cookie.value,
+    sourceBrowser:detectBrowserName(),sourceProfile:extensionProfileName,updatedAt:capturedAt,
+    domain:cookie.domain,path:cookie.path,secure:cookie.secure,httpOnly:cookie.httpOnly,
+    hostOnly:!cookie.domain.startsWith('.'),session:cookie.session,sameSite:cookie.sameSite,
+    expirationDate:cookie.expirationDate,storeId:cookie.storeId,
+    partitionKey:cookie.partitionKey||undefined
+  }));
+  const storageRecord={
+    kind:'tab',id:'site-storage-'+parsed.origin+'-'+capturedAt,
+    title:'Site data · '+parsed.hostname,url:parsed.origin+'/',folder:'Site data',
+    sourceBrowser:detectBrowserName(),sourceProfile:extensionProfileName,updatedAt:capturedAt,
+    metadata:{siteStorageVersion:1,origin:parsed.origin,capturedAt,localStorage:storage.localStorage,
+      indexedDB:storage.indexedDB,localStorageBytes:storage.localStorageBytes,skippedStorageEntries:storage.skipped}
+  };
+  items.push(storageRecord);
+  unlockedRecords=LifeLinkBrowserVault.mergeRecords(unlockedRecords,items);
+  await persistVault();
+  return {origin:parsed.origin,records:items,cookies:items.filter(item=>item.kind==='cookie').length,
+    localStorageKeys:storage.localStorage.length,indexedDBDatabases:storage.indexedDB.length,
+    skippedStorageEntries:storage.skipped,warning:'IndexedDB database names are inventoried, but arbitrary IndexedDB records, service workers and device-bound session data are not copied.'};
+}
+async function restoreSiteData(payload) {
+  await requireUnlocked();
+  await requirePermission('cookies');await requirePermission('scripting');
+  const url=safeHttpUrl(payload.url),parsed=new URL(url);await requireHost(url);
+  const tab=await findSiteTab(url),cookies=Array.isArray(payload.cookies)?payload.cookies.slice(0,2000):[];
+  const localStorageItems=Array.isArray(payload.localStorage)?payload.localStorage.slice(0,500):[];
+  let restoredCookies=0,skippedCookies=0;
+  for(const item of cookies){
+    const domain=String(item?.domain||'').replace(/^\./,'').toLowerCase(),name=String(item?.name||''),value=String(item?.value||'');
+    if(!domain||!(parsed.hostname===domain||parsed.hostname.endsWith('.'+domain))||
+      !/^[a-z0-9.-]+$/i.test(domain)||!name||name.length>256||value.length>4096){skippedCookies++;continue}
+    try{
+      const details={url:parsed.origin+(String(item.path||'/').startsWith('/')?item.path:'/'),
+        name,value,path:String(item.path||'/').slice(0,2048),secure:!!item.secure,httpOnly:!!item.httpOnly,
+        sameSite:['no_restriction','lax','strict','unspecified'].includes(String(item.sameSite))?String(item.sameSite):'unspecified'};
+      if(!item.hostOnly)details.domain='.'+domain;
+      if(!item.session&&Number(item.expirationDate)>Date.now()/1000)details.expirationDate=Number(item.expirationDate);
+      if(item.partitionKey&&typeof item.partitionKey==='object')details.partitionKey=item.partitionKey;
+      const created=await chrome.cookies.set(details);if(created)restoredCookies++;else skippedCookies++;
+    }catch(_){skippedCookies++}
+  }
+  let storedKeys=0;
+  const safeStorage=localStorageItems.filter(item=>item&&typeof item.key==='string'&&typeof item.value==='string'&&
+    item.key.length<=2048&&item.value.length<=50000).slice(0,500);
+  if(safeStorage.length){
+    const result=await chrome.scripting.executeScript({
+      target:{tabId:tab.id},
+      func:(items,expectedOrigin)=>{
+        if(location.origin!==expectedOrigin)throw new Error('The target tab is no longer on the requested website.');
+        let stored=0;
+        for(const item of items){try{localStorage.setItem(item.key,item.value);stored++}catch(_){ }}
+        return stored;
+      },
+      args:[safeStorage,parsed.origin]
+    });
+    storedKeys=Number(result?.[0]?.result)||0;
+  }
+  await chrome.tabs.reload(tab.id);
+  return {origin:parsed.origin,restoredCookies,skippedCookies,storedLocalStorageKeys:storedKeys,
+    indexedDBRestored:false,warning:'Only compatible cookies and localStorage keys were applied. IndexedDB contents, service workers, partitioned sessions and device-bound tokens may not be portable.'};
+}
 async function autofillCurrentTab() {
   await requireUnlocked(); await requirePermission('scripting'); await requirePermission('activeTab');
   const [tab]=await chrome.tabs.query({active:true,currentWindow:true});
@@ -214,6 +321,8 @@ async function handle(action,p={}) {
       await persistVault();return {deleted:before-unlockedRecords.length};
     }
     case 'credentials.fill': return autofillCurrentTab();
+    case 'site.capture': return captureSiteData(safeHttpUrl(p.url));
+    case 'site.restore': return restoreSiteData(p);
     case 'cookies.capture': return captureCookies(safeHttpUrl(p.url));
     case 'cookies.restore': return restoreCookies(safeHttpUrl(p.url));
     case 'cookies.list':
