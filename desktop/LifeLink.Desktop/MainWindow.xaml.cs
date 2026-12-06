@@ -332,6 +332,14 @@ public partial class MainWindow : Window
                     ImportBrowserData(root);
                     break;
 
+                case "lifelink.applyBrowserCookies":
+                    ApplyBrowserCookies(root);
+                    break;
+
+                case "lifelink.exportWebsiteCookies":
+                    _ = ExportWebsiteCookiesAsync(GetString(root, "requestId"));
+                    break;
+
                 case "lifelink.apiRequest":
                     _ = HandleConnectorApiRequestAsync(root.Clone());
                     break;
@@ -601,6 +609,132 @@ public partial class MainWindow : Window
         }
 
         SendLaunchResult(false, "LifeLink received an unsupported app launch mode.");
+    }
+
+    private void ApplyBrowserCookies(JsonElement message)
+    {
+        try
+        {
+            var core = AppView.CoreWebView2 ?? throw new InvalidOperationException(
+                "Open a website in the LifeLink browser before applying a session.");
+            if (!Uri.TryCreate(core.Source, UriKind.Absolute, out var current) ||
+                current.Scheme is not ("http" or "https"))
+                throw new InvalidOperationException("The current LifeLink browser page is not an HTTP(S) website.");
+
+            if (!message.TryGetProperty("cookies", out var cookies) ||
+                cookies.ValueKind != JsonValueKind.Array)
+                throw new InvalidOperationException("No cookie records were supplied.");
+
+            var manager = core.CookieManager;
+            var applied = 0;
+            var skipped = 0;
+            foreach (var item in cookies.EnumerateArray().Take(2000))
+            {
+                var name = GetString(item, "name");
+                var value = GetString(item, "value");
+                var domain = GetString(item, "domain").Trim().TrimStart('.');
+                var path = GetString(item, "path");
+                if (string.IsNullOrWhiteSpace(name) || name.Length > 256 ||
+                    name.Any(char.IsWhiteSpace) || value.Length > 4096 ||
+                    string.IsNullOrWhiteSpace(domain) || domain.Length > 255 ||
+                    !(current.Host.Equals(domain, StringComparison.OrdinalIgnoreCase) ||
+                      current.Host.EndsWith("." + domain, StringComparison.OrdinalIgnoreCase)) ||
+                    !domain.All(ch => char.IsAsciiLetterOrDigit(ch) || ch is '.' or '-'))
+                {
+                    skipped++;
+                    continue;
+                }
+
+                if (string.IsNullOrWhiteSpace(path) || !path.StartsWith('/')) path = "/";
+                var hostOnly = item.TryGetProperty("hostOnly", out var hostOnlyValue) &&
+                               hostOnlyValue.ValueKind == JsonValueKind.True;
+                var cookieDomain = hostOnly ? domain : "." + domain;
+                var cookie = manager.CreateCookie(name, value, cookieDomain, path);
+                cookie.IsSecure = item.TryGetProperty("secure", out var secure) &&
+                                  secure.ValueKind == JsonValueKind.True;
+                cookie.IsHttpOnly = item.TryGetProperty("httpOnly", out var httpOnly) &&
+                                    httpOnly.ValueKind == JsonValueKind.True;
+                var sameSiteText = GetString(item, "sameSite");
+                if (Enum.TryParse<CoreWebView2CookieSameSiteKind>(sameSiteText, true, out var sameSite))
+                    cookie.SameSite = sameSite;
+                if (item.TryGetProperty("expirationDate", out var expiry) &&
+                    expiry.TryGetDouble(out var seconds) && seconds > DateTimeOffset.UtcNow.ToUnixTimeSeconds())
+                {
+                    try { cookie.Expires = DateTimeOffset.FromUnixTimeSeconds((long)seconds).UtcDateTime; }
+                    catch (ArgumentOutOfRangeException) { }
+                }
+                manager.AddOrUpdateCookie(cookie);
+                applied++;
+            }
+
+            if (applied == 0)
+                throw new InvalidOperationException("No compatible cookies matched the current website. Check that you are on the same site as the captured session.");
+
+            core.Reload();
+            StatusText.Text = "Applied " + applied + " site cookie(s) to the LifeLink browser" +
+                              (skipped > 0 ? " · " + skipped + " skipped" : "") +
+                              " · website reloaded";
+        }
+        catch (Exception ex)
+        {
+            StatusText.Text = "Could not apply browser cookies: " + ex.Message;
+        }
+    }
+
+    private async Task ExportWebsiteCookiesAsync(string requestId)
+    {
+        try
+        {
+            if (string.IsNullOrWhiteSpace(requestId) || requestId.Length > 100)
+                throw new InvalidOperationException("The cookie export request identifier is invalid.");
+            var core = AppView.CoreWebView2 ?? throw new InvalidOperationException(
+                "Open a website in the LifeLink browser before exporting its session.");
+            if (!Uri.TryCreate(core.Source, UriKind.Absolute, out var current) ||
+                current.Scheme is not ("http" or "https"))
+                throw new InvalidOperationException("The current LifeLink browser page is not an HTTP(S) website.");
+
+            var cookies = await core.CookieManager.GetCookiesAsync(current.AbsoluteUri);
+            var items = cookies.Take(2000).Select(cookie => new
+            {
+                id = "webview2-" + cookie.Name + "-" + cookie.Domain + cookie.Path,
+                kind = "cookie",
+                title = cookie.Name,
+                url = current.GetLeftPart(UriPartial.Authority) + "/",
+                name = cookie.Name,
+                value = cookie.Value,
+                domain = cookie.Domain.TrimStart('.'),
+                path = cookie.Path,
+                hostOnly = !cookie.Domain.StartsWith(".", StringComparison.Ordinal),
+                secure = cookie.IsSecure,
+                httpOnly = cookie.IsHttpOnly,
+                session = cookie.IsSession,
+                sameSite = cookie.SameSite.ToString(),
+                expirationDate = cookie.IsSession ? (double?)null : new DateTimeOffset(cookie.Expires).ToUnixTimeSeconds()
+            }).ToArray();
+
+            var payload = JsonSerializer.Serialize(new
+            {
+                type = "lifelink.websiteCookiesResult",
+                requestId,
+                url = current.AbsoluteUri,
+                items,
+                warnings = Array.Empty<string>()
+            });
+            LifeLinkView.CoreWebView2?.PostWebMessageAsJson(payload);
+            StatusText.Text = "Exported " + items.Length + " LifeLink website cookie(s) to the encrypted vault workspace";
+        }
+        catch (Exception ex)
+        {
+            var payload = JsonSerializer.Serialize(new
+            {
+                type = "lifelink.websiteCookiesResult",
+                requestId,
+                items = Array.Empty<object>(),
+                warnings = new[] { "Website cookie export failed: " + ex.Message }
+            });
+            LifeLinkView.CoreWebView2?.PostWebMessageAsJson(payload);
+            StatusText.Text = "Website cookie export failed: " + ex.Message;
+        }
     }
 
     private void ImportBrowserData(JsonElement message)
