@@ -536,6 +536,7 @@ internal static class DeviceInventory
             {
                 string? profilePath = null;
                 var isRelative = true;
+                var yieldBuffer = new List<string>();
                 void AddCurrent()
                 {
                     if (string.IsNullOrWhiteSpace(profilePath)) return;
@@ -545,7 +546,6 @@ internal static class DeviceInventory
                     if (File.Exists(Path.Combine(resolved, "places.sqlite")) && seen.Add(resolved))
                         yieldBuffer.Add(resolved);
                 }
-                var yieldBuffer = new List<string>();
                 foreach (var rawLine in File.ReadLines(profileIni))
                 {
                     var line = rawLine.Trim();
@@ -673,7 +673,6 @@ internal static class DeviceInventory
         var local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
         var programFiles = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles);
         var programFilesX86 = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86);
-        var programData = Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData);
 
         string[] candidates = browser switch
         {
@@ -779,7 +778,6 @@ internal static class DeviceInventory
             }
             catch { }
         }
-        _ = programData;
         return null;
     }
 
