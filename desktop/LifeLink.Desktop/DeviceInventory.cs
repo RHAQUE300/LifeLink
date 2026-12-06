@@ -632,9 +632,9 @@ internal static class DeviceInventory
 
             if (root.Firefox)
             {
-                // Use an explicit profile. Never redirect a selected Firefox site into
-                // another profile simply because it is the system default browser.
-                start.ArgumentList.Add("-no-remote");
+                // Route to the exact profile path. Firefox can hand the URL to an
+                // already-running instance that owns this profile; forcing -no-remote
+                // would start a second process and fail when that profile is locked.
                 start.ArgumentList.Add("-profile");
                 start.ArgumentList.Add(profilePath);
                 start.ArgumentList.Add("-new-window");
