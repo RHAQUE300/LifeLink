@@ -24,6 +24,7 @@
    announcement.browser=String(status.result.browser||browser);
    announcement.profile=String(status.result.profile||'Extension profile');
    announcement.permissions=Array.isArray(status.result.permissions)?status.result.permissions:[];
+   announcement.vault=status.result.vault&&typeof status.result.vault==='object'?status.result.vault:null;
   }
  }catch(_){}
  window.postMessage(announcement,allowedOrigin);
