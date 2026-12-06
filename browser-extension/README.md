@@ -1,6 +1,6 @@
-# LifeLink Browser Runtime
+# LifeLink Browser Companion
 
-The extension connects LifeLink to the active Edge/Chromium profile using separate optional permissions.
+The extension connects LifeLink to the active Edge/Chromium profile using separate optional permissions. Its popup uses a LifeLink-matched light/dark interface.
 
 ## Install
 1. Open `edge://extensions`, enable Developer mode.
@@ -14,7 +14,7 @@ The extension connects LifeLink to the active Edge/Chromium profile using separa
 - **History:** imports up to 5,000 recent search results into the encrypted vault; sync-to-Edge adds missing URLs to browser history.
 - **Tabs:** lists, opens, updates and closes tabs on demand. Tabs are not bulk-imported into the vault.
 - **Downloads:** reads download metadata and can start/cancel downloads on demand. Downloaded file contents are not imported.
-- **Sign-in:** opens a URL in the existing Edge profile so Edge may autofill credentials or reuse an active login.
+- **Sign-in:** the desktop WebView2 viewer detects common sign-in URLs and password-based login forms, then opens that page in the Windows default browser so its own password manager can assist. The WebView2 website view returns to LifeLink. Login cookies and sessions are not copied back into WebView2; a site must support a normal external OAuth/native-app callback for a true session handoff.
 
 The first release is additive and explicit. It does not automatically propagate deletions or resolve conflicting edits.
 
