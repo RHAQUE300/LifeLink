@@ -17,7 +17,7 @@
   /Vivaldi/i.test(ua)?'Vivaldi':/Brave/i.test(ua)?'Brave':
   /Firefox\//i.test(ua)?'Mozilla Firefox':
   /Chrome\//i.test(ua)||/Google Chrome/i.test(brands)?'Google Chrome':'Chromium browser';
- const announcement={source:EXT_SOURCE,type:'available',version:'1.4.0',browser,profile:'Extension profile',permissions:[]};
+ const announcement={source:EXT_SOURCE,type:'available',version:'1.5.0',browser,profile:'Extension profile',permissions:[]};
  try{
   const status=await chrome.runtime.sendMessage({source:PAGE_SOURCE,action:'status',payload:{}});
   if(status?.ok&&status.result){
