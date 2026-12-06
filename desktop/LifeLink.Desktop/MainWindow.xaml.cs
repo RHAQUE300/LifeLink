@@ -263,6 +263,7 @@ public partial class MainWindow : Window
                 }
                 if (args.IsSuccess && await IsSignInFormAsync(core))
                 {
+                    SendWebsiteNavigation(current.AbsoluteUri, true, core.DocumentTitle);
                     RedirectSignInToSystemBrowser(current);
                     return;
                 }
