@@ -49,7 +49,10 @@ The shared vault format uses PBKDF2-SHA256 (310,000 iterations) and AES-256-GCM.
 
 - **Browser → LifeLink:** unlock the extension vault, then use **Import bookmarks and history from connected browser** in LifeLink → Apps → Browser → Browser runtime. The records are merged into the currently unlocked LifeLink vault.
 - **LifeLink → Browser:** expand a website in the Browser library and choose **Add bookmark to selected browser** when the connected companion is the selected runtime. This is intentionally site-specific; LifeLink does not bulk-copy unrelated profiles into one browser.
+- **Migration-first transfer:** in LifeLink → Apps → Browser → Browser runtime, unlock the companion vault in its popup, refresh its status, then choose **Migrate companion vault into LifeLink**. LifeLink merges the records into the currently signed-in account, checks the exported record count and confirms the records are present. The original companion vault is kept unchanged.
 - **Encrypted snapshot transfer:** the popup can export an encrypted JSON snapshot for backup or account/device migration. Importing into an existing extension vault requires that vault to be unlocked and merges records rather than replacing it.
+- **Recovery/reset:** when an old companion vault cannot be unlocked or migrated, the popup offers **Reset this browser vault** while the vault is locked. It requires a separate destructive confirmation and deletes only the vault in the currently connected browser profile; it does not delete the LifeLink account vault or other browser profiles. Try migration or export a backup first.
+- **Session safety:** migrated cookies remain encrypted in LifeLink. They are not applied to WebView2 automatically; choose **Apply saved session to active WebView2 website** and confirm the transfer explicitly.
 
 Credentials and cookies remain encrypted in the vault. Keep exported files private even when encrypted.
 
