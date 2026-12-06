@@ -173,6 +173,17 @@ async function handle(action,p={}) {
       unlockedRecords=LifeLinkBrowserVault.mergeRecords(unlockedRecords,records);
       return await persistVault();
     }
+    case 'session.captureCurrentTab': {
+      await requireUnlocked();
+      const [tab]=await chrome.tabs.query({active:true,currentWindow:true});
+      if(!tab?.url||!tab.id)throw new Error('No active website tab was found.');
+      const url=safeHttpUrl(tab.url);
+      const item={kind:'tab',id:'session-return-'+tab.id+'-'+Date.now(),title:'Sign-in return · '+new URL(url).hostname,
+        url,folder:'Session handoff',metadata:{returnUrl:url,capturedAt:Date.now(),sourceBrowser:'Edge'}};
+      unlockedRecords=LifeLinkBrowserVault.mergeRecords(unlockedRecords,[item]);
+      await persistVault();
+      return {captured:true,url,title:item.title};
+    }
     case 'credentials.importCsv': return importCredentialCsv(p.csv);
     case 'credentials.list':
       await requireUnlocked();
