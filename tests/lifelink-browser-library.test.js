@@ -16,8 +16,27 @@ const canonicalSource = extractFunction('lifeLinkBrowserCanonicalSite', 'lifeLin
 const duplicateSource = extractFunction('lifeLinkBrowserIsDuplicateSite', 'lifeLinkBrowserNormaliseName');
 const normaliseSource = extractFunction('lifeLinkBrowserNormaliseName', 'lifeLinkBrowserLibraryEntries');
 const filterSource = extractFunction('lifeLinkUnaddedDeviceApps', 'addDeviceAppToShelf');
-const context = vm.createContext({ URL, Date, Set, Array, String, Math });
-vm.runInContext([canonicalSource, duplicateSource, normaliseSource, filterSource].join('\n'), context);
+const librarySource = extractFunction('lifeLinkBrowserLibraryEntries', 'lifeLinkBrowserProfilesForRuntime');
+const profilesSource = extractFunction('lifeLinkBrowserProfilesForRuntime', 'lifeLinkBrowserRuntimeSelection');
+const runtimeSource = extractFunction('lifeLinkBrowserRuntimeSelection', 'lifeLinkBrowserEntryIsAdded');
+const now = Date.now();
+const context = vm.createContext({
+  URL, Date, Set, Array, String, Math,
+  S: { links: [], browserRuntimeAssignments: {} },
+  lifeLinkBrowserVaultRecords: [
+    { kind:'bookmark', title:'Docs', url:'https://docs.example.com/', sourceBrowser:'Google Chrome', sourceProfile:'Profile 1', updatedAt:now },
+    { kind:'history', title:'Docs', url:'https://www.docs.example.com/editor', sourceBrowser:'Mozilla Firefox', sourceProfile:'default-release', lastVisitedAt:now, updatedAt:now },
+    { kind:'cookie', title:'Docs session', url:'https://docs.example.com/', sourceBrowser:'Microsoft Edge', sourceProfile:'Default', updatedAt:now }
+  ],
+  lifeLinkDesktopApps: [{ id:'pwa-docs', name:'Docs PWA', isPwa:true, url:'https://docs.example.com/' }],
+  lifeLinkDesktopBrowserProfiles: [
+    { id:'chrome-profile', browser:'Google Chrome', profile:'Profile 1', account:'Work', bookmarks:8, historyAvailable:true },
+    { id:'firefox-profile', browser:'Mozilla Firefox', profile:'default-release', account:'Personal', bookmarks:-1, historyAvailable:true },
+    { id:'edge-profile', browser:'Microsoft Edge', profile:'Default', account:'Personal', bookmarks:4, historyAvailable:true }
+  ],
+  lifeLinkBrowserRuntimeAvailable: false
+});
+vm.runInContext([canonicalSource, duplicateSource, normaliseSource, librarySource, profilesSource, runtimeSource, filterSource].join('\n'), context);
 
 assert.equal(context.lifeLinkBrowserCanonicalSite('https://www.example.com/path?q=1'), 'example.com');
 assert.equal(context.lifeLinkBrowserCanonicalSite('http://example.com/another-path'), 'example.com');
@@ -47,6 +66,17 @@ assert.deepEqual(
   ['calculator', 'notepad'],
   'On device should exclude PWAs and apps already added to My apps'
 );
+
+const browserEntries = context.lifeLinkBrowserLibraryEntries();
+assert.equal(browserEntries.length, 1, 'same website across browser profiles and an installed PWA should merge into one Browser entry');
+assert.equal(browserEntries[0].siteKey, 'docs.example.com');
+assert.equal(browserEntries[0].isPwa, true, 'installed PWA identity should be retained when merged with bookmark/history data');
+assert.equal(browserEntries[0].sources.length, 3, 'all source browser profiles should remain attached to the merged entry');
+assert.equal(browserEntries[0].recordCount, 4, 'all imported records should be represented in the merged entry');
+const automaticRuntime = context.lifeLinkBrowserRuntimeSelection(browserEntries[0]);
+assert.equal(automaticRuntime.browser, 'Microsoft Edge', 'the profile with the strongest site-specific session signal should be selected');
+context.S.browserRuntimeAssignments['docs.example.com'] = { profileId:'chrome-profile', browser:'Google Chrome', profile:'Profile 1' };
+assert.equal(context.lifeLinkBrowserRuntimeSelection(browserEntries[0]).browser, 'Google Chrome', 'a manual per-site browser assignment should override automatic ranking');
 
 assert.match(html, /id="app-tab-mine">My apps/);
 assert.match(html, /id="app-tab-discover">Discover/);
