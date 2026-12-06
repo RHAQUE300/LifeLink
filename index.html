@@ -2162,7 +2162,31 @@ async function lifeLinkBrowserVaultSendToExtension(){
  const response=await window.LifeLinkBrowserRuntime.request('vault.import',{records:lifeLinkBrowserVaultRecords});
  toast('LifeLink vault sent to the unlocked browser extension · '+Number(response?.recordCount||0)+' record(s).');
 }
-async function lifeLinkBrowserVaultApplyCookiesToDesktop(){
+async function lifeLinkBrowserVaultDownloadSnapshot(){
+ const snapshot=lifeLinkBrowserVaultStoredRead();
+ if(!snapshot){toast('Create a LifeLink vault before exporting it.');return}
+ const blob=new Blob([JSON.stringify(snapshot,null,2)],{type:'application/json'});
+ const url=URL.createObjectURL(blob),link=document.createElement('a');
+ link.href=url;link.download='lifelink-browser-vault.json';link.click();
+ setTimeout(()=>URL.revokeObjectURL(url),1500);
+ toast('Encrypted LifeLink vault exported · import this file in the browser extension.');
+}
+async function lifeLinkBrowserVaultImportSnapshotFile(file){
+ if(!file)return;
+ let snapshot;
+ try{snapshot=JSON.parse(await file.text())}catch{throw new Error('The selected vault file is not valid JSON.')}
+ if(!snapshot||snapshot.version!==1||snapshot.kdf!=='PBKDF2-SHA256')
+  throw new Error('The selected file is not a supported LifeLink encrypted vault.');
+ await lifeLinkBrowserVaultShowDialog(true,async phrase=>{
+  const imported=await window.LifeLinkBrowserVault.unlock(snapshot,phrase);
+  const count=await lifeLinkBrowserVaultMergeAndSave(imported.records);
+  toast('Imported '+imported.records.length+' encrypted-vault record(s) · '+count+' total.');
+  if(lifeLinkDesktopHostReady&&imported.records.some(item=>item.kind==='cookie'))
+   await lifeLinkBrowserVaultApplyCookiesToDesktop();
+  al();
+ });
+}
+function lifeLinkBrowserVaultApplyCookiesToDesktop(){
  if(!lifeLinkBrowserVaultKey)throw new Error('Unlock the LifeLink vault first.');
  const cookies=lifeLinkBrowserVaultRecords.filter(item=>item.kind==='cookie');
  if(!cookies.length)throw new Error('No saved site cookies are in the LifeLink vault yet. Capture them in the extension and import the vault first.');
@@ -3856,6 +3880,9 @@ function al(){
      const toExtension=document.createElement('button');toExtension.className='btn';toExtension.textContent='Send to extension';toExtension.addEventListener('click',()=>lifeLinkBrowserVaultSendToExtension().catch(error=>toast(error.message)));vaultControls.appendChild(toExtension);
      const exportCookies=document.createElement('button');exportCookies.className='btn';exportCookies.textContent='Export WebView2 session';exportCookies.addEventListener('click',lifeLinkBrowserVaultExportDesktopCookies);vaultControls.appendChild(exportCookies);
      const applyCookies=document.createElement('button');applyCookies.className='btn';applyCookies.textContent='Apply vault session to website';applyCookies.addEventListener('click',()=>lifeLinkBrowserVaultApplyCookiesToDesktop().catch(error=>toast(error.message)));vaultControls.appendChild(applyCookies);
+     const exportVaultFile=document.createElement('button');exportVaultFile.className='btn';exportVaultFile.textContent='Export encrypted vault file';exportVaultFile.addEventListener('click',lifeLinkBrowserVaultDownloadSnapshot);vaultControls.appendChild(exportVaultFile);
+     const importVaultFile=document.createElement('input');importVaultFile.type='file';importVaultFile.accept='.json,application/json';importVaultFile.hidden=true;importVaultFile.addEventListener('change',()=>lifeLinkBrowserVaultImportSnapshotFile(importVaultFile.files?.[0]).catch(error=>toast(error.message)));runtimeCard.appendChild(importVaultFile);
+     const importVaultButton=document.createElement('button');importVaultButton.className='btn';importVaultButton.textContent='Import encrypted vault file';importVaultButton.addEventListener('click',()=>importVaultFile.click());vaultControls.appendChild(importVaultButton);
      runtimeCard.appendChild(vaultControls);
     const runtimeButton=document.createElement('button');runtimeButton.className='btn pri';runtimeButton.textContent='Connect browser';runtimeButton.addEventListener('click',async()=>{
       runtimeButton.disabled=true;
