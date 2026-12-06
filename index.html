@@ -3989,7 +3989,7 @@ function appCardNode(app,mode,stateText,actionLabel,actionName,actionId,secondAc
  }
  const actions=document.createElement('div');actions.className='ll-app-tile-actions';
  const button=document.createElement('button');button.type='button';button.className='btn pri';button.textContent=actionName==='appopen'?(preferredLaunch==='desktop'?'Launch desktop app ↗':'Open app ↗'):actionLabel;button.dataset.a=actionName;if(actionId)button.dataset.i=actionId;actions.appendChild(button);
- if(actionName==='appopen'&&preferredLaunch==='desktop'&&String(app.url||'').trim()){const webButton=document.createElement('button');webButton.type='button';webButton.className='btn';webButton.textContent='Open web version';webButton.dataset.a='appweb';if(actionId)webButton.dataset.i=actionId;actions.appendChild(webButton)}
+ if(actionName==='appopen'&&preferredLaunch==='desktop'&&String(app.url||'').trim()){const webButton=document.createElement('button');webButton.type='button';webButton.className='btn';webButton.textContent='Launch web version ↗';webButton.dataset.a='appweb';if(actionId)webButton.dataset.i=actionId;actions.appendChild(webButton)}
  if(secondAction){const remove=document.createElement('button');remove.type='button';remove.className='btn';remove.textContent=secondAction.label;remove.dataset.a=secondAction.name;remove.dataset.i=secondAction.id;actions.appendChild(remove)}
  actions.querySelectorAll('button').forEach(item=>{item.style.width='100%';item.style.margin='0'});
  body.appendChild(actions);card.appendChild(body);return card;
