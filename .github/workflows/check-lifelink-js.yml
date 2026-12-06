@@ -54,6 +54,8 @@ jobs:
         run: node tests/lifelink-browser-vault.test.js
       - name: Run app shelf separation regression tests
         run: node tests/lifelink-app-shelf.test.js
+      - name: Run browser library and runtime regression tests
+        run: node tests/lifelink-browser-library.test.js
       - name: Run date-aware workspace search regression tests
         run: node tests/lifelink-workspace-search.test.js
       - name: Check Page Intelligence module
