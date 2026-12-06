@@ -2,7 +2,7 @@
 const $=id=>document.getElementById(id);
 const say=(message,error=false)=>{$('message').textContent=message;$('message').classList.toggle('error',error)};
 async function request(action,payload={}){const response=await chrome.runtime.sendMessage({action,payload});if(!response?.ok)throw new Error(response?.error||'LifeLink request failed.');return response.result}
-const optionalPermissions=[['perm-bookmarks','bookmarks'],['perm-history','history'],['perm-tabs','tabs'],['perm-downloads','downloads']];
+const optionalPermissions=[['perm-bookmarks','bookmarks'],['perm-history','history'],['perm-tabs','tabs'],['perm-downloads','downloads'],['perm-cookies','cookies'],['perm-scripting','scripting']];
 async function refreshPermissions(){
  try{
   const granted=await chrome.permissions.getAll(),active=new Set(granted.permissions||[]);
@@ -68,6 +68,18 @@ $('csv').onchange=async e=>{const file=e.target.files?.[0];if(!file)return;await
 $('captureReturn').onclick=()=>act(async()=>{const [tab]=await chrome.tabs.query({active:true,currentWindow:true});if(!tab?.url)throw new Error('No active website tab.');const granted=await chrome.permissions.request({permissions:['activeTab']});if(!granted)throw new Error('Grant temporary access to this tab to capture its return URL.');return request('session.captureCurrentTab')});
 $('fill').onclick=()=>act(async()=>{const [tab]=await chrome.tabs.query({active:true,currentWindow:true});if(!tab?.url)throw new Error('No active website tab.');const granted=await chrome.permissions.request({permissions:['scripting','activeTab']});if(!granted)throw new Error('Grant the requested site and autofill permissions to continue.');return request('credentials.fill')});
 $('list').onclick=()=>act(async()=>{const rows=await request('credentials.list');$('credentials').replaceChildren();rows.forEach(item=>{const row=document.createElement('div');row.style.padding='7px 0';row.style.borderBottom='1px solid var(--line)';row.textContent=(item.title||new URL(item.url).hostname)+' · '+(item.username||'No username');$('credentials').appendChild(row)});return rows.length+' saved login(s).'});
+$('allowSite').onclick=()=>act(async()=>{
+ const url=new URL($('site').value);if(!['http:','https:'].includes(url.protocol))throw new Error('Enter an HTTP or HTTPS website URL.');
+ const granted=await chrome.permissions.request({origins:[url.origin+'/*']});
+ if(!granted)throw new Error('Website access was not granted for '+url.origin+'.');
+ return 'Site access granted for '+url.origin+'.';
+});
+$('captureSiteData').onclick=()=>act(async()=>{
+ const url=new URL($('site').value);if(!['http:','https:'].includes(url.protocol))throw new Error('Enter an HTTP or HTTPS website URL.');
+ const granted=await chrome.permissions.request({permissions:['cookies','scripting'],origins:[url.origin+'/*']});
+ if(!granted)throw new Error('Grant cookies, scripting and site access to capture this website.');
+ return request('site.capture',{url:url.href});
+});
 $('capture').onclick=()=>act(async()=>{const url=new URL($('site').value);const granted=await chrome.permissions.request({permissions:['cookies'],origins:[url.origin+'/*']});if(!granted)throw new Error('Cookie and site access were not granted.');return request('cookies.capture',{url:url.href})});
 $('restore').onclick=()=>act(async()=>{const url=new URL($('site').value);const granted=await chrome.permissions.request({permissions:['cookies'],origins:[url.origin+'/*']});if(!granted)throw new Error('Cookie and site access were not granted.');return request('cookies.restore',{url:url.href})});
 (async()=>{try{const [tab]=await chrome.tabs.query({active:true,currentWindow:true});if(tab?.url&&/^https?:/.test(tab.url))$('site').value=new URL(tab.url).origin;await Promise.all([refresh(),refreshPermissions()])}catch(e){say(e.message,true)}})();
