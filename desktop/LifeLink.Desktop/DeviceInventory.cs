@@ -407,7 +407,7 @@ internal static class DeviceInventory
         var result = new List<BrowserProfileCard>();
         foreach (var root in BrowserRoots())
         {
-            if (!Directory.Exists(root.Path)) continue;
+            if (!root.Firefox && !Directory.Exists(root.Path)) continue;
             try
             {
                 foreach (var profilePath in ProfileDirectories(root))
