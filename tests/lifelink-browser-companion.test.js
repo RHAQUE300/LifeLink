@@ -43,7 +43,8 @@ assert.match(index, /saved\.profileId==='edge:active'/, 'legacy Edge profile ass
 assert.match(deviceInventory, /LaunchBrowserProfile\(/);
 assert.match(deviceInventory, /--user-data-dir=/);
 assert.match(deviceInventory, /--profile-directory=/);
-assert.match(deviceInventory, /-no-remote/);
+assert.match(deviceInventory, /ArgumentList\.Add\("-profile"\)/, 'Firefox must launch against the exact profile path');
+assert.doesNotMatch(deviceInventory, /ArgumentList\.Add\("-no-remote"\)/, 'Firefox should allow an already-running matching profile instance to receive the URL');
 assert.match(mainWindow, /lifelink\.openBrowserProfile/);
 assert.match(mainWindow, /lifelink\.browserProfileLaunchResult/);
 console.log('LifeLink browser companion and native profile adapter tests passed.');
