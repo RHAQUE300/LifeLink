@@ -151,6 +151,13 @@ async function handle(action,p={}) {
       const snapshot=await readSnapshot();
       return {exists:!!snapshot,unlocked:!!unlockedKey,recordCount:unlockedRecords.length};
     }
+    case 'vault.reset': {
+      // This action is intentionally available only from the extension popup,
+      // never through the LifeLink page bridge.
+      await chrome.storage.local.remove('lifelinkVault');
+      vaultSnapshot=null;unlockedKey=null;unlockedRecords=[];
+      return {reset:true,recordCount:0};
+    }
     case 'vault.create': {
       if(await readSnapshot())throw new Error('An existing LifeLink vault was found. Unlock it instead of replacing it.');
       const created=await LifeLinkBrowserVault.create(p.passphrase,[]);
@@ -250,6 +257,10 @@ chrome.runtime.onMessage.addListener((message,sender,sendResponse)=>{
     let senderUrl;try{senderUrl=new URL(sender.url||'')}catch(_){return false}
     if(!message||message.source!==PAGE_SOURCE||senderUrl.origin!=='https://rhaque300.github.io'||!senderUrl.pathname.startsWith('/LifeLink/'))return false;
   }else if(sender.id!==chrome.runtime.id)return false;
+  if(fromLifeLink&&message.action==='vault.reset'){
+    sendResponse({ok:false,error:'For safety, reset the companion vault from its extension popup, not from the LifeLink page.'});
+    return false;
+  }
   const payloadSize=(()=>{try{return JSON.stringify(message?.payload||{}).length}catch(_){return Infinity}})();
   if(payloadSize>40*1024*1024){sendResponse({ok:false,error:'Browser request payload is too large.'});return false}
   (async()=>handle(message.action,message.payload||{}))()
