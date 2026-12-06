@@ -1,4 +1,4 @@
-(() => {
+(async () => {
  'use strict';
  const PAGE_SOURCE='lifelink-browser-runtime', EXT_SOURCE='lifelink-browser-runtime-extension';
  const allowedOrigin='https://rhaque300.github.io';
