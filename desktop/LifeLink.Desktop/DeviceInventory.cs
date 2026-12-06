@@ -413,7 +413,7 @@ internal static class DeviceInventory
                 foreach (var profilePath in ProfileDirectories(root))
                 {
                     var profileName = root.Firefox
-                        ? new DirectoryInfo(profilePath).Name
+                        ? ReadFirefoxProfileName(root, profilePath)
                         : (new DirectoryInfo(profilePath).Name.Equals("User Data", IgnoreCase)
                             ? "Default"
                             : new DirectoryInfo(profilePath).Name);
@@ -792,11 +792,66 @@ internal static class DeviceInventory
         return "";
     }
 
+    private static string ReadFirefoxProfileName(BrowserRoot root, string profilePath)
+    {
+        var fallback = new DirectoryInfo(profilePath).Name;
+        try
+        {
+            var iniDirectory = Directory.GetParent(root.Path)?.FullName;
+            if (string.IsNullOrWhiteSpace(iniDirectory)) return fallback;
+            var profileIni = Path.Combine(iniDirectory, "profiles.ini");
+            if (!File.Exists(profileIni)) return fallback;
+
+            string? currentPath = null;
+            string? currentName = null;
+            var isRelative = true;
+            string? MatchCurrent()
+            {
+                if (string.IsNullOrWhiteSpace(currentPath)) return null;
+                var resolved = isRelative
+                    ? Path.GetFullPath(Path.Combine(iniDirectory, currentPath))
+                    : Path.GetFullPath(currentPath);
+                return resolved.Equals(Path.GetFullPath(profilePath), StringComparison.OrdinalIgnoreCase)
+                    ? currentName
+                    : null;
+            }
+
+            foreach (var rawLine in File.ReadLines(profileIni))
+            {
+                var line = rawLine.Trim();
+                if (line.StartsWith("[Profile", StringComparison.OrdinalIgnoreCase) ||
+                    line.StartsWith("[Install", StringComparison.OrdinalIgnoreCase))
+                {
+                    var matched = MatchCurrent();
+                    if (!string.IsNullOrWhiteSpace(matched)) return matched;
+                    currentPath = null;
+                    currentName = null;
+                    isRelative = true;
+                    continue;
+                }
+
+                var separator = line.IndexOf('=');
+                if (separator <= 0) continue;
+                var key = line[..separator].Trim();
+                var value = line[(separator + 1)..].Trim();
+                if (key.Equals("Path", StringComparison.OrdinalIgnoreCase)) currentPath = value;
+                else if (key.Equals("Name", StringComparison.OrdinalIgnoreCase)) currentName = value;
+                else if (key.Equals("IsRelative", StringComparison.OrdinalIgnoreCase)) isRelative = value != "0";
+            }
+
+            return MatchCurrent() is { Length: > 0 } name ? name : fallback;
+        }
+        catch
+        {
+            return fallback;
+        }
+    }
+
     private static (string Name, string Email) ReadProfileIdentity(BrowserRoot root, string profilePath)
     {
         try
         {
-            if (root.Firefox) return (new DirectoryInfo(profilePath).Name, "");
+            if (root.Firefox) return (ReadFirefoxProfileName(root, profilePath), "");
             var localState = Path.Combine(root.Path, "Local State");
             if (!File.Exists(localState)) return (new DirectoryInfo(profilePath).Name, "");
             using var document = JsonDocument.Parse(File.ReadAllText(localState));
