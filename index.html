@@ -2023,18 +2023,78 @@ async function lifeLinkBrowserVaultCreate(passphrase){
  }
  lifeLinkBrowserVaultRenderStatus();return 0;
 }
+function lifeLinkBrowserVaultDialogStyle(){
+ if($('#lifelink-browser-vault-dialog-style'))return;
+ const style=document.createElement('style');style.id='lifelink-browser-vault-dialog-style';
+ style.textContent=`
+ .ll-vault-dialog-backdrop{position:fixed;inset:0;z-index:100500;display:grid;place-items:center;padding:20px;background:rgba(13,19,33,.48);backdrop-filter:blur(12px);animation:llVaultFadeIn .18s ease both}
+ .ll-vault-dialog{width:min(100%,430px);max-height:min(90vh,680px);overflow:auto;border:1px solid var(--gb,rgba(255,255,255,.75));border-radius:24px;padding:22px;background:var(--g,rgba(255,255,255,.94));color:var(--ink,#1d2433);box-shadow:0 28px 90px rgba(12,22,48,.3);animation:llVaultDialogIn .24s cubic-bezier(.2,.85,.2,1) both}
+ .ll-vault-dialog-head{display:flex;align-items:center;gap:12px;margin-bottom:15px}
+ .ll-vault-dialog-mark{width:42px;height:42px;flex:0 0 42px;border-radius:15px;display:grid;place-items:center;color:white;font-size:18px;font-weight:800;background:linear-gradient(140deg,#4f7cff,#8e68f4);box-shadow:0 8px 22px rgba(79,124,255,.28)}
+ .ll-vault-dialog-title{margin:0;font-size:18px;font-weight:780;letter-spacing:-.4px}
+ .ll-vault-dialog-subtitle{margin:3px 0 0;color:var(--mut,#6b7488);font-size:12px}
+ .ll-vault-dialog-note{padding:12px 13px;margin:0 0 15px;border:1px solid rgba(79,124,255,.16);border-radius:14px;background:rgba(79,124,255,.075);color:var(--mut,#536079);font-size:12px;line-height:1.5}
+ .ll-vault-dialog-note strong{color:var(--ink,#1d2433)}
+ .ll-vault-dialog-label{display:block;margin:12px 0 6px;font-size:12px;font-weight:700}
+ .ll-vault-dialog-input-wrap{position:relative}
+ .ll-vault-dialog-input{display:block;width:100%;min-height:46px;padding:11px 13px;border:1px solid var(--gb,rgba(100,115,145,.3));border-radius:13px;background:rgba(255,255,255,.68);color:#1d2433;font:inherit;font-size:14px;outline:none;box-shadow:inset 0 1px 2px rgba(20,30,55,.04);transition:border-color .18s,box-shadow .18s}
+ .ll-vault-dialog-input:focus{border-color:#4f7cff;box-shadow:0 0 0 3px rgba(79,124,255,.16)}
+ .ll-vault-dialog-hint{margin:7px 0 0;color:var(--mut,#6b7488);font-size:11px;line-height:1.45}
+ .ll-vault-dialog-error{min-height:18px;margin:10px 0 0;color:#c33d51;font-size:12px;line-height:1.4}
+ .ll-vault-dialog-actions{display:flex;justify-content:flex-end;gap:9px;margin-top:17px}
+ .ll-vault-dialog-actions .btn{min-width:100px}
+ .ll-vault-dialog-actions button[disabled]{opacity:.58;cursor:wait}
+ @keyframes llVaultFadeIn{from{opacity:0}to{opacity:1}}
+ @keyframes llVaultDialogIn{from{opacity:0;transform:translateY(10px) scale(.985)}to{opacity:1;transform:translateY(0) scale(1)}}
+ @media(prefers-color-scheme:dark){.ll-vault-dialog-input{background:rgba(28,32,43,.76);color:#f5f5f7;border-color:rgba(210,220,240,.2)}}
+ @media(max-width:520px){.ll-vault-dialog-backdrop{padding:12px}.ll-vault-dialog{padding:18px;border-radius:20px}}
+ @media(prefers-reduced-motion:reduce){.ll-vault-dialog-backdrop,.ll-vault-dialog{animation:none}}
+ `;
+ document.head.appendChild(style);
+}
+function lifeLinkBrowserVaultShowDialog(exists,onSubmit){
+ lifeLinkBrowserVaultDialogStyle();
+ return new Promise(resolve=>{
+  const backdrop=document.createElement('div');backdrop.className='ll-vault-dialog-backdrop';
+  backdrop.innerHTML=`<section class="ll-vault-dialog" role="dialog" aria-modal="true" aria-labelledby="ll-vault-title" aria-describedby="ll-vault-description">
+   <header class="ll-vault-dialog-head"><span class="ll-vault-dialog-mark" aria-hidden="true">L</span><div><h2 class="ll-vault-dialog-title" id="ll-vault-title">${exists?'Unlock your vault':'Create your vault'}</h2><p class="ll-vault-dialog-subtitle">${exists?'Open your existing encrypted browser vault':'Protect your browser data with a private passphrase'}</p></div></header>
+   <p class="ll-vault-dialog-note" id="ll-vault-description">${exists?'<strong>Existing encrypted vault found.</strong> Your saved records will be kept. LifeLink will not create or replace it.':'<strong>Keep your passphrase safe.</strong> LifeLink cannot recover a forgotten passphrase. Use at least 12 characters.'}</p>
+   <form id="ll-vault-dialog-form" novalidate>
+    <label class="ll-vault-dialog-label" for="ll-vault-passphrase">Passphrase</label>
+    <input class="ll-vault-dialog-input" id="ll-vault-passphrase" type="password" autocomplete="${exists?'current-password':'new-password'}" minlength="12" required>
+    ${exists?'':'<label class="ll-vault-dialog-label" for="ll-vault-confirm">Confirm passphrase</label><input class="ll-vault-dialog-input" id="ll-vault-confirm" type="password" autocomplete="new-password" minlength="12" required>'}
+    <p class="ll-vault-dialog-hint">${exists?'Enter the passphrase you used when this vault was created.':'Use 12 or more characters. A longer unique passphrase is stronger.'}</p>
+    <p class="ll-vault-dialog-error" id="ll-vault-dialog-error" role="alert" aria-live="polite"></p>
+    <div class="ll-vault-dialog-actions"><button type="button" class="btn" id="ll-vault-cancel">Cancel</button><button type="submit" class="btn pri" id="ll-vault-submit">${exists?'Unlock vault':'Create vault'}</button></div>
+   </form>
+  </section>`;
+  const form=backdrop.querySelector('#ll-vault-dialog-form'),pass=backdrop.querySelector('#ll-vault-passphrase'),confirm=backdrop.querySelector('#ll-vault-confirm'),error=backdrop.querySelector('#ll-vault-dialog-error'),submit=backdrop.querySelector('#ll-vault-submit'),cancel=backdrop.querySelector('#ll-vault-cancel');
+  let settled=false,busy=false;
+  const finish=value=>{if(settled)return;settled=true;document.removeEventListener('keydown',onKeyDown,true);backdrop.remove();resolve(value)};
+  const onKeyDown=event=>{if(event.key==='Escape'&&!busy){event.preventDefault();finish(false)}};
+  cancel.addEventListener('click',()=>{if(!busy)finish(false)});
+  backdrop.addEventListener('pointerdown',event=>{if(event.target===backdrop&&!busy)finish(false)});
+  document.addEventListener('keydown',onKeyDown,true);
+  form.addEventListener('submit',async event=>{
+   event.preventDefault();if(busy)return;
+   const phrase=String(pass.value||'');
+   if(phrase.length<12){error.textContent='Use a passphrase with at least 12 characters.';pass.focus();return}
+   if(!exists&&phrase!==String(confirm?.value||'')){error.textContent='The passphrases do not match.';confirm.focus();return}
+   busy=true;pass.disabled=true;if(confirm)confirm.disabled=true;cancel.disabled=true;submit.disabled=true;submit.textContent=exists?'Unlocking…':'Creating…';error.textContent=''; 
+   try{await onSubmit(phrase);finish(true)}
+   catch(failure){busy=false;pass.disabled=false;if(confirm)confirm.disabled=false;cancel.disabled=false;submit.disabled=false;submit.textContent=exists?'Unlock vault':'Create vault';error.textContent=String(failure?.message||failure||'The vault could not be opened.');pass.focus();pass.select()}
+  });
+  document.body.appendChild(backdrop);
+  requestAnimationFrame(()=>pass.focus());
+ });
+}
 async function lifeLinkBrowserVaultUnlockPrompt(){
  const exists=lifeLinkBrowserVaultHasStored();
- const phrase=prompt(exists
-  ?'Enter the passphrase for your existing LifeLink browser vault. Your encrypted data will be kept; no new vault will be created.'
-  :'Create a LifeLink browser-vault passphrase. Use at least 12 characters and keep it safe; it cannot be recovered by LifeLink.');
- if(phrase===null)return;
- if(String(phrase).length<12){toast('Use a vault passphrase with at least 12 characters.');return}
- try{
+ await lifeLinkBrowserVaultShowDialog(exists,async phrase=>{
   const n=exists?await lifeLinkBrowserVaultUnlock(phrase):await lifeLinkBrowserVaultCreate(phrase);
   toast((exists?'Existing browser vault unlocked':'Browser vault created')+' · '+n+' item(s) ready.');
   al();
- }catch(error){toast(String(error?.message||error))}
+ });
 }
 async function lifeLinkBrowserVaultSave(){
  if(!lifeLinkBrowserVaultKey)throw new Error('Unlock the browser vault first.');
