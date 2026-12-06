@@ -377,9 +377,42 @@ public partial class MainWindow : Window
                 email = profile.Email,
                 bookmarkCount = profile.BookmarkCount,
                 hasHistory = profile.HasHistory
-            })
+            }),
+            // The desktop's native import vault is separate from the web vault.
+            // Report its real DPAPI-backed state so the workspace never mistakes
+            // an existing local vault for an empty one.
+            localBrowserVault = GetLocalBrowserVaultStatus()
         });
         LifeLinkView.CoreWebView2.PostWebMessageAsJson(payload);
+    }
+
+    private object GetLocalBrowserVaultStatus()
+    {
+        try
+        {
+            var status = BrowserVault.GetStatus(_appDataDirectory);
+            return new
+            {
+                exists = status.Exists,
+                itemCount = status.ItemCount,
+                updatedAt = status.UpdatedAt,
+                location = "Local Windows user vault",
+                protectedBy = "Windows DPAPI",
+                error = (string?)null
+            };
+        }
+        catch (Exception ex)
+        {
+            return new
+            {
+                exists = true,
+                itemCount = (int?)null,
+                updatedAt = (DateTimeOffset?)null,
+                location = "Local Windows user vault",
+                protectedBy = "Windows DPAPI",
+                error = "Existing vault could not be read; it has not been replaced. " + ex.Message
+            };
+        }
     }
 
     private void LifeLink_NavigationStarting(object? sender, CoreWebView2NavigationStartingEventArgs e)
