@@ -159,7 +159,7 @@ async function captureSiteData(url) {
   await requireUnlocked();
   await requirePermission('cookies');await requirePermission('scripting');await requireHost(url);
   const parsed=new URL(url),tab=await findSiteTab(url),capturedAt=Date.now();
-  const cookies=await chrome.cookies.getAll({url:parsed.origin+'/'}),storage=await readSiteStorage(tab.id,parsed.origin);
+  const cookies=await chrome.cookies.getAll({domain:parsed.hostname},storage=await readSiteStorage(tab.id,parsed.origin);
   const items=cookies.map(cookie=>({
     kind:'cookie',url:parsed.origin+'/',title:cookie.name,name:cookie.name,value:cookie.value,
     sourceBrowser:detectBrowserName(),sourceProfile:extensionProfileName,updatedAt:capturedAt,
@@ -169,7 +169,7 @@ async function captureSiteData(url) {
     partitionKey:cookie.partitionKey||undefined
   }));
   const storageRecord={
-    kind:'tab',id:'site-storage-'+parsed.origin+'-'+capturedAt,
+    kind:'tab',id:'site-storage-'+parsed.origin,
     title:'Site data · '+parsed.hostname,url:parsed.origin+'/',folder:'Site data',
     sourceBrowser:detectBrowserName(),sourceProfile:extensionProfileName,updatedAt:capturedAt,
     metadata:{siteStorageVersion:1,origin:parsed.origin,capturedAt,localStorage:storage.localStorage,
