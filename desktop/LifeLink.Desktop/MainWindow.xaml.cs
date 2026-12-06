@@ -676,10 +676,25 @@ public partial class MainWindow : Window
                 }
             }
 
-            if (applied == 0)
+            Uri? returnTarget = null;
+            var returnUrlText = GetString(message, "returnUrl");
+            if (!string.IsNullOrWhiteSpace(returnUrlText))
+            {
+                if (!TryGetSafeWebUri(returnUrlText, out var parsedReturn) ||
+                    !(current.Host.Equals(parsedReturn.Host, StringComparison.OrdinalIgnoreCase) ||
+                      current.Host.EndsWith("." + parsedReturn.Host, StringComparison.OrdinalIgnoreCase) ||
+                      parsedReturn.Host.EndsWith("." + current.Host, StringComparison.OrdinalIgnoreCase)))
+                    throw new InvalidOperationException("The captured sign-in return URL must remain on the current website's domain.");
+                returnTarget = parsedReturn;
+            }
+
+            if (applied == 0 && returnTarget is null)
                 throw new InvalidOperationException("No compatible cookies matched the current website. Check that you are on the same site as the captured session.");
 
-            core.Reload();
+            if (returnTarget is not null)
+                core.Navigate(returnTarget.AbsoluteUri);
+            else
+                core.Reload();
             StatusText.Text = "Applied " + applied + " site cookie(s) to the LifeLink browser" +
                               (skipped > 0 ? " · " + skipped + " skipped" : "") +
                               " · website reloaded";
