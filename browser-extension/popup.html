@@ -1,71 +1,33 @@
 <!doctype html>
 <html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="color-scheme" content="light dark">
-<title>LifeLink Browser Companion</title>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light dark"><title>LifeLink Browser Vault</title>
 <style>
-:root{color-scheme:light;--ink:#1d2433;--muted:#6b7488;--muted2:#8791a5;--surface:rgba(255,255,255,.82);--surface-solid:#fff;--line:rgba(96,116,154,.17);--accent:#4f7cff;--accent2:#8e68f4;--wash:#f3f6fc;--soft:#edf2ff;--shadow:0 18px 45px rgba(43,67,112,.12)}
-*{box-sizing:border-box}
-body{width:360px;margin:0;padding:17px;color:var(--ink);font:13px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;background:radial-gradient(ellipse at 4% 0%,rgba(79,124,255,.17),transparent 44%),radial-gradient(ellipse at 100% 8%,rgba(142,104,244,.13),transparent 39%),var(--wash)}
-.header{display:flex;align-items:center;gap:11px;margin:1px 1px 16px}
-.mark{width:43px;height:43px;flex:0 0 43px;border-radius:15px;display:grid;place-items:center;color:white;font-weight:800;font-size:19px;letter-spacing:-1px;background:linear-gradient(140deg,#4f7cff 4%,#6c78f5 52%,#9767ee);box-shadow:0 7px 18px rgba(91,112,242,.28)}
-.brand h1{margin:0;font-size:17px;line-height:1.2;font-weight:760;letter-spacing:-.35px}
-.brand p{margin:3px 0 0;color:var(--muted);font-size:11px}
-.version{margin-left:auto;align-self:flex-start;color:var(--muted2);font-size:10px;font-weight:650}
-.intro{margin:0 2px 12px;color:var(--muted);font-size:11.5px}
-.panel{border:1px solid var(--line);border-radius:17px;background:var(--surface);box-shadow:var(--shadow);backdrop-filter:blur(18px);padding:13px 14px}
-.panel-heading{display:flex;align-items:center;justify-content:space-between;margin-bottom:4px}
-.panel-heading h2{font-size:12px;margin:0;font-weight:750;letter-spacing:.1px}
-#count{font-size:10px;color:var(--muted);font-weight:650}
-.permission{display:flex;align-items:center;gap:11px;padding:11px 1px;cursor:pointer}
-.permission+.permission{border-top:1px solid var(--line)}
-.permission-copy{min-width:0;flex:1}
-.name{display:block;font-size:12px;font-weight:680}
-.detail{display:block;margin-top:2px;font-size:10.5px;line-height:1.35;color:var(--muted)}
-.permission input{position:absolute;width:1px;height:1px;opacity:0}
-.switch{width:34px;height:20px;flex:0 0 34px;border-radius:99px;background:#c8cfdb;padding:3px;transition:background .2s ease,box-shadow .2s ease}
-.switch:after{content:"";display:block;width:14px;height:14px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.18);transition:transform .22s cubic-bezier(.2,.8,.2,1)}
-.permission input:checked+.permission-copy+.switch{background:linear-gradient(110deg,var(--accent),var(--accent2))}
-.permission input:checked+.permission-copy+.switch:after{transform:translateX(14px)}
-.permission input:focus-visible+.permission-copy+.switch{outline:3px solid rgba(79,124,255,.25);outline-offset:3px}
-#status{display:flex;align-items:center;gap:7px;min-height:34px;margin:11px 3px 10px;color:var(--muted);font-size:10.5px}
-.dot{width:7px;height:7px;flex:0 0 7px;border-radius:50%;background:#a5adbb}
-#status.has-permissions .dot{background:#29b77b;box-shadow:0 0 0 3px rgba(41,183,123,.13)}
-.notice{display:flex;gap:10px;padding:11px 12px;border-radius:13px;background:var(--soft);color:var(--muted);font-size:10.5px;line-height:1.45}
-.notice-icon{width:22px;height:22px;flex:0 0 22px;border-radius:8px;display:grid;place-items:center;background:rgba(79,124,255,.12);color:var(--accent);font-weight:800}
-.notice strong{display:block;margin-bottom:2px;color:var(--ink);font-size:10.8px}
-footer{margin:12px 3px 0;color:var(--muted2);font-size:9.5px;text-align:center}
-@media(prefers-color-scheme:dark){:root{color-scheme:dark;--ink:#f5f5f7;--muted:#a1a7b4;--muted2:#858d9d;--surface:rgba(30,34,45,.86);--surface-solid:#222736;--line:rgba(205,215,238,.13);--wash:#151923;--soft:rgba(79,124,255,.13);--shadow:0 18px 45px rgba(0,0,0,.25)}body{background:radial-gradient(ellipse at 4% 0%,rgba(79,124,255,.18),transparent 44%),radial-gradient(ellipse at 100% 8%,rgba(142,104,244,.15),transparent 39%),var(--wash)}.switch{background:#596174}}
-@media(prefers-reduced-motion:reduce){*,*:before,*:after{transition:none!important}}
-</style>
-</head>
-<body>
-<header class="header">
-  <div class="mark" aria-hidden="true">L</div>
-  <div class="brand"><h1>LifeLink</h1><p>Browser Companion</p></div>
-  <span class="version">v1.2.0</span>
-</header>
-<p class="intro">Connect your browser to LifeLink. Each capability is optional and can be switched off at any time.</p>
-<section class="panel" aria-labelledby="permissions-title">
-  <div class="panel-heading"><h2 id="permissions-title">Browser permissions</h2><span id="count">Checking…</span></div>
-  <label class="permission">
-    <input type="checkbox" id="bookmarks"><span class="permission-copy"><span class="name">Bookmarks</span><span class="detail">Import bookmarks and add missing ones back to Edge</span></span><span class="switch" aria-hidden="true"></span>
-  </label>
-  <label class="permission">
-    <input type="checkbox" id="history"><span class="permission-copy"><span class="name">Browsing history</span><span class="detail">Import up to 5,000 visits and add URLs to history</span></span><span class="switch" aria-hidden="true"></span>
-  </label>
-  <label class="permission">
-    <input type="checkbox" id="tabs"><span class="permission-copy"><span class="name">Tabs</span><span class="detail">List, open, update and close tabs when requested</span></span><span class="switch" aria-hidden="true"></span>
-  </label>
-  <label class="permission">
-    <input type="checkbox" id="downloads"><span class="permission-copy"><span class="name">Downloads</span><span class="detail">View download details, start and cancel downloads</span></span><span class="switch" aria-hidden="true"></span>
-  </label>
+:root{color-scheme:light;--ink:#1d2433;--muted:#6b7488;--surface:rgba(255,255,255,.88);--line:rgba(96,116,154,.17);--accent:#4f7cff;--accent2:#8e68f4;--wash:#eef3fb;--soft:#edf2ff;--danger:#bd4056;--shadow:0 18px 45px rgba(43,67,112,.13)}
+*{box-sizing:border-box}body{width:390px;margin:0;padding:16px;color:var(--ink);font:13px/1.45 "Plus Jakarta Sans","Segoe UI Variable","Segoe UI",system-ui,sans-serif;background:radial-gradient(ellipse at 4% 0%,rgba(79,124,255,.17),transparent 44%),radial-gradient(ellipse at 100% 8%,rgba(142,104,244,.13),transparent 39%),var(--wash)}
+header{display:flex;align-items:center;gap:11px;margin:1px 1px 14px}.mark{width:42px;height:42px;border-radius:15px;display:grid;place-items:center;color:white;font-size:19px;font-weight:800;background:linear-gradient(140deg,#4f7cff,#6c78f5 52%,#9767ee);box-shadow:0 7px 18px rgba(91,112,242,.28)}h1{margin:0;font-size:17px;letter-spacing:-.4px}header p{margin:2px 0 0;color:var(--muted);font-size:11px}.version{margin-left:auto;color:var(--muted);font-size:10px}
+.panel{border:1px solid var(--line);border-radius:18px;background:var(--surface);box-shadow:var(--shadow);backdrop-filter:blur(18px);padding:14px;margin-bottom:11px;animation:rise .24s cubic-bezier(.2,.8,.2,1) both}.panel h2{font-size:12px;margin:0 0 9px;font-weight:760}.muted{color:var(--muted);font-size:11px;line-height:1.5}.row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.row>*{flex:1 1 auto}.status{display:flex;align-items:center;gap:8px;padding:9px 10px;border-radius:12px;background:var(--soft);font-size:11px;margin-bottom:10px}.dot{width:7px;height:7px;border-radius:50%;background:#a4adbd}.dot.on{background:#28b77b;box-shadow:0 0 0 3px #28b77b22}
+button,.file-label{border:1px solid var(--line);border-radius:12px;padding:9px 12px;background:rgba(255,255,255,.72);color:var(--ink);font:650 11px inherit;cursor:pointer;text-align:center;transition:transform .16s,box-shadow .16s,background .16s}.primary{background:linear-gradient(115deg,var(--accent),var(--accent2));border:0;color:white;box-shadow:0 7px 17px #607af033}.danger{color:var(--danger)}button:hover,.file-label:hover{transform:translateY(-1px);box-shadow:0 7px 17px #607af022}button:active{transform:scale(.98)}button:disabled{opacity:.55;cursor:wait;transform:none}
+input[type=password],input[type=text],input[type=url],textarea{width:100%;border:1px solid var(--line);border-radius:11px;padding:10px 11px;background:rgba(255,255,255,.72);color:var(--ink);font:inherit;outline:none;margin:5px 0 9px}input:focus,textarea:focus{border-color:var(--accent);box-shadow:0 0 0 3px #4f7cff22}
+label{font-size:11px;font-weight:700;display:block}.grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}.hidden{display:none!important}.divider{height:1px;background:var(--line);margin:11px 0}.notice{padding:10px 11px;border-radius:12px;background:var(--soft);color:var(--muted);font-size:10.5px;line-height:1.5;margin-top:9px}
+#message{min-height:16px;color:var(--muted);font-size:10.5px;margin-top:8px}.error{color:var(--danger)!important}
+@keyframes rise{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:none}}@media(prefers-color-scheme:dark){:root{color-scheme:dark;--ink:#f5f5f7;--muted:#a1a7b4;--surface:rgba(30,34,45,.9);--line:rgba(205,215,238,.13);--wash:#151923;--soft:rgba(79,124,255,.14);--shadow:0 18px 45px rgba(0,0,0,.25)}button,input{background:rgba(28,32,43,.8);color:var(--ink)}}@media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important}}
+</style></head><body>
+<header><div class="mark">L</div><div><h1>LifeLink</h1><p>Browser Vault · encrypted sync</p></div><span class="version">v1.3.0</span></header>
+<div class="status"><span class="dot" id="dot"></span><span id="status">Checking vault…</span></div>
+<section class="panel" id="locked">
+<h2>Private browser vault</h2><p class="muted" id="vault-note">Create an encrypted vault or unlock the one already on this browser. The passphrase is never stored.</p>
+<label for="passphrase">Vault passphrase</label><input id="passphrase" type="password" autocomplete="current-password" placeholder="At least 12 characters">
+<div class="row"><button class="primary" id="unlock">Unlock vault</button><button id="create">Create vault</button></div>
 </section>
-<div id="status" role="status" aria-live="polite"><span class="dot" aria-hidden="true"></span><span>Checking browser permissions…</span></div>
-<div class="notice"><span class="notice-icon" aria-hidden="true">✓</span><div><strong>Your account secrets stay in Edge</strong>LifeLink never reads saved passwords, cookies, session tokens, passkeys, personal autofill or payment details. Sign-in pages opened in your default browser can use that browser’s own password manager.</div></div>
-<footer>Permissions are independent. You stay in control of what LifeLink can access.</footer>
-<script src="popup.js"></script>
-</body>
-</html>
+<section class="panel hidden" id="unlocked">
+<h2>Vault controls</h2><div class="row"><button class="danger" id="lock">Lock vault</button><button id="sync">Sync with open LifeLink tab</button></div>
+<div class="divider"></div><h2>Credentials</h2><p class="muted">Import a password-manager CSV into the encrypted vault. Fill matching login forms only when you press the button.</p>
+<label class="file-label" for="csv">Import credentials CSV</label><input class="hidden" id="csv" type="file" accept=".csv,text/csv">
+<div class="row"><button id="fill">Fill current login</button><button id="list">Show saved logins</button></div><div id="credentials" class="muted"></div>
+<div class="divider"></div><h2>Site cookies</h2><p class="muted">Capture and restore cookies for the current website after granting cookie and site access. Cookie data is sensitive and remains encrypted while stored.</p>
+<label for="site">Website URL</label><input id="site" type="url" placeholder="https://example.com">
+<div class="row"><button id="capture">Capture site cookies</button><button id="restore">Restore site cookies</button></div>
+<div class="notice">Restoring cookies can sign you into a site as the account represented by those cookies. Only restore to a site and profile you control. Some browser-protected, partitioned, short-lived or device-bound sessions cannot be replayed.</div>
+</section>
+<div id="message" role="status" aria-live="polite"></div>
+<script src="popup.js"></script></body></html>
