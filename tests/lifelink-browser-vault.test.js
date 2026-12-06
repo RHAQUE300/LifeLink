@@ -54,5 +54,12 @@ const { TextEncoder, TextDecoder } = require('node:util');
   ]);
   assert.equal(cookieMerge.length, 2, 'same site cookie identity must merge rather than duplicate');
   assert.equal(cookieMerge.find(item=>item.kind==='cookie').value, 'new-session');
+  const callbackUrl = 'https://accounts.example/callback?code=abc123#access_token=frag-token';
+  const callbackVault = await vault.create('callback vault passphrase', [
+    {id:'return',kind:'tab',title:'Sign-in return',url:callbackUrl,folder:'Session handoff',metadata:{returnUrl:callbackUrl}}
+  ]);
+  const callbackOpened = await vault.unlock(callbackVault.vault, 'callback vault passphrase');
+  assert.equal(callbackOpened.records[0].url, callbackUrl, 'OAuth callback query and fragment must survive encrypted vault transfer');
+  assert.equal(callbackOpened.records[0].metadata.returnUrl, callbackUrl, 'callback metadata must retain the exact return URL');
   console.log('LifeLink encrypted browser vault tests passed.');
 })().catch(error => { console.error(error); process.exitCode = 1; });
