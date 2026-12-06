@@ -16,6 +16,7 @@ The extension and LifeLink Desktop have separate browser profiles. Transfer the 
 ## Credentials
 - Import a password-manager CSV using **Import credentials CSV**. Supported columns include URL, username, password, name/title and notes.
 - Select **Fill current login** on a site you control. The extension requests temporary site access and fills visible username/password fields only after your click. It does not submit the form.
+- LifeLink Desktop also offers **Fill login from vault** inside its WebView2 browser. It fills matching visible login fields without submitting the form.
 - Credentials are stored inside the AES-256-GCM encrypted vault. The passphrase is not persisted; the derived key remains only in the active extension service-worker session. If the worker suspends, unlock again.
 
 ## Cookies and site sessions
