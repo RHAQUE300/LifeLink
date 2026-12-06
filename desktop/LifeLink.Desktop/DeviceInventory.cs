@@ -959,8 +959,12 @@ internal static class DeviceInventory
     }
 
     private static bool IsSafeHttpUrl(string value) =>
+        !string.IsNullOrWhiteSpace(value) &&
+        value.Length <= 4096 &&
         Uri.TryCreate(value, UriKind.Absolute, out var uri) &&
-        (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps);
+        (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps) &&
+        string.IsNullOrEmpty(uri.UserInfo) &&
+        !string.IsNullOrWhiteSpace(uri.Host);
 
     private static string ShortHash(string value) =>
         Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(value))).ToLowerInvariant()[..24];
