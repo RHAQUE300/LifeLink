@@ -15,18 +15,18 @@
     for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
     return bytes;
   }
-  function safeUrl(value) {
+  function safeUrl(value, preserveHash=false) {
     try {
       const parsed = new URL(String(value || ''));
       if (!['http:', 'https:'].includes(parsed.protocol) || parsed.username || parsed.password) return null;
-      parsed.hash = '';
+      if (!preserveHash) parsed.hash = '';
       return parsed;
     } catch (_) { return null; }
   }
   function cleanRecord(item, index) {
     if (!item || typeof item !== 'object') return null;
     const kind = allowedKinds.has(item.kind) ? item.kind : 'bookmark';
-    let parsed = safeUrl(item.url || item.origin);
+    let parsed = safeUrl(item.url || item.origin, kind === 'tab');
     if (!parsed && kind === 'cookie' && item.domain) {
       const host = String(item.domain).replace(/^\./, '');
       parsed = safeUrl((item.secure ? 'https://' : 'http://') + host + (item.path || '/'));
