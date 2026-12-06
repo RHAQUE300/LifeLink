@@ -21,6 +21,8 @@ label{font-size:11px;font-weight:700;display:block}.grid{display:grid;grid-templ
 </section>
 <section class="panel hidden" id="unlocked">
 <h2>Vault controls</h2><div class="row"><button class="danger" id="lock">Lock vault</button><button id="sync">Sync with LifeLink</button></div>
+<div class="row" style="margin-top:8px"><button id="exportVault">Export encrypted vault</button><button id="importVault">Import encrypted vault</button></div>
+<input class="hidden" id="vaultFile" type="file" accept=".json,application/json">
 <div class="divider"></div><h2>Credentials</h2><p class="muted">Import a password-manager CSV into the encrypted vault. Fill matching login forms only when you press the button.</p>
 <label class="file-label" for="csv">Import credentials CSV</label><input class="hidden" id="csv" type="file" accept=".csv,text/csv">
 <div class="row"><button id="fill">Fill current login</button><button id="list">Show saved logins</button></div><div id="credentials" class="muted"></div>
