@@ -1,0 +1,54 @@
+name: Build LifeLink Browser Companions
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'browser-extension/**'
+      - 'tests/lifelink-browser-companion.test.js'
+      - '.github/workflows/build-browser-companions.yml'
+  pull_request:
+    paths:
+      - 'browser-extension/**'
+      - 'tests/lifelink-browser-companion.test.js'
+      - '.github/workflows/build-browser-companions.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Validate both companion manifests and JavaScript
+        run: |
+          node -e "JSON.parse(require('node:fs').readFileSync('browser-extension/manifest.json', 'utf8'))"
+          node -e "JSON.parse(require('node:fs').readFileSync('browser-extension/manifest.firefox.json', 'utf8'))"
+          node --check browser-extension/content.js
+          node --check browser-extension/service-worker.js
+          node --check browser-extension/popup.js
+          node tests/lifelink-browser-companion.test.js
+      - name: Package Chromium companion for Edge, Chrome and compatible browsers
+        run: |
+          mkdir -p artifacts/chromium
+          cp browser-extension/manifest.json browser-extension/vault.js browser-extension/service-worker.js browser-extension/content.js browser-extension/popup.html browser-extension/popup.js browser-extension/README.md artifacts/chromium/
+          (cd artifacts/chromium && zip -qr ../LifeLink-Browser-Companion-Chromium.zip .)
+      - name: Package Firefox companion
+        run: |
+          mkdir -p artifacts/firefox
+          cp browser-extension/manifest.firefox.json artifacts/firefox/manifest.json
+          cp browser-extension/vault.js browser-extension/service-worker.js browser-extension/content.js browser-extension/popup.html browser-extension/popup.js browser-extension/README.md artifacts/firefox/
+          (cd artifacts/firefox && zip -qr ../LifeLink-Browser-Companion-Firefox.zip .)
+      - name: Upload browser companion packages
+        uses: actions/upload-artifact@v4
+        with:
+          name: LifeLink-Browser-Companions
+          path: artifacts/*.zip
+          if-no-files-found: error
+          retention-days: 30
