@@ -246,11 +246,16 @@ public partial class MainWindow : Window
         var core = AppView.CoreWebView2;
         ConfigureCommonSettings(core, enableBridge: false);
         core.NavigationStarting += App_NavigationStarting;
-        core.NavigationCompleted += (_, args) =>
+        core.NavigationCompleted += async (_, args) =>
         {
             if (Uri.TryCreate(core.Source, UriKind.Absolute, out var current))
             {
                 AddressBox.Text = current.AbsoluteUri;
+                if (args.IsSuccess && await IsSignInFormAsync(core))
+                {
+                    RedirectSignInToSystemBrowser(current);
+                    return;
+                }
                 SendWebsiteNavigation(current.AbsoluteUri, args.IsSuccess, core.DocumentTitle);
             }
             UpdateNavigationButtons();
@@ -431,6 +436,31 @@ public partial class MainWindow : Window
             DispatcherPriority.Normal);
     }
 
+    private async Task<bool> IsSignInFormAsync(CoreWebView2 core)
+    {
+        try
+        {
+            var result = await core.ExecuteScriptAsync(BrowserNavigationPolicy.SignInFormDetectionScript);
+            return string.Equals(result, "true", StringComparison.OrdinalIgnoreCase);
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    private void RedirectSignInToSystemBrowser(Uri target)
+    {
+        if (!TryOpenSystemBrowser(target.AbsoluteUri))
+        {
+            StatusText.Text = "Sign-in detected, but LifeLink could not open your default browser";
+            return;
+        }
+
+        ReturnToLifeLink();
+        StatusText.Text = "Sign-in detected · opened in your default browser";
+    }
+
     private void App_NavigationStarting(object? sender, CoreWebView2NavigationStartingEventArgs e)
     {
         if (!Uri.TryCreate(e.Uri, UriKind.Absolute, out var target))
@@ -443,6 +473,13 @@ public partial class MainWindow : Window
         {
             e.Cancel = true;
             Dispatcher.BeginInvoke(() => ReturnToLifeLink(target.AbsoluteUri), DispatcherPriority.Normal);
+            return;
+        }
+
+        if (BrowserNavigationPolicy.IsLikelySignInUrl(target))
+        {
+            e.Cancel = true;
+            RedirectSignInToSystemBrowser(target);
             return;
         }
 
@@ -785,6 +822,13 @@ public partial class MainWindow : Window
 
     private void HandlePopupRequest(CoreWebView2NewWindowRequestedEventArgs args)
     {
+        if (BrowserNavigationPolicy.IsLikelySignInUrl(target))
+        {
+            args.Handled = true;
+            RedirectSignInToSystemBrowser(target);
+            return;
+        }
+
         // A number of legitimate sign-in/payment flows open about:blank first
         // and navigate the new window after JavaScript has initialised it.
         // Allow that exact empty document, but no other non-HTTP(S) schemes.
@@ -811,11 +855,19 @@ public partial class MainWindow : Window
         try
         {
             if (_environment is null) throw new InvalidOperationException("The browser environment is not ready.");
-            var popup = new BrowserPopupWindow(_environment, target, (window, destination) =>
-                Dispatcher.BeginInvoke(() =>
+            var popup = new BrowserPopupWindow(
+                _environment,
+                target,
+                (window, destination) => Dispatcher.BeginInvoke(() =>
                 {
                     window.Close();
                     ReturnToLifeLink(destination.AbsoluteUri);
+                }, DispatcherPriority.Normal),
+                (window, destination) => Dispatcher.BeginInvoke(() =>
+                {
+                    window.Close();
+                    ReturnToLifeLink();
+                    StatusText.Text = "Sign-in detected · opened in your default browser";
                 }, DispatcherPriority.Normal));
             popup.Owner = this;
             await popup.InitializeAsync();
@@ -1365,16 +1417,17 @@ public partial class MainWindow : Window
             : "";
     }
 
-    private static void TryOpenSystemBrowser(string url)
+    private static bool TryOpenSystemBrowser(string url)
     {
         try
         {
             Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
+            return true;
         }
         catch
         {
-            // The status text remains the recovery path; do not execute any
-            // arbitrary command or scheme supplied by a website.
+            // Never execute an arbitrary command or scheme supplied by a website.
+            return false;
         }
     }
 
