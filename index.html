@@ -4700,7 +4700,7 @@ function lifeLinkBrowserSiteCard(entry){
  select.value=saved?.profileId||selected?.id||'';
  select.addEventListener('change',()=>{lifeLinkBrowserSetRuntimeAssignment(entry.siteKey,select.value);al()});runtime.appendChild(select);body.appendChild(runtime);
  const note=document.createElement('p');note.className='ll-browser-site-details';
- note.textContent=selected?'This profile is saved as this website's preferred runtime. Live background tab access is currently available through the connected Edge companion; other browser profiles remain isolated discovery/import sources. WebView2 is used as the in-app fallback.':'No site-specific browser records are available yet. Select a detected profile or keep automatic selection.';body.appendChild(note);
+ note.textContent=selected?'This profile is saved as this website\'s preferred runtime. Live background tab access is currently available through the connected Edge companion; other browser profiles remain isolated discovery/import sources. WebView2 is used as the in-app fallback.':'No site-specific browser records are available yet. Select a detected profile or keep automatic selection.';body.appendChild(note);
  const controls=document.createElement('div');controls.className='ll-browser-site-controls';
  if(entry.isPwa&&entry.localAppId){
   const open=document.createElement('button');open.type='button';open.className='btn pri';open.textContent='Open installed PWA';open.disabled=!lifeLinkDesktopHostReady;open.addEventListener('click',()=>{if(!lifeLinkDesktopSend({type:'lifelink.launchApp',mode:'desktop',appId:entry.localAppId,name:entry.name}))toast('Open the installed PWA through LifeLink Desktop.')});controls.appendChild(open);
