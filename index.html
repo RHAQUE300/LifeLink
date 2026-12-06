@@ -1894,7 +1894,7 @@ const NATIVE_COMPAT_KEY='lifelink.native.viewer.compat.v1',LPE_NUDGE_KEY='lifeli
 
 // The desktop companion provides a real top-level WebView2 surface and optional
 // local Windows/Waydroid launchers. A normal browser never receives this bridge.
-let lifeLinkDesktopHostReady=false,lifeLinkDesktopNativeWebsiteViewer=false,lifeLinkDesktopApps=[],lifeLinkDesktopBrowserProfiles=[];
+let lifeLinkDesktopHostReady=false,lifeLinkDesktopNativeWebsiteViewer=false,lifeLinkDesktopApps=[],lifeLinkDesktopBrowserProfiles=[],lifeLinkDesktopWebsiteUrl='';
 const LIFELINK_DEVICE_AUTO_IMPORT_KEY='lifelink.device-browser-auto-import.v1.';
 const lifeLinkBrowserRuntimePending=new Map();
 let lifeLinkBrowserRuntimeAvailable=false;
@@ -2165,7 +2165,21 @@ async function lifeLinkBrowserVaultSendToExtension(){
  const response=await window.LifeLinkBrowserRuntime.request('vault.import',{records:lifeLinkBrowserVaultRecords});
  toast('LifeLink vault sent to the unlocked browser extension · '+Number(response?.recordCount||0)+' record(s).');
 }
-async function lifeLinkBrowserVaultDownloadSnapshot(){
+async function lifeLinkBrowserVaultFillWebsiteLogin(){
+ if(!lifeLinkBrowserVaultKey){toast('Unlock the LifeLink vault first.');return}
+ if(!lifeLinkDesktopHostReady){toast('In-browser autofill is available in LifeLink Desktop.');return}
+ let host='';try{host=new URL(lifeLinkDesktopWebsiteUrl).hostname.toLowerCase()}catch{}
+ if(!host){toast('Open a website in the LifeLink browser first.');return}
+ const matches=lifeLinkBrowserVaultRecords.filter(item=>item.kind==='credential'&&(()=>{
+  try{const saved=new URL(item.url).hostname.toLowerCase();return host===saved||host.endsWith('.'+saved)||saved.endsWith('.'+host)}catch{return false}
+ })());
+ if(!matches.length){toast('No saved LifeLink login matches '+host+'. Import your credential vault first.');return}
+ const credential=matches.sort((a,b)=>Number(b.updatedAt||0)-Number(a.updatedAt||0))[0];
+ if(!lifeLinkDesktopSend({type:'lifelink.fillWebsiteCredential',url:credential.url,username:credential.username||'',password:credential.password||''}))
+  toast('LifeLink Desktop could not receive the login.');
+ else toast('Filling the saved login for '+host+' · the form will not be submitted.');
+}
+function lifeLinkBrowserVaultDownloadSnapshot(){
  const snapshot=lifeLinkBrowserVaultStoredRead();
  if(!snapshot){toast('Create a LifeLink vault before exporting it.');return}
  const blob=new Blob([JSON.stringify(snapshot,null,2)],{type:'application/json'});
@@ -2266,6 +2280,7 @@ function lifeLinkDesktopMessage(event){
  }else if(message.type==='lifelink.websiteClosed'){
   closeBrowser();
  }else if(message.type==='lifelink.websiteNavigation'){
+  lifeLinkDesktopWebsiteUrl=String(message.url||'');
   const navigated=lpeSafePageUrl(message.url,location.href);
   if(navigated&&activeBrowserApp&&activeBrowserApp.kind!=='drive-file'){
    activeBrowserApp.url=navigated;$('#browser-url').value=navigated;lpeFetchToken++;activeLPEModel=null;
@@ -2285,6 +2300,9 @@ function lifeLinkDesktopMessage(event){
  }else if(message.type==='lifelink.browserCookiesApplied'){
   if(message.error)toast('Could not apply website session: '+message.error);
   else toast('LifeLink website session applied · '+Number(message.applied||0)+' cookie(s) · '+Number(message.skipped||0)+' skipped');
+ }else if(message.type==='lifelink.websiteCredentialFilled'){
+  if(message.error)toast('Could not fill login: '+message.error);
+  else{try{const result=JSON.parse(message.result||'{}');toast(result.filled?'Saved login filled · review it before submitting.':result.reason||'No login fields were found.')}catch{toast('Login fill completed · review the form before submitting.')}}
  }else if(message.type==='lifelink.websiteSnapshot'){
   lpeAcceptDesktopSnapshot(message);
  }else if(message.type==='lifelink.launchResult'){
@@ -3887,6 +3905,7 @@ function al(){
      const vaultControls=document.createElement('div');vaultControls.className='browser-vault-controls';
      const vaultUnlock=document.createElement('button');vaultUnlock.id='browser-vault-action';vaultUnlock.className='btn';vaultUnlock.textContent=lifeLinkBrowserVaultActionLabel();vaultUnlock.addEventListener('click',async()=>{if(lifeLinkBrowserVaultKey){lifeLinkBrowserVaultLock();return}await lifeLinkBrowserVaultUnlockPrompt();lifeLinkBrowserVaultRenderStatus()});vaultControls.appendChild(vaultUnlock);
      const vaultSync=document.createElement('button');vaultSync.className='btn';vaultSync.textContent='Sync LifeLink account';vaultSync.addEventListener('click',lifeLinkBrowserVaultSync);vaultControls.appendChild(vaultSync);
+     const fillLogin=document.createElement('button');fillLogin.className='btn';fillLogin.textContent='Fill login from vault';fillLogin.addEventListener('click',lifeLinkBrowserVaultFillWebsiteLogin);vaultControls.appendChild(fillLogin);
      const exportCookies=document.createElement('button');exportCookies.className='btn';exportCookies.textContent='Export WebView2 session';exportCookies.addEventListener('click',lifeLinkBrowserVaultExportDesktopCookies);vaultControls.appendChild(exportCookies);
      const applyCookies=document.createElement('button');applyCookies.className='btn';applyCookies.textContent='Apply vault session to website';applyCookies.addEventListener('click',()=>lifeLinkBrowserVaultApplyCookiesToDesktop().catch(error=>toast(error.message)));vaultControls.appendChild(applyCookies);
      const exportVaultFile=document.createElement('button');exportVaultFile.className='btn';exportVaultFile.textContent='Export encrypted vault file';exportVaultFile.addEventListener('click',lifeLinkBrowserVaultDownloadSnapshot);vaultControls.appendChild(exportVaultFile);
