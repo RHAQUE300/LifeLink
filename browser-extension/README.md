@@ -1,29 +1,38 @@
-# LifeLink Browser Companion
+# LifeLink Browser Companion 1.3.0
 
-The extension connects LifeLink to the active Edge/Chromium profile using separate optional permissions. Its popup uses a LifeLink-matched light/dark interface.
+LifeLink Browser Companion adds an encrypted, passphrase-gated vault to Edge/Chromium and connects it to the encrypted vault inside LifeLink.
 
 ## Install
-1. Open `edge://extensions`, enable Developer mode.
-2. Choose **Load unpacked** and select this `browser-extension` folder (the folder containing `manifest.json`).
-3. Open LifeLink → Apps → On this device.
-4. Open the extension popup and enable only the permissions you want.
-5. Use **Connect browser**, then **Sync from Edge** or **Sync to Edge**.
+1. Open `edge://extensions` and enable Developer mode.
+2. Select **Load unpacked** and choose this `browser-extension` folder (the folder containing `manifest.json`).
+3. Open the extension popup and create a vault with a strong passphrase.
+4. Open LifeLink → Apps → Browser runtime. Unlock/create the LifeLink vault there too.
+5. Use **Import from extension** or **Send to extension** to transfer records. Both vaults must be unlocked.
 
-## Current import and sync scope
-- **Bookmarks:** imports bookmark URLs, titles and folder names into the encrypted LifeLink browser vault; sync-to-Edge adds missing bookmarks.
-- **History:** imports up to 5,000 recent search results into the encrypted vault; sync-to-Edge adds missing URLs to browser history.
-- **Tabs:** lists, opens, updates and closes tabs on demand. Tabs are not bulk-imported into the vault.
-- **Downloads:** reads download metadata and can start/cancel downloads on demand. Downloaded file contents are not imported.
-- **Sign-in:** the desktop WebView2 viewer detects common sign-in URLs and password-based login forms, then opens that page in the Windows default browser so its own password manager can assist. The WebView2 website view returns to LifeLink. Login cookies and sessions are not copied back into WebView2; a site must support a normal external OAuth/native-app callback for a true session handoff.
+## Encrypted vault contents
+- Bookmarks and history records.
+- Login credentials imported from a password-manager CSV (URL, username, password, notes).
+- Site cookies captured on demand for a site you specify.
+- The vault uses PBKDF2-SHA256 (310,000 iterations) and AES-256-GCM. The passphrase is not persisted; the derived key exists only in the active extension service-worker session. If the worker suspends, unlock again.
+- The extension stores only the encrypted snapshot in extension local storage. LifeLink stores its own encrypted snapshot locally and, when signed in, can sync the encrypted snapshot to its account storage.
 
-The first release is additive and explicit. It does not automatically propagate deletions or resolve conflicting edits.
+## Credentials
+- Import a CSV exported by a password manager using the popup's **Import credentials CSV** action.
+- Select **Fill current login** on a site you control. LifeLink requests temporary site access and fills visible username/password fields only after your click. It does not submit the form.
+- Saved credential records can be transferred to/from LifeLink using the Apps → Browser runtime vault controls.
 
-## Credentials and private data
-LifeLink intentionally does not extract or sync saved passwords, cookies, session tokens, passkeys, autofill addresses, identity profiles or payment-card details. Copying these secrets into another app would create a second credential store and expose live account sessions if that store or its encryption key were compromised.
+## Cookies and sessions
+- Select **Capture site cookies** to encrypt cookies for the current or entered site into the vault.
+- Select **Restore site cookies** to write matching saved cookies into the active browser profile for that site.
+- Each action asks for the optional cookies permission and site-specific host access first. Cookie restoration can restore an authenticated session for that site, so only do this on accounts and profiles you own.
+- Some cookies are device-bound, partitioned, short-lived, browser-protected or server-invalidated and cannot be replayed reliably. Capturing a cookie does not guarantee a session will remain valid.
+- Cookie values are never displayed in the popup credential list. The vault is locked until the passphrase is entered; service-worker suspension locks it again.
 
-Instead, credentials remain in Edge. LifeLink opens the site in the existing profile; Edge performs autofill locally. To manage saved passwords, use `edge://wallet/passwords`. To manage personal/payment autofill, use Edge Settings → Profiles.
+## Other browser capabilities
+Bookmarks, history, tabs and downloads remain independent optional permissions. Tabs and downloads are operated on demand. Download file contents are not imported.
 
-The extension does not request the `cookies` permission, broad host access or password-manager database access. Chromium deliberately does not expose saved passwords through the standard extension APIs. Cookie access would require additional permissions and would expose live session credentials; it is not a safe workaround.
+## Sign-in
+The desktop WebView2 browser keeps its own profile. The Edge extension vault can capture and restore Edge cookies within Edge, and its encrypted records can sync with LifeLink. Cross-profile WebView2 session injection needs a desktop-side authenticated handoff; the extension does not silently copy live cookies into another browser profile.
 
-## Permissions
-Bookmarks, history, tabs and downloads are independently optional. Toggle them in the extension popup to grant or revoke access.
+## Permissions and privacy
+The extension requests only storage at install. Bookmarks, history, tabs, downloads, cookies, scripting, activeTab and per-site access are requested only when the user chooses the relevant feature. No broad host permission is granted automatically.
