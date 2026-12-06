@@ -683,10 +683,23 @@ public partial class MainWindow : Window
             StatusText.Text = "Applied " + applied + " site cookie(s) to the LifeLink browser" +
                               (skipped > 0 ? " · " + skipped + " skipped" : "") +
                               " · website reloaded";
+            LifeLinkView.CoreWebView2?.PostWebMessageAsJson(JsonSerializer.Serialize(new
+            {
+                type = "lifelink.browserCookiesApplied",
+                applied,
+                skipped
+            }));
         }
         catch (Exception ex)
         {
             StatusText.Text = "Could not apply browser cookies: " + ex.Message;
+            LifeLinkView.CoreWebView2?.PostWebMessageAsJson(JsonSerializer.Serialize(new
+            {
+                type = "lifelink.browserCookiesApplied",
+                applied = 0,
+                skipped = 0,
+                error = ex.Message
+            }));
         }
     }
 
