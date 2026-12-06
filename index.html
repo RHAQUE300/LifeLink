@@ -2300,6 +2300,8 @@ function lifeLinkDesktopMessage(event){
  }else if(message.type==='lifelink.browserCookiesApplied'){
   if(message.error)toast('Could not apply website session: '+message.error);
   else toast('LifeLink website session applied · '+Number(message.applied||0)+' cookie(s) · '+Number(message.skipped||0)+' skipped');
+ }else if(message.type==='lifelink.requestCredentialFill'){
+  lifeLinkBrowserVaultFillWebsiteLogin();
  }else if(message.type==='lifelink.websiteCredentialFilled'){
   if(message.error)toast('Could not fill login: '+message.error);
   else{try{const result=JSON.parse(message.result||'{}');toast(result.filled?'Saved login filled · review it before submitting.':result.reason||'No login fields were found.')}catch{toast('Login fill completed · review the form before submitting.')}}
