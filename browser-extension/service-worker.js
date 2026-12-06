@@ -194,7 +194,7 @@ async function handle(action,p={}) {
     case 'tabs.open':
     case 'auth.open': {
       const url=safeHttpUrl(p.url);const tab=await chrome.tabs.create({url,active:p.active!==false});
-      return {tabId:tab.id,windowId:tab.windowId,url:tab.url||url,authMode:message.action==='auth.open'?'browser-native-password-manager':'navigation'};
+      return {tabId:tab.id,windowId:tab.windowId,url:tab.url||url,authMode:action==='auth.open'?'browser-native-password-manager':'navigation'};
     }
     case 'tabs.update': await requirePermission('tabs');return chrome.tabs.update(Number(p.tabId),{...(p.url?{url:safeHttpUrl(p.url)}:{}),...(typeof p.active==='boolean'?{active:p.active}:{}),...(typeof p.pinned==='boolean'?{pinned:p.pinned}:{})});
     case 'tabs.close': await requirePermission('tabs');await chrome.tabs.remove(Number(p.tabId));return {closed:true};
