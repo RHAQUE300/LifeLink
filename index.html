@@ -2225,6 +2225,15 @@ async function lifeLinkBrowserVaultMergeAndSave(items){
  try{return await lifeLinkBrowserVaultSave()}
  catch(error){lifeLinkBrowserVaultRecords=previous;lifeLinkBrowserVaultRenderStatus();throw error}
 }
+async function lifeLinkBrowserVaultSync(){
+ if(!S?.loggedIn){toast('Sign in to LifeLink before syncing the encrypted vault to your account.');return}
+ if(!lifeLinkBrowserVaultKey){await lifeLinkBrowserVaultUnlockPrompt();if(!lifeLinkBrowserVaultKey)return}
+ if(lifeLinkBrowserVaultBusy)return;
+ lifeLinkBrowserVaultBusy=true;
+ try{const count=await lifeLinkBrowserVaultSave();toast(lifeLinkBrowserVaultLastCloudSync?'Encrypted browser vault synced to your LifeLink account · '+count+' item(s).':'Encrypted browser vault saved on this device · '+count+' item(s). Account sync will complete when cloud sync is available.')}
+ catch(error){toast(String(error?.message||error))}
+ finally{lifeLinkBrowserVaultBusy=false;lifeLinkBrowserVaultRenderStatus();if(location.hash.startsWith('#/apps'))al()}
+}
 async function lifeLinkBrowserVaultMigrateFromExtension(){
  if(!lifeLinkBrowserRuntimeAvailable)throw new Error('Connect the browser companion before migrating its vault.');
  const status=await window.LifeLinkBrowserRuntime.request('vault.status');
@@ -2897,6 +2906,19 @@ async function openBrowser(u,app=null){
  catch(error){toast('Enter a valid website URL');return}
  const selectedApp={...(app&&typeof app==='object'?app:{}),name:String(app?.name||new URL(target).hostname.replace(/^www\./,'')),url:target,kind:app?.kind||'web'};
  activeBrowserApp=selectedApp;$('#browser-url').value=target;
+  const siteKey=lifeLinkBrowserCanonicalSite(target);
+  const runtimeEntry=lifeLinkBrowserLibraryEntries().find(entry=>entry.siteKey===siteKey)||{siteKey,url:target,name:selectedApp.name};
+  const assignedRuntime=lifeLinkBrowserRuntimeSelection(runtimeEntry);
+  if((assignedRuntime?.nativeLaunchable&&lifeLinkDesktopHostReady)||(assignedRuntime?.id==='extension:active'&&lifeLinkBrowserRuntimeAvailable)){
+   const panel=$('#lpe-native-view');
+   if(panel){panel.style.display='block';panel.innerHTML='<article class="lpe-native-article"><div class="sub" style="font-size:11px;margin-bottom:10px">LifeLink · Adaptive Browser Runtime</div><h1>'+esc(selectedApp.name)+'</h1><p class="sub">Launching this website in '+esc(assignedRuntime.browser)+' · '+esc(assignedRuntime.profile)+'. The selected browser uses its own profile, cookies and rendering engine in its own window. LifeLink remains available for management and return.</p></article>'}
+   const actionbar=$('#lpe-actionbar');if(actionbar)actionbar.style.display='flex';
+   $('#browser-modal').classList.add('open');hideBrowserDiagnostics();lpeHideProgress();lpeRefreshToolbar();
+   const status=$('#browser-status');if(status)status.textContent='Launching '+assignedRuntime.browser+' · '+assignedRuntime.profile;
+   const mode=$('#browser-mode-label');if(mode)mode.textContent='Selected browser profile · external runtime';
+   try{await lifeLinkBrowserOpenInProfile(runtimeEntry,assignedRuntime);if(status)status.textContent='Opened in '+assignedRuntime.browser+' · '+assignedRuntime.profile;return}
+   catch(error){if(status)status.textContent='Selected browser could not launch · using LifeLink website viewer';toast(String(error?.message||error))}
+  }
  // The live desktop site stays isolated in WebView2. Keep the LifeLink reader
  // open underneath it so the host can hand a compressed DOM snapshot back here.
  if(lifeLinkDesktopHostReady&&lifeLinkDesktopNativeWebsiteViewer){
@@ -3980,6 +4002,20 @@ function appCardNode(app,mode,stateText,actionLabel,actionName,actionId,secondAc
   }else{
    const hint=document.createElement('p');hint.className='sub';hint.textContent=lifeLinkDesktopHostReady?'No matching installed desktop app was detected.':'Desktop launch choices appear in LifeLink Desktop.';settings.appendChild(hint);
   }
+   const appSiteKey=lifeLinkBrowserCanonicalSite(preference.url);
+   if(appSiteKey){
+    const runtimeEntry=lifeLinkBrowserLibraryEntries().find(item=>item.siteKey===appSiteKey)||{siteKey:appSiteKey,url:preference.url,name:app.name};
+    const runtimeOptions=lifeLinkBrowserProfilesForRuntime(),savedRuntime=S?.browserRuntimeAssignments?.[appSiteKey],selectedRuntime=lifeLinkBrowserRuntimeSelection(runtimeEntry);
+    const runtimeLabel=document.createElement('label');runtimeLabel.className='sub';runtimeLabel.textContent='Browser runtime for this app';
+    const runtimeSelect=document.createElement('select');runtimeSelect.className='input';runtimeSelect.style.width='100%';runtimeSelect.style.padding='9px 10px';
+    const autoOption=document.createElement('option');autoOption.value='';autoOption.textContent='Automatic · best available site data';runtimeSelect.appendChild(autoOption);
+    runtimeOptions.forEach(profile=>{const option=document.createElement('option');option.value=profile.id;option.textContent=profile.browser+' · '+profile.profile+(profile.nativeLaunchable?' · launches in profile':profile.id==='extension:active'?' · live companion':' · integrated / source');runtimeSelect.appendChild(option)});
+    if(savedRuntime?.profileId&&!runtimeOptions.some(profile=>profile.id===savedRuntime.profileId)){const option=document.createElement('option');option.value=savedRuntime.profileId;option.textContent=(savedRuntime.browser||'Browser')+' · '+(savedRuntime.profile||'Saved profile')+' · unavailable';runtimeSelect.appendChild(option)}
+    runtimeSelect.value=savedRuntime?.profileId||selectedRuntime?.id||'';
+    runtimeSelect.addEventListener('change',event=>{event.stopPropagation();lifeLinkBrowserSetRuntimeAssignment(appSiteKey,runtimeSelect.value);al();toast(runtimeSelect.value?'Browser runtime assignment saved':'Automatic browser runtime restored')});
+    runtimeLabel.appendChild(runtimeSelect);settings.appendChild(runtimeLabel);
+    const runtimeHint=document.createElement('p');runtimeHint.className='sub';runtimeHint.textContent=selectedRuntime?.nativeLaunchable?'Opening this app uses the selected external browser profile. The browser renders its own window; WebView2 is a separate in-app option.':selectedRuntime?.id==='extension:active'?'Opening this app uses the connected browser profile. Site-data sync is available from the Browser tab.':'LifeLink uses its integrated website viewer until a browser profile with usable site data is selected.';settings.appendChild(runtimeHint);
+   }
   body.appendChild(settings);
  }
  const actions=document.createElement('div');actions.className='ll-app-tile-actions';
@@ -4602,6 +4638,7 @@ function lifeLinkBrowserProfilesForRuntime(){
   seen.add(key);profiles.push({...profile,browser,profile:name});
  };
  (Array.isArray(lifeLinkDesktopBrowserProfiles)?lifeLinkDesktopBrowserProfiles:[]).forEach(profile=>add({...profile,kind:'native',nativeLaunchable:profile.nativeLaunchable===true}));
+ if(lifeLinkDesktopNativeWebsiteViewer)add({id:'webview2',browser:'LifeLink',profile:'WebView2 · integrated',account:'Integrated website surface',kind:'webview2',nativeLaunchable:false});
  if(lifeLinkBrowserRuntimeAvailable)add({id:'extension:active',browser:lifeLinkBrowserRuntimeInfo.browser||'Chromium browser',profile:lifeLinkBrowserRuntimeInfo.profile||'Extension profile',account:'Browser companion connected',kind:'live',live:true,browserExtension:true,nativeLaunchable:false,bookmarks:0,historyAvailable:false});
  (Array.isArray(lifeLinkBrowserVaultRecords)?lifeLinkBrowserVaultRecords:[]).forEach(record=>{
   const browser=String(record?.sourceBrowser||record?.browser||'').trim(),profile=String(record?.sourceProfile||record?.profile||'').trim();if(!browser||!profile)return;
@@ -4619,22 +4656,37 @@ function lifeLinkBrowserRuntimeSelection(entry){
   const selected=profiles.find(profile=>profile.id===saved.profileId);if(selected)return selected;
   if(saved.profileId==='edge:active'&&lifeLinkBrowserRuntimeAvailable&&lifeLinkBrowserRuntimeInfo.browser==='Microsoft Edge')
    return profiles.find(profile=>profile.id==='extension:active')||null;
-  const matchingNative=profiles.find(profile=>profile.nativeLaunchable&&profile.browser.toLowerCase()===String(saved.browser||'').toLowerCase()&&profile.profile.toLowerCase()===String(saved.profile||'').toLowerCase());
-  if(matchingNative)return matchingNative;
-  if(saved.browser)return{id:saved.profileId,browser:saved.browser,profile:saved.profile||'Saved profile',kind:'saved'}
+  const matching=profiles.find(profile=>profile.nativeLaunchable&&profile.browser.toLowerCase()===String(saved.browser||'').toLowerCase()&&profile.profile.toLowerCase()===String(saved.profile||'').toLowerCase());
+  if(matching)return matching;
  }
- const scores=new Map();
+ const scores=new Map(),now=Date.now(),day=86400000;
  (Array.isArray(lifeLinkBrowserVaultRecords)?lifeLinkBrowserVaultRecords:[]).forEach(record=>{
   if(lifeLinkBrowserCanonicalSite(record?.url)!==key)return;
-  const browser=String(record.sourceBrowser||record.browser||'').trim(),profile=String(record.sourceProfile||record.profile||'').trim();if(!browser)return;
-  let candidate=profiles.find(item=>item.browser.toLowerCase()===browser.toLowerCase()&&item.profile.toLowerCase()===profile.toLowerCase());
-  if(!candidate&&lifeLinkBrowserRuntimeAvailable&&browser.toLowerCase()===String(lifeLinkBrowserRuntimeInfo.browser||'').toLowerCase()&&['current','extension profile'].includes(profile.toLowerCase()))candidate=profiles.find(item=>item.id==='extension:active');
+  const browser=String(record.sourceBrowser||record.browser||'').trim(),profileName=String(record.sourceProfile||record.profile||'').trim();if(!browser)return;
+  let candidate=profiles.find(item=>item.browser.toLowerCase()===browser.toLowerCase()&&item.profile.toLowerCase()===profileName.toLowerCase());
+  if(!candidate&&lifeLinkBrowserRuntimeAvailable&&browser.toLowerCase()===String(lifeLinkBrowserRuntimeInfo.browser||'').toLowerCase()&&['current','extension profile'].includes(profileName.toLowerCase()))candidate=profiles.find(item=>item.id==='extension:active');
   if(!candidate)candidate=profiles.find(item=>item.browser.toLowerCase()===browser.toLowerCase()&&item.nativeLaunchable);if(!candidate)return;
-  const weight=record.kind==='cookie'?12:record.kind==='credential'?10:record.kind==='tab'?6:record.kind==='history'?4:record.kind==='bookmark'?2:1;
-  const age=record.lastVisitedAt?Math.max(0,Date.now()-Number(record.lastVisitedAt)):0,recency=record.kind==='history'?Math.max(0,2-Math.min(2,age/(30*86400000))):0;
-  const score=scores.get(candidate.id)||{value:0,latest:0};score.value+=weight+recency;score.latest=Math.max(score.latest,Number(record.lastVisitedAt)||0);scores.set(candidate.id,score);
+  const updated=Number(record.updatedAt||record.metadata?.siteStorage?.capturedAt||record.lastVisitedAt)||0;
+  const age=updated?Math.max(0,now-updated):Infinity;
+  let weight=0;
+  if(record.kind==='cookie'){
+   const expiry=Number(record.expirationDate)||0;if(expiry&&expiry*1000<=now)return;
+   weight=age<=7*day?18:age<=30*day?14:age<=90*day?7:1;
+   if(record.session&&age<=day)weight+=2;
+  }else if(record.kind==='tab'&&record.metadata?.siteStorageVersion===1){
+   const metadata=record.metadata,storageCount=Array.isArray(metadata.localStorage)?metadata.localStorage.length:0,idbCount=Array.isArray(metadata.indexedDB)?metadata.indexedDB.length:0;
+   weight=(age<=7*day?11:age<=30*day?8:age<=90*day?4:1)+Math.min(4,storageCount/10)+Math.min(2,idbCount);
+  }else if(record.kind==='credential')weight=age<=30*day?5:age<=180*day?2:0.5;
+  else if(record.kind==='history')weight=age<=30*day?1.5:0.5;
+  else if(record.kind==='bookmark')weight=1;
+  if(weight<=0)return;
+  const score=scores.get(candidate.id)||{value:0,latest:0};
+  score.value+=weight;score.latest=Math.max(score.latest,updated);scores.set(candidate.id,score);
  });
- return profiles.map(profile=>({profile,score:scores.get(profile.id)||{value:0,latest:0}})).filter(item=>item.score.value>0).sort((a,b)=>b.score.value-a.score.value||b.score.latest-a.score.latest)[0]?.profile||null;
+ const ranked=profiles.map(profile=>({profile,score:scores.get(profile.id)||{value:0,latest:0}}))
+  .filter(item=>item.score.value>0).sort((a,b)=>b.score.value-a.score.value||b.score.latest-a.score.latest);
+ if(ranked.length)return ranked[0].profile;
+ return profiles.find(profile=>profile.id==='webview2')||null;
 }
 
 function lifeLinkBrowserEntryIsAdded(entry){
@@ -4649,9 +4701,12 @@ function lifeLinkAppIsAlreadyDiscovered(app){
 }
 function lifeLinkBrowserSetRuntimeAssignment(siteKey,profileId){
  if(!S.browserRuntimeAssignments||typeof S.browserRuntimeAssignments!=='object')S.browserRuntimeAssignments={};
+ const key=String(siteKey||'').trim();if(!key)return;
+ if(profileId==='webview2'){S.browserRuntimeAssignments[key]={profileId:'webview2',browser:'LifeLink',profile:'WebView2 · integrated',mode:'manual',updatedAt:Date.now()};save();return}
  const profiles=lifeLinkBrowserProfilesForRuntime(),profile=profiles.find(item=>item.id===profileId);
- if(!profile)delete S.browserRuntimeAssignments[siteKey];
- else S.browserRuntimeAssignments[siteKey]={profileId:profile.id,browser:profile.browser,profile:profile.profile,mode:'manual',updatedAt:Date.now()};
+ if(!profileId)delete S.browserRuntimeAssignments[key];
+ else if(profile)S.browserRuntimeAssignments[key]={profileId:profile.id,browser:profile.browser,profile:profile.profile,mode:'manual',updatedAt:Date.now()};
+ else delete S.browserRuntimeAssignments[key];
  save();
 }
 async function lifeLinkBrowserOpenInConnectedBrowser(entry){
@@ -4669,6 +4724,44 @@ async function lifeLinkBrowserOpenInProfile(entry,profile){
   if(!lifeLinkDesktopSend({type:'lifelink.openBrowserProfile',requestId,profileId:profile.id,url:entry.url})){
    clearTimeout(timer);lifeLinkDesktopBrowserLaunchPending.delete(requestId);reject(new Error('LifeLink Desktop is not connected.'));
   }
+ });
+}
+async function lifeLinkBrowserCaptureEntryData(entry){
+ if(!entry?.url)throw new Error('This website does not have a valid origin.');
+ const profile=lifeLinkBrowserRuntimeSelection(entry);
+ if(profile?.id!=='extension:active'||!lifeLinkBrowserRuntimeAvailable)throw new Error('Site-data capture requires the companion connected to the selected browser profile. Open LifeLink in that browser and connect its companion first.');
+ if(!lifeLinkBrowserVaultKey){await lifeLinkBrowserVaultUnlockPrompt();if(!lifeLinkBrowserVaultKey)return}
+ const origin=new URL(entry.url).origin;
+ askConfirm('Capture website data?','LifeLink will read cookies and localStorage for '+origin+' from the connected '+lifeLinkBrowserRuntimeInfo.browser+' profile and store them in your encrypted LifeLink vault. This may include authentication tokens. IndexedDB contents and device-bound sessions are not copied.',async()=>{
+  try{
+   const result=await window.LifeLinkBrowserRuntime.request('site.capture',{url:entry.url}),records=Array.isArray(result?.records)?result.records:[];
+   if(!records.length)throw new Error('The browser did not return any site-data records.');
+   const count=await lifeLinkBrowserVaultMergeAndSave(records);
+   toast('Captured '+Number(result.cookies||0)+' cookie(s), '+Number(result.localStorageKeys||0)+' localStorage key(s) and '+Number(result.indexedDBDatabases||0)+' IndexedDB database name(s). Encrypted vault total: '+count+'.');
+   if(result.warning)console.info('LifeLink site sync limitation:',result.warning);al();
+  }catch(error){toast(String(error?.message||error))}
+ });
+}
+async function lifeLinkBrowserRestoreEntryData(entry){
+ if(!entry?.url)throw new Error('This website does not have a valid origin.');
+ const profile=lifeLinkBrowserRuntimeSelection(entry);
+ if(profile?.id!=='extension:active'||!lifeLinkBrowserRuntimeAvailable)throw new Error('Site-data restore requires the companion connected to the selected browser profile. It does not copy data into unrelated profiles.');
+ if(!lifeLinkBrowserVaultKey){await lifeLinkBrowserVaultUnlockPrompt();if(!lifeLinkBrowserVaultKey)return}
+ const parsed=new URL(entry.url),host=parsed.hostname.toLowerCase();
+ const cookies=lifeLinkBrowserVaultRecords.filter(record=>record?.kind==='cookie'&&(()=>{
+  const domain=String(record.domain||'').replace(/^\./,'').toLowerCase(),expiry=Number(record.expirationDate)||0;
+  return (host===domain||host.endsWith('.'+domain))&&(!expiry||expiry>Date.now()/1000);
+ })());
+ const snapshots=lifeLinkBrowserVaultRecords.filter(record=>record?.kind==='tab'&&record.metadata?.siteStorageVersion===1&&record.metadata?.origin===parsed.origin)
+  .sort((a,b)=>Number(b.metadata?.capturedAt||b.updatedAt||0)-Number(a.metadata?.capturedAt||a.updatedAt||0));
+ const localStorage=snapshots[0]?.metadata?.localStorage||[];
+ if(!cookies.length&&!localStorage.length){toast('No compatible cookie or localStorage snapshot exists for '+parsed.origin+'. Capture site data from a browser profile first.');return}
+ askConfirm('Restore website data to '+profile.browser+'?','LifeLink will apply '+cookies.length+' cookie(s) and '+localStorage.length+' localStorage key(s) to '+parsed.origin+' in the connected '+profile.browser+' profile. This can sign that browser into the represented account and may replace values for matching keys. The site must already be open in that browser. Continue only for an account and profile you control.',async()=>{
+  try{
+   const result=await window.LifeLinkBrowserRuntime.request('site.restore',{url:entry.url,cookies,localStorage});
+   toast('Restored '+Number(result.restoredCookies||0)+' cookie(s) and '+Number(result.storedLocalStorageKeys||0)+' localStorage key(s) in '+profile.browser+'. '+Number(result.skippedCookies||0)+' cookie(s) skipped.');
+   if(result.warning)console.info('LifeLink site restore limitation:',result.warning);
+  }catch(error){toast(String(error?.message||error))}
  });
 }
 async function lifeLinkBrowserSyncEntry(entry){
@@ -4737,6 +4830,10 @@ function lifeLinkBrowserSiteCard(entry){
   }
   const sync=document.createElement('button');sync.type='button';sync.className='btn';sync.textContent='Add bookmark to selected browser';sync.disabled=selected?.id!=='extension:active'||!lifeLinkBrowserRuntimeAvailable;sync.title=sync.disabled?'Bookmark sync is available for the connected browser companion.':'Add this website to the connected browser profile';sync.addEventListener('click',()=>lifeLinkBrowserSyncEntry(entry));controls.appendChild(sync);
  }
+ if(selected?.id==='extension:active'&&lifeLinkBrowserRuntimeAvailable){
+  const capture=document.createElement('button');capture.type='button';capture.className='btn';capture.textContent='Capture cookies + site storage';capture.title='Capture this website from the connected browser into the encrypted LifeLink vault';capture.addEventListener('click',()=>lifeLinkBrowserCaptureEntryData(entry).catch(error=>toast(String(error?.message||error))));controls.appendChild(capture);
+  const restore=document.createElement('button');restore.type='button';restore.className='btn';restore.textContent='Restore saved site data';restore.title='Apply saved cookies and localStorage to this website in the connected browser';restore.addEventListener('click',()=>lifeLinkBrowserRestoreEntryData(entry).catch(error=>toast(String(error?.message||error))));controls.appendChild(restore);
+ }
  const added=lifeLinkBrowserEntryIsAdded(entry),add=document.createElement('button');add.type='button';add.className='btn';add.textContent=added?'Already in My apps':'＋ Add to My apps';add.disabled=added;add.addEventListener('click',()=>lifeLinkBrowserAddEntryToMyApps(entry));controls.appendChild(add);
  body.appendChild(controls);card.appendChild(body);return card;
 }
@@ -4753,7 +4850,7 @@ function lifeLinkBrowserRuntimeCard(){
  summary.append(mark,heading,state);card.appendChild(summary);
  const body=document.createElement('div');body.className='ll-browser-runtime-body';
  const intro=document.createElement('p');intro.className='ll-browser-runtime-intro';
- intro.textContent='LifeLink keeps browser profiles isolated. Each website can be assigned to a detected Windows profile or the connected browser companion. LifeLink Desktop can open sites in the exact supported Windows profile; the companion provides live tabs and browser API operations. WebView2 remains the integrated in-app website renderer.';
+ intro.textContent='LifeLink keeps browser profiles isolated. Each website can use the profile with the strongest recent, unexpired cookie and site-storage signals, or a manual override. In LifeLink Desktop, native browser profiles open in their own browser windows; WebView2 is the integrated in-app fallback. A connected companion supports explicit per-site cookie and localStorage capture/restore plus bookmark sync. IndexedDB contents and device-bound sessions are not portable.';
  body.appendChild(intro);
  const vault=document.createElement('section');vault.className='ll-browser-runtime-section';
  const vaultTitle=document.createElement('h3');vaultTitle.textContent='Encrypted browser vault';vault.appendChild(vaultTitle);
