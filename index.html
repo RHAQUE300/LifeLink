@@ -1056,7 +1056,10 @@ details>summary::after{content:none!important;display:none!important;background:
  body:not(.rm) .app-library-card{will-change:transform,opacity}
 }
 details>summary::before{border:0!important;border-radius:0!important;background:transparent!important;box-shadow:none!important;width:14px!important;height:18px!important;flex:0 0 14px!important;font-size:18px!important;font-weight:500!important;line-height:1!important;color:var(--mut)!important}
-.browser-vault-controls{display:flex;gap:7px;flex-wrap:wrap}
+.browser-vault-controls{display:flex;align-items:stretch;gap:8px;flex-wrap:wrap}
+.browser-vault-controls .btn{flex:1 1 165px;min-height:38px;justify-content:center;transition:transform .18s ease,box-shadow .18s ease,background .18s ease}
+.browser-vault-controls .btn:hover{transform:translateY(-1px);box-shadow:0 7px 18px rgba(62,94,155,.12)}
+.browser-vault-controls .btn:active{transform:scale(.98)}
 .browser-vault-status{flex:1 1 100%;padding:8px 10px;border:1px solid var(--gb);border-radius:10px;background:rgba(79,124,255,.055);font-size:11px}
 #al{grid-template-columns:repeat(auto-fill,minmax(min(100%,245px),1fr))!important;gap:14px!important}
 @media(max-width:767px){#al{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:9px!important}}
@@ -2275,6 +2278,10 @@ function lifeLinkDesktopMessage(event){
    lifeLinkHandleBrowserImport({items:message.items,profilesRead:1,warnings:message.warnings||[]});
    toast('WebView2 website session exported · '+message.items.length+' cookie(s)');
   }else if(message.warnings?.length)toast(message.warnings.join(' · '));
+  else toast('No cookies were found for the active website.');
+ }else if(message.type==='lifelink.browserCookiesApplied'){
+  if(message.error)toast('Could not apply website session: '+message.error);
+  else toast('LifeLink website session applied · '+Number(message.applied||0)+' cookie(s) · '+Number(message.skipped||0)+' skipped');
  }else if(message.type==='lifelink.websiteSnapshot'){
   lpeAcceptDesktopSnapshot(message);
  }else if(message.type==='lifelink.launchResult'){
