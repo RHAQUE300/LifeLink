@@ -20,6 +20,7 @@ on:
   push:
     paths:
       - 'index.html'
+      - 'lifelink-browser-vault.js'
       - 'lifelink-page-intelligence.js'
       - 'lifelink-integrations.js'
       - 'lifelink-extensions.css'
