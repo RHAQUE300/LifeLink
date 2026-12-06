@@ -33,7 +33,8 @@ revealPassphrase.onclick=()=>{
 };
 const submitVault=action=>act(async()=>{
  const phrase=passphraseField.value;
- if(phrase.length<12)throw new Error('Use a passphrase with at least 12 characters.');
+ if(!phrase)throw new Error('Enter your vault passphrase.');
+ if(action==='vault.create'&&phrase.length<12)throw new Error('Use a passphrase with at least 12 characters.');
  const result=await request(action,{passphrase:phrase});
  passphraseField.value='';
  if(passphraseField.type==='text'){passphraseField.type='password';revealPassphrase.textContent='Show';revealPassphrase.setAttribute('aria-label','Show passphrase');revealPassphrase.setAttribute('aria-pressed','false')}
