@@ -655,7 +655,9 @@ public partial class MainWindow : Window
                 cookie.IsHttpOnly = item.TryGetProperty("httpOnly", out var httpOnly) &&
                                     httpOnly.ValueKind == JsonValueKind.True;
                 var sameSiteText = GetString(item, "sameSite");
-                if (Enum.TryParse<CoreWebView2CookieSameSiteKind>(sameSiteText, true, out var sameSite))
+                var normalizedSameSite = sameSiteText.Equals("no_restriction", StringComparison.OrdinalIgnoreCase)
+                    ? "None" : sameSiteText;
+                if (Enum.TryParse<CoreWebView2CookieSameSiteKind>(normalizedSameSite, true, out var sameSite))
                     cookie.SameSite = sameSite;
                 if (item.TryGetProperty("expirationDate", out var expiry) &&
                     expiry.TryGetDouble(out var seconds) && seconds > DateTimeOffset.UtcNow.ToUnixTimeSeconds())
@@ -708,7 +710,7 @@ public partial class MainWindow : Window
                 secure = cookie.IsSecure,
                 httpOnly = cookie.IsHttpOnly,
                 session = cookie.IsSession,
-                sameSite = cookie.SameSite.ToString(),
+                sameSite = cookie.SameSite.ToString() switch { "None" => "no_restriction", "Lax" => "lax", "Strict" => "strict", _ => "unspecified" },
                 expirationDate = cookie.IsSession ? (double?)null : new DateTimeOffset(cookie.Expires).ToUnixTimeSeconds()
             }).ToArray();
 
