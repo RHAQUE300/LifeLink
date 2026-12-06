@@ -1292,6 +1292,20 @@ public partial class MainWindow : Window
 
     private void Refresh_Click(object sender, RoutedEventArgs e) => AppView.CoreWebView2?.Reload();
 
+    private void FillLogin_Click(object sender, RoutedEventArgs e)
+    {
+        if (!_shellReady || LifeLinkView.CoreWebView2 is null)
+        {
+            StatusText.Text = "LifeLink workspace is not ready for vault autofill";
+            return;
+        }
+
+        LifeLinkView.CoreWebView2.PostWebMessageAsJson(JsonSerializer.Serialize(new
+        {
+            type = "lifelink.requestCredentialFill"
+        }));
+    }
+
     private async void ReadPage_Click(object sender, RoutedEventArgs e)
     {
         await ReadCurrentWebsiteIntoLifeLinkAsync();
