@@ -227,7 +227,7 @@ chrome.runtime.onMessage.addListener((message,sender,sendResponse)=>{
     if(!message||message.source!==PAGE_SOURCE||senderUrl.origin!=='https://rhaque300.github.io'||!senderUrl.pathname.startsWith('/LifeLink/'))return false;
   }else if(sender.id!==chrome.runtime.id)return false;
   const payloadSize=(()=>{try{return JSON.stringify(message?.payload||{}).length}catch(_){return Infinity}})();
-  if(payloadSize>30*1024*1024){sendResponse({ok:false,error:'Browser request payload is too large.'});return false}
+  if(payloadSize>40*1024*1024){sendResponse({ok:false,error:'Browser request payload is too large.'});return false}
   (async()=>handle(message.action,message.payload||{}))()
     .then(result=>sendResponse(fromLifeLink?{ok:true,result}:{ok:true,result}))
     .catch(error=>sendResponse({ok:false,error:String(error?.message||error).slice(0,500)}));
