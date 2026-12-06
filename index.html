@@ -4801,6 +4801,18 @@ function lifeLinkBrowserRuntimeCard(){
   catch(error){toast(String(error?.message||error))}
  });
  actions.appendChild(edgeImport);
+ const pushVault=document.createElement('button');pushVault.type='button';pushVault.className='btn';pushVault.textContent='Merge LifeLink vault into connected browser';pushVault.disabled=!lifeLinkBrowserRuntimeAvailable;
+ pushVault.addEventListener('click',async()=>{
+  if(!lifeLinkBrowserRuntimeAvailable){toast('Connect a browser companion first.');return}
+  try{
+   const status=await window.LifeLinkBrowserRuntime.request('vault.status');
+   if(!status?.exists){toast('Create a vault in the browser companion popup first.');return}
+   if(!status.unlocked){toast('Unlock the browser companion vault in its popup, then retry this merge.');return}
+   if(!lifeLinkBrowserVaultKey){await lifeLinkBrowserVaultUnlockPrompt();if(!lifeLinkBrowserVaultKey)return}
+   await lifeLinkBrowserVaultSendToExtension();al();
+  }catch(error){toast(String(error?.message||error))}
+ });
+ actions.appendChild(pushVault);
  const allImport=document.createElement('button');allImport.type='button';allImport.className='btn';allImport.textContent='Import from all detected Windows profiles';
  allImport.disabled=!lifeLinkDesktopHostReady||!lifeLinkDesktopBrowserProfiles.length;allImport.addEventListener('click',lifeLinkRequestBrowserImport);actions.appendChild(allImport);
  if(lifeLinkDesktopHostReady){
