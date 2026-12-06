@@ -1,5 +1,5 @@
 'use strict';
-importScripts('vault.js');
+if (typeof importScripts === 'function') importScripts('vault.js');
 const PAGE_SOURCE = 'lifelink-browser-runtime';
 const MAX_RESULTS = 5000;
 let unlockedKey = null;
@@ -12,6 +12,19 @@ const safeHttpUrl = value => {
   return url.href;
 };
 const boundedText = (value, max=500) => String(value || '').slice(0,max);
+function detectBrowserName() {
+  const ua = String(globalThis.navigator?.userAgent || '');
+  const brands = globalThis.navigator?.userAgentData?.brands || [];
+  const brandNames = brands.map(item => String(item.brand || '')).join(' ');
+  if (/Edg\//i.test(ua) || /Microsoft Edge/i.test(brandNames)) return 'Microsoft Edge';
+  if (/OPR\//i.test(ua) || /Opera/i.test(brandNames)) return 'Opera';
+  if (/Vivaldi/i.test(ua)) return 'Vivaldi';
+  if (/Brave/i.test(ua)) return 'Brave';
+  if (/Firefox\//i.test(ua)) return 'Mozilla Firefox';
+  if (/Chrome\//i.test(ua) || /Google Chrome/i.test(brandNames)) return 'Google Chrome';
+  return 'Chromium browser';
+}
+const extensionProfileName = 'Extension profile';
 const requirePermission = async permission => {
   if (!await chrome.permissions.contains({permissions:[permission]}))
     throw new Error('Enable the ' + permission + ' permission in the LifeLink extension first.');
@@ -76,7 +89,7 @@ async function captureCookies(url) {
   await requireUnlocked(); await requirePermission('cookies'); await requireHost(url);
   const parsed=new URL(url);
   const cookies=await chrome.cookies.getAll({domain:parsed.hostname});
-  const items=cookies.map(c=>({kind:'cookie',url:parsed.origin+'/',title:c.name,name:c.name,value:c.value,
+  const items=cookies.map(c=>({kind:'cookie',url:parsed.origin+'/',title:c.name,name:c.name,value:c.value,browser:detectBrowserName(),profile:extensionProfileName,
     domain:c.domain,path:c.path,secure:c.secure,httpOnly:c.httpOnly,hostOnly:!c.domain.startsWith('.'),
     session:c.session,sameSite:c.sameSite,expirationDate:c.expirationDate,storeId:c.storeId,
     partitionKey:c.partitionKey||undefined}));
@@ -131,7 +144,7 @@ async function handle(action,p={}) {
     case 'status': {
       const permissions=await chrome.permissions.getAll();
       const snapshot=await readSnapshot();
-      return {connected:true,browser:'Edge/Chromium',permissions:permissions.permissions||[],
+      return {connected:true,browser:detectBrowserName(),profile:extensionProfileName,permissions:permissions.permissions||[],
         vault:{exists:!!snapshot,unlocked:!!unlockedKey,recordCount:unlockedRecords.length}};
     }
     case 'vault.status': {
@@ -179,7 +192,7 @@ async function handle(action,p={}) {
       if(!tab?.url||!tab.id)throw new Error('No active website tab was found.');
       const url=safeHttpUrl(tab.url);
       const item={kind:'tab',id:'session-return-'+tab.id+'-'+Date.now(),title:'Sign-in return · '+new URL(url).hostname,
-        url,folder:'Session handoff',metadata:{returnUrl:url,capturedAt:Date.now(),sourceBrowser:'Edge'}};
+        url,folder:'Session handoff',metadata:{returnUrl:url,capturedAt:Date.now(),sourceBrowser:detectBrowserName(),sourceProfile:extensionProfileName}};
       unlockedRecords=LifeLinkBrowserVault.mergeRecords(unlockedRecords,[item]);
       await persistVault();
       return {captured:true,url,title:item.title};
