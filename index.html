@@ -1987,11 +1987,12 @@ const lifeLinkDesktopBrowserLaunchPending=new Map();
 let lifeLinkBrowserRuntimeAvailable=false;
 let lifeLinkBrowserRuntimeInfo={browser:'Chromium browser',profile:'Extension profile'};
 let lifeLinkBrowserRuntimePermissions=[];
+let lifeLinkBrowserCompanionVaultStatus=null;
 window.addEventListener('message',event=>{
  if(event.source!==window||event.origin!==location.origin)return;
  const message=event.data;
  if(!message||message.source!=='lifelink-browser-runtime-extension')return;
- if(message.type==='available'){lifeLinkBrowserRuntimeAvailable=true;if(message.browser)lifeLinkBrowserRuntimeInfo.browser=String(message.browser).slice(0,80);lifeLinkBrowserRuntimeInfo.profile=String(message.profile||'Extension profile').slice(0,100);lifeLinkBrowserRuntimePermissions=Array.isArray(message.permissions)?message.permissions.filter(value=>typeof value==='string'):[];if(location.hash.startsWith('#/apps')&&S?.loggedIn)al();return}
+ if(message.type==='available'){lifeLinkBrowserRuntimeAvailable=true;if(message.browser)lifeLinkBrowserRuntimeInfo.browser=String(message.browser).slice(0,80);lifeLinkBrowserRuntimeInfo.profile=String(message.profile||'Extension profile').slice(0,100);lifeLinkBrowserRuntimePermissions=Array.isArray(message.permissions)?message.permissions.filter(value=>typeof value==='string'):[];lifeLinkBrowserCompanionVaultStatus=message.vault&&typeof message.vault==='object'?message.vault:null;if(location.hash.startsWith('#/apps')&&S?.loggedIn)al();return}
  if(message.type==='response'&&typeof message.id==='string'){
   const pending=lifeLinkBrowserRuntimePending.get(message.id);if(!pending)return;
   clearTimeout(pending.timer);lifeLinkBrowserRuntimePending.delete(message.id);
@@ -2007,6 +2008,7 @@ async function lifeLinkBrowserRuntimeImport(){
  const profile=String(status?.profile||'Extension profile');
  lifeLinkBrowserRuntimeInfo={browser,profile};
  lifeLinkBrowserRuntimePermissions=Array.isArray(status?.permissions)?status.permissions:lifeLinkBrowserRuntimePermissions;
+ lifeLinkBrowserCompanionVaultStatus=status?.vault&&typeof status.vault==='object'?status.vault:lifeLinkBrowserCompanionVaultStatus;
  const tree=await window.LifeLinkBrowserRuntime.request('bookmarks.list');
  const history=await window.LifeLinkBrowserRuntime.request('history.search',{maxResults:5000});
  const items=[];
@@ -2223,12 +2225,31 @@ async function lifeLinkBrowserVaultMergeAndSave(items){
  try{return await lifeLinkBrowserVaultSave()}
  catch(error){lifeLinkBrowserVaultRecords=previous;lifeLinkBrowserVaultRenderStatus();throw error}
 }
-async function lifeLinkBrowserVaultSync(){
- if(lifeLinkBrowserVaultBusy)return;
- if(!lifeLinkBrowserVaultKey){await lifeLinkBrowserVaultUnlockPrompt();if(!lifeLinkBrowserVaultKey)return}
- lifeLinkBrowserVaultBusy=true;try{const n=await lifeLinkBrowserVaultSave();toast(lifeLinkBrowserVaultLastCloudSync?'Encrypted browser vault synced to your LifeLink account · '+n+' item(s).':'Encrypted browser vault saved on this device · '+n+' item(s). Sign in with account cloud sync to use another device.')}catch(error){toast(String(error?.message||error))}finally{lifeLinkBrowserVaultBusy=false}
+async function lifeLinkBrowserVaultMigrateFromExtension(){
+ if(!lifeLinkBrowserRuntimeAvailable)throw new Error('Connect the browser companion before migrating its vault.');
+ const status=await window.LifeLinkBrowserRuntime.request('vault.status');
+ lifeLinkBrowserCompanionVaultStatus=status;
+ if(!status?.exists)throw new Error('No existing vault was found in the connected browser profile.');
+ if(!status.unlocked)throw new Error('The companion vault is locked. Unlock it in the browser extension popup, then retry the migration.');
+ if(!lifeLinkBrowserVaultKey){await lifeLinkBrowserVaultUnlockPrompt();if(!lifeLinkBrowserVaultKey)return false}
+ const response=await window.LifeLinkBrowserRuntime.request('vault.export');
+ const records=Array.isArray(response?.records)?response.records:[];
+ const expected=Number(status.recordCount||0);
+ if(expected!==records.length)throw new Error('The companion vault export did not match its reported record count. The original vault has been left untouched.');
+ const recordSignature=record=>[String(record?.kind||''),String(record?.id||''),String(record?.url||'')].join('|');
+ const count=await lifeLinkBrowserVaultMergeAndSave(records);
+ const signatures=new Set(lifeLinkBrowserVaultRecords.map(recordSignature));
+ const missing=records.filter(record=>!signatures.has(recordSignature(record)));
+ if(missing.length)throw new Error('Migration verification failed for '+missing.length+' record(s). The original companion vault has not been deleted; retry or export an encrypted backup.');
+ const cookies=records.filter(record=>record?.kind==='cookie').length;
+ const credentials=records.filter(record=>record?.kind==='credential').length;
+ toast('Migration verified · '+records.length+' source record(s) merged into '+count+' LifeLink vault record(s). '+(credentials?credentials+' credential(s) · ':'')+(cookies?cookies+' cookie/session record(s) · ':'')+'the original browser companion vault remains intact.');
+ return {verified:true,imported:records.length,total:count,cookies,credentials};
 }
-
+async function lifeLinkBrowserVaultImportFromExtension(){
+ return lifeLinkBrowserVaultMigrateFromExtension();
+}
+async function lifeLinkBrowserVaultSync(){
 window.LifeLinkBrowserRuntime={
  get available(){return lifeLinkBrowserRuntimeAvailable},
  import:lifeLinkBrowserRuntimeImport,
@@ -2237,22 +2258,13 @@ window.LifeLinkBrowserRuntime={
  request(action,payload={}){
   return new Promise((resolve,reject)=>{
    const id=(crypto.randomUUID?crypto.randomUUID():String(Date.now())+'-'+Math.random().toString(36).slice(2));
-   const timer=setTimeout(()=>{lifeLinkBrowserRuntimePending.delete(id);reject(new Error('LifeLink Browser Runtime is not connected. Install and enable the Edge extension, then reload LifeLink.'))},7000);
+   const timer=setTimeout(()=>{lifeLinkBrowserRuntimePending.delete(id);reject(new Error('LifeLink Browser Runtime is not connected. Install and enable the browser companion, then reload LifeLink.'))},7000);
    lifeLinkBrowserRuntimePending.set(id,{resolve,reject,timer});
    window.postMessage({source:'lifelink-browser-runtime',type:'request',id,action,payload},location.origin);
   });
  }
 };
-async function lifeLinkBrowserVaultImportFromExtension(){
- if(!lifeLinkBrowserVaultKey){await lifeLinkBrowserVaultUnlockPrompt();if(!lifeLinkBrowserVaultKey)return}
- const response=await window.LifeLinkBrowserRuntime.request('vault.export');
- const records=Array.isArray(response?.records)?response.records:[];
- const count=await lifeLinkBrowserVaultMergeAndSave(records);
- toast('Imported '+records.length+' encrypted-vault record(s) from the browser extension · '+count+' total.');
- if(lifeLinkDesktopHostReady&&records.some(item=>item?.kind==='cookie')){
-  await lifeLinkBrowserVaultApplyCookiesToDesktop();
- }
-}
+async function lifeLinkBrowserVaultImportFromExtension(){return lifeLinkBrowserVaultMigrateFromExtension()}
 async function lifeLinkBrowserVaultFillWebsiteLogin(){
  if(!lifeLinkBrowserVaultKey){toast('Unlock the LifeLink vault first.');return}
  if(!lifeLinkDesktopHostReady){toast('In-browser autofill is available in LifeLink Desktop.');return}
@@ -2291,7 +2303,7 @@ async function lifeLinkBrowserVaultImportSnapshotFile(file){
    .sort((a,b)=>Number(b.metadata?.capturedAt||0)-Number(a.metadata?.capturedAt||0))[0];
   const returnUrl=typeof handoff?.metadata?.returnUrl==='string'?handoff.metadata.returnUrl:'';
   if(lifeLinkDesktopHostReady&&(imported.records.some(item=>item.kind==='cookie')||returnUrl))
-   lifeLinkBrowserVaultApplyCookiesToDesktop(returnUrl);
+   askConfirm('Apply imported website session?','The encrypted snapshot contains cookie/session data. Applying it will add matching cookies to the current LifeLink WebView2 profile and may sign that profile into the represented account. The records are already safely stored in the LifeLink vault; nothing needs to be applied to complete the import.',()=>lifeLinkBrowserVaultApplyCookiesToDesktop(returnUrl));
   al();
  });
 }
@@ -4785,6 +4797,7 @@ function lifeLinkBrowserRuntimeCard(){
    lifeLinkBrowserRuntimeAvailable=!!result?.connected;
    lifeLinkBrowserRuntimeInfo={browser:String(result?.browser||'Chromium browser'),profile:String(result?.profile||'Extension profile')};
    lifeLinkBrowserRuntimePermissions=Array.isArray(result?.permissions)?result.permissions:[];
+   lifeLinkBrowserCompanionVaultStatus=result?.vault&&typeof result.vault==='object'?result.vault:null;
    toast('Connected to '+lifeLinkBrowserRuntimeInfo.browser+'.');al();
   }catch(error){toast(String(error?.message||error));connect.disabled=false;connect.textContent='Retry browser connection'}
  });
@@ -4805,6 +4818,53 @@ function lifeLinkBrowserRuntimeCard(){
   actions.appendChild(openBrowser);
  }
  connector.appendChild(actions);body.appendChild(connector);
+ const migrationPanel=document.createElement('section');migrationPanel.className='ll-browser-runtime-section';
+ const migrationTitle=document.createElement('h3');migrationTitle.textContent='Migrate an existing browser vault';migrationPanel.appendChild(migrationTitle);
+ const companionStatus=lifeLinkBrowserCompanionVaultStatus;
+ const migrationStatus=document.createElement('p');migrationStatus.className='ll-browser-runtime-intro';
+ migrationStatus.textContent=!lifeLinkBrowserRuntimeAvailable
+  ?'Connect a browser companion to inspect its existing vault.'
+  :!companionStatus
+   ?'The companion is connected. Refresh its status to check for an existing vault.'
+   :!companionStatus.exists
+    ?'No existing vault was found in this browser profile. You can create one from the browser companion popup.'
+    :companionStatus.unlocked
+     ?'Existing companion vault is unlocked · '+Number(companionStatus.recordCount||0)+' record(s) ready to migrate.'
+     :'Existing companion vault found · locked. Unlock it in the browser companion popup first.';
+ migrationPanel.appendChild(migrationStatus);
+ const migrationActions=document.createElement('div');migrationActions.className='ll-browser-runtime-actions';
+ const migrate=document.createElement('button');migrate.type='button';migrate.className='btn pri';migrate.textContent='Migrate companion vault into LifeLink';
+ migrate.disabled=!lifeLinkBrowserRuntimeAvailable||!companionStatus?.exists||!companionStatus?.unlocked;
+ migrate.addEventListener('click',()=>{
+  const account=currentEmail||S?.ownerEmail||'local device';
+  askConfirm('Migrate existing companion vault?','LifeLink will decrypt the vault from the connected '+lifeLinkBrowserRuntimeInfo.browser+' profile and merge its records into '+account+'. Existing LifeLink records remain in place, and the original companion vault is not deleted. After a verified migration, you may reset that one browser profile from its extension popup if you no longer need the source copy.',async()=>{
+   migrate.disabled=true;
+   try{await lifeLinkBrowserVaultMigrateFromExtension();al()}
+   catch(error){toast(String(error?.message||error))}
+   finally{migrate.disabled=false}
+  });
+ });
+ migrationActions.appendChild(migrate);
+ const refreshMigration=document.createElement('button');refreshMigration.type='button';refreshMigration.className='btn';refreshMigration.textContent='Refresh companion vault status';refreshMigration.disabled=!lifeLinkBrowserRuntimeAvailable;
+ refreshMigration.addEventListener('click',async()=>{
+  refreshMigration.disabled=true;
+  try{lifeLinkBrowserCompanionVaultStatus=await window.LifeLinkBrowserRuntime.request('vault.status');al()}
+  catch(error){toast(String(error?.message||error))}
+  finally{refreshMigration.disabled=false}
+ });
+ migrationActions.appendChild(refreshMigration);migrationPanel.appendChild(migrationActions);
+ const migrationNote=document.createElement('p');migrationNote.className='ll-browser-runtime-intro';
+ migrationNote.textContent='Migration is a merge, not a reset. LifeLink verifies the source record count and keeps the companion vault untouched. If the source cannot be unlocked, the extension popup has a separate per-profile reset control; it never deletes the LifeLink account vault or another browser profile.';
+ migrationPanel.appendChild(migrationNote);body.appendChild(migrationPanel);
+ const sessionRecords=(Array.isArray(lifeLinkBrowserVaultRecords)?lifeLinkBrowserVaultRecords:[]).filter(record=>record?.kind==='cookie');
+ if(lifeLinkDesktopHostReady&&lifeLinkBrowserVaultKey&&sessionRecords.length){
+  const session=document.createElement('section');session.className='ll-browser-runtime-section';
+  const sessionTitle=document.createElement('h3');sessionTitle.textContent='Website session handoff';session.appendChild(sessionTitle);
+  const sessionText=document.createElement('p');sessionText.className='ll-browser-runtime-intro';sessionText.textContent=sessionRecords.length+' encrypted cookie/session record(s) are available. They are never applied automatically during migration or import.';session.appendChild(sessionText);
+  const applySession=document.createElement('button');applySession.type='button';applySession.className='btn';applySession.textContent='Apply saved session to active WebView2 website';
+  applySession.addEventListener('click',()=>askConfirm('Apply saved website session?','Matching cookies will be written to the current LifeLink WebView2 profile. This may sign the current browser into the account represented by those cookies. Only continue for a website and account you control.',()=>{try{lifeLinkBrowserVaultApplyCookiesToDesktop()}catch(error){toast(String(error?.message||error))}}));
+  session.appendChild(applySession);body.appendChild(session);
+ }
  const profiles=lifeLinkBrowserProfilesForRuntime(),details=document.createElement('details');details.className='ll-browser-profiles';
  const profileSummary=document.createElement('summary');profileSummary.textContent='Browser profiles and accounts · '+profiles.length;details.appendChild(profileSummary);
  const profileList=document.createElement('div');profileList.className='ll-browser-profile-list';
