@@ -153,6 +153,20 @@ async function handle(action,p={}) {
     }
     case 'vault.lock': unlockedKey=null;unlockedRecords=[];return {locked:true};
     case 'vault.export': await requireUnlocked();return {records:unlockedRecords};
+    case 'vault.exportEncrypted':
+      await requireUnlocked();await persistVault();return {vault:vaultSnapshot};
+    case 'vault.importEncrypted': {
+      const imported=await LifeLinkBrowserVault.unlock(p.vault,p.passphrase);
+      const existing=await readSnapshot();
+      if(existing&&!unlockedKey)
+        throw new Error('Unlock the existing extension vault before merging an imported vault.');
+      if(existing){
+        unlockedRecords=LifeLinkBrowserVault.mergeRecords(unlockedRecords,imported.records);
+      }else{
+        unlockedKey=imported.key;unlockedRecords=imported.records;vaultSnapshot=p.vault;
+      }
+      return await persistVault();
+    }
     case 'vault.import': {
       await requireUnlocked();
       const records=Array.isArray(p.records)?p.records:[];
