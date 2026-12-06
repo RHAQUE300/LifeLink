@@ -1,4 +1,4 @@
-# LifeLink Browser Companion 1.4.0
+# LifeLink Browser Companion 1.5.0
 
 LifeLink Browser Companion connects the LifeLink Browser library to a real browser profile. The same core vault format is used by the Chromium and Firefox packages.
 
