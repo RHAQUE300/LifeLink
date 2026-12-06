@@ -1986,11 +1986,12 @@ const lifeLinkBrowserRuntimePending=new Map();
 const lifeLinkDesktopBrowserLaunchPending=new Map();
 let lifeLinkBrowserRuntimeAvailable=false;
 let lifeLinkBrowserRuntimeInfo={browser:'Chromium browser',profile:'Extension profile'};
+let lifeLinkBrowserRuntimePermissions=[];
 window.addEventListener('message',event=>{
  if(event.source!==window||event.origin!==location.origin)return;
  const message=event.data;
  if(!message||message.source!=='lifelink-browser-runtime-extension')return;
- if(message.type==='available'){lifeLinkBrowserRuntimeAvailable=true;if(message.browser)lifeLinkBrowserRuntimeInfo.browser=String(message.browser).slice(0,80);lifeLinkBrowserRuntimeInfo.profile=String(message.profile||'Extension profile').slice(0,100);if(location.hash.startsWith('#/apps')&&S?.loggedIn)al();return}
+ if(message.type==='available'){lifeLinkBrowserRuntimeAvailable=true;if(message.browser)lifeLinkBrowserRuntimeInfo.browser=String(message.browser).slice(0,80);lifeLinkBrowserRuntimeInfo.profile=String(message.profile||'Extension profile').slice(0,100);lifeLinkBrowserRuntimePermissions=Array.isArray(message.permissions)?message.permissions.filter(value=>typeof value==='string'):[];if(location.hash.startsWith('#/apps')&&S?.loggedIn)al();return}
  if(message.type==='response'&&typeof message.id==='string'){
   const pending=lifeLinkBrowserRuntimePending.get(message.id);if(!pending)return;
   clearTimeout(pending.timer);lifeLinkBrowserRuntimePending.delete(message.id);
@@ -2005,6 +2006,7 @@ async function lifeLinkBrowserRuntimeImport(){
  const browser=String(status?.browser||lifeLinkBrowserRuntimeInfo.browser||'Chromium browser');
  const profile=String(status?.profile||'Extension profile');
  lifeLinkBrowserRuntimeInfo={browser,profile};
+ lifeLinkBrowserRuntimePermissions=Array.isArray(status?.permissions)?status.permissions:lifeLinkBrowserRuntimePermissions;
  const tree=await window.LifeLinkBrowserRuntime.request('bookmarks.list');
  const history=await window.LifeLinkBrowserRuntime.request('history.search',{maxResults:5000});
  const items=[];
@@ -4607,13 +4609,20 @@ function lifeLinkBrowserProfilesForRuntime(){
 function lifeLinkBrowserRuntimeSelection(entry){
  const key=String(entry?.siteKey||lifeLinkBrowserCanonicalSite(entry?.url)||'');if(!key)return null;
  const profiles=lifeLinkBrowserProfilesForRuntime(),saved=S?.browserRuntimeAssignments?.[key];
- if(saved?.profileId){const selected=profiles.find(profile=>profile.id===saved.profileId);if(selected)return selected;if(saved.browser)return{id:saved.profileId,browser:saved.browser,profile:saved.profile||'Saved profile',kind:'saved'}}
+ if(saved?.profileId){
+  const selected=profiles.find(profile=>profile.id===saved.profileId);if(selected)return selected;
+  if(saved.profileId==='edge:active'&&lifeLinkBrowserRuntimeAvailable&&lifeLinkBrowserRuntimeInfo.browser==='Microsoft Edge')
+   return profiles.find(profile=>profile.id==='extension:active')||null;
+  const matchingNative=profiles.find(profile=>profile.nativeLaunchable&&profile.browser.toLowerCase()===String(saved.browser||'').toLowerCase()&&profile.profile.toLowerCase()===String(saved.profile||'').toLowerCase());
+  if(matchingNative)return matchingNative;
+  if(saved.browser)return{id:saved.profileId,browser:saved.browser,profile:saved.profile||'Saved profile',kind:'saved'}
+ }
  const scores=new Map();
  (Array.isArray(lifeLinkBrowserVaultRecords)?lifeLinkBrowserVaultRecords:[]).forEach(record=>{
   if(lifeLinkBrowserCanonicalSite(record?.url)!==key)return;
   const browser=String(record.sourceBrowser||record.browser||'').trim(),profile=String(record.sourceProfile||record.profile||'').trim();if(!browser)return;
   let candidate=profiles.find(item=>item.browser.toLowerCase()===browser.toLowerCase()&&item.profile.toLowerCase()===profile.toLowerCase());
-  if(!candidate&&lifeLinkBrowserRuntimeAvailable&&browser.toLowerCase()===String(lifeLinkBrowserRuntimeInfo.browser||'').toLowerCase()&&profile.toLowerCase()===String(lifeLinkBrowserRuntimeInfo.profile||'extension profile').toLowerCase())candidate=profiles.find(item=>item.id==='extension:active');
+  if(!candidate&&lifeLinkBrowserRuntimeAvailable&&browser.toLowerCase()===String(lifeLinkBrowserRuntimeInfo.browser||'').toLowerCase()&&['current','extension profile'].includes(profile.toLowerCase()))candidate=profiles.find(item=>item.id==='extension:active');
   if(!candidate)candidate=profiles.find(item=>item.browser.toLowerCase()===browser.toLowerCase()&&item.nativeLaunchable);if(!candidate)return;
   const weight=record.kind==='cookie'?12:record.kind==='credential'?10:record.kind==='tab'?6:record.kind==='history'?4:record.kind==='bookmark'?2:1;
   const age=record.lastVisitedAt?Math.max(0,Date.now()-Number(record.lastVisitedAt)):0,recency=record.kind==='history'?Math.max(0,2-Math.min(2,age/(30*86400000))):0;
@@ -4760,11 +4769,18 @@ function lifeLinkBrowserRuntimeCard(){
  const connectorTitle=document.createElement('h3');connectorTitle.textContent='Browser connections';connector.appendChild(connectorTitle);
  const connectorText=document.createElement('p');connectorText.className='ll-browser-runtime-intro';
  connectorText.textContent=lifeLinkBrowserRuntimeAvailable
-  ?('The '+lifeLinkBrowserRuntimeInfo.browser+' companion is connected to this LifeLink page. Live tabs, bookmarks and history are available when you grant their optional permissions. Windows profiles are managed separately by LifeLink Desktop.')
+  ?('The '+lifeLinkBrowserRuntimeInfo.browser+' companion is connected to this LifeLink page. Browser operations are available according to the optional permissions enabled in its popup. Windows profiles are managed separately by LifeLink Desktop.')
   :lifeLinkDesktopHostReady
    ?'LifeLink Desktop can discover and launch supported Windows browser profiles. Install a browser companion to enable live tabs and browser API synchronisation.'
    :'Open LifeLink Desktop to discover and launch Windows browser profiles, or install a browser companion to enable live browser APIs.';
  connector.appendChild(connectorText);
+ const permissionSummary=document.createElement('p');permissionSummary.className='ll-browser-runtime-intro';
+ const supportedOptional=['bookmarks','history','tabs','downloads','cookies'];
+ const enabledOptional=lifeLinkBrowserRuntimePermissions.filter(permission=>supportedOptional.includes(permission));
+ permissionSummary.textContent=lifeLinkBrowserRuntimeAvailable
+  ?'Enabled optional permissions: '+(enabledOptional.length?enabledOptional.join(' · '):'none')+'. Enable more from the LifeLink Browser Companion popup; permissions are never silently requested by this page.'
+  :'Optional browser permissions will be shown after the companion connects.';
+ connector.appendChild(permissionSummary);
  const actions=document.createElement('div');actions.className='ll-browser-runtime-actions';
  const connect=document.createElement('button');connect.type='button';connect.className='btn pri';connect.textContent='Check browser connection';
  connect.addEventListener('click',async()=>{
@@ -4773,6 +4789,7 @@ function lifeLinkBrowserRuntimeCard(){
    const result=await window.LifeLinkBrowserRuntime.request('status');
    lifeLinkBrowserRuntimeAvailable=!!result?.connected;
    lifeLinkBrowserRuntimeInfo={browser:String(result?.browser||'Chromium browser'),profile:String(result?.profile||'Extension profile')};
+   lifeLinkBrowserRuntimePermissions=Array.isArray(result?.permissions)?result.permissions:[];
    toast('Connected to '+lifeLinkBrowserRuntimeInfo.browser+'.');al();
   }catch(error){toast(String(error?.message||error));connect.disabled=false;connect.textContent='Retry browser connection'}
  });
