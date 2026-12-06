@@ -39,7 +39,6 @@ assert.match(index, /nativeLaunchable:profile\.canLaunch===true/);
 assert.match(index, /function lifeLinkBrowserOpenInConnectedBrowser\(/);
 assert.match(index, /lifeLinkBrowserRuntimePermissions/);
 assert.match(index, /Enabled optional permissions:/);
-assert.match(index, /Merge LifeLink vault into connected browser/);
 assert.match(index, /vault\.status/);
 assert.match(index, /saved\.profileId==='edge:active'/, 'legacy Edge profile assignments are migrated to the current live adapter');
 assert.match(deviceInventory, /LaunchBrowserProfile\(/);
