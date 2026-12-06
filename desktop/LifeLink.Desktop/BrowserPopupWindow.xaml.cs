@@ -9,20 +9,16 @@ public partial class BrowserPopupWindow : Window
     private readonly CoreWebView2Environment _environment;
     private readonly Uri _initialUri;
     private readonly Action<BrowserPopupWindow, Uri>? _lifeLinkReturn;
-    private readonly Action<BrowserPopupWindow, Uri>? _signInDetected;
-    private bool _signInRedirected;
 
     public BrowserPopupWindow(
         CoreWebView2Environment environment,
         Uri initialUri,
-        Action<BrowserPopupWindow, Uri>? lifeLinkReturn = null,
-        Action<BrowserPopupWindow, Uri>? signInDetected = null)
+        Action<BrowserPopupWindow, Uri>? lifeLinkReturn = null)
     {
         InitializeComponent();
         _environment = environment;
         _initialUri = initialUri;
         _lifeLinkReturn = lifeLinkReturn;
-        _signInDetected = signInDetected;
     }
 
     public async Task InitializeAsync()
@@ -47,13 +43,6 @@ public partial class BrowserPopupWindow : Window
                 return;
             }
 
-            if (BrowserNavigationPolicy.IsLikelySignInUrl(uri))
-            {
-                args.Cancel = true;
-                RedirectSignIn(uri);
-                return;
-            }
-
             // This popup is intentionally unprivileged. Allow only the initial
             // blank document and standard web navigation.
             if (uri.AbsoluteUri.Equals("about:blank", StringComparison.OrdinalIgnoreCase) ||
@@ -65,25 +54,20 @@ public partial class BrowserPopupWindow : Window
                 TryOpenExternal(uri.AbsoluteUri);
         };
         PopupView.CoreWebView2.SourceChanged += (_, _) => UpdateAddress();
-        PopupView.CoreWebView2.NavigationCompleted += async (_, args) =>
-        {
-            if (!args.IsSuccess || _signInRedirected) return;
-            try
-            {
-                var result = await PopupView.CoreWebView2.ExecuteScriptAsync(
-                    BrowserNavigationPolicy.SignInFormDetectionScript);
-                if (string.Equals(result, "true", StringComparison.OrdinalIgnoreCase) &&
-                    PopupView.Source is Uri current)
-                    RedirectSignIn(current);
-            }
-            catch { }
-        };
         PopupView.CoreWebView2.NewWindowRequested += (_, args) =>
         {
-            args.Handled = true;
-            if (Uri.TryCreate(args.Uri, UriKind.Absolute, out var uri) &&
-                (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps))
-                TryOpenExternal(uri.AbsoluteUri);
+            var raw = args.Uri;
+            Uri target;
+            if (string.Equals(raw, "about:blank", StringComparison.OrdinalIgnoreCase))
+                target = new Uri("about:blank");
+            else if (!TryGetSafeWebUri(raw, out target))
+            {
+                args.Handled = true;
+                return;
+            }
+
+            var deferral = args.GetDeferral();
+            _ = OpenChildPopupAsync(args, deferral, target);
         };
         PopupView.CoreWebView2.Navigate(_initialUri.AbsoluteUri);
         UpdateAddress();
@@ -99,13 +83,50 @@ public partial class BrowserPopupWindow : Window
             isLifeLinkPath;
     }
 
-    private void RedirectSignIn(Uri uri)
+    private async Task OpenChildPopupAsync(
+        CoreWebView2NewWindowRequestedEventArgs args,
+        CoreWebView2Deferral deferral,
+        Uri target)
     {
-        if (_signInRedirected) return;
-        _signInRedirected = true;
-        TryOpenExternal(uri.AbsoluteUri);
-        _signInDetected?.Invoke(this, uri);
-        if (_signInDetected is null) Close();
+        try
+        {
+            var child = new BrowserPopupWindow(_environment, target, (window, destination) =>
+            {
+                window.Close();
+                Close();
+                _lifeLinkReturn?.Invoke(this, destination);
+            });
+            child.Owner = this;
+            await child.InitializeAsync();
+            args.NewWindow = child.PopupView.CoreWebView2;
+            args.Handled = true;
+            child.Show();
+        }
+        catch
+        {
+            // Keep the failure inside LifeLink; never launch an external browser
+            // as an automatic fallback for a login or popup flow.
+            args.Handled = true;
+        }
+        finally
+        {
+            deferral.Complete();
+        }
+    }
+
+    private static bool TryGetSafeWebUri(string raw, out Uri target)
+    {
+        if (Uri.TryCreate(raw, UriKind.Absolute, out var parsed) &&
+            string.IsNullOrEmpty(parsed.UserInfo) &&
+            (parsed.Scheme.Equals(Uri.UriSchemeHttp, StringComparison.OrdinalIgnoreCase) ||
+             parsed.Scheme.Equals(Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase)))
+        {
+            target = parsed;
+            return true;
+        }
+
+        target = null!;
+        return false;
     }
 
     private void UpdateAddress()
