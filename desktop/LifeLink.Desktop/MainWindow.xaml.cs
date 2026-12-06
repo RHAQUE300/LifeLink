@@ -822,13 +822,6 @@ public partial class MainWindow : Window
 
     private void HandlePopupRequest(CoreWebView2NewWindowRequestedEventArgs args)
     {
-        if (BrowserNavigationPolicy.IsLikelySignInUrl(target))
-        {
-            args.Handled = true;
-            RedirectSignInToSystemBrowser(target);
-            return;
-        }
-
         // A number of legitimate sign-in/payment flows open about:blank first
         // and navigate the new window after JavaScript has initialised it.
         // Allow that exact empty document, but no other non-HTTP(S) schemes.
@@ -838,6 +831,13 @@ public partial class MainWindow : Window
         else if (!TryGetSafeWebUri(args.Uri, out target))
         {
             args.Handled = true;
+            return;
+        }
+
+        if (BrowserNavigationPolicy.IsLikelySignInUrl(target))
+        {
+            args.Handled = true;
+            RedirectSignInToSystemBrowser(target);
             return;
         }
 
