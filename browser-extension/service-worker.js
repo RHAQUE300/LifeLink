@@ -75,7 +75,7 @@ async function importCredentialCsv(csv) {
 async function captureCookies(url) {
   await requireUnlocked(); await requirePermission('cookies'); await requireHost(url);
   const parsed=new URL(url);
-  const cookies=await chrome.cookies.getAll({url:parsed.origin});
+  const cookies=await chrome.cookies.getAll({domain:parsed.hostname});
   const items=cookies.map(c=>({kind:'cookie',url:parsed.origin+'/',title:c.name,name:c.name,value:c.value,
     domain:c.domain,path:c.path,secure:c.secure,httpOnly:c.httpOnly,hostOnly:!c.domain.startsWith('.'),
     session:c.session,sameSite:c.sameSite,expirationDate:c.expirationDate,storeId:c.storeId,
