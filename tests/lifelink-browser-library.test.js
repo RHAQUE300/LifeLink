@@ -21,7 +21,7 @@ const profilesSource = extractFunction('lifeLinkBrowserProfilesForRuntime', 'lif
 const runtimeSource = extractFunction('lifeLinkBrowserRuntimeSelection', 'lifeLinkBrowserEntryIsAdded');
 const assignmentStart = html.indexOf('function lifeLinkBrowserSetRuntimeAssignment(');
 assert.notEqual(assignmentStart, -1, 'per-site runtime assignment function must exist');
-const assignmentEnd = html.indexOf('\n}', assignmentStart) + 2;
+const assignmentEnd = html.indexOf('async function lifeLinkBrowserOpenInConnectedBrowser(', assignmentStart);
 assert.ok(assignmentEnd > assignmentStart, 'per-site runtime assignment function must have a closing boundary');
 const assignmentSource = html.slice(assignmentStart, assignmentEnd);
 const now = Date.now();
