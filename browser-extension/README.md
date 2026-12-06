@@ -64,13 +64,19 @@ The desktop profile launcher uses an explicit user-data directory and profile fo
 
 Detected profile support includes Microsoft Edge, Google Chrome, Brave, Vivaldi, Chromium, Yandex Browser, Opera, Opera GX, Mozilla Firefox, LibreWolf, Waterfox and Floorp. A profile that can be read but whose browser executable is missing is shown as an import/discovery source, not as launchable.
 
-## Cookies and site sessions
+## Per-website site-data synchronisation
 
-- **Capture site cookies** stores cookies for the selected site's domain in the encrypted vault after you grant cookie permission and that site's host access.
-- **Restore site cookies** writes matching cookies into the current connected browser profile.
-- LifeLink Desktop can import supported cookie records from an encrypted snapshot into its WebView2 profile when the user requests a session handoff.
+The Browser tab now exposes site-specific **Capture cookies + site storage** and **Restore saved site data** actions. These actions operate only through the connected browser companion and the selected browser profile.
 
-Some cookies are device-bound, partitioned, short-lived, browser-protected or server-invalidated and cannot be replayed reliably. Restoring cookies is not a guarantee that a server will accept the session. LifeLink does not bypass a site's authentication or browser security policy.
+1. Install the 1.5.0 companion and open LifeLink in that same browser.
+2. In the extension popup, unlock the companion vault. Enable **Site cookies** and **Site storage and autofill** permissions only when you intend to use those features.
+3. Open the target website in a tab in that same browser profile. LifeLink never silently captures an unrelated tab.
+4. In LifeLink → Apps → Browser, expand that website and choose **Capture cookies + site storage**. Confirm the origin and data capture.
+5. To restore, leave the target origin open in that browser, expand the matching website tile and choose **Restore saved site data**. Review and confirm the cookie and localStorage write before proceeding.
+
+Capture stores compatible cookies and bounded localStorage keys in the encrypted vault. It also records IndexedDB database names and versions, but does not copy IndexedDB object-store contents, service workers, caches or browser-internal databases. Restore writes matching, unexpired cookies and localStorage keys to the same origin in the connected browser profile, then reloads the open tab. It does not sync across unrelated profiles or silently copy secrets into another browser.
+
+Some cookies are device-bound, partitioned, short-lived, browser-protected or server-invalidated and cannot be replayed reliably. Restoring cookies is not a guarantee that a server will accept the session. LifeLink does not bypass a site's authentication or browser security policy. Treat captured site data as sensitive authentication material, keep your LifeLink vault passphrase private and only capture/restore sites and accounts you control.
 
 ## Privacy and profile isolation
 
