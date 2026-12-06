@@ -874,8 +874,13 @@ public partial class MainWindow : Window
                 (window, destination) => Dispatcher.BeginInvoke(() =>
                 {
                     window.Close();
-                    ReturnToLifeLink();
-                    StatusText.Text = "Sign-in detected · opened in your default browser";
+                    // Preserve the parent website pane while its sign-in popup
+                    // is completed in the system browser.
+                    LifeLinkView.Visibility = Visibility.Visible;
+                    AppOverlayCanvas.Visibility = Visibility.Visible;
+                    AppOverlayScrim.Visibility = Visibility.Visible;
+                    SetToolbarVisible(true);
+                    StatusText.Text = "Sign-in opened in your default browser · return here to continue";
                 }, DispatcherPriority.Normal));
             popup.Owner = this;
             await popup.InitializeAsync();
