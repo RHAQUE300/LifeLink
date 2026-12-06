@@ -108,7 +108,7 @@ async function autofillCurrentTab() {
   const [tab]=await chrome.tabs.query({active:true,currentWindow:true});
   if(!tab?.id||!tab.url)throw new Error('No active website tab was found.');
   const url=safeHttpUrl(tab.url),host=new URL(url).hostname;
-  const matches=unlockedRecords.filter(x=>x.kind==='credential'&&new URL(x.url).hostname===host);
+  const matches=unlockedRecords.filter(x=>x.kind==='credential'&&(()=>{const saved=new URL(x.url).hostname;return saved===host||host.endsWith('.'+saved)||saved.endsWith('.'+host)})());
   if(!matches.length)throw new Error('No saved LifeLink credentials match '+host+'.');
   const credential=matches.sort((a,b)=>Number(b.updatedAt||0)-Number(a.updatedAt||0))[0];
   await chrome.scripting.executeScript({target:{tabId:tab.id},func:(data)=>{
