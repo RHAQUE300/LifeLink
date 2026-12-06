@@ -1983,12 +1983,14 @@ const NATIVE_COMPAT_KEY='lifelink.native.viewer.compat.v1',LPE_NUDGE_KEY='lifeli
 let lifeLinkDesktopHostReady=false,lifeLinkDesktopNativeWebsiteViewer=false,lifeLinkDesktopApps=[],lifeLinkDesktopBrowserProfiles=[],lifeLinkDesktopWebsiteUrl='';
 const LIFELINK_DEVICE_AUTO_IMPORT_KEY='lifelink.device-browser-auto-import.v1.';
 const lifeLinkBrowserRuntimePending=new Map();
+const lifeLinkDesktopBrowserLaunchPending=new Map();
 let lifeLinkBrowserRuntimeAvailable=false;
+let lifeLinkBrowserRuntimeInfo={browser:'Chromium browser',profile:'Extension profile'};
 window.addEventListener('message',event=>{
  if(event.source!==window||event.origin!==location.origin)return;
  const message=event.data;
  if(!message||message.source!=='lifelink-browser-runtime-extension')return;
- if(message.type==='available'){lifeLinkBrowserRuntimeAvailable=true;if(location.hash.startsWith('#/apps')&&S?.loggedIn)al();return}
+ if(message.type==='available'){lifeLinkBrowserRuntimeAvailable=true;if(message.browser)lifeLinkBrowserRuntimeInfo.browser=String(message.browser).slice(0,80);lifeLinkBrowserRuntimeInfo.profile=String(message.profile||'Extension profile').slice(0,100);if(location.hash.startsWith('#/apps')&&S?.loggedIn)al();return}
  if(message.type==='response'&&typeof message.id==='string'){
   const pending=lifeLinkBrowserRuntimePending.get(message.id);if(!pending)return;
   clearTimeout(pending.timer);lifeLinkBrowserRuntimePending.delete(message.id);
@@ -1999,15 +2001,19 @@ window.addEventListener('message',event=>{
 });
 async function lifeLinkBrowserRuntimeImport(){
  if(!lifeLinkBrowserVaultKey)throw new Error('Unlock the encrypted browser vault before importing browser data.');
+ const status=await window.LifeLinkBrowserRuntime.request('status');
+ const browser=String(status?.browser||lifeLinkBrowserRuntimeInfo.browser||'Chromium browser');
+ const profile=String(status?.profile||'Extension profile');
+ lifeLinkBrowserRuntimeInfo={browser,profile};
  const tree=await window.LifeLinkBrowserRuntime.request('bookmarks.list');
  const history=await window.LifeLinkBrowserRuntime.request('history.search',{maxResults:5000});
  const items=[];
  const walk=(nodes,folder='Bookmarks')=>(nodes||[]).forEach(node=>{
-  if(node.url)items.push({title:node.title||node.url,url:node.url,folder,browser:'Microsoft Edge',profile:'Current',kind:'bookmark'});
+  if(node.url)items.push({title:node.title||node.url,url:node.url,folder,browser,profile,kind:'bookmark'});
   else if(node.children){const next=node.id==='1'?'Bookmarks':(folder==='Bookmarks'?node.title:folder+' / '+node.title);walk(node.children,next)}
  });
  walk(tree);
- (history||[]).forEach(item=>{if(item.url)items.push({title:item.title||item.url,url:item.url,folder:'History · Microsoft Edge · Current',browser:'Microsoft Edge',profile:'Current',kind:'history',lastVisitedAt:item.lastVisitTime||0})});
+ (history||[]).forEach(item=>{if(item.url)items.push({title:item.title||item.url,url:item.url,folder:'History · '+browser+' · '+profile,browser,profile,kind:'history',lastVisitedAt:item.lastVisitTime||0})});
  await lifeLinkHandleBrowserImport({items,profilesRead:1,warnings:[]});
  return items.length;
 }
@@ -2384,7 +2390,7 @@ function lifeLinkDesktopMessage(event){
   lifeLinkDesktopHostReady=true;
   lifeLinkDesktopNativeWebsiteViewer=message.nativeWebsiteViewer===true;
   lifeLinkDesktopApps=Array.isArray(message.localApps)?message.localApps.filter(app=>app&&typeof app.id==='string'&&typeof app.name==='string').map(app=>({id:app.id,name:app.name,category:String(app.category||'Local app'),detail:String(app.detail||''),kind:String(app.kind||'windows'),isPwa:app.isPwa===true||String(app.kind||'').toLowerCase()==='pwa'})):[];
-  lifeLinkDesktopBrowserProfiles=Array.isArray(message.browserProfiles)?message.browserProfiles.filter(profile=>profile&&typeof profile.id==='string').map(profile=>({id:profile.id,browser:String(profile.browser||'Browser'),profile:String(profile.profile||'Profile'),account:String(profile.account||''),email:String(profile.email||''),bookmarks:Number(profile.bookmarkCount),historyAvailable:!!profile.hasHistory})):[];
+  lifeLinkDesktopBrowserProfiles=Array.isArray(message.browserProfiles)?message.browserProfiles.filter(profile=>profile&&typeof profile.id==='string').map(profile=>({id:profile.id,browser:String(profile.browser||'Browser'),profile:String(profile.profile||'Profile'),account:String(profile.account||''),email:String(profile.email||''),bookmarks:Number(profile.bookmarkCount),historyAvailable:!!profile.hasHistory,nativeLaunchable:profile.canLaunch===true,adapter:String(profile.adapter||'discovery-only')})):[];
   if(location.hash.startsWith('#/apps')&&S?.loggedIn)al();
   if(S?.loggedIn)lifeLinkMaybeAutoImportBrowserData();
   toast('LifeLink is ready');
@@ -2418,7 +2424,12 @@ function lifeLinkDesktopMessage(event){
   else{try{const result=JSON.parse(message.result||'{}');toast(result.filled?'Saved login filled · review it before submitting.':result.reason||'No login fields were found.')}catch{toast('Login fill completed · review the form before submitting.')}}
  }else if(message.type==='lifelink.websiteSnapshot'){
   lpeAcceptDesktopSnapshot(message);
- }else if(message.type==='lifelink.launchResult'){
+ }else if(message.type==='lifelink.browserProfileLaunchResult'){
+   const key=String(message.requestId||''),pending=lifeLinkDesktopBrowserLaunchPending.get(key);
+   if(pending){clearTimeout(pending.timer);lifeLinkDesktopBrowserLaunchPending.delete(key);if(message.success)pending.resolve(message);else pending.reject(new Error(String(message.message||'The browser profile could not be opened.')))}
+   if(message.success)toast(String(message.message||'Opened the selected browser profile.'));
+   else toast('Browser profile launch failed: '+String(message.message||'Unknown error'));
+  }else if(message.type==='lifelink.launchResult'){
   const result=String(message.message||'Local app launch requested');
   if(message.success)toast(result);else toast('Could not launch app: '+result);
  }
@@ -4601,18 +4612,22 @@ function lifeLinkBrowserLibraryEntries(){
 }
 function lifeLinkBrowserProfilesForRuntime(){
  const profiles=[],seen=new Set(),add=profile=>{
-  if(!profile)return;const browser=String(profile.browser||'Browser'),name=String(profile.profile||'Profile'),key=(browser+'|'+name).toLowerCase();
-  if(seen.has(key))return;seen.add(key);profiles.push({...profile,browser,profile:name});
+  if(!profile)return;
+  const browser=String(profile.browser||'Browser'),name=String(profile.profile||'Profile'),key=(browser+'|'+name).toLowerCase();
+  if(seen.has(key))return;
+  seen.add(key);profiles.push({...profile,browser,profile:name});
  };
- (Array.isArray(lifeLinkDesktopBrowserProfiles)?lifeLinkDesktopBrowserProfiles:[]).forEach(profile=>add({...profile,kind:'detected'}));
- if(lifeLinkBrowserRuntimeAvailable)add({id:'edge:active',browser:'Microsoft Edge',profile:'Connected profile',account:'Edge extension connected',kind:'live',live:true,bookmarks:0,historyAvailable:false});
+ (Array.isArray(lifeLinkDesktopBrowserProfiles)?lifeLinkDesktopBrowserProfiles:[]).forEach(profile=>add({...profile,kind:'native',nativeLaunchable:profile.nativeLaunchable===true}));
+ if(lifeLinkBrowserRuntimeAvailable)add({id:'extension:active',browser:lifeLinkBrowserRuntimeInfo.browser||'Chromium browser',profile:lifeLinkBrowserRuntimeInfo.profile||'Extension profile',account:'Browser companion connected',kind:'live',live:true,browserExtension:true,nativeLaunchable:false,bookmarks:0,historyAvailable:false});
  (Array.isArray(lifeLinkBrowserVaultRecords)?lifeLinkBrowserVaultRecords:[]).forEach(record=>{
-  const browser=String(record?.sourceBrowser||'').trim(),profile=String(record?.sourceProfile||'').trim();if(!browser||!profile)return;
-  if(browser.toLowerCase().includes('edge')&&profile.toLowerCase()==='current'&&lifeLinkBrowserRuntimeAvailable)return;
-  add({id:'source:'+encodeURIComponent(browser+'|'+profile),browser,profile,account:'Imported data source',kind:'source',bookmarks:0,historyAvailable:false});
+  const browser=String(record?.sourceBrowser||record?.browser||'').trim(),profile=String(record?.sourceProfile||record?.profile||'').trim();if(!browser||!profile)return;
+  if(lifeLinkBrowserRuntimeAvailable&&browser.toLowerCase()===String(lifeLinkBrowserRuntimeInfo.browser||'').toLowerCase()&&profile.toLowerCase()===String(lifeLinkBrowserRuntimeInfo.profile||'extension profile').toLowerCase())return;
+  if(lifeLinkDesktopBrowserProfiles.some(item=>item.browser.toLowerCase()===browser.toLowerCase()&&item.profile.toLowerCase()===profile.toLowerCase()))return;
+  add({id:'source:'+encodeURIComponent(browser+'|'+profile),browser,profile,account:'Imported data source',kind:'source',nativeLaunchable:false,bookmarks:0,historyAvailable:false});
  });
  return profiles;
 }
+
 function lifeLinkBrowserRuntimeSelection(entry){
  const key=String(entry?.siteKey||lifeLinkBrowserCanonicalSite(entry?.url)||'');if(!key)return null;
  const profiles=lifeLinkBrowserProfilesForRuntime(),saved=S?.browserRuntimeAssignments?.[key];
@@ -4620,17 +4635,17 @@ function lifeLinkBrowserRuntimeSelection(entry){
  const scores=new Map();
  (Array.isArray(lifeLinkBrowserVaultRecords)?lifeLinkBrowserVaultRecords:[]).forEach(record=>{
   if(lifeLinkBrowserCanonicalSite(record?.url)!==key)return;
-  const browser=String(record.sourceBrowser||'').trim(),profile=String(record.sourceProfile||'').trim();if(!browser)return;
+  const browser=String(record.sourceBrowser||record.browser||'').trim(),profile=String(record.sourceProfile||record.profile||'').trim();if(!browser)return;
   let candidate=profiles.find(item=>item.browser.toLowerCase()===browser.toLowerCase()&&item.profile.toLowerCase()===profile.toLowerCase());
-  if(!candidate&&browser.toLowerCase().includes('edge')&&profile.toLowerCase()==='current'&&lifeLinkBrowserRuntimeAvailable)candidate=profiles.find(item=>item.id==='edge:active');
-  if(!candidate)candidate=profiles.find(item=>item.browser.toLowerCase()===browser.toLowerCase());if(!candidate)return;
+  if(!candidate&&lifeLinkBrowserRuntimeAvailable&&browser.toLowerCase()===String(lifeLinkBrowserRuntimeInfo.browser||'').toLowerCase()&&profile.toLowerCase()===String(lifeLinkBrowserRuntimeInfo.profile||'extension profile').toLowerCase())candidate=profiles.find(item=>item.id==='extension:active');
+  if(!candidate)candidate=profiles.find(item=>item.browser.toLowerCase()===browser.toLowerCase()&&item.nativeLaunchable);if(!candidate)return;
   const weight=record.kind==='cookie'?12:record.kind==='credential'?10:record.kind==='tab'?6:record.kind==='history'?4:record.kind==='bookmark'?2:1;
-  const age=record.lastVisitedAt?Math.max(0,Date.now()-Number(record.lastVisitedAt)):0;
-  const recency=record.kind==='history'?Math.max(0,2-Math.min(2,age/(30*86400000))):0;
+  const age=record.lastVisitedAt?Math.max(0,Date.now()-Number(record.lastVisitedAt)):0,recency=record.kind==='history'?Math.max(0,2-Math.min(2,age/(30*86400000))):0;
   const score=scores.get(candidate.id)||{value:0,latest:0};score.value+=weight+recency;score.latest=Math.max(score.latest,Number(record.lastVisitedAt)||0);scores.set(candidate.id,score);
  });
  return profiles.map(profile=>({profile,score:scores.get(profile.id)||{value:0,latest:0}})).filter(item=>item.score.value>0).sort((a,b)=>b.score.value-a.score.value||b.score.latest-a.score.latest)[0]?.profile||null;
 }
+
 function lifeLinkBrowserEntryIsAdded(entry){
  const shelf=appShelfRecords();if(entry?.localAppId&&shelf.some(app=>app.localAppId===entry.localAppId))return true;
  return !!(entry?.siteKey&&shelf.some(app=>lifeLinkBrowserCanonicalSite(app.url)===entry.siteKey));
@@ -4652,18 +4667,32 @@ async function lifeLinkBrowserOpenInEdge(entry){
  if(!entry?.url||!lifeLinkBrowserRuntimeAvailable){toast('Connect the Edge browser companion first.');return}
  try{await window.LifeLinkBrowserRuntime.request('tabs.open',{url:entry.url,active:true});toast('Opened in the connected Edge profile.')}catch(error){toast(String(error?.message||error))}
 }
+async function lifeLinkBrowserOpenInProfile(entry,profile){
+ if(!entry?.url||!profile)return;
+ if(profile.id==='extension:active'&&lifeLinkBrowserRuntimeAvailable)return lifeLinkBrowserOpenInEdge(entry);
+ if(!lifeLinkDesktopHostReady||!profile.nativeLaunchable){toast('This browser profile is a discovery/import source and does not currently expose a launch adapter.');return}
+ const requestId=(crypto.randomUUID?crypto.randomUUID():String(Date.now())+'-'+Math.random().toString(36).slice(2));
+ return new Promise((resolve,reject)=>{
+  const timer=setTimeout(()=>{lifeLinkDesktopBrowserLaunchPending.delete(requestId);reject(new Error('The desktop browser adapter did not respond.'))},15000);
+  lifeLinkDesktopBrowserLaunchPending.set(requestId,{resolve,reject,timer});
+  if(!lifeLinkDesktopSend({type:'lifelink.openBrowserProfile',requestId,profileId:profile.id,url:entry.url})){
+   clearTimeout(timer);lifeLinkDesktopBrowserLaunchPending.delete(requestId);reject(new Error('LifeLink Desktop is not connected.'));
+  }
+ });
+}
 async function lifeLinkBrowserSyncEntry(entry){
  if(!entry?.url){toast('This browser item does not have a website URL to sync.');return}
  const profile=lifeLinkBrowserRuntimeSelection(entry);
- if(profile?.id!=='edge:active'||!lifeLinkBrowserRuntimeAvailable){toast('This browser is currently an imported data source. Its live sync adapter is not connected, so no browser data was changed.');return}
+ if(profile?.id!=='extension:active'||!lifeLinkBrowserRuntimeAvailable){toast('Live bookmark sync is available for the connected browser companion. This selected profile is currently discovery/import only.');return}
  try{
   const tree=await window.LifeLinkBrowserRuntime.request('bookmarks.list'),urls=[];
   const walk=nodes=>(nodes||[]).forEach(node=>{if(node.url)urls.push(node.url);if(node.children)walk(node.children)});walk(tree);
-  if(lifeLinkBrowserIsDuplicateSite(entry.url,urls)){toast('This website is already bookmarked in the connected Edge profile.');return}
+  if(lifeLinkBrowserIsDuplicateSite(entry.url,urls)){toast('This website is already bookmarked in the connected browser profile.');return}
   await window.LifeLinkBrowserRuntime.request('bookmarks.create',{parentId:'1',title:entry.name||entry.url,url:entry.url});
-  toast('Bookmark added to the connected Edge profile.');
+  toast('Bookmark added to the connected browser profile.');
  }catch(error){toast(String(error?.message||error))}
 }
+
 function lifeLinkBrowserAddEntryToMyApps(entry){
  if(entry?.isPwa&&entry.localAppId){addDeviceAppToShelf(entry.localAppId);return}
  const siteKey=String(entry?.siteKey||lifeLinkBrowserCanonicalSite(entry?.url)||'');if(!siteKey){toast('This browser item does not have a website identity yet.');return}
@@ -4695,30 +4724,39 @@ function lifeLinkBrowserSiteCard(entry){
  const select=document.createElement('select');select.className='input';select.setAttribute('aria-label','Browser runtime for '+entry.name);
  const auto=document.createElement('option');auto.value='';auto.textContent='Automatic · strongest available site data';select.appendChild(auto);
  const profiles=lifeLinkBrowserProfilesForRuntime(),selected=lifeLinkBrowserRuntimeSelection(entry);
- profiles.forEach(profile=>{const option=document.createElement('option');option.value=profile.id;const account=[profile.account,profile.email].filter(Boolean).join(' · ');option.textContent=profile.browser+' · '+profile.profile+(account?' · '+account:'');select.appendChild(option)});
+ profiles.forEach(profile=>{
+  const option=document.createElement('option');option.value=profile.id;const account=[profile.account,profile.email].filter(Boolean).join(' · ');
+  const capability=profile.nativeLaunchable?' · launches on device':profile.id==='extension:active'?' · live connection':' · import source';
+  option.textContent=profile.browser+' · '+profile.profile+(account?' · '+account:'')+capability;select.appendChild(option);
+ });
  const saved=S?.browserRuntimeAssignments?.[entry.siteKey];if(saved?.profileId&&!profiles.some(profile=>profile.id===saved.profileId)){const option=document.createElement('option');option.value=saved.profileId;option.textContent=(saved.browser||'Browser')+' · '+(saved.profile||'Saved profile');select.appendChild(option)}
- select.value=saved?.profileId||selected?.id||'';
- select.addEventListener('change',()=>{lifeLinkBrowserSetRuntimeAssignment(entry.siteKey,select.value);al()});runtime.appendChild(select);body.appendChild(runtime);
+ select.value=saved?.profileId||selected?.id||'';select.addEventListener('change',()=>{lifeLinkBrowserSetRuntimeAssignment(entry.siteKey,select.value);al()});runtime.appendChild(select);body.appendChild(runtime);
  const note=document.createElement('p');note.className='ll-browser-site-details';
- note.textContent=selected?'This profile is saved as this website\'s preferred runtime. Live background tab access is currently available through the connected Edge companion; other browser profiles remain isolated discovery/import sources. WebView2 is used as the in-app fallback.':'No site-specific browser records are available yet. Select a detected profile or keep automatic selection.';body.appendChild(note);
+ note.textContent=selected?'Preferred profile: '+selected.browser+' · '+selected.profile+'. '+(selected.nativeLaunchable?'LifeLink Desktop can launch the original website in this exact Windows browser profile.':selected.id==='extension:active'?'The browser companion can open live tabs and synchronise bookmarks in this profile.':'This profile is currently a discovery/import source; it cannot yet be launched directly.'):'No site-specific profile records are available. Choose a detected browser profile, or keep automatic selection. WebView2 remains available as the in-app fallback.';
+ body.appendChild(note);
  const controls=document.createElement('div');controls.className='ll-browser-site-controls';
  if(entry.isPwa&&entry.localAppId){
   const open=document.createElement('button');open.type='button';open.className='btn pri';open.textContent='Open installed PWA';open.disabled=!lifeLinkDesktopHostReady;open.addEventListener('click',()=>{if(!lifeLinkDesktopSend({type:'lifelink.launchApp',mode:'desktop',appId:entry.localAppId,name:entry.name}))toast('Open the installed PWA through LifeLink Desktop.')});controls.appendChild(open);
  }else if(entry.url){
   const open=document.createElement('button');open.type='button';open.className='btn pri';open.textContent='Open in WebView2';open.addEventListener('click',()=>openBrowser(entry.url,{id:entry.id,name:entry.name,url:entry.url,kind:'browser-library'}));controls.appendChild(open);
-  if(selected?.id==='edge:active'&&lifeLinkBrowserRuntimeAvailable){const edge=document.createElement('button');edge.type='button';edge.className='btn';edge.textContent='Open in Edge';edge.addEventListener('click',()=>lifeLinkBrowserOpenInEdge(entry));controls.appendChild(edge)}
-  const sync=document.createElement('button');sync.type='button';sync.className='btn';sync.textContent='Sync bookmark to selected browser';sync.disabled=selected?.id!=='edge:active'||!lifeLinkBrowserRuntimeAvailable;sync.title=sync.disabled?'Live two-way bookmark sync is currently available only through the connected Edge companion.':'Add this site to the connected Edge bookmarks';sync.addEventListener('click',()=>lifeLinkBrowserSyncEntry(entry));controls.appendChild(sync);
+  if(selected?.nativeLaunchable&&lifeLinkDesktopHostReady){
+   const native=document.createElement('button');native.type='button';native.className='btn';native.textContent='Open in '+selected.browser+' profile';native.addEventListener('click',async()=>{native.disabled=true;try{await lifeLinkBrowserOpenInProfile(entry,selected)}catch(error){toast(String(error?.message||error))}finally{native.disabled=false}});controls.appendChild(native);
+  }else if(selected?.id==='extension:active'&&lifeLinkBrowserRuntimeAvailable){
+   const live=document.createElement('button');live.type='button';live.className='btn';live.textContent='Open in connected '+lifeLinkBrowserRuntimeInfo.browser;live.addEventListener('click',()=>lifeLinkBrowserOpenInProfile(entry,selected).catch(error=>toast(String(error?.message||error))));controls.appendChild(live);
+  }
+  const sync=document.createElement('button');sync.type='button';sync.className='btn';sync.textContent='Add bookmark to selected browser';sync.disabled=selected?.id!=='extension:active'||!lifeLinkBrowserRuntimeAvailable;sync.title=sync.disabled?'Bookmark sync is available for the connected browser companion.':'Add this website to the connected browser profile';sync.addEventListener('click',()=>lifeLinkBrowserSyncEntry(entry));controls.appendChild(sync);
  }
  const added=lifeLinkBrowserEntryIsAdded(entry),add=document.createElement('button');add.type='button';add.className='btn';add.textContent=added?'Already in My apps':'＋ Add to My apps';add.disabled=added;add.addEventListener('click',()=>lifeLinkBrowserAddEntryToMyApps(entry));controls.appendChild(add);
  body.appendChild(controls);card.appendChild(body);return card;
 }
+
 function lifeLinkBrowserRuntimeCard(){
  const card=document.createElement('details');card.className='glass card ll-browser-runtime-card';card.open=U.browserRuntimeExpanded!==false;
  card.addEventListener('toggle',()=>{U.browserRuntimeExpanded=card.open});
  const summary=document.createElement('summary'),mark=document.createElement('span');mark.className='ll-browser-runtime-mark';mark.textContent='◉';
  const heading=document.createElement('span');heading.className='ll-browser-runtime-heading';
  const title=document.createElement('strong');title.textContent='Browser runtime';const subtitle=document.createElement('span');subtitle.textContent='Browser profiles, accounts, site-data matching and synchronisation';heading.append(title,subtitle);
- const state=document.createElement('span');state.className='ll-browser-runtime-state'+((lifeLinkDesktopHostReady||lifeLinkBrowserRuntimeAvailable)?' is-ready':'');state.textContent=lifeLinkBrowserRuntimeAvailable?'Edge connected':lifeLinkDesktopHostReady?'Desktop ready':'Not connected';summary.append(mark,heading,state);card.appendChild(summary);
+ const state=document.createElement('span');state.className='ll-browser-runtime-state'+((lifeLinkDesktopHostReady||lifeLinkBrowserRuntimeAvailable)?' is-ready':'');state.textContent=lifeLinkBrowserRuntimeAvailable?lifeLinkBrowserRuntimeInfo.browser+' connected':lifeLinkDesktopHostReady?'Desktop ready':'Not connected';summary.append(mark,heading,state);card.appendChild(summary);
  const body=document.createElement('div');body.className='ll-browser-runtime-body';
  const intro=document.createElement('p');intro.className='ll-browser-runtime-intro';intro.textContent='LifeLink keeps browser profiles isolated and ranks each website\'s preferred profile using imported site-specific data. Cookie/session signals count only when an authorised connector has supplied them. WebView2 remains the in-app renderer; the connected Edge companion can open and sync real Edge tabs, while other detected profiles are currently discovery/import sources.';body.appendChild(intro);
  const vault=document.createElement('section');vault.className='ll-browser-runtime-section';
@@ -4736,12 +4774,12 @@ function lifeLinkBrowserRuntimeCard(){
  vault.append(vaultActions,file);body.appendChild(vault);
  const connector=document.createElement('section');connector.className='ll-browser-runtime-section';
  const connectorTitle=document.createElement('h3');connectorTitle.textContent='Browser connections';connector.appendChild(connectorTitle);
- const connectorText=document.createElement('p');connectorText.className='ll-browser-runtime-intro';connectorText.textContent=lifeLinkBrowserRuntimeAvailable?'The Edge companion is connected. Windows browser profiles can also be discovered and imported through LifeLink Desktop.':lifeLinkDesktopHostReady?'LifeLink Desktop can discover installed browser profiles. The Edge companion is not connected to this WebView session.':'Open LifeLink Desktop to discover Windows browser profiles, or connect the Edge companion to this page.';connector.appendChild(connectorText);
+ const connectorText=document.createElement('p');connectorText.className='ll-browser-runtime-intro';connectorText.textContent=lifeLinkBrowserRuntimeAvailable?('The '+lifeLinkBrowserRuntimeInfo.browser+' companion is connected. Its live tabs, bookmarks and history are available here. Windows browser profiles can also be launched through LifeLink Desktop.'):lifeLinkDesktopHostReady?'LifeLink Desktop can discover and launch supported Windows browser profiles. Install a browser companion for live tabs and bookmark synchronisation.':'Open LifeLink Desktop to discover and launch Windows browser profiles, or install a browser companion for live browser APIs.';connector.appendChild(connectorText);
  const actions=document.createElement('div');actions.className='ll-browser-runtime-actions';
  const connect=document.createElement('button');connect.type='button';connect.className='btn pri';connect.textContent='Check Edge connection';connect.addEventListener('click',async()=>{connect.disabled=true;connect.textContent='Checking…';try{const result=await window.LifeLinkBrowserRuntime.request('status');lifeLinkBrowserRuntimeAvailable=!!result?.connected;toast('Connected to '+String(result?.browser||'browser runtime')+'.');al()}catch(error){toast(String(error?.message||error));connect.disabled=false;connect.textContent='Retry connection'}});actions.appendChild(connect);
- const edgeImport=document.createElement('button');edgeImport.type='button';edgeImport.className='btn';edgeImport.textContent='Import bookmarks and history from Edge';edgeImport.disabled=!lifeLinkBrowserRuntimeAvailable;edgeImport.addEventListener('click',async()=>{if(!lifeLinkBrowserVaultKey){await lifeLinkBrowserVaultUnlockPrompt();if(!lifeLinkBrowserVaultKey)return}try{const count=await lifeLinkBrowserRuntimeImport();toast('Imported '+count+' Edge bookmark/history records.');al()}catch(error){toast(String(error?.message||error))}});actions.appendChild(edgeImport);
+ const edgeImport=document.createElement('button');edgeImport.type='button';edgeImport.className='btn';edgeImport.textContent='Import bookmarks and history from connected browser';edgeImport.disabled=!lifeLinkBrowserRuntimeAvailable;edgeImport.addEventListener('click',async()=>{if(!lifeLinkBrowserVaultKey){await lifeLinkBrowserVaultUnlockPrompt();if(!lifeLinkBrowserVaultKey)return}try{const count=await lifeLinkBrowserRuntimeImport();toast('Imported '+count+' Edge bookmark/history records.');al()}catch(error){toast(String(error?.message||error))}});actions.appendChild(edgeImport);
  const allImport=document.createElement('button');allImport.type='button';allImport.className='btn';allImport.textContent='Import from all detected browsers';allImport.disabled=!lifeLinkDesktopHostReady||!lifeLinkDesktopBrowserProfiles.length;allImport.addEventListener('click',lifeLinkRequestBrowserImport);actions.appendChild(allImport);
- const edgeSync=document.createElement('button');edgeSync.type='button';edgeSync.className='btn';edgeSync.textContent='Sync vault bookmarks to Edge';edgeSync.disabled=!lifeLinkBrowserRuntimeAvailable;edgeSync.addEventListener('click',async()=>{if(!lifeLinkBrowserVaultKey){await lifeLinkBrowserVaultUnlockPrompt();if(!lifeLinkBrowserVaultKey)return}try{await lifeLinkBrowserRuntimeSyncToEdge()}catch(error){toast(String(error?.message||error))}});actions.appendChild(edgeSync);
+
  if(lifeLinkDesktopHostReady){const openBrowser=document.createElement('button');openBrowser.type='button';openBrowser.className='btn';openBrowser.textContent='Open LifeLink in system browser';openBrowser.addEventListener('click',()=>{if(!lifeLinkDesktopSend({type:'lifelink.openSystemBrowser',url:location.href}))toast('Could not open the system browser.')});actions.appendChild(openBrowser)}
  connector.appendChild(actions);body.appendChild(connector);
  const profiles=lifeLinkBrowserProfilesForRuntime(),details=document.createElement('details');details.className='ll-browser-profiles';
