@@ -22,10 +22,39 @@ optionalPermissions.forEach(([id,permission])=>{
 });
 async function refresh(){const s=await request('vault.status');$('locked').classList.toggle('hidden',s.unlocked);$('unlocked').classList.toggle('hidden',!s.unlocked);$('status').textContent=s.unlocked?'Unlocked · '+s.recordCount+' encrypted records':s.exists?'Locked · encrypted vault found':'No vault created yet';$('dot').classList.toggle('on',s.unlocked);$('unlock').textContent=s.exists?'Unlock vault':'No vault yet';$('unlock').disabled=!s.exists;$('create').disabled=s.exists}
 async function act(fn){try{say('Working…');const result=await fn();say(typeof result==='string'?result:JSON.stringify(result));await refresh()}catch(e){say(e.message,true)}}
-$('unlock').onclick=()=>act(()=>request('vault.unlock',{passphrase:$('passphrase').value}));
-$('create').onclick=()=>act(()=>request('vault.create',{passphrase:$('passphrase').value}));
+const passphraseField=$('passphrase'),revealPassphrase=$('togglePassphrase');
+revealPassphrase.onclick=()=>{
+ const visible=passphraseField.type==='text';
+ passphraseField.type=visible?'password':'text';
+ revealPassphrase.textContent=visible?'Show':'Hide';
+ revealPassphrase.setAttribute('aria-label',visible?'Show passphrase':'Hide passphrase');
+ revealPassphrase.setAttribute('aria-pressed',String(!visible));
+ passphraseField.focus();
+};
+const submitVault=action=>act(async()=>{
+ const phrase=passphraseField.value;
+ if(phrase.length<12)throw new Error('Use a passphrase with at least 12 characters.');
+ const result=await request(action,{passphrase:phrase});
+ passphraseField.value='';
+ if(passphraseField.type==='text'){passphraseField.type='password';revealPassphrase.textContent='Show';revealPassphrase.setAttribute('aria-label','Show passphrase');revealPassphrase.setAttribute('aria-pressed','false')}
+ return result;
+});
+$('unlock').onclick=()=>submitVault('vault.unlock');
+$('create').onclick=()=>submitVault('vault.create');
+passphraseField.addEventListener('keydown',event=>{
+ if(event.key==='Enter'){event.preventDefault();const button=$('unlock').disabled?$('create'):$('unlock');if(!button.disabled)button.click()}
+});
 $('lock').onclick=()=>act(()=>request('vault.lock'));
-$('sync').onclick=()=>say('Use Export encrypted vault here, then import the file in LifeLink. For the reverse direction, export from LifeLink and import it here.');
+$('openLifeLink').onclick=()=>act(async()=>{
+ const target='https://rhaque300.github.io/LifeLink/#/apps';
+ try{
+  const tabs=await chrome.tabs.query({url:'https://rhaque300.github.io/LifeLink/*'});
+  const existing=tabs.find(tab=>Number.isInteger(tab.id));
+  if(existing){await chrome.tabs.update(existing.id,{active:true});return 'Focused the existing LifeLink tab. Open Apps → Browser to manage this profile.'}
+ }catch(_){}
+ const tab=await chrome.tabs.create({url:target,active:true});
+ return tab?.id?'Opened LifeLink. Open Apps → Browser to manage this profile.':'LifeLink tab opened.';
+});
 $('exportVault').onclick=()=>act(async()=>{const result=await request('vault.exportEncrypted');const blob=new Blob([JSON.stringify(result.vault,null,2)],{type:'application/json'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='lifelink-browser-vault.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1500);return 'Encrypted vault exported. Import the JSON file into LifeLink.'});
 $('importVault').onclick=()=>$('vaultFile').click();
 $('vaultFile').onchange=async e=>{const file=e.target.files?.[0];if(!file)return;await act(async()=>{const snapshot=JSON.parse(await file.text());if(!snapshot||snapshot.kdf!=='PBKDF2-SHA256')throw new Error('This is not a supported LifeLink encrypted vault file.');return request('vault.importEncrypted',{vault:snapshot,passphrase:$('passphrase').value})});e.target.value=''};
