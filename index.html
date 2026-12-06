@@ -2147,6 +2147,18 @@ window.LifeLinkBrowserRuntime={
   });
  }
 };
+async function lifeLinkBrowserVaultImportFromExtension(){
+ if(!lifeLinkBrowserVaultKey){await lifeLinkBrowserVaultUnlockPrompt();if(!lifeLinkBrowserVaultKey)return}
+ const response=await window.LifeLinkBrowserRuntime.request('vault.export');
+ const records=Array.isArray(response?.records)?response.records:[];
+ const count=await lifeLinkBrowserVaultMergeAndSave(records);
+ toast('Imported '+records.length+' encrypted-vault record(s) from the browser extension · '+count+' total.');
+}
+async function lifeLinkBrowserVaultSendToExtension(){
+ if(!lifeLinkBrowserVaultKey){await lifeLinkBrowserVaultUnlockPrompt();if(!lifeLinkBrowserVaultKey)return}
+ const response=await window.LifeLinkBrowserRuntime.request('vault.import',{records:lifeLinkBrowserVaultRecords});
+ toast('LifeLink vault sent to the unlocked browser extension · '+Number(response?.recordCount||0)+' record(s).');
+}
 function lifeLinkDevicePreferenceKey(){return LIFELINK_DEVICE_AUTO_IMPORT_KEY+encodeURIComponent(String(currentEmail||S?.ownerEmail||'local'))}
 function lifeLinkDeviceAutoImportEnabled(){try{return localStorage.getItem(lifeLinkDevicePreferenceKey())==='true'}catch{return false}}
 function lifeLinkSetDeviceAutoImport(enabled){try{if(enabled)localStorage.setItem(lifeLinkDevicePreferenceKey(),'true');else localStorage.removeItem(lifeLinkDevicePreferenceKey())}catch(error){toast('LifeLink could not save this device preference.')}}
@@ -3815,7 +3827,10 @@ function al(){
      const vaultStatus=document.createElement('p');vaultStatus.id='browser-vault-status';vaultStatus.className='sub browser-vault-status';vaultStatus.textContent=lifeLinkBrowserVaultStatus();runtimeCard.appendChild(vaultStatus);
      const vaultControls=document.createElement('div');vaultControls.className='browser-vault-controls';
      const vaultUnlock=document.createElement('button');vaultUnlock.id='browser-vault-action';vaultUnlock.className='btn';vaultUnlock.textContent=lifeLinkBrowserVaultActionLabel();vaultUnlock.addEventListener('click',async()=>{if(lifeLinkBrowserVaultKey){lifeLinkBrowserVaultLock();return}await lifeLinkBrowserVaultUnlockPrompt();lifeLinkBrowserVaultRenderStatus()});vaultControls.appendChild(vaultUnlock);
-     const vaultSync=document.createElement('button');vaultSync.className='btn';vaultSync.textContent='Sync encrypted vault';vaultSync.addEventListener('click',lifeLinkBrowserVaultSync);vaultControls.appendChild(vaultSync);runtimeCard.appendChild(vaultControls);
+     const vaultSync=document.createElement('button');vaultSync.className='btn';vaultSync.textContent='Sync LifeLink account';vaultSync.addEventListener('click',lifeLinkBrowserVaultSync);vaultControls.appendChild(vaultSync);
+     const fromExtension=document.createElement('button');fromExtension.className='btn';fromExtension.textContent='Import from extension';fromExtension.addEventListener('click',()=>lifeLinkBrowserVaultImportFromExtension().catch(error=>toast(error.message)));vaultControls.appendChild(fromExtension);
+     const toExtension=document.createElement('button');toExtension.className='btn';toExtension.textContent='Send to extension';toExtension.addEventListener('click',()=>lifeLinkBrowserVaultSendToExtension().catch(error=>toast(error.message)));vaultControls.appendChild(toExtension);
+     runtimeCard.appendChild(vaultControls);
     const runtimeButton=document.createElement('button');runtimeButton.className='btn pri';runtimeButton.textContent='Connect browser';runtimeButton.addEventListener('click',async()=>{
       runtimeButton.disabled=true;
       try{
