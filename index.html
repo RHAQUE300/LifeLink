@@ -1953,23 +1953,88 @@ async function lifeLinkBrowserRuntimeSyncToEdge(){
  return {addedBookmarks,addedHistory};
 }
 let lifeLinkBrowserVaultKey=null,lifeLinkBrowserVaultRecords=[],lifeLinkBrowserVaultBusy=false,lifeLinkBrowserVaultLastCloudSync=false;
-function lifeLinkBrowserVaultLocalKey(){return 'lifelink.browser-vault.v1.'+encodeURIComponent(String(currentEmail||S?.ownerEmail||'local'))}
-function lifeLinkBrowserVaultLocalRead(){try{const v=JSON.parse(localStorage.getItem(lifeLinkBrowserVaultLocalKey())||'null');return v&&v.version===1?v:null}catch{return null}}
-function lifeLinkBrowserVaultCloudRead(){return S?.browserVaultCloud&&S.browserVaultCloud.version===1?S.browserVaultCloud:null}
-function lifeLinkBrowserVaultStatus(){return lifeLinkBrowserVaultKey?'Unlocked · '+lifeLinkBrowserVaultRecords.length+' encrypted browser items':(lifeLinkBrowserVaultCloudRead()||lifeLinkBrowserVaultLocalRead()?'Locked · encrypted data is available':'Not set up · create a passphrase')}
-function lifeLinkBrowserVaultRenderStatus(){const el=$('#browser-vault-status');if(el)el.textContent=lifeLinkBrowserVaultStatus()}
+const LIFELINK_BROWSER_VAULT_PREFIX='lifelink.browser-vault.v1.';
+function lifeLinkBrowserVaultIdentityCandidates(){
+ const values=[currentEmail,S?.ownerEmail,S?.email,S?.user?.email];
+ return [...new Set(values.map(value=>String(value||'').trim()).filter(Boolean))];
+}
+function lifeLinkBrowserVaultLocalKeyFor(identity){
+ return LIFELINK_BROWSER_VAULT_PREFIX+encodeURIComponent(String(identity||'local'));
+}
+function lifeLinkBrowserVaultLocalKey(){
+ const identities=lifeLinkBrowserVaultIdentityCandidates();
+ return lifeLinkBrowserVaultLocalKeyFor(identities[0]||'local');
+}
+function lifeLinkBrowserVaultReadLocalKey(key){
+ try{const value=JSON.parse(localStorage.getItem(key)||'null');return value&&value.version===1&&value.kdf==='PBKDF2-SHA256'?value:null}catch{return null}
+}
+function lifeLinkBrowserVaultLocalRead(){
+ const identities=lifeLinkBrowserVaultIdentityCandidates();
+ const keys=identities.map(lifeLinkBrowserVaultLocalKeyFor);
+ if(!identities.length)keys.push(lifeLinkBrowserVaultLocalKeyFor('local'));
+ // Recover the account's prior key even if the sign-in state changed the
+ // capitalization or which email property is populated after reload.
+ try{
+  const wanted=new Set(identities.map(value=>value.toLowerCase()));
+  for(let i=0;i<localStorage.length;i++){
+   const key=localStorage.key(i);
+   if(!key||!key.startsWith(LIFELINK_BROWSER_VAULT_PREFIX))continue;
+   let suffix='';try{suffix=decodeURIComponent(key.slice(LIFELINK_BROWSER_VAULT_PREFIX.length))}catch{continue}
+   if(wanted.has(suffix.toLowerCase())&&!keys.includes(key))keys.push(key);
+  }
+ }catch{}
+ for(const key of keys){
+  const value=lifeLinkBrowserVaultReadLocalKey(key);
+  if(value){
+   const primary=lifeLinkBrowserVaultLocalKey();
+   if(key!==primary){try{localStorage.setItem(primary,JSON.stringify(value))}catch(error){console.warn('Could not migrate the encrypted browser vault key:',error?.message||error)}}
+   return value;
+  }
+ }
+ return null;
+}
+function lifeLinkBrowserVaultCloudRead(){return S?.browserVaultCloud&&S.browserVaultCloud.version===1&&S.browserVaultCloud.kdf==='PBKDF2-SHA256'?S.browserVaultCloud:null}
+function lifeLinkBrowserVaultStoredRead(){return lifeLinkBrowserVaultCloudRead()||lifeLinkBrowserVaultLocalRead()}
+function lifeLinkBrowserVaultHasStored(){return !!lifeLinkBrowserVaultStoredRead()}
+function lifeLinkBrowserVaultActionLabel(){return lifeLinkBrowserVaultKey?'Lock vault':(lifeLinkBrowserVaultHasStored()?'Unlock vault':'Create vault')}
+function lifeLinkBrowserVaultStatus(){return lifeLinkBrowserVaultKey?'Unlocked · '+lifeLinkBrowserVaultRecords.length+' encrypted browser items':(lifeLinkBrowserVaultHasStored()?'Locked · existing encrypted vault found':'Not set up · create a passphrase')}
+function lifeLinkBrowserVaultRenderStatus(){
+ const el=$('#browser-vault-status');if(el)el.textContent=lifeLinkBrowserVaultStatus();
+ const action=$('#browser-vault-action');if(action)action.textContent=lifeLinkBrowserVaultActionLabel();
+}
 function lifeLinkBrowserVaultLock(){lifeLinkBrowserVaultKey=null;lifeLinkBrowserVaultRecords=[];lifeLinkBrowserVaultRenderStatus()}
 async function lifeLinkBrowserVaultUnlock(passphrase){
- const stored=lifeLinkBrowserVaultCloudRead()||lifeLinkBrowserVaultLocalRead();
- if(stored){const opened=await window.LifeLinkBrowserVault.unlock(stored,passphrase);lifeLinkBrowserVaultKey=opened.key;lifeLinkBrowserVaultRecords=opened.records;lifeLinkBrowserVaultRenderStatus();return opened.records.length}
- const created=await window.LifeLinkBrowserVault.create(passphrase,[]);lifeLinkBrowserVaultKey=created.key;lifeLinkBrowserVaultRecords=[];
- localStorage.setItem(lifeLinkBrowserVaultLocalKey(),JSON.stringify(created.vault));if(S?.loggedIn){S.browserVaultCloud=created.vault;save()}
- lifeLinkBrowserVaultRenderStatus();return 0
+ const stored=lifeLinkBrowserVaultStoredRead();
+ if(!stored)throw new Error('No existing browser vault was found. Choose Create vault to set one up.');
+ const opened=await window.LifeLinkBrowserVault.unlock(stored,passphrase);
+ lifeLinkBrowserVaultKey=opened.key;lifeLinkBrowserVaultRecords=opened.records;
+ lifeLinkBrowserVaultRenderStatus();return opened.records.length;
+}
+async function lifeLinkBrowserVaultCreate(passphrase){
+ if(lifeLinkBrowserVaultStoredRead())throw new Error('An encrypted browser vault already exists. Unlock the existing vault instead of creating another one.');
+ const created=await window.LifeLinkBrowserVault.create(passphrase,[]);
+ lifeLinkBrowserVaultKey=created.key;lifeLinkBrowserVaultRecords=[];
+ try{
+  localStorage.setItem(lifeLinkBrowserVaultLocalKey(),JSON.stringify(created.vault));
+  if(S?.loggedIn){S.browserVaultCloud=created.vault;save()}
+ }catch(error){
+  lifeLinkBrowserVaultKey=null;lifeLinkBrowserVaultRecords=[];
+  throw new Error('The new vault could not be saved to this browser: '+String(error?.message||error));
+ }
+ lifeLinkBrowserVaultRenderStatus();return 0;
 }
 async function lifeLinkBrowserVaultUnlockPrompt(){
- const phrase=prompt('Enter your LifeLink browser-vault passphrase. Use the same passphrase on every device. It is never sent to LifeLink.');
- if(phrase===null)return;if(String(phrase).length<12){toast('Use a vault passphrase with at least 12 characters.');return}
- try{const n=await lifeLinkBrowserVaultUnlock(phrase);toast('Browser vault unlocked · '+n+' item(s) ready to sync.');al()}catch(error){toast(String(error?.message||error))}
+ const exists=lifeLinkBrowserVaultHasStored();
+ const phrase=prompt(exists
+  ?'Enter the passphrase for your existing LifeLink browser vault. Your encrypted data will be kept; no new vault will be created.'
+  :'Create a LifeLink browser-vault passphrase. Use at least 12 characters and keep it safe; it cannot be recovered by LifeLink.');
+ if(phrase===null)return;
+ if(String(phrase).length<12){toast('Use a vault passphrase with at least 12 characters.');return}
+ try{
+  const n=exists?await lifeLinkBrowserVaultUnlock(phrase):await lifeLinkBrowserVaultCreate(phrase);
+  toast((exists?'Existing browser vault unlocked':'Browser vault created')+' · '+n+' item(s) ready.');
+  al();
+ }catch(error){toast(String(error?.message||error))}
 }
 async function lifeLinkBrowserVaultSave(){
  if(!lifeLinkBrowserVaultKey)throw new Error('Unlock the browser vault first.');
@@ -3689,7 +3754,7 @@ function al(){
     const runtimeStatus=document.createElement('p');runtimeStatus.className='sub';runtimeStatus.style.margin='5px 0 10px';runtimeStatus.textContent='Connect to the active Edge profile.';runtimeCard.appendChild(runtimeStatus);
      const vaultStatus=document.createElement('p');vaultStatus.id='browser-vault-status';vaultStatus.className='sub browser-vault-status';vaultStatus.textContent=lifeLinkBrowserVaultStatus();runtimeCard.appendChild(vaultStatus);
      const vaultControls=document.createElement('div');vaultControls.className='browser-vault-controls';
-     const vaultUnlock=document.createElement('button');vaultUnlock.className='btn';vaultUnlock.textContent=lifeLinkBrowserVaultKey?'Lock vault':'Unlock / create vault';vaultUnlock.addEventListener('click',async()=>{if(lifeLinkBrowserVaultKey){lifeLinkBrowserVaultLock();vaultUnlock.textContent='Unlock / create vault';return}await lifeLinkBrowserVaultUnlockPrompt();vaultUnlock.textContent=lifeLinkBrowserVaultKey?'Lock vault':'Unlock / create vault'});vaultControls.appendChild(vaultUnlock);
+     const vaultUnlock=document.createElement('button');vaultUnlock.id='browser-vault-action';vaultUnlock.className='btn';vaultUnlock.textContent=lifeLinkBrowserVaultActionLabel();vaultUnlock.addEventListener('click',async()=>{if(lifeLinkBrowserVaultKey){lifeLinkBrowserVaultLock();return}await lifeLinkBrowserVaultUnlockPrompt();lifeLinkBrowserVaultRenderStatus()});vaultControls.appendChild(vaultUnlock);
      const vaultSync=document.createElement('button');vaultSync.className='btn';vaultSync.textContent='Sync encrypted vault';vaultSync.addEventListener('click',lifeLinkBrowserVaultSync);vaultControls.appendChild(vaultSync);runtimeCard.appendChild(vaultControls);
     const runtimeButton=document.createElement('button');runtimeButton.className='btn pri';runtimeButton.textContent='Connect browser';runtimeButton.addEventListener('click',async()=>{
       runtimeButton.disabled=true;
