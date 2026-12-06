@@ -336,6 +336,10 @@ public partial class MainWindow : Window
                     ApplyBrowserCookies(root);
                     break;
 
+                case "lifelink.fillWebsiteCredential":
+                    _ = FillWebsiteCredentialAsync(root.Clone());
+                    break;
+
                 case "lifelink.exportWebsiteCookies":
                     _ = ExportWebsiteCookiesAsync(GetString(root, "requestId"));
                     break;
@@ -609,6 +613,68 @@ public partial class MainWindow : Window
         }
 
         SendLaunchResult(false, "LifeLink received an unsupported app launch mode.");
+    }
+
+    private async Task FillWebsiteCredentialAsync(JsonElement message)
+    {
+        try
+        {
+            var core = AppView.CoreWebView2 ?? throw new InvalidOperationException(
+                "Open a website in the LifeLink browser before filling a login.");
+            if (!Uri.TryCreate(core.Source, UriKind.Absolute, out var current) ||
+                current.Scheme is not ("http" or "https"))
+                throw new InvalidOperationException("The current page is not an HTTP(S) website.");
+
+            var credentialUrl = GetString(message, "url");
+            var username = GetString(message, "username");
+            var password = GetString(message, "password");
+            if (!TryGetSafeWebUri(credentialUrl, out var savedSite) ||
+                !(current.Host.Equals(savedSite.Host, StringComparison.OrdinalIgnoreCase) ||
+                  current.Host.EndsWith("." + savedSite.Host, StringComparison.OrdinalIgnoreCase) ||
+                  savedSite.Host.EndsWith("." + current.Host, StringComparison.OrdinalIgnoreCase)))
+                throw new InvalidOperationException("The selected login does not match the active website.");
+            if (username.Length > 1024 || password.Length > 8192 || (username.Length == 0 && password.Length == 0))
+                throw new InvalidOperationException("The saved login record is empty or exceeds the allowed size.");
+
+            var payload = JsonSerializer.Serialize(new { username, password });
+            var script = """
+                (data => {
+                  const visible = el => !!(el.offsetWidth || el.offsetHeight || el.getClientRects().length);
+                  const fields = Array.from(document.querySelectorAll('input')).filter(el =>
+                    visible(el) && !el.disabled && !el.readOnly &&
+                    !['hidden','submit','button','checkbox','radio'].includes((el.type || '').toLowerCase()));
+                  const pass = fields.find(el => el.type === 'password');
+                  const user = fields.find(el => /email|user|login/i.test(
+                    [el.name,el.id,el.autocomplete,el.placeholder].join(' '))) ||
+                    fields.find(el => el !== pass && ['text','email','tel'].includes((el.type || 'text').toLowerCase()));
+                  const set = (el,value) => {
+                    if (!el) return;
+                    const setter = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(el),'value')?.set;
+                    if (setter) setter.call(el,value); else el.value=value;
+                    el.dispatchEvent(new Event('input',{bubbles:true}));
+                    el.dispatchEvent(new Event('change',{bubbles:true}));
+                  };
+                  if (!pass && !user) return {filled:false,reason:'No visible login fields were found.'};
+                  if (user) set(user,data.username);
+                  if (pass) set(pass,data.password);
+                  return {filled:true,username:!!user,password:!!pass};
+                })
+                """ + "(" + payload + ");";
+            var result = await core.ExecuteScriptAsync(script);
+            LifeLinkView.CoreWebView2?.PostWebMessageAsJson(JsonSerializer.Serialize(new
+            {
+                type = "lifelink.websiteCredentialFilled",
+                result
+            }));
+        }
+        catch (Exception ex)
+        {
+            LifeLinkView.CoreWebView2?.PostWebMessageAsJson(JsonSerializer.Serialize(new
+            {
+                type = "lifelink.websiteCredentialFilled",
+                error = ex.Message
+            }));
+        }
     }
 
     private void ApplyBrowserCookies(JsonElement message)
