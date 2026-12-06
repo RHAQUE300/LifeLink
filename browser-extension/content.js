@@ -10,5 +10,12 @@
    window.postMessage({source:EXT_SOURCE,type:'response',id:m.id,result},allowedOrigin);
   }catch(error){window.postMessage({source:EXT_SOURCE,type:'response',id:m.id,error:String(error?.message||error).slice(0,300)},allowedOrigin)}
  });
- window.postMessage({source:EXT_SOURCE,type:'available',version:'1.3.0'},allowedOrigin);
+ const ua=String(navigator.userAgent||'');
+ const brands=(navigator.userAgentData?.brands||[]).map(item=>String(item.brand||'')).join(' ');
+ const browser=/Edg\\//i.test(ua)||/Microsoft Edge/i.test(brands)?'Microsoft Edge':
+  /OPR\\//i.test(ua)||/Opera/i.test(brands)?'Opera':
+  /Vivaldi/i.test(ua)?'Vivaldi':/Brave/i.test(ua)?'Brave':
+  /Firefox\\//i.test(ua)?'Mozilla Firefox':
+  /Chrome\\//i.test(ua)||/Google Chrome/i.test(brands)?'Google Chrome':'Chromium browser';
+ window.postMessage({source:EXT_SOURCE,type:'available',version:'1.4.0',browser,profile:'Extension profile'},allowedOrigin);
 })();
