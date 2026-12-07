@@ -379,6 +379,10 @@ public partial class MainWindow : Window
                     _ = FillWebsiteCredentialAsync(root.Clone());
                     break;
 
+                case "lifelink.fillWebsiteAutofill":
+                    _ = FillWebsiteAutofillAsync(root.Clone());
+                    break;
+
                 case "lifelink.apiRequest":
                     _ = HandleConnectorApiRequestAsync(root.Clone());
                     break;
@@ -656,6 +660,81 @@ public partial class MainWindow : Window
             LifeLinkView.CoreWebView2?.PostWebMessageAsJson(JsonSerializer.Serialize(new
             {
                 type = "lifelink.websiteCredentialFilled",
+                error = ex.Message
+            }));
+        }
+    }
+
+    private async Task FillWebsiteAutofillAsync(JsonElement message)
+    {
+        try
+        {
+            var core = AppView.CoreWebView2 ?? throw new InvalidOperationException(
+                "Open a website in the LifeLink browser before using personal autofill.");
+            if (!Uri.TryCreate(core.Source, UriKind.Absolute, out var current) ||
+                current.Scheme is not ("http" or "https"))
+                throw new InvalidOperationException("The current page is not an HTTP(S) website.");
+
+            if (!message.TryGetProperty("fields", out var input) || input.ValueKind != JsonValueKind.Array)
+                throw new InvalidOperationException("No personal autofill fields were supplied.");
+
+            var allowed = new HashSet<string>(StringComparer.Ordinal)
+            {
+                "given-name", "additional-name", "family-name", "name", "email", "tel",
+                "organization", "address-line1", "address-line2", "address-level2",
+                "address-level1", "postal-code", "country-name"
+            };
+            var fields = input.EnumerateArray().Take(20)
+                .Where(item => item.ValueKind == JsonValueKind.Object)
+                .Select(item => new
+                {
+                    Field = GetString(item, "field").Trim().ToLowerInvariant(),
+                    Value = GetString(item, "value")
+                })
+                .Where(item => allowed.Contains(item.Field) && item.Value.Length > 0 && item.Value.Length <= 4000)
+                .ToArray();
+            if (fields.Length == 0)
+                throw new InvalidOperationException("The selected profile contains no supported personal details.");
+
+            var payload = JsonSerializer.Serialize(fields.Select(item => new
+            {
+                field = item.Field,
+                value = item.Value
+            }));
+            var script = """
+                (data => {
+                  const visible = el => !!(el.offsetWidth || el.offsetHeight || el.getClientRects().length);
+                  const candidates = Array.from(document.querySelectorAll('input,textarea,select')).filter(el =>
+                    visible(el) && !el.disabled && !el.readOnly &&
+                    (el.tagName !== 'INPUT' || !['password','hidden','submit','button','checkbox','radio','file'].includes((el.type || '').toLowerCase())));
+                  let filled = 0;
+                  for (const item of data) {
+                    const target = candidates.find(el =>
+                      String(el.autocomplete || '').toLowerCase().split(/\s+/).includes(item.field));
+                    if (!target) continue;
+                    const proto = target.tagName === 'TEXTAREA' ? HTMLTextAreaElement.prototype :
+                      target.tagName === 'SELECT' ? HTMLSelectElement.prototype : HTMLInputElement.prototype;
+                    const setter = Object.getOwnPropertyDescriptor(proto,'value')?.set;
+                    if (setter) setter.call(target,item.value); else target.value=item.value;
+                    target.dispatchEvent(new Event('input',{bubbles:true}));
+                    target.dispatchEvent(new Event('change',{bubbles:true}));
+                    filled++;
+                  }
+                  return {filled,available:data.length};
+                })
+                """ + "(" + payload + ");";
+            var result = await core.ExecuteScriptAsync(script);
+            LifeLinkView.CoreWebView2?.PostWebMessageAsJson(JsonSerializer.Serialize(new
+            {
+                type = "lifelink.websiteAutofillFilled",
+                result
+            }));
+        }
+        catch (Exception ex)
+        {
+            LifeLinkView.CoreWebView2?.PostWebMessageAsJson(JsonSerializer.Serialize(new
+            {
+                type = "lifelink.websiteAutofillFilled",
                 error = ex.Message
             }));
         }
