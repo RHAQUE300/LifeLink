@@ -2,7 +2,7 @@
   'use strict';
   const VERSION = 1, ITERATIONS = 310000, MAX_RECORDS = 20000, MAX_BYTES = 25 * 1024 * 1024;
   const encoder = new TextEncoder(), decoder = new TextDecoder();
-  const allowedKinds = new Set(['bookmark','history','credential','cookie','tab','download']);
+  const allowedKinds = new Set(['bookmark','history','credential','cookie','tab','download','autofill','payment']);
 
   function bytesToBase64(bytes) {
     let binary = '';
@@ -49,6 +49,12 @@
       const password = String(item.password || '').slice(0, 8192);
       if (!username && !password) return null;
       return { ...base, username, password, notes: String(item.notes || '').slice(0, 4000) };
+    }
+    if (kind === 'autofill') {
+      return { ...base, field: String(item.field || '').slice(0, 160), value: String(item.value || '').slice(0, 4000), label: String(item.label || '').slice(0, 220) };
+    }
+    if (kind === 'payment') {
+      return { ...base, holder: String(item.holder || '').slice(0, 220), brand: String(item.brand || '').slice(0, 80), lastFour: String(item.lastFour || '').replace(/[^0-9]/g, '').slice(-4), expiryMonth: String(item.expiryMonth || '').slice(0, 2), expiryYear: String(item.expiryYear || '').slice(0, 4) };
     }
     if (kind === 'cookie') {
       const domain = String(item.domain || parsed.hostname).replace(/^\./, '').toLowerCase().slice(0, 255);
