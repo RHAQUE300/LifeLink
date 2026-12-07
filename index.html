@@ -2043,8 +2043,8 @@ function lifeLinkBrowserVaultLocalRead(){
 function lifeLinkBrowserVaultCloudRead(){return S?.browserVaultCloud&&S.browserVaultCloud.version===1&&S.browserVaultCloud.kdf==='PBKDF2-SHA256'?S.browserVaultCloud:null}
 function lifeLinkBrowserVaultStoredRead(){return lifeLinkBrowserVaultCloudRead()||lifeLinkBrowserVaultLocalRead()}
 function lifeLinkBrowserVaultHasStored(){return !!lifeLinkBrowserVaultStoredRead()}
-function lifeLinkBrowserVaultActionLabel(){return lifeLinkBrowserVaultKey?'Lock vault':(lifeLinkBrowserVaultHasStored()?'Unlock vault':'Create vault')}
-function lifeLinkBrowserVaultStatus(){return lifeLinkBrowserVaultKey?'Unlocked · '+lifeLinkBrowserVaultRecords.length+' encrypted browser items':(lifeLinkBrowserVaultHasStored()?'Locked · existing encrypted vault found':'Not set up · create a passphrase')}
+function lifeLinkBrowserVaultActionLabel(){return lifeLinkBrowserVaultKey?'Lock library':(lifeLinkBrowserVaultHasStored()?'Unlock library':'Create passphrase')}
+function lifeLinkBrowserVaultStatus(){return lifeLinkBrowserVaultKey?'Unlocked · '+lifeLinkBrowserVaultRecords.length+' protected items':(lifeLinkBrowserVaultHasStored()?'Locked · encrypted library found':'Not set up · create a passphrase')}
 function lifeLinkBrowserVaultRenderStatus(){
  const el=$('#browser-vault-status');if(el)el.textContent=lifeLinkBrowserVaultStatus();
  const action=$('#browser-vault-action');if(action)action.textContent=lifeLinkBrowserVaultActionLabel();
@@ -2052,13 +2052,13 @@ function lifeLinkBrowserVaultRenderStatus(){
 function lifeLinkBrowserVaultLock(){lifeLinkBrowserVaultKey=null;lifeLinkBrowserVaultRecords=[];lifeLinkBrowserVaultRenderStatus()}
 async function lifeLinkBrowserVaultUnlock(passphrase){
  const stored=lifeLinkBrowserVaultStoredRead();
- if(!stored)throw new Error('No existing browser vault was found. Choose Create vault to set one up.');
+ if(!stored)throw new Error('No encrypted library was found. Create a passphrase to set one up.');
  const opened=await window.LifeLinkBrowserVault.unlock(stored,passphrase);
  lifeLinkBrowserVaultKey=opened.key;lifeLinkBrowserVaultRecords=opened.records;
  lifeLinkBrowserVaultRenderStatus();return opened.records.length;
 }
 async function lifeLinkBrowserVaultCreate(passphrase){
- if(lifeLinkBrowserVaultStoredRead())throw new Error('An encrypted browser vault already exists. Unlock the existing vault instead of creating another one.');
+ if(lifeLinkBrowserVaultStoredRead())throw new Error('An encrypted library already exists. Unlock it instead of creating another one.');
  const created=await window.LifeLinkBrowserVault.create(passphrase,[]);
  lifeLinkBrowserVaultKey=created.key;lifeLinkBrowserVaultRecords=[];
  try{
@@ -2066,7 +2066,7 @@ async function lifeLinkBrowserVaultCreate(passphrase){
   if(S?.loggedIn){S.browserVaultCloud=created.vault;save()}
  }catch(error){
   lifeLinkBrowserVaultKey=null;lifeLinkBrowserVaultRecords=[];
-  throw new Error('The new vault could not be saved to this browser: '+String(error?.message||error));
+  throw new Error('The new library could not be saved to this browser: '+String(error?.message||error));
  }
  lifeLinkBrowserVaultRenderStatus();return 0;
 }
@@ -2110,14 +2110,14 @@ function lifeLinkBrowserVaultShowDialog(exists,onSubmit){
   const backdrop=document.createElement('div');backdrop.className='ll-vault-dialog-backdrop';
   backdrop.innerHTML=
    '<section class="ll-vault-dialog" role="dialog" aria-modal="true" aria-labelledby="ll-vault-title" aria-describedby="ll-vault-description">'+
-    '<header class="ll-vault-dialog-head"><span class="ll-vault-dialog-mark" aria-hidden="true">L</span><div class="ll-vault-dialog-heading"><h2 class="ll-vault-dialog-title" id="ll-vault-title">'+(exists?'Unlock your vault':'Create your vault')+'</h2><p class="ll-vault-dialog-subtitle">'+(exists?'Open your existing encrypted browser vault':'Protect your browser data with a private passphrase')+'</p></div></header>'+
-    '<p class="ll-vault-dialog-note" id="ll-vault-description">'+(exists?'<strong>Existing encrypted vault found.</strong> Your saved records will be kept. LifeLink will not create or replace it.':'<strong>Keep your passphrase safe.</strong> LifeLink cannot recover a forgotten passphrase. Use at least 12 characters.')+'</p>'+
+    '<header class="ll-vault-dialog-head"><span class="ll-vault-dialog-mark" aria-hidden="true">L</span><div class="ll-vault-dialog-heading"><h2 class="ll-vault-dialog-title" id="ll-vault-title">'+(exists?'Unlock your library':'Create your library passphrase')+'</h2><p class="ll-vault-dialog-subtitle">'+(exists?'Open your existing encrypted Browser Data Library':'Protect sensitive browser data with a private passphrase')+'</p></div></header>'+
+    '<p class="ll-vault-dialog-note" id="ll-vault-description">'+(exists?'<strong>Existing encrypted library found.</strong> Your saved records will be kept. LifeLink will not create or replace it.':'<strong>Keep your passphrase safe.</strong> LifeLink cannot recover a forgotten passphrase. Use at least 12 characters.')+'</p>'+
     '<form class="ll-vault-dialog-form" id="ll-vault-dialog-form" novalidate>'+
      '<div class="ll-vault-dialog-field"><label class="ll-vault-dialog-label" for="ll-vault-passphrase">Passphrase</label><div class="ll-vault-dialog-input-wrap"><input class="ll-vault-dialog-input" id="ll-vault-passphrase" type="password" autocomplete="'+(exists?'current-password':'new-password')+'" minlength="12" required autocapitalize="off" spellcheck="false"><button type="button" class="ll-vault-dialog-reveal" data-ll-reveal="ll-vault-passphrase">Show</button></div></div>'+
      (exists?'':'<div class="ll-vault-dialog-field"><label class="ll-vault-dialog-label" for="ll-vault-confirm">Confirm passphrase</label><div class="ll-vault-dialog-input-wrap"><input class="ll-vault-dialog-input" id="ll-vault-confirm" type="password" autocomplete="new-password" minlength="12" required autocapitalize="off" spellcheck="false"><button type="button" class="ll-vault-dialog-reveal" data-ll-reveal="ll-vault-confirm">Show</button></div></div>')+
      '<p class="ll-vault-dialog-hint">'+(exists?'Enter the passphrase you used when this vault was created.':'Use 12 or more characters. A longer unique passphrase is stronger.')+'</p>'+
      '<p class="ll-vault-dialog-error" id="ll-vault-dialog-error" role="alert" aria-live="polite"></p>'+
-     '<div class="ll-vault-dialog-actions"><button type="button" class="btn" id="ll-vault-cancel">Cancel</button><button type="submit" class="btn pri" id="ll-vault-submit">'+(exists?'Unlock vault':'Create vault')+'</button></div>'+
+     '<div class="ll-vault-dialog-actions"><button type="button" class="btn" id="ll-vault-cancel">Cancel</button><button type="submit" class="btn pri" id="ll-vault-submit">'+(exists?'Unlock library':'Create passphrase')+'</button></div>'+
     '</form>'+
    '</section>';
   const form=backdrop.querySelector('#ll-vault-dialog-form'),pass=backdrop.querySelector('#ll-vault-passphrase'),confirm=backdrop.querySelector('#ll-vault-confirm'),error=backdrop.querySelector('#ll-vault-dialog-error'),submit=backdrop.querySelector('#ll-vault-submit'),cancel=backdrop.querySelector('#ll-vault-cancel');
@@ -2151,7 +2151,7 @@ function lifeLinkBrowserVaultShowDialog(exists,onSubmit){
    catch(failure){
     busy=false;pass.disabled=false;if(confirm)confirm.disabled=false;cancel.disabled=false;submit.disabled=false;
     backdrop.querySelectorAll('[data-ll-reveal]').forEach(button=>button.disabled=false);
-    submit.textContent=exists?'Unlock vault':'Create vault';error.textContent=String(failure?.message||failure||'The vault could not be opened.');pass.focus();pass.select();
+    submit.textContent=exists?'Unlock library':'Create passphrase';error.textContent=String(failure?.message||failure||'The vault could not be opened.');pass.focus();pass.select();
    }
   });
   document.body.appendChild(backdrop);requestAnimationFrame(()=>pass.focus());
@@ -2162,7 +2162,7 @@ async function lifeLinkBrowserVaultUnlockPrompt(){
  const exists=lifeLinkBrowserVaultHasStored();
  await lifeLinkBrowserVaultShowDialog(exists,async phrase=>{
   const n=exists?await lifeLinkBrowserVaultUnlock(phrase):await lifeLinkBrowserVaultCreate(phrase);
-  toast((exists?'Existing browser library unlocked':'Browser library protected')+' · '+n+' protected item(s) ready.');
+  toast((exists?'Browser Data Library unlocked':'Browser Data Library protected')+' · '+n+' protected item(s) ready.');
   al();
  });
  if(lifeLinkBrowserVaultKey)
