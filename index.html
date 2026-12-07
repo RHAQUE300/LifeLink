@@ -3950,7 +3950,7 @@ document.addEventListener('click',event=>{
  event.preventDefault();event.stopPropagation();lifeLinkOpenDesktopApps();
 },true);
 document.addEventListener('click',event=>{
- const action=event.target instanceof Element?event.target.closest('.ll-app-tile-actions [data-a="appopen"], .ll-app-tile-actions [data-a="appweb"]'):null;
+ const action=event.target instanceof Element?event.target.closest('.app-card-actions [data-a="appopen"], .app-card-actions [data-a="appweb"]'):null;
  if(!action||lifeLinkDesktopHostReady)return;
  event.preventDefault();event.stopImmediatePropagation();lifeLinkOpenDesktopApps();
 },true);
