@@ -4031,20 +4031,9 @@ function appCardNode(app,mode,stateText,actionLabel,actionName,actionId,secondAc
   }else{
    const hint=document.createElement('p');hint.className='sub';hint.textContent=lifeLinkDesktopHostReady?'No matching installed desktop app was detected.':'Desktop launch choices appear in LifeLink Desktop.';settings.appendChild(hint);
   }
-   const appSiteKey=lifeLinkBrowserCanonicalSite(preference.url);
-   if(appSiteKey){
-    const runtimeEntry=lifeLinkBrowserLibraryEntries().find(item=>item.siteKey===appSiteKey)||{siteKey:appSiteKey,url:preference.url,name:app.name};
-    const runtimeOptions=lifeLinkBrowserProfilesForRuntime(),savedRuntime=S?.browserRuntimeAssignments?.[appSiteKey],selectedRuntime=lifeLinkBrowserRuntimeSelection(runtimeEntry);
-    const runtimeLabel=document.createElement('label');runtimeLabel.className='sub';runtimeLabel.textContent='Browser runtime for this app';
-    const runtimeSelect=document.createElement('select');runtimeSelect.className='input';runtimeSelect.style.width='100%';runtimeSelect.style.padding='9px 10px';
-    const autoOption=document.createElement('option');autoOption.value='';autoOption.textContent='Automatic · best available site data';runtimeSelect.appendChild(autoOption);
-    runtimeOptions.forEach(profile=>{const option=document.createElement('option');option.value=profile.id;option.textContent=profile.browser+' · '+profile.profile+(profile.nativeLaunchable?' · launches in profile':profile.id==='extension:active'?' · live companion':' · integrated / source');runtimeSelect.appendChild(option)});
-    if(savedRuntime?.profileId&&!runtimeOptions.some(profile=>profile.id===savedRuntime.profileId)){const option=document.createElement('option');option.value=savedRuntime.profileId;option.textContent=(savedRuntime.browser||'Browser')+' · '+(savedRuntime.profile||'Saved profile')+' · unavailable';runtimeSelect.appendChild(option)}
-    runtimeSelect.value=savedRuntime?.profileId||selectedRuntime?.id||'';
-    runtimeSelect.addEventListener('change',event=>{event.stopPropagation();lifeLinkBrowserSetRuntimeAssignment(appSiteKey,runtimeSelect.value);al();toast(runtimeSelect.value?'Browser runtime assignment saved':'Automatic browser runtime restored')});
-    runtimeLabel.appendChild(runtimeSelect);settings.appendChild(runtimeLabel);
-    const runtimeHint=document.createElement('p');runtimeHint.className='sub';runtimeHint.textContent=selectedRuntime?.nativeLaunchable?'Opening this app uses the selected external browser profile. The browser renders its own window; WebView2 is a separate in-app option.':selectedRuntime?.id==='extension:active'?'Opening this app uses the connected browser profile. Site-data sync is available from the Browser tab.':'LifeLink uses its integrated website viewer until a browser profile with usable site data is selected.';settings.appendChild(runtimeHint);
-   }
+   const runtimeHint=document.createElement('p');runtimeHint.className='sub';
+   runtimeHint.textContent='Website destinations always open inside LifeLink WebView2. Imported browser profiles supply bookmarks and other library data; they are not launched as separate browser windows.';
+   settings.appendChild(runtimeHint);
   body.appendChild(settings);
  }
  const actions=document.createElement('div');actions.className='ll-app-tile-actions';
@@ -4070,6 +4059,11 @@ document.addEventListener('click',event=>{
  const button=event.target instanceof Element?event.target.closest('[data-lifelink-desktop-open]'):null;
  if(!button)return;
  event.preventDefault();event.stopPropagation();lifeLinkOpenDesktopApps();
+},true);
+document.addEventListener('click',event=>{
+ const action=event.target instanceof Element?event.target.closest('.ll-app-tile-actions [data-a="appopen"], .ll-app-tile-actions [data-a="appweb"]'):null;
+ if(!action||lifeLinkDesktopHostReady)return;
+ event.preventDefault();event.stopImmediatePropagation();lifeLinkOpenDesktopApps();
 },true);
 
 function al(){
