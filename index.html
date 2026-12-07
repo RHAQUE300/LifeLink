@@ -4695,8 +4695,11 @@ function lifeLinkBrowserSiteCard(entry){
  }
  if(entry.isPwa&&entry.localAppId){
   const openPwa=document.createElement('button');openPwa.type='button';openPwa.className='btn';openPwa.textContent='Launch installed PWA';
-  openPwa.disabled=!lifeLinkDesktopHostReady;
-  openPwa.addEventListener('click',()=>{if(!lifeLinkDesktopSend({type:'lifelink.launchApp',mode:'desktop',appId:entry.localAppId,name:entry.name}))toast('Open the installed PWA through LifeLink Desktop.')});
+  openPwa.disabled=false;
+  openPwa.addEventListener('click',()=>{
+   if(!lifeLinkDesktopHostReady){lifeLinkOpenDesktopApps();return}
+   if(!lifeLinkDesktopSend({type:'lifelink.launchApp',mode:'desktop',appId:entry.localAppId,name:entry.name}))toast('LifeLink Desktop could not launch the installed PWA.');
+  });
   controls.appendChild(openPwa);
  }
  const added=lifeLinkBrowserEntryIsAdded(entry),add=document.createElement('button');add.type='button';add.className='btn';
@@ -4905,8 +4908,9 @@ function lifeLinkBrowserRuntimeCard(){
  const actions=document.createElement('div');actions.className='ll-browser-runtime-actions';
  const importAll=document.createElement('button');importAll.type='button';importAll.className='btn pri';
  importAll.textContent='Import bookmarks & history from all profiles';
- importAll.disabled=!lifeLinkDesktopHostReady||!lifeLinkDesktopBrowserProfiles.length;
- importAll.addEventListener('click',lifeLinkRequestBrowserImport);actions.appendChild(importAll);
+ importAll.disabled=lifeLinkDesktopHostReady&&!lifeLinkDesktopBrowserProfiles.length;
+ if(!lifeLinkDesktopHostReady)importAll.textContent='Open LifeLink Desktop to import';
+ importAll.addEventListener('click',()=>{if(!lifeLinkDesktopHostReady)lifeLinkOpenDesktopApps();else lifeLinkRequestBrowserImport()});actions.appendChild(importAll);
  const rescan=document.createElement('button');rescan.type='button';rescan.className='btn';
  rescan.textContent='Rescan browser profiles';rescan.disabled=!lifeLinkDesktopHostReady;
  rescan.addEventListener('click',()=>{if(lifeLinkDesktopSend({type:'lifelink.refreshDeviceInventory'}))toast('Scanning installed browsers and profiles…')});actions.appendChild(rescan);
