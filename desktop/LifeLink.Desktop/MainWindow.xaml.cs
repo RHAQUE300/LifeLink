@@ -379,10 +379,6 @@ public partial class MainWindow : Window
                     OpenBrowserProfile(root);
                     break;
 
-                case "lifelink.applyBrowserCookies":
-                    ApplyBrowserCookies(root);
-                    break;
-
                 case "lifelink.fillWebsiteCredential":
                     _ = FillWebsiteCredentialAsync(root.Clone());
                     break;
