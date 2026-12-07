@@ -720,6 +720,12 @@ body::-webkit-scrollbar,
 .todo-task-row .num{width:34px;height:34px}
 
 .ll-browser-library-category{border:1px solid var(--gb);border-radius:13px;overflow:hidden;background:rgba(255,255,255,.24)}
+.ll-browser-runtime-card{display:grid;gap:14px}
+.ll-browser-runtime-card>div:first-child{display:flex;align-items:center;gap:12px;padding-bottom:4px}
+.ll-browser-autofill-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;padding:10px 0}
+.ll-browser-autofill-form input:first-child,.ll-browser-autofill-form button{grid-column:1/-1}
+.ll-browser-autofill-form input{min-width:0}
+@media(max-width:620px){.ll-browser-autofill-form{grid-template-columns:minmax(0,1fr)}}
 .ll-browser-library-category>summary{display:grid;grid-template-columns:34px minmax(0,1fr) auto;align-items:center;gap:10px;padding:11px 12px;cursor:pointer;list-style:none}
 .ll-browser-library-category>summary::-webkit-details-marker{display:none}
 .ll-browser-library-category>summary::before{display:none!important;content:none!important}
@@ -2350,6 +2356,9 @@ function lifeLinkDesktopMessage(event){
  }else if(message.type==='lifelink.websiteCredentialFilled'){
   if(message.error)toast('Could not fill login: '+message.error);
   else{try{const result=JSON.parse(message.result||'{}');toast(result.filled?'Saved login filled · review it before submitting.':result.reason||'No login fields were found.')}catch{toast('Login fill completed · review the form before submitting.')}}
+ }else if(message.type==='lifelink.websiteAutofillFilled'){
+  if(message.error)toast('Could not fill personal details: '+message.error);
+  else{try{const result=JSON.parse(message.result||'{}');toast('Filled '+Number(result.filled||0)+' matching personal detail field(s) · review before submitting.')}catch{toast('Personal autofill completed · review before submitting.')}}
  }else if(message.type==='lifelink.websiteSnapshot'){
   lpeAcceptDesktopSnapshot(message);
  }else if(message.type==='lifelink.launchResult'){
@@ -4783,9 +4792,8 @@ async function lifeLinkBrowserImportCookiesFile(file){
 }
 
 function lifeLinkBrowserRuntimeCard(){
- const card=document.createElement('details');card.className='glass card ll-browser-runtime-card';card.open=U.browserRuntimeExpanded!==false;
- card.addEventListener('toggle',()=>{U.browserRuntimeExpanded=card.open});
- const summary=document.createElement('summary'),mark=document.createElement('span');mark.className='ll-browser-runtime-mark';mark.textContent='◉';
+ const card=document.createElement('section');card.className='glass card ll-browser-runtime-card';
+ const summary=document.createElement('div'),mark=document.createElement('span');mark.className='ll-browser-runtime-mark';mark.textContent='◉';
  const heading=document.createElement('span');heading.className='ll-browser-runtime-heading';
  const title=document.createElement('strong');title.textContent='Browser Runtime';
  const subtitle=document.createElement('span');subtitle.textContent='LifeLink WebView2 · persistent profile · unified browser data library';heading.append(title,subtitle);
@@ -4833,7 +4841,7 @@ function lifeLinkBrowserRuntimeCard(){
  const library=document.createElement('section');library.className='ll-browser-runtime-section';
  const libraryTitle=document.createElement('h3');libraryTitle.textContent='Browser Data Library';library.appendChild(libraryTitle);
  const counts=document.createElement('p');counts.className='ll-browser-runtime-intro';
- counts.textContent=publicRecords.length+' normal item(s) available'+(lifeLinkBrowserVaultKey?' · '+protectedRecords.length+' protected item(s) unlocked':' · sensitive categories locked');
+ counts.textContent=publicRecords.length+' normal item(s) available'+(lifeLinkBrowserVaultKey?' · '+protectedRecords.length+' protected item(s) unlocked':' · sensitive categories locked · history capture is paused until you unlock');
  library.appendChild(counts);
  categories.forEach(category=>{
   const records=category.sensitive?(lifeLinkBrowserVaultKey?protectedRecords.filter(item=>item?.kind===category.kind):[]):publicRecords.filter(item=>item?.kind===category.kind);
@@ -4853,7 +4861,25 @@ function lifeLinkBrowserRuntimeCard(){
    const importButton=document.createElement('button');importButton.type='button';importButton.className='btn';importButton.textContent='Import password CSV';importButton.addEventListener('click',()=>fileInput.click());
    content.append(importButton,fileInput);
   }
-  if(lifeLinkBrowserVaultKey&&category.kind==='cookie'){
+  
+  if(lifeLinkBrowserVaultKey&&category.kind==='autofill'){
+   const form=document.createElement('div');form.className='ll-browser-autofill-form';
+   const profileName=document.createElement('input');profileName.type='text';profileName.maxLength=120;profileName.placeholder='Profile name (e.g. Personal)';
+   const fields=[['given-name','First name'],['family-name','Last name'],['email','Email address'],['tel','Phone number'],['organization','Organisation'],['address-line1','Street address'],['address-line2','Apartment / unit'],['address-level2','Suburb / city'],['address-level1','State / region'],['postal-code','Postcode'],['country-name','Country']];
+   const inputs=fields.map(([field,label])=>{const input=document.createElement('input');input.type='text';input.maxLength=4000;input.placeholder=label;input.autocomplete='off';input.dataset.autofillField=field;return input});
+   form.append(profileName,...inputs);
+   const saveProfile=document.createElement('button');saveProfile.type='button';saveProfile.className='btn pri';saveProfile.textContent='Save encrypted profile';
+   saveProfile.addEventListener('click',async()=>{
+    const values=inputs.map(input=>({field:input.dataset.autofillField,value:input.value.trim()})).filter(item=>item.value);
+    if(!values.length){toast('Enter at least one personal detail to save.');return}
+    const profileId='autofill-profile-'+Date.now()+'-'+Math.random().toString(36).slice(2),name=profileName.value.trim()||'Personal';
+    const records=values.map(item=>({id:profileId+'-'+item.field,kind:'autofill',profileId,profileName:name,title:name,label:item.field,field:item.field,value:item.value,url:'https://profile.lifelink.invalid/',folder:'Personal profile · '+name,sourceBrowser:'LifeLink',sourceProfile:'Manual profile',updatedAt:Date.now()}));
+    try{await lifeLinkBrowserVaultMergeAndSave(records);toast('Personal autofill profile saved in the encrypted library.');al()}
+    catch(error){toast('Could not save autofill profile: '+String(error?.message||error))}
+   });
+   form.appendChild(saveProfile);content.appendChild(form);
+  }
+if(lifeLinkBrowserVaultKey&&category.kind==='cookie'){
    const fileInput=document.createElement('input');fileInput.type='file';fileInput.accept='.txt,text/plain';fileInput.hidden=true;
    fileInput.addEventListener('change',()=>{const file=fileInput.files?.[0];if(file)lifeLinkBrowserImportCookiesFile(file).catch(error=>toast(String(error?.message||error)))});
    const importButton=document.createElement('button');importButton.type='button';importButton.className='btn';importButton.textContent='Import cookies.txt';importButton.addEventListener('click',()=>fileInput.click());
@@ -4869,13 +4895,32 @@ function lifeLinkBrowserRuntimeCard(){
   }else if(!records.length){
    const empty=document.createElement('p');empty.className='ll-browser-runtime-intro';
    empty.textContent=category.kind==='bookmark'?'No bookmarks imported yet. Use Import browsers or save a page from the LifeLink browser toolbar.':
-    category.kind==='history'?'History is captured from LifeLink WebView2 after the protected library is unlocked.':
+    category.kind==='history'?'History is captured from LifeLink WebView2 after the protected library is unlocked. Imported browser history is a library snapshot; it cannot be inserted into WebView2’s native back/forward history.':
     category.kind==='tab'?'Your active LifeLink website will appear here when the desktop browser is connected.':
     category.kind==='download'?'No LifeLink download records yet.':
+    category.kind==='autofill'?'No personal autofill profiles yet. Add one above; it stays encrypted and is filled only when you request it.':
     'No records are available for this category. Browser support varies; LifeLink will report when a source cannot provide this data.';
    content.appendChild(empty);
   }else{
-   records.slice().sort((a,b)=>Number(b.lastVisitedAt||b.updatedAt||0)-Number(a.lastVisitedAt||a.updatedAt||0)).slice(0,80).forEach(record=>{
+   if(category.kind==='autofill'){
+    const groups=new Map();
+    records.forEach(record=>{const id=String(record.profileId||record.id||'legacy');if(!groups.has(id))groups.set(id,[]);groups.get(id).push(record)});
+    for(const [profileId,profileRecords] of groups){
+     const profile=document.createElement('div');profile.className='ll-browser-library-record';
+     const main=document.createElement('div');main.className='ll-browser-library-record-main';
+     const title=document.createElement('strong');title.textContent=String(profileRecords[0].profileName||'Personal');
+     const meta=document.createElement('span');meta.textContent=profileRecords.length+' saved personal detail(s) · encrypted';
+     main.append(title,meta);profile.appendChild(main);
+     const fill=document.createElement('button');fill.type='button';fill.className='btn';fill.textContent='Fill on current website';
+     fill.disabled=!lifeLinkDesktopHostReady||!lifeLinkDesktopWebsiteUrl;
+     fill.addEventListener('click',()=>{
+      const fields=profileRecords.map(record=>({field:String(record.field||''),value:String(record.value||'')}));
+      if(!lifeLinkDesktopSend({type:'lifelink.fillWebsiteAutofill',fields}))toast('Open a website in LifeLink Desktop first.');
+      else toast('Filling matching personal details · review the form before submitting.');
+     });
+     profile.appendChild(fill);content.appendChild(profile);
+    }
+   }else records.slice().sort((a,b)=>Number(b.lastVisitedAt||b.updatedAt||0)-Number(a.lastVisitedAt||a.updatedAt||0)).slice(0,80).forEach(record=>{
     const item=document.createElement('div');item.className='ll-browser-library-record';
     const main=document.createElement('div');main.className='ll-browser-library-record-main';
     const recordTitle=document.createElement('strong');recordTitle.textContent=String(record.title||record.name||record.url||category.name);
@@ -4927,7 +4972,7 @@ function lifeLinkBrowserRuntimeCard(){
  profileList.appendChild(list);sources.appendChild(profileList);body.appendChild(sources);
 
  const note=document.createElement('p');note.className='ll-browser-runtime-intro';
- note.textContent='Normal bookmarks, tabs and download references are stored separately from protected data. History, credentials, cookies, autofill and payment information require the shared passphrase. Imported source profiles are never modified.';
+ note.textContent='Normal bookmarks, tabs and download references are stored separately from protected data. History, credentials, cookies, autofill and payment information require the shared passphrase. Imported source profiles are read-only snapshots: LifeLink does not silently write changes back into Edge or Chrome. History captured from LifeLink is stored in this library, but imported history cannot be injected into WebView2’s native navigation history.';
  body.appendChild(note);
  card.appendChild(body);return card;
 }
