@@ -2346,15 +2346,6 @@ function lifeLinkDesktopMessage(event){
   lifeLinkBrowserRecordDownload(message);
  }else if(message.type==='lifelink.browserImportResult'){
   lifeLinkHandleBrowserImport(message);
- }else if(message.type==='lifelink.websiteCookiesResult'){
-  if(Array.isArray(message.items)&&message.items.length){
-   lifeLinkHandleBrowserImport({items:message.items,profilesRead:1,warnings:message.warnings||[]});
-   toast('WebView2 website session exported · '+message.items.length+' cookie(s)');
-  }else if(message.warnings?.length)toast(message.warnings.join(' · '));
-  else toast('No cookies were found for the active website.');
- }else if(message.type==='lifelink.browserCookiesApplied'){
-  if(message.error)toast('Could not apply website session: '+message.error);
-  else toast('LifeLink website session applied · '+Number(message.applied||0)+' cookie(s) · '+Number(message.skipped||0)+' skipped');
  }else if(message.type==='lifelink.requestCredentialFill'){
   lifeLinkBrowserVaultFillWebsiteLogin();
  }else if(message.type==='lifelink.websiteCredentialFilled'){
