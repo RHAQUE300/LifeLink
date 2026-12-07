@@ -1553,26 +1553,7 @@ try{userAccounts=JSON.parse(localStorage.getItem('lifelink.accounts')||'null');}
 catch(error){console.warn('LifeLink could not read saved workspace data; preserving the original storage and starting in sign-in mode.',error);userAccounts=null;}
 if(!userAccounts||typeof userAccounts!=='object'||Array.isArray(userAccounts))userAccounts={"demo@lifelink.com":{pass:"password123",data:null}};
 
-/* One-time global cleanup migration for every locally stored account on this browser. */
-(function runGlobalActivityCleanup(){
-  const migrationKey='lifelink-global-activity-cleanup-v1';
-  try{
-    if(localStorage.getItem(migrationKey)==='done')return;
-    let accountsChanged=false,notificationsRemoved=0,completedRemoved=0;
-    Object.values(userAccounts).forEach(account=>{
-      if(!account||typeof account!=='object'||!account.data||typeof account.data!=='object')return;
-      const data=account.data;
-      if(Array.isArray(data.notifs)){notificationsRemoved+=data.notifs.length;data.notifs=[];accountsChanged=true}
-      if(Array.isArray(data.tasks)){
-        /* Keep completed tasks; their outcomes are now preserved in taskHistory. */
-      }
-      if(Array.isArray(data.recentActivity)&&data.recentActivity.length){data.recentActivity=[];accountsChanged=true}
-    });
-    if(accountsChanged)localStorage.setItem('lifelink.accounts',JSON.stringify(userAccounts));
-    localStorage.setItem(migrationKey,'done');
-    console.info('LifeLink global cleanup applied on this browser:',{notificationsRemoved,completedRemoved});
-  }catch(error){console.warn('LifeLink global cleanup will retry on the next visit:',error)}
-})();
+/* Legacy cleanup migration removed: existing notifications and activity are preserved. */
 let S = null;
 
 const nameFromEmail=e=>{const n=String(e||'').split('@')[0];return n?n.charAt(0).toUpperCase()+n.slice(1):'User'};
@@ -1656,6 +1637,17 @@ const save=()=>{
     return saved;
   }
 };
+window.addEventListener('pagehide',()=>{
+ if(S?.loggedIn&&currentEmail&&userAccounts[currentEmail]){
+  try{save()}catch(error){console.error('LifeLink final workspace save failed:',error)}
+ }
+});
+document.addEventListener('visibilitychange',()=>{
+ if(document.visibilityState==='hidden'&&S?.loggedIn&&currentEmail&&userAccounts[currentEmail]){
+  try{save()}catch(error){console.error('LifeLink background workspace save failed:',error)}
+ }
+});
+
 
 const U={q:'',f:'All',s:'Deadline',aq:'',ac:'All',appTab:'mine',nq:'',nid:null,nf:'All',cm:new Date(),cv:'Month',tid:null,taskPeriod:'daily',todoRange:'upcoming',todoSections:{events:true,tasks:true},todoEventGroups:{},noteEditorMode:'type',noteInkTool:'draw'};
 let T={len:25,left:25*60,run:false,end:0,brk:false},iv;
@@ -2336,7 +2328,6 @@ function lifeLinkDevicePreferenceKey(){return LIFELINK_DEVICE_AUTO_IMPORT_KEY+en
 function lifeLinkDeviceAutoImportEnabled(){try{return localStorage.getItem(lifeLinkDevicePreferenceKey())==='true'}catch{return false}}
 function lifeLinkSetDeviceAutoImport(enabled){try{if(enabled)localStorage.setItem(lifeLinkDevicePreferenceKey(),'true');else localStorage.removeItem(lifeLinkDevicePreferenceKey())}catch(error){toast('LifeLink could not save this device preference.')}}
 function lifeLinkSendBrowserImport(){
- if(!lifeLinkBrowserVaultKey){toast('Unlock the encrypted browser vault before importing browser data.');return false}
  if(!lifeLinkDesktopHostReady){toast('Browser import is available in LifeLink Desktop.');return false}
  const ids=lifeLinkDesktopBrowserProfiles.map(profile=>profile.id).filter(Boolean);
  if(!ids.length){toast('No supported browser profiles were found for this Windows user.');return false}
@@ -2345,7 +2336,6 @@ function lifeLinkSendBrowserImport(){
 }
 async function lifeLinkRequestBrowserImport(){
  if(!lifeLinkDesktopBrowserProfiles.length){toast('No browser profiles were found on this device.');return}
- if(!lifeLinkBrowserVaultKey){await lifeLinkBrowserVaultUnlockPrompt();if(!lifeLinkBrowserVaultKey)return}
  askConfirm('Import browser data','LifeLink will import bookmarks and recent browsing history from detected profiles. Existing vault records are merged. Source browser profiles and original browser data are kept unchanged. Saved passwords and active sessions are not bulk-exported.',()=>lifeLinkSendBrowserImport());
 }
 
@@ -2360,12 +2350,18 @@ function lifeLinkMaybeAutoImportBrowserData(){
  if(lifeLinkSendBrowserImport()){try{localStorage.setItem(stampKey,String(Date.now()))}catch{}}
 }
 async function lifeLinkHandleBrowserImport(message){
- if(!lifeLinkBrowserVaultKey){toast('Browser data was not imported because the encrypted vault is locked.');return 0}
  const received=Array.isArray(message?.items)?message.items:[];
+ const publicItems=received.filter(item=>['bookmark','tab','download'].includes(item?.kind));
+ const protectedItems=received.filter(item=>!['bookmark','tab','download'].includes(item?.kind));
  try{
-  const count=await lifeLinkBrowserVaultMergeAndSave(received);
+  if(publicItems.length)lifeLinkBrowserPublicMerge(publicItems);
+  if(protectedItems.length){
+   if(!lifeLinkBrowserVaultKey){
+    lifeLinkBrowserPendingHistory.push(...protectedItems);
+    toast('Imported '+publicItems.length+' bookmarks. '+protectedItems.length+' protected history/session record(s) are waiting for the library to be unlocked.');
+   }else await lifeLinkBrowserVaultMergeAndSave(protectedItems);
+  }else toast('Imported '+publicItems.length+' browser item(s) into the local Browser Data Library.');
   const warnings=Array.isArray(message.warnings)?message.warnings:[];
-  toast('Imported '+received.length+' browser records · '+count+' encrypted vault items '+(lifeLinkBrowserVaultLastCloudSync?'synced to your LifeLink account.':'saved locally on this device only.'));
   if(warnings.length)console.warn('LifeLink browser import notices:',warnings);
   if(location.hash.startsWith('#/apps')&&S?.loggedIn)al();else render();
   return received.length;
@@ -2392,6 +2388,8 @@ function lifeLinkDesktopMessage(event){
   closeBrowser();
  }else if(message.type==='lifelink.websiteNavigation'){
   lifeLinkDesktopWebsiteUrl=String(message.url||'');
+  if(message.succeeded!==false)lifeLinkBrowserRecordHistory(message.url,message.title||'');
+
   const navigated=lpeSafePageUrl(message.url,location.href);
   if(navigated&&activeBrowserApp&&activeBrowserApp.kind!=='drive-file'){
    activeBrowserApp.url=navigated;$('#browser-url').value=navigated;lpeFetchToken++;activeLPEModel=null;
@@ -2400,6 +2398,8 @@ function lifeLinkDesktopMessage(event){
    const status=$('#browser-status');if(status)status.textContent=message.succeeded===false?'Website navigation failed':'Website changed · ready to read';
    lpeRefreshToolbar();
   }
+ }else if(message.type==='lifelink.websiteBookmark'){
+  lifeLinkBrowserSaveBookmark(String(message.url||''),String(message.title||''));
  }else if(message.type==='lifelink.browserImportResult'){
   lifeLinkHandleBrowserImport(message);
  }else if(message.type==='lifelink.websiteCookiesResult'){
@@ -4604,6 +4604,62 @@ function lifeLinkBrowserIsDuplicateSite(candidateUrl,existingUrls){
  return existingUrls.some(value=>lifeLinkBrowserCanonicalSite(value)===key);
 }
 function lifeLinkBrowserNormaliseName(value){return String(value||'').toLowerCase().replace(/\b(web|website|pwa|app)\b/g,'').replace(/[^a-z0-9]/g,'').trim()}
+
+const LIFELINK_BROWSER_PUBLIC_PREFIX='lifelink.browser-library.public.v1.';
+function lifeLinkBrowserPublicKey(){
+ const identity=String(currentEmail||S?.ownerEmail||'local').trim()||'local';
+ return LIFELINK_BROWSER_PUBLIC_PREFIX+encodeURIComponent(identity);
+}
+function lifeLinkBrowserPublicRead(){
+ try{
+  const value=JSON.parse(localStorage.getItem(lifeLinkBrowserPublicKey())||'[]');
+  return Array.isArray(value)?value.filter(item=>item&&['bookmark','tab','download'].includes(item.kind)&&lifeLinkBrowserCanonicalSite(item.url)): [];
+ }catch(error){console.warn('LifeLink could not read the public browser library:',error);return []}
+}
+function lifeLinkBrowserPublicWrite(items){
+ const safe=(Array.isArray(items)?items:[]).filter(item=>item&&['bookmark','tab','download'].includes(item.kind)&&lifeLinkBrowserCanonicalSite(item.url)).slice(-20000);
+ try{localStorage.setItem(lifeLinkBrowserPublicKey(),JSON.stringify(safe));return safe.length}
+ catch(error){throw new Error('LifeLink could not save the non-sensitive browser library. Browser storage may be full. '+String(error?.message||error))}
+}
+function lifeLinkBrowserPublicMerge(items){
+ const existing=lifeLinkBrowserPublicRead(),map=new Map();
+ for(const item of [...existing,...(Array.isArray(items)?items:[])]){
+  if(!item||!['bookmark','tab','download'].includes(item.kind)||!lifeLinkBrowserCanonicalSite(item.url))continue;
+  const key=[item.kind,lifeLinkBrowserCanonicalSite(item.url),String(item.folder||'')].join('|');
+  const previous=map.get(key);
+  if(!previous||Number(item.updatedAt||item.lastVisitedAt||0)>=Number(previous.updatedAt||previous.lastVisitedAt||0))
+   map.set(key,{...previous,...item});
+ }
+ return lifeLinkBrowserPublicWrite([...map.values()]);
+}
+function lifeLinkBrowserLibraryRecords(){
+ return [...lifeLinkBrowserPublicRead(),...(Array.isArray(lifeLinkBrowserVaultRecords)?lifeLinkBrowserVaultRecords:[])];
+}
+let lifeLinkBrowserPendingHistory=[];
+async function lifeLinkBrowserFlushPendingHistory(){
+ if(!lifeLinkBrowserVaultKey||!lifeLinkBrowserPendingHistory.length)return;
+ const pending=lifeLinkBrowserPendingHistory.splice(0);
+ try{await lifeLinkBrowserVaultMergeAndSave(pending)}
+ catch(error){lifeLinkBrowserPendingHistory.unshift(...pending);throw error}
+}
+function lifeLinkBrowserRecordHistory(url,title,source='LifeLink WebView2'){
+ if(!lifeLinkBrowserCanonicalSite(url))return;
+ const record={id:'webview-history-'+Date.now()+'-'+Math.random().toString(36).slice(2),kind:'history',
+  title:String(title||new URL(url).hostname).slice(0,220),url:String(url).slice(0,2048),
+  folder:'History · LifeLink',sourceBrowser:source,sourceProfile:'LifeLink Browser Runtime',
+  lastVisitedAt:Date.now(),updatedAt:Date.now()};
+ lifeLinkBrowserPendingHistory.push(record);
+ if(lifeLinkBrowserVaultKey)lifeLinkBrowserFlushPendingHistory().catch(error=>console.warn('LifeLink history sync deferred:',error));
+}
+function lifeLinkBrowserSaveBookmark(url,title){
+ if(!lifeLinkBrowserCanonicalSite(url)){toast('Only normal websites can be saved as bookmarks.');return}
+ const now=Date.now(),record={id:'bookmark-'+now+'-'+Math.random().toString(36).slice(2),kind:'bookmark',
+  title:String(title||new URL(url).hostname).slice(0,220),url:String(url).slice(0,2048),
+  folder:'LifeLink Bookmarks',sourceBrowser:'LifeLink',sourceProfile:'Browser Runtime',updatedAt:now};
+ try{lifeLinkBrowserPublicMerge([record]);toast('Bookmark saved to the Browser Data Library.');if(location.hash.startsWith('#/apps'))al()}
+ catch(error){toast(String(error?.message||error))}
+}
+
 function lifeLinkBrowserLibraryEntries(){
  const byKey=new Map();
  const add=raw=>{
@@ -4624,7 +4680,7 @@ function lifeLinkBrowserLibraryEntries(){
   const sourceKey=(browser+'|'+profile).toLowerCase()||label.toLowerCase();
   if(!entry._sourceKeys.has(sourceKey)){entry._sourceKeys.add(sourceKey);entry.sources.push({browser:browser||'LifeLink',profile,label})}
  };
- (Array.isArray(lifeLinkBrowserVaultRecords)?lifeLinkBrowserVaultRecords:[]).forEach(record=>{
+ lifeLinkBrowserLibraryRecords().forEach(record=>{
   if(['bookmark','history'].includes(record?.kind)&&lifeLinkBrowserCanonicalSite(record.url))add({name:record.title,url:record.url,kind:record.kind,sourceBrowser:record.sourceBrowser,sourceProfile:record.sourceProfile,lastVisitedAt:record.lastVisitedAt});
  });
  (Array.isArray(S?.links)?S.links:[]).forEach(link=>{if(link?.u&&lifeLinkBrowserCanonicalSite(link.u))add({name:link.t||new URL(link.u).hostname,url:link.u,kind:'quicklink',sourceBrowser:'LifeLink',sourceProfile:'Quicklinks'})});
