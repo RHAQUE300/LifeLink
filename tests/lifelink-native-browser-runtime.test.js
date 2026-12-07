@@ -125,5 +125,15 @@ assert.ok(html.includes('lifeLinkOpenDesktopApps'));
 assert.ok(protocol.includes('lifelink://open/apps'));
 assert.ok(protocol.includes('Registry.CurrentUser.CreateSubKey'));
 assert.ok(vault.includes("'autofill','payment'"));
+assert.ok(html.includes('ll-browser-autofill-form'));
+assert.ok(html.includes("type:'lifelink.fillWebsiteAutofill'"));
+assert.ok(html.includes("type==='lifelink.websiteAutofillFilled'"));
+assert.ok(desktop.includes('case "lifelink.fillWebsiteAutofill"'));
+assert.ok(desktop.includes('private async Task FillWebsiteAutofillAsync'));
+assert.ok(desktop.includes('given-name') && desktop.includes('address-line1'));
+assert.equal(html.includes("const card=document.createElement('details');card.className='glass card ll-browser-runtime-card'"), false,
+  'the library sections must not be hidden behind a collapsed outer Browser Runtime disclosure');
+assert.ok(html.includes("const section=document.createElement('details');section.className='ll-browser-library-category'"),
+  'the eight individual library categories must remain collapsible');
 
 console.log('LifeLink native browser runtime and data library regression tests passed.');
