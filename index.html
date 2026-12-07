@@ -4058,13 +4058,9 @@ function appCardNode(app,mode,stateText,actionLabel,actionName,actionId,secondAc
 
 function lifeLinkOpenDesktopApps(){
  if(lifeLinkDesktopHostReady){U.appTab='mine';al();return}
- let settled=false;
- const markInstalled=()=>{settled=true};
- window.addEventListener('blur',markInstalled,{once:true});
  try{window.location.href='lifelink://open/apps'}catch(error){console.info('LifeLink desktop protocol was unavailable:',error)}
  setTimeout(()=>{
-  window.removeEventListener('blur',markInstalled);
-  if(settled||lifeLinkDesktopHostReady)return;
+  if(lifeLinkDesktopHostReady||document.visibilityState==='hidden')return;
   askConfirm('LifeLink Desktop is not connected','Install LifeLink Desktop to open Windows apps and use the native WebView2 browser. The hosted version will remain available if you prefer to continue here.',()=>{
    window.open('https://github.com/RHAQUE300/LifeLink/actions/workflows/build-desktop.yml','_blank','noopener');
   });
@@ -4087,6 +4083,8 @@ function al(){
   '<button class="btn" type="button" data-lifelink-desktop-open="true">Open in LifeLink Desktop ↗</button>'+
   '<span class="sp"></span><span class="tag" id="app-count"></span></div>';
  const mine=$('#app-tab-mine'),discover=$('#app-tab-discover'),browser=$('#app-tab-browser'),device=$('#app-tab-device'),count=$('#app-count');
+ const desktopHandoff=tabs.querySelector('[data-lifelink-desktop-open]');
+ if(desktopHandoff)desktopHandoff.hidden=lifeLinkDesktopHostReady;
  if(mine)mine.classList.toggle('pri',U.appTab==='mine');
  if(discover)discover.classList.toggle('pri',U.appTab==='discover'||U.appTab==='connectors');
  if(browser)browser.classList.toggle('pri',U.appTab==='browser');
@@ -4662,14 +4660,29 @@ function lifeLinkBrowserPublicKey(){
 }
 function lifeLinkBrowserPublicRead(){
  try{
-  const value=JSON.parse(localStorage.getItem(lifeLinkBrowserPublicKey())||'[]');
-  return Array.isArray(value)?value.filter(item=>item&&['bookmark','tab','download'].includes(item.kind)&&lifeLinkBrowserCanonicalSite(item.url)): [];
+  const stored=JSON.parse(localStorage.getItem(lifeLinkBrowserPublicKey())||'[]');
+  const account=Array.isArray(S?.browserLibraryPublic)?S.browserLibraryPublic:[];
+  const map=new Map();
+  for(const item of [...(Array.isArray(stored)?stored:[]),...account]){
+   if(!item||!['bookmark','tab','download'].includes(item.kind)||!lifeLinkBrowserCanonicalSite(item.url))continue;
+   const key=[item.kind,lifeLinkBrowserCanonicalSite(item.url),String(item.folder||'')].join('|');
+   const previous=map.get(key);
+   if(!previous||Number(item.updatedAt||item.lastVisitedAt||0)>=Number(previous.updatedAt||previous.lastVisitedAt||0))map.set(key,{...previous,...item});
+  }
+  return [...map.values()];
  }catch(error){console.warn('LifeLink could not read the public browser library:',error);return []}
 }
 function lifeLinkBrowserPublicWrite(items){
  const safe=(Array.isArray(items)?items:[]).filter(item=>item&&['bookmark','tab','download'].includes(item.kind)&&lifeLinkBrowserCanonicalSite(item.url)).slice(-20000);
- try{localStorage.setItem(lifeLinkBrowserPublicKey(),JSON.stringify(safe));return safe.length}
- catch(error){throw new Error('LifeLink could not save the non-sensitive browser library. Browser storage may be full. '+String(error?.message||error))}
+ let localSaved=false;
+ try{localStorage.setItem(lifeLinkBrowserPublicKey(),JSON.stringify(safe));localSaved=true}
+ catch(error){console.warn('LifeLink local browser library write failed:',error)}
+ if(S?.loggedIn){
+  S.browserLibraryPublic=safe;
+  const accountSaved=save();
+  if(!localSaved&&!accountSaved)throw new Error('LifeLink could not persist the Browser Data Library. Check available browser storage.');
+ }else if(!localSaved)throw new Error('LifeLink could not persist the Browser Data Library. Check available browser storage.');
+ return safe.length;
 }
 function lifeLinkBrowserPublicMerge(items){
  const existing=lifeLinkBrowserPublicRead(),map=new Map();
@@ -4953,7 +4966,7 @@ function lifeLinkBrowserRuntimeCard(){
  const title=document.createElement('strong');title.textContent='Browser Runtime';
  const subtitle=document.createElement('span');subtitle.textContent='LifeLink WebView2 · persistent profile · unified browser data library';heading.append(title,subtitle);
  const state=document.createElement('span');state.className='ll-browser-runtime-state'+(lifeLinkDesktopHostReady?' is-ready':'');
- state.textContent=lifeLinkDesktopHostReady?'WebView2 connected':'Web runtime unavailable';
+ state.textContent=lifeLinkDesktopHostReady?'WebView2 connected':'Desktop app required';
  summary.append(mark,heading,state);card.appendChild(summary);
  const body=document.createElement('div');body.className='ll-browser-runtime-body';
  const intro=document.createElement('p');intro.className='ll-browser-runtime-intro';
