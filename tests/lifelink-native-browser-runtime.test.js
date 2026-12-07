@@ -96,6 +96,8 @@ assert.ok(html.includes('lifeLinkBrowserRecordDownload'));
 assert.ok(html.includes('lifeLinkBrowserSaveBookmark'));
 assert.match(inventory, /ReadChromiumDownloads[\\s\\S]*?\"download\"/);
 assert.ok(html.includes('lifeLinkOpenDesktopApps'));
+assert.ok(html.includes('lifeLinkBrowserImportPasswordCsv'));
+assert.ok(html.includes('lifeLinkBrowserImportCookiesFile'));
 
 // The native browser must keep web links and popups in the existing WebView2
 // surface, and the Apps handoff must be a registered per-user LifeLink URI.
