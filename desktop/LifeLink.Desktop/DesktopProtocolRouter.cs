@@ -1,7 +1,6 @@
-using System.Diagnostics;
+using System.IO;
 using System.IO.Pipes;
 using System.Reflection;
-using System.Security.Principal;
 using System.Text;
 using Microsoft.Win32;
 
