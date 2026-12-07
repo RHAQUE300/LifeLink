@@ -2935,19 +2935,6 @@ async function openBrowser(u,app=null){
  catch(error){toast('Enter a valid website URL');return}
  const selectedApp={...(app&&typeof app==='object'?app:{}),name:String(app?.name||new URL(target).hostname.replace(/^www\./,'')),url:target,kind:app?.kind||'web'};
  activeBrowserApp=selectedApp;$('#browser-url').value=target;
-  const siteKey=lifeLinkBrowserCanonicalSite(target);
-  const runtimeEntry=lifeLinkBrowserLibraryEntries().find(entry=>entry.siteKey===siteKey)||{siteKey,url:target,name:selectedApp.name};
-  const assignedRuntime=lifeLinkBrowserRuntimeSelection(runtimeEntry);
-  if((assignedRuntime?.nativeLaunchable&&lifeLinkDesktopHostReady)||(assignedRuntime?.id==='extension:active'&&lifeLinkBrowserRuntimeAvailable)){
-   const panel=$('#lpe-native-view');
-   if(panel){panel.style.display='block';panel.innerHTML='<article class="lpe-native-article"><div class="sub" style="font-size:11px;margin-bottom:10px">LifeLink · Adaptive Browser Runtime</div><h1>'+esc(selectedApp.name)+'</h1><p class="sub">Launching this website in '+esc(assignedRuntime.browser)+' · '+esc(assignedRuntime.profile)+'. The selected browser uses its own profile, cookies and rendering engine in its own window. LifeLink remains available for management and return.</p></article>'}
-   const actionbar=$('#lpe-actionbar');if(actionbar)actionbar.style.display='flex';
-   $('#browser-modal').classList.add('open');hideBrowserDiagnostics();lpeHideProgress();lpeRefreshToolbar();
-   const status=$('#browser-status');if(status)status.textContent='Launching '+assignedRuntime.browser+' · '+assignedRuntime.profile;
-   const mode=$('#browser-mode-label');if(mode)mode.textContent='Selected browser profile · external runtime';
-   try{await lifeLinkBrowserOpenInProfile(runtimeEntry,assignedRuntime);if(status)status.textContent='Opened in '+assignedRuntime.browser+' · '+assignedRuntime.profile;return}
-   catch(error){if(status)status.textContent='Selected browser could not launch · using LifeLink website viewer';toast(String(error?.message||error))}
-  }
  // The live desktop site stays isolated in WebView2. Keep the LifeLink reader
  // open underneath it so the host can hand a compressed DOM snapshot back here.
  if(lifeLinkDesktopHostReady&&lifeLinkDesktopNativeWebsiteViewer){
