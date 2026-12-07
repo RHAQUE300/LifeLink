@@ -303,8 +303,8 @@ public partial class MainWindow : Window
                     type = "lifelink.websiteDownload",
                     url = sourceUrl,
                     fileName,
-                    mimeType = args.MimeType,
-                    totalBytes = args.TotalBytesToReceive
+                    mimeType = operation?.MimeType ?? "",
+                    totalBytes = operation?.TotalBytesToReceive ?? 0
                 }));
         };
     }
