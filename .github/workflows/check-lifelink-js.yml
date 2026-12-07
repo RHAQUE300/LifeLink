@@ -56,6 +56,8 @@ jobs:
         run: node tests/lifelink-app-shelf.test.js
       - name: Run browser library and runtime regression tests
         run: node tests/lifelink-browser-library.test.js
+      - name: Run native browser runtime and library regression tests
+        run: node tests/lifelink-native-browser-runtime.test.js
       - name: Run browser companion and native profile adapter tests
         run: node tests/lifelink-browser-companion.test.js
       - name: Run date-aware workspace search regression tests
