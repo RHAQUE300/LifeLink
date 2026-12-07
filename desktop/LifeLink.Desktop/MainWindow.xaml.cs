@@ -661,6 +661,201 @@ public partial class MainWindow : Window
         }
     }
 
+    private void ImportBrowserData(JsonElement message)
+    {
+        try
+        {
+            var ids = new List<string>();
+            if (message.TryGetProperty("profileIds", out var profileIds) &&
+                profileIds.ValueKind == JsonValueKind.Array)
+            {
+                foreach (var item in profileIds.EnumerateArray())
+                {
+                    if (item.ValueKind == JsonValueKind.String &&
+                        item.GetString() is { Length: > 0 } id)
+                        ids.Add(id);
+                }
+            }
+
+            var includeHistory = message.TryGetProperty("includeHistory", out var history) &&
+                                 history.ValueKind == JsonValueKind.True;
+            var result = DeviceInventory.ImportBrowserData(ids, includeHistory);
+            var payload = JsonSerializer.Serialize(new
+            {
+                type = "lifelink.browserImportResult",
+                profilesRead = result.ProfilesRead,
+                items = result.Items.Select(item => new
+                {
+                    title = item.Title,
+                    url = item.Url,
+                    folder = item.Folder,
+                    browser = item.Browser,
+                    profile = item.Profile,
+                    kind = item.Kind,
+                    lastVisitedAt = item.LastVisitedAt
+                }),
+                warnings = result.Warnings
+            }, new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase });
+
+            LifeLinkView.CoreWebView2?.PostWebMessageAsJson(payload);
+            StatusText.Text = "Read " + result.Items.Count + " bookmark/history/download record(s) across " +
+                              result.ProfilesRead + " browser profile(s)";
+        }
+        catch (Exception ex)
+        {
+            var payload = JsonSerializer.Serialize(new
+            {
+                type = "lifelink.browserImportResult",
+                profilesRead = 0,
+                items = Array.Empty<object>(),
+                warnings = new[] { "Browser import failed: " + ex.Message }
+            });
+            LifeLinkView.CoreWebView2?.PostWebMessageAsJson(payload);
+            StatusText.Text = "Browser import failed: " + ex.Message;
+        }
+    }
+
+    private async Task HandleConnectorApiRequestAsync(JsonElement message)
+    {
+        var requestId = GetString(message, "requestId");
+        try
+        {
+            if (string.IsNullOrWhiteSpace(requestId) || requestId.Length > 80 ||
+                !requestId.All(ch => char.IsAsciiLetterOrDigit(ch) || ch == '_' || ch == '-'))
+                throw new InvalidOperationException("The connector request identifier is invalid.");
+
+            var baseText = GetString(message, "baseUrl");
+            var targetText = GetString(message, "url");
+            if (!Uri.TryCreate(baseText, UriKind.Absolute, out var baseUri) ||
+                !Uri.TryCreate(targetText, UriKind.Absolute, out var targetUri) ||
+                baseUri.Scheme != Uri.UriSchemeHttps ||
+                targetUri.Scheme != Uri.UriSchemeHttps ||
+                !string.IsNullOrEmpty(baseUri.UserInfo) ||
+                !string.IsNullOrEmpty(targetUri.UserInfo) ||
+                !string.IsNullOrEmpty(baseUri.Query) ||
+                !string.IsNullOrEmpty(baseUri.Fragment) ||
+                !string.IsNullOrEmpty(targetUri.Fragment) ||
+                !string.Equals(baseUri.GetLeftPart(UriPartial.Authority),
+                    targetUri.GetLeftPart(UriPartial.Authority), StringComparison.OrdinalIgnoreCase))
+                throw new InvalidOperationException("Connector requests must use HTTPS and remain on the configured API origin.");
+
+            var methodText = GetString(message, "method").ToUpperInvariant();
+            if (methodText is not ("GET" or "POST" or "PUT" or "PATCH" or "DELETE"))
+                throw new InvalidOperationException("The connector HTTP method is not permitted.");
+
+            var body = GetString(message, "body");
+            if (body.Length > 1_000_000)
+                throw new InvalidOperationException("The connector request body exceeds the 1 MB limit.");
+            if (methodText == "GET" && body.Length > 0)
+                throw new InvalidOperationException("GET requests cannot include a request body.");
+
+            using var request = new HttpRequestMessage(new HttpMethod(methodText), targetUri);
+            if (body.Length > 0)
+                request.Content = new ByteArrayContent(Encoding.UTF8.GetBytes(body));
+
+            if (message.TryGetProperty("headers", out var headers) &&
+                headers.ValueKind == JsonValueKind.Object)
+            {
+                foreach (var header in headers.EnumerateObject().Take(40))
+                {
+                    var name = header.Name;
+                    var value = header.Value.ValueKind == JsonValueKind.String
+                        ? header.Value.GetString() ?? ""
+                        : "";
+                    if (string.IsNullOrWhiteSpace(name) || name.Length > 100 ||
+                        value.Length > 8_000 || value.Contains((char)13) || value.Contains((char)10) ||
+                        !name.All(ch => char.IsAsciiLetterOrDigit(ch) || "!#$%&'*+-.^_|~".Contains(ch)) ||
+                        name.Equals("Cookie", StringComparison.OrdinalIgnoreCase) ||
+                        name.Equals("Host", StringComparison.OrdinalIgnoreCase) ||
+                        name.Equals("Origin", StringComparison.OrdinalIgnoreCase) ||
+                        name.Equals("Referer", StringComparison.OrdinalIgnoreCase) ||
+                        name.Equals("Content-Length", StringComparison.OrdinalIgnoreCase) ||
+                        name.Equals("Connection", StringComparison.OrdinalIgnoreCase) ||
+                        name.Equals("Transfer-Encoding", StringComparison.OrdinalIgnoreCase) ||
+                        name.StartsWith("Proxy-", StringComparison.OrdinalIgnoreCase) ||
+                        name.StartsWith("Sec-", StringComparison.OrdinalIgnoreCase) ||
+                        name.Equals("Keep-Alive", StringComparison.OrdinalIgnoreCase) ||
+                        name.Equals("Upgrade", StringComparison.OrdinalIgnoreCase) ||
+                        name.Equals("TE", StringComparison.OrdinalIgnoreCase) ||
+                        name.Equals("Trailer", StringComparison.OrdinalIgnoreCase))
+                        throw new InvalidOperationException("A connector request header is invalid or not allowed.");
+
+                    if (name.Equals("Content-Type", StringComparison.OrdinalIgnoreCase))
+                    {
+                        request.Content ??= new ByteArrayContent(Array.Empty<byte>());
+                        if (!request.Content.Headers.TryAddWithoutValidation(name, value))
+                            throw new InvalidOperationException("The connector Content-Type header is invalid.");
+                    }
+                    else if (!request.Headers.TryAddWithoutValidation(name, value))
+                    {
+                        throw new InvalidOperationException("The connector request header '" + name + "' is not supported.");
+                    }
+                }
+            }
+
+            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+            using var response = await ConnectorHttpClient.SendAsync(
+                request, HttpCompletionOption.ResponseHeadersRead, timeout.Token);
+            var responseBody = await ReadConnectorResponseAsync(
+                await response.Content.ReadAsStreamAsync(timeout.Token), 2_000_000, timeout.Token);
+            var payload = JsonSerializer.Serialize(new
+            {
+                type = "lifelink.apiResult",
+                requestId,
+                ok = response.IsSuccessStatusCode,
+                status = (int)response.StatusCode,
+                contentType = response.Content.Headers.ContentType?.ToString() ?? "",
+                body = responseBody
+            });
+            LifeLinkView.CoreWebView2?.PostWebMessageAsJson(payload);
+        }
+        catch (Exception ex)
+        {
+            var payload = JsonSerializer.Serialize(new
+            {
+                type = "lifelink.apiResult",
+                requestId,
+                ok = false,
+                status = 0,
+                contentType = "",
+                body = "",
+                error = ex is OperationCanceledException ? "The connector request timed out." : ex.Message
+            });
+            LifeLinkView.CoreWebView2?.PostWebMessageAsJson(payload);
+        }
+    }
+
+    private static async Task<string> ReadConnectorResponseAsync(
+        Stream stream, int maximumBytes, CancellationToken cancellationToken)
+    {
+        using var output = new MemoryStream();
+        var buffer = new byte[16_384];
+        var truncated = false;
+        while (true)
+        {
+            var count = await stream.ReadAsync(buffer.AsMemory(0, buffer.Length), cancellationToken);
+            if (count <= 0) break;
+            var remaining = maximumBytes - (int)output.Length;
+            if (count > remaining)
+            {
+                if (remaining > 0) output.Write(buffer, 0, remaining);
+                truncated = true;
+                break;
+            }
+            output.Write(buffer, 0, count);
+        }
+
+        var value = Encoding.UTF8.GetString(output.ToArray());
+        return truncated ? value + "\n[LifeLink truncated the API response at 2 MB.]" : value;
+    }
+
+    private void SendWebsiteClosed()
+    {
+        if (!_shellReady || LifeLinkView.CoreWebView2 is null) return;
+        var payload = JsonSerializer.Serialize(new { type = "lifelink.websiteClosed" });
+        LifeLinkView.CoreWebView2.PostWebMessageAsJson(payload);
+    }
+
     private void SendWebsiteNavigation(string url, bool succeeded, string title)
     {
         if (!_shellReady || LifeLinkView.CoreWebView2 is null) return;
