@@ -35,7 +35,8 @@ const saveContext = vm.createContext({
     setItem(key,value) { if(storageBlocked)throw new Error('quota'); savedValues.set(key,String(value)); },
     getItem(key) { return savedValues.has(key)?savedValues.get(key):null; }
   },
-  window: {}
+  window: { addEventListener() {} },
+  document: { addEventListener() {} }
 });
 vm.runInContext(persistSource + '\\nglobalThis.testSave=save;', saveContext);
 assert.equal(saveContext.testSave(), true);
