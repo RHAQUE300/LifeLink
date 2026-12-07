@@ -4900,144 +4900,137 @@ function lifeLinkBrowserRuntimeCard(){
  card.addEventListener('toggle',()=>{U.browserRuntimeExpanded=card.open});
  const summary=document.createElement('summary'),mark=document.createElement('span');mark.className='ll-browser-runtime-mark';mark.textContent='◉';
  const heading=document.createElement('span');heading.className='ll-browser-runtime-heading';
- const title=document.createElement('strong');title.textContent='Browser runtime';
- const subtitle=document.createElement('span');subtitle.textContent='Browser profiles, accounts, website assignments and live connections';heading.append(title,subtitle);
- const state=document.createElement('span');state.className='ll-browser-runtime-state'+((lifeLinkDesktopHostReady||lifeLinkBrowserRuntimeAvailable)?' is-ready':'');
- state.textContent=lifeLinkBrowserRuntimeAvailable?lifeLinkBrowserRuntimeInfo.browser+' connected':lifeLinkDesktopHostReady?'Desktop ready':'Not connected';
+ const title=document.createElement('strong');title.textContent='Browser Runtime';
+ const subtitle=document.createElement('span');subtitle.textContent='LifeLink WebView2 · persistent profile · unified browser data library';heading.append(title,subtitle);
+ const state=document.createElement('span');state.className='ll-browser-runtime-state'+(lifeLinkDesktopHostReady?' is-ready':'');
+ state.textContent=lifeLinkDesktopHostReady?'WebView2 connected':'Web runtime unavailable';
  summary.append(mark,heading,state);card.appendChild(summary);
  const body=document.createElement('div');body.className='ll-browser-runtime-body';
  const intro=document.createElement('p');intro.className='ll-browser-runtime-intro';
- intro.textContent='LifeLink keeps browser profiles isolated. Each website can use the profile with the strongest recent, unexpired cookie and site-storage signals, or a manual override. In LifeLink Desktop, native browser profiles open in their own browser windows; WebView2 is the integrated in-app fallback. A connected companion supports explicit per-site cookie and localStorage capture/restore plus bookmark sync. IndexedDB contents and device-bound sessions are not portable.';
+ intro.textContent='LifeLink uses its own persistent WebView2 profile. The library below combines imported browser bookmarks, protected history and permitted site data. It never changes or deletes the original browser profiles.';
  body.appendChild(intro);
+
  const vault=document.createElement('section');vault.className='ll-browser-runtime-section';
- const vaultTitle=document.createElement('h3');vaultTitle.textContent='Encrypted browser vault';vault.appendChild(vaultTitle);
+ const vaultTitle=document.createElement('h3');vaultTitle.textContent='Library security';vault.appendChild(vaultTitle);
  const row=document.createElement('div');row.className='ll-browser-vault-row';
  const copy=document.createElement('div');copy.className='ll-browser-vault-copy';
  const actionLabel=document.createElement('strong');actionLabel.textContent=lifeLinkBrowserVaultActionLabel();
  const status=document.createElement('span');status.id='browser-vault-status';status.textContent=lifeLinkBrowserVaultStatus();
  copy.append(actionLabel,status);row.appendChild(copy);
  const unlock=document.createElement('button');unlock.id='browser-vault-action';unlock.type='button';unlock.className='btn pri';unlock.textContent=lifeLinkBrowserVaultActionLabel();
- unlock.addEventListener('click',async()=>{if(lifeLinkBrowserVaultKey){lifeLinkBrowserVaultLock();al();return}await lifeLinkBrowserVaultUnlockPrompt();lifeLinkBrowserVaultRenderStatus();al()});
+ unlock.addEventListener('click',async()=>{
+  if(lifeLinkBrowserVaultKey){lifeLinkBrowserVaultLock();al();return}
+  try{await lifeLinkBrowserVaultUnlockPrompt();await lifeLinkBrowserFlushPendingHistory();lifeLinkBrowserVaultRenderStatus();al()}
+  catch(error){toast(String(error?.message||error))}
+ });
  row.appendChild(unlock);vault.appendChild(row);
  const vaultActions=document.createElement('div');vaultActions.className='ll-browser-runtime-actions';
- const accountSync=document.createElement('button');accountSync.type='button';accountSync.className='btn';accountSync.textContent='Sync encrypted vault to account';accountSync.disabled=!S?.loggedIn;accountSync.addEventListener('click',lifeLinkBrowserVaultSync);vaultActions.appendChild(accountSync);
- const exportVault=document.createElement('button');exportVault.type='button';exportVault.className='btn';exportVault.textContent='Export encrypted vault';exportVault.addEventListener('click',lifeLinkBrowserVaultDownloadSnapshot);vaultActions.appendChild(exportVault);
- const file=document.createElement('input');file.type='file';file.accept='.json,application/json';file.hidden=true;file.addEventListener('change',()=>lifeLinkBrowserVaultImportSnapshotFile(file.files?.[0]).then(()=>al()).catch(error=>toast(error.message)));
- const importVault=document.createElement('button');importVault.type='button';importVault.className='btn';importVault.textContent='Import encrypted vault';importVault.addEventListener('click',()=>file.click());vaultActions.appendChild(importVault);
+ const exportVault=document.createElement('button');exportVault.type='button';exportVault.className='btn';exportVault.textContent='Export encrypted backup';exportVault.addEventListener('click',lifeLinkBrowserVaultDownloadSnapshot);vaultActions.appendChild(exportVault);
+ const file=document.createElement('input');file.type='file';file.accept='.json,application/json';file.hidden=true;
+ file.addEventListener('change',()=>lifeLinkBrowserVaultImportSnapshotFile(file.files?.[0]).then(()=>al()).catch(error=>toast(error.message)));
+ const importVault=document.createElement('button');importVault.type='button';importVault.className='btn';importVault.textContent='Restore encrypted backup';importVault.addEventListener('click',()=>file.click());vaultActions.appendChild(importVault);
  vault.append(vaultActions,file);body.appendChild(vault);
- const connector=document.createElement('section');connector.className='ll-browser-runtime-section';
- const connectorTitle=document.createElement('h3');connectorTitle.textContent='Browser connections';connector.appendChild(connectorTitle);
- const connectorText=document.createElement('p');connectorText.className='ll-browser-runtime-intro';
- connectorText.textContent=lifeLinkBrowserRuntimeAvailable
-  ?('The '+lifeLinkBrowserRuntimeInfo.browser+' companion is connected to this LifeLink page. Browser operations are available according to the optional permissions enabled in its popup. Windows profiles are managed separately by LifeLink Desktop.')
-  :lifeLinkDesktopHostReady
-   ?'LifeLink Desktop can discover and launch supported Windows browser profiles. Install a browser companion to enable live tabs and browser API synchronisation.'
-   :'Open LifeLink Desktop to discover and launch Windows browser profiles, or install a browser companion to enable live browser APIs.';
- connector.appendChild(connectorText);
- const permissionSummary=document.createElement('p');permissionSummary.className='ll-browser-runtime-intro';
- const supportedOptional=['bookmarks','history','tabs','downloads','cookies'];
- const enabledOptional=lifeLinkBrowserRuntimePermissions.filter(permission=>supportedOptional.includes(permission));
- permissionSummary.textContent=lifeLinkBrowserRuntimeAvailable
-  ?'Enabled optional permissions: '+(enabledOptional.length?enabledOptional.join(' · '):'none')+'. Enable more from the LifeLink Browser Companion popup; permissions are never silently requested by this page.'
-  :'Optional browser permissions will be shown after the companion connects.';
- connector.appendChild(permissionSummary);
- const actions=document.createElement('div');actions.className='ll-browser-runtime-actions';
- const connect=document.createElement('button');connect.type='button';connect.className='btn pri';connect.textContent='Check browser connection';
- connect.addEventListener('click',async()=>{
-  connect.disabled=true;connect.textContent='Checking…';
-  try{
-   const result=await window.LifeLinkBrowserRuntime.request('status');
-   lifeLinkBrowserRuntimeAvailable=!!result?.connected;
-   lifeLinkBrowserRuntimeInfo={browser:String(result?.browser||'Chromium browser'),profile:String(result?.profile||'Extension profile')};
-   lifeLinkBrowserRuntimePermissions=Array.isArray(result?.permissions)?result.permissions:[];
-   lifeLinkBrowserCompanionVaultStatus=result?.vault&&typeof result.vault==='object'?result.vault:null;
-   toast('Connected to '+lifeLinkBrowserRuntimeInfo.browser+'.');al();
-  }catch(error){toast(String(error?.message||error));connect.disabled=false;connect.textContent='Retry browser connection'}
- });
- actions.appendChild(connect);
- const edgeImport=document.createElement('button');edgeImport.type='button';edgeImport.className='btn';edgeImport.textContent='Import bookmarks and history from connected browser';edgeImport.disabled=!lifeLinkBrowserRuntimeAvailable;
- edgeImport.addEventListener('click',async()=>{
-  if(!lifeLinkBrowserVaultKey){await lifeLinkBrowserVaultUnlockPrompt();if(!lifeLinkBrowserVaultKey)return}
-  try{const count=await lifeLinkBrowserRuntimeImport();toast('Imported '+count+' bookmark/history records from '+lifeLinkBrowserRuntimeInfo.browser+'.');al()}
-  catch(error){toast(String(error?.message||error))}
- });
- actions.appendChild(edgeImport);
 
- const allImport=document.createElement('button');allImport.type='button';allImport.className='btn';allImport.textContent='Import from all detected Windows profiles';
- allImport.disabled=!lifeLinkDesktopHostReady||!lifeLinkDesktopBrowserProfiles.length;allImport.addEventListener('click',lifeLinkRequestBrowserImport);actions.appendChild(allImport);
- if(lifeLinkDesktopHostReady){
-  const openBrowser=document.createElement('button');openBrowser.type='button';openBrowser.className='btn';openBrowser.textContent='Open LifeLink in system browser';
-  openBrowser.addEventListener('click',()=>{if(!lifeLinkDesktopSend({type:'lifelink.openSystemBrowser',url:location.href}))toast('Could not open the system browser.')});
-  actions.appendChild(openBrowser);
- }
- connector.appendChild(actions);body.appendChild(connector);
- const migrationPanel=document.createElement('section');migrationPanel.className='ll-browser-runtime-section';
- const migrationTitle=document.createElement('h3');migrationTitle.textContent='Migrate an existing browser vault';migrationPanel.appendChild(migrationTitle);
- const companionStatus=lifeLinkBrowserCompanionVaultStatus;
- const migrationStatus=document.createElement('p');migrationStatus.className='ll-browser-runtime-intro';
- migrationStatus.textContent=!lifeLinkBrowserRuntimeAvailable
-  ?'Connect a browser companion to inspect its existing vault.'
-  :!companionStatus
-   ?'The companion is connected. Refresh its status to check for an existing vault.'
-   :!companionStatus.exists
-    ?'No existing vault was found in this browser profile. You can create one from the browser companion popup.'
-    :companionStatus.unlocked
-     ?'Existing companion vault is unlocked · '+Number(companionStatus.recordCount||0)+' record(s) ready to migrate.'
-     :'Existing companion vault found · locked. Unlock it in the browser companion popup first.';
- migrationPanel.appendChild(migrationStatus);
- const migrationActions=document.createElement('div');migrationActions.className='ll-browser-runtime-actions';
- const migrate=document.createElement('button');migrate.type='button';migrate.className='btn pri';migrate.textContent='Migrate companion vault into LifeLink';
- migrate.disabled=!lifeLinkBrowserRuntimeAvailable||!companionStatus?.exists||!companionStatus?.unlocked;
- migrate.addEventListener('click',()=>{
-  const account=currentEmail||S?.ownerEmail||'local device';
-  askConfirm('Migrate existing companion vault?','LifeLink will decrypt the vault from the connected '+lifeLinkBrowserRuntimeInfo.browser+' profile and merge its records into '+account+'. Existing LifeLink records remain in place, and the original companion vault is not deleted. After a verified migration, you may reset that one browser profile from its extension popup if you no longer need the source copy.',async()=>{
-   migrate.disabled=true;
-   try{await lifeLinkBrowserVaultMigrateFromExtension();al()}
-   catch(error){toast(String(error?.message||error))}
-   finally{migrate.disabled=false}
-  });
+ const publicRecords=lifeLinkBrowserPublicRead();
+ const protectedRecords=lifeLinkBrowserVaultKey?lifeLinkBrowserVaultRecords:[];
+ const categories=[
+  {kind:'bookmark',name:'Bookmarks & favourites',icon:'☆',sensitive:false,desc:'Saved websites and folders'},
+  {kind:'history',name:'Browsing history',icon:'◷',sensitive:true,desc:'Visited websites and timestamps'},
+  {kind:'tab',name:'Open tabs & sessions',icon:'▣',sensitive:false,desc:'LifeLink’s current and recently open browsing surfaces'},
+  {kind:'download',name:'Downloads',icon:'↓',sensitive:false,desc:'Download references recorded by LifeLink'},
+  {kind:'credential',name:'Saved passwords',icon:'⌑',sensitive:true,desc:'Credentials from supported, authorised imports'},
+  {kind:'cookie',name:'Cookies & website sessions',icon:'◉',sensitive:true,desc:'Sensitive site session records; never applied automatically'},
+  {kind:'autofill',name:'Autofill & personal information',icon:'▤',sensitive:true,desc:'Addresses and form details, when a supported source provides them'},
+  {kind:'payment',name:'Payment information',icon:'▣',sensitive:true,desc:'Payment records, when a supported source provides them'}
+ ];
+ const library=document.createElement('section');library.className='ll-browser-runtime-section';
+ const libraryTitle=document.createElement('h3');libraryTitle.textContent='Browser Data Library';library.appendChild(libraryTitle);
+ const counts=document.createElement('p');counts.className='ll-browser-runtime-intro';
+ counts.textContent=publicRecords.length+' normal item(s) available'+(lifeLinkBrowserVaultKey?' · '+protectedRecords.length+' protected item(s) unlocked':' · sensitive categories locked');
+ library.appendChild(counts);
+ categories.forEach(category=>{
+  const records=category.sensitive?(lifeLinkBrowserVaultKey?protectedRecords.filter(item=>item?.kind===category.kind):[]):publicRecords.filter(item=>item?.kind===category.kind);
+  const section=document.createElement('details');section.className='ll-browser-library-category';
+  const head=document.createElement('summary');
+  const glyph=document.createElement('span');glyph.className='ll-browser-category-icon';glyph.textContent=category.icon;
+  const label=document.createElement('span');label.className='ll-browser-category-label';
+  const name=document.createElement('strong');name.textContent=category.name;
+  const description=document.createElement('span');description.textContent=category.desc;label.append(name,description);
+  const badge=document.createElement('span');badge.className='ll-browser-category-count';
+  badge.textContent=category.sensitive&&!lifeLinkBrowserVaultKey?(lifeLinkBrowserVaultHasStored()?'Locked':'Protected'):String(records.length);
+  head.append(glyph,label,badge);section.appendChild(head);
+  const content=document.createElement('div');content.className='ll-browser-category-content';
+  if(category.sensitive&&!lifeLinkBrowserVaultKey){
+   const locked=document.createElement('p');locked.className='ll-browser-runtime-intro';
+   locked.textContent=lifeLinkBrowserVaultHasStored()?'Unlock the shared passphrase to view this protected category.':'This category is protected. Create a passphrase to enable encrypted storage.';
+   content.appendChild(locked);
+   const button=document.createElement('button');button.type='button';button.className='btn';button.textContent=lifeLinkBrowserVaultHasStored()?'Unlock library':'Create passphrase';
+   button.addEventListener('click',async()=>{try{await lifeLinkBrowserVaultUnlockPrompt();await lifeLinkBrowserFlushPendingHistory();al()}catch(error){toast(String(error?.message||error))}});
+   content.appendChild(button);
+  }else if(!records.length){
+   const empty=document.createElement('p');empty.className='ll-browser-runtime-intro';
+   empty.textContent=category.kind==='bookmark'?'No bookmarks imported yet. Use Import browsers or save a page from the LifeLink browser toolbar.':
+    category.kind==='history'?'History is captured from LifeLink WebView2 after the protected library is unlocked.':
+    category.kind==='tab'?'Your active LifeLink website will appear here when the desktop browser is connected.':
+    category.kind==='download'?'No LifeLink download records yet.':
+    'No records are available for this category. Browser support varies; LifeLink will report when a source cannot provide this data.';
+   content.appendChild(empty);
+  }else{
+   records.slice().sort((a,b)=>Number(b.lastVisitedAt||b.updatedAt||0)-Number(a.lastVisitedAt||a.updatedAt||0)).slice(0,80).forEach(record=>{
+    const item=document.createElement('div');item.className='ll-browser-library-record';
+    const main=document.createElement('div');main.className='ll-browser-library-record-main';
+    const recordTitle=document.createElement('strong');recordTitle.textContent=String(record.title||record.name||record.url||category.name);
+    const meta=document.createElement('span');meta.textContent=String(record.url||record.domain||'')+(record.sourceBrowser?' · '+record.sourceBrowser+(record.sourceProfile?' · '+record.sourceProfile:''):'');
+    main.append(recordTitle,meta);item.appendChild(main);
+    if(category.kind==='credential'){
+     const username=document.createElement('span');username.className='ll-browser-runtime-intro';username.textContent=record.username?'Username: '+record.username:'Username not available';item.appendChild(username);
+     const reveal=document.createElement('button');reveal.type='button';reveal.className='btn';reveal.textContent='Reveal password';
+     reveal.addEventListener('click',()=>{const value=String(record.password||'');if(!value){toast('This credential has no password value.');return}const shown=document.createElement('span');shown.className='ll-browser-runtime-intro';shown.textContent=value;item.replaceChild(shown,reveal);});
+     item.appendChild(reveal);
+    }else if(['bookmark','history','tab'].includes(category.kind)&&record.url){
+     const open=document.createElement('button');open.type='button';open.className='btn';open.textContent='Open in LifeLink';
+     open.addEventListener('click',()=>openBrowser(record.url,{name:record.title||new URL(record.url).hostname,url:record.url,kind:'web-link'}));item.appendChild(open);
+    }
+    content.appendChild(item);
+   });
+  }
+  section.appendChild(content);library.appendChild(section);
  });
- migrationActions.appendChild(migrate);
- const refreshMigration=document.createElement('button');refreshMigration.type='button';refreshMigration.className='btn';refreshMigration.textContent='Refresh companion vault status';refreshMigration.disabled=!lifeLinkBrowserRuntimeAvailable;
- refreshMigration.addEventListener('click',async()=>{
-  refreshMigration.disabled=true;
-  try{lifeLinkBrowserCompanionVaultStatus=await window.LifeLinkBrowserRuntime.request('vault.status');al()}
-  catch(error){toast(String(error?.message||error))}
-  finally{refreshMigration.disabled=false}
- });
- migrationActions.appendChild(refreshMigration);migrationPanel.appendChild(migrationActions);
- const migrationNote=document.createElement('p');migrationNote.className='ll-browser-runtime-intro';
- migrationNote.textContent='Migration is a merge, not a reset. LifeLink verifies the source record count and keeps the companion vault untouched. If the source cannot be unlocked, the extension popup has a separate per-profile reset control; it never deletes the LifeLink account vault or another browser profile.';
- migrationPanel.appendChild(migrationNote);body.appendChild(migrationPanel);
- const sessionRecords=(Array.isArray(lifeLinkBrowserVaultRecords)?lifeLinkBrowserVaultRecords:[]).filter(record=>record?.kind==='cookie');
- if(lifeLinkDesktopHostReady&&lifeLinkBrowserVaultKey&&sessionRecords.length){
-  const session=document.createElement('section');session.className='ll-browser-runtime-section';
-  const sessionTitle=document.createElement('h3');sessionTitle.textContent='Website session handoff';session.appendChild(sessionTitle);
-  const sessionText=document.createElement('p');sessionText.className='ll-browser-runtime-intro';sessionText.textContent=sessionRecords.length+' encrypted cookie/session record(s) are available. They are never applied automatically during migration or import.';session.appendChild(sessionText);
-  const applySession=document.createElement('button');applySession.type='button';applySession.className='btn';applySession.textContent='Apply saved session to active WebView2 website';
-  applySession.addEventListener('click',()=>askConfirm('Apply saved website session?','Matching cookies will be written to the current LifeLink WebView2 profile. This may sign the current browser into the account represented by those cookies. Only continue for a website and account you control.',()=>{try{lifeLinkBrowserVaultApplyCookiesToDesktop()}catch(error){toast(String(error?.message||error))}}));
-  session.appendChild(applySession);body.appendChild(session);
- }
- const profiles=lifeLinkBrowserProfilesForRuntime(),details=document.createElement('details');details.className='ll-browser-profiles';
- const profileSummary=document.createElement('summary');profileSummary.textContent='Browser profiles and accounts · '+profiles.length;details.appendChild(profileSummary);
- const profileList=document.createElement('div');profileList.className='ll-browser-profile-list';
- if(profiles.length)profiles.forEach(profile=>{
+ body.appendChild(library);
+
+ const sources=document.createElement('section');sources.className='ll-browser-runtime-section';
+ const sourceTitle=document.createElement('h3');sourceTitle.textContent='Browser sources';sources.appendChild(sourceTitle);
+ const sourceText=document.createElement('p');sourceText.className='ll-browser-runtime-intro';
+ sourceText.textContent=lifeLinkDesktopHostReady
+  ?'Detected profiles on this Windows device. Import reads supported bookmarks and recent HTTP/HTTPS history. Passwords, cookies, autofill and payment details are not bulk-extracted from protected browser databases.'
+  :'Browser discovery and native imports require LifeLink Desktop. The hosted HTML version cannot inspect local browser profiles.';
+ sources.appendChild(sourceText);
+ const actions=document.createElement('div');actions.className='ll-browser-runtime-actions';
+ const importAll=document.createElement('button');importAll.type='button';importAll.className='btn pri';
+ importAll.textContent='Import bookmarks & history from all profiles';
+ importAll.disabled=!lifeLinkDesktopHostReady||!lifeLinkDesktopBrowserProfiles.length;
+ importAll.addEventListener('click',lifeLinkRequestBrowserImport);actions.appendChild(importAll);
+ const rescan=document.createElement('button');rescan.type='button';rescan.className='btn';
+ rescan.textContent='Rescan browser profiles';rescan.disabled=!lifeLinkDesktopHostReady;
+ rescan.addEventListener('click',()=>{if(lifeLinkDesktopSend({type:'lifelink.refreshDeviceInventory'}))toast('Scanning installed browsers and profiles…')});actions.appendChild(rescan);
+ sources.appendChild(actions);
+ const profileList=document.createElement('details');profileList.className='ll-browser-profiles';
+ const profileSummary=document.createElement('summary');profileSummary.textContent='Detected profiles · '+lifeLinkDesktopBrowserProfiles.length;profileList.appendChild(profileSummary);
+ const list=document.createElement('div');list.className='ll-browser-profile-list';
+ if(lifeLinkDesktopBrowserProfiles.length)lifeLinkDesktopBrowserProfiles.forEach(profile=>{
   const item=document.createElement('div');item.className='ll-browser-profile-card';
-  const name=document.createElement('strong');name.textContent=profile.browser+' · '+profile.profile;
-  const account=document.createElement('span');account.textContent=[profile.account,profile.email].filter(Boolean).join(' · ')||'No account label exposed by this profile';
-  const capability=profile.nativeLaunchable?' · launchable Windows profile':profile.id==='extension:active'?' · live companion':' · discovery/import source';
-  const info=document.createElement('span');info.textContent=(profile.bookmarks<0?'Bookmarks database available':Number(profile.bookmarks||0)+' bookmarks detected')+' · '+(profile.historyAvailable?'history database available':'history not detected')+capability;
-  item.append(name,account,info);profileList.appendChild(item);
- });
- else{
-  const empty=document.createElement('p');empty.className='ll-browser-runtime-intro';
-  empty.textContent='No supported profiles detected yet. Open LifeLink Desktop to scan this Windows user, or connect a browser companion.';
-  profileList.appendChild(empty);
- }
- details.appendChild(profileList);body.appendChild(details);
+  const title=document.createElement('strong');title.textContent=profile.browser+' · '+profile.profile;
+  const identity=document.createElement('span');identity.textContent=[profile.account,profile.email].filter(Boolean).join(' · ')||'No account label exposed by this profile';
+  const capability=document.createElement('span');capability.textContent=(profile.bookmarks<0?'Bookmark database available':Number(profile.bookmarks||0)+' bookmarks detected')+' · '+(profile.historyAvailable?'history database available':'history not detected')+' · '+(profile.nativeLaunchable?'profile launchable':'import/discovery only');
+  item.append(title,identity,capability);list.appendChild(item);
+ });else{const empty=document.createElement('p');empty.className='ll-browser-runtime-intro';empty.textContent='No supported profiles detected yet.';list.appendChild(empty)}
+ profileList.appendChild(list);sources.appendChild(profileList);body.appendChild(sources);
+
+ const note=document.createElement('p');note.className='ll-browser-runtime-intro';
+ note.textContent='Normal bookmarks, tabs and download references are stored separately from protected data. History, credentials, cookies, autofill and payment information require the shared passphrase. Imported source profiles are never modified.';
+ body.appendChild(note);
  card.appendChild(body);return card;
 }
-
 function lifeLinkUnaddedDeviceApps(localApps,deviceTiles,selectedIds){
  const selected=new Set((Array.isArray(selectedIds)?selectedIds:[]).map(String));
  const added=new Set((Array.isArray(deviceTiles)?deviceTiles:[]).filter(tile=>tile&&selected.has(String(tile.id))).map(tile=>String(tile.localAppId||String(tile.id||'').replace(/^device:/,''))));
