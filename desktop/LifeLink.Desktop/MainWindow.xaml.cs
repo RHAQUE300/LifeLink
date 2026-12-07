@@ -1271,7 +1271,7 @@ public partial class MainWindow : Window
         // The LifeLink search/results/workspace page is the first history entry
         // outside the dedicated WebView2 surface. Back returns there when the
         // embedded website has no earlier navigation entry.
-        if (AppPane.Visibility == Visibility.Visible || AppOverlayCanvas.Visibility == Visibility.Visible)
+        if (AppOverlayCanvas.Visibility == Visibility.Visible)
             ReturnToLifeLink();
         UpdateNavigationButtons();
     }
