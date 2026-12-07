@@ -4672,12 +4672,12 @@ function lifeLinkBrowserPublicRead(){
   return [...map.values()];
  }catch(error){console.warn('LifeLink could not read the public browser library:',error);return []}
 }
-function lifeLinkBrowserPublicWrite(items){
+function lifeLinkBrowserPublicWrite(items,syncAccount=true){
  const safe=(Array.isArray(items)?items:[]).filter(item=>item&&['bookmark','tab','download'].includes(item.kind)&&lifeLinkBrowserCanonicalSite(item.url)).slice(-20000);
  let localSaved=false;
  try{localStorage.setItem(lifeLinkBrowserPublicKey(),JSON.stringify(safe));localSaved=true}
  catch(error){console.warn('LifeLink local browser library write failed:',error)}
- if(S?.loggedIn){
+ if(syncAccount&&S?.loggedIn){
   S.browserLibraryPublic=safe;
   const accountSaved=save();
   if(!localSaved&&!accountSaved)throw new Error('LifeLink could not persist the Browser Data Library. Check available browser storage.');
@@ -4705,7 +4705,7 @@ function lifeLinkBrowserRecordActiveTab(url,title){
  records.push({id:'lifelink-active-webview-tab',kind:'tab',title:String(title||new URL(url).hostname).slice(0,220),
   url:String(url).slice(0,2048),folder:'Active WebView2',sourceBrowser:'LifeLink',sourceProfile:'WebView2',
   updatedAt:Date.now()});
- lifeLinkBrowserPublicWrite(records);
+ lifeLinkBrowserPublicWrite(records,false);
 }
 function lifeLinkBrowserRecordDownload(message){
  const url=String(message?.url||'');if(!lifeLinkBrowserCanonicalSite(url))return;
@@ -4714,7 +4714,7 @@ function lifeLinkBrowserRecordDownload(message){
   title:String(message.fileName||message.title||'Downloaded file').slice(0,220),url,
   folder:'LifeLink Downloads',mimeType:String(message.mimeType||'').slice(0,160),
   sourceBrowser:'LifeLink',sourceProfile:'WebView2',updatedAt:Date.now()});
- lifeLinkBrowserPublicWrite(records);
+ lifeLinkBrowserPublicWrite(records,false);
  if(location.hash.startsWith('#/apps')&&S?.loggedIn)al();
 }
 
