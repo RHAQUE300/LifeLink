@@ -4,6 +4,7 @@ const vm = require('node:vm');
 
 const html = fs.readFileSync('index.html', 'utf8');
 const desktop = fs.readFileSync('desktop/LifeLink.Desktop/MainWindow.xaml.cs', 'utf8');
+const inventory = fs.readFileSync('desktop/LifeLink.Desktop/DeviceInventory.cs', 'utf8');
 const protocol = fs.readFileSync('desktop/LifeLink.Desktop/DesktopProtocolRouter.cs', 'utf8');
 const vault = fs.readFileSync('lifelink-browser-vault.js', 'utf8');
 
@@ -62,6 +63,7 @@ assert.ok(html.includes('lifeLinkBrowserRecordHistory'));
 assert.ok(html.includes('lifeLinkBrowserRecordActiveTab'));
 assert.ok(html.includes('lifeLinkBrowserRecordDownload'));
 assert.ok(html.includes('lifeLinkBrowserSaveBookmark'));
+assert.match(inventory, /ReadChromiumDownloads[\\s\\S]*?\"download\"/);
 assert.ok(html.includes('lifeLinkOpenDesktopApps'));
 
 // The native browser must keep web links and popups in the existing WebView2
