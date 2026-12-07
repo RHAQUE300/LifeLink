@@ -442,41 +442,8 @@ public partial class MainWindow : Window
                 canLaunch = profile.CanLaunch,
                 adapter = profile.CanLaunch ? "native-profile" : "discovery-only"
             }),
-            // The desktop's native import vault is separate from the web vault.
-            // Report its real DPAPI-backed state so the workspace never mistakes
-            // an existing local vault for an empty one.
-            localBrowserVault = GetLocalBrowserVaultStatus()
         });
         LifeLinkView.CoreWebView2.PostWebMessageAsJson(payload);
-    }
-
-    private object GetLocalBrowserVaultStatus()
-    {
-        try
-        {
-            var status = BrowserVault.GetStatus(_appDataDirectory);
-            return new
-            {
-                exists = status.Exists,
-                itemCount = status.ItemCount,
-                updatedAt = status.UpdatedAt,
-                location = "Local Windows user vault",
-                protectedBy = "Windows DPAPI",
-                error = (string?)null
-            };
-        }
-        catch (Exception ex)
-        {
-            return new
-            {
-                exists = true,
-                itemCount = (int?)null,
-                updatedAt = (DateTimeOffset?)null,
-                location = "Local Windows user vault",
-                protectedBy = "Windows DPAPI",
-                error = "Existing vault could not be read; it has not been replaced. " + ex.Message
-            };
-        }
     }
 
     private void LifeLink_NavigationStarting(object? sender, CoreWebView2NavigationStartingEventArgs e)
@@ -946,14 +913,13 @@ public partial class MainWindow : Window
             var includeHistory = message.TryGetProperty("includeHistory", out var history) &&
                                  history.ValueKind == JsonValueKind.True;
             var result = DeviceInventory.ImportBrowserData(ids, includeHistory);
-            // Persist the imported records in a Windows DPAPI-protected vault before
-            // returning them to the workspace. The vault is scoped to this Windows user.
-            var vault = BrowserVault.Store(_appDataDirectory, result.Items);
+
+            // The desktop reads only the supported, non-secret browser export formats.
+            // The web workspace then separates ordinary records from passphrase-
+            // protected history. No parallel DPAPI vault is written here.
             var payload = JsonSerializer.Serialize(new
             {
                 type = "lifelink.browserImportResult",
-                vaultProtected = true,
-                vaultItemCount = vault.Stored,
                 profilesRead = result.ProfilesRead,
                 items = result.Items.Select(item => new
                 {
@@ -969,8 +935,8 @@ public partial class MainWindow : Window
             }, new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase });
 
             LifeLinkView.CoreWebView2?.PostWebMessageAsJson(payload);
-            StatusText.Text = "Browser data encrypted in the local vault · " + vault.Stored +
-                              " item(s) across " + result.ProfilesRead + " profile(s)";
+            StatusText.Text = "Read " + result.Items.Count + " bookmark/history record(s) across " +
+                              result.ProfilesRead + " browser profile(s)";
         }
         catch (Exception ex)
         {
