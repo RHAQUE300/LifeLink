@@ -2038,6 +2038,12 @@ async function lifeLinkBrowserRuntimeSyncToEdge(){
 }
 
 let lifeLinkBrowserVaultKey=null,lifeLinkBrowserVaultRecords=[],lifeLinkBrowserVaultBusy=false,lifeLinkBrowserVaultLastCloudSync=false;
+let lifeLinkBrowserVaultWriteQueue=Promise.resolve();
+function lifeLinkBrowserVaultQueueMergeAndSave(items){
+ const task=lifeLinkBrowserVaultWriteQueue.then(()=>lifeLinkBrowserVaultMergeAndSave(items));
+ lifeLinkBrowserVaultWriteQueue=task.catch(()=>{});
+ return task;
+}
 const LIFELINK_BROWSER_VAULT_PREFIX='lifelink.browser-vault.v1.';
 function lifeLinkBrowserVaultIdentityCandidates(){
  const values=[currentEmail,S?.ownerEmail,S?.email,S?.user?.email];
@@ -4707,7 +4713,7 @@ function lifeLinkBrowserRecordHistory(url,title,source='LifeLink WebView2'){
   title:String(title||new URL(url).hostname).slice(0,220),url:String(url).slice(0,2048),
   folder:'History · LifeLink',sourceBrowser:source,sourceProfile:'LifeLink Browser Runtime',
   lastVisitedAt:now,updatedAt:now};
- lifeLinkBrowserVaultMergeAndSave([record]).catch(error=>console.warn('LifeLink history sync failed:',error));
+ lifeLinkBrowserVaultQueueMergeAndSave([record]).catch(error=>console.warn('LifeLink history sync failed:',error));
 }
 
 function lifeLinkBrowserSaveBookmark(url,title){
