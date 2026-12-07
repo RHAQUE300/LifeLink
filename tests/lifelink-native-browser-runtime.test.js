@@ -66,7 +66,7 @@ assert.ok(html.includes('lifeLinkOpenDesktopApps'));
 
 // The native browser must keep web links and popups in the existing WebView2
 // surface, and the Apps handoff must be a registered per-user LifeLink URI.
-assert.match(desktop, /private void HandlePopupRequest[\s\S]*?AppView\.CoreWebView2\?\.Navigate\(target\.AbsoluteUri\)/);
+assert.match(desktop, /private void HandlePopupRequest[\\s\\S]*?Dispatcher\\.BeginInvoke\\(\\(\\) => AppView\\.CoreWebView2\\?\\.Navigate\\(target\\.AbsoluteUri\\)/);
 assert.match(desktop, /private void Bookmark_Click/);
 assert.match(desktop, /DesktopProtocolRouter\.IsSupportedLaunchUri/);
 assert.equal(desktop.includes('BrowserVault.Store('), false);
