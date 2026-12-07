@@ -1102,7 +1102,8 @@ public partial class MainWindow : Window
         if (TryGetSafeWebUri(args.Uri, out var target))
         {
             AddressBox.Text = target.AbsoluteUri;
-            AppView.CoreWebView2?.Navigate(target.AbsoluteUri);
+            Dispatcher.BeginInvoke(() => AppView.CoreWebView2?.Navigate(target.AbsoluteUri),
+                DispatcherPriority.Normal);
             StatusText.Text = "Opened link in the current LifeLink browser";
         }
     }
