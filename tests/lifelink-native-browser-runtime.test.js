@@ -98,6 +98,12 @@ assert.match(inventory, /ReadChromiumDownloads[\\s\\S]*?\"download\"/);
 assert.ok(html.includes('lifeLinkOpenDesktopApps'));
 assert.ok(html.includes('Website destinations always open inside LifeLink WebView2'));
 assert.equal(html.includes('The browser renders its own window'), false);
+const openBrowserStart=html.indexOf('async function openBrowser(');
+const openBrowserEnd=html.indexOf('async function retryNativePagePreview(',openBrowserStart);
+assert.ok(openBrowserStart>=0&&openBrowserEnd>openBrowserStart);
+const openBrowserSource=html.slice(openBrowserStart,openBrowserEnd);
+assert.ok(openBrowserSource.includes("type:'lifelink.openWebApp'"));
+assert.equal(openBrowserSource.includes('lifeLinkBrowserOpenInProfile'),false,'website navigation must not launch external browser profiles');
 assert.ok(html.includes('lifeLinkBrowserImportPasswordCsv'));
 assert.ok(html.includes('lifeLinkBrowserImportCookiesFile'));
 
