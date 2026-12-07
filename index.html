@@ -4077,7 +4077,8 @@ function al(){
   '<button class="btn" data-a="apptab" data-i="mine" id="app-tab-mine">My apps</button>'+
   '<button class="btn" data-a="apptab" data-i="discover" id="app-tab-discover">Discover</button>'+
   '<button class="btn" data-a="apptab" data-i="browser" id="app-tab-browser">Browser</button>'+
-  '<button class="btn" data-a="apptab" data-i="device" id="app-tab-device">On device</button>'+\n  '<button class="btn" type="button" data-lifelink-desktop-open="true">Open in LifeLink Desktop ↗</button>'+
+  '<button class="btn" data-a="apptab" data-i="device" id="app-tab-device">On device</button>'+
+  '<button class="btn" type="button" data-lifelink-desktop-open="true">Open in LifeLink Desktop ↗</button>'+
   '<span class="sp"></span><span class="tag" id="app-count"></span></div>';
  const mine=$('#app-tab-mine'),discover=$('#app-tab-discover'),browser=$('#app-tab-browser'),device=$('#app-tab-device'),count=$('#app-count');
  if(mine)mine.classList.toggle('pri',U.appTab==='mine');
