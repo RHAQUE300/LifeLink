@@ -469,6 +469,18 @@ internal static class DeviceInventory
                 warnings.Add(profile.Browser + " · " + profile.Profile + ": bookmarks could not be read (" + ex.Message + ")");
             }
 
+            if (!root.Firefox)
+            {
+                try
+                {
+                    items.AddRange(ReadChromiumDownloads(profilePath, profile));
+                }
+                catch (Exception ex)
+                {
+                    warnings.Add(profile.Browser + " · " + profile.Profile + ": downloads could not be read (" + ex.Message + ")");
+                }
+            }
+
             if (includeHistory)
             {
                 try
@@ -932,6 +944,41 @@ internal static class DeviceInventory
             string.IsNullOrWhiteSpace(row.Text2) ? row.Text1 : row.Text2,
             row.Text1, folder + " / " + row.Text3,
             profile.Browser, profile.Profile, "bookmark", 0)).ToArray();
+    }
+
+    private static IReadOnlyList<BrowserDataItem> ReadChromiumDownloads(
+        string profilePath, BrowserProfileCard profile)
+    {
+        var database = Path.Combine(profilePath, "History");
+        const string sql = "SELECT tab_url, target_path, start_time, total_bytes " +
+                           "FROM downloads WHERE tab_url LIKE 'http%' AND target_path<>'' " +
+                           "ORDER BY start_time DESC LIMIT 300";
+        var rows = QuerySqlite(database, sql, out var opened);
+        if (!opened) return [];
+        var result = new List<BrowserDataItem>();
+        foreach (var row in rows)
+        {
+            if (!IsSafeHttpUrl(row.Text1)) continue;
+            long stamp = 0;
+            try
+            {
+                stamp = new DateTimeOffset(
+                    DateTime.FromFileTimeUtc(checked(row.Number * 10)))
+                    .ToUnixTimeMilliseconds();
+            }
+            catch { }
+            var fileName = Path.GetFileName(row.Text2);
+            if (string.IsNullOrWhiteSpace(fileName)) fileName = "Downloaded file";
+            result.Add(new BrowserDataItem(
+                fileName,
+                row.Text1,
+                "Downloads · " + profile.Browser + " · " + profile.Profile,
+                profile.Browser,
+                profile.Profile,
+                "download",
+                stamp));
+        }
+        return result;
     }
 
     private static IReadOnlyList<BrowserDataItem> ReadHistory(
