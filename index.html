@@ -2203,7 +2203,7 @@ async function lifeLinkBrowserVaultUnlockPrompt(){
   toast((exists?'Existing browser library unlocked':'Browser library protected')+' · '+n+' protected item(s) ready.');
   al();
  });
- if(lifeLinkBrowserVaultKey)await lifeLinkBrowserFlushPendingHistory();
+ if(lifeLinkBrowserVaultKey)
 }
 async function lifeLinkBrowserVaultSave(){
  if(!lifeLinkBrowserVaultKey)throw new Error('Unlock the browser vault first.');
@@ -2347,15 +2347,16 @@ function lifeLinkBrowserVaultExportDesktopCookies(){
 function lifeLinkDevicePreferenceKey(){return LIFELINK_DEVICE_AUTO_IMPORT_KEY+encodeURIComponent(String(currentEmail||S?.ownerEmail||'local'))}
 function lifeLinkDeviceAutoImportEnabled(){try{return localStorage.getItem(lifeLinkDevicePreferenceKey())==='true'}catch{return false}}
 function lifeLinkSetDeviceAutoImport(enabled){try{if(enabled)localStorage.setItem(lifeLinkDevicePreferenceKey(),'true');else localStorage.removeItem(lifeLinkDevicePreferenceKey())}catch(error){toast('LifeLink could not save this device preference.')}}
-function lifeLinkSendBrowserImport(){
+function lifeLinkSendBrowserImport(includeHistory=!!lifeLinkBrowserVaultKey){
  if(!lifeLinkDesktopHostReady){toast('Browser import is available in LifeLink Desktop.');return false}
  const ids=lifeLinkDesktopBrowserProfiles.map(profile=>profile.id).filter(Boolean);
  if(!ids.length){toast('No supported browser profiles were found for this Windows user.');return false}
- const sent=lifeLinkDesktopSend({type:'lifelink.importBrowserData',profileIds:ids,includeHistory:true});
+ const sent=lifeLinkDesktopSend({type:'lifelink.importBrowserData',profileIds:ids,includeHistory:!!includeHistory&&!!lifeLinkBrowserVaultKey});
  if(sent)toast('Reading bookmarks and recent history from '+ids.length+' browser profile(s)…');return sent;
 }
 async function lifeLinkRequestBrowserImport(){
  if(!lifeLinkDesktopBrowserProfiles.length){toast('No browser profiles were found on this device.');return}
+ if(!lifeLinkBrowserVaultKey){await lifeLinkBrowserVaultUnlockPrompt();if(!lifeLinkBrowserVaultKey)return}
  askConfirm('Import browser data','LifeLink will import bookmarks and recent browsing history from detected profiles. Existing vault records are merged. Source browser profiles and original browser data are kept unchanged. Saved passwords and active sessions are not bulk-exported.',()=>lifeLinkSendBrowserImport());
 }
 
@@ -4679,13 +4680,6 @@ function lifeLinkBrowserPublicMerge(items){
 function lifeLinkBrowserLibraryRecords(){
  return [...lifeLinkBrowserPublicRead(),...(Array.isArray(lifeLinkBrowserVaultRecords)?lifeLinkBrowserVaultRecords:[])];
 }
-let lifeLinkBrowserPendingHistory=[];
-async function lifeLinkBrowserFlushPendingHistory(){
- if(!lifeLinkBrowserVaultKey||!lifeLinkBrowserPendingHistory.length)return;
- const pending=lifeLinkBrowserPendingHistory.splice(0);
- try{await lifeLinkBrowserVaultMergeAndSave(pending)}
- catch(error){lifeLinkBrowserPendingHistory.unshift(...pending);throw error}
-}
 
 function lifeLinkBrowserRecordActiveTab(url,title){
  if(!lifeLinkBrowserCanonicalSite(url))return;
@@ -4707,14 +4701,16 @@ function lifeLinkBrowserRecordDownload(message){
 }
 
 function lifeLinkBrowserRecordHistory(url,title,source='LifeLink WebView2'){
- if(!lifeLinkBrowserCanonicalSite(url))return;
- const record={id:'webview-history-'+Date.now()+'-'+Math.random().toString(36).slice(2),kind:'history',
+ // History is sensitive. Do not queue plaintext visits while the shared library
+ // passphrase is locked; capture resumes immediately after the user unlocks it.
+ if(!lifeLinkBrowserVaultKey||!lifeLinkBrowserCanonicalSite(url))return;
+ const now=Date.now(),record={id:'webview-history-'+now+'-'+Math.random().toString(36).slice(2),kind:'history',
   title:String(title||new URL(url).hostname).slice(0,220),url:String(url).slice(0,2048),
   folder:'History · LifeLink',sourceBrowser:source,sourceProfile:'LifeLink Browser Runtime',
-  lastVisitedAt:Date.now(),updatedAt:Date.now()};
- lifeLinkBrowserPendingHistory.push(record);
- if(lifeLinkBrowserVaultKey)lifeLinkBrowserFlushPendingHistory().catch(error=>console.warn('LifeLink history sync deferred:',error));
+  lastVisitedAt:now,updatedAt:now};
+ lifeLinkBrowserVaultMergeAndSave([record]).catch(error=>console.warn('LifeLink history sync failed:',error));
 }
+
 function lifeLinkBrowserSaveBookmark(url,title){
  if(!lifeLinkBrowserCanonicalSite(url)){toast('Only normal websites can be saved as bookmarks.');return}
  const now=Date.now(),record={id:'bookmark-'+now+'-'+Math.random().toString(36).slice(2),kind:'bookmark',
