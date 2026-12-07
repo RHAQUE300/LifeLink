@@ -293,7 +293,19 @@ public partial class MainWindow : Window
         core.PermissionRequested += App_PermissionRequested;
         core.DownloadStarting += (_, args) =>
         {
-            StatusText.Text = "Download requested · WebView2 will use the Windows download flow";
+            var operation = args.DownloadOperation;
+            var sourceUrl = operation?.Uri ?? "";
+            var fileName = Path.GetFileName(args.ResultFilePath);
+            StatusText.Text = "Download requested · " + (string.IsNullOrWhiteSpace(fileName) ? "WebView2 download" : fileName);
+            if (LifeLinkView.CoreWebView2 is not null)
+                LifeLinkView.CoreWebView2.PostWebMessageAsJson(JsonSerializer.Serialize(new
+                {
+                    type = "lifelink.websiteDownload",
+                    url = sourceUrl,
+                    fileName,
+                    mimeType = args.MimeType,
+                    totalBytes = args.TotalBytesToReceive
+                }));
         };
     }
 
