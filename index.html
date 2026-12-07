@@ -2378,8 +2378,7 @@ async function lifeLinkHandleBrowserImport(message){
   if(publicItems.length)lifeLinkBrowserPublicMerge(publicItems);
   if(protectedItems.length){
    if(!lifeLinkBrowserVaultKey){
-    lifeLinkBrowserPendingHistory.push(...protectedItems);
-    toast('Imported '+publicItems.length+' bookmarks. '+protectedItems.length+' protected history/session record(s) are waiting for the library to be unlocked.');
+    toast('Imported '+publicItems.length+' bookmarks. '+protectedItems.length+' protected history/session record(s) were skipped because the library is locked. Unlock it and import again to include history.');
    }else await lifeLinkBrowserVaultMergeAndSave(protectedItems);
   }else toast('Imported '+publicItems.length+' browser item(s) into the local Browser Data Library.');
   const warnings=Array.isArray(message.warnings)?message.warnings:[];
@@ -4965,7 +4964,7 @@ function lifeLinkBrowserRuntimeCard(){
  const unlock=document.createElement('button');unlock.id='browser-vault-action';unlock.type='button';unlock.className='btn pri';unlock.textContent=lifeLinkBrowserVaultActionLabel();
  unlock.addEventListener('click',async()=>{
   if(lifeLinkBrowserVaultKey){lifeLinkBrowserVaultLock();al();return}
-  try{await lifeLinkBrowserVaultUnlockPrompt();await lifeLinkBrowserFlushPendingHistory();lifeLinkBrowserVaultRenderStatus();al()}
+  try{await lifeLinkBrowserVaultUnlockPrompt();lifeLinkBrowserVaultRenderStatus();al()}
   catch(error){toast(String(error?.message||error))}
  });
  row.appendChild(unlock);vault.appendChild(row);
@@ -5010,7 +5009,7 @@ function lifeLinkBrowserRuntimeCard(){
    locked.textContent=lifeLinkBrowserVaultHasStored()?'Unlock the shared passphrase to view this protected category.':'This category is protected. Create a passphrase to enable encrypted storage.';
    content.appendChild(locked);
    const button=document.createElement('button');button.type='button';button.className='btn';button.textContent=lifeLinkBrowserVaultHasStored()?'Unlock library':'Create passphrase';
-   button.addEventListener('click',async()=>{try{await lifeLinkBrowserVaultUnlockPrompt();await lifeLinkBrowserFlushPendingHistory();al()}catch(error){toast(String(error?.message||error))}});
+   button.addEventListener('click',async()=>{try{await lifeLinkBrowserVaultUnlockPrompt();al()}catch(error){toast(String(error?.message||error))}});
    content.appendChild(button);
   }else if(!records.length){
    const empty=document.createElement('p');empty.className='ll-browser-runtime-intro';
