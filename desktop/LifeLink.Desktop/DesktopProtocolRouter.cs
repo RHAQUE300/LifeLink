@@ -15,7 +15,7 @@ internal static class DesktopProtocolRouter
     private const string Scheme = "lifelink";
     private static readonly string PipeName = "LifeLink.Protocol." +
         Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(
-            Encoding.UTF8.GetBytes(Environment.UserName + "|" + Environment.ProcessPath)))[..20];
+            Encoding.UTF8.GetBytes(Environment.UserName + "|" + Assembly.GetExecutingAssembly().Location)))[..20];
 
     public static string? GetSupportedLaunchUri(IEnumerable<string> arguments) =>
         arguments.FirstOrDefault(IsSupportedLaunchUri);
