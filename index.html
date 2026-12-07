@@ -2234,7 +2234,7 @@ function lifeLinkBrowserVaultDownloadSnapshot(){
  const url=URL.createObjectURL(blob),link=document.createElement('a');
  link.href=url;link.download='lifelink-browser-vault.json';link.click();
  setTimeout(()=>URL.revokeObjectURL(url),1500);
- toast('Encrypted LifeLink vault exported · import this file in the browser extension.');
+ toast('Encrypted LifeLink Browser Data Library backup exported. Keep this file somewhere safe.');
 }
 async function lifeLinkBrowserVaultImportSnapshotFile(file){
  if(!file)return;
