@@ -1,6 +1,10 @@
 name: Build LifeLink Desktop
 
 on:
+  pull_request:
+    paths:
+      - 'desktop/**'
+      - '.github/workflows/build-desktop.yml'
   workflow_dispatch:
   push:
     paths:
