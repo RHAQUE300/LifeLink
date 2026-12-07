@@ -2200,9 +2200,10 @@ async function lifeLinkBrowserVaultUnlockPrompt(){
  const exists=lifeLinkBrowserVaultHasStored();
  await lifeLinkBrowserVaultShowDialog(exists,async phrase=>{
   const n=exists?await lifeLinkBrowserVaultUnlock(phrase):await lifeLinkBrowserVaultCreate(phrase);
-  toast((exists?'Existing browser vault unlocked':'Browser vault created')+' · '+n+' item(s) ready.');
+  toast((exists?'Existing browser library unlocked':'Browser library protected')+' · '+n+' protected item(s) ready.');
   al();
  });
+ if(lifeLinkBrowserVaultKey)await lifeLinkBrowserFlushPendingHistory();
 }
 async function lifeLinkBrowserVaultSave(){
  if(!lifeLinkBrowserVaultKey)throw new Error('Unlock the browser vault first.');
@@ -4921,42 +4922,27 @@ function lifeLinkBrowserSiteCard(entry){
  const body=document.createElement('div');body.className='ll-browser-site-body';
  const count=document.createElement('p');count.className='ll-browser-site-details';count.textContent=(entry.recordCount||1)+' record(s) · '+(entry.sources||[]).length+' source(s)'+(entry.lastVisitedAt?' · Last visited '+new Date(entry.lastVisitedAt).toLocaleDateString():'');body.appendChild(count);
  const chips=document.createElement('div');chips.className='ll-browser-source-list';
- (entry.sources||[]).forEach(source=>{const chip=document.createElement('span');chip.className='ll-browser-source-chip';chip.textContent=source.label;chips.appendChild(chip)});if(chips.childElementCount)body.appendChild(chips);
- const runtime=document.createElement('div');runtime.className='ll-browser-site-runtime';
- const label=document.createElement('label');label.textContent='Browser runtime for this website';runtime.appendChild(label);
- const select=document.createElement('select');select.className='input';select.setAttribute('aria-label','Browser runtime for '+entry.name);
- const auto=document.createElement('option');auto.value='';auto.textContent='Automatic · strongest available site data';select.appendChild(auto);
- const profiles=lifeLinkBrowserProfilesForRuntime(),selected=lifeLinkBrowserRuntimeSelection(entry);
- profiles.forEach(profile=>{
-  const option=document.createElement('option');option.value=profile.id;const account=[profile.account,profile.email].filter(Boolean).join(' · ');
-  const capability=profile.nativeLaunchable?' · launches on device':profile.id==='extension:active'?' · live connection':' · import source';
-  option.textContent=profile.browser+' · '+profile.profile+(account?' · '+account:'')+capability;select.appendChild(option);
- });
- const saved=S?.browserRuntimeAssignments?.[entry.siteKey];if(saved?.profileId&&!profiles.some(profile=>profile.id===saved.profileId)){const option=document.createElement('option');option.value=saved.profileId;option.textContent=(saved.browser||'Browser')+' · '+(saved.profile||'Saved profile');select.appendChild(option)}
- select.value=saved?.profileId||selected?.id||'';select.addEventListener('change',()=>{lifeLinkBrowserSetRuntimeAssignment(entry.siteKey,select.value);al()});runtime.appendChild(select);body.appendChild(runtime);
+ (entry.sources||[]).forEach(source=>{const chip=document.createElement('span');chip.className='ll-browser-source-chip';chip.textContent=source.label;chips.appendChild(chip)});
+ if(chips.childElementCount)body.appendChild(chips);
  const note=document.createElement('p');note.className='ll-browser-site-details';
- note.textContent=selected?'Preferred profile: '+selected.browser+' · '+selected.profile+'. '+(selected.nativeLaunchable?'LifeLink Desktop can launch the original website in this exact Windows browser profile.':selected.id==='extension:active'?'The browser companion can open live tabs and synchronise bookmarks in this profile.':'This profile is currently a discovery/import source; it cannot yet be launched directly.'):'No site-specific profile records are available. Choose a detected browser profile, or keep automatic selection. WebView2 remains available as the in-app fallback.';
+ note.textContent='This website opens in LifeLink’s integrated WebView2 browser. Imported source profiles remain unchanged; their passwords and active sessions are not copied automatically.';
  body.appendChild(note);
  const controls=document.createElement('div');controls.className='ll-browser-site-controls';
+ if(entry.url){
+  const open=document.createElement('button');open.type='button';open.className='btn pri';open.textContent='Open in LifeLink Browser';
+  open.addEventListener('click',()=>openBrowser(entry.url,{id:entry.id,name:entry.name,url:entry.url,kind:'browser-library'}));controls.appendChild(open);
+ }
  if(entry.isPwa&&entry.localAppId){
-  const open=document.createElement('button');open.type='button';open.className='btn pri';open.textContent='Open installed PWA';open.disabled=!lifeLinkDesktopHostReady;open.addEventListener('click',()=>{if(!lifeLinkDesktopSend({type:'lifelink.launchApp',mode:'desktop',appId:entry.localAppId,name:entry.name}))toast('Open the installed PWA through LifeLink Desktop.')});controls.appendChild(open);
- }else if(entry.url){
-  const open=document.createElement('button');open.type='button';open.className='btn pri';open.textContent='Open in WebView2';open.addEventListener('click',()=>openBrowser(entry.url,{id:entry.id,name:entry.name,url:entry.url,kind:'browser-library'}));controls.appendChild(open);
-  if(selected?.nativeLaunchable&&lifeLinkDesktopHostReady){
-   const native=document.createElement('button');native.type='button';native.className='btn';native.textContent='Open in '+selected.browser+' profile';native.addEventListener('click',async()=>{native.disabled=true;try{await lifeLinkBrowserOpenInProfile(entry,selected)}catch(error){toast(String(error?.message||error))}finally{native.disabled=false}});controls.appendChild(native);
-  }else if(selected?.id==='extension:active'&&lifeLinkBrowserRuntimeAvailable){
-   const live=document.createElement('button');live.type='button';live.className='btn';live.textContent='Open in connected '+lifeLinkBrowserRuntimeInfo.browser;live.addEventListener('click',()=>lifeLinkBrowserOpenInProfile(entry,selected).catch(error=>toast(String(error?.message||error))));controls.appendChild(live);
-  }
-  const sync=document.createElement('button');sync.type='button';sync.className='btn';sync.textContent='Add bookmark to selected browser';sync.disabled=selected?.id!=='extension:active'||!lifeLinkBrowserRuntimeAvailable;sync.title=sync.disabled?'Bookmark sync is available for the connected browser companion.':'Add this website to the connected browser profile';sync.addEventListener('click',()=>lifeLinkBrowserSyncEntry(entry));controls.appendChild(sync);
+  const openPwa=document.createElement('button');openPwa.type='button';openPwa.className='btn';openPwa.textContent='Launch installed PWA';
+  openPwa.disabled=!lifeLinkDesktopHostReady;
+  openPwa.addEventListener('click',()=>{if(!lifeLinkDesktopSend({type:'lifelink.launchApp',mode:'desktop',appId:entry.localAppId,name:entry.name}))toast('Open the installed PWA through LifeLink Desktop.')});
+  controls.appendChild(openPwa);
  }
- if(selected?.id==='extension:active'&&lifeLinkBrowserRuntimeAvailable){
-  const capture=document.createElement('button');capture.type='button';capture.className='btn';capture.textContent='Capture cookies + site storage';capture.title='Capture this website from the connected browser into the encrypted LifeLink vault';capture.addEventListener('click',()=>lifeLinkBrowserCaptureEntryData(entry).catch(error=>toast(String(error?.message||error))));controls.appendChild(capture);
-  const restore=document.createElement('button');restore.type='button';restore.className='btn';restore.textContent='Restore saved site data';restore.title='Apply saved cookies and localStorage to this website in the connected browser';restore.addEventListener('click',()=>lifeLinkBrowserRestoreEntryData(entry).catch(error=>toast(String(error?.message||error))));controls.appendChild(restore);
- }
- const added=lifeLinkBrowserEntryIsAdded(entry),add=document.createElement('button');add.type='button';add.className='btn';add.textContent=added?'Already in My apps':'＋ Add to My apps';add.disabled=added;add.addEventListener('click',()=>lifeLinkBrowserAddEntryToMyApps(entry));controls.appendChild(add);
+ const added=lifeLinkBrowserEntryIsAdded(entry),add=document.createElement('button');add.type='button';add.className='btn';
+ add.textContent=added?'Already in My apps':'＋ Add to My apps';add.disabled=added;
+ add.addEventListener('click',()=>lifeLinkBrowserAddEntryToMyApps(entry));controls.appendChild(add);
  body.appendChild(controls);card.appendChild(body);return card;
 }
-
 function lifeLinkBrowserRuntimeCard(){
  const card=document.createElement('details');card.className='glass card ll-browser-runtime-card';card.open=U.browserRuntimeExpanded!==false;
  card.addEventListener('toggle',()=>{U.browserRuntimeExpanded=card.open});
