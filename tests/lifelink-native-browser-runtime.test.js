@@ -37,8 +37,8 @@ const saveContext = vm.createContext({
   },
   window: {}
 });
-vm.runInContext(persistSource, saveContext);
-assert.equal(saveContext.save(), true);
+vm.runInContext(persistSource + '\\nglobalThis.testSave=save;', saveContext);
+assert.equal(saveContext.testSave(), true);
 const persisted = JSON.parse(savedValues.get('lifelink.accounts'));
 assert.equal(persisted['autosave@example.com'].data.tasks[0].title, 'Autosave check');
 assert.equal(persisted['autosave@example.com'].data.notes[0].body, 'Persist this');
