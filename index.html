@@ -718,6 +718,25 @@ body::-webkit-scrollbar,
 .todo-task-row:hover{transform:none}
 .todo-task-row>a{overflow-wrap:anywhere}
 .todo-task-row .num{width:34px;height:34px}
+
+.ll-browser-library-category{border:1px solid var(--gb);border-radius:13px;overflow:hidden;background:rgba(255,255,255,.24)}
+.ll-browser-library-category>summary{display:grid;grid-template-columns:34px minmax(0,1fr) auto;align-items:center;gap:10px;padding:11px 12px;cursor:pointer;list-style:none}
+.ll-browser-library-category>summary::-webkit-details-marker{display:none}
+.ll-browser-library-category>summary::before{display:none!important;content:none!important}
+.ll-browser-category-icon{width:32px;height:32px;display:grid;place-items:center;border-radius:10px;background:rgba(79,124,255,.11);font-size:17px}
+.ll-browser-category-label{display:grid;gap:2px;min-width:0}
+.ll-browser-category-label strong{font-size:12px}
+.ll-browser-category-label span{font-size:10px;color:var(--mut);line-height:1.4}
+.ll-browser-category-count{font-size:10px;color:var(--mut);padding:4px 8px;border:1px solid var(--gb);border-radius:99px}
+.ll-browser-category-content{display:grid;gap:8px;padding:0 12px 12px}
+.ll-browser-library-record{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center;padding:9px 0;border-top:1px solid var(--gb)}
+.ll-browser-library-record-main{display:grid;gap:3px;min-width:0}
+.ll-browser-library-record-main strong{font-size:11px;overflow-wrap:anywhere}
+.ll-browser-library-record-main span{font-size:10px;color:var(--mut);overflow-wrap:anywhere}
+.ll-browser-library-record>.btn{font-size:10px;padding:5px 10px;white-space:nowrap}
+[data-theme=dark] .ll-browser-library-category{background:rgba(255,255,255,.025)}
+@media(max-width:620px){.ll-browser-runtime-card>summary{grid-template-columns:38px minmax(0,1fr) 16px;padding:14px}.ll-browser-runtime-state{grid-column:2;justify-self:start}.ll-browser-runtime-card>summary::after{grid-column:3;grid-row:1}.ll-browser-runtime-body{padding:0 12px 14px}.ll-browser-library-record{grid-template-columns:minmax(0,1fr)}.ll-browser-library-record>.btn{justify-self:start}}
+
 </style>
 <style id="lifelink-narrow-dock-v2">
 /* Compact the main LifeLink dock instead of squeezing five text labels onto narrow screens. */
@@ -2388,7 +2407,7 @@ function lifeLinkDesktopMessage(event){
   closeBrowser();
  }else if(message.type==='lifelink.websiteNavigation'){
   lifeLinkDesktopWebsiteUrl=String(message.url||'');
-  if(message.succeeded!==false)lifeLinkBrowserRecordHistory(message.url,message.title||'');
+  if(message.succeeded!==false){lifeLinkBrowserRecordHistory(message.url,message.title||'');lifeLinkBrowserRecordActiveTab(message.url,message.title||'')}
 
   const navigated=lpeSafePageUrl(message.url,location.href);
   if(navigated&&activeBrowserApp&&activeBrowserApp.kind!=='drive-file'){
@@ -2400,6 +2419,8 @@ function lifeLinkDesktopMessage(event){
   }
  }else if(message.type==='lifelink.websiteBookmark'){
   lifeLinkBrowserSaveBookmark(String(message.url||''),String(message.title||''));
+ }else if(message.type==='lifelink.websiteDownload'){
+  lifeLinkBrowserRecordDownload(message);
  }else if(message.type==='lifelink.browserImportResult'){
   lifeLinkHandleBrowserImport(message);
  }else if(message.type==='lifelink.websiteCookiesResult'){
@@ -4027,6 +4048,27 @@ function appCardNode(app,mode,stateText,actionLabel,actionName,actionId,secondAc
  body.appendChild(actions);card.appendChild(body);return card;
 }
 
+
+function lifeLinkOpenDesktopApps(){
+ if(lifeLinkDesktopHostReady){U.appTab='mine';al();return}
+ let settled=false;
+ const markInstalled=()=>{settled=true};
+ window.addEventListener('blur',markInstalled,{once:true});
+ try{window.location.href='lifelink://open/apps'}catch(error){console.info('LifeLink desktop protocol was unavailable:',error)}
+ setTimeout(()=>{
+  window.removeEventListener('blur',markInstalled);
+  if(settled||lifeLinkDesktopHostReady)return;
+  askConfirm('LifeLink Desktop is not connected','Install LifeLink Desktop to open Windows apps and use the native WebView2 browser. The hosted version will remain available if you prefer to continue here.',()=>{
+   window.open('https://github.com/RHAQUE300/LifeLink/actions/workflows/build-desktop.yml','_blank','noopener');
+  });
+ },1600);
+}
+document.addEventListener('click',event=>{
+ const button=event.target instanceof Element?event.target.closest('[data-lifelink-desktop-open]'):null;
+ if(!button)return;
+ event.preventDefault();event.stopPropagation();lifeLinkOpenDesktopApps();
+},true);
+
 function al(){
  if(S?.loggedIn&&googleConnectionStatus===null)refreshGoogleConnectionStatus();
  const grid=$('#al'),tabs=$('#app-tabs'),tools=$('#app-tools');if(!grid||!tabs||!tools)return;
@@ -4034,7 +4076,7 @@ function al(){
   '<button class="btn" data-a="apptab" data-i="mine" id="app-tab-mine">My apps</button>'+
   '<button class="btn" data-a="apptab" data-i="discover" id="app-tab-discover">Discover</button>'+
   '<button class="btn" data-a="apptab" data-i="browser" id="app-tab-browser">Browser</button>'+
-  '<button class="btn" data-a="apptab" data-i="device" id="app-tab-device">On device</button>'+
+  '<button class="btn" data-a="apptab" data-i="device" id="app-tab-device">On device</button>'+\n  '<button class="btn" type="button" data-lifelink-desktop-open="true">Open in LifeLink Desktop ↗</button>'+
   '<span class="sp"></span><span class="tag" id="app-count"></span></div>';
  const mine=$('#app-tab-mine'),discover=$('#app-tab-discover'),browser=$('#app-tab-browser'),device=$('#app-tab-device'),count=$('#app-count');
  if(mine)mine.classList.toggle('pri',U.appTab==='mine');
@@ -4642,6 +4684,26 @@ async function lifeLinkBrowserFlushPendingHistory(){
  try{await lifeLinkBrowserVaultMergeAndSave(pending)}
  catch(error){lifeLinkBrowserPendingHistory.unshift(...pending);throw error}
 }
+
+function lifeLinkBrowserRecordActiveTab(url,title){
+ if(!lifeLinkBrowserCanonicalSite(url))return;
+ const records=lifeLinkBrowserPublicRead().filter(item=>!(item.kind==='tab'&&item.folder==='Active WebView2'));
+ records.push({id:'lifelink-active-webview-tab',kind:'tab',title:String(title||new URL(url).hostname).slice(0,220),
+  url:String(url).slice(0,2048),folder:'Active WebView2',sourceBrowser:'LifeLink',sourceProfile:'WebView2',
+  updatedAt:Date.now()});
+ lifeLinkBrowserPublicWrite(records);
+}
+function lifeLinkBrowserRecordDownload(message){
+ const url=String(message?.url||'');if(!lifeLinkBrowserCanonicalSite(url))return;
+ const records=lifeLinkBrowserPublicRead();
+ records.push({id:'download-'+Date.now()+'-'+Math.random().toString(36).slice(2),kind:'download',
+  title:String(message.fileName||message.title||'Downloaded file').slice(0,220),url,
+  folder:'LifeLink Downloads',mimeType:String(message.mimeType||'').slice(0,160),
+  sourceBrowser:'LifeLink',sourceProfile:'WebView2',updatedAt:Date.now()});
+ lifeLinkBrowserPublicWrite(records);
+ if(location.hash.startsWith('#/apps')&&S?.loggedIn)al();
+}
+
 function lifeLinkBrowserRecordHistory(url,title,source='LifeLink WebView2'){
  if(!lifeLinkBrowserCanonicalSite(url))return;
  const record={id:'webview-history-'+Date.now()+'-'+Math.random().toString(36).slice(2),kind:'history',
