@@ -15,6 +15,36 @@ assert.match(html, /const save=\(\)=>\{[\s\S]*?persistAccounts\(\)/);
 assert.match(html, /addEventListener\('pagehide'/);
 assert.match(html, /visibilitychange'[\s\S]*?save\(\)/);
 
+// Exercise the real save/persist functions with a small account fixture. This
+// catches regressions where edits stop reaching the durable account record.
+const persistStart = html.indexOf('function persistAccounts(){');
+const persistEnd = html.indexOf('\n\nconst U=', persistStart);
+assert.ok(persistStart >= 0 && persistEnd > persistStart);
+const persistSource = html.slice(persistStart, persistEnd);
+const savedValues = new Map();
+let storageBlocked = false;
+const saveContext = vm.createContext({
+  JSON, String, Object,
+  currentEmail: 'autosave@example.com',
+  userAccounts: { 'autosave@example.com': { pass:'test', data:null } },
+  S: { loggedIn:true, tasks:[{id:'task-1',title:'Autosave check'}], notes:[{id:'note-1',body:'Persist this'}] },
+  cloneData: value => JSON.parse(JSON.stringify(value)),
+  scheduleCloudWorkspaceSync() {},
+  toast(message) { this.lastToast = message; },
+  localStorage: {
+    setItem(key,value) { if(storageBlocked)throw new Error('quota'); savedValues.set(key,String(value)); },
+    getItem(key) { return savedValues.has(key)?savedValues.get(key):null; }
+  },
+  window: {}
+});
+vm.runInContext(persistSource, saveContext);
+assert.equal(saveContext.save(), true);
+const persisted = JSON.parse(savedValues.get('lifelink.accounts'));
+assert.equal(persisted['autosave@example.com'].data.tasks[0].title, 'Autosave check');
+assert.equal(persisted['autosave@example.com'].data.notes[0].body, 'Persist this');
+storageBlocked = true;
+assert.equal(saveContext.persistAccounts(), false, 'storage errors must be reported, not claimed as saved');
+
 // Exercise the non-sensitive browser library store. Sensitive kinds must never
 // be written to the ordinary localStorage collection.
 const canonicalStart = html.indexOf('function lifeLinkBrowserCanonicalSite(');
