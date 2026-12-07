@@ -57,7 +57,7 @@ for (const category of [
   'Saved passwords', 'Cookies & website sessions', 'Autofill & personal information',
   'Payment information'
 ]) assert.ok(html.includes(category), 'missing library category: ' + category);
-assert.ok(html.includes('lifeLinkBrowserFlushPendingHistory'));
+assert.match(html, /lifeLinkBrowserRecordHistory[\s\S]*?if\(!lifeLinkBrowserVaultKey\|\|!/);
 assert.ok(html.includes('lifeLinkBrowserRecordHistory'));
 assert.ok(html.includes('lifeLinkBrowserRecordActiveTab'));
 assert.ok(html.includes('lifeLinkBrowserRecordDownload'));
