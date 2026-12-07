@@ -77,7 +77,9 @@ public partial class MainWindow : Window
             Topmost = false;
 
             var destination = LifeLinkUrl + "#/apps";
-            if (LifeLinkView.CoreWebView2 is not null)
+            if (AppOverlayCanvas.Visibility == Visibility.Visible)
+                ReturnToLifeLink(destination);
+            else if (LifeLinkView.CoreWebView2 is not null)
                 LifeLinkView.CoreWebView2.Navigate(destination);
             else
                 _pendingDesktopDestination = destination;
