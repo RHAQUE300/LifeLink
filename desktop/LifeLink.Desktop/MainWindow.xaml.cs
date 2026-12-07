@@ -468,39 +468,6 @@ public partial class MainWindow : Window
             DispatcherPriority.Normal);
     }
 
-    private async Task<bool> IsSignInFormAsync(CoreWebView2 core)
-    {
-        try
-        {
-            var result = await core.ExecuteScriptAsync(BrowserNavigationPolicy.SignInFormDetectionScript);
-            return string.Equals(result, "true", StringComparison.OrdinalIgnoreCase);
-        }
-        catch
-        {
-            return false;
-        }
-    }
-
-    private void RedirectSignInToSystemBrowser(Uri target)
-    {
-        if (!TryOpenSystemBrowser(target.AbsoluteUri))
-        {
-            StatusText.Text = "Sign-in detected, but LifeLink could not open your default browser";
-            return;
-        }
-
-        // Keep the original LifeLink website surface and its return context alive.
-        // Closing the app pane here used to discard the only in-app continuation
-        // point, leaving users on the LifeLink home screen after external sign-in.
-        // The user can return to this still-open browser surface after completing
-        // the provider flow; the website can then continue its own callback/refresh.
-        LifeLinkView.Visibility = Visibility.Visible;
-        AppOverlayCanvas.Visibility = Visibility.Visible;
-        AppOverlayScrim.Visibility = Visibility.Visible;
-        SetToolbarVisible(true);
-        StatusText.Text = "Sign-in opened in your default browser · return here to continue";
-    }
-
     private void App_NavigationStarting(object? sender, CoreWebView2NavigationStartingEventArgs e)
     {
         if (DesktopProtocolRouter.IsSupportedLaunchUri(e.Uri))
@@ -1137,51 +1104,6 @@ public partial class MainWindow : Window
             AddressBox.Text = target.AbsoluteUri;
             AppView.CoreWebView2?.Navigate(target.AbsoluteUri);
             StatusText.Text = "Opened link in the current LifeLink browser";
-        }
-    }
-
-    private async Task CreatePopupAsync(
-        Uri target,
-        CoreWebView2NewWindowRequestedEventArgs args,
-        CoreWebView2Deferral deferral)
-    {
-        try
-        {
-            if (_environment is null) throw new InvalidOperationException("The browser environment is not ready.");
-            var popup = new BrowserPopupWindow(
-                _environment,
-                target,
-                (window, destination) => Dispatcher.BeginInvoke(() =>
-                {
-                    window.Close();
-                    ReturnToLifeLink(destination.AbsoluteUri);
-                }, DispatcherPriority.Normal),
-                (window, destination) => Dispatcher.BeginInvoke(() =>
-                {
-                    window.Close();
-                    // Preserve the parent website pane while its sign-in popup
-                    // is completed in the system browser.
-                    LifeLinkView.Visibility = Visibility.Visible;
-                    AppOverlayCanvas.Visibility = Visibility.Visible;
-                    AppOverlayScrim.Visibility = Visibility.Visible;
-                    SetToolbarVisible(true);
-                    StatusText.Text = "Sign-in opened in your default browser · return here to continue";
-                }, DispatcherPriority.Normal));
-            popup.Owner = this;
-            await popup.InitializeAsync();
-            args.NewWindow = popup.PopupView.CoreWebView2;
-            args.Handled = true;
-            popup.Show();
-        }
-        catch (Exception ex)
-        {
-            args.Handled = true;
-            StatusText.Text = "The popup could not open inside LifeLink: " + ex.Message;
-            TryOpenSystemBrowser(target.AbsoluteUri);
-        }
-        finally
-        {
-            deferral.Complete();
         }
     }
 
