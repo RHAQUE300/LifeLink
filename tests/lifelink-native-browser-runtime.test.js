@@ -62,7 +62,7 @@ assert.ok(html.includes('lifeLinkBrowserRecordHistory'));
 assert.ok(html.includes('lifeLinkBrowserRecordActiveTab'));
 assert.ok(html.includes('lifeLinkBrowserRecordDownload'));
 assert.ok(html.includes('lifeLinkBrowserSaveBookmark'));
-assert.ok(html.includes('lifeLinkBrowserOpenDesktopApps'));
+assert.ok(html.includes('lifeLinkOpenDesktopApps'));
 
 // The native browser must keep web links and popups in the existing WebView2
 // surface, and the Apps handoff must be a registered per-user LifeLink URI.
