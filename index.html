@@ -5052,7 +5052,7 @@ function lifeLinkBrowserRuntimeCard(){
  const sourceTitle=document.createElement('h3');sourceTitle.textContent='Browser sources';sources.appendChild(sourceTitle);
  const sourceText=document.createElement('p');sourceText.className='ll-browser-runtime-intro';
  sourceText.textContent=lifeLinkDesktopHostReady
-  ?'Detected profiles on this Windows device. Import reads supported bookmarks and recent HTTP/HTTPS history. Passwords, cookies, autofill and payment details are not bulk-extracted from protected browser databases.'
+  ?'Detected profiles on this Windows device. Import reads supported bookmarks, recent HTTP/HTTPS history and Chromium download references. Passwords, cookies, autofill and payment details are not bulk-extracted from protected browser databases.'
   :'Browser discovery and native imports require LifeLink Desktop. The hosted HTML version cannot inspect local browser profiles.';
  sources.appendChild(sourceText);
  const actions=document.createElement('div');actions.className='ll-browser-runtime-actions';
