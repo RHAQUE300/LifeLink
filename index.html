@@ -2165,7 +2165,6 @@ async function lifeLinkBrowserVaultUnlockPrompt(){
   toast((exists?'Browser Data Library unlocked':'Browser Data Library protected')+' · '+n+' protected item(s) ready.');
   al();
  });
- if(lifeLinkBrowserVaultKey)
 }
 async function lifeLinkBrowserVaultSave(){
  if(!lifeLinkBrowserVaultKey)throw new Error('Unlock the protected library first.');
