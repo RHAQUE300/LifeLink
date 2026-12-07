@@ -44,6 +44,7 @@ public partial class MainWindow : Window
     private bool _shellReady;
     private bool _initializing;
     private bool _appViewConfigured;
+    private string? _pendingDesktopDestination;
     private readonly DispatcherTimer _toolbarHideTimer = new() { Interval = TimeSpan.FromMilliseconds(1500) };
     private bool _toolbarVisible;
     private readonly TranslateTransform _appPaneMotion = new(0, 0);
@@ -60,6 +61,27 @@ public partial class MainWindow : Window
         Loaded += MainWindow_Loaded;
         Closed += MainWindow_Closed;
         _toolbarHideTimer.Tick += (_, _) => { _toolbarHideTimer.Stop(); if (!AppToolbar.IsMouseOver) SetToolbarVisible(false); };
+    }
+
+
+    public void HandleProtocolLaunch(string rawUri)
+    {
+        if (!DesktopProtocolRouter.IsSupportedLaunchUri(rawUri)) return;
+
+        Dispatcher.BeginInvoke(() =>
+        {
+            if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
+            Show();
+            Activate();
+            Topmost = true;
+            Topmost = false;
+
+            var destination = LifeLinkUrl + "#/apps";
+            if (LifeLinkView.CoreWebView2 is not null)
+                LifeLinkView.CoreWebView2.Navigate(destination);
+            else
+                _pendingDesktopDestination = destination;
+        }, DispatcherPriority.Normal);
     }
 
     private async void MainWindow_Loaded(object sender, RoutedEventArgs e)
@@ -94,7 +116,8 @@ public partial class MainWindow : Window
             AppOverlayScrim.Visibility = Visibility.Collapsed;
             StatusText.Text = "LifeLink ready · native website viewer available" +
                 (_usingRecoveryProfile ? " · recovery profile" : " · saved profile");
-            LifeLinkView.CoreWebView2.Navigate(LifeLinkUrl);
+            LifeLinkView.CoreWebView2.Navigate(_pendingDesktopDestination ?? LifeLinkUrl);
+            _pendingDesktopDestination = null;
         }
         catch (Exception ex)
         {
@@ -235,11 +258,10 @@ public partial class MainWindow : Window
         };
         core.NewWindowRequested += (_, args) =>
         {
-            // Pop-ups from the LifeLink shell open in the system browser. The native
-            // website surface handles its own pop-ups through the shared WebView2 profile.
+            // Keep shell links and OAuth/payment popups inside the LifeLink window.
             args.Handled = true;
             if (TryGetSafeWebUri(args.Uri, out var popupTarget))
-                TryOpenSystemBrowser(popupTarget.AbsoluteUri);
+                OpenWebApp(popupTarget.AbsoluteUri, popupTarget.Host, LifeLinkView.Source?.AbsoluteUri ?? LifeLinkUrl);
         };
     }
 
@@ -260,12 +282,6 @@ public partial class MainWindow : Window
                     SendWebsiteNavigation(current.AbsoluteUri, args.IsSuccess, core.DocumentTitle);
                     UpdateNavigationButtons();
                     StatusText.Text = args.IsSuccess ? "Sign-in callback returned to LifeLink" : "Sign-in callback navigation failed";
-                    return;
-                }
-                if (args.IsSuccess && await IsSignInFormAsync(core))
-                {
-                    SendWebsiteNavigation(current.AbsoluteUri, true, core.DocumentTitle);
-                    RedirectSignInToSystemBrowser(current);
                     return;
                 }
                 SendWebsiteNavigation(current.AbsoluteUri, args.IsSuccess, core.DocumentTitle);
@@ -324,15 +340,16 @@ public partial class MainWindow : Window
                     break;
 
                 case "lifelink.openSystemBrowser":
-                    if (TryGetSafeWebUri(GetString(root, "url"), out var systemBrowserTarget))
-                    {
-                        TryOpenSystemBrowser(systemBrowserTarget.AbsoluteUri);
-                        StatusText.Text = "Opened the sign-in page in the Windows default browser";
-                    }
+                    // Legacy web builds may still send this message. Keep it inside
+                    // LifeLink instead of handing the user to an external browser.
+                    if (TryGetSafeWebUri(GetString(root, "url"), out var inAppTarget))
+                        OpenWebApp(inAppTarget.AbsoluteUri, inAppTarget.Host, LifeLinkView.Source?.AbsoluteUri ?? LifeLinkUrl);
                     else
-                    {
-                        SendLaunchResult(false, "LifeLink rejected the external browser URL. Only HTTPS websites are allowed.");
-                    }
+                        SendLaunchResult(false, "LifeLink rejected that website address.");
+                    break;
+
+                case "lifelink.browserBookmark":
+                    SaveBrowserBookmark(GetString(root, "url"), GetString(root, "title"));
                     break;
 
                 case "lifelink.refreshDeviceInventory":
@@ -452,6 +469,12 @@ public partial class MainWindow : Window
 
     private void LifeLink_NavigationStarting(object? sender, CoreWebView2NavigationStartingEventArgs e)
     {
+        if (DesktopProtocolRouter.IsSupportedLaunchUri(e.Uri))
+        {
+            e.Cancel = true;
+            HandleProtocolLaunch(e.Uri);
+            return;
+        }
         if (!Uri.TryCreate(e.Uri, UriKind.Absolute, out var target))
         {
             e.Cancel = true;
@@ -501,6 +524,12 @@ public partial class MainWindow : Window
 
     private void App_NavigationStarting(object? sender, CoreWebView2NavigationStartingEventArgs e)
     {
+        if (DesktopProtocolRouter.IsSupportedLaunchUri(e.Uri))
+        {
+            e.Cancel = true;
+            HandleProtocolLaunch(e.Uri);
+            return;
+        }
         if (!Uri.TryCreate(e.Uri, UriKind.Absolute, out var target))
         {
             e.Cancel = true;
@@ -518,13 +547,6 @@ public partial class MainWindow : Window
             string.Equals(target.AbsoluteUri, _pendingAuthCallbackUrl, StringComparison.OrdinalIgnoreCase))
         {
             AddressBox.Text = target.AbsoluteUri;
-            return;
-        }
-
-        if (BrowserNavigationPolicy.IsLikelySignInUrl(target))
-        {
-            e.Cancel = true;
-            RedirectSignInToSystemBrowser(target);
             return;
         }
 
@@ -592,7 +614,6 @@ public partial class MainWindow : Window
         {
             CollapseAppPaneImmediately();
             StatusText.Text = "The native website surface could not open " + _activeAppName + ": " + ex.Message;
-            TryOpenSystemBrowser(target.AbsoluteUri);
         }
     }
 
@@ -1121,29 +1142,24 @@ public partial class MainWindow : Window
 
     private void HandlePopupRequest(CoreWebView2NewWindowRequestedEventArgs args)
     {
-        // A number of legitimate sign-in/payment flows open about:blank first
-        // and navigate the new window after JavaScript has initialised it.
-        // Allow that exact empty document, but no other non-HTTP(S) schemes.
-        Uri target;
+        // LifeLink deliberately has one browsing surface. A target=_blank link or
+        // window.open URL becomes navigation in that same WebView2, so Back returns
+        // to the page that initiated it. An about:blank script-created popup cannot
+        // be faithfully merged into the current document; keep the current page and
+        // explain the limitation rather than creating a stray window.
+        args.Handled = true;
         if (string.Equals(args.Uri, "about:blank", StringComparison.OrdinalIgnoreCase))
-            target = new Uri("about:blank");
-        else if (!TryGetSafeWebUri(args.Uri, out target))
         {
-            args.Handled = true;
+            StatusText.Text = "This site requested a script-created blank popup. Its content was kept in the current LifeLink window for safety.";
             return;
         }
 
-        if (BrowserNavigationPolicy.IsLikelySignInUrl(target))
+        if (TryGetSafeWebUri(args.Uri, out var target))
         {
-            args.Handled = true;
-            RedirectSignInToSystemBrowser(target);
-            return;
+            AddressBox.Text = target.AbsoluteUri;
+            AppView.CoreWebView2?.Navigate(target.AbsoluteUri);
+            StatusText.Text = "Opened link in the current LifeLink browser";
         }
-
-        // Use the same local WebView2 environment/profile for real popup flows.
-        // Popups never receive the LifeLink native message bridge.
-        var deferral = args.GetDeferral();
-        _ = CreatePopupAsync(target, args, deferral);
     }
 
     private async Task CreatePopupAsync(
@@ -1309,6 +1325,37 @@ public partial class MainWindow : Window
     {
         _toolbarHideTimer.Stop();
         _toolbarHideTimer.Start();
+    }
+
+
+    private void SaveBrowserBookmark(string rawUrl, string title)
+    {
+        if (!TryGetSafeWebUri(rawUrl, out var target))
+        {
+            StatusText.Text = "Only HTTP and HTTPS websites can be bookmarked.";
+            return;
+        }
+
+        if (LifeLinkView.CoreWebView2 is null) return;
+        LifeLinkView.CoreWebView2.PostWebMessageAsJson(JsonSerializer.Serialize(new
+        {
+            type = "lifelink.websiteBookmark",
+            url = target.AbsoluteUri,
+            title = string.IsNullOrWhiteSpace(title) ? target.Host : title.Trim()[..Math.Min(title.Trim().Length, 220)],
+            savedAt = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()
+        }));
+        StatusText.Text = "Saved website to the LifeLink Browser Data Library";
+    }
+
+    private void Bookmark_Click(object sender, RoutedEventArgs e)
+    {
+        var core = AppView.CoreWebView2;
+        if (core is null || !TryGetSafeWebUri(core.Source, out var current))
+        {
+            StatusText.Text = "Open a website before saving a bookmark.";
+            return;
+        }
+        SaveBrowserBookmark(current.AbsoluteUri, core.DocumentTitle);
     }
 
     private void Back_Click(object sender, RoutedEventArgs e)
