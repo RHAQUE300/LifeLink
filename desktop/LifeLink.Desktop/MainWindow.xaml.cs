@@ -1169,7 +1169,8 @@ public partial class MainWindow : Window
     private void UpdateNavigationButtons()
     {
         if (AppView.CoreWebView2 is not { } core) return;
-        BackButton.IsEnabled = core.CanGoBack;
+        BackButton.IsEnabled = core.CanGoBack ||
+            AppOverlayCanvas.Visibility == Visibility.Visible;
         ForwardButton.IsEnabled = core.CanGoForward;
         RefreshButton.IsEnabled = true;
     }
@@ -1261,7 +1262,17 @@ public partial class MainWindow : Window
 
     private void Back_Click(object sender, RoutedEventArgs e)
     {
-        if (AppView.CoreWebView2?.CanGoBack == true) AppView.CoreWebView2.GoBack();
+        if (AppView.CoreWebView2?.CanGoBack == true)
+        {
+            AppView.CoreWebView2.GoBack();
+            return;
+        }
+
+        // The LifeLink search/results/workspace page is the first history entry
+        // outside the dedicated WebView2 surface. Back returns there when the
+        // embedded website has no earlier navigation entry.
+        if (AppPane.Visibility == Visibility.Visible || AppOverlayCanvas.Visibility == Visibility.Visible)
+            ReturnToLifeLink();
         UpdateNavigationButtons();
     }
 
