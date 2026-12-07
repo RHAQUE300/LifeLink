@@ -2034,7 +2034,7 @@ function lifeLinkBrowserVaultLocalRead(){
   const value=lifeLinkBrowserVaultReadLocalKey(key);
   if(value){
    const primary=lifeLinkBrowserVaultLocalKey();
-   if(key!==primary){try{localStorage.setItem(primary,JSON.stringify(value))}catch(error){console.warn('Could not migrate the encrypted browser vault key:',error?.message||error)}}
+   if(key!==primary){try{localStorage.setItem(primary,JSON.stringify(value))}catch(error){console.warn('Could not migrate the encrypted Browser Data Library key:',error?.message||error)}}
    return value;
   }
  }
@@ -2115,7 +2115,7 @@ function lifeLinkBrowserVaultShowDialog(exists,onSubmit){
     '<form class="ll-vault-dialog-form" id="ll-vault-dialog-form" novalidate>'+
      '<div class="ll-vault-dialog-field"><label class="ll-vault-dialog-label" for="ll-vault-passphrase">Passphrase</label><div class="ll-vault-dialog-input-wrap"><input class="ll-vault-dialog-input" id="ll-vault-passphrase" type="password" autocomplete="'+(exists?'current-password':'new-password')+'" minlength="12" required autocapitalize="off" spellcheck="false"><button type="button" class="ll-vault-dialog-reveal" data-ll-reveal="ll-vault-passphrase">Show</button></div></div>'+
      (exists?'':'<div class="ll-vault-dialog-field"><label class="ll-vault-dialog-label" for="ll-vault-confirm">Confirm passphrase</label><div class="ll-vault-dialog-input-wrap"><input class="ll-vault-dialog-input" id="ll-vault-confirm" type="password" autocomplete="new-password" minlength="12" required autocapitalize="off" spellcheck="false"><button type="button" class="ll-vault-dialog-reveal" data-ll-reveal="ll-vault-confirm">Show</button></div></div>')+
-     '<p class="ll-vault-dialog-hint">'+(exists?'Enter the passphrase you used when this vault was created.':'Use 12 or more characters. A longer unique passphrase is stronger.')+'</p>'+
+     '<p class="ll-vault-dialog-hint">'+(exists?'Enter the passphrase you used for this Browser Data Library.':'Use 12 or more characters. A longer unique passphrase is stronger.')+'</p>'+
      '<p class="ll-vault-dialog-error" id="ll-vault-dialog-error" role="alert" aria-live="polite"></p>'+
      '<div class="ll-vault-dialog-actions"><button type="button" class="btn" id="ll-vault-cancel">Cancel</button><button type="submit" class="btn pri" id="ll-vault-submit">'+(exists?'Unlock library':'Create passphrase')+'</button></div>'+
     '</form>'+
@@ -2168,7 +2168,7 @@ async function lifeLinkBrowserVaultUnlockPrompt(){
  if(lifeLinkBrowserVaultKey)
 }
 async function lifeLinkBrowserVaultSave(){
- if(!lifeLinkBrowserVaultKey)throw new Error('Unlock the browser vault first.');
+ if(!lifeLinkBrowserVaultKey)throw new Error('Unlock the protected library first.');
  lifeLinkBrowserVaultLastCloudSync=false;
  const remote=lifeLinkBrowserVaultCloudRead();
  if(remote){
@@ -2204,12 +2204,12 @@ async function lifeLinkBrowserVaultSync(){
  if(!lifeLinkBrowserVaultKey){await lifeLinkBrowserVaultUnlockPrompt();if(!lifeLinkBrowserVaultKey)return}
  if(lifeLinkBrowserVaultBusy)return;
  lifeLinkBrowserVaultBusy=true;
- try{const count=await lifeLinkBrowserVaultSave();toast(lifeLinkBrowserVaultLastCloudSync?'Encrypted browser vault synced to your LifeLink account · '+count+' item(s).':'Encrypted browser vault saved on this device · '+count+' item(s). Account sync will complete when cloud sync is available.')}
+ try{const count=await lifeLinkBrowserVaultSave();toast(lifeLinkBrowserVaultLastCloudSync?'Encrypted Browser Data Library synced to your LifeLink account · '+count+' item(s).':'Encrypted Browser Data Library saved on this device · '+count+' item(s). Account sync will complete when cloud sync is available.')}
  catch(error){toast(String(error?.message||error))}
  finally{lifeLinkBrowserVaultBusy=false;lifeLinkBrowserVaultRenderStatus();if(location.hash.startsWith('#/apps'))al()}
 }
 async function lifeLinkBrowserVaultFillWebsiteLogin(){
- if(!lifeLinkBrowserVaultKey){toast('Unlock the LifeLink vault first.');return}
+ if(!lifeLinkBrowserVaultKey){toast('Unlock the protected library first.');return}
  if(!lifeLinkDesktopHostReady){toast('In-browser autofill is available in LifeLink Desktop.');return}
  let host='';try{host=new URL(lifeLinkDesktopWebsiteUrl).hostname.toLowerCase()}catch{}
  if(!host){toast('Open a website in the LifeLink browser first.');return}
