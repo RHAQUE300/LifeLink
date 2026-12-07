@@ -96,6 +96,8 @@ assert.ok(html.includes('lifeLinkBrowserRecordDownload'));
 assert.ok(html.includes('lifeLinkBrowserSaveBookmark'));
 assert.match(inventory, /ReadChromiumDownloads[\\s\\S]*?\"download\"/);
 assert.ok(html.includes('lifeLinkOpenDesktopApps'));
+assert.ok(html.includes('Website destinations always open inside LifeLink WebView2'));
+assert.equal(html.includes('The browser renders its own window'), false);
 assert.ok(html.includes('lifeLinkBrowserImportPasswordCsv'));
 assert.ok(html.includes('lifeLinkBrowserImportCookiesFile'));
 
