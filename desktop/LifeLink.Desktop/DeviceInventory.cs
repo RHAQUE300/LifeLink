@@ -975,8 +975,8 @@ internal static class DeviceInventory
             string.IsNullOrWhiteSpace(row.Text1) ? "Saved payment card" : row.Text1,
             "https://payments.invalid/", "Payments · " + profile.Browser + " · " + profile.Profile,
             profile.Browser, profile.Profile, "payment", 0,
-            "", "", row.Text2, "expiry", row.Text3 + "/" + row.Text4,
-            "", "", "", row.Text1, "", "", "", "", row.Text3, row.Text4)).ToArray();
+            "", "", row.Text2, "expiry", "",
+            "", "", "", row.Text1, "", row.Text3, row.Text4)).ToArray();
     }
 
     private static byte[]? ReadChromiumEncryptionKey(string profilePath, BrowserRoot root)
