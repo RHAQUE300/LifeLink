@@ -130,6 +130,8 @@ assert.ok(html.includes("type:'lifelink.fillWebsiteAutofill'"));
 assert.ok(html.includes("type==='lifelink.websiteAutofillFilled'"));
 assert.ok(desktop.includes('case "lifelink.fillWebsiteAutofill"'));
 assert.ok(desktop.includes('private async Task FillWebsiteAutofillAsync'));
+assert.ok(desktop.includes("lifeLinkBrowserVaultFillWebsiteLogin(null,"), 'native Fill must invoke the vault fill workflow with the active WebView2 URL');
+assert.ok(html.includes("currentWebsiteUrl||lifeLinkDesktopWebsiteUrl"), 'login fill must not depend only on a delayed navigation cache');
 assert.ok(desktop.includes('given-name') && desktop.includes('address-line1'));
 assert.equal(html.includes("const card=document.createElement('details');card.className='glass card ll-browser-runtime-card'"), false,
   'the library sections must not be hidden behind a collapsed outer Browser Runtime disclosure');
