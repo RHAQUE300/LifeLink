@@ -168,7 +168,7 @@ internal sealed class EdgeCastSession : IDisposable
     private static IReadOnlyList<IntPtr> FindEdgeWindows()
     {
         var result = new List<IntPtr>();
-        EnumWindows((window, _) =>
+        EnumWindows((window, parameter) =>
         {
             if (!IsWindowVisible(window)) return true;
 
