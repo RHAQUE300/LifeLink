@@ -925,15 +925,17 @@ internal static class DeviceInventory
         var database = Path.Combine(profilePath, "Web Data");
         const string sql =
             "SELECT name, value, date_created, date_last_used FROM autofill WHERE value<>'' " +
-            "UNION ALL SELECT 'NAME_FULL','full_name',0,0 FROM autofill_profiles WHERE full_name<>'' " +
-            "UNION ALL SELECT 'EMAIL_ADDRESS',email_address,0,0 FROM autofill_profiles WHERE email_address<>'' " +
+            "UNION ALL SELECT 'NAME_FIRST',first_name,0,0 FROM autofill_profile_names WHERE first_name<>'' " +
+            "UNION ALL SELECT 'NAME_MIDDLE',middle_name,0,0 FROM autofill_profile_names WHERE middle_name<>'' " +
+            "UNION ALL SELECT 'NAME_LAST',last_name,0,0 FROM autofill_profile_names WHERE last_name<>'' " +
+            "UNION ALL SELECT 'EMAIL_ADDRESS',email_address,0,0 FROM autofill_profile_emails WHERE email_address<>'' " +
             "UNION ALL SELECT 'COMPANY_NAME',company_name,0,0 FROM autofill_profiles WHERE company_name<>'' " +
             "UNION ALL SELECT 'ADDRESS_HOME_LINE1',street_address,0,0 FROM autofill_profiles WHERE street_address<>'' " +
             "UNION ALL SELECT 'ADDRESS_HOME_CITY',city,0,0 FROM autofill_profiles WHERE city<>'' " +
             "UNION ALL SELECT 'ADDRESS_HOME_STATE',state,0,0 FROM autofill_profiles WHERE state<>'' " +
             "UNION ALL SELECT 'ADDRESS_HOME_ZIP',zipcode,0,0 FROM autofill_profiles WHERE zipcode<>'' " +
             "UNION ALL SELECT 'ADDRESS_HOME_COUNTRY',country_code,0,0 FROM autofill_profiles WHERE country_code<>'' " +
-            "UNION ALL SELECT 'PHONE_HOME_WHOLE_NUMBER',phone_number,0,0 FROM autofill_profiles WHERE phone_number<>'' LIMIT 4000";
+            "UNION ALL SELECT 'PHONE_HOME_WHOLE_NUMBER',number,0,0 FROM autofill_profile_phones WHERE number<>'' LIMIT 4000";
         var rows = QuerySqlite(database, sql, out var opened);
         if (!opened) return [];
         var results = new List<BrowserDataItem>();
