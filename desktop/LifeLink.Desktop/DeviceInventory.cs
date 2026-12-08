@@ -532,7 +532,7 @@ internal static class DeviceInventory
 
         var unique = items
             .Where(item => IsSafeHttpUrl(item.Url))
-            .GroupBy(item => item.Kind + "|" + item.Url + "|" + item.Folder + "|" + item.Title + "|" + item.Name + "|" + item.Username, StringComparer.OrdinalIgnoreCase)
+            .GroupBy(item => item.Kind + "|" + item.Url + "|" + item.Folder + "|" + item.Title + "|" + item.Name + "|" + item.Username + "|" + item.Value + "|" + item.Password + "|" + item.ProfileId, StringComparer.OrdinalIgnoreCase)
             .Select(group => group.OrderByDescending(item => item.LastVisitedAt).First())
             .Take(12000)
             .ToArray();
