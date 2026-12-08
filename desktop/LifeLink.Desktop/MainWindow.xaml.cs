@@ -846,7 +846,14 @@ public partial class MainWindow : Window
                     lastFour = item.LastFour,
                     expiryMonth = item.ExpiryMonth,
                     expiryYear = item.ExpiryYear,
-                    cardNumber = item.CardNumber
+                    cardNumber = item.CardNumber,
+                    path = item.CookiePath,
+                    secure = item.Secure,
+                    httpOnly = item.HttpOnly,
+                    hostOnly = item.HostOnly,
+                    session = item.Session,
+                    sameSite = item.SameSite,
+                    expirationDate = item.ExpirationDate
                 }),
                 warnings = result.Warnings
             }, new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase });
