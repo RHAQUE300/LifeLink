@@ -1238,12 +1238,17 @@ public partial class MainWindow : Window
             return;
         }
 
-        // Invoke the vault's real fill workflow in the shell with the actual
-        // WebView2 URL. Do not depend on a delayed navigation notification to
-        // have populated the shell's cached website URL first.
-        var url = JsonSerializer.Serialize(current.AbsoluteUri);
         try
         {
+            if (!await EnsureBrowserVaultUnlockedForToolbarAsync(shell))
+            {
+                StatusText.Text = "Login fill cancelled · the Browser Vault remains locked.";
+                return;
+            }
+
+            // Invoke the shared vault fill workflow in the shell with the actual
+            // WebView2 URL. This does not depend on a delayed navigation event.
+            var url = JsonSerializer.Serialize(current.AbsoluteUri);
             await shell.ExecuteScriptAsync(
                 "if(typeof lifeLinkBrowserVaultFillWebsiteLogin==='function')" +
                 "lifeLinkBrowserVaultFillWebsiteLogin(null," + url + ");" +
@@ -1253,6 +1258,182 @@ public partial class MainWindow : Window
         {
             StatusText.Text = "Could not start login autofill: " + ex.Message;
         }
+    }
+
+    private async Task<bool> EnsureBrowserVaultUnlockedForToolbarAsync(CoreWebView2 shell)
+    {
+        const string statusScript =
+            "({unlocked:typeof lifeLinkBrowserVaultIsUnlocked==='function'&&lifeLinkBrowserVaultIsUnlocked()," +
+            "exists:typeof lifeLinkBrowserVaultHasStored==='function'&&lifeLinkBrowserVaultHasStored()})";
+
+        bool exists;
+        try
+        {
+            var rawStatus = await shell.ExecuteScriptAsync(statusScript);
+            using var status = JsonDocument.Parse(rawStatus);
+            var root = status.RootElement;
+            if (root.ValueKind != JsonValueKind.Object) return false;
+            if (root.TryGetProperty("unlocked", out var unlocked) &&
+                unlocked.ValueKind == JsonValueKind.True)
+                return true;
+            exists = root.TryGetProperty("exists", out var stored) &&
+                     stored.ValueKind == JsonValueKind.True;
+        }
+        catch (Exception ex)
+        {
+            StatusText.Text = "LifeLink could not check the Browser Vault: " + ex.Message;
+            return false;
+        }
+
+        for (var attempt = 0; attempt < 3; attempt++)
+        {
+            var passphrase = ShowBrowserVaultPassphraseDialog(exists);
+            if (passphrase is null) return false;
+
+            var operation = exists ? "lifeLinkBrowserVaultUnlock" : "lifeLinkBrowserVaultCreate";
+            var encodedPassphrase = JsonSerializer.Serialize(passphrase);
+            var script =
+                "(async()=>{try{await " + operation + "(" + encodedPassphrase + ");" +
+                "if(typeof al==='function')al();return {ok:true};}" +
+                "catch(error){return {ok:false,message:String(error?.message||error)};}})()";
+
+            try
+            {
+                var rawResult = await shell.ExecuteScriptAsync(script);
+                using var result = JsonDocument.Parse(rawResult);
+                if (result.RootElement.TryGetProperty("ok", out var ok) &&
+                    ok.ValueKind == JsonValueKind.True)
+                    return true;
+
+                var message = result.RootElement.TryGetProperty("message", out var errorMessage)
+                    ? errorMessage.GetString()
+                    : "The Browser Vault could not be unlocked.";
+                MessageBox.Show(this, message ?? "The Browser Vault could not be unlocked.",
+                    "Browser Vault", MessageBoxButton.OK, MessageBoxImage.Warning);
+
+                var rawStatus = await shell.ExecuteScriptAsync(statusScript);
+                using var refreshed = JsonDocument.Parse(rawStatus);
+                exists = refreshed.RootElement.TryGetProperty("exists", out var stillExists) &&
+                         stillExists.ValueKind == JsonValueKind.True;
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(this, ex.Message, "Browser Vault",
+                    MessageBoxButton.OK, MessageBoxImage.Warning);
+            }
+        }
+
+        return false;
+    }
+
+    private string? ShowBrowserVaultPassphraseDialog(bool exists)
+    {
+        var dialog = new Window
+        {
+            Title = exists ? "Unlock Browser Vault" : "Create Browser Vault",
+            Owner = this,
+            Width = 420,
+            SizeToContent = SizeToContent.Height,
+            WindowStartupLocation = WindowStartupLocation.CenterOwner,
+            ResizeMode = ResizeMode.NoResize,
+            ShowInTaskbar = false,
+            Background = new SolidColorBrush(Color.FromRgb(247, 249, 253)),
+            WindowStyle = WindowStyle.ToolWindow
+        };
+
+        var panel = new StackPanel { Margin = new Thickness(22) };
+        panel.Children.Add(new TextBlock
+        {
+            Text = exists ? "Unlock your Browser Vault" : "Create your Browser Vault passphrase",
+            FontSize = 18,
+            FontWeight = FontWeights.SemiBold,
+            Foreground = new SolidColorBrush(Color.FromRgb(28, 37, 54)),
+            Margin = new Thickness(0, 0, 0, 8)
+        });
+        panel.Children.Add(new TextBlock
+        {
+            Text = exists
+                ? "Enter the passphrase for your encrypted browser data. Your website remains open."
+                : "Use at least 12 characters and confirm your passphrase. LifeLink cannot recover a forgotten passphrase.",
+            TextWrapping = TextWrapping.Wrap,
+            Foreground = new SolidColorBrush(Color.FromRgb(86, 98, 119)),
+            Margin = new Thickness(0, 0, 0, 16)
+        });
+
+        var password = new PasswordBox
+        {
+            MinHeight = 40,
+            Padding = new Thickness(10, 7, 10, 7),
+            FontSize = 14,
+            Margin = new Thickness(0, 0, 0, 10)
+        };
+        panel.Children.Add(password);
+
+        PasswordBox? confirmation = null;
+        if (!exists)
+        {
+            confirmation = new PasswordBox
+            {
+                MinHeight = 40,
+                Padding = new Thickness(10, 7, 10, 7),
+                FontSize = 14,
+                Margin = new Thickness(0, 0, 0, 10)
+            };
+            panel.Children.Add(confirmation);
+        }
+
+        var error = new TextBlock
+        {
+            Foreground = Brushes.Firebrick,
+            TextWrapping = TextWrapping.Wrap,
+            Margin = new Thickness(0, 0, 0, 10)
+        };
+        panel.Children.Add(error);
+
+        var actions = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            HorizontalAlignment = HorizontalAlignment.Right
+        };
+        var cancel = new Button
+        {
+            Content = "Cancel",
+            MinWidth = 90,
+            Margin = new Thickness(0, 0, 8, 0),
+            IsCancel = true
+        };
+        var submit = new Button
+        {
+            Content = exists ? "Unlock" : "Create vault",
+            MinWidth = 110,
+            IsDefault = true
+        };
+        string? result = null;
+        submit.Click += (_, _) =>
+        {
+            var phrase = password.Password;
+            if (phrase.Length < 12)
+            {
+                error.Text = "Use a passphrase with at least 12 characters.";
+                password.Focus();
+                return;
+            }
+            if (!exists && !string.Equals(phrase, confirmation?.Password, StringComparison.Ordinal))
+            {
+                error.Text = "The passphrases do not match.";
+                confirmation?.Focus();
+                return;
+            }
+
+            result = phrase;
+            dialog.DialogResult = true;
+        };
+        actions.Children.Add(cancel);
+        actions.Children.Add(submit);
+        panel.Children.Add(actions);
+        dialog.Content = panel;
+        dialog.Loaded += (_, _) => password.Focus();
+        return dialog.ShowDialog() == true ? result : null;
     }
 
     private async void ReadPage_Click(object sender, RoutedEventArgs e)
