@@ -5411,7 +5411,7 @@ function lifeLinkBrowserRuntimeCard(){
      }else if(category.kind==='payment'){
       const meta=document.createElement('span');meta.className='ll-browser-runtime-intro';
       meta.textContent='Cardholder: '+String(record.holder||record.title||'Not available')+
-       (record.lastFour?' · ending '+String(record.lastFour):' · number not imported')+
+       (record.lastFour?' · ending '+String(record.lastFour)+(record.cardNumber?'':' · masked only'):' · number not imported')+
        (record.expiryMonth&&record.expiryYear?' · expires '+String(record.expiryMonth)+'/'+String(record.expiryYear):'');
       item.appendChild(meta);
       if(record.cardNumber){
