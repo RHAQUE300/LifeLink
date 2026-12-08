@@ -3185,7 +3185,7 @@ function taskChartPreferences(){
   colors[line.key]=/^#[0-9a-f]{6}$/.test(candidate)?candidate:defaults.colors[line.key];
  });
  const prefs={period,series,colors,animation:raw.animation!==false,overlap:['separate','natural'].includes(raw.overlap)?raw.overlap:defaults.overlap};
- S.taskChartPreferences=prefs;
+ S.taskChartPreferences=prefs;U.taskPeriod=period;
  return prefs;
 }
 function taskChartOverlapOffsets(series,count,mode){
