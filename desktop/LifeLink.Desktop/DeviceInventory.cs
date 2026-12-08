@@ -19,7 +19,9 @@ internal sealed record BrowserDataItem(
     string Name = "", string Value = "", string Field = "",
     string ProfileId = "", string ProfileName = "", string Holder = "",
     string LastFour = "", string ExpiryMonth = "", string ExpiryYear = "",
-    string CardNumber = "");
+    string CardNumber = "", string CookiePath = "/", bool Secure = false,
+    bool HttpOnly = false, bool HostOnly = false, bool Session = false,
+    string SameSite = "unspecified", long ExpirationDate = 0);
 
 internal sealed record BrowserDataImportResult(
     IReadOnlyList<BrowserDataItem> Items, int ProfilesRead, IReadOnlyList<string> Warnings);
@@ -895,7 +897,8 @@ internal static class DeviceInventory
         var database = Path.Combine(profilePath, "Network", "Cookies");
         if (!File.Exists(database)) database = Path.Combine(profilePath, "Cookies");
         const string sql = "SELECT host_key, name, expires_utc, " +
-            "CASE WHEN length(encrypted_value)>0 THEN 'enc:'||hex(encrypted_value) ELSE 'plain:'||value END " +
+            "CASE WHEN length(encrypted_value)>0 THEN 'enc:'||hex(encrypted_value) ELSE 'plain:'||value END, " +
+            "path, is_secure, is_httponly, is_persistent, samesite " +
             "FROM cookies WHERE length(encrypted_value)>0 OR value<>'' LIMIT 5000";
         var rows = QuerySqlite(database, sql, out var opened);
         if (!opened) return [];
@@ -916,7 +919,12 @@ internal static class DeviceInventory
             results.Add(new BrowserDataItem(
                 row.Text2, url, "Cookies · " + profile.Browser + " · " + profile.Profile,
                 profile.Browser, profile.Profile, "cookie", ChromiumTimeToUnix(row.Number),
-                "", "", host, row.Text2, value));
+                "", "", host, row.Text2, value,
+                "", "", "", "", "", "",
+                row.Text5.Length == 0 ? "/" : row.Text5,
+                row.Text6 == "1", row.Text7 == "1", !row.Text1.StartsWith(".", StringComparison.Ordinal),
+                row.Text8 != "1", row.Text9 switch { "1" => "no_restriction", "2" => "lax", "3" => "strict", _ => "unspecified" },
+                row.Number > 0 ? ChromiumTimeToUnix(row.Number) / 1000 : 0));
         }
         if (locked > 0)
             warnings.Add(profile.Browser + " · " + profile.Profile + ": " + locked +
@@ -1120,7 +1128,9 @@ internal static class DeviceInventory
     [DllImport("kernel32.dll")]
     private static extern IntPtr LocalFree(IntPtr memory);
 
-    private sealed record SqlRow(string Text1, string Text2, long Number, string Text3, string Text4 = "", string Text5 = "");
+    private sealed record SqlRow(string Text1, string Text2, long Number, string Text3,
+        string Text4 = "", string Text5 = "", string Text6 = "", string Text7 = "",
+        string Text8 = "", string Text9 = "");
 
     private static IReadOnlyList<SqlRow> QuerySqlite(string path, string sql, out bool opened)
     {
@@ -1143,7 +1153,11 @@ internal static class DeviceInventory
                     sqlite3_column_int64(statement, 2),
                     ColumnText(statement, 3),
                     ColumnText(statement, 4),
-                    ColumnText(statement, 5)));
+                    ColumnText(statement, 5),
+                    ColumnText(statement, 6),
+                    ColumnText(statement, 7),
+                    ColumnText(statement, 8),
+                    ColumnText(statement, 9)));
             }
         }
         catch (DllNotFoundException) { opened = false; }
