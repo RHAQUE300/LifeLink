@@ -2319,79 +2319,96 @@ async function lifeLinkBrowserVaultMergeAndSave(items){
  catch(error){lifeLinkBrowserVaultRecords=previous;lifeLinkBrowserVaultRenderStatus();throw error}
 }
 async function lifeLinkBrowserVaultSync(){
- if(!S?.loggedIn){toast('Sign in to LifeLink before syncing the encrypted vault to your account.');return}
- if(!lifeLinkBrowserVaultKey){await lifeLinkBrowserVaultUnlockPrompt();if(!lifeLinkBrowserVaultKey)return}
- if(lifeLinkBrowserVaultBusy)return;
- lifeLinkBrowserVaultBusy=true;
- try{const count=await lifeLinkBrowserVaultSave();toast(lifeLinkBrowserVaultLastCloudSync?'Encrypted Browser Data Library synced to your LifeLink account · '+count+' item(s).':'Encrypted Browser Data Library saved on this device · '+count+' item(s). Account sync will complete when cloud sync is available.')}
- catch(error){toast(String(error?.message||error))}
- finally{lifeLinkBrowserVaultBusy=false;lifeLinkBrowserVaultRenderStatus();if(location.hash.startsWith('#/apps'))al()}
-}
-async function lifeLinkBrowserVaultFillWebsiteLogin(selectedCredential=null, currentWebsiteUrl=''){
- if(!lifeLinkBrowserVaultKey){toast('Unlock the protected library first.');return false}
- if(!lifeLinkDesktopHostReady){toast('Login autofill is available in LifeLink Desktop.');return false}
- let host='';try{host=new URL(String(currentWebsiteUrl||lifeLinkDesktopWebsiteUrl||'')).hostname.toLowerCase()}catch{}
- if(!host){toast('Open a website in the LifeLink browser first.');return false}
- const matches=lifeLinkBrowserVaultRecords.filter(item=>item.kind==='credential'&&(()=>{
-  try{const saved=new URL(item.url).hostname.toLowerCase();return host===saved||host.endsWith('.'+saved)}catch{return false}
- })());
- const credential=selectedCredential&&selectedCredential.kind==='credential'
-  ?selectedCredential
-  :matches.sort((a,b)=>Number(b.updatedAt||0)-Number(a.updatedAt||0))[0];
- if(!credential){toast('No saved LifeLink login matches '+host+'. Add a login or import a password CSV.');return false}
- let savedHost='';try{savedHost=new URL(credential.url).hostname.toLowerCase()}catch{}
- if(!(host===savedHost||host.endsWith('.'+savedHost))){toast('That saved login belongs to a different website.');return false}
- if(!credential.username&&!credential.password){toast('This saved login has no username or password.');return false}
- if(!lifeLinkDesktopSend({type:'lifelink.fillWebsiteCredential',url:credential.url,username:credential.username||'',password:credential.password||''})){
-  toast('LifeLink Desktop could not receive the login.');return false
- }
- toast('Trying the saved login for '+host+' · review the fields before submitting.');
- return true;
-}
-function lifeLinkBrowserVaultDownloadSnapshot(){
- const snapshot=lifeLinkBrowserVaultStoredRead();
- if(!snapshot){toast('Create a LifeLink vault before exporting it.');return}
- const blob=new Blob([JSON.stringify(snapshot,null,2)],{type:'application/json'});
- const url=URL.createObjectURL(blob),link=document.createElement('a');
- link.href=url;link.download='lifelink-browser-vault.json';link.click();
- setTimeout(()=>URL.revokeObjectURL(url),1500);
- toast('Encrypted LifeLink Browser Data Library backup exported. Keep this file somewhere safe.');
-}
-async function lifeLinkBrowserVaultImportSnapshotFile(file){
- if(!file)return;
- if(!lifeLinkBrowserVaultKey){await lifeLinkBrowserVaultUnlockPrompt();if(!lifeLinkBrowserVaultKey)return}
- let snapshot;
- try{snapshot=JSON.parse(await file.text())}catch{throw new Error('The selected vault file is not valid JSON.')}
- if(!snapshot||snapshot.version!==1||snapshot.kdf!=='PBKDF2-SHA256')
-  throw new Error('The selected file is not a supported LifeLink encrypted vault.');
- await lifeLinkBrowserVaultShowDialog(true,async phrase=>{
-  const imported=await window.LifeLinkBrowserVault.unlock(snapshot,phrase);
-  const count=await lifeLinkBrowserVaultMergeAndSave(imported.records);
-  toast('Imported '+imported.records.length+' encrypted-vault record(s) · '+count+' total.');
-  const handoff=imported.records.filter(item=>item.kind==='tab'&&item.folder==='Session handoff')
-   .sort((a,b)=>Number(b.metadata?.capturedAt||0)-Number(a.metadata?.capturedAt||0))[0];
-  const returnUrl=typeof handoff?.metadata?.returnUrl==='string'?handoff.metadata.returnUrl:'';
-  if(lifeLinkDesktopHostReady&&(imported.records.some(item=>item.kind==='cookie')||returnUrl))
-   askConfirm('Apply imported website session?','The encrypted snapshot contains cookie/session data. Applying it will add matching cookies to the current LifeLink WebView2 profile and may sign that profile into the represented account. The records are already safely stored in the LifeLink vault; nothing needs to be applied to complete the import.',()=>lifeLinkBrowserVaultApplyCookiesToDesktop(returnUrl));
-  al();
+ if(!S?.loggedIn){toast('Sign in to LifeLink before syncing the encrypted vault to your account.');return false}
+ return lifeLinkBrowserVaultWithAccess('Sync browser vault',async()=>{
+  if(lifeLinkBrowserVaultBusy)return false;
+  lifeLinkBrowserVaultBusy=true;
+  try{
+   const count=await lifeLinkBrowserVaultSave();
+   toast(lifeLinkBrowserVaultLastCloudSync?'Encrypted Browser Vault synced to your LifeLink account · '+count+' item(s).':'Encrypted Browser Vault saved on this device · '+count+' item(s). Account sync will complete when cloud sync is available.');
+   return true;
+  }finally{lifeLinkBrowserVaultBusy=false;lifeLinkBrowserVaultRenderStatus();if(location.hash.startsWith('#/apps'))al()}
  });
 }
-function lifeLinkBrowserVaultApplyCookiesToDesktop(returnUrl=''){
- if(!lifeLinkBrowserVaultKey)throw new Error('Unlock the LifeLink vault first.');
- const cookies=lifeLinkBrowserVaultRecords.filter(item=>item.kind==='cookie');
- if(!cookies.length&&!returnUrl)throw new Error('No saved site cookies or sign-in return URL are in the LifeLink vault yet.');
- if(!lifeLinkDesktopHostReady)throw new Error('Session transfer into the native website browser requires LifeLink Desktop.');
- if(!lifeLinkDesktopSend({type:'lifelink.applyBrowserCookies',cookies,returnUrl}))
-  throw new Error('LifeLink Desktop could not receive the session transfer.');
- toast('Sending '+cookies.length+' cookie record(s)'+(returnUrl?' and sign-in return URL':'')+' to the active LifeLink website…');
+async function lifeLinkBrowserVaultFillWebsiteLogin(selectedCredential=null,currentWebsiteUrl=''){
+ return lifeLinkBrowserVaultWithAccess('Fill login',async()=>{
+  if(!lifeLinkDesktopHostReady){toast('Login autofill is available in LifeLink Desktop.');return false}
+  let host='';try{host=new URL(String(currentWebsiteUrl||lifeLinkDesktopWebsiteUrl||'')).hostname.toLowerCase()}catch{}
+  if(!host){toast('Open a website in the LifeLink browser first.');return false}
+  const matches=lifeLinkBrowserVaultRecords.filter(item=>item.kind==='credential'&&(()=>{
+   try{const saved=new URL(item.url).hostname.toLowerCase();return host===saved||host.endsWith('.'+saved)}catch{return false}
+  })());
+  const credential=selectedCredential&&selectedCredential.kind==='credential'
+   ?selectedCredential
+   :matches.sort((a,b)=>Number(b.updatedAt||0)-Number(a.updatedAt||0))[0];
+  if(!credential){toast('No saved LifeLink login matches '+host+'. Add a login or import a password CSV.');return false}
+  let savedHost='';try{savedHost=new URL(credential.url).hostname.toLowerCase()}catch{}
+  if(!(host===savedHost||host.endsWith('.'+savedHost))){toast('That saved login belongs to a different website.');return false}
+  if(!credential.username&&!credential.password){toast('This saved login has no username or password.');return false}
+  if(!lifeLinkDesktopSend({type:'lifelink.fillWebsiteCredential',url:credential.url,username:credential.username||'',password:credential.password||''})){
+   toast('LifeLink Desktop could not receive the login.');return false
+  }
+  toast('Trying the saved login for '+host+' · review the fields before submitting.');
+  return true;
+ });
 }
-function lifeLinkBrowserVaultExportDesktopCookies(){
- if(!lifeLinkBrowserVaultKey){lifeLinkBrowserVaultUnlockPrompt();return}
- if(!lifeLinkDesktopHostReady){toast('Website cookie export is available in LifeLink Desktop.');return}
- const requestId=(crypto.randomUUID?crypto.randomUUID():String(Date.now())+'-'+Math.random().toString(36).slice(2));
- if(!lifeLinkDesktopSend({type:'lifelink.exportWebsiteCookies',requestId})){toast('Could not request cookies from the active LifeLink website.');return}
- toast('Reading cookies from the active LifeLink website…');
+
+async function lifeLinkBrowserVaultDownloadSnapshot(){
+ return lifeLinkBrowserVaultWithAccess('Export browser vault',async()=>{
+  const snapshot=lifeLinkBrowserVaultStoredRead();
+  if(!snapshot){toast('Create a LifeLink vault before exporting it.');return false}
+  const blob=new Blob([JSON.stringify(snapshot,null,2)],{type:'application/json'});
+  const url=URL.createObjectURL(blob),link=document.createElement('a');
+  link.href=url;link.download='lifelink-browser-vault.json';link.click();
+  setTimeout(()=>URL.revokeObjectURL(url),1500);
+  toast('Complete encrypted Browser Vault backup exported. Keep this file somewhere safe.');
+  return true;
+ });
 }
+async function lifeLinkBrowserVaultImportSnapshotFile(file){
+ if(!file)return false;
+ return lifeLinkBrowserVaultWithAccess('Restore browser vault backup',async()=>{
+  let snapshot;
+  try{snapshot=JSON.parse(await file.text())}catch{throw new Error('The selected vault file is not valid JSON.')}
+  if(!snapshot||snapshot.version!==1||snapshot.kdf!=='PBKDF2-SHA256')
+   throw new Error('The selected file is not a supported LifeLink encrypted vault.');
+  let importedCount=0;
+  await lifeLinkBrowserVaultShowDialog(true,async phrase=>{
+   const imported=await window.LifeLinkBrowserVault.unlock(snapshot,phrase);
+   importedCount=imported.records.length;
+   const count=await lifeLinkBrowserVaultMergeAndSave(imported.records);
+   toast('Imported '+importedCount+' encrypted-vault record(s) · '+count+' total.');
+   const handoff=imported.records.filter(item=>item.kind==='tab'&&item.folder==='Session handoff')
+    .sort((a,b)=>Number(b.metadata?.capturedAt||0)-Number(a.metadata?.capturedAt||0))[0];
+   const returnUrl=typeof handoff?.metadata?.returnUrl==='string'?handoff.metadata.returnUrl:'';
+   if(lifeLinkDesktopHostReady&&(imported.records.some(item=>item.kind==='cookie')||returnUrl))
+    askConfirm('Apply imported website session?','The encrypted snapshot contains cookie/session data. Applying it may sign the active LifeLink website into the represented account. Active website sessions are not cleared when the vault locks.',()=>lifeLinkBrowserVaultApplyCookiesToDesktop(returnUrl));
+   al();
+  });
+  return importedCount>0;
+ });
+}
+async function lifeLinkBrowserVaultApplyCookiesToDesktop(returnUrl=''){
+ return lifeLinkBrowserVaultWithAccess('Apply saved website session',async()=>{
+  const cookies=lifeLinkBrowserVaultRecords.filter(item=>item.kind==='cookie');
+  if(!cookies.length&&!returnUrl)throw new Error('No saved site cookies or sign-in return URL are in the vault yet.');
+  if(!lifeLinkDesktopHostReady)throw new Error('Session transfer into the native website browser requires LifeLink Desktop.');
+  if(!lifeLinkDesktopSend({type:'lifelink.applyBrowserCookies',cookies,returnUrl}))
+   throw new Error('LifeLink Desktop could not receive the session transfer.');
+  toast('Sending '+cookies.length+' cookie record(s)'+(returnUrl?' and sign-in return URL':'')+' to the active LifeLink website…');
+  return true;
+ });
+}
+async function lifeLinkBrowserVaultExportDesktopCookies(){
+ return lifeLinkBrowserVaultWithAccess('Export active website cookies',async()=>{
+  if(!lifeLinkDesktopHostReady){toast('Website cookie export is available in LifeLink Desktop.');return false}
+  const requestId=(crypto.randomUUID?crypto.randomUUID():String(Date.now())+'-'+Math.random().toString(36).slice(2));
+  if(!lifeLinkDesktopSend({type:'lifelink.exportWebsiteCookies',requestId})){toast('Could not request cookies from the active LifeLink website.');return false}
+  toast('Reading cookies from the active LifeLink website…');return true;
+ });
+}
+
+
 function lifeLinkDevicePreferenceKey(){return LIFELINK_DEVICE_AUTO_IMPORT_KEY+encodeURIComponent(String(currentEmail||S?.ownerEmail||'local'))}
 function lifeLinkDeviceAutoImportEnabled(){try{return localStorage.getItem(lifeLinkDevicePreferenceKey())==='true'}catch{return false}}
 function lifeLinkSetDeviceAutoImport(enabled){try{if(enabled)localStorage.setItem(lifeLinkDevicePreferenceKey(),'true');else localStorage.removeItem(lifeLinkDevicePreferenceKey())}catch(error){toast('LifeLink could not save this device preference.')}}
