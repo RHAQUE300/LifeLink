@@ -1,6 +1,7 @@
 // Experimental host for the user's installed Microsoft Edge browser window.
 // Edge keeps using its ordinary user-data directory, so this is the same profile
 // used by normal Edge windows. Reparenting another process' HWND is a best-effort
+// experiment: LifeLink never terminates the Edge process or edits its profile files.
 // Windows integration technique, not a supported WebView2 hosting API. MainWindow
 // retains its WebView2 viewer as an independent fallback.
 using Microsoft.Win32;
