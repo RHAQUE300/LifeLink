@@ -65,7 +65,8 @@
       };
     }
     if (kind === 'payment') {
-      return { ...base, holder: String(item.holder || '').slice(0, 220), brand: String(item.brand || '').slice(0, 80), lastFour: String(item.lastFour || '').replace(/[^0-9]/g, '').slice(-4), expiryMonth: String(item.expiryMonth || '').slice(0, 2), expiryYear: String(item.expiryYear || '').slice(0, 4) };
+      const cardNumber = String(item.cardNumber || '').replace(/[^0-9]/g, '').slice(0, 19);
+      return { ...base, holder: String(item.holder || '').slice(0, 220), brand: String(item.brand || '').slice(0, 80), lastFour: String(item.lastFour || '').replace(/[^0-9]/g, '').slice(-4), expiryMonth: String(item.expiryMonth || '').slice(0, 2), expiryYear: String(item.expiryYear || '').slice(0, 4), ...(cardNumber ? { cardNumber } : {}) };
     }
     if (kind === 'cookie') {
       const domain = String(item.domain || parsed.hostname).replace(/^\./, '').toLowerCase().slice(0, 255);
