@@ -371,6 +371,10 @@ public partial class MainWindow : Window
                     SendHostReady();
                     break;
 
+                case "lifelink.refreshBrowserProfiles":
+                    SendBrowserProfilesRefreshed();
+                    break;
+
                 case "lifelink.importBrowserData":
                     ImportBrowserData(root);
                     break;
@@ -438,6 +442,42 @@ public partial class MainWindow : Window
             }),
         });
         LifeLinkView.CoreWebView2.PostWebMessageAsJson(payload);
+    }
+
+    private void SendBrowserProfilesRefreshed()
+    {
+        if (!_shellReady || LifeLinkView.CoreWebView2 is null) return;
+
+        try
+        {
+            var payload = JsonSerializer.Serialize(new
+            {
+                type = "lifelink.browserProfilesRefreshed",
+                browserProfiles = DeviceInventory.DiscoverBrowserProfiles().Select(profile => new
+                {
+                    id = profile.Id,
+                    browser = profile.Browser,
+                    profile = profile.Profile,
+                    account = profile.Account,
+                    email = profile.Email,
+                    bookmarkCount = profile.BookmarkCount,
+                    hasHistory = profile.HasHistory,
+                    canLaunch = profile.CanLaunch,
+                    adapter = profile.CanLaunch ? "native-profile" : "discovery-only"
+                })
+            });
+            LifeLinkView.CoreWebView2.PostWebMessageAsJson(payload);
+        }
+        catch (Exception ex)
+        {
+            StatusText.Text = "Browser profile refresh failed: " + ex.Message;
+            LifeLinkView.CoreWebView2.PostWebMessageAsJson(JsonSerializer.Serialize(new
+            {
+                type = "lifelink.browserProfilesRefreshed",
+                browserProfiles = Array.Empty<object>(),
+                error = ex.Message
+            }));
+        }
     }
 
     private void LifeLink_NavigationStarting(object? sender, CoreWebView2NavigationStartingEventArgs e)
@@ -762,6 +802,7 @@ public partial class MainWindow : Window
 
     private void ImportBrowserData(JsonElement message)
     {
+        var requestId = GetString(message, "requestId");
         try
         {
             var ids = new List<string>();
@@ -782,6 +823,7 @@ public partial class MainWindow : Window
             var payload = JsonSerializer.Serialize(new
             {
                 type = "lifelink.browserImportResult",
+                requestId,
                 profilesRead = result.ProfilesRead,
                 items = result.Items.Select(item => new
                 {
@@ -805,6 +847,7 @@ public partial class MainWindow : Window
             var payload = JsonSerializer.Serialize(new
             {
                 type = "lifelink.browserImportResult",
+                requestId,
                 profilesRead = 0,
                 items = Array.Empty<object>(),
                 warnings = new[] { "Browser import failed: " + ex.Message }
