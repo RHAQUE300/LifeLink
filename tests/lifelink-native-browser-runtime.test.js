@@ -102,6 +102,13 @@ assert.ok(historySource.includes('if(!lifeLinkBrowserVaultIsUnlocked()||!lifeLin
 assert.ok(html.includes('LIFELINK_BROWSER_VAULT_SESSION_MS=10*60*1000'));
 assert.ok(html.includes('lifeLinkBrowserVaultUnlockedUntil'));
 assert.ok(html.includes('lifeLinkBrowserVaultWithAccess'));
+assert.ok(html.includes('function lifeLinkBrowserVaultHoldOperation()'), 'a running vault action must be able to hold its lease across a confirmation prompt');
+assert.ok(html.includes('function lifeLinkBrowserVaultAskConfirmWithLease('));
+assert.ok(html.includes('function askConfirm(title,msg,onYes,onNo)'), 'cancelling a pending import must release its operation lease');
+assert.ok(html.includes('async()=>lifeLinkSendBrowserImport(true,{existingLease:true})'), 'confirming a profile import after timeout must reuse its started lease');
+assert.ok(html.includes("'Import saved passwords'"));
+assert.ok(html.includes("'Import website cookies'"));
+assert.ok(html.includes('lifeLinkBrowserVaultAskConfirmWithLease('), 'password/cookie import confirmation must be covered by a lease');
 assert.ok(html.includes('lifeLinkBrowserVaultEnsureUnlocked'));
 assert.ok(html.includes('setInterval(()=>'));
 assert.ok(html.includes('},10000);'));
