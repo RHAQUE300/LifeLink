@@ -224,8 +224,8 @@ input,select,textarea{border:1px solid rgba(0,0,0,.1);background:rgba(255,255,25
 .task-daily-view>.bub-group:last-of-type{margin-bottom:12px}.task-daily-progress{height:10px;border-radius:99px;background:rgba(105,120,150,.18);overflow:hidden;margin:0 0 18px}.task-daily-progress i{display:block;height:100%;width:0;border-radius:inherit;background:linear-gradient(90deg,#6aa0ff,#7fe6bd);transition:width .7s cubic-bezier(.22,1,.36,1)}[data-theme=dark] .task-daily-progress{background:rgba(255,255,255,.12)}[data-theme=dark] .task-daily-progress i{background:#f5f5f7}
 .task-chart-wrap{width:100%;border-radius:16px;background:rgba(255,255,255,.26);padding:10px 8px 0;overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;scrollbar-width:thin}
 .task-chart-svg{display:block;width:100%;height:auto;min-width:0;overflow:visible}
-.task-chart-line{fill:none;stroke-width:3;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:1800;stroke-dashoffset:1800;animation:taskLineDraw .9s cubic-bezier(.22,1,.36,1) .06s forwards}
-.task-chart-svg[data-point-count="7"] .task-chart-line,.task-chart-svg[data-point-count="12"] .task-chart-line{stroke-dasharray:none;stroke-dashoffset:0;animation:none;opacity:1}
+.task-chart-line{fill:none;stroke-width:3;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:1;stroke-dashoffset:1;animation:taskLineDraw .9s cubic-bezier(.22,1,.36,1) .06s forwards}
+.task-chart-svg.no-animation .task-chart-line{stroke-dasharray:none;stroke-dashoffset:0;animation:none!important;opacity:1}
 @keyframes taskLineDraw{to{stroke-dashoffset:0}}
 .task-chart-point{stroke:rgba(255,255,255,.9);stroke-width:1.6;opacity:0;transform-box:fill-box;transform-origin:center;animation:taskPointIn .32s cubic-bezier(.16,1,.3,1) .45s forwards}
 @keyframes taskPointIn{from{opacity:0;transform:scale(.35)}to{opacity:1;transform:scale(1)}}
@@ -239,6 +239,26 @@ input,select,textarea{border:1px solid rgba(0,0,0,.1);background:rgba(255,255,25
 .task-chart-grid{stroke:rgba(105,120,150,.18);stroke-width:1}
 .task-chart-axis{fill:var(--mut);font-size:11px}
 .task-chart-xlabel{font-size:10px}
+
+.task-period-selector{position:relative;min-width:158px;max-width:100%;border:1px solid var(--gb);border-radius:13px;background:rgba(120,130,150,.055)}
+.task-period-selector>summary{display:flex;align-items:center;gap:8px;padding:9px 12px;cursor:pointer;list-style:none;font-size:12px;color:var(--mut)}
+.task-period-selector>summary::-webkit-details-marker{display:none}
+.task-period-selector>summary b{color:var(--tx);font-size:12px;font-weight:700}
+.task-period-options{display:grid;grid-template-columns:1fr;gap:5px;padding:0 8px 8px}
+.task-period-options .btn{width:100%;text-align:left;justify-content:flex-start}
+.task-chart-controls{margin-top:12px;border:1px solid var(--gb);border-radius:14px;background:rgba(120,130,150,.035);padding:0 12px}
+.task-chart-controls>summary{padding:11px 0;cursor:pointer;font-size:12px;font-weight:650;color:var(--tx)}
+.task-chart-controls-body{padding:0 0 12px;display:grid;gap:10px}
+.task-chart-control-title{font-size:11px;color:var(--mut);font-weight:700;text-transform:uppercase;letter-spacing:.04em}
+.task-chart-series-controls{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:7px}
+.task-chart-series-control{display:flex;align-items:center;gap:8px;min-width:0;padding:7px 9px;border:1px solid var(--gb);border-radius:10px;background:rgba(120,130,150,.045);color:var(--mut);font-size:11px}
+.task-chart-series-control button{flex:1;min-width:0;border:0;background:transparent;color:inherit;text-align:left;cursor:pointer;font:inherit;padding:2px 0}
+.task-chart-series-control button[aria-pressed="true"]{color:var(--tx);font-weight:700}
+.task-chart-series-control input[type="color"]{width:28px;height:25px;padding:2px;border:1px solid var(--gb);border-radius:7px;background:transparent;cursor:pointer;flex:none}
+.task-chart-line{vector-effect:non-scaling-stroke}
+.task-chart-controls-actions{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.task-chart-control-action{border:1px solid var(--gb);border-radius:10px;padding:7px 10px;background:rgba(120,130,150,.06);color:var(--tx);font:inherit;font-size:11px;cursor:pointer}
+.task-chart-empty{padding:18px;border:1px dashed var(--gb);border-radius:12px;color:var(--mut);font-size:12px;text-align:center}
 
 .task-chart-legend{display:flex;align-items:center;justify-content:center;gap:10px 22px;flex-wrap:wrap;padding:12px 4px 2px}
 .task-chart-legend-item{display:inline-flex;align-items:center;gap:7px;font-size:12px;color:var(--mut)}
@@ -3145,27 +3165,112 @@ function taskOutcomeDataset(){
  });
  return Array.from(records.values());
 }
+const TASK_CHART_SERIES=[
+ {key:'completed',label:'Completed',color:'#269b70'},
+ {key:'dismissed',label:'Dismissed',color:'#a477d1'},
+ {key:'overdue',label:'Overdue',color:'#d65b70'},
+ {key:'notCompleted',label:'Open / on track',color:'#5988e8'}
+];
+function taskChartPreferences(){
+ const defaults={period:'daily',series:{completed:true,dismissed:true,overdue:true,notCompleted:true},colors:{completed:'#269b70',dismissed:'#a477d1',overdue:'#d65b70',notCompleted:'#5988e8'},animation:true,overlap:'separate'};
+ const raw=S.taskChartPreferences&&typeof S.taskChartPreferences==='object'?S.taskChartPreferences:{};
+ const periods=['daily','weekly','monthly'];
+ const period=periods.includes(raw.period)?raw.period:(periods.includes(U.taskPeriod)?U.taskPeriod:defaults.period);
+ const series={},colors={};
+ TASK_CHART_SERIES.forEach(line=>{
+  series[line.key]=raw.series&&typeof raw.series[line.key]==='boolean'?raw.series[line.key]:defaults.series[line.key];
+  const candidate=String(raw.colors&&raw.colors[line.key]||'').toLowerCase();
+  colors[line.key]=/^#[0-9a-f]{6}$/.test(candidate)?candidate:defaults.colors[line.key];
+ });
+ const prefs={period,series,colors,animation:raw.animation!==false,overlap:['separate','natural'].includes(raw.overlap)?raw.overlap:defaults.overlap};
+ S.taskChartPreferences=prefs;
+ return prefs;
+}
+function taskChartOverlapOffsets(series,count,mode){
+ const offsets=Object.fromEntries(series.map(line=>[line.key,Array(count).fill(0)]));
+ if(mode!=='separate')return offsets;
+ for(let index=0;index<count;index++){
+  const groups=new Map();
+  series.forEach(line=>{
+   const value=Number(line.values[index])||0,key=String(value);
+   if(!groups.has(key))groups.set(key,[]);
+   groups.get(key).push(line.key);
+  });
+  groups.forEach(keys=>{
+   if(keys.length<2)return;
+   const middle=(keys.length-1)/2;
+   keys.forEach((key,rank)=>{offsets[key][index]=(rank-middle)*4});
+  });
+ }
+ return offsets;
+}
+function setTaskChartPreferencesFromAI(action){
+ const prefs=taskChartPreferences(),next={...prefs,series:{...prefs.series},colors:{...prefs.colors}},changes=[];
+ if(action.period!=null){
+  const period=String(action.period).toLowerCase();
+  if(!['daily','weekly','monthly'].includes(period))return 'Chart period must be daily, weekly or monthly.';
+  if(next.period!==period){next.period=period;changes.push('period '+period)}
+ }
+ if(action.series!=null){
+  if(Array.isArray(action.series)){
+   const allowed=new Set(TASK_CHART_SERIES.map(line=>line.key)),requested=new Set(action.series.map(String));
+   if([...requested].some(key=>!allowed.has(key)))return 'Unknown chart series. Use completed, dismissed, overdue or notCompleted.';
+   TASK_CHART_SERIES.forEach(line=>{next.series[line.key]=requested.has(line.key)});
+  }else if(action.series&&typeof action.series==='object'&&!Array.isArray(action.series)){
+   for(const line of TASK_CHART_SERIES)if(Object.prototype.hasOwnProperty.call(action.series,line.key)){
+    if(typeof action.series[line.key]!=='boolean')return 'Chart series visibility values must be true or false.';
+    next.series[line.key]=action.series[line.key];
+   }
+  }else return 'Chart series must be an array of visible series or an object of boolean visibility values.';
+  changes.push('visible series updated');
+ }
+ if(action.colors!=null){
+  if(!action.colors||typeof action.colors!=='object'||Array.isArray(action.colors))return 'Chart colors must be an object keyed by series.';
+  for(const [key,value] of Object.entries(action.colors)){
+   if(!TASK_CHART_SERIES.some(line=>line.key===key)||!/^#[0-9a-f]{6}$/i.test(String(value)))return 'Chart colors must use a known series and a six-digit hex color such as #269b70.';
+   next.colors[key]=String(value).toLowerCase();
+  }
+  changes.push('line colors updated');
+ }
+ if(action.animation!=null){
+  if(typeof action.animation!=='boolean')return 'Chart animation must be true or false.';
+  next.animation=action.animation;changes.push('animation '+(next.animation?'on':'off'));
+ }
+ if(action.overlap!=null){
+  const mode=String(action.overlap).toLowerCase();
+  if(!['separate','natural'].includes(mode))return 'Overlap must be separate or natural.';
+  next.overlap=mode;changes.push('overlap display '+mode);
+ }
+ if(TASK_CHART_SERIES.every(line=>!next.series[line.key]))return 'At least one chart series must remain visible.';
+ if(!changes.length)return null;
+ S.taskChartPreferences=next;U.taskPeriod=next.period;save();
+ return 'Updated Task Outcomes chart: '+changes.join(', ');
+}
+
 function taskChartSnapshot(svg){
  return {pointCount:Number(svg.dataset.pointCount)||1,series:Array.from(svg.querySelectorAll(".task-chart-line[data-series]")).map(line=>({key:line.dataset.series,values:(line.dataset.values||"").split(",").map(Number)}))};
 }
 function animateTaskChart(from,svg){
- if(!svg||window.matchMedia("(prefers-reduced-motion: reduce)").matches)return;
- const duration=720,start=performance.now(),count=Number(svg.dataset.pointCount)||1,maxValue=Number(svg.dataset.yMax)||4,left=52,right=782,top=20,bottom=278,height=bottom-top,width=right-left;
+ if(!svg||svg.dataset.animation==='false'||window.matchMedia("(prefers-reduced-motion: reduce)").matches)return;
+ const duration=720,start=performance.now(),count=Number(svg.dataset.pointCount)||1,maxValue=Number(svg.dataset.yMax)||4;
+ const left=Number(svg.dataset.plotLeft)||52,right=Number(svg.dataset.plotRight)||782,top=Number(svg.dataset.plotTop)||20,bottom=Number(svg.dataset.plotBottom)||278,height=bottom-top,width=right-left;
  const lines=Array.from(svg.querySelectorAll(".task-chart-line[data-series]")),prior=from&&Array.isArray(from.series)?from.series:[];
- const ease=t=>1-Math.pow(1-t,3),pathFor=values=>values.map((v,i)=>{const x=left+(i+.5)*width/count,y=bottom-(Math.max(0,v)/maxValue)*height;return (i?"L":"M")+x.toFixed(2)+" "+y.toFixed(2)}).join(" ");
+ const ease=t=>1-Math.pow(1-t,3),offsetsFor=line=>(line.dataset.displayOffsets||'').split(',').map(Number);
+ const xAt=i=>left+(i+.5)*width/count,yAt=(value,offset=0)=>bottom-(Math.max(0,value)/maxValue)*height+offset;
+ const pathFor=(values,offsets)=>values.map((value,i)=>(i?'L':'M')+xAt(i).toFixed(2)+' '+yAt(value,offsets[i]||0).toFixed(2)).join(' ');
  const motions=lines.map(line=>{
-  const key=line.dataset.series,target=(line.dataset.values||"").split(",").map(Number),old=prior.find(item=>item.key===key);
+  const key=line.dataset.series,target=(line.dataset.values||"").split(",").map(Number),displayOffsets=offsetsFor(line),old=prior.find(item=>item.key===key);
   const initial=target.map((_,i)=>{if(!old||!old.values.length)return 0;const pos=i/Math.max(1,count-1)*(old.values.length-1),lo=Math.floor(pos),hi=Math.min(old.values.length-1,lo+1),mix=pos-lo;return (old.values[lo]||0)*(1-mix)+(old.values[hi]||0)*mix});
-  const points=Array.from(line.parentNode.querySelectorAll('.task-chart-point[data-series="'+key+'"]'));
-  const finalPath=pathFor(target);line.dataset.finalPath=finalPath;line.setAttribute("d",pathFor(initial));line.style.animation="none";line.style.opacity="1";
-  points.forEach((point,i)=>{const v=initial[i]||0,x=left+(i+.5)*width/count,y=bottom-(v/maxValue)*height;point.setAttribute("cx",x);point.setAttribute("cy",y);point.style.opacity="1"});
-  return {line,points,initial,target,finalPath};
+  const points=Array.from(svg.querySelectorAll('.task-chart-point[data-series="'+key+'"]'));
+  const finalPath=pathFor(target,displayOffsets);line.dataset.finalPath=finalPath;line.setAttribute("d",pathFor(initial,displayOffsets));line.style.animation="none";line.style.opacity="1";
+  points.forEach((point,i)=>{point.setAttribute("cx",xAt(i));point.setAttribute("cy",yAt(initial[i]||0,displayOffsets[i]||0));point.style.opacity="1"});
+  return {line,points,initial,target,displayOffsets,finalPath};
  });
  const frame=now=>{
   const t=Math.min(1,(now-start)/duration),e=ease(t);
   motions.forEach(m=>{
-   const values=m.target.map((v,i)=>(m.initial[i]||0)+(v-(m.initial[i]||0))*e);m.line.setAttribute("d",pathFor(values));
-   m.points.forEach((point,i)=>{const x=left+(i+.5)*width/count,y=bottom-(Math.max(0,values[i]||0)/maxValue)*height;point.setAttribute("cx",x);point.setAttribute("cy",y)});
+   const values=m.target.map((value,i)=>(m.initial[i]||0)+(value-(m.initial[i]||0))*e);m.line.setAttribute("d",pathFor(values,m.displayOffsets));
+   m.points.forEach((point,i)=>{point.setAttribute("cx",xAt(i));point.setAttribute("cy",yAt(values[i]||0,m.displayOffsets[i]||0))});
   });
   if(t<1)requestAnimationFrame(frame);else motions.forEach(m=>m.line.setAttribute("d",m.finalPath));
  };
