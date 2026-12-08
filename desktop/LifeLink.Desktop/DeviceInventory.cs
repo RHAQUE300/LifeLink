@@ -920,7 +920,7 @@ internal static class DeviceInventory
                 row.Text2, url, "Cookies · " + profile.Browser + " · " + profile.Profile,
                 profile.Browser, profile.Profile, "cookie", ChromiumTimeToUnix(row.Number),
                 "", "", host, row.Text2, value,
-                "", "", "", "", "", "",
+                "", "", "", "", "", "", "", "",
                 row.Text5.Length == 0 ? "/" : row.Text5,
                 row.Text6 == "1", row.Text7 == "1", !row.Text1.StartsWith(".", StringComparison.Ordinal),
                 row.Text8 != "1", row.Text9 switch { "1" => "no_restriction", "2" => "lax", "3" => "strict", _ => "unspecified" },
