@@ -5401,7 +5401,11 @@ function lifeLinkBrowserRuntimeCard(){
       item.appendChild(reveal);
      }else if(category.kind==='cookie'){
       const details=document.createElement('span');details.className='ll-browser-runtime-intro';
-      details.textContent=String(record.domain||'')+' · '+(record.secure?'Secure · ':'')+(record.httpOnly?'HttpOnly · ':'')+(record.session?'Session cookie':'Stored cookie');
+      details.textContent=String(record.domain||'')+' · '+String(record.path||'/')+' · '+
+       (record.secure?'Secure · ':'')+(record.httpOnly?'HttpOnly · ':'')+
+       (record.hostOnly?'Host-only · ':'Domain cookie · ')+
+       (record.session?'Session cookie':'Persistent cookie')+' · SameSite '+String(record.sameSite||'unspecified')+
+       (record.expirationDate?' · expires '+new Date(Number(record.expirationDate)*1000).toLocaleString():'');
       item.appendChild(details);
       const reveal=document.createElement('button');reveal.type='button';reveal.className='btn';reveal.textContent='Reveal cookie value';
       reveal.addEventListener('click',()=>lifeLinkBrowserVaultWithAccess('Reveal cookie value',async()=>{
