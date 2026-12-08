@@ -2142,7 +2142,26 @@ function lifeLinkBrowserVaultEndOperation(){
  if(lifeLinkBrowserVaultActiveOperations===0&&(lifeLinkBrowserVaultPendingLock||(lifeLinkBrowserVaultKey&&Date.now()>=lifeLinkBrowserVaultUnlockedUntil)))
   lifeLinkBrowserVaultClearUnlockedState();
 }
-async function lifeLinkBrowserVaultEnsureUnlocked(){
+async function lifeLinkBrowserVaultHoldOperation(){
+ // Only a request that already owns an operation lease may extend it across
+ // a confirmation dialog. New requests still have to pass the unlock gate.
+ if(!lifeLinkBrowserVaultKey||lifeLinkBrowserVaultActiveOperations<=0)return false;
+ lifeLinkBrowserVaultActiveOperations++;return true;
+}
+function lifeLinkBrowserVaultAskConfirmWithLease(title,message,onConfirm){
+ if(typeof onConfirm!=='function'||!lifeLinkBrowserVaultHoldOperation())return false;
+ let settled=false,transferred=false;
+ const release=()=>{
+  if(settled)return;settled=true;lifeLinkBrowserVaultEndOperation();
+ };
+ askConfirm(title,message,async()=>{
+  try{transferred=(await onConfirm())===true}
+  catch(error){toast(String(error?.message||error))}
+  finally{if(!transferred)release()}
+ },release);
+ return true;
+}
+function lifeLinkBrowserVaultEnsureUnlocked(){
  if(lifeLinkBrowserVaultIsUnlocked())return true;
  return await lifeLinkBrowserVaultUnlockPrompt();
 }
@@ -2444,14 +2463,16 @@ function lifeLinkSendBrowserImport(includeHistory=lifeLinkBrowserVaultIsUnlocked
  const ids=lifeLinkDesktopBrowserProfiles.map(profile=>profile.id).filter(Boolean);
  if(!ids.length){if(!options.silent)toast('No supported browser profiles were found for this Windows user.');return false}
  const useExistingRefreshLease=!!(includeHistory&&options.existingLease&&lifeLinkBrowserVaultRefreshLeaseHeld);
- const includeProtected=!!includeHistory&&(lifeLinkBrowserVaultIsUnlocked()||useExistingRefreshLease);
+ const useExistingActionLease=!!(includeHistory&&options.existingLease&&!useExistingRefreshLease);
+ const useExistingLease=useExistingRefreshLease||useExistingActionLease;
+ const includeProtected=!!includeHistory&&(lifeLinkBrowserVaultIsUnlocked()||useExistingLease);
  if(includeHistory&&!includeProtected&&options.silent)return false;
  let lease=false;
- if(includeProtected){lease=useExistingRefreshLease||lifeLinkBrowserVaultBeginOperation();if(!lease)return false}
+ if(includeProtected){lease=useExistingLease||lifeLinkBrowserVaultBeginOperation();if(!lease)return false}
  const requestId=(crypto.randomUUID?crypto.randomUUID():String(Date.now())+'-'+Math.random().toString(36).slice(2));
  if(lease)lifeLinkBrowserVaultImportRequests.set(requestId,true);
  const sent=lifeLinkDesktopSend({type:'lifelink.importBrowserData',requestId,profileIds:ids,includeHistory:includeProtected});
- if(!sent&&lease){lifeLinkBrowserVaultImportRequests.delete(requestId);if(useExistingRefreshLease)lifeLinkBrowserVaultReleaseRefreshLease();else lifeLinkBrowserVaultEndOperation()}
+ if(!sent&&lease){lifeLinkBrowserVaultImportRequests.delete(requestId);if(useExistingRefreshLease)lifeLinkBrowserVaultReleaseRefreshLease();else if(!useExistingActionLease)lifeLinkBrowserVaultEndOperation()}
  if(sent&&options.refresh)lifeLinkBrowserVaultRefreshImportRequestId=requestId;
  if(sent&&!options.silent)toast('Importing supported data from '+ids.length+' browser profile(s)…');
  return sent;
@@ -2459,10 +2480,12 @@ function lifeLinkSendBrowserImport(includeHistory=lifeLinkBrowserVaultIsUnlocked
 async function lifeLinkRequestBrowserImport(){
  return lifeLinkBrowserVaultWithAccess('Import browser profiles',async()=>{
   if(!lifeLinkDesktopBrowserProfiles.length){toast('No browser profiles found yet. Refresh the browser inventory and try again.');return false}
-  askConfirm('Import browser profiles','Import available bookmarks, recent history and download references from every detected profile. Original browser profiles remain unchanged. For passwords and cookies, use exported CSV or Netscape cookie files with Import files.',()=>{
-   lifeLinkBrowserVaultWithAccess('Import browser profiles',async()=>lifeLinkSendBrowserImport(true));
-  });
-  return true;
+  const held=lifeLinkBrowserVaultAskConfirmWithLease(
+   'Import browser profiles',
+   'Import available bookmarks, recent history and download references from every detected profile. Original browser profiles remain unchanged. For passwords and cookies, use exported CSV or Netscape cookie files with Import files.',
+   async()=>lifeLinkSendBrowserImport(true,{existingLease:true})
+  );
+  return held;
  });
 }
 async function lifeLinkBrowserVaultImportFiles(files){
@@ -3599,12 +3622,13 @@ function ask(title,fields,v,cb,del){
   $('#modal-form').onsubmit=e=>{e.preventDefault();const data=Object.fromEntries(new FormData(e.target));closeModal();cb(data)};
   if(del)$('#modal-del').onclick=()=>{closeModal();del()};
 }
-function askConfirm(title,msg,onYes){
+function askConfirm(title,msg,onYes,onNo){
   const bd=$('#modal-backdrop'),mc=$('#modal-card');
   mc.style.width='';
-  mc.innerHTML=`<h2>${esc(title)}</h2><p class="sub" style="margin:8px 0 16px">${esc(msg)}</p><div class="row" style="border:0;padding-bottom:0"><button type="button" id="cfm-yes" class="btn pri">Confirm</button><button type="button" class="btn" onclick="closeModal()">Cancel</button></div>`;
+  mc.innerHTML=`<h2>${esc(title)}</h2><p class="sub" style="margin:8px 0 16px">${esc(msg)}</p><div class="row" style="border:0;padding-bottom:0"><button type="button" id="cfm-yes" class="btn pri">Confirm</button><button type="button" id="cfm-no" class="btn">Cancel</button></div>`;
   bd.classList.add('open');
   $('#cfm-yes').onclick=()=>{closeModal();onYes()};
+  $('#cfm-no').onclick=()=>{closeModal();if(typeof onNo==='function')onNo()};
 }
 
 const F=[['title','Title*','text'],['src','Source','text'],['pri','Priority','select',['High','Medium','Low']],['due','Deadline','date']],
@@ -5065,13 +5089,15 @@ async function lifeLinkBrowserImportPasswordCsv(file){
     folder:'Imported passwords · '+file.name,sourceBrowser:'CSV import',sourceProfile:file.name,updatedAt:Date.now()});
   }
   if(!records.length)throw new Error('No valid website credentials were found in that CSV.');
-  askConfirm('Import saved passwords','Import '+records.length+' credential record(s) into the encrypted LifeLink vault? Password values will not be logged or displayed automatically.',()=>{
-   lifeLinkBrowserVaultWithAccess('Save imported passwords',async()=>{
+  lifeLinkBrowserVaultAskConfirmWithLease(
+   'Import saved passwords',
+   'Import '+records.length+' credential record(s) into the encrypted LifeLink vault? Password values will not be logged or displayed automatically.',
+   async()=>{
     const count=await lifeLinkBrowserVaultMergeAndSave(records);
     toast('Imported '+records.length+' credential(s) into the encrypted vault.');
-    console.info('LifeLink encrypted credentials stored:',count);al();return true;
-   });
-  });
+    console.info('LifeLink encrypted credentials stored:',count);al();return false;
+   }
+  );
   return records.length;
  });
 }
@@ -5098,13 +5124,15 @@ async function lifeLinkBrowserImportCookiesFile(file){
     sourceProfile:file.name,updatedAt:Date.now()});
   }
   if(!records.length)throw new Error('No valid Netscape-format cookies were found.');
-  askConfirm('Import website cookies','Import '+records.length+' cookie record(s) into the encrypted LifeLink vault? These may contain active session tokens and will not be applied automatically.',()=>{
-   lifeLinkBrowserVaultWithAccess('Save imported cookies',async()=>{
+  lifeLinkBrowserVaultAskConfirmWithLease(
+   'Import website cookies',
+   'Import '+records.length+' cookie record(s) into the encrypted LifeLink vault? These may contain active session tokens and will not be applied automatically.',
+   async()=>{
     const count=await lifeLinkBrowserVaultMergeAndSave(records);
     toast('Imported '+records.length+' cookie(s) into the encrypted vault.');
-    console.info('LifeLink encrypted cookie records stored:',count);al();return true;
-   });
-  });
+    console.info('LifeLink encrypted cookie records stored:',count);al();return false;
+   }
+  );
   return records.length;
  });
 }
