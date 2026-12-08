@@ -1179,18 +1179,37 @@ public partial class MainWindow : Window
 
     private void Refresh_Click(object sender, RoutedEventArgs e) => AppView.CoreWebView2?.Reload();
 
-    private void FillLogin_Click(object sender, RoutedEventArgs e)
+    private async void FillLogin_Click(object sender, RoutedEventArgs e)
     {
-        if (!_shellReady || LifeLinkView.CoreWebView2 is null)
+        var shell = LifeLinkView.CoreWebView2;
+        var website = AppView.CoreWebView2;
+        if (!_shellReady || shell is null)
         {
             StatusText.Text = "LifeLink workspace is not ready for vault autofill";
             return;
         }
-
-        LifeLinkView.CoreWebView2.PostWebMessageAsJson(JsonSerializer.Serialize(new
+        if (website is null || !Uri.TryCreate(website.Source, UriKind.Absolute, out var current) ||
+            current.Scheme is not ("http" or "https"))
         {
-            type = "lifelink.requestCredentialFill"
-        }));
+            StatusText.Text = "Open a website in the LifeLink viewer before using Fill.";
+            return;
+        }
+
+        // Invoke the vault's real fill workflow in the shell with the actual
+        // WebView2 URL. Do not depend on a delayed navigation notification to
+        // have populated the shell's cached website URL first.
+        var url = JsonSerializer.Serialize(current.AbsoluteUri);
+        try
+        {
+            await shell.ExecuteScriptAsync(
+                "if(typeof lifeLinkBrowserVaultFillWebsiteLogin==='function')" +
+                "lifeLinkBrowserVaultFillWebsiteLogin(null," + url + ");" +
+                "else console.warn('LifeLink login-fill handler is unavailable');");
+        }
+        catch (Exception ex)
+        {
+            StatusText.Text = "Could not start login autofill: " + ex.Message;
+        }
     }
 
     private async void ReadPage_Click(object sender, RoutedEventArgs e)
