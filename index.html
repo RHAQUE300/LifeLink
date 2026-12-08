@@ -5019,62 +5019,75 @@ function lifeLinkBrowserParseCsv(source){
  return rows.filter(line=>line.some(cell=>String(cell).trim()!==''));
 }
 async function lifeLinkBrowserImportPasswordCsv(file){
- if(!lifeLinkBrowserVaultKey)throw new Error('Unlock the protected library before importing passwords.');
- const rows=lifeLinkBrowserParseCsv(await file.text());
- if(rows.length<2)throw new Error('The selected CSV does not contain password records.');
- const headers=rows[0].map(value=>String(value).trim().toLowerCase().replace(/[^a-z0-9]/g,''));
- const index=(...names)=>headers.findIndex(value=>names.includes(value));
- const urlIndex=index('url','website','origin','loginuri','signonrealm');
- const userIndex=index('username','user','loginusername','userid');
- const passwordIndex=index('password','pass');
- const nameIndex=index('name','title','sitename');
- const notesIndex=index('notes','note','comment');
- if(urlIndex<0||userIndex<0||passwordIndex<0)throw new Error('CSV needs URL, username and password columns. Chrome, Edge and Firefox password exports are supported.');
- const records=[];
- for(const values of rows.slice(1)){
-  const url=String(values[urlIndex]||'').trim();
-  if(!lifeLinkBrowserCanonicalSite(url))continue;
-  const username=String(values[userIndex]||''),password=String(values[passwordIndex]||'');
-  if(!username&&!password)continue;
-  const host=new URL(url).hostname;
-  records.push({id:'credential-import-'+Date.now()+'-'+records.length,kind:'credential',
-   title:String(nameIndex>=0&&values[nameIndex]?values[nameIndex]:host).slice(0,220),url,
-   username,password,notes:notesIndex>=0?String(values[notesIndex]||''):'',
-   folder:'Imported passwords · '+file.name,sourceBrowser:'CSV import',sourceProfile:file.name,updatedAt:Date.now()});
- }
- if(!records.length)throw new Error('No valid website credentials were found in that CSV.');
- askConfirm('Import saved passwords','Import '+records.length+' credential record(s) into the encrypted LifeLink library? Password values will not be logged or displayed automatically.',async()=>{
-  try{const count=await lifeLinkBrowserVaultMergeAndSave(records);toast('Imported '+records.length+' credential(s) into the encrypted library.');console.info('LifeLink encrypted credentials stored:',count);al()}
-  catch(error){toast('Password import failed: '+String(error?.message||error))}
+ if(!file)return false;
+ return lifeLinkBrowserVaultWithAccess('Import passwords',async()=>{
+  const rows=lifeLinkBrowserParseCsv(await file.text());
+  if(rows.length<2)throw new Error('The selected CSV does not contain password records.');
+  const headers=rows[0].map(value=>String(value).trim().toLowerCase().replace(/[^a-z0-9]/g,''));
+  const index=(...names)=>headers.findIndex(value=>names.includes(value));
+  const urlIndex=index('url','website','origin','loginuri','signonrealm');
+  const userIndex=index('username','user','loginusername','userid');
+  const passwordIndex=index('password','pass');
+  const nameIndex=index('name','title','sitename');
+  const notesIndex=index('notes','note','comment');
+  if(urlIndex<0||userIndex<0||passwordIndex<0)throw new Error('CSV needs URL, username and password columns. Chrome, Edge and Firefox password exports are supported.');
+  const records=[];
+  for(const values of rows.slice(1)){
+   const url=String(values[urlIndex]||'').trim();
+   if(!lifeLinkBrowserCanonicalSite(url))continue;
+   const username=String(values[userIndex]||''),password=String(values[passwordIndex]||'');
+   if(!username&&!password)continue;
+   const host=new URL(url).hostname;
+   records.push({id:'credential-import-'+Date.now()+'-'+records.length,kind:'credential',
+    title:String(nameIndex>=0&&values[nameIndex]?values[nameIndex]:host).slice(0,220),url,
+    username,password,notes:notesIndex>=0?String(values[notesIndex]||''):'',
+    folder:'Imported passwords · '+file.name,sourceBrowser:'CSV import',sourceProfile:file.name,updatedAt:Date.now()});
+  }
+  if(!records.length)throw new Error('No valid website credentials were found in that CSV.');
+  askConfirm('Import saved passwords','Import '+records.length+' credential record(s) into the encrypted LifeLink vault? Password values will not be logged or displayed automatically.',()=>{
+   lifeLinkBrowserVaultWithAccess('Save imported passwords',async()=>{
+    const count=await lifeLinkBrowserVaultMergeAndSave(records);
+    toast('Imported '+records.length+' credential(s) into the encrypted vault.');
+    console.info('LifeLink encrypted credentials stored:',count);al();return true;
+   });
+  });
+  return records.length;
  });
 }
 async function lifeLinkBrowserImportCookiesFile(file){
- if(!lifeLinkBrowserVaultKey)throw new Error('Unlock the protected library before importing cookies.');
- const lines=(await file.text()).split(/\\r?\\n/),records=[];
- for(const rawLine of lines){
-  if(!rawLine.trim())continue;
-  let line=rawLine,httpOnly=false;
-  if(line.startsWith('#HttpOnly_')){httpOnly=true;line=line.slice('#HttpOnly_'.length)}
-  else if(line.startsWith('#'))continue;
-  const parts=line.split('\\t');if(parts.length<7)continue;
-  const [rawDomain,flag,rawPath,secure,expiry,name,...valueParts]=parts;
-  const domain=String(rawDomain||'').trim().replace(/^\\./,'').toLowerCase();
-  if(!domain||!/^[a-z0-9.-]+$/i.test(domain)||!name)continue;
-  const isSecure=String(secure).toUpperCase()==='TRUE';
-  const expiration=Number(expiry)||0;
-  records.push({id:'cookie-import-'+Date.now()+'-'+records.length,kind:'cookie',
-   title:String(name).slice(0,220),url:(isSecure?'https://':'http://')+domain+'/',
-   domain:rawDomain,path:rawPath||'/',name,value:valueParts.join('\\t'),secure:isSecure,httpOnly,
-   hostOnly:!String(rawDomain).startsWith('.'),session:expiration<=0,expirationDate:expiration>0?expiration:undefined,
-   sameSite:'unspecified',folder:'Imported cookies · '+file.name,sourceBrowser:'Netscape cookie file',
-   sourceProfile:file.name,updatedAt:Date.now()});
- }
- if(!records.length)throw new Error('No valid Netscape-format cookies were found.');
- askConfirm('Import website cookies','Import '+records.length+' cookie record(s) into the encrypted LifeLink library? These may contain active session tokens and will not be applied automatically.',async()=>{
-  try{const count=await lifeLinkBrowserVaultMergeAndSave(records);toast('Imported '+records.length+' cookie(s) into the encrypted library.');console.info('LifeLink encrypted cookie records stored:',count);al()}
-  catch(error){toast('Cookie import failed: '+String(error?.message||error))}
+ if(!file)return false;
+ return lifeLinkBrowserVaultWithAccess('Import cookies',async()=>{
+  const lines=(await file.text()).split(/\r?\n/),records=[];
+  for(const rawLine of lines){
+   if(!rawLine.trim())continue;
+   let line=rawLine,httpOnly=false;
+   if(line.startsWith('#HttpOnly_')){httpOnly=true;line=line.slice('#HttpOnly_'.length)}
+   else if(line.startsWith('#'))continue;
+   const parts=line.split('\t');if(parts.length<7)continue;
+   const [rawDomain,flag,rawPath,secure,expiry,name,...valueParts]=parts;
+   const domain=String(rawDomain||'').trim().replace(/^\./,'').toLowerCase();
+   if(!domain||!/^[a-z0-9.-]+$/i.test(domain)||!name)continue;
+   const isSecure=String(secure).toUpperCase()==='TRUE';
+   const expiration=Number(expiry)||0;
+   records.push({id:'cookie-import-'+Date.now()+'-'+records.length,kind:'cookie',
+    title:String(name).slice(0,220),url:(isSecure?'https://':'http://')+domain+'/',
+    domain:rawDomain,path:rawPath||'/',name,value:valueParts.join('\t'),secure:isSecure,httpOnly,
+    hostOnly:!String(rawDomain).startsWith('.'),session:expiration<=0,expirationDate:expiration>0?expiration:undefined,
+    sameSite:'unspecified',folder:'Imported cookies · '+file.name,sourceBrowser:'Netscape cookie file',
+    sourceProfile:file.name,updatedAt:Date.now()});
+  }
+  if(!records.length)throw new Error('No valid Netscape-format cookies were found.');
+  askConfirm('Import website cookies','Import '+records.length+' cookie record(s) into the encrypted LifeLink vault? These may contain active session tokens and will not be applied automatically.',()=>{
+   lifeLinkBrowserVaultWithAccess('Save imported cookies',async()=>{
+    const count=await lifeLinkBrowserVaultMergeAndSave(records);
+    toast('Imported '+records.length+' cookie(s) into the encrypted vault.');
+    console.info('LifeLink encrypted cookie records stored:',count);al();return true;
+   });
+  });
+  return records.length;
  });
 }
+
 
 function lifeLinkBrowserRuntimeCard(){
  const card=document.createElement('section');card.className='glass card ll-browser-runtime-card';
