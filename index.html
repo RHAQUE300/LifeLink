@@ -2245,10 +2245,10 @@ async function lifeLinkBrowserVaultSync(){
  catch(error){toast(String(error?.message||error))}
  finally{lifeLinkBrowserVaultBusy=false;lifeLinkBrowserVaultRenderStatus();if(location.hash.startsWith('#/apps'))al()}
 }
-async function lifeLinkBrowserVaultFillWebsiteLogin(selectedCredential=null){
+async function lifeLinkBrowserVaultFillWebsiteLogin(selectedCredential=null, currentWebsiteUrl=''){
  if(!lifeLinkBrowserVaultKey){toast('Unlock the protected library first.');return false}
  if(!lifeLinkDesktopHostReady){toast('Login autofill is available in LifeLink Desktop.');return false}
- let host='';try{host=new URL(lifeLinkDesktopWebsiteUrl).hostname.toLowerCase()}catch{}
+ let host='';try{host=new URL(String(currentWebsiteUrl||lifeLinkDesktopWebsiteUrl||'')).hostname.toLowerCase()}catch{}
  if(!host){toast('Open a website in the LifeLink browser first.');return false}
  const matches=lifeLinkBrowserVaultRecords.filter(item=>item.kind==='credential'&&(()=>{
   try{const saved=new URL(item.url).hostname.toLowerCase();return host===saved||host.endsWith('.'+saved)}catch{return false}
