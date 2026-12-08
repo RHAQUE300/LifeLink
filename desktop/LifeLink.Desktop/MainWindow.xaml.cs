@@ -845,7 +845,8 @@ public partial class MainWindow : Window
                     holder = item.Holder,
                     lastFour = item.LastFour,
                     expiryMonth = item.ExpiryMonth,
-                    expiryYear = item.ExpiryYear
+                    expiryYear = item.ExpiryYear,
+                    cardNumber = item.CardNumber
                 }),
                 warnings = result.Warnings
             }, new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase });
