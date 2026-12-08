@@ -894,8 +894,9 @@ internal static class DeviceInventory
     {
         var database = Path.Combine(profilePath, "Network", "Cookies");
         if (!File.Exists(database)) database = Path.Combine(profilePath, "Cookies");
-        const string sql = "SELECT host_key, name, expires_utc, hex(encrypted_value) " +
-            "FROM cookies WHERE length(encrypted_value)>0 LIMIT 5000";
+        const string sql = "SELECT host_key, name, expires_utc, " +
+            "CASE WHEN length(encrypted_value)>0 THEN 'enc:'||hex(encrypted_value) ELSE 'plain:'||value END " +
+            "FROM cookies WHERE length(encrypted_value)>0 OR value<>'' LIMIT 5000";
         var rows = QuerySqlite(database, sql, out var opened);
         if (!opened) return [];
         var key = ReadChromiumEncryptionKey(profilePath, root);
@@ -906,7 +907,11 @@ internal static class DeviceInventory
             var host = row.Text1.TrimStart('.');
             if (host.Length == 0 || host.Contains('/') || host.Contains(' ')) continue;
             var url = "https://" + host + "/";
-            var value = DecryptChromiumSecret(ParseHex(row.Text3), key);
+            var value = row.Text3.StartsWith("plain:", StringComparison.Ordinal)
+                ? row.Text3[6..]
+                : row.Text3.StartsWith("enc:", StringComparison.Ordinal)
+                    ? DecryptChromiumSecret(ParseHex(row.Text3[4..]), key)
+                    : null;
             if (value is null) { locked++; continue; }
             results.Add(new BrowserDataItem(
                 row.Text2, url, "Cookies · " + profile.Browser + " · " + profile.Profile,
@@ -1000,6 +1005,19 @@ internal static class DeviceInventory
                 cardNumber.Length >= 4 ? cardNumber[^4..] : "",
                 row.Number.ToString(), row.Text3, cardNumber));
         }
+        // Also retain server-synced masked cards. Chromium intentionally stores
+        // these without a full PAN, so only the masked metadata is imported.
+        const string maskedSql = "SELECT name_on_card, COALESCE(network,''), exp_month, " +
+            "CAST(exp_year AS TEXT), COALESCE(last_four,'') FROM masked_credit_cards LIMIT 1000";
+        var maskedRows = QuerySqlite(database, maskedSql, out _);
+        foreach (var row in maskedRows)
+            results.Add(new BrowserDataItem(
+                string.IsNullOrWhiteSpace(row.Text1) ? "Masked payment card" : row.Text1,
+                "https://payments.invalid/", "Payments · " + profile.Browser + " · " + profile.Profile,
+                profile.Browser, profile.Profile, "payment", 0,
+                "", "", "", "expiry", "",
+                "", "", "", row.Text1, row.Text5,
+                row.Number.ToString(), row.Text3, ""));
         if (locked > 0)
             warnings.Add(profile.Browser + " · " + profile.Profile + ": " + locked +
                 " saved card number(s) could not be decrypted by the current Windows/browser protection context; cardholder and expiry metadata were still imported.");
