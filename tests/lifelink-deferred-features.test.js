@@ -42,7 +42,53 @@ const chartStart = appSource.indexOf('function taskOutcomeChart(period){');
 const chartEnd = appSource.indexOf('function taskCalendarActivitiesHtml(){', chartStart);
 assert.ok(chartStart >= 0 && chartEnd > chartStart, 'Task outcome chart renderer must remain discoverable for regression tests.');
 const chartSource = appSource.slice(chartStart, chartEnd);
-assert.ok(appSource.includes('.task-chart-svg[data-point-count="7"] .task-chart-line'), 'Seven-point weekly lines must not remain hidden behind the long monthly draw offset.');
+assert.ok(appSource.includes('<details class="task-period-selector">'), 'Daily, weekly and monthly periods must use the collapsible selector.');
+assert.ok(appSource.includes('pathLength="1"'), 'Line drawing must use a normalized path length so the weekly and monthly lines animate.');
+assert.ok(!appSource.includes('.task-chart-svg[data-point-count="7"] .task-chart-line,'), 'Weekly lines must not have their draw animation forcibly disabled.');
+assert.ok(appSource.includes('data-display-offsets'), 'Coincident series must have independent display offsets so their colours remain visible.');
+assert.ok(appSource.includes('data-task-chart-color='), 'Each chart series must expose its own colour control.');
+assert.ok(appSource.includes('taskChartOverlapOffsets('), 'The renderer must apply overlap separation without mutating source values.');
+assert.ok(appSource.includes('case \'set_task_chart\':return setTaskChartPreferencesFromAI(a);'), 'LifeLink AI must be able to update chart preferences.');
+assert.ok(appSource.includes('set_task_chart{period?'), 'The AI system prompt must document the Task Outcomes chart operation.');
+
+// Exercise the chart preference/overlap helpers and the actual weekly SVG renderer.
+const chartHelpersStart = appSource.indexOf('const TASK_CHART_SERIES=[');
+const chartHelpersEnd = appSource.indexOf('function taskChartSnapshot(svg){', chartHelpersStart);
+assert.ok(chartHelpersStart >= 0 && chartHelpersEnd > chartHelpersStart, 'Chart preference helpers must remain extractable for regression tests.');
+const chartHelpersSource = appSource.slice(chartHelpersStart, chartHelpersEnd);
+const chartRuntime = vm.runInNewContext('(()=>{' + chartHelpersSource + '\n' + chartSource + '\nreturn {preferences:taskChartPreferences,overlap:taskChartOverlapOffsets,setFromAI:setTaskChartPreferencesFromAI,render:taskOutcomeChart};})()', {
+  S:{p:{wk:'Mon'},tasks:[],taskHistory:[],calendarActivityOutcomes:[]},
+  U:{taskPeriod:'weekly'},
+  taskOutcomeDataset:()=>[],
+  ymd:d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'),
+  isDate:d=>/^\\d{4}-\\d{2}-\\d{2}$/.test(String(d)),
+  recoveryModeIsActive:()=>false,
+  esc:v=>String(v),
+  save:()=>{}
+});
+const overlap = chartRuntime.overlap([
+  {key:'completed',values:[0,2,5]},
+  {key:'dismissed',values:[0,2,4]},
+  {key:'overdue',values:[0,3,5]}
+],3,'separate');
+assert.deepEqual(Array.from(overlap.completed),[-4,-2,-2], 'coincident line offsets should be symmetric and deterministic');
+assert.deepEqual(Array.from(overlap.dismissed),[0,0,0], 'middle coincident line should retain the centre offset');
+assert.deepEqual(Array.from(overlap.overdue),[4,0,2], 'last coincident line should remain independently visible');
+const weeklyHtml=chartRuntime.render('weekly');
+assert.ok(weeklyHtml.includes('data-point-count="7"'), 'weekly chart must render seven daily points');
+assert.equal((weeklyHtml.match(/class="task-chart-line /g)||[]).length,4, 'weekly chart must render all four visible lines by default');
+assert.ok(weeklyHtml.includes('data-display-offsets="'), 'weekly chart must serialize the display-only collision offsets');
+const aiResult=chartRuntime.setFromAI({period:'weekly',series:{completed:true,dismissed:false,overdue:true,notCompleted:false},colors:{completed:'#123456',overdue:'#abcdef'},animation:false,overlap:'natural'});
+assert.ok(aiResult && aiResult.includes('Updated Task Outcomes chart'), 'AI chart preference operation must apply valid settings');
+const savedChart=chartRuntime.preferences();
+assert.equal(savedChart.period,'weekly');
+assert.equal(savedChart.series.dismissed,false);
+assert.equal(savedChart.colors.completed,'#123456');
+assert.equal(savedChart.colors.overdue,'#abcdef');
+assert.equal(savedChart.animation,false);
+assert.equal(savedChart.overlap,'natural');
+assert.match(chartRuntime.setFromAI({colors:{completed:'red'}}),/six-digit hex color/i,'AI must reject unsafe/non-hex colour strings');
+assert.match(chartRuntime.setFromAI({series:[]}),/at least one chart series/i,'AI must not hide every series');
 assert.ok(appSource.includes('id="lifelink-disclosure-stability-v1"'), 'Stable disclosure overrides must be present.');
 assert.ok(appSource.includes('block-size:auto!important;') && appSource.includes('transition:none!important;'), 'Native details-content interpolation must not collapse dropdowns during toggles.');
 assert.ok(appSource.includes("details[open]>summary::before{content:'−'!important}"), 'Disclosure plus icons must switch to a minus when expanded.');
