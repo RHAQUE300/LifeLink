@@ -12,6 +12,7 @@ using System.Text;
 using System.Text.Json;
 using System.Windows;
 using System.Windows.Interop;
+using System.Windows.Media;
 
 namespace LifeLink.Desktop;
 
@@ -244,7 +245,7 @@ public sealed class EmbeddedEdgeHost : HwndHost
         Marshal.SetLastPInvokeError(0);
         _ = SetParent(handle, _hostHandle);
         var error = Marshal.GetLastPInvokeError();
-        if (error != 0 && GetParent(handle) != _hostHandle)
+        if (GetParent(handle) != _hostHandle)
         {
             _ = SetWindowLongPtr(handle, GwlStyle, _originalStyle);
             _ = SetWindowLongPtr(handle, GwlExStyle, _originalExStyle);
