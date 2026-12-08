@@ -3277,7 +3277,7 @@ function animateTaskChart(from,svg){
  requestAnimationFrame(frame);
 }
 function taskOutcomeChart(period){
- const now=new Date(),nowTime=now.getTime(),buckets=[];
+ const now=new Date(),nowTime=now.getTime(),buckets=[],prefs=taskChartPreferences();
  if(period==='weekly'){
   const first=new Date(now.getFullYear(),now.getMonth(),now.getDate());
   const offset=S.p&&S.p.wk==='Mon'?(first.getDay()+6)%7:first.getDay();
@@ -3314,18 +3314,15 @@ function taskOutcomeChart(period){
   });
   return {label:bucket.label,completed,dismissed,overdue,notCompleted,future};
  });
- const series=[
-  {key:'completed',label:'Completed',color:'#269b70'},
-  {key:'dismissed',label:'Dismissed',color:'#a477d1'},
-  {key:'overdue',label:'Overdue',color:'#d65b70'},
-  {key:'notCompleted',label:'Open / on track',color:'#5988e8'}
- ];
+ const series=TASK_CHART_SERIES.filter(line=>prefs.series[line.key]).map(line=>({...line,color:prefs.colors[line.key]}));
  const maxValue=Math.max(0,...values.flatMap(row=>series.map(line=>row[line.key]||0)));
  const yMax=Math.max(4,Math.ceil(maxValue*1.18));
  const left=52,right=18,top=20,bottom=278,width=800-left-right,height=bottom-top,groupWidth=width/values.length;
  const barGap=values.length>8?2.1:4,barWidth=Math.max(3,Math.min(22,(groupWidth*.76-barGap*(series.length-1))/series.length));
  const xAt=i=>left+i*groupWidth+groupWidth/2;
- const yAt=value=>bottom-(value/yMax)*height;
+ const yAt=(value,offset=0)=>bottom-(value/yMax)*height+offset;
+ const seriesValues=series.map(line=>({...line,values:values.map(row=>Math.max(0,Number(row[line.key])||0))}));
+ const displayOffsets=taskChartOverlapOffsets(seriesValues,values.length,prefs.overlap);
  let grid='';
  for(let i=0;i<=4;i++){
   const value=Math.round(yMax*i/4),y=yAt(value);
@@ -3335,17 +3332,27 @@ function taskOutcomeChart(period){
  values.forEach((row,i)=>{labels+='<text class="task-chart-axis task-chart-xlabel" x="'+xAt(i).toFixed(1)+'" y="304" text-anchor="middle">'+esc(row.label)+'</text>'});
  let lines='';
  series.forEach(line=>{
-  const points=values.map((row,i)=>({x:xAt(i),y:yAt(Math.max(0,Number(row[line.key])||0)),value:Math.max(0,Number(row[line.key])||0),label:row.label,future:row.future}));
+  const actualValues=values.map(row=>Math.max(0,Number(row[line.key])||0)),encoded=actualValues.join(','),offsets=displayOffsets[line.key]||Array(values.length).fill(0);
+  const points=values.map((row,i)=>({x:xAt(i),y:yAt(actualValues[i],offsets[i]||0),value:actualValues[i],label:row.label,future:row.future}));
   const path=points.map((point,i)=>(i?'L':'M')+point.x.toFixed(1)+' '+point.y.toFixed(1)).join(' ');
-  const encoded=points.map(point=>point.value).join(',');
-  lines+='<path class="task-chart-line '+line.key+'" data-series="'+line.key+'" data-values="'+encoded+'" d="'+path+'" fill="none" stroke="'+line.color+'" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"></path>';
+  const encodedOffsets=offsets.join(',');
+  lines+='<path class="task-chart-line '+line.key+'" data-series="'+line.key+'" data-values="'+encoded+'" data-display-offsets="'+encodedOffsets+'" pathLength="1" d="'+path+'" fill="none" stroke="'+line.color+'" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"></path>';
   points.forEach(point=>{const title=(point.future?'Future bucket · provisional zero · ':'')+line.label+' · '+point.label+': '+point.value;lines+='<circle class="task-chart-point '+line.key+'" data-series="'+line.key+'" cx="'+point.x.toFixed(1)+'" cy="'+point.y.toFixed(1)+'" r="4" fill="'+line.color+'"><title>'+esc(title)+'</title></circle>'});
  });
- const svg='<svg class="task-chart-svg" data-point-count="'+values.length+'" data-y-max="'+yMax+'" data-plot-bottom="'+bottom+'" data-plot-height="'+height+'" viewBox="0 0 800 322" role="img" aria-label="Continuous line chart showing completed, dismissed, overdue and open on-track task increments"><g>'+grid+'</g>'+lines+'<g>'+labels+'</g></svg>';
+ const svg='<svg class="task-chart-svg'+(prefs.animation?'':' no-animation')+'" data-animation="'+prefs.animation+'" data-point-count="'+values.length+'" data-y-max="'+yMax+'" data-plot-left="'+left+'" data-plot-right="'+(left+width)+'" data-plot-top="'+top+'" data-plot-bottom="'+bottom+'" data-plot-height="'+height+'" viewBox="0 0 800 322" role="img" aria-label="Continuous line chart showing '+series.map(line=>line.label.toLowerCase()).join(', ')+' task outcomes"><g>'+grid+'</g>'+lines+'<g>'+labels+'</g></svg>';
  const legend=series.map(line=>'<span class="task-chart-legend-item"><i style="background:'+line.color+'"></i>'+line.label+'</span>').join('');
  const heading=period==='weekly'?'Daily task outcomes · '+buckets[0].start.toLocaleDateString(undefined,{day:'numeric',month:'short'})+' – '+buckets[6].start.toLocaleDateString(undefined,{day:'numeric',month:'short'}):'Monthly task outcomes · '+now.getFullYear();
- return '<div class="task-period-view task-chart-view"><div class="task-chart-heading"><div><h3>'+heading+'</h3><p class="sub">Every day/month is shown. Future buckets stay at a provisional zero until observed.</p></div></div><div class="task-chart-wrap">'+svg+'</div><div class="task-chart-legend">'+legend+'</div></div>';
+ const chartControls='<details class="task-chart-controls"><summary>Chart display controls</summary><div class="task-chart-controls-body"><div class="task-chart-control-title">Visible lines and colours</div><div class="task-chart-series-controls">'+TASK_CHART_SERIES.map(line=>{const color=prefs.colors[line.key],visible=!!prefs.series[line.key];return '<div class="task-chart-series-control"><button type="button" data-a="taskchartseries" data-i="'+line.key+'" aria-pressed="'+visible+'" title="Toggle '+line.label+' line">'+line.label+' · '+(visible?'On':'Off')+'</button><input type="color" data-task-chart-color="'+line.key+'" value="'+color+'" aria-label="'+line.label+' line colour"></div>'}).join('')+'</div><div class="task-chart-controls-actions"><button type="button" class="task-chart-control-action" data-a="taskchartanimation" aria-pressed="'+prefs.animation+'">Animation: '+(prefs.animation?'On':'Off')+'</button><button type="button" class="task-chart-control-action" data-a="taskchartcollision">Overlap colours: '+(prefs.overlap==='separate'?'Separated':'Natural')+'</button></div><p class="sub" style="font-size:10px;margin:0">Separated mode offsets lines that share the same value slightly, without changing the underlying counts or tooltips.</p></div></details>';
+ const emptyState=series.length?'':'<div class="task-chart-empty">No lines are selected. Turn on at least one line in Chart display controls.</div>';
+ return '<div class="task-period-view task-chart-view"><div class="task-chart-heading"><div><h3>'+heading+'</h3><p class="sub">Every day/month is shown. Future buckets stay at a provisional zero until observed.</p></div></div>'+emptyState+'<div class="task-chart-wrap">'+(series.length?svg:'')+'</div>'+(series.length?'<div class="task-chart-legend">'+legend+'</div>':'')+chartControls+'</div>';
 }
+document.addEventListener('change',event=>{
+ const input=event.target;
+ if(!(input instanceof HTMLInputElement)||!input.hasAttribute('data-task-chart-color'))return;
+ const key=input.getAttribute('data-task-chart-color'),color=String(input.value||'').toLowerCase();
+ if(!TASK_CHART_SERIES.some(line=>line.key===key)||!/^#[0-9a-f]{6}$/.test(color))return;
+ const prefs=taskChartPreferences();prefs.colors[key]=color;save();render();
+});
 function taskCalendarActivitiesHtml(){
  const activities=(Array.isArray(S.calendarActivityOutcomes)?S.calendarActivityOutcomes:[]).filter(item=>item&&item.trackable===true&&item.status!=='dismissed').slice().sort((a,b)=>String(a.date||'').localeCompare(String(b.date||''))||String(a.title||'').localeCompare(String(b.title||'')));
  if(!activities.length)return '';
@@ -3357,8 +3364,9 @@ function taskCalendarActivitiesHtml(){
  return '<section class="glass card task-calendar-card"><details class="task-calendar-disclosure"><summary>Calendar activities</summary><div class="task-calendar-list">'+rows+'</div></details></section>';
 }
 function taskStatsHtml(){
- const period=['daily','weekly','monthly'].includes(U.taskPeriod)?U.taskPeriod:'daily';
+ const chartPrefs=taskChartPreferences(),period=chartPrefs.period;
  const tabs=[['daily','Daily'],['weekly','Weekly'],['monthly','Monthly']].map(([key,label])=>'<button class="btn '+(period===key?'pri':'')+'" data-a="taskperiod" data-i="'+key+'" aria-pressed="'+(period===key)+'">'+label+'</button>').join('');
+ const periodSelector='<details class="task-period-selector"><summary><span>View</span><b>'+({daily:'Daily',weekly:'Weekly',monthly:'Monthly'}[period])+'</b></summary><div class="task-period-options">'+tabs+'</div></details>';
  const records=taskOutcomeDataset(),today=ymd(new Date()),total=records.length;
  const completedCount=records.filter(item=>item.status==='completed').length;
  const dismissedCount=records.filter(item=>item.status==='dismissed').length;
@@ -3388,7 +3396,7 @@ function taskStatsHtml(){
   const progress=trackedToday?Math.min(100,Math.round(completedToday/trackedToday*100)):0;
   view='<div class="task-period-view task-daily-view">'+recoveryNudge+capacityWarning+'<div class="task-daily-heading"><div><h3>Daily progress</h3><p class="sub">'+completedToday+' of '+trackedToday+' tracked items completed today, including page steps</p></div><strong>'+progress+'%</strong></div><div class="task-daily-progress" role="progressbar" aria-label="Daily tasks and tracked page steps" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+progress+'"><i style="width:'+progress+'%"></i></div><div class="task-daily-heading" style="margin-top:18px"><div><h3>Active task bubbles</h3><p class="sub">Your open tasks, grouped by source</p></div><span class="tag">'+openT().length+' active</span></div>'+(groups||smartNudgeHtml('tasks'))+(window.LifeLinkBubbleEngine?window.LifeLinkBubbleEngine.suggestionsHtml():'')+localBookmarkBubblesHtml()+'<button class="btn pri" data-a="newtask">New task</button></div>';
  }else view=taskOutcomeChart(period);
- return '<section class="glass card task-outcomes-card"><div class="task-outcomes-header"><div><h2 style="margin:0">Task Outcomes</h2><p class="sub" style="margin:4px 0 0">Tasks and AI-selected optional calendar activities: completed, dismissed, missed, or still on track</p></div><div class="task-outcomes-tabs">'+tabs+'</div></div>'+overview+reasonInsights+view+taskCalendarActivitiesHtml()+'</section>';
+ return '<section class="glass card task-outcomes-card"><div class="task-outcomes-header"><div><h2 style="margin:0">Task Outcomes</h2><p class="sub" style="margin:4px 0 0">Tasks and AI-selected optional calendar activities: completed, dismissed, missed, or still on track</p></div>'+periodSelector+'</div>'+overview+reasonInsights+view+taskCalendarActivitiesHtml()+'</section>';
 }
 function addTask(o){
  if(S.tasks.filter(t=>!t.done).length>=25){toast('Task limit reached');return null}
