@@ -2582,9 +2582,16 @@ async function lifeLinkHandleBrowserImport(message){
    // Imports started before expiry own a lease and are allowed to finish.
    if(!lifeLinkBrowserVaultKey)toast('Protected records could not be stored because the vault was not available.');
    else await lifeLinkBrowserVaultMergeAndSave(protectedItems);
-  }else if(received.length)toast('Imported '+publicItems.length+' browser item(s) into the Browser Vault.');
+  }
+  const counts={};received.forEach(item=>{const kind=String(item?.kind||'other');counts[kind]=(counts[kind]||0)+1});
+  const summary=Object.entries(counts).map(([kind,count])=>count+' '+kind).join(' · ');
+  if(received.length)toast('Imported '+received.length+' browser records'+(summary?' · '+summary:'')+'.');
   const warnings=Array.isArray(message.warnings)?message.warnings:[];
-  if(warnings.length)console.warn('LifeLink browser import notices:',warnings);
+  if(warnings.length){
+   console.warn('LifeLink browser import notices:',warnings);
+   const visible=warnings.slice(0,3).join(' ');
+   toast('Some browser data needs attention: '+visible.slice(0,220));
+  }
   if(U?.appTab==='browser'&&S?.loggedIn)al();else render();
   return received.length;
  }catch(error){toast('Browser data was not fully imported: '+String(error?.message||error).slice(0,160));return 0}
@@ -5392,6 +5399,21 @@ function lifeLinkBrowserRuntimeCard(){
       const reveal=document.createElement('button');reveal.type='button';reveal.className='btn';reveal.textContent='Reveal password';
       reveal.addEventListener('click',()=>lifeLinkBrowserVaultWithAccess('Reveal saved password',async()=>{const value=String(record.password||'');if(!value){toast('This credential has no password value.');return false}const shown=document.createElement('span');shown.className='ll-browser-runtime-intro';shown.textContent=value;item.replaceChild(shown,reveal);return true}));
       item.appendChild(reveal);
+     }else if(category.kind==='cookie'){
+      const details=document.createElement('span');details.className='ll-browser-runtime-intro';
+      details.textContent=String(record.domain||'')+' · '+(record.secure?'Secure · ':'')+(record.httpOnly?'HttpOnly · ':'')+(record.session?'Session cookie':'Stored cookie');
+      item.appendChild(details);
+      const reveal=document.createElement('button');reveal.type='button';reveal.className='btn';reveal.textContent='Reveal cookie value';
+      reveal.addEventListener('click',()=>lifeLinkBrowserVaultWithAccess('Reveal cookie value',async()=>{
+       const value=String(record.value||'');if(!value){toast('This cookie has no readable value.');return false}
+       const shown=document.createElement('span');shown.className='ll-browser-runtime-intro';shown.textContent=value;item.replaceChild(shown,reveal);return true;
+      }));item.appendChild(reveal);
+     }else if(category.kind==='payment'){
+      const meta=document.createElement('span');meta.className='ll-browser-runtime-intro';
+      meta.textContent='Cardholder: '+String(record.holder||record.title||'Not available')+
+       (record.lastFour?' · ending '+String(record.lastFour):' · number not imported')+
+       (record.expiryMonth&&record.expiryYear?' · expires '+String(record.expiryMonth)+'/'+String(record.expiryYear):'');
+      item.appendChild(meta);
      }else if(['bookmark','history','tab'].includes(category.kind)&&record.url){
       const open=document.createElement('button');open.type='button';open.className='btn';open.textContent='Open in LifeLink';
       open.addEventListener('click',()=>openBrowser(record.url,{name:record.title||new URL(record.url).hostname,url:record.url,kind:'web-link'}));item.appendChild(open);
