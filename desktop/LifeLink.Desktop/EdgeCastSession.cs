@@ -168,6 +168,8 @@ internal sealed class EdgeCastSession : IDisposable
     private static IReadOnlyList<IntPtr> FindEdgeWindows()
     {
         var result = new List<IntPtr>();
+        // Enumerate top-level windows without confusing the callback's unused
+        // LPARAM with the discard assignments used for Win32 return values.
         EnumWindows((window, parameter) =>
         {
             if (!IsWindowVisible(window)) return true;
