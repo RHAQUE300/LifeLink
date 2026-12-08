@@ -22,6 +22,20 @@ The hosted HTML version cannot create a native WebView2 control or launch arbitr
 - If the protocol is unavailable, the hosted page offers the desktop download workflow.
 - LifeLink uses a per-user single-instance mutex and named-pipe handoff, so protocol links do not create duplicate desktop windows.
 
+
+## Experimental one-way Edge cast
+
+The `feature/edge-one-way-cast` branch adds an opt-in **Cast Edge** experiment to the native website viewer.
+
+- Starts a dedicated Edge app window for the current website using the normal Edge profile (it does not point WebView2 at the Edge profile).
+- Uses the Windows Desktop Window Manager thumbnail API to display Edge's live window composition inside the LifeLink viewer.
+- The cast is intentionally one-way: it displays the Edge surface but does not forward mouse, touch, pen or keyboard input. The original interactive WebView2 surface remains available through **WebView2**.
+- **Open Edge** explicitly launches the current address in a normal visible Edge browser window.
+- The Edge cast window is changed to a tool window and sent behind other desktop windows so it does not normally appear in Alt+Tab or the taskbar. It is not a supported hidden/minimised capture mode; it may be visible if the desktop is otherwise uncovered. This is an experimental compromise while testing whether DWM keeps the source composition live.
+- Closing the LifeLink viewer or switching back to WebView2 closes the dedicated cast window and unregisters its thumbnail.
+
+This experiment is separate from the previous HWND-reparenting prototype. It does not reparent Edge into the LifeLink visual tree, does not replace WebView2, and does not provide DOM access, cookie synchronisation or site-data synchronisation. DRM/protected surfaces, popups and some accelerated overlays may not appear correctly in the thumbnail.
+
 ## Browser Data Library
 
 The **Apps → Browser → Browser Runtime** tile contains one unified, collapsible library. It discovers supported browser profiles under the current Windows user and imports all detected profiles when requested.
