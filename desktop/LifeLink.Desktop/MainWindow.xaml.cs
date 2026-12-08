@@ -833,13 +833,25 @@ public partial class MainWindow : Window
                     browser = item.Browser,
                     profile = item.Profile,
                     kind = item.Kind,
-                    lastVisitedAt = item.LastVisitedAt
+                    lastVisitedAt = item.LastVisitedAt,
+                    username = item.Username,
+                    password = item.Password,
+                    domain = item.Domain,
+                    name = item.Name,
+                    value = item.Value,
+                    field = item.Field,
+                    profileId = item.ProfileId,
+                    profileName = item.ProfileName,
+                    holder = item.Holder,
+                    lastFour = item.LastFour,
+                    expiryMonth = item.ExpiryMonth,
+                    expiryYear = item.ExpiryYear
                 }),
                 warnings = result.Warnings
             }, new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase });
 
             LifeLinkView.CoreWebView2?.PostWebMessageAsJson(payload);
-            StatusText.Text = "Read " + result.Items.Count + " bookmark/history/download record(s) across " +
+            StatusText.Text = "Read " + result.Items.Count + " browser data record(s) across " +
                               result.ProfilesRead + " browser profile(s)";
         }
         catch (Exception ex)
