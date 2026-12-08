@@ -62,10 +62,10 @@ assert.equal(entries[0].isPwa,true);
 assert.equal(entries[0].sources.length,3,'retain source browser profiles and installed PWA identity');
 assert.equal(entries[0].recordCount,3,'merge bookmark, history and installed PWA; do not expose cookie data as ordinary library data');
 
-assert.match(html,/id="app-tab-mine">My apps/);
-assert.match(html,/id="app-tab-discover">Discover/);
-assert.match(html,/id="app-tab-browser">Browser/);
-assert.match(html,/id="app-tab-device">On device/);
+assert.match(html,/id="app-tab-mine" aria-label="My apps"/);
+assert.match(html,/id="app-tab-discover" aria-label="Discover"/);
+assert.match(html,/id="app-tab-browser" aria-label="Browser"/);
+assert.match(html,/id="app-tab-device" aria-label="On device"/);
 assert.ok(html.includes('Browser Data Library'));
 assert.ok(html.includes('lifeLinkBrowserImportPasswordCsv'));
 assert.ok(html.includes('lifeLinkBrowserImportCookiesFile'));
