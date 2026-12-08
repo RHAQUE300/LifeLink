@@ -2473,7 +2473,7 @@ function lifeLinkEnableDeviceAutoImport(enabled){
  askConfirm('Enable automatic browser import','LifeLink will refresh bookmarks and recent history from detected browser profiles when you open the Apps area in LifeLink Desktop. Imports stay inside the currently signed-in LifeLink account. Passwords and active sessions stay in the browser and remain available to its built-in sign-in flow; they are not bulk-exported.',()=>{lifeLinkSetDeviceAutoImport(true);lifeLinkSendBrowserImport();toast('Automatic browser import enabled.')});
 }
 function lifeLinkMaybeAutoImportBrowserData(){
- if(!lifeLinkDesktopHostReady||!S?.loggedIn||!lifeLinkDeviceAutoImportEnabled())return;
+ if(!lifeLinkDesktopHostReady||!S?.loggedIn||!lifeLinkDeviceAutoImportEnabled()||!lifeLinkBrowserVaultIsUnlocked())return;
  const stampKey=lifeLinkDevicePreferenceKey()+'.last';let last=0;try{last=Number(localStorage.getItem(stampKey))||0}catch{}
  if(Date.now()-last<12*60*60*1000)return;
  if(lifeLinkSendBrowserImport()){try{localStorage.setItem(stampKey,String(Date.now()))}catch{}}
@@ -4269,6 +4269,7 @@ function al(){
  if(device)device.classList.toggle('pri',U.appTab==='device');
  if(count)count.textContent=appShelfRecords().length+' in My apps';
  grid.replaceChildren();
+ if(U.appTab!=='browser')lifeLinkBrowserVaultStopAutoRefresh();
  if(U.appTab==='connectors'){
   tools.innerHTML='<div class="row" style="border:0;justify-content:flex-end"><button class="btn" data-a="apptab" data-i="discover">← Back to Discover</button></div>';
   if(window.LifeLinkIntegrations)window.LifeLinkIntegrations.mount({grid,tools,account:currentEmail||S?.ownerEmail||'local',toast,confirm:askConfirm,refresh:al});
@@ -4284,21 +4285,17 @@ function al(){
   return;
  }
  if(U.appTab==='browser'){
-  lifeLinkMaybeAutoImportBrowserData();
-  tools.innerHTML='<div class="ll-browser-library-toolbar"><input id="browser-library-search" type="search" placeholder="Search websites, bookmarks and PWAs…" autocomplete="off"><button class="btn" data-a="deviceimportall">Import from all browsers</button><button class="btn" data-a="devicerescan">↻ Rescan</button></div><p class="sub" style="margin:8px 0 0">Browser profiles and accounts are managed inside Browser runtime. Websites found in several profiles are combined into one entry with their sources retained.</p>';
+  if(lifeLinkBrowserVaultIsUnlocked())lifeLinkBrowserVaultStartAutoRefresh();else lifeLinkBrowserVaultStopAutoRefresh();
+  tools.innerHTML='<div class="ll-browser-library-toolbar"><input id="browser-library-search" type="search" placeholder="Search websites, bookmarks and PWAs…" autocomplete="off"></div><p class="sub" style="margin:8px 0 0">The Browser Vault protects imported records, credentials, cookies and personal information. Unlock it to browse your profiles and websites.</p>';
   grid.appendChild(lifeLinkBrowserRuntimeCard());
+  if(!lifeLinkBrowserVaultIsUnlocked())return;
+  lifeLinkBrowserVaultStartAutoRefresh();
   const entries=lifeLinkBrowserLibraryEntries();
   const heading=document.createElement('div');heading.style.gridColumn='1 / -1';heading.style.display='flex';heading.style.alignItems='center';heading.style.justifyContent='space-between';heading.style.gap='10px';
   const headingTitle=document.createElement('h2');headingTitle.style.margin='8px 0 2px';headingTitle.textContent='Discovered websites and PWAs';heading.appendChild(headingTitle);
   const total=document.createElement('span');total.className='tag';total.textContent=entries.length+' unique';heading.appendChild(total);grid.appendChild(heading);
   if(entries.length)entries.forEach(entry=>grid.appendChild(lifeLinkBrowserSiteCard(entry)));
-  else{
-   const empty=document.createElement('div');empty.className='ll-browser-empty';
-   empty.textContent=lifeLinkBrowserVaultHasStored()&&!lifeLinkBrowserVaultKey
-    ?'Your browser vault is locked. Unlock it in Browser runtime to display saved websites and imported browser data.'
-    :'No websites or PWAs have been discovered yet. Connect the Edge companion, import supported browser profiles from LifeLink Desktop, or add quicklinks in LifeLink.';
-   grid.appendChild(empty);
-  }
+  else{const empty=document.createElement('div');empty.className='ll-browser-empty';empty.textContent='No websites or PWAs have been discovered yet. Import supported browser profiles from the vault controls above, or add quicklinks.';grid.appendChild(empty)}
   const search=$('#browser-library-search');
   if(search){search.value=U.browserSearch||'';const apply=()=>{const q=String(search.value||'').trim().toLowerCase();U.browserSearch=q;grid.querySelectorAll('.ll-browser-site-tile').forEach(tile=>{tile.hidden=!!q&&!tile.textContent.toLowerCase().includes(q)})};search.addEventListener('input',apply);apply()}
   return;
@@ -5216,19 +5213,18 @@ function lifeLinkBrowserRuntimeCard(){
     const password=document.createElement('input');password.type='password';password.maxLength=8192;password.placeholder='Password';password.autocomplete='new-password';
     passwordForm.append(siteName,siteUrl,username,password);
     const saveCredential=document.createElement('button');saveCredential.type='button';saveCredential.className='btn pri';saveCredential.textContent='Save encrypted login';
-    saveCredential.addEventListener('click',async()=>{
+    saveCredential.addEventListener('click',()=>lifeLinkBrowserVaultWithAccess('Save login',async()=>{
      let parsed;
-     try{parsed=new URL(siteUrl.value.trim())}catch{toast('Enter a valid website URL first.');return}
-     if(!['http:','https:'].includes(parsed.protocol)||parsed.username||parsed.password){toast('Use a normal HTTP or HTTPS website URL without embedded credentials.');return}
-     if(!username.value.trim()&&!password.value){toast('Enter a username or password to save this login.');return}
+     try{parsed=new URL(siteUrl.value.trim())}catch{toast('Enter a valid website URL first.');return false}
+     if(!['http:','https:'].includes(parsed.protocol)||parsed.username||parsed.password){toast('Use a normal HTTP or HTTPS website URL without embedded credentials.');return false}
+     if(!username.value.trim()&&!password.value){toast('Enter a username or password to save this login.');return false}
      const now=Date.now(),record={id:'credential-manual-'+now+'-'+Math.random().toString(36).slice(2),kind:'credential',
       title:siteName.value.trim()||parsed.hostname,url:parsed.href,username:username.value.trim(),password:password.value,
       folder:'Personal data',sourceBrowser:'LifeLink',sourceProfile:'Personal data',updatedAt:now};
-     try{
-      await lifeLinkBrowserVaultMergeAndSave([record]);
-      siteName.value='';siteUrl.value='';username.value='';password.value='';
-      toast('Login saved in your encrypted LifeLink library.');al();
-     }catch(error){toast('Could not save login: '+String(error?.message||error))}
+     await lifeLinkBrowserVaultMergeAndSave([record]);
+     siteName.value='';siteUrl.value='';username.value='';password.value='';
+     toast('Login saved in your encrypted LifeLink vault.');al();return true;
+    }));
     });
     passwordForm.appendChild(saveCredential);content.appendChild(passwordForm);
    }
@@ -5240,13 +5236,13 @@ function lifeLinkBrowserRuntimeCard(){
     const inputs=fields.map(([field,label])=>{const input=document.createElement('input');input.type='text';input.maxLength=4000;input.placeholder=label;input.autocomplete='off';input.dataset.autofillField=field;return input});
     form.append(profileName,...inputs);
     const saveProfile=document.createElement('button');saveProfile.type='button';saveProfile.className='btn pri';saveProfile.textContent='Save encrypted profile';
-    saveProfile.addEventListener('click',async()=>{
+    saveProfile.addEventListener('click',()=>lifeLinkBrowserVaultWithAccess('Save personal profile',async()=>{
      const values=inputs.map(input=>({field:input.dataset.autofillField,value:input.value.trim()})).filter(item=>item.value);
-     if(!values.length){toast('Enter at least one personal detail to save.');return}
+     if(!values.length){toast('Enter at least one personal detail to save.');return false}
      const profileId='autofill-profile-'+Date.now()+'-'+Math.random().toString(36).slice(2),name=profileName.value.trim()||'Personal';
      const records=values.map(item=>({id:profileId+'-'+item.field,kind:'autofill',profileId,profileName:name,title:name,label:item.field,field:item.field,value:item.value,url:'https://profile.lifelink.invalid/',folder:'Personal data · '+name,sourceBrowser:'LifeLink',sourceProfile:'Personal data',updatedAt:Date.now()}));
-     try{await lifeLinkBrowserVaultMergeAndSave(records);toast('Personal autofill profile saved in the encrypted library.');al()}
-     catch(error){toast('Could not save autofill profile: '+String(error?.message||error))}
+     await lifeLinkBrowserVaultMergeAndSave(records);toast('Personal autofill profile saved in the encrypted vault.');al();return true;
+    }));
     });
     form.appendChild(saveProfile);content.appendChild(form);
    }
