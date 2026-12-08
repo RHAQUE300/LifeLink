@@ -61,7 +61,7 @@ public partial class MainWindow : Window
         _profileRecoveryMarker = Path.Combine(_appDataDirectory, "use-recovery-profile");
         Loaded += MainWindow_Loaded;
         Closed += MainWindow_Closed;
-        _toolbarHideTimer.Tick += (_, _) => { _toolbarHideTimer.Stop(); if (!AppToolbar.IsMouseOver) SetToolbarVisible(false); };
+        _toolbarHideTimer.Tick += (_, _) => { _toolbarHideTimer.Stop(); if (!_usingEdgeBrowser && !AppToolbar.IsMouseOver) SetToolbarVisible(false); };
     }
 
 
@@ -643,6 +643,7 @@ public partial class MainWindow : Window
             if (TryGetSafeWebUri(AddressBox.Text, out var target))
                 await EdgeView.OpenAsync(target.AbsoluteUri);
             _usingEdgeBrowser = true;
+            SetToolbarVisible(true);
             UpdateBrowserModeUi();
             StatusText.Text = "Switched to embedded Edge using your normal Edge profile.";
         }
@@ -1179,6 +1180,11 @@ public partial class MainWindow : Window
 
     private void SetToolbarVisible(bool visible)
     {
+        // A native Edge child HWND does not route mouse movement through the
+        // WPF parent. Keep the native-host toolbar permanently visible so it
+        // cannot disappear with no way to hover it back into view.
+        if (_usingEdgeBrowser) visible = true;
+
         // MouseMove can fire dozens of times per second. Only start a new
         // animation when the visibility state actually changes.
         if (_toolbarVisible == visible)
@@ -1205,7 +1211,7 @@ public partial class MainWindow : Window
             EasingFunction = new CubicEase { EasingMode = visible ? EasingMode.EaseOut : EasingMode.EaseIn }
         });
 
-        if (visible && !AppToolbar.IsMouseOver)
+        if (visible && !AppToolbar.IsMouseOver && !_usingEdgeBrowser)
         {
             _toolbarHideTimer.Stop();
             _toolbarHideTimer.Start();
