@@ -2486,7 +2486,7 @@ async function lifeLinkHandleBrowserImport(message){
  try{
   if(publicItems.length)lifeLinkBrowserPublicMerge(publicItems);
   if(protectedItems.length){
-   // An import started before expiry owns a lease and is allowed to finish.
+   // Imports started before expiry own a lease and are allowed to finish.
    if(!lifeLinkBrowserVaultKey)toast('Protected records could not be stored because the vault was not available.');
    else await lifeLinkBrowserVaultMergeAndSave(protectedItems);
   }else if(received.length)toast('Imported '+publicItems.length+' browser item(s) into the Browser Vault.');
@@ -2500,7 +2500,9 @@ async function lifeLinkHandleBrowserImport(message){
    lifeLinkBrowserVaultImportRequests.delete(requestId);
    lifeLinkBrowserVaultEndOperation();
   }
+ }
 }
+
 function lifeLinkDesktopSend(message){
  const bridge=window.chrome&&window.chrome.webview;
  if(!lifeLinkDesktopHostReady||!bridge||typeof bridge.postMessage!=='function')return false;
@@ -5093,39 +5095,47 @@ function lifeLinkBrowserRuntimeCard(){
  const card=document.createElement('section');card.className='glass card ll-browser-runtime-card';
  const summary=document.createElement('div'),mark=document.createElement('span');mark.className='ll-browser-runtime-mark';mark.textContent='◉';
  const heading=document.createElement('span');heading.className='ll-browser-runtime-heading';
- const title=document.createElement('strong');title.textContent='Browser Runtime';
- const subtitle=document.createElement('span');subtitle.textContent='LifeLink WebView2 · persistent profile · unified browser data library';heading.append(title,subtitle);
+ const title=document.createElement('strong');title.textContent='Browser Vault';
+ const subtitle=document.createElement('span');subtitle.textContent='Protected browser data · detected profiles · universal import and export';heading.append(title,subtitle);
  const state=document.createElement('span');state.className='ll-browser-runtime-state'+(lifeLinkDesktopHostReady?' is-ready':'');
- state.textContent=lifeLinkDesktopHostReady?'WebView2 connected':'Desktop app required';
+ state.textContent=lifeLinkBrowserVaultIsUnlocked()?'Unlocked · 10-minute access':(lifeLinkDesktopHostReady?'Vault locked':'Desktop app required');
  summary.append(mark,heading,state);card.appendChild(summary);
  const body=document.createElement('div');body.className='ll-browser-runtime-body';
+ if(!lifeLinkBrowserVaultIsUnlocked()){
+  const locked=document.createElement('section');locked.className='ll-browser-runtime-section';
+  const lockedTitle=document.createElement('h3');lockedTitle.textContent='Browser vault locked';locked.appendChild(lockedTitle);
+  const note=document.createElement('p');note.className='ll-browser-runtime-intro';note.textContent=lifeLinkBrowserVaultHasStored()?'Enter your vault passphrase to reveal browser profiles, categories, imports and exports. Website tabs and existing sign-in sessions remain open while the vault is locked.':'Create a passphrase to protect browser passwords, cookies, personal information and imported browser records.';locked.appendChild(note);
+  const unlock=document.createElement('button');unlock.id='browser-vault-action';unlock.type='button';unlock.className='btn pri';unlock.textContent=lifeLinkBrowserVaultActionLabel();
+  unlock.addEventListener('click',async()=>{try{if(await lifeLinkBrowserVaultUnlockPrompt()){lifeLinkBrowserVaultStartAutoRefresh();al()}}catch(error){toast(String(error?.message||error))}});
+  locked.appendChild(unlock);body.appendChild(locked);card.appendChild(body);return card;
+ }
  const intro=document.createElement('p');intro.className='ll-browser-runtime-intro';
  intro.textContent='LifeLink uses its own persistent WebView2 profile. The library below combines imported browser bookmarks, protected history and permitted site data. It never changes or deletes the original browser profiles.';
  body.appendChild(intro);
 
  const vault=document.createElement('section');vault.className='ll-browser-runtime-section';
- const vaultTitle=document.createElement('h3');vaultTitle.textContent='Library security';vault.appendChild(vaultTitle);
+ const vaultTitle=document.createElement('h3');vaultTitle.textContent='Vault controls';vault.appendChild(vaultTitle);
  const row=document.createElement('div');row.className='ll-browser-vault-row';
  const copy=document.createElement('div');copy.className='ll-browser-vault-copy';
- const actionLabel=document.createElement('strong');actionLabel.textContent=lifeLinkBrowserVaultActionLabel();
+ const actionLabel=document.createElement('strong');actionLabel.id='browser-vault-action-label';actionLabel.textContent='Vault unlocked';
  const status=document.createElement('span');status.id='browser-vault-status';status.textContent=lifeLinkBrowserVaultStatus();
  copy.append(actionLabel,status);row.appendChild(copy);
- const unlock=document.createElement('button');unlock.id='browser-vault-action';unlock.type='button';unlock.className='btn pri';unlock.textContent=lifeLinkBrowserVaultActionLabel();
- unlock.addEventListener('click',async()=>{
-  if(lifeLinkBrowserVaultKey){lifeLinkBrowserVaultLock();al();return}
-  try{await lifeLinkBrowserVaultUnlockPrompt();lifeLinkBrowserVaultRenderStatus();al()}
-  catch(error){toast(String(error?.message||error))}
- });
- row.appendChild(unlock);vault.appendChild(row);
+ const lock=document.createElement('button');lock.id='browser-vault-action';lock.type='button';lock.className='btn';lock.textContent='Lock now';
+ lock.addEventListener('click',()=>{lifeLinkBrowserVaultLock();al()});
+ row.appendChild(lock);vault.appendChild(row);
  const vaultActions=document.createElement('div');vaultActions.className='ll-browser-runtime-actions';
- const exportVault=document.createElement('button');exportVault.type='button';exportVault.className='btn';exportVault.textContent='Export encrypted backup';exportVault.addEventListener('click',lifeLinkBrowserVaultDownloadSnapshot);vaultActions.appendChild(exportVault);
- const file=document.createElement('input');file.type='file';file.accept='.json,application/json';file.hidden=true;
- file.addEventListener('change',()=>lifeLinkBrowserVaultImportSnapshotFile(file.files?.[0]).then(()=>al()).catch(error=>toast(error.message)));
- const importVault=document.createElement('button');importVault.type='button';importVault.className='btn';importVault.textContent='Restore encrypted backup';importVault.addEventListener('click',()=>file.click());vaultActions.appendChild(importVault);
- vault.append(vaultActions,file);body.appendChild(vault);
+ const importBrowsers=document.createElement('button');importBrowsers.type='button';importBrowsers.className='btn pri';importBrowsers.textContent='Import from all browsers';
+ importBrowsers.disabled=!lifeLinkDesktopHostReady;importBrowsers.addEventListener('click',()=>lifeLinkRequestBrowserImport());vaultActions.appendChild(importBrowsers);
+ const importFilesInput=document.createElement('input');importFilesInput.type='file';importFilesInput.accept='.json,.csv,.txt,application/json,text/csv,text/plain';importFilesInput.multiple=true;importFilesInput.hidden=true;
+ importFilesInput.addEventListener('change',async()=>{const selected=Array.from(importFilesInput.files||[]);importFilesInput.value='';try{await lifeLinkBrowserVaultImportFiles(selected);al()}catch(error){toast(String(error?.message||error))}});
+ const importFiles=document.createElement('button');importFiles.type='button';importFiles.className='btn';importFiles.textContent='Import files';importFiles.addEventListener('click',()=>importFilesInput.click());vaultActions.appendChild(importFiles);
+ const exportAll=document.createElement('button');exportAll.type='button';exportAll.className='btn';exportAll.textContent='Export all';exportAll.addEventListener('click',()=>lifeLinkBrowserVaultDownloadSnapshot());vaultActions.appendChild(exportAll);
+ const refresh=document.createElement('button');refresh.type='button';refresh.className='btn';refresh.textContent='Refresh now';refresh.disabled=!lifeLinkDesktopHostReady;refresh.addEventListener('click',()=>lifeLinkBrowserVaultRefreshNow());vaultActions.appendChild(refresh);
+ vault.append(vaultActions,importFilesInput);body.appendChild(vault);
+
 
  const publicRecords=lifeLinkBrowserPublicRead();
- const protectedRecords=lifeLinkBrowserVaultKey?lifeLinkBrowserVaultRecords:[];
+ const protectedRecords=lifeLinkBrowserVaultIsUnlocked()?lifeLinkBrowserVaultRecords:[];
  const categories=[
   {kind:'bookmark',name:'Bookmarks & favourites',icon:'☆',sensitive:false,desc:'Saved websites and folders'},
   {kind:'history',name:'Browsing history',icon:'◷',sensitive:true,desc:'Visited websites and timestamps'},
@@ -5139,7 +5149,7 @@ function lifeLinkBrowserRuntimeCard(){
  const library=document.createElement('section');library.className='ll-browser-runtime-section';
  const libraryTitle=document.createElement('h3');libraryTitle.textContent='Browser Data Library';library.appendChild(libraryTitle);
  const counts=document.createElement('p');counts.className='ll-browser-runtime-intro';
- counts.textContent=publicRecords.length+' normal item(s) available'+(lifeLinkBrowserVaultKey?' · '+protectedRecords.length+' protected item(s) unlocked':' · sensitive categories locked · history capture is paused until you unlock');
+ counts.textContent=publicRecords.length+' browser item(s) · '+protectedRecords.length+' protected item(s) · refreshes every 10 seconds';
  library.appendChild(counts);
 
  // Group records by the exact source browser/profile that supplied them.
@@ -5166,7 +5176,7 @@ function lifeLinkBrowserRuntimeCard(){
 
  sourceProfiles.forEach(source=>{
   const profileSection=document.createElement('details');profileSection.className='ll-browser-source-profile';
-  profileSection.open=source.records.length>0||(source.browser==='LifeLink'&&source.profile==='Personal data');
+  profileSection.open=false;
   const profileHead=document.createElement('summary');profileHead.className='ll-browser-source-profile-summary';
   const profileIcon=document.createElement('span');profileIcon.className='ll-browser-source-icon';
   const browserLower=source.browser.toLowerCase();
@@ -5180,7 +5190,7 @@ function lifeLinkBrowserRuntimeCard(){
   profileHead.append(profileIcon,profileLabel,profileCount);profileSection.appendChild(profileHead);
 
   categories.forEach(category=>{
-   const records=category.sensitive?(lifeLinkBrowserVaultKey?source.records.filter(item=>item?.kind===category.kind):[]):source.records.filter(item=>item?.kind===category.kind);
+   const records=category.sensitive?(lifeLinkBrowserVaultIsUnlocked()?source.records.filter(item=>item?.kind===category.kind):[]):source.records.filter(item=>item?.kind===category.kind);
    const section=document.createElement('details');section.className='ll-browser-library-category';
    const head=document.createElement('summary');
    const glyph=document.createElement('span');glyph.className='ll-browser-category-icon';glyph.textContent=category.icon;
@@ -5188,12 +5198,12 @@ function lifeLinkBrowserRuntimeCard(){
    const name=document.createElement('strong');name.textContent=category.name;
    const description=document.createElement('span');description.textContent=category.desc;label.append(name,description);
    const badge=document.createElement('span');badge.className='ll-browser-category-count';
-   badge.textContent=category.sensitive&&!lifeLinkBrowserVaultKey?(lifeLinkBrowserVaultHasStored()?'Locked':'Protected'):String(records.length);
+   badge.textContent=String(records.length);
    head.append(glyph,label,badge);section.appendChild(head);
    const content=document.createElement('div');content.className='ll-browser-category-content';
 
    const isPersonalSource=source.browser==='LifeLink'&&source.profile==='Personal data';
-   if(lifeLinkBrowserVaultKey&&category.kind==='credential'&&isPersonalSource){
+   if(lifeLinkBrowserVaultIsUnlocked()&&category.kind==='credential'&&isPersonalSource){
     const fileInput=document.createElement('input');fileInput.type='file';fileInput.accept='.csv,text/csv';fileInput.hidden=true;
     fileInput.addEventListener('change',()=>{const file=fileInput.files?.[0];if(file)lifeLinkBrowserImportPasswordCsv(file).catch(error=>toast(String(error?.message||error)))});
     const importButton=document.createElement('button');importButton.type='button';importButton.className='btn';importButton.textContent='Import password CSV';importButton.addEventListener('click',()=>fileInput.click());
@@ -5223,7 +5233,7 @@ function lifeLinkBrowserRuntimeCard(){
     passwordForm.appendChild(saveCredential);content.appendChild(passwordForm);
    }
 
-   if(lifeLinkBrowserVaultKey&&category.kind==='autofill'&&isPersonalSource){
+   if(lifeLinkBrowserVaultIsUnlocked()&&category.kind==='autofill'&&isPersonalSource){
     const form=document.createElement('div');form.className='ll-browser-autofill-form';
     const profileName=document.createElement('input');profileName.type='text';profileName.maxLength=120;profileName.placeholder='Profile name (e.g. Personal)';
     const fields=[['given-name','First name'],['family-name','Last name'],['email','Email address'],['tel','Phone number'],['organization','Organisation'],['address-line1','Street address'],['address-line2','Apartment / unit'],['address-level2','Suburb / city'],['address-level1','State / region'],['postal-code','Postcode'],['country-name','Country']];
@@ -5241,14 +5251,14 @@ function lifeLinkBrowserRuntimeCard(){
     form.appendChild(saveProfile);content.appendChild(form);
    }
 
-   if(lifeLinkBrowserVaultKey&&category.kind==='cookie'&&isPersonalSource){
+   if(lifeLinkBrowserVaultIsUnlocked()&&category.kind==='cookie'&&isPersonalSource){
     const fileInput=document.createElement('input');fileInput.type='file';fileInput.accept='.txt,text/plain';fileInput.hidden=true;
     fileInput.addEventListener('change',()=>{const file=fileInput.files?.[0];if(file)lifeLinkBrowserImportCookiesFile(file).catch(error=>toast(String(error?.message||error)))});
     const importButton=document.createElement('button');importButton.type='button';importButton.className='btn';importButton.textContent='Import cookies.txt';importButton.addEventListener('click',()=>fileInput.click());
     content.append(importButton,fileInput);
    }
 
-   if(category.sensitive&&!lifeLinkBrowserVaultKey){
+   if(category.sensitive&&!lifeLinkBrowserVaultIsUnlocked()){
     const locked=document.createElement('p');locked.className='ll-browser-runtime-intro';
     locked.textContent=lifeLinkBrowserVaultHasStored()?'Unlock the shared passphrase to view this protected category.':'This category is protected. Create a passphrase to enable encrypted storage.';
     content.appendChild(locked);
@@ -5276,12 +5286,12 @@ function lifeLinkBrowserRuntimeCard(){
       const meta=document.createElement('span');meta.textContent=profileRecords.length+' saved personal detail(s) · encrypted';
       main.append(title,meta);profile.appendChild(main);
       const fill=document.createElement('button');fill.type='button';fill.className='btn';fill.textContent='Fill on current website';
-      fill.disabled=!lifeLinkDesktopHostReady||!lifeLinkDesktopWebsiteUrl;
-      fill.addEventListener('click',()=>{
+      fill.disabled=!lifeLinkDesktopHostReady;
+      fill.addEventListener('click',()=>lifeLinkBrowserVaultWithAccess('Fill personal details',async()=>{
        const fields=profileRecords.map(record=>({field:String(record.field||''),value:String(record.value||'')}));
-       if(!lifeLinkDesktopSend({type:'lifelink.fillWebsiteAutofill',fields}))toast('Open a website in LifeLink Desktop first.');
-       else toast('Filling matching personal details · review the form before submitting.');
-      });
+       if(!lifeLinkDesktopSend({type:'lifelink.fillWebsiteAutofill',fields}))throw new Error('Open a website in LifeLink Desktop first.');
+       toast('Filling matching personal details · review the form before submitting.');return true;
+      }));
       profile.appendChild(fill);content.appendChild(profile);
      }
     }else records.slice().sort((a,b)=>Number(b.lastVisitedAt||b.updatedAt||0)-Number(a.lastVisitedAt||a.updatedAt||0)).slice(0,80).forEach(record=>{
@@ -5293,11 +5303,11 @@ function lifeLinkBrowserRuntimeCard(){
      if(category.kind==='credential'){
       const username=document.createElement('span');username.className='ll-browser-runtime-intro';username.textContent=record.username?'Username: '+record.username:'Username not available';item.appendChild(username);
       const fill=document.createElement('button');fill.type='button';fill.className='btn';fill.textContent='Fill login on current website';
-      fill.disabled=!lifeLinkDesktopHostReady||!lifeLinkDesktopWebsiteUrl;
+      fill.disabled=!lifeLinkDesktopHostReady;
       fill.addEventListener('click',()=>lifeLinkBrowserVaultFillWebsiteLogin(record));
       item.appendChild(fill);
       const reveal=document.createElement('button');reveal.type='button';reveal.className='btn';reveal.textContent='Reveal password';
-      reveal.addEventListener('click',()=>{const value=String(record.password||'');if(!value){toast('This credential has no password value.');return}const shown=document.createElement('span');shown.className='ll-browser-runtime-intro';shown.textContent=value;item.replaceChild(shown,reveal);});
+      reveal.addEventListener('click',()=>lifeLinkBrowserVaultWithAccess('Reveal saved password',async()=>{const value=String(record.password||'');if(!value){toast('This credential has no password value.');return false}const shown=document.createElement('span');shown.className='ll-browser-runtime-intro';shown.textContent=value;item.replaceChild(shown,reveal);return true}));
       item.appendChild(reveal);
      }else if(['bookmark','history','tab'].includes(category.kind)&&record.url){
       const open=document.createElement('button');open.type='button';open.className='btn';open.textContent='Open in LifeLink';
@@ -5312,37 +5322,8 @@ function lifeLinkBrowserRuntimeCard(){
  });
  body.appendChild(library);
 
- const sources=document.createElement('section');sources.className='ll-browser-runtime-section';
- const sourceTitle=document.createElement('h3');sourceTitle.textContent='Browser sources';sources.appendChild(sourceTitle);
- const sourceText=document.createElement('p');sourceText.className='ll-browser-runtime-intro';
- sourceText.textContent=lifeLinkDesktopHostReady
-  ?'Detected profiles on this Windows device. Import reads supported bookmarks, recent HTTP/HTTPS history and Chromium download references. Passwords, cookies, autofill and payment details are not bulk-extracted from protected browser databases.'
-  :'Browser discovery and native imports require LifeLink Desktop. The hosted HTML version cannot inspect local browser profiles.';
- sources.appendChild(sourceText);
- const actions=document.createElement('div');actions.className='ll-browser-runtime-actions';
- const importAll=document.createElement('button');importAll.type='button';importAll.className='btn pri';
- importAll.textContent='Import bookmarks & history from all profiles';
- importAll.disabled=lifeLinkDesktopHostReady&&!lifeLinkDesktopBrowserProfiles.length;
- if(!lifeLinkDesktopHostReady)importAll.textContent='Open LifeLink Desktop to import';
- importAll.addEventListener('click',()=>{if(!lifeLinkDesktopHostReady)lifeLinkOpenDesktopApps();else lifeLinkRequestBrowserImport()});actions.appendChild(importAll);
- const rescan=document.createElement('button');rescan.type='button';rescan.className='btn';
- rescan.textContent='Rescan browser profiles';rescan.disabled=!lifeLinkDesktopHostReady;
- rescan.addEventListener('click',()=>{if(lifeLinkDesktopSend({type:'lifelink.refreshDeviceInventory'}))toast('Scanning installed browsers and profiles…')});actions.appendChild(rescan);
- sources.appendChild(actions);
- const profileList=document.createElement('details');profileList.className='ll-browser-profiles';
- const profileSummary=document.createElement('summary');profileSummary.textContent='Detected profiles · '+lifeLinkDesktopBrowserProfiles.length;profileList.appendChild(profileSummary);
- const list=document.createElement('div');list.className='ll-browser-profile-list';
- if(lifeLinkDesktopBrowserProfiles.length)lifeLinkDesktopBrowserProfiles.forEach(profile=>{
-  const item=document.createElement('div');item.className='ll-browser-profile-card';
-  const title=document.createElement('strong');title.textContent=profile.browser+' · '+profile.profile;
-  const identity=document.createElement('span');identity.textContent=[profile.account,profile.email].filter(Boolean).join(' · ')||'No account label exposed by this profile';
-  const capability=document.createElement('span');capability.textContent=(profile.bookmarks<0?'Bookmark database available':Number(profile.bookmarks||0)+' bookmarks detected')+' · '+(profile.historyAvailable?'history database available':'history not detected')+' · '+(profile.nativeLaunchable?'profile launchable':'import/discovery only');
-  item.append(title,identity,capability);list.appendChild(item);
- });else{const empty=document.createElement('p');empty.className='ll-browser-runtime-intro';empty.textContent='No supported profiles detected yet.';list.appendChild(empty)}
- profileList.appendChild(list);sources.appendChild(profileList);body.appendChild(sources);
-
  const note=document.createElement('p');note.className='ll-browser-runtime-intro';
- note.textContent='Normal bookmarks, tabs and download references are stored separately from protected data. History, credentials, cookies, autofill and payment information require the shared passphrase. Imported source profiles are read-only snapshots: LifeLink does not silently write changes back into Edge or Chrome. History captured from LifeLink is stored in this library, but imported history cannot be injected into WebView2’s native navigation history.';
+ note.textContent='Profiles refresh automatically every 10 seconds while the vault is open. The 10-minute lock protects new vault requests only: existing WebView2 tabs, website cookies and sign-in sessions remain untouched. Imported browser profiles are read-only snapshots.';
  body.appendChild(note);
  card.appendChild(body);return card;
 }
