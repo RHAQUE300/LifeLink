@@ -2032,6 +2032,9 @@ const NATIVE_COMPAT_KEY='lifelink.native.viewer.compat.v1',LPE_NUDGE_KEY='lifeli
 let lifeLinkDesktopHostReady=false,lifeLinkDesktopNativeWebsiteViewer=false,lifeLinkDesktopApps=[],lifeLinkDesktopBrowserProfiles=[],lifeLinkDesktopWebsiteUrl='';
 const LIFELINK_DEVICE_AUTO_IMPORT_KEY='lifelink.device-browser-auto-import.v1.';
 let lifeLinkBrowserVaultKey=null,lifeLinkBrowserVaultRecords=[],lifeLinkBrowserVaultBusy=false,lifeLinkBrowserVaultLastCloudSync=false;
+const LIFELINK_BROWSER_VAULT_SESSION_MS=10*60*1000;
+let lifeLinkBrowserVaultUnlockedUntil=0,lifeLinkBrowserVaultLockTimer=null,lifeLinkBrowserVaultActiveOperations=0,lifeLinkBrowserVaultPendingLock=false,lifeLinkBrowserVaultPromptFlight=null;
+let lifeLinkBrowserVaultRefreshTimer=null,lifeLinkBrowserVaultRefreshBusy=false,lifeLinkBrowserVaultImportRequests=new Map();
 let lifeLinkBrowserVaultWriteQueue=Promise.resolve();
 function lifeLinkBrowserVaultQueueMergeAndSave(items){
  const task=lifeLinkBrowserVaultWriteQueue.then(()=>lifeLinkBrowserVaultMergeAndSave(items));
@@ -2081,19 +2084,90 @@ function lifeLinkBrowserVaultLocalRead(){
 function lifeLinkBrowserVaultCloudRead(){return S?.browserVaultCloud&&S.browserVaultCloud.version===1&&S.browserVaultCloud.kdf==='PBKDF2-SHA256'?S.browserVaultCloud:null}
 function lifeLinkBrowserVaultStoredRead(){return lifeLinkBrowserVaultCloudRead()||lifeLinkBrowserVaultLocalRead()}
 function lifeLinkBrowserVaultHasStored(){return !!lifeLinkBrowserVaultStoredRead()}
-function lifeLinkBrowserVaultActionLabel(){return lifeLinkBrowserVaultKey?'Lock library':(lifeLinkBrowserVaultHasStored()?'Unlock library':'Create passphrase')}
-function lifeLinkBrowserVaultStatus(){return lifeLinkBrowserVaultKey?'Unlocked · '+lifeLinkBrowserVaultRecords.length+' protected items':(lifeLinkBrowserVaultHasStored()?'Locked · encrypted library found':'Not set up · create a passphrase')}
+function lifeLinkBrowserVaultIsUnlocked(){return !!lifeLinkBrowserVaultKey&&Date.now()<lifeLinkBrowserVaultUnlockedUntil&&!lifeLinkBrowserVaultPendingLock}
+function lifeLinkBrowserVaultActionLabel(){return lifeLinkBrowserVaultIsUnlocked()?'Lock vault':(lifeLinkBrowserVaultHasStored()?'Unlock vault':'Create passphrase')}
+function lifeLinkBrowserVaultStatus(){
+ if(lifeLinkBrowserVaultIsUnlocked()){
+  const minutes=Math.max(1,Math.ceil((lifeLinkBrowserVaultUnlockedUntil-Date.now())/60000));
+  return 'Unlocked · '+lifeLinkBrowserVaultRecords.length+' protected items · '+minutes+' min remaining';
+ }
+ if(lifeLinkBrowserVaultPendingLock&&lifeLinkBrowserVaultActiveOperations>0)return 'Timed out · finishing current request';
+ return lifeLinkBrowserVaultHasStored()?'Locked · encrypted vault found':'Locked · create a passphrase';
+}
 function lifeLinkBrowserVaultRenderStatus(){
  const el=$('#browser-vault-status');if(el)el.textContent=lifeLinkBrowserVaultStatus();
  const action=$('#browser-vault-action');if(action)action.textContent=lifeLinkBrowserVaultActionLabel();
+ const label=$('#browser-vault-action-label');if(label)label.textContent=lifeLinkBrowserVaultActionLabel();
 }
-function lifeLinkBrowserVaultLock(){lifeLinkBrowserVaultKey=null;lifeLinkBrowserVaultRecords=[];lifeLinkBrowserVaultRenderStatus()}
+function lifeLinkBrowserVaultStopAutoRefresh(){
+ if(lifeLinkBrowserVaultRefreshTimer!==null){clearInterval(lifeLinkBrowserVaultRefreshTimer);lifeLinkBrowserVaultRefreshTimer=null}
+ lifeLinkBrowserVaultRefreshBusy=false;
+}
+function lifeLinkBrowserVaultClearUnlockedState(){
+ lifeLinkBrowserVaultKey=null;lifeLinkBrowserVaultRecords=[];lifeLinkBrowserVaultUnlockedUntil=0;lifeLinkBrowserVaultPendingLock=false;
+ if(lifeLinkBrowserVaultLockTimer!==null){clearTimeout(lifeLinkBrowserVaultLockTimer);lifeLinkBrowserVaultLockTimer=null}
+ lifeLinkBrowserVaultStopAutoRefresh();lifeLinkBrowserVaultRenderStatus();
+ if(U?.appTab==='browser'&&S?.loggedIn)al();
+}
+function lifeLinkBrowserVaultLock(){
+ lifeLinkBrowserVaultPendingLock=true;
+ lifeLinkBrowserVaultStopAutoRefresh();
+ if(lifeLinkBrowserVaultActiveOperations>0){lifeLinkBrowserVaultRenderStatus();return false}
+ lifeLinkBrowserVaultClearUnlockedState();return true;
+}
+function lifeLinkBrowserVaultExpire(){
+ if(!lifeLinkBrowserVaultKey)return;
+ const remaining=lifeLinkBrowserVaultUnlockedUntil-Date.now();
+ if(remaining>0){lifeLinkBrowserVaultLockTimer=setTimeout(lifeLinkBrowserVaultExpire,remaining);return}
+ lifeLinkBrowserVaultPendingLock=true;lifeLinkBrowserVaultStopAutoRefresh();lifeLinkBrowserVaultRenderStatus();
+ if(lifeLinkBrowserVaultActiveOperations===0)lifeLinkBrowserVaultClearUnlockedState();
+ else if(U?.appTab==='browser'&&S?.loggedIn)al();
+}
+function lifeLinkBrowserVaultStartUnlockWindow(){
+ lifeLinkBrowserVaultUnlockedUntil=Date.now()+LIFELINK_BROWSER_VAULT_SESSION_MS;
+ lifeLinkBrowserVaultPendingLock=false;
+ if(lifeLinkBrowserVaultLockTimer!==null)clearTimeout(lifeLinkBrowserVaultLockTimer);
+ lifeLinkBrowserVaultLockTimer=setTimeout(lifeLinkBrowserVaultExpire,LIFELINK_BROWSER_VAULT_SESSION_MS);
+ lifeLinkBrowserVaultRenderStatus();
+ if(U?.appTab==='browser')lifeLinkBrowserVaultStartAutoRefresh();
+}
+function lifeLinkBrowserVaultBeginOperation(){
+ if(!lifeLinkBrowserVaultIsUnlocked())return false;
+ lifeLinkBrowserVaultActiveOperations++;return true;
+}
+function lifeLinkBrowserVaultEndOperation(){
+ lifeLinkBrowserVaultActiveOperations=Math.max(0,lifeLinkBrowserVaultActiveOperations-1);
+ if(lifeLinkBrowserVaultActiveOperations===0&&(lifeLinkBrowserVaultPendingLock||(lifeLinkBrowserVaultKey&&Date.now()>=lifeLinkBrowserVaultUnlockedUntil)))
+  lifeLinkBrowserVaultClearUnlockedState();
+}
+async function lifeLinkBrowserVaultEnsureUnlocked(){
+ if(lifeLinkBrowserVaultIsUnlocked())return true;
+ return await lifeLinkBrowserVaultUnlockPrompt();
+}
+async function lifeLinkBrowserVaultWithAccess(action,work){
+ if(typeof work!=='function')throw new TypeError('A vault operation callback is required.');
+ if(!await lifeLinkBrowserVaultEnsureUnlocked())return false;
+ if(!lifeLinkBrowserVaultBeginOperation()){
+  if(!await lifeLinkBrowserVaultEnsureUnlocked()||!lifeLinkBrowserVaultBeginOperation())return false;
+ }
+ try{return await work()}
+ catch(error){toast((action||'Vault operation')+' failed: '+String(error?.message||error));return false}
+ finally{lifeLinkBrowserVaultEndOperation()}
+}
+function lifeLinkBrowserVaultStartAutoRefresh(){
+ if(lifeLinkBrowserVaultRefreshTimer!==null||!lifeLinkBrowserVaultIsUnlocked()||U?.appTab!=='browser')return;
+ lifeLinkBrowserVaultRefreshTimer=setInterval(()=>{
+  if(U?.appTab!=='browser'||!lifeLinkBrowserVaultIsUnlocked()||!lifeLinkDesktopHostReady||lifeLinkBrowserVaultRefreshBusy)return;
+  lifeLinkBrowserVaultRefreshBusy=lifeLinkDesktopSend({type:'lifelink.refreshBrowserProfiles'});
+ },10000);
+}
+
 async function lifeLinkBrowserVaultUnlock(passphrase){
  const stored=lifeLinkBrowserVaultStoredRead();
  if(!stored)throw new Error('No encrypted library was found. Create a passphrase to set one up.');
  const opened=await window.LifeLinkBrowserVault.unlock(stored,passphrase);
  lifeLinkBrowserVaultKey=opened.key;lifeLinkBrowserVaultRecords=opened.records;
- lifeLinkBrowserVaultRenderStatus();return opened.records.length;
+ lifeLinkBrowserVaultStartUnlockWindow();return opened.records.length;
 }
 async function lifeLinkBrowserVaultCreate(passphrase){
  if(lifeLinkBrowserVaultStoredRead())throw new Error('An encrypted library already exists. Unlock it instead of creating another one.');
@@ -2106,7 +2180,7 @@ async function lifeLinkBrowserVaultCreate(passphrase){
   lifeLinkBrowserVaultKey=null;lifeLinkBrowserVaultRecords=[];
   throw new Error('The new library could not be saved to this browser: '+String(error?.message||error));
  }
- lifeLinkBrowserVaultRenderStatus();return 0;
+ lifeLinkBrowserVaultStartUnlockWindow();return 0;
 }
 function lifeLinkBrowserVaultDialogStyle(){
  if($('#lifelink-browser-vault-dialog-style'))return;
@@ -2197,13 +2271,21 @@ function lifeLinkBrowserVaultShowDialog(exists,onSubmit){
 }
 
 async function lifeLinkBrowserVaultUnlockPrompt(){
- const exists=lifeLinkBrowserVaultHasStored();
- await lifeLinkBrowserVaultShowDialog(exists,async phrase=>{
-  const n=exists?await lifeLinkBrowserVaultUnlock(phrase):await lifeLinkBrowserVaultCreate(phrase);
-  toast((exists?'Browser Data Library unlocked':'Browser Data Library protected')+' · '+n+' protected item(s) ready.');
-  al();
- });
+ if(lifeLinkBrowserVaultPromptFlight)return await lifeLinkBrowserVaultPromptFlight;
+ const flight=(async()=>{
+  const exists=lifeLinkBrowserVaultHasStored();let opened=false;
+  await lifeLinkBrowserVaultShowDialog(exists,async phrase=>{
+   const n=exists?await lifeLinkBrowserVaultUnlock(phrase):await lifeLinkBrowserVaultCreate(phrase);
+   opened=true;toast((exists?'Browser vault unlocked':'Browser vault protected')+' · '+n+' protected item(s) ready.');
+   if(U?.appTab==='browser')lifeLinkBrowserVaultStartAutoRefresh();
+   al();
+  });
+  return opened&&lifeLinkBrowserVaultIsUnlocked();
+ })();
+ lifeLinkBrowserVaultPromptFlight=flight;
+ try{return await flight}finally{if(lifeLinkBrowserVaultPromptFlight===flight)lifeLinkBrowserVaultPromptFlight=null}
 }
+
 async function lifeLinkBrowserVaultSave(){
  if(!lifeLinkBrowserVaultKey)throw new Error('Unlock the protected library first.');
  lifeLinkBrowserVaultLastCloudSync=false;
