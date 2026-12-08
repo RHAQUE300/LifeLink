@@ -1476,7 +1476,7 @@ public partial class MainWindow : Window
 
     private void AddressBox_GotKeyboardFocus(object sender, KeyboardFocusChangedEventArgs e) => AddressBox.SelectAll();
 
-    private void NavigateAddress()
+    private async void NavigateAddress()
     {
         var raw = AddressBox.Text.Trim();
         if (string.IsNullOrWhiteSpace(raw)) return;
@@ -1491,7 +1491,17 @@ public partial class MainWindow : Window
             return;
         }
         if (_usingEdgeBrowser && EdgeView.IsAttached)
-            _ = EdgeView.NavigateAsync(target.AbsoluteUri);
+        {
+            try
+            {
+                await EdgeView.NavigateAsync(target.AbsoluteUri);
+                StatusText.Text = "Navigated embedded Edge to " + target.Host;
+            }
+            catch (Exception ex)
+            {
+                StatusText.Text = "Embedded Edge navigation failed: " + ex.Message;
+            }
+        }
         else
         {
             AppView.CoreWebView2?.Navigate(target.AbsoluteUri);
