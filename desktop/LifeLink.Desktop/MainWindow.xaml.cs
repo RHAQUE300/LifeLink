@@ -44,6 +44,7 @@ public partial class MainWindow : Window
     private bool _shellReady;
     private bool _initializing;
     private bool _appViewConfigured;
+    private bool _usingEdgeBrowser = true;
     private string? _pendingDesktopDestination;
     private readonly DispatcherTimer _toolbarHideTimer = new() { Interval = TimeSpan.FromMilliseconds(1500) };
     private bool _toolbarVisible;
@@ -530,30 +531,129 @@ public partial class MainWindow : Window
             if (_environment is null)
                 throw new InvalidOperationException("The LifeLink browser environment is not ready.");
 
-            // Reveal the visual host before initialising WebView2. The viewer
-            // canvas starts Collapsed, and the composition control must enter
-            // the loaded visual tree before its first EnsureCoreWebView2Async call.
             AnimateAppPaneIn();
-
-            await AppView.EnsureCoreWebView2Async(_environment)
-                .WaitAsync(TimeSpan.FromSeconds(BrowserInitializationTimeoutSeconds));
-
-            if (!_appViewConfigured)
-            {
-                ConfigureAppView();
-                _appViewConfigured = true;
-            }
-            PositionAppPane(center: true);
             AddressBox.Text = target.AbsoluteUri;
-            UpdateNavigationButtons();
+            PositionAppPane(center: true);
             SetToolbarVisible(false);
-            AppView.CoreWebView2.Navigate(target.AbsoluteUri);
-            StatusText.Text = "Running " + _activeAppName + " in LifeLink's native website surface…";
+
+            if (_usingEdgeBrowser)
+            {
+                EdgeView.Visibility = Visibility.Visible;
+                AppView.Visibility = Visibility.Collapsed;
+                await Dispatcher.InvokeAsync(() => { }, DispatcherPriority.Loaded);
+                await EdgeView.OpenAsync(target.AbsoluteUri);
+                BrowserModeButton.Content = "WebView2 backup";
+                UpdateBrowserModeUi();
+                StatusText.Text = "Running " + _activeAppName + " inside LifeLink · shared Microsoft Edge profile";
+                return;
+            }
+
+            await EnsureBackupWebViewAsync();
+            AppView.CoreWebView2!.Navigate(target.AbsoluteUri);
+            StatusText.Text = "Running " + _activeAppName + " in the WebView2 backup profile";
         }
         catch (Exception ex)
         {
+            if (_usingEdgeBrowser)
+            {
+                // Edge hosting is experimental. Keep the previous WebView2 browser
+                // available automatically if Edge cannot be attached to the panel.
+                try { EdgeView.DetachToDesktop(); } catch { }
+                EdgeView.Visibility = Visibility.Collapsed;
+                _usingEdgeBrowser = false;
+                try
+                {
+                    await EnsureBackupWebViewAsync();
+                    AppView.CoreWebView2!.Navigate(target.AbsoluteUri);
+                    BrowserModeButton.Content = "Try Edge";
+                    UpdateBrowserModeUi();
+                    StatusText.Text = "Embedded Edge could not attach. WebView2 backup opened instead: " + ex.Message;
+                    return;
+                }
+                catch (Exception fallbackError)
+                {
+                    StatusText.Text = "Both embedded Edge and the WebView2 backup failed: " +
+                        ex.Message + " · " + fallbackError.Message;
+                }
+            }
+            else
+            {
+                StatusText.Text = "The WebView2 backup could not open " + _activeAppName + ": " + ex.Message;
+            }
             CollapseAppPaneImmediately();
-            StatusText.Text = "The native website surface could not open " + _activeAppName + ": " + ex.Message;
+        }
+    }
+
+    private async Task EnsureBackupWebViewAsync()
+    {
+        if (_environment is null)
+            throw new InvalidOperationException("The LifeLink WebView2 environment is not ready.");
+
+        AppView.Visibility = Visibility.Visible;
+        await AppView.EnsureCoreWebView2Async(_environment)
+            .WaitAsync(TimeSpan.FromSeconds(BrowserInitializationTimeoutSeconds));
+
+        if (!_appViewConfigured)
+        {
+            ConfigureAppView();
+            _appViewConfigured = true;
+        }
+    }
+
+    private void UpdateBrowserModeUi()
+    {
+        ReadPageButton.IsEnabled = !_usingEdgeBrowser && AppView.CoreWebView2 is not null;
+        FillLoginButton.IsEnabled = !_usingEdgeBrowser && AppView.CoreWebView2 is not null;
+        BrowserModeButton.Content = _usingEdgeBrowser ? "WebView2 backup" : "Try Edge";
+        BackButton.IsEnabled = _usingEdgeBrowser ? EdgeView.IsAttached : AppView.CoreWebView2 is not null;
+        ForwardButton.IsEnabled = _usingEdgeBrowser ? EdgeView.IsAttached : AppView.CoreWebView2?.CanGoForward == true;
+        RefreshButton.IsEnabled = _usingEdgeBrowser ? EdgeView.IsAttached : AppView.CoreWebView2 is not null;
+    }
+
+    private async void BrowserMode_Click(object sender, RoutedEventArgs e)
+    {
+        if (AppOverlayCanvas.Visibility != Visibility.Visible) return;
+
+        if (_usingEdgeBrowser)
+        {
+            var current = AddressBox.Text;
+            EdgeView.DetachToDesktop();
+            EdgeView.Visibility = Visibility.Collapsed;
+            _usingEdgeBrowser = false;
+            try
+            {
+                await EnsureBackupWebViewAsync();
+                if (TryGetSafeWebUri(current, out var target))
+                    AppView.CoreWebView2!.Navigate(target.AbsoluteUri);
+                UpdateBrowserModeUi();
+                StatusText.Text = "Switched to the isolated WebView2 backup. Edge has been returned to its normal desktop window.";
+            }
+            catch (Exception ex)
+            {
+                StatusText.Text = "Could not start the WebView2 backup: " + ex.Message;
+            }
+            return;
+        }
+
+        try
+        {
+            AppView.Visibility = Visibility.Collapsed;
+            EdgeView.Visibility = Visibility.Visible;
+            await Dispatcher.InvokeAsync(() => { }, DispatcherPriority.Loaded);
+            if (TryGetSafeWebUri(AddressBox.Text, out var target))
+                await EdgeView.OpenAsync(target.AbsoluteUri);
+            _usingEdgeBrowser = true;
+            UpdateBrowserModeUi();
+            StatusText.Text = "Switched to embedded Edge using your normal Edge profile.";
+        }
+        catch (Exception ex)
+        {
+            EdgeView.DetachToDesktop();
+            EdgeView.Visibility = Visibility.Collapsed;
+            AppView.Visibility = Visibility.Visible;
+            _usingEdgeBrowser = false;
+            UpdateBrowserModeUi();
+            StatusText.Text = "Embedded Edge could not start; WebView2 backup remains active: " + ex.Message;
         }
     }
 
@@ -564,6 +664,8 @@ public partial class MainWindow : Window
         var target = redirectedBackToLifeLink ? destination! : _returnUrl;
         if (!IsLifeLinkShellUri(target)) target = LifeLinkUrl;
         AnimateAppPaneOut();
+        EdgeView.Visibility = Visibility.Collapsed;
+        AppView.Visibility = Visibility.Collapsed;
         LifeLinkView.Visibility = Visibility.Visible;
         StatusText.Text = "Returned to LifeLink";
 
@@ -1063,6 +1165,11 @@ public partial class MainWindow : Window
 
     private void UpdateNavigationButtons()
     {
+        if (_usingEdgeBrowser)
+        {
+            UpdateBrowserModeUi();
+            return;
+        }
         if (AppView.CoreWebView2 is not { } core) return;
         BackButton.IsEnabled = core.CanGoBack ||
             AppOverlayCanvas.Visibility == Visibility.Visible;
@@ -1146,6 +1253,11 @@ public partial class MainWindow : Window
 
     private void Bookmark_Click(object sender, RoutedEventArgs e)
     {
+        if (_usingEdgeBrowser && EdgeView.IsAttached)
+        {
+            StatusText.Text = "Edge's current URL is not yet exposed by the experimental native host. Copy the address into the LifeLink address field before bookmarking.";
+            return;
+        }
         var core = AppView.CoreWebView2;
         if (core is null || !TryGetSafeWebUri(core.Source, out var current))
         {
@@ -1157,6 +1269,11 @@ public partial class MainWindow : Window
 
     private void Back_Click(object sender, RoutedEventArgs e)
     {
+        if (_usingEdgeBrowser && EdgeView.IsAttached)
+        {
+            EdgeView.GoBack();
+            return;
+        }
         if (AppView.CoreWebView2?.CanGoBack == true)
         {
             AppView.CoreWebView2.GoBack();
@@ -1173,11 +1290,16 @@ public partial class MainWindow : Window
 
     private void Forward_Click(object sender, RoutedEventArgs e)
     {
-        if (AppView.CoreWebView2?.CanGoForward == true) AppView.CoreWebView2.GoForward();
+        if (_usingEdgeBrowser && EdgeView.IsAttached) EdgeView.GoForward();
+        else if (AppView.CoreWebView2?.CanGoForward == true) AppView.CoreWebView2.GoForward();
         UpdateNavigationButtons();
     }
 
-    private void Refresh_Click(object sender, RoutedEventArgs e) => AppView.CoreWebView2?.Reload();
+    private void Refresh_Click(object sender, RoutedEventArgs e)
+    {
+        if (_usingEdgeBrowser && EdgeView.IsAttached) EdgeView.Reload();
+        else AppView.CoreWebView2?.Reload();
+    }
 
     private void FillLogin_Click(object sender, RoutedEventArgs e)
     {
@@ -1207,6 +1329,11 @@ public partial class MainWindow : Window
             return;
         }
 
+        if (_usingEdgeBrowser)
+        {
+            StatusText.Text = "Page reading is available in the WebView2 backup mode, not in the experimental native Edge host.";
+            return;
+        }
         ReadPageButton.IsEnabled = false;
         StatusText.Text = "Reading the rendered website into LifeLink…";
 
@@ -1357,8 +1484,13 @@ public partial class MainWindow : Window
             StatusText.Text = "Enter a valid HTTP or HTTPS address";
             return;
         }
-        AppView.CoreWebView2?.Navigate(target.AbsoluteUri);
-        AppView.Focus();
+        if (_usingEdgeBrowser && EdgeView.IsAttached)
+            _ = EdgeView.NavigateAsync(target.AbsoluteUri);
+        else
+        {
+            AppView.CoreWebView2?.Navigate(target.AbsoluteUri);
+            AppView.Focus();
+        }
     }
 
     private void Window_PreviewKeyDown(object sender, KeyEventArgs e)
@@ -1420,7 +1552,8 @@ public partial class MainWindow : Window
         AppOverlayScrim.Visibility = Visibility.Visible;
         AppPane.Visibility = Visibility.Visible;
         AppPane.Opacity = 1;
-        AppView.Visibility = Visibility.Visible;
+        EdgeView.Visibility = _usingEdgeBrowser ? Visibility.Visible : Visibility.Collapsed;
+        AppView.Visibility = _usingEdgeBrowser ? Visibility.Collapsed : Visibility.Visible;
         LifeLinkView.Visibility = Visibility.Hidden;
 
         // Only translate the already-composited WebView by a few pixels. No
@@ -1609,6 +1742,7 @@ public partial class MainWindow : Window
         try
         {
             _toolbarHideTimer.Stop();
+            EdgeView.DetachToDesktop();
             LifeLinkView.Dispose();
             AppView.Dispose();
         }
