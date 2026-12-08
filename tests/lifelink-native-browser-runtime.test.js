@@ -95,7 +95,37 @@ assert.ok(html.includes('lifeLinkBrowserSaveBookmark'));
 const historyStart = html.indexOf('function lifeLinkBrowserRecordHistory');
 const historyEnd = html.indexOf('function lifeLinkBrowserSaveBookmark', historyStart);
 const historySource = html.slice(historyStart, historyEnd);
-assert.ok(historySource.includes('if(!lifeLinkBrowserVaultKey||!lifeLinkBrowserCanonicalSite(url))return;'));
+assert.ok(historySource.includes('if(!lifeLinkBrowserVaultIsUnlocked()||!lifeLinkBrowserCanonicalSite(url))return;'));
+
+// Browser Vault session policy: ten-minute access window, ten-second profile refresh,
+// one shared prompt-and-resume gate, and no shutdown/clearing of WebView2 sessions.
+assert.ok(html.includes('LIFELINK_BROWSER_VAULT_SESSION_MS=10*60*1000'));
+assert.ok(html.includes('lifeLinkBrowserVaultUnlockedUntil'));
+assert.ok(html.includes('lifeLinkBrowserVaultWithAccess'));
+assert.ok(html.includes('lifeLinkBrowserVaultEnsureUnlocked'));
+assert.ok(html.includes('setInterval(()=>'));
+assert.ok(html.includes('},10000);'));
+assert.ok(html.includes("type:'lifelink.refreshBrowserProfiles'"));
+assert.ok(html.includes("message.type==='lifelink.browserProfilesRefreshed'"));
+assert.ok(html.includes('lifeLinkBrowserVaultRefreshImportRequestId'));
+assert.ok(html.includes('if(U.appTab!==\'browser\')lifeLinkBrowserVaultStopAutoRefresh()'));
+assert.ok(html.includes('if(!lifeLinkBrowserVaultIsUnlocked())return;'), 'Browser tab must hide discovered content while locked');
+assert.ok(html.includes('profileSection.open=false;'), 'browser profiles must be collapsed by default');
+assert.ok(html.includes('Import from all browsers'));
+assert.ok(html.includes('Import files'));
+assert.ok(html.includes('Export all'));
+assert.ok(html.includes('function lifeLinkBrowserVaultImportFiles(files)'));
+assert.ok(html.includes("name.endsWith('.csv')"));
+assert.ok(html.includes("name.endsWith('.txt')"));
+assert.ok(html.includes("name.endsWith('.json')"));
+assert.ok(html.includes("lifeLinkBrowserVaultWithAccess('Save login'"));
+assert.ok(html.includes("lifeLinkBrowserVaultWithAccess('Save personal profile'"));
+assert.ok(html.includes("lifeLinkBrowserVaultWithAccess('Fill personal details'"));
+assert.ok(html.includes("lifeLinkBrowserVaultWithAccess('Reveal saved password'"));
+assert.ok(html.includes('lifeLinkBrowserVaultClearUnlockedState'));
+assert.ok(!html.includes('lifeLinkBrowserVaultClearUnlockedState(){lifeLinkBrowserVaultKey=null;lifeLinkBrowserVaultRecords=[];lifeLinkBrowserVaultUnlockedUntil=0;lifeLinkBrowserVaultPendingLock=false;AppView'));
+assert.ok(!html.includes('AppView.CoreWebView2?.Close()'), 'vault lock must not close the WebView2 website session');
+assert.ok(!html.includes('AppView.CoreWebView2?.CookieManager.DeleteAllCookies'), 'vault lock must not clear WebView2 cookies');
 
 // Browser import reads supported bookmarks/history/downloads; it never launches
 // source browsers or injects cookies into website sessions.
@@ -116,6 +146,11 @@ const openBrowserSource = html.slice(openBrowserStart, openBrowserEnd);
 assert.ok(openBrowserSource.includes("type:'lifelink.openWebApp'"));
 assert.equal(openBrowserSource.includes('lifeLinkBrowserOpenInProfile'), false);
 assert.ok(desktop.includes('private void HandlePopupRequest'));
+assert.ok(desktop.includes('case "lifelink.refreshBrowserProfiles"'));
+assert.ok(desktop.includes('private void SendBrowserProfilesRefreshed()'));
+assert.ok(desktop.includes('type = "lifelink.browserProfilesRefreshed"'));
+assert.ok(desktop.includes('var requestId = GetString(message, "requestId");'));
+assert.ok(desktop.includes('type = "lifelink.browserImportResult",\n                requestId,'));
 assert.ok(desktop.includes('Dispatcher.BeginInvoke(() => AppView.CoreWebView2?.Navigate(target.AbsoluteUri)'));
 assert.ok(desktop.includes('ReturnToLifeLink()'));
 assert.ok(desktop.includes('private void Bookmark_Click'));
