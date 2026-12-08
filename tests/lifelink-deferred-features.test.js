@@ -39,7 +39,7 @@ const idxContent = appSource;
 assert.ok(appSource.includes('lpeSemanticStepToggle:()=>'), 'Native Page Engine must provide a working handler for semantic checklist checkboxes.');
 assert.ok(pageSource.includes('lpe-intelligence-checklist-item'), 'Semantic suggestions must render as persisted checklist items once saved.');
 const chartStart = appSource.indexOf('function taskOutcomeChart(period){');
-const chartEnd = appSource.indexOf('function taskCalendarActivitiesHtml(){', chartStart);
+const chartEnd = appSource.indexOf("document.addEventListener('change',event=>{", chartStart);
 assert.ok(chartStart >= 0 && chartEnd > chartStart, 'Task outcome chart renderer must remain discoverable for regression tests.');
 const chartSource = appSource.slice(chartStart, chartEnd);
 assert.ok(appSource.includes('<details class="task-period-selector">'), 'Daily, weekly and monthly periods must use the collapsible selector.');
@@ -72,7 +72,7 @@ const overlap = chartRuntime.overlap([
   {key:'overdue',values:[0,3,5]}
 ],3,'separate');
 assert.deepEqual(Array.from(overlap.completed),[-4,-2,-2], 'coincident line offsets should be symmetric and deterministic');
-assert.deepEqual(Array.from(overlap.dismissed),[0,0,0], 'middle coincident line should retain the centre offset');
+assert.deepEqual(Array.from(overlap.dismissed),[0,2,0], 'middle coincident line should remain visible beside the completed line');
 assert.deepEqual(Array.from(overlap.overdue),[4,0,2], 'last coincident line should remain independently visible');
 const weeklyHtml=chartRuntime.render('weekly');
 assert.ok(weeklyHtml.includes('data-point-count="7"'), 'weekly chart must render seven daily points');
