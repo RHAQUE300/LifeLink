@@ -799,7 +799,7 @@ internal static class DeviceInventory
         var database = Path.Combine(profilePath, "History");
         const string sql = "SELECT tab_url, target_path, start_time, total_bytes " +
                            "FROM downloads WHERE tab_url LIKE 'http%' AND target_path<>'' " +
-                           "ORDER BY start_time DESC LIMIT 300";
+                           "ORDER BY start_time DESC LIMIT 4000";
         var rows = QuerySqlite(database, sql, out var opened);
         if (!opened) return [];
         var result = new List<BrowserDataItem>();
@@ -923,8 +923,17 @@ internal static class DeviceInventory
         string profilePath, BrowserProfileCard profile)
     {
         var database = Path.Combine(profilePath, "Web Data");
-        const string sql = "SELECT name, value, date_created, date_last_used FROM autofill " +
-            "WHERE value<>'' ORDER BY date_last_used DESC LIMIT 3000";
+        const string sql =
+            "SELECT name, value, date_created, date_last_used FROM autofill WHERE value<>'' " +
+            "UNION ALL SELECT 'NAME_FULL','full_name',0,0 FROM autofill_profiles WHERE full_name<>'' " +
+            "UNION ALL SELECT 'EMAIL_ADDRESS',email_address,0,0 FROM autofill_profiles WHERE email_address<>'' " +
+            "UNION ALL SELECT 'COMPANY_NAME',company_name,0,0 FROM autofill_profiles WHERE company_name<>'' " +
+            "UNION ALL SELECT 'ADDRESS_HOME_LINE1',street_address,0,0 FROM autofill_profiles WHERE street_address<>'' " +
+            "UNION ALL SELECT 'ADDRESS_HOME_CITY',city,0,0 FROM autofill_profiles WHERE city<>'' " +
+            "UNION ALL SELECT 'ADDRESS_HOME_STATE',state,0,0 FROM autofill_profiles WHERE state<>'' " +
+            "UNION ALL SELECT 'ADDRESS_HOME_ZIP',zipcode,0,0 FROM autofill_profiles WHERE zipcode<>'' " +
+            "UNION ALL SELECT 'ADDRESS_HOME_COUNTRY',country_code,0,0 FROM autofill_profiles WHERE country_code<>'' " +
+            "UNION ALL SELECT 'PHONE_HOME_WHOLE_NUMBER',phone_number,0,0 FROM autofill_profiles WHERE phone_number<>'' LIMIT 4000";
         var rows = QuerySqlite(database, sql, out var opened);
         if (!opened) return [];
         var results = new List<BrowserDataItem>();
