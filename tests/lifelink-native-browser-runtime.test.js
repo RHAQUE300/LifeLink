@@ -135,5 +135,16 @@ assert.equal(html.includes("const card=document.createElement('details');card.cl
   'the library sections must not be hidden behind a collapsed outer Browser Runtime disclosure');
 assert.ok(html.includes("const section=document.createElement('details');section.className='ll-browser-library-category'"),
   'the eight individual library categories must remain collapsible');
+assert.ok(html.includes("className='ll-browser-source-profile'"), 'library categories must be nested under their originating browser profiles');
+assert.ok(html.includes("sourceProfiles.forEach(source=>"), 'detected/imported source profiles must each render their own category set');
+assert.ok(html.includes("categories.forEach(category=>"), 'every source profile must render all eight independent categories');
+assert.ok(html.includes("Fill login on current website"), 'each saved password must expose an explicit fill action');
+assert.ok(html.includes("lifeLinkBrowserVaultFillWebsiteLogin(record)"), 'the saved-login action must pass the selected credential to the fill handler');
+assert.ok(html.includes("Save encrypted login"), 'users must be able to create a saved login without a CSV export');
+assert.ok(html.includes("sourceProfile:'Personal data'"), 'manual personal information and password records must remain in the LifeLink-owned profile');
+assert.ok(desktop.includes("The password field is not visible yet"), 'multi-step logins must explain how to continue when only the username field is present');
+assert.ok(desktop.includes("autocomplete") && desktop.includes("data-testid"), 'login fill must use semantic username-field matching');
+assert.ok(desktop.includes("new Event('input',{bubbles:true,composed:true})"), 'login fill must notify controlled web forms of value changes');
+
 
 console.log('LifeLink native browser runtime and data library regression tests passed.');
