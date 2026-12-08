@@ -55,7 +55,7 @@
               <Grid Margin="8,0">
                 <Grid.ColumnDefinitions>
                   <ColumnDefinition Width="40" /><ColumnDefinition Width="40" /><ColumnDefinition Width="40" />
-                  <ColumnDefinition Width="10" /><ColumnDefinition Width="58" /><ColumnDefinition Width="58" /><ColumnDefinition Width="42" /><ColumnDefinition Width="*" /><ColumnDefinition Width="86" /><ColumnDefinition Width="82" /><ColumnDefinition Width="42" />
+                  <ColumnDefinition Width="10" /><ColumnDefinition Width="58" /><ColumnDefinition Width="58" /><ColumnDefinition Width="42" /><ColumnDefinition Width="*" /><ColumnDefinition Width="86" /><ColumnDefinition Width="82" /><ColumnDefinition Width="42" /><ColumnDefinition Width="42" />
                 </Grid.ColumnDefinitions>
                 <Button x:Name="BackButton" Grid.Column="0" Content="‹" Click="Back_Click" ToolTip="Back (Alt+Left)" Style="{StaticResource ViewerRoundButton}" />
                 <Button x:Name="ForwardButton" Grid.Column="1" Content="›" Click="Forward_Click" ToolTip="Forward (Alt+Right)" Style="{StaticResource ViewerRoundButton}" />
