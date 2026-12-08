@@ -967,16 +967,16 @@ internal static class DeviceInventory
         string profilePath, BrowserProfileCard profile)
     {
         var database = Path.Combine(profilePath, "Web Data");
-        const string sql = "SELECT name_on_card, origin, expiration_month, " +
-            "CAST(expiration_year AS TEXT) FROM credit_cards LIMIT 1000";
+        const string sql = "SELECT name_on_card, COALESCE(nickname,''), expiration_month, " +
+            "CAST(expiration_year AS TEXT), COALESCE(last_four,'') FROM credit_cards LIMIT 1000";
         var rows = QuerySqlite(database, sql, out var opened);
         if (!opened) return [];
         return rows.Select(row => new BrowserDataItem(
             string.IsNullOrWhiteSpace(row.Text1) ? "Saved payment card" : row.Text1,
             "https://payments.invalid/", "Payments · " + profile.Browser + " · " + profile.Profile,
             profile.Browser, profile.Profile, "payment", 0,
-            "", "", row.Text2, "expiry", "",
-            "", "", "", row.Text1, "", row.Text3, row.Text4)).ToArray();
+            "", "", "", "expiry", "",
+            "", "", "", row.Text1, row.Text4, row.Number.ToString(), row.Text3)).ToArray();
     }
 
     private static byte[]? ReadChromiumEncryptionKey(string profilePath, BrowserRoot root)
