@@ -2037,7 +2037,10 @@ let lifeLinkBrowserVaultUnlockedUntil=0,lifeLinkBrowserVaultLockTimer=null,lifeL
 let lifeLinkBrowserVaultRefreshTimer=null,lifeLinkBrowserVaultRefreshBusy=false,lifeLinkBrowserVaultImportRequests=new Map();
 let lifeLinkBrowserVaultWriteQueue=Promise.resolve();
 function lifeLinkBrowserVaultQueueMergeAndSave(items){
- const task=lifeLinkBrowserVaultWriteQueue.then(()=>lifeLinkBrowserVaultMergeAndSave(items));
+ const task=lifeLinkBrowserVaultWriteQueue.then(async()=>{
+  if(!lifeLinkBrowserVaultBeginOperation())return 0;
+  try{return await lifeLinkBrowserVaultMergeAndSave(items)}finally{lifeLinkBrowserVaultEndOperation()}
+ });
  lifeLinkBrowserVaultWriteQueue=task.catch(()=>{});
  return task;
 }
@@ -2412,18 +2415,58 @@ async function lifeLinkBrowserVaultExportDesktopCookies(){
 function lifeLinkDevicePreferenceKey(){return LIFELINK_DEVICE_AUTO_IMPORT_KEY+encodeURIComponent(String(currentEmail||S?.ownerEmail||'local'))}
 function lifeLinkDeviceAutoImportEnabled(){try{return localStorage.getItem(lifeLinkDevicePreferenceKey())==='true'}catch{return false}}
 function lifeLinkSetDeviceAutoImport(enabled){try{if(enabled)localStorage.setItem(lifeLinkDevicePreferenceKey(),'true');else localStorage.removeItem(lifeLinkDevicePreferenceKey())}catch(error){toast('LifeLink could not save this device preference.')}}
-function lifeLinkSendBrowserImport(includeHistory=!!lifeLinkBrowserVaultKey){
- if(!lifeLinkDesktopHostReady){toast('Browser import is available in LifeLink Desktop.');return false}
+function lifeLinkSendBrowserImport(includeHistory=lifeLinkBrowserVaultIsUnlocked(),options={}){
+ if(!lifeLinkDesktopHostReady){if(!options.silent)toast('Browser import is available in LifeLink Desktop.');return false}
  const ids=lifeLinkDesktopBrowserProfiles.map(profile=>profile.id).filter(Boolean);
- if(!ids.length){toast('No supported browser profiles were found for this Windows user.');return false}
- const sent=lifeLinkDesktopSend({type:'lifelink.importBrowserData',profileIds:ids,includeHistory:!!includeHistory&&!!lifeLinkBrowserVaultKey});
- if(sent)toast('Reading bookmarks and recent history from '+ids.length+' browser profile(s)…');return sent;
+ if(!ids.length){if(!options.silent)toast('No supported browser profiles were found for this Windows user.');return false}
+ const includeProtected=!!includeHistory&&lifeLinkBrowserVaultIsUnlocked();
+ if(includeHistory&&!includeProtected&&options.silent)return false;
+ let lease=false;
+ if(includeProtected){
+  lease=lifeLinkBrowserVaultBeginOperation();
+  if(!lease)return false;
+ }
+ const requestId=(crypto.randomUUID?crypto.randomUUID():String(Date.now())+'-'+Math.random().toString(36).slice(2));
+ if(lease)lifeLinkBrowserVaultImportRequests.set(requestId,true);
+ const sent=lifeLinkDesktopSend({type:'lifelink.importBrowserData',requestId,profileIds:ids,includeHistory:includeProtected});
+ if(!sent&&lease){lifeLinkBrowserVaultImportRequests.delete(requestId);lifeLinkBrowserVaultEndOperation()}
+ if(sent&&!options.silent)toast('Importing supported data from '+ids.length+' browser profile(s)…');
+ return sent;
 }
 async function lifeLinkRequestBrowserImport(){
- if(!lifeLinkDesktopBrowserProfiles.length){toast('No browser profiles were found on this device.');return}
- if(!lifeLinkBrowserVaultKey){await lifeLinkBrowserVaultUnlockPrompt();if(!lifeLinkBrowserVaultKey)return}
- askConfirm('Import browser data','LifeLink will import bookmarks and recent browsing history from detected profiles. Existing vault records are merged. Source browser profiles and original browser data are kept unchanged. Saved passwords and active sessions are not bulk-exported.',()=>lifeLinkSendBrowserImport());
+ return lifeLinkBrowserVaultWithAccess('Import browser profiles',async()=>{
+  if(!lifeLinkDesktopBrowserProfiles.length){toast('No browser profiles found yet. Refresh the browser inventory and try again.');return false}
+  askConfirm('Import browser profiles','Import available bookmarks, recent history and download references from every detected profile. Original browser profiles remain unchanged. For passwords and cookies, use exported CSV or Netscape cookie files with Import files.',()=>{
+   lifeLinkBrowserVaultWithAccess('Import browser profiles',async()=>lifeLinkSendBrowserImport(true));
+  });
+  return true;
+ });
 }
+async function lifeLinkBrowserVaultImportFiles(files){
+ const selected=Array.from(files||[]).filter(file=>file&&file.name);
+ if(!selected.length)return false;
+ return lifeLinkBrowserVaultWithAccess('Import browser data files',async()=>{
+  let accepted=0;
+  for(const file of selected){
+   const name=String(file.name).toLowerCase();
+   if(name.endsWith('.json')){await lifeLinkBrowserVaultImportSnapshotFile(file);accepted++}
+   else if(name.endsWith('.csv')){await lifeLinkBrowserImportPasswordCsv(file);accepted++}
+   else if(name.endsWith('.txt')){await lifeLinkBrowserImportCookiesFile(file);accepted++}
+   else console.warn('LifeLink skipped unsupported browser import file:',file.name);
+  }
+  if(accepted)toast('Processed '+accepted+' browser export file(s). Confirm each import to save its records.');
+  return accepted>0;
+ });
+}
+function lifeLinkBrowserVaultRefreshNow(){
+ if(!lifeLinkBrowserVaultIsUnlocked()){lifeLinkBrowserVaultEnsureUnlocked();return false}
+ if(!lifeLinkDesktopHostReady){toast('Automatic browser refresh is available in LifeLink Desktop.');return false}
+ if(lifeLinkBrowserVaultRefreshBusy){toast('Browser refresh is already running.');return false}
+ lifeLinkBrowserVaultRefreshBusy=lifeLinkDesktopSend({type:'lifelink.refreshBrowserProfiles'});
+ if(!lifeLinkBrowserVaultRefreshBusy)toast('LifeLink Desktop could not start the browser refresh.');
+ return lifeLinkBrowserVaultRefreshBusy;
+}
+
 
 function lifeLinkEnableDeviceAutoImport(enabled){
  if(!enabled){lifeLinkSetDeviceAutoImport(false);toast('Automatic browser import disabled.');return}
@@ -2436,21 +2479,27 @@ function lifeLinkMaybeAutoImportBrowserData(){
  if(lifeLinkSendBrowserImport()){try{localStorage.setItem(stampKey,String(Date.now()))}catch{}}
 }
 async function lifeLinkHandleBrowserImport(message){
+ const requestId=String(message?.requestId||'');
  const received=Array.isArray(message?.items)?message.items:[];
  const publicItems=received.filter(item=>['bookmark','tab','download'].includes(item?.kind));
  const protectedItems=received.filter(item=>!['bookmark','tab','download'].includes(item?.kind));
  try{
   if(publicItems.length)lifeLinkBrowserPublicMerge(publicItems);
   if(protectedItems.length){
-   if(!lifeLinkBrowserVaultKey){
-    toast('Imported '+publicItems.length+' bookmarks. '+protectedItems.length+' protected history/session record(s) were skipped because the library is locked. Unlock it and import again to include history.');
-   }else await lifeLinkBrowserVaultMergeAndSave(protectedItems);
-  }else toast('Imported '+publicItems.length+' browser item(s) into the local Browser Data Library.');
+   // An import started before expiry owns a lease and is allowed to finish.
+   if(!lifeLinkBrowserVaultKey)toast('Protected records could not be stored because the vault was not available.');
+   else await lifeLinkBrowserVaultMergeAndSave(protectedItems);
+  }else if(received.length)toast('Imported '+publicItems.length+' browser item(s) into the Browser Vault.');
   const warnings=Array.isArray(message.warnings)?message.warnings:[];
   if(warnings.length)console.warn('LifeLink browser import notices:',warnings);
-  if(location.hash.startsWith('#/apps')&&S?.loggedIn)al();else render();
+  if(U?.appTab==='browser'&&S?.loggedIn)al();else render();
   return received.length;
- }catch(error){toast('Browser data was not fully synced: '+String(error?.message||error).slice(0,160));return 0}
+ }catch(error){toast('Browser data was not fully imported: '+String(error?.message||error).slice(0,160));return 0}
+ finally{
+  if(requestId&&lifeLinkBrowserVaultImportRequests.has(requestId)){
+   lifeLinkBrowserVaultImportRequests.delete(requestId);
+   lifeLinkBrowserVaultEndOperation();
+  }
 }
 function lifeLinkDesktopSend(message){
  const bridge=window.chrome&&window.chrome.webview;
@@ -2469,6 +2518,11 @@ function lifeLinkDesktopMessage(event){
   if(location.hash.startsWith('#/apps')&&S?.loggedIn)al();
   if(S?.loggedIn)lifeLinkMaybeAutoImportBrowserData();
   toast('LifeLink is ready');
+ }else if(message.type==='lifelink.browserProfilesRefreshed'){
+  lifeLinkDesktopBrowserProfiles=Array.isArray(message.browserProfiles)?message.browserProfiles.filter(profile=>profile&&typeof profile.id==='string').map(profile=>({id:profile.id,browser:String(profile.browser||'Browser'),profile:String(profile.profile||'Profile'),account:String(profile.account||''),email:String(profile.email||''),bookmarks:Number(profile.bookmarkCount),historyAvailable:!!profile.hasHistory,nativeLaunchable:profile.canLaunch===true,adapter:profile.canLaunch?'native-profile':'discovery-only'})):[];
+  lifeLinkBrowserVaultRefreshBusy=false;
+  if(lifeLinkBrowserVaultIsUnlocked())lifeLinkSendBrowserImport(true,{silent:true});
+  if(U?.appTab==='browser'&&S?.loggedIn)al();
  }else if(message.type==='lifelink.websiteClosed'){
   closeBrowser();
  }else if(message.type==='lifelink.websiteNavigation'){
@@ -4843,7 +4897,7 @@ function lifeLinkBrowserRecordDownload(message){
 function lifeLinkBrowserRecordHistory(url,title,source='LifeLink WebView2'){
  // History is sensitive. Do not queue plaintext visits while the shared library
  // passphrase is locked; capture resumes immediately after the user unlocks it.
- if(!lifeLinkBrowserVaultKey||!lifeLinkBrowserCanonicalSite(url))return;
+ if(!lifeLinkBrowserVaultIsUnlocked()||!lifeLinkBrowserCanonicalSite(url))return;
  const now=Date.now(),record={id:'webview-history-'+now+'-'+Math.random().toString(36).slice(2),kind:'history',
   title:String(title||new URL(url).hostname).slice(0,220),url:String(url).slice(0,2048),
   folder:'History · LifeLink',sourceBrowser:source,sourceProfile:'LifeLink Browser Runtime',
