@@ -20,6 +20,7 @@ public sealed class EmbeddedEdgeHost : HwndHost
 {
     private const int GwlStyle = -16;
     private const int GwlExStyle = -20;
+    private const long WsExAppWindow = 0x00040000L;
     private const long WsChild = 0x40000000L;
     private const long WsVisible = 0x10000000L;
     private const long WsPopup = unchecked((long)0x80000000);
@@ -241,6 +242,8 @@ public sealed class EmbeddedEdgeHost : HwndHost
         style &= ~(WsPopup | WsCaption | WsThickFrame | WsSysMenu | WsMinimizeBox | WsMaximizeBox);
         style |= WsChild | WsVisible | WsClipChildren | WsClipSiblings;
         _ = SetWindowLongPtr(handle, GwlStyle, new IntPtr(style));
+        var extendedStyle = _originalExStyle.ToInt64() & ~WsExAppWindow;
+        _ = SetWindowLongPtr(handle, GwlExStyle, new IntPtr(extendedStyle));
 
         Marshal.SetLastPInvokeError(0);
         _ = SetParent(handle, _hostHandle);
@@ -249,7 +252,8 @@ public sealed class EmbeddedEdgeHost : HwndHost
         {
             _ = SetWindowLongPtr(handle, GwlStyle, _originalStyle);
             _ = SetWindowLongPtr(handle, GwlExStyle, _originalExStyle);
-            throw new Win32Exception(error, "Windows refused to embed the Edge window in LifeLink.");
+            throw new Win32Exception(error != 0 ? error : Marshal.GetLastWin32Error(),
+                "Windows refused to embed the Edge window in LifeLink.");
         }
 
         _edgeWindow = handle;
