@@ -16,7 +16,9 @@ internal sealed record BrowserDataItem(
     string Title, string Url, string Folder, string Browser, string Profile,
     string Kind, long LastVisitedAt,
     string Username = "", string Password = "", string Domain = "",
-    string Name = "", string Value = "");
+    string Name = "", string Value = "", string Field = "",
+    string ProfileId = "", string ProfileName = "", string Holder = "",
+    string LastFour = "", string ExpiryMonth = "", string ExpiryYear = "");
 
 internal sealed record BrowserDataImportResult(
     IReadOnlyList<BrowserDataItem> Items, int ProfilesRead, IReadOnlyList<string> Warnings);
@@ -929,12 +931,36 @@ internal static class DeviceInventory
         {
             var value = row.Text2;
             if (string.IsNullOrWhiteSpace(value) || value.Length > 8000) continue;
+            var field = MapChromiumAutofillField(row.Text1);
+            if (field.Length == 0) continue;
             results.Add(new BrowserDataItem(
                 row.Text1, "https://autofill.invalid/", "Autofill · " + profile.Browser + " · " + profile.Profile,
                 profile.Browser, profile.Profile, "autofill", ChromiumTimeToUnix(row.Number),
-                "", "", "", row.Text1, value));
+                "", "", "", row.Text1, value, field,
+                "autofill-" + ShortHash(profile.Browser + "|" + profile.Profile),
+                profile.Browser + " · " + profile.Profile));
         }
         return results;
+    }
+
+    private static string MapChromiumAutofillField(string name)
+    {
+        var key = name.Trim().ToUpperInvariant();
+        if (key.Contains("EMAIL")) return "email";
+        if (key.Contains("PHONE") || key.Contains("TEL")) return "tel";
+        if (key.Contains("FIRST")) return "given-name";
+        if (key.Contains("MIDDLE")) return "additional-name";
+        if (key.Contains("LAST")) return "family-name";
+        if (key.Contains("FULL") && key.Contains("NAME")) return "name";
+        if (key.Contains("COMPANY") || key.Contains("ORGANIZATION")) return "organization";
+        if (key.Contains("LINE1") || key.Contains("ADDRESS_HOME_STREET")) return "address-line1";
+        if (key.Contains("LINE2") || key.Contains("APARTMENT")) return "address-line2";
+        if (key.Contains("CITY")) return "address-level2";
+        if (key.Contains("STATE")) return "address-level1";
+        if (key.Contains("ZIP") || key.Contains("POSTAL")) return "postal-code";
+        if (key.Contains("COUNTRY")) return "country-name";
+        if (key.Contains("NAME")) return "name";
+        return "";
     }
 
     private static IReadOnlyList<BrowserDataItem> ReadChromiumPayments(
@@ -949,7 +975,8 @@ internal static class DeviceInventory
             string.IsNullOrWhiteSpace(row.Text1) ? "Saved payment card" : row.Text1,
             "https://payments.invalid/", "Payments · " + profile.Browser + " · " + profile.Profile,
             profile.Browser, profile.Profile, "payment", 0,
-            "", "", row.Text2, "expiry", row.Text3 + "/" + row.Text4)).ToArray();
+            "", "", row.Text2, "expiry", row.Text3 + "/" + row.Text4,
+            "", "", "", row.Text1, "", "", "", "", row.Text3, row.Text4)).ToArray();
     }
 
     private static byte[]? ReadChromiumEncryptionKey(string profilePath, BrowserRoot root)
