@@ -1,4 +1,5 @@
 using System.IO;
+using System.Runtime.InteropServices;
 using System.IO.Compression;
 using System.Text;
 using System.Diagnostics;
@@ -10,6 +11,7 @@ using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
 using System.Windows.Threading;
@@ -44,6 +46,8 @@ public partial class MainWindow : Window
     private bool _shellReady;
     private bool _initializing;
     private bool _appViewConfigured;
+    private EdgeCastSession? _edgeCastSession;
+    private bool _edgeCastActive;
     private string? _pendingDesktopDestination;
     private readonly DispatcherTimer _toolbarHideTimer = new() { Interval = TimeSpan.FromMilliseconds(1500) };
     private bool _toolbarVisible;
@@ -559,6 +563,7 @@ public partial class MainWindow : Window
 
     private void ReturnToLifeLink(string? destination = null, bool preservePageReader = false)
     {
+        StopEdgeCast();
         if (!preservePageReader) SendWebsiteClosed();
         var redirectedBackToLifeLink = IsLifeLinkShellUri(destination);
         var target = redirectedBackToLifeLink ? destination! : _returnUrl;
@@ -1334,6 +1339,122 @@ public partial class MainWindow : Window
     }
 
 
+    private async void CastEdge_Click(object sender, RoutedEventArgs e)
+    {
+        if (_edgeCastActive) return;
+        if (!TryGetSafeWebUri(AddressBox.Text, out var target))
+        {
+            StatusText.Text = "Open a website in the LifeLink viewer before starting an Edge cast.";
+            return;
+        }
+
+        try
+        {
+            CastEdgeButton.IsEnabled = false;
+            StatusText.Text = "Starting the experimental Edge cast…";
+            var hwnd = new WindowInteropHelper(this).Handle;
+            if (hwnd == IntPtr.Zero)
+                throw new InvalidOperationException("LifeLink's native window handle is unavailable.");
+
+            _edgeCastSession = await EdgeCastSession.StartAsync(hwnd, target.AbsoluteUri);
+            _edgeCastActive = true;
+            AppView.Visibility = Visibility.Hidden;
+            AddressBox.IsReadOnly = true;
+            BackButton.IsEnabled = false;
+            ForwardButton.IsEnabled = false;
+            RefreshButton.IsEnabled = false;
+            ReadPageButton.IsEnabled = false;
+            FillLoginButton.IsEnabled = false;
+            WebViewFallbackButton.IsEnabled = true;
+            UpdateEdgeCastThumbnail();
+            StatusText.Text = "One-way Edge cast active · input remains on the WebView2 fallback";
+        }
+        catch (Exception ex)
+        {
+            StopEdgeCast();
+            StatusText.Text = "Edge cast could not start; the original WebView2 browser is still available. " + ex.Message;
+        }
+        finally
+        {
+            CastEdgeButton.IsEnabled = true;
+        }
+    }
+
+    private void WebViewFallback_Click(object sender, RoutedEventArgs e)
+    {
+        StopEdgeCast();
+        StatusText.Text = "Returned to the original interactive WebView2 browser";
+    }
+
+    private void OpenEdge_Click(object sender, RoutedEventArgs e)
+    {
+        if (!TryGetSafeWebUri(AddressBox.Text, out var target))
+        {
+            StatusText.Text = "There is no valid website address to open in Edge.";
+            return;
+        }
+
+        try
+        {
+            EdgeCastSession.OpenInEdge(target.AbsoluteUri);
+            StatusText.Text = "Opened this website in normal Microsoft Edge";
+        }
+        catch (Exception ex)
+        {
+            StatusText.Text = "Could not open Microsoft Edge: " + ex.Message;
+        }
+    }
+
+    private void StopEdgeCast()
+    {
+        _edgeCastSession?.Dispose();
+        _edgeCastSession = null;
+        _edgeCastActive = false;
+
+        if (AppView is not null)
+        {
+            AppView.Visibility = Visibility.Visible;
+            AddressBox.IsReadOnly = false;
+            ReadPageButton.IsEnabled = true;
+            FillLoginButton.IsEnabled = true;
+            UpdateNavigationButtons();
+        }
+
+        if (WebViewFallbackButton is not null)
+            WebViewFallbackButton.IsEnabled = false;
+    }
+
+    private void AppPane_SizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        UpdateEdgeCastThumbnail();
+    }
+
+    private void UpdateEdgeCastThumbnail()
+    {
+        if (!_edgeCastActive || _edgeCastSession is null ||
+            AppPane.Visibility != Visibility.Visible ||
+            AppOverlayCanvas.Visibility != Visibility.Visible)
+            return;
+
+        try
+        {
+            var dpi = VisualTreeHelper.GetDpi(this);
+            // Leave room for the floating toolbar; the cast occupies the content
+            // area below it. DWM coordinates are physical pixels relative to
+            // LifeLink's top-level client area.
+            var origin = AppPane.TransformToAncestor(this).Transform(new Point(0, 66));
+            var left = (int)Math.Round(origin.X * dpi.DpiScaleX);
+            var top = (int)Math.Round(origin.Y * dpi.DpiScaleY);
+            var width = (int)Math.Round(AppPane.ActualWidth * dpi.DpiScaleX);
+            var height = (int)Math.Round(Math.Max(0, AppPane.ActualHeight - 66) * dpi.DpiScaleY);
+            _edgeCastSession.UpdateThumbnail(left, top, width, height);
+        }
+        catch (InvalidOperationException)
+        {
+            // Layout may be transitioning; the next SizeChanged event retries.
+        }
+    }
+
     private void AddressBox_KeyDown(object sender, KeyEventArgs e)
     {
         if (e.Key != Key.Enter) return;
@@ -1608,6 +1729,7 @@ public partial class MainWindow : Window
     {
         try
         {
+            StopEdgeCast();
             _toolbarHideTimer.Stop();
             LifeLinkView.Dispose();
             AppView.Dispose();
