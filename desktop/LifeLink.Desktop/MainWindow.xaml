@@ -55,7 +55,7 @@
               <Grid Margin="8,0">
                 <Grid.ColumnDefinitions>
                   <ColumnDefinition Width="40" /><ColumnDefinition Width="40" /><ColumnDefinition Width="40" />
-                  <ColumnDefinition Width="10" /><ColumnDefinition Width="58" /><ColumnDefinition Width="58" /><ColumnDefinition Width="42" /><ColumnDefinition Width="*" /><ColumnDefinition Width="42" />
+                  <ColumnDefinition Width="10" /><ColumnDefinition Width="58" /><ColumnDefinition Width="58" /><ColumnDefinition Width="42" /><ColumnDefinition Width="*" /><ColumnDefinition Width="86" /><ColumnDefinition Width="82" /><ColumnDefinition Width="42" />
                 </Grid.ColumnDefinitions>
                 <Button x:Name="BackButton" Grid.Column="0" Content="‹" Click="Back_Click" ToolTip="Back (Alt+Left)" Style="{StaticResource ViewerRoundButton}" />
                 <Button x:Name="ForwardButton" Grid.Column="1" Content="›" Click="Forward_Click" ToolTip="Forward (Alt+Right)" Style="{StaticResource ViewerRoundButton}" />
@@ -70,7 +70,10 @@
                          BorderBrush="#FFFFFF" BorderThickness="1" CaretBrush="#202938" SelectionBrush="#8AAEFF"
                          Text="https://" KeyDown="AddressBox_KeyDown" GotKeyboardFocus="AddressBox_GotKeyboardFocus"
                          ToolTip="Address (Ctrl+L)" />
-                <Button x:Name="CloseAppButton" Grid.Column="8" Width="36" Height="36"
+                <Button x:Name="CastEdgeButton" Grid.Column="8" Width="82" Height="34" Content="Cast Edge" FontSize="11" FontWeight="SemiBold" ToolTip="Try the experimental one-way Edge cast" Style="{StaticResource ViewerRoundButton}" Click="CastEdge_Click" />
+                <Button x:Name="WebViewFallbackButton" Grid.Column="9" Width="78" Height="34" Content="WebView2" FontSize="11" FontWeight="SemiBold" ToolTip="Return to the original interactive WebView2 browser" Style="{StaticResource ViewerRoundButton}" Click="WebViewFallback_Click" />
+                <Button x:Name="OpenEdgeButton" Grid.Column="10" Width="40" Height="34" Content="↗" FontSize="16" FontWeight="SemiBold" ToolTip="Open this page in normal Microsoft Edge" Style="{StaticResource ViewerRoundButton}" Click="OpenEdge_Click" />
+                <Button x:Name="CloseAppButton" Grid.Column="11" Width="36" Height="36"
                         HorizontalAlignment="Center" VerticalAlignment="Center"
                         Content="×" FontSize="23" FontWeight="Light" Padding="0" Cursor="Hand"
                         Background="#F5FFFFFF" BorderBrush="#FFFFFF" BorderThickness="1"
