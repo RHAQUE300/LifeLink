@@ -18,7 +18,8 @@ internal sealed record BrowserDataItem(
     string Username = "", string Password = "", string Domain = "",
     string Name = "", string Value = "", string Field = "",
     string ProfileId = "", string ProfileName = "", string Holder = "",
-    string LastFour = "", string ExpiryMonth = "", string ExpiryYear = "");
+    string LastFour = "", string ExpiryMonth = "", string ExpiryYear = "",
+    string CardNumber = "");
 
 internal sealed record BrowserDataImportResult(
     IReadOnlyList<BrowserDataItem> Items, int ProfilesRead, IReadOnlyList<string> Warnings);
@@ -495,7 +496,7 @@ internal static class DeviceInventory
                 catch (Exception ex) { warnings.Add(profile.Browser + " · " + profile.Profile + ": cookies could not be read (" + ex.Message + ")"); }
                 try { items.AddRange(ReadChromiumAutofill(profilePath, profile)); }
                 catch (Exception ex) { warnings.Add(profile.Browser + " · " + profile.Profile + ": autofill data could not be read (" + ex.Message + ")"); }
-                try { items.AddRange(ReadChromiumPayments(profilePath, profile)); }
+                try { items.AddRange(ReadChromiumPayments(profilePath, root, profile, warnings)); }
                 catch (Exception ex) { warnings.Add(profile.Browser + " · " + profile.Profile + ": payment metadata could not be read (" + ex.Message + ")"); }
             }
             else
@@ -964,19 +965,32 @@ internal static class DeviceInventory
     }
 
     private static IReadOnlyList<BrowserDataItem> ReadChromiumPayments(
-        string profilePath, BrowserProfileCard profile)
+        string profilePath, BrowserRoot root, BrowserProfileCard profile, List<string> warnings)
     {
         var database = Path.Combine(profilePath, "Web Data");
         const string sql = "SELECT name_on_card, COALESCE(nickname,''), expiration_month, " +
-            "CAST(expiration_year AS TEXT), COALESCE(last_four,'') FROM credit_cards LIMIT 1000";
+            "CAST(expiration_year AS TEXT), hex(card_number_encrypted), COALESCE(last_four,'') FROM credit_cards LIMIT 1000";
         var rows = QuerySqlite(database, sql, out var opened);
         if (!opened) return [];
-        return rows.Select(row => new BrowserDataItem(
-            string.IsNullOrWhiteSpace(row.Text1) ? "Saved payment card" : row.Text1,
-            "https://payments.invalid/", "Payments · " + profile.Browser + " · " + profile.Profile,
-            profile.Browser, profile.Profile, "payment", 0,
-            "", "", "", "expiry", "",
-            "", "", "", row.Text1, row.Text4, row.Number.ToString(), row.Text3)).ToArray();
+        var key = ReadChromiumEncryptionKey(profilePath, root);
+        var results = new List<BrowserDataItem>();
+        var locked = 0;
+        foreach (var row in rows)
+        {
+            var cardNumber = DecryptChromiumSecret(ParseHex(row.Text4), key) ?? "";
+            if (cardNumber.Length > 0 && !cardNumber.All(char.IsDigit)) cardNumber = "";
+            if (row.Text4.Length > 0 && cardNumber.Length == 0) locked++;
+            results.Add(new BrowserDataItem(
+                string.IsNullOrWhiteSpace(row.Text1) ? "Saved payment card" : row.Text1,
+                "https://payments.invalid/", "Payments · " + profile.Browser + " · " + profile.Profile,
+                profile.Browser, profile.Profile, "payment", 0,
+                "", "", "", "expiry", "",
+                "", "", "", row.Text1, row.Text5, row.Number.ToString(), row.Text3, cardNumber));
+        }
+        if (locked > 0)
+            warnings.Add(profile.Browser + " · " + profile.Profile + ": " + locked +
+                " saved card number(s) could not be decrypted by the current Windows/browser protection context; cardholder and expiry metadata were still imported.");
+        return results;
     }
 
     private static byte[]? ReadChromiumEncryptionKey(string profilePath, BrowserRoot root)
@@ -1075,7 +1089,7 @@ internal static class DeviceInventory
     [DllImport("kernel32.dll")]
     private static extern IntPtr LocalFree(IntPtr memory);
 
-    private sealed record SqlRow(string Text1, string Text2, long Number, string Text3, string Text4 = "");
+    private sealed record SqlRow(string Text1, string Text2, long Number, string Text3, string Text4 = "", string Text5 = "");
 
     private static IReadOnlyList<SqlRow> QuerySqlite(string path, string sql, out bool opened)
     {
@@ -1097,7 +1111,8 @@ internal static class DeviceInventory
                     ColumnText(statement, 1),
                     sqlite3_column_int64(statement, 2),
                     ColumnText(statement, 3),
-                    ColumnText(statement, 4)));
+                    ColumnText(statement, 4),
+                    ColumnText(statement, 5)));
             }
         }
         catch (DllNotFoundException) { opened = false; }
