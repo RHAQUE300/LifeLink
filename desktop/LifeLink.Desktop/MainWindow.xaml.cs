@@ -618,8 +618,7 @@ public partial class MainWindow : Window
             var password = GetString(message, "password");
             if (!TryGetSafeWebUri(credentialUrl, out var savedSite) ||
                 !(current.Host.Equals(savedSite.Host, StringComparison.OrdinalIgnoreCase) ||
-                  current.Host.EndsWith("." + savedSite.Host, StringComparison.OrdinalIgnoreCase) ||
-                  savedSite.Host.EndsWith("." + current.Host, StringComparison.OrdinalIgnoreCase)))
+                  current.Host.EndsWith("." + savedSite.Host, StringComparison.OrdinalIgnoreCase)))
                 throw new InvalidOperationException("The selected login does not match the active website.");
             if (username.Length > 1024 || password.Length > 8192 || (username.Length == 0 && password.Length == 0))
                 throw new InvalidOperationException("The saved login record is empty or exceeds the allowed size.");
@@ -628,24 +627,45 @@ public partial class MainWindow : Window
             var script = """
                 (data => {
                   const visible = el => !!(el.offsetWidth || el.offsetHeight || el.getClientRects().length);
-                  const fields = Array.from(document.querySelectorAll('input')).filter(el =>
-                    visible(el) && !el.disabled && !el.readOnly &&
-                    !['hidden','submit','button','checkbox','radio'].includes((el.type || '').toLowerCase()));
-                  const pass = fields.find(el => el.type === 'password');
-                  const user = fields.find(el => /email|user|login/i.test(
-                    [el.name,el.id,el.autocomplete,el.placeholder].join(' '))) ||
-                    fields.find(el => el !== pass && ['text','email','tel'].includes((el.type || 'text').toLowerCase()));
+                  const fields = Array.from(document.querySelectorAll('input')).filter(el => {
+                    const type = (el.type || 'text').toLowerCase();
+                    const autocomplete = String(el.autocomplete || '').toLowerCase();
+                    return visible(el) && !el.disabled && !el.readOnly &&
+                      ['text','email','tel','url','password'].includes(type) &&
+                      !/one-time-code|current-password\\s+otp|webauthn/i.test(autocomplete) &&
+                      !/otp|one.?time|verification|captcha|search|token/i.test(
+                        [el.name,el.id,el.placeholder,el.getAttribute('aria-label')].join(' '));
+                  });
+                  const pass = fields.find(el => (el.type || '').toLowerCase() === 'password');
+                  const usernameFields = fields.filter(el => el !== pass);
+                  const semantic = el => [
+                    el.name,el.id,el.autocomplete,el.placeholder,
+                    el.getAttribute('aria-label'),el.getAttribute('data-testid')
+                  ].join(' ').toLowerCase();
+                  const user = usernameFields.find(el => /(^|\\s)username(\\s|$)|user.?name|login.?id|identifier|email.?address|(^|\\s)email(\\s|$)/i.test(semantic(el))) ||
+                    usernameFields.find(el => (el.type || '').toLowerCase() === 'email') ||
+                    (usernameFields.length === 1 ? usernameFields[0] :
+                      usernameFields.find(el => ['text','tel'].includes((el.type || '').toLowerCase())));
                   const set = (el,value) => {
-                    if (!el) return;
-                    const setter = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(el),'value')?.set;
+                    if (!el || !value) return false;
+                    const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value')?.set;
                     if (setter) setter.call(el,value); else el.value=value;
-                    el.dispatchEvent(new Event('input',{bubbles:true}));
+                    el.dispatchEvent(new Event('input',{bubbles:true,composed:true}));
                     el.dispatchEvent(new Event('change',{bubbles:true}));
+                    return true;
                   };
-                  if (!pass && !user) return {filled:false,reason:'No visible login fields were found.'};
-                  if (user) set(user,data.username);
-                  if (pass) set(pass,data.password);
-                  return {filled:true,username:!!user,password:!!pass};
+                  const usernameFilled = set(user,data.username);
+                  const passwordFilled = set(pass,data.password);
+                  return {
+                    filled: usernameFilled || passwordFilled,
+                    username: usernameFilled,
+                    password: passwordFilled,
+                    reason: (!usernameFilled && !passwordFilled)
+                      ? 'No visible username or password field was found on this page.'
+                      : (!passwordFilled && data.password)
+                        ? 'The password field is not visible yet. This may be a multi-step sign-in; continue to the password step and choose Fill login again.'
+                        : ''
+                  };
                 })
                 """ + "(" + payload + ");";
             var result = await core.ExecuteScriptAsync(script);
