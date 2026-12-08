@@ -632,7 +632,7 @@ public partial class MainWindow : Window
                     const autocomplete = String(el.autocomplete || '').toLowerCase();
                     return visible(el) && !el.disabled && !el.readOnly &&
                       ['text','email','tel','url','password'].includes(type) &&
-                      !/one-time-code|current-password\\s+otp|webauthn/i.test(autocomplete) &&
+                      !/one-time-code|current-password\s+otp|webauthn/i.test(autocomplete) &&
                       !/otp|one.?time|verification|captcha|search|token/i.test(
                         [el.name,el.id,el.placeholder,el.getAttribute('aria-label')].join(' '));
                   });
@@ -642,7 +642,7 @@ public partial class MainWindow : Window
                     el.name,el.id,el.autocomplete,el.placeholder,
                     el.getAttribute('aria-label'),el.getAttribute('data-testid')
                   ].join(' ').toLowerCase();
-                  const user = usernameFields.find(el => /(^|\\s)username(\\s|$)|user.?name|login.?id|identifier|email.?address|(^|\\s)email(\\s|$)/i.test(semantic(el))) ||
+                  const user = usernameFields.find(el => /(^|\s)username(\s|$)|user.?name|login.?id|identifier|email.?address|(^|\s)email(\s|$)/i.test(semantic(el))) ||
                     usernameFields.find(el => (el.type || '').toLowerCase() === 'email') ||
                     (usernameFields.length === 1 ? usernameFields[0] :
                       usernameFields.find(el => ['text','tel'].includes((el.type || '').toLowerCase())));
