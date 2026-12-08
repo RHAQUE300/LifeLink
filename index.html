@@ -2131,7 +2131,7 @@ function lifeLinkBrowserVaultStartUnlockWindow(){
  if(lifeLinkBrowserVaultLockTimer!==null)clearTimeout(lifeLinkBrowserVaultLockTimer);
  lifeLinkBrowserVaultLockTimer=setTimeout(lifeLinkBrowserVaultExpire,LIFELINK_BROWSER_VAULT_SESSION_MS);
  lifeLinkBrowserVaultRenderStatus();
- if(U?.appTab==='browser')lifeLinkBrowserVaultStartAutoRefresh();
+ lifeLinkBrowserVaultStartAutoRefresh();
 }
 function lifeLinkBrowserVaultBeginOperation(){
  if(!lifeLinkBrowserVaultIsUnlocked())return false;
@@ -2170,9 +2170,9 @@ function lifeLinkBrowserVaultStartProfileRefresh(){
  return true;
 }
 function lifeLinkBrowserVaultStartAutoRefresh(){
- if(lifeLinkBrowserVaultRefreshTimer!==null||!lifeLinkBrowserVaultIsUnlocked()||U?.appTab!=='browser')return;
+ if(lifeLinkBrowserVaultRefreshTimer!==null||!lifeLinkBrowserVaultIsUnlocked())return;
  lifeLinkBrowserVaultRefreshTimer=setInterval(()=>{
-  if(U?.appTab!=='browser'||!lifeLinkBrowserVaultIsUnlocked()||!lifeLinkDesktopHostReady||lifeLinkBrowserVaultRefreshBusy)return;
+  if(!lifeLinkBrowserVaultIsUnlocked()||!lifeLinkDesktopHostReady||lifeLinkBrowserVaultRefreshBusy)return;
   lifeLinkBrowserVaultStartProfileRefresh();
  },10000);
 }
@@ -2292,7 +2292,7 @@ async function lifeLinkBrowserVaultUnlockPrompt(){
   await lifeLinkBrowserVaultShowDialog(exists,async phrase=>{
    const n=exists?await lifeLinkBrowserVaultUnlock(phrase):await lifeLinkBrowserVaultCreate(phrase);
    opened=true;toast((exists?'Browser vault unlocked':'Browser vault protected')+' · '+n+' protected item(s) ready.');
-   if(U?.appTab==='browser')lifeLinkBrowserVaultStartAutoRefresh();
+   lifeLinkBrowserVaultStartAutoRefresh();
    al();
   });
   return opened&&lifeLinkBrowserVaultIsUnlocked();
@@ -4292,7 +4292,6 @@ function al(){
  if(device)device.classList.toggle('pri',U.appTab==='device');
  if(count)count.textContent=appShelfRecords().length+' in My apps';
  grid.replaceChildren();
- if(U.appTab!=='browser')lifeLinkBrowserVaultStopAutoRefresh();
  if(U.appTab==='connectors'){
   tools.innerHTML='<div class="row" style="border:0;justify-content:flex-end"><button class="btn" data-a="apptab" data-i="discover">← Back to Discover</button></div>';
   if(window.LifeLinkIntegrations)window.LifeLinkIntegrations.mount({grid,tools,account:currentEmail||S?.ownerEmail||'local',toast,confirm:askConfirm,refresh:al});
