@@ -5384,7 +5384,7 @@ function lifeLinkBrowserRuntimeCard(){
       }));
       profile.appendChild(fill);content.appendChild(profile);
      }
-    }else records.slice().sort((a,b)=>Number(b.lastVisitedAt||b.updatedAt||0)-Number(a.lastVisitedAt||a.updatedAt||0)).slice(0,80).forEach(record=>{
+    }else records.slice().sort((a,b)=>Number(b.lastVisitedAt||b.updatedAt||0)-Number(a.lastVisitedAt||a.updatedAt||0)).forEach(record=>{
      const item=document.createElement('div');item.className='ll-browser-library-record';
      const main=document.createElement('div');main.className='ll-browser-library-record-main';
      const recordTitle=document.createElement('strong');recordTitle.textContent=String(record.title||record.name||record.url||category.name);
