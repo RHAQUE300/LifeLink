@@ -1210,7 +1210,54 @@ details>summary::before{border:0!important;border-radius:0!important;background:
 details>summary{gap:8px!important}
 @media(prefers-reduced-motion:reduce){.app-library-card,.device-app-mode,.glass.card,.btn,details>summary{animation:none!important;transition:none!important}}
 </style>
-</head><body>
+<style id="lifelink-app-drawer-browser-layout-v1">
+/* App drawer: compact circular navigation inspired by the Browser layout sketch. */
+.ll-app-drawer-nav{display:flex;align-items:center;justify-content:center;gap:clamp(10px,2vw,22px);width:100%;min-width:0;padding:12px 8px 18px;border:0;background:transparent}
+.ll-app-drawer-tab{appearance:none;box-sizing:border-box;width:66px;height:66px;flex:0 0 66px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;border:1px solid var(--gb);border-radius:50%;background:var(--g);color:var(--mut);cursor:pointer;transition:transform .18s ease,border-color .18s ease,background .18s ease,color .18s ease,box-shadow .18s ease}
+.ll-app-drawer-tab>span{font-size:25px;line-height:1}
+.ll-app-drawer-tab>small{font-size:9px;font-weight:650;line-height:1.1}
+.ll-app-drawer-tab:hover{transform:translateY(-2px);color:var(--ink);border-color:var(--ac)}
+.ll-app-drawer-tab.is-active{color:var(--ac);border:2px solid var(--ac);background:color-mix(in srgb,var(--ac) 10%,var(--g));box-shadow:0 5px 18px color-mix(in srgb,var(--ac) 14%,transparent)}
+.ll-app-drawer-spacer{flex:1}
+.ll-app-desktop-handoff{white-space:nowrap}
+#al .ll-browser-tab-grid{grid-template-columns:minmax(0,1fr)!important;align-items:start}
+#al .ll-browser-tab-grid>.ll-browser-runtime-card{grid-column:1/-1;width:100%;max-width:none;box-sizing:border-box}
+.ll-browser-tab-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;padding:2px 2px 10px}
+.ll-browser-tab-heading>div{display:grid;gap:4px}
+.ll-browser-tab-heading strong{font-size:17px;font-weight:760}
+.ll-browser-tab-heading span{font-size:11px;color:var(--mut);line-height:1.45}
+.ll-browser-runtime-card{width:100%;min-width:0;box-sizing:border-box}
+.ll-browser-runtime-section:has(>.ll-browser-source-profile){padding:16px}
+.ll-browser-profile-list{display:grid!important;grid-template-columns:minmax(0,1fr)!important;gap:10px!important;width:100%}
+.ll-browser-source-profile{display:block;width:100%;box-sizing:border-box;margin:0!important;border-radius:15px;background:var(--g);transition:border-color .18s ease,box-shadow .18s ease}
+.ll-browser-source-profile[open]{border-color:color-mix(in srgb,var(--ac) 45%,var(--gb));box-shadow:0 7px 22px rgba(20,30,60,.055)}
+.ll-browser-source-profile>summary{grid-template-columns:40px minmax(0,1fr) auto 18px!important;min-height:72px;padding:13px 16px!important;gap:12px!important;background:transparent!important}
+.ll-browser-source-profile>summary::after{content:"⌄";display:block;color:var(--mut);font-size:18px;line-height:1;text-align:center;transition:transform .18s ease}
+.ll-browser-source-profile[open]>summary::after{transform:rotate(180deg)}
+.ll-browser-source-icon{width:38px;height:38px;border-radius:12px;font-size:17px}
+.ll-browser-source-profile .ll-browser-category-label strong{font-size:13px}
+.ll-browser-source-profile .ll-browser-category-label span{font-size:10.5px}
+.ll-browser-source-profile>.ll-browser-library-category{margin:0 12px 10px!important}
+.ll-browser-source-profile>.ll-browser-library-category:first-of-type{margin-top:6px!important}
+.ll-browser-library-category{border-radius:12px}
+.ll-browser-library-category>summary{min-height:58px;padding:10px 12px}
+.ll-browser-category-content{padding:0 12px 13px}
+.ll-browser-library-category[open]{border-color:color-mix(in srgb,var(--ac) 35%,var(--gb))}
+.ll-browser-runtime-card>div:first-child{align-items:center}
+@media(max-width:620px){
+ .ll-app-drawer-nav{gap:8px;padding:8px 2px 14px;flex-wrap:wrap}
+ .ll-app-drawer-tab{width:58px;height:58px;flex-basis:58px}
+ .ll-app-drawer-tab>span{font-size:22px}
+ .ll-app-drawer-tab>small{font-size:8px}
+ .ll-app-drawer-spacer{display:none}
+ .ll-app-desktop-handoff{font-size:10px;padding:6px 9px}
+ #al .ll-browser-tab-grid{gap:10px}
+ .ll-browser-source-profile>summary{grid-template-columns:34px minmax(0,1fr) auto 16px!important;min-height:66px;padding:11px!important;gap:9px!important}
+ .ll-browser-source-icon{width:32px;height:32px}
+ .ll-browser-source-profile>.ll-browser-library-category{margin-left:7px!important;margin-right:7px!important}
+}
+@media(prefers-reduced-motion:reduce){.ll-app-drawer-tab,.ll-browser-source-profile,.ll-browser-source-profile>summary::after{transition:none!important}}
+</style></head><body>
 
 <header class="glass" id="app-header" style="display:none">
   <a class="logo" href="#/home" aria-label="LifeLink home" aria-keyshortcuts="Alt+H" title="Home · Alt+H (Option+H on Mac; Ctrl+Alt+H on Chromebook)">
@@ -4300,20 +4347,20 @@ document.addEventListener('click',event=>{
 function al(){
  if(S?.loggedIn&&googleConnectionStatus===null)refreshGoogleConnectionStatus();
  const grid=$('#al'),tabs=$('#app-tabs'),tools=$('#app-tools');if(!grid||!tabs||!tools)return;
- tabs.innerHTML='<div class="row" style="border:0;gap:8px;flex-wrap:wrap">'+
-  '<button class="btn" data-a="apptab" data-i="mine" id="app-tab-mine">My apps</button>'+
-  '<button class="btn" data-a="apptab" data-i="discover" id="app-tab-discover">Discover</button>'+
-  '<button class="btn" data-a="apptab" data-i="browser" id="app-tab-browser">Browser</button>'+
-  '<button class="btn" data-a="apptab" data-i="device" id="app-tab-device">On device</button>'+
-  '<button class="btn" type="button" data-lifelink-desktop-open="true">Open in LifeLink Desktop ↗</button>'+
-  '<span class="sp"></span><span class="tag" id="app-count"></span></div>';
+ tabs.innerHTML='<nav class="ll-app-drawer-nav" aria-label="App drawer">'+
+  '<button class="ll-app-drawer-tab" data-a="apptab" data-i="mine" id="app-tab-mine" aria-label="My apps" title="My apps"><span aria-hidden="true">▦</span><small>My apps</small></button>'+
+  '<button class="ll-app-drawer-tab" data-a="apptab" data-i="discover" id="app-tab-discover" aria-label="Discover" title="Discover"><span aria-hidden="true">⌕</span><small>Discover</small></button>'+
+  '<button class="ll-app-drawer-tab" data-a="apptab" data-i="browser" id="app-tab-browser" aria-label="Browser" title="Browser"><span aria-hidden="true">◉</span><small>Browser</small></button>'+
+  '<button class="ll-app-drawer-tab" data-a="apptab" data-i="device" id="app-tab-device" aria-label="On device" title="On device"><span aria-hidden="true">▣</span><small>On device</small></button>'+
+  '<span class="ll-app-drawer-spacer"></span><span class="tag" id="app-count"></span>'+
+  '<button class="btn ll-app-desktop-handoff" type="button" data-lifelink-desktop-open="true">Open in LifeLink Desktop ↗</button></nav>';
  const mine=$('#app-tab-mine'),discover=$('#app-tab-discover'),browser=$('#app-tab-browser'),device=$('#app-tab-device'),count=$('#app-count');
  const desktopHandoff=tabs.querySelector('[data-lifelink-desktop-open]');
  if(desktopHandoff)desktopHandoff.hidden=lifeLinkDesktopHostReady;
- if(mine)mine.classList.toggle('pri',U.appTab==='mine');
- if(discover)discover.classList.toggle('pri',U.appTab==='discover'||U.appTab==='connectors');
- if(browser)browser.classList.toggle('pri',U.appTab==='browser');
- if(device)device.classList.toggle('pri',U.appTab==='device');
+ if(mine){mine.classList.toggle('is-active',U.appTab==='mine');mine.setAttribute('aria-pressed',String(U.appTab==='mine'))}
+ if(discover){discover.classList.toggle('is-active',U.appTab==='discover'||U.appTab==='connectors');discover.setAttribute('aria-pressed',String(U.appTab==='discover'||U.appTab==='connectors'))}
+ if(browser){browser.classList.toggle('is-active',U.appTab==='browser');browser.setAttribute('aria-pressed',String(U.appTab==='browser'))}
+ if(device){device.classList.toggle('is-active',U.appTab==='device');device.setAttribute('aria-pressed',String(U.appTab==='device'))}
  if(count)count.textContent=appShelfRecords().length+' in My apps';
  grid.replaceChildren();
  if(U.appTab==='connectors'){
@@ -4332,20 +4379,12 @@ function al(){
  }
  if(U.appTab==='browser'){
   if(lifeLinkBrowserVaultIsUnlocked())lifeLinkBrowserVaultStartAutoRefresh();else lifeLinkBrowserVaultStopAutoRefresh();
-  tools.innerHTML='<div class="ll-browser-library-toolbar"><input id="browser-library-search" type="search" placeholder="Search websites, bookmarks and PWAs…" autocomplete="off"></div><p class="sub" style="margin:8px 0 0">The Browser Vault protects imported records, credentials, cookies and personal information. Unlock it to browse your profiles and websites.</p>';
+  tools.innerHTML='<div class="ll-browser-tab-heading"><div><strong>Browser</strong><span>Manage browser profiles and their eight data categories</span></div></div>';
+  grid.classList.add('ll-browser-tab-grid');
   grid.appendChild(lifeLinkBrowserRuntimeCard());
-  if(!lifeLinkBrowserVaultIsUnlocked())return;
-  lifeLinkBrowserVaultStartAutoRefresh();
-  const entries=lifeLinkBrowserLibraryEntries();
-  const heading=document.createElement('div');heading.style.gridColumn='1 / -1';heading.style.display='flex';heading.style.alignItems='center';heading.style.justifyContent='space-between';heading.style.gap='10px';
-  const headingTitle=document.createElement('h2');headingTitle.style.margin='8px 0 2px';headingTitle.textContent='Discovered websites and PWAs';heading.appendChild(headingTitle);
-  const total=document.createElement('span');total.className='tag';total.textContent=entries.length+' unique';heading.appendChild(total);grid.appendChild(heading);
-  if(entries.length)entries.forEach(entry=>grid.appendChild(lifeLinkBrowserSiteCard(entry)));
-  else{const empty=document.createElement('div');empty.className='ll-browser-empty';empty.textContent='No websites or PWAs have been discovered yet. Import supported browser profiles from the vault controls above, or add quicklinks.';grid.appendChild(empty)}
-  const search=$('#browser-library-search');
-  if(search){search.value=U.browserSearch||'';const apply=()=>{const q=String(search.value||'').trim().toLowerCase();U.browserSearch=q;grid.querySelectorAll('.ll-browser-site-tile').forEach(tile=>{tile.hidden=!!q&&!tile.textContent.toLowerCase().includes(q)})};search.addEventListener('input',apply);apply()}
   return;
  }
+ grid.classList.remove('ll-browser-tab-grid');
  if(U.appTab==='discover'){
   tools.innerHTML='<div class="row" style="border:0;gap:8px;flex-wrap:wrap"><input id="aq" type="search" placeholder="Search apps, services or websites…" autocomplete="off" style="flex:1;min-width:220px"><button class="btn" data-a="appcustom">＋ Add website</button><button class="btn" data-a="apptab" data-i="connectors">Connected services</button></div><p class="sub" style="margin-top:8px">Discover only lists new items. Anything already in My apps, detected as a PWA, or found in the Browser library is left out.</p>';
   if(lifeLinkBrowserVaultHasStored()&&!lifeLinkBrowserVaultKey){const locked=document.createElement('p');locked.className='sub';locked.style.margin='0 0 8px';locked.textContent='The browser vault is locked, so deduplication currently uses My apps and detected PWAs. Unlock it in Browser for complete matching against imported sites.';tools.appendChild(locked)}
