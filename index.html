@@ -5414,6 +5414,13 @@ function lifeLinkBrowserRuntimeCard(){
        (record.lastFour?' · ending '+String(record.lastFour):' · number not imported')+
        (record.expiryMonth&&record.expiryYear?' · expires '+String(record.expiryMonth)+'/'+String(record.expiryYear):'');
       item.appendChild(meta);
+      if(record.cardNumber){
+       const reveal=document.createElement('button');reveal.type='button';reveal.className='btn';reveal.textContent='Reveal card number';
+       reveal.addEventListener('click',()=>lifeLinkBrowserVaultWithAccess('Reveal saved card number',async()=>{
+        const shown=document.createElement('span');shown.className='ll-browser-runtime-intro';shown.textContent=String(record.cardNumber);
+        item.replaceChild(shown,reveal);return true;
+       }));item.appendChild(reveal);
+      }
      }else if(['bookmark','history','tab'].includes(category.kind)&&record.url){
       const open=document.createElement('button');open.type='button';open.className='btn';open.textContent='Open in LifeLink';
       open.addEventListener('click',()=>openBrowser(record.url,{name:record.title||new URL(record.url).hostname,url:record.url,kind:'web-link'}));item.appendChild(open);
