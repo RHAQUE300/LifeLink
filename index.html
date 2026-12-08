@@ -2142,7 +2142,7 @@ function lifeLinkBrowserVaultEndOperation(){
  if(lifeLinkBrowserVaultActiveOperations===0&&(lifeLinkBrowserVaultPendingLock||(lifeLinkBrowserVaultKey&&Date.now()>=lifeLinkBrowserVaultUnlockedUntil)))
   lifeLinkBrowserVaultClearUnlockedState();
 }
-async function lifeLinkBrowserVaultHoldOperation(){
+function lifeLinkBrowserVaultHoldOperation(){
  // Only a request that already owns an operation lease may extend it across
  // a confirmation dialog. New requests still have to pass the unlock gate.
  if(!lifeLinkBrowserVaultKey||lifeLinkBrowserVaultActiveOperations<=0)return false;
@@ -2161,7 +2161,7 @@ function lifeLinkBrowserVaultAskConfirmWithLease(title,message,onConfirm){
  },release);
  return true;
 }
-function lifeLinkBrowserVaultEnsureUnlocked(){
+async function lifeLinkBrowserVaultEnsureUnlocked(){
  if(lifeLinkBrowserVaultIsUnlocked())return true;
  return await lifeLinkBrowserVaultUnlockPrompt();
 }
