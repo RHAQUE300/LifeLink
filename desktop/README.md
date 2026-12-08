@@ -12,6 +12,19 @@ LifeLink Desktop is the native Windows host for the LifeLink web workspace. It a
 - Script-created `about:blank` popups that later navigate themselves cannot currently be merged into the active document. LifeLink keeps the current page and reports the limitation rather than opening a separate window. Ordinary `target=_blank` links and `window.open(url)` are handled in the same view.
 - LifeLink does not rewrite websites or bypass authentication, provider policies, DRM, anti-bot checks or OAuth rules. Some providers may still refuse to run in an embedded WebView2.
 
+## Experimental Embedded Edge Mode
+
+- LifeLink starts an Edge `--app` window using the normal Windows Edge user-data directory and the last-used Edge profile discovered from Edge's `Local State` file.
+- This is intended to share the same cookies, site storage, sign-in state, cache and browser profile as ordinary Edge windows. It does not copy or decrypt browser data.
+- The Edge window is hosted inside the LifeLink browser panel using native Windows window parenting. This is a best-effort experiment, not a Microsoft-supported Edge embedding API. Windows/Edge updates, DPI differences, profile policies, or window-manager behavior may prevent attachment.
+- The LifeLink toolbar provides basic navigation shortcuts and address entry. In this prototype, the native host cannot reliably read the current URL after a website navigates itself, intercept all popup/new-window requests, or expose the page DOM to LifeLink's Read / Fill actions. Those actions remain available in WebView2 backup mode.
+- The mode switch returns the Edge window to the desktop and switches to the original isolated WebView2 profile. The original `%LOCALAPPDATA%\\LifeLink\\WebView2` and recovery profiles are not deleted, copied over, or modified by Embedded Edge Mode.
+- If Edge cannot be attached, LifeLink automatically falls back to WebView2. The Edge app window may remain as a normal desktop window if Windows created it but refused reparenting; LifeLink does not forcibly terminate the Edge process.
+
+**Profile safety:** Embedded Edge Mode targets the ordinary Edge profile. Do not use it with an untrusted LifeLink build or share the Windows account with untrusted users. LifeLink does not access the profile's raw cookie database or password database.
+
+**Testing status:** This feature requires hands-on testing on the target Windows device. Build success alone does not verify native window attachment, touch/pen input, focus, DPI scaling, popups, or real-time session sharing with normal Edge.
+
 ## Apps tab handoff
 
 The hosted HTML version cannot create a native WebView2 control or launch arbitrary Windows apps by itself.
