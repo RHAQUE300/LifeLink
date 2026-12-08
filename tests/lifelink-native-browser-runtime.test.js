@@ -203,6 +203,17 @@ assert.ok(html.includes("sourceProfile:'Personal data'"), 'manual personal infor
 assert.ok(desktop.includes("The password field is not visible yet"), 'multi-step logins must explain how to continue when only the username field is present');
 assert.ok(desktop.includes("autocomplete") && desktop.includes("data-testid"), 'login fill must use semantic username-field matching');
 assert.ok(desktop.includes("new Event('input',{bubbles:true,composed:true})"), 'login fill must notify controlled web forms of value changes');
+assert.ok(inventory.includes('ReadChromiumPasswords'), 'native import must read Chromium saved-login databases');
+assert.ok(inventory.includes('ReadChromiumCookies'), 'native import must read Chromium cookie databases');
+assert.ok(inventory.includes('ReadChromiumAutofill'), 'native import must read Chromium autofill and address profiles');
+assert.ok(inventory.includes('ReadChromiumPayments'), 'native import must read Chromium saved payment metadata');
+assert.ok(inventory.includes('CryptUnprotectData') && inventory.includes('AesGcm'), 'native import must use Windows DPAPI and supported Chromium AES-GCM decryption');
+assert.ok(inventory.includes('App-Bound Encryption'), 'unsupported App-Bound encrypted records must be reported rather than silently skipped');
+assert.ok(desktop.includes('cardNumber = item.CardNumber'), 'decrypted card data must cross into the encrypted vault pipeline');
+assert.ok(vault.includes('cardNumber ? { cardNumber }'), 'payment card numbers must be retained only in encrypted vault records');
+assert.ok(html.includes('Reveal cookie value') && html.includes('Reveal card number'), 'sensitive cookie and card values must require explicit reveal actions');
+assert.ok(html.includes('Imported \'+received.length+\' browser records'), 'browser imports must report imported category counts');
+
 
 
 console.log('LifeLink native browser runtime and data library regression tests passed.');
