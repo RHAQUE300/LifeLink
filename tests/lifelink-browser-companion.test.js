@@ -18,6 +18,13 @@ assert.equal(chromium.manifest_version, 3);
 assert.equal(firefox.manifest_version, 3);
 assert.equal(firefox.background.service_worker, 'service-worker.js');
 assert.ok(chromium.permissions.includes('alarms'));
+assert.equal(chromium.content_scripts, undefined, 'the importer must not inject a LifeLink page bridge');
+assert.equal(firefox.content_scripts, undefined, 'the importer must not inject a LifeLink page bridge');
+assert.ok(extension.includes('sender.tab || !extensionPage'), 'content scripts must not be able to invoke account or import operations');
+assert.ok(extension.includes('updatedAt: Date.now()'), 'changed metadata must receive a current update timestamp');
+assert.ok(extension.includes('updated_at=eq.'), 'concurrent account writes must use optimistic row concurrency');
+assert.ok(extension.includes('new Map()') && extension.includes('mergedProfiles'), 'per-profile statistics must merge across Edge profiles');
+
 for (const permission of ['bookmarks', 'history', 'downloads', 'cookies', 'tabs']) {
   assert.ok(chromium.optional_permissions.includes(permission), 'missing read permission: ' + permission);
 }
