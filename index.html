@@ -4382,6 +4382,7 @@ function al(){
   tools.innerHTML='<div class="ll-browser-tab-heading"><div><strong>Browser</strong><span>Manage browser profiles and their eight data categories</span></div></div>';
   grid.classList.add('ll-browser-tab-grid');
   grid.appendChild(lifeLinkBrowserRuntimeCard());
+  if(!lifeLinkBrowserVaultIsUnlocked())return;
   return;
  }
  grid.classList.remove('ll-browser-tab-grid');
