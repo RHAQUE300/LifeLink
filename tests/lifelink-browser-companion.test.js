@@ -130,6 +130,8 @@ assert.ok(index.includes('lifeLinkBrowserVaultStartCloudPoll'));
 assert.ok(index.includes('lifeLinkBrowserImportStatusRefresh'));
 assert.ok(index.includes('ll-browser-import-stats'));
 assert.ok(index.includes('Automatic browser import'));
+assert.ok(index.includes('showing the last account sync snapshot'), 'account workspace should provide a last-known sync status fallback');
+assert.ok(index.includes(".eq('updated_at',latest.updated_at)"), 'website saves must compare-and-set the workspace row');
 assert.equal(index.includes("importBrowsers.textContent='Import from all browsers'"), false);
 assert.equal(index.includes("importFiles.textContent='Import files'"), false);
 assert.equal(index.includes("exportAll.textContent='Export all'"), false);
