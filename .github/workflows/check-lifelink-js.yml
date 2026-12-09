@@ -18,6 +18,8 @@ on:
       - 'offline.html'
       - '.github/workflows/check-lifelink-js.yml'
   push:
+    branches:
+      - main
     paths:
       - 'index.html'
       - 'lifelink-browser-vault.js'
@@ -33,6 +35,7 @@ on:
       - 'manifest.webmanifest'
       - 'offline.html'
       - '.github/workflows/check-lifelink-js.yml'
+
   workflow_dispatch:
 
 permissions:
