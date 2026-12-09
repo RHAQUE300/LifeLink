@@ -192,7 +192,7 @@ assert.ok(desktop.includes('case "lifelink.refreshBrowserProfiles"'));
 assert.ok(desktop.includes('private async void SendBrowserProfilesRefreshed()'));
 assert.ok(desktop.includes('type = "lifelink.browserProfilesRefreshed"'));
 assert.ok(desktop.includes('var requestId = GetString(message, "requestId");'));
-assert.ok(desktop.includes('type = "lifelink.browserImportResult",\n                requestId,'));
+assert.ok(desktop.includes('type = "lifelink.browserImportResult", requestId'));
 assert.ok(desktop.includes('Dispatcher.BeginInvoke(() => AppView.CoreWebView2?.Navigate(target.AbsoluteUri)'));
 assert.ok(desktop.includes('ReturnToLifeLink()'));
 assert.ok(desktop.includes('private void Bookmark_Click'));
