@@ -559,6 +559,13 @@ async function connectKeepAlive() {
 }
 
 async function activateBackgroundSync() {
+  const state = await localState();
+  const session = await sessionState();
+  if (!state.account?.refreshToken || !session.lifelinkVaultPassphrase) {
+    try { await chrome.alarms.clear('lifelink-browser-sync'); } catch (_) {}
+    stopHeartbeat();
+    return;
+  }
   try {
     await chrome.alarms.create('lifelink-browser-sync', { periodInMinutes: FALLBACK_ALARM_MINUTES });
   } catch (_) {}
@@ -657,6 +664,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 
 chrome.alarms.onAlarm.addListener(alarm => {
   if (alarm.name !== 'lifelink-browser-sync') return;
+  if (syncTimer !== null) return; // the authenticated ten-second channel is healthy
   connectKeepAlive();
   syncAllBrowserData('alarm-fallback');
 });
