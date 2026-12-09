@@ -194,13 +194,24 @@ async function collectAllBrowserData(profile) {
   const missing = ['bookmarks', 'history', 'downloads', 'cookies', 'tabs'].filter(x => !granted.has(x));
   if (missing.length) throw new Error('Automatic import is paused because these read permissions are missing: ' + missing.join(', ') + '.');
 
-  let [bookmarkTree, historyRows, cookies, downloads, tabs] = await Promise.all([
+  let [bookmarkTree, historyRows, cookies, downloads, tabs, cookieStores] = await Promise.all([
     chrome.bookmarks.getTree(),
     chrome.history.search({ text: '', startTime: 0, maxResults: MAX_HISTORY }),
     chrome.cookies.getAll({}),
     chrome.downloads.search({ limit: MAX_DOWNLOADS }),
-    chrome.tabs.query({})
+    chrome.tabs.query({}),
+    chrome.cookies.getAllCookieStores().catch(() => [])
   ]);
+  if (Array.isArray(cookieStores) && cookieStores.length) {
+    const perStore = await Promise.all(cookieStores.filter(store => store?.id).map(store =>
+      chrome.cookies.getAll({ storeId: store.id }).catch(() => [])));
+    const allCookies = new Map();
+    for (const cookie of [...(cookies || []), ...perStore.flat()]) {
+      const key = [cookie.storeId || '', cookie.domain || '', cookie.path || '/', cookie.name || '', JSON.stringify(cookie.partitionKey || {})].join('|');
+      allCookies.set(key, cookie);
+    }
+    cookies = [...allCookies.values()];
+  }
 
   // Scan partitioned cookies for top-level sites represented by open tabs.
   // Browser APIs do not expose an enumeration of every closed partition.
@@ -249,7 +260,7 @@ async function collectAllBrowserData(profile) {
       name: String(cookie.name || ''), value: String(cookie.value || ''),
       domain: String(cookie.domain || domain), path,
       secure: cookie.secure === true, httpOnly: cookie.httpOnly === true,
-      hostOnly: !String(cookie.domain || '').startsWith('.'),
+      hostOnly: cookie.hostOnly === true,
       session: cookie.session === true, sameSite: String(cookie.sameSite || 'unspecified'),
       ...(Number.isFinite(Number(cookie.expirationDate)) && Number(cookie.expirationDate) > 0
         ? { expirationDate: Number(cookie.expirationDate) } : {}),
@@ -297,8 +308,12 @@ async function collectAllBrowserData(profile) {
     downloads: (downloads || []).length,
     tabs: (tabs || []).length
   };
-  const unsupported = [...UNSUPPORTED,
-    'Partitioned cookies are scanned for open top-level tab contexts only; closed contexts cannot be enumerated by the public browser API.'];
+  const unsupported = [...UNSUPPORTED];
+  if (typeof chrome.cookies.getPartitionKey === 'function') {
+    unsupported.push('Partitioned cookies are scanned for open top-level tab contexts only; closed contexts cannot be enumerated by the public browser API.');
+  } else {
+    unsupported.push('This browser version does not expose the partition-key API needed to read partitioned cookies.');
+  }
   if ((historyRows || []).length >= MAX_HISTORY) unsupported.push('History scan reached the ' + MAX_HISTORY.toLocaleString() + ' record safety cap.');
   if ((downloads || []).length >= MAX_DOWNLOADS) unsupported.push('Downloads scan reached the ' + MAX_DOWNLOADS.toLocaleString() + ' record safety cap.');
   return { records: LifeLinkBrowserVault.cleanRecords(records), counts, unsupported };
@@ -566,13 +581,20 @@ chrome.alarms.onAlarm.addListener(alarm => {
   syncAllBrowserData('alarm-fallback');
 });
 
+function restrictExtensionSessionStorage() {
+  try {
+    const result = chrome.storage.session.setAccessLevel?.({ accessLevel: 'TRUSTED_CONTEXTS' });
+    result?.catch?.(() => {});
+  } catch (_) {}
+}
+
 chrome.runtime.onStartup.addListener(() => {
   activateBackgroundSync();
 });
 chrome.runtime.onInstalled.addListener(() => {
-  chrome.storage.session.setAccessLevel?.({ accessLevel: 'TRUSTED_CONTEXTS' }).catch(() => {});
+  restrictExtensionSessionStorage();
   activateBackgroundSync();
 });
 
-chrome.storage.session.setAccessLevel?.({ accessLevel: 'TRUSTED_CONTEXTS' }).catch(() => {});
+restrictExtensionSessionStorage();
 activateBackgroundSync();
