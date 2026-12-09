@@ -196,6 +196,13 @@ assert.ok(html.includes("const section=document.createElement('details');section
 assert.ok(html.includes("className='ll-browser-source-profile'"), 'library categories must be nested under their originating browser profiles');
 assert.ok(html.includes("sourceProfiles.forEach(source=>"), 'detected/imported source profiles must each render their own category set');
 assert.ok(html.includes("categories.forEach(category=>"), 'every source profile must render all eight independent categories');
+assert.ok(html.includes("title.textContent='Profiles'"), 'Browser page must use the sketchs Profiles panel heading');
+assert.ok(html.includes("className='ll-browser-profiles-panel'"), 'browser profiles must live in one full-width outer panel');
+assert.ok(html.includes("className='ll-browser-vault-toolbar'"), 'universal vault actions must sit above the profile list');
+assert.ok(html.includes("profileSection.open=!firstProfileExpanded"), 'the first browser profile should be expanded by default and remaining profiles collapsed');
+assert.ok(html.includes('lifelink-browser-page-profiles-redesign-v1'), 'Browser page must load the full-width Profiles accordion layout styles');
+assert.ok(html.includes('.ll-app-drawer-nav.is-browser .ll-app-desktop-handoff{display:none!important}'), 'the Browser view must keep the four circular app-drawer shortcuts centered');
+
 assert.ok(html.includes("Fill login on current website"), 'each saved password must expose an explicit fill action');
 assert.ok(html.includes("lifeLinkBrowserVaultFillWebsiteLogin(record)"), 'the saved-login action must pass the selected credential to the fill handler');
 assert.ok(html.includes("Save encrypted login"), 'users must be able to create a saved login without a CSV export');
