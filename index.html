@@ -1641,7 +1641,18 @@ async function flushCloudWorkspaceSync(){
     const session=sessionData.session;
     if(!session?.user?.id)return false;
     supabaseSession=session;
-    const {error}=await supabaseClient.from('lifelink_user_data').upsert({user_id:session.user.id,data:cloneData(S),updated_at:new Date().toISOString()},{onConflict:'user_id'});
+    // Browser Companion writes the encrypted Browser Data Library independently.
+    // Re-read that field before replacing the workspace row so a normal workspace
+    // save can never roll a newer browser import back to an older snapshot.
+    const {data:latest,error:latestError}=await supabaseClient.from('lifelink_user_data')
+      .select('data').eq('user_id',session.user.id).maybeSingle();
+    if(latestError)throw latestError;
+    if(latest?.data&&typeof latest.data==='object'){
+      await lifeLinkBrowserVaultMergeLatestRemoteData(latest.data);
+    }
+    const {error}=await supabaseClient.from('lifelink_user_data').upsert({
+      user_id:session.user.id,data:cloneData(S),updated_at:new Date().toISOString()
+    },{onConflict:'user_id'});
     if(error)throw error;
     return true;
   }catch(error){console.warn('LifeLink cloud save failed; the workspace is still saved on this device.',error);return false}
@@ -2211,6 +2222,135 @@ function lifeLinkBrowserVaultLocalRead(){
 function lifeLinkBrowserVaultCloudRead(){return S?.browserVaultCloud&&S.browserVaultCloud.version===1&&S.browserVaultCloud.kdf==='PBKDF2-SHA256'?S.browserVaultCloud:null}
 function lifeLinkBrowserVaultStoredRead(){return lifeLinkBrowserVaultCloudRead()||lifeLinkBrowserVaultLocalRead()}
 function lifeLinkBrowserVaultHasStored(){return !!lifeLinkBrowserVaultStoredRead()}
+let lifeLinkBrowserVaultCloudPollTimer=null,lifeLinkBrowserVaultCloudPollBusy=false;
+let lifeLinkBrowserImportStatus={profiles:[],updatedAt:0},lifeLinkBrowserImportStatusError='';
+let lifeLinkBrowserImportStatusBusy=false;
+async function lifeLinkBrowserVaultMergeLatestRemoteData(remoteData){
+ if(!S?.loggedIn||!remoteData||typeof remoteData!=='object')return {changed:false,needsWrite:false};
+ let changed=false,needsWrite=false;
+ const remoteVault=remoteData.browserVaultCloud;
+ const localVault=lifeLinkBrowserVaultCloudRead()||lifeLinkBrowserVaultLocalRead();
+ if(remoteVault&&remoteVault.version===1&&remoteVault.kdf==='PBKDF2-SHA256'&&
+    (!localVault||Number(remoteVault.updatedAt||0)>Number(localVault.updatedAt||0))){
+  let nextVault=remoteVault;
+  if(lifeLinkBrowserVaultKey&&lifeLinkBrowserVaultIsUnlocked()){
+   const remoteRecords=await window.LifeLinkBrowserVault.open(remoteVault,lifeLinkBrowserVaultKey);
+   const merged=window.LifeLinkBrowserVault.mergeRecords(remoteRecords,lifeLinkBrowserVaultRecords);
+   needsWrite=JSON.stringify(merged)!==JSON.stringify(remoteRecords);
+   lifeLinkBrowserVaultRecords=merged;
+   if(needsWrite)nextVault=await window.LifeLinkBrowserVault.seal(merged,lifeLinkBrowserVaultKey,remoteVault);
+  }
+  S.browserVaultCloud=nextVault;
+  try{localStorage.setItem(lifeLinkBrowserVaultLocalKey(),JSON.stringify(nextVault))}catch(error){
+   console.warn('Could not cache the latest encrypted Browser Data Library snapshot:',error?.message||error);
+  }
+  changed=true;
+ }
+ if(remoteData.browserImportSync&&typeof remoteData.browserImportSync==='object'){
+  const current=S.browserImportSync;
+  if(!current||Number(remoteData.browserImportSync.updatedAt||0)>Number(current.updatedAt||0)){
+   S.browserImportSync=remoteData.browserImportSync;changed=true;
+  }
+ }
+ return {changed,needsWrite};
+}
+async function lifeLinkBrowserImportStatusRefresh(){
+ if(lifeLinkBrowserImportStatusBusy||!S?.loggedIn)return false;
+ lifeLinkBrowserImportStatusBusy=true;
+ try{
+  if(!supabaseClient&&!await ensureSupabaseClient())return false;
+  const {data,error}=await supabaseClient.auth.getSession();
+  if(error)throw error;
+  const token=data.session?.access_token;
+  if(!token)return false;
+  const response=await fetch(LL_CONFIG.apiUrl+'/api/browser-sync/status',{
+   method:'GET',headers:{Authorization:'Bearer '+token,'X-Requested-With':'XMLHttpRequest'},cache:'no-store'
+  });
+  let payload={};try{payload=await response.json()}catch{}
+  if(!response.ok)throw new Error(payload.error||'Background import status is unavailable');
+  lifeLinkBrowserImportStatus={
+   profiles:Array.isArray(payload.profiles)?payload.profiles.filter(item=>item&&typeof item.profileId==='string').slice(0,20):[],
+   updatedAt:Number(payload.updatedAt)||Date.now()
+  };
+  lifeLinkBrowserImportStatusError='';
+  lifeLinkBrowserVaultRenderImportStats();
+  return true;
+ }catch(error){
+  lifeLinkBrowserImportStatusError=String(error?.message||error).slice(0,180);
+  lifeLinkBrowserVaultRenderImportStats();
+  console.warn('LifeLink background browser import status refresh failed:',lifeLinkBrowserImportStatusError);
+  return false;
+ }finally{lifeLinkBrowserImportStatusBusy=false}
+}
+async function lifeLinkBrowserVaultRefreshCloudState(){
+ if(lifeLinkBrowserVaultCloudPollBusy||!S?.loggedIn)return false;
+ lifeLinkBrowserVaultCloudPollBusy=true;
+ let changed=false;
+ try{
+  if(!supabaseClient&&!await ensureSupabaseClient())return false;
+  const {data:sessionData,error:sessionError}=await supabaseClient.auth.getSession();
+  if(sessionError)throw sessionError;
+  const session=sessionData.session;if(!session?.user?.id)return false;
+  const {data:remote,error}=await supabaseClient.from('lifelink_user_data')
+   .select('data').eq('user_id',session.user.id).maybeSingle();
+  if(error)throw error;
+  if(remote?.data&&typeof remote.data==='object'){
+   const result=await lifeLinkBrowserVaultMergeLatestRemoteData(remote.data);
+   changed=result.changed;
+   if(result.changed){
+    if(!save())throw new Error('The newly received Browser Data Library snapshot could not be saved locally.');
+    if(result.needsWrite)console.info('LifeLink merged local and background-imported browser records; the merged vault is queued for cloud sync.');
+   }
+  }
+  return changed;
+ }catch(error){
+  console.warn('LifeLink background Browser Data Library refresh failed:',error?.message||error);
+  return false;
+ }finally{lifeLinkBrowserVaultCloudPollBusy=false}
+}
+function lifeLinkBrowserVaultStartCloudPoll(){
+ if(!S?.loggedIn)return;
+ if(lifeLinkBrowserVaultCloudPollTimer!==null)return;
+ lifeLinkBrowserVaultRefreshCloudState();
+ lifeLinkBrowserImportStatusRefresh();
+ lifeLinkBrowserVaultCloudPollTimer=setInterval(()=>{
+  if(!S?.loggedIn){lifeLinkBrowserVaultStopCloudPoll();return}
+  lifeLinkBrowserVaultRefreshCloudState();
+  lifeLinkBrowserImportStatusRefresh();
+ },10000);
+}
+function lifeLinkBrowserVaultStopCloudPoll(){
+ if(lifeLinkBrowserVaultCloudPollTimer!==null)clearInterval(lifeLinkBrowserVaultCloudPollTimer);
+ lifeLinkBrowserVaultCloudPollTimer=null;
+}
+function lifeLinkBrowserVaultRenderImportStats(){
+ const host=document.getElementById('ll-browser-import-stats');if(!host)return;
+ host.replaceChildren();
+ const heading=document.createElement('strong');heading.textContent='Automatic browser import';host.appendChild(heading);
+ const profiles=lifeLinkBrowserImportStatus.profiles||[];
+ const description=document.createElement('p');description.className='ll-browser-runtime-intro';
+ description.textContent=profiles.length?'Read-only background synchronisation · refreshes every 10 seconds while the browser companion is connected.':'Waiting for the LifeLink Browser Companion to sign in and discover this account’s encrypted library.';
+ host.appendChild(description);
+ if(lifeLinkBrowserImportStatusError&&!profiles.length){
+  const error=document.createElement('p');error.className='ll-browser-runtime-intro';error.textContent='Status unavailable: '+lifeLinkBrowserImportStatusError;host.appendChild(error);
+ }
+ profiles.forEach(item=>{
+  const row=document.createElement('div');row.className='ll-browser-import-stat-row';
+  const label=document.createElement('strong');label.textContent=String(item.browser||'Browser')+' · '+String(item.profile||'Profile');
+  const count=document.createElement('span');count.textContent=Number(item.totalRecords||0).toLocaleString()+' records';
+  const meta=document.createElement('small');meta.textContent='Last sync '+(Number(item.lastSuccessAt)?new Date(Number(item.lastSuccessAt)).toLocaleString():'not yet')+
+   ' · next '+(Number(item.nextSyncAt)?new Date(Number(item.nextSyncAt)).toLocaleTimeString():'pending')+
+   ' · scanned '+Number(item.scanned||0).toLocaleString();
+  row.append(label,count,meta);
+  if(item.lastError){const warning=document.createElement('small');warning.textContent='Sync issue: '+String(item.lastError).slice(0,180);row.appendChild(warning)}
+  const batch=item.lastBatchCounts||{};
+  const categories=document.createElement('small');
+  categories.textContent='Bookmarks '+Number(batch.bookmarks||0).toLocaleString()+' · History '+Number(batch.history||0).toLocaleString()+
+   ' · Cookies '+Number(batch.cookies||0).toLocaleString()+' · Downloads '+Number(batch.downloads||0).toLocaleString()+' · Tabs '+Number(batch.tabs||0).toLocaleString();
+  row.appendChild(categories);host.appendChild(row);
+ });
+}
+
 function lifeLinkBrowserVaultIsUnlocked(){return !!lifeLinkBrowserVaultKey&&Date.now()<lifeLinkBrowserVaultUnlockedUntil&&!lifeLinkBrowserVaultPendingLock}
 function lifeLinkBrowserVaultActionLabel(){return lifeLinkBrowserVaultIsUnlocked()?'Lock vault':(lifeLinkBrowserVaultHasStored()?'Unlock vault':'Create passphrase')}
 function lifeLinkBrowserVaultStatus(){
