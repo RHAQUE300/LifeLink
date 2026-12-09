@@ -73,7 +73,7 @@ for (const forbiddenWrite of [
 // Alarms are a 30-second recovery path, not a false ten-second timer claim.
 assert.ok(extension.includes('SYNC_INTERVAL_MS = 10000'));
 assert.ok(extension.includes('new WebSocket(KEEPALIVE_URL)'));
-assert.ok(extension.includes("type: 'ten-second-heartbeat'"));
+assert.ok(extension.includes("syncAllBrowserData('ten-second-heartbeat')"));
 assert.ok(extension.includes('setInterval('));
 assert.ok(extension.includes("periodInMinutes: FALLBACK_ALARM_MINUTES"));
 assert.ok(extension.includes('FALLBACK_ALARM_MINUTES = 0.5'));
