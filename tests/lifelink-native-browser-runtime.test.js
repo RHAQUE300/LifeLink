@@ -153,10 +153,17 @@ assert.equal(refreshSource.includes("U?.appTab!=='browser'"), false, 'automatic 
 assert.ok(html.includes("if(U.appTab==='browser')lifeLinkBrowserVaultStopAutoRefresh")==false, 'switching away from Browser must not lock or stop an active vault');
 assert.ok(html.includes('if(!lifeLinkBrowserVaultIsUnlocked())return;'), 'Browser tab must hide discovered content while locked');
 assert.ok(html.includes('profileSection.open=false'), 'all source profiles should start collapsed');
-assert.ok(html.includes('Import from all browsers'));
-assert.ok(html.includes('Import files'));
-assert.ok(html.includes('Export all'));
-assert.ok(html.includes('function lifeLinkBrowserVaultImportFiles(files)'));
+// Manual import, export and refresh controls were deliberately removed: the
+// installed browser companion owns silent background import and the UI is
+// statistics-only plus the vault security lock/unlock action.
+assert.ok(html.includes("syncStats.id='ll-browser-import-stats'"));
+assert.ok(html.includes('function lifeLinkBrowserVaultRenderImportStats'));
+assert.ok(html.includes('function lifeLinkBrowserVaultCloudPoll'));
+assert.equal(html.includes("importBrowsers.textContent='Import from all browsers'"), false);
+assert.equal(html.includes("importFiles.textContent='Import files'"), false);
+assert.equal(html.includes("exportAll.textContent='Export all'"), false);
+assert.equal(html.includes("refresh.textContent='Refresh now'"), false);
+assert.ok(html.includes('function lifeLinkBrowserVaultImportFiles(files)'), 'file import parser remains available for existing supported import flows outside the automatic source importer');
 assert.ok(html.includes("name.endsWith('.csv')"));
 assert.ok(html.includes("name.endsWith('.txt')"));
 assert.ok(html.includes("name.endsWith('.json')"));
