@@ -46,6 +46,59 @@ async function verifyUser(request, env) {
   return user && user.id ? user : null;
 }
 
+async function browserSyncStatusRoute(request, env, url, user) {
+  if (!env.GOOGLE_TOKENS) return json({ error: "Browser sync storage is not configured." }, 503);
+  const prefix = "browser-sync:" + user.id + ":";
+  try {
+    if (request.method === "GET" && url.pathname === "/api/browser-sync/status") {
+      const listed = await env.GOOGLE_TOKENS.list({ prefix, limit: 100 });
+      const profiles = [];
+      for (const entry of listed.keys || []) {
+        const value = await env.GOOGLE_TOKENS.get(entry.name, "json");
+        if (value && typeof value === "object" && value.userId === user.id) profiles.push(value);
+      }
+      profiles.sort((a, b) => Number(b.lastSuccessAt || 0) - Number(a.lastSuccessAt || 0));
+      return json({ profiles: profiles.slice(0, 20), updatedAt: Date.now() });
+    }
+    if (request.method !== "POST") return json({ error: "Method not allowed" }, 405);
+    if (request.headers.get("X-Requested-With") !== "XMLHttpRequest") return json({ error: "Invalid request" }, 400);
+    const length = Number(request.headers.get("Content-Length") || 0);
+    if (length > 12000) return json({ error: "Request too large" }, 413);
+    let body;
+    try { body = await request.json(); } catch { return json({ error: "Invalid JSON" }, 400); }
+    const profileId = String(body.profileId || "");
+    if (!/^[A-Za-z0-9_-]{8,100}$/.test(profileId)) return json({ error: "Invalid browser profile identifier" }, 400);
+    const numeric = value => Number.isFinite(Number(value)) ? Math.max(0, Math.min(Number(value), 1000000000)) : 0;
+    const rawCounts = body.counts && typeof body.counts === "object" && !Array.isArray(body.counts) ? body.counts : {};
+    const counts = {};
+    for (const key of ["bookmark", "history", "cookie", "download", "tab"]) counts[key] = numeric(rawCounts[key]);
+    const record = {
+      userId: user.id,
+      profileId,
+      browser: String(body.browser || "Browser").slice(0, 80),
+      profile: String(body.profile || "Profile").slice(0, 100),
+      accountEmail: String(user.email || "").slice(0, 254),
+      state: ["connected", "connected-degraded", "error"].includes(body.state) ? body.state : "connected",
+      lastAttemptAt: numeric(body.lastAttemptAt),
+      lastSuccessAt: numeric(body.lastSuccessAt),
+      nextSyncAt: numeric(body.nextSyncAt),
+      scanned: numeric(body.scanned),
+      totalRecords: numeric(body.totalRecords),
+      counts,
+      lastBatchCounts: Object.fromEntries(["bookmarks", "history", "cookies", "downloads", "tabs"].map(key => [key, numeric(body.lastBatchCounts?.[key])])),
+      cloudWrite: body.cloudWrite === true,
+      lastError: String(body.lastError || "").slice(0, 280),
+      unsupported: Array.isArray(body.unsupported) ? body.unsupported.slice(0, 8).map(x => String(x).slice(0, 260)) : [],
+      updatedAt: Date.now()
+    };
+    await env.GOOGLE_TOKENS.put(prefix + profileId, JSON.stringify(record), { expirationTtl: 60 * 60 * 24 * 90 });
+    return json({ saved: true, profileId, updatedAt: record.updatedAt });
+  } catch (error) {
+    console.error("LifeLink browser sync status failed:", error.message);
+    return json({ error: String(error.message || "Browser sync status unavailable").slice(0, 220) }, 502);
+  }
+}
+
 async function browserSyncKeepalive(request, env) {
   const pair = new WebSocketPair();
   const client = pair[0];
