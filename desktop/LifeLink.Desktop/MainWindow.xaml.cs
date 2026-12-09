@@ -837,6 +837,7 @@ public partial class MainWindow : Window
                     kind = item.Kind,
                     id = item.Id,
                     updatedAt = item.UpdatedAt,
+                    notes = item.Notes,
                     lastVisitedAt = item.LastVisitedAt,
                     username = item.Username,
                     password = item.Password,
