@@ -377,20 +377,23 @@ async function syncAllBrowserData(reason = 'interval') {
       throw new Error('The LifeLink account does not have a Browser Data Library yet. Create it in LifeLink once, then reconnect this extension.');
     }
 
-    const unlocked = await LifeLinkBrowserVault.unlock(encryptedVault, phrase);
     const collected = await collectAllBrowserData(profile);
+    const latestAccountData = await readAccountData(session);
+    const latestEncryptedVault = latestAccountData.browserVaultCloud;
+    if (!latestEncryptedVault) throw new Error('The account Browser Data Library disappeared during import.');
+    const unlocked = await LifeLinkBrowserVault.unlock(latestEncryptedVault, phrase);
     const priorRecords = unlocked.records.filter(item =>
       !(item.kind === 'tab' && item.sourceBrowser === profile.browser && item.sourceProfile === profile.name));
     const merged = LifeLinkBrowserVault.mergeRecords(priorRecords, collected.records);
     const changed = JSON.stringify(merged) !== JSON.stringify(unlocked.records);
-    const nextData = { ...accountData };
+    const nextData = { ...latestAccountData };
     let cloudWrite = false;
     let encrypted = encryptedVault;
 
     if (changed) {
-      encrypted = await LifeLinkBrowserVault.seal(merged, unlocked.key, encryptedVault);
-      const priorSync = accountData.browserImportSync && typeof accountData.browserImportSync === 'object'
-        ? accountData.browserImportSync : {};
+      encrypted = await LifeLinkBrowserVault.seal(merged, unlocked.key, latestEncryptedVault);
+      const priorSync = latestAccountData.browserImportSync && typeof latestAccountData.browserImportSync === 'object'
+        ? latestAccountData.browserImportSync : {};
       const profiles = Array.isArray(priorSync.profiles) ? priorSync.profiles.slice() : [];
       const profileStats = {
         profileId: profile.id, browser: profile.browser, profile: profile.name,
@@ -413,7 +416,8 @@ async function syncAllBrowserData(reason = 'interval') {
       accountEmail: session.email, profileId: profile.id,
       lastAttemptAt: startedAt, lastSuccessAt: Date.now(),
       nextSyncAt: Date.now() + SYNC_INTERVAL_MS,
-      scanned: collected.records.length, totalRecords: merged.length,
+      scanned: collected.records.length, totalRecords: merged.filter(x =>
+        x.sourceBrowser === profile.browser && x.sourceProfile === profile.name).length,
       counts: countKinds(merged.filter(x => x.sourceBrowser === profile.browser && x.sourceProfile === profile.name)),
       lastBatchCounts: collected.counts, cloudWrite,
       lastError: '', unsupported: collected.unsupported
