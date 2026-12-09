@@ -192,7 +192,7 @@ function flattenBookmarks(nodes, path, profile, out) {
         kind: 'bookmark', id: 'bookmark-' + String(node.id || ''),
         title: String(node.title || url), url, folder: path.join(' / ') || 'Bookmarks',
         sourceBrowser: profile.browser, sourceProfile: profile.name,
-        updatedAt: Number(node.dateAdded) || Date.now()
+        updatedAt: Date.now()
       });
     } else if (Array.isArray(node.children)) {
       const label = String(node.title || '').trim();
@@ -256,7 +256,7 @@ async function collectAllBrowserData(profile) {
     records.push({
       kind: 'history', id: 'history-' + String(item.id || ''),
       title: String(item.title || url), url, folder: 'History',
-      lastVisitedAt: visited, updatedAt: visited || Date.now(),
+      lastVisitedAt: visited, updatedAt: Date.now(),
       notes: 'Visit count: ' + (Number(item.visitCount) || 0),
       sourceBrowser: profile.browser, sourceProfile: profile.name
     });
@@ -293,7 +293,7 @@ async function collectAllBrowserData(profile) {
       kind: 'download', id: 'download-' + String(item.id || ''),
       title: fileName || url, url, folder: 'Downloads',
       lastVisitedAt: Date.parse(item.endTime || item.startTime || '') || 0,
-      updatedAt: Date.parse(item.endTime || item.startTime || '') || Date.now(),
+      updatedAt: Date.now(),
       metadata: {
         state: String(item.state || ''),
         totalBytes: Number(item.totalBytes) || 0,
