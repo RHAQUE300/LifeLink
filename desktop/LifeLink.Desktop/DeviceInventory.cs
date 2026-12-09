@@ -25,6 +25,7 @@ internal sealed record BrowserDataItem(
 {
     public string Id { get; init; } = "";
     public long UpdatedAt { get; init; }
+    public string Notes { get; init; } = "";
 }
 
 internal sealed record BrowserDataImportResult(
@@ -905,7 +906,8 @@ internal static class DeviceInventory
                     {
                         Id = "password-csv-" + ShortHash(Path.GetFullPath(file).ToLowerInvariant() +
                             "|" + rowIndex + "|" + url + "|" + username),
-                        UpdatedAt = changedAt
+                        UpdatedAt = changedAt,
+                        Notes = notes
                     });
                     importedFromFile++;
                 }
@@ -1060,7 +1062,7 @@ internal static class DeviceInventory
     }
 
     private static string NormaliseCsvHeader(string value) =>
-        new((value ?? "").Trim().TrimStart('\uFEFF').Where(char.IsLetterOrDigit).ToArray()).ToLowerInvariant();
+        new string((value ?? "").Trim().TrimStart('\uFEFF').Where(char.IsLetterOrDigit).ToArray()).ToLowerInvariant();
 
     private static int FindCsvColumn(IReadOnlyList<string> headers, params string[] aliases)
     {
