@@ -2355,9 +2355,9 @@ function lifeLinkBrowserVaultRenderImportStats(){
  description.style.cssText='margin:0;font-size:11px;line-height:1.5;color:var(--mut)';
  description.textContent=profiles.length?'Read-only background synchronisation · each profile reports its live interval and latest successful import.':'Waiting for the LifeLink Browser Companion to sign in and discover this account’s encrypted library.';
  host.appendChild(description);
- if(lifeLinkBrowserImportStatusError&&!profiles.length){
+ if(lifeLinkBrowserImportStatusError){
   const error=document.createElement('p');error.className='ll-browser-runtime-intro';error.style.cssText='margin:0;font-size:11px;color:var(--mut)';
-  error.textContent='Status unavailable: '+lifeLinkBrowserImportStatusError;host.appendChild(error);
+  error.textContent=profiles.length?'Live status feed unavailable; showing the last account sync snapshot.':'Status unavailable: '+lifeLinkBrowserImportStatusError;host.appendChild(error);
  }
  profiles.forEach(item=>{
   const row=document.createElement('div');row.className='ll-browser-import-stat-row';
