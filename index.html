@@ -2471,7 +2471,9 @@ async function lifeLinkBrowserVaultSave(){
 async function lifeLinkBrowserVaultMergeAndSave(items){
  if(!lifeLinkBrowserVaultKey)throw new Error('Unlock the browser vault before importing browser data.');
  const previous=lifeLinkBrowserVaultRecords;
- lifeLinkBrowserVaultRecords=window.LifeLinkBrowserVault.mergeRecords(previous,items);
+ const merged=window.LifeLinkBrowserVault.mergeRecords(previous,items);
+ if(JSON.stringify(previous)===JSON.stringify(merged))return previous.length;
+ lifeLinkBrowserVaultRecords=merged;
  try{return await lifeLinkBrowserVaultSave()}
  catch(error){lifeLinkBrowserVaultRecords=previous;lifeLinkBrowserVaultRenderStatus();throw error}
 }
@@ -2647,6 +2649,53 @@ function lifeLinkMaybeAutoImportBrowserData(){
  if(Date.now()-last<12*60*60*1000)return;
  if(lifeLinkSendBrowserImport()){try{localStorage.setItem(stampKey,String(Date.now()))}catch{}}
 }
+function lifeLinkBrowserVaultRefreshVisibleLibrary(){
+ if(U?.appTab!=='browser'||!S?.loggedIn)return false;
+ const grid=$('#al'),card=grid?.querySelector('.ll-browser-runtime-card');
+ const oldStack=card?.querySelector('.ll-browser-profile-stack');
+ if(!oldStack)return false;
+ const freshCard=lifeLinkBrowserRuntimeCard();
+ const freshStack=freshCard?.querySelector('.ll-browser-profile-stack');
+ if(!freshStack)return false;
+
+ const openState=new Map();
+ oldStack.querySelectorAll('.ll-browser-source-profile,.ll-browser-library-category').forEach(node=>{
+  const key=(node.classList.contains('ll-browser-source-profile')?'profile:':'category:')+
+   String(node.dataset.profileKey||node.dataset.categoryKey||'');
+  openState.set(key,node.open);
+ });
+ const fieldKey=(node,index)=>[node.tagName,node.type||'',node.name||'',node.id||'',node.placeholder||'',index].join('|');
+ const oldFields=[...oldStack.querySelectorAll('input,textarea,select')];
+ const fieldState=oldFields.map((node,index)=>({
+  key:fieldKey(node,index),value:node.value,checked:!!node.checked,
+  start:typeof node.selectionStart==='number'?node.selectionStart:null,
+  end:typeof node.selectionEnd==='number'?node.selectionEnd:null
+ }));
+ const active=document.activeElement;
+ const activeIndex=oldFields.indexOf(active);
+ const scrollY=window.scrollY;
+
+ oldStack.replaceWith(freshStack);
+ freshStack.querySelectorAll('.ll-browser-source-profile,.ll-browser-library-category').forEach(node=>{
+  const key=(node.classList.contains('ll-browser-source-profile')?'profile:':'category:')+
+   String(node.dataset.profileKey||node.dataset.categoryKey||'');
+  if(openState.has(key))node.open=openState.get(key);
+ });
+ const newFields=[...freshStack.querySelectorAll('input,textarea,select')];
+ const newByKey=new Map(newFields.map((node,index)=>[fieldKey(node,index),node]));
+ fieldState.forEach(state=>{
+  const node=newByKey.get(state.key);if(!node)return;
+  node.value=state.value;if(node.type==='checkbox'||node.type==='radio')node.checked=state.checked;
+  if(state.start!==null&&typeof node.setSelectionRange==='function'){
+   try{node.setSelectionRange(state.start,state.end)}catch{}
+  }
+ });
+ if(activeIndex>=0)newFields[activeIndex]?.focus({preventScroll:true});
+ window.scrollTo({top:scrollY,behavior:'instant'});
+ lifeLinkBrowserVaultRenderStatus();
+ return true;
+}
+
 async function lifeLinkHandleBrowserImport(message){
  const requestId=String(message?.requestId||'');
  const received=Array.isArray(message?.items)?message.items:[];
@@ -2671,16 +2720,11 @@ async function lifeLinkHandleBrowserImport(message){
    console.warn('LifeLink browser import notices:',warnings);
    if(!silent){const visible=warnings.slice(0,3).join(' ');toast('Some browser data needs attention: '+visible.slice(0,220))}
   }
-  if(changed&&U?.appTab==='browser'&&S?.loggedIn){
-   const state=new Map();
-   document.querySelectorAll('.ll-browser-source-profile').forEach(node=>state.set('profile:'+node.dataset.profileKey,node.open));
-   document.querySelectorAll('.ll-browser-library-category').forEach(node=>state.set('category:'+node.dataset.categoryKey,node.open));
-   const scrollY=window.scrollY;
-   al();
-   document.querySelectorAll('.ll-browser-source-profile').forEach(node=>{const key='profile:'+node.dataset.profileKey;if(state.has(key))node.open=state.get(key)});
-   document.querySelectorAll('.ll-browser-library-category').forEach(node=>{const key='category:'+node.dataset.categoryKey;if(state.has(key))node.open=state.get(key)});
-   window.scrollTo({top:scrollY,behavior:'instant'});
-  }else if(changed)render();
+  // Never rerender the workspace from a background browser scan. That
+  // resets whichever page the user is navigating. Update only the Browser
+  // library list, and only when the Browser tab itself is currently visible.
+  if(changed&&U?.appTab==='browser'&&S?.loggedIn)
+   lifeLinkBrowserVaultRefreshVisibleLibrary();
   return received.length;
  }catch(error){if(!silent)toast('Browser data was not fully imported: '+String(error?.message||error).slice(0,160));else console.warn('Silent browser refresh failed:',error);return 0}
  finally{
@@ -5051,12 +5095,16 @@ function lifeLinkBrowserPublicMerge(items){
  const existing=lifeLinkBrowserPublicRead(),map=new Map();
  for(const item of [...existing,...(Array.isArray(items)?items:[])]){
   if(!item||!['bookmark','tab','download'].includes(item.kind)||!lifeLinkBrowserCanonicalSite(item.url))continue;
-  const key=[item.kind,lifeLinkBrowserCanonicalSite(item.url),String(item.folder||'')].join('|');
+  const key=[item.kind,lifeLinkBrowserCanonicalSite(item.url),String(item.folder||''),String(item.sourceBrowser||item.browser||''),String(item.sourceProfile||item.profile||'')].join('|');
   const previous=map.get(key);
   if(!previous||Number(item.updatedAt||item.lastVisitedAt||0)>=Number(previous.updatedAt||previous.lastVisitedAt||0))
    map.set(key,{...previous,...item});
  }
- return lifeLinkBrowserPublicWrite([...map.values()]);
+ const merged=[...map.values()];
+ // Avoid rewriting storage/account state when the incoming browser snapshot
+ // contains no actual changes.
+ if(JSON.stringify(existing)===JSON.stringify(merged))return existing.length;
+ return lifeLinkBrowserPublicWrite(merged);
 }
 function lifeLinkBrowserLibraryRecords(){
  return [...lifeLinkBrowserPublicRead(),...(Array.isArray(lifeLinkBrowserVaultRecords)?lifeLinkBrowserVaultRecords:[])];
