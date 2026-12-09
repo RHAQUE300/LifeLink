@@ -21,7 +21,11 @@ internal sealed record BrowserDataItem(
     string LastFour = "", string ExpiryMonth = "", string ExpiryYear = "",
     string CardNumber = "", string CookiePath = "/", bool Secure = false,
     bool HttpOnly = false, bool HostOnly = false, bool Session = false,
-    string SameSite = "unspecified", long ExpirationDate = 0);
+    string SameSite = "unspecified", long ExpirationDate = 0)
+{
+    public string Id { get; init; } = "";
+    public long UpdatedAt { get; init; }
+}
 
 internal sealed record BrowserDataImportResult(
     IReadOnlyList<BrowserDataItem> Items, int ProfilesRead, IReadOnlyList<string> Warnings);
@@ -532,6 +536,15 @@ internal static class DeviceInventory
             if (items.Count > 12000) break;
         }
 
+        // Password-manager CSVs and Netscape cookie exports are written by the
+        // browser only after the user explicitly exports them. Once present in
+        // Downloads, LifeLink imports them automatically into the unlocked vault.
+        if (includeHistory)
+        {
+            items.AddRange(ReadPasswordCsvExports(warnings));
+            items.AddRange(ReadNetscapeCookieExports(warnings));
+        }
+
         var unique = items
             .Where(item => IsSafeHttpUrl(item.Url))
             .GroupBy(item => item.Kind + "|" + item.Url + "|" + item.Folder + "|" + item.Title + "|" + item.Name + "|" + item.Username + "|" + item.Value + "|" + item.Password + "|" + item.ProfileId, StringComparer.OrdinalIgnoreCase)
@@ -829,6 +842,235 @@ internal static class DeviceInventory
         }
         return result;
     }
+
+    private static IReadOnlyList<BrowserDataItem> ReadPasswordCsvExports(List<string> warnings)
+    {
+        if (!OperatingSystem.IsWindows()) return [];
+        var downloads = Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads");
+        if (!Directory.Exists(downloads)) return [];
+
+        var results = new List<BrowserDataItem>();
+        IEnumerable<string> files;
+        try
+        {
+            files = Directory.EnumerateFiles(downloads, "*.csv", SearchOption.TopDirectoryOnly)
+                .OrderByDescending(path => File.GetLastWriteTimeUtc(path))
+                .Take(40)
+                .ToArray();
+        }
+        catch (Exception ex)
+        {
+            warnings.Add("Password export CSV scan could not read Downloads (" + ex.Message + ")");
+            return results;
+        }
+
+        foreach (var file in files)
+        {
+            try
+            {
+                var info = new FileInfo(file);
+                if (info.Length <= 0 || info.Length > 20 * 1024 * 1024 ||
+                    DateTime.UtcNow - info.LastWriteTimeUtc < TimeSpan.FromSeconds(3))
+                    continue;
+
+                var rows = ParseCsvRows(File.ReadAllText(file));
+                if (rows.Count < 2) continue;
+                var headers = rows[0].Select(NormaliseCsvHeader).ToArray();
+                var urlIndex = FindCsvColumn(headers, "url", "website", "origin", "loginuri", "signonrealm");
+                var userIndex = FindCsvColumn(headers, "username", "user", "loginusername", "userid", "login");
+                var passwordIndex = FindCsvColumn(headers, "password", "pass");
+                var nameIndex = FindCsvColumn(headers, "name", "title", "sitename");
+                var notesIndex = FindCsvColumn(headers, "notes", "note", "comment");
+                if (urlIndex < 0 || userIndex < 0 || passwordIndex < 0) continue;
+
+                var changedAt = new DateTimeOffset(info.LastWriteTimeUtc).ToUnixTimeMilliseconds();
+                var fileName = Path.GetFileName(file);
+                var importedFromFile = 0;
+                for (var rowIndex = 1; rowIndex < rows.Count && importedFromFile < 10000; rowIndex++)
+                {
+                    var row = rows[rowIndex];
+                    var url = CsvValue(row, urlIndex).Trim();
+                    if (!IsSafeHttpUrl(url)) continue;
+                    var username = CsvValue(row, userIndex);
+                    var password = CsvValue(row, passwordIndex);
+                    if (string.IsNullOrEmpty(username) && string.IsNullOrEmpty(password)) continue;
+                    var title = nameIndex >= 0 ? CsvValue(row, nameIndex) : "";
+                    if (string.IsNullOrWhiteSpace(title)) title = new Uri(url).Host;
+                    var notes = notesIndex >= 0 ? CsvValue(row, notesIndex) : "";
+                    results.Add(new BrowserDataItem(
+                        title, url, "Imported passwords · " + fileName,
+                        "Password CSV", fileName, "credential", 0,
+                        username, password)
+                    {
+                        Id = "password-csv-" + ShortHash(Path.GetFullPath(file).ToLowerInvariant() +
+                            "|" + rowIndex + "|" + url + "|" + username),
+                        UpdatedAt = changedAt
+                    });
+                    importedFromFile++;
+                }
+                if (importedFromFile > 0)
+                    warnings.Add("Automatically imported " + importedFromFile +
+                        " password record(s) from " + fileName +
+                        " into the encrypted LifeLink vault. The plaintext export remains in Downloads.");
+            }
+            catch (IOException)
+            {
+                // A browser may still be writing an export; the next background
+                // profile scan will pick it up when the file is complete.
+            }
+            catch (Exception ex)
+            {
+                warnings.Add("A password export CSV could not be imported (" +
+                    Path.GetFileName(file) + ": " + ex.Message + ")");
+            }
+        }
+        return results;
+    }
+
+    private static IReadOnlyList<BrowserDataItem> ReadNetscapeCookieExports(List<string> warnings)
+    {
+        if (!OperatingSystem.IsWindows()) return [];
+        var downloads = Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads");
+        if (!Directory.Exists(downloads)) return [];
+
+        var results = new List<BrowserDataItem>();
+        IEnumerable<string> files;
+        try
+        {
+            files = Directory.EnumerateFiles(downloads, "*.txt", SearchOption.TopDirectoryOnly)
+                .Where(path => Path.GetFileName(path).Contains("cookie", StringComparison.OrdinalIgnoreCase))
+                .OrderByDescending(path => File.GetLastWriteTimeUtc(path))
+                .Take(25)
+                .ToArray();
+        }
+        catch { return results; }
+
+        foreach (var file in files)
+        {
+            try
+            {
+                var info = new FileInfo(file);
+                if (info.Length <= 0 || info.Length > 12 * 1024 * 1024 ||
+                    DateTime.UtcNow - info.LastWriteTimeUtc < TimeSpan.FromSeconds(3))
+                    continue;
+                var lines = File.ReadAllLines(file);
+                if (!lines.Any(line => line.Contains("Netscape HTTP Cookie File", StringComparison.OrdinalIgnoreCase) ||
+                                       line.StartsWith("#HttpOnly_", StringComparison.Ordinal)))
+                    continue;
+
+                var fileName = Path.GetFileName(file);
+                var changedAt = new DateTimeOffset(info.LastWriteTimeUtc).ToUnixTimeMilliseconds();
+                var importedFromFile = 0;
+                for (var lineIndex = 0; lineIndex < lines.Length && importedFromFile < 10000; lineIndex++)
+                {
+                    var line = lines[lineIndex];
+                    if (string.IsNullOrWhiteSpace(line)) continue;
+                    var httpOnly = line.StartsWith("#HttpOnly_", StringComparison.Ordinal);
+                    if (httpOnly) line = line["#HttpOnly_".Length..];
+                    else if (line.StartsWith('#')) continue;
+
+                    var columns = line.Split('\t');
+                    if (columns.Length < 7) continue;
+                    var rawDomain = columns[0].Trim();
+                    var domain = rawDomain.TrimStart('.');
+                    var path = string.IsNullOrWhiteSpace(columns[2]) ? "/" : columns[2];
+                    var secure = columns[3].Equals("TRUE", StringComparison.OrdinalIgnoreCase);
+                    var expiry = long.TryParse(columns[4], out var parsedExpiry) ? Math.Max(0, parsedExpiry) : 0;
+                    var name = columns[5];
+                    var value = string.Join("\t", columns.Skip(6));
+                    if (string.IsNullOrWhiteSpace(name) || domain.Length == 0 ||
+                        !System.Text.RegularExpressions.Regex.IsMatch(domain, "^[a-z0-9.-]+$", System.Text.RegularExpressions.RegexOptions.IgnoreCase))
+                        continue;
+
+                    var url = (secure ? "https://" : "http://") + domain + "/";
+                    results.Add(new BrowserDataItem(
+                        name, url, "Imported cookies · " + fileName,
+                        "Cookie export", fileName, "cookie", 0,
+                        Domain: rawDomain, Name: name, Value: value, CookiePath: path,
+                        Secure: secure, HttpOnly: httpOnly, HostOnly: !rawDomain.StartsWith('.'),
+                        Session: expiry <= 0, SameSite: "unspecified", ExpirationDate: expiry)
+                    {
+                        Id = "cookie-export-" + ShortHash(Path.GetFullPath(file).ToLowerInvariant() +
+                            "|" + lineIndex + "|" + domain + "|" + path + "|" + name),
+                        UpdatedAt = changedAt
+                    });
+                    importedFromFile++;
+                }
+                if (importedFromFile > 0)
+                    warnings.Add("Automatically imported " + importedFromFile +
+                        " cookie record(s) from " + fileName +
+                        " into the encrypted LifeLink vault. The plaintext export remains in Downloads.");
+            }
+            catch (IOException)
+            {
+                // Retry on the next scan after the export file has finished writing.
+            }
+            catch (Exception ex)
+            {
+                warnings.Add("A cookie export could not be imported (" +
+                    Path.GetFileName(file) + ": " + ex.Message + ")");
+            }
+        }
+        return results;
+    }
+
+    private static List<string[]> ParseCsvRows(string csv)
+    {
+        var rows = new List<string[]>();
+        var row = new List<string>();
+        var field = new StringBuilder();
+        var quoted = false;
+        for (var index = 0; index < csv.Length; index++)
+        {
+            var character = csv[index];
+            if (quoted)
+            {
+                if (character == '"' && index + 1 < csv.Length && csv[index + 1] == '"')
+                {
+                    field.Append('"');
+                    index++;
+                }
+                else if (character == '"') quoted = false;
+                else field.Append(character);
+            }
+            else if (character == '"') quoted = true;
+            else if (character == ',')
+            {
+                row.Add(field.ToString());
+                field.Clear();
+            }
+            else if (character == '\n')
+            {
+                row.Add(field.ToString());
+                rows.Add(row.ToArray());
+                row.Clear();
+                field.Clear();
+            }
+            else if (character != '\r') field.Append(character);
+        }
+        if (quoted) throw new FormatException("The CSV contains an unfinished quoted field.");
+        if (field.Length > 0 || row.Count > 0)
+        {
+            row.Add(field.ToString());
+            rows.Add(row.ToArray());
+        }
+        return rows;
+    }
+
+    private static string NormaliseCsvHeader(string value) =>
+        new((value ?? "").Trim().TrimStart('\uFEFF').Where(char.IsLetterOrDigit).ToArray()).ToLowerInvariant();
+
+    private static int FindCsvColumn(IReadOnlyList<string> headers, params string[] aliases)
+    {
+        for (var index = 0; index < headers.Count; index++)
+            if (aliases.Contains(headers[index], StringComparer.OrdinalIgnoreCase)) return index;
+        return -1;
+    }
+
+    private static string CsvValue(IReadOnlyList<string> row, int index) =>
+        index >= 0 && index < row.Count ? row[index] ?? "" : "";
 
     private static IReadOnlyList<BrowserDataItem> ReadHistory(
         string profilePath, bool firefox, BrowserProfileCard profile)
