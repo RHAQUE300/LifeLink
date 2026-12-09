@@ -68,10 +68,11 @@ async function browserSyncStatusRoute(request, env, url, user) {
     try { body = await request.json(); } catch { return json({ error: "Invalid JSON" }, 400); }
     const profileId = String(body.profileId || "");
     if (!/^[A-Za-z0-9_-]{8,100}$/.test(profileId)) return json({ error: "Invalid browser profile identifier" }, 400);
-    const numeric = value => Number.isFinite(Number(value)) ? Math.max(0, Math.min(Number(value), 1000000000)) : 0;
+    const numeric = value => Number.isFinite(Number(value)) ? Math.max(0, Math.min(Number(value), 9000000000000000)) : 0;
+    const count = value => Math.min(numeric(value), 1000000000);
     const rawCounts = body.counts && typeof body.counts === "object" && !Array.isArray(body.counts) ? body.counts : {};
     const counts = {};
-    for (const key of ["bookmark", "history", "cookie", "download", "tab"]) counts[key] = numeric(rawCounts[key]);
+    for (const key of ["bookmark", "history", "cookie", "download", "tab"]) counts[key] = count(rawCounts[key]);
     const record = {
       userId: user.id,
       profileId,
@@ -82,10 +83,10 @@ async function browserSyncStatusRoute(request, env, url, user) {
       lastAttemptAt: numeric(body.lastAttemptAt),
       lastSuccessAt: numeric(body.lastSuccessAt),
       nextSyncAt: numeric(body.nextSyncAt),
-      scanned: numeric(body.scanned),
-      totalRecords: numeric(body.totalRecords),
+      scanned: count(body.scanned),
+      totalRecords: count(body.totalRecords),
       counts,
-      lastBatchCounts: Object.fromEntries(["bookmarks", "history", "cookies", "downloads", "tabs"].map(key => [key, numeric(body.lastBatchCounts?.[key])])),
+      lastBatchCounts: Object.fromEntries(["bookmarks", "history", "cookies", "downloads", "tabs", "partitionContextsScanned"].map(key => [key, count(body.lastBatchCounts?.[key])])),
       cloudWrite: body.cloudWrite === true,
       lastError: String(body.lastError || "").slice(0, 280),
       unsupported: Array.isArray(body.unsupported) ? body.unsupported.slice(0, 8).map(x => String(x).slice(0, 260)) : [],
