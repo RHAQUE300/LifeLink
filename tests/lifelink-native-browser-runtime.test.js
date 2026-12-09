@@ -115,7 +115,7 @@ assert.ok(html.includes('setInterval(()=>'));
 assert.ok(html.includes('},10000);'));
 assert.ok(html.includes('message?.silent===true||message?.refresh===true'), 'automatic refresh responses must be silent');
 assert.ok(html.includes('if(changed&&U?.appTab===\'browser\'&&S?.loggedIn)'), 'unchanged background refreshes must not rebuild the Browser UI');
-assert.ok(html.includes('node.open=state.get(key)'), 'changed refreshes must preserve profile/category accordion state');
+assert.ok(html.includes('if(openState.has(key))node.open=openState.get(key)'), 'changed refreshes must preserve profile/category accordion state');
 assert.ok(html.includes('function lifeLinkBrowserVaultRefreshVisibleLibrary()'), 'background changes must refresh only the Browser library content');
 const refreshViewStart=html.indexOf('function lifeLinkBrowserVaultRefreshVisibleLibrary(){');
 const refreshViewEnd=html.indexOf('async function lifeLinkHandleBrowserImport(message){',refreshViewStart);
