@@ -500,6 +500,22 @@ async function connectAccountAndDiscoverVault(payload) {
   return { connected: true, email: session.email, vaultRecords: encryptedVault.recordCount || 0 };
 }
 
+async function unlockAccountVault(passphrase) {
+  const state = await localState();
+  if (!state.account?.refreshToken) throw new Error('Sign in to your LifeLink account in the extension first.');
+  const session = await refreshAccessSession();
+  const accountData = await readAccountData(session);
+  const encryptedVault = accountData.browserVaultCloud;
+  if (!encryptedVault) throw new Error('No Browser Data Library was found for this account. Create it in LifeLink first.');
+  await LifeLinkBrowserVault.unlock(encryptedVault, String(passphrase || ''));
+  if (String(passphrase || '').length < 12) throw new Error('Enter the Browser Data Library passphrase you created in LifeLink.');
+  await chrome.storage.session.set({ lifelinkVaultPassphrase: String(passphrase) });
+  await saveStats({ state: 'connected', accountEmail: session.email, lastError: '' });
+  await activateBackgroundSync();
+  await syncAllBrowserData('vault-unlocked');
+  return { unlocked: true, email: session.email, vaultRecords: encryptedVault.recordCount || 0 };
+}
+
 async function status() {
   const state = await localState();
   const session = await sessionState();
@@ -517,6 +533,8 @@ async function handle(action, payload = {}) {
   switch (action) {
     case 'account.connect':
       return connectAccountAndDiscoverVault(payload);
+    case 'account.unlock':
+      return unlockAccountVault(payload.passphrase);
     case 'account.disconnect':
       stopHeartbeat();
       await chrome.storage.local.remove(['lifelinkAccount']);
