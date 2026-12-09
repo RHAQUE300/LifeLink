@@ -76,7 +76,7 @@ const { TextEncoder, TextDecoder } = require('node:util');
   assert.deepEqual(paymentAgain, paymentOnce, 'repeated payment scans must retain their original update timestamps');
 
   const unchangedCookieAgain = vault.mergeRecords(cookieMerge, [{
-    kind:'cookie', title:'Session cookie', url:'https://accounts.example/',
+    kind:'cookie', title:'sid', url:'https://accounts.example/',
     folder:'Site sessions', name:'sid', value:'new-session', domain:'accounts.example',
     path:'/', secure:true, httpOnly:true
   }]);
