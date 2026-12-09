@@ -440,11 +440,30 @@ async function syncAllBrowserData(reason = 'interval') {
     }
     return stats;
   })().catch(async error => {
-    await saveStats({
-      state: 'error', lastAttemptAt: Date.now(), lastError: String(error?.message || error).slice(0, 280),
-      nextSyncAt: Date.now() + SYNC_INTERVAL_MS
-    });
-    return { error: String(error?.message || error).slice(0, 280) };
+    const message = String(error?.message || error).slice(0, 280);
+    const previous = (await localState()).stats || {};
+    const errorStats = {
+      ...previous, state: 'error', lastAttemptAt: Date.now(),
+      nextSyncAt: Date.now() + SYNC_INTERVAL_MS,
+      syncIntervalMs: keepAliveSocket?.readyState === WebSocket.OPEN ? SYNC_INTERVAL_MS : 30000,
+      lastError: message
+    };
+    await saveStats(errorStats);
+    // Publish failures as statistics too, without transferring browser values.
+    try {
+      const session = await refreshAccessSession();
+      const profile = await getProfile();
+      await publishImportStats(session, {
+        ...errorStats, browser: profile.browser, profile: profile.name,
+        profileId: profile.id, accountEmail: session.email,
+        scanned: Number(previous.scanned) || 0,
+        totalRecords: Number(previous.totalRecords) || 0,
+        counts: previous.counts || {},
+        lastBatchCounts: previous.lastBatchCounts || {},
+        cloudWrite: false, unsupported: previous.unsupported || []
+      });
+    } catch (_) {}
+    return { error: message };
   }).finally(() => { syncFlight = null; });
   return syncFlight;
 }
