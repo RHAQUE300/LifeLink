@@ -2326,28 +2326,34 @@ function lifeLinkBrowserVaultStopCloudPoll(){
 function lifeLinkBrowserVaultRenderImportStats(){
  const host=document.getElementById('ll-browser-import-stats');if(!host)return;
  host.replaceChildren();
- const heading=document.createElement('strong');heading.textContent='Automatic browser import';host.appendChild(heading);
+ const heading=document.createElement('strong');heading.textContent='Automatic browser import';heading.style.cssText='font-size:13px;font-weight:750';
+ host.appendChild(heading);
  const profiles=lifeLinkBrowserImportStatus.profiles||[];
  const description=document.createElement('p');description.className='ll-browser-runtime-intro';
- description.textContent=profiles.length?'Read-only background synchronisation · refreshes every 10 seconds while the browser companion is connected.':'Waiting for the LifeLink Browser Companion to sign in and discover this account’s encrypted library.';
+ description.style.cssText='margin:0;font-size:11px;line-height:1.5;color:var(--mut)';
+ description.textContent=profiles.length?'Read-only background synchronisation · 10-second target interval while the browser companion is connected.':'Waiting for the LifeLink Browser Companion to sign in and discover this account’s encrypted library.';
  host.appendChild(description);
  if(lifeLinkBrowserImportStatusError&&!profiles.length){
-  const error=document.createElement('p');error.className='ll-browser-runtime-intro';error.textContent='Status unavailable: '+lifeLinkBrowserImportStatusError;host.appendChild(error);
+  const error=document.createElement('p');error.className='ll-browser-runtime-intro';error.style.cssText='margin:0;font-size:11px;color:var(--mut)';
+  error.textContent='Status unavailable: '+lifeLinkBrowserImportStatusError;host.appendChild(error);
  }
  profiles.forEach(item=>{
   const row=document.createElement('div');row.className='ll-browser-import-stat-row';
+  row.style.cssText='display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;padding-top:8px;border-top:1px solid var(--gb);font-size:11px';
   const label=document.createElement('strong');label.textContent=String(item.browser||'Browser')+' · '+String(item.profile||'Profile');
-  const count=document.createElement('span');count.textContent=Number(item.totalRecords||0).toLocaleString()+' records';
-  const meta=document.createElement('small');meta.textContent='Last sync '+(Number(item.lastSuccessAt)?new Date(Number(item.lastSuccessAt)).toLocaleString():'not yet')+
-   ' · next '+(Number(item.nextSyncAt)?new Date(Number(item.nextSyncAt)).toLocaleTimeString():'pending')+
-   ' · scanned '+Number(item.scanned||0).toLocaleString();
+  const count=document.createElement('span');count.textContent=Number(item.totalRecords||0).toLocaleString()+' records';count.style.cssText='font-variant-numeric:tabular-nums;text-align:right';
+  const meta=document.createElement('small');meta.style.cssText='grid-column:1/-1;color:var(--mut);font-size:10px';
+  meta.textContent='Last sync '+(Number(item.lastSuccessAt)?new Date(Number(item.lastSuccessAt)).toLocaleString():'not yet')+' · next '+(Number(item.nextSyncAt)?new Date(Number(item.nextSyncAt)).toLocaleTimeString():'pending')+' · scanned '+Number(item.scanned||0).toLocaleString();
   row.append(label,count,meta);
-  if(item.lastError){const warning=document.createElement('small');warning.textContent='Sync issue: '+String(item.lastError).slice(0,180);row.appendChild(warning)}
+  if(item.lastError){const warning=document.createElement('small');warning.style.cssText='grid-column:1/-1;color:#b45a37;font-size:10px';warning.textContent='Sync issue: '+String(item.lastError).slice(0,180);row.appendChild(warning)}
   const batch=item.lastBatchCounts||{};
-  const categories=document.createElement('small');
-  categories.textContent='Bookmarks '+Number(batch.bookmarks||0).toLocaleString()+' · History '+Number(batch.history||0).toLocaleString()+
-   ' · Cookies '+Number(batch.cookies||0).toLocaleString()+' · Downloads '+Number(batch.downloads||0).toLocaleString()+' · Tabs '+Number(batch.tabs||0).toLocaleString();
-  row.appendChild(categories);host.appendChild(row);
+  const categories=document.createElement('small');categories.style.cssText='grid-column:1/-1;color:var(--mut);font-size:10px';
+  categories.textContent='Bookmarks '+Number(batch.bookmarks||0).toLocaleString()+' · History '+Number(batch.history||0).toLocaleString()+' · Cookies '+Number(batch.cookies||0).toLocaleString()+' · Downloads '+Number(batch.downloads||0).toLocaleString()+' · Tabs '+Number(batch.tabs||0).toLocaleString();
+  row.appendChild(categories);
+  if(Array.isArray(item.unsupported)&&item.unsupported.length){
+   const unsupported=document.createElement('small');unsupported.style.cssText='grid-column:1/-1;color:var(--mut);font-size:10px';unsupported.textContent='Not available through browser APIs: '+item.unsupported.join(' ');row.appendChild(unsupported);
+  }
+  host.appendChild(row);
  });
 }
 
@@ -4835,6 +4841,7 @@ function showLifeLinkUninstallHelp(){
 }
 function render(){
   if(!S || !S.loggedIn){
+    lifeLinkBrowserVaultStopCloudPoll();
     $('#app-header').style.display='none';
     $('#dock').style.display='none';
     $('main').innerHTML=V_login();
@@ -4870,6 +4877,7 @@ function render(){
   // This also covers sessions restored by bootAuth() after a page refresh.
   $('#app-header').style.display='flex';
   $('#dock').style.display='flex';
+  lifeLinkBrowserVaultStartCloudPoll();
   startSmartWorkTracking();
 
   const [r,id]=(location.hash.slice(2)||'home').split('/');
@@ -5503,22 +5511,15 @@ function lifeLinkBrowserRuntimeCard(){
   const locked=document.createElement('section');locked.className='ll-browser-vault-locked';
   const lockedTitle=document.createElement('strong');lockedTitle.textContent='Browser vault locked';
   const note=document.createElement('p');note.className='ll-browser-runtime-intro';
-  note.textContent=lifeLinkBrowserVaultHasStored()?'Unlock with your passphrase to reveal browser profiles, their eight data categories, and the universal import/export actions. Existing website tabs and sign-in sessions remain open.':'Create a passphrase to protect passwords, cookies, personal information and imported browser records.';
+  note.textContent=lifeLinkBrowserVaultHasStored()?'Unlock with your passphrase to view the eight categories of imported browser data. The extension imports authorised data silently in the background; existing website tabs and sign-in sessions remain open.':'Create a passphrase to protect imported browser data. The signed-in extension will synchronise supported data automatically.';
   const unlock=document.createElement('button');unlock.id='browser-vault-action';unlock.type='button';unlock.className='btn pri';unlock.textContent=lifeLinkBrowserVaultActionLabel();
   unlock.addEventListener('click',async()=>{try{if(await lifeLinkBrowserVaultUnlockPrompt()){lifeLinkBrowserVaultStartAutoRefresh();al()}}catch(error){toast(String(error?.message||error))}});
   locked.append(lockedTitle,note,unlock);body.appendChild(locked);card.appendChild(body);return card;
  }
  const vaultActions=document.createElement('div');vaultActions.className='ll-browser-vault-toolbar';
  const status=document.createElement('span');status.id='browser-vault-status';status.className='ll-browser-vault-status';status.textContent=lifeLinkBrowserVaultStatus();vaultActions.appendChild(status);
- const importBrowsers=document.createElement('button');importBrowsers.type='button';importBrowsers.className='btn pri';importBrowsers.textContent='Import from all browsers';
- importBrowsers.disabled=!lifeLinkDesktopHostReady;importBrowsers.addEventListener('click',()=>lifeLinkRequestBrowserImport());vaultActions.appendChild(importBrowsers);
- const importFilesInput=document.createElement('input');importFilesInput.type='file';importFilesInput.accept='.json,.csv,.txt,application/json,text/csv,text/plain';importFilesInput.multiple=true;importFilesInput.hidden=true;
- importFilesInput.addEventListener('change',async()=>{const selected=Array.from(importFilesInput.files||[]);importFilesInput.value='';try{await lifeLinkBrowserVaultImportFiles(selected);al()}catch(error){toast(String(error?.message||error))}});
- const importFiles=document.createElement('button');importFiles.type='button';importFiles.className='btn';importFiles.textContent='Import files';importFiles.addEventListener('click',()=>importFilesInput.click());vaultActions.appendChild(importFiles);
- const exportAll=document.createElement('button');exportAll.type='button';exportAll.className='btn';exportAll.textContent='Export all';exportAll.addEventListener('click',()=>lifeLinkBrowserVaultDownloadSnapshot());vaultActions.appendChild(exportAll);
- const refresh=document.createElement('button');refresh.type='button';refresh.className='btn';refresh.textContent='Refresh now';refresh.disabled=!lifeLinkDesktopHostReady;refresh.addEventListener('click',()=>lifeLinkBrowserVaultRefreshNow());vaultActions.appendChild(refresh);
  const lock=document.createElement('button');lock.id='browser-vault-action';lock.type='button';lock.className='btn';lock.textContent='Lock vault';lock.addEventListener('click',()=>{lifeLinkBrowserVaultLock();al()});vaultActions.appendChild(lock);
- body.append(vaultActions,importFilesInput);
+ body.appendChild(vaultActions);
 
  const publicRecords=lifeLinkBrowserPublicRead();
  const protectedRecords=lifeLinkBrowserVaultIsUnlocked()?lifeLinkBrowserVaultRecords:[];
