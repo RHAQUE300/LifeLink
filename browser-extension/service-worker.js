@@ -1,379 +1,502 @@
 'use strict';
-if (typeof importScripts === 'function') importScripts('vault.js');
+
+const SUPABASE_URL = 'https://tvjaljmlmeywkhabdymg.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_8HzYmRtQ2BkhutcoHAm3Gw_ZbXMHZZG';
+const API_URL = 'https://lifelink-api.ruhaque300.workers.dev';
+const KEEPALIVE_URL = 'wss://lifelink-api.ruhaque300.workers.dev/api/browser-sync/keepalive';
+const SYNC_INTERVAL_MS = 10000;
+const FALLBACK_ALARM_MINUTES = 0.5;
+const MAX_HISTORY = 50000;
+const MAX_DOWNLOADS = 1000;
 const PAGE_SOURCE = 'lifelink-browser-runtime';
-const MAX_RESULTS = 5000;
-let unlockedKey = null;
-let unlockedRecords = [];
-let vaultSnapshot = null;
-const safeHttpUrl = value => {
-  const url = new URL(String(value || ''));
-  if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password)
-    throw new Error('Only HTTP and HTTPS addresses are supported.');
-  return url.href;
+const UNSUPPORTED = [
+  'Saved browser passwords are not exposed by the public Edge extension API.',
+  'Browser autofill profiles and payment-card records are not exposed by the public Edge extension API. LifeLink Desktop may import compatible native profile metadata separately.'
+];
+
+let keepAliveSocket = null;
+let syncTimer = null;
+let syncFlight = null;
+let keepAliveConnecting = false;
+
+const safeUrl = value => {
+  try {
+    const url = new URL(String(value || ''));
+    if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password) return null;
+    url.hash = '';
+    return url.href;
+  } catch (_) { return null; }
 };
-const boundedText = (value, max=500) => String(value || '').slice(0,max);
-function detectBrowserName() {
-  const ua = String(globalThis.navigator?.userAgent || '');
-  const brands = globalThis.navigator?.userAgentData?.brands || [];
-  const brandNames = brands.map(item => String(item.brand || '')).join(' ');
-  if (/Edg\//i.test(ua) || /Microsoft Edge/i.test(brandNames)) return 'Microsoft Edge';
-  if (/OPR\//i.test(ua) || /Opera/i.test(brandNames)) return 'Opera';
-  if (/Vivaldi/i.test(ua)) return 'Vivaldi';
-  if (/Brave/i.test(ua)) return 'Brave';
-  if (/Firefox\//i.test(ua)) return 'Mozilla Firefox';
-  if (/Chrome\//i.test(ua) || /Google Chrome/i.test(brandNames)) return 'Google Chrome';
-  return 'Chromium browser';
-}
-const extensionProfileName = 'Extension profile';
-const requirePermission = async permission => {
-  if (!await chrome.permissions.contains({permissions:[permission]}))
-    throw new Error('Enable the ' + permission + ' permission in the LifeLink extension first.');
-};
-const requireHost = async url => {
-  const parsed = new URL(url);
-  if (!await chrome.permissions.contains({origins:[parsed.origin+'/*']}))
-    throw new Error('Grant site access for ' + parsed.hostname + ' in the LifeLink extension permissions first.');
-};
-const bookmarkTree = nodes => (nodes || []).map(node => ({
-  id:node.id, title:boundedText(node.title), url:node.url || null,
-  parentId:node.parentId || null, index:node.index,
-  children:node.children ? bookmarkTree(node.children) : []
-}));
-async function readSnapshot() {
-  const saved = await chrome.storage.local.get('lifelinkVault');
-  vaultSnapshot = saved.lifelinkVault || null;
-  return vaultSnapshot;
-}
-async function persistVault() {
-  if (!unlockedKey) throw new Error('Unlock the LifeLink vault first.');
-  const previous = vaultSnapshot;
-  const encrypted = await LifeLinkBrowserVault.seal(unlockedRecords, unlockedKey, previous);
-  await chrome.storage.local.set({lifelinkVault:encrypted});
-  vaultSnapshot = encrypted;
-  return {recordCount:encrypted.recordCount,updatedAt:encrypted.updatedAt};
-}
-async function requireUnlocked() {
-  if (!unlockedKey) throw new Error('Unlock the LifeLink vault with your passphrase first.');
-}
-function csvRows(text) {
-  const rows=[];let row=[],field='',quoted=false;
-  for(let i=0;i<text.length;i++){const c=text[i];
-    if(quoted){if(c==='"'&&text[i+1]==='"'){field+='"';i++}else if(c==='"')quoted=false;else field+=c}
-    else if(c==='"')quoted=true;
-    else if(c===','){row.push(field);field=''}
-    else if(c==='\n'){row.push(field);rows.push(row);row=[];field=''}
-    else if(c!=='\r')field+=c;
+
+async function localState() {
+  const values = await chrome.storage.local.get(['lifelinkAccount', 'lifelinkProfileId', 'lifelinkSyncStats']);
+  let profileId = values.lifelinkProfileId;
+  if (!profileId) {
+    profileId = crypto.randomUUID();
+    await chrome.storage.local.set({ lifelinkProfileId: profileId });
   }
-  row.push(field);if(row.some(Boolean))rows.push(row);
-  if(quoted)throw new Error('The CSV has an unfinished quoted field.');
-  return rows;
-}
-async function importCredentialCsv(csv) {
-  await requireUnlocked();
-  const rows=csvRows(String(csv||''));
-  if(rows.length<2)throw new Error('The CSV has no credential rows.');
-  const headers=rows.shift().map(x=>x.trim().toLowerCase());
-  const pick=(row,names)=>{const i=headers.findIndex(h=>names.includes(h));return i<0?'':row[i]||''};
-  const items=rows.slice(0,10000).map(row=>{
-    const url=pick(row,['url','origin','website','login_uri']);
-    return {kind:'credential',url, title:pick(row,['name','title','website'])||url,
-      username:pick(row,['username','user name','login','email']),password:pick(row,['password']),
-      notes:pick(row,['notes','note'])};
-  }).filter(item=>item.url&&(item.username||item.password));
-  if(!items.length)throw new Error('No usable credentials found. Include URL, username and password columns.');
-  unlockedRecords=LifeLinkBrowserVault.mergeRecords(unlockedRecords,items);
-  await persistVault();
-  return {imported:items.length};
-}
-async function captureCookies(url) {
-  await requireUnlocked(); await requirePermission('cookies'); await requireHost(url);
-  const parsed=new URL(url);
-  const cookies=await chrome.cookies.getAll({domain:parsed.hostname});
-  const items=cookies.map(c=>({kind:'cookie',url:parsed.origin+'/',title:c.name,name:c.name,value:c.value,browser:detectBrowserName(),profile:extensionProfileName,
-    domain:c.domain,path:c.path,secure:c.secure,httpOnly:c.httpOnly,hostOnly:!c.domain.startsWith('.'),
-    session:c.session,sameSite:c.sameSite,expirationDate:c.expirationDate,storeId:c.storeId,
-    partitionKey:c.partitionKey||undefined}));
-  unlockedRecords=LifeLinkBrowserVault.mergeRecords(unlockedRecords,items);
-  await persistVault();
-  return {captured:items.length,host:parsed.hostname};
-}
-async function restoreCookies(url) {
-  await requireUnlocked(); await requirePermission('cookies'); await requireHost(url);
-  const parsed=new URL(url), items=unlockedRecords.filter(x=>x.kind==='cookie'&&
-    (parsed.hostname===x.domain||parsed.hostname.endsWith('.'+x.domain)));
-  let restored=0,failed=0;
-  for(const item of items){
-    try{
-      const details={url:parsed.origin+(item.path||'/'),name:item.name,value:item.value,
-        path:item.path||'/',secure:!!item.secure,httpOnly:!!item.httpOnly,
-        sameSite:item.sameSite||'unspecified'};
-      if(!item.hostOnly)details.domain='.'+item.domain;
-      if(!item.session&&item.expirationDate)details.expirationDate=item.expirationDate;
-      if(item.storeId)details.storeId=item.storeId;
-      if(item.partitionKey)details.partitionKey=item.partitionKey;
-      await chrome.cookies.set(details);restored++;
-    }catch(_){failed++}
-  }
-  return {restored,failed,host:parsed.hostname};
-}
-async function findSiteTab(url) {
-  const parsed=new URL(url);
-  const tabs=await chrome.tabs.query({url:parsed.origin+'/*'});
-  const tab=tabs.find(item=>{
-    if(!Number.isInteger(item.id)||!item.url)return false;
-    try{return new URL(item.url).origin===parsed.origin}catch(_){return false}
-  });
-  if(!tab)throw new Error('Open '+parsed.hostname+' in this browser profile first, then retry the site sync.');
-  return tab;
-}
-async function readSiteStorage(tabId, origin) {
-  const result=await chrome.scripting.executeScript({
-    target:{tabId},
-    func:async()=>{
-      const localStorageItems=[];
-      let bytes=0,skipped=0;
-      try{
-        for(let i=0;i<localStorage.length&&localStorageItems.length<500;i++){
-          const key=localStorage.key(i);
-          if(!key)continue;
-          const value=localStorage.getItem(key)||'';
-          const cost=(key.length+value.length)*2;
-          if(key.length>2048||value.length>50000||bytes+cost>750000){skipped++;continue}
-          localStorageItems.push({key,value});bytes+=cost;
-        }
-      }catch(_){ }
-      let databases=[];
-      try{
-        if(typeof indexedDB.databases==='function'){
-          databases=(await indexedDB.databases()).slice(0,80).map(db=>({name:String(db.name||'').slice(0,160),version:Number(db.version)||0}));
-        }
-      }catch(_){ }
-      return {origin:location.origin,localStorage:localStorageItems,indexedDB:databases,localStorageBytes:bytes,skipped};
-    }
-  });
-  const value=result?.[0]?.result;
-  if(!value||value.origin!==origin)throw new Error('The active website storage origin changed. Refresh the page and try again.');
-  return value;
-}
-async function captureSiteData(url) {
-  await requireUnlocked();
-  await requirePermission('cookies');await requirePermission('scripting');await requireHost(url);
-  const parsed=new URL(url),tab=await findSiteTab(url),capturedAt=Date.now();
-  const cookies=await chrome.cookies.getAll({domain:parsed.hostname}),storage=await readSiteStorage(tab.id,parsed.origin);
-  const items=cookies.map(cookie=>({
-    kind:'cookie',url:parsed.origin+'/',title:cookie.name,name:cookie.name,value:cookie.value,
-    sourceBrowser:detectBrowserName(),sourceProfile:extensionProfileName,updatedAt:capturedAt,
-    domain:cookie.domain,path:cookie.path,secure:cookie.secure,httpOnly:cookie.httpOnly,
-    hostOnly:!cookie.domain.startsWith('.'),session:cookie.session,sameSite:cookie.sameSite,
-    expirationDate:cookie.expirationDate,storeId:cookie.storeId,
-    partitionKey:cookie.partitionKey||undefined
-  }));
-  const storageRecord={
-    kind:'tab',id:'site-storage-'+parsed.origin,
-    title:'Site data · '+parsed.hostname,url:parsed.origin+'/',folder:'Site data',
-    sourceBrowser:detectBrowserName(),sourceProfile:extensionProfileName,updatedAt:capturedAt,
-    metadata:{siteStorageVersion:1,origin:parsed.origin,capturedAt,localStorage:storage.localStorage,
-      indexedDB:storage.indexedDB,localStorageBytes:storage.localStorageBytes,skippedStorageEntries:storage.skipped}
+  return {
+    account: values.lifelinkAccount || null,
+    profileId,
+    stats: values.lifelinkSyncStats || {}
   };
-  items.push(storageRecord);
-  unlockedRecords=LifeLinkBrowserVault.mergeRecords(unlockedRecords,items);
-  await persistVault();
-  return {origin:parsed.origin,records:items,cookies:items.filter(item=>item.kind==='cookie').length,
-    localStorageKeys:storage.localStorage.length,indexedDBDatabases:storage.indexedDB.length,
-    skippedStorageEntries:storage.skipped,warning:'IndexedDB database names are inventoried, but arbitrary IndexedDB records, service workers and device-bound session data are not copied.'};
 }
-async function restoreSiteData(payload) {
-  await requireUnlocked();
-  await requirePermission('cookies');await requirePermission('scripting');
-  const url=safeHttpUrl(payload.url),parsed=new URL(url);await requireHost(url);
-  const tab=await findSiteTab(url),cookies=Array.isArray(payload.cookies)?payload.cookies.slice(0,2000):[];
-  const localStorageItems=Array.isArray(payload.localStorage)?payload.localStorage.slice(0,500):[];
-  let restoredCookies=0,skippedCookies=0;
-  for(const item of cookies){
-    const domain=String(item?.domain||'').replace(/^\./,'').toLowerCase(),name=String(item?.name||''),value=String(item?.value||'');
-    if(!domain||!(parsed.hostname===domain||parsed.hostname.endsWith('.'+domain))||
-      !/^[a-z0-9.-]+$/i.test(domain)||!name||name.length>256||value.length>4096){skippedCookies++;continue}
-    try{
-      const details={url:parsed.origin+(String(item.path||'/').startsWith('/')?item.path:'/'),
-        name,value,path:String(item.path||'/').slice(0,2048),secure:!!item.secure,httpOnly:!!item.httpOnly,
-        sameSite:['no_restriction','lax','strict','unspecified'].includes(String(item.sameSite))?String(item.sameSite):'unspecified'};
-      if(!item.hostOnly)details.domain='.'+domain;
-      if(!item.session&&Number(item.expirationDate)>Date.now()/1000)details.expirationDate=Number(item.expirationDate);
-      if(item.partitionKey&&typeof item.partitionKey==='object')details.partitionKey=item.partitionKey;
-      const created=await chrome.cookies.set(details);if(created)restoredCookies++;else skippedCookies++;
-    }catch(_){skippedCookies++}
+
+async function sessionState() {
+  try {
+    return await chrome.storage.session.get(['lifelinkAccessSession', 'lifelinkVaultPassphrase']);
+  } catch (_) {
+    return {};
   }
-  let storedKeys=0;
-  const safeStorage=localStorageItems.filter(item=>item&&typeof item.key==='string'&&typeof item.value==='string'&&
-    item.key.length<=2048&&item.value.length<=50000).slice(0,500);
-  if(safeStorage.length){
-    const result=await chrome.scripting.executeScript({
-      target:{tabId:tab.id},
-      func:(items,expectedOrigin)=>{
-        if(location.origin!==expectedOrigin)throw new Error('The target tab is no longer on the requested website.');
-        let stored=0;
-        for(const item of items){try{localStorage.setItem(item.key,item.value);stored++}catch(_){ }}
-        return stored;
-      },
-      args:[safeStorage,parsed.origin]
+}
+
+async function saveStats(patch) {
+  const current = (await localState()).stats;
+  const next = { ...current, ...patch, updatedAt: Date.now() };
+  await chrome.storage.local.set({ lifelinkSyncStats: next });
+  return next;
+}
+
+async function supabaseRequest(path, options = {}, accessToken = '') {
+  const headers = {
+    apikey: SUPABASE_KEY,
+    Accept: 'application/json',
+    ...(options.body ? { 'Content-Type': 'application/json' } : {}),
+    ...(accessToken ? { Authorization: 'Bearer ' + accessToken } : {})
+  };
+  const response = await fetch(SUPABASE_URL + path, {
+    ...options, headers: { ...headers, ...(options.headers || {}) },
+    cache: 'no-store', credentials: 'omit'
+  });
+  let body = null;
+  try { body = await response.json(); } catch (_) {}
+  if (!response.ok) {
+    const message = body?.msg || body?.message || body?.error_description || body?.error;
+    throw new Error(String(message || 'LifeLink account request failed (' + response.status + ')').slice(0, 280));
+  }
+  return body;
+}
+
+async function refreshAccessSession(force = false) {
+  const state = await localState();
+  const session = await sessionState();
+  const cached = session.lifelinkAccessSession;
+  if (!force && cached?.accessToken && Number(cached.expiresAt) > Date.now() + 60000) return cached;
+  if (!state.account?.refreshToken) throw new Error('Sign in to your LifeLink account in the extension first.');
+  const tokens = await supabaseRequest('/auth/v1/token?grant_type=refresh_token', {
+    method: 'POST',
+    body: JSON.stringify({ refresh_token: state.account.refreshToken })
+  });
+  if (!tokens?.access_token || !tokens?.refresh_token || !tokens?.user?.id) {
+    throw new Error('LifeLink could not refresh the account session. Sign in again.');
+  }
+  const next = {
+    accessToken: tokens.access_token,
+    expiresAt: Date.now() + Math.max(60, Number(tokens.expires_in) || 3600) * 1000,
+    userId: tokens.user.id,
+    email: String(tokens.user.email || state.account.email || '')
+  };
+  await chrome.storage.session.set({ lifelinkAccessSession: next });
+  await chrome.storage.local.set({
+    lifelinkAccount: {
+      userId: tokens.user.id,
+      email: next.email,
+      refreshToken: tokens.refresh_token
+    }
+  });
+  return next;
+}
+
+async function signInAccount(email, password) {
+  const tokens = await supabaseRequest('/auth/v1/token?grant_type=password', {
+    method: 'POST',
+    body: JSON.stringify({ email: String(email || '').trim().toLowerCase(), password: String(password || '') })
+  });
+  if (!tokens?.access_token || !tokens?.refresh_token || !tokens?.user?.id) {
+    throw new Error('LifeLink did not return a valid account session.');
+  }
+  const session = {
+    accessToken: tokens.access_token,
+    expiresAt: Date.now() + Math.max(60, Number(tokens.expires_in) || 3600) * 1000,
+    userId: tokens.user.id,
+    email: String(tokens.user.email || email || '')
+  };
+  await chrome.storage.local.set({
+    lifelinkAccount: {
+      userId: session.userId,
+      email: session.email,
+      refreshToken: tokens.refresh_token
+    }
+  });
+  await chrome.storage.session.set({ lifelinkAccessSession: session });
+  return session;
+}
+
+async function readAccountData(session) {
+  const query = '/rest/v1/lifelink_user_data?select=data,updated_at&user_id=eq.' + encodeURIComponent(session.userId);
+  const rows = await supabaseRequest(query, { method: 'GET' }, session.accessToken);
+  if (!Array.isArray(rows) || !rows.length || !rows[0]?.data || typeof rows[0].data !== 'object') {
+    throw new Error('Your LifeLink account has no cloud workspace yet. Sign in to LifeLink once and let the workspace finish its first cloud sync.');
+  }
+  return rows[0].data;
+}
+
+async function writeAccountData(session, data) {
+  const query = '/rest/v1/lifelink_user_data?user_id=eq.' + encodeURIComponent(session.userId);
+  const rows = await supabaseRequest(query, {
+    method: 'PATCH',
+    headers: { Prefer: 'return=representation' },
+    body: JSON.stringify({ data, updated_at: new Date().toISOString() })
+  }, session.accessToken);
+  if (!Array.isArray(rows) || !rows.length) {
+    throw new Error('LifeLink did not confirm the browser vault update. The existing cloud data was left unchanged.');
+  }
+  return rows[0]?.data || data;
+}
+
+async function getProfile() {
+  const state = await localState();
+  const brands = (globalThis.navigator?.userAgentData?.brands || []).map(x => String(x.brand || '')).join(' ');
+  const ua = String(globalThis.navigator?.userAgent || '');
+  const browser = /Edg\//i.test(ua) || /Microsoft Edge/i.test(brands) ? 'Microsoft Edge' :
+    /OPR\//i.test(ua) || /Opera/i.test(brands) ? 'Opera' :
+    /Vivaldi/i.test(ua) ? 'Vivaldi' :
+    /Brave/i.test(ua) ? 'Brave' :
+    /Firefox\//i.test(ua) ? 'Mozilla Firefox' :
+    /Chrome\//i.test(ua) || /Google Chrome/i.test(brands) ? 'Google Chrome' : 'Chromium browser';
+  return {
+    id: state.profileId,
+    browser,
+    name: 'Profile ' + state.profileId.slice(0, 8)
+  };
+}
+
+function flattenBookmarks(nodes, path, profile, out) {
+  for (const node of Array.isArray(nodes) ? nodes : []) {
+    if (node.url) {
+      const url = safeUrl(node.url);
+      if (url) out.push({
+        kind: 'bookmark', id: 'bookmark-' + String(node.id || ''),
+        title: String(node.title || url), url, folder: path.join(' / ') || 'Bookmarks',
+        sourceBrowser: profile.browser, sourceProfile: profile.name,
+        updatedAt: Number(node.dateAdded) || Date.now()
+      });
+    } else if (Array.isArray(node.children)) {
+      const label = String(node.title || '').trim();
+      flattenBookmarks(node.children, label ? [...path, label] : path, profile, out);
+    }
+  }
+}
+
+async function collectAllBrowserData(profile) {
+  const permissionState = await chrome.permissions.getAll();
+  const granted = new Set(permissionState.permissions || []);
+  const missing = ['bookmarks', 'history', 'downloads', 'cookies', 'tabs'].filter(x => !granted.has(x));
+  if (missing.length) throw new Error('Automatic import is paused because these read permissions are missing: ' + missing.join(', ') + '.');
+
+  const [bookmarkTree, historyRows, cookies, downloads, tabs] = await Promise.all([
+    chrome.bookmarks.getTree(),
+    chrome.history.search({ text: '', startTime: 0, maxResults: MAX_HISTORY }),
+    chrome.cookies.getAll({}),
+    chrome.downloads.search({ limit: MAX_DOWNLOADS }),
+    chrome.tabs.query({})
+  ]);
+
+  const records = [];
+  flattenBookmarks(bookmarkTree, [], profile, records);
+
+  for (const item of historyRows || []) {
+    const url = safeUrl(item.url);
+    if (!url) continue;
+    const visited = Number(item.lastVisitTime) || 0;
+    records.push({
+      kind: 'history', id: 'history-' + String(item.id || ''),
+      title: String(item.title || url), url, folder: 'History',
+      lastVisitedAt: visited, updatedAt: visited || Date.now(),
+      notes: 'Visit count: ' + (Number(item.visitCount) || 0),
+      sourceBrowser: profile.browser, sourceProfile: profile.name
     });
-    storedKeys=Number(result?.[0]?.result)||0;
   }
-  await chrome.tabs.reload(tab.id);
-  return {origin:parsed.origin,restoredCookies,skippedCookies,storedLocalStorageKeys:storedKeys,
-    indexedDBRestored:false,warning:'Only compatible cookies and localStorage keys were applied. IndexedDB contents, service workers, partitioned sessions and device-bound tokens may not be portable.'};
+
+  for (const cookie of cookies || []) {
+    const domain = String(cookie.domain || '').replace(/^\./, '').toLowerCase();
+    if (!domain || !/^[a-z0-9.-]+$/i.test(domain)) continue;
+    const path = String(cookie.path || '/');
+    const url = safeUrl((cookie.secure ? 'https://' : 'http://') + domain + path);
+    if (!url) continue;
+    records.push({
+      kind: 'cookie', title: String(cookie.name || 'Cookie'), url, folder: 'Cookies',
+      name: String(cookie.name || ''), value: String(cookie.value || ''),
+      domain: String(cookie.domain || domain), path,
+      secure: cookie.secure === true, httpOnly: cookie.httpOnly === true,
+      hostOnly: !String(cookie.domain || '').startsWith('.'),
+      session: cookie.session === true, sameSite: String(cookie.sameSite || 'unspecified'),
+      ...(Number.isFinite(Number(cookie.expirationDate)) && Number(cookie.expirationDate) > 0
+        ? { expirationDate: Number(cookie.expirationDate) } : {}),
+      ...(cookie.storeId ? { storeId: String(cookie.storeId) } : {}),
+      ...(cookie.partitionKey && typeof cookie.partitionKey === 'object'
+        ? { partitionKey: cookie.partitionKey } : {}),
+      updatedAt: Math.max(Number(cookie.lastAccess) * 1000 || 0, Number(cookie.creation) * 1000 || 0, Date.now()),
+      sourceBrowser: profile.browser, sourceProfile: profile.name
+    });
+  }
+
+  for (const item of downloads || []) {
+    const url = safeUrl(item.finalUrl || item.url);
+    if (!url) continue;
+    const fileName = String(item.filename || '').replace(/^.*[\\/]/, '').slice(0, 500);
+    records.push({
+      kind: 'download', id: 'download-' + String(item.id || ''),
+      title: fileName || url, url, folder: 'Downloads',
+      lastVisitedAt: Date.parse(item.endTime || item.startTime || '') || 0,
+      updatedAt: Date.parse(item.endTime || item.startTime || '') || Date.now(),
+      metadata: {
+        state: String(item.state || ''),
+        totalBytes: Number(item.totalBytes) || 0,
+        bytesReceived: Number(item.bytesReceived) || 0
+      },
+      sourceBrowser: profile.browser, sourceProfile: profile.name
+    });
+  }
+
+  for (const item of tabs || []) {
+    const url = safeUrl(item.url);
+    if (!url) continue;
+    records.push({
+      kind: 'tab', id: 'tab-' + String(item.id || '') + '-' + String(item.windowId || ''),
+      title: String(item.title || url), url, folder: 'Open tabs',
+      metadata: { active: item.active === true, pinned: item.pinned === true },
+      sourceBrowser: profile.browser, sourceProfile: profile.name
+    });
+  }
+
+  const counts = {
+    bookmarks: bookmarkTree ? records.filter(x => x.kind === 'bookmark').length : 0,
+    history: (historyRows || []).length,
+    cookies: (cookies || []).length,
+    downloads: (downloads || []).length,
+    tabs: (tabs || []).length
+  };
+  return { records: LifeLinkBrowserVault.cleanRecords(records), counts, unsupported: UNSUPPORTED };
 }
-async function autofillCurrentTab() {
-  await requireUnlocked(); await requirePermission('scripting'); await requirePermission('activeTab');
-  const [tab]=await chrome.tabs.query({active:true,currentWindow:true});
-  if(!tab?.id||!tab.url)throw new Error('No active website tab was found.');
-  const url=safeHttpUrl(tab.url),host=new URL(url).hostname;
-  const matches=unlockedRecords.filter(x=>x.kind==='credential'&&(()=>{const saved=new URL(x.url).hostname;return saved===host||host.endsWith('.'+saved)||saved.endsWith('.'+host)})());
-  if(!matches.length)throw new Error('No saved LifeLink credentials match '+host+'.');
-  const credential=matches.sort((a,b)=>Number(b.updatedAt||0)-Number(a.updatedAt||0))[0];
-  await chrome.scripting.executeScript({target:{tabId:tab.id},func:(data)=>{
-    const visible=el=>!!(el.offsetWidth||el.offsetHeight||el.getClientRects().length);
-    const fields=[...document.querySelectorAll('input')].filter(el=>visible(el)&&!el.disabled&&
-      !el.readOnly&&!['hidden','submit','button','checkbox','radio'].includes((el.type||'').toLowerCase()));
-    const pass=fields.find(el=>el.type==='password');
-    const user=fields.find(el=>/email|user|login/i.test([el.name,el.id,el.autocomplete,el.placeholder].join(' ')))||
-      fields.find(el=>el!==pass&&['text','email','tel'].includes((el.type||'text').toLowerCase()));
-    const set=(el,value)=>{if(!el)return;const setter=Object.getOwnPropertyDescriptor(Object.getPrototypeOf(el),'value')?.set;
-      if(setter)setter.call(el,value);else el.value=value;el.dispatchEvent(new Event('input',{bubbles:true}));el.dispatchEvent(new Event('change',{bubbles:true}));};
-    if(!pass&&!user)throw new Error('No visible login fields were found.');
-    if(user)set(user,data.username);if(pass)set(pass,data.password);
-    return {filled:!!pass||!!user,username:!!user,password:!!pass};
-  },args:[{username:credential.username,password:credential.password}]});
-  return {filled:true,host};
+
+function countKinds(records) {
+  const counts = {};
+  for (const item of records || []) counts[item.kind] = (counts[item.kind] || 0) + 1;
+  return counts;
 }
-async function handle(action,p={}) {
-  switch(action){
-    case 'status': {
-      const permissions=await chrome.permissions.getAll();
-      const snapshot=await readSnapshot();
-      return {connected:true,browser:detectBrowserName(),profile:extensionProfileName,permissions:permissions.permissions||[],
-        vault:{exists:!!snapshot,unlocked:!!unlockedKey,recordCount:unlockedRecords.length}};
+
+async function syncAllBrowserData(reason = 'interval') {
+  if (syncFlight) return syncFlight;
+  syncFlight = (async () => {
+    const state = await localState();
+    const sessionData = await sessionState();
+    const phrase = sessionData.lifelinkVaultPassphrase;
+    if (!state.account?.refreshToken || !phrase) {
+      await saveStats({ state: 'setup-required', lastError: 'Sign in and unlock the LifeLink Browser Data Library in the extension.' });
+      return { skipped: true };
     }
-    case 'vault.status': {
-      const snapshot=await readSnapshot();
-      return {exists:!!snapshot,unlocked:!!unlockedKey,recordCount:unlockedRecords.length};
+
+    const startedAt = Date.now();
+    const profile = await getProfile();
+    const session = await refreshAccessSession();
+    const accountData = await readAccountData(session);
+    const encryptedVault = accountData.browserVaultCloud;
+    if (!encryptedVault) {
+      throw new Error('The LifeLink account does not have a Browser Data Library yet. Create it in LifeLink once, then reconnect this extension.');
     }
-    case 'vault.reset': {
-      // This action is intentionally available only from the extension popup,
-      // never through the LifeLink page bridge.
-      await chrome.storage.local.remove('lifelinkVault');
-      vaultSnapshot=null;unlockedKey=null;unlockedRecords=[];
-      return {reset:true,recordCount:0};
+
+    const unlocked = await LifeLinkBrowserVault.unlock(encryptedVault, phrase);
+    const collected = await collectAllBrowserData(profile);
+    const merged = LifeLinkBrowserVault.mergeRecords(unlocked.records, collected.records);
+    const changed = JSON.stringify(merged) !== JSON.stringify(unlocked.records);
+    const nextData = { ...accountData };
+    let cloudWrite = false;
+    let encrypted = encryptedVault;
+
+    if (changed) {
+      encrypted = await LifeLinkBrowserVault.seal(merged, unlocked.key, encryptedVault);
+      const priorSync = accountData.browserImportSync && typeof accountData.browserImportSync === 'object'
+        ? accountData.browserImportSync : {};
+      const profiles = Array.isArray(priorSync.profiles) ? priorSync.profiles.slice() : [];
+      const profileStats = {
+        profileId: profile.id, browser: profile.browser, profile: profile.name,
+        lastSyncAt: Date.now(), recordCount: merged.filter(x =>
+          x.sourceBrowser === profile.browser && x.sourceProfile === profile.name).length,
+        scanned: collected.records.length, counts: collected.counts,
+        unsupported: collected.unsupported
+      };
+      const index = profiles.findIndex(x => x && x.profileId === profile.id);
+      if (index >= 0) profiles[index] = profileStats;
+      else profiles.push(profileStats);
+      nextData.browserVaultCloud = encrypted;
+      nextData.browserImportSync = { version: 1, updatedAt: Date.now(), profiles: profiles.slice(-20) };
+      await writeAccountData(session, nextData);
+      cloudWrite = true;
     }
-    case 'vault.create': {
-      if(await readSnapshot())throw new Error('An existing LifeLink vault was found. Unlock it instead of replacing it.');
-      const created=await LifeLinkBrowserVault.create(p.passphrase,[]);
-      unlockedKey=created.key;unlockedRecords=[];
-      await chrome.storage.local.set({lifelinkVault:created.vault});vaultSnapshot=created.vault;
-      return {created:true,recordCount:0};
-    }
-    case 'vault.unlock': {
-      const snapshot=await readSnapshot();if(!snapshot)throw new Error('No extension vault exists yet. Create it first.');
-      const opened=await LifeLinkBrowserVault.unlock(snapshot,p.passphrase);
-      unlockedKey=opened.key;unlockedRecords=opened.records;
-      return {unlocked:true,recordCount:unlockedRecords.length};
-    }
-    case 'vault.lock': unlockedKey=null;unlockedRecords=[];return {locked:true};
-    case 'vault.export': await requireUnlocked();return {records:unlockedRecords};
-    case 'vault.exportEncrypted':
-      await requireUnlocked();await persistVault();return {vault:vaultSnapshot};
-    case 'vault.importEncrypted': {
-      const imported=await LifeLinkBrowserVault.unlock(p.vault,p.passphrase);
-      const existing=await readSnapshot();
-      if(existing&&!unlockedKey)
-        throw new Error('Unlock the existing extension vault before merging an imported vault.');
-      if(existing){
-        unlockedRecords=LifeLinkBrowserVault.mergeRecords(unlockedRecords,imported.records);
-      }else{
-        unlockedKey=imported.key;unlockedRecords=imported.records;vaultSnapshot=p.vault;
+
+    const stats = {
+      state: 'connected', browser: profile.browser, profile: profile.name,
+      accountEmail: session.email, profileId: profile.id,
+      lastAttemptAt: startedAt, lastSuccessAt: Date.now(),
+      nextSyncAt: Date.now() + SYNC_INTERVAL_MS,
+      scanned: collected.records.length, totalRecords: merged.length,
+      counts: countKinds(merged.filter(x => x.sourceBrowser === profile.browser && x.sourceProfile === profile.name)),
+      lastBatchCounts: collected.counts, cloudWrite,
+      lastError: '', unsupported: collected.unsupported
+    };
+    await saveStats(stats);
+    return stats;
+  })().catch(async error => {
+    await saveStats({
+      state: 'error', lastAttemptAt: Date.now(), lastError: String(error?.message || error).slice(0, 280),
+      nextSyncAt: Date.now() + SYNC_INTERVAL_MS
+    });
+    return { error: String(error?.message || error).slice(0, 280) };
+  }).finally(() => { syncFlight = null; });
+  return syncFlight;
+}
+
+function stopHeartbeat() {
+  if (syncTimer !== null) clearInterval(syncTimer);
+  syncTimer = null;
+  if (keepAliveSocket) {
+    try { keepAliveSocket.close(); } catch (_) {}
+  }
+  keepAliveSocket = null;
+}
+
+async function connectKeepAlive() {
+  if (keepAliveConnecting || (keepAliveSocket && keepAliveSocket.readyState < 2)) return;
+  const state = await localState();
+  const sessionData = await sessionState();
+  if (!state.account?.refreshToken || !sessionData.lifelinkVaultPassphrase) return;
+  keepAliveConnecting = true;
+  try {
+    const session = await refreshAccessSession();
+    const socket = new WebSocket(KEEPALIVE_URL);
+    keepAliveSocket = socket;
+    socket.addEventListener('open', () => {
+      try { socket.send(JSON.stringify({ type: 'auth', token: session.accessToken })); }
+      catch (_) { socket.close(); }
+    });
+    socket.addEventListener('message', event => {
+      let message;
+      try { message = JSON.parse(String(event.data || '')); } catch (_) { return; }
+      if (message.type === 'ready' && !syncTimer) {
+        syncTimer = setInterval(() => {
+          if (keepAliveSocket?.readyState === WebSocket.OPEN) {
+            try { keepAliveSocket.send(JSON.stringify({ type: 'ping' })); } catch (_) {}
+          }
+          syncAllBrowserData('ten-second-heartbeat');
+        }, SYNC_INTERVAL_MS);
+        syncAllBrowserData('socket-connected');
       }
-      return await persistVault();
-    }
-    case 'vault.import': {
-      await requireUnlocked();
-      const records=Array.isArray(p.records)?p.records:[];
-      unlockedRecords=LifeLinkBrowserVault.mergeRecords(unlockedRecords,records);
-      return await persistVault();
-    }
-    case 'session.captureCurrentTab': {
-      await requireUnlocked();
-      const [tab]=await chrome.tabs.query({active:true,currentWindow:true});
-      if(!tab?.url||!tab.id)throw new Error('No active website tab was found.');
-      const url=safeHttpUrl(tab.url);
-      const item={kind:'tab',id:'session-return-'+tab.id+'-'+Date.now(),title:'Sign-in return · '+new URL(url).hostname,
-        url,folder:'Session handoff',metadata:{returnUrl:url,capturedAt:Date.now(),sourceBrowser:detectBrowserName(),sourceProfile:extensionProfileName}};
-      unlockedRecords=LifeLinkBrowserVault.mergeRecords(unlockedRecords,[item]);
-      await persistVault();
-      return {captured:true,url,title:item.title};
-    }
-    case 'credentials.importCsv': return importCredentialCsv(p.csv);
-    case 'credentials.list':
-      await requireUnlocked();
-      return unlockedRecords.filter(x=>x.kind==='credential').map(({password,...safe})=>({...safe,hasPassword:!!password}));
-    case 'credentials.delete': {
-      await requireUnlocked();const before=unlockedRecords.length;
-      unlockedRecords=unlockedRecords.filter(x=>!(x.kind==='credential'&&x.id===p.id&&x.url===p.url));
-      await persistVault();return {deleted:before-unlockedRecords.length};
-    }
-    case 'credentials.fill': return autofillCurrentTab();
-    case 'site.capture': return captureSiteData(safeHttpUrl(p.url));
-    case 'site.restore': return restoreSiteData(p);
-    case 'cookies.capture': return captureCookies(safeHttpUrl(p.url));
-    case 'cookies.restore': return restoreCookies(safeHttpUrl(p.url));
-    case 'cookies.list':
-      await requireUnlocked();return unlockedRecords.filter(x=>x.kind==='cookie').map(({value,...safe})=>({...safe,hasValue:!!value}));
-    case 'bookmarks.list':
-      await requirePermission('bookmarks');return bookmarkTree(await chrome.bookmarks.getTree());
-    case 'bookmarks.create':
-      await requirePermission('bookmarks');return chrome.bookmarks.create({parentId:boundedText(p.parentId,100)||'1',title:boundedText(p.title),...(p.url?{url:safeHttpUrl(p.url)}:{})});
-    case 'bookmarks.update':
-      await requirePermission('bookmarks');return chrome.bookmarks.update(boundedText(p.id,100),{...(p.title!==undefined?{title:boundedText(p.title)}:{}),...(p.url!==undefined?{url:safeHttpUrl(p.url)}:{})});
-    case 'bookmarks.remove': await requirePermission('bookmarks');return chrome.bookmarks.remove(boundedText(p.id,100));
-    case 'history.search':
-      await requirePermission('history');return (await chrome.history.search({text:boundedText(p.text,500),startTime:Number.isFinite(+p.startTime)?+p.startTime:0,maxResults:Math.min(MAX_RESULTS,Math.max(1,Number(p.maxResults)||500))})).map(item=>({id:item.id,url:item.url,title:boundedText(item.title),lastVisitTime:item.lastVisitTime,visitCount:item.visitCount,typedCount:item.typedCount}));
-    case 'history.add': await requirePermission('history');await chrome.history.addUrl({url:safeHttpUrl(p.url)});return {added:true};
-    case 'history.remove': await requirePermission('history');await chrome.history.deleteUrl({url:safeHttpUrl(p.url)});return {removed:true};
-    case 'history.clearRange': {
-      await requirePermission('history');const startTime=Number(p.startTime),endTime=Number(p.endTime);
-      if(!Number.isFinite(startTime)||!Number.isFinite(endTime)||startTime<0||endTime<=startTime)throw new Error('Provide an explicit, valid history date range before deleting visits.');
-      return chrome.history.deleteRange({startTime,endTime});
-    }
-    case 'tabs.list':
-      await requirePermission('tabs');return (await chrome.tabs.query({})).map(tab=>({id:tab.id,windowId:tab.windowId,index:tab.index,active:tab.active,pinned:tab.pinned,status:tab.status,title:boundedText(tab.title),url:(()=>{try{return tab.url?safeHttpUrl(tab.url):null}catch{return null}})()}));
-    case 'tabs.open':
-    case 'auth.open': {
-      const url=safeHttpUrl(p.url);const tab=await chrome.tabs.create({url,active:p.active!==false});
-      return {tabId:tab.id,windowId:tab.windowId,url:tab.url||url,authMode:action==='auth.open'?'browser-native-password-manager':'navigation'};
-    }
-    case 'tabs.update': await requirePermission('tabs');return chrome.tabs.update(Number(p.tabId),{...(p.url?{url:safeHttpUrl(p.url)}:{}),...(typeof p.active==='boolean'?{active:p.active}:{}),...(typeof p.pinned==='boolean'?{pinned:p.pinned}:{})});
-    case 'tabs.close': await requirePermission('tabs');await chrome.tabs.remove(Number(p.tabId));return {closed:true};
-    case 'downloads.search':
-      await requirePermission('downloads');return (await chrome.downloads.search({limit:Math.min(1000,Math.max(1,Number(p.limit)||200))})).map(item=>({id:item.id,filename:boundedText(item.filename,1000),url:item.url,finalUrl:item.finalUrl,state:item.state,paused:item.paused,bytesReceived:item.bytesReceived,totalBytes:item.totalBytes,startTime:item.startTime,endTime:item.endTime}));
-    case 'downloads.start':
-      await requirePermission('downloads');return {downloadId:await chrome.downloads.download({url:safeHttpUrl(p.url),...(p.filename?{filename:boundedText(p.filename,240)}:{}),saveAs:p.saveAs!==false})};
-    case 'downloads.cancel': await requirePermission('downloads');await chrome.downloads.cancel(Number(p.downloadId));return {cancelled:true};
-    default: throw new Error('Unsupported browser runtime operation.');
+    });
+    socket.addEventListener('close', () => {
+      if (keepAliveSocket === socket) {
+        keepAliveSocket = null;
+        if (syncTimer !== null) clearInterval(syncTimer);
+        syncTimer = null;
+      }
+    });
+    socket.addEventListener('error', () => {
+      try { socket.close(); } catch (_) {}
+    });
+  } catch (error) {
+    await saveStats({ state: 'connected-degraded', lastError: 'Ten-second background channel unavailable; the browser alarm will retry. ' + String(error?.message || error).slice(0, 160) });
+  } finally {
+    keepAliveConnecting = false;
   }
 }
-chrome.runtime.onMessage.addListener((message,sender,sendResponse)=>{
-  const fromLifeLink=!!sender.tab;
-  if(fromLifeLink){
-    let senderUrl;try{senderUrl=new URL(sender.url||'')}catch(_){return false}
-    if(!message||message.source!==PAGE_SOURCE||senderUrl.origin!=='https://rhaque300.github.io'||!senderUrl.pathname.startsWith('/LifeLink/'))return false;
-  }else if(sender.id!==chrome.runtime.id)return false;
-  if(fromLifeLink&&message.action==='vault.reset'){
-    sendResponse({ok:false,error:'For safety, reset the companion vault from its extension popup, not from the LifeLink page.'});
-    return false;
+
+async function activateBackgroundSync() {
+  try {
+    await chrome.alarms.create('lifelink-browser-sync', { periodInMinutes: FALLBACK_ALARM_MINUTES });
+  } catch (_) {}
+  await connectKeepAlive();
+}
+
+async function connectAccountAndDiscoverVault(payload) {
+  const permissionsGranted = await chrome.permissions.contains({
+    permissions: ['bookmarks', 'history', 'downloads', 'cookies', 'tabs'],
+    origins: ['http://*/*', 'https://*/*']
+  });
+  if (!permissionsGranted) {
+    throw new Error('Allow the requested read-only browser permissions first. LifeLink needs them to import all supported browser data.');
   }
-  const payloadSize=(()=>{try{return JSON.stringify(message?.payload||{}).length}catch(_){return Infinity}})();
-  if(payloadSize>40*1024*1024){sendResponse({ok:false,error:'Browser request payload is too large.'});return false}
-  (async()=>handle(message.action,message.payload||{}))()
-    .then(result=>sendResponse(fromLifeLink?{ok:true,result}:{ok:true,result}))
-    .catch(error=>sendResponse({ok:false,error:String(error?.message||error).slice(0,500)}));
+  const session = await signInAccount(payload.email, payload.password);
+  const accountData = await readAccountData(session);
+  const encryptedVault = accountData.browserVaultCloud;
+  if (!encryptedVault) {
+    throw new Error('Your account is signed in, but no Browser Data Library is linked yet. Open LifeLink, create the library once, and try again.');
+  }
+  await LifeLinkBrowserVault.unlock(encryptedVault, String(payload.passphrase || ''));
+  await chrome.storage.session.set({ lifelinkVaultPassphrase: String(payload.passphrase || '') });
+  await saveStats({
+    state: 'connected', accountEmail: session.email, profile: (await getProfile()).name,
+    lastError: '', unsupported: UNSUPPORTED
+  });
+  await activateBackgroundSync();
+  await syncAllBrowserData('first-connect');
+  return { connected: true, email: session.email, vaultRecords: encryptedVault.recordCount || 0 };
+}
+
+async function status() {
+  const state = await localState();
+  const session = await sessionState();
+  const stats = state.stats || {};
+  return {
+    connected: !!state.account?.refreshToken,
+    accountEmail: String(state.account?.email || ''),
+    vaultUnlocked: !!session.lifelinkVaultPassphrase,
+    stats,
+    permissions: await chrome.permissions.getAll()
+  };
+}
+
+async function handle(action, payload = {}) {
+  switch (action) {
+    case 'account.connect':
+      return connectAccountAndDiscoverVault(payload);
+    case 'account.disconnect':
+      stopHeartbeat();
+      await chrome.storage.local.remove(['lifelinkAccount']);
+      await chrome.storage.session.remove(['lifelinkAccessSession', 'lifelinkVaultPassphrase']);
+      await chrome.alarms.clear('lifelink-browser-sync');
+      await saveStats({ state: 'signed-out', accountEmail: '', lastError: '' });
+      return { disconnected: true };
+    case 'sync.status':
+      return status();
+    case 'sync.run':
+      await activateBackgroundSync();
+      return syncAllBrowserData('manual-recovery');
+    default:
+      throw new Error('Unsupported LifeLink background import operation.');
+  }
+}
+
+chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+  if (sender.id !== chrome.runtime.id || !message || message.source !== PAGE_SOURCE) return false;
+  Promise.resolve(handle(message.action, message.payload || {}))
+    .then(result => sendResponse({ ok: true, result }))
+    .catch(error => sendResponse({ ok: false, error: String(error?.message || error).slice(0, 400) }));
   return true;
 });
+
+chrome.alarms.onAlarm.addListener(alarm => {
+  if (alarm.name !== 'lifelink-browser-sync') return;
+  connectKeepAlive();
+  syncAllBrowserData('alarm-fallback');
+});
+
+chrome.runtime.onStartup.addListener(() => {
+  activateBackgroundSync();
+});
+chrome.runtime.onInstalled.addListener(() => {
+  chrome.storage.session.setAccessLevel?.({ accessLevel: 'TRUSTED_CONTEXTS' }).catch(() => {});
+  activateBackgroundSync();
+});
+
+chrome.storage.session.setAccessLevel?.({ accessLevel: 'TRUSTED_CONTEXTS' }).catch(() => {});
+activateBackgroundSync();
