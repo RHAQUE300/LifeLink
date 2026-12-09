@@ -835,6 +835,8 @@ public partial class MainWindow : Window
                     browser = item.Browser,
                     profile = item.Profile,
                     kind = item.Kind,
+                    id = item.Id,
+                    updatedAt = item.UpdatedAt,
                     lastVisitedAt = item.LastVisitedAt,
                     username = item.Username,
                     password = item.Password,
