@@ -132,39 +132,72 @@ async function signInAccount(email, password) {
   return session;
 }
 
-async function readAccountData(session) {
+async function readAccountRow(session) {
   const query = '/rest/v1/lifelink_user_data?select=data,updated_at&user_id=eq.' + encodeURIComponent(session.userId);
   const rows = await supabaseRequest(query, { method: 'GET' }, session.accessToken);
-  if (!Array.isArray(rows) || !rows.length || !rows[0]?.data || typeof rows[0].data !== 'object') {
+  if (!Array.isArray(rows) || !rows.length || !rows[0]?.data || typeof rows[0].data !== 'object' ||
+      typeof rows[0].updated_at !== 'string') {
     throw new Error('Your LifeLink account has no cloud workspace yet. Sign in to LifeLink once and let the workspace finish its first cloud sync.');
   }
-  return rows[0].data;
+  return { data: rows[0].data, updatedAt: rows[0].updated_at };
+}
+
+async function readAccountData(session) {
+  return (await readAccountRow(session)).data;
 }
 
 async function writeAccountData(session, data, baseVaultUpdatedAt, passphrase) {
-  const latestData = await readAccountData(session);
-  let nextVault = data.browserVaultCloud;
-  if (latestData.browserVaultCloud && nextVault &&
-      Number(latestData.browserVaultCloud.updatedAt || 0) > Number(baseVaultUpdatedAt || 0)) {
-    const latest = await LifeLinkBrowserVault.unlock(latestData.browserVaultCloud, passphrase);
-    const pending = await LifeLinkBrowserVault.unlock(nextVault, passphrase);
-    const records = LifeLinkBrowserVault.mergeRecords(latest.records, pending.records);
-    nextVault = await LifeLinkBrowserVault.seal(records, latest.key, latestData.browserVaultCloud);
+  let pendingVault = data.browserVaultCloud;
+  for (let attempt = 0; attempt < 4; attempt++) {
+    const latestRow = await readAccountRow(session);
+    const latestData = latestRow.data;
+    const latestVault = latestData.browserVaultCloud;
+    if (latestVault && pendingVault &&
+        Number(latestVault.updatedAt || 0) > Number(baseVaultUpdatedAt || 0)) {
+      const latest = await LifeLinkBrowserVault.unlock(latestVault, passphrase);
+      const pending = await LifeLinkBrowserVault.unlock(pendingVault, passphrase);
+      const records = LifeLinkBrowserVault.mergeRecords(latest.records, pending.records);
+      pendingVault = await LifeLinkBrowserVault.seal(records, latest.key, latestVault);
+      baseVaultUpdatedAt = latestVault.updatedAt;
+    }
+
+    const mergedData = { ...latestData, browserVaultCloud: pendingVault };
+    const currentSync = latestData.browserImportSync && typeof latestData.browserImportSync === 'object'
+      ? latestData.browserImportSync : {};
+    const incomingSync = data.browserImportSync && typeof data.browserImportSync === 'object'
+      ? data.browserImportSync : {};
+    const mergedProfiles = new Map();
+    for (const profile of Array.isArray(currentSync.profiles) ? currentSync.profiles : []) {
+      if (profile?.profileId) mergedProfiles.set(profile.profileId, profile);
+    }
+    for (const profile of Array.isArray(incomingSync.profiles) ? incomingSync.profiles : []) {
+      if (!profile?.profileId) continue;
+      const previous = mergedProfiles.get(profile.profileId);
+      if (!previous || Number(profile.lastSyncAt || 0) >= Number(previous.lastSyncAt || 0)) {
+        mergedProfiles.set(profile.profileId, profile);
+      }
+    }
+    if (mergedProfiles.size || currentSync.updatedAt || incomingSync.updatedAt) {
+      mergedData.browserImportSync = {
+        version: 1,
+        updatedAt: Math.max(Number(currentSync.updatedAt || 0), Number(incomingSync.updatedAt || 0), Date.now()),
+        profiles: [...mergedProfiles.values()].slice(-20)
+      };
+    }
+
+    // Compare-and-set the workspace row using updated_at. If another Edge
+    // profile or the website wrote after our read, PostgREST returns no rows;
+    // retry against the new row instead of losing the concurrent update.
+    const query = '/rest/v1/lifelink_user_data?user_id=eq.' + encodeURIComponent(session.userId) +
+      '&updated_at=eq.' + encodeURIComponent(latestRow.updatedAt);
+    const rows = await supabaseRequest(query, {
+      method: 'PATCH',
+      headers: { Prefer: 'return=representation' },
+      body: JSON.stringify({ data: mergedData, updated_at: new Date().toISOString() })
+    }, session.accessToken);
+    if (Array.isArray(rows) && rows.length) return rows[0]?.data || mergedData;
   }
-  const mergedData = { ...latestData, browserVaultCloud: nextVault };
-  if (data.browserImportSync && Number(data.browserImportSync.updatedAt || 0) >= Number(latestData.browserImportSync?.updatedAt || 0)) {
-    mergedData.browserImportSync = data.browserImportSync;
-  }
-  const query = '/rest/v1/lifelink_user_data?user_id=eq.' + encodeURIComponent(session.userId);
-  const rows = await supabaseRequest(query, {
-    method: 'PATCH',
-    headers: { Prefer: 'return=representation' },
-    body: JSON.stringify({ data: mergedData, updated_at: new Date().toISOString() })
-  }, session.accessToken);
-  if (!Array.isArray(rows) || !rows.length) {
-    throw new Error('LifeLink did not confirm the browser vault update. The existing cloud data was left unchanged.');
-  }
-  return rows[0]?.data || mergedData;
+  throw new Error('The LifeLink workspace changed repeatedly during browser sync. The import will retry on the next cycle.');
 }
 
 async function getProfile() {
