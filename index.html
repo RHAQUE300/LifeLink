@@ -1641,20 +1641,31 @@ async function flushCloudWorkspaceSync(){
     const session=sessionData.session;
     if(!session?.user?.id)return false;
     supabaseSession=session;
-    // Browser Companion writes the encrypted Browser Data Library independently.
-    // Re-read that field before replacing the workspace row so a normal workspace
-    // save can never roll a newer browser import back to an older snapshot.
-    const {data:latest,error:latestError}=await supabaseClient.from('lifelink_user_data')
-      .select('data').eq('user_id',session.user.id).maybeSingle();
-    if(latestError)throw latestError;
-    if(latest?.data&&typeof latest.data==='object'){
-      await lifeLinkBrowserVaultMergeLatestRemoteData(latest.data);
+    // Compare-and-set the account row. A Browser Companion can write an
+    // encrypted vault snapshot during this save; re-read and merge after each
+    // conflict instead of letting a stale website snapshot roll it back.
+    for(let attempt=0;attempt<4;attempt++){
+      const {data:latest,error:latestError}=await supabaseClient.from('lifelink_user_data')
+       .select('data,updated_at').eq('user_id',session.user.id).maybeSingle();
+      if(latestError)throw latestError;
+      if(latest?.data&&typeof latest.data==='object'){
+       await lifeLinkBrowserVaultMergeLatestRemoteData(latest.data);
+      }
+      const payload={data:cloneData(S),updated_at:new Date().toISOString()};
+      if(latest?.updated_at){
+       const {data:written,error}=await supabaseClient.from('lifelink_user_data')
+        .update(payload).eq('user_id',session.user.id).eq('updated_at',latest.updated_at).select('user_id');
+       if(error)throw error;
+       if(Array.isArray(written)&&written.length)return true;
+      }else{
+       const {error}=await supabaseClient.from('lifelink_user_data').upsert({
+        user_id:session.user.id,...payload
+       },{onConflict:'user_id'});
+       if(error)throw error;
+       return true;
+      }
     }
-    const {error}=await supabaseClient.from('lifelink_user_data').upsert({
-      user_id:session.user.id,data:cloneData(S),updated_at:new Date().toISOString()
-    },{onConflict:'user_id'});
-    if(error)throw error;
-    return true;
+    throw new Error('The cloud workspace changed repeatedly during save; it will retry automatically.');
   }catch(error){console.warn('LifeLink cloud save failed; the workspace is still saved on this device.',error);return false}
   finally{cloudWorkspaceSyncBusy=false}
 }
@@ -2277,8 +2288,19 @@ async function lifeLinkBrowserImportStatusRefresh(){
   return true;
  }catch(error){
   lifeLinkBrowserImportStatusError=String(error?.message||error).slice(0,180);
+  const savedProfiles=Array.isArray(S?.browserImportSync?.profiles)?S.browserImportSync.profiles:[];
+  lifeLinkBrowserImportStatus={
+   profiles:savedProfiles.filter(item=>item&&typeof item.profileId==='string').map(item=>({
+    profileId:item.profileId,browser:item.browser,profile:item.profile,
+    totalRecords:Number(item.recordCount)||0,lastSuccessAt:Number(item.lastSyncAt)||0,
+    nextSyncAt:Number(item.nextSyncAt)||0,syncIntervalMs:Number(item.syncIntervalMs)||0,
+    scanned:Number(item.scanned)||0,lastBatchCounts:item.lastBatchCounts||item.counts||{},
+    unsupported:Array.isArray(item.unsupported)?item.unsupported:[],lastError:String(item.lastError||'')
+   })).slice(0,20),
+   updatedAt:Number(S?.browserImportSync?.updatedAt)||Date.now()
+  };
   lifeLinkBrowserVaultRenderImportStats();
-  console.warn('LifeLink background browser import status refresh failed:',lifeLinkBrowserImportStatusError);
+  console.warn('LifeLink background browser import status refresh failed; using the last account sync snapshot:',lifeLinkBrowserImportStatusError);
   return false;
  }finally{lifeLinkBrowserImportStatusBusy=false}
 }
