@@ -2157,6 +2157,7 @@ let lifeLinkBrowserVaultKey=null,lifeLinkBrowserVaultRecords=[],lifeLinkBrowserV
 const LIFELINK_BROWSER_VAULT_SESSION_MS=10*60*1000;
 let lifeLinkBrowserVaultUnlockedUntil=0,lifeLinkBrowserVaultLockTimer=null,lifeLinkBrowserVaultActiveOperations=0,lifeLinkBrowserVaultPendingLock=false,lifeLinkBrowserVaultPromptFlight=null;
 let lifeLinkBrowserVaultRefreshTimer=null,lifeLinkBrowserVaultRefreshBusy=false,lifeLinkBrowserVaultRefreshLeaseHeld=false,lifeLinkBrowserVaultRefreshImportRequestId='',lifeLinkBrowserVaultImportRequests=new Map();
+let lifeLinkBrowserVaultProfileInventoryChanged=false;
 let lifeLinkBrowserVaultWriteQueue=Promise.resolve();
 function lifeLinkBrowserVaultQueueMergeAndSave(items){
  const task=lifeLinkBrowserVaultWriteQueue.then(async()=>{
@@ -2660,7 +2661,8 @@ async function lifeLinkHandleBrowserImport(message){
    if(!lifeLinkBrowserVaultKey){if(!silent)toast('Protected records could not be stored because the vault was not available.')}
    else await lifeLinkBrowserVaultMergeAndSave(protectedItems);
   }
-  const changed=beforePublic!==JSON.stringify(lifeLinkBrowserPublicRead())||beforeProtected!==JSON.stringify(lifeLinkBrowserVaultRecords);
+  const changed=lifeLinkBrowserVaultProfileInventoryChanged||beforePublic!==JSON.stringify(lifeLinkBrowserPublicRead())||beforeProtected!==JSON.stringify(lifeLinkBrowserVaultRecords);
+  lifeLinkBrowserVaultProfileInventoryChanged=false;
   const counts={};received.forEach(item=>{const kind=String(item?.kind||'other');counts[kind]=(counts[kind]||0)+1});
   const summary=Object.entries(counts).map(([kind,count])=>count+' '+kind).join(' · ');
   if(received.length&&!silent)toast('Imported '+received.length+' browser records'+(summary?' · '+summary:'')+'.');
@@ -2708,7 +2710,9 @@ function lifeLinkDesktopMessage(event){
   if(S?.loggedIn)lifeLinkMaybeAutoImportBrowserData();
   toast('LifeLink is ready');
  }else if(message.type==='lifelink.browserProfilesRefreshed'){
+  const previousProfiles=JSON.stringify(lifeLinkDesktopBrowserProfiles);
   lifeLinkDesktopBrowserProfiles=Array.isArray(message.browserProfiles)?message.browserProfiles.filter(profile=>profile&&typeof profile.id==='string').map(profile=>({id:profile.id,browser:String(profile.browser||'Browser'),profile:String(profile.profile||'Profile'),account:String(profile.account||''),email:String(profile.email||''),bookmarks:Number(profile.bookmarkCount),historyAvailable:!!profile.hasHistory,nativeLaunchable:profile.canLaunch===true,adapter:profile.canLaunch?'native-profile':'discovery-only'})):[];
+  if(previousProfiles!==JSON.stringify(lifeLinkDesktopBrowserProfiles))lifeLinkBrowserVaultProfileInventoryChanged=true;
   if(!lifeLinkBrowserVaultRefreshLeaseHeld||!lifeLinkSendBrowserImport(true,{silent:true,refresh:true,existingLease:true}))lifeLinkBrowserVaultReleaseRefreshLease();
   // The following import response performs a state-preserving, change-only refresh.
  }else if(message.type==='lifelink.websiteClosed'){
