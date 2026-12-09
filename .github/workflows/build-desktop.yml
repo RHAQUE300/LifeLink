@@ -38,6 +38,13 @@ jobs:
         uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '10.0.x'
+      - name: Publish background agent
+        run: >
+          dotnet publish desktop/LifeLink.BackgroundAgent/LifeLink.BackgroundAgent.csproj
+          --configuration Release
+          --runtime ${{ matrix.rid }}
+          --self-contained true
+          --output artifacts/LifeLink-Desktop-${{ matrix.rid }}
       - name: Restore and publish
         run: >
           dotnet publish desktop/LifeLink.Desktop/LifeLink.Desktop.csproj

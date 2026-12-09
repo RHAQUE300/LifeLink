@@ -63,6 +63,8 @@ jobs:
         run: node tests/lifelink-native-browser-runtime.test.js
       - name: Run browser companion and native profile adapter tests
         run: node tests/lifelink-browser-companion.test.js
+      - name: Run background browser monitoring regression tests
+        run: node tests/lifelink-browser-background.test.js
       - name: Run date-aware workspace search regression tests
         run: node tests/lifelink-workspace-search.test.js
       - name: Check Page Intelligence module

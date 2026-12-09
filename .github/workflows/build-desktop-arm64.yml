@@ -16,6 +16,13 @@ jobs:
         uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '10.0.x'
+      - name: Publish background agent ARM64
+        run: >
+          dotnet publish desktop/LifeLink.BackgroundAgent/LifeLink.BackgroundAgent.csproj
+          --configuration Release
+          --runtime win-arm64
+          --self-contained true
+          --output artifacts/LifeLink-Desktop-win-arm64
       - name: Publish Windows ARM64
         run: >
           dotnet publish desktop/LifeLink.Desktop/LifeLink.Desktop.csproj

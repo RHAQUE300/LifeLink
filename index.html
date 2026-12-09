@@ -2157,6 +2157,7 @@ let lifeLinkBrowserVaultKey=null,lifeLinkBrowserVaultRecords=[],lifeLinkBrowserV
 const LIFELINK_BROWSER_VAULT_SESSION_MS=10*60*1000;
 let lifeLinkBrowserVaultUnlockedUntil=0,lifeLinkBrowserVaultLockTimer=null,lifeLinkBrowserVaultActiveOperations=0,lifeLinkBrowserVaultPendingLock=false,lifeLinkBrowserVaultPromptFlight=null;
 let lifeLinkBrowserVaultRefreshTimer=null,lifeLinkBrowserVaultRefreshBusy=false,lifeLinkBrowserVaultRefreshLeaseHeld=false,lifeLinkBrowserVaultRefreshImportRequestId='',lifeLinkBrowserVaultImportRequests=new Map();
+let lifeLinkBrowserVaultInitialRefreshRequested=false,lifeLinkBrowserExportsPending=false;
 let lifeLinkBrowserVaultProfileInventoryChanged=false;
 let lifeLinkBrowserVaultWriteQueue=Promise.resolve();
 function lifeLinkBrowserVaultQueueMergeAndSave(items){
@@ -2226,10 +2227,12 @@ function lifeLinkBrowserVaultRenderStatus(){
  const label=$('#browser-vault-action-label');if(label)label.textContent=lifeLinkBrowserVaultActionLabel();
 }
 function lifeLinkBrowserVaultStopAutoRefresh(){
- if(lifeLinkBrowserVaultRefreshTimer!==null){clearInterval(lifeLinkBrowserVaultRefreshTimer);lifeLinkBrowserVaultRefreshTimer=null}
+ // Browser inventory uses change notifications now. Retain this lock-path hook.
+ lifeLinkBrowserVaultRefreshTimer=null;
 }
 function lifeLinkBrowserVaultClearUnlockedState(){
  lifeLinkBrowserVaultKey=null;lifeLinkBrowserVaultRecords=[];lifeLinkBrowserVaultUnlockedUntil=0;lifeLinkBrowserVaultPendingLock=false;
+ lifeLinkBrowserVaultInitialRefreshRequested=false;
  if(lifeLinkBrowserVaultLockTimer!==null){clearTimeout(lifeLinkBrowserVaultLockTimer);lifeLinkBrowserVaultLockTimer=null}
  lifeLinkBrowserVaultStopAutoRefresh();lifeLinkBrowserVaultRenderStatus();
  if(U?.appTab==='browser'&&S?.loggedIn)al();
@@ -2312,11 +2315,12 @@ function lifeLinkBrowserVaultStartProfileRefresh(){
  return true;
 }
 function lifeLinkBrowserVaultStartAutoRefresh(){
- if(lifeLinkBrowserVaultRefreshTimer!==null||!lifeLinkBrowserVaultIsUnlocked())return;
- lifeLinkBrowserVaultRefreshTimer=setInterval(()=>{
-  if(!lifeLinkBrowserVaultIsUnlocked()||!lifeLinkDesktopHostReady||lifeLinkBrowserVaultRefreshBusy)return;
+ if(!lifeLinkBrowserVaultIsUnlocked()||!lifeLinkDesktopHostReady)return;
+ if(!lifeLinkBrowserVaultInitialRefreshRequested){
+  lifeLinkBrowserVaultInitialRefreshRequested=true;
   lifeLinkBrowserVaultStartProfileRefresh();
- },10000);
+  lifeLinkBrowserVaultImportDownloadedExports();
+ }
 }
 
 async function lifeLinkBrowserVaultUnlock(passphrase){
@@ -2583,6 +2587,18 @@ async function lifeLinkBrowserVaultExportDesktopCookies(){
 function lifeLinkDevicePreferenceKey(){return LIFELINK_DEVICE_AUTO_IMPORT_KEY+encodeURIComponent(String(currentEmail||S?.ownerEmail||'local'))}
 function lifeLinkDeviceAutoImportEnabled(){try{return localStorage.getItem(lifeLinkDevicePreferenceKey())==='true'}catch{return false}}
 function lifeLinkSetDeviceAutoImport(enabled){try{if(enabled)localStorage.setItem(lifeLinkDevicePreferenceKey(),'true');else localStorage.removeItem(lifeLinkDevicePreferenceKey())}catch(error){toast('LifeLink could not save this device preference.')}}
+function lifeLinkBrowserVaultImportDownloadedExports(){
+ if(!lifeLinkBrowserVaultIsUnlocked()||!lifeLinkDesktopHostReady){lifeLinkBrowserExportsPending=true;return false}
+ if(!lifeLinkBrowserVaultBeginOperation())return false;
+ const requestId=(crypto.randomUUID?crypto.randomUUID():String(Date.now())+'-'+Math.random().toString(36).slice(2));
+ lifeLinkBrowserVaultImportRequests.set(requestId,true);
+ const sent=lifeLinkDesktopSend({type:'lifelink.importBrowserExports',requestId,silent:true});
+ if(!sent){
+  lifeLinkBrowserVaultImportRequests.delete(requestId);lifeLinkBrowserVaultEndOperation();
+  lifeLinkBrowserExportsPending=true;return false;
+ }
+ lifeLinkBrowserExportsPending=false;return true;
+}
 function lifeLinkSendBrowserImport(includeHistory=lifeLinkBrowserVaultIsUnlocked(),options={}){
  if(!lifeLinkDesktopHostReady){if(!options.silent)toast('Browser import is available in LifeLink Desktop.');return false}
  const ids=lifeLinkDesktopBrowserProfiles.map(profile=>profile.id).filter(Boolean);
@@ -2752,7 +2768,11 @@ function lifeLinkDesktopMessage(event){
   lifeLinkDesktopBrowserProfiles=Array.isArray(message.browserProfiles)?message.browserProfiles.filter(profile=>profile&&typeof profile.id==='string').map(profile=>({id:profile.id,browser:String(profile.browser||'Browser'),profile:String(profile.profile||'Profile'),account:String(profile.account||''),email:String(profile.email||''),bookmarks:Number(profile.bookmarkCount),historyAvailable:!!profile.hasHistory,nativeLaunchable:profile.canLaunch===true,adapter:String(profile.adapter||'discovery-only')})):[];
   if(location.hash.startsWith('#/apps')&&S?.loggedIn)al();
   if(S?.loggedIn)lifeLinkMaybeAutoImportBrowserData();
+  if(lifeLinkBrowserVaultIsUnlocked())lifeLinkBrowserVaultStartAutoRefresh();
   toast('LifeLink is ready');
+ }else if(message.type==='lifelink.browserExportsDetected'){
+  lifeLinkBrowserExportsPending=true;
+  if(lifeLinkBrowserVaultIsUnlocked())lifeLinkBrowserVaultImportDownloadedExports();
  }else if(message.type==='lifelink.browserProfilesRefreshed'){
   const previousProfiles=JSON.stringify(lifeLinkDesktopBrowserProfiles);
   lifeLinkDesktopBrowserProfiles=Array.isArray(message.browserProfiles)?message.browserProfiles.filter(profile=>profile&&typeof profile.id==='string').map(profile=>({id:profile.id,browser:String(profile.browser||'Browser'),profile:String(profile.profile||'Profile'),account:String(profile.account||''),email:String(profile.email||''),bookmarks:Number(profile.bookmarkCount),historyAvailable:!!profile.hasHistory,nativeLaunchable:profile.canLaunch===true,adapter:profile.canLaunch?'native-profile':'discovery-only'})):[];
