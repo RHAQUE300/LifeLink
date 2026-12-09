@@ -439,9 +439,13 @@ async function syncAllBrowserData(reason = 'interval') {
       const profiles = Array.isArray(priorSync.profiles) ? priorSync.profiles.slice() : [];
       const profileStats = {
         profileId: profile.id, browser: profile.browser, profile: profile.name,
-        lastSyncAt: Date.now(), recordCount: merged.filter(x =>
+        lastSyncAt: Date.now(),
+        nextSyncAt: Date.now() + (syncTimer !== null ? SYNC_INTERVAL_MS : 30000),
+        syncIntervalMs: syncTimer !== null ? SYNC_INTERVAL_MS : 30000,
+        recordCount: merged.filter(x =>
           x.sourceBrowser === profile.browser && x.sourceProfile === profile.name).length,
         scanned: collected.records.length, counts: collected.counts,
+        lastBatchCounts: collected.counts, lastError: '',
         unsupported: collected.unsupported
       };
       const index = profiles.findIndex(x => x && x.profileId === profile.id);
