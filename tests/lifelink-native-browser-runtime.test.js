@@ -7,6 +7,7 @@ const desktop = fs.readFileSync('desktop/LifeLink.Desktop/MainWindow.xaml.cs', '
 const inventory = fs.readFileSync('desktop/LifeLink.Desktop/DeviceInventory.cs', 'utf8');
 const protocol = fs.readFileSync('desktop/LifeLink.Desktop/DesktopProtocolRouter.cs', 'utf8');
 const vault = fs.readFileSync('lifelink-browser-vault.js', 'utf8');
+const desktopBuildWorkflow = fs.readFileSync('.github/workflows/build-desktop.yml', 'utf8');
 
 // Never repeat the destructive global activity cleanup.
 assert.equal(html.includes('runGlobalActivityCleanup'), false);
@@ -199,7 +200,8 @@ assert.ok(html.includes("categories.forEach(category=>"), 'every source profile 
 assert.ok(html.includes("title.textContent='Profiles'"), 'Browser page must use the sketchs Profiles panel heading');
 assert.ok(html.includes('id="apps-page-title"') && html.includes("if(pageTitle)pageTitle.hidden=U.appTab==='browser'"), 'Browser tab must omit the generic Apps heading');
 assert.ok(html.includes('id="apps-page-description"') && html.includes("if(pageDescription)pageDescription.hidden=U.appTab==='browser'"), 'Browser tab must omit the generic Apps introduction');
-assert.ok(html.includes("'index.html'") && html.includes("'lifelink-browser-vault.js'"), 'desktop packaging must rebuild when Browser UI assets change');
+assert.ok(desktopBuildWorkflow.includes("      - 'index.html'") && desktopBuildWorkflow.includes("      - 'lifelink-browser-vault.js'"), 'desktop packaging must rebuild when Browser UI assets change');
+assert.ok(desktopBuildWorkflow.includes('pull_request:') && desktopBuildWorkflow.includes('win-arm64, win-x64'), 'Browser UI pull requests must build both desktop architectures');
 
 assert.ok(html.includes("ll-browser-runtime-card ll-browser-profiles-panel"), 'browser profiles must live in one full-width outer panel');
 assert.ok(html.includes("className='ll-browser-vault-toolbar'"), 'universal vault actions must sit above the profile list');
