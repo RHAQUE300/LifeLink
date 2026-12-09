@@ -478,7 +478,7 @@ async function syncAllBrowserData(reason = 'interval') {
     const errorStats = {
       ...previous, state: 'error', lastAttemptAt: Date.now(),
       nextSyncAt: Date.now() + SYNC_INTERVAL_MS,
-      syncIntervalMs: keepAliveSocket?.readyState === WebSocket.OPEN ? SYNC_INTERVAL_MS : 30000,
+      syncIntervalMs: syncTimer !== null ? SYNC_INTERVAL_MS : 30000,
       lastError: message
     };
     await saveStats(errorStats);
