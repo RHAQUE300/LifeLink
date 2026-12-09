@@ -2331,7 +2331,7 @@ function lifeLinkBrowserVaultRenderImportStats(){
  const profiles=lifeLinkBrowserImportStatus.profiles||[];
  const description=document.createElement('p');description.className='ll-browser-runtime-intro';
  description.style.cssText='margin:0;font-size:11px;line-height:1.5;color:var(--mut)';
- description.textContent=profiles.length?'Read-only background synchronisation · 10-second target interval while the browser companion is connected.':'Waiting for the LifeLink Browser Companion to sign in and discover this account’s encrypted library.';
+ description.textContent=profiles.length?'Read-only background synchronisation · each profile reports its live interval and latest successful import.':'Waiting for the LifeLink Browser Companion to sign in and discover this account’s encrypted library.';
  host.appendChild(description);
  if(lifeLinkBrowserImportStatusError&&!profiles.length){
   const error=document.createElement('p');error.className='ll-browser-runtime-intro';error.style.cssText='margin:0;font-size:11px;color:var(--mut)';
@@ -2343,7 +2343,7 @@ function lifeLinkBrowserVaultRenderImportStats(){
   const label=document.createElement('strong');label.textContent=String(item.browser||'Browser')+' · '+String(item.profile||'Profile');
   const count=document.createElement('span');count.textContent=Number(item.totalRecords||0).toLocaleString()+' records';count.style.cssText='font-variant-numeric:tabular-nums;text-align:right';
   const meta=document.createElement('small');meta.style.cssText='grid-column:1/-1;color:var(--mut);font-size:10px';
-  meta.textContent='Last sync '+(Number(item.lastSuccessAt)?new Date(Number(item.lastSuccessAt)).toLocaleString():'not yet')+' · next '+(Number(item.nextSyncAt)?new Date(Number(item.nextSyncAt)).toLocaleTimeString():'pending')+' · scanned '+Number(item.scanned||0).toLocaleString();
+  meta.textContent='Last sync '+(Number(item.lastSuccessAt)?new Date(Number(item.lastSuccessAt)).toLocaleString():'not yet')+' · next '+(Number(item.nextSyncAt)?new Date(Number(item.nextSyncAt)).toLocaleTimeString():'pending')+' · '+(Number(item.syncIntervalMs)===10000?'10-second channel':'30-second recovery')+' · scanned '+Number(item.scanned||0).toLocaleString();
   row.append(label,count,meta);
   if(item.lastError){const warning=document.createElement('small');warning.style.cssText='grid-column:1/-1;color:#b45a37;font-size:10px';warning.textContent='Sync issue: '+String(item.lastError).slice(0,180);row.appendChild(warning)}
   const batch=item.lastBatchCounts||{};
