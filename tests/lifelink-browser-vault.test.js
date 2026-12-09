@@ -54,6 +54,34 @@ const { TextEncoder, TextDecoder } = require('node:util');
   ]);
   assert.equal(cookieMerge.length, 2, 'same site cookie identity must merge rather than duplicate');
   assert.equal(cookieMerge.find(item=>item.kind==='cookie').value, 'new-session');
+
+  const importedPassword = {
+    kind:'credential', title:'Example account', url:'https://accounts.example/login',
+    folder:'Imported passwords · Edge Passwords.csv', sourceBrowser:'Password CSV',
+    sourceProfile:'Edge Passwords.csv', username:'ray@example.com', password:'csv-secret'
+  };
+  const importedOnce = vault.mergeRecords([], [importedPassword]);
+  const importedAgain = vault.mergeRecords(importedOnce, [importedPassword]);
+  assert.equal(importedOnce.length, 1, 'a password CSV record without an explicit ID must still be accepted');
+  assert.deepEqual(importedAgain, importedOnce, 're-reading the same password CSV must not churn IDs or timestamps');
+
+  const payment = {
+    kind:'payment', title:'Visa', url:'https://payments.example/',
+    sourceBrowser:'Microsoft Edge', sourceProfile:'Default', holder:'Ray Example',
+    lastFour:'4242', expiryMonth:'12', expiryYear:'2030', brand:'Visa'
+  };
+  const paymentOnce = vault.mergeRecords([], [payment]);
+  const paymentAgain = vault.mergeRecords(paymentOnce, [payment]);
+  assert.equal(paymentAgain.length, 1, 'native payment rows without IDs must deduplicate across repeated scans');
+  assert.deepEqual(paymentAgain, paymentOnce, 'repeated payment scans must retain their original update timestamps');
+
+  const unchangedCookieAgain = vault.mergeRecords(cookieMerge, [{
+    kind:'cookie', title:'Session cookie', url:'https://accounts.example/',
+    folder:'Site sessions', name:'sid', value:'new-session', domain:'accounts.example',
+    path:'/', secure:true, httpOnly:true
+  }]);
+  assert.deepEqual(unchangedCookieAgain, cookieMerge,
+    'an identical sensitive browser snapshot must be idempotent even when the native importer omits updatedAt and id');
   const callbackUrl = 'https://accounts.example/callback?code=abc123#access_token=frag-token';
   const callbackVault = await vault.create('callback vault passphrase', [
     {id:'return',kind:'tab',title:'Sign-in return',url:callbackUrl,folder:'Session handoff',metadata:{returnUrl:callbackUrl}}
