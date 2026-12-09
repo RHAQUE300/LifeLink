@@ -225,6 +225,9 @@ assert.ok(inventory.includes('ReadChromiumAutofill'), 'native import must read C
 assert.ok(inventory.includes('ReadChromiumPayments'), 'native import must read Chromium saved payment metadata');
 assert.ok(inventory.includes('CryptUnprotectData') && inventory.includes('AesGcm'), 'native import must use Windows DPAPI and supported Chromium AES-GCM decryption');
 assert.ok(inventory.includes('App-Bound Encryption'), 'unsupported App-Bound encrypted records must be reported rather than silently skipped');
+assert.ok(inventory.includes('appBoundLocked'), 'cookie import must distinguish App-Bound Encryption values in its warning');
+assert.ok(inventory.includes('last_visit_time DESC LIMIT 4000'), 'history import must read a larger recent history window');
+assert.ok(html.includes('lifeLinkBrowserVaultProfileInventoryChanged'), 'refresh must reflect browser profile additions and removals');
 assert.ok(desktop.includes('cardNumber = item.CardNumber'), 'decrypted card data must cross into the encrypted vault pipeline');
 assert.ok(vault.includes('cardNumber ? { cardNumber }'), 'payment card numbers must be retained only in encrypted vault records');
 assert.ok(html.includes('Reveal cookie value') && html.includes('Reveal card number'), 'sensitive cookie and card values must require explicit reveal actions');
