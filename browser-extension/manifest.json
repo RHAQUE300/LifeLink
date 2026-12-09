@@ -20,8 +20,7 @@
   ],
   "host_permissions": [
     "https://tvjaljmlmeywkhabdymg.supabase.co/*",
-    "https://lifelink-api.ruhaque300.workers.dev/*",
-    "wss://lifelink-api.ruhaque300.workers.dev/*"
+    "https://lifelink-api.ruhaque300.workers.dev/*"
   ],
   "background": {
     "service_worker": "service-worker.js"
