@@ -158,7 +158,7 @@ assert.ok(html.includes('profileSection.open=false'), 'all source profiles shoul
 // statistics-only plus the vault security lock/unlock action.
 assert.ok(html.includes("syncStats.id='ll-browser-import-stats'"));
 assert.ok(html.includes('function lifeLinkBrowserVaultRenderImportStats'));
-assert.ok(html.includes('function lifeLinkBrowserVaultCloudPoll'));
+assert.ok(html.includes('function lifeLinkBrowserVaultStartCloudPoll'));
 assert.equal(html.includes("importBrowsers.textContent='Import from all browsers'"), false);
 assert.equal(html.includes("importFiles.textContent='Import files'"), false);
 assert.equal(html.includes("exportAll.textContent='Export all'"), false);
