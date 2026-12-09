@@ -5504,7 +5504,7 @@ function lifeLinkBrowserRuntimeCard(){
  const subtitle=document.createElement('p');subtitle.textContent='Browser Data Library · eight independently collapsible categories in each profile';
  headingCopy.append(title,subtitle);
  const state=document.createElement('span');state.className='ll-browser-runtime-state'+(lifeLinkBrowserVaultIsUnlocked()?' is-ready':'');
- state.textContent=lifeLinkBrowserVaultIsUnlocked()?'Vault unlocked · 10-minute access':(lifeLinkDesktopHostReady?'Vault locked':'Desktop app required');
+ state.textContent=lifeLinkBrowserVaultIsUnlocked()?'Vault unlocked · 10-minute access':'Vault locked';
  heading.append(headingCopy,state);card.appendChild(heading);
  const body=document.createElement('div');body.className='ll-browser-runtime-body';
  const syncStats=document.createElement('section');syncStats.id='ll-browser-import-stats';syncStats.className='ll-browser-import-stats';
