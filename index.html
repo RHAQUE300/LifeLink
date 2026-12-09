@@ -1257,6 +1257,81 @@ details>summary{gap:8px!important}
  .ll-browser-source-profile>.ll-browser-library-category{margin-left:7px!important;margin-right:7px!important}
 }
 @media(prefers-reduced-motion:reduce){.ll-app-drawer-tab,.ll-browser-source-profile,.ll-browser-source-profile>summary::after{transition:none!important}}
+</style><style id="lifelink-browser-page-profiles-redesign-v1">
+/* Browser page: one Profiles panel with full-width, nested accordion rows. */
+.ll-app-drawer-nav.is-browser{justify-content:center}
+.ll-app-drawer-nav.is-browser .ll-app-drawer-spacer,
+.ll-app-drawer-nav.is-browser #app-count,
+.ll-app-drawer-nav.is-browser .ll-app-desktop-handoff{display:none!important}
+#al .ll-browser-tab-grid{display:grid!important;grid-template-columns:minmax(0,1fr)!important;align-items:start;gap:14px!important;width:100%}
+#al .ll-browser-tab-grid>.ll-browser-runtime-card{grid-column:1/-1;width:100%;max-width:none;box-sizing:border-box}
+#al .ll-browser-profiles-panel{display:block!important;min-width:0;width:100%;box-sizing:border-box;padding:0!important;overflow:hidden;border-radius:22px}
+.ll-browser-profiles-heading{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:20px 22px 16px;border-bottom:1px solid var(--gb)}
+.ll-browser-profiles-heading-copy{display:grid;gap:4px;min-width:0}
+.ll-browser-profiles-heading h2{margin:0;font-size:18px;font-weight:780;letter-spacing:-.02em}
+.ll-browser-profiles-heading p{margin:0;color:var(--mut);font-size:11px;line-height:1.45}
+.ll-browser-runtime-state{flex:none;padding:6px 10px;border:1px solid var(--gb);border-radius:99px;color:var(--mut);font-size:10px;white-space:nowrap}
+.ll-browser-runtime-state.is-ready{border-color:rgba(37,164,112,.25);background:rgba(37,164,112,.08);color:#18865a}
+.ll-browser-runtime-body{display:grid;gap:14px;padding:16px 18px 18px}
+.ll-browser-vault-toolbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:0 0 14px;border-bottom:1px solid var(--gb)}
+.ll-browser-vault-toolbar .btn{min-height:38px;padding:7px 15px;white-space:nowrap}
+.ll-browser-vault-toolbar .btn.pri{font-weight:700}
+.ll-browser-vault-status{flex:1 1 190px;min-width:150px;color:var(--mut);font-size:10.5px;line-height:1.4}
+.ll-browser-vault-locked{display:grid;justify-items:start;gap:10px;max-width:560px;padding:4px 2px 8px}
+.ll-browser-vault-locked strong{font-size:13px}
+.ll-browser-vault-locked p{max-width:520px}
+.ll-browser-profile-stack{display:grid;gap:11px;width:100%;min-width:0}
+.ll-browser-profile-counts{margin:0 2px 1px;color:var(--mut);font-size:10.5px;line-height:1.4}
+.ll-browser-source-profile{display:block;width:100%;box-sizing:border-box;margin:0!important;overflow:hidden;border:1px solid var(--gb);border-radius:16px;background:var(--g);transition:border-color .2s ease,box-shadow .2s ease,background .2s ease}
+.ll-browser-source-profile[open]{border-color:color-mix(in srgb,var(--ac) 42%,var(--gb));box-shadow:0 5px 18px rgba(25,35,60,.045)}
+.ll-browser-source-profile>summary{display:grid;grid-template-columns:42px minmax(0,1fr) auto 18px;align-items:center;gap:13px;min-height:76px;padding:13px 17px!important;cursor:pointer;list-style:none;background:transparent!important}
+.ll-browser-source-profile>summary::-webkit-details-marker{display:none}
+.ll-browser-source-profile>summary::before{display:none!important;content:none!important}
+.ll-browser-source-profile>summary::after{content:"⌄";display:block;color:var(--mut);font-size:19px;line-height:1;text-align:center;transition:transform .2s ease}
+.ll-browser-source-profile[open]>summary::after{transform:rotate(180deg)}
+.ll-browser-source-icon{display:grid;place-items:center;width:40px;height:40px;border:1px solid color-mix(in srgb,var(--ac) 13%,var(--gb));border-radius:13px;background:color-mix(in srgb,var(--ac) 8%,var(--g));font-size:17px;font-weight:750}
+.ll-browser-source-profile .ll-browser-category-label{display:grid;gap:3px;min-width:0}
+.ll-browser-source-profile .ll-browser-category-label strong{font-size:13px;line-height:1.3;overflow-wrap:anywhere}
+.ll-browser-source-profile .ll-browser-category-label span{font-size:10.5px;color:var(--mut);line-height:1.4}
+.ll-browser-source-profile>.ll-browser-library-category{margin:0 12px 10px!important;border-radius:12px}
+.ll-browser-source-profile>.ll-browser-library-category:first-of-type{margin-top:5px!important}
+.ll-browser-library-category{overflow:hidden;border:1px solid var(--gb);border-radius:12px;background:rgba(120,130,150,.025)}
+.ll-browser-library-category>summary{display:grid;grid-template-columns:34px minmax(0,1fr) auto;align-items:center;gap:10px;min-height:58px;padding:10px 13px;cursor:pointer;list-style:none}
+.ll-browser-library-category>summary::-webkit-details-marker{display:none}
+.ll-browser-library-category>summary::before{display:none!important;content:none!important}
+.ll-browser-library-category[open]{border-color:color-mix(in srgb,var(--ac) 32%,var(--gb))}
+.ll-browser-category-icon{display:grid;place-items:center;width:32px;height:32px;border-radius:10px;background:color-mix(in srgb,var(--ac) 9%,var(--g));font-size:16px}
+.ll-browser-category-label{display:grid;gap:2px;min-width:0}
+.ll-browser-category-label strong{font-size:12px;line-height:1.3}
+.ll-browser-category-label span{font-size:10px;color:var(--mut);line-height:1.4}
+.ll-browser-category-count{padding:4px 8px;border:1px solid var(--gb);border-radius:99px;color:var(--mut);font-size:10px;white-space:nowrap}
+.ll-browser-category-content{display:grid;gap:8px;padding:0 13px 13px}
+.ll-browser-library-record{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px;align-items:center;padding:9px 0;border-top:1px solid var(--gb)}
+.ll-browser-library-record-main{display:grid;gap:3px;min-width:0}
+.ll-browser-library-record-main strong{font-size:11px;overflow-wrap:anywhere}
+.ll-browser-library-record-main span{font-size:10px;color:var(--mut);overflow-wrap:anywhere}
+.ll-browser-library-record>.btn{font-size:10px;padding:5px 10px;white-space:nowrap}
+.ll-browser-profile-footnote{margin:1px 2px 0;color:var(--mut);font-size:10.5px;line-height:1.55}
+[data-theme=dark] .ll-browser-library-category{background:rgba(255,255,255,.025)}
+@media(max-width:767px){
+ .ll-app-drawer-nav.is-browser{gap:10px;padding:9px 2px 15px}
+ .ll-app-drawer-nav.is-browser .ll-app-drawer-tab{width:60px;height:60px;flex-basis:60px}
+ .ll-browser-profiles-heading{align-items:flex-start;padding:16px 15px 13px}
+ .ll-browser-profiles-heading h2{font-size:17px}
+ .ll-browser-profiles-heading p{max-width:260px;font-size:10px}
+ .ll-browser-runtime-body{padding:13px 11px 14px;gap:11px}
+ .ll-browser-vault-toolbar{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;padding-bottom:12px}
+ .ll-browser-vault-toolbar .btn{width:100%;min-width:0;white-space:normal;line-height:1.3;font-size:10.5px;padding:7px 8px}
+ .ll-browser-vault-status{grid-column:1/-1;min-width:0;padding-bottom:2px}
+ .ll-browser-source-profile>summary{grid-template-columns:35px minmax(0,1fr) auto 15px;min-height:68px;padding:10px 11px!important;gap:9px}
+ .ll-browser-source-icon{width:33px;height:33px;font-size:15px}
+ .ll-browser-source-profile>.ll-browser-library-category{margin-left:7px!important;margin-right:7px!important}
+ .ll-browser-library-category>summary{grid-template-columns:31px minmax(0,1fr) auto;gap:8px;padding:9px 10px;min-height:54px}
+ .ll-browser-category-icon{width:30px;height:30px}
+ .ll-browser-library-record{grid-template-columns:minmax(0,1fr);gap:6px}
+ .ll-browser-library-record>.btn{justify-self:start}
+}
+@media(prefers-reduced-motion:reduce){.ll-browser-source-profile,.ll-browser-source-profile>summary::after{transition:none!important}}
 </style></head><body>
 
 <header class="glass" id="app-header" style="display:none">
@@ -4362,6 +4437,8 @@ function al(){
   '<span class="ll-app-drawer-spacer"></span><span class="tag" id="app-count"></span>'+
   '<button class="btn ll-app-desktop-handoff" type="button" data-lifelink-desktop-open="true">Open in LifeLink Desktop ↗</button></nav>';
  const mine=$('#app-tab-mine'),discover=$('#app-tab-discover'),browser=$('#app-tab-browser'),device=$('#app-tab-device'),count=$('#app-count');
+ const drawerNav=tabs.querySelector('.ll-app-drawer-nav');
+ if(drawerNav)drawerNav.classList.toggle('is-browser',U.appTab==='browser');
  const desktopHandoff=tabs.querySelector('[data-lifelink-desktop-open]');
  if(desktopHandoff)desktopHandoff.hidden=lifeLinkDesktopHostReady;
  if(mine){mine.classList.toggle('is-active',U.appTab==='mine');mine.setAttribute('aria-pressed',String(U.appTab==='mine'))}
@@ -4386,7 +4463,7 @@ function al(){
  }
  if(U.appTab==='browser'){
   if(lifeLinkBrowserVaultIsUnlocked())lifeLinkBrowserVaultStartAutoRefresh();else lifeLinkBrowserVaultStopAutoRefresh();
-  tools.innerHTML='<div class="ll-browser-tab-heading"><div><strong>Browser</strong><span>Manage browser profiles and their eight data categories</span></div></div>';
+  tools.replaceChildren();
   grid.classList.add('ll-browser-tab-grid');
   grid.appendChild(lifeLinkBrowserRuntimeCard());
   if(!lifeLinkBrowserVaultIsUnlocked())return;
@@ -5186,38 +5263,27 @@ async function lifeLinkBrowserImportCookiesFile(file){
 
 
 function lifeLinkBrowserRuntimeCard(){
- const card=document.createElement('section');card.className='glass card ll-browser-runtime-card';
- const summary=document.createElement('div'),mark=document.createElement('span');mark.className='ll-browser-runtime-mark';mark.textContent='◉';
- const heading=document.createElement('span');heading.className='ll-browser-runtime-heading';
- const title=document.createElement('strong');title.textContent='Browser Vault';
- const subtitle=document.createElement('span');subtitle.textContent='Protected browser data · detected profiles · universal import and export';heading.append(title,subtitle);
- const state=document.createElement('span');state.className='ll-browser-runtime-state'+(lifeLinkDesktopHostReady?' is-ready':'');
- state.textContent=lifeLinkBrowserVaultIsUnlocked()?'Unlocked · 10-minute access':(lifeLinkDesktopHostReady?'Vault locked':'Desktop app required');
- summary.append(mark,heading,state);card.appendChild(summary);
+ const card=document.createElement('section');card.className='glass card ll-browser-runtime-card ll-browser-profiles-panel';
+ const heading=document.createElement('div');heading.className='ll-browser-profiles-heading';
+ const headingCopy=document.createElement('div');headingCopy.className='ll-browser-profiles-heading-copy';
+ const title=document.createElement('h2');title.textContent='Profiles';
+ const subtitle=document.createElement('p');subtitle.textContent='Browser Data Library · eight independently collapsible categories in each profile';
+ headingCopy.append(title,subtitle);
+ const state=document.createElement('span');state.className='ll-browser-runtime-state'+(lifeLinkBrowserVaultIsUnlocked()?' is-ready':'');
+ state.textContent=lifeLinkBrowserVaultIsUnlocked()?'Vault unlocked · 10-minute access':(lifeLinkDesktopHostReady?'Vault locked':'Desktop app required');
+ heading.append(headingCopy,state);card.appendChild(heading);
  const body=document.createElement('div');body.className='ll-browser-runtime-body';
  if(!lifeLinkBrowserVaultIsUnlocked()){
-  const locked=document.createElement('section');locked.className='ll-browser-runtime-section';
-  const lockedTitle=document.createElement('h3');lockedTitle.textContent='Browser vault locked';locked.appendChild(lockedTitle);
-  const note=document.createElement('p');note.className='ll-browser-runtime-intro';note.textContent=lifeLinkBrowserVaultHasStored()?'Enter your vault passphrase to reveal browser profiles, categories, imports and exports. Website tabs and existing sign-in sessions remain open while the vault is locked.':'Create a passphrase to protect browser passwords, cookies, personal information and imported browser records.';locked.appendChild(note);
+  const locked=document.createElement('section');locked.className='ll-browser-vault-locked';
+  const lockedTitle=document.createElement('strong');lockedTitle.textContent='Browser vault locked';
+  const note=document.createElement('p');note.className='ll-browser-runtime-intro';
+  note.textContent=lifeLinkBrowserVaultHasStored()?'Unlock with your passphrase to reveal browser profiles, their eight data categories, and the universal import/export actions. Existing website tabs and sign-in sessions remain open.':'Create a passphrase to protect passwords, cookies, personal information and imported browser records.';
   const unlock=document.createElement('button');unlock.id='browser-vault-action';unlock.type='button';unlock.className='btn pri';unlock.textContent=lifeLinkBrowserVaultActionLabel();
   unlock.addEventListener('click',async()=>{try{if(await lifeLinkBrowserVaultUnlockPrompt()){lifeLinkBrowserVaultStartAutoRefresh();al()}}catch(error){toast(String(error?.message||error))}});
-  locked.appendChild(unlock);body.appendChild(locked);card.appendChild(body);return card;
+  locked.append(lockedTitle,note,unlock);body.appendChild(locked);card.appendChild(body);return card;
  }
- const intro=document.createElement('p');intro.className='ll-browser-runtime-intro';
- intro.textContent='LifeLink uses its own persistent WebView2 profile. The library below combines imported browser bookmarks, protected history and permitted site data. It never changes or deletes the original browser profiles.';
- body.appendChild(intro);
-
- const vault=document.createElement('section');vault.className='ll-browser-runtime-section';
- const vaultTitle=document.createElement('h3');vaultTitle.textContent='Vault controls';vault.appendChild(vaultTitle);
- const row=document.createElement('div');row.className='ll-browser-vault-row';
- const copy=document.createElement('div');copy.className='ll-browser-vault-copy';
- const actionLabel=document.createElement('strong');actionLabel.id='browser-vault-action-label';actionLabel.textContent='Vault unlocked';
- const status=document.createElement('span');status.id='browser-vault-status';status.textContent=lifeLinkBrowserVaultStatus();
- copy.append(actionLabel,status);row.appendChild(copy);
- const lock=document.createElement('button');lock.id='browser-vault-action';lock.type='button';lock.className='btn';lock.textContent='Lock now';
- lock.addEventListener('click',()=>{lifeLinkBrowserVaultLock();al()});
- row.appendChild(lock);vault.appendChild(row);
- const vaultActions=document.createElement('div');vaultActions.className='ll-browser-runtime-actions';
+ const vaultActions=document.createElement('div');vaultActions.className='ll-browser-vault-toolbar';
+ const status=document.createElement('span');status.id='browser-vault-status';status.className='ll-browser-vault-status';status.textContent=lifeLinkBrowserVaultStatus();vaultActions.appendChild(status);
  const importBrowsers=document.createElement('button');importBrowsers.type='button';importBrowsers.className='btn pri';importBrowsers.textContent='Import from all browsers';
  importBrowsers.disabled=!lifeLinkDesktopHostReady;importBrowsers.addEventListener('click',()=>lifeLinkRequestBrowserImport());vaultActions.appendChild(importBrowsers);
  const importFilesInput=document.createElement('input');importFilesInput.type='file';importFilesInput.accept='.json,.csv,.txt,application/json,text/csv,text/plain';importFilesInput.multiple=true;importFilesInput.hidden=true;
@@ -5225,8 +5291,8 @@ function lifeLinkBrowserRuntimeCard(){
  const importFiles=document.createElement('button');importFiles.type='button';importFiles.className='btn';importFiles.textContent='Import files';importFiles.addEventListener('click',()=>importFilesInput.click());vaultActions.appendChild(importFiles);
  const exportAll=document.createElement('button');exportAll.type='button';exportAll.className='btn';exportAll.textContent='Export all';exportAll.addEventListener('click',()=>lifeLinkBrowserVaultDownloadSnapshot());vaultActions.appendChild(exportAll);
  const refresh=document.createElement('button');refresh.type='button';refresh.className='btn';refresh.textContent='Refresh now';refresh.disabled=!lifeLinkDesktopHostReady;refresh.addEventListener('click',()=>lifeLinkBrowserVaultRefreshNow());vaultActions.appendChild(refresh);
- vault.append(vaultActions,importFilesInput);body.appendChild(vault);
-
+ const lock=document.createElement('button');lock.id='browser-vault-action';lock.type='button';lock.className='btn';lock.textContent='Lock vault';lock.addEventListener('click',()=>{lifeLinkBrowserVaultLock();al()});vaultActions.appendChild(lock);
+ body.append(vaultActions,importFilesInput);
 
  const publicRecords=lifeLinkBrowserPublicRead();
  const protectedRecords=lifeLinkBrowserVaultIsUnlocked()?lifeLinkBrowserVaultRecords:[];
@@ -5240,10 +5306,9 @@ function lifeLinkBrowserRuntimeCard(){
   {kind:'autofill',name:'Autofill & personal information',icon:'▤',sensitive:true,desc:'Personal details and address profiles for this source'},
   {kind:'payment',name:'Payment information',icon:'▣',sensitive:true,desc:'Payment records, when a supported source provides them'}
  ];
- const library=document.createElement('section');library.className='ll-browser-runtime-section';
- const libraryTitle=document.createElement('h3');libraryTitle.textContent='Browser Data Library';library.appendChild(libraryTitle);
- const counts=document.createElement('p');counts.className='ll-browser-runtime-intro';
- counts.textContent=publicRecords.length+' browser item(s) · '+protectedRecords.length+' protected item(s) · refreshes every 10 seconds';
+ const library=document.createElement('div');library.className='ll-browser-profile-stack';
+ const counts=document.createElement('p');counts.className='ll-browser-profile-counts';
+ counts.textContent=lifeLinkDesktopBrowserProfiles.length+' detected source profile(s) · '+publicRecords.length+' browser item(s) · '+protectedRecords.length+' protected item(s)';
  library.appendChild(counts);
 
  // Group records by the exact source browser/profile that supplied them.
@@ -5268,9 +5333,11 @@ function lifeLinkBrowserRuntimeCard(){
   ensureSource(browser,profile).records.push(record);
  });
 
+ let firstProfileExpanded=false;
  sourceProfiles.forEach(source=>{
   const profileSection=document.createElement('details');profileSection.className='ll-browser-source-profile';
-  profileSection.open=false;
+  profileSection.open=!firstProfileExpanded;
+  firstProfileExpanded=true;
   const profileHead=document.createElement('summary');profileHead.className='ll-browser-source-profile-summary';
   const profileIcon=document.createElement('span');profileIcon.className='ll-browser-source-icon';
   const browserLower=source.browser.toLowerCase();
@@ -5280,7 +5347,7 @@ function lifeLinkBrowserRuntimeCard(){
   const profileMeta=document.createElement('span');profileMeta.textContent=source.account||'Source profile · eight independent categories';
   profileLabel.append(profileName,profileMeta);
   const profileCount=document.createElement('span');profileCount.className='ll-browser-category-count';
-  profileCount.textContent=source.records.length+' item(s)';
+  profileCount.textContent=source.records.length+' item(s) · 8 categories';
   profileHead.append(profileIcon,profileLabel,profileCount);profileSection.appendChild(profileHead);
 
   categories.forEach(category=>{
@@ -5439,8 +5506,8 @@ function lifeLinkBrowserRuntimeCard(){
  });
  body.appendChild(library);
 
- const note=document.createElement('p');note.className='ll-browser-runtime-intro';
- note.textContent='Profiles refresh automatically every 10 seconds while the vault is open. The 10-minute lock protects new vault requests only: existing WebView2 tabs, website cookies and sign-in sessions remain untouched. Imported browser profiles are read-only snapshots.';
+ const note=document.createElement('p');note.className='ll-browser-profile-footnote';
+ note.textContent='Refreshes automatically every 10 seconds while unlocked. After 10 minutes, only new vault-dependent requests need another passphrase; existing browser tabs and website sessions remain active. Source browser profiles are read-only.';
  body.appendChild(note);
  card.appendChild(body);return card;
 }
