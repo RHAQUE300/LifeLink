@@ -84,6 +84,8 @@ assert.ok(extension.includes("syncAllBrowserData('ten-second-heartbeat')"));
 assert.ok(extension.includes('setInterval('));
 assert.ok(extension.includes("periodInMinutes: FALLBACK_ALARM_MINUTES"));
 assert.ok(extension.includes('FALLBACK_ALARM_MINUTES = 0.5'));
+assert.ok(extension.includes("if (!state.account?.refreshToken || !session.lifelinkVaultPassphrase)"), 'background alarms must stop when the account or library session is unavailable');
+assert.ok(extension.includes("if (syncTimer !== null) return; // the authenticated ten-second channel is healthy"), 'the recovery alarm must not duplicate ten-second scans');
 assert.ok(extension.includes('publishImportStats(session, stats)'));
 assert.ok(extension.includes("'/api/browser-sync/status'"));
 assert.ok(extension.includes('chrome.alarms.onAlarm'));
