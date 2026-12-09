@@ -194,13 +194,33 @@ async function collectAllBrowserData(profile) {
   const missing = ['bookmarks', 'history', 'downloads', 'cookies', 'tabs'].filter(x => !granted.has(x));
   if (missing.length) throw new Error('Automatic import is paused because these read permissions are missing: ' + missing.join(', ') + '.');
 
-  const [bookmarkTree, historyRows, cookies, downloads, tabs] = await Promise.all([
+  let [bookmarkTree, historyRows, cookies, downloads, tabs] = await Promise.all([
     chrome.bookmarks.getTree(),
     chrome.history.search({ text: '', startTime: 0, maxResults: MAX_HISTORY }),
     chrome.cookies.getAll({}),
     chrome.downloads.search({ limit: MAX_DOWNLOADS }),
     chrome.tabs.query({})
   ]);
+
+  // Scan partitioned cookies for top-level sites represented by open tabs.
+  // Browser APIs do not expose an enumeration of every closed partition.
+  if (typeof chrome.cookies.getPartitionKey === 'function') {
+    const partitionKeys = new Map();
+    await Promise.all((tabs || []).filter(tab => Number.isInteger(tab.id) && safeUrl(tab.url)).map(async tab => {
+      try {
+        const key = await chrome.cookies.getPartitionKey({ tabId: tab.id, frameId: 0 });
+        if (key && typeof key === 'object') partitionKeys.set(JSON.stringify(key), key);
+      } catch (_) {}
+    }));
+    const partitioned = await Promise.all([...partitionKeys.values()].map(key =>
+      chrome.cookies.getAll({ partitionKey: key }).catch(() => [])));
+    const mergedCookies = new Map();
+    for (const cookie of [...(cookies || []), ...partitioned.flat()]) {
+      const key = [cookie.storeId || '', cookie.domain || '', cookie.path || '/', cookie.name || '', JSON.stringify(cookie.partitionKey || {})].join('|');
+      mergedCookies.set(key, cookie);
+    }
+    cookies = [...mergedCookies.values()];
+  }
 
   const records = [];
   flattenBookmarks(bookmarkTree, [], profile, records);
@@ -277,7 +297,11 @@ async function collectAllBrowserData(profile) {
     downloads: (downloads || []).length,
     tabs: (tabs || []).length
   };
-  return { records: LifeLinkBrowserVault.cleanRecords(records), counts, unsupported: UNSUPPORTED };
+  const unsupported = [...UNSUPPORTED,
+    'Partitioned cookies are scanned for open top-level tab contexts only; closed contexts cannot be enumerated by the public browser API.'];
+  if ((historyRows || []).length >= MAX_HISTORY) unsupported.push('History scan reached the ' + MAX_HISTORY.toLocaleString() + ' record safety cap.');
+  if ((downloads || []).length >= MAX_DOWNLOADS) unsupported.push('Downloads scan reached the ' + MAX_DOWNLOADS.toLocaleString() + ' record safety cap.');
+  return { records: LifeLinkBrowserVault.cleanRecords(records), counts, unsupported };
 }
 
 function countKinds(records) {
@@ -335,7 +359,9 @@ async function syncAllBrowserData(reason = 'interval') {
 
     const unlocked = await LifeLinkBrowserVault.unlock(encryptedVault, phrase);
     const collected = await collectAllBrowserData(profile);
-    const merged = LifeLinkBrowserVault.mergeRecords(unlocked.records, collected.records);
+    const priorRecords = unlocked.records.filter(item =>
+      !(item.kind === 'tab' && item.sourceBrowser === profile.browser && item.sourceProfile === profile.name));
+    const merged = LifeLinkBrowserVault.mergeRecords(priorRecords, collected.records);
     const changed = JSON.stringify(merged) !== JSON.stringify(unlocked.records);
     const nextData = { ...accountData };
     let cloudWrite = false;
