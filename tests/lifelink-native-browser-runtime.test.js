@@ -128,7 +128,7 @@ assert.ok(refreshSource.includes('},10000);'), 'Browser Vault refresh must run e
 assert.equal(refreshSource.includes("U?.appTab!=='browser'"), false, 'automatic refresh must continue across LifeLink tabs while the vault remains unlocked');
 assert.ok(html.includes("if(U.appTab==='browser')lifeLinkBrowserVaultStopAutoRefresh")==false, 'switching away from Browser must not lock or stop an active vault');
 assert.ok(html.includes('if(!lifeLinkBrowserVaultIsUnlocked())return;'), 'Browser tab must hide discovered content while locked');
-assert.ok(html.includes('profileSection.open=false;'), 'browser profiles must be collapsed by default');
+assert.ok(html.includes('profileSection.open=!firstProfileExpanded'), 'the first profile should be expanded by default');
 assert.ok(html.includes('Import from all browsers'));
 assert.ok(html.includes('Import files'));
 assert.ok(html.includes('Export all'));
