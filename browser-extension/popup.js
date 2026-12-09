@@ -45,15 +45,21 @@ async function refresh() {
   try {
     const status = await request('sync.status');
     if (status.connected && status.vaultUnlocked && status.stats?.state) {
+      $('connectPanel').classList.add('hidden');
+      $('unlockPanel').classList.add('hidden');
       showStats(status.stats);
       $('account').textContent = status.accountEmail || status.stats.accountEmail || '—';
+    } else if (status.connected) {
+      $('connectPanel').classList.add('hidden');
+      $('statsPanel').classList.add('hidden');
+      $('unlockPanel').classList.remove('hidden');
+      $('unlockPassphrase').focus();
     } else {
       $('connectPanel').classList.remove('hidden');
+      $('unlockPanel').classList.add('hidden');
       $('statsPanel').classList.add('hidden');
-      $('dot').classList.toggle('on', !!status.connected);
-      $('status').textContent = status.connected
-        ? 'Account linked · unlock the Browser Data Library to start'
-        : 'Connect to your LifeLink account';
+      $('dot').classList.toggle('on', false);
+      $('status').textContent = 'Connect to your LifeLink account';
       if (status.accountEmail) $('email').value = status.accountEmail;
     }
   } catch (error) { say(error.message, true); }
@@ -87,14 +93,27 @@ $('connectForm').addEventListener('submit', async event => {
   } finally { button.disabled = false; }
 });
 
-$('disconnect').addEventListener('click', async () => {
+async function disconnectExtensionAccount() {
   try {
     await request('account.disconnect');
     $('statsPanel').classList.add('hidden');
+    $('unlockPanel').classList.add('hidden');
     $('connectPanel').classList.remove('hidden');
     say('Signed out. Background import has stopped.');
     await refresh();
   } catch (error) { say(error.message, true); }
+}
+$('disconnect').addEventListener('click', disconnectExtensionAccount);
+$('disconnectLocked').addEventListener('click', disconnectExtensionAccount);
+$('unlockVault').addEventListener('click', async () => {
+  const button = $('unlockVault'); button.disabled = true; say('Unlocking the account library…');
+  try {
+    const result = await request('account.unlock', { passphrase: $('unlockPassphrase').value });
+    $('unlockPassphrase').value = '';
+    say('Library unlocked. Background import has resumed.');
+    await refresh();
+  } catch (error) { say(error.message, true); }
+  finally { button.disabled = false; }
 });
 
 chrome.storage.onChanged.addListener((changes, area) => {
