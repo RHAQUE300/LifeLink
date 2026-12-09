@@ -197,6 +197,10 @@ assert.ok(html.includes("className='ll-browser-source-profile'"), 'library categ
 assert.ok(html.includes("sourceProfiles.forEach(source=>"), 'detected/imported source profiles must each render their own category set');
 assert.ok(html.includes("categories.forEach(category=>"), 'every source profile must render all eight independent categories');
 assert.ok(html.includes("title.textContent='Profiles'"), 'Browser page must use the sketchs Profiles panel heading');
+assert.ok(html.includes('id="apps-page-title"') && html.includes("if(pageTitle)pageTitle.hidden=U.appTab==='browser'"), 'Browser tab must omit the generic Apps heading');
+assert.ok(html.includes('id="apps-page-description"') && html.includes("if(pageDescription)pageDescription.hidden=U.appTab==='browser'"), 'Browser tab must omit the generic Apps introduction');
+assert.ok(html.includes("'index.html'") && html.includes("'lifelink-browser-vault.js'"), 'desktop packaging must rebuild when Browser UI assets change');
+
 assert.ok(html.includes("ll-browser-runtime-card ll-browser-profiles-panel"), 'browser profiles must live in one full-width outer panel');
 assert.ok(html.includes("className='ll-browser-vault-toolbar'"), 'universal vault actions must sit above the profile list');
 assert.ok(html.includes("profileSection.open=!firstProfileExpanded"), 'the first browser profile should be expanded by default and remaining profiles collapsed');

@@ -16,6 +16,10 @@ on:
     paths:
       - 'desktop/**'
       - '.github/workflows/build-desktop.yml'
+      - 'index.html'
+      - 'lifelink-browser-vault.js'
+      - 'lifelink-integrations.js'
+      - 'lifelink-extensions.css'
 
 permissions:
   contents: read
