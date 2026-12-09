@@ -3,76 +3,48 @@ const fs = require('node:fs');
 
 const chromium = JSON.parse(fs.readFileSync('browser-extension/manifest.json', 'utf8'));
 const firefox = JSON.parse(fs.readFileSync('browser-extension/manifest.firefox.json', 'utf8'));
-const worker = fs.readFileSync('browser-extension/service-worker.js', 'utf8');
-const content = fs.readFileSync('browser-extension/content.js', 'utf8');
 const index = fs.readFileSync('index.html', 'utf8');
 const deviceInventory = fs.readFileSync('desktop/LifeLink.Desktop/DeviceInventory.cs', 'utf8');
 const mainWindow = fs.readFileSync('desktop/LifeLink.Desktop/MainWindow.xaml.cs', 'utf8');
+const protocol = fs.readFileSync('desktop/LifeLink.Desktop/DesktopProtocolRouter.cs', 'utf8');
 
 assert.equal(chromium.manifest_version, 3);
-assert.equal(chromium.version, '1.5.0');
 assert.equal(firefox.manifest_version, 3);
-assert.equal(firefox.version, '1.5.0');
-assert.equal(firefox.browser_specific_settings.gecko.id, 'lifelink-browser-companion@rhaque300.github.io');
-assert.ok(firefox.background.scripts.includes('vault.js'));
-assert.ok(firefox.background.scripts.includes('service-worker.js'));
 assert.equal(firefox.background.service_worker, 'service-worker.js');
-assert.ok(firefox.optional_permissions.includes('bookmarks'));
-assert.ok(firefox.optional_permissions.includes('history'));
-assert.ok(firefox.optional_permissions.includes('tabs'));
-assert.ok(firefox.optional_permissions.includes('cookies'));
-assert.ok(chromium.optional_permissions.includes('scripting'));
-assert.ok(firefox.optional_permissions.includes('scripting'));
-assert.ok(chromium.optional_host_permissions.includes('https://*/*'));
-assert.ok(firefox.optional_host_permissions.includes('https://*/*'));
-assert.match(worker, /typeof importScripts === 'function'/, 'Chrome service worker imports vault, Firefox event page preloads vault.js');
-assert.match(worker, /function detectBrowserName\(\)/);
-assert.match(worker, /case 'tabs\.open'/);
-assert.match(worker, /case 'bookmarks\.list'/);
-assert.match(worker, /case 'history\.search'/);
-assert.match(worker, /case 'cookies\.capture'/);
-assert.match(worker, /case 'site\.capture'/, 'site capture must be a first-class companion action');
-assert.match(worker, /case 'site\.restore'/, 'site restore must be explicit and profile-local');
-assert.match(worker, /indexedDB\.databases/);
-assert.match(worker, /chrome\.cookies\.set/);
-assert.match(worker, /localStorage/);
-assert.match(worker, /Open .* in this browser profile first/);
-assert.match(worker, /profile:extensionProfileName/);
-assert.match(content, /type:'available'.*browser.*profile/);
-assert.match(content, /action:'status'/, 'initial companion announcement includes enabled optional permissions');
-assert.match(worker, /senderUrl\.origin!=='https:\/\/rhaque300\.github\.io'/, 'page bridge must remain origin restricted');
-assert.match(index, /function lifeLinkBrowserOpenInProfile\(/);
-assert.match(index, /type:'lifelink\.openBrowserProfile'/);
-assert.match(index, /function lifeLinkBrowserProfilesForRuntime\(/);
-assert.match(index, /record\.sourceBrowser\|\|record\.browser/);
-assert.match(index, /nativeLaunchable:profile\.canLaunch===true/);
-assert.match(index, /function lifeLinkBrowserOpenInConnectedBrowser\(/);
-assert.match(index, /lifeLinkBrowserRuntimePermissions/);
-assert.match(index, /Enabled optional permissions:/);
-assert.match(index, /vault\.status/);
-assert.match(index, /saved\.profileId==='edge:active'/, 'legacy Edge profile assignments are migrated to the current live adapter');
-assert.match(deviceInventory, /LaunchBrowserProfile\(/);
-assert.match(deviceInventory, /ReadFirefoxProfileName\(/, 'Firefox profile display names should be read from profiles.ini');
-assert.match(deviceInventory, /--user-data-dir=/);
-assert.match(deviceInventory, /--profile-directory=/);
-assert.match(deviceInventory, /ArgumentList\.Add\("-profile"\)/, 'Firefox must launch against the exact profile path');
-assert.doesNotMatch(deviceInventory, /ArgumentList\.Add\("-no-remote"\)/, 'Firefox should allow an already-running matching profile instance to receive the URL');
-assert.match(mainWindow, /lifelink\.openBrowserProfile/);
-assert.match(mainWindow, /lifelink\.browserProfileLaunchResult/);
-const popupHtml = fs.readFileSync('browser-extension/popup.html', 'utf8');
-const popupJs = fs.readFileSync('browser-extension/popup.js', 'utf8');
-assert.match(popupHtml, /id="togglePassphrase"/);
-assert.match(popupHtml, /id="allowSite"/);
-assert.match(popupHtml, /id="captureSiteData"/);
-assert.match(popupHtml, /id="perm-cookies"/);
-assert.match(popupHtml, /id="perm-scripting"/);
-assert.match(popupJs, /site\.capture/);
-assert.match(content, /version:'1\.5\.0'/);
-assert.match(index, /function lifeLinkBrowserVaultSync\(/);
-assert.match(index, /function lifeLinkBrowserCaptureEntryData\(/);
-assert.match(index, /function lifeLinkBrowserRestoreEntryData\(/);
-assert.match(index, /Browser runtime for this app/);
-assert.match(popupHtml, /id="openLifeLink"/);
-assert.match(popupJs, /passphraseField\.type==='text'/);
-assert.match(popupJs, /tabs\.create\(\{url:target,active:true\}\)/);
-console.log('LifeLink browser companion and native profile adapter tests passed.');
+
+// The former companion is no longer part of LifeLink's runtime. Browser data
+// comes from native profile imports and explicit user-exported sensitive files.
+for (const obsolete of [
+  'LifeLinkBrowserRuntime',
+  'lifelink-browser-runtime-extension',
+  'lifeLinkBrowserOpenInProfile',
+  'lifeLinkBrowserProfilesForRuntime',
+  'lifeLinkBrowserCaptureEntryData',
+  'lifeLinkBrowserRestoreEntryData',
+  'lifeLinkBrowserVaultMigrateFromExtension'
+]) assert.equal(index.includes(obsolete), false, 'obsolete companion integration remains: ' + obsolete);
+
+assert.ok(index.includes('lifeLinkBrowserImportPasswordCsv'));
+assert.ok(index.includes('lifeLinkBrowserImportCookiesFile'));
+assert.ok(index.includes('lifeLinkOpenDesktopApps'));
+assert.ok(index.includes('lifelink://open/apps'));
+assert.ok(index.includes('Website destinations always open inside LifeLink WebView2'));
+
+assert.ok(deviceInventory.includes('ReadFirefoxProfileName'));
+assert.ok(deviceInventory.includes('ReadChromiumDownloads'));
+assert.ok(deviceInventory.includes('ReadHistory'));
+assert.equal(deviceInventory.includes('LaunchBrowserProfile'), false);
+assert.equal(deviceInventory.includes('FindBrowserExecutable'), false);
+
+assert.ok(mainWindow.includes('private void HandlePopupRequest'));
+assert.ok(mainWindow.includes('AppView.CoreWebView2?.Navigate(target.AbsoluteUri)'));
+assert.ok(mainWindow.includes('private void Bookmark_Click'));
+assert.equal(mainWindow.includes('lifelink.openBrowserProfile'), false);
+assert.equal(mainWindow.includes('ApplyBrowserCookies'), false);
+assert.equal(mainWindow.includes('ExportWebsiteCookies'), false);
+assert.equal(mainWindow.includes('BrowserVault.Store('), false);
+
+assert.ok(protocol.includes('Registry.CurrentUser.CreateSubKey'));
+assert.ok(protocol.includes('lifelink://open/apps'));
+assert.ok(protocol.includes('NamedPipeServerStream'));
+console.log('LifeLink native browser integration and legacy companion isolation tests passed.');

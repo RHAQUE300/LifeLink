@@ -55,7 +55,7 @@
               <Grid Margin="8,0">
                 <Grid.ColumnDefinitions>
                   <ColumnDefinition Width="40" /><ColumnDefinition Width="40" /><ColumnDefinition Width="40" />
-                  <ColumnDefinition Width="10" /><ColumnDefinition Width="58" /><ColumnDefinition Width="58" /><ColumnDefinition Width="*" /><ColumnDefinition Width="42" />
+                  <ColumnDefinition Width="10" /><ColumnDefinition Width="58" /><ColumnDefinition Width="58" /><ColumnDefinition Width="42" /><ColumnDefinition Width="*" /><ColumnDefinition Width="42" />
                 </Grid.ColumnDefinitions>
                 <Button x:Name="BackButton" Grid.Column="0" Content="‹" Click="Back_Click" ToolTip="Back (Alt+Left)" Style="{StaticResource ViewerRoundButton}" />
                 <Button x:Name="ForwardButton" Grid.Column="1" Content="›" Click="Forward_Click" ToolTip="Forward (Alt+Right)" Style="{StaticResource ViewerRoundButton}" />
@@ -64,12 +64,13 @@
                         ToolTip="Read the rendered website into LifeLink (Ctrl+Shift+R)" Style="{StaticResource ViewerRoundButton}" Click="ReadPage_Click" />
                 <Button x:Name="FillLoginButton" Grid.Column="5" Width="54" Height="34" Content="Fill" FontSize="11" FontWeight="SemiBold"
                         ToolTip="Fill matching login from the LifeLink vault" Style="{StaticResource ViewerRoundButton}" Click="FillLogin_Click" />
-                <TextBox x:Name="AddressBox" Grid.Column="6" VerticalContentAlignment="Center" Margin="4,5,2,5"
+                <Button x:Name="BookmarkButton" Grid.Column="6" Width="38" Height="36" Content="☆" FontSize="19" ToolTip="Save this website to the Browser Data Library" Style="{StaticResource ViewerRoundButton}" Click="Bookmark_Click" />
+                <TextBox x:Name="AddressBox" Grid.Column="7" VerticalContentAlignment="Center" Margin="4,5,2,5"
                          Padding="12,0" FontSize="13" Background="#EFFFFFFF" Foreground="#202938"
                          BorderBrush="#FFFFFF" BorderThickness="1" CaretBrush="#202938" SelectionBrush="#8AAEFF"
                          Text="https://" KeyDown="AddressBox_KeyDown" GotKeyboardFocus="AddressBox_GotKeyboardFocus"
                          ToolTip="Address (Ctrl+L)" />
-                <Button x:Name="CloseAppButton" Grid.Column="7" Width="36" Height="36"
+                <Button x:Name="CloseAppButton" Grid.Column="8" Width="36" Height="36"
                         HorizontalAlignment="Center" VerticalAlignment="Center"
                         Content="×" FontSize="23" FontWeight="Light" Padding="0" Cursor="Hand"
                         Background="#F5FFFFFF" BorderBrush="#FFFFFF" BorderThickness="1"

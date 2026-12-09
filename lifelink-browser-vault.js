@@ -2,7 +2,8 @@
   'use strict';
   const VERSION = 1, ITERATIONS = 310000, MAX_RECORDS = 20000, MAX_BYTES = 25 * 1024 * 1024;
   const encoder = new TextEncoder(), decoder = new TextDecoder();
-  const allowedKinds = new Set(['bookmark','history','credential','cookie','tab','download']);
+  const allowedKinds = new Set(['bookmark','history','credential','cookie','tab','download','autofill','payment']);
+  const allowedAutofillFields = new Set(['name','given-name','additional-name','family-name','email','tel','organization','address-line1','address-line2','address-level2','address-level1','postal-code','country-name']);
 
   function bytesToBase64(bytes) {
     let binary = '';
@@ -50,6 +51,23 @@
       if (!username && !password) return null;
       return { ...base, username, password, notes: String(item.notes || '').slice(0, 4000) };
     }
+    if (kind === 'autofill') {
+      const field = String(item.field || '').trim().toLowerCase();
+      const value = String(item.value || '').slice(0, 4000);
+      if (!allowedAutofillFields.has(field) || !value.trim()) return null;
+      return {
+        ...base,
+        profileId: String(item.profileId || item.id || '').slice(0, 160),
+        profileName: String(item.profileName || item.title || item.label || 'Personal').slice(0, 120),
+        field,
+        value,
+        label: String(item.label || field).slice(0, 220)
+      };
+    }
+    if (kind === 'payment') {
+      const cardNumber = String(item.cardNumber || '').replace(/[^0-9]/g, '').slice(0, 19);
+      return { ...base, holder: String(item.holder || '').slice(0, 220), brand: String(item.brand || '').slice(0, 80), lastFour: String(item.lastFour || '').replace(/[^0-9]/g, '').slice(-4), expiryMonth: String(item.expiryMonth || '').slice(0, 2), expiryYear: String(item.expiryYear || '').slice(0, 4), ...(cardNumber ? { cardNumber } : {}) };
+    }
     if (kind === 'cookie') {
       const domain = String(item.domain || parsed.hostname).replace(/^\./, '').toLowerCase().slice(0, 255);
       if (!domain || !/^[a-z0-9.-]+$/i.test(domain)) return null;
@@ -86,6 +104,7 @@
     if (item.kind === 'cookie')
       return ['cookie', item.domain, item.path, item.name, item.storeId || '', JSON.stringify(item.partitionKey || {})].join('|');
     if (item.kind === 'credential') return ['credential', item.url, item.username].join('|');
+    if (item.kind === 'autofill') return ['autofill', item.profileId, item.field].join('|');
     if (item.kind === 'bookmark' || item.kind === 'history')
       return [item.kind, item.url, item.folder.toLowerCase()].join('|');
     return [item.kind, item.id].join('|');

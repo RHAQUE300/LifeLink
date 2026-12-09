@@ -14,7 +14,14 @@ internal sealed record BrowserProfileCard(
 
 internal sealed record BrowserDataItem(
     string Title, string Url, string Folder, string Browser, string Profile,
-    string Kind, long LastVisitedAt);
+    string Kind, long LastVisitedAt,
+    string Username = "", string Password = "", string Domain = "",
+    string Name = "", string Value = "", string Field = "",
+    string ProfileId = "", string ProfileName = "", string Holder = "",
+    string LastFour = "", string ExpiryMonth = "", string ExpiryYear = "",
+    string CardNumber = "", string CookiePath = "/", bool Secure = false,
+    bool HttpOnly = false, bool HostOnly = false, bool Session = false,
+    string SameSite = "unspecified", long ExpirationDate = 0);
 
 internal sealed record BrowserDataImportResult(
     IReadOnlyList<BrowserDataItem> Items, int ProfilesRead, IReadOnlyList<string> Warnings);
@@ -426,7 +433,7 @@ internal static class DeviceInventory
                         root.Name, profileName,
                         identity.Name, identity.Email,
                         bookmarkCount, File.Exists(historyPath),
-                        FindBrowserExecutable(root.Name) is not null));
+                        false));
                 }
             }
             catch
@@ -469,6 +476,44 @@ internal static class DeviceInventory
                 warnings.Add(profile.Browser + " · " + profile.Profile + ": bookmarks could not be read (" + ex.Message + ")");
             }
 
+            if (!root.Firefox)
+            {
+                try
+                {
+                    items.AddRange(ReadChromiumDownloads(profilePath, profile));
+                }
+                catch (Exception ex)
+                {
+                    warnings.Add(profile.Browser + " · " + profile.Profile + ": downloads could not be read (" + ex.Message + ")");
+                }
+            }
+
+            // Import additional Chromium vault categories from the browser's own
+            // SQLite stores. Secrets are returned only to the encrypted LifeLink vault.
+            if (!root.Firefox)
+            {
+                try { items.AddRange(ReadChromiumPasswords(profilePath, root, profile, warnings)); }
+                catch (Exception ex) { warnings.Add(profile.Browser + " · " + profile.Profile + ": saved passwords could not be read (" + ex.Message + ")"); }
+                try { items.AddRange(ReadChromiumCookies(profilePath, root, profile, warnings)); }
+                catch (Exception ex) { warnings.Add(profile.Browser + " · " + profile.Profile + ": cookies could not be read (" + ex.Message + ")"); }
+                try { items.AddRange(ReadChromiumAutofill(profilePath, profile)); }
+                catch (Exception ex) { warnings.Add(profile.Browser + " · " + profile.Profile + ": autofill data could not be read (" + ex.Message + ")"); }
+                try { items.AddRange(ReadChromiumPayments(profilePath, root, profile, warnings)); }
+                catch (Exception ex) { warnings.Add(profile.Browser + " · " + profile.Profile + ": payment metadata could not be read (" + ex.Message + ")"); }
+            }
+            else
+            {
+                // Firefox-family login and cookie values use NSS profile encryption.
+                // Do not silently claim they were imported: the user can import the
+                // browser's authorised CSV/cookie export through the vault UI.
+                if (File.Exists(Path.Combine(profilePath, "logins.json")))
+                    warnings.Add(profile.Browser + " · " + profile.Profile + ": Firefox saved logins require an authorised password CSV export (NSS-encrypted logins are not decrypted by LifeLink).");
+                if (File.Exists(Path.Combine(profilePath, "cookies.sqlite")))
+                    warnings.Add(profile.Browser + " · " + profile.Profile + ": Firefox cookies require an authorised cookie export; protected NSS cookie values are not decrypted by LifeLink.");
+                if (File.Exists(Path.Combine(profilePath, "formhistory.sqlite")))
+                    warnings.Add(profile.Browser + " · " + profile.Profile + ": Firefox form history detected; export/import support is not yet available for this profile.");
+            }
+
             if (includeHistory)
             {
                 try
@@ -489,7 +534,7 @@ internal static class DeviceInventory
 
         var unique = items
             .Where(item => IsSafeHttpUrl(item.Url))
-            .GroupBy(item => item.Url + "|" + item.Folder, StringComparer.OrdinalIgnoreCase)
+            .GroupBy(item => item.Kind + "|" + item.Url + "|" + item.Folder + "|" + item.Title + "|" + item.Name + "|" + item.Username + "|" + item.Value + "|" + item.Password + "|" + item.ProfileId, StringComparer.OrdinalIgnoreCase)
             .Select(group => group.OrderByDescending(item => item.LastVisitedAt).First())
             .Take(12000)
             .ToArray();
@@ -596,190 +641,6 @@ internal static class DeviceInventory
                     yield return directory;
             }
         }
-    }
-
-    public static (bool Success, string Browser, string Profile, string Message) LaunchBrowserProfile(
-        string profileId, string targetUrl)
-    {
-        if (!IsSafeHttpUrl(targetUrl))
-            return (false, "", "", "Only HTTP and HTTPS websites can be opened in a browser profile.");
-
-        var profile = DiscoverBrowserProfiles().FirstOrDefault(item =>
-            string.Equals(item.Id, profileId, StringComparison.Ordinal));
-        if (profile is null)
-            return (false, "", "", "That browser profile is no longer available. Rescan the device and try again.");
-        if (!profile.CanLaunch)
-            return (false, profile.Browser, profile.Profile,
-                "LifeLink detected this profile but could not locate its browser executable.");
-
-        var root = BrowserRoots().FirstOrDefault(item => item.Name == profile.Browser);
-        if (root is null)
-            return (false, profile.Browser, profile.Profile, "LifeLink could not resolve this browser adapter.");
-        var profilePath = ResolveProfilePath(root, profile);
-        if (string.IsNullOrWhiteSpace(profilePath) || !Directory.Exists(profilePath))
-            return (false, profile.Browser, profile.Profile, "The browser profile folder is no longer available.");
-
-        var executable = FindBrowserExecutable(profile.Browser);
-        if (string.IsNullOrWhiteSpace(executable))
-            return (false, profile.Browser, profile.Profile, "The browser executable could not be found.");
-
-        try
-        {
-            var start = new ProcessStartInfo(executable)
-            {
-                UseShellExecute = false,
-                WorkingDirectory = Path.GetDirectoryName(executable) ?? Environment.CurrentDirectory
-            };
-
-            if (root.Firefox)
-            {
-                // Route to the exact profile path. Firefox can hand the URL to an
-                // already-running instance that owns this profile; forcing -no-remote
-                // would start a second process and fail when that profile is locked.
-                start.ArgumentList.Add("-profile");
-                start.ArgumentList.Add(profilePath);
-                start.ArgumentList.Add("-new-window");
-                start.ArgumentList.Add(targetUrl);
-            }
-            else
-            {
-                // Chromium-family browsers accept an explicit user-data directory and
-                // profile folder. ArgumentList prevents URL/profile data becoming shell code.
-                start.ArgumentList.Add("--user-data-dir=" + root.Path);
-                var profileDirectory = Path.GetFullPath(profilePath)
-                    .TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
-                var rootDirectory = Path.GetFullPath(root.Path)
-                    .TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
-                if (!profileDirectory.Equals(rootDirectory, StringComparison.OrdinalIgnoreCase))
-                    start.ArgumentList.Add("--profile-directory=" + new DirectoryInfo(profilePath).Name);
-                start.ArgumentList.Add("--new-window");
-                start.ArgumentList.Add(targetUrl);
-            }
-
-            var process = Process.Start(start);
-            if (process is null)
-                return (false, profile.Browser, profile.Profile, "Windows did not start the selected browser profile.");
-            return (true, profile.Browser, profile.Profile,
-                "Opened " + targetUrl + " in " + profile.Browser + " · " + profile.Profile + ".");
-        }
-        catch (Exception ex)
-        {
-            return (false, profile.Browser, profile.Profile,
-                "Windows could not open " + profile.Browser + " · " + profile.Profile + ": " + ex.Message);
-        }
-    }
-
-    private static string? FindBrowserExecutable(string browser)
-    {
-        var local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-        var programFiles = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles);
-        var programFilesX86 = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86);
-
-        string[] candidates = browser switch
-        {
-            "Microsoft Edge" =>
-            [
-                Path.Combine(programFilesX86, "Microsoft", "Edge", "Application", "msedge.exe"),
-                Path.Combine(programFiles, "Microsoft", "Edge", "Application", "msedge.exe"),
-                Path.Combine(local, "Microsoft", "Edge", "Application", "msedge.exe")
-            ],
-            "Google Chrome" =>
-            [
-                Path.Combine(programFiles, "Google", "Chrome", "Application", "chrome.exe"),
-                Path.Combine(programFilesX86, "Google", "Chrome", "Application", "chrome.exe"),
-                Path.Combine(local, "Google", "Chrome", "Application", "chrome.exe")
-            ],
-            "Brave" =>
-            [
-                Path.Combine(programFiles, "BraveSoftware", "Brave-Browser", "Application", "brave.exe"),
-                Path.Combine(programFilesX86, "BraveSoftware", "Brave-Browser", "Application", "brave.exe"),
-                Path.Combine(local, "BraveSoftware", "Brave-Browser", "Application", "brave.exe")
-            ],
-            "Vivaldi" =>
-            [
-                Path.Combine(programFiles, "Vivaldi", "Application", "vivaldi.exe"),
-                Path.Combine(programFilesX86, "Vivaldi", "Application", "vivaldi.exe"),
-                Path.Combine(local, "Vivaldi", "Application", "vivaldi.exe")
-            ],
-            "Chromium" =>
-            [
-                Path.Combine(local, "Chromium", "Application", "chrome.exe"),
-                Path.Combine(programFiles, "Chromium", "Application", "chrome.exe")
-            ],
-            "Yandex Browser" =>
-            [
-                Path.Combine(local, "Yandex", "YandexBrowser", "Application", "browser.exe"),
-                Path.Combine(programFiles, "Yandex", "YandexBrowser", "Application", "browser.exe"),
-                Path.Combine(programFilesX86, "Yandex", "YandexBrowser", "Application", "browser.exe")
-            ],
-            "Opera" =>
-            [
-                Path.Combine(local, "Programs", "Opera", "launcher.exe"),
-                Path.Combine(programFiles, "Opera", "launcher.exe"),
-                Path.Combine(programFilesX86, "Opera", "launcher.exe")
-            ],
-            "Opera GX" =>
-            [
-                Path.Combine(local, "Programs", "Opera GX", "launcher.exe"),
-                Path.Combine(programFiles, "Opera GX", "launcher.exe"),
-                Path.Combine(programFilesX86, "Opera GX", "launcher.exe")
-            ],
-            "Mozilla Firefox" =>
-            [
-                Path.Combine(programFiles, "Mozilla Firefox", "firefox.exe"),
-                Path.Combine(programFilesX86, "Mozilla Firefox", "firefox.exe"),
-                Path.Combine(local, "Programs", "Firefox", "firefox.exe")
-            ],
-            "LibreWolf" =>
-            [
-                Path.Combine(programFiles, "LibreWolf", "librewolf.exe"),
-                Path.Combine(programFilesX86, "LibreWolf", "librewolf.exe"),
-                Path.Combine(local, "Programs", "LibreWolf", "librewolf.exe")
-            ],
-            "Waterfox" =>
-            [
-                Path.Combine(programFiles, "Waterfox", "waterfox.exe"),
-                Path.Combine(programFilesX86, "Waterfox", "waterfox.exe"),
-                Path.Combine(local, "Waterfox", "waterfox.exe")
-            ],
-            "Floorp" =>
-            [
-                Path.Combine(local, "Programs", "Floorp", "floorp.exe"),
-                Path.Combine(programFiles, "Floorp", "floorp.exe"),
-                Path.Combine(programFilesX86, "Floorp", "floorp.exe")
-            ],
-            _ => []
-        };
-
-        foreach (var candidate in candidates)
-            if (File.Exists(candidate)) return candidate;
-
-        var executableName = browser switch
-        {
-            "Microsoft Edge" => "msedge.exe",
-            "Google Chrome" or "Chromium" => "chrome.exe",
-            "Brave" => "brave.exe",
-            "Vivaldi" => "vivaldi.exe",
-            "Yandex Browser" => "browser.exe",
-            "Opera" or "Opera GX" => "launcher.exe",
-            "Mozilla Firefox" => "firefox.exe",
-            "LibreWolf" => "librewolf.exe",
-            "Waterfox" => "waterfox.exe",
-            "Floorp" => "floorp.exe",
-            _ => ""
-        };
-        if (string.IsNullOrWhiteSpace(executableName)) return null;
-        foreach (var directory in (Environment.GetEnvironmentVariable("PATH") ?? "")
-                     .Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries))
-        {
-            try
-            {
-                var candidate = Path.Combine(directory.Trim(), executableName);
-                if (File.Exists(candidate)) return candidate;
-            }
-            catch { }
-        }
-        return null;
     }
 
     private static string ResolveProfilePath(BrowserRoot root, BrowserProfileCard card)
@@ -934,6 +795,41 @@ internal static class DeviceInventory
             profile.Browser, profile.Profile, "bookmark", 0)).ToArray();
     }
 
+    private static IReadOnlyList<BrowserDataItem> ReadChromiumDownloads(
+        string profilePath, BrowserProfileCard profile)
+    {
+        var database = Path.Combine(profilePath, "History");
+        const string sql = "SELECT tab_url, target_path, start_time, total_bytes " +
+                           "FROM downloads WHERE tab_url LIKE 'http%' AND target_path<>'' " +
+                           "ORDER BY start_time DESC LIMIT 4000";
+        var rows = QuerySqlite(database, sql, out var opened);
+        if (!opened) return [];
+        var result = new List<BrowserDataItem>();
+        foreach (var row in rows)
+        {
+            if (!IsSafeHttpUrl(row.Text1)) continue;
+            long stamp = 0;
+            try
+            {
+                stamp = new DateTimeOffset(
+                    DateTime.FromFileTimeUtc(checked(row.Number * 10)))
+                    .ToUnixTimeMilliseconds();
+            }
+            catch { }
+            var fileName = Path.GetFileName(row.Text2);
+            if (string.IsNullOrWhiteSpace(fileName)) fileName = "Downloaded file";
+            result.Add(new BrowserDataItem(
+                fileName,
+                row.Text1,
+                "Downloads · " + profile.Browser + " · " + profile.Profile,
+                profile.Browser,
+                profile.Profile,
+                "download",
+                stamp));
+        }
+        return result;
+    }
+
     private static IReadOnlyList<BrowserDataItem> ReadHistory(
         string profilePath, bool firefox, BrowserProfileCard profile)
     {
@@ -964,7 +860,277 @@ internal static class DeviceInventory
         return result;
     }
 
-    private sealed record SqlRow(string Text1, string Text2, long Number, string Text3);
+    private static IReadOnlyList<BrowserDataItem> ReadChromiumPasswords(
+        string profilePath, BrowserRoot root, BrowserProfileCard profile, List<string> warnings)
+    {
+        var database = Path.Combine(profilePath, "Login Data");
+        const string sql = "SELECT origin_url, username_value, date_created, " +
+            "CASE WHEN length(encrypted_value)>0 THEN hex(encrypted_value) ELSE hex(password_value) END " +
+            "FROM logins WHERE origin_url LIKE 'http%' AND (length(encrypted_value)>0 OR length(password_value)>0) LIMIT 4000";
+        var rows = QuerySqlite(database, sql, out var opened);
+        if (!opened) return [];
+        var key = ReadChromiumEncryptionKey(profilePath, root);
+        var results = new List<BrowserDataItem>();
+        var locked = 0;
+        foreach (var row in rows)
+        {
+            if (!IsSafeHttpUrl(row.Text1)) continue;
+            var encrypted = ParseHex(row.Text3);
+            var password = DecryptChromiumSecret(encrypted, key);
+            if (password is null) { locked++; continue; }
+            var stamp = ChromiumTimeToUnix(row.Number);
+            results.Add(new BrowserDataItem(
+                string.IsNullOrWhiteSpace(row.Text2) ? new Uri(row.Text1).Host : row.Text2,
+                row.Text1, "Passwords · " + profile.Browser + " · " + profile.Profile,
+                profile.Browser, profile.Profile, "credential", stamp,
+                row.Text2, password));
+        }
+        if (locked > 0)
+            warnings.Add(profile.Browser + " · " + profile.Profile + ": " + locked +
+                " password(s) are protected by App-Bound Encryption or an unsupported key format; export them from the browser to import.");
+        return results;
+    }
+
+    private static IReadOnlyList<BrowserDataItem> ReadChromiumCookies(
+        string profilePath, BrowserRoot root, BrowserProfileCard profile, List<string> warnings)
+    {
+        var database = Path.Combine(profilePath, "Network", "Cookies");
+        if (!File.Exists(database)) database = Path.Combine(profilePath, "Cookies");
+        const string sql = "SELECT host_key, name, expires_utc, " +
+            "CASE WHEN length(encrypted_value)>0 THEN 'enc:'||hex(encrypted_value) ELSE 'plain:'||value END, " +
+            "path, is_secure, is_httponly, is_persistent, samesite " +
+            "FROM cookies WHERE length(encrypted_value)>0 OR value<>'' LIMIT 5000";
+        var rows = QuerySqlite(database, sql, out var opened);
+        if (!opened) return [];
+        var key = ReadChromiumEncryptionKey(profilePath, root);
+        var results = new List<BrowserDataItem>();
+        var locked = 0;
+        foreach (var row in rows)
+        {
+            var host = row.Text1.TrimStart('.');
+            if (host.Length == 0 || host.Contains('/') || host.Contains(' ')) continue;
+            var url = "https://" + host + "/";
+            var value = row.Text3.StartsWith("plain:", StringComparison.Ordinal)
+                ? row.Text3[6..]
+                : row.Text3.StartsWith("enc:", StringComparison.Ordinal)
+                    ? DecryptChromiumSecret(ParseHex(row.Text3[4..]), key)
+                    : null;
+            if (value is null) { locked++; continue; }
+            results.Add(new BrowserDataItem(
+                row.Text2, url, "Cookies · " + profile.Browser + " · " + profile.Profile,
+                profile.Browser, profile.Profile, "cookie", ChromiumTimeToUnix(row.Number),
+                "", "", host, row.Text2, value,
+                "", "", "", "", "", "", "", "",
+                row.Text5.Length == 0 ? "/" : row.Text5,
+                row.Text6 == "1", row.Text7 == "1", !row.Text1.StartsWith(".", StringComparison.Ordinal),
+                row.Text8 != "1", row.Text9 switch { "1" => "no_restriction", "2" => "lax", "3" => "strict", _ => "unspecified" },
+                row.Number > 0 ? ChromiumTimeToUnix(row.Number) / 1000 : 0));
+        }
+        if (locked > 0)
+            warnings.Add(profile.Browser + " · " + profile.Profile + ": " + locked +
+                " cookie value(s) could not be decrypted by the current Windows/browser protection context.");
+        return results;
+    }
+
+    private static IReadOnlyList<BrowserDataItem> ReadChromiumAutofill(
+        string profilePath, BrowserProfileCard profile)
+    {
+        var database = Path.Combine(profilePath, "Web Data");
+        const string sql =
+            "SELECT name, value, date_created, date_last_used FROM autofill WHERE value<>'' " +
+            "UNION ALL SELECT 'NAME_FIRST',first_name,0,0 FROM autofill_profile_names WHERE first_name<>'' " +
+            "UNION ALL SELECT 'NAME_MIDDLE',middle_name,0,0 FROM autofill_profile_names WHERE middle_name<>'' " +
+            "UNION ALL SELECT 'NAME_LAST',last_name,0,0 FROM autofill_profile_names WHERE last_name<>'' " +
+            "UNION ALL SELECT 'EMAIL_ADDRESS',email,0,0 FROM autofill_profile_emails WHERE email<>'' " +
+            "UNION ALL SELECT 'COMPANY_NAME',company_name,0,0 FROM autofill_profiles WHERE company_name<>'' " +
+            "UNION ALL SELECT 'ADDRESS_HOME_LINE1',street_address,0,0 FROM autofill_profiles WHERE street_address<>'' " +
+            "UNION ALL SELECT 'ADDRESS_HOME_CITY',city,0,0 FROM autofill_profiles WHERE city<>'' " +
+            "UNION ALL SELECT 'ADDRESS_HOME_STATE',state,0,0 FROM autofill_profiles WHERE state<>'' " +
+            "UNION ALL SELECT 'ADDRESS_HOME_ZIP',zipcode,0,0 FROM autofill_profiles WHERE zipcode<>'' " +
+            "UNION ALL SELECT 'ADDRESS_HOME_COUNTRY',country_code,0,0 FROM autofill_profiles WHERE country_code<>'' " +
+            "UNION ALL SELECT 'PHONE_HOME_WHOLE_NUMBER',number,0,0 FROM autofill_profile_phones WHERE number<>'' LIMIT 4000";
+        var rows = QuerySqlite(database, sql, out var opened);
+        if (!opened) return [];
+        var results = new List<BrowserDataItem>();
+        foreach (var row in rows)
+        {
+            var value = row.Text2;
+            if (string.IsNullOrWhiteSpace(value) || value.Length > 8000) continue;
+            var field = MapChromiumAutofillField(row.Text1);
+            if (field.Length == 0) continue;
+            results.Add(new BrowserDataItem(
+                row.Text1, "https://autofill.invalid/", "Autofill · " + profile.Browser + " · " + profile.Profile,
+                profile.Browser, profile.Profile, "autofill", ChromiumTimeToUnix(row.Number),
+                "", "", "", row.Text1, value, field,
+                "autofill-" + ShortHash(profile.Browser + "|" + profile.Profile),
+                profile.Browser + " · " + profile.Profile));
+        }
+        return results;
+    }
+
+    private static string MapChromiumAutofillField(string name)
+    {
+        var key = name.Trim().ToUpperInvariant();
+        if (key.Contains("EMAIL")) return "email";
+        if (key.Contains("PHONE") || key.Contains("TEL")) return "tel";
+        if (key.Contains("FIRST")) return "given-name";
+        if (key.Contains("MIDDLE")) return "additional-name";
+        if (key.Contains("LAST")) return "family-name";
+        if (key.Contains("FULL") && key.Contains("NAME")) return "name";
+        if (key.Contains("COMPANY") || key.Contains("ORGANIZATION")) return "organization";
+        if (key.Contains("LINE1") || key.Contains("ADDRESS_HOME_STREET")) return "address-line1";
+        if (key.Contains("LINE2") || key.Contains("APARTMENT")) return "address-line2";
+        if (key.Contains("CITY")) return "address-level2";
+        if (key.Contains("STATE")) return "address-level1";
+        if (key.Contains("ZIP") || key.Contains("POSTAL")) return "postal-code";
+        if (key.Contains("COUNTRY")) return "country-name";
+        if (key.Contains("NAME")) return "name";
+        return "";
+    }
+
+    private static IReadOnlyList<BrowserDataItem> ReadChromiumPayments(
+        string profilePath, BrowserRoot root, BrowserProfileCard profile, List<string> warnings)
+    {
+        var database = Path.Combine(profilePath, "Web Data");
+        const string sql = "SELECT name_on_card, COALESCE(origin,''), expiration_month, " +
+            "CAST(expiration_year AS TEXT), hex(card_number_encrypted) FROM credit_cards LIMIT 1000";
+        var rows = QuerySqlite(database, sql, out var opened);
+        if (!opened) return [];
+        var key = ReadChromiumEncryptionKey(profilePath, root);
+        var results = new List<BrowserDataItem>();
+        var locked = 0;
+        foreach (var row in rows)
+        {
+            var cardNumber = DecryptChromiumSecret(ParseHex(row.Text4), key) ?? "";
+            if (cardNumber.Length > 0 && !cardNumber.All(char.IsDigit)) cardNumber = "";
+            if (row.Text4.Length > 0 && cardNumber.Length == 0) locked++;
+            results.Add(new BrowserDataItem(
+                string.IsNullOrWhiteSpace(row.Text1) ? "Saved payment card" : row.Text1,
+                "https://payments.invalid/", "Payments · " + profile.Browser + " · " + profile.Profile,
+                profile.Browser, profile.Profile, "payment", 0,
+                "", "", "", "expiry", "",
+                "", "", "", row.Text1,
+                cardNumber.Length >= 4 ? cardNumber[^4..] : "",
+                row.Number.ToString(), row.Text3, cardNumber));
+        }
+        // Also retain server-synced masked cards. Chromium intentionally stores
+        // these without a full PAN, so only the masked metadata is imported.
+        const string maskedSql = "SELECT name_on_card, COALESCE(network,''), exp_month, " +
+            "CAST(exp_year AS TEXT), COALESCE(last_four,'') FROM masked_credit_cards LIMIT 1000";
+        var maskedRows = QuerySqlite(database, maskedSql, out _);
+        foreach (var row in maskedRows)
+            results.Add(new BrowserDataItem(
+                string.IsNullOrWhiteSpace(row.Text1) ? "Masked payment card" : row.Text1,
+                "https://payments.invalid/", "Payments · " + profile.Browser + " · " + profile.Profile,
+                profile.Browser, profile.Profile, "payment", 0,
+                "", "", "", "expiry", "",
+                "", "", "", row.Text1, row.Text5,
+                row.Number.ToString(), row.Text3, ""));
+        if (locked > 0)
+            warnings.Add(profile.Browser + " · " + profile.Profile + ": " + locked +
+                " saved card number(s) could not be decrypted by the current Windows/browser protection context; cardholder and expiry metadata were still imported.");
+        return results;
+    }
+
+    private static byte[]? ReadChromiumEncryptionKey(string profilePath, BrowserRoot root)
+    {
+        var candidates = new[]
+        {
+            Path.Combine(profilePath, "Local State"),
+            Path.Combine(Directory.GetParent(profilePath)?.FullName ?? "", "Local State"),
+            Path.Combine(root.Path, "Local State"),
+            Path.Combine(Directory.GetParent(root.Path)?.FullName ?? "", "Local State")
+        };
+        foreach (var file in candidates.Distinct(StringComparer.OrdinalIgnoreCase))
+        {
+            try
+            {
+                if (!File.Exists(file)) continue;
+                using var document = JsonDocument.Parse(File.ReadAllText(file));
+                var encoded = document.RootElement.GetProperty("os_crypt").GetProperty("encrypted_key").GetString();
+                if (string.IsNullOrWhiteSpace(encoded)) continue;
+                var wrapped = Convert.FromBase64String(encoded);
+                if (wrapped.Length <= 5 || Encoding.ASCII.GetString(wrapped, 0, 5) != "DPAPI") continue;
+                return DpapiUnprotect(wrapped[5..]);
+            }
+            catch { }
+        }
+        return null;
+    }
+
+    private static string? DecryptChromiumSecret(byte[] encrypted, byte[]? key)
+    {
+        try
+        {
+            if (encrypted.Length == 0) return "";
+            var prefix = encrypted.Length >= 3 ? Encoding.ASCII.GetString(encrypted, 0, 3) : "";
+            if (prefix is "v10" or "v11")
+            {
+                if (key is null || encrypted.Length < 31) return null;
+                var nonce = encrypted.AsSpan(3, 12).ToArray();
+                var cipher = encrypted.AsSpan(15, encrypted.Length - 31).ToArray();
+                var tag = encrypted.AsSpan(encrypted.Length - 16, 16).ToArray();
+                var plain = new byte[cipher.Length];
+                using var aes = new AesGcm(key, 16);
+                aes.Decrypt(nonce, cipher, tag, plain);
+                return Encoding.UTF8.GetString(plain);
+            }
+            if (prefix == "v20") return null; // Chromium App-Bound Encryption.
+            return Encoding.UTF8.GetString(DpapiUnprotect(encrypted));
+        }
+        catch { return null; }
+    }
+
+    private static byte[] ParseHex(string value)
+    {
+        try { return string.IsNullOrWhiteSpace(value) ? [] : Convert.FromHexString(value); }
+        catch { return []; }
+    }
+
+    private static long ChromiumTimeToUnix(long value)
+    {
+        try
+        {
+            if (value <= 0) return 0;
+            return new DateTimeOffset(DateTime.FromFileTimeUtc(checked(value * 10))).ToUnixTimeMilliseconds();
+        }
+        catch { return 0; }
+    }
+
+    private static byte[] DpapiUnprotect(byte[] input)
+    {
+        var source = new DataBlob { Size = input.Length, Data = Marshal.AllocHGlobal(input.Length) };
+        Marshal.Copy(input, 0, source.Data, input.Length);
+        DataBlob output = default;
+        try
+        {
+            if (!CryptUnprotectData(ref source, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero, 0, ref output))
+                throw new CryptographicException(Marshal.GetLastWin32Error());
+            var bytes = new byte[output.Size];
+            Marshal.Copy(output.Data, bytes, 0, output.Size);
+            return bytes;
+        }
+        finally
+        {
+            if (source.Data != IntPtr.Zero) Marshal.FreeHGlobal(source.Data);
+            if (output.Data != IntPtr.Zero) LocalFree(output.Data);
+        }
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct DataBlob { public int Size; public IntPtr Data; }
+
+    [DllImport("crypt32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
+    private static extern bool CryptUnprotectData(
+        ref DataBlob input, IntPtr description, IntPtr optionalEntropy, IntPtr reserved,
+        IntPtr prompt, int flags, ref DataBlob output);
+
+    [DllImport("kernel32.dll")]
+    private static extern IntPtr LocalFree(IntPtr memory);
+
+    private sealed record SqlRow(string Text1, string Text2, long Number, string Text3,
+        string Text4 = "", string Text5 = "", string Text6 = "", string Text7 = "",
+        string Text8 = "", string Text9 = "");
 
     private static IReadOnlyList<SqlRow> QuerySqlite(string path, string sql, out bool opened)
     {
@@ -985,7 +1151,13 @@ internal static class DeviceInventory
                     ColumnText(statement, 0),
                     ColumnText(statement, 1),
                     sqlite3_column_int64(statement, 2),
-                    ColumnText(statement, 3)));
+                    ColumnText(statement, 3),
+                    ColumnText(statement, 4),
+                    ColumnText(statement, 5),
+                    ColumnText(statement, 6),
+                    ColumnText(statement, 7),
+                    ColumnText(statement, 8),
+                    ColumnText(statement, 9)));
             }
         }
         catch (DllNotFoundException) { opened = false; }

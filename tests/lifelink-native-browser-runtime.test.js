@@ -1,0 +1,232 @@
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const vm = require('node:vm');
+
+const html = fs.readFileSync('index.html', 'utf8');
+const desktop = fs.readFileSync('desktop/LifeLink.Desktop/MainWindow.xaml.cs', 'utf8');
+const inventory = fs.readFileSync('desktop/LifeLink.Desktop/DeviceInventory.cs', 'utf8');
+const protocol = fs.readFileSync('desktop/LifeLink.Desktop/DesktopProtocolRouter.cs', 'utf8');
+const vault = fs.readFileSync('lifelink-browser-vault.js', 'utf8');
+const desktopBuildWorkflow = fs.readFileSync('.github/workflows/build-desktop.yml', 'utf8');
+
+// Never repeat the destructive global activity cleanup.
+assert.equal(html.includes('runGlobalActivityCleanup'), false);
+assert.ok(html.includes("addEventListener('pagehide'"));
+assert.ok(html.includes("addEventListener('visibilitychange'"));
+
+// Exercise the real workspace save/persist functions with a small account fixture.
+const persistStart = html.indexOf('function persistAccounts(){');
+const persistEnd = html.indexOf('\n\nconst U=', persistStart);
+assert.ok(persistStart >= 0 && persistEnd > persistStart);
+const persistSource = html.slice(persistStart, persistEnd);
+const savedValues = new Map();
+let storageBlocked = false;
+const saveContext = vm.createContext({
+  JSON, String, Object,
+  currentEmail: 'autosave@example.com',
+  userAccounts: { 'autosave@example.com': { pass:'test', data:null } },
+  S: { loggedIn:true, tasks:[{id:'task-1',title:'Autosave check'}], notes:[{id:'note-1',body:'Persist this'}] },
+  cloneData: value => JSON.parse(JSON.stringify(value)),
+  scheduleCloudWorkspaceSync() {},
+  toast(message) { this.lastToast = message; },
+  localStorage: {
+    setItem(key,value) { if(storageBlocked)throw new Error('quota'); savedValues.set(key,String(value)); },
+    getItem(key) { return savedValues.has(key)?savedValues.get(key):null; }
+  },
+  window: { addEventListener() {} },
+  document: { addEventListener() {} }
+});
+vm.runInContext(persistSource + '\nglobalThis.testSave=save;', saveContext);
+assert.equal(saveContext.testSave(), true);
+const persisted = JSON.parse(savedValues.get('lifelink.accounts'));
+assert.equal(persisted['autosave@example.com'].data.tasks[0].title, 'Autosave check');
+assert.equal(persisted['autosave@example.com'].data.notes[0].body, 'Persist this');
+storageBlocked = true;
+assert.equal(saveContext.persistAccounts(), false);
+
+// Exercise the non-sensitive Browser Data Library store. Sensitive kinds must
+// never be written to ordinary localStorage.
+const canonicalStart = html.indexOf('function lifeLinkBrowserCanonicalSite(');
+const canonicalEnd = html.indexOf('function lifeLinkBrowserIsDuplicateSite(', canonicalStart);
+const publicStart = html.indexOf('const LIFELINK_BROWSER_PUBLIC_PREFIX=');
+const publicEnd = html.indexOf('function lifeLinkBrowserLibraryRecords(', publicStart);
+assert.ok(canonicalStart >= 0 && canonicalEnd > canonicalStart);
+assert.ok(publicStart >= 0 && publicEnd > publicStart);
+const canonical = html.slice(canonicalStart, canonicalEnd);
+const publicStore = html.slice(publicStart, publicEnd);
+const values = new Map();
+const localStorage = {
+  getItem: key => values.has(key) ? values.get(key) : null,
+  setItem: (key, value) => values.set(key, String(value))
+};
+const context = vm.createContext({
+  URL, Map, Array, String, Number, JSON, Math, encodeURIComponent,
+  currentEmail: 'test@example.com',
+  S: { ownerEmail: 'test@example.com', loggedIn:false },
+  localStorage, console: { warn() {} }
+});
+vm.runInContext(canonical + publicStore, context);
+const count = context.lifeLinkBrowserPublicMerge([
+  { id:'bookmark-1', kind:'bookmark', title:'Docs', url:'https://docs.example.com/', folder:'Favourites', updatedAt:1 },
+  { id:'tab-1', kind:'tab', title:'News', url:'https://news.example.com/', folder:'Active WebView2', updatedAt:2 },
+  { id:'secret-history', kind:'history', title:'Private history', url:'https://private.example.com/', updatedAt:3 },
+  { id:'secret-cookie', kind:'cookie', title:'Session', url:'https://private.example.com/', value:'secret', updatedAt:4 }
+]);
+assert.equal(count, 2);
+const ordinary = context.lifeLinkBrowserPublicRead();
+assert.equal(ordinary.length, 2);
+assert.ok(ordinary.every(item => ['bookmark','tab','download'].includes(item.kind)));
+assert.equal(JSON.stringify(ordinary).includes('secret'), false);
+assert.equal(context.lifeLinkBrowserPublicMerge([
+  { id:'bookmark-2', kind:'bookmark', title:'Docs updated', url:'https://docs.example.com/', folder:'Favourites', updatedAt:9 }
+]), 2);
+
+// The eight requested categories are visible and split between normal and
+// passphrase-protected storage.
+for (const category of [
+  'Bookmarks & favourites', 'Browsing history', 'Open tabs & sessions', 'Downloads',
+  'Saved passwords', 'Cookies & website sessions', 'Autofill & personal information',
+  'Payment information'
+]) assert.ok(html.includes(category), 'missing library category: ' + category);
+assert.ok(html.includes('lifeLinkBrowserImportPasswordCsv'));
+assert.ok(html.includes('lifeLinkBrowserImportCookiesFile'));
+assert.ok(html.includes('lifeLinkBrowserRecordActiveTab'));
+assert.ok(html.includes('lifeLinkBrowserRecordDownload'));
+assert.ok(html.includes('lifeLinkBrowserSaveBookmark'));
+const historyStart = html.indexOf('function lifeLinkBrowserRecordHistory');
+const historyEnd = html.indexOf('function lifeLinkBrowserSaveBookmark', historyStart);
+const historySource = html.slice(historyStart, historyEnd);
+assert.ok(historySource.includes('if(!lifeLinkBrowserVaultIsUnlocked()||!lifeLinkBrowserCanonicalSite(url))return;'));
+
+// Browser Vault session policy: ten-minute access window, ten-second profile refresh,
+// one shared prompt-and-resume gate, and no shutdown/clearing of WebView2 sessions.
+assert.ok(html.includes('LIFELINK_BROWSER_VAULT_SESSION_MS=10*60*1000'));
+assert.ok(html.includes('lifeLinkBrowserVaultUnlockedUntil'));
+assert.ok(html.includes('lifeLinkBrowserVaultWithAccess'));
+assert.ok(html.includes('function lifeLinkBrowserVaultHoldOperation()'), 'a running vault action must be able to hold its lease across a confirmation prompt');
+assert.ok(html.includes('function lifeLinkBrowserVaultAskConfirmWithLease('));
+assert.ok(html.includes('function askConfirm(title,msg,onYes,onNo)'), 'cancelling a pending import must release its operation lease');
+assert.ok(html.includes('async()=>lifeLinkSendBrowserImport(true,{existingLease:true})'), 'confirming a profile import after timeout must reuse its started lease');
+assert.ok(html.includes("'Import saved passwords'"));
+assert.ok(html.includes("'Import website cookies'"));
+assert.ok(html.includes('lifeLinkBrowserVaultAskConfirmWithLease('), 'password/cookie import confirmation must be covered by a lease');
+assert.ok(html.includes('lifeLinkBrowserVaultEnsureUnlocked'));
+assert.ok(html.includes('setInterval(()=>'));
+assert.ok(html.includes('},10000);'));
+assert.ok(html.includes("type:'lifelink.refreshBrowserProfiles'"));
+assert.ok(html.includes("message.type==='lifelink.browserProfilesRefreshed'"));
+assert.ok(html.includes('lifeLinkBrowserVaultRefreshImportRequestId'));
+assert.ok(html.includes('lifeLinkBrowserVaultRefreshLeaseHeld'));
+assert.ok(html.includes('lifeLinkBrowserVaultStartProfileRefresh'));
+assert.ok(html.includes('options.existingLease'));
+assert.ok(html.includes('lifeLinkBrowserVaultReleaseRefreshLease'));
+assert.ok(html.includes('existingLease:true'), 'a profile scan started before timeout must finish its subsequent import');
+const refreshStart = html.indexOf('function lifeLinkBrowserVaultStartAutoRefresh(){');
+const refreshEnd = html.indexOf('async function lifeLinkBrowserVaultUnlock(passphrase)', refreshStart);
+assert.ok(refreshStart >= 0 && refreshEnd > refreshStart);
+const refreshSource = html.slice(refreshStart, refreshEnd);
+assert.ok(refreshSource.includes('},10000);'), 'Browser Vault refresh must run every ten seconds');
+assert.equal(refreshSource.includes("U?.appTab!=='browser'"), false, 'automatic refresh must continue across LifeLink tabs while the vault remains unlocked');
+assert.ok(html.includes("if(U.appTab==='browser')lifeLinkBrowserVaultStopAutoRefresh")==false, 'switching away from Browser must not lock or stop an active vault');
+assert.ok(html.includes('if(!lifeLinkBrowserVaultIsUnlocked())return;'), 'Browser tab must hide discovered content while locked');
+assert.ok(html.includes('profileSection.open=!firstProfileExpanded'), 'the first profile should be expanded by default');
+assert.ok(html.includes('Import from all browsers'));
+assert.ok(html.includes('Import files'));
+assert.ok(html.includes('Export all'));
+assert.ok(html.includes('function lifeLinkBrowserVaultImportFiles(files)'));
+assert.ok(html.includes("name.endsWith('.csv')"));
+assert.ok(html.includes("name.endsWith('.txt')"));
+assert.ok(html.includes("name.endsWith('.json')"));
+assert.ok(html.includes("lifeLinkBrowserVaultWithAccess('Save login'"));
+assert.ok(html.includes("lifeLinkBrowserVaultWithAccess('Save personal profile'"));
+assert.ok(html.includes("lifeLinkBrowserVaultWithAccess('Fill personal details'"));
+assert.ok(html.includes("lifeLinkBrowserVaultWithAccess('Reveal saved password'"));
+assert.ok(html.includes('lifeLinkBrowserVaultClearUnlockedState'));
+assert.ok(!html.includes('lifeLinkBrowserVaultClearUnlockedState(){lifeLinkBrowserVaultKey=null;lifeLinkBrowserVaultRecords=[];lifeLinkBrowserVaultUnlockedUntil=0;lifeLinkBrowserVaultPendingLock=false;AppView'));
+assert.ok(!html.includes('AppView.CoreWebView2?.Close()'), 'vault lock must not close the WebView2 website session');
+assert.ok(!html.includes('AppView.CoreWebView2?.CookieManager.DeleteAllCookies'), 'vault lock must not clear WebView2 cookies');
+
+// Browser import reads supported bookmarks/history/downloads; it never launches
+// source browsers or injects cookies into website sessions.
+assert.ok(inventory.includes('ReadChromiumDownloads'));
+assert.ok(inventory.includes('"download"'));
+assert.equal(inventory.includes('LaunchBrowserProfile'), false);
+assert.equal(desktop.includes('OpenBrowserProfile'), false);
+assert.equal(desktop.includes('ApplyBrowserCookies'), false);
+assert.equal(desktop.includes('ExportWebsiteCookies'), false);
+assert.equal(desktop.includes('BrowserVault.Store('), false);
+
+// Every website opens in the LifeLink-owned WebView2 surface. Popups are
+// redirected into that surface, and Back returns to the workspace/search page.
+const openBrowserStart = html.indexOf('async function openBrowser(');
+const openBrowserEnd = html.indexOf('async function retryNativePagePreview(', openBrowserStart);
+assert.ok(openBrowserStart >= 0 && openBrowserEnd > openBrowserStart);
+const openBrowserSource = html.slice(openBrowserStart, openBrowserEnd);
+assert.ok(openBrowserSource.includes("type:'lifelink.openWebApp'"));
+assert.equal(openBrowserSource.includes('lifeLinkBrowserOpenInProfile'), false);
+assert.ok(desktop.includes('private void HandlePopupRequest'));
+assert.ok(desktop.includes('case "lifelink.refreshBrowserProfiles"'));
+assert.ok(desktop.includes('private void SendBrowserProfilesRefreshed()'));
+assert.ok(desktop.includes('type = "lifelink.browserProfilesRefreshed"'));
+assert.ok(desktop.includes('var requestId = GetString(message, "requestId");'));
+assert.ok(desktop.includes('type = "lifelink.browserImportResult",\n                requestId,'));
+assert.ok(desktop.includes('Dispatcher.BeginInvoke(() => AppView.CoreWebView2?.Navigate(target.AbsoluteUri)'));
+assert.ok(desktop.includes('ReturnToLifeLink()'));
+assert.ok(desktop.includes('private void Bookmark_Click'));
+assert.ok(desktop.includes('DesktopProtocolRouter.IsSupportedLaunchUri'));
+assert.equal(html.includes('lifelink-browser-runtime-extension'), false);
+assert.ok(html.includes('lifeLinkOpenDesktopApps'));
+assert.ok(protocol.includes('lifelink://open/apps'));
+assert.ok(protocol.includes('Registry.CurrentUser.CreateSubKey'));
+assert.ok(vault.includes("'autofill','payment'"));
+assert.ok(html.includes('ll-browser-autofill-form'));
+assert.ok(html.includes("type:'lifelink.fillWebsiteAutofill'"));
+assert.ok(html.includes("type==='lifelink.websiteAutofillFilled'"));
+assert.ok(desktop.includes('case "lifelink.fillWebsiteAutofill"'));
+assert.ok(desktop.includes('private async Task FillWebsiteAutofillAsync'));
+assert.ok(desktop.includes("lifeLinkBrowserVaultFillWebsiteLogin(null,"), 'native Fill must invoke the vault fill workflow with the active WebView2 URL');
+assert.ok(desktop.includes('EnsureBrowserVaultUnlockedForToolbarAsync'), 'the native toolbar Fill button must prompt visibly before invoking a locked vault');
+assert.ok(desktop.includes('ShowBrowserVaultPassphraseDialog'), 'the native website viewer needs an on-top vault passphrase dialog');
+assert.ok(desktop.includes('lifeLinkBrowserVaultCreate') && desktop.includes('lifeLinkBrowserVaultUnlock'), 'native toolbar gate must support initial setup and existing-vault unlock');
+assert.ok(html.includes("currentWebsiteUrl||lifeLinkDesktopWebsiteUrl"), 'login fill must not depend only on a delayed navigation cache');
+assert.ok(desktop.includes('given-name') && desktop.includes('address-line1'));
+assert.equal(html.includes("const card=document.createElement('details');card.className='glass card ll-browser-runtime-card'"), false,
+  'the library sections must not be hidden behind a collapsed outer Browser Runtime disclosure');
+assert.ok(html.includes("const section=document.createElement('details');section.className='ll-browser-library-category'"),
+  'the eight individual library categories must remain collapsible');
+assert.ok(html.includes("className='ll-browser-source-profile'"), 'library categories must be nested under their originating browser profiles');
+assert.ok(html.includes("sourceProfiles.forEach(source=>"), 'detected/imported source profiles must each render their own category set');
+assert.ok(html.includes("categories.forEach(category=>"), 'every source profile must render all eight independent categories');
+assert.ok(html.includes("title.textContent='Profiles'"), 'Browser page must use the sketchs Profiles panel heading');
+assert.ok(html.includes('id="apps-page-title"') && html.includes("if(pageTitle)pageTitle.hidden=U.appTab==='browser'"), 'Browser tab must omit the generic Apps heading');
+assert.ok(html.includes('id="apps-page-description"') && html.includes("if(pageDescription)pageDescription.hidden=U.appTab==='browser'"), 'Browser tab must omit the generic Apps introduction');
+assert.ok(desktopBuildWorkflow.includes("      - 'index.html'") && desktopBuildWorkflow.includes("      - 'lifelink-browser-vault.js'"), 'desktop packaging must rebuild when Browser UI assets change');
+assert.ok(desktopBuildWorkflow.includes('pull_request:') && desktopBuildWorkflow.includes('win-arm64, win-x64'), 'Browser UI pull requests must build both desktop architectures');
+
+assert.ok(html.includes("ll-browser-runtime-card ll-browser-profiles-panel"), 'browser profiles must live in one full-width outer panel');
+assert.ok(html.includes("className='ll-browser-vault-toolbar'"), 'universal vault actions must sit above the profile list');
+assert.ok(html.includes("profileSection.open=!firstProfileExpanded"), 'the first browser profile should be expanded by default and remaining profiles collapsed');
+assert.ok(html.includes('lifelink-browser-page-profiles-redesign-v1'), 'Browser page must load the full-width Profiles accordion layout styles');
+assert.ok(html.includes('.ll-app-drawer-nav.is-browser .ll-app-desktop-handoff{display:none!important}'), 'the Browser view must keep the four circular app-drawer shortcuts centered');
+
+assert.ok(html.includes("Fill login on current website"), 'each saved password must expose an explicit fill action');
+assert.ok(html.includes("lifeLinkBrowserVaultFillWebsiteLogin(record)"), 'the saved-login action must pass the selected credential to the fill handler');
+assert.ok(html.includes("Save encrypted login"), 'users must be able to create a saved login without a CSV export');
+assert.ok(html.includes("sourceProfile:'Personal data'"), 'manual personal information and password records must remain in the LifeLink-owned profile');
+assert.ok(desktop.includes("The password field is not visible yet"), 'multi-step logins must explain how to continue when only the username field is present');
+assert.ok(desktop.includes("autocomplete") && desktop.includes("data-testid"), 'login fill must use semantic username-field matching');
+assert.ok(desktop.includes("new Event('input',{bubbles:true,composed:true})"), 'login fill must notify controlled web forms of value changes');
+assert.ok(inventory.includes('ReadChromiumPasswords'), 'native import must read Chromium saved-login databases');
+assert.ok(inventory.includes('ReadChromiumCookies'), 'native import must read Chromium cookie databases');
+assert.ok(inventory.includes('ReadChromiumAutofill'), 'native import must read Chromium autofill and address profiles');
+assert.ok(inventory.includes('ReadChromiumPayments'), 'native import must read Chromium saved payment metadata');
+assert.ok(inventory.includes('CryptUnprotectData') && inventory.includes('AesGcm'), 'native import must use Windows DPAPI and supported Chromium AES-GCM decryption');
+assert.ok(inventory.includes('App-Bound Encryption'), 'unsupported App-Bound encrypted records must be reported rather than silently skipped');
+assert.ok(desktop.includes('cardNumber = item.CardNumber'), 'decrypted card data must cross into the encrypted vault pipeline');
+assert.ok(vault.includes('cardNumber ? { cardNumber }'), 'payment card numbers must be retained only in encrypted vault records');
+assert.ok(html.includes('Reveal cookie value') && html.includes('Reveal card number'), 'sensitive cookie and card values must require explicit reveal actions');
+assert.ok(html.includes('Imported \'+received.length+\' browser records'), 'browser imports must report imported category counts');
+
+
+
+console.log('LifeLink native browser runtime and data library regression tests passed.');

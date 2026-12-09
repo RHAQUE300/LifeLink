@@ -61,5 +61,16 @@ const { TextEncoder, TextDecoder } = require('node:util');
   const callbackOpened = await vault.unlock(callbackVault.vault, 'callback vault passphrase');
   assert.equal(callbackOpened.records[0].url, callbackUrl, 'OAuth callback query and fragment must survive encrypted vault transfer');
   assert.equal(callbackOpened.records[0].metadata.returnUrl, callbackUrl, 'callback metadata must retain the exact return URL');
+  const autofillVault = await vault.create('autofill profile secure passphrase', [
+    {id:'profile-1-email',kind:'autofill',profileId:'profile-1',profileName:'Personal',title:'Personal',field:'email',value:'ray@example.test',url:'https://profile.lifelink.invalid/'},
+    {id:'profile-1-given',kind:'autofill',profileId:'profile-1',profileName:'Personal',title:'Personal',field:'given-name',value:'Ray',url:'https://profile.lifelink.invalid/'},
+    {id:'profile-1-bad',kind:'autofill',profileId:'profile-1',profileName:'Personal',title:'Personal',field:'credit-card-number',value:'4111111111111111',url:'https://profile.lifelink.invalid/'}
+  ]);
+  const autofillOpened = await vault.unlock(autofillVault.vault, 'autofill profile secure passphrase');
+  assert.equal(autofillOpened.records.length, 2, 'only allowlisted non-payment personal autofill fields should be retained');
+  assert.ok(autofillOpened.records.every(item => item.kind === 'autofill'));
+  assert.equal(autofillOpened.records.find(item => item.field === 'email').value, 'ray@example.test');
+  assert.ok(!autofillVault.vault.ciphertext.includes('ray@example.test'), 'personal autofill values must remain encrypted');
+
   console.log('LifeLink encrypted browser vault tests passed.');
 })().catch(error => { console.error(error); process.exitCode = 1; });

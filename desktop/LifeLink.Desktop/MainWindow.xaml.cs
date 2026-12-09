@@ -44,6 +44,7 @@ public partial class MainWindow : Window
     private bool _shellReady;
     private bool _initializing;
     private bool _appViewConfigured;
+    private string? _pendingDesktopDestination;
     private readonly DispatcherTimer _toolbarHideTimer = new() { Interval = TimeSpan.FromMilliseconds(1500) };
     private bool _toolbarVisible;
     private readonly TranslateTransform _appPaneMotion = new(0, 0);
@@ -60,6 +61,29 @@ public partial class MainWindow : Window
         Loaded += MainWindow_Loaded;
         Closed += MainWindow_Closed;
         _toolbarHideTimer.Tick += (_, _) => { _toolbarHideTimer.Stop(); if (!AppToolbar.IsMouseOver) SetToolbarVisible(false); };
+    }
+
+
+    public void HandleProtocolLaunch(string rawUri)
+    {
+        if (!DesktopProtocolRouter.IsSupportedLaunchUri(rawUri)) return;
+
+        Dispatcher.BeginInvoke(() =>
+        {
+            if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
+            Show();
+            Activate();
+            Topmost = true;
+            Topmost = false;
+
+            var destination = LifeLinkUrl + "#/apps";
+            if (AppOverlayCanvas.Visibility == Visibility.Visible)
+                ReturnToLifeLink(destination);
+            else if (LifeLinkView.CoreWebView2 is not null)
+                LifeLinkView.CoreWebView2.Navigate(destination);
+            else
+                _pendingDesktopDestination = destination;
+        }, DispatcherPriority.Normal);
     }
 
     private async void MainWindow_Loaded(object sender, RoutedEventArgs e)
@@ -94,7 +118,8 @@ public partial class MainWindow : Window
             AppOverlayScrim.Visibility = Visibility.Collapsed;
             StatusText.Text = "LifeLink ready · native website viewer available" +
                 (_usingRecoveryProfile ? " · recovery profile" : " · saved profile");
-            LifeLinkView.CoreWebView2.Navigate(LifeLinkUrl);
+            LifeLinkView.CoreWebView2.Navigate(_pendingDesktopDestination ?? LifeLinkUrl);
+            _pendingDesktopDestination = null;
         }
         catch (Exception ex)
         {
@@ -235,11 +260,10 @@ public partial class MainWindow : Window
         };
         core.NewWindowRequested += (_, args) =>
         {
-            // Pop-ups from the LifeLink shell open in the system browser. The native
-            // website surface handles its own pop-ups through the shared WebView2 profile.
+            // Keep shell links and OAuth/payment popups inside the LifeLink window.
             args.Handled = true;
             if (TryGetSafeWebUri(args.Uri, out var popupTarget))
-                TryOpenSystemBrowser(popupTarget.AbsoluteUri);
+                OpenWebApp(popupTarget.AbsoluteUri, popupTarget.Host, LifeLinkView.Source?.AbsoluteUri ?? LifeLinkUrl);
         };
     }
 
@@ -262,12 +286,6 @@ public partial class MainWindow : Window
                     StatusText.Text = args.IsSuccess ? "Sign-in callback returned to LifeLink" : "Sign-in callback navigation failed";
                     return;
                 }
-                if (args.IsSuccess && await IsSignInFormAsync(core))
-                {
-                    SendWebsiteNavigation(current.AbsoluteUri, true, core.DocumentTitle);
-                    RedirectSignInToSystemBrowser(current);
-                    return;
-                }
                 SendWebsiteNavigation(current.AbsoluteUri, args.IsSuccess, core.DocumentTitle);
             }
             UpdateNavigationButtons();
@@ -277,7 +295,19 @@ public partial class MainWindow : Window
         core.PermissionRequested += App_PermissionRequested;
         core.DownloadStarting += (_, args) =>
         {
-            StatusText.Text = "Download requested · WebView2 will use the Windows download flow";
+            var operation = args.DownloadOperation;
+            var sourceUrl = operation?.Uri ?? "";
+            var fileName = Path.GetFileName(args.ResultFilePath);
+            StatusText.Text = "Download requested · " + (string.IsNullOrWhiteSpace(fileName) ? "WebView2 download" : fileName);
+            if (LifeLinkView.CoreWebView2 is not null)
+                LifeLinkView.CoreWebView2.PostWebMessageAsJson(JsonSerializer.Serialize(new
+                {
+                    type = "lifelink.websiteDownload",
+                    url = sourceUrl,
+                    fileName,
+                    mimeType = operation?.MimeType ?? "",
+                    totalBytes = operation?.TotalBytesToReceive ?? 0
+                }));
         };
     }
 
@@ -324,15 +354,16 @@ public partial class MainWindow : Window
                     break;
 
                 case "lifelink.openSystemBrowser":
-                    if (TryGetSafeWebUri(GetString(root, "url"), out var systemBrowserTarget))
-                    {
-                        TryOpenSystemBrowser(systemBrowserTarget.AbsoluteUri);
-                        StatusText.Text = "Opened the sign-in page in the Windows default browser";
-                    }
+                    // Legacy web builds may still send this message. Keep it inside
+                    // LifeLink instead of handing the user to an external browser.
+                    if (TryGetSafeWebUri(GetString(root, "url"), out var inAppTarget))
+                        OpenWebApp(inAppTarget.AbsoluteUri, inAppTarget.Host, LifeLinkView.Source?.AbsoluteUri ?? LifeLinkUrl);
                     else
-                    {
-                        SendLaunchResult(false, "LifeLink rejected the external browser URL. Only HTTPS websites are allowed.");
-                    }
+                        SendLaunchResult(false, "LifeLink rejected that website address.");
+                    break;
+
+                case "lifelink.browserBookmark":
+                    SaveBrowserBookmark(GetString(root, "url"), GetString(root, "title"));
                     break;
 
                 case "lifelink.refreshDeviceInventory":
@@ -340,24 +371,20 @@ public partial class MainWindow : Window
                     SendHostReady();
                     break;
 
+                case "lifelink.refreshBrowserProfiles":
+                    SendBrowserProfilesRefreshed();
+                    break;
+
                 case "lifelink.importBrowserData":
                     ImportBrowserData(root);
-                    break;
-
-                case "lifelink.openBrowserProfile":
-                    OpenBrowserProfile(root);
-                    break;
-
-                case "lifelink.applyBrowserCookies":
-                    ApplyBrowserCookies(root);
                     break;
 
                 case "lifelink.fillWebsiteCredential":
                     _ = FillWebsiteCredentialAsync(root.Clone());
                     break;
 
-                case "lifelink.exportWebsiteCookies":
-                    _ = ExportWebsiteCookiesAsync(GetString(root, "requestId"));
+                case "lifelink.fillWebsiteAutofill":
+                    _ = FillWebsiteAutofillAsync(root.Clone());
                     break;
 
                 case "lifelink.apiRequest":
@@ -413,45 +440,54 @@ public partial class MainWindow : Window
                 canLaunch = profile.CanLaunch,
                 adapter = profile.CanLaunch ? "native-profile" : "discovery-only"
             }),
-            // The desktop's native import vault is separate from the web vault.
-            // Report its real DPAPI-backed state so the workspace never mistakes
-            // an existing local vault for an empty one.
-            localBrowserVault = GetLocalBrowserVaultStatus()
         });
         LifeLinkView.CoreWebView2.PostWebMessageAsJson(payload);
     }
 
-    private object GetLocalBrowserVaultStatus()
+    private void SendBrowserProfilesRefreshed()
     {
+        if (!_shellReady || LifeLinkView.CoreWebView2 is null) return;
+
         try
         {
-            var status = BrowserVault.GetStatus(_appDataDirectory);
-            return new
+            var payload = JsonSerializer.Serialize(new
             {
-                exists = status.Exists,
-                itemCount = status.ItemCount,
-                updatedAt = status.UpdatedAt,
-                location = "Local Windows user vault",
-                protectedBy = "Windows DPAPI",
-                error = (string?)null
-            };
+                type = "lifelink.browserProfilesRefreshed",
+                browserProfiles = DeviceInventory.DiscoverBrowserProfiles().Select(profile => new
+                {
+                    id = profile.Id,
+                    browser = profile.Browser,
+                    profile = profile.Profile,
+                    account = profile.Account,
+                    email = profile.Email,
+                    bookmarkCount = profile.BookmarkCount,
+                    hasHistory = profile.HasHistory,
+                    canLaunch = profile.CanLaunch,
+                    adapter = profile.CanLaunch ? "native-profile" : "discovery-only"
+                })
+            });
+            LifeLinkView.CoreWebView2.PostWebMessageAsJson(payload);
         }
         catch (Exception ex)
         {
-            return new
+            StatusText.Text = "Browser profile refresh failed: " + ex.Message;
+            LifeLinkView.CoreWebView2.PostWebMessageAsJson(JsonSerializer.Serialize(new
             {
-                exists = true,
-                itemCount = (int?)null,
-                updatedAt = (DateTimeOffset?)null,
-                location = "Local Windows user vault",
-                protectedBy = "Windows DPAPI",
-                error = "Existing vault could not be read; it has not been replaced. " + ex.Message
-            };
+                type = "lifelink.browserProfilesRefreshed",
+                browserProfiles = Array.Empty<object>(),
+                error = ex.Message
+            }));
         }
     }
 
     private void LifeLink_NavigationStarting(object? sender, CoreWebView2NavigationStartingEventArgs e)
     {
+        if (DesktopProtocolRouter.IsSupportedLaunchUri(e.Uri))
+        {
+            e.Cancel = true;
+            HandleProtocolLaunch(e.Uri);
+            return;
+        }
         if (!Uri.TryCreate(e.Uri, UriKind.Absolute, out var target))
         {
             e.Cancel = true;
@@ -466,41 +502,14 @@ public partial class MainWindow : Window
             DispatcherPriority.Normal);
     }
 
-    private async Task<bool> IsSignInFormAsync(CoreWebView2 core)
-    {
-        try
-        {
-            var result = await core.ExecuteScriptAsync(BrowserNavigationPolicy.SignInFormDetectionScript);
-            return string.Equals(result, "true", StringComparison.OrdinalIgnoreCase);
-        }
-        catch
-        {
-            return false;
-        }
-    }
-
-    private void RedirectSignInToSystemBrowser(Uri target)
-    {
-        if (!TryOpenSystemBrowser(target.AbsoluteUri))
-        {
-            StatusText.Text = "Sign-in detected, but LifeLink could not open your default browser";
-            return;
-        }
-
-        // Keep the original LifeLink website surface and its return context alive.
-        // Closing the app pane here used to discard the only in-app continuation
-        // point, leaving users on the LifeLink home screen after external sign-in.
-        // The user can return to this still-open browser surface after completing
-        // the provider flow; the website can then continue its own callback/refresh.
-        LifeLinkView.Visibility = Visibility.Visible;
-        AppOverlayCanvas.Visibility = Visibility.Visible;
-        AppOverlayScrim.Visibility = Visibility.Visible;
-        SetToolbarVisible(true);
-        StatusText.Text = "Sign-in opened in your default browser · return here to continue";
-    }
-
     private void App_NavigationStarting(object? sender, CoreWebView2NavigationStartingEventArgs e)
     {
+        if (DesktopProtocolRouter.IsSupportedLaunchUri(e.Uri))
+        {
+            e.Cancel = true;
+            HandleProtocolLaunch(e.Uri);
+            return;
+        }
         if (!Uri.TryCreate(e.Uri, UriKind.Absolute, out var target))
         {
             e.Cancel = true;
@@ -518,13 +527,6 @@ public partial class MainWindow : Window
             string.Equals(target.AbsoluteUri, _pendingAuthCallbackUrl, StringComparison.OrdinalIgnoreCase))
         {
             AddressBox.Text = target.AbsoluteUri;
-            return;
-        }
-
-        if (BrowserNavigationPolicy.IsLikelySignInUrl(target))
-        {
-            e.Cancel = true;
-            RedirectSignInToSystemBrowser(target);
             return;
         }
 
@@ -592,7 +594,6 @@ public partial class MainWindow : Window
         {
             CollapseAppPaneImmediately();
             StatusText.Text = "The native website surface could not open " + _activeAppName + ": " + ex.Message;
-            TryOpenSystemBrowser(target.AbsoluteUri);
         }
     }
 
@@ -619,29 +620,6 @@ public partial class MainWindow : Window
         var result = LocalAppLauncher.Launch(appId, _appDataDirectory);
         StatusText.Text = result.Message;
         SendLaunchResult(result.Success, result.Message);
-    }
-
-    private void OpenBrowserProfile(JsonElement message)
-    {
-        var requestId = GetString(message, "requestId");
-        var profileId = GetString(message, "profileId");
-        var targetUrl = GetString(message, "url");
-
-        var result = DeviceInventory.LaunchBrowserProfile(profileId, targetUrl);
-        StatusText.Text = result.Message;
-        if (!_shellReady || LifeLinkView.CoreWebView2 is null) return;
-        var payload = JsonSerializer.Serialize(new
-        {
-            type = "lifelink.browserProfileLaunchResult",
-            requestId,
-            profileId,
-            browser = result.Browser,
-            profile = result.Profile,
-            success = result.Success,
-            message = result.Message,
-            url = result.Success ? targetUrl : ""
-        });
-        LifeLinkView.CoreWebView2.PostWebMessageAsJson(payload);
     }
 
     private void LaunchApp(JsonElement message)
@@ -680,8 +658,7 @@ public partial class MainWindow : Window
             var password = GetString(message, "password");
             if (!TryGetSafeWebUri(credentialUrl, out var savedSite) ||
                 !(current.Host.Equals(savedSite.Host, StringComparison.OrdinalIgnoreCase) ||
-                  current.Host.EndsWith("." + savedSite.Host, StringComparison.OrdinalIgnoreCase) ||
-                  savedSite.Host.EndsWith("." + current.Host, StringComparison.OrdinalIgnoreCase)))
+                  current.Host.EndsWith("." + savedSite.Host, StringComparison.OrdinalIgnoreCase)))
                 throw new InvalidOperationException("The selected login does not match the active website.");
             if (username.Length > 1024 || password.Length > 8192 || (username.Length == 0 && password.Length == 0))
                 throw new InvalidOperationException("The saved login record is empty or exceeds the allowed size.");
@@ -690,24 +667,45 @@ public partial class MainWindow : Window
             var script = """
                 (data => {
                   const visible = el => !!(el.offsetWidth || el.offsetHeight || el.getClientRects().length);
-                  const fields = Array.from(document.querySelectorAll('input')).filter(el =>
-                    visible(el) && !el.disabled && !el.readOnly &&
-                    !['hidden','submit','button','checkbox','radio'].includes((el.type || '').toLowerCase()));
-                  const pass = fields.find(el => el.type === 'password');
-                  const user = fields.find(el => /email|user|login/i.test(
-                    [el.name,el.id,el.autocomplete,el.placeholder].join(' '))) ||
-                    fields.find(el => el !== pass && ['text','email','tel'].includes((el.type || 'text').toLowerCase()));
+                  const fields = Array.from(document.querySelectorAll('input')).filter(el => {
+                    const type = (el.type || 'text').toLowerCase();
+                    const autocomplete = String(el.autocomplete || '').toLowerCase();
+                    return visible(el) && !el.disabled && !el.readOnly &&
+                      ['text','email','tel','url','password'].includes(type) &&
+                      !/one-time-code|current-password\s+otp|webauthn/i.test(autocomplete) &&
+                      !/otp|one.?time|verification|captcha|search|token/i.test(
+                        [el.name,el.id,el.placeholder,el.getAttribute('aria-label')].join(' '));
+                  });
+                  const pass = fields.find(el => (el.type || '').toLowerCase() === 'password');
+                  const usernameFields = fields.filter(el => el !== pass);
+                  const semantic = el => [
+                    el.name,el.id,el.autocomplete,el.placeholder,
+                    el.getAttribute('aria-label'),el.getAttribute('data-testid')
+                  ].join(' ').toLowerCase();
+                  const user = usernameFields.find(el => /(^|\s)username(\s|$)|user.?name|login.?id|identifier|email.?address|(^|\s)email(\s|$)/i.test(semantic(el))) ||
+                    usernameFields.find(el => (el.type || '').toLowerCase() === 'email') ||
+                    (usernameFields.length === 1 ? usernameFields[0] :
+                      usernameFields.find(el => ['text','tel'].includes((el.type || '').toLowerCase())));
                   const set = (el,value) => {
-                    if (!el) return;
-                    const setter = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(el),'value')?.set;
+                    if (!el || !value) return false;
+                    const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value')?.set;
                     if (setter) setter.call(el,value); else el.value=value;
-                    el.dispatchEvent(new Event('input',{bubbles:true}));
+                    el.dispatchEvent(new Event('input',{bubbles:true,composed:true}));
                     el.dispatchEvent(new Event('change',{bubbles:true}));
+                    return true;
                   };
-                  if (!pass && !user) return {filled:false,reason:'No visible login fields were found.'};
-                  if (user) set(user,data.username);
-                  if (pass) set(pass,data.password);
-                  return {filled:true,username:!!user,password:!!pass};
+                  const usernameFilled = set(user,data.username);
+                  const passwordFilled = set(pass,data.password);
+                  return {
+                    filled: usernameFilled || passwordFilled,
+                    username: usernameFilled,
+                    password: passwordFilled,
+                    reason: (!usernameFilled && !passwordFilled)
+                      ? 'No visible username or password field was found on this page.'
+                      : (!passwordFilled && data.password)
+                        ? 'The password field is not visible yet. This may be a multi-step sign-in; continue to the password step and choose Fill login again.'
+                        : ''
+                  };
                 })
                 """ + "(" + payload + ");";
             var result = await core.ExecuteScriptAsync(script);
@@ -727,175 +725,84 @@ public partial class MainWindow : Window
         }
     }
 
-    private void ApplyBrowserCookies(JsonElement message)
+    private async Task FillWebsiteAutofillAsync(JsonElement message)
     {
         try
         {
             var core = AppView.CoreWebView2 ?? throw new InvalidOperationException(
-                "Open a website in the LifeLink browser before applying a session.");
+                "Open a website in the LifeLink browser before using personal autofill.");
             if (!Uri.TryCreate(core.Source, UriKind.Absolute, out var current) ||
                 current.Scheme is not ("http" or "https"))
-                throw new InvalidOperationException("The current LifeLink browser page is not an HTTP(S) website.");
+                throw new InvalidOperationException("The current page is not an HTTP(S) website.");
 
-            if (!message.TryGetProperty("cookies", out var cookies) ||
-                cookies.ValueKind != JsonValueKind.Array)
-                throw new InvalidOperationException("No cookie records were supplied.");
+            if (!message.TryGetProperty("fields", out var input) || input.ValueKind != JsonValueKind.Array)
+                throw new InvalidOperationException("No personal autofill fields were supplied.");
 
-            var manager = core.CookieManager;
-            var sessionHost = string.IsNullOrWhiteSpace(_activeWebsiteOrigin) ? current.Host : _activeWebsiteOrigin;
-            var applied = 0;
-            var skipped = 0;
-            foreach (var item in cookies.EnumerateArray().Take(2000))
+            var allowed = new HashSet<string>(StringComparer.Ordinal)
             {
-                var name = GetString(item, "name");
-                var value = GetString(item, "value");
-                var domain = GetString(item, "domain").Trim().TrimStart('.');
-                var path = GetString(item, "path");
-                if (string.IsNullOrWhiteSpace(name) || name.Length > 256 ||
-                    name.Any(char.IsWhiteSpace) || value.Length > 4096 ||
-                    string.IsNullOrWhiteSpace(domain) || domain.Length > 255 ||
-                    !(sessionHost.Equals(domain, StringComparison.OrdinalIgnoreCase) ||
-                      sessionHost.EndsWith("." + domain, StringComparison.OrdinalIgnoreCase)) ||
-                    !domain.All(ch => char.IsAsciiLetterOrDigit(ch) || ch is '.' or '-'))
+                "given-name", "additional-name", "family-name", "name", "email", "tel",
+                "organization", "address-line1", "address-line2", "address-level2",
+                "address-level1", "postal-code", "country-name"
+            };
+            var fields = input.EnumerateArray().Take(20)
+                .Where(item => item.ValueKind == JsonValueKind.Object)
+                .Select(item => new
                 {
-                    skipped++;
-                    continue;
-                }
+                    Field = GetString(item, "field").Trim().ToLowerInvariant(),
+                    Value = GetString(item, "value")
+                })
+                .Where(item => allowed.Contains(item.Field) && item.Value.Length > 0 && item.Value.Length <= 4000)
+                .ToArray();
+            if (fields.Length == 0)
+                throw new InvalidOperationException("The selected profile contains no supported personal details.");
 
-                if (string.IsNullOrWhiteSpace(path) || !path.StartsWith('/')) path = "/";
-                var hostOnly = item.TryGetProperty("hostOnly", out var hostOnlyValue) &&
-                               hostOnlyValue.ValueKind == JsonValueKind.True;
-                var cookieDomain = hostOnly ? domain : "." + domain;
-                var cookie = manager.CreateCookie(name, value, cookieDomain, path);
-                cookie.IsSecure = item.TryGetProperty("secure", out var secure) &&
-                                  secure.ValueKind == JsonValueKind.True;
-                cookie.IsHttpOnly = item.TryGetProperty("httpOnly", out var httpOnly) &&
-                                    httpOnly.ValueKind == JsonValueKind.True;
-                var sameSiteText = GetString(item, "sameSite");
-                var normalizedSameSite = sameSiteText.Equals("no_restriction", StringComparison.OrdinalIgnoreCase)
-                    ? "None" : sameSiteText;
-                if (Enum.TryParse<CoreWebView2CookieSameSiteKind>(normalizedSameSite, true, out var sameSite))
-                    cookie.SameSite = sameSite;
-                if (item.TryGetProperty("expirationDate", out var expiry) &&
-                    expiry.TryGetDouble(out var seconds) && seconds > DateTimeOffset.UtcNow.ToUnixTimeSeconds())
-                {
-                    try { cookie.Expires = DateTimeOffset.FromUnixTimeSeconds((long)seconds).UtcDateTime; }
-                    catch (ArgumentOutOfRangeException) { }
-                }
-                try
-                {
-                    manager.AddOrUpdateCookie(cookie);
-                    applied++;
-                }
-                catch
-                {
-                    skipped++;
-                }
-            }
-
-            Uri? returnTarget = null;
-            var returnUrlText = GetString(message, "returnUrl");
-            if (!string.IsNullOrWhiteSpace(returnUrlText))
+            var payload = JsonSerializer.Serialize(fields.Select(item => new
             {
-                if (!TryGetSafeWebUri(returnUrlText, out var parsedReturn) ||
-                    !(sessionHost.Equals(parsedReturn.Host, StringComparison.OrdinalIgnoreCase) ||
-                      sessionHost.EndsWith("." + parsedReturn.Host, StringComparison.OrdinalIgnoreCase) ||
-                      parsedReturn.Host.EndsWith("." + sessionHost, StringComparison.OrdinalIgnoreCase)))
-                    throw new InvalidOperationException("The captured sign-in return URL must remain on the current website's domain.");
-                returnTarget = parsedReturn;
-            }
-
-            if (applied == 0 && returnTarget is null)
-                throw new InvalidOperationException("No compatible cookies matched the current website. Check that you are on the same site as the captured session.");
-
-            if (returnTarget is not null)
-            {
-                _pendingAuthCallbackUrl = returnTarget.AbsoluteUri;
-                core.Navigate(returnTarget.AbsoluteUri);
-            }
-            else
-                core.Reload();
-            StatusText.Text = "Applied " + applied + " site cookie(s) to the LifeLink browser" +
-                              (skipped > 0 ? " · " + skipped + " skipped" : "") +
-                              " · website reloaded";
+                field = item.Field,
+                value = item.Value
+            }));
+            var script = """
+                (data => {
+                  const visible = el => !!(el.offsetWidth || el.offsetHeight || el.getClientRects().length);
+                  const candidates = Array.from(document.querySelectorAll('input,textarea,select')).filter(el =>
+                    visible(el) && !el.disabled && !el.readOnly &&
+                    (el.tagName !== 'INPUT' || !['password','hidden','submit','button','checkbox','radio','file'].includes((el.type || '').toLowerCase())));
+                  let filled = 0;
+                  for (const item of data) {
+                    const target = candidates.find(el =>
+                      String(el.autocomplete || '').toLowerCase().split(/\s+/).includes(item.field));
+                    if (!target) continue;
+                    const proto = target.tagName === 'TEXTAREA' ? HTMLTextAreaElement.prototype :
+                      target.tagName === 'SELECT' ? HTMLSelectElement.prototype : HTMLInputElement.prototype;
+                    const setter = Object.getOwnPropertyDescriptor(proto,'value')?.set;
+                    if (setter) setter.call(target,item.value); else target.value=item.value;
+                    target.dispatchEvent(new Event('input',{bubbles:true}));
+                    target.dispatchEvent(new Event('change',{bubbles:true}));
+                    filled++;
+                  }
+                  return {filled,available:data.length};
+                })
+                """ + "(" + payload + ");";
+            var result = await core.ExecuteScriptAsync(script);
             LifeLinkView.CoreWebView2?.PostWebMessageAsJson(JsonSerializer.Serialize(new
             {
-                type = "lifelink.browserCookiesApplied",
-                applied,
-                skipped
+                type = "lifelink.websiteAutofillFilled",
+                result
             }));
         }
         catch (Exception ex)
         {
-            StatusText.Text = "Could not apply browser cookies: " + ex.Message;
             LifeLinkView.CoreWebView2?.PostWebMessageAsJson(JsonSerializer.Serialize(new
             {
-                type = "lifelink.browserCookiesApplied",
-                applied = 0,
-                skipped = 0,
+                type = "lifelink.websiteAutofillFilled",
                 error = ex.Message
             }));
         }
     }
 
-    private async Task ExportWebsiteCookiesAsync(string requestId)
-    {
-        try
-        {
-            if (string.IsNullOrWhiteSpace(requestId) || requestId.Length > 100)
-                throw new InvalidOperationException("The cookie export request identifier is invalid.");
-            var core = AppView.CoreWebView2 ?? throw new InvalidOperationException(
-                "Open a website in the LifeLink browser before exporting its session.");
-            if (!Uri.TryCreate(core.Source, UriKind.Absolute, out var current) ||
-                current.Scheme is not ("http" or "https"))
-                throw new InvalidOperationException("The current LifeLink browser page is not an HTTP(S) website.");
-
-            var cookies = await core.CookieManager.GetCookiesAsync(current.AbsoluteUri);
-            var items = cookies.Take(2000).Select(cookie => new
-            {
-                id = "webview2-" + cookie.Name + "-" + cookie.Domain + cookie.Path,
-                kind = "cookie",
-                title = cookie.Name,
-                url = current.GetLeftPart(UriPartial.Authority) + "/",
-                name = cookie.Name,
-                value = cookie.Value,
-                domain = cookie.Domain.TrimStart('.'),
-                path = cookie.Path,
-                hostOnly = !cookie.Domain.StartsWith(".", StringComparison.Ordinal),
-                secure = cookie.IsSecure,
-                httpOnly = cookie.IsHttpOnly,
-                session = cookie.IsSession,
-                sameSite = cookie.SameSite.ToString() switch { "None" => "no_restriction", "Lax" => "lax", "Strict" => "strict", _ => "unspecified" },
-                expirationDate = cookie.IsSession ? (double?)null : new DateTimeOffset(cookie.Expires).ToUnixTimeSeconds()
-            }).ToArray();
-
-            var payload = JsonSerializer.Serialize(new
-            {
-                type = "lifelink.websiteCookiesResult",
-                requestId,
-                url = current.AbsoluteUri,
-                items,
-                warnings = Array.Empty<string>()
-            });
-            LifeLinkView.CoreWebView2?.PostWebMessageAsJson(payload);
-            StatusText.Text = "Exported " + items.Length + " LifeLink website cookie(s) to the encrypted vault workspace";
-        }
-        catch (Exception ex)
-        {
-            var payload = JsonSerializer.Serialize(new
-            {
-                type = "lifelink.websiteCookiesResult",
-                requestId,
-                items = Array.Empty<object>(),
-                warnings = new[] { "Website cookie export failed: " + ex.Message }
-            });
-            LifeLinkView.CoreWebView2?.PostWebMessageAsJson(payload);
-            StatusText.Text = "Website cookie export failed: " + ex.Message;
-        }
-    }
-
     private void ImportBrowserData(JsonElement message)
     {
+        var requestId = GetString(message, "requestId");
         try
         {
             var ids = new List<string>();
@@ -913,14 +820,10 @@ public partial class MainWindow : Window
             var includeHistory = message.TryGetProperty("includeHistory", out var history) &&
                                  history.ValueKind == JsonValueKind.True;
             var result = DeviceInventory.ImportBrowserData(ids, includeHistory);
-            // Persist the imported records in a Windows DPAPI-protected vault before
-            // returning them to the workspace. The vault is scoped to this Windows user.
-            var vault = BrowserVault.Store(_appDataDirectory, result.Items);
             var payload = JsonSerializer.Serialize(new
             {
                 type = "lifelink.browserImportResult",
-                vaultProtected = true,
-                vaultItemCount = vault.Stored,
+                requestId,
                 profilesRead = result.ProfilesRead,
                 items = result.Items.Select(item => new
                 {
@@ -930,20 +833,41 @@ public partial class MainWindow : Window
                     browser = item.Browser,
                     profile = item.Profile,
                     kind = item.Kind,
-                    lastVisitedAt = item.LastVisitedAt
+                    lastVisitedAt = item.LastVisitedAt,
+                    username = item.Username,
+                    password = item.Password,
+                    domain = item.Domain,
+                    name = item.Name,
+                    value = item.Value,
+                    field = item.Field,
+                    profileId = item.ProfileId,
+                    profileName = item.ProfileName,
+                    holder = item.Holder,
+                    lastFour = item.LastFour,
+                    expiryMonth = item.ExpiryMonth,
+                    expiryYear = item.ExpiryYear,
+                    cardNumber = item.CardNumber,
+                    path = item.CookiePath,
+                    secure = item.Secure,
+                    httpOnly = item.HttpOnly,
+                    hostOnly = item.HostOnly,
+                    session = item.Session,
+                    sameSite = item.SameSite,
+                    expirationDate = item.ExpirationDate
                 }),
                 warnings = result.Warnings
             }, new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase });
 
             LifeLinkView.CoreWebView2?.PostWebMessageAsJson(payload);
-            StatusText.Text = "Browser data encrypted in the local vault · " + vault.Stored +
-                              " item(s) across " + result.ProfilesRead + " profile(s)";
+            StatusText.Text = "Read " + result.Items.Count + " browser data record(s) across " +
+                              result.ProfilesRead + " browser profile(s)";
         }
         catch (Exception ex)
         {
             var payload = JsonSerializer.Serialize(new
             {
                 type = "lifelink.browserImportResult",
+                requestId,
                 profilesRead = 0,
                 items = Array.Empty<object>(),
                 warnings = new[] { "Browser import failed: " + ex.Message }
@@ -1121,73 +1045,24 @@ public partial class MainWindow : Window
 
     private void HandlePopupRequest(CoreWebView2NewWindowRequestedEventArgs args)
     {
-        // A number of legitimate sign-in/payment flows open about:blank first
-        // and navigate the new window after JavaScript has initialised it.
-        // Allow that exact empty document, but no other non-HTTP(S) schemes.
-        Uri target;
+        // LifeLink deliberately has one browsing surface. A target=_blank link or
+        // window.open URL becomes navigation in that same WebView2, so Back returns
+        // to the page that initiated it. An about:blank script-created popup cannot
+        // be faithfully merged into the current document; keep the current page and
+        // explain the limitation rather than creating a stray window.
+        args.Handled = true;
         if (string.Equals(args.Uri, "about:blank", StringComparison.OrdinalIgnoreCase))
-            target = new Uri("about:blank");
-        else if (!TryGetSafeWebUri(args.Uri, out target))
         {
-            args.Handled = true;
+            StatusText.Text = "This site requested a script-created blank popup. Its content was kept in the current LifeLink window for safety.";
             return;
         }
 
-        if (BrowserNavigationPolicy.IsLikelySignInUrl(target))
+        if (TryGetSafeWebUri(args.Uri, out var target))
         {
-            args.Handled = true;
-            RedirectSignInToSystemBrowser(target);
-            return;
-        }
-
-        // Use the same local WebView2 environment/profile for real popup flows.
-        // Popups never receive the LifeLink native message bridge.
-        var deferral = args.GetDeferral();
-        _ = CreatePopupAsync(target, args, deferral);
-    }
-
-    private async Task CreatePopupAsync(
-        Uri target,
-        CoreWebView2NewWindowRequestedEventArgs args,
-        CoreWebView2Deferral deferral)
-    {
-        try
-        {
-            if (_environment is null) throw new InvalidOperationException("The browser environment is not ready.");
-            var popup = new BrowserPopupWindow(
-                _environment,
-                target,
-                (window, destination) => Dispatcher.BeginInvoke(() =>
-                {
-                    window.Close();
-                    ReturnToLifeLink(destination.AbsoluteUri);
-                }, DispatcherPriority.Normal),
-                (window, destination) => Dispatcher.BeginInvoke(() =>
-                {
-                    window.Close();
-                    // Preserve the parent website pane while its sign-in popup
-                    // is completed in the system browser.
-                    LifeLinkView.Visibility = Visibility.Visible;
-                    AppOverlayCanvas.Visibility = Visibility.Visible;
-                    AppOverlayScrim.Visibility = Visibility.Visible;
-                    SetToolbarVisible(true);
-                    StatusText.Text = "Sign-in opened in your default browser · return here to continue";
-                }, DispatcherPriority.Normal));
-            popup.Owner = this;
-            await popup.InitializeAsync();
-            args.NewWindow = popup.PopupView.CoreWebView2;
-            args.Handled = true;
-            popup.Show();
-        }
-        catch (Exception ex)
-        {
-            args.Handled = true;
-            StatusText.Text = "The popup could not open inside LifeLink: " + ex.Message;
-            TryOpenSystemBrowser(target.AbsoluteUri);
-        }
-        finally
-        {
-            deferral.Complete();
+            AddressBox.Text = target.AbsoluteUri;
+            Dispatcher.BeginInvoke(() => AppView.CoreWebView2?.Navigate(target.AbsoluteUri),
+                DispatcherPriority.Normal);
+            StatusText.Text = "Opened link in the current LifeLink browser";
         }
     }
 
@@ -1252,7 +1127,8 @@ public partial class MainWindow : Window
     private void UpdateNavigationButtons()
     {
         if (AppView.CoreWebView2 is not { } core) return;
-        BackButton.IsEnabled = core.CanGoBack;
+        BackButton.IsEnabled = core.CanGoBack ||
+            AppOverlayCanvas.Visibility == Visibility.Visible;
         ForwardButton.IsEnabled = core.CanGoForward;
         RefreshButton.IsEnabled = true;
     }
@@ -1311,9 +1187,50 @@ public partial class MainWindow : Window
         _toolbarHideTimer.Start();
     }
 
+
+    private void SaveBrowserBookmark(string rawUrl, string title)
+    {
+        if (!TryGetSafeWebUri(rawUrl, out var target))
+        {
+            StatusText.Text = "Only HTTP and HTTPS websites can be bookmarked.";
+            return;
+        }
+
+        if (LifeLinkView.CoreWebView2 is null) return;
+        LifeLinkView.CoreWebView2.PostWebMessageAsJson(JsonSerializer.Serialize(new
+        {
+            type = "lifelink.websiteBookmark",
+            url = target.AbsoluteUri,
+            title = string.IsNullOrWhiteSpace(title) ? target.Host : title.Trim()[..Math.Min(title.Trim().Length, 220)],
+            savedAt = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()
+        }));
+        StatusText.Text = "Saved website to the LifeLink Browser Data Library";
+    }
+
+    private void Bookmark_Click(object sender, RoutedEventArgs e)
+    {
+        var core = AppView.CoreWebView2;
+        if (core is null || !TryGetSafeWebUri(core.Source, out var current))
+        {
+            StatusText.Text = "Open a website before saving a bookmark.";
+            return;
+        }
+        SaveBrowserBookmark(current.AbsoluteUri, core.DocumentTitle);
+    }
+
     private void Back_Click(object sender, RoutedEventArgs e)
     {
-        if (AppView.CoreWebView2?.CanGoBack == true) AppView.CoreWebView2.GoBack();
+        if (AppView.CoreWebView2?.CanGoBack == true)
+        {
+            AppView.CoreWebView2.GoBack();
+            return;
+        }
+
+        // The LifeLink search/results/workspace page is the first history entry
+        // outside the dedicated WebView2 surface. Back returns there when the
+        // embedded website has no earlier navigation entry.
+        if (AppOverlayCanvas.Visibility == Visibility.Visible)
+            ReturnToLifeLink();
         UpdateNavigationButtons();
     }
 
@@ -1325,18 +1242,218 @@ public partial class MainWindow : Window
 
     private void Refresh_Click(object sender, RoutedEventArgs e) => AppView.CoreWebView2?.Reload();
 
-    private void FillLogin_Click(object sender, RoutedEventArgs e)
+    private async void FillLogin_Click(object sender, RoutedEventArgs e)
     {
-        if (!_shellReady || LifeLinkView.CoreWebView2 is null)
+        var shell = LifeLinkView.CoreWebView2;
+        var website = AppView.CoreWebView2;
+        if (!_shellReady || shell is null)
         {
             StatusText.Text = "LifeLink workspace is not ready for vault autofill";
             return;
         }
-
-        LifeLinkView.CoreWebView2.PostWebMessageAsJson(JsonSerializer.Serialize(new
+        if (website is null || !Uri.TryCreate(website.Source, UriKind.Absolute, out var current) ||
+            current.Scheme is not ("http" or "https"))
         {
-            type = "lifelink.requestCredentialFill"
-        }));
+            StatusText.Text = "Open a website in the LifeLink viewer before using Fill.";
+            return;
+        }
+
+        try
+        {
+            if (!await EnsureBrowserVaultUnlockedForToolbarAsync(shell))
+            {
+                StatusText.Text = "Login fill cancelled · the Browser Vault remains locked.";
+                return;
+            }
+
+            // Invoke the shared vault fill workflow in the shell with the actual
+            // WebView2 URL. This does not depend on a delayed navigation event.
+            var url = JsonSerializer.Serialize(current.AbsoluteUri);
+            await shell.ExecuteScriptAsync(
+                "if(typeof lifeLinkBrowserVaultFillWebsiteLogin==='function')" +
+                "lifeLinkBrowserVaultFillWebsiteLogin(null," + url + ");" +
+                "else console.warn('LifeLink login-fill handler is unavailable');");
+        }
+        catch (Exception ex)
+        {
+            StatusText.Text = "Could not start login autofill: " + ex.Message;
+        }
+    }
+
+    private async Task<bool> EnsureBrowserVaultUnlockedForToolbarAsync(CoreWebView2 shell)
+    {
+        const string statusScript =
+            "({unlocked:typeof lifeLinkBrowserVaultIsUnlocked==='function'&&lifeLinkBrowserVaultIsUnlocked()," +
+            "exists:typeof lifeLinkBrowserVaultHasStored==='function'&&lifeLinkBrowserVaultHasStored()})";
+
+        bool exists;
+        try
+        {
+            var rawStatus = await shell.ExecuteScriptAsync(statusScript);
+            using var status = JsonDocument.Parse(rawStatus);
+            var root = status.RootElement;
+            if (root.ValueKind != JsonValueKind.Object) return false;
+            if (root.TryGetProperty("unlocked", out var unlocked) &&
+                unlocked.ValueKind == JsonValueKind.True)
+                return true;
+            exists = root.TryGetProperty("exists", out var stored) &&
+                     stored.ValueKind == JsonValueKind.True;
+        }
+        catch (Exception ex)
+        {
+            StatusText.Text = "LifeLink could not check the Browser Vault: " + ex.Message;
+            return false;
+        }
+
+        for (var attempt = 0; attempt < 3; attempt++)
+        {
+            var passphrase = ShowBrowserVaultPassphraseDialog(exists);
+            if (passphrase is null) return false;
+
+            var operation = exists ? "lifeLinkBrowserVaultUnlock" : "lifeLinkBrowserVaultCreate";
+            var encodedPassphrase = JsonSerializer.Serialize(passphrase);
+            var script =
+                "(async()=>{try{await " + operation + "(" + encodedPassphrase + ");" +
+                "if(typeof al==='function')al();return {ok:true};}" +
+                "catch(error){return {ok:false,message:String(error?.message||error)};}})()";
+
+            try
+            {
+                var rawResult = await shell.ExecuteScriptAsync(script);
+                using var result = JsonDocument.Parse(rawResult);
+                if (result.RootElement.TryGetProperty("ok", out var ok) &&
+                    ok.ValueKind == JsonValueKind.True)
+                    return true;
+
+                var message = result.RootElement.TryGetProperty("message", out var errorMessage)
+                    ? errorMessage.GetString()
+                    : "The Browser Vault could not be unlocked.";
+                MessageBox.Show(this, message ?? "The Browser Vault could not be unlocked.",
+                    "Browser Vault", MessageBoxButton.OK, MessageBoxImage.Warning);
+
+                var rawStatus = await shell.ExecuteScriptAsync(statusScript);
+                using var refreshed = JsonDocument.Parse(rawStatus);
+                exists = refreshed.RootElement.TryGetProperty("exists", out var stillExists) &&
+                         stillExists.ValueKind == JsonValueKind.True;
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(this, ex.Message, "Browser Vault",
+                    MessageBoxButton.OK, MessageBoxImage.Warning);
+            }
+        }
+
+        return false;
+    }
+
+    private string? ShowBrowserVaultPassphraseDialog(bool exists)
+    {
+        var dialog = new Window
+        {
+            Title = exists ? "Unlock Browser Vault" : "Create Browser Vault",
+            Owner = this,
+            Width = 420,
+            SizeToContent = SizeToContent.Height,
+            WindowStartupLocation = WindowStartupLocation.CenterOwner,
+            ResizeMode = ResizeMode.NoResize,
+            ShowInTaskbar = false,
+            Background = new SolidColorBrush(Color.FromRgb(247, 249, 253)),
+            WindowStyle = WindowStyle.ToolWindow
+        };
+
+        var panel = new StackPanel { Margin = new Thickness(22) };
+        panel.Children.Add(new TextBlock
+        {
+            Text = exists ? "Unlock your Browser Vault" : "Create your Browser Vault passphrase",
+            FontSize = 18,
+            FontWeight = FontWeights.SemiBold,
+            Foreground = new SolidColorBrush(Color.FromRgb(28, 37, 54)),
+            Margin = new Thickness(0, 0, 0, 8)
+        });
+        panel.Children.Add(new TextBlock
+        {
+            Text = exists
+                ? "Enter the passphrase for your encrypted browser data. Your website remains open."
+                : "Use at least 12 characters and confirm your passphrase. LifeLink cannot recover a forgotten passphrase.",
+            TextWrapping = TextWrapping.Wrap,
+            Foreground = new SolidColorBrush(Color.FromRgb(86, 98, 119)),
+            Margin = new Thickness(0, 0, 0, 16)
+        });
+
+        var password = new PasswordBox
+        {
+            MinHeight = 40,
+            Padding = new Thickness(10, 7, 10, 7),
+            FontSize = 14,
+            Margin = new Thickness(0, 0, 0, 10)
+        };
+        panel.Children.Add(password);
+
+        PasswordBox? confirmation = null;
+        if (!exists)
+        {
+            confirmation = new PasswordBox
+            {
+                MinHeight = 40,
+                Padding = new Thickness(10, 7, 10, 7),
+                FontSize = 14,
+                Margin = new Thickness(0, 0, 0, 10)
+            };
+            panel.Children.Add(confirmation);
+        }
+
+        var error = new TextBlock
+        {
+            Foreground = Brushes.Firebrick,
+            TextWrapping = TextWrapping.Wrap,
+            Margin = new Thickness(0, 0, 0, 10)
+        };
+        panel.Children.Add(error);
+
+        var actions = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            HorizontalAlignment = HorizontalAlignment.Right
+        };
+        var cancel = new Button
+        {
+            Content = "Cancel",
+            MinWidth = 90,
+            Margin = new Thickness(0, 0, 8, 0),
+            IsCancel = true
+        };
+        var submit = new Button
+        {
+            Content = exists ? "Unlock" : "Create vault",
+            MinWidth = 110,
+            IsDefault = true
+        };
+        string? result = null;
+        submit.Click += (_, _) =>
+        {
+            var phrase = password.Password;
+            if (phrase.Length < 12)
+            {
+                error.Text = "Use a passphrase with at least 12 characters.";
+                password.Focus();
+                return;
+            }
+            if (!exists && !string.Equals(phrase, confirmation?.Password, StringComparison.Ordinal))
+            {
+                error.Text = "The passphrases do not match.";
+                confirmation?.Focus();
+                return;
+            }
+
+            result = phrase;
+            dialog.DialogResult = true;
+        };
+        actions.Children.Add(cancel);
+        actions.Children.Add(submit);
+        panel.Children.Add(actions);
+        dialog.Content = panel;
+        dialog.Loaded += (_, _) => password.Focus();
+        return dialog.ShowDialog() == true ? result : null;
     }
 
     private async void ReadPage_Click(object sender, RoutedEventArgs e)
