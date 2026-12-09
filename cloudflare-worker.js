@@ -787,7 +787,8 @@ export default {
     const url = new URL(request.url);
     const sameWorkerDriveStream = url.pathname === "/api/google/stream" && origin === url.origin;
     const browserSyncSocket = url.pathname === "/api/browser-sync/keepalive" && String(request.headers.get("Upgrade") || "").toLowerCase() === "websocket";
-    if (origin && origin !== ALLOWED_ORIGIN && !sameWorkerDriveStream && !browserSyncSocket) {
+    const browserSyncApi = url.pathname === "/api/browser-sync/status";
+    if (origin && origin !== ALLOWED_ORIGIN && !sameWorkerDriveStream && !browserSyncSocket && !browserSyncApi) {
       return json({ error: "Origin not allowed" }, 403);
     }
 
