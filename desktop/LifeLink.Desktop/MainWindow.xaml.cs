@@ -824,6 +824,8 @@ public partial class MainWindow : Window
             {
                 type = "lifelink.browserImportResult",
                 requestId,
+                silent = message.TryGetProperty("silent", out var silentFlag) && silentFlag.ValueKind == JsonValueKind.True,
+                refresh = message.TryGetProperty("refresh", out var refreshFlag) && refreshFlag.ValueKind == JsonValueKind.True,
                 profilesRead = result.ProfilesRead,
                 items = result.Items.Select(item => new
                 {
