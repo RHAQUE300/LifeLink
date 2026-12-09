@@ -26,6 +26,15 @@ header{display:flex;align-items:center;gap:12px;margin:2px 2px 16px}.mark{width:
     <button class="primary" id="connect" type="submit">Sign in and enable automatic import</button>
   </form>
 </section>
+<section class="panel hidden" id="unlockPanel">
+  <div class="status"><span class="dot on"></span><span>LifeLink account linked · library locked for this browser session</span></div>
+  <h2>Unlock the Browser Data Library</h2>
+  <p class="muted">Your LifeLink account remains connected. Enter only the Browser Data Library passphrase to resume background import.</p>
+  <label for="unlockPassphrase">Browser Data Library passphrase</label>
+  <input id="unlockPassphrase" type="password" autocomplete="current-password" required>
+  <button class="primary" id="unlockVault" type="button">Unlock and resume automatic import</button>
+  <div class="footer"><button id="disconnectLocked" type="button">Sign out of extension</button></div>
+</section>
 <section class="panel hidden" id="statsPanel">
   <div class="status"><span class="dot" id="liveDot"></span><span id="liveStatus">Background import is starting…</span></div>
   <h2>Background import statistics</h2>
