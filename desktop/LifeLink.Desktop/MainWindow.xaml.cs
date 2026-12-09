@@ -49,6 +49,9 @@ public partial class MainWindow : Window
     private bool _toolbarVisible;
     private readonly TranslateTransform _appPaneMotion = new(0, 0);
     private int _overlayTransitionVersion;
+    private bool? _lastViewerThemeDark;
+    private BackgroundAgentBridge? _backgroundAgentBridge;
+    private bool _browserExportsChangedPending;
 
     public MainWindow()
     {
@@ -58,6 +61,9 @@ public partial class MainWindow : Window
         _profileDirectory = Path.Combine(_appDataDirectory, "WebView2");
         _recoveryProfileDirectory = Path.Combine(_appDataDirectory, "WebView2-Recovery");
         _profileRecoveryMarker = Path.Combine(_appDataDirectory, "use-recovery-profile");
+        _backgroundAgentBridge = new BackgroundAgentBridge(_appDataDirectory, AppContext.BaseDirectory);
+        _backgroundAgentBridge.BrowserProfilesChanged += BackgroundAgent_BrowserProfilesChanged;
+        _backgroundAgentBridge.DownloadedExportsChanged += BackgroundAgent_DownloadedExportsChanged;
         Loaded += MainWindow_Loaded;
         Closed += MainWindow_Closed;
         _toolbarHideTimer.Tick += (_, _) => { _toolbarHideTimer.Stop(); if (!AppToolbar.IsMouseOver) SetToolbarVisible(false); };
@@ -94,6 +100,7 @@ public partial class MainWindow : Window
         try
         {
             Directory.CreateDirectory(_appDataDirectory);
+            _backgroundAgentBridge?.Start();
             _localApps = LocalAppLauncher.Load(_appDataDirectory);
 
             StatusText.Text = "Checking the Microsoft Edge browser runtime…";
@@ -379,6 +386,10 @@ public partial class MainWindow : Window
                     ImportBrowserData(root);
                     break;
 
+                case "lifelink.importBrowserExports":
+                    ImportDownloadedBrowserExports(root);
+                    break;
+
                 case "lifelink.fillWebsiteCredential":
                     _ = FillWebsiteCredentialAsync(root.Clone());
                     break;
@@ -410,58 +421,54 @@ public partial class MainWindow : Window
         }
     }
 
-    private void SendHostReady()
+    private async void SendHostReady()
     {
+        if (!_shellReady || LifeLinkView.CoreWebView2 is null) return;
+        IReadOnlyList<BrowserProfileCard> browserProfiles;
+        try { browserProfiles = await Task.Run(DeviceInventory.DiscoverBrowserProfiles); }
+        catch (Exception ex)
+        {
+            Debug.WriteLine("LifeLink browser profile discovery failed: " + ex.Message);
+            browserProfiles = Array.Empty<BrowserProfileCard>();
+        }
         if (!_shellReady || LifeLinkView.CoreWebView2 is null) return;
         var payload = JsonSerializer.Serialize(new
         {
-            type = "lifelink.hostReady",
-            version = 2,
-            runtime = "WebView2",
+            type = "lifelink.hostReady", version = 2, runtime = "WebView2",
             nativeWebsiteViewer = _environment is not null,
             localApps = _localApps.Select(app => new
             {
-                id = app.Id,
-                name = app.Name,
-                category = app.Category,
-                detail = app.Detail,
-                kind = app.Kind,
-                isPwa = app.IsPwa
+                id = app.Id, name = app.Name, category = app.Category,
+                detail = app.Detail, kind = app.Kind, isPwa = app.IsPwa
             }),
-            browserProfiles = DeviceInventory.DiscoverBrowserProfiles().Select(profile => new
+            browserProfiles = browserProfiles.Select(profile => new
             {
-                id = profile.Id,
-                browser = profile.Browser,
-                profile = profile.Profile,
-                account = profile.Account,
-                email = profile.Email,
-                bookmarkCount = profile.BookmarkCount,
-                hasHistory = profile.HasHistory,
+                id = profile.Id, browser = profile.Browser, profile = profile.Profile,
+                account = profile.Account, email = profile.Email,
+                bookmarkCount = profile.BookmarkCount, hasHistory = profile.HasHistory,
                 canLaunch = profile.CanLaunch,
                 adapter = profile.CanLaunch ? "native-profile" : "discovery-only"
-            }),
+            })
         });
         LifeLinkView.CoreWebView2.PostWebMessageAsJson(payload);
+        NotifyBrowserExportsDetectedIfPending();
     }
 
-    private void SendBrowserProfilesRefreshed()
+    private async void SendBrowserProfilesRefreshed()
     {
         if (!_shellReady || LifeLinkView.CoreWebView2 is null) return;
-
         try
         {
+            var profiles = await Task.Run(DeviceInventory.DiscoverBrowserProfiles);
+            if (!_shellReady || LifeLinkView.CoreWebView2 is null) return;
             var payload = JsonSerializer.Serialize(new
             {
                 type = "lifelink.browserProfilesRefreshed",
-                browserProfiles = DeviceInventory.DiscoverBrowserProfiles().Select(profile => new
+                browserProfiles = profiles.Select(profile => new
                 {
-                    id = profile.Id,
-                    browser = profile.Browser,
-                    profile = profile.Profile,
-                    account = profile.Account,
-                    email = profile.Email,
-                    bookmarkCount = profile.BookmarkCount,
-                    hasHistory = profile.HasHistory,
+                    id = profile.Id, browser = profile.Browser, profile = profile.Profile,
+                    account = profile.Account, email = profile.Email,
+                    bookmarkCount = profile.BookmarkCount, hasHistory = profile.HasHistory,
                     canLaunch = profile.CanLaunch,
                     adapter = profile.CanLaunch ? "native-profile" : "discovery-only"
                 })
@@ -470,14 +477,46 @@ public partial class MainWindow : Window
         }
         catch (Exception ex)
         {
-            StatusText.Text = "Browser profile refresh failed: " + ex.Message;
-            LifeLinkView.CoreWebView2.PostWebMessageAsJson(JsonSerializer.Serialize(new
-            {
-                type = "lifelink.browserProfilesRefreshed",
-                browserProfiles = Array.Empty<object>(),
-                error = ex.Message
-            }));
+            Debug.WriteLine("LifeLink browser profile refresh failed: " + ex.Message);
+            if (LifeLinkView.CoreWebView2 is not null)
+                LifeLinkView.CoreWebView2.PostWebMessageAsJson(JsonSerializer.Serialize(new
+                {
+                    type = "lifelink.browserProfilesRefreshed",
+                    browserProfiles = Array.Empty<object>(), error = ex.Message
+                }));
         }
+    }
+
+    private void BackgroundAgent_BrowserProfilesChanged(object? sender, EventArgs e)
+    {
+        if (!Dispatcher.CheckAccess())
+        {
+            Dispatcher.BeginInvoke(() => BackgroundAgent_BrowserProfilesChanged(sender, e));
+            return;
+        }
+        SendBrowserProfilesRefreshed();
+    }
+
+    private void BackgroundAgent_DownloadedExportsChanged(object? sender, EventArgs e)
+    {
+        if (!Dispatcher.CheckAccess())
+        {
+            Dispatcher.BeginInvoke(() => BackgroundAgent_DownloadedExportsChanged(sender, e));
+            return;
+        }
+        _browserExportsChangedPending = true;
+        NotifyBrowserExportsDetectedIfPending();
+    }
+
+    private void NotifyBrowserExportsDetectedIfPending()
+    {
+        if (!_browserExportsChangedPending || !_shellReady || LifeLinkView.CoreWebView2 is null) return;
+        try
+        {
+            LifeLinkView.CoreWebView2.PostWebMessageAsJson(JsonSerializer.Serialize(new { type = "lifelink.browserExportsDetected" }));
+            _browserExportsChangedPending = false;
+        }
+        catch (Exception ex) { Debug.WriteLine("LifeLink export signal failed: " + ex.Message); }
     }
 
     private void LifeLink_NavigationStarting(object? sender, CoreWebView2NavigationStartingEventArgs e)
@@ -800,86 +839,75 @@ public partial class MainWindow : Window
         }
     }
 
-    private void ImportBrowserData(JsonElement message)
+    private async void ImportBrowserData(JsonElement message)
+    {
+        var requestId = GetString(message, "requestId");
+        var silent = message.TryGetProperty("silent", out var sf) && sf.ValueKind == JsonValueKind.True;
+        var refresh = message.TryGetProperty("refresh", out var rf) && rf.ValueKind == JsonValueKind.True;
+        try
+        {
+            var ids = new List<string>();
+            if (message.TryGetProperty("profileIds", out var profileIds) && profileIds.ValueKind == JsonValueKind.Array)
+                foreach (var item in profileIds.EnumerateArray())
+                    if (item.ValueKind == JsonValueKind.String && item.GetString() is { Length: > 0 } id) ids.Add(id);
+            var includeHistory = message.TryGetProperty("includeHistory", out var history) && history.ValueKind == JsonValueKind.True;
+            var result = await Task.Run(() => DeviceInventory.ImportBrowserData(ids, includeHistory));
+            SendBrowserImportResult(requestId, result, silent, refresh);
+        }
+        catch (Exception ex)
+        {
+            SendBrowserImportFailure(requestId, ex);
+            StatusText.Text = "Browser import failed: " + ex.Message;
+        }
+    }
+
+    private async void ImportDownloadedBrowserExports(JsonElement message)
     {
         var requestId = GetString(message, "requestId");
         try
         {
-            var ids = new List<string>();
-            if (message.TryGetProperty("profileIds", out var profileIds) &&
-                profileIds.ValueKind == JsonValueKind.Array)
-            {
-                foreach (var item in profileIds.EnumerateArray())
-                {
-                    if (item.ValueKind == JsonValueKind.String &&
-                        item.GetString() is { Length: > 0 } id)
-                        ids.Add(id);
-                }
-            }
-
-            var includeHistory = message.TryGetProperty("includeHistory", out var history) &&
-                                 history.ValueKind == JsonValueKind.True;
-            var result = DeviceInventory.ImportBrowserData(ids, includeHistory);
-            var payload = JsonSerializer.Serialize(new
-            {
-                type = "lifelink.browserImportResult",
-                requestId,
-                silent = message.TryGetProperty("silent", out var silentFlag) && silentFlag.ValueKind == JsonValueKind.True,
-                refresh = message.TryGetProperty("refresh", out var refreshFlag) && refreshFlag.ValueKind == JsonValueKind.True,
-                profilesRead = result.ProfilesRead,
-                items = result.Items.Select(item => new
-                {
-                    title = item.Title,
-                    url = item.Url,
-                    folder = item.Folder,
-                    browser = item.Browser,
-                    profile = item.Profile,
-                    kind = item.Kind,
-                    id = item.Id,
-                    updatedAt = item.UpdatedAt,
-                    notes = item.Notes,
-                    lastVisitedAt = item.LastVisitedAt,
-                    username = item.Username,
-                    password = item.Password,
-                    domain = item.Domain,
-                    name = item.Name,
-                    value = item.Value,
-                    field = item.Field,
-                    profileId = item.ProfileId,
-                    profileName = item.ProfileName,
-                    holder = item.Holder,
-                    lastFour = item.LastFour,
-                    expiryMonth = item.ExpiryMonth,
-                    expiryYear = item.ExpiryYear,
-                    cardNumber = item.CardNumber,
-                    path = item.CookiePath,
-                    secure = item.Secure,
-                    httpOnly = item.HttpOnly,
-                    hostOnly = item.HostOnly,
-                    session = item.Session,
-                    sameSite = item.SameSite,
-                    expirationDate = item.ExpirationDate
-                }),
-                warnings = result.Warnings
-            }, new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase });
-
-            LifeLinkView.CoreWebView2?.PostWebMessageAsJson(payload);
-            StatusText.Text = "Read " + result.Items.Count + " browser data record(s) across " +
-                              result.ProfilesRead + " browser profile(s)";
+            var result = await Task.Run(DeviceInventory.ImportDownloadedExports);
+            SendBrowserImportResult(requestId, result, silent: true, refresh: false);
         }
         catch (Exception ex)
         {
-            var payload = JsonSerializer.Serialize(new
-            {
-                type = "lifelink.browserImportResult",
-                requestId,
-                profilesRead = 0,
-                items = Array.Empty<object>(),
-                warnings = new[] { "Browser import failed: " + ex.Message }
-            });
-            LifeLinkView.CoreWebView2?.PostWebMessageAsJson(payload);
-            StatusText.Text = "Browser import failed: " + ex.Message;
+            SendBrowserImportFailure(requestId, ex);
+            Debug.WriteLine("LifeLink Downloads import failed: " + ex.Message);
         }
+    }
+
+    private void SendBrowserImportResult(string requestId, BrowserDataImportResult result, bool silent, bool refresh)
+    {
+        if (LifeLinkView.CoreWebView2 is null) return;
+        var payload = JsonSerializer.Serialize(new
+        {
+            type = "lifelink.browserImportResult", requestId, silent, refresh,
+            profilesRead = result.ProfilesRead,
+            items = result.Items.Select(item => new
+            {
+                title = item.Title, url = item.Url, folder = item.Folder, browser = item.Browser,
+                profile = item.Profile, kind = item.Kind, id = item.Id, updatedAt = item.UpdatedAt,
+                notes = item.Notes, lastVisitedAt = item.LastVisitedAt, username = item.Username,
+                password = item.Password, domain = item.Domain, name = item.Name, value = item.Value,
+                field = item.Field, profileId = item.ProfileId, profileName = item.ProfileName,
+                holder = item.Holder, lastFour = item.LastFour, expiryMonth = item.ExpiryMonth,
+                expiryYear = item.ExpiryYear, cardNumber = item.CardNumber, path = item.CookiePath,
+                secure = item.Secure, httpOnly = item.HttpOnly, hostOnly = item.HostOnly,
+                session = item.Session, sameSite = item.SameSite, expirationDate = item.ExpirationDate
+            }),
+            warnings = result.Warnings
+        }, new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase });
+        LifeLinkView.CoreWebView2.PostWebMessageAsJson(payload);
+        StatusText.Text = "Read " + result.Items.Count + " browser data record(s) across " + result.ProfilesRead + " browser profile(s)";
+    }
+
+    private void SendBrowserImportFailure(string requestId, Exception ex)
+    {
+        LifeLinkView.CoreWebView2?.PostWebMessageAsJson(JsonSerializer.Serialize(new
+        {
+            type = "lifelink.browserImportResult", requestId, profilesRead = 0,
+            items = Array.Empty<object>(), warnings = new[] { "Browser import failed: " + ex.Message }
+        }));
     }
 
     private async Task HandleConnectorApiRequestAsync(JsonElement message)
@@ -1105,6 +1133,8 @@ public partial class MainWindow : Window
 
     private void ApplyViewerTheme(bool dark)
     {
+        if (_lastViewerThemeDark == dark) return;
+        _lastViewerThemeDark = dark;
         var edge = new SolidColorBrush(dark ? Colors.Black : Colors.White);
         var foreground = new SolidColorBrush(dark ? Color.FromRgb(245, 245, 247) : Color.FromRgb(32, 41, 56));
         var surface = new SolidColorBrush(dark ? Color.FromArgb(244, 20, 20, 22) : Color.FromArgb(244, 255, 255, 255));
@@ -1877,6 +1907,7 @@ public partial class MainWindow : Window
         try
         {
             _toolbarHideTimer.Stop();
+            _backgroundAgentBridge?.Dispose();
             LifeLinkView.Dispose();
             AppView.Dispose();
         }

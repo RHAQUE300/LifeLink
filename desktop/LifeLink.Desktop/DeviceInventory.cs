@@ -558,6 +558,23 @@ internal static class DeviceInventory
         return new BrowserDataImportResult(unique, profiles, warnings.Distinct().Take(40).ToArray());
     }
 
+    public static BrowserDataImportResult ImportDownloadedExports()
+    {
+        if (!OperatingSystem.IsWindows())
+            return new BrowserDataImportResult([], 0, ["Downloaded browser export import is available only in LifeLink Desktop on Windows."]);
+        var warnings = new List<string>();
+        var items = new List<BrowserDataItem>();
+        items.AddRange(ReadPasswordCsvExports(warnings));
+        items.AddRange(ReadNetscapeCookieExports(warnings));
+        var unique = items.Where(item => IsSafeHttpUrl(item.Url))
+            .GroupBy(item => item.Kind + "|" + item.Url + "|" + item.Folder + "|" + item.Title + "|" +
+                             item.Name + "|" + item.Username + "|" + item.Value + "|" + item.Password + "|" + item.ProfileId,
+                StringComparer.OrdinalIgnoreCase)
+            .Select(group => group.OrderByDescending(item => item.UpdatedAt).First())
+            .Take(12000).ToArray();
+        return new BrowserDataImportResult(unique, 0, warnings.Distinct().Take(40).ToArray());
+    }
+
     private static IEnumerable<BrowserRoot> BrowserRoots()
     {
         var local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
