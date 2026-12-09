@@ -44,6 +44,7 @@ The public Edge extension API does not expose saved browser passwords, browser a
 - Imported records remain in the shared LifeLink vault format: PBKDF2-SHA256 (310,000 iterations) and AES-256-GCM.
 - Only the encrypted Browser Data Library snapshot is written to the LifeLink account. Per-profile sync statistics are stored separately and contain counts/timestamps, not cookie values.
 - The website never automatically applies imported cookies to a site or transfers a browser session into WebView2.
+- The Companion exposes its account/import operations only to its own trusted extension popup. It does not inject a message bridge into LifeLink pages.
 - Browser profiles remain separate. The Companion labels each extension installation with a stable, profile-local identifier.
 
 ## Firefox
