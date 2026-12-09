@@ -141,9 +141,17 @@ async function readAccountData(session) {
   return rows[0].data;
 }
 
-async function writeAccountData(session, data) {
+async function writeAccountData(session, data, baseVaultUpdatedAt, passphrase) {
   const latestData = await readAccountData(session);
-  const mergedData = { ...latestData, browserVaultCloud: data.browserVaultCloud };
+  let nextVault = data.browserVaultCloud;
+  if (latestData.browserVaultCloud && nextVault &&
+      Number(latestData.browserVaultCloud.updatedAt || 0) > Number(baseVaultUpdatedAt || 0)) {
+    const latest = await LifeLinkBrowserVault.unlock(latestData.browserVaultCloud, passphrase);
+    const pending = await LifeLinkBrowserVault.unlock(nextVault, passphrase);
+    const records = LifeLinkBrowserVault.mergeRecords(latest.records, pending.records);
+    nextVault = await LifeLinkBrowserVault.seal(records, latest.key, latestData.browserVaultCloud);
+  }
+  const mergedData = { ...latestData, browserVaultCloud: nextVault };
   if (data.browserImportSync && Number(data.browserImportSync.updatedAt || 0) >= Number(latestData.browserImportSync?.updatedAt || 0)) {
     mergedData.browserImportSync = data.browserImportSync;
   }
@@ -407,7 +415,7 @@ async function syncAllBrowserData(reason = 'interval') {
       else profiles.push(profileStats);
       nextData.browserVaultCloud = encrypted;
       nextData.browserImportSync = { version: 1, updatedAt: Date.now(), profiles: profiles.slice(-20) };
-      await writeAccountData(session, nextData);
+      await writeAccountData(session, nextData, latestEncryptedVault.updatedAt, phrase);
       cloudWrite = true;
     }
 
