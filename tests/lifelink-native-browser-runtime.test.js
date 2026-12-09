@@ -113,6 +113,9 @@ assert.ok(html.includes('lifeLinkBrowserVaultAskConfirmWithLease('), 'password/c
 assert.ok(html.includes('lifeLinkBrowserVaultEnsureUnlocked'));
 assert.ok(html.includes('setInterval(()=>'));
 assert.ok(html.includes('},10000);'));
+assert.ok(html.includes('message?.silent===true||message?.refresh===true'), 'automatic refresh responses must be silent');
+assert.ok(html.includes('if(changed&&U?.appTab===\'browser\'&&S?.loggedIn)'), 'unchanged background refreshes must not rebuild the Browser UI');
+assert.ok(html.includes('node.open=state.get(key)'), 'changed refreshes must preserve profile/category accordion state');
 assert.ok(html.includes("type:'lifelink.refreshBrowserProfiles'"));
 assert.ok(html.includes("message.type==='lifelink.browserProfilesRefreshed'"));
 assert.ok(html.includes('lifeLinkBrowserVaultRefreshImportRequestId'));
@@ -129,7 +132,7 @@ assert.ok(refreshSource.includes('},10000);'), 'Browser Vault refresh must run e
 assert.equal(refreshSource.includes("U?.appTab!=='browser'"), false, 'automatic refresh must continue across LifeLink tabs while the vault remains unlocked');
 assert.ok(html.includes("if(U.appTab==='browser')lifeLinkBrowserVaultStopAutoRefresh")==false, 'switching away from Browser must not lock or stop an active vault');
 assert.ok(html.includes('if(!lifeLinkBrowserVaultIsUnlocked())return;'), 'Browser tab must hide discovered content while locked');
-assert.ok(html.includes('profileSection.open=!firstProfileExpanded'), 'the first profile should be expanded by default');
+assert.ok(html.includes('profileSection.open=false'), 'all source profiles should start collapsed');
 assert.ok(html.includes('Import from all browsers'));
 assert.ok(html.includes('Import files'));
 assert.ok(html.includes('Export all'));
@@ -205,7 +208,7 @@ assert.ok(desktopBuildWorkflow.includes('pull_request:') && desktopBuildWorkflow
 
 assert.ok(html.includes("ll-browser-runtime-card ll-browser-profiles-panel"), 'browser profiles must live in one full-width outer panel');
 assert.ok(html.includes("className='ll-browser-vault-toolbar'"), 'universal vault actions must sit above the profile list');
-assert.ok(html.includes("profileSection.open=!firstProfileExpanded"), 'the first browser profile should be expanded by default and remaining profiles collapsed');
+assert.ok(html.includes('profileSection.open=false'), 'all browser profiles should start collapsed');
 assert.ok(html.includes('lifelink-browser-page-profiles-redesign-v1'), 'Browser page must load the full-width Profiles accordion layout styles');
 assert.ok(html.includes('.ll-app-drawer-nav.is-browser .ll-app-desktop-handoff{display:none!important}'), 'the Browser view must keep the four circular app-drawer shortcuts centered');
 
@@ -222,6 +225,9 @@ assert.ok(inventory.includes('ReadChromiumAutofill'), 'native import must read C
 assert.ok(inventory.includes('ReadChromiumPayments'), 'native import must read Chromium saved payment metadata');
 assert.ok(inventory.includes('CryptUnprotectData') && inventory.includes('AesGcm'), 'native import must use Windows DPAPI and supported Chromium AES-GCM decryption');
 assert.ok(inventory.includes('App-Bound Encryption'), 'unsupported App-Bound encrypted records must be reported rather than silently skipped');
+assert.ok(inventory.includes('appBoundLocked'), 'cookie import must distinguish App-Bound Encryption values in its warning');
+assert.ok(inventory.includes('last_visit_time DESC LIMIT 4000'), 'history import must read a larger recent history window');
+assert.ok(html.includes('lifeLinkBrowserVaultProfileInventoryChanged'), 'refresh must reflect browser profile additions and removals');
 assert.ok(desktop.includes('cardNumber = item.CardNumber'), 'decrypted card data must cross into the encrypted vault pipeline');
 assert.ok(vault.includes('cardNumber ? { cardNumber }'), 'payment card numbers must be retained only in encrypted vault records');
 assert.ok(html.includes('Reveal cookie value') && html.includes('Reveal card number'), 'sensitive cookie and card values must require explicit reveal actions');

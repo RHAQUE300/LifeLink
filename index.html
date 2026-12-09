@@ -2157,6 +2157,7 @@ let lifeLinkBrowserVaultKey=null,lifeLinkBrowserVaultRecords=[],lifeLinkBrowserV
 const LIFELINK_BROWSER_VAULT_SESSION_MS=10*60*1000;
 let lifeLinkBrowserVaultUnlockedUntil=0,lifeLinkBrowserVaultLockTimer=null,lifeLinkBrowserVaultActiveOperations=0,lifeLinkBrowserVaultPendingLock=false,lifeLinkBrowserVaultPromptFlight=null;
 let lifeLinkBrowserVaultRefreshTimer=null,lifeLinkBrowserVaultRefreshBusy=false,lifeLinkBrowserVaultRefreshLeaseHeld=false,lifeLinkBrowserVaultRefreshImportRequestId='',lifeLinkBrowserVaultImportRequests=new Map();
+let lifeLinkBrowserVaultProfileInventoryChanged=false;
 let lifeLinkBrowserVaultWriteQueue=Promise.resolve();
 function lifeLinkBrowserVaultQueueMergeAndSave(items){
  const task=lifeLinkBrowserVaultWriteQueue.then(async()=>{
@@ -2343,25 +2344,25 @@ function lifeLinkBrowserVaultDialogStyle(){
  const style=document.createElement('style');style.id='lifelink-browser-vault-dialog-style';
  style.textContent=[
   '.ll-vault-dialog-backdrop{position:fixed;inset:0;z-index:100500;display:grid;place-items:center;overflow-y:auto;padding:24px;background:rgba(13,19,33,.58);backdrop-filter:blur(14px);animation:llVaultFadeIn .18s ease both}',
-  '.ll-vault-dialog{box-sizing:border-box;width:min(100%,480px);max-height:min(92vh,760px);overflow:auto;display:flex;flex-direction:column;gap:19px;padding:clamp(22px,4vw,32px);border:1px solid var(--gb,rgba(255,255,255,.75));border-radius:26px;background:var(--g,rgba(255,255,255,.97));color:var(--ink,#1d2433);box-shadow:0 30px 100px rgba(12,22,48,.36);animation:llVaultDialogIn .24s cubic-bezier(.2,.85,.2,1) both}',
-  '.ll-vault-dialog-head{display:flex;align-items:center;gap:14px;margin:0;min-width:0}',
+  '.ll-vault-dialog{position:relative;box-sizing:border-box;width:min(100%,480px);max-height:min(92vh,760px);overflow:auto;display:flex;flex-direction:column;gap:19px;padding:clamp(22px,4vw,32px);border:1px solid var(--gb,rgba(255,255,255,.75));border-radius:26px;background:var(--g,rgba(255,255,255,.97));color:var(--ink,#1d2433);box-shadow:0 30px 100px rgba(12,22,48,.36);animation:llVaultDialogIn .24s cubic-bezier(.2,.85,.2,1) both}',
+  '.ll-vault-dialog-head{position:static!important;inset:auto!important;left:auto!important;top:auto!important;transform:none!important;width:100%!important;max-width:none!important;display:flex!important;align-items:center;gap:14px;margin:0!important;padding:0!important;border:0!important;border-radius:0!important;background:transparent!important;box-shadow:none!important;z-index:auto!important;min-width:0}',
   '.ll-vault-dialog-mark{width:48px;height:48px;flex:0 0 48px;border-radius:16px;display:grid;place-items:center;color:white;font-size:19px;font-weight:800;background:linear-gradient(140deg,#4f7cff,#8e68f4);box-shadow:0 8px 22px rgba(79,124,255,.28)}',
   '.ll-vault-dialog-heading{min-width:0;display:grid;gap:5px}',
   '.ll-vault-dialog-title{margin:0;font-size:19px;line-height:1.25;font-weight:780;letter-spacing:-.45px}',
   '.ll-vault-dialog-subtitle{margin:0;color:var(--mut,#6b7488);font-size:12px;line-height:1.5}',
-  '.ll-vault-dialog-note{box-sizing:border-box;padding:14px 15px;margin:0;border:1px solid rgba(79,124,255,.18);border-radius:15px;background:rgba(79,124,255,.075);color:var(--mut,#536079);font-size:12px;line-height:1.6}',
+  '.ll-vault-dialog-note{position:relative;box-sizing:border-box;width:100%;padding:14px 15px;margin:0;border:1px solid rgba(79,124,255,.18);border-radius:15px;background:rgba(79,124,255,.075);color:var(--mut,#536079);font-size:12px;line-height:1.6}',
   '.ll-vault-dialog-note strong{color:var(--ink,#1d2433)}',
-  '.ll-vault-dialog-form{display:grid!important;grid-template-columns:minmax(0,1fr)!important;gap:14px!important;width:100%!important;margin:0!important;padding:0!important;border:0!important}',
+  '.ll-vault-dialog-form{display:grid!important;position:relative;grid-template-columns:minmax(0,1fr)!important;gap:14px!important;width:100%!important;min-width:0!important;margin:0!important;padding:0!important;border:0!important;background:transparent!important;box-shadow:none!important}',
   '.ll-vault-dialog-field{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;min-width:0}',
   '.ll-vault-dialog-label{display:block;margin:0!important;font-size:12px;line-height:1.4;font-weight:750}',
-  '.ll-vault-dialog-input-wrap{display:flex;align-items:stretch;gap:8px;min-width:0}',
-  '.ll-vault-dialog-input{box-sizing:border-box!important;display:block!important;flex:1 1 auto!important;min-width:0!important;width:100%!important;min-height:49px!important;margin:0!important;padding:12px 14px!important;border:1px solid var(--gb,rgba(100,115,145,.3))!important;border-radius:13px!important;background:rgba(255,255,255,.78)!important;color:#1d2433!important;font:inherit!important;font-size:14px!important;line-height:1.4!important;outline:none!important;box-shadow:inset 0 1px 2px rgba(20,30,55,.04)!important;transition:border-color .18s,box-shadow .18s}',
+  '.ll-vault-dialog-input-wrap{display:flex;align-items:stretch;gap:8px;min-width:0;width:100%}',
+  '.ll-vault-dialog-input{box-sizing:border-box!important;display:block!important;flex:1 1 0!important;min-width:0!important;width:100%!important;min-height:52px!important;margin:0!important;padding:12px 14px!important;border:1px solid var(--gb,rgba(100,115,145,.3))!important;border-radius:13px!important;background:rgba(255,255,255,.78)!important;color:#1d2433!important;font:inherit!important;font-size:14px!important;line-height:1.4!important;outline:none!important;box-shadow:inset 0 1px 2px rgba(20,30,55,.04)!important;transition:border-color .18s,box-shadow .18s}',
   '.ll-vault-dialog-input:focus{border-color:#4f7cff!important;box-shadow:0 0 0 3px rgba(79,124,255,.16)!important}',
   '.ll-vault-dialog-reveal{flex:0 0 66px;min-width:66px;border:1px solid var(--gb);border-radius:12px;background:rgba(120,130,150,.08);color:var(--ink);font-size:11px;font-weight:700;cursor:pointer}',
   '.ll-vault-dialog-hint{margin:0;color:var(--mut,#6b7488);font-size:11px;line-height:1.55}',
   '.ll-vault-dialog-error{min-height:0;margin:0;color:#c33d51;font-size:12px;line-height:1.5}',
   '.ll-vault-dialog-error:empty{display:none}',
-  '.ll-vault-dialog-actions{display:flex!important;justify-content:flex-end;align-items:center;gap:10px;margin:2px 0 0!important;padding-top:15px;border-top:1px solid var(--gb)}',
+  '.ll-vault-dialog-actions{position:relative;display:flex!important;justify-content:flex-end;align-items:center;flex-wrap:wrap;gap:10px;margin:2px 0 0!important;padding-top:15px;border-top:1px solid var(--gb)}',
   '.ll-vault-dialog-actions .btn{min-width:112px;min-height:43px;justify-content:center}',
   '.ll-vault-dialog-actions button[disabled]{opacity:.58;cursor:wait}',
   '@keyframes llVaultFadeIn{from{opacity:0}to{opacity:1}}',
@@ -2593,7 +2594,7 @@ function lifeLinkSendBrowserImport(includeHistory=lifeLinkBrowserVaultIsUnlocked
  if(includeProtected){lease=useExistingLease||lifeLinkBrowserVaultBeginOperation();if(!lease)return false}
  const requestId=(crypto.randomUUID?crypto.randomUUID():String(Date.now())+'-'+Math.random().toString(36).slice(2));
  if(lease)lifeLinkBrowserVaultImportRequests.set(requestId,true);
- const sent=lifeLinkDesktopSend({type:'lifelink.importBrowserData',requestId,profileIds:ids,includeHistory:includeProtected});
+ const sent=lifeLinkDesktopSend({type:'lifelink.importBrowserData',requestId,profileIds:ids,includeHistory:includeProtected,silent:!!options.silent,refresh:!!options.refresh});
  if(!sent&&lease){lifeLinkBrowserVaultImportRequests.delete(requestId);if(useExistingRefreshLease)lifeLinkBrowserVaultReleaseRefreshLease();else if(!useExistingActionLease)lifeLinkBrowserVaultEndOperation()}
  if(sent&&options.refresh)lifeLinkBrowserVaultRefreshImportRequestId=requestId;
  if(sent&&!options.silent)toast('Importing supported data from '+ids.length+' browser profile(s)…');
@@ -2649,27 +2650,39 @@ function lifeLinkMaybeAutoImportBrowserData(){
 async function lifeLinkHandleBrowserImport(message){
  const requestId=String(message?.requestId||'');
  const received=Array.isArray(message?.items)?message.items:[];
+ const silent=message?.silent===true||message?.refresh===true;
  const publicItems=received.filter(item=>['bookmark','tab','download'].includes(item?.kind));
  const protectedItems=received.filter(item=>!['bookmark','tab','download'].includes(item?.kind));
+ const beforePublic=JSON.stringify(lifeLinkBrowserPublicRead());
+ const beforeProtected=JSON.stringify(lifeLinkBrowserVaultRecords);
  try{
   if(publicItems.length)lifeLinkBrowserPublicMerge(publicItems);
   if(protectedItems.length){
-   // Imports started before expiry own a lease and are allowed to finish.
-   if(!lifeLinkBrowserVaultKey)toast('Protected records could not be stored because the vault was not available.');
+   if(!lifeLinkBrowserVaultKey){if(!silent)toast('Protected records could not be stored because the vault was not available.')}
    else await lifeLinkBrowserVaultMergeAndSave(protectedItems);
   }
+  const changed=lifeLinkBrowserVaultProfileInventoryChanged||beforePublic!==JSON.stringify(lifeLinkBrowserPublicRead())||beforeProtected!==JSON.stringify(lifeLinkBrowserVaultRecords);
+  lifeLinkBrowserVaultProfileInventoryChanged=false;
   const counts={};received.forEach(item=>{const kind=String(item?.kind||'other');counts[kind]=(counts[kind]||0)+1});
   const summary=Object.entries(counts).map(([kind,count])=>count+' '+kind).join(' · ');
-  if(received.length)toast('Imported '+received.length+' browser records'+(summary?' · '+summary:'')+'.');
+  if(received.length&&!silent)toast('Imported '+received.length+' browser records'+(summary?' · '+summary:'')+'.');
   const warnings=Array.isArray(message.warnings)?message.warnings:[];
   if(warnings.length){
    console.warn('LifeLink browser import notices:',warnings);
-   const visible=warnings.slice(0,3).join(' ');
-   toast('Some browser data needs attention: '+visible.slice(0,220));
+   if(!silent){const visible=warnings.slice(0,3).join(' ');toast('Some browser data needs attention: '+visible.slice(0,220))}
   }
-  if(U?.appTab==='browser'&&S?.loggedIn)al();else render();
+  if(changed&&U?.appTab==='browser'&&S?.loggedIn){
+   const state=new Map();
+   document.querySelectorAll('.ll-browser-source-profile').forEach(node=>state.set('profile:'+node.dataset.profileKey,node.open));
+   document.querySelectorAll('.ll-browser-library-category').forEach(node=>state.set('category:'+node.dataset.categoryKey,node.open));
+   const scrollY=window.scrollY;
+   al();
+   document.querySelectorAll('.ll-browser-source-profile').forEach(node=>{const key='profile:'+node.dataset.profileKey;if(state.has(key))node.open=state.get(key)});
+   document.querySelectorAll('.ll-browser-library-category').forEach(node=>{const key='category:'+node.dataset.categoryKey;if(state.has(key))node.open=state.get(key)});
+   window.scrollTo({top:scrollY,behavior:'instant'});
+  }else if(changed)render();
   return received.length;
- }catch(error){toast('Browser data was not fully imported: '+String(error?.message||error).slice(0,160));return 0}
+ }catch(error){if(!silent)toast('Browser data was not fully imported: '+String(error?.message||error).slice(0,160));else console.warn('Silent browser refresh failed:',error);return 0}
  finally{
   if(requestId&&lifeLinkBrowserVaultImportRequests.has(requestId)){
    lifeLinkBrowserVaultImportRequests.delete(requestId);
@@ -2697,9 +2710,11 @@ function lifeLinkDesktopMessage(event){
   if(S?.loggedIn)lifeLinkMaybeAutoImportBrowserData();
   toast('LifeLink is ready');
  }else if(message.type==='lifelink.browserProfilesRefreshed'){
+  const previousProfiles=JSON.stringify(lifeLinkDesktopBrowserProfiles);
   lifeLinkDesktopBrowserProfiles=Array.isArray(message.browserProfiles)?message.browserProfiles.filter(profile=>profile&&typeof profile.id==='string').map(profile=>({id:profile.id,browser:String(profile.browser||'Browser'),profile:String(profile.profile||'Profile'),account:String(profile.account||''),email:String(profile.email||''),bookmarks:Number(profile.bookmarkCount),historyAvailable:!!profile.hasHistory,nativeLaunchable:profile.canLaunch===true,adapter:profile.canLaunch?'native-profile':'discovery-only'})):[];
+  if(previousProfiles!==JSON.stringify(lifeLinkDesktopBrowserProfiles))lifeLinkBrowserVaultProfileInventoryChanged=true;
   if(!lifeLinkBrowserVaultRefreshLeaseHeld||!lifeLinkSendBrowserImport(true,{silent:true,refresh:true,existingLease:true}))lifeLinkBrowserVaultReleaseRefreshLease();
-  if(U?.appTab==='browser'&&S?.loggedIn)al();
+  // The following import response performs a state-preserving, change-only refresh.
  }else if(message.type==='lifelink.websiteClosed'){
   closeBrowser();
  }else if(message.type==='lifelink.websiteNavigation'){
@@ -5336,11 +5351,10 @@ function lifeLinkBrowserRuntimeCard(){
   ensureSource(browser,profile).records.push(record);
  });
 
- let firstProfileExpanded=false;
  sourceProfiles.forEach(source=>{
   const profileSection=document.createElement('details');profileSection.className='ll-browser-source-profile';
-  profileSection.open=!firstProfileExpanded;
-  firstProfileExpanded=true;
+  profileSection.open=false;
+  profileSection.dataset.profileKey=source.key;
   const profileHead=document.createElement('summary');profileHead.className='ll-browser-source-profile-summary';
   const profileIcon=document.createElement('span');profileIcon.className='ll-browser-source-icon';
   const browserLower=source.browser.toLowerCase();
@@ -5355,7 +5369,7 @@ function lifeLinkBrowserRuntimeCard(){
 
   categories.forEach(category=>{
    const records=category.sensitive?(lifeLinkBrowserVaultIsUnlocked()?source.records.filter(item=>item?.kind===category.kind):[]):source.records.filter(item=>item?.kind===category.kind);
-   const section=document.createElement('details');section.className='ll-browser-library-category';
+   const section=document.createElement('details');section.className='ll-browser-library-category';section.dataset.categoryKey=source.key+'|'+category.kind;
    const head=document.createElement('summary');
    const glyph=document.createElement('span');glyph.className='ll-browser-category-icon';glyph.textContent=category.icon;
    const label=document.createElement('span');label.className='ll-browser-category-label';

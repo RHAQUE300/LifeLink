@@ -835,8 +835,8 @@ internal static class DeviceInventory
     {
         var database = Path.Combine(profilePath, firefox ? "places.sqlite" : "History");
         var sql = firefox
-            ? "SELECT url, COALESCE(title,url), last_visit_date, visit_count FROM moz_places WHERE url LIKE 'http%' AND last_visit_date>0 ORDER BY last_visit_date DESC LIMIT 300"
-            : "SELECT url, COALESCE(title,url), last_visit_time, visit_count FROM urls WHERE url LIKE 'http%' AND last_visit_time>0 ORDER BY last_visit_time DESC LIMIT 300";
+            ? "SELECT url, COALESCE(title,url), last_visit_date, visit_count FROM moz_places WHERE url LIKE 'http%' ORDER BY last_visit_date DESC LIMIT 4000"
+            : "SELECT url, COALESCE(title,url), last_visit_time, visit_count FROM urls WHERE url LIKE 'http%' ORDER BY last_visit_time DESC LIMIT 4000";
         var rows = QuerySqlite(database, sql, out var opened);
         if (!opened) return [];
         var result = new List<BrowserDataItem>();
@@ -905,6 +905,7 @@ internal static class DeviceInventory
         var key = ReadChromiumEncryptionKey(profilePath, root);
         var results = new List<BrowserDataItem>();
         var locked = 0;
+        var appBoundLocked = 0;
         foreach (var row in rows)
         {
             var host = row.Text1.TrimStart('.');
@@ -915,7 +916,7 @@ internal static class DeviceInventory
                 : row.Text3.StartsWith("enc:", StringComparison.Ordinal)
                     ? DecryptChromiumSecret(ParseHex(row.Text3[4..]), key)
                     : null;
-            if (value is null) { locked++; continue; }
+            if (value is null) { locked++; if (row.Text3.StartsWith("enc:", StringComparison.Ordinal)) { var encrypted = ParseHex(row.Text3[4..]); if (encrypted.Length >= 3 && Encoding.ASCII.GetString(encrypted, 0, 3) == "v20") appBoundLocked++; } continue; }
             results.Add(new BrowserDataItem(
                 row.Text2, url, "Cookies · " + profile.Browser + " · " + profile.Profile,
                 profile.Browser, profile.Profile, "cookie", ChromiumTimeToUnix(row.Number),
@@ -928,7 +929,8 @@ internal static class DeviceInventory
         }
         if (locked > 0)
             warnings.Add(profile.Browser + " · " + profile.Profile + ": " + locked +
-                " cookie value(s) could not be decrypted by the current Windows/browser protection context.");
+                " cookie value(s) could not be decrypted; " + appBoundLocked +
+                " use Chromium App-Bound Encryption (v20), which cannot be decrypted outside the browser's authorised protection context. Export cookies from the browser if you need to import them.");
         return results;
     }
 
