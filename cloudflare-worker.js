@@ -83,6 +83,7 @@ async function browserSyncStatusRoute(request, env, url, user) {
       lastAttemptAt: numeric(body.lastAttemptAt),
       lastSuccessAt: numeric(body.lastSuccessAt),
       nextSyncAt: numeric(body.nextSyncAt),
+      syncIntervalMs: count(body.syncIntervalMs),
       scanned: count(body.scanned),
       totalRecords: count(body.totalRecords),
       counts,
