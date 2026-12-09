@@ -606,7 +606,12 @@ async function handle(action, payload = {}) {
 }
 
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
-  if (sender.id !== chrome.runtime.id || !message || message.source !== PAGE_SOURCE) return false;
+  const extensionPage = typeof sender.url === 'string' && sender.url.startsWith(chrome.runtime.getURL(''));
+  // The import/account operations are callable only by trusted extension UI.
+  // A content script or a web page must never be able to trigger a sync or
+  // supply a passphrase through postMessage.
+  if (sender.id !== chrome.runtime.id || sender.tab || !extensionPage ||
+      !message || message.source !== PAGE_SOURCE) return false;
   Promise.resolve(handle(message.action, message.payload || {}))
     .then(result => sendResponse({ ok: true, result }))
     .catch(error => sendResponse({ ok: false, error: String(error?.message || error).slice(0, 400) }));
