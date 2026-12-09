@@ -24,6 +24,21 @@
       return parsed;
     } catch (_) { return null; }
   }
+  function stableRecordId(item, kind, url, folder, sourceBrowser, sourceProfile) {
+    const identity = [kind, sourceBrowser, sourceProfile, url, folder,
+      kind === 'cookie' ? [item.domain || '', item.path || '/', item.name || '', item.storeId || ''] :
+      kind === 'credential' ? [item.username || ''] :
+      kind === 'autofill' ? [item.profileId || '', item.field || ''] :
+      kind === 'payment' ? [item.profileId || '', item.holder || '', item.lastFour || item.cardNumber?.slice(-4) || '', item.expiryMonth || '', item.expiryYear || '', item.brand || ''] :
+      kind === 'bookmark' || kind === 'history' ? [] : [item.title || '']].flat();
+    let hash = 2166136261;
+    for (const char of JSON.stringify(identity)) {
+      hash ^= char.charCodeAt(0);
+      hash = Math.imul(hash, 16777619);
+    }
+    return 'browser-' + (hash >>> 0).toString(36);
+  }
+
   function cleanRecord(item, index) {
     if (!item || typeof item !== 'object') return null;
     const kind = allowedKinds.has(item.kind) ? item.kind : 'bookmark';
@@ -35,7 +50,7 @@
     if (!parsed) return null;
     const url = parsed.href;
     const base = {
-      id: String(item.id || ('browser-' + index + '-' + Date.now())).slice(0, 160),
+      id: String(item.id || stableRecordId(item, kind, url, String(item.folder || ''), String(item.sourceBrowser || item.browser || ''), String(item.sourceProfile || item.profile || ''))).slice(0, 160),
       title: String(item.title || (kind === 'cookie' ? String(item.name || 'Cookie') : url)).slice(0, 220),
       url: url.slice(0, 2048),
       folder: String(item.folder || (kind === 'history' ? 'History' : kind === 'credential' ? 'Passwords' : kind === 'cookie' ? 'Site sessions' : 'Bookmarks')).slice(0, 220),
@@ -101,19 +116,43 @@
     return out;
   }
   function recordKey(item) {
+    const source = [item.sourceBrowser || '', item.sourceProfile || ''];
     if (item.kind === 'cookie')
-      return ['cookie', item.domain, item.path, item.name, item.storeId || '', JSON.stringify(item.partitionKey || {})].join('|');
-    if (item.kind === 'credential') return ['credential', item.url, item.username].join('|');
-    if (item.kind === 'autofill') return ['autofill', item.profileId, item.field].join('|');
+      return ['cookie', ...source, item.domain, item.path, item.name, item.storeId || '', JSON.stringify(item.partitionKey || {})].join('|');
+    if (item.kind === 'credential') return ['credential', ...source, item.url, item.username].join('|');
+    if (item.kind === 'autofill') return ['autofill', ...source, item.profileId, item.field].join('|');
+    if (item.kind === 'payment')
+      return ['payment', ...source, item.url, item.profileId || '', item.holder || '', item.lastFour || '', item.expiryMonth || '', item.expiryYear || '', item.brand || ''].join('|');
     if (item.kind === 'bookmark' || item.kind === 'history')
-      return [item.kind, item.url, item.folder.toLowerCase()].join('|');
+      return [item.kind, ...source, item.url, item.folder.toLowerCase()].join('|');
+    if (item.kind === 'tab' || item.kind === 'download')
+      return [item.kind, ...source, item.url, item.folder.toLowerCase(), item.title].join('|');
     return [item.kind, item.id].join('|');
+  }
+  function comparableRecord(item) {
+    const copy = { ...item };
+    delete copy.id;
+    delete copy.updatedAt;
+    return JSON.stringify(copy);
   }
   function mergeRecords(left, right) {
     const map = new Map();
-    for (const raw of cleanRecords([...(Array.isArray(left) ? left : []), ...(Array.isArray(right) ? right : [])])) {
+    for (const raw of cleanRecords(Array.isArray(left) ? left : [])) {
+      const key = recordKey(raw);
+      const existing = map.get(key);
+      if (!existing || raw.updatedAt >= existing.updatedAt) map.set(key, raw);
+    }
+    for (const raw of cleanRecords(Array.isArray(right) ? right : [])) {
       const key = recordKey(raw), existing = map.get(key);
-      if (!existing || raw.updatedAt >= existing.updatedAt) map.set(key, { ...(existing || {}), ...raw });
+      if (!existing) {
+        map.set(key, raw);
+        continue;
+      }
+      // Native browser scans often have no source modified timestamp. If the
+      // actual record payload is identical, retain the stored record and its
+      // timestamp so a ten-second scan is idempotent.
+      if (comparableRecord(existing) === comparableRecord(raw)) continue;
+      if (raw.updatedAt >= existing.updatedAt) map.set(key, { ...existing, ...raw });
       else map.set(key, { ...raw, ...existing });
     }
     return [...map.values()].slice(0, MAX_RECORDS);
