@@ -286,6 +286,33 @@ function countKinds(records) {
   return counts;
 }
 
+async function publishImportStats(session, stats) {
+  const response = await fetch(API_URL + '/api/browser-sync/status', {
+    method: 'POST',
+    headers: {
+      Authorization: 'Bearer ' + session.accessToken,
+      'X-Requested-With': 'XMLHttpRequest',
+      'Content-Type': 'application/json'
+    },
+    body: JSON.stringify({
+      profileId: stats.profileId, browser: stats.browser, profile: stats.profile,
+      state: stats.state, lastAttemptAt: stats.lastAttemptAt,
+      lastSuccessAt: stats.lastSuccessAt, nextSyncAt: stats.nextSyncAt,
+      scanned: stats.scanned, totalRecords: stats.totalRecords,
+      counts: stats.counts, lastBatchCounts: stats.lastBatchCounts,
+      cloudWrite: stats.cloudWrite, lastError: stats.lastError,
+      unsupported: stats.unsupported
+    }),
+    cache: 'no-store'
+  });
+  let result = {};
+  try { result = await response.json(); } catch (_) {}
+  if (!response.ok || result.saved !== true) {
+    throw new Error(String(result.error || 'LifeLink did not accept the import statistics.').slice(0, 220));
+  }
+  return true;
+}
+
 async function syncAllBrowserData(reason = 'interval') {
   if (syncFlight) return syncFlight;
   syncFlight = (async () => {
@@ -346,6 +373,11 @@ async function syncAllBrowserData(reason = 'interval') {
       lastError: '', unsupported: collected.unsupported
     };
     await saveStats(stats);
+    try {
+      await publishImportStats(session, stats);
+    } catch (error) {
+      await saveStats({ ...stats, statusPublishError: String(error?.message || error).slice(0, 220) });
+    }
     return stats;
   })().catch(async error => {
     await saveStats({
