@@ -23,7 +23,8 @@ function showStats(stats) {
   $('statsPanel').classList.remove('hidden');
   const connected = stats.state === 'connected' || stats.state === 'connected-degraded';
   $('liveDot').classList.toggle('on', connected);
-  $('liveStatus').textContent = connected ? 'Import-only background sync active' :
+  const intervalLabel = Number(stats.syncIntervalMs) === 10000 ? '10-second channel' : '30-second recovery';
+  $('liveStatus').textContent = connected ? 'Import-only background sync active · ' + intervalLabel :
     stats.state === 'error' ? 'Background sync needs attention' : 'Waiting for browser permissions or account setup';
   $('account').textContent = stats.accountEmail || '—';
   $('profile').textContent = (stats.browser || 'Browser') + ' · ' + (stats.profile || 'Profile');
@@ -36,6 +37,7 @@ function showStats(stats) {
   $('cookieDownloads').textContent = number(counts.cookies) + ' · ' + number(counts.downloads) + ' · ' + number(counts.tabs);
   $('cloudWrite').textContent = stats.cloudWrite ? 'Updated LifeLink cloud vault' : 'No new records to transfer';
   if (stats.lastError) say(stats.lastError, true);
+  else if (stats.statusPublishError) say('Data import completed, but LifeLink could not publish the latest statistics: ' + stats.statusPublishError, true);
   else if (Array.isArray(stats.unsupported) && stats.unsupported.length) {
     $('limitations').textContent = 'Import-only mode. ' + stats.unsupported.join(' ');
   }
