@@ -350,6 +350,7 @@ async function publishImportStats(session, stats) {
       profileId: stats.profileId, browser: stats.browser, profile: stats.profile,
       state: stats.state, lastAttemptAt: stats.lastAttemptAt,
       lastSuccessAt: stats.lastSuccessAt, nextSyncAt: stats.nextSyncAt,
+      syncIntervalMs: stats.syncIntervalMs,
       scanned: stats.scanned, totalRecords: stats.totalRecords,
       counts: stats.counts, lastBatchCounts: stats.lastBatchCounts,
       cloudWrite: stats.cloudWrite, lastError: stats.lastError,
@@ -424,6 +425,7 @@ async function syncAllBrowserData(reason = 'interval') {
       accountEmail: session.email, profileId: profile.id,
       lastAttemptAt: startedAt, lastSuccessAt: Date.now(),
       nextSyncAt: Date.now() + SYNC_INTERVAL_MS,
+      syncIntervalMs: keepAliveSocket?.readyState === WebSocket.OPEN ? SYNC_INTERVAL_MS : 30000,
       scanned: collected.records.length, totalRecords: merged.filter(x =>
         x.sourceBrowser === profile.browser && x.sourceProfile === profile.name).length,
       counts: countKinds(merged.filter(x => x.sourceBrowser === profile.browser && x.sourceProfile === profile.name)),
