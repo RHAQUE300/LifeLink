@@ -46,6 +46,42 @@ async function verifyUser(request, env) {
   return user && user.id ? user : null;
 }
 
+async function browserSyncKeepalive(request, env) {
+  const pair = new WebSocketPair();
+  const client = pair[0];
+  const server = pair[1];
+  server.accept();
+  let authenticated = false;
+  let closed = false;
+  const deny = () => { if (closed) return; closed = true; try { server.close(1008, "Authentication required"); } catch {} };
+  const authDeadline = setTimeout(() => { if (!authenticated) deny(); }, 10000);
+  server.addEventListener("message", async event => {
+    if (closed || typeof event.data !== "string" || event.data.length > 12000) return deny();
+    let message;
+    try { message = JSON.parse(event.data); } catch { return deny(); }
+    if (!authenticated) {
+      if (message?.type !== "auth" || typeof message.token !== "string" || message.token.length > 10000) return deny();
+      try {
+        const authRequest = new Request(request.url, { headers: { Authorization: "Bearer " + message.token } });
+        const user = await verifyUser(authRequest, env);
+        if (!user?.id) return deny();
+        authenticated = true;
+        clearTimeout(authDeadline);
+        server.send(JSON.stringify({ type: "ready", userId: user.id }));
+      } catch { deny(); }
+      return;
+    }
+    if (message?.type === "ping") {
+      try { server.send(JSON.stringify({ type: "pong", at: Date.now() })); } catch { deny(); }
+    } else {
+      deny();
+    }
+  });
+  server.addEventListener("close", () => { closed = true; clearTimeout(authDeadline); });
+  server.addEventListener("error", () => { closed = true; clearTimeout(authDeadline); });
+  return new Response(null, { status: 101, webSocket: client });
+}
+
 function decodeGoogleBase64Url(value) {
   if (!value) return "";
   try {
@@ -697,9 +733,12 @@ export default {
     const origin = request.headers.get("Origin");
     const url = new URL(request.url);
     const sameWorkerDriveStream = url.pathname === "/api/google/stream" && origin === url.origin;
-    if (origin && origin !== ALLOWED_ORIGIN && !sameWorkerDriveStream) {
+    const browserSyncSocket = url.pathname === "/api/browser-sync/keepalive" && String(request.headers.get("Upgrade") || "").toLowerCase() === "websocket";
+    if (origin && origin !== ALLOWED_ORIGIN && !sameWorkerDriveStream && !browserSyncSocket) {
       return json({ error: "Origin not allowed" }, 403);
     }
+
+    if (browserSyncSocket) return browserSyncKeepalive(request, env);
 
     if (request.method === "OPTIONS") {
       return new Response(null, { status: 204, headers: corsHeaders });
