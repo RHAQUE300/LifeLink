@@ -5507,6 +5507,9 @@ function lifeLinkBrowserRuntimeCard(){
  state.textContent=lifeLinkBrowserVaultIsUnlocked()?'Vault unlocked · 10-minute access':(lifeLinkDesktopHostReady?'Vault locked':'Desktop app required');
  heading.append(headingCopy,state);card.appendChild(heading);
  const body=document.createElement('div');body.className='ll-browser-runtime-body';
+ const syncStats=document.createElement('section');syncStats.id='ll-browser-import-stats';syncStats.className='ll-browser-import-stats';
+ syncStats.style.cssText='display:grid;gap:8px;padding:14px;margin:0 0 12px;border:1px solid var(--gb);border-radius:16px;background:rgba(255,255,255,.22)';
+ body.appendChild(syncStats);lifeLinkBrowserVaultRenderImportStats();
  if(!lifeLinkBrowserVaultIsUnlocked()){
   const locked=document.createElement('section');locked.className='ll-browser-vault-locked';
   const lockedTitle=document.createElement('strong');lockedTitle.textContent='Browser vault locked';
