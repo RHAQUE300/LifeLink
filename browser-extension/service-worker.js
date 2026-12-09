@@ -142,16 +142,21 @@ async function readAccountData(session) {
 }
 
 async function writeAccountData(session, data) {
+  const latestData = await readAccountData(session);
+  const mergedData = { ...latestData, browserVaultCloud: data.browserVaultCloud };
+  if (data.browserImportSync && Number(data.browserImportSync.updatedAt || 0) >= Number(latestData.browserImportSync?.updatedAt || 0)) {
+    mergedData.browserImportSync = data.browserImportSync;
+  }
   const query = '/rest/v1/lifelink_user_data?user_id=eq.' + encodeURIComponent(session.userId);
   const rows = await supabaseRequest(query, {
     method: 'PATCH',
     headers: { Prefer: 'return=representation' },
-    body: JSON.stringify({ data, updated_at: new Date().toISOString() })
+    body: JSON.stringify({ data: mergedData, updated_at: new Date().toISOString() })
   }, session.accessToken);
   if (!Array.isArray(rows) || !rows.length) {
     throw new Error('LifeLink did not confirm the browser vault update. The existing cloud data was left unchanged.');
   }
-  return rows[0]?.data || data;
+  return rows[0]?.data || mergedData;
 }
 
 async function getProfile() {
