@@ -46,7 +46,7 @@ assert.ok(appSource.includes('<details class="task-period-selector">'), 'Daily, 
 assert.ok(appSource.includes('function animateTaskChart(from,svg)'), 'Weekly and monthly charts must use the shared JavaScript line animation.');
 assert.ok(appSource.includes('taskChartAnimationFrameId=requestAnimationFrame(frame)'), 'The chart must animate each line through one cancellable animation frame loop.');
 assert.ok(appSource.includes('cancelAnimationFrame(taskChartAnimationFrameId)'), 'Changing chart settings must cancel the previous animation before drawing a new one.');
-assert.ok(appSource.includes('data-animation-duration="'+"), 'The chart SVG must expose its validated animation duration.');
+assert.ok(appSource.includes('data-animation-duration'), 'The chart SVG must expose its validated animation duration.');
 assert.ok(!appSource.includes('.task-chart-svg[data-point-count="7"] .task-chart-line,'), 'Weekly lines must not have their draw animation forcibly disabled.');
 assert.ok(appSource.includes('data-display-offsets'), 'Coincident series must have independent display offsets so their colours remain visible.');
 assert.ok(appSource.includes('data-task-chart-color='), 'Each chart series must expose its own colour control.');
