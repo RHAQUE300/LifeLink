@@ -23,7 +23,7 @@ const records = [
   { id:'completed-monday', status:'completed', createdAt:new Date(2026,11,6,10).getTime(), completedAt:new Date(2026,11,7,9).getTime() },
   { id:'dismissed-tuesday', status:'dismissed', createdAt:new Date(2026,11,7,8).getTime(), dismissedAt:new Date(2026,11,8,11).getTime(), dismissedOnAt:new Date(2026,11,8,12).getTime() },
   { id:'late-open', status:'open', createdAt:new Date(2026,11,5,8).getTime(), due:'2026-12-06' },
-  { id:'on-track-open', status:'open', createdAt:new Date(2026,11,9,8).getTime(), due:'2026-12-15' }
+  { id:'on-track-open', status:'open', createdAt:new Date(2026,11,7,8).getTime(), due:'2026-12-15' }
 ];
 
 let saveCount = 0;
