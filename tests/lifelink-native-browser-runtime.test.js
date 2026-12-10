@@ -14,6 +14,9 @@ const macBuildWorkflow = fs.readFileSync('.github/workflows/build-macos.yml', 'u
 assert.equal(html.includes('runGlobalActivityCleanup'), false);
 assert.ok(html.includes("addEventListener('pagehide'"));
 assert.ok(html.includes("addEventListener('visibilitychange'"));
+assert.ok(html.includes('const save=(options={})=>'), 'workspace saves must support a display-silent background mode');
+assert.ok(html.includes('!options.silent&&window.LifeLinkBubbleEngine'), 'silent background saves must not reconcile or mutate visible task bubbles');
+assert.ok(html.includes('save({silent:true})'), 'cloud Browser Vault refreshes must use the display-silent save path');
 
 // Exercise the real workspace save/persist functions with a small account fixture.
 const persistStart = html.indexOf('function persistAccounts(){');
