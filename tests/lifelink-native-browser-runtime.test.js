@@ -236,10 +236,10 @@ assert.ok(html.includes('monitored in the background, with periodic checks to re
 assert.ok(html.includes("title.textContent='Profiles'"), 'Browser page must use the sketchs Profiles panel heading');
 assert.ok(html.includes('id="apps-page-title"') && html.includes("if(pageTitle)pageTitle.hidden=U.appTab==='browser'"), 'Browser tab must omit the generic Apps heading');
 assert.ok(html.includes('id="apps-page-description"') && html.includes("if(pageDescription)pageDescription.hidden=U.appTab==='browser'"), 'Browser tab must omit the generic Apps introduction');
-assert.ok(desktopBuildWorkflow.includes('  pull_request:') && !/pull_request:\\s*paths:/.test(desktopBuildWorkflow), 'Windows package matrix must run for every PR and main-branch fix');
+assert.ok(desktopBuildWorkflow.includes('  pull_request:') && !desktopBuildWorkflow.includes('    paths:'), 'Windows package matrix must run for every PR and main-branch fix');
 assert.ok(desktopBuildWorkflow.includes('rid: [win-arm64, win-x64, win-x86]'), 'Windows builds must include ARM64, x64 and x86');
 assert.ok(desktopBuildWorkflow.includes('LifeLink-Desktop-${{ matrix.rid }}'), 'each Windows architecture must publish a separate runtime artifact');
-assert.ok(macBuildWorkflow.includes('  pull_request:') && !/pull_request:\\s*paths:/.test(macBuildWorkflow), 'macOS DMG must run for every PR and main-branch fix');
+assert.ok(macBuildWorkflow.includes('  pull_request:') && !macBuildWorkflow.includes('    paths:'), 'macOS DMG must run for every PR and main-branch fix');
 assert.ok(macBuildWorkflow.includes('runs-on: macos-15'), 'macOS package must use a macOS runner');
 assert.ok(macBuildWorkflow.includes('arm64-apple-macos13.0') && macBuildWorkflow.includes('x86_64-apple-macos13.0'), 'DMG must contain Apple silicon and Intel slices');
 assert.ok(macBuildWorkflow.includes('lipo -create') && macBuildWorkflow.includes('hdiutil create'), 'macOS workflow must assemble a universal app and package a DMG');
