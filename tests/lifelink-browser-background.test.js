@@ -30,6 +30,12 @@ assert.ok(cloudPoll.includes('10000'),'account Browser Data Library should refre
 assert.ok(html.includes("select('data').eq('user_id',session.user.id).maybeSingle()"));
 assert.ok(html.includes('lifeLinkBrowserVaultMergeLatestRemoteData'));
 assert.ok(html.includes('lifeLinkBrowserVaultRenderImportStats'));
+const importHandler=html.slice(html.indexOf('async function lifeLinkHandleBrowserImport(message){'),html.indexOf('\nfunction lifeLinkDesktopSend',html.indexOf('async function lifeLinkHandleBrowserImport(message){')));
+assert.ok(importHandler.includes('lifeLinkBrowserVaultMergeAndSave(protectedItems,silent)'));
+assert.equal(importHandler.includes('lifeLinkBrowserVaultRefreshVisibleLibrary()'),false,'background imports must never rebuild the visible Browser profile list');
+const statusRefresh=html.slice(html.indexOf('async function lifeLinkBrowserImportStatusRefresh(){'),html.indexOf('\nasync function lifeLinkBrowserVaultRefreshCloudState',html.indexOf('async function lifeLinkBrowserImportStatusRefresh(){')));
+assert.equal(statusRefresh.includes('lifeLinkBrowserVaultRenderImportStats()'),false,'background status polling must not rewrite visible status content');
+assert.ok(html.includes('if(!silent)lifeLinkBrowserVaultRenderStatus()'),'silent vault writes must not update visible vault status');
 assert.equal(html.includes("importBrowsers.textContent='Import from all browsers'"),false,'manual import control must not remain in the library toolbar');
 
 console.log('LifeLink background browser monitoring regression tests passed.');
