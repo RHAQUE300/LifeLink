@@ -2,24 +2,10 @@ name: Build LifeLink Desktop
 
 on:
   pull_request:
-    paths:
-      - 'desktop/**'
-      - '.github/workflows/build-desktop.yml'
-      - 'index.html'
-      - 'lifelink-browser-vault.js'
-      - 'lifelink-integrations.js'
-      - 'lifelink-extensions.css'
   workflow_dispatch:
   push:
     branches:
       - main
-    paths:
-      - 'desktop/**'
-      - '.github/workflows/build-desktop.yml'
-      - 'index.html'
-      - 'lifelink-browser-vault.js'
-      - 'lifelink-integrations.js'
-      - 'lifelink-extensions.css'
 
 permissions:
   contents: read
