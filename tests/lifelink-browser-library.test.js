@@ -77,5 +77,14 @@ assert.match(html,/function lifeLinkBrowserRuntimeCard\(/);
 assert.match(html,/function lifeLinkBrowserSiteCard\(/);
 assert.match(html,/\.ll-vault-dialog-form\{display:grid/);
 assert.match(html,/data-ll-reveal/);
+assert.match(html,/\.ll-app-drawer-nav\.is-browser\{justify-content:space-between\}/,'Browser tab selectors must retain the normal navigation alignment');
+assert.doesNotMatch(html,/\.ll-app-drawer-nav\.is-browser\{justify-content:center\}/,'Browser tab selectors must not jump to the centre');
+assert.match(html,/browser\.includes\('webview2'\)/,'LifeLink WebView2 pseudo-profiles must be hidden');
+assert.match(html,/name==='current'/,'Microsoft Edge Current pseudo-profile must be hidden');
+assert.doesNotMatch(html,/ensureSource\('LifeLink','Personal data'\)/,'Personal data must not become a separate browser profile');
+assert.match(html,/profileId:primaryProfile\?\.id\|\|''/,'manual passwords must belong to a detected browser profile');
+assert.match(html,/lifeLinkBrowserImportPasswordCsv\(file,\{browser:source\.browser,profile:source\.profile/,'manual password CSV imports must target the selected browser profile');
+assert.match(html,/lifeLinkBrowserVaultMergeAndSave\(protectedItems,silent\)/,'silent background imports must suppress vault status DOM updates');
+assert.match(html,/ll-browser-profile-enter/,'browser profile surfaces should animate smoothly');
 
 console.log('LifeLink browser library regression tests passed.');
