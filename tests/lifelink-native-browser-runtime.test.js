@@ -115,7 +115,7 @@ assert.ok(html.includes('lifeLinkBrowserVaultEnsureUnlocked'));
 assert.ok(html.includes('function lifeLinkBrowserVaultStartAutoRefresh(){'));
 assert.equal(html.includes('lifeLinkBrowserVaultRefreshTimer=setInterval('),false,'browser profile discovery must not be polled every ten seconds');
 assert.ok(html.includes('message?.silent===true||message?.refresh===true'), 'automatic refresh responses must be silent');
-assert.ok(html.includes('if(changed&&U?.appTab===\'browser\'&&S?.loggedIn)'), 'unchanged background refreshes must not rebuild the Browser UI');
+assert.equal(html.includes('if(changed&&U?.appTab===\'browser\'&&S?.loggedIn)'), false, 'background refresh must not rebuild the Browser UI');
 assert.ok(html.includes('if(openState.has(key))node.open=openState.get(key)'), 'changed refreshes must preserve profile/category accordion state');
 assert.ok(html.includes('function lifeLinkBrowserVaultRefreshVisibleLibrary()'), 'background changes must refresh only the Browser library content');
 const refreshViewStart=html.indexOf('function lifeLinkBrowserVaultRefreshVisibleLibrary(){');
@@ -128,10 +128,10 @@ assert.equal(refreshViewSource.includes('render();'), false, 'silent refresh mus
 const importHandlerStart=html.indexOf('async function lifeLinkHandleBrowserImport(message){');
 const importHandlerEnd=html.indexOf('function lifeLinkDesktopSend(message){',importHandlerStart);
 const importHandlerSource=html.slice(importHandlerStart,importHandlerEnd);
-assert.ok(importHandlerSource.includes('lifeLinkBrowserVaultRefreshVisibleLibrary()'));
+assert.equal(importHandlerSource.includes('lifeLinkBrowserVaultRefreshVisibleLibrary()'), false, 'background imports must never replace visible Browser DOM');
 assert.equal(importHandlerSource.includes('render();'), false, 'a background import must not reset the page the user is navigating');
 assert.equal(importHandlerSource.includes('al();'), false, 'a background import must not rebuild the Browser page');
-const vaultMergeStart=html.indexOf('async function lifeLinkBrowserVaultMergeAndSave(items){');
+const vaultMergeStart=html.indexOf('async function lifeLinkBrowserVaultMergeAndSave(items,silent=false){');
 const vaultMergeEnd=html.indexOf('async function lifeLinkBrowserVaultSync()',vaultMergeStart);
 const vaultMergeSource=html.slice(vaultMergeStart,vaultMergeEnd);
 assert.ok(vaultMergeSource.includes('JSON.stringify(previous)===JSON.stringify(merged)'), 'unchanged encrypted records must not trigger a vault rewrite');
@@ -229,8 +229,8 @@ assert.ok(html.includes("className='ll-browser-source-profile'"), 'library categ
 assert.ok(html.includes("sourceProfiles.forEach(source=>"), 'detected/imported source profiles must each render their own category set');
 assert.ok(html.includes("categories.forEach(category=>"), 'every source profile must render all eight independent categories');
 assert.ok(html.includes("if(isDetected)source.detected=true"), 'detected profiles must be distinguished from record-only source groups');
-assert.ok(html.includes('LifeLink-owned · manual personal data'), 'the empty LifeLink personal-data profile must explain its purpose');
-assert.ok(html.includes('Saved/imported data · source profile not currently detected'), 'legacy/imported records must not be presented as currently detected browser profiles');
+assert.ok(html.includes('const primaryProfile=visibleProfiles.find'), 'manual data must be assigned to a real detected browser profile');
+assert.ok(html.includes("browser.includes('webview2')") && html.includes("name==='current'"), 'LifeLink WebView2 and Edge Current pseudo-profiles must be excluded');
 assert.equal(html.includes('Refreshes automatically every 10 seconds'), false, 'the Browser UI must not describe polling that no longer exists');
 assert.ok(html.includes('monitored in the background, with periodic checks to recover missed file events'), 'the Browser UI must describe the actual monitoring model');
 assert.ok(html.includes("title.textContent='Profiles'"), 'Browser page must use the sketchs Profiles panel heading');
@@ -249,12 +249,12 @@ assert.ok(html.includes("ll-browser-runtime-card ll-browser-profiles-panel"), 'b
 assert.ok(html.includes("className='ll-browser-vault-toolbar'"), 'universal vault actions must sit above the profile list');
 assert.ok(html.includes('profileSection.open=false'), 'all browser profiles should start collapsed');
 assert.ok(html.includes('lifelink-browser-page-profiles-redesign-v1'), 'Browser page must load the full-width Profiles accordion layout styles');
-assert.ok(html.includes('.ll-app-drawer-nav.is-browser .ll-app-desktop-handoff{display:none!important}'), 'the Browser view must keep the four circular app-drawer shortcuts centered');
+assert.ok(html.includes('.ll-app-drawer-nav.is-browser #app-count,') && !html.includes('.ll-app-drawer-nav.is-browser .ll-app-drawer-spacer,'), 'Browser must retain the standard drawer spacer and tab alignment');
 
 assert.ok(html.includes("Fill login on current website"), 'each saved password must expose an explicit fill action');
 assert.ok(html.includes("lifeLinkBrowserVaultFillWebsiteLogin(record)"), 'the saved-login action must pass the selected credential to the fill handler');
 assert.ok(html.includes("Save encrypted login"), 'users must be able to create a saved login without a CSV export');
-assert.ok(html.includes("sourceProfile:'Personal data'"), 'manual personal information and password records must remain in the LifeLink-owned profile');
+assert.ok(html.includes("sourceBrowser:source.browser,sourceProfile:source.profile"), 'manual passwords must be stored under a real browser profile');
 assert.ok(desktop.includes("The password field is not visible yet"), 'multi-step logins must explain how to continue when only the username field is present');
 assert.ok(desktop.includes("autocomplete") && desktop.includes("data-testid"), 'login fill must use semantic username-field matching');
 assert.ok(desktop.includes("new Event('input',{bubbles:true,composed:true})"), 'login fill must notify controlled web forms of value changes');
