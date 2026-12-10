@@ -224,8 +224,8 @@ input,select,textarea{border:1px solid rgba(0,0,0,.1);background:rgba(255,255,25
 .task-daily-view>.bub-group:last-of-type{margin-bottom:12px}.task-daily-progress{height:10px;border-radius:99px;background:rgba(105,120,150,.18);overflow:hidden;margin:0 0 18px}.task-daily-progress i{display:block;height:100%;width:0;border-radius:inherit;background:linear-gradient(90deg,#6aa0ff,#7fe6bd);transition:width .7s cubic-bezier(.22,1,.36,1)}[data-theme=dark] .task-daily-progress{background:rgba(255,255,255,.12)}[data-theme=dark] .task-daily-progress i{background:#f5f5f7}
 .task-chart-wrap{width:100%;border-radius:16px;background:rgba(255,255,255,.26);padding:10px 8px 0;overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;scrollbar-width:thin}
 .task-chart-svg{display:block;width:100%;height:auto;min-width:0;overflow:visible}
-.task-chart-line{fill:none;stroke-width:var(--task-chart-line-width,3);stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:none;stroke-dashoffset:0;opacity:1}
-.task-chart-line-halo{fill:none;stroke:rgba(255,255,255,.82);stroke-width:calc(var(--task-chart-line-width,3) + 3.2px);stroke-linecap:round;stroke-linejoin:round;opacity:.92;pointer-events:none}
+.task-chart-line{fill:none;stroke-width:var(--task-chart-line-width,3px);stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:none;stroke-dashoffset:0;opacity:1}
+.task-chart-line-halo{fill:none;stroke:rgba(255,255,255,.82);stroke-width:calc(var(--task-chart-line-width,3px) + 3.2px);stroke-linecap:round;stroke-linejoin:round;opacity:.92;pointer-events:none}
 [data-theme=dark] .task-chart-line-halo{stroke:rgba(13,19,31,.92)}
 .task-chart-svg.no-animation .task-chart-line,.task-chart-svg.no-animation .task-chart-line-halo{animation:none!important;opacity:1}
 .task-chart-svg.no-animation .task-chart-point{animation:none!important;opacity:1!important}
@@ -3952,8 +3952,10 @@ function animateTaskChart(from,svg){
    return (old.values[lo]||0)*(1-mix)+(old.values[hi]||0)*mix;
   });
   const points=Array.from(svg.querySelectorAll('.task-chart-point[data-series="'+key+'"]'));
+  const halo=svg.querySelector('.task-chart-line-halo[data-series="'+key+'"]');
   const finalPath=pathFor(target,displayOffsets);
-  line.dataset.finalPath=finalPath;line.style.animation='none';line.style.strokeDasharray=line.dataset.dashPattern||'none';line.style.strokeDashoffset='0';
+  line.dataset.finalPath=finalPath;
+  if(halo)halo.setAttribute("d",pathFor(initial,displayOffsets));line.style.animation='none';line.style.strokeDasharray=line.dataset.dashPattern||'none';line.style.strokeDashoffset='0';
   line.setAttribute("d",pathFor(initial,displayOffsets));
   points.forEach((point,i)=>{point.setAttribute("cx",xAt(i));point.setAttribute("cy",yAt(initial[i]||0,displayOffsets[i]||0));point.style.opacity='1';});
   return {line,points,initial,target,displayOffsets,finalPath};
@@ -3962,12 +3964,19 @@ function animateTaskChart(from,svg){
   const t=Math.min(1,(now-start)/duration),e=ease(t);
   motions.forEach(m=>{
    const values=m.target.map((value,i)=>(m.initial[i]||0)+(value-(m.initial[i]||0))*e);
-   m.line.setAttribute("d",pathFor(values,m.displayOffsets));
+   const currentPath=pathFor(values,m.displayOffsets);
+   m.line.setAttribute("d",currentPath);
+   const halo=svg.querySelector('.task-chart-line-halo[data-series="'+m.line.dataset.series+'"]');
+   if(halo)halo.setAttribute("d",currentPath);
    m.points.forEach((point,i)=>{point.setAttribute("cx",xAt(i));point.setAttribute("cy",yAt(values[i]||0,m.displayOffsets[i]||0));});
   });
   if(t<1)taskChartAnimationFrameId=requestAnimationFrame(frame);
   else{
-   motions.forEach(m=>m.line.setAttribute("d",m.finalPath));
+   motions.forEach(m=>{
+    m.line.setAttribute("d",m.finalPath);
+    const halo=svg.querySelector('.task-chart-line-halo[data-series="'+m.line.dataset.series+'"]');
+    if(halo)halo.setAttribute("d",m.finalPath);
+   });
    taskChartAnimationFrameId=0;
   }
  };
@@ -4023,7 +4032,7 @@ function taskOutcomeChart(period){
   });
  });
  const renderId=String(++taskChartRenderSequence);
- const svg='<svg class="task-chart-svg'+(prefs.animation?'':' no-animation')+'" data-chart-render-id="'+renderId+'" data-animation="'+prefs.animation+'" data-animation-duration="'+prefs.animationDurationMs+'" data-point-count="'+values.length+'" data-y-max="'+yMax+'" data-plot-left="'+left+'" data-plot-right="'+(left+width)+'" data-plot-top="'+top+'" data-plot-bottom="'+bottom+'" data-plot-height="'+height+'" style="--task-chart-line-width:'+prefs.lineWidth+'" viewBox="0 0 800 322" role="img" aria-label="Continuous line chart showing '+series.map(line=>line.label.toLowerCase()).join(', ')+' task outcomes"><g>'+grid+'</g>'+lines+'<g>'+labels+'</g></svg>';
+ const svg='<svg class="task-chart-svg'+(prefs.animation?'':' no-animation')+'" data-chart-render-id="'+renderId+'" data-animation="'+prefs.animation+'" data-animation-duration="'+prefs.animationDurationMs+'" data-point-count="'+values.length+'" data-y-max="'+yMax+'" data-plot-left="'+left+'" data-plot-right="'+(left+width)+'" data-plot-top="'+top+'" data-plot-bottom="'+bottom+'" data-plot-height="'+height+'" style="--task-chart-line-width:'+prefs.lineWidth+'px" viewBox="0 0 800 322" role="img" aria-label="Continuous line chart showing '+series.map(line=>line.label.toLowerCase()).join(', ')+' task outcomes"><g>'+grid+'</g>'+lines+'<g>'+labels+'</g></svg>';
  const legend=series.map(line=>'<span class="task-chart-legend-item"><i style="background:'+line.color+'"></i>'+line.label+'</span>').join('');
  const heading=period==='weekly'
   ?'Weekly task outcomes · '+buckets[0].start.toLocaleDateString(undefined,{day:'numeric',month:'short'})+' – '+buckets[6].start.toLocaleDateString(undefined,{day:'numeric',month:'short'})
