@@ -1224,6 +1224,8 @@ details>summary{gap:8px!important}
 .ll-app-drawer-tab.is-active{color:var(--ac);border:2px solid var(--ac);background:color-mix(in srgb,var(--ac) 10%,var(--g));box-shadow:0 5px 18px color-mix(in srgb,var(--ac) 14%,transparent)}
 .ll-app-drawer-spacer{flex:1}
 .ll-app-desktop-handoff{white-space:nowrap}
+/* The desktop-handoff CTA is hidden by the native host flag; keep it hidden even when .btn sets display. */
+.ll-app-desktop-handoff[hidden]{display:none!important}
 #al .ll-browser-tab-grid{grid-template-columns:minmax(0,1fr)!important;align-items:start}
 #al .ll-browser-tab-grid>.ll-browser-runtime-card{grid-column:1/-1;width:100%;max-width:none;box-sizing:border-box}
 .ll-browser-tab-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;padding:2px 2px 10px}
