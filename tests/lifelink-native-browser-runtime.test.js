@@ -240,7 +240,7 @@ assert.ok(desktopBuildWorkflow.includes('  pull_request:') && !desktopBuildWorkf
 assert.ok(desktopBuildWorkflow.includes('rid: [win-arm64, win-x64, win-x86]'), 'Windows builds must include ARM64, x64 and x86');
 assert.ok(desktopBuildWorkflow.includes('LifeLink-Desktop-${{ matrix.rid }}'), 'each Windows architecture must publish a separate runtime artifact');
 assert.ok(macBuildWorkflow.includes('  pull_request:') && !macBuildWorkflow.includes('    paths:'), 'macOS DMG must run for every PR and main-branch fix');
-assert.ok(macBuildWorkflow.includes('runs-on: macos-15'), 'macOS package must use a macOS runner');
+assert.ok(macBuildWorkflow.includes('runs-on: macos-15-intel'), 'macOS package must use a macOS runner');
 assert.ok(macBuildWorkflow.includes('arm64-apple-macos13.0') && macBuildWorkflow.includes('x86_64-apple-macos13.0'), 'DMG must contain Apple silicon and Intel slices');
 assert.ok(macBuildWorkflow.includes('lipo -create') && macBuildWorkflow.includes('hdiutil create'), 'macOS workflow must assemble a universal app and package a DMG');
 assert.ok(macBuildWorkflow.includes('LifeLink-macOS-Universal-WebShell.dmg'), 'macOS DMG artifact name must be stable');
