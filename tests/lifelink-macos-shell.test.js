@@ -1,0 +1,36 @@
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+
+const swift = fs.readFileSync('macos/LifeLinkMac/LifeLinkMac.swift', 'utf8');
+const workflow = fs.readFileSync('.github/workflows/build-macos.yml', 'utf8');
+const readme = fs.readFileSync('macos/README.md', 'utf8');
+
+for (const [needle, label] of [
+  ['websiteDataStore = .default()', 'persistent WebKit website data'],
+  ['@objc private func goBack()', 'native back navigation'],
+  ['@objc private func goForward()', 'native forward navigation'],
+  ['@objc private func reloadPage()', 'native reload control'],
+  ['@objc private func goHome()', 'native home control'],
+  ['@objc private func focusAddressBar()', 'keyboard address focus'],
+  ['@objc private func openAddress(', 'address/search submission'],
+  ['estimatedProgress', 'load progress feedback'],
+  ['runOpenPanelWith', 'native file chooser'],
+  ['decideDestinationUsing', 'native download destination'],
+  ['applicationShouldTerminateAfterLastWindowClosed', 'normal macOS window lifecycle'],
+  ['url.user == nil', 'credential-free URL validation']
+]) {
+  assert.ok(swift.includes(needle), 'macOS shell is missing ' + label);
+}
+
+assert.ok(workflow.includes('lipo "$APP/Contents/MacOS/LifeLink" -verify_arch arm64'),
+  'lipo must receive the executable before -verify_arch for Apple silicon validation');
+assert.ok(workflow.includes('lipo "$APP/Contents/MacOS/LifeLink" -verify_arch x86_64'),
+  'lipo must receive the executable before -verify_arch for Intel validation');
+assert.ok(!workflow.includes('lipo -verify_arch arm64 "$APP/Contents/MacOS/LifeLink"'),
+  'do not regress to the invalid lipo argument order');
+assert.ok(workflow.includes('lipo -archs "$APP/Contents/MacOS/LifeLink"'),
+  'the workflow must report the universal binary architecture set');
+assert.ok(workflow.includes('hdiutil create'), 'the workflow must package the app as a DMG');
+assert.ok(readme.includes('notarised'), 'distribution signing limitations must be documented');
+
+console.log('LifeLink macOS shell and universal packaging regression tests passed.');
