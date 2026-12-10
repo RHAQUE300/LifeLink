@@ -3754,6 +3754,31 @@ const TASK_CHART_SERIES=[
  {key:'overdue',label:'Overdue',color:'#d65b70'},
  {key:'notCompleted',label:'Open / on track',color:'#5988e8'}
 ];
+function taskChartPreferences(){
+ const defaults={
+  period:'daily',
+  series:{completed:true,dismissed:true,overdue:true,notCompleted:true},
+  colors:{completed:'#269b70',dismissed:'#a477d1',overdue:'#d65b70',notCompleted:'#5988e8'},
+  animation:true,animationDurationMs:720,lineWidth:3,pointRadius:4,overlap:'separate'
+ };
+ const raw=S.taskChartPreferences&&typeof S.taskChartPreferences==='object'?S.taskChartPreferences:{};
+ const periods=['daily','weekly','monthly'];
+ const clamp=(value,min,max,fallback)=>Number.isFinite(Number(value))?Math.min(max,Math.max(min,Number(value))):fallback;
+ const period=periods.includes(raw.period)?raw.period:(periods.includes(U.taskPeriod)?U.taskPeriod:defaults.period);
+ const series={},colors={};
+ TASK_CHART_SERIES.forEach(line=>{
+  series[line.key]=raw.series&&typeof raw.series[line.key]==='boolean'?raw.series[line.key]:defaults.series[line.key];
+  const candidate=String(raw.colors&&raw.colors[line.key]||'').toLowerCase();
+  colors[line.key]=/^#[0-9a-f]{6}$/.test(candidate)?candidate:defaults.colors[line.key];
+ });
+ return S.taskChartPreferences={
+  period,series,colors,animation:raw.animation!==false,
+  animationDurationMs:Math.round(clamp(raw.animationDurationMs,180,2000,defaults.animationDurationMs)/10)*10,
+  lineWidth:Math.round(clamp(raw.lineWidth,2,6,defaults.lineWidth)*10)/10,
+  pointRadius:Math.round(clamp(raw.pointRadius,2,8,defaults.pointRadius)*10)/10,
+  overlap:['separate','natural','patterned'].includes(raw.overlap)?raw.overlap:defaults.overlap
+ };
+}
 function taskChartBuildBuckets(period,now,weekStart){
  const current=new Date(now.getFullYear(),now.getMonth(),now.getDate());
  if(period==='weekly'){
@@ -3829,7 +3854,13 @@ function taskChartDashPattern(mode,index){
  return ['', '9 4', '3 3', '12 3 2 3'][index%4];
 }
 function setTaskChartPreferencesFromAI(action){
+ if(!action||typeof action!=='object'||Array.isArray(action))return 'Chart settings must be an object.';
+ const oldSvg=document.querySelector('.task-chart-svg'),snapshot=oldSvg?taskChartSnapshot(oldSvg):null;
  const prefs=taskChartPreferences(),next={...prefs,series:{...prefs.series},colors:{...prefs.colors}},changes=[];
+ const numeric=(value,min,max,label)=>{
+  const number=Number(value);
+  return Number.isFinite(number)&&number>=min&&number<=max?number:null;
+ };
  if(action.period!=null){
   const period=String(action.period).toLowerCase();
   if(!['daily','weekly','monthly'].includes(period))return 'Chart period must be daily, weekly or monthly.';
@@ -3854,23 +3885,45 @@ function setTaskChartPreferencesFromAI(action){
    if(!TASK_CHART_SERIES.some(line=>line.key===key)||!/^#[0-9a-f]{6}$/i.test(String(value)))return 'Chart colors must use a known series and a six-digit hex color such as #269b70.';
    next.colors[key]=String(value).toLowerCase();
   }
-  changes.push('line colors updated');
+  changes.push('line colours updated');
  }
  if(action.animation!=null){
   if(typeof action.animation!=='boolean')return 'Chart animation must be true or false.';
   next.animation=action.animation;changes.push('animation '+(next.animation?'on':'off'));
  }
+ if(action.animationDurationMs!=null){
+  const value=numeric(action.animationDurationMs,180,2000,'Animation duration');
+  if(value===null)return 'Animation duration must be between 180 and 2000 milliseconds.';
+  next.animationDurationMs=Math.round(value/10)*10;changes.push('animation duration '+next.animationDurationMs+' ms');
+ }
+ if(action.lineWidth!=null){
+  const value=numeric(action.lineWidth,2,6,'Line width');
+  if(value===null)return 'Line width must be between 2 and 6 pixels.';
+  next.lineWidth=Math.round(value*10)/10;changes.push('line width '+next.lineWidth+' px');
+ }
+ if(action.pointRadius!=null){
+  const value=numeric(action.pointRadius,2,8,'Point radius');
+  if(value===null)return 'Point radius must be between 2 and 8 pixels.';
+  next.pointRadius=Math.round(value*10)/10;changes.push('point size '+next.pointRadius+' px');
+ }
  if(action.overlap!=null){
   const mode=String(action.overlap).toLowerCase();
-  if(!['separate','natural'].includes(mode))return 'Overlap must be separate or natural.';
+  if(!['separate','natural','patterned'].includes(mode))return 'Overlap must be separate, natural or patterned.';
   next.overlap=mode;changes.push('overlap display '+mode);
  }
  if(TASK_CHART_SERIES.every(line=>!next.series[line.key]))return 'At least one chart series must remain visible.';
  if(!changes.length)return null;
  S.taskChartPreferences=next;U.taskPeriod=next.period;save();
+ if(snapshot){
+  taskChartPendingSnapshot=snapshot;
+  requestAnimationFrame(()=>{
+   const pending=taskChartPendingSnapshot;taskChartPendingSnapshot=null;
+   const currentSvg=document.querySelector('.task-chart-svg');
+   if(pending&&currentSvg)animateTaskChart(pending,currentSvg);
+  });
+ }
  return 'Updated Task Outcomes chart: '+changes.join(', ');
 }
-
 function taskChartSnapshot(svg){
  return {pointCount:Number(svg.dataset.pointCount)||1,series:Array.from(svg.querySelectorAll(".task-chart-line[data-series]")).map(line=>({key:line.dataset.series,values:(line.dataset.values||"").split(",").map(Number)}))};
 }
