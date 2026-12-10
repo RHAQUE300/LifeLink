@@ -3771,13 +3771,15 @@ function taskChartPreferences(){
   const candidate=String(raw.colors&&raw.colors[line.key]||'').toLowerCase();
   colors[line.key]=/^#[0-9a-f]{6}$/.test(candidate)?candidate:defaults.colors[line.key];
  });
- return S.taskChartPreferences={
+ const prefs={
   period,series,colors,animation:raw.animation!==false,
   animationDurationMs:Math.round(clamp(raw.animationDurationMs,180,2000,defaults.animationDurationMs)/10)*10,
   lineWidth:Math.round(clamp(raw.lineWidth,2,6,defaults.lineWidth)*10)/10,
   pointRadius:Math.round(clamp(raw.pointRadius,2,8,defaults.pointRadius)*10)/10,
   overlap:['separate','natural','patterned'].includes(raw.overlap)?raw.overlap:defaults.overlap
  };
+ S.taskChartPreferences=prefs;U.taskPeriod=period;
+ return prefs;
 }
 function taskChartBuildBuckets(period,now,weekStart){
  const current=new Date(now.getFullYear(),now.getMonth(),now.getDate());
@@ -3981,13 +3983,6 @@ function animateTaskChart(from,svg){
   }
  };
  taskChartAnimationFrameId=requestAnimationFrame(frame);
-}
-function taskChartSnapshotThenRender(){
- const oldSvg=document.querySelector('.task-chart-svg');
- const snapshot=oldSvg?taskChartSnapshot(oldSvg):null;
- render();
- const nextSvg=document.querySelector('.task-chart-svg');
- if(snapshot&&nextSvg)animateTaskChart(snapshot,nextSvg);
 }
 let taskChartPendingSnapshot=null,taskChartRenderSequence=0;
 function taskChartRerenderWithTransition(snapshot){
