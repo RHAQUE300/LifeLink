@@ -20,6 +20,9 @@ jobs:
 
       - name: Validate app metadata
         run: plutil -lint macos/LifeLinkMac/Info.plist
+      - name: Run macOS shell and packaging regression tests
+        run: node tests/lifelink-macos-shell.test.js
+
 
       - name: Compile Apple silicon slice
         run: |
