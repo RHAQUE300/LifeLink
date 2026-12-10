@@ -18,7 +18,7 @@ assert.ok(desktop.includes('case "lifelink.importBrowserExports":'));
 assert.ok(desktop.includes('Task.Run(DeviceInventory.DiscoverBrowserProfiles)'));
 assert.ok(desktop.includes('Task.Run(() => DeviceInventory.ImportBrowserData(ids, includeHistory))'));
 assert.ok(inventory.includes('public static BrowserDataImportResult ImportDownloadedExports()'));
-assert.ok(inventory.includes('ReadPasswordCsvExports(warnings)')&&inventory.includes('ReadNetscapeCookieExports(warnings)'));
+assert.ok(inventory.includes('ReadPasswordCsvExports(warnings, detectedProfiles)')&&inventory.includes('ReadNetscapeCookieExports(warnings)'));
 assert.ok(bridge.includes('LifeLink.BackgroundAgent.exe')&&bridge.includes('signals.json'));
 assert.ok(agent.includes('FileSystemWatcher')&&agent.includes('Registry.CurrentUser'));
 assert.ok(agent.includes('TimeSpan.FromMinutes(15)'));
