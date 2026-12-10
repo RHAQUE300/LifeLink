@@ -1836,9 +1836,9 @@ function persistAccounts(){
   try{ localStorage.setItem('lifelink.accounts', JSON.stringify(userAccounts)); return true; }
   catch(e){ try{toast('Couldn’t save: browser storage is full or blocked. Try exporting a backup.')}catch(_){} return false; }
 }
-const save=()=>{
+const save=(options={})=>{
   if(currentEmail && userAccounts[currentEmail] && S && S.loggedIn){
-    if(window.LifeLinkBubbleEngine){window.LifeLinkBubbleEngine.bindState(S);window.LifeLinkBubbleEngine.reconcile(S)}
+    if(!options.silent&&window.LifeLinkBubbleEngine){window.LifeLinkBubbleEngine.bindState(S);window.LifeLinkBubbleEngine.reconcile(S)}
     S.ownerEmail = currentEmail;
     userAccounts[currentEmail].data = cloneData(S);
     const saved=persistAccounts();
@@ -2326,7 +2326,7 @@ async function lifeLinkBrowserVaultRefreshCloudState(){
    const result=await lifeLinkBrowserVaultMergeLatestRemoteData(remote.data);
    changed=result.changed;
    if(result.changed){
-    if(!save())throw new Error('The newly received Browser Data Library snapshot could not be saved locally.');
+    if(!save({silent:true}))throw new Error('The newly received Browser Data Library snapshot could not be saved locally.');
     if(result.needsWrite)console.info('LifeLink merged local and background-imported browser records; the merged vault is queued for cloud sync.');
    }
   }
@@ -2636,7 +2636,7 @@ async function lifeLinkBrowserVaultSave(silent=false){
  localStorage.setItem(lifeLinkBrowserVaultLocalKey(),JSON.stringify(encrypted));
  if(S?.loggedIn){
   S.browserVaultCloud=encrypted;
-  if(!save())throw new Error('The encrypted vault is saved locally, but LifeLink could not save the account record. Check available storage.');
+  if(!save({silent}))throw new Error('The encrypted vault is saved locally, but LifeLink could not save the account record. Check available storage.');
   if(cloudWorkspaceSyncReady){
    const deadline=Date.now()+15000;
    while(cloudWorkspaceSyncBusy&&Date.now()<deadline)await new Promise(resolve=>setTimeout(resolve,50));
