@@ -3846,7 +3846,7 @@ function taskChartOverlapOffsets(series,count,mode){
   groups.forEach(keys=>{
    if(keys.length<2)return;
    const middle=(keys.length-1)/2;
-   keys.forEach((key,rank)=>{offsets[key][index]=(rank-middle)*(mode==='patterned'?5:5)});
+   keys.forEach((key,rank)=>{offsets[key][index]=(rank-middle)*(mode==='patterned'?5:4)});
   });
  }
  return offsets;
