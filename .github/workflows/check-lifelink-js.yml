@@ -57,6 +57,8 @@ jobs:
         run: node tests/lifelink-browser-vault.test.js
       - name: Run app shelf separation regression tests
         run: node tests/lifelink-app-shelf.test.js
+      - name: Run weekly task chart and AI display regression tests
+        run: node tests/lifelink-task-chart.test.js
       - name: Run browser library and runtime regression tests
         run: node tests/lifelink-browser-library.test.js
       - name: Run native browser runtime and library regression tests
