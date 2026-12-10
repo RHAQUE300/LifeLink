@@ -4044,10 +4044,24 @@ function taskOutcomeChart(period){
 
 document.addEventListener('change',event=>{
  const input=event.target;
- if(!(input instanceof HTMLInputElement)||!input.hasAttribute('data-task-chart-color'))return;
- const key=input.getAttribute('data-task-chart-color'),color=String(input.value||'').toLowerCase();
- if(!TASK_CHART_SERIES.some(line=>line.key===key)||!/^#[0-9a-f]{6}$/.test(color))return;
- const prefs=taskChartPreferences();prefs.colors[key]=color;save();render();
+ if(!(input instanceof HTMLInputElement))return;
+ const key=input.getAttribute('data-task-chart-color');
+ const option=input.getAttribute('data-task-chart-option');
+ if(!key&&!option)return;
+ const snapshot=(()=>{const svg=document.querySelector('.task-chart-svg');return svg?taskChartSnapshot(svg):null})();
+ const prefs=taskChartPreferences();
+ if(key){
+  const color=String(input.value||'').toLowerCase();
+  if(!TASK_CHART_SERIES.some(line=>line.key===key)||!/^#[0-9a-f]{6}$/.test(color))return;
+  prefs.colors[key]=color;
+ }else{
+  const value=Number(input.value);
+  const ranges={animationDurationMs:[180,2000],lineWidth:[2,6],pointRadius:[2,8]};
+  const range=ranges[option];
+  if(!range||!Number.isFinite(value)||value<range[0]||value>range[1])return;
+  prefs[option]=option==='animationDurationMs'?Math.round(value/10)*10:Math.round(value*10)/10;
+ }
+ save();taskChartRerenderWithTransition(snapshot);
 });
 function taskCalendarActivitiesHtml(){
  const activities=(Array.isArray(S.calendarActivityOutcomes)?S.calendarActivityOutcomes:[]).filter(item=>item&&item.trackable===true&&item.status!=='dismissed').slice().sort((a,b)=>String(a.date||'').localeCompare(String(b.date||''))||String(a.title||'').localeCompare(String(b.title||'')));
@@ -7794,7 +7808,7 @@ Operations (fields marked ? are optional):
 - Events: add_event{title,date,time?} · update_event{id,title?,date?,time?} · delete_event{id}
 - Notes: add_note{title,body} · update_note{id,title?,body?,append?} · delete_note{id}
 - Quick links: add_link{title?,url} · delete_link{title}
-- Apps & workspace: add_app{name or id} adds an exact catalogue or detected device app to My Apps; remove_app{name or id} removes only its My Apps tile; open_app{name or id} opens an app already in My Apps and respects its WebView/Desktop preference. Use exact names/IDs from the app context. navigate{page: home|todo|calendar|notes|apps|timer|notifications|settings, or page:"task" with n} · timer{action: start|pause|reset, minutes?} · set_setting{key,value} · set_task_chart{period?:daily|weekly|monthly,series?:[completed|dismissed|overdue|notCompleted] or boolean map,colors?:{series:#RRGGBB},animation?:true|false,overlap?:separate|natural} · mark_notifications_read{} · clear_notifications{} · set_name{name} · open_url{url}
+- Apps & workspace: add_app{name or id} adds an exact catalogue or detected device app to My Apps; remove_app{name or id} removes only its My Apps tile; open_app{name or id} opens an app already in My Apps and respects its WebView/Desktop preference. Use exact names/IDs from the app context. navigate{page: home|todo|calendar|notes|apps|timer|notifications|settings, or page:"task" with n} · timer{action: start|pause|reset, minutes?} · set_setting{key,value} · set_task_chart{period?:daily|weekly|monthly,series?:[completed|dismissed|overdue|notCompleted] or boolean map,colors?:{completed:#RRGGBB,dismissed:#RRGGBB,overdue:#RRGGBB,notCompleted:#RRGGBB},animation?:true|false,animationDurationMs?:180-2000,lineWidth?:2-6,pointRadius?:2-8,overlap?:separate|natural|patterned} · mark_notifications_read{} · clear_notifications{} · set_name{name} · open_url{url}
 - Setting keys: theme(light|dark), bg(pastel|sunset|mint|slate), density(cozy|compact), motion(on|reduced), dPri(High|Medium|Low), wk(Sun|Mon), blur(0-40), op(20-90), fs(13-19), fLen(1-180), bLen(1-180), autoB, hideDone, confirmDel, aiHistory (true/false), and notification switches nTasks, nMsgs, nEdu, nFiles, nCal, nSys.
 Rules: tasks are referenced by their number n, events and notes by the [id] shown above. priority is High, Medium or Low. Dates are YYYY-MM-DD and times are 24-hour HH:MM; convert relative dates ("Friday", "next week") using today's date. You may include up to 25 operations. Use the block only when the user actually asks for a change, and only perform deletions when they explicitly ask to delete or remove something. Non-destructive changes can be applied when clearly requested. Destructive operations (deleting tasks, events, notes, links, or clearing notifications) always trigger a separate in-app confirmation before execution. Never describe a pending operation as completed. Successful changes provide an Undo option where supported. Also write a normal reply that says in plain words what you did or found. Never mention the block or its format. You cannot see or change passwords, API keys, the account email, or sign-in and sign-out; if asked, explain that those are handled in Settings.`;
 }
@@ -8197,10 +8211,10 @@ const X=(i,b)=>{const t=S.tasks.find(x=>x.id==i),delT=()=>{removeTask(t,'Deleted
  recoveryStepAsk:()=>{const step=S.recoveryPlan&&S.recoveryPlan.steps.find(x=>x.id===i);if(!step)return;const task=S.tasks.find(x=>x.id===step.taskId);openAIFull();sendMsg('Help me with this recovery checklist step. Step: '+JSON.stringify(step)+'. Linked task: '+JSON.stringify(task?{id:task.id,number:task.n,title:task.title,due:task.due,notes:task.notes||''}:null)+'. Give me the next practical action only. If I later report that I started, completed or am blocked on this step, keep the persistent checklist in sync using update_recovery_step with this exact stepId: '+step.id+'.')},
  recoveryTaskComplete:()=>{const task=S.tasks.find(x=>x.id===i);if(!task||task.done)return;const related=S.recoveryPlan&&S.recoveryPlan.steps.filter(x=>x.taskId===task.id);if(!related||!related.length||!related.every(x=>x.status==='done')){toast('Complete every recovery step for this task first.');return}askConfirm('Complete task','Mark "'+task.title+'" as completed?',()=>{completeTask(task);save();render();toast('Task completed')})},
  dismiss:()=>{if(!t||t.done)return;dismissTask(t)},
- taskperiod:()=>{const next=['daily','weekly','monthly'].includes(i)?i:'daily',prefs=taskChartPreferences(),details=b.closest('details');if(details)details.removeAttribute('open');if(next===prefs.period)return;const oldSvg=document.querySelector('.task-chart-svg'),snapshot=oldSvg?taskChartSnapshot(oldSvg):null;prefs.period=next;U.taskPeriod=next;save();render();const newSvg=document.querySelector('.task-chart-svg');if(snapshot&&newSvg)animateTaskChart(snapshot,newSvg)},
- taskchartseries:()=>{const prefs=taskChartPreferences(),key=i;if(!TASK_CHART_SERIES.some(line=>line.key===key))return;const visible=TASK_CHART_SERIES.filter(line=>prefs.series[line.key]).length;if(prefs.series[key]&&visible<=1){toast('Keep at least one chart line visible.');return}prefs.series[key]=!prefs.series[key];save();render()},
- taskchartanimation:()=>{const prefs=taskChartPreferences();prefs.animation=!prefs.animation;save();render();toast('Chart animation '+(prefs.animation?'enabled':'disabled'))},
- taskchartcollision:()=>{const prefs=taskChartPreferences();prefs.overlap=prefs.overlap==='separate'?'natural':'separate';save();render();toast('Overlapping line colours: '+(prefs.overlap==='separate'?'separated':'natural'))},
+ taskperiod:()=>{const next=['daily','weekly','monthly'].includes(i)?i:'daily',prefs=taskChartPreferences(),details=b.closest('details');if(details)details.removeAttribute('open');if(next===prefs.period)return;const oldSvg=document.querySelector('.task-chart-svg'),snapshot=oldSvg?taskChartSnapshot(oldSvg):null;prefs.period=next;U.taskPeriod=next;save();taskChartRerenderWithTransition(snapshot)},
+ taskchartseries:()=>{const prefs=taskChartPreferences(),key=i;if(!TASK_CHART_SERIES.some(line=>line.key===key))return;const visible=TASK_CHART_SERIES.filter(line=>prefs.series[line.key]).length;if(prefs.series[key]&&visible<=1){toast('Keep at least one chart line visible.');return}const oldSvg=document.querySelector('.task-chart-svg'),snapshot=oldSvg?taskChartSnapshot(oldSvg):null;prefs.series[key]=!prefs.series[key];save();taskChartRerenderWithTransition(snapshot)},
+ taskchartanimation:()=>{const prefs=taskChartPreferences(),oldSvg=document.querySelector('.task-chart-svg'),snapshot=oldSvg?taskChartSnapshot(oldSvg):null;prefs.animation=!prefs.animation;save();taskChartRerenderWithTransition(snapshot);toast('Chart animation '+(prefs.animation?'enabled':'disabled'))},
+ taskchartcollision:()=>{const prefs=taskChartPreferences(),oldSvg=document.querySelector('.task-chart-svg'),snapshot=oldSvg?taskChartSnapshot(oldSvg):null;const modes=['separate','natural','patterned'];prefs.overlap=modes[(modes.indexOf(prefs.overlap)+1)%modes.length];save();taskChartRerenderWithTransition(snapshot);toast('Overlapping lines: '+prefs.overlap)},
  bubbleworkspace:()=>openTaskFocusWorkspace(i),
  bubbleOpenResource:()=>{if(window.LifeLinkBubbleEngine){window.LifeLinkBubbleEngine.bindState(S);window.LifeLinkBubbleEngine.openResource(i)}},
  bubbleSuggestionAccept:()=>{if(window.LifeLinkBubbleEngine&&window.LifeLinkBubbleEngine.acceptSuggestion(i)){save();render();toast('Resource linked to Bubble')}},
