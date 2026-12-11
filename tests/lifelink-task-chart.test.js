@@ -13,6 +13,10 @@ for (const option of [
   'pointRadius?:2-8', 'overlap?:separate|natural|patterned'
 ]) assert.ok(chartPrompt.includes(option), 'AI prompt omits ' + option);
 
+const datasetStart = html.indexOf('function taskOutcomeDataset(){');
+const seriesStart = html.indexOf('const TASK_CHART_SERIES=', datasetStart);
+assert.ok(datasetStart >= 0 && seriesStart > datasetStart, 'real task outcome dataset source must be present');
+
 const coreStart = html.indexOf('function taskChartPreferences(){');
 const snapshotStart = html.indexOf('function taskChartSnapshot(svg){', coreStart);
 const outcomeStart = html.indexOf('function taskOutcomeChart(period){', snapshotStart);
@@ -35,7 +39,7 @@ const context = vm.createContext({
     { key:'overdue', label:'Overdue', color:'#d65b70' },
     { key:'notCompleted', label:'Open / on track', color:'#5988e8' }
   ],
-  S: { p:{wk:'Mon'}, tasks:[], taskHistory:[], taskChartPreferences:{} },
+  S: { p:{wk:'Mon'}, tasks:[], taskHistory:[], calendarActivityOutcomes:[], taskChartPreferences:{} },
   U:{}, taskChartPendingSnapshot:null, taskChartRenderSequence:0,
   document:{ querySelector(){return null;}, querySelectorAll(){return [];} },
   window:{ matchMedia(){return {matches:false};} },
@@ -47,11 +51,11 @@ const context = vm.createContext({
     const pad=value=>String(value).padStart(2,'0');
     return date.getFullYear()+'-'+pad(date.getMonth()+1)+'-'+pad(date.getDate());
   },
-  taskOutcomeDataset(){return records;},
   recoveryModeIsActive(){return false;}
 });
 
 const setup = [
+  html.slice(datasetStart,seriesStart),
   html.slice(coreStart,snapshotStart),
   html.slice(snapshotStart,outcomeStart),
   html.slice(outcomeStart,outcomeEnd),
@@ -61,6 +65,32 @@ vm.runInContext(setup,context);
 const chart=context.chart;
 
 const now=new Date(2026,11,11,12,30);
+const completedAt=new Date(2026,11,10,9).getTime();
+const dismissedAt=new Date(2026,11,10,15).getTime();
+context.S.taskHistory=[
+ {id:'history-completed',taskId:'history-completed',due:'2026-12-09',due_at:'2026-12-09',status:'completed_late',createdAt:new Date(2026,11,8,8).getTime(),completedAt,completed_at:completedAt,closedAt:completedAt},
+ {id:'history-dismissed',taskId:'history-dismissed',due:'2026-12-09',due_at:'2026-12-09',status:'dismissed',createdAt:new Date(2026,11,8,8).getTime(),dismissedAt,dismissed_at:dismissedAt,dismissal_date:'2026-12-09',closedAt:dismissedAt}
+];
+context.S.tasks=[
+ {id:'live-completed',title:'Live completed',done:true,createdAt:new Date(2026,11,10,8).getTime(),due:'2026-12-11',completed_at:new Date(2026,11,11,9).getTime()},
+ {id:'live-overdue',title:'Live overdue',done:false,createdAt:new Date(2026,11,7,8).getTime(),due:'2026-12-08'},
+ {id:'live-open',title:'Live open',done:false,createdAt:new Date(2026,11,10,8).getTime(),due:'2026-12-15'}
+];
+context.S.calendarActivityOutcomes=[
+ {trackable:true,sourceId:'calendar-completed',date:'2026-12-11',status:'completed',completedAt:new Date(2026,11,11,11).getTime(),title:'Calendar item'}
+];
+const realRecords=chart.taskOutcomeDataset();
+assert.equal(realRecords.length,6,'saved task history, live tasks and trackable calendar outcomes must all reach the chart');
+assert.equal(realRecords.find(item=>item.id==='history-completed').status,'completed');
+assert.equal(realRecords.find(item=>item.id==='history-dismissed').status,'dismissed');
+assert.equal(realRecords.find(item=>item.id==='live-overdue').status,'open');
+const realWeekly=chart.taskChartAggregateBuckets(realRecords,mondayWeek,now,false,0);
+assert.equal(realWeekly[2].dismissed,1,'dismissed history must be assigned to its saved dismissal date');
+assert.equal(realWeekly[3].completed,1,'completed history must be assigned to its completion timestamp');
+assert.equal(realWeekly[4].completed,2,'live completed tasks and completed calendar outcomes must be included');
+assert.equal(realWeekly[4].overdue,1,'live overdue tasks must be represented in the weekly series');
+assert.equal(realWeekly[4].notCompleted,1,'live open tasks must be represented in the weekly series');
+
 const mondayWeek=chart.taskChartBuildBuckets('weekly',now,'Mon');
 assert.equal(mondayWeek.length,7);
 assert.equal(mondayWeek[0].start.getDay(),1);
@@ -155,6 +185,7 @@ assert.match(chart.setTaskChartPreferencesFromAI({
 }),/At least one chart series/);
 
 const markup=chart.taskOutcomeChart('weekly');
+assert.ok(markup.includes('data-values="0,0,0,1,2,0,0"'), 'weekly SVG must contain values from the real persisted workspace data');
 assert.ok(markup.includes('Weekly task outcomes'));
 assert.ok(markup.includes('data-point-count="7"'));
 assert.ok(markup.includes('task-chart-line-halo'));
