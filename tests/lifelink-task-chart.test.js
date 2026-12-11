@@ -64,7 +64,7 @@ const setup = [
   html.slice(coreStart,snapshotStart),
   html.slice(snapshotStart,outcomeStart),
   html.slice(outcomeStart,outcomeEnd),
-  'globalThis.chart={taskChartPreferences,taskChartBuildBuckets,taskChartAggregateBuckets,taskChartOverlapOffsets,taskChartDashPattern,setTaskChartPreferencesFromAI,taskOutcomeChart};'
+  'globalThis.chart={taskOutcomeDataset,taskChartPreferences,taskChartBuildBuckets,taskChartAggregateBuckets,taskChartOverlapOffsets,taskChartDashPattern,setTaskChartPreferencesFromAI,taskOutcomeChart};'
 ].join('\n');
 vm.runInContext(setup,context);
 const chart=context.chart;
