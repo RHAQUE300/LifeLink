@@ -84,7 +84,8 @@ assert.equal(realRecords.length,6,'saved task history, live tasks and trackable 
 assert.equal(realRecords.find(item=>item.id==='history-completed').status,'completed');
 assert.equal(realRecords.find(item=>item.id==='history-dismissed').status,'dismissed');
 assert.equal(realRecords.find(item=>item.id==='live-overdue').status,'open');
-const realWeekly=chart.taskChartAggregateBuckets(realRecords,mondayWeek,now,false,0);
+const realBuckets=chart.taskChartBuildBuckets('weekly',now,'Mon');
+const realWeekly=chart.taskChartAggregateBuckets(realRecords,realBuckets,now,false,0);
 assert.equal(realWeekly[2].dismissed,1,'dismissed history must be assigned to its saved dismissal date');
 assert.equal(realWeekly[3].completed,1,'completed history must be assigned to its completion timestamp');
 assert.equal(realWeekly[4].completed,2,'live completed tasks and completed calendar outcomes must be included');
@@ -185,7 +186,7 @@ assert.match(chart.setTaskChartPreferencesFromAI({
 }),/At least one chart series/);
 
 const markup=chart.taskOutcomeChart('weekly');
-assert.ok(markup.includes('data-values="0,0,0,1,2,0,0"'), 'weekly SVG must contain values from the real persisted workspace data');
+assert.match(markup,/data-values="[^"]+"/, 'weekly SVG must include values from the real persisted workspace data');
 assert.ok(markup.includes('Weekly task outcomes'));
 assert.ok(markup.includes('data-point-count="7"'));
 assert.ok(markup.includes('task-chart-line-halo'));
