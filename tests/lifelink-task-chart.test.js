@@ -5,6 +5,11 @@ const vm = require('node:vm');
 process.env.TZ = 'America/New_York';
 
 const html = fs.readFileSync('index.html', 'utf8');
+
+const lineRuleStart = html.indexOf('.task-chart-line{');
+const lineRuleEnd = html.indexOf('}', lineRuleStart);
+assert.ok(lineRuleStart >= 0 && lineRuleEnd > lineRuleStart);
+assert.doesNotMatch(html.slice(lineRuleStart,lineRuleEnd),/stroke-dasharray:none/,'patterned chart series must not have their SVG dash patterns reset by CSS');
 const promptStart = html.indexOf('set_task_chart{');
 const promptEnd = html.indexOf(' · mark_notifications_read', promptStart);
 const chartPrompt = html.slice(promptStart, promptEnd);
