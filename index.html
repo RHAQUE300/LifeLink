@@ -224,7 +224,7 @@ input,select,textarea{border:1px solid rgba(0,0,0,.1);background:rgba(255,255,25
 .task-daily-view>.bub-group:last-of-type{margin-bottom:12px}.task-daily-progress{height:10px;border-radius:99px;background:rgba(105,120,150,.18);overflow:hidden;margin:0 0 18px}.task-daily-progress i{display:block;height:100%;width:0;border-radius:inherit;background:linear-gradient(90deg,#6aa0ff,#7fe6bd);transition:width .7s cubic-bezier(.22,1,.36,1)}[data-theme=dark] .task-daily-progress{background:rgba(255,255,255,.12)}[data-theme=dark] .task-daily-progress i{background:#f5f5f7}
 .task-chart-wrap{width:100%;border-radius:16px;background:rgba(255,255,255,.26);padding:10px 8px 0;overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;scrollbar-width:thin}
 .task-chart-svg{display:block;width:100%;height:auto;min-width:0;overflow:visible}
-.task-chart-line{fill:none;stroke-width:var(--task-chart-line-width,3px);stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:none;stroke-dashoffset:0;opacity:1}
+.task-chart-line{fill:none;stroke-width:var(--task-chart-line-width,3px);stroke-linecap:round;stroke-linejoin:round;stroke-dashoffset:0;opacity:1}
 .task-chart-line-halo{fill:none;stroke:rgba(24,32,48,.34);stroke-width:calc(var(--task-chart-line-width,3px) + 3.2px);stroke-linecap:round;stroke-linejoin:round;opacity:.92;pointer-events:none}
 [data-theme=dark] .task-chart-line-halo{stroke:rgba(248,250,255,.78)}
 .task-chart-svg.no-animation .task-chart-line,.task-chart-svg.no-animation .task-chart-line-halo{animation:none!important;opacity:1}
@@ -1216,13 +1216,13 @@ details>summary{gap:8px!important}
 </style>
 <style id="lifelink-app-drawer-browser-layout-v1">
 /* App drawer: compact circular navigation inspired by the Browser layout sketch. */
-.ll-app-drawer-nav{display:flex;align-items:center;justify-content:center;gap:clamp(10px,2vw,22px);width:100%;min-width:0;padding:12px 8px 18px;border:0;background:transparent}
+.ll-app-drawer-nav{display:grid;grid-template-columns:repeat(4,66px) minmax(0,1fr) auto auto;align-items:center;justify-content:stretch;gap:clamp(10px,2vw,22px);width:100%;min-width:0;padding:12px 8px 18px;border:0;background:transparent}
 .ll-app-drawer-tab{appearance:none;box-sizing:border-box;width:66px;height:66px;flex:0 0 66px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;border:1px solid var(--gb);border-radius:50%;background:var(--g);color:var(--mut);cursor:pointer;transition:transform .18s ease,border-color .18s ease,background .18s ease,color .18s ease,box-shadow .18s ease}
 .ll-app-drawer-tab>span{font-size:25px;line-height:1}
 .ll-app-drawer-tab>small{font-size:9px;font-weight:650;line-height:1.1}
 .ll-app-drawer-tab:hover{transform:translateY(-2px);color:var(--ink);border-color:var(--ac)}
 .ll-app-drawer-tab.is-active{color:var(--ac);border:2px solid var(--ac);background:color-mix(in srgb,var(--ac) 10%,var(--g));box-shadow:0 5px 18px color-mix(in srgb,var(--ac) 14%,transparent)}
-.ll-app-drawer-spacer{flex:1}
+.ll-app-drawer-spacer{display:block;min-width:0;width:100%;height:1px}
 .ll-app-desktop-handoff{white-space:nowrap}
 /* The desktop-handoff CTA is hidden by the native host flag; keep it hidden even when .btn sets display. */
 .ll-app-desktop-handoff[hidden]{display:none!important}
@@ -1251,8 +1251,9 @@ details>summary{gap:8px!important}
 .ll-browser-library-category[open]{border-color:color-mix(in srgb,var(--ac) 35%,var(--gb))}
 .ll-browser-runtime-card>div:first-child{align-items:center}
 @media(max-width:620px){
- .ll-app-drawer-nav{gap:8px;padding:8px 2px 14px;flex-wrap:wrap}
+ .ll-app-drawer-nav{display:grid;grid-template-columns:repeat(4,58px);justify-content:start;gap:8px;padding:8px 2px 14px}
  .ll-app-drawer-tab{width:58px;height:58px;flex-basis:58px}
+ .ll-app-drawer-spacer,#app-tabs .ll-app-drawer-nav #app-count,#app-tabs .ll-app-drawer-nav .ll-app-desktop-handoff{display:none!important}
  .ll-app-drawer-tab>span{font-size:22px}
  .ll-app-drawer-tab>small{font-size:8px}
  .ll-app-drawer-spacer{display:none}
@@ -1266,7 +1267,7 @@ details>summary{gap:8px!important}
 </style><style id="lifelink-browser-page-profiles-redesign-v1">
 /* Browser page: one Profiles panel with full-width, nested accordion rows. */
 .ll-app-drawer-nav.is-browser #app-count,
-.ll-app-drawer-nav.is-browser .ll-app-desktop-handoff{display:none!important}
+.ll-app-drawer-nav.is-browser .ll-app-desktop-handoff{visibility:hidden!important;pointer-events:none!important}
 #al .ll-browser-tab-grid{display:grid!important;grid-template-columns:minmax(0,1fr)!important;align-items:start;gap:14px!important;width:100%}
 #al .ll-browser-tab-grid>.ll-browser-runtime-card{grid-column:1/-1;width:100%;max-width:none;box-sizing:border-box}
 #al .ll-browser-profiles-panel{display:block!important;min-width:0;width:100%;box-sizing:border-box;padding:0!important;overflow:hidden;border-radius:22px}
@@ -1322,7 +1323,7 @@ details>summary{gap:8px!important}
 .ll-browser-profile-footnote{margin:1px 2px 0;color:var(--mut);font-size:10.5px;line-height:1.55}
 [data-theme=dark] .ll-browser-library-category{background:rgba(255,255,255,.025)}
 @media(max-width:767px){
- .ll-app-drawer-nav.is-browser{gap:10px;padding:9px 2px 15px}
+ .ll-app-drawer-nav.is-browser{grid-template-columns:repeat(4,60px);justify-content:start;gap:10px;padding:9px 2px 15px}
  .ll-app-drawer-nav.is-browser .ll-app-drawer-tab{width:60px;height:60px;flex-basis:60px}
  .ll-browser-profiles-heading{align-items:flex-start;padding:16px 15px 13px}
  .ll-browser-profiles-heading h2{font-size:17px}
