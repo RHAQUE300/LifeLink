@@ -252,7 +252,7 @@ assert.ok(html.includes("ll-browser-runtime-card ll-browser-profiles-panel"), 'b
 assert.ok(html.includes("className='ll-browser-vault-toolbar'"), 'universal vault actions must sit above the profile list');
 assert.ok(html.includes('profileSection.open=false'), 'all browser profiles should start collapsed');
 assert.ok(html.includes('lifelink-browser-page-profiles-redesign-v1'), 'Browser page must load the full-width Profiles accordion layout styles');
-assert.ok(html.includes('.ll-app-drawer-nav.is-browser #app-count,') && !html.includes('.ll-app-drawer-nav.is-browser .ll-app-drawer-spacer,'), 'Browser must retain the standard drawer spacer and tab alignment');
+assert.ok(html.includes('.ll-app-drawer-nav.is-browser #app-count,') && html.includes('visibility:hidden!important') && html.includes('grid-template-columns:repeat(4,66px) minmax(0,1fr) auto auto'), 'Browser must preserve fixed Apps drawer tab positions while hiding auxiliary controls');
 
 assert.ok(html.includes("Fill login on current website"), 'each saved password must expose an explicit fill action');
 assert.ok(html.includes("lifeLinkBrowserVaultFillWebsiteLogin(record)"), 'the saved-login action must pass the selected credential to the fill handler');
