@@ -4012,7 +4012,7 @@ function taskOutcomeChart(period){
  }
  let labels='';
  values.forEach((row,i)=>{labels+='<text class="task-chart-axis task-chart-xlabel" x="'+xAt(i).toFixed(1)+'" y="304" text-anchor="middle">'+esc(row.label)+'</text>'});
- let lines='';
+ let halos='',linePaths='',pointMarks='';
  series.forEach(line=>{
   const seriesIndex=TASK_CHART_SERIES.findIndex(item=>item.key===line.key);
   const actualValues=values.map(row=>Math.max(0,Number(row[line.key])||0));
@@ -4020,13 +4020,14 @@ function taskOutcomeChart(period){
   const points=values.map((row,i)=>({x:xAt(i),y:yAt(actualValues[i],offsets[i]||0),value:actualValues[i],label:row.label,future:row.future}));
   const path=points.map((point,i)=>(i?'L':'M')+point.x.toFixed(1)+' '+point.y.toFixed(1)).join(' ');
   const encodedOffsets=offsets.join(','),dash=taskChartDashPattern(prefs.overlap,seriesIndex);
-  lines+='<path class="task-chart-line-halo '+line.key+'" data-series="'+line.key+'" d="'+path+'" aria-hidden="true"></path>';
-  lines+='<path class="task-chart-line '+line.key+'" data-series="'+line.key+'" data-values="'+encoded+'" data-display-offsets="'+encodedOffsets+'" data-dash-pattern="'+dash+'" d="'+path+'" fill="none" stroke="'+line.color+'" stroke-width="'+prefs.lineWidth+'"'+(dash?' stroke-dasharray="'+dash+'"':'')+'></path>';
+  halos+='<path class="task-chart-line-halo '+line.key+'" data-series="'+line.key+'" d="'+path+'" aria-hidden="true"></path>';
+  linePaths+='<path class="task-chart-line '+line.key+'" data-series="'+line.key+'" data-values="'+encoded+'" data-display-offsets="'+encodedOffsets+'" data-dash-pattern="'+dash+'" d="'+path+'" fill="none" stroke="'+line.color+'" stroke-width="'+prefs.lineWidth+'"'+(dash?' stroke-dasharray="'+dash+'"':'')+'></path>';
   points.forEach(point=>{
    const title=(point.future?'Future bucket · provisional zero · ':'')+line.label+' · '+point.label+': '+point.value;
-   lines+='<circle class="task-chart-point '+line.key+'" data-series="'+line.key+'" cx="'+point.x.toFixed(1)+'" cy="'+point.y.toFixed(1)+'" r="'+prefs.pointRadius+'" fill="'+line.color+'"><title>'+esc(title)+'</title></circle>';
+   pointMarks+='<circle class="task-chart-point '+line.key+'" data-series="'+line.key+'" cx="'+point.x.toFixed(1)+'" cy="'+point.y.toFixed(1)+'" r="'+prefs.pointRadius+'" fill="'+line.color+'"><title>'+esc(title)+'</title></circle>';
   });
  });
+ const lines=halos+linePaths+pointMarks;
  const renderId=String(++taskChartRenderSequence);
  const svg='<svg class="task-chart-svg'+(prefs.animation?'':' no-animation')+'" data-chart-render-id="'+renderId+'" data-animation="'+prefs.animation+'" data-animation-duration="'+prefs.animationDurationMs+'" data-point-count="'+values.length+'" data-y-max="'+yMax+'" data-plot-left="'+left+'" data-plot-right="'+(left+width)+'" data-plot-top="'+top+'" data-plot-bottom="'+bottom+'" data-plot-height="'+height+'" style="--task-chart-line-width:'+prefs.lineWidth+'px" viewBox="0 0 800 322" role="img" aria-label="Continuous line chart showing '+series.map(line=>line.label.toLowerCase()).join(', ')+' task outcomes"><g>'+grid+'</g>'+lines+'<g>'+labels+'</g></svg>';
  const legend=series.map(line=>'<span class="task-chart-legend-item"><i style="background:'+line.color+'"></i>'+line.label+'</span>').join('');
