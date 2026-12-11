@@ -79,16 +79,18 @@ context.S.taskHistory=[
 context.S.tasks=[
  {id:'live-completed',title:'Live completed',done:true,createdAt:new Date(2026,11,10,8).getTime(),due:'2026-12-11',completed_at:new Date(2026,11,11,9).getTime()},
  {id:'live-overdue',title:'Live overdue',done:false,createdAt:new Date(2026,11,7,8).getTime(),due:'2026-12-08'},
- {id:'live-open',title:'Live open',done:false,createdAt:new Date(2026,11,10,8).getTime(),due:'2026-12-15'}
+ {id:'live-open',title:'Live open',done:false,createdAt:new Date(2026,11,10,8).getTime(),due:'2026-12-15'},
+ {id:'legacy-done',title:'Legacy done without timestamp',done:true,createdAt:new Date(2026,11,7,8).getTime(),due:'2026-12-08'}
 ];
 context.S.calendarActivityOutcomes=[
  {trackable:true,sourceId:'calendar-completed',date:'2026-12-11',status:'completed',completedAt:new Date(2026,11,11,11).getTime(),title:'Calendar item'}
 ];
 const realRecords=chart.taskOutcomeDataset();
-assert.equal(realRecords.length,6,'saved task history, live tasks and trackable calendar outcomes must all reach the chart');
+assert.equal(realRecords.length,7,'saved task history, live tasks and trackable calendar outcomes must all reach the chart');
 assert.equal(realRecords.find(item=>item.id==='history-completed').status,'completed');
 assert.equal(realRecords.find(item=>item.id==='history-dismissed').status,'dismissed');
 assert.equal(realRecords.find(item=>item.id==='live-overdue').status,'open');
+assert.equal(realRecords.find(item=>item.id==='legacy-done').status,'completed','legacy completed tasks without a timestamp must not be reclassified as open');
 const realBuckets=chart.taskChartBuildBuckets('weekly',now,'Mon');
 const realWeekly=chart.taskChartAggregateBuckets(realRecords,realBuckets,now,false,0);
 assert.equal(realWeekly[2].dismissed,1,'dismissed history must be assigned to its saved dismissal date');
