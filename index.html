@@ -3733,7 +3733,7 @@ function taskOutcomeDataset(){
   if(!task||!task.id)return;
   const id=String(task.id);if(records.has(id))return;
   const due=String(task.due||'').slice(0,10),dueAt=String(task.missed_due_at||task.due_at||task.dueAt||due).slice(0,10),completedAt=task.done?(Number(task.completed_at)||Number(task.completedAt)||0):0,dismissedAt=Number(task.dismissed_at)||Number(task.dismissedAt)||0;
-  const status=completedAt?'completed':dismissedAt?'dismissed':'open';
+  const status=(task.done||completedAt)?'completed':dismissedAt?'dismissed':'open';
   const createdAt=Number(task.createdAt)||(due?new Date(due+'T00:00:00').getTime():0);
   const outcomeAt=completedAt||dismissedAt;
   const missedDeadline=!!(dueAt&&(!!task.missed_due_at||(completedAt&&ymd(new Date(completedAt))>dueAt)||(dismissedAt&&ymd(new Date(dismissedAt))>dueAt)||(!outcomeAt&&due&&due<today)));
