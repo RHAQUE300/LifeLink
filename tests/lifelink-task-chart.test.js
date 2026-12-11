@@ -195,6 +195,10 @@ assert.match(markup,/data-values="[^"]+"/, 'weekly SVG must include values from 
 assert.ok(markup.includes('Weekly task outcomes'));
 assert.ok(markup.includes('data-point-count="7"'));
 assert.ok(markup.includes('task-chart-line-halo'));
+const lastHalo=markup.lastIndexOf('class="task-chart-line-halo ');
+const firstLine=markup.indexOf('class="task-chart-line ');
+const firstPoint=markup.indexOf('class="task-chart-point ');
+assert.ok(lastHalo>=0&&firstLine>lastHalo&&firstPoint>firstLine,'all contrast halos must render below every coloured series and point');
 assert.ok(markup.includes('stroke-dasharray="3 3"'));
 assert.ok(markup.includes('data-animation-duration="1280"'));
 assert.ok(markup.includes('stroke-width="4.5"'));
