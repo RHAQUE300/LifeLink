@@ -2285,7 +2285,8 @@ async function lifeLinkBrowserVaultMergeLatestRemoteData(remoteData){
  const remoteVault=remoteData.browserVaultCloud;
  const localVault=lifeLinkBrowserVaultCloudRead()||lifeLinkBrowserVaultLocalRead();
  const deletedAt=Math.max(Number(S?.browserVaultDeletedAt||0),Number(remoteData.browserVaultDeletedAt||0));
- if(deletedAt&&deletedAt>=Number(remoteVault?.updatedAt||0)){
+ const newestVaultUpdatedAt=Math.max(Number(remoteVault?.updatedAt||0),Number(S?.browserVaultCloud?.updatedAt||0),Number(localVault?.updatedAt||0));
+ if(deletedAt&&deletedAt>=newestVaultUpdatedAt){
   if(S.browserVaultCloud){delete S.browserVaultCloud;changed=true}
   if(Number(S.browserVaultDeletedAt||0)!==deletedAt){S.browserVaultDeletedAt=deletedAt;changed=true}
   lifeLinkBrowserVaultRemoveLocalCopies();
@@ -2330,8 +2331,9 @@ async function lifeLinkBrowserImportStatusRefresh(){
   });
   let payload={};try{payload=await response.json()}catch{}
   if(!response.ok)throw new Error(payload.error||'Background import status is unavailable');
+  const deletedAt=Number(S?.browserVaultDeletedAt||0);
   lifeLinkBrowserImportStatus={
-   profiles:Array.isArray(payload.profiles)?payload.profiles.filter(item=>item&&typeof item.profileId==='string').slice(0,20):[],
+   profiles:Array.isArray(payload.profiles)?payload.profiles.filter(item=>item&&typeof item.profileId==='string'&&Number(item.updatedAt||item.lastSuccessAt||0)>deletedAt).slice(0,20):[],
    updatedAt:Number(payload.updatedAt)||Date.now()
   };
   lifeLinkBrowserImportStatusError='';
@@ -2552,7 +2554,10 @@ async function lifeLinkBrowserVaultCreate(passphrase){
  const created=await window.LifeLinkBrowserVault.create(passphrase,[]);
  lifeLinkBrowserVaultKey=created.key;lifeLinkBrowserVaultRecords=[];
  try{
-  if(S?.browserVaultDeletedAt)delete S.browserVaultDeletedAt;
+  if(S?.browserVaultDeletedAt){
+   created.vault.updatedAt=Math.max(Number(created.vault.updatedAt||0),Number(S.browserVaultDeletedAt)+1);
+   delete S.browserVaultDeletedAt;
+  }
   localStorage.setItem(lifeLinkBrowserVaultLocalKey(),JSON.stringify(created.vault));
   if(S?.loggedIn){S.browserVaultCloud=created.vault;save()}
  }catch(error){
@@ -2562,20 +2567,31 @@ async function lifeLinkBrowserVaultCreate(passphrase){
  lifeLinkBrowserVaultStartUnlockWindow();return 0;
 }
 async function lifeLinkBrowserVaultClearRemoteProfileStatus(){
- if(!S?.loggedIn)return false;
- if(!supabaseClient&&!await ensureSupabaseClient())return false;
+ const unavailable={sessionAvailable:false,profileStatusCleared:false,latestVaultUpdatedAt:0,latestDeletedAt:0};
+ if(!S?.loggedIn)return unavailable;
+ if(!supabaseClient&&!await ensureSupabaseClient())return unavailable;
  const {data,error}=await supabaseClient.auth.getSession();
  if(error)throw error;
- const token=data.session?.access_token;
- if(!token)return false;
+ const session=data.session;
+ if(!session?.access_token||!session?.user?.id)return unavailable;
+ const {data:workspace,error:workspaceError}=await supabaseClient.from('lifelink_user_data')
+  .select('data').eq('user_id',session.user.id).maybeSingle();
+ if(workspaceError)throw workspaceError;
+ const workspaceData=workspace?.data&&typeof workspace.data==='object'?workspace.data:{};
  const response=await fetch(LL_CONFIG.apiUrl+'/api/browser-sync/status',{
   method:'DELETE',
-  headers:{Authorization:'Bearer '+token,'X-Requested-With':'XMLHttpRequest'},
+  headers:{Authorization:'Bearer '+session.access_token,'X-Requested-With':'XMLHttpRequest'},
   cache:'no-store'
  });
  let payload={};try{payload=await response.json()}catch{}
- if(!response.ok)throw new Error(payload.error||'LifeLink could not clear the saved browser-profile sync status.');
- return true;
+ if(!response.ok&&![404,405,503].includes(response.status))
+  throw new Error(payload.error||'LifeLink could not clear the saved browser-profile sync status.');
+ return {
+  sessionAvailable:true,
+  profileStatusCleared:response.ok&&payload.cleared===true,
+  latestVaultUpdatedAt:Number(workspaceData.browserVaultCloud?.updatedAt)||0,
+  latestDeletedAt:Number(workspaceData.browserVaultDeletedAt)||0
+ };
 }
 async function lifeLinkBrowserVaultDelete(resetAllBrowserData=false){
  if(lifeLinkBrowserVaultBusy)throw new Error('A Browser Vault operation is already running. Try again when it finishes.');
@@ -2591,8 +2607,15 @@ async function lifeLinkBrowserVaultDelete(resetAllBrowserData=false){
    await new Promise(resolve=>setTimeout(resolve,50));
   if(lifeLinkBrowserVaultCloudPollBusy||cloudWorkspaceSyncBusy)
    throw new Error('LifeLink is still synchronising browser data. Wait for that sync to finish, then try again.');
-  const remoteAccountAvailable=await lifeLinkBrowserVaultClearRemoteProfileStatus();
-  const deletedAt=Date.now();
+  const remoteCleanup=await lifeLinkBrowserVaultClearRemoteProfileStatus();
+  const remoteAccountAvailable=remoteCleanup.sessionAvailable;
+  const localVault=lifeLinkBrowserVaultCloudRead()||lifeLinkBrowserVaultLocalRead();
+  const deletedAt=Math.max(
+   Date.now(),
+   Number(remoteCleanup.latestVaultUpdatedAt||0)+1,
+   Number(remoteCleanup.latestDeletedAt||0)+1,
+   Number(localVault?.updatedAt||0)+1
+  );
   delete S.browserVaultCloud;
   S.browserVaultDeletedAt=deletedAt;
   S.browserImportSync={version:1,updatedAt:deletedAt,profiles:[]};
@@ -2617,9 +2640,12 @@ async function lifeLinkBrowserVaultDelete(resetAllBrowserData=false){
    lifeLinkBrowserVaultLastCloudSync=true;
   }
   lifeLinkBrowserVaultRenderStatus();
-  toast(resetAllBrowserData
+  const statusWarning=remoteAccountAvailable&&!remoteCleanup.profileStatusCleared
+   ?' The account vault is cleared; legacy profile counters are hidden until the Worker status-cleanup route is deployed.'
+   :'';
+  toast((resetAllBrowserData
    ?'Complete Browser Data reset finished. The vault, bookmarks, tabs, downloads and imported profile records were cleared.'
-   :'Browser Vault deleted. Bookmarks, tabs and downloads in the regular Browser Library were kept.');
+   :'Browser Vault deleted. Bookmarks, tabs and downloads in the regular Browser Library were kept.')+statusWarning);
   return true;
  }finally{
   lifeLinkBrowserVaultBusy=false;
