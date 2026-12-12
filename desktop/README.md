@@ -6,7 +6,7 @@ LifeLink Desktop is the native Windows host for the LifeLink web workspace. It a
 
 - Websites run as their original pages in WebView2: their own HTML, CSS, JavaScript, forms, navigation and sign-in flows are preserved.
 - LifeLink owns the browsing surface. Normal HTTP/HTTPS links that request a new window are redirected into the current WebView2 view; they do not open Edge or a separate LifeLink popup window.
-- Back and Forward use the WebView2 history. When there is no earlier website entry, Back returns to the LifeLink workspace/search page that opened the website.
+- Back and Forward use the WebView2 history. When there is no earlier website entry, Back returns through website history and then to the workspace/search page that opened the website.
 - Address/search, refresh, bookmark, download handling and the existing LifeLink page-reading actions are available in the native toolbar.
 - WebView2 uses a persistent local profile at `%LOCALAPPDATA%\LifeLink\WebView2`. Its sessions are separate from your normal Edge profile; sign in to a website once in LifeLink.
 - Script-created `about:blank` popups that later navigate themselves cannot currently be merged into the active document. LifeLink keeps the current page and reports the limitation rather than opening a separate window. Ordinary `target=_blank` links and `window.open(url)` are handled in the same view.
@@ -69,16 +69,18 @@ dotnet publish .\desktop\LifeLink.Desktop\LifeLink.Desktop.csproj -c Release -r 
 
 For a conventional x64 Windows system, replace `win-arm64` with `win-x64`.
 
-The GitHub Actions workflow `.github/workflows/build-desktop.yml` publishes both architectures and stores the results as ZIP-downloadable build artifacts. The executable inside the ZIP is `LifeLink.exe`; the ZIP retains its architecture-specific `LifeLink-Desktop` artifact name. The app is self-contained for .NET; WebView2 Evergreen Runtime remains a Windows prerequisite.
+The GitHub Actions workflow `.github/workflows/build-desktop.yml` publishes Windows ARM64, x64 and x86 builds. The Windows ARM64 validation artifact is a Velopack portable ZIP, not a raw publish folder or Setup.exe. The portable archive includes the update metadata required for direct GitHub Releases updates.
 
-## Run
+## Run once, then update from GitHub
 
-1. Download the `LifeLink-Desktop-win-arm64` workflow artifact for the Surface Pro 11, or the x64 artifact for an x64 Windows device.
-2. Extract it and run `LifeLink.exe`. The first launch registers the `lifelink://` protocol for the current Windows user.
-3. Sign in to LifeLink in the desktop window. Website sessions are stored in the LifeLink WebView2 profile, separate from Edge.
-4. Open **Apps → Browser → Browser Runtime** to review detected browser profiles and import bookmarks, history and supported Chromium download references.
-5. Unlock or create the shared Browser Data Library passphrase before importing protected history. Password CSV and Netscape `cookies.txt` imports are available inside their protected categories.
-6. Open a website from LifeLink. It stays in the native browsing surface; Back returns through website history and then to the workspace/search page.
+1. Download `RHAQUE300.LifeLink-win-arm64-Portable.zip` from the latest stable release at [LifeLink Releases](https://github.com/RHAQUE300/LifeLink/releases). Do not choose GitHub's **Source code** ZIP or the raw desktop build artifact.
+2. Extract the portable ZIP into a permanent, user-writable application folder and run `LifeLink.exe`.
+3. Sign in to LifeLink. Existing website sessions and application data remain under `%LOCALAPPDATA%\LifeLink`, separate from the application files.
+4. LifeLink checks the public GitHub release feed at startup and every six hours. It silently downloads updates and applies them after the next normal close. You do not need to download future ZIPs manually.
+
+A raw `dotnet publish` ZIP or older workflow artifact does not contain Velopack's portable update metadata. Migrate once to the release's Velopack portable ZIP to enable this behaviour. After confirming the portable copy retains your existing data, remove the old application folder; do not remove `%LOCALAPPDATA%\LifeLink`.
+
+The portable distribution does not run an installer or create desktop/Start-menu shortcuts. Microsoft Edge WebView2 Evergreen Runtime must already be present on Windows.
 
 ## Local apps
 

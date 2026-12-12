@@ -1,29 +1,35 @@
-# LifeLink Desktop installation and updates
+# LifeLink Desktop portable installation and updates
 
-## Windows ARM64 first
+## One-time Windows ARM64 download
 
-The first managed installer channel is native Windows ARM64. It uses the open-source Velopack SDK/CLI and public GitHub Releases.
+The supported native Windows ARM64 distribution is a self-updating Velopack portable ZIP published on the public LifeLink GitHub Releases page.
 
-A successful main-branch JavaScript regression workflow triggers a Windows ARM64 release job. That job publishes the self-contained desktop host and background agent, builds a per-user Setup.exe, and publishes the win-arm64 update feed. The release job re-runs the regression suite and builds the installer itself before publishing.
+Download `RHAQUE300.LifeLink-win-arm64-Portable.zip` from the latest stable release. Do not download the GitHub source-code ZIP, the raw desktop build artifact, or an installer. The release pipeline uses Velopack's `--noInst` option, so it does not produce a Setup.exe or run an installer.
 
-The installer uses the Velopack WebView2 bootstrapper so a new Windows machine can install the Microsoft Edge WebView2 Evergreen Runtime when needed. .NET is self-contained within the application package.
+Extract the portable ZIP into a permanent, user-writable application folder and run `LifeLink.exe`. No setup wizard, desktop shortcut, Start-menu shortcut, or separate updater application is created by this portable distribution. Keep the extracted application folder in place so LifeLink can replace its application files during future updates.
 
-## Update behaviour
+Microsoft Edge WebView2 Evergreen Runtime is required. .NET is self-contained in the package.
 
-Installed native ARM64 copies check GitHub Releases when the workspace starts and every six hours. Updates download silently in the background. When the user closes LifeLink normally, the updater waits for the application to exit, silently applies the downloaded update, and does not relaunch the app after an intentional close. The next normal launch starts the updated version.
+## Direct GitHub update behaviour
 
-The updater verifies package checksums against the release feed. The installed app does not contain a GitHub token or any private publishing credential.
+The desktop app uses Velopack's `GithubSource` to check the public repository's stable Windows ARM64 release feed. No GitHub token, private publishing credential, extra update server, paid hosting, or separate update client is embedded in the application.
 
-## Free distribution
+A managed portable copy checks for updates when the LifeLink workspace starts and every six hours while it remains open. Updates download silently. When LifeLink closes normally, the updater waits for the process to exit and applies the verified pending package without relaunching the app. The next normal launch runs the updated version.
 
-Velopack is MIT-licensed, and the pipeline uses the repository's public GitHub Releases rather than a paid update service. The only publishing credential is the short-lived, repository-scoped GitHub Actions GITHUB_TOKEN. No Velopack Flow subscription, paid hosting or paid installer service is used.
+Velopack applies the release package to the application directory, replacing updated files and removing obsolete packaged files. User data is deliberately stored separately and is not part of the update package.
 
-## One-time installation
+## Preserving existing data and migrating an older ZIP copy
 
-Existing ZIP/artifact copies are not silently migrated into managed installations. Install once using the ARM64 Setup.exe from the GitHub Releases page. Subsequent releases update that installation automatically. LifeLink continues to keep its WebView2 profile and application data in the existing per-user LocalAppData location rather than inside the versioned application directory.
+LifeLink keeps its WebView2 profile, app settings and local data under `%LOCALAPPDATA%\LifeLink`, outside the versioned application package. Updating the application does not replace or delete that directory.
 
-## Signing and rollout
+A raw `dotnet publish` ZIP or GitHub Actions desktop artifact is not a Velopack-managed portable installation, even if it contains the same `LifeLink.exe`. To enable automatic updates, migrate once to the Velopack portable ZIP: extract it to a permanent folder, launch that copy, and confirm your existing data appears. After confirming it works, remove the old application folder. Do not remove `%LOCALAPPDATA%\LifeLink`.
 
-The first pipeline does not purchase or configure a Windows code-signing certificate. Windows may therefore display a SmartScreen or unknown-publisher warning until a trusted signing identity is configured. Checksums provide package-integrity validation, but they are not a replacement for publisher code signing.
+After this one-time migration, future stable releases are downloaded and applied by LifeLink itself; no more manual ZIP downloads are needed.
 
-Only the win-arm64 installer/update channel is enabled in this first rollout. Windows x64, x86 and macOS are future channels; their current CI builds remain separate and do not feed the ARM64 updater.
+## Release and security
+
+A successful main-branch JavaScript regression workflow triggers the ARM64 release job. That job re-runs the regression suite, publishes the self-contained desktop host and background agent, creates the portable update package, and publishes the update feed and packages to GitHub Releases.
+
+The first pipeline does not purchase or configure a Windows code-signing certificate. Windows may therefore display a SmartScreen or unknown-publisher warning. Velopack verifies package checksums against the release feed, but checksums are not a replacement for publisher code signing.
+
+Only the native Windows ARM64 portable update channel is enabled. Windows x64, x86 and macOS are future update channels; their current CI builds do not feed this ARM64 updater.
