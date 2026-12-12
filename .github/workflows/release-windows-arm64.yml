@@ -19,7 +19,7 @@ concurrency:
 
 jobs:
   release:
-    name: Test, package and publish Windows ARM64
+    name: Test, package and publish Windows ARM64 portable app
     if: ${{ (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success') || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') }}
     runs-on: windows-latest
     env:
@@ -84,28 +84,29 @@ jobs:
           $toolPath = Join-Path $env:USERPROFILE ".dotnet/tools"
           $toolPath | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding utf8
 
-      - name: Create ARM64 installer and update feed
+      - name: Create portable ARM64 package and update feed
         shell: pwsh
         run: |
-          vpk pack --packId RHAQUE300.LifeLink --packTitle LifeLink --packVersion $env:LIFELINK_VERSION --packDir artifacts/LifeLink-Desktop-win-arm64 --mainExe LifeLink.exe --runtime win-arm64 --channel win-arm64 --framework webview2 --outputDir artifacts/LifeLink-Velopack
-          if ($LASTEXITCODE -ne 0) { throw "Velopack ARM64 packaging failed." }
-          if (-not (Test-Path "artifacts/LifeLink-Velopack/RHAQUE300.LifeLink-win-arm64-Setup.exe")) { throw "ARM64 Setup.exe was not produced." }
+          vpk pack --packId RHAQUE300.LifeLink --packTitle LifeLink --packVersion $env:LIFELINK_VERSION --packDir artifacts/LifeLink-Desktop-win-arm64 --mainExe LifeLink.exe --runtime win-arm64 --channel win-arm64 --noInst --outputDir artifacts/LifeLink-Velopack
+          if ($LASTEXITCODE -ne 0) { throw "Velopack portable packaging failed." }
+          if (-not (Test-Path "artifacts/LifeLink-Velopack/RHAQUE300.LifeLink-win-arm64-Portable.zip")) { throw "ARM64 portable ZIP was not produced." }
           if (-not (Test-Path "artifacts/LifeLink-Velopack/releases.win-arm64.json")) { throw "ARM64 update feed was not produced." }
+          if (Test-Path "artifacts/LifeLink-Velopack/RHAQUE300.LifeLink-win-arm64-Setup.exe") { throw "An installer must not be included in the portable-only release." }
 
-      - name: Publish the stable ARM64 release to GitHub Releases
+      - name: Publish the stable ARM64 portable release to GitHub Releases
         shell: pwsh
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           vpk upload github --outputDir artifacts/LifeLink-Velopack --channel win-arm64 --repoUrl https://github.com/RHAQUE300/LifeLink --token $env:GITHUB_TOKEN --publish --tag "v$env:LIFELINK_VERSION" --releaseName "LifeLink $env:LIFELINK_VERSION · Windows ARM64" --targetCommitish $env:LIFELINK_RELEASE_SHA
-          if ($LASTEXITCODE -ne 0) { throw "Publishing the ARM64 release failed." }
+          if ($LASTEXITCODE -ne 0) { throw "Publishing the ARM64 portable release failed." }
 
-      - name: Retain the ARM64 installer and feed as build artifacts
+      - name: Retain the ARM64 portable ZIP and update feed as build artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: LifeLink-Windows-ARM64-Installer
+          name: LifeLink-Windows-ARM64-Portable
           path: |
-            artifacts/LifeLink-Velopack/RHAQUE300.LifeLink-win-arm64-Setup.exe
+            artifacts/LifeLink-Velopack/RHAQUE300.LifeLink-win-arm64-Portable.zip
             artifacts/LifeLink-Velopack/releases.win-arm64.json
           if-no-files-found: error
           retention-days: 30
