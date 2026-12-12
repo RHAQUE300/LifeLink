@@ -166,8 +166,8 @@ public partial class MainWindow : Window
             var manager = new UpdateManager(
                 new GithubSource("https://github.com/RHAQUE300/LifeLink", null, false));
 
-            // Velopack-managed portable ZIPs are self-updating without Setup.exe.
-            // Raw publish/debug folders are intentionally left alone until migrated.
+            // Velopack-managed MSI installs and existing portable copies can update from GitHub.
+            // Raw publish/debug folders are intentionally left alone until installed.
             if (!manager.IsInstalled)
             {
                 Debug.WriteLine("LifeLink self-update skipped: this folder is not a Velopack-managed copy.");
