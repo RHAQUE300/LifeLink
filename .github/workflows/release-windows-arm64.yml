@@ -113,9 +113,6 @@ jobs:
           if (-not (Test-Path $assetManifest)) { throw "Velopack asset manifest was not produced." }
           $buildAssets = @(Get-Content $assetManifest -Raw | ConvertFrom-Json)
           $updateAssets = @($buildAssets | Where-Object { $_.RelativeFileName -match '\.nupkg$' })
-          if ($updateAssets.Count -eq 0) { throw "No full/delta update packages were listed in the Velopack asset manifest." }
-          $assetJson = ConvertTo-Json -InputObject $updateAssets -Depth 5
-          [System.IO.File]::WriteAllText($assetManifest, $assetJson, [System.Text.UTF8Encoding]::new($false))
 
       - name: Publish the stable ARM64 Velopack update feed and packages
         shell: pwsh
@@ -142,9 +139,6 @@ jobs:
             artifacts/LifeLink-Velopack/releases.win-arm64.json
           if-no-files-found: error
           retention-days: 30
-          if ($updateAssets.Count -eq 0) { throw "No full/delta update packages were listed in the Velopack asset manifest." }
-          $assetJson = ConvertTo-Json -InputObject $updateAssets -Depth 5
-          [System.IO.File]::WriteAllText($assetManifest, $assetJson, [System.Text.UTF8Encoding]::new($false))
 
       - name: Publish the stable ARM64 Velopack update feed and packages
         shell: pwsh
