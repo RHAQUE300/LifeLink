@@ -1,19 +1,34 @@
 using System.Windows;
 using System.Threading;
 using System.Threading.Tasks;
+using Velopack;
 
 namespace LifeLink.Desktop;
 
 public partial class App : Application
 {
+    private static string[] _startupArguments = Array.Empty<string>();
     private Mutex? _instanceMutex;
+
+    // Run Velopack before WPF creates windows or WebView2 resources. Its hook
+    // arguments are handled here, before normal application startup continues.
+    [STAThread]
+    public static void Main(string[] args)
+    {
+        VelopackApp.Build().Run();
+        _startupArguments = args;
+
+        var app = new App();
+        app.InitializeComponent();
+        app.Run();
+    }
     private readonly CancellationTokenSource _protocolShutdown = new();
 
     protected override async void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
 
-        var initialUri = DesktopProtocolRouter.GetSupportedLaunchUri(e.Args);
+        var initialUri = DesktopProtocolRouter.GetSupportedLaunchUri(_startupArguments);
         if (!DesktopProtocolRouter.TryBecomePrimary(out _instanceMutex))
         {
             try

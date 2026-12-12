@@ -1,0 +1,111 @@
+name: Release LifeLink Windows ARM64
+
+on:
+  workflow_run:
+    workflows:
+      - Check LifeLink JavaScript
+    types:
+      - completed
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: lifelink-windows-arm64-release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Test, package and publish Windows ARM64
+    if: ${{ (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success') || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') }}
+    runs-on: windows-latest
+    env:
+      LIFELINK_RELEASE_SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+    steps:
+      - name: Check out the exact main-branch commit
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Run JavaScript and workspace regression tests
+        shell: pwsh
+        run: |
+          node --check lifelink-browser-vault.js
+          node tests/lifelink-browser-vault.test.js
+          node tests/lifelink-app-shelf.test.js
+          node tests/lifelink-task-chart.test.js
+          node tests/lifelink-browser-library.test.js
+          node tests/lifelink-native-browser-runtime.test.js
+          node tests/lifelink-browser-companion.test.js
+          node tests/lifelink-browser-background.test.js
+          node tests/lifelink-workspace-search.test.js
+          node tests/lifelink-deferred-features.test.js
+          node tests/lifelink-desktop-updater.test.js
+          node --check lifelink-page-intelligence.js
+          node --check lifelink-integrations.js
+          node --check cloudflare-worker.js
+          node --check dev-mode.js
+          node --check service-worker.js
+          node --check browser-extension/content.js
+          node --check browser-extension/service-worker.js
+          node --check browser-extension/popup.js
+          node -e "JSON.parse(require('node:fs').readFileSync('browser-extension/manifest.json','utf8'))"
+          node -e "JSON.parse(require('node:fs').readFileSync('browser-extension/manifest.firefox.json','utf8'))"
+
+      - name: Set up .NET 10
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Publish LifeLink background agent and desktop host for ARM64
+        shell: pwsh
+        run: |
+          $version = "1.0.$env:GITHUB_RUN_NUMBER"
+          "LIFELINK_VERSION=$version" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          $output = "artifacts/LifeLink-Desktop-win-arm64"
+          dotnet publish desktop/LifeLink.BackgroundAgent/LifeLink.BackgroundAgent.csproj --configuration Release --runtime win-arm64 --self-contained true -p:Version=$version --output $output
+          if ($LASTEXITCODE -ne 0) { throw "Background agent publish failed." }
+          dotnet publish desktop/LifeLink.Desktop/LifeLink.Desktop.csproj --configuration Release --runtime win-arm64 --self-contained true -p:Version=$version --output $output
+          if ($LASTEXITCODE -ne 0) { throw "Desktop ARM64 publish failed." }
+          if (-not (Test-Path "$output/LifeLink.exe")) { throw "LifeLink.exe was not produced." }
+
+      - name: Install the pinned Velopack packager
+        shell: pwsh
+        run: |
+          dotnet tool install --global vpk --version 1.2.161
+          $toolPath = Join-Path $env:USERPROFILE ".dotnet/tools"
+          $toolPath | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding utf8
+
+      - name: Create ARM64 installer and update feed
+        shell: pwsh
+        run: |
+          vpk pack --packId RHAQUE300.LifeLink --packTitle LifeLink --packVersion $env:LIFELINK_VERSION --packDir artifacts/LifeLink-Desktop-win-arm64 --mainExe LifeLink.exe --runtime win-arm64 --channel win-arm64 --framework webview2 --outputDir artifacts/LifeLink-Velopack
+          if ($LASTEXITCODE -ne 0) { throw "Velopack ARM64 packaging failed." }
+          if (-not (Test-Path "artifacts/LifeLink-Velopack/RHAQUE300.LifeLink-win-arm64-Setup.exe")) { throw "ARM64 Setup.exe was not produced." }
+          if (-not (Test-Path "artifacts/LifeLink-Velopack/releases.win-arm64.json")) { throw "ARM64 update feed was not produced." }
+
+      - name: Publish the stable ARM64 release to GitHub Releases
+        shell: pwsh
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          vpk upload github --outputDir artifacts/LifeLink-Velopack --channel win-arm64 --repoUrl https://github.com/RHAQUE300/LifeLink --token $env:GITHUB_TOKEN --publish --tag "v$env:LIFELINK_VERSION" --releaseName "LifeLink $env:LIFELINK_VERSION · Windows ARM64" --targetCommitish $env:LIFELINK_RELEASE_SHA
+          if ($LASTEXITCODE -ne 0) { throw "Publishing the ARM64 release failed." }
+
+      - name: Retain the ARM64 installer and feed as build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: LifeLink-Windows-ARM64-Installer
+          path: |
+            artifacts/LifeLink-Velopack/RHAQUE300.LifeLink-win-arm64-Setup.exe
+            artifacts/LifeLink-Velopack/releases.win-arm64.json
+          if-no-files-found: error
+          retention-days: 30

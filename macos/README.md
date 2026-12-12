@@ -1,0 +1,43 @@
+# LifeLink for macOS
+
+LifeLink for macOS is a universal AppKit/WebKit desktop application for Apple silicon and Intel Macs. It hosts the production LifeLink web workspace in a native window and provides native navigation, address/search, progress feedback, file selection and downloads.
+
+## Included desktop experience
+
+- Persistent WebKit website data using the macOS user's standard WebKit data store. This profile is separate from Safari and other browsers.
+- Native Back, Forward, Reload and Home controls, plus address/search.
+- Command-key shortcuts for navigation, reload, home, address focus and quit.
+- In-app handling of ordinary HTTP/HTTPS navigation and target-blank links.
+- Explicit handoff of supported external URL schemes to their registered macOS applications.
+- Native file chooser and save panels for website file uploads and downloads.
+- WebKit JavaScript alert, confirm and prompt dialogs.
+- Universal ARM64 + x86_64 executable, packaged as a DMG.
+
+## Browser data and account security
+
+LifeLink Browser Companion can be installed separately in supported browser profiles on macOS. Each extension instance can only access the browser profile in which it is installed and explicitly authorised. Browser import uses supported extension APIs and the user's permissions.
+
+This macOS application does not read another browser's protected profile, extract browser encryption keys, bypass App-Bound Encryption, or transfer cookies between browser profiles. Saved passwords, autofill profiles and payment-card records are not exposed by the public browser extension APIs. The WebKit profile is not silently merged with Safari or Chrome.
+
+## Platform scope
+
+The macOS app currently provides the hosted LifeLink web experience in a native shell. It is not yet a port of the Windows WPF desktop host. Windows-only capabilities—including the Windows background agent, Windows registry/protocol integration, local Windows/Waydroid app launcher and native Windows browser-profile reader—remain Windows-specific. macOS-specific native browser import and native application-launch integrations are future parity work.
+
+The web workspace, account-backed features, chart controls and browser-extension workflow are shared where their underlying browser APIs support them. Web platform security restrictions remain in force.
+
+## Build and distribution
+
+The **Build LifeLink macOS DMG** GitHub Actions workflow compiles separate `arm64-apple-macos13.0` and `x86_64-apple-macos13.0` slices, combines them into one universal executable, validates both architectures, signs the app bundle ad hoc, and creates an installable DMG.
+
+The CI DMG is ad-hoc signed and **not notarised**. It is suitable for build validation and preview distribution, not frictionless public distribution. A public release requires an Apple Developer ID certificate, hardened runtime, secure timestamp, notarisation and stapling. Those credentials must be supplied as repository secrets by the project owner; no signing credentials are embedded in source.
+
+## Local build
+
+On macOS 13 or later with Xcode command-line tools installed:
+
+```sh
+xcrun swiftc -O -parse-as-library -swift-version 5 \
+  -framework AppKit -framework WebKit \
+  macos/LifeLinkMac/LifeLinkMac.swift \
+  -o LifeLink
+```

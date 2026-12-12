@@ -459,7 +459,8 @@ internal static class DeviceInventory
         var warnings = new List<string>();
         var profiles = 0;
 
-        foreach (var profile in DiscoverBrowserProfiles())
+        var detectedProfiles = DiscoverBrowserProfiles();
+        foreach (var profile in detectedProfiles)
         {
             if (!requested.Contains(profile.Id)) continue;
             profiles++;
@@ -542,7 +543,7 @@ internal static class DeviceInventory
         // Downloads, LifeLink imports them automatically into the unlocked vault.
         if (includeHistory)
         {
-            items.AddRange(ReadPasswordCsvExports(warnings));
+            items.AddRange(ReadPasswordCsvExports(warnings, detectedProfiles));
             items.AddRange(ReadNetscapeCookieExports(warnings));
         }
 
@@ -564,7 +565,8 @@ internal static class DeviceInventory
             return new BrowserDataImportResult([], 0, ["Downloaded browser export import is available only in LifeLink Desktop on Windows."]);
         var warnings = new List<string>();
         var items = new List<BrowserDataItem>();
-        items.AddRange(ReadPasswordCsvExports(warnings));
+        var detectedProfiles = DiscoverBrowserProfiles();
+        items.AddRange(ReadPasswordCsvExports(warnings, detectedProfiles));
         items.AddRange(ReadNetscapeCookieExports(warnings));
         var unique = items.Where(item => IsSafeHttpUrl(item.Url))
             .GroupBy(item => item.Kind + "|" + item.Url + "|" + item.Folder + "|" + item.Title + "|" +
@@ -861,7 +863,94 @@ internal static class DeviceInventory
         return result;
     }
 
-    private static IReadOnlyList<BrowserDataItem> ReadPasswordCsvExports(List<string> warnings)
+    private static string PasswordMatchKey(string url, string username)
+    {
+        if (string.IsNullOrWhiteSpace(username) || !IsSafeHttpUrl(url)) return "";
+        try
+        {
+            var host = new Uri(url).IdnHost.Trim().TrimEnd('.').ToLowerInvariant();
+            if (host.StartsWith("www.", StringComparison.Ordinal)) host = host[4..];
+            return host + "|" + username.Trim().ToLowerInvariant();
+        }
+        catch { return ""; }
+    }
+
+    // Password exports do not carry a reliable browser-profile ID. Match each
+    // credential against the non-secret origin/username metadata in each
+    // detected profile's Login Data database. No password decryption is used
+    // for this mapping, and App-Bound Encryption remains untouched.
+    private static Dictionary<string, List<BrowserProfileCard>> ReadPasswordProfileMatches(
+        IReadOnlyList<BrowserProfileCard> profiles)
+    {
+        var matches = new Dictionary<string, List<BrowserProfileCard>>(StringComparer.OrdinalIgnoreCase);
+        var roots = BrowserRoots().ToArray();
+        foreach (var profile in profiles)
+        {
+            var root = roots.FirstOrDefault(item => item.Name.Equals(profile.Browser, StringComparison.OrdinalIgnoreCase));
+            if (root is null || root.Firefox) continue;
+            var profilePath = ResolveProfilePath(root, profile);
+            if (string.IsNullOrWhiteSpace(profilePath)) continue;
+            var database = Path.Combine(profilePath, "Login Data");
+            const string sql = "SELECT origin_url, username_value FROM logins WHERE origin_url LIKE 'http%' AND username_value<>'' LIMIT 4000";
+            var rows = QuerySqlite(database, sql, out var opened);
+            if (!opened) continue;
+            foreach (var row in rows)
+            {
+                var key = PasswordMatchKey(row.Text1, row.Text2);
+                if (key.Length == 0) continue;
+                if (!matches.TryGetValue(key, out var owners))
+                    matches[key] = owners = [];
+                if (!owners.Any(item => item.Id == profile.Id)) owners.Add(profile);
+            }
+        }
+        return matches;
+    }
+
+    private static BrowserProfileCard? ResolvePasswordCsvProfile(
+        string url, string username, string fileName,
+        IReadOnlyList<BrowserProfileCard> profiles,
+        IReadOnlyDictionary<string, List<BrowserProfileCard>> credentialMatches)
+    {
+        if (profiles.Count == 0) return null;
+        var key = PasswordMatchKey(url, username);
+        if (key.Length > 0 && credentialMatches.TryGetValue(key, out var owners))
+        {
+            if (owners.Count == 1) return owners[0];
+            if (owners.Count > 1)
+            {
+                var hint = Path.GetFileNameWithoutExtension(fileName).ToLowerInvariant();
+                var hinted = owners.Where(profile =>
+                    hint.Contains(profile.Browser.Replace(" ", "", StringComparison.Ordinal).ToLowerInvariant(), StringComparison.Ordinal) ||
+                    hint.Contains(profile.Profile.Replace(" ", "", StringComparison.Ordinal).ToLowerInvariant(), StringComparison.Ordinal))
+                    .ToArray();
+                if (hinted.Length == 1) return hinted[0];
+            }
+        }
+
+        // A browser may put a profile/browser hint in the export filename.
+        var fileHint = Path.GetFileNameWithoutExtension(fileName).ToLowerInvariant();
+        var fileMatches = profiles.Where(profile =>
+        {
+            var browserHint = profile.Browser.Replace(" ", "", StringComparison.Ordinal).ToLowerInvariant();
+            var profileHint = profile.Profile.Replace(" ", "", StringComparison.Ordinal).ToLowerInvariant();
+            return (browserHint.Length >= 4 && fileHint.Replace(" ", "", StringComparison.Ordinal).Contains(browserHint, StringComparison.Ordinal)) ||
+                   (profileHint.Length >= 5 && fileHint.Replace(" ", "", StringComparison.Ordinal).Contains(profileHint, StringComparison.Ordinal));
+        }).ToArray();
+        if (fileMatches.Length == 1) return fileMatches[0];
+        if (profiles.Count == 1) return profiles[0];
+
+        // If an export cannot be tied to a unique profile, keep it inside a
+        // real browser profile rather than manufacturing a "CSV import" tile.
+        return profiles.FirstOrDefault(profile =>
+                   profile.Browser.Equals("Microsoft Edge", StringComparison.OrdinalIgnoreCase) &&
+                   profile.Profile.Equals("Default", StringComparison.OrdinalIgnoreCase))
+               ?? profiles.FirstOrDefault(profile =>
+                   profile.Profile.Equals("Default", StringComparison.OrdinalIgnoreCase))
+               ?? profiles[0];
+    }
+
+    private static IReadOnlyList<BrowserDataItem> ReadPasswordCsvExports(
+        List<string> warnings, IReadOnlyList<BrowserProfileCard>? detectedProfiles = null)
     {
         if (!OperatingSystem.IsWindows()) return [];
         var downloads = Path.Combine(
@@ -869,6 +958,8 @@ internal static class DeviceInventory
         if (!Directory.Exists(downloads)) return [];
 
         var results = new List<BrowserDataItem>();
+        var profiles = detectedProfiles ?? DiscoverBrowserProfiles();
+        var credentialMatches = ReadPasswordProfileMatches(profiles);
         IEnumerable<string> files;
         try
         {
@@ -916,13 +1007,21 @@ internal static class DeviceInventory
                     var title = nameIndex >= 0 ? CsvValue(row, nameIndex) : "";
                     if (string.IsNullOrWhiteSpace(title)) title = new Uri(url).Host;
                     var notes = notesIndex >= 0 ? CsvValue(row, notesIndex) : "";
+                    var owner = ResolvePasswordCsvProfile(url, username, fileName, profiles, credentialMatches);
+                    var browser = owner?.Browser ?? "";
+                    var profileName = owner?.Profile ?? "";
+                    var folder = owner is null
+                        ? "Unassigned password exports"
+                        : "Passwords · " + browser + " · " + profileName;
                     results.Add(new BrowserDataItem(
-                        title, url, "Imported passwords · " + fileName,
-                        "Password CSV", fileName, "credential", 0,
+                        title, url, folder,
+                        browser, profileName, "credential", 0,
                         username, password)
                     {
                         Id = "password-csv-" + ShortHash(Path.GetFullPath(file).ToLowerInvariant() +
                             "|" + rowIndex + "|" + url + "|" + username),
+                        ProfileId = owner?.Id ?? "",
+                        ProfileName = profileName,
                         UpdatedAt = changedAt,
                         Notes = notes
                     });

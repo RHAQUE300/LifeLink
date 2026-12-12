@@ -43,7 +43,10 @@ const chartEnd = appSource.indexOf("document.addEventListener('change',event=>{"
 assert.ok(chartStart >= 0 && chartEnd > chartStart, 'Task outcome chart renderer must remain discoverable for regression tests.');
 const chartSource = appSource.slice(chartStart, chartEnd);
 assert.ok(appSource.includes('<details class="task-period-selector">'), 'Daily, weekly and monthly periods must use the collapsible selector.');
-assert.ok(appSource.includes('pathLength="1"'), 'Line drawing must use a normalized path length so the weekly and monthly lines animate.');
+assert.ok(appSource.includes('function animateTaskChart(from,svg)'), 'Weekly and monthly charts must use the shared JavaScript line animation.');
+assert.ok(appSource.includes('taskChartAnimationFrameId=requestAnimationFrame(frame)'), 'The chart must animate each line through one cancellable animation frame loop.');
+assert.ok(appSource.includes('cancelAnimationFrame(taskChartAnimationFrameId)'), 'Changing chart settings must cancel the previous animation before drawing a new one.');
+assert.ok(appSource.includes('data-animation-duration'), 'The chart SVG must expose its validated animation duration.');
 assert.ok(!appSource.includes('.task-chart-svg[data-point-count="7"] .task-chart-line,'), 'Weekly lines must not have their draw animation forcibly disabled.');
 assert.ok(appSource.includes('data-display-offsets'), 'Coincident series must have independent display offsets so their colours remain visible.');
 assert.ok(appSource.includes('data-task-chart-color='), 'Each chart series must expose its own colour control.');
@@ -59,6 +62,10 @@ const chartHelpersSource = appSource.slice(chartHelpersStart, chartHelpersEnd);
 const chartRuntime = vm.runInNewContext('(()=>{' + chartHelpersSource + '\n' + chartSource + '\nreturn {preferences:taskChartPreferences,overlap:taskChartOverlapOffsets,setFromAI:setTaskChartPreferencesFromAI,render:taskOutcomeChart};})()', {
   S:{p:{wk:'Mon'},tasks:[],taskHistory:[],calendarActivityOutcomes:[]},
   U:{taskPeriod:'weekly'},
+  taskChartPendingSnapshot:null,
+  taskChartRenderSequence:0,
+  requestAnimationFrame:()=>1,
+  document:{querySelector:()=>null},
   taskOutcomeDataset:()=>[],
   ymd:d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'),
   isDate:d=>/^\\d{4}-\\d{2}-\\d{2}$/.test(String(d)),
@@ -71,13 +78,13 @@ const overlap = chartRuntime.overlap([
   {key:'dismissed',values:[0,2,4]},
   {key:'overdue',values:[0,3,5]}
 ],3,'separate');
-assert.deepEqual(Array.from(overlap.completed),[-4,-2,-2], 'coincident line offsets should be symmetric and deterministic');
-assert.deepEqual(Array.from(overlap.dismissed),[0,2,0], 'middle coincident line should remain visible beside the completed line');
-assert.deepEqual(Array.from(overlap.overdue),[4,0,2], 'last coincident line should remain independently visible');
+assert.deepEqual(Array.from(overlap.completed),[-6,-3,-3], 'coincident markers should be separated horizontally with deterministic offsets');
+assert.deepEqual(Array.from(overlap.dismissed),[0,3,0], 'middle coincident marker should remain centred when it has no overlap');
+assert.deepEqual(Array.from(overlap.overdue),[6,0,3], 'last coincident marker should remain independently visible');
 const weeklyHtml=chartRuntime.render('weekly');
 assert.ok(weeklyHtml.includes('data-point-count="7"'), 'weekly chart must render seven daily points');
 assert.equal((weeklyHtml.match(/class="task-chart-line /g)||[]).length,4, 'weekly chart must render all four visible lines by default');
-assert.ok(weeklyHtml.includes('data-display-offsets="'), 'weekly chart must serialize the display-only collision offsets');
+assert.ok(weeklyHtml.includes('data-display-offsets="'), 'weekly chart must serialize horizontal marker offsets without altering plotted y-values');
 const aiResult=chartRuntime.setFromAI({period:'weekly',series:{completed:true,dismissed:false,overdue:true,notCompleted:false},colors:{completed:'#123456',overdue:'#abcdef'},animation:false,overlap:'natural'});
 assert.ok(aiResult && aiResult.includes('Updated Task Outcomes chart'), 'AI chart preference operation must apply valid settings');
 const savedChart=chartRuntime.preferences();

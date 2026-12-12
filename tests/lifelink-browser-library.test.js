@@ -77,5 +77,50 @@ assert.match(html,/function lifeLinkBrowserRuntimeCard\(/);
 assert.match(html,/function lifeLinkBrowserSiteCard\(/);
 assert.match(html,/\.ll-vault-dialog-form\{display:grid/);
 assert.match(html,/data-ll-reveal/);
+assert.doesNotMatch(html,/Your app shelf contains only apps you have added and accounts you have connected\./,'the obsolete Apps page introduction must be removed');
+assert.ok(html.includes('id="apps-page-description" class="sub" hidden'), 'the empty description slot must stay hidden and leave no gap');
+assert.ok(html.includes('grid-template-columns:repeat(auto-fill,minmax(min(100%,280px),1fr))!important'), 'My apps cards must use a readable minimum width');
+assert.ok(html.includes('#al .ll-app-tile>summary>.ll-app-tile-status{grid-column:2;grid-row:2;'), 'app status badges must sit beneath the app name instead of stealing its text width');
+assert.ok(html.includes('#al .ll-app-tile>summary::after{grid-column:3;grid-row:1/span 2;'), 'the app tile chevron must have its own narrow column');
+assert.match(html,/\.ll-app-drawer-nav\{display:flex;align-items:center;justify-content:flex-start/,'Apps navigation must use a stable left-anchored flex row');
+assert.match(html,/\.ll-app-drawer-tabs\{display:grid;grid-template-columns:repeat\(4,66px\)/,'the four circle tabs must occupy their own fixed-width layout group');
+assert.match(html,/\.ll-app-drawer-tools\{display:flex;align-items:center/,'count and desktop handoff must use a separate tools group');
+assert.match(html,/\.ll-app-drawer-nav\.is-browser \.ll-app-drawer-tools\{display:none!important\}/,'Browser must hide the tools group without changing the tab group');
+assert.match(html,/\.ll-app-drawer-tabs\{grid-template-columns:repeat\(4,60px\);gap:10px\}/,'tablet sizing must be applied to the tab group consistently');
+assert.match(html,/\.ll-app-drawer-tabs\{grid-template-columns:repeat\(4,58px\);gap:8px\}/,'phone sizing must be applied to the tab group consistently');
+assert.match(html,/tabs\.innerHTML='<nav class="ll-app-drawer-nav" aria-label="App drawer"><div class="ll-app-drawer-tabs">/,'the DOM must isolate the four tabs in their own container');
+assert.match(html,/\/div><div class="ll-app-drawer-tools"><span class="tag" id="app-count"><\/span>/,'the auxiliary controls must live outside the tab group');
+assert.equal(html.includes('ll-app-drawer-spacer'),false,'no flex spacer may sit between the tabs and auxiliary controls');
+assert.equal(html.includes('.ll-app-drawer-nav.is-browser #app-count'),false,'Browser must not hide individual controls inside the tab layout');
+assert.equal(html.includes('.ll-app-drawer-nav.is-browser .ll-app-desktop-handoff'),false,'Browser must not manipulate individual controls inside the tab layout');
+assert.equal(html.includes('.ll-app-drawer-nav.is-browser{grid-template-columns'),false,'Browser must not override the four-tab group sizing');
+assert.match(html,/browser\.includes\('webview2'\)/,'LifeLink WebView2 pseudo-profiles must be hidden');
+assert.match(html,/name==='current'/,'Microsoft Edge Current pseudo-profile must be hidden');
+assert.doesNotMatch(html,/ensureSource\('LifeLink','Personal data'\)/,'Personal data must not become a separate browser profile');
+assert.match(html,/profileId:primaryProfile\?\.id\|\|''/,'manual passwords must belong to a detected browser profile');
+assert.match(html,/lifeLinkBrowserImportPasswordCsv\(file,\{browser:source\.browser,profile:source\.profile/,'manual password CSV imports must target the selected browser profile');
+assert.match(html,/lifeLinkBrowserVaultMergeAndSave\(protectedItems,silent\)/,'silent background imports must suppress vault status DOM updates');
+assert.match(html,/ll-browser-profile-enter/,'browser profile surfaces should animate smoothly');
+
+
+const browserRenderer=extractFunction('lifeLinkBrowserRuntimeCard','lifeLinkUnaddedDeviceApps');
+const visibleProfileFilterAt=browserRenderer.indexOf('const visibleProfiles=lifeLinkDesktopBrowserProfiles.filter(');
+const profileCountAt=browserRenderer.indexOf('counts.textContent=visibleProfiles.length');
+assert.ok(visibleProfileFilterAt>=0&&profileCountAt>visibleProfileFilterAt,
+  'the Browser renderer must calculate detected profiles before using their count');
+const browserLayoutStart=html.indexOf('<style id="lifelink-browser-page-profiles-redesign-v1">');
+const browserLayoutEnd=html.indexOf('</style>',browserLayoutStart);
+assert.ok(browserLayoutStart>=0&&browserLayoutEnd>browserLayoutStart,'the Browser page layout stylesheet must exist');
+const browserLayoutCss=html.slice(browserLayoutStart,browserLayoutEnd);
+assert.match(browserLayoutCss,/\.ll-app-drawer-nav\.is-browser\{padding:12px 18px 14px\}/,
+  'Browser navigation and the Profiles card must share the same desktop page gutter');
+assert.match(browserLayoutCss,/\.ll-app-drawer-nav\.is-browser\{padding:9px 12px 12px\}/,
+  'Browser navigation and the Profiles card must share the same mobile page gutter');
+assert.match(browserLayoutCss,/\.ll-browser-source-profile>summary::after\{content:"⌄"!important;display:flex!important/,
+  'the profile disclosure chevron must override the app-wide disclosure reset');
+assert.match(browserLayoutCss,/\.ll-browser-profiles-heading\{[^}]*padding:18px/,
+  'the Profiles heading must use the same inset as the panel body');
+assert.match(browserLayoutCss,/\.ll-browser-runtime-body\{display:grid;gap:14px;padding:18px\}/,
+  'the Profiles body must use the same card inset as its heading');
 
 console.log('LifeLink browser library regression tests passed.');

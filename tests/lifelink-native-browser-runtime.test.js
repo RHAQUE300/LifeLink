@@ -8,11 +8,15 @@ const inventory = fs.readFileSync('desktop/LifeLink.Desktop/DeviceInventory.cs',
 const protocol = fs.readFileSync('desktop/LifeLink.Desktop/DesktopProtocolRouter.cs', 'utf8');
 const vault = fs.readFileSync('lifelink-browser-vault.js', 'utf8');
 const desktopBuildWorkflow = fs.readFileSync('.github/workflows/build-desktop.yml', 'utf8');
+const macBuildWorkflow = fs.readFileSync('.github/workflows/build-macos.yml', 'utf8');
 
 // Never repeat the destructive global activity cleanup.
 assert.equal(html.includes('runGlobalActivityCleanup'), false);
 assert.ok(html.includes("addEventListener('pagehide'"));
 assert.ok(html.includes("addEventListener('visibilitychange'"));
+assert.ok(html.includes('const save=(options={})=>'), 'workspace saves must support a display-silent background mode');
+assert.ok(html.includes('!options.silent&&window.LifeLinkBubbleEngine'), 'silent background saves must not reconcile or mutate visible task bubbles');
+assert.ok(html.includes('save({silent:true})'), 'cloud Browser Vault refreshes must use the display-silent save path');
 
 // Exercise the real workspace save/persist functions with a small account fixture.
 const persistStart = html.indexOf('function persistAccounts(){');
@@ -114,7 +118,7 @@ assert.ok(html.includes('lifeLinkBrowserVaultEnsureUnlocked'));
 assert.ok(html.includes('function lifeLinkBrowserVaultStartAutoRefresh(){'));
 assert.equal(html.includes('lifeLinkBrowserVaultRefreshTimer=setInterval('),false,'browser profile discovery must not be polled every ten seconds');
 assert.ok(html.includes('message?.silent===true||message?.refresh===true'), 'automatic refresh responses must be silent');
-assert.ok(html.includes('if(changed&&U?.appTab===\'browser\'&&S?.loggedIn)'), 'unchanged background refreshes must not rebuild the Browser UI');
+assert.equal(html.includes('if(changed&&U?.appTab===\'browser\'&&S?.loggedIn)'), false, 'background refresh must not rebuild the Browser UI');
 assert.ok(html.includes('if(openState.has(key))node.open=openState.get(key)'), 'changed refreshes must preserve profile/category accordion state');
 assert.ok(html.includes('function lifeLinkBrowserVaultRefreshVisibleLibrary()'), 'background changes must refresh only the Browser library content');
 const refreshViewStart=html.indexOf('function lifeLinkBrowserVaultRefreshVisibleLibrary(){');
@@ -127,10 +131,10 @@ assert.equal(refreshViewSource.includes('render();'), false, 'silent refresh mus
 const importHandlerStart=html.indexOf('async function lifeLinkHandleBrowserImport(message){');
 const importHandlerEnd=html.indexOf('function lifeLinkDesktopSend(message){',importHandlerStart);
 const importHandlerSource=html.slice(importHandlerStart,importHandlerEnd);
-assert.ok(importHandlerSource.includes('lifeLinkBrowserVaultRefreshVisibleLibrary()'));
+assert.equal(importHandlerSource.includes('lifeLinkBrowserVaultRefreshVisibleLibrary()'), false, 'background imports must never replace visible Browser DOM');
 assert.equal(importHandlerSource.includes('render();'), false, 'a background import must not reset the page the user is navigating');
 assert.equal(importHandlerSource.includes('al();'), false, 'a background import must not rebuild the Browser page');
-const vaultMergeStart=html.indexOf('async function lifeLinkBrowserVaultMergeAndSave(items){');
+const vaultMergeStart=html.indexOf('async function lifeLinkBrowserVaultMergeAndSave(items,silent=false){');
 const vaultMergeEnd=html.indexOf('async function lifeLinkBrowserVaultSync()',vaultMergeStart);
 const vaultMergeSource=html.slice(vaultMergeStart,vaultMergeEnd);
 assert.ok(vaultMergeSource.includes('JSON.stringify(previous)===JSON.stringify(merged)'), 'unchanged encrypted records must not trigger a vault rewrite');
@@ -228,26 +232,39 @@ assert.ok(html.includes("className='ll-browser-source-profile'"), 'library categ
 assert.ok(html.includes("sourceProfiles.forEach(source=>"), 'detected/imported source profiles must each render their own category set');
 assert.ok(html.includes("categories.forEach(category=>"), 'every source profile must render all eight independent categories');
 assert.ok(html.includes("if(isDetected)source.detected=true"), 'detected profiles must be distinguished from record-only source groups');
-assert.ok(html.includes('LifeLink-owned · manual personal data'), 'the empty LifeLink personal-data profile must explain its purpose');
-assert.ok(html.includes('Saved/imported data · source profile not currently detected'), 'legacy/imported records must not be presented as currently detected browser profiles');
+assert.ok(html.includes('const primaryProfile=visibleProfiles.find'), 'manual data must be assigned to a real detected browser profile');
+assert.ok(html.includes("browser.includes('webview2')") && html.includes("name==='current'"), 'LifeLink WebView2 and Edge Current pseudo-profiles must be excluded');
 assert.equal(html.includes('Refreshes automatically every 10 seconds'), false, 'the Browser UI must not describe polling that no longer exists');
 assert.ok(html.includes('monitored in the background, with periodic checks to recover missed file events'), 'the Browser UI must describe the actual monitoring model');
 assert.ok(html.includes("title.textContent='Profiles'"), 'Browser page must use the sketchs Profiles panel heading');
 assert.ok(html.includes('id="apps-page-title"') && html.includes("if(pageTitle)pageTitle.hidden=U.appTab==='browser'"), 'Browser tab must omit the generic Apps heading');
-assert.ok(html.includes('id="apps-page-description"') && html.includes("if(pageDescription)pageDescription.hidden=U.appTab==='browser'"), 'Browser tab must omit the generic Apps introduction');
-assert.ok(desktopBuildWorkflow.includes("      - 'index.html'") && desktopBuildWorkflow.includes("      - 'lifelink-browser-vault.js'"), 'desktop packaging must rebuild when Browser UI assets change');
-assert.ok(desktopBuildWorkflow.includes('pull_request:') && desktopBuildWorkflow.includes('win-arm64, win-x64'), 'Browser UI pull requests must build both desktop architectures');
+assert.ok(html.includes('id="apps-page-description" class="sub" hidden') && html.includes("if(pageDescription)pageDescription.hidden=true"), 'the generic Apps introduction must remain absent from every Apps subtab');
+assert.ok(desktopBuildWorkflow.includes('  pull_request:') && !desktopBuildWorkflow.includes('    paths:'), 'Windows package matrix must run for every PR and main-branch fix');
+assert.ok(desktopBuildWorkflow.includes('rid: [win-arm64, win-x64, win-x86]'), 'Windows builds must include ARM64, x64 and x86');
+assert.ok(desktopBuildWorkflow.includes('LifeLink-Desktop-${{ matrix.rid }}'), 'each Windows architecture must publish a separate runtime artifact');
+assert.ok(macBuildWorkflow.includes('  pull_request:') && !macBuildWorkflow.includes('    paths:'), 'macOS DMG must run for every PR and main-branch fix');
+assert.ok(macBuildWorkflow.includes('runs-on: macos-15-intel'), 'macOS package must use a macOS runner');
+assert.ok(macBuildWorkflow.includes('arm64-apple-macos13.0') && macBuildWorkflow.includes('x86_64-apple-macos13.0'), 'DMG must contain Apple silicon and Intel slices');
+assert.ok(macBuildWorkflow.includes('lipo -create') && macBuildWorkflow.includes('hdiutil create'), 'macOS workflow must assemble a universal app and package a DMG');
+assert.ok(macBuildWorkflow.includes('LifeLink-macOS-Universal-WebShell.dmg'), 'macOS DMG artifact name must be stable');
 
 assert.ok(html.includes("ll-browser-runtime-card ll-browser-profiles-panel"), 'browser profiles must live in one full-width outer panel');
 assert.ok(html.includes("className='ll-browser-vault-toolbar'"), 'universal vault actions must sit above the profile list');
 assert.ok(html.includes('profileSection.open=false'), 'all browser profiles should start collapsed');
 assert.ok(html.includes('lifelink-browser-page-profiles-redesign-v1'), 'Browser page must load the full-width Profiles accordion layout styles');
-assert.ok(html.includes('.ll-app-drawer-nav.is-browser .ll-app-desktop-handoff{display:none!important}'), 'the Browser view must keep the four circular app-drawer shortcuts centered');
+assert.ok(
+  html.includes('.ll-app-drawer-nav{display:flex;align-items:center;justify-content:flex-start') &&
+  html.includes('.ll-app-drawer-tabs{display:grid;grid-template-columns:repeat(4,66px)') &&
+  html.includes('.ll-app-drawer-nav.is-browser .ll-app-drawer-tools{display:none!important}') &&
+  html.includes('<div class="ll-app-drawer-tabs">') &&
+  html.includes('<div class="ll-app-drawer-tools">'),
+  'Browser must hide its separate tools container without changing the fixed four-tab group'
+);
 
 assert.ok(html.includes("Fill login on current website"), 'each saved password must expose an explicit fill action');
 assert.ok(html.includes("lifeLinkBrowserVaultFillWebsiteLogin(record)"), 'the saved-login action must pass the selected credential to the fill handler');
 assert.ok(html.includes("Save encrypted login"), 'users must be able to create a saved login without a CSV export');
-assert.ok(html.includes("sourceProfile:'Personal data'"), 'manual personal information and password records must remain in the LifeLink-owned profile');
+assert.ok(html.includes("sourceBrowser:source.browser,sourceProfile:source.profile"), 'manual passwords must be stored under a real browser profile');
 assert.ok(desktop.includes("The password field is not visible yet"), 'multi-step logins must explain how to continue when only the username field is present');
 assert.ok(desktop.includes("autocomplete") && desktop.includes("data-testid"), 'login fill must use semantic username-field matching');
 assert.ok(desktop.includes("new Event('input',{bubbles:true,composed:true})"), 'login fill must notify controlled web forms of value changes');

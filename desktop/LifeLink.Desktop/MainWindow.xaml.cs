@@ -14,6 +14,9 @@ using System.Windows.Media;
 using System.Windows.Media.Animation;
 using System.Windows.Threading;
 using Microsoft.Web.WebView2.Core;
+using System.Runtime.InteropServices;
+using Velopack;
+using Velopack.Sources;
 
 namespace LifeLink.Desktop;
 
@@ -46,6 +49,8 @@ public partial class MainWindow : Window
     private bool _appViewConfigured;
     private string? _pendingDesktopDestination;
     private readonly DispatcherTimer _toolbarHideTimer = new() { Interval = TimeSpan.FromMilliseconds(1500) };
+    private readonly DispatcherTimer _updateCheckTimer = new() { Interval = TimeSpan.FromHours(6) };
+    private bool _updateCheckInProgress;
     private bool _toolbarVisible;
     private readonly TranslateTransform _appPaneMotion = new(0, 0);
     private int _overlayTransitionVersion;
@@ -65,8 +70,10 @@ public partial class MainWindow : Window
         _backgroundAgentBridge.BrowserProfilesChanged += BackgroundAgent_BrowserProfilesChanged;
         _backgroundAgentBridge.DownloadedExportsChanged += BackgroundAgent_DownloadedExportsChanged;
         Loaded += MainWindow_Loaded;
+        Closing += MainWindow_Closing;
         Closed += MainWindow_Closed;
         _toolbarHideTimer.Tick += (_, _) => { _toolbarHideTimer.Stop(); if (!AppToolbar.IsMouseOver) SetToolbarVisible(false); };
+        _updateCheckTimer.Tick += async (_, _) => await CheckForDesktopUpdatesAsync();
     }
 
 
@@ -127,6 +134,11 @@ public partial class MainWindow : Window
                 (_usingRecoveryProfile ? " · recovery profile" : " · saved profile");
             LifeLinkView.CoreWebView2.Navigate(_pendingDesktopDestination ?? LifeLinkUrl);
             _pendingDesktopDestination = null;
+
+            // Update packages download silently while LifeLink is running. The
+            // Velopack bootstrap applies a verified pending package next launch.
+            _ = CheckForDesktopUpdatesAsync();
+            _updateCheckTimer.Start();
         }
         catch (Exception ex)
         {
@@ -141,6 +153,44 @@ public partial class MainWindow : Window
                 "LifeLink startup error",
                 MessageBoxButton.OK,
                 MessageBoxImage.Error);
+        }
+    }
+
+    private async Task CheckForDesktopUpdatesAsync()
+    {
+        if (_updateCheckInProgress ||
+            !OperatingSystem.IsWindows() ||
+            RuntimeInformation.ProcessArchitecture != Architecture.Arm64)
+            return;
+
+        _updateCheckInProgress = true;
+        try
+        {
+            var manager = new UpdateManager(
+                new GithubSource("https://github.com/RHAQUE300/LifeLink", null, false));
+
+            // Do not try to update a portable/debug build or switch this ARM64
+            // updater onto another architecture's release feed.
+            if (!manager.IsInstalled)
+                return;
+
+            var update = await manager.CheckForUpdatesAsync();
+            if (update is null) return;
+
+            await manager.DownloadUpdatesAsync(update,
+                progress => System.Diagnostics.Debug.WriteLine($"LifeLink update download: {progress}%"));
+
+            System.Diagnostics.Debug.WriteLine(
+                $"LifeLink {update.TargetFullRelease.Version} downloaded; it will be applied on next launch.");
+        }
+        catch (Exception ex)
+        {
+            // A release-feed/network failure must never block normal startup.
+            System.Diagnostics.Debug.WriteLine("LifeLink update check failed: " + ex.Message);
+        }
+        finally
+        {
+            _updateCheckInProgress = false;
         }
     }
 
@@ -1902,11 +1952,36 @@ public partial class MainWindow : Window
         }
     }
 
+    private void MainWindow_Closing(object? sender, System.ComponentModel.CancelEventArgs e)
+    {
+        if (!OperatingSystem.IsWindows() ||
+            RuntimeInformation.ProcessArchitecture != Architecture.Arm64)
+            return;
+
+        try
+        {
+            var manager = new UpdateManager(
+                new GithubSource("https://github.com/RHAQUE300/LifeLink", null, false));
+            var pending = manager.UpdatePendingRestart;
+            if (pending is not null)
+            {
+                // Wait for the normal close, then apply silently without reopening.
+                manager.WaitExitThenApplyUpdates(pending, silent: true, restart: false);
+                System.Diagnostics.Debug.WriteLine("Applying the downloaded LifeLink update after shutdown.");
+            }
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine("Could not schedule the pending LifeLink update: " + ex.Message);
+        }
+    }
+
     private void MainWindow_Closed(object? sender, EventArgs e)
     {
         try
         {
             _toolbarHideTimer.Stop();
+            _updateCheckTimer.Stop();
             _backgroundAgentBridge?.Dispose();
             LifeLinkView.Dispose();
             AppView.Dispose();

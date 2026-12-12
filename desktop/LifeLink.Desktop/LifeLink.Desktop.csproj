@@ -8,9 +8,13 @@
     <AssemblyName>LifeLink</AssemblyName>
     <RootNamespace>LifeLink.Desktop</RootNamespace>
     <ApplicationManifest>app.manifest</ApplicationManifest>
+    <StartupObject>LifeLink.Desktop.App</StartupObject>
   </PropertyGroup>
   <ItemGroup>
+    <ApplicationDefinition Remove="App.xaml" />
+    <Page Include="App.xaml" />
     <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4370.26" />
+    <PackageReference Include="Velopack" Version="1.2.161" />
     <Resource Include="../../lifelink-icon-192.png" Link="Assets/lifelink-icon-192.png" />
   </ItemGroup>
 </Project>
