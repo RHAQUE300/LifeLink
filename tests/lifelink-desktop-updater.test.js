@@ -19,7 +19,8 @@ assert.ok(window.includes('new GithubSource("https://github.com/RHAQUE300/LifeLi
 assert.ok(window.includes('RuntimeInformation.ProcessArchitecture != Architecture.Arm64'),
   'the first updater must be restricted to native Windows ARM64');
 assert.ok(window.includes('manager.IsInstalled'));
-assert.ok(window.includes('manager.Channel, "win-arm64"'));
+assert.ok(window.includes('RuntimeInformation.ProcessArchitecture != Architecture.Arm64'));
+assert.match(release, /--channel win-arm64/);
 assert.ok(window.includes('await manager.DownloadUpdatesAsync(update'));
 assert.ok(window.includes('TimeSpan.FromHours(6)'));
 assert.ok(window.includes('_updateCheckTimer.Stop()'));
