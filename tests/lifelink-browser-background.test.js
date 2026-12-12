@@ -23,4 +23,13 @@ assert.ok(bridge.includes('LifeLink.BackgroundAgent.exe')&&bridge.includes('sign
 assert.ok(agent.includes('FileSystemWatcher')&&agent.includes('Registry.CurrentUser'));
 assert.ok(agent.includes('TimeSpan.FromMinutes(15)'));
 assert.ok(!agent.includes('ReadPasswordCsvExports')&&!agent.includes('File.ReadAllText(file)'));
+
+const cloudPoll=html.slice(html.indexOf('function lifeLinkBrowserVaultStartCloudPoll(){'),html.indexOf('\n}',html.indexOf('function lifeLinkBrowserVaultStartCloudPoll(){'))+2);
+assert.ok(cloudPoll.includes('setInterval('),'account Browser Data Library must poll for extension updates');
+assert.ok(cloudPoll.includes('10000'),'account Browser Data Library should refresh every ten seconds');
+assert.ok(html.includes("select('data').eq('user_id',session.user.id).maybeSingle()"));
+assert.ok(html.includes('lifeLinkBrowserVaultMergeLatestRemoteData'));
+assert.ok(html.includes('lifeLinkBrowserVaultRenderImportStats'));
+assert.equal(html.includes("importBrowsers.textContent='Import from all browsers'"),false,'manual import control must not remain in the library toolbar');
+
 console.log('LifeLink background browser monitoring regression tests passed.');

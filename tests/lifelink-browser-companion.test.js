@@ -4,6 +4,12 @@ const fs = require('node:fs');
 const chromium = JSON.parse(fs.readFileSync('browser-extension/manifest.json', 'utf8'));
 const firefox = JSON.parse(fs.readFileSync('browser-extension/manifest.firefox.json', 'utf8'));
 const index = fs.readFileSync('index.html', 'utf8');
+const extension = fs.readFileSync('browser-extension/service-worker.js', 'utf8');
+const popup = fs.readFileSync('browser-extension/popup.js', 'utf8');
+const popupHtml = fs.readFileSync('browser-extension/popup.html', 'utf8');
+const vault = fs.readFileSync('browser-extension/vault.js', 'utf8');
+const worker = fs.readFileSync('cloudflare-worker.js', 'utf8');
+const readme = fs.readFileSync('browser-extension/README.md', 'utf8');
 const deviceInventory = fs.readFileSync('desktop/LifeLink.Desktop/DeviceInventory.cs', 'utf8');
 const mainWindow = fs.readFileSync('desktop/LifeLink.Desktop/MainWindow.xaml.cs', 'utf8');
 const protocol = fs.readFileSync('desktop/LifeLink.Desktop/DesktopProtocolRouter.cs', 'utf8');
@@ -11,31 +17,134 @@ const protocol = fs.readFileSync('desktop/LifeLink.Desktop/DesktopProtocolRouter
 assert.equal(chromium.manifest_version, 3);
 assert.equal(firefox.manifest_version, 3);
 assert.equal(firefox.background.service_worker, 'service-worker.js');
+assert.ok(chromium.permissions.includes('alarms'));
+assert.equal(chromium.content_scripts, undefined, 'the importer must not inject a LifeLink page bridge');
+assert.equal(firefox.content_scripts, undefined, 'the importer must not inject a LifeLink page bridge');
+assert.ok(extension.includes('sender.tab || !extensionPage'), 'content scripts must not be able to invoke account or import operations');
+assert.ok(extension.includes('updatedAt: Date.now()'), 'changed metadata must receive a current update timestamp');
+assert.ok(extension.includes('updated_at=eq.'), 'concurrent account writes must use optimistic row concurrency');
+assert.ok(extension.includes('new Map()') && extension.includes('mergedProfiles'), 'per-profile statistics must merge across Edge profiles');
 
-// The former companion is no longer part of LifeLink's runtime. Browser data
-// comes from native profile imports and explicit user-exported sensitive files.
-for (const obsolete of [
-  'LifeLinkBrowserRuntime',
-  'lifelink-browser-runtime-extension',
-  'lifeLinkBrowserOpenInProfile',
-  'lifeLinkBrowserProfilesForRuntime',
-  'lifeLinkBrowserCaptureEntryData',
-  'lifeLinkBrowserRestoreEntryData',
-  'lifeLinkBrowserVaultMigrateFromExtension'
-]) assert.equal(index.includes(obsolete), false, 'obsolete companion integration remains: ' + obsolete);
+for (const permission of ['bookmarks', 'history', 'downloads', 'cookies', 'tabs']) {
+  assert.ok(chromium.optional_permissions.includes(permission), 'missing read permission: ' + permission);
+}
+assert.ok(chromium.optional_host_permissions.includes('https://*/*'));
+assert.ok(chromium.host_permissions.some(value => value.includes('supabase.co')));
+assert.ok(chromium.host_permissions.some(value => value.includes('workers.dev')));
+assert.equal(chromium.host_permissions.some(value => value.startsWith('wss:')), false);
 
-assert.ok(index.includes('lifeLinkBrowserImportPasswordCsv'));
-assert.ok(index.includes('lifeLinkBrowserImportCookiesFile'));
-assert.ok(index.includes('lifeLinkOpenDesktopApps'));
-assert.ok(index.includes('lifelink://open/apps'));
-assert.ok(index.includes('Website destinations always open inside LifeLink WebView2'));
+// The companion must sign into the LifeLink account, discover that account's
+// existing encrypted Browser Data Library, and resume with a passphrase-only
+// unlock after the browser restarts.
+assert.ok(extension.includes('signInAccount(payload.email, payload.password)'));
+assert.ok(extension.includes('readAccountData(session)'));
+assert.ok(extension.includes('accountData.browserVaultCloud'));
+assert.ok(extension.includes("case 'account.connect'"));
+assert.ok(extension.includes("case 'account.unlock'"));
+assert.ok(extension.includes('lifelinkVaultPassphrase'));
+assert.ok(extension.includes('chrome.storage.session'));
+assert.ok(extension.includes('lifelinkAccount'));
+assert.ok(popup.includes("request('account.connect'"));
+assert.ok(popup.includes("request('account.unlock'"));
+assert.ok(popupHtml.includes('id="email"'));
+assert.ok(popupHtml.includes('id="password"'));
+assert.ok(popupHtml.includes('id="passphrase"'));
+assert.ok(popupHtml.includes('id="unlockPassphrase"'));
 
+// Import is read-only and all supported browser APIs are collected by default.
+for (const token of [
+  'chrome.bookmarks.getTree()',
+  'chrome.history.search(',
+  'chrome.cookies.getAll({})',
+  'chrome.cookies.getPartitionKey',
+  'chrome.downloads.search(',
+  'chrome.tabs.query({})',
+  'LifeLinkBrowserVault.mergeRecords',
+  'LifeLinkBrowserVault.seal',
+  'sourceBrowser: profile.browser',
+  'sourceProfile: profile.name'
+]) assert.ok(extension.includes(token), 'missing background importer capability: ' + token);
+for (const forbiddenWrite of [
+  'chrome.cookies.set(',
+  'chrome.cookies.remove(',
+  'chrome.bookmarks.create(',
+  'chrome.bookmarks.remove(',
+  'chrome.history.addUrl(',
+  'chrome.history.deleteUrl(',
+  'chrome.downloads.download(',
+  'chrome.tabs.create(',
+  'chrome.tabs.remove('
+]) assert.equal(extension.includes(forbiddenWrite), false, 'import-only extension contains write operation: ' + forbiddenWrite);
+
+// The WebSocket keeps the MV3 worker alive for the requested ten-second loop.
+// Alarms are a 30-second recovery path, not a false ten-second timer claim.
+assert.ok(extension.includes('SYNC_INTERVAL_MS = 10000'));
+assert.ok(extension.includes('new WebSocket(KEEPALIVE_URL)'));
+assert.ok(extension.includes("syncAllBrowserData('ten-second-heartbeat')"));
+assert.ok(extension.includes('setInterval('));
+assert.ok(extension.includes("periodInMinutes: FALLBACK_ALARM_MINUTES"));
+assert.ok(extension.includes('FALLBACK_ALARM_MINUTES = 0.5'));
+assert.ok(extension.includes("if (!state.account?.refreshToken || !session.lifelinkVaultPassphrase)"), 'background alarms must stop when the account or library session is unavailable');
+assert.ok(extension.includes("if (syncTimer !== null) return; // the authenticated ten-second channel is healthy"), 'the recovery alarm must not duplicate ten-second scans');
+assert.ok(extension.includes('publishImportStats(session, stats)'));
+assert.ok(extension.includes("'/api/browser-sync/status'"));
+assert.ok(extension.includes('chrome.alarms.onAlarm'));
+assert.ok(extension.includes('browserVaultCloud'));
+assert.ok(extension.includes('priorRecords'));
+
+// Extension UI is setup/unlock plus read-only statistics. No per-site capture,
+// restore, CSV import or selective import workflow remains.
+for (const id of ['connectForm', 'unlockPanel', 'statsPanel', 'records', 'scanned', 'lastSync', 'nextSync']) {
+  assert.ok(popupHtml.includes('id="' + id + '"'), 'missing extension status/setup element: ' + id);
+}
+for (const obsolete of ['captureSiteData', 'cookies.capture', 'cookies.restore', 'vault.import', 'credentials.importCsv', 'restoreCookies(']) {
+  assert.equal(extension.includes(obsolete), false, 'legacy interactive operation remains: ' + obsolete);
+  assert.equal(popupHtml.includes(obsolete), false, 'legacy interactive control remains: ' + obsolete);
+}
+assert.ok(popupHtml.includes('Import-only mode'));
+assert.ok(popupHtml.includes('Sign out of extension'));
+assert.ok(readme.includes('10-second interval'));
+assert.ok(readme.includes('30-second alarm interval'));
+assert.ok(readme.includes('Install and connect the Companion separately in each profile'));
+
+// Shared vault format must preserve all eight browser-library record types,
+// including cookie partition keys and existing personal/payment data.
+for (const kind of ['bookmark','history','credential','cookie','tab','download','autofill','payment']) {
+  assert.ok(vault.includes("'" + kind + "'"), 'shared vault format omits ' + kind);
+}
+assert.ok(vault.includes('item.partitionKey'));
+assert.ok(vault.includes('item.sourceBrowser'));
+assert.ok(vault.includes('item.sourceProfile'));
+
+// Authenticated Worker endpoints are the only remote receiver for background
+// sync status and the WebSocket lifetime channel.
+assert.ok(worker.includes('async function browserSyncKeepalive'));
+assert.ok(worker.includes('async function browserSyncStatusRoute'));
+assert.ok(worker.includes('await verifyUser(authRequest, env)'));
+assert.ok(worker.includes('await verifyUser(request, env)'));
+assert.ok(worker.includes('browser-sync:' + '" + user.id + ":"'));
+assert.ok(worker.includes('/api/browser-sync/keepalive'));
+assert.ok(worker.includes('/api/browser-sync/status'));
+
+// The website receives status on a ten-second timer and displays status rather
+// than presenting manual import/export controls.
+assert.ok(index.includes('lifeLinkBrowserVaultStartCloudPoll'));
+assert.ok(index.includes('lifeLinkBrowserImportStatusRefresh'));
+assert.ok(index.includes('ll-browser-import-stats'));
+assert.ok(index.includes('Automatic browser import'));
+assert.ok(index.includes('showing the last account sync snapshot'), 'account workspace should provide a last-known sync status fallback');
+assert.ok(index.includes(".eq('updated_at',latest.updated_at)"), 'website saves must compare-and-set the workspace row');
+assert.equal(index.includes("importBrowsers.textContent='Import from all browsers'"), false);
+assert.equal(index.includes("importFiles.textContent='Import files'"), false);
+assert.equal(index.includes("exportAll.textContent='Export all'"), false);
+assert.equal(index.includes("refresh.textContent='Refresh now'"), false);
+
+// Retain the existing native-profile and WebView2 integration safety checks.
 assert.ok(deviceInventory.includes('ReadFirefoxProfileName'));
 assert.ok(deviceInventory.includes('ReadChromiumDownloads'));
 assert.ok(deviceInventory.includes('ReadHistory'));
 assert.equal(deviceInventory.includes('LaunchBrowserProfile'), false);
 assert.equal(deviceInventory.includes('FindBrowserExecutable'), false);
-
 assert.ok(mainWindow.includes('private void HandlePopupRequest'));
 assert.ok(mainWindow.includes('AppView.CoreWebView2?.Navigate(target.AbsoluteUri)'));
 assert.ok(mainWindow.includes('private void Bookmark_Click'));
@@ -43,8 +152,8 @@ assert.equal(mainWindow.includes('lifelink.openBrowserProfile'), false);
 assert.equal(mainWindow.includes('ApplyBrowserCookies'), false);
 assert.equal(mainWindow.includes('ExportWebsiteCookies'), false);
 assert.equal(mainWindow.includes('BrowserVault.Store('), false);
-
 assert.ok(protocol.includes('Registry.CurrentUser.CreateSubKey'));
 assert.ok(protocol.includes('lifelink://open/apps'));
 assert.ok(protocol.includes('NamedPipeServerStream'));
-console.log('LifeLink native browser integration and legacy companion isolation tests passed.');
+
+console.log('LifeLink account-linked background browser importer regression tests passed.');

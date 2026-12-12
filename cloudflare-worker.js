@@ -46,6 +46,97 @@ async function verifyUser(request, env) {
   return user && user.id ? user : null;
 }
 
+async function browserSyncStatusRoute(request, env, url, user) {
+  if (!env.GOOGLE_TOKENS) return json({ error: "Browser sync storage is not configured." }, 503);
+  const prefix = "browser-sync:" + user.id + ":";
+  try {
+    if (request.method === "GET" && url.pathname === "/api/browser-sync/status") {
+      const listed = await env.GOOGLE_TOKENS.list({ prefix, limit: 100 });
+      const profiles = [];
+      for (const entry of listed.keys || []) {
+        const value = await env.GOOGLE_TOKENS.get(entry.name, "json");
+        if (value && typeof value === "object" && value.userId === user.id) profiles.push(value);
+      }
+      profiles.sort((a, b) => Number(b.lastSuccessAt || 0) - Number(a.lastSuccessAt || 0));
+      return json({ profiles: profiles.slice(0, 20), updatedAt: Date.now() });
+    }
+    if (request.method !== "POST") return json({ error: "Method not allowed" }, 405);
+    if (request.headers.get("X-Requested-With") !== "XMLHttpRequest") return json({ error: "Invalid request" }, 400);
+    const length = Number(request.headers.get("Content-Length") || 0);
+    if (length > 12000) return json({ error: "Request too large" }, 413);
+    let body;
+    try { body = await request.json(); } catch { return json({ error: "Invalid JSON" }, 400); }
+    const profileId = String(body.profileId || "");
+    if (!/^[A-Za-z0-9_-]{8,100}$/.test(profileId)) return json({ error: "Invalid browser profile identifier" }, 400);
+    const numeric = value => Number.isFinite(Number(value)) ? Math.max(0, Math.min(Number(value), 9000000000000000)) : 0;
+    const count = value => Math.min(numeric(value), 1000000000);
+    const rawCounts = body.counts && typeof body.counts === "object" && !Array.isArray(body.counts) ? body.counts : {};
+    const counts = {};
+    for (const key of ["bookmark", "history", "cookie", "download", "tab"]) counts[key] = count(rawCounts[key]);
+    const record = {
+      userId: user.id,
+      profileId,
+      browser: String(body.browser || "Browser").slice(0, 80),
+      profile: String(body.profile || "Profile").slice(0, 100),
+      accountEmail: String(user.email || "").slice(0, 254),
+      state: ["connected", "connected-degraded", "error"].includes(body.state) ? body.state : "connected",
+      lastAttemptAt: numeric(body.lastAttemptAt),
+      lastSuccessAt: numeric(body.lastSuccessAt),
+      nextSyncAt: numeric(body.nextSyncAt),
+      syncIntervalMs: count(body.syncIntervalMs),
+      scanned: count(body.scanned),
+      totalRecords: count(body.totalRecords),
+      counts,
+      lastBatchCounts: Object.fromEntries(["bookmarks", "history", "cookies", "downloads", "tabs", "partitionContextsScanned"].map(key => [key, count(body.lastBatchCounts?.[key])])),
+      cloudWrite: body.cloudWrite === true,
+      lastError: String(body.lastError || "").slice(0, 280),
+      unsupported: Array.isArray(body.unsupported) ? body.unsupported.slice(0, 8).map(x => String(x).slice(0, 260)) : [],
+      updatedAt: Date.now()
+    };
+    await env.GOOGLE_TOKENS.put(prefix + profileId, JSON.stringify(record), { expirationTtl: 60 * 60 * 24 * 90 });
+    return json({ saved: true, profileId, updatedAt: record.updatedAt });
+  } catch (error) {
+    console.error("LifeLink browser sync status failed:", error.message);
+    return json({ error: String(error.message || "Browser sync status unavailable").slice(0, 220) }, 502);
+  }
+}
+
+async function browserSyncKeepalive(request, env) {
+  const pair = new WebSocketPair();
+  const client = pair[0];
+  const server = pair[1];
+  server.accept();
+  let authenticated = false;
+  let closed = false;
+  const deny = () => { if (closed) return; closed = true; try { server.close(1008, "Authentication required"); } catch {} };
+  const authDeadline = setTimeout(() => { if (!authenticated) deny(); }, 10000);
+  server.addEventListener("message", async event => {
+    if (closed || typeof event.data !== "string" || event.data.length > 12000) return deny();
+    let message;
+    try { message = JSON.parse(event.data); } catch { return deny(); }
+    if (!authenticated) {
+      if (message?.type !== "auth" || typeof message.token !== "string" || message.token.length > 10000) return deny();
+      try {
+        const authRequest = new Request(request.url, { headers: { Authorization: "Bearer " + message.token } });
+        const user = await verifyUser(authRequest, env);
+        if (!user?.id) return deny();
+        authenticated = true;
+        clearTimeout(authDeadline);
+        server.send(JSON.stringify({ type: "ready", userId: user.id }));
+      } catch { deny(); }
+      return;
+    }
+    if (message?.type === "ping") {
+      try { server.send(JSON.stringify({ type: "pong", at: Date.now() })); } catch { deny(); }
+    } else {
+      deny();
+    }
+  });
+  server.addEventListener("close", () => { closed = true; clearTimeout(authDeadline); });
+  server.addEventListener("error", () => { closed = true; clearTimeout(authDeadline); });
+  return new Response(null, { status: 101, webSocket: client });
+}
+
 function decodeGoogleBase64Url(value) {
   if (!value) return "";
   try {
@@ -697,9 +788,13 @@ export default {
     const origin = request.headers.get("Origin");
     const url = new URL(request.url);
     const sameWorkerDriveStream = url.pathname === "/api/google/stream" && origin === url.origin;
-    if (origin && origin !== ALLOWED_ORIGIN && !sameWorkerDriveStream) {
+    const browserSyncSocket = url.pathname === "/api/browser-sync/keepalive" && String(request.headers.get("Upgrade") || "").toLowerCase() === "websocket";
+    const browserSyncApi = url.pathname === "/api/browser-sync/status";
+    if (origin && origin !== ALLOWED_ORIGIN && !sameWorkerDriveStream && !browserSyncSocket && !browserSyncApi) {
       return json({ error: "Origin not allowed" }, 403);
     }
+
+    if (browserSyncSocket) return browserSyncKeepalive(request, env);
 
     if (request.method === "OPTIONS") {
       return new Response(null, { status: 204, headers: corsHeaders });

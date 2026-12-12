@@ -1,54 +1,60 @@
 <!doctype html>
 <html lang="en">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light dark"><title>LifeLink Browser Vault</title>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>LifeLink Browser Import</title>
 <style>
-:root{color-scheme:light;--ink:#1d2433;--muted:#6b7488;--surface:rgba(255,255,255,.88);--line:rgba(96,116,154,.17);--accent:#4f7cff;--accent2:#8e68f4;--wash:#eef3fb;--soft:#edf2ff;--danger:#bd4056;--shadow:0 18px 45px rgba(43,67,112,.13)}
-*{box-sizing:border-box}body{width:390px;margin:0;padding:18px;color:var(--ink);font:13px/1.5 "Plus Jakarta Sans","Segoe UI Variable","Segoe UI",system-ui,sans-serif;background:radial-gradient(ellipse at 4% 0%,rgba(79,124,255,.17),transparent 44%),radial-gradient(ellipse at 100% 8%,rgba(142,104,244,.13),transparent 39%),var(--wash)}
-header{display:flex;align-items:center;gap:12px;margin:2px 2px 16px}.mark{width:44px;height:44px;border-radius:15px;display:grid;place-items:center;color:white;font-size:19px;font-weight:800;background:linear-gradient(140deg,#4f7cff,#6c78f5 52%,#9767ee);box-shadow:0 7px 18px rgba(91,112,242,.28)}h1{margin:0;font-size:17px;letter-spacing:-.4px}header p{margin:3px 0 0;color:var(--muted);font-size:11px}.version{margin-left:auto;color:var(--muted);font-size:10px}
-.panel{border:1px solid var(--line);border-radius:19px;background:var(--surface);box-shadow:var(--shadow);backdrop-filter:blur(18px);padding:17px;margin-bottom:13px;animation:rise .24s cubic-bezier(.2,.8,.2,1) both}.panel h2{font-size:12px;margin:0 0 10px;font-weight:760}.muted{color:var(--muted);font-size:11px;line-height:1.6}.row{display:flex;align-items:center;gap:9px;flex-wrap:wrap}.row>*{flex:1 1 auto}.status{display:flex;align-items:center;gap:9px;padding:10px 12px;border-radius:13px;background:var(--soft);font-size:11px;margin-bottom:13px}.dot{width:7px;height:7px;border-radius:50%;background:#a4adbd}.dot.on{background:#28b77b;box-shadow:0 0 0 3px #28b77b22}
-button,.file-label{border:1px solid var(--line);border-radius:12px;padding:10px 13px;background:rgba(255,255,255,.72);color:var(--ink);font:inherit;font-size:11px;font-weight:650;cursor:pointer;text-align:center;transition:transform .16s,box-shadow .16s,background .16s}.primary{background:linear-gradient(115deg,var(--accent),var(--accent2));border:0;color:white;box-shadow:0 7px 17px #607af033}.danger{color:var(--danger)}button:hover,.file-label:hover{transform:translateY(-1px);box-shadow:0 7px 17px #607af022}button:active{transform:scale(.98)}button:disabled{opacity:.55;cursor:wait;transform:none}
-input[type=password],input[type=text],input[type=url],textarea{box-sizing:border-box;width:100%;min-height:42px;border:1px solid var(--line);border-radius:11px;padding:11px 12px;background:rgba(255,255,255,.72);color:var(--ink);font:inherit;outline:none;margin:7px 0 12px}input:focus,textarea:focus{border-color:var(--accent);box-shadow:0 0 0 3px #4f7cff22}
-label{font-size:11px;font-weight:700;display:block;margin-bottom:5px}.grid{display:grid;grid-template-columns:1fr 1fr;gap:9px}.permission{display:flex;align-items:center;justify-content:space-between;padding:9px 0;border-top:1px solid var(--line)}.permission label{font-size:11px;font-weight:650;margin:0}.permission input{accent-color:var(--accent);width:16px;height:16px}.hidden{display:none!important}.divider{height:1px;background:var(--line);margin:14px 0}.notice{padding:11px 12px;border-radius:12px;background:var(--soft);color:var(--muted);font-size:10.5px;line-height:1.6;margin-top:11px}
-#message{min-height:16px;color:var(--muted);font-size:10.5px;margin-top:9px}.error{color:var(--danger)!important}
-.passphrase-control{display:flex;align-items:stretch;gap:8px;min-width:0}.passphrase-control input{flex:1 1 auto;min-width:0}.passphrase-control button{flex:0 0 66px;min-width:66px;border:1px solid var(--line);border-radius:11px;background:rgba(120,130,150,.08);color:var(--ink);font-size:11px;font-weight:700}
-#locked{display:grid;gap:10px;padding:19px}#locked h2{margin:0}#locked .muted{margin:0}#locked label{margin:2px 0 0}#locked input{margin:0;min-height:46px;padding:12px 13px}#locked .row{gap:10px;margin-top:3px}#locked .row button{min-height:42px}#locked #resetVault{width:100%;min-height:38px;margin-top:3px;background:rgba(189,64,86,.06);border-color:rgba(189,64,86,.24);font-size:10.5px}
-#unlocked .row{gap:9px;margin-top:8px}#unlocked .divider{margin:16px 0}#unlocked input[type=url]{margin:7px 0 12px}
-@media(max-width:410px){body{width:100%;padding:14px}.panel{padding:15px}}
-@keyframes rise{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:none}}@media(prefers-color-scheme:dark){:root{color-scheme:dark;--ink:#f5f5f7;--muted:#a1a7b4;--surface:rgba(30,34,45,.9);--line:rgba(205,215,238,.13);--wash:#151923;--soft:rgba(79,124,255,.14);--shadow:0 18px 45px rgba(0,0,0,.25)}button,input{background:rgba(28,32,43,.8);color:var(--ink)}}@media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important}}
-</style></head><body>
-<header><div class="mark">L</div><div><h1>LifeLink</h1><p>Browser Vault · encrypted sync</p></div><span class="version">v1.5.0</span></header>
-<div class="status"><span class="dot" id="dot"></span><span id="status">Checking vault…</span></div>
-<section class="panel" aria-labelledby="permissions-title">
-<h2 id="permissions-title">Browser permissions</h2>
-<p class="muted">Enable only the browser features you want LifeLink to use. Cookies and website access are requested separately for each site.</p>
-<div class="permission"><label for="perm-bookmarks">Bookmarks</label><input type="checkbox" id="perm-bookmarks"></div>
-<div class="permission"><label for="perm-history">Browsing history</label><input type="checkbox" id="perm-history"></div>
-<div class="permission"><label for="perm-tabs">Tabs</label><input type="checkbox" id="perm-tabs"></div>
-<div class="permission"><label for="perm-downloads">Downloads</label><input type="checkbox" id="perm-downloads"></div>
-<div class="permission"><label for="perm-cookies">Site cookies (sensitive)</label><input type="checkbox" id="perm-cookies"></div>
-<div class="permission"><label for="perm-scripting">Site storage and autofill</label><input type="checkbox" id="perm-scripting"></div>
+:root{color-scheme:light;--ink:#1d2433;--muted:#6b7488;--surface:rgba(255,255,255,.9);--line:rgba(96,116,154,.17);--accent:#4f7cff;--wash:#eef3fb;--soft:#edf2ff;--danger:#bd4056}
+*{box-sizing:border-box}body{width:380px;margin:0;padding:18px;color:var(--ink);font:13px/1.5 "Segoe UI Variable","Segoe UI",system-ui,sans-serif;background:radial-gradient(ellipse at 5% 0%,rgba(79,124,255,.17),transparent 42%),radial-gradient(ellipse at 100% 8%,rgba(142,104,244,.13),transparent 38%),var(--wash)}
+header{display:flex;align-items:center;gap:12px;margin:2px 2px 16px}.mark{width:42px;height:42px;border-radius:14px;display:grid;place-items:center;color:white;font-size:18px;font-weight:800;background:linear-gradient(140deg,#4f7cff,#8e68f4)}h1{margin:0;font-size:17px}header p{margin:3px 0 0;color:var(--muted);font-size:11px}
+.panel{border:1px solid var(--line);border-radius:17px;background:var(--surface);padding:16px;margin-bottom:12px;box-shadow:0 12px 34px rgba(43,67,112,.09)}h2{margin:0 0 9px;font-size:12px}.muted{color:var(--muted);font-size:11px;line-height:1.6;margin:6px 0 12px}label{display:block;font-size:11px;font-weight:700;margin:10px 0 5px}input{width:100%;min-height:40px;padding:10px 11px;border:1px solid var(--line);border-radius:10px;background:rgba(255,255,255,.76);color:var(--ink);font:inherit}button{border:1px solid var(--line);border-radius:11px;padding:10px 13px;background:rgba(255,255,255,.75);color:var(--ink);font:inherit;font-size:11px;font-weight:700;cursor:pointer}.primary{width:100%;margin-top:13px;background:linear-gradient(115deg,#4f7cff,#8e68f4);border:0;color:#fff}.hidden{display:none!important}.status{display:flex;align-items:center;gap:9px;padding:10px 12px;border-radius:12px;background:var(--soft);font-size:11px;margin-bottom:12px}.dot{width:8px;height:8px;flex:none;border-radius:50%;background:#a6adbb}.dot.on{background:#22ad78;box-shadow:0 0 0 3px #22ad7822}.statgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px}.stat{padding:10px;border-radius:11px;background:rgba(120,140,180,.08)}.stat b{display:block;font-size:18px;font-variant-numeric:tabular-nums}.stat span{color:var(--muted);font-size:10px}.line{display:flex;justify-content:space-between;gap:10px;padding:7px 0;border-top:1px solid var(--line);font-size:11px}.line span:first-child{color:var(--muted)}.line span:last-child{text-align:right;overflow-wrap:anywhere}.notice{padding:10px 11px;border-radius:11px;background:rgba(79,124,255,.07);font-size:10.5px;line-height:1.55;color:var(--muted);margin-top:10px}#message{min-height:16px;color:var(--muted);font-size:10.5px;margin:7px 2px}.error{color:var(--danger)!important}.footer{display:flex;justify-content:flex-end;margin-top:10px}.footer button{font-size:10px;padding:7px 10px}@media(prefers-color-scheme:dark){:root{color-scheme:dark;--ink:#f5f5f7;--muted:#a1a7b4;--surface:rgba(30,34,45,.92);--line:rgba(205,215,238,.13);--wash:#151923;--soft:rgba(79,124,255,.14)}input,button{background:rgba(28,32,43,.8);color:var(--ink)}}@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header><div class="mark">L</div><div><h1>LifeLink</h1><p>Automatic Browser Data Import</p></div></header>
+<section class="panel" id="connectPanel">
+  <div class="status"><span class="dot" id="dot"></span><span id="status">Connect to your LifeLink account</span></div>
+  <h2>Connect your account and discover your library</h2>
+  <p class="muted">Sign in with your LifeLink account first. The extension then locates the encrypted Browser Data Library in that account and unlocks it for this browser profile.</p>
+  <form id="connectForm">
+    <label for="email">LifeLink account email</label><input id="email" type="email" autocomplete="username" required>
+    <label for="password">LifeLink account password</label><input id="password" type="password" autocomplete="current-password" required>
+    <label for="passphrase">Browser Data Library passphrase</label><input id="passphrase" type="password" autocomplete="current-password" required>
+    <p class="muted">The account password is exchanged with LifeLink authentication and is not stored. The library passphrase stays in extension session memory and is cleared when Edge closes.</p>
+    <button class="primary" id="connect" type="submit">Sign in and enable automatic import</button>
+  </form>
 </section>
-<section class="panel" id="locked">
-<h2>Private browser vault</h2><p class="muted" id="vault-note">Create an encrypted vault or unlock the one already on this browser. The passphrase is never stored.</p>
-<label for="passphrase">Vault passphrase</label>
-<div class="passphrase-control"><input id="passphrase" type="password" autocomplete="current-password" placeholder="At least 12 characters" autocapitalize="off" spellcheck="false"><button id="togglePassphrase" type="button" aria-label="Show passphrase" aria-pressed="false">Show</button></div>
-<div class="row"><button class="primary" id="unlock">Unlock vault</button><button id="create">Create vault</button></div>
-<button id="resetVault" class="danger hidden" type="button">Reset this browser vault…</button>
+<section class="panel hidden" id="unlockPanel">
+  <div class="status"><span class="dot on"></span><span>LifeLink account linked · library locked for this browser session</span></div>
+  <h2>Unlock the Browser Data Library</h2>
+  <p class="muted">Your LifeLink account remains connected. Enter only the Browser Data Library passphrase to resume background import.</p>
+  <label for="unlockPassphrase">Browser Data Library passphrase</label>
+  <input id="unlockPassphrase" type="password" autocomplete="current-password" required>
+  <button class="primary" id="unlockVault" type="button">Unlock and resume automatic import</button>
+  <div class="footer"><button id="disconnectLocked" type="button">Sign out of extension</button></div>
 </section>
-<section class="panel hidden" id="unlocked">
-<h2>Vault controls</h2><div class="row"><button class="danger" id="lock">Lock vault</button><button id="openLifeLink">Open LifeLink</button></div>
-<div class="row" style="margin-top:8px"><button id="exportVault">Export encrypted vault</button><button id="importVault">Import encrypted vault</button></div>
-<input class="hidden" id="vaultFile" type="file" accept=".json,application/json">
-<div class="divider"></div><h2>Credentials</h2><p class="muted">Import a password-manager CSV into the encrypted vault. Fill matching login forms only when you press the button.</p>
-<label class="file-label" for="csv">Import credentials CSV</label><input class="hidden" id="csv" type="file" accept=".csv,text/csv">
-<div class="row"><button id="fill">Fill current login</button><button id="list">Show saved logins</button></div>
-<div class="row" style="margin-top:8px"><button id="captureReturn">Capture sign-in return for LifeLink</button></div><div id="credentials" class="muted"></div>
-<div class="divider"></div><h2>Site cookies</h2><p class="muted">Capture and restore cookies for the current website after granting cookie and site access. Cookie data is sensitive and remains encrypted while stored.</p>
-<label for="site">Website URL</label><input id="site" type="url" placeholder="https://example.com">
-<div class="row"><button id="allowSite">Allow this website</button><button id="captureSiteData">Capture site data</button></div>
-<div class="row"><button id="capture">Capture site cookies</button><button id="restore">Restore site cookies</button></div>
-<p class="muted">Site capture stores matching cookies and localStorage in the encrypted vault. IndexedDB contents and device-bound sessions are not copied. Website access is granted only for the origin you enter.</p>
-<div class="notice">Restoring cookies can sign you into a site as the account represented by those cookies. Only restore to a site and profile you control. Some browser-protected, partitioned, short-lived or device-bound sessions cannot be replayed.</div>
+<section class="panel hidden" id="statsPanel">
+  <div class="status"><span class="dot" id="liveDot"></span><span id="liveStatus">Background import is starting…</span></div>
+  <h2>Background import statistics</h2>
+  <div class="statgrid">
+    <div class="stat"><b id="records">—</b><span>Records in this profile</span></div>
+    <div class="stat"><b id="scanned">—</b><span>Records scanned last cycle</span></div>
+    <div class="stat"><b id="lastSync">—</b><span>Last successful sync</span></div>
+    <div class="stat"><b id="nextSync">—</b><span>Next expected sync</span></div>
+  </div>
+  <div style="margin-top:12px">
+    <div class="line"><span>LifeLink account</span><span id="account">—</span></div>
+    <div class="line"><span>Browser profile</span><span id="profile">—</span></div>
+    <div class="line"><span>Bookmarks · History</span><span id="bookmarkHistory">—</span></div>
+    <div class="line"><span>Cookies · Downloads · Tabs</span><span id="cookieDownloads">—</span></div>
+    <div class="line"><span>Cloud transfer</span><span id="cloudWrite">—</span></div>
+  </div>
+  <div class="notice" id="limitations">Import-only mode. Source browser data is never edited, restored, deleted or submitted. Saved passwords, browser autofill profiles and payment records are not exposed by the public Edge extension API.</div>
+  <div class="footer"><button id="disconnect" type="button">Sign out of extension</button></div>
 </section>
 <div id="message" role="status" aria-live="polite"></div>
-<script src="popup.js"></script></body></html>
+<script src="popup.js"></script>
+</body>
+</html>
