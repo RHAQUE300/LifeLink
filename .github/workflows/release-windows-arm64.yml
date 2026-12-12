@@ -1,7 +1,11 @@
 name: Release LifeLink Windows ARM64
 
 on:
-  push:
+  workflow_run:
+    workflows:
+      - Check LifeLink JavaScript
+    types:
+      - completed
     branches:
       - main
   workflow_dispatch:
@@ -16,13 +20,15 @@ concurrency:
 jobs:
   release:
     name: Test, package and publish Windows ARM64
-    if: ${{ github.ref == 'refs/heads/main' }}
+    if: ${{ (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success') || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') }}
     runs-on: windows-latest
+    env:
+      LIFELINK_RELEASE_SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
     steps:
       - name: Check out the exact main-branch commit
         uses: actions/checkout@v4
         with:
-          ref: ${{ github.sha }}
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
@@ -53,9 +59,6 @@ jobs:
           node --check browser-extension/popup.js
           node -e "JSON.parse(require('node:fs').readFileSync('browser-extension/manifest.json','utf8'))"
           node -e "JSON.parse(require('node:fs').readFileSync('browser-extension/manifest.firefox.json','utf8'))"
-          node -e "JSON.parse(require('node:fs').readFileSync('manifest.webmanifest','utf8'))"
-          node -e "JSON.parse(require('node:fs').readFileSync('manifest.webmanifest','utf8'))"
-          node -e "const fs=require('node:fs'),vm=require('node:vm'),h=fs.readFileSync('index.html','utf8');let n=0;for(const m of h.matchAll(/<script\\b[^>]*>([\\s\\S]*?)<\\/script\\s*>/gi)){if(m[1].trim()){new vm.Script(m[1]);n++}}console.log('Inline scripts parsed:',n)"
 
       - name: Set up .NET 10
         uses: actions/setup-dotnet@v4
@@ -76,7 +79,10 @@ jobs:
 
       - name: Install the pinned Velopack packager
         shell: pwsh
-        run: dotnet tool install --global vpk --version 1.2.161
+        run: |
+          dotnet tool install --global vpk --version 1.2.161
+          $toolPath = Join-Path $env:USERPROFILE ".dotnet/tools"
+          $toolPath | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding utf8
 
       - name: Create ARM64 installer and update feed
         shell: pwsh
@@ -91,7 +97,7 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          vpk upload github --outputDir artifacts/LifeLink-Velopack --channel win-arm64 --repoUrl https://github.com/RHAQUE300/LifeLink --token $env:GITHUB_TOKEN --publish --tag "v$env:LIFELINK_VERSION" --releaseName "LifeLink $env:LIFELINK_VERSION · Windows ARM64" --targetCommitish $env:GITHUB_SHA
+          vpk upload github --outputDir artifacts/LifeLink-Velopack --channel win-arm64 --repoUrl https://github.com/RHAQUE300/LifeLink --token $env:GITHUB_TOKEN --publish --tag "v$env:LIFELINK_VERSION" --releaseName "LifeLink $env:LIFELINK_VERSION · Windows ARM64" --targetCommitish $env:LIFELINK_RELEASE_SHA
           if ($LASTEXITCODE -ne 0) { throw "Publishing the ARM64 release failed." }
 
       - name: Retain the ARM64 installer and feed as build artifacts
