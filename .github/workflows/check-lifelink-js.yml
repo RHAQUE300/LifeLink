@@ -69,6 +69,8 @@ jobs:
         run: node tests/lifelink-native-browser-runtime.test.js
       - name: Run browser companion and native profile adapter tests
         run: node tests/lifelink-browser-companion.test.js
+      - name: Run browser vault reset and interface regression tests
+        run: node tests/lifelink-browser-reset.test.js
       - name: Run background browser monitoring regression tests
         run: node tests/lifelink-browser-background.test.js
       - name: Run date-aware workspace search regression tests

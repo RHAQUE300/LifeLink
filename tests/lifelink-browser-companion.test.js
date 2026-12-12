@@ -125,6 +125,16 @@ assert.ok(worker.includes('await verifyUser(request, env)'));
 assert.ok(worker.includes('browser-sync:' + '" + user.id + ":"'));
 assert.ok(worker.includes('/api/browser-sync/keepalive'));
 assert.ok(worker.includes('/api/browser-sync/status'));
+assert.ok(worker.includes('return browserSyncStatusRoute(request, env, url, user)'), 'authenticated browser sync status route must be reachable');
+assert.ok(worker.includes('request.method === "DELETE"'), 'browser sync profile status must support account reset');
+assert.ok(worker.includes('env.GOOGLE_TOKENS.delete(name)'), 'reset must clear saved per-profile sync status');
+assert.ok(extension.includes('browserVaultDeletedAt'), 'the companion must honour Browser Vault deletion tombstones');
+assert.ok(extension.includes('LIFELINK_BROWSER_VAULT_DELETED'), 'a stale companion write must not resurrect a deleted vault');
+assert.ok(extension.includes('forgetDeletedBrowserVaultSession'), 'the companion must stop background sync when its vault is deleted');
+assert.ok(index.includes('function lifeLinkBrowserVaultDelete('), 'Browser tab must expose the vault delete workflow');
+assert.ok(index.includes('Complete data reset'), 'Browser tab must expose the complete data reset workflow');
+assert.equal(index.includes('Apps · Browser'), false, 'Apps title must not append Browser');
+assert.equal(index.includes('Open in LifeLink Desktop ↗'), false, 'desktop handoff control must be removed');
 
 // The website receives status on a ten-second timer and displays status rather
 // than presenting manual import/export controls.

@@ -2,7 +2,7 @@ const ALLOWED_ORIGIN = "https://rhaque300.github.io";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": ALLOWED_ORIGIN,
-  "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+  "Access-Control-Allow-Methods": "GET, POST, DELETE, OPTIONS",
   "Access-Control-Allow-Headers": "Content-Type, Authorization, X-Requested-With",
   "Vary": "Origin"
 };
@@ -50,15 +50,34 @@ async function browserSyncStatusRoute(request, env, url, user) {
   if (!env.GOOGLE_TOKENS) return json({ error: "Browser sync storage is not configured." }, 503);
   const prefix = "browser-sync:" + user.id + ":";
   try {
-    if (request.method === "GET" && url.pathname === "/api/browser-sync/status") {
-      const listed = await env.GOOGLE_TOKENS.list({ prefix, limit: 100 });
+    if (request.method === "GET") {
       const profiles = [];
-      for (const entry of listed.keys || []) {
-        const value = await env.GOOGLE_TOKENS.get(entry.name, "json");
-        if (value && typeof value === "object" && value.userId === user.id) profiles.push(value);
-      }
+      let cursor;
+      do {
+        const options = { prefix, limit: 1000 };
+        if (cursor) options.cursor = cursor;
+        const listed = await env.GOOGLE_TOKENS.list(options);
+        for (const entry of listed.keys || []) {
+          const value = await env.GOOGLE_TOKENS.get(entry.name, "json");
+          if (value && typeof value === "object" && value.userId === user.id) profiles.push(value);
+        }
+        cursor = listed.list_complete ? undefined : listed.cursor;
+      } while (cursor);
       profiles.sort((a, b) => Number(b.lastSuccessAt || 0) - Number(a.lastSuccessAt || 0));
       return json({ profiles: profiles.slice(0, 20), updatedAt: Date.now() });
+    }
+    if (request.method === "DELETE") {
+      const names = [];
+      let cursor;
+      do {
+        const options = { prefix, limit: 1000 };
+        if (cursor) options.cursor = cursor;
+        const listed = await env.GOOGLE_TOKENS.list(options);
+        names.push(...(listed.keys || []).map(entry => entry.name));
+        cursor = listed.list_complete ? undefined : listed.cursor;
+      } while (cursor);
+      await Promise.all(names.map(name => env.GOOGLE_TOKENS.delete(name)));
+      return json({ deletedProfiles: names.length, cleared: true });
     }
     if (request.method !== "POST") return json({ error: "Method not allowed" }, 405);
     if (request.headers.get("X-Requested-With") !== "XMLHttpRequest") return json({ error: "Invalid request" }, 400);
@@ -798,6 +817,12 @@ export default {
 
     if (request.method === "OPTIONS") {
       return new Response(null, { status: 204, headers: corsHeaders });
+    }
+
+    if (browserSyncApi) {
+      const user = await verifyUser(request, env);
+      if (!user) return json({ error: "Authentication required" }, 401);
+      return browserSyncStatusRoute(request, env, url, user);
     }
 
     // Short-lived capability URLs let native browser media viewers request byte ranges
