@@ -1216,13 +1216,15 @@ details>summary{gap:8px!important}
 </style>
 <style id="lifelink-app-drawer-browser-layout-v1">
 /* App drawer: compact circular navigation inspired by the Browser layout sketch. */
-.ll-app-drawer-nav{display:grid;grid-template-columns:repeat(4,66px) minmax(0,1fr) auto auto;align-items:center;justify-content:stretch;gap:clamp(10px,2vw,22px);width:100%;min-width:0;padding:12px 8px 18px;border:0;background:transparent}
+.ll-app-drawer-nav{display:flex;align-items:center;justify-content:flex-start;gap:12px;width:100%;min-width:0;padding:12px 8px 18px;border:0;background:transparent}
+.ll-app-drawer-tabs{display:grid;grid-template-columns:repeat(4,66px);align-items:center;gap:clamp(10px,2vw,22px);flex:0 0 auto;min-width:0}
+.ll-app-drawer-tools{display:flex;align-items:center;justify-content:flex-end;gap:12px;flex:0 1 auto;min-width:0;margin-left:auto}
+.ll-app-drawer-nav.is-browser .ll-app-drawer-tools{display:none!important}
 .ll-app-drawer-tab{appearance:none;box-sizing:border-box;width:66px;height:66px;flex:0 0 66px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;border:1px solid var(--gb);border-radius:50%;background:var(--g);color:var(--mut);cursor:pointer;transition:transform .18s ease,border-color .18s ease,background .18s ease,color .18s ease,box-shadow .18s ease}
 .ll-app-drawer-tab>span{font-size:25px;line-height:1}
 .ll-app-drawer-tab>small{font-size:9px;font-weight:650;line-height:1.1}
 .ll-app-drawer-tab:hover{transform:translateY(-2px);color:var(--ink);border-color:var(--ac)}
 .ll-app-drawer-tab.is-active{color:var(--ac);border:2px solid var(--ac);background:color-mix(in srgb,var(--ac) 10%,var(--g));box-shadow:0 5px 18px color-mix(in srgb,var(--ac) 14%,transparent)}
-.ll-app-drawer-spacer{display:block;min-width:0;width:100%;height:1px}
 .ll-app-desktop-handoff{white-space:nowrap}
 /* The desktop-handoff CTA is hidden by the native host flag; keep it hidden even when .btn sets display. */
 .ll-app-desktop-handoff[hidden]{display:none!important}
@@ -1250,14 +1252,17 @@ details>summary{gap:8px!important}
 .ll-browser-category-content{padding:0 12px 13px}
 .ll-browser-library-category[open]{border-color:color-mix(in srgb,var(--ac) 35%,var(--gb))}
 .ll-browser-runtime-card>div:first-child{align-items:center}
+@media(max-width:767px){
+ .ll-app-drawer-nav{padding:9px 2px 15px;flex-wrap:wrap}
+ .ll-app-drawer-tabs{grid-template-columns:repeat(4,60px);gap:10px}
+ .ll-app-drawer-tab{width:60px;height:60px;flex-basis:60px}
+}
 @media(max-width:620px){
- .ll-app-drawer-nav{display:grid;grid-template-columns:repeat(4,58px);justify-content:start;gap:8px;padding:8px 2px 14px}
+ .ll-app-drawer-tabs{grid-template-columns:repeat(4,58px);gap:8px}
  .ll-app-drawer-tab{width:58px;height:58px;flex-basis:58px}
- .ll-app-drawer-spacer,#app-tabs .ll-app-drawer-nav #app-count,#app-tabs .ll-app-drawer-nav .ll-app-desktop-handoff{display:none!important}
+ .ll-app-drawer-tools{display:none!important}
  .ll-app-drawer-tab>span{font-size:22px}
  .ll-app-drawer-tab>small{font-size:8px}
- .ll-app-drawer-spacer{display:none}
- .ll-app-desktop-handoff{font-size:10px;padding:6px 9px}
  #al .ll-browser-tab-grid{gap:10px}
  .ll-browser-source-profile>summary{grid-template-columns:34px minmax(0,1fr) auto 16px!important;min-height:66px;padding:11px!important;gap:9px!important}
  .ll-browser-source-icon{width:32px;height:32px}
@@ -1323,9 +1328,7 @@ details>summary{gap:8px!important}
 .ll-browser-profile-footnote{margin:1px 2px 0;color:var(--mut);font-size:10.5px;line-height:1.55}
 [data-theme=dark] .ll-browser-library-category{background:rgba(255,255,255,.025)}
 @media(max-width:767px){
- .ll-app-drawer-nav.is-browser{grid-template-columns:repeat(4,60px);justify-content:start;gap:10px;padding:9px 2px 15px}
- #app-tabs .ll-app-drawer-nav.is-browser .ll-app-drawer-spacer,#app-tabs .ll-app-drawer-nav.is-browser #app-count,#app-tabs .ll-app-drawer-nav.is-browser .ll-app-desktop-handoff{display:none!important}
- .ll-app-drawer-nav.is-browser .ll-app-drawer-tab{width:60px;height:60px;flex-basis:60px}
+ .ll-app-drawer-nav{padding:9px 2px 15px}
  .ll-browser-profiles-heading{align-items:flex-start;padding:16px 15px 13px}
  .ll-browser-profiles-heading h2{font-size:17px}
  .ll-browser-profiles-heading p{max-width:260px;font-size:10px}
@@ -3714,6 +3717,13 @@ function dismissTask(task,reason){
 }
 function taskOutcomeDataset(){
  const records=new Map(),today=ymd(new Date());
+ const fallbackOutcomeAt=(due,createdAt)=>{
+  const dueDate=String(due||'').slice(0,10);
+  const date=dueDate&&isDate(dueDate)&&dueDate<=today
+   ?dueDate
+   :(Number(createdAt)>0?ymd(new Date(Number(createdAt))):'');
+  return date&&isDate(date)?new Date(date+'T12:00:00').getTime():0;
+ };
  (S.taskHistory||[]).forEach(item=>{
   const id=String(item.taskId||item.id||'');if(!id||records.has(id))return;
   const due=String(item.due_at||item.dueAt||item.due||'').slice(0,10),rawStatus=String(item.status||'');
@@ -3724,10 +3734,17 @@ function taskOutcomeDataset(){
   const dismissedOnAt=dismissalDate?new Date(dismissalDate+'T12:00:00').getTime():dismissedAt;
   const status=(completedAt||rawStatus.indexOf('completed_')===0)?'completed':(dismissedAt||rawStatus==='dismissed')?'dismissed':'open';
   const createdAt=Number(item.createdAt)||(due?new Date(due+'T00:00:00').getTime():0);
+  const fallbackAt=fallbackOutcomeAt(due,createdAt);
+  const chartCompletedAt=completedAt||(status==='completed'?fallbackAt:0);
+  const chartDismissedAt=dismissedOnAt||dismissedAt||(status==='dismissed'?fallbackAt:0);
+  const estimatedOutcomeDate=!!(
+   (status==='completed'&&!completedAt&&chartCompletedAt)||
+   (status==='dismissed'&&!dismissedAt&&!dismissedOnAt&&chartDismissedAt)
+  );
   const outcomeAt=completedAt||dismissedAt;
   const terminal=rawStatus.indexOf('completed_')===0||rawStatus==='dismissed';
   const missedDeadline=!!(due&&((completedAt&&ymd(new Date(completedAt))>due)||(dismissedAt&&ymd(new Date(dismissedAt))>due)||(!terminal&&!outcomeAt&&due<today)));
-  records.set(id,{id,due,dueAt:due,status,completedAt,dismissedAt,dismissedOnAt,closedAt:outcomeAt,createdAt,reason:String(item.reason||''),title:String(item.title||'Untitled task'),source:String(item.source||'Manual'),missedDeadline});
+  records.set(id,{id,due,dueAt:due,status,completedAt,dismissedAt,dismissedOnAt,chartCompletedAt,chartDismissedAt,estimatedOutcomeDate,closedAt:outcomeAt,createdAt,reason:String(item.reason||''),title:String(item.title||'Untitled task'),source:String(item.source||'Manual'),missedDeadline});
  });
  (S.tasks||[]).forEach(task=>{
   if(!task||!task.id)return;
@@ -3735,9 +3752,16 @@ function taskOutcomeDataset(){
   const due=String(task.due||'').slice(0,10),dueAt=String(task.missed_due_at||task.due_at||task.dueAt||due).slice(0,10),completedAt=task.done?(Number(task.completed_at)||Number(task.completedAt)||0):0,dismissedAt=Number(task.dismissed_at)||Number(task.dismissedAt)||0;
   const status=(task.done||completedAt)?'completed':dismissedAt?'dismissed':'open';
   const createdAt=Number(task.createdAt)||(due?new Date(due+'T00:00:00').getTime():0);
+  const fallbackAt=fallbackOutcomeAt(dueAt||due,createdAt);
+  const chartCompletedAt=completedAt||(status==='completed'?fallbackAt:0);
+  const chartDismissedAt=dismissedAt||(status==='dismissed'?fallbackAt:0);
+  const estimatedOutcomeDate=!!(
+   (status==='completed'&&!completedAt&&chartCompletedAt)||
+   (status==='dismissed'&&!dismissedAt&&chartDismissedAt)
+  );
   const outcomeAt=completedAt||dismissedAt;
   const missedDeadline=!!(dueAt&&(!!task.missed_due_at||(completedAt&&ymd(new Date(completedAt))>dueAt)||(dismissedAt&&ymd(new Date(dismissedAt))>dueAt)||(!outcomeAt&&due&&due<today)));
-  records.set(id,{id,due,dueAt,status,completedAt,dismissedAt,closedAt:outcomeAt,createdAt,reason:'',title:String(task.title||'Untitled task'),source:String(task.src||'Manual'),missedDeadline});
+  records.set(id,{id,due,dueAt,status,completedAt,dismissedAt,chartCompletedAt,chartDismissedAt,estimatedOutcomeDate,closedAt:outcomeAt,createdAt,reason:'',title:String(task.title||'Untitled task'),source:String(task.src||'Manual'),missedDeadline});
  });
  (Array.isArray(S.calendarActivityOutcomes)?S.calendarActivityOutcomes:[]).forEach(activity=>{
   if(!activity||activity.trackable!==true||!activity.sourceId)return;
@@ -3745,7 +3769,14 @@ function taskOutcomeDataset(){
   const completedAt=status==='completed'?(Number(activity.completedAt)||0):0,dismissedAt=status==='dismissed'?(Number(activity.dismissedAt)||0):0;
   const createdAt=due&&isDate(due)?new Date(due+'T00:00:00').getTime():(Number(activity.createdAt)||0);
   const id='calendar-activity:'+String(activity.sourceId);
-  records.set(id,{id,sourceId:String(activity.sourceId),due,dueAt:due,status,completedAt,dismissedAt,closedAt:completedAt||dismissedAt,createdAt,reason:String(activity.rationale||''),title:String(activity.title||'Calendar activity'),source:String(activity.service||'Calendar'),missedDeadline:!!(status==='open'&&due&&due<today),calendarActivity:true});
+  const fallbackAt=fallbackOutcomeAt(due,createdAt);
+  const chartCompletedAt=completedAt||(status==='completed'?fallbackAt:0);
+  const chartDismissedAt=dismissedAt||(status==='dismissed'?fallbackAt:0);
+  const estimatedOutcomeDate=!!(
+   (status==='completed'&&!completedAt&&chartCompletedAt)||
+   (status==='dismissed'&&!dismissedAt&&chartDismissedAt)
+  );
+  records.set(id,{id,sourceId:String(activity.sourceId),due,dueAt:due,status,completedAt,dismissedAt,chartCompletedAt,chartDismissedAt,estimatedOutcomeDate,closedAt:completedAt||dismissedAt,createdAt,reason:String(activity.rationale||''),title:String(activity.title||'Calendar activity'),source:String(activity.service||'Calendar'),missedDeadline:!!(status==='open'&&due&&due<today),calendarActivity:true});
  });
  return Array.from(records.values());
 }
@@ -3810,12 +3841,20 @@ function taskChartAggregateBuckets(records,buckets,now,recoveryActive,recoverySt
   const cutoffDate=ymd(new Date(Math.max(0,cutoff)));
   const observedEnd=Math.min(endTime,nowTime+1);
   const completed=future?0:records.filter(item=>{
-   const at=Number(item.completedAt)||0;
+   const at=Number(item.chartCompletedAt)||Number(item.completedAt)||0;
    return at>=startTime&&at<observedEnd;
   }).length;
   const dismissed=future?0:records.filter(item=>{
-   const at=Number(item.dismissedOnAt)||Number(item.dismissedAt)||0;
+   const at=Number(item.chartDismissedAt)||Number(item.dismissedOnAt)||Number(item.dismissedAt)||0;
    return at>=startTime&&at<observedEnd;
+  }).length;
+  const estimatedCompletedCount=future?0:records.filter(item=>{
+   const at=Number(item.chartCompletedAt)||0;
+   return item.status==='completed'&&item.estimatedOutcomeDate&&at>=startTime&&at<observedEnd;
+  }).length;
+  const estimatedDismissedCount=future?0:records.filter(item=>{
+   const at=Number(item.chartDismissedAt)||0;
+   return item.status==='dismissed'&&item.estimatedOutcomeDate&&at>=startTime&&at<observedEnd;
   }).length;
   let overdue=0,notCompleted=0;
   if(!future)records.forEach(item=>{
@@ -3830,7 +3869,7 @@ function taskChartAggregateBuckets(records,buckets,now,recoveryActive,recoverySt
     if(!recoveryPaused)overdue++;else notCompleted++;
    }else notCompleted++;
   });
-  return {label:bucket.label,completed,dismissed,overdue,notCompleted,future};
+  return {label:bucket.label,completed,dismissed,overdue,notCompleted,future,estimatedCompletedCount,estimatedDismissedCount};
  });
 }
 function taskChartOverlapOffsets(series,count,mode){
@@ -4017,13 +4056,13 @@ function taskOutcomeChart(period){
   const seriesIndex=TASK_CHART_SERIES.findIndex(item=>item.key===line.key);
   const actualValues=values.map(row=>Math.max(0,Number(row[line.key])||0));
   const encoded=actualValues.join(','),offsets=displayOffsets[line.key]||Array(values.length).fill(0);
-  const points=values.map((row,i)=>({x:xAt(i),y:yAt(actualValues[i],offsets[i]||0),value:actualValues[i],label:row.label,future:row.future}));
+  const points=values.map((row,i)=>({x:xAt(i),y:yAt(actualValues[i],offsets[i]||0),value:actualValues[i],label:row.label,future:row.future,estimated:line.key==='completed'?row.estimatedCompletedCount>0:line.key==='dismissed'?row.estimatedDismissedCount>0:false}));
   const path=points.map((point,i)=>(i?'L':'M')+point.x.toFixed(1)+' '+point.y.toFixed(1)).join(' ');
   const encodedOffsets=offsets.join(','),dash=taskChartDashPattern(prefs.overlap,seriesIndex);
   halos+='<path class="task-chart-line-halo '+line.key+'" data-series="'+line.key+'" d="'+path+'" aria-hidden="true"></path>';
   linePaths+='<path class="task-chart-line '+line.key+'" data-series="'+line.key+'" data-values="'+encoded+'" data-display-offsets="'+encodedOffsets+'" data-dash-pattern="'+dash+'" d="'+path+'" fill="none" stroke="'+line.color+'" stroke-width="'+prefs.lineWidth+'"'+(dash?' stroke-dasharray="'+dash+'"':'')+'></path>';
   points.forEach(point=>{
-   const title=(point.future?'Future bucket · provisional zero · ':'')+line.label+' · '+point.label+': '+point.value;
+   const title=(point.future?'Future bucket · provisional zero · ':'')+(point.estimated?'Estimated date from the saved due date or creation date; no exact outcome timestamp was stored · ':'')+line.label+' · '+point.label+': '+point.value;
    pointMarks+='<circle class="task-chart-point '+line.key+'" data-series="'+line.key+'" cx="'+point.x.toFixed(1)+'" cy="'+point.y.toFixed(1)+'" r="'+prefs.pointRadius+'" fill="'+line.color+'"><title>'+esc(title)+'</title></circle>';
   });
  });
@@ -4034,6 +4073,17 @@ function taskOutcomeChart(period){
  const heading=period==='weekly'
   ?'Weekly task outcomes · '+buckets[0].start.toLocaleDateString(undefined,{day:'numeric',month:'short'})+' – '+buckets[6].start.toLocaleDateString(undefined,{day:'numeric',month:'short'})
   :'Monthly task outcomes · '+now.getFullYear();
+ const estimatedOutcomeCount=records.filter(item=>item.estimatedOutcomeDate).length;
+ const unplacedOutcomeCount=records.filter(item=>
+  item.status==='completed'
+   ?!(Number(item.chartCompletedAt)||Number(item.completedAt))
+   :item.status==='dismissed'
+    ?!(Number(item.chartDismissedAt)||Number(item.dismissedOnAt)||Number(item.dismissedAt))
+    :false
+ ).length;
+ const timelineNote=(estimatedOutcomeCount||unplacedOutcomeCount)
+  ?'<p class="task-chart-note">'+(estimatedOutcomeCount?estimatedOutcomeCount+' older outcome(s) are placed using the saved due date or creation date because no exact outcome timestamp was saved. ':'')+(unplacedOutcomeCount?unplacedOutcomeCount+' outcome(s) have no usable date and cannot be placed on the timeline.':'')+'</p>'
+  :'';
  const controls='<details class="task-chart-controls"><summary>Chart display controls</summary><div class="task-chart-controls-body"><div class="task-chart-control-title">Visible lines and colours</div><div class="task-chart-series-controls">'+TASK_CHART_SERIES.map(line=>{
   const color=prefs.colors[line.key],visible=!!prefs.series[line.key];
   return '<div class="task-chart-series-control"><button type="button" data-a="taskchartseries" data-i="'+line.key+'" aria-pressed="'+visible+'" title="Toggle '+line.label+' line">'+line.label+' · '+(visible?'On':'Off')+'</button><input type="color" data-task-chart-color="'+line.key+'" value="'+color+'" aria-label="'+line.label+' line colour"></div>';
@@ -4045,7 +4095,7 @@ function taskOutcomeChart(period){
    if(mounted)animateTaskChart(null,mounted);
   });
  }
- return '<div class="task-period-view task-chart-view'+(prefs.animation?'':' no-chart-animation')+'"><div class="task-chart-heading"><div><h3>'+heading+'</h3><p class="sub">'+(period==='weekly'?'Each local calendar day in your selected week is shown. Future days stay at a provisional zero until observed.':'Each month of the current calendar year is shown. Future months stay at a provisional zero until observed.')+'</p></div></div>'+emptyState+'<div class="task-chart-wrap">'+(series.length?svg:'')+'</div>'+(series.length?'<div class="task-chart-legend">'+legend+'</div>':'')+controls+'</div>';
+ return '<div class="task-period-view task-chart-view'+(prefs.animation?'':' no-chart-animation')+'"><div class="task-chart-heading"><div><h3>'+heading+'</h3><p class="sub">'+(period==='weekly'?'Each local calendar day in your selected week is shown. Future days stay at a provisional zero until observed.':'Each month of the current calendar year is shown. Future months stay at a provisional zero until observed.')+'</p></div></div>'+emptyState+'<div class="task-chart-wrap">'+(series.length?svg:'')+'</div>'+(series.length?'<div class="task-chart-legend">'+legend+'</div>':'')+timelineNote+controls+'</div>';
 }
 
 document.addEventListener('change',event=>{
@@ -4816,13 +4866,13 @@ function al(){
  const pageTitle=$('#apps-page-title'),pageDescription=$('#apps-page-description');
  if(pageTitle)pageTitle.hidden=U.appTab==='browser';
  if(pageDescription)pageDescription.hidden=U.appTab==='browser';
- tabs.innerHTML='<nav class="ll-app-drawer-nav" aria-label="App drawer">'+
+ tabs.innerHTML='<nav class="ll-app-drawer-nav" aria-label="App drawer"><div class="ll-app-drawer-tabs">'+
   '<button class="ll-app-drawer-tab" data-a="apptab" data-i="mine" id="app-tab-mine" aria-label="My apps" title="My apps"><span aria-hidden="true">▦</span><small>My apps</small></button>'+
   '<button class="ll-app-drawer-tab" data-a="apptab" data-i="discover" id="app-tab-discover" aria-label="Discover" title="Discover"><span aria-hidden="true">⌕</span><small>Discover</small></button>'+
   '<button class="ll-app-drawer-tab" data-a="apptab" data-i="browser" id="app-tab-browser" aria-label="Browser" title="Browser"><span aria-hidden="true">◉</span><small>Browser</small></button>'+
   '<button class="ll-app-drawer-tab" data-a="apptab" data-i="device" id="app-tab-device" aria-label="On device" title="On device"><span aria-hidden="true">▣</span><small>On device</small></button>'+
-  '<span class="ll-app-drawer-spacer"></span><span class="tag" id="app-count"></span>'+
-  '<button class="btn ll-app-desktop-handoff" type="button" data-lifelink-desktop-open="true">Open in LifeLink Desktop ↗</button></nav>';
+  '</div><div class="ll-app-drawer-tools"><span class="tag" id="app-count"></span>'+
+  '<button class="btn ll-app-desktop-handoff" type="button" data-lifelink-desktop-open="true">Open in LifeLink Desktop ↗</button></div></nav>';
  const mine=$('#app-tab-mine'),discover=$('#app-tab-discover'),browser=$('#app-tab-browser'),device=$('#app-tab-device'),count=$('#app-count');
  const drawerNav=tabs.querySelector('.ll-app-drawer-nav');
  if(drawerNav)drawerNav.classList.toggle('is-browser',U.appTab==='browser');
