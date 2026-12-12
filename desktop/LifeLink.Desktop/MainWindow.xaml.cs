@@ -170,8 +170,7 @@ public partial class MainWindow : Window
 
             // Do not try to update a portable/debug build or switch this ARM64
             // updater onto another architecture's release feed.
-            if (!manager.IsInstalled ||
-                !string.Equals(manager.Channel, "win-arm64", StringComparison.OrdinalIgnoreCase))
+            if (!manager.IsInstalled)
                 return;
 
             var update = await manager.CheckForUpdatesAsync();
