@@ -27,4 +27,25 @@ assert.deepEqual(Array.from(filter(localApps, deviceTiles, []), app => app.id),
   'unselected device tiles must remain available to add');
 assert.deepEqual(Array.from(filter([], deviceTiles, selectedIds), app => app.id), [],
   'an empty inventory should stay empty');
+
+const disclosureStyleStart = html.indexOf('<style id="lifelink-unified-disclosure-plus-minus-v1">');
+assert.ok(disclosureStyleStart >= 0, 'the shared plus/minus disclosure stylesheet must exist');
+const disclosureStyleEnd = html.indexOf('</style>', disclosureStyleStart);
+assert.ok(disclosureStyleEnd > disclosureStyleStart, 'the disclosure stylesheet must be closed');
+const disclosureCss = html.slice(disclosureStyleStart, disclosureStyleEnd);
+for (const selector of [
+  '#al .ll-app-tile>summary::before',
+  '#al .ll-browser-site-tile>summary::before',
+  '.ll-browser-source-profile>summary::before',
+  '.ll-browser-library-category>summary::before'
+]) {
+  assert.ok(disclosureCss.includes(selector), 'plus/minus indicator must cover ' + selector);
+}
+assert.ok(disclosureCss.includes("content:'+'!important"), 'closed disclosures must show a plus');
+assert.ok(disclosureCss.includes("content:'−'!important"), 'open disclosures must show a minus');
+assert.ok(disclosureCss.includes('summary::after{content:none!important;display:none!important}'),
+  'the old rotating chevron must be hidden on the updated disclosure controls');
+assert.ok(disclosureCss.includes('max-width:420px') && disclosureCss.includes('max-width:620px'),
+  'the disclosure indicator layout must remain defined at mobile breakpoints');
+
 console.log('LifeLink app shelf separation tests passed.');
