@@ -37,8 +37,8 @@ assert.ok(index.includes('lifeLinkBrowserVaultRemoveLocalCopies()'));
 assert.ok(index.includes('lifeLinkBrowserPublicRemoveLocalCopies()'));
 assert.ok(index.includes('S.browserLibraryPublic=[]'));
 assert.ok(index.includes("S.browserImportSync={version:1,updatedAt:deletedAt,profiles:[]}"));
-assert.ok(index.includes('if(deletedAt&&deletedAt>=Number(remoteVault?.updatedAt||0))'),
-  'a newer deletion tombstone must prevent stale cloud snapshots from returning');
+assert.ok(index.includes('if(deletedAt&&deletedAt>=newestVaultUpdatedAt)'),
+  'a newer deletion tombstone must prevent stale cloud/local snapshots from returning');
 
 // The Worker exposes the authenticated GET/DELETE endpoint used for background
 // profile status, and the companion refuses to write a snapshot older than a
