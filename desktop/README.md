@@ -1,6 +1,6 @@
 # LifeLink Desktop
 
-LifeLink Desktop is the native Windows host for the LifeLink web workspace. It adds a real Microsoft Edge WebView2 browsing surface inside the LifeLink window, a local Windows-app launcher, and the Browser Data Library.
+LifeLink Desktop is the native Windows host for the LifeLink web workspace. It adds a real Microsoft Edge WebView2 browsing surface inside the LifeLink window, a local Windows-app launcher, and the Browser Data Library. The Windows executable embeds the LifeLink `.ico`, which is also used by its native window and taskbar; the `lifelink://` protocol registration therefore inherits the application icon.
 
 ## Integrated browsing
 
