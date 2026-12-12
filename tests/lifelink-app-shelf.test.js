@@ -48,4 +48,20 @@ assert.ok(disclosureCss.includes('summary::after{content:none!important;display:
 assert.ok(disclosureCss.includes('max-width:420px') && disclosureCss.includes('max-width:620px'),
   'the disclosure indicator layout must remain defined at mobile breakpoints');
 
-console.log('LifeLink app shelf separation tests passed.');
+
+const shelfFunctionMatch = html.match(/function appShelfRecords\(\)\{[\\s\\S]*?\\n\}/);
+assert.ok(shelfFunctionMatch, 'the My apps shelf record function must exist');
+assert.match(shelfFunctionMatch[0], /\.sort\(\(a,b\)=>String\(a\.name\|\|' '\)\.localeCompare\(String\(b\.name\|\|' '\),undefined,\{sensitivity:'base',numeric:true\}\)\)/,
+  'My apps records must be sorted alphabetically, case-insensitively, with natural number ordering');
+const shelfMotionStart = html.indexOf('<style id="lifelink-app-shelf-motion-v1">');
+assert.ok(shelfMotionStart >= 0, 'smooth app shelf disclosure motion styles must exist');
+const shelfMotionEnd = html.indexOf('</style>', shelfMotionStart);
+assert.ok(shelfMotionEnd > shelfMotionStart, 'the app shelf motion stylesheet must close');
+const shelfMotionCss = html.slice(shelfMotionStart, shelfMotionEnd);
+assert.ok(shelfMotionCss.includes('block-size 380ms cubic-bezier(.2,.8,.2,1)'),
+  'app shelf expansion must use a smooth height transition');
+assert.ok(shelfMotionCss.includes('opacity 240ms ease'),
+  'app shelf expansion must fade smoothly');
+assert.ok(shelfMotionCss.includes('prefers-reduced-motion:reduce'),
+  'app shelf motion must respect reduced-motion preferences');
+\nconsole.log('LifeLink app shelf separation tests passed.');
