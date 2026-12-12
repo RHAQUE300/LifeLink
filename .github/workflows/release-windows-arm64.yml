@@ -45,6 +45,7 @@ jobs:
           node tests/lifelink-browser-library.test.js
           node tests/lifelink-native-browser-runtime.test.js
           node tests/lifelink-browser-companion.test.js
+          node tests/lifelink-browser-reset.test.js
           node tests/lifelink-browser-background.test.js
           node tests/lifelink-workspace-search.test.js
           node tests/lifelink-deferred-features.test.js

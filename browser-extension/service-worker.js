@@ -151,6 +151,9 @@ async function writeAccountData(session, data, baseVaultUpdatedAt, passphrase) {
   for (let attempt = 0; attempt < 4; attempt++) {
     const latestRow = await readAccountRow(session);
     const latestData = latestRow.data;
+    if (Number(latestData.browserVaultDeletedAt || 0) >= Number(pendingVault?.updatedAt || 0)) {
+      throw new Error('LIFELINK_BROWSER_VAULT_DELETED: the encrypted Browser Vault was deleted in LifeLink.');
+    }
     const latestVault = latestData.browserVaultCloud;
     if (latestVault && pendingVault &&
         Number(latestVault.updatedAt || 0) > Number(baseVaultUpdatedAt || 0)) {
@@ -399,6 +402,17 @@ async function publishImportStats(session, stats) {
   return true;
 }
 
+
+async function forgetDeletedBrowserVaultSession() {
+  stopHeartbeat();
+  try { await chrome.alarms.clear('lifelink-browser-sync'); } catch (_) {}
+  await chrome.storage.session.remove(['lifelinkVaultPassphrase']);
+  await saveStats({
+    state: 'setup-required',
+    lastError: 'The LifeLink Browser Vault was deleted or reset. Create a new vault in LifeLink, then unlock the Browser Companion again.'
+  });
+}
+
 async function syncAllBrowserData(reason = 'interval') {
   if (syncFlight) return syncFlight;
   syncFlight = (async () => {
@@ -415,14 +429,18 @@ async function syncAllBrowserData(reason = 'interval') {
     const session = await refreshAccessSession();
     const accountData = await readAccountData(session);
     const encryptedVault = accountData.browserVaultCloud;
-    if (!encryptedVault) {
-      throw new Error('The LifeLink account does not have a Browser Data Library yet. Create it in LifeLink once, then reconnect this extension.');
+    if (Number(accountData.browserVaultDeletedAt || 0) >= Number(encryptedVault?.updatedAt || 0) || !encryptedVault) {
+      await forgetDeletedBrowserVaultSession();
+      return { skipped: true, reason: 'vault-deleted' };
     }
 
     const collected = await collectAllBrowserData(profile);
     const latestAccountData = await readAccountData(session);
     const latestEncryptedVault = latestAccountData.browserVaultCloud;
-    if (!latestEncryptedVault) throw new Error('The account Browser Data Library disappeared during import.');
+    if (Number(latestAccountData.browserVaultDeletedAt || 0) >= Number(latestEncryptedVault?.updatedAt || 0) || !latestEncryptedVault) {
+      await forgetDeletedBrowserVaultSession();
+      return { skipped: true, reason: 'vault-deleted' };
+    }
     const unlocked = await LifeLinkBrowserVault.unlock(latestEncryptedVault, phrase);
     const priorRecords = unlocked.records.filter(item =>
       !(item.kind === 'tab' && item.sourceBrowser === profile.browser && item.sourceProfile === profile.name));
@@ -478,6 +496,10 @@ async function syncAllBrowserData(reason = 'interval') {
     return stats;
   })().catch(async error => {
     const message = String(error?.message || error).slice(0, 280);
+    if (message.includes('LIFELINK_BROWSER_VAULT_DELETED')) {
+      await forgetDeletedBrowserVaultSession();
+      return { skipped: true, reason: 'vault-deleted' };
+    }
     const previous = (await localState()).stats || {};
     const errorStats = {
       ...previous, state: 'error', lastAttemptAt: Date.now(),

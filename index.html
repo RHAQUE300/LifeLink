@@ -2216,6 +2216,22 @@ function lifeLinkBrowserVaultIdentityCandidates(){
 function lifeLinkBrowserVaultLocalKeyFor(identity){
  return LIFELINK_BROWSER_VAULT_PREFIX+encodeURIComponent(String(identity||'local'));
 }
+function lifeLinkBrowserVaultRemoveLocalCopies(){
+ const identities=lifeLinkBrowserVaultIdentityCandidates();
+ const wanted=new Set(identities.map(value=>value.toLowerCase()));
+ if(!wanted.size)wanted.add('local');
+ const remove=[];
+ try{
+  for(let i=0;i<localStorage.length;i++){
+   const key=localStorage.key(i);
+   if(!key||!key.startsWith(LIFELINK_BROWSER_VAULT_PREFIX))continue;
+   let suffix='';try{suffix=decodeURIComponent(key.slice(LIFELINK_BROWSER_VAULT_PREFIX.length))}catch{continue}
+   if(wanted.has(suffix.toLowerCase()))remove.push(key);
+  }
+ }catch{}
+ remove.forEach(key=>{try{localStorage.removeItem(key)}catch(error){console.warn('Could not remove a local encrypted Browser Vault copy:',error?.message||error)}});
+ return remove.length;
+}
 function lifeLinkBrowserVaultLocalKey(){
  const identities=lifeLinkBrowserVaultIdentityCandidates();
  return lifeLinkBrowserVaultLocalKeyFor(identities[0]||'local');
@@ -2249,7 +2265,16 @@ function lifeLinkBrowserVaultLocalRead(){
  return null;
 }
 function lifeLinkBrowserVaultCloudRead(){return S?.browserVaultCloud&&S.browserVaultCloud.version===1&&S.browserVaultCloud.kdf==='PBKDF2-SHA256'?S.browserVaultCloud:null}
-function lifeLinkBrowserVaultStoredRead(){return lifeLinkBrowserVaultCloudRead()||lifeLinkBrowserVaultLocalRead()}
+function lifeLinkBrowserVaultStoredRead(){
+ const cloud=lifeLinkBrowserVaultCloudRead(),local=lifeLinkBrowserVaultLocalRead();
+ const deletedAt=Number(S?.browserVaultDeletedAt||0);
+ const newestSnapshot=Math.max(Number(cloud?.updatedAt||0),Number(local?.updatedAt||0));
+ if(deletedAt&&deletedAt>=newestSnapshot){
+  lifeLinkBrowserVaultRemoveLocalCopies();
+  return null;
+ }
+ return cloud||local;
+}
 function lifeLinkBrowserVaultHasStored(){return !!lifeLinkBrowserVaultStoredRead()}
 let lifeLinkBrowserVaultCloudPollTimer=null,lifeLinkBrowserVaultCloudPollBusy=false;
 let lifeLinkBrowserImportStatus={profiles:[],updatedAt:0},lifeLinkBrowserImportStatusError='';
@@ -2259,21 +2284,30 @@ async function lifeLinkBrowserVaultMergeLatestRemoteData(remoteData){
  let changed=false,needsWrite=false;
  const remoteVault=remoteData.browserVaultCloud;
  const localVault=lifeLinkBrowserVaultCloudRead()||lifeLinkBrowserVaultLocalRead();
- if(remoteVault&&remoteVault.version===1&&remoteVault.kdf==='PBKDF2-SHA256'&&
-    (!localVault||Number(remoteVault.updatedAt||0)>Number(localVault.updatedAt||0))){
-  let nextVault=remoteVault;
-  if(lifeLinkBrowserVaultKey&&lifeLinkBrowserVaultIsUnlocked()){
-   const remoteRecords=await window.LifeLinkBrowserVault.open(remoteVault,lifeLinkBrowserVaultKey);
-   const merged=window.LifeLinkBrowserVault.mergeRecords(remoteRecords,lifeLinkBrowserVaultRecords);
-   needsWrite=JSON.stringify(merged)!==JSON.stringify(remoteRecords);
-   lifeLinkBrowserVaultRecords=merged;
-   if(needsWrite)nextVault=await window.LifeLinkBrowserVault.seal(merged,lifeLinkBrowserVaultKey,remoteVault);
+ const deletedAt=Math.max(Number(S?.browserVaultDeletedAt||0),Number(remoteData.browserVaultDeletedAt||0));
+ const newestVaultUpdatedAt=Math.max(Number(remoteVault?.updatedAt||0),Number(S?.browserVaultCloud?.updatedAt||0),Number(localVault?.updatedAt||0));
+ if(deletedAt&&deletedAt>=newestVaultUpdatedAt){
+  if(S.browserVaultCloud){delete S.browserVaultCloud;changed=true}
+  if(Number(S.browserVaultDeletedAt||0)!==deletedAt){S.browserVaultDeletedAt=deletedAt;changed=true}
+  lifeLinkBrowserVaultRemoveLocalCopies();
+ }else{
+  if(S.browserVaultDeletedAt){delete S.browserVaultDeletedAt;changed=true}
+  if(remoteVault&&remoteVault.version===1&&remoteVault.kdf==='PBKDF2-SHA256'&&
+     (!localVault||Number(remoteVault.updatedAt||0)>Number(localVault.updatedAt||0))){
+   let nextVault=remoteVault;
+   if(lifeLinkBrowserVaultKey&&lifeLinkBrowserVaultIsUnlocked()){
+    const remoteRecords=await window.LifeLinkBrowserVault.open(remoteVault,lifeLinkBrowserVaultKey);
+    const merged=window.LifeLinkBrowserVault.mergeRecords(remoteRecords,lifeLinkBrowserVaultRecords);
+    needsWrite=JSON.stringify(merged)!==JSON.stringify(remoteRecords);
+    lifeLinkBrowserVaultRecords=merged;
+    if(needsWrite)nextVault=await window.LifeLinkBrowserVault.seal(merged,lifeLinkBrowserVaultKey,remoteVault);
+   }
+   S.browserVaultCloud=nextVault;
+   try{localStorage.setItem(lifeLinkBrowserVaultLocalKey(),JSON.stringify(nextVault))}catch(error){
+    console.warn('Could not cache the latest encrypted Browser Data Library snapshot:',error?.message||error);
+   }
+   changed=true;
   }
-  S.browserVaultCloud=nextVault;
-  try{localStorage.setItem(lifeLinkBrowserVaultLocalKey(),JSON.stringify(nextVault))}catch(error){
-   console.warn('Could not cache the latest encrypted Browser Data Library snapshot:',error?.message||error);
-  }
-  changed=true;
  }
  if(remoteData.browserImportSync&&typeof remoteData.browserImportSync==='object'){
   const current=S.browserImportSync;
@@ -2297,8 +2331,9 @@ async function lifeLinkBrowserImportStatusRefresh(){
   });
   let payload={};try{payload=await response.json()}catch{}
   if(!response.ok)throw new Error(payload.error||'Background import status is unavailable');
+  const deletedAt=Number(S?.browserVaultDeletedAt||0);
   lifeLinkBrowserImportStatus={
-   profiles:Array.isArray(payload.profiles)?payload.profiles.filter(item=>item&&typeof item.profileId==='string').slice(0,20):[],
+   profiles:Array.isArray(payload.profiles)?payload.profiles.filter(item=>item&&typeof item.profileId==='string'&&Number(item.updatedAt||item.lastSuccessAt||0)>deletedAt).slice(0,20):[],
    updatedAt:Number(payload.updatedAt)||Date.now()
   };
   lifeLinkBrowserImportStatusError='';
@@ -2519,6 +2554,10 @@ async function lifeLinkBrowserVaultCreate(passphrase){
  const created=await window.LifeLinkBrowserVault.create(passphrase,[]);
  lifeLinkBrowserVaultKey=created.key;lifeLinkBrowserVaultRecords=[];
  try{
+  if(S?.browserVaultDeletedAt){
+   created.vault.updatedAt=Math.max(Number(created.vault.updatedAt||0),Number(S.browserVaultDeletedAt)+1);
+   delete S.browserVaultDeletedAt;
+  }
   localStorage.setItem(lifeLinkBrowserVaultLocalKey(),JSON.stringify(created.vault));
   if(S?.loggedIn){S.browserVaultCloud=created.vault;save()}
  }catch(error){
@@ -2527,6 +2566,117 @@ async function lifeLinkBrowserVaultCreate(passphrase){
  }
  lifeLinkBrowserVaultStartUnlockWindow();return 0;
 }
+async function lifeLinkBrowserVaultClearRemoteProfileStatus(){
+ const unavailable={sessionAvailable:false,profileStatusCleared:false,latestVaultUpdatedAt:0,latestDeletedAt:0};
+ if(!S?.loggedIn)return unavailable;
+ if(!supabaseClient&&!await ensureSupabaseClient())return unavailable;
+ const {data,error}=await supabaseClient.auth.getSession();
+ if(error)throw error;
+ const session=data.session;
+ if(!session?.access_token||!session?.user?.id)return unavailable;
+ const {data:workspace,error:workspaceError}=await supabaseClient.from('lifelink_user_data')
+  .select('data').eq('user_id',session.user.id).maybeSingle();
+ if(workspaceError)throw workspaceError;
+ const workspaceData=workspace?.data&&typeof workspace.data==='object'?workspace.data:{};
+ const response=await fetch(LL_CONFIG.apiUrl+'/api/browser-sync/status',{
+  method:'DELETE',
+  headers:{Authorization:'Bearer '+session.access_token,'X-Requested-With':'XMLHttpRequest'},
+  cache:'no-store'
+ });
+ let payload={};try{payload=await response.json()}catch{}
+ if(!response.ok&&![404,405,503].includes(response.status))
+  throw new Error(payload.error||'LifeLink could not clear the saved browser-profile sync status.');
+ return {
+  sessionAvailable:true,
+  profileStatusCleared:response.ok&&payload.cleared===true,
+  latestVaultUpdatedAt:Number(workspaceData.browserVaultCloud?.updatedAt)||0,
+  latestDeletedAt:Number(workspaceData.browserVaultDeletedAt)||0
+ };
+}
+async function lifeLinkBrowserVaultDelete(resetAllBrowserData=false){
+ if(lifeLinkBrowserVaultBusy)throw new Error('A Browser Vault operation is already running. Try again when it finishes.');
+ if(lifeLinkBrowserVaultActiveOperations>0)throw new Error('A browser-profile import is still running. Let it finish before deleting the vault.');
+ lifeLinkBrowserVaultBusy=true;
+ lifeLinkBrowserVaultStopAutoRefresh();
+ lifeLinkBrowserVaultStopCloudPoll();
+ try{
+  await lifeLinkBrowserVaultWriteQueue.catch(()=>{});
+  if(lifeLinkBrowserVaultActiveOperations>0)throw new Error('A browser-profile import is still running. Let it finish before deleting the vault.');
+  const deadline=Date.now()+15000;
+  while((lifeLinkBrowserVaultCloudPollBusy||cloudWorkspaceSyncBusy)&&Date.now()<deadline)
+   await new Promise(resolve=>setTimeout(resolve,50));
+  if(lifeLinkBrowserVaultCloudPollBusy||cloudWorkspaceSyncBusy)
+   throw new Error('LifeLink is still synchronising browser data. Wait for that sync to finish, then try again.');
+  const remoteCleanup=await lifeLinkBrowserVaultClearRemoteProfileStatus();
+  const remoteAccountAvailable=remoteCleanup.sessionAvailable;
+  const localVault=lifeLinkBrowserVaultCloudRead()||lifeLinkBrowserVaultLocalRead();
+  const deletedAt=Math.max(
+   Date.now(),
+   Number(remoteCleanup.latestVaultUpdatedAt||0)+1,
+   Number(remoteCleanup.latestDeletedAt||0)+1,
+   Number(localVault?.updatedAt||0)+1
+  );
+  delete S.browserVaultCloud;
+  S.browserVaultDeletedAt=deletedAt;
+  S.browserImportSync={version:1,updatedAt:deletedAt,profiles:[]};
+  if(resetAllBrowserData)S.browserLibraryPublic=[];
+  lifeLinkBrowserVaultRemoveLocalCopies();
+  if(resetAllBrowserData)lifeLinkBrowserPublicRemoveLocalCopies();
+  lifeLinkBrowserVaultKey=null;lifeLinkBrowserVaultRecords=[];
+  lifeLinkBrowserVaultUnlockedUntil=0;lifeLinkBrowserVaultPendingLock=false;
+  lifeLinkBrowserVaultInitialRefreshRequested=false;
+  if(lifeLinkBrowserVaultLockTimer!==null){clearTimeout(lifeLinkBrowserVaultLockTimer);lifeLinkBrowserVaultLockTimer=null}
+  lifeLinkBrowserVaultRefreshTimer=null;
+  lifeLinkBrowserImportStatus={profiles:[],updatedAt:deletedAt};
+  lifeLinkBrowserImportStatusError='';
+  lifeLinkBrowserVaultLastCloudSync=false;
+  if(!save({silent:true}))throw new Error('The vault was removed from the active session, but LifeLink could not save the reset locally. Check browser storage.');
+  if(cloudWorkspaceSyncTimer!==null){clearTimeout(cloudWorkspaceSyncTimer);cloudWorkspaceSyncTimer=null}
+  if(remoteAccountAvailable){
+   if(!cloudWorkspaceSyncReady||!await flushCloudWorkspaceSync()){
+    scheduleCloudWorkspaceSync();
+    throw new Error('The browser data was cleared on this device, but the account-cloud deletion could not be confirmed. LifeLink will retry the account sync.');
+   }
+   lifeLinkBrowserVaultLastCloudSync=true;
+  }
+  lifeLinkBrowserVaultRenderStatus();
+  const statusWarning=remoteAccountAvailable&&!remoteCleanup.profileStatusCleared
+   ?' The account vault is cleared; legacy profile counters are hidden until the Worker status-cleanup route is deployed.'
+   :'';
+  toast((resetAllBrowserData
+   ?'Complete Browser Data reset finished. The vault, bookmarks, tabs, downloads and imported profile records were cleared.'
+   :'Browser Vault deleted. Bookmarks, tabs and downloads in the regular Browser Library were kept.')+statusWarning);
+  return true;
+ }finally{
+  lifeLinkBrowserVaultBusy=false;
+  lifeLinkBrowserVaultRenderStatus();
+  if(U?.appTab==='browser'&&S?.loggedIn)al();
+ }
+}
+function lifeLinkBrowserVaultConfirmDelete(resetAllBrowserData=false){
+ if(lifeLinkBrowserVaultBusy||lifeLinkBrowserVaultActiveOperations>0){
+  toast('Finish the current browser import or vault operation before resetting browser data.');
+  return;
+ }
+ const title=resetAllBrowserData?'Complete Browser Data Reset':'Delete Browser Vault';
+ const message=resetAllBrowserData
+  ?'Permanently remove the encrypted vault and all LifeLink Browser Library data for this account, including saved logins, cookies, personal details, history, bookmarks, open-tab records, downloads and imported profile status. This does not delete data from the original Edge, Chrome or other browser profiles.'
+  :'Permanently remove the encrypted Browser Vault from this device and the synced LifeLink account, including passwords, cookies, personal details and imported history. Bookmarks, open tabs and downloads in the regular Browser Library will be kept. This does not change the original browser profiles.';
+ askConfirm(title,message,()=>{
+  lifeLinkBrowserVaultDelete(resetAllBrowserData).catch(error=>toast(String(error?.message||error)));
+ });
+}
+function lifeLinkBrowserVaultResetControls(){
+ const actions=document.createElement('div');actions.className='ll-browser-vault-reset-actions';
+ actions.style.cssText='display:flex;align-items:center;justify-content:flex-end;gap:8px;flex-wrap:wrap;margin:12px 0 2px';
+ const remove=document.createElement('button');remove.type='button';remove.className='btn';remove.textContent='Delete vault';
+ remove.addEventListener('click',()=>lifeLinkBrowserVaultConfirmDelete(false));
+ const reset=document.createElement('button');reset.type='button';reset.className='btn';reset.textContent='Complete data reset';
+ reset.style.cssText='border-color:rgba(195,61,81,.38);color:#c33d51';
+ reset.addEventListener('click',()=>lifeLinkBrowserVaultConfirmDelete(true));
+ actions.append(remove,reset);return actions;
+}
+
 function lifeLinkBrowserVaultDialogStyle(){
  if($('#lifelink-browser-vault-dialog-style'))return;
  const style=document.createElement('style');style.id='lifelink-browser-vault-dialog-style';
@@ -4542,7 +4692,7 @@ home:()=>{const h=new Date().getHours(),wk=(S.sessions||[]).filter(s=>Date.now()
 <div class="glass card"><div style="display:flex;align-items:center;justify-content:space-between"><h2>Quick Links</h2><button class="btn" data-a="addlinkhome" style="font-size:12px;padding:2px 10px">+ Add Link</button></div><div class="row" style="flex-wrap:wrap;border:0">${S.links.map((l,idx)=>`<span style="display:inline-flex;align-items:center;gap:6px"><a class="btn" href="#" data-a="openlink" data-k="home" data-i="${idx}">${esc(l.t)} ↗</a><button class="btn" onclick="S.links.splice(${idx},1);save();render()" style="padding:2px 6px;font-size:10px" title="Remove">×</button></span>`).join('')}</div></div>
 </div>
 </div>`},
-todo:()=>`<h1>To Do</h1><p class="sub">A single place for upcoming events and the tasks you need to finish.</p><div class="glass card todo-hub"><div class="todo-controls"><input id="q" type="search" placeholder="Search tasks and events…" value="${esc(U.q)}" aria-label="Search tasks and events"><div class="todo-control-actions"><select id="todo-range" aria-label="Date range" style="width:auto"><option value="upcoming"${U.todoRange==='upcoming'?' selected':''}>Upcoming</option><option value="today"${U.todoRange==='today'?' selected':''}>Today</option><option value="all"${U.todoRange==='all'?' selected':''}>All dates</option></select><select id="f" aria-label="Task status" style="width:auto">${['All','Open','Done'].map(x=>`<option${U.f==x?' selected':''}>${x}</option>`).join('')}</select><button class="btn pri" data-a="newtask">＋ Add task</button><button class="btn" data-a="evnew" data-i="${ymd(new Date())}">＋ Add event</button></div></div><div class="todo-progress"><div class="todo-progress-copy"><b>Overall progress</b><span id="pg" class="sub"></span></div><div class="bar"><i id="pb"></i></div></div><div id="tl" class="todo-sections"></div></div>`,
+todo:()=>`<h1>To Do</h1><div class="glass card todo-hub"><div class="todo-controls"><input id="q" type="search" placeholder="Search tasks and events…" value="${esc(U.q)}" aria-label="Search tasks and events"><div class="todo-control-actions"><select id="todo-range" aria-label="Date range" style="width:auto"><option value="upcoming"${U.todoRange==='upcoming'?' selected':''}>Upcoming</option><option value="today"${U.todoRange==='today'?' selected':''}>Today</option><option value="all"${U.todoRange==='all'?' selected':''}>All dates</option></select><select id="f" aria-label="Task status" style="width:auto">${['All','Open','Done'].map(x=>`<option${U.f==x?' selected':''}>${x}</option>`).join('')}</select><button class="btn pri" data-a="newtask">＋ Add task</button><button class="btn" data-a="evnew" data-i="${ymd(new Date())}">＋ Add event</button></div></div><div class="todo-progress"><div class="todo-progress-copy"><b>Overall progress</b><span id="pg" class="sub"></span></div><div class="bar"><i id="pb"></i></div></div><div id="tl" class="todo-sections"></div></div>`,
 calendar:()=>{const c=U.cm,y=c.getFullYear(),m=c.getMonth(),wk=U.cv=='Week',W=S.p.wk=='Mon'?1:0,st=wk?new Date(y,m,c.getDate()-(c.getDay()-W+7)%7):new Date(y,m,1-(new Date(y,m,1).getDay()-W+7)%7),td=ymd(new Date()),calendarOutcomes=taskOutcomeDataset();let cells='';
  for(let i=0;i<(wk?7:42);i++){const d=new Date(st);d.setDate(st.getDate()+i);const k=ymd(d);
   const local=S.events.filter(e=>e.date==k).sort((a,b)=>(a.time||'').localeCompare(b.time||'')).map(e=>`<span class="ev" data-a="evedit" data-i="${e.id}">${e.time||''} ${esc(e.title)}</span>`).join('');
@@ -4563,13 +4713,13 @@ calendar:()=>{const c=U.cm,y=c.getFullYear(),m=c.getMonth(),wk=U.cv=='Week',W=S.
  const whiteboard=n&&ink?'<section class="note-whiteboard" aria-label="Note whiteboard"><div class="note-whiteboard-head"><div><strong>Whiteboard</strong><span>Draw freely with your Surface Pen, mouse or finger</span></div><div class="note-whiteboard-actions"><button class="btn '+(tool==='draw'?'pri':'')+'" data-a="noteInkTool" data-i="draw" aria-pressed="'+(tool==='draw')+'">Pen</button><button class="btn '+(tool==='scribble'?'pri':'')+'" data-a="noteInkTool" data-i="scribble" aria-pressed="'+(tool==='scribble')+'">Marker</button><button class="btn '+(tool==='erase'?'pri':'')+'" data-a="noteInkTool" data-i="erase" aria-pressed="'+(tool==='erase')+'">Eraser</button><button class="btn" data-a="noteInkUndo">Undo</button><button class="btn" data-a="noteInkClear">Clear</button></div></div><div class="note-ink-wrap"><canvas id="note-ink-canvas" aria-label="Whiteboard drawing surface. Draw with pen, mouse or finger." role="img"></canvas></div><div class="note-ink-help">Ink is saved automatically with this note. The pen’s eraser end is supported.</div></section>':'';
  const textEditor=n&&!ink?'<textarea id="nb" rows="18" spellcheck="true" autocorrect="on" autocapitalize="sentences" autocomplete="on" placeholder="Write your note here…">'+esc(n.body||'')+'</textarea>':'';
  const editor=n?'<div class="note-title-row"><input id="nt" value="'+esc(n.title||'')+'" spellcheck="true" autocorrect="on" autocapitalize="sentences" aria-label="Note title" placeholder="Untitled note"><button class="btn" data-a="noteTaskSuggest" title="Review possible tasks found in this note">✦ Find tasks</button></div>'+modeButtons+textEditor+whiteboard+'<div class="note-editor-footer"><span class="sub" id="sv">Edited '+new Date(n.ts||Date.now()).toLocaleString((S.p&&S.p.language)||'en')+'</span><button class="btn" data-a="delnote">Delete note</button></div>':empty('No notes yet. Create one to start writing.');
- return '<div class="notes-heading"><div><h1>Notes</h1><p class="sub">Your notes stay saved automatically. Write normally or open a full whiteboard for freehand work.</p></div><button class="btn pri" data-a="newnote">＋ New note</button></div><div class="notes-layout"><aside class="glass card notes-list-card"><input id="nq" placeholder="Search notes" value="'+esc(U.nq||'')+'"><div id="nl"></div></aside><section class="glass card notes-editor-card">'+editor+'</section></div>';
+ return '<div class="notes-heading"><div><h1>Notes</h1></div><button class="btn pri" data-a="newnote">＋ New note</button></div><div class="notes-layout"><aside class="glass card notes-list-card"><input id="nq" placeholder="Search notes" value="'+esc(U.nq||'')+'"><div id="nl"></div></aside><section class="glass card notes-editor-card">'+editor+'</section></div>';
 },
 apps:()=>`<h1 id="apps-page-title">Apps</h1><p id="apps-page-description" class="sub" hidden></p><div id="app-tabs"></div><div id="app-tools"></div><div id="al" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:12px"></div>`,
 
- activity:()=>{const normal=S.notifs.filter(n=>!notificationIsSystem(n)),unread=normal.filter(n=>!n.read).length,allRead=unread===0;return `<h1>Notifications</h1><p class="sub">${unread} unread · ${normal.length} regular notifications · system notices are in the corner bubble</p><div class="row" style="border:0;flex-wrap:wrap">${['All','Tasks','Messages','Education','Files','Calendar'].map(f=>`<button class="btn${U.nf==f?' pri':''}" data-a="nf" data-i="${f}">${f}</button>`).join('')}<button class="btn" data-a="readall" style="margin-left:auto">${allRead?'Mark all as unread':'Mark all as read'}</button><button class="btn" data-a="dismissall">Dismiss all</button></div><p class="ll-notif-swipe-hint">Swipe a notification left or right to toggle its read status.</p>${renderNotificationList()}`},
+ activity:()=>{const normal=S.notifs.filter(n=>!notificationIsSystem(n)),unread=normal.filter(n=>!n.read).length,allRead=unread===0;return `<h1>Notifications</h1><p class="sub">${unread} unread · ${normal.length} regular notifications · system notices are in the corner bubble</p><div class="row" style="border:0;flex-wrap:wrap">${['All','Tasks','Messages','Education','Files','Calendar'].map(f=>`<button class="btn${U.nf==f?' pri':''}" data-a="nf" data-i="${f}">${f}</button>`).join('')}<button class="btn" data-a="readall" style="margin-left:auto">${allRead?'Mark all as unread':'Mark all as read'}</button><button class="btn" data-a="dismissall">Dismiss all</button></div>${renderNotificationList()}`},
 recovery:()=>{const today=ymd(new Date()),allLate=S.tasks.filter(t=>!t.done&&t.due&&t.due<today).sort((a,b)=>a.due.localeCompare(b.due)),late=recoveryModeIsActive()?allLate.filter(task=>recoveryModeTaskIds().includes(String(task.id))):allLate,full=T.brk?S.p.bLen*60:T.len*60,tot=(S.sessions||[]).reduce((a,x)=>a+x.min,0),td=(S.sessions||[]).filter(x=>new Date(x.ts).toDateString()==new Date().toDateString()).reduce((a,x)=>a+x.min,0);
- return `<h1>Task Recovery</h1><p class="sub">Catch up on overdue work. LifeLink AI will prioritise what matters, build a realistic sequence, and guide you through it one step at a time.</p>${recoveryModeIsActive()?'<div class="recovery-mode-banner"><span>Recovery Mode active · '+Math.max(0,Math.ceil((S.recoveryMode.until-Date.now())/3600000))+'h remaining</span><b>Penalties paused · '+late.length+' essential tasks selected</b></div>':''}<div class="glass card" style="margin-bottom:14px"><div class="row" style="align-items:center;border:0;flex-wrap:wrap"><div style="flex:1;min-width:180px"><h2 style="margin:0">Overdue tasks</h2><p class="sub" style="margin:4px 0 0">${late.length} unfinished task${late.length===1?'':'s'} past their due date</p></div><span class="tag">${late.length?'Needs attention':'All caught up'}</span></div>${late.length?late.map((t,i)=>`<div class="row" style="align-items:center;gap:10px"><span class="tag">${esc(t.due)}</span><a href="#/task/${t.id}" style="flex:1;min-width:0">${esc(t.title)}</a><span class="sub" style="margin:0">${t.pri?esc(t.pri):''}</span><button class="btn" data-a="recoverytask" data-i="${t.id}">Get help</button></div>`).join(''):'<p class="sub">There are no overdue unfinished tasks. Recovery will become available when a task passes its due date.</p>'}<div class="row" style="border:0;margin-top:12px"><button class="btn pri" data-a="recoveryplan" ${late.length?'':'disabled'}>✦ ${S.recoveryPlan&&S.recoveryPlan.steps&&S.recoveryPlan.steps.length?'Rebuild recovery sequence':'Build my recovery sequence'}</button><a class="btn" href="#/todo">View all tasks</a></div></div>${recoveryChecklistHtml()}<div class="glass card focus-timer-card"><h2>Focus timer</h2><p class="sub">Use a focused session while working through your recovery sequence.</p><div id="tm" style="font-size:64px;font-weight:300;letter-spacing:2px;text-align:center;margin:8px 0">${fmt(T.left)}</div><div class="row" style="justify-content:center;border:0">${[25,45,60].map(m=>`<button class="btn${T.len==m?' pri':''}" data-a="tset" data-i="${m}">${m} min</button>`).join('')}<button class="btn" data-a="tcus">Custom</button><button class="btn pri" data-a="tgo">${T.run?'Pause':T.left<full?'Resume':'Start focus'}</button><button class="btn" data-a="trs">Reset</button></div><details style="margin-top:14px"><summary>Focus statistics &amp; history</summary><div class="stats"><div class="stat"><b>${(S.sessions||[]).length}</b>Sessions</div><div class="stat"><b>${td}m</b>Today</div><div class="stat"><b>${tot}m</b>All time</div></div>${(S.sessions||[]).slice(-8).reverse().map(x=>`<div class="row">${x.min} min session<span class="sub" style="margin:0 0 0 auto">${ago(x.ts)}</span></div>`).join('')||empty('No sessions yet')}</details></div>`},
+ return `<h1>Task Recovery</h1>${recoveryModeIsActive()?'<div class="recovery-mode-banner"><span>Recovery Mode active · '+Math.max(0,Math.ceil((S.recoveryMode.until-Date.now())/3600000))+'h remaining</span><b>Penalties paused · '+late.length+' essential tasks selected</b></div>':''}<div class="glass card" style="margin-bottom:14px"><div class="row" style="align-items:center;border:0;flex-wrap:wrap"><div style="flex:1;min-width:180px"><h2 style="margin:0">Overdue tasks</h2><p class="sub" style="margin:4px 0 0">${late.length} unfinished task${late.length===1?'':'s'} past their due date</p></div><span class="tag">${late.length?'Needs attention':'All caught up'}</span></div>${late.length?late.map((t,i)=>`<div class="row" style="align-items:center;gap:10px"><span class="tag">${esc(t.due)}</span><a href="#/task/${t.id}" style="flex:1;min-width:0">${esc(t.title)}</a><span class="sub" style="margin:0">${t.pri?esc(t.pri):''}</span><button class="btn" data-a="recoverytask" data-i="${t.id}">Get help</button></div>`).join(''):'<p class="sub">There are no overdue unfinished tasks. Recovery will become available when a task passes its due date.</p>'}<div class="row" style="border:0;margin-top:12px"><button class="btn pri" data-a="recoveryplan" ${late.length?'':'disabled'}>✦ ${S.recoveryPlan&&S.recoveryPlan.steps&&S.recoveryPlan.steps.length?'Rebuild recovery sequence':'Build my recovery sequence'}</button><a class="btn" href="#/todo">View all tasks</a></div></div>${recoveryChecklistHtml()}<div class="glass card focus-timer-card"><h2>Focus timer</h2><p class="sub">Use a focused session while working through your recovery sequence.</p><div id="tm" style="font-size:64px;font-weight:300;letter-spacing:2px;text-align:center;margin:8px 0">${fmt(T.left)}</div><div class="row" style="justify-content:center;border:0">${[25,45,60].map(m=>`<button class="btn${T.len==m?' pri':''}" data-a="tset" data-i="${m}">${m} min</button>`).join('')}<button class="btn" data-a="tcus">Custom</button><button class="btn pri" data-a="tgo">${T.run?'Pause':T.left<full?'Resume':'Start focus'}</button><button class="btn" data-a="trs">Reset</button></div><details style="margin-top:14px"><summary>Focus statistics &amp; history</summary><div class="stats"><div class="stat"><b>${(S.sessions||[]).length}</b>Sessions</div><div class="stat"><b>${td}m</b>Today</div><div class="stat"><b>${tot}m</b>All time</div></div>${(S.sessions||[]).slice(-8).reverse().map(x=>`<div class="row">${x.min} min session<span class="sub" style="margin:0 0 0 auto">${ago(x.ts)}</span></div>`).join('')||empty('No sessions yet')}</details></div>`},
 settings:()=>`<h1>Settings</h1><p class="sub">Account: <b>${esc(currentEmail)}</b></p><div class="col"><div class="glass card"><h2>LifeLink updates</h2><p class="sub" style="font-size:13px">Check GitHub Releases for the latest LifeLink Desktop version. Updates download in the background and are applied after you close LifeLink.</p><div class="row" style="border:0;flex-wrap:wrap"><button class="btn pri" type="button" onclick="lifeLinkRequestDesktopUpdate()">↻ Check for updates</button><span id="lifelink-desktop-update-status" class="sub" style="margin:0">Checks the official LifeLink GitHub release feed.</span></div></div><div class="glass card"><h2>Language</h2><p class="sub" style="font-size:13px">Choose the language used across the LifeLink interface. Your choice is saved to this account.</p><select id="lifelink-language" aria-label="Interface language" style="max-width:320px"><option value="en" ${((S.p||{}).language||"en")==="en"?"selected":""}>English</option><option value="es" ${S.p.language==="es"?"selected":""}>Español</option><option value="fr" ${S.p.language==="fr"?"selected":""}>Français</option><option value="de" ${S.p.language==="de"?"selected":""}>Deutsch</option><option value="ar" ${S.p.language==="ar"?"selected":""}>العربية</option><option value="hi" ${S.p.language==="hi"?"selected":""}>हिन्दी</option></select></div><div class="glass card"><h2>Developer Mode</h2><p class="sub" style="font-size:13px">Enable the in-app coding workspace and its toolbar button. When disabled, the launcher is hidden and the Alt+D shortcut is inactive.</p><div class="row"><label for="lifelink-dev-mode" style="flex:1">Enable Developer Mode</label><input id="lifelink-dev-mode" type="checkbox" ${S.p?.developerModeEnabled===true?'checked':''} style="width:auto"></div><p class="sub" style="font-size:12px;margin-top:5px">Developer Mode loads only when opened. Your workspace files remain stored locally in this browser.</p></div><div class="glass card"><h2>Profile</h2><input id="settings-profile-name" value="${esc(S.name)}" aria-label="Display name"><p class="sub" style="margin:10px 0 0">Data synced exclusively to account: <code>${esc(currentEmail)}</code></p><button class="btn" data-a="logout" style="margin-top:12px;color:#d6335c">Sign Out</button></div><div class="glass card"><h2>Uninstall LifeLink</h2><p class="sub" style="font-size:13px">Remove the installed app from this device. Your LifeLink account and cloud-synced workspace are not deleted.</p><button class="btn" data-a="uninstallHelp">Show uninstall steps</button></div><div class="glass card"><h2>Backup &amp; restore</h2><p class="sub" style="font-size:13px">Export this browser’s LifeLink workspace to a JSON file, or restore a previous LifeLink backup. The file stays on your device unless you choose to share it.</p><div class="row" style="border:0;flex-wrap:wrap;gap:8px"><button class="btn pri" data-a="exportbackup">↓ Export JSON</button><button class="btn" data-a="importbackup">↑ Import JSON</button><input id="lifelink-backup-file" type="file" accept="application/json,.json" hidden></div><p class="sub" style="font-size:11px;margin-top:7px">Includes tasks, history, calendar items, notes, preferences, Page Engine checklists and local links. Does not include external account passwords or OAuth tokens.</p></div><div class="glass card"><h2>Local bookmarks &amp; tab groups</h2><p class="sub" style="font-size:13px">Import a browser bookmarks HTML export or a tab-group JSON file. These links are stored only in this browser and can seed your Focus Bubbles.</p><button class="btn" data-a="importbookmarks">＋ Import bookmarks / tab groups</button><p class="sub" style="font-size:11px;margin-top:7px">No upload, server sync or AI processing. You can remove imported links from the local Focus Bubbles.</p></div><div class="glass card"><h2>AI Organiser</h2><p class="sub" style="font-size:13px">Automatically checks connected Google and Microsoft sources while LifeLink is open. It learns from your priorities and rewrites AI-managed task briefs when related information changes.</p><div class="row"><label for="ai-org-enabled" style="flex:1">Automatic organisation</label><input id="ai-org-enabled" type="checkbox" ${S.aiOrganizer?.enabled!==false?'checked':''} style="width:auto"></div><div class="row"><label for="ai-org-interval" style="flex:1">Check interval</label><select id="ai-org-interval" style="width:auto">${[10,15,20,30,45,60].map(seconds=>'<option value="'+seconds+'"'+(Number(S.aiOrganizer?.intervalSeconds||30)===seconds?' selected':'')+'>'+seconds+' seconds</option>').join('')}</select></div><label for="ai-org-priorities">Your priorities and rules</label><textarea id="ai-org-priorities" rows="4" placeholder="Example: Work deadlines come first. University assignments are important. Messages from my manager should be treated as urgent. Keep personal errands below work commitments.">${esc(S.aiOrganizer?.preferences||'')}</textarea><p class="sub" style="font-size:12px;margin:6px 0 0">Your instructions guide the AI. It may adapt priorities from context, but it will not silently override a priority you set manually.</p><p class="sub" style="font-size:12px;margin:6px 0 0">Last check: ${S.aiOrganizer?.lastChecked?ago(S.aiOrganizer.lastChecked):'Waiting for first check'} · AI analyses only new or changed source records.</p></div><div class="glass card"><h2>Security</h2><p class="sub" style="font-size:13px;margin-bottom:10px">Want a new password? We’ll email your current one to <b>${esc(currentEmail)}</b>. Enter it to continue, then you can choose a new one.</p><button class="btn" data-a="pwreset">Reset password</button></div><details class="glass card settings-google-card settings-collapsible" open><summary onclick="event.preventDefault();const panel=this.parentElement;panel.open=!panel.open" aria-label="Toggle Google account manager"><span>Google account manager</span><span class="settings-collapse-hint">Click to expand</span></summary><div id="settings-google-manager">${googleManagerMarkup()}</div></details><div class="glass card settings-google-card"><h2>Microsoft accounts</h2><p class="sub" style="font-size:13px">Personal accounts connect through Outlook, OneDrive and Excel. Work or school accounts use Microsoft 365, including eligible Teams and SharePoint features. </p><div id="settings-microsoft-manager"><p class="sub">Checking Microsoft connection…</p></div></div>`
  +SET.map(([h,f])=>`<div class="glass card"><h2>${h}</h2>${f.map(([k,l,t,o])=>`<div class="row"><label for="s_${k}" style="flex:1">${l}</label>${ctl(k,t,o)}</div>`).join('')}${h=='Appearance'?'<div class="row"><span style="flex:1">Profile icon / Custom picture (supports large MB images)</span><label class="btn">Upload<input id="settings-profile-image" type="file" accept="image/*" hidden></label><button class="btn" data-a="nologo">Reset</button></div>':''}${h=='Notifications & sounds'?'<p class="sub" style="font-size:12px;margin-bottom:12px">Calm, understated interaction sounds designed to stay out of the way while you work.</p><div class="row" style="flex-wrap:wrap"><label for="s_soundVolume" style="flex:1;min-width:145px">LifeLink sound volume</label><input id="s_soundVolume" data-s="soundVolume" type="range" min="0" max="100" step="1" value="'+Math.round(Number(S.p.soundVolume??72))+'" style="width:min(260px,48%)"><span id="s_soundVolume_value" class="tag">'+Math.round(Number(S.p.soundVolume??72))+'%</span></div><p class="sub" style="font-size:12px;margin:0 0 10px">This slider controls LifeLink interaction sounds and ambience only. Windows/device volume remains separate and is controlled by your device’s hardware buttons.</p><div class="glass card" style="padding:12px;margin:0 0 12px"><div style="font-weight:600;margin-bottom:4px">Focus ambience</div><p class="sub" style="font-size:12px;margin-bottom:9px">Optional background soundscapes. They never start automatically and use the LifeLink volume slider above.</p><div class="row" style="border:0;padding:0;flex-wrap:wrap"><label for="s_ambientSound" style="flex:1;min-width:130px">Soundscape</label><select id="s_ambientSound" data-s="ambientSound" style="width:auto;min-width:150px"><option value="brown"'+((S.p.ambientSound||'brown')==='brown'?' selected':'')+'>Brown noise</option><option value="white"'+(S.p.ambientSound==='white'?' selected':'')+'>White noise</option><option value="rain"'+(S.p.ambientSound==='rain'?' selected':'')+'>Gentle rain</option><option value="forest"'+(S.p.ambientSound==='forest'?' selected':'')+'>Forest breeze</option><option value="stream"'+(S.p.ambientSound==='stream'?' selected':'')+'>Flowing stream</option></select><button class="btn" id="toggle-lifelink-ambience" type="button" onclick="toggleLifeLinkAmbience()">Start ambience</button></div><p id="lifelink-ambience-status" class="sub" style="font-size:11px;margin:7px 0 0">Stopped · starts only when you choose</p></div><div class="row" style="border:0;flex-wrap:wrap"><span id="desktop-notification-status" class="sub" style="flex:1;min-width:180px">'+desktopNotificationStatus()+'</span><button class="btn" id="test-lifelink-sounds" type="button" onclick="previewLifeLinkSounds()">Test sounds</button><button class="btn pri" id="request-desktop-notifications" type="button" onclick="enableDesktopNotifications()">Enable desktop alerts</button></div>':''}</div>`).join('')
 +`<div class="glass card">
@@ -4856,11 +5006,6 @@ function lifeLinkOpenDesktopApps(){
  },1600);
 }
 document.addEventListener('click',event=>{
- const button=event.target instanceof Element?event.target.closest('[data-lifelink-desktop-open]'):null;
- if(!button)return;
- event.preventDefault();event.stopPropagation();lifeLinkOpenDesktopApps();
-},true);
-document.addEventListener('click',event=>{
  const action=event.target instanceof Element?event.target.closest('.app-card-actions [data-a="appopen"], .app-card-actions [data-a="appweb"]'):null;
  if(!action||lifeLinkDesktopHostReady)return;
  event.preventDefault();event.stopImmediatePropagation();lifeLinkOpenDesktopApps();
@@ -4880,20 +5025,17 @@ function al(){
  if(S?.loggedIn&&googleConnectionStatus===null)refreshGoogleConnectionStatus();
  const grid=$('#al'),tabs=$('#app-tabs'),tools=$('#app-tools');if(!grid||!tabs||!tools)return;
  const pageTitle=$('#apps-page-title'),pageDescription=$('#apps-page-description');
- if(pageTitle){pageTitle.hidden=false;pageTitle.textContent=U.appTab==='browser'?'Apps · Browser':'Apps'}
+ if(pageTitle){pageTitle.hidden=false;pageTitle.textContent='Apps'}
  if(pageDescription)pageDescription.hidden=true;
  tabs.innerHTML='<nav class="ll-app-drawer-nav" aria-label="App drawer"><div class="ll-app-drawer-tabs">'+
   '<button class="ll-app-drawer-tab" data-a="apptab" data-i="mine" id="app-tab-mine" aria-label="My apps" title="My apps"><span aria-hidden="true">▦</span><small>My apps</small></button>'+
   '<button class="ll-app-drawer-tab" data-a="apptab" data-i="discover" id="app-tab-discover" aria-label="Discover" title="Discover"><span aria-hidden="true">⌕</span><small>Discover</small></button>'+
   '<button class="ll-app-drawer-tab" data-a="apptab" data-i="browser" id="app-tab-browser" aria-label="Browser" title="Browser"><span aria-hidden="true">◉</span><small>Browser</small></button>'+
   '<button class="ll-app-drawer-tab" data-a="apptab" data-i="device" id="app-tab-device" aria-label="On device" title="On device"><span aria-hidden="true">▣</span><small>On device</small></button>'+
-  '</div><div class="ll-app-drawer-tools"><span class="tag" id="app-count"></span>'+
-  '<button class="btn ll-app-desktop-handoff" type="button" data-lifelink-desktop-open="true">Open in LifeLink Desktop ↗</button></div></nav>';
+  '</div><div class="ll-app-drawer-tools"><span class="tag" id="app-count"></span></div></nav>';
  const mine=$('#app-tab-mine'),discover=$('#app-tab-discover'),browser=$('#app-tab-browser'),device=$('#app-tab-device'),count=$('#app-count');
  const drawerNav=tabs.querySelector('.ll-app-drawer-nav');
  if(drawerNav)drawerNav.classList.toggle('is-browser',U.appTab==='browser');
- const desktopHandoff=tabs.querySelector('[data-lifelink-desktop-open]');
- if(desktopHandoff)desktopHandoff.hidden=lifeLinkDesktopHostReady;
  if(mine){mine.classList.toggle('is-active',U.appTab==='mine');mine.setAttribute('aria-pressed',String(U.appTab==='mine'))}
  if(discover){discover.classList.toggle('is-active',U.appTab==='discover'||U.appTab==='connectors');discover.setAttribute('aria-pressed',String(U.appTab==='discover'||U.appTab==='connectors'))}
  if(browser){browser.classList.toggle('is-active',U.appTab==='browser');browser.setAttribute('aria-pressed',String(U.appTab==='browser'))}
@@ -5458,6 +5600,21 @@ function lifeLinkBrowserPublicKey(){
  const identity=String(currentEmail||S?.ownerEmail||'local').trim()||'local';
  return LIFELINK_BROWSER_PUBLIC_PREFIX+encodeURIComponent(identity);
 }
+function lifeLinkBrowserPublicRemoveLocalCopies(){
+ const wanted=new Set(lifeLinkBrowserVaultIdentityCandidates().map(value=>value.toLowerCase()));
+ if(!wanted.size)wanted.add('local');
+ const remove=[];
+ try{
+  for(let i=0;i<localStorage.length;i++){
+   const key=localStorage.key(i);
+   if(!key||!key.startsWith(LIFELINK_BROWSER_PUBLIC_PREFIX))continue;
+   let suffix='';try{suffix=decodeURIComponent(key.slice(LIFELINK_BROWSER_PUBLIC_PREFIX.length))}catch{continue}
+   if(wanted.has(suffix.toLowerCase()))remove.push(key);
+  }
+ }catch{}
+ remove.forEach(key=>{try{localStorage.removeItem(key)}catch(error){console.warn('Could not remove a local Browser Data Library copy:',error?.message||error)}});
+ return remove.length;
+}
 function lifeLinkBrowserPublicRead(){
  try{
   const stored=JSON.parse(localStorage.getItem(lifeLinkBrowserPublicKey())||'[]');
@@ -5731,8 +5888,7 @@ function lifeLinkBrowserRuntimeCard(){
  const heading=document.createElement('div');heading.className='ll-browser-profiles-heading';
  const headingCopy=document.createElement('div');headingCopy.className='ll-browser-profiles-heading-copy';
  const title=document.createElement('h2');title.textContent='Profiles';
- const subtitle=document.createElement('p');subtitle.textContent='Browser Data Library · eight independently collapsible categories in each profile';
- headingCopy.append(title,subtitle);
+ headingCopy.append(title);
  const state=document.createElement('span');state.className='ll-browser-runtime-state'+(lifeLinkBrowserVaultIsUnlocked()?' is-ready':'');
  state.textContent=lifeLinkBrowserVaultIsUnlocked()?'Vault unlocked · 10-minute access':'Vault locked';
  heading.append(headingCopy,state);card.appendChild(heading);
@@ -5747,12 +5903,12 @@ function lifeLinkBrowserRuntimeCard(){
   note.textContent=lifeLinkBrowserVaultHasStored()?'Unlock with your passphrase to view the eight categories of imported browser data. The extension imports authorised data silently in the background; existing website tabs and sign-in sessions remain open.':'Create a passphrase to protect imported browser data. The signed-in extension will synchronise supported data automatically.';
   const unlock=document.createElement('button');unlock.id='browser-vault-action';unlock.type='button';unlock.className='btn pri';unlock.textContent=lifeLinkBrowserVaultActionLabel();
   unlock.addEventListener('click',async()=>{try{if(await lifeLinkBrowserVaultUnlockPrompt()){lifeLinkBrowserVaultStartAutoRefresh();al()}}catch(error){toast(String(error?.message||error))}});
-  locked.append(lockedTitle,note,unlock);body.appendChild(locked);card.appendChild(body);return card;
+  locked.append(lockedTitle,note,unlock);body.appendChild(locked);body.appendChild(lifeLinkBrowserVaultResetControls());card.appendChild(body);return card;
  }
  const vaultActions=document.createElement('div');vaultActions.className='ll-browser-vault-toolbar';
  const status=document.createElement('span');status.id='browser-vault-status';status.className='ll-browser-vault-status';status.textContent=lifeLinkBrowserVaultStatus();vaultActions.appendChild(status);
  const lock=document.createElement('button');lock.id='browser-vault-action';lock.type='button';lock.className='btn';lock.textContent='Lock vault';lock.addEventListener('click',()=>{lifeLinkBrowserVaultLock();al()});vaultActions.appendChild(lock);
- body.appendChild(vaultActions);
+ body.appendChild(vaultActions);body.appendChild(lifeLinkBrowserVaultResetControls());
 
  const publicRecords=lifeLinkBrowserPublicRead();
  const protectedRecords=lifeLinkBrowserVaultIsUnlocked()?lifeLinkBrowserVaultRecords:[];

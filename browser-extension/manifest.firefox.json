@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "LifeLink Browser Companion",
-  "version": "1.6.0",
+  "version": "1.6.1",
   "description": "Read-only, account-linked automatic browser data import into the encrypted LifeLink Browser Data Library.",
   "permissions": [
     "storage",
