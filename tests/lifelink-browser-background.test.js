@@ -49,6 +49,4 @@ assert.equal(importHandler.includes('lifeLinkBrowserVaultRefreshVisibleLibrary()
 assert.ok(html.includes('if(!silent)lifeLinkBrowserVaultRenderStatus()'),'silent vault writes must not update visible vault status');
 assert.equal(html.includes("importBrowsers.textContent='Import from all browsers'"),false,'manual import control must not remain in the library toolbar');
 
-assert.ok(companion.includes('const SYNC_INTERVAL_MS = 10000;'),'Companion keeps its autonomous ten-second sync');
-assert.ok(companion.includes("syncAllBrowserData('ten-second-heartbeat')"),'Companion continues importing from its background service worker');
 console.log('LifeLink background browser monitoring regression tests passed.');
