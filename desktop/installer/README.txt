@@ -1,0 +1,18 @@
+LifeLink Windows ARM64 installer
+
+1. Extract this ZIP using File Explorer's "Extract All" option.
+   Keep the default folder name: LifeLink-Installer-win-arm64.
+2. Open the extracted folder and double-click Install-LifeLink.cmd.
+3. Approve the Windows administrator prompt.
+4. LifeLink installs to:
+   C:\Program Files\RHAQUE300\LifeLink
+
+After Windows confirms a successful installation, the installer removes this
+downloaded ZIP and the default extracted installer folder automatically.
+If installation is cancelled or fails, the ZIP and extracted files are kept.
+
+Your LifeLink account, browser sessions and local data remain under:
+%LOCALAPPDATA%\LifeLink
+
+This installer does not create a desktop shortcut or Start menu shortcut.
+Microsoft Edge WebView2 Evergreen Runtime is required.
