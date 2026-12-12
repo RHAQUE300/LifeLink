@@ -9,6 +9,8 @@ on:
       - 'lifelink-integrations.js'
       - 'lifelink-extensions.css'
       - 'tests/**'
+      - 'desktop/**'
+      - '.github/workflows/release-windows-arm64.yml'
       - 'dev-mode.js'
       - 'dev-mode.css'
       - 'cloudflare-worker.js'
@@ -27,6 +29,8 @@ on:
       - 'lifelink-integrations.js'
       - 'lifelink-extensions.css'
       - 'tests/**'
+      - 'desktop/**'
+      - '.github/workflows/release-windows-arm64.yml'
       - 'dev-mode.js'
       - 'dev-mode.css'
       - 'cloudflare-worker.js'
@@ -75,6 +79,8 @@ jobs:
         run: node --check lifelink-integrations.js
       - name: Run deferred-feature regression tests
         run: node tests/lifelink-deferred-features.test.js
+      - name: Run desktop installer and updater regression tests
+        run: node tests/lifelink-desktop-updater.test.js
       - name: Check Cloudflare Worker JavaScript
         run: node --check cloudflare-worker.js
       - name: Check LifeLink Developer Mode JavaScript
