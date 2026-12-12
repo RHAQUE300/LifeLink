@@ -1262,7 +1262,67 @@ details>summary{gap:8px!important}
   #al .ll-browser-site-tile>summary{grid-template-columns:32px minmax(0,1fr) 18px!important}
 }
 </style>
-</head><body>
+
+<style id="lifelink-app-shelf-motion-v1">
+/* Smooth app disclosure expansion without changing native <details> behaviour. */
+@supports selector(details::details-content){
+  #al .ll-app-tile,
+  #al .ll-browser-site-tile,
+  #al .ll-browser-runtime-card{
+    interpolate-size:allow-keywords;
+  }
+  #al .ll-app-tile::details-content,
+  #al .ll-browser-site-tile::details-content,
+  #al .ll-browser-runtime-card::details-content{
+    block-size:0!important;
+    opacity:0!important;
+    overflow:clip!important;
+    transition:block-size 380ms cubic-bezier(.2,.8,.2,1),opacity 240ms ease!important;
+    animation:none!important;
+  }
+  #al .ll-app-tile[open]::details-content,
+  #al .ll-browser-site-tile[open]::details-content,
+  #al .ll-browser-runtime-card[open]::details-content{
+    block-size:auto!important;
+    opacity:1!important;
+  }
+  @starting-style{
+    #al .ll-app-tile[open]::details-content,
+    #al .ll-browser-site-tile[open]::details-content,
+    #al .ll-browser-runtime-card[open]::details-content{
+      block-size:0!important;
+      opacity:0!important;
+    }
+  }
+}
+#al .ll-app-tile>summary::before,
+#al .ll-browser-site-tile>summary::before,
+#al .ll-browser-runtime-card>summary::before{
+  transform-origin:center;
+  transition:opacity 180ms ease,transform 260ms cubic-bezier(.2,.8,.2,1),color 180ms ease!important;
+}
+#al .ll-app-tile[open]>summary::before,
+#al .ll-browser-site-tile[open]>summary::before,
+#al .ll-browser-runtime-card[open]>summary::before{
+  transform:scale(.94);
+}
+#al .ll-app-tile>summary,
+#al .ll-browser-site-tile>summary,
+#al .ll-browser-runtime-card>summary{
+  transition:background-color 220ms ease,border-color 220ms ease!important;
+}
+@media(prefers-reduced-motion:reduce){
+  #al .ll-app-tile::details-content,
+  #al .ll-browser-site-tile::details-content,
+  #al .ll-browser-runtime-card::details-content,
+  #al .ll-app-tile>summary::before,
+  #al .ll-browser-site-tile>summary::before,
+  #al .ll-browser-runtime-card>summary::before{
+    transition:none!important;
+    animation:none!important;
+  }
+}
+</style>\n</head><body>
 
 <header class="glass" id="app-header" style="display:none">
   <a class="logo" href="#/home" aria-label="LifeLink home" aria-keyshortcuts="Alt+H" title="Home · Alt+H (Option+H on Mac; Ctrl+Alt+H on Chromebook)">
@@ -4717,7 +4777,7 @@ function appShelfRecords(){
   if(!app)return null;
   const saved=S.appLaunchPreferences?.[String(id)]||{};
   return saved.url?{...app,url:saved.url}:app;
- }).filter(app=>app&&!String(app.id||'').startsWith('never-device:'));
+ }).filter(app=>app&&!String(app.id||'').startsWith('never-device:'))\n  .sort((a,b)=>String(a.name||'').localeCompare(String(b.name||''),undefined,{sensitivity:'base',numeric:true}));
 }
 function lifeLinkBrowserCanonicalSite(value){
  try{const parsed=new URL(String(value||''));if(!['http:','https:'].includes(parsed.protocol)||parsed.username||parsed.password)return '';return parsed.hostname.toLowerCase().replace(/^www\./,'').replace(/\.$/,'')}catch{return ''}
