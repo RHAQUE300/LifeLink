@@ -24,7 +24,7 @@ assert.ok(window.includes('RuntimeInformation.ProcessArchitecture != Architectur
 assert.ok(window.includes('manager.IsInstalled'),
   'updates must only run from a managed Velopack installation');
 assert.ok(window.includes('manager.IsPortable'),
-  'portable copies must be recognized and identified in the update path');
+  'portable copies must be identified in the update path');
 assert.ok(window.includes('await manager.DownloadUpdatesAsync(update'));
 assert.ok(window.includes('manager.UpdatePendingRestart'));
 assert.ok(window.includes('manager.WaitExitThenApplyUpdates(pending, silent: true, restart: false)'));
@@ -42,17 +42,18 @@ assert.match(release, /RHAQUE300\.LifeLink-win-arm64-Portable\.zip/);
 assert.match(release, /releases\.win-arm64\.json/);
 assert.match(release, /vpk upload github/);
 assert.match(release, /--publish/);
-assert.doesNotMatch(release, /Setup\.exe|--framework webview2/);
+assert.doesNotMatch(release, /--framework webview2|Setup\.exe/);
 assert.match(release, /LifeLink-Windows-ARM64-Portable/);
 assert.match(desktopBuild, /--noInst/);
 assert.match(desktopBuild, /RHAQUE300\.LifeLink-win-arm64-Portable\.zip/);
 assert.match(desktopBuild, /LifeLink-Windows-ARM64-Portable-Preview/);
-assert.doesNotMatch(desktopBuild, /Setup\.exe|--framework webview2/);
+assert.doesNotMatch(desktopBuild, /--framework webview2|Setup\.exe/);
 assert.match(installDocs, /RHAQUE300\.LifeLink-win-arm64-Portable\.zip/);
+assert.match(installDocs, /does not produce a Setup\.exe/);
 assert.match(installDocs, /No setup wizard, desktop shortcut, Start-menu shortcut/);
 assert.match(installDocs, /migrate once to the Velopack portable ZIP/);
 assert.match(desktopDocs, /RHAQUE300\.LifeLink-win-arm64-Portable\.zip/);
 assert.match(desktopDocs, /checks the public GitHub release feed at startup and every six hours/);
-assert.doesNotMatch(installDocs + desktopDocs, /Setup\.exe/);
+assert.match(desktopDocs, /not a raw publish folder or Setup\.exe/);
 assert.doesNotMatch(html, /Your app shelf contains only apps you have added and accounts you have connected\./);
 console.log('LifeLink Windows ARM64 portable GitHub updater regression tests passed.');
