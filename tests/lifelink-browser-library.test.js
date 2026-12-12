@@ -77,6 +77,8 @@ assert.match(html,/function lifeLinkBrowserRuntimeCard\(/);
 assert.match(html,/function lifeLinkBrowserSiteCard\(/);
 assert.match(html,/\.ll-vault-dialog-form\{display:grid/);
 assert.match(html,/data-ll-reveal/);
+assert.doesNotMatch(html,/Your app shelf contains only apps you have added and accounts you have connected\./,'the obsolete Apps page introduction must be removed');
+assert.ok(html.includes('id="apps-page-description" class="sub" hidden'), 'the empty description slot must stay hidden and leave no gap');
 assert.ok(html.includes('grid-template-columns:repeat(auto-fill,minmax(min(100%,280px),1fr))!important'), 'My apps cards must use a readable minimum width');
 assert.ok(html.includes('#al .ll-app-tile>summary>.ll-app-tile-status{grid-column:2;grid-row:2;'), 'app status badges must sit beneath the app name instead of stealing its text width');
 assert.ok(html.includes('#al .ll-app-tile>summary::after{grid-column:3;grid-row:1/span 2;'), 'the app tile chevron must have its own narrow column');
