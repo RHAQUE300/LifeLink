@@ -51,3 +51,8 @@ The public Edge extension API does not expose saved browser passwords, browser a
 
 The Firefox package is included for build parity, but the automatic ten-second WebSocket keepalive and partition-key coverage are primarily validated against Chromium/Edge APIs. Firefox installs through `about:debugging#/runtime/this-firefox`; temporary add-ons are removed when Firefox restarts. Do not assume identical runtime behaviour on Firefox until separately tested.
 
+
+
+## Deleted Browser Vaults
+
+When the Browser Vault is deleted or reset in the LifeLink Browser tab, the account workspace receives a deletion timestamp. The Companion checks this marker before importing, stops its scheduled background sync, and clears its in-memory passphrase when it finds a deleted vault. Reconnect it only after creating a new Browser Vault in LifeLink. Original browser profiles remain unchanged; the extension is read-only.
