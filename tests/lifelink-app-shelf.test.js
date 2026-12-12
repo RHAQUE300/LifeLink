@@ -64,4 +64,5 @@ assert.ok(shelfMotionCss.includes('opacity 240ms ease'),
   'app shelf expansion must fade smoothly');
 assert.ok(shelfMotionCss.includes('prefers-reduced-motion:reduce'),
   'app shelf motion must respect reduced-motion preferences');
-\nconsole.log('LifeLink app shelf separation tests passed.');
+
+console.log('LifeLink app shelf separation tests passed.');
