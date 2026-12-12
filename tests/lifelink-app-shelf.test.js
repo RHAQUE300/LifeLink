@@ -68,4 +68,5 @@ assert.ok(shelfMotionCss.includes('opacity 240ms ease'),
 assert.ok(shelfMotionCss.includes('prefers-reduced-motion:reduce'),
   'app shelf motion must respect reduced-motion preferences');
 
+assert.ok(!html.includes('</style>\\n</head>'), 'the page must not render a stray literal \\n before the document body');
 console.log('LifeLink app shelf separation tests passed.');

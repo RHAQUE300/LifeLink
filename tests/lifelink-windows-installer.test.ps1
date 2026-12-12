@@ -61,7 +61,7 @@ $imageOffset = [BitConverter]::ToUInt32($iconBytes, 18)
 if ($imageOffset -ne 22 -or $imageLength -ne ($iconBytes.Length - $imageOffset)) { throw "The LifeLink .ico image directory is inconsistent." }
 $pngSignature = @(137, 80, 78, 71, 13, 10, 26, 10)
 for ($i = 0; $i -lt $pngSignature.Count; $i++) { if ($iconBytes[$imageOffset + $i] -ne $pngSignature[$i]) { throw "The LifeLink .ico does not embed the original PNG logo." } }
-Assert-Contains $readme 'Windows Start menu shortcut' "Installer README must explain Start menu registration."
+Assert-Contains $readme 'LifeLink shortcut is registered in the Windows Start menu' "Installer README must explain Start menu registration."
 Assert-Contains $docs 'Windows Start menu' "Installer documentation must explain Start menu registration."
 
 Write-Host "LifeLink Windows per-machine installer regression tests passed."

@@ -4,6 +4,7 @@ const fs = require('node:fs');
 const project = fs.readFileSync('desktop/LifeLink.Desktop/LifeLink.Desktop.csproj', 'utf8');
 const app = fs.readFileSync('desktop/LifeLink.Desktop/App.xaml.cs', 'utf8');
 const window = fs.readFileSync('desktop/LifeLink.Desktop/MainWindow.xaml.cs', 'utf8');
+const windowXaml = fs.readFileSync('desktop/LifeLink.Desktop/MainWindow.xaml', 'utf8');
 const release = fs.readFileSync('.github/workflows/release-windows-arm64.yml', 'utf8');
 const desktopBuild = fs.readFileSync('.github/workflows/build-desktop.yml', 'utf8');
 const installDocs = fs.readFileSync('desktop/INSTALLER.md', 'utf8');
@@ -19,6 +20,7 @@ assert.ok(app.indexOf('VelopackApp.Build().Run();') < app.indexOf('app.Initializ
 assert.ok(app.includes('DesktopProtocolRouter.GetSupportedLaunchUri(_startupArguments)'),
   'the custom entry point must preserve LifeLink protocol launch arguments');
 assert.ok(window.includes('new GithubSource("https://github.com/RHAQUE300/LifeLink", null, false)'));
+assert.ok(windowXaml.includes('Icon="pack://application:,,,/Assets/lifelink.ico"'));
 assert.ok(window.includes('RuntimeInformation.ProcessArchitecture != Architecture.Arm64'),
   'the first updater must be restricted to native Windows ARM64');
 assert.ok(window.includes('manager.IsInstalled'),
@@ -41,7 +43,11 @@ assert.match(release, /--channel win-arm64/);
 assert.match(release, /--noPortable/);
 assert.match(release, /--msi/);
 assert.match(release, /--instLocation PerMachine/);
-assert.match(release, /--shortcuts None/);
+assert.match(release, /--shortcuts StartMenuRoot/);
+assert.ok(release.includes('--icon desktop/LifeLink.Desktop/Assets/lifelink.ico'));
+assert.ok(project.includes('<ApplicationIcon>Assets\\lifelink.ico</ApplicationIcon>'));
+assert.ok(app.includes('SetCurrentProcessExplicitAppUserModelID'));
+assert.match(installDocs, /Windows Start menu/);
 assert.match(release, /LifeLink-Installer-win-arm64\.zip/);
 assert.match(release, /releases\.win-arm64\.json/);
 assert.match(release, /vpk upload github/);
@@ -57,7 +63,7 @@ assert.match(desktopBuild, /LifeLink-Windows-ARM64-Installer-Preview/);
 assert.doesNotMatch(desktopBuild, /--framework webview2|Setup\.exe/);
 assert.match(installDocs, /LifeLink-Installer-win-arm64\.zip/);
 assert.match(installDocs, /C:\\Program Files\\RHAQUE300\\LifeLink/);
-assert.match(installDocs, /No Desktop or Start menu shortcut/);
+assert.doesNotMatch(installDocs, /No Desktop or Start menu shortcut/);
 assert.match(installDocs, /removes the downloaded ZIP/);
 assert.match(desktopDocs, /LifeLink-Installer-win-arm64\.zip/);
 assert.match(desktopDocs, /checks the public GitHub release feed every time the desktop app opens/);
