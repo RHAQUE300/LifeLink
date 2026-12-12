@@ -169,10 +169,17 @@ public partial class MainWindow : Window
             var manager = new UpdateManager(
                 new GithubSource("https://github.com/RHAQUE300/LifeLink", null, false));
 
-            // Do not try to update a portable/debug build or switch this ARM64
-            // updater onto another architecture's release feed.
+            // Velopack-managed portable ZIPs are self-updating without Setup.exe.
+            // Raw publish/debug folders are intentionally left alone until migrated.
             if (!manager.IsInstalled)
+            {
+                Debug.WriteLine("LifeLink self-update skipped: this folder is not a Velopack-managed copy.");
                 return;
+            }
+
+            Debug.WriteLine(manager.IsPortable
+                ? "Checking GitHub Releases for portable LifeLink updates."
+                : "Checking GitHub Releases for installed LifeLink updates.");
 
             var update = await manager.CheckForUpdatesAsync();
             if (update is null) return;
