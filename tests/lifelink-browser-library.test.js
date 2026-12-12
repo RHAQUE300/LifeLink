@@ -86,6 +86,8 @@ assert.match(html,/\.ll-app-drawer-tabs\{grid-template-columns:repeat\(4,58px\);
 assert.match(html,/tabs\.innerHTML='<nav class="ll-app-drawer-nav" aria-label="App drawer"><div class="ll-app-drawer-tabs">/,'the DOM must isolate the four tabs in their own container');
 assert.match(html,/\/div><div class="ll-app-drawer-tools"><span class="tag" id="app-count"><\/span>/,'the auxiliary controls must live outside the tab group');
 assert.equal(html.includes('ll-app-drawer-spacer'),false,'no flex spacer may sit between the tabs and auxiliary controls');
+assert.equal(html.includes('.ll-app-drawer-nav.is-browser #app-count'),false,'Browser must not hide individual controls inside the tab layout');
+assert.equal(html.includes('.ll-app-drawer-nav.is-browser .ll-app-desktop-handoff'),false,'Browser must not manipulate individual controls inside the tab layout');
 assert.equal(html.includes('.ll-app-drawer-nav.is-browser{grid-template-columns'),false,'Browser must not override the four-tab group sizing');
 assert.match(html,/browser\.includes\('webview2'\)/,'LifeLink WebView2 pseudo-profiles must be hidden');
 assert.match(html,/name==='current'/,'Microsoft Edge Current pseudo-profile must be hidden');
