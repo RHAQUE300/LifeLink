@@ -136,13 +136,14 @@ assert.ok(index.includes('Complete data reset'), 'Browser tab must expose the co
 assert.equal(index.includes('Apps · Browser'), false, 'Apps title must not append Browser');
 assert.equal(index.includes('Open in LifeLink Desktop ↗'), false, 'desktop handoff control must be removed');
 
-// The website receives status on a ten-second timer and displays status rather
-// than presenting manual import/export controls.
+// The website silently merges encrypted vault snapshots on its ten-second
+// background poll. Per-profile progress is intentionally not rendered in the UI.
 assert.ok(index.includes('lifeLinkBrowserVaultStartCloudPoll'));
-assert.ok(index.includes('lifeLinkBrowserImportStatusRefresh'));
-assert.ok(index.includes('ll-browser-import-stats'));
-assert.ok(index.includes('Automatic browser import'));
-assert.ok(index.includes('showing the last account sync snapshot'), 'account workspace should provide a last-known sync status fallback');
+assert.ok(index.includes('lifeLinkBrowserVaultRefreshCloudState'));
+assert.ok(index.includes('lifeLinkBrowserVaultCloudPollTimer=setInterval(()=>{'));
+assert.equal(index.includes('lifeLinkBrowserImportStatusRefresh'),false,'UI-only status polling must remain removed');
+assert.equal(index.includes('ll-browser-import-stats'),false,'foreground sync stats must remain hidden');
+assert.equal(index.includes('Automatic browser import'),false,'the Browser page must not show a refresh panel');
 assert.ok(index.includes(".eq('updated_at',latest.updated_at)"), 'website saves must compare-and-set the workspace row');
 assert.equal(index.includes("importBrowsers.textContent='Import from all browsers'"), false);
 assert.equal(index.includes("importFiles.textContent='Import files'"), false);

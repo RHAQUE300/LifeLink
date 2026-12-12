@@ -100,7 +100,8 @@ assert.doesNotMatch(html,/ensureSource\('LifeLink','Personal data'\)/,'Personal 
 assert.match(html,/profileId:primaryProfile\?\.id\|\|''/,'manual passwords must belong to a detected browser profile');
 assert.match(html,/lifeLinkBrowserImportPasswordCsv\(file,\{browser:source\.browser,profile:source\.profile/,'manual password CSV imports must target the selected browser profile');
 assert.match(html,/lifeLinkBrowserVaultMergeAndSave\(protectedItems,silent\)/,'silent background imports must suppress vault status DOM updates');
-assert.match(html,/ll-browser-profile-enter/,'browser profile surfaces should animate smoothly');
+assert.match(html,/\.ll-browser-source-profile\{[^}]*transition:border-color \.16s ease,box-shadow \.16s ease,background \.16s ease/,'browser profile surfaces should use restrained state transitions without sliding');
+assert.doesNotMatch(html,/ll-browser-profile-enter|ll-browser-category-enter/,'browser profile and category content must not use entrance animations');
 
 
 const browserRenderer=extractFunction('lifeLinkBrowserRuntimeCard','lifeLinkUnaddedDeviceApps');
