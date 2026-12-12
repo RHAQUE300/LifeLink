@@ -1350,7 +1350,59 @@ details>summary{gap:8px!important}
  .ll-browser-library-record>.btn{justify-self:start}
 }
 @media(prefers-reduced-motion:reduce){.ll-browser-source-profile,.ll-browser-source-profile>summary::after,.ll-browser-library-category,.ll-browser-category-content{transition:none!important;animation:none!important}}
-</style></head><body>
+</style>
+<style id="lifelink-unified-disclosure-plus-minus-v1">
+/* App shelf and Browser disclosures use the same plus/minus affordance as native dropdowns. */
+#al .ll-app-tile>summary{grid-template-columns:38px minmax(0,1fr) 18px!important}
+#al .ll-app-tile>summary::before{grid-column:3;grid-row:1/span 2}
+#al .ll-browser-site-tile>summary{grid-template-columns:38px minmax(0,1fr) auto 18px!important}
+#al .ll-browser-site-tile>summary::before{grid-column:4;grid-row:1}
+.ll-browser-source-profile>summary{grid-template-columns:42px minmax(0,1fr) auto 18px!important}
+.ll-browser-source-profile>summary::before{grid-column:4;grid-row:1}
+.ll-browser-library-category>summary{grid-template-columns:34px minmax(0,1fr) auto 18px!important}
+.ll-browser-library-category>summary::before{grid-column:4;grid-row:1}
+#al .ll-app-tile>summary::before,
+#al .ll-browser-site-tile>summary::before,
+.ll-browser-source-profile>summary::before,
+.ll-browser-library-category>summary::before{
+  content:'+'!important;
+  display:grid!important;
+  place-items:center!important;
+  position:static!important;
+  width:18px!important;
+  height:18px!important;
+  margin:0!important;
+  padding:0!important;
+  border:0!important;
+  border-radius:0!important;
+  background:transparent!important;
+  box-shadow:none!important;
+  color:var(--mut)!important;
+  font-size:18px!important;
+  font-weight:600!important;
+  line-height:1!important;
+  text-align:center!important;
+  align-self:center!important;
+  justify-self:center!important;
+  transform:none!important;
+}
+#al .ll-app-tile[open]>summary::before,
+#al .ll-browser-site-tile[open]>summary::before,
+.ll-browser-source-profile[open]>summary::before,
+.ll-browser-library-category[open]>summary::before{content:'−'!important}
+#al .ll-app-tile>summary::after,
+#al .ll-browser-site-tile>summary::after,
+.ll-browser-source-profile>summary::after{content:none!important;display:none!important}
+@media(max-width:620px){
+  .ll-browser-source-profile>summary{grid-template-columns:34px minmax(0,1fr) auto 18px!important}
+  .ll-browser-library-category>summary{grid-template-columns:31px minmax(0,1fr) auto 18px!important}
+}
+@media(max-width:420px){
+  #al .ll-app-tile>summary{grid-template-columns:32px minmax(0,1fr) 18px!important}
+  #al .ll-browser-site-tile>summary{grid-template-columns:32px minmax(0,1fr) 18px!important}
+}
+</style>
+</head><body>
 
 <header class="glass" id="app-header" style="display:none">
   <a class="logo" href="#/home" aria-label="LifeLink home" aria-keyshortcuts="Alt+H" title="Home · Alt+H (Option+H on Mac; Ctrl+Alt+H on Chromebook)">
