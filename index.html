@@ -5401,17 +5401,18 @@ function lifeLinkBrowserRuntimeCard(){
  // Keep detected profiles visible even before their first import, and provide
  // a LifeLink-owned Personal data profile for manually saved logins/details.
  const sourceProfiles=new Map();
- const ensureSource=(browser,profile,metadata={})=>{
+ const ensureSource=(browser,profile,metadata={},isDetected=false)=>{
   const browserName=String(browser||'Imported data').trim()||'Imported data';
   const profileName=String(profile||'Unassigned').trim()||'Unassigned';
   const key=(browserName+'|'+profileName).toLocaleLowerCase();
-  if(!sourceProfiles.has(key))sourceProfiles.set(key,{key,browser:browserName,profile:profileName,account:String(metadata.account||metadata.email||''),records:[]});
+  if(!sourceProfiles.has(key))sourceProfiles.set(key,{key,browser:browserName,profile:profileName,account:String(metadata.account||metadata.email||''),records:[],detected:false,personal:false});
   const source=sourceProfiles.get(key);
   if(!source.account)source.account=String(metadata.account||metadata.email||'');
+  if(isDetected)source.detected=true;
   return source;
  };
- lifeLinkDesktopBrowserProfiles.forEach(profile=>ensureSource(profile.browser,profile.profile,profile));
- ensureSource('LifeLink','Personal data');
+ lifeLinkDesktopBrowserProfiles.forEach(profile=>ensureSource(profile.browser,profile.profile,profile,true));
+ ensureSource('LifeLink','Personal data').personal=true;
  [...publicRecords,...protectedRecords].forEach(record=>{
   if(!record||typeof record!=='object')return;
   const browser=record.sourceBrowser||record.browser||'Imported data';
@@ -5429,7 +5430,10 @@ function lifeLinkBrowserRuntimeCard(){
   profileIcon.textContent=browserLower.includes('edge')?'Ｅ':browserLower.includes('chrome')?'Ｃ':browserLower.includes('firefox')?'Ｆ':'◉';
   const profileLabel=document.createElement('span');profileLabel.className='ll-browser-category-label';
   const profileName=document.createElement('strong');profileName.textContent=source.browser+' · '+source.profile;
-  const profileMeta=document.createElement('span');profileMeta.textContent=source.account||'Source profile · eight independent categories';
+  const profileMeta=document.createElement('span');profileMeta.textContent=source.account||
+  (source.personal?'LifeLink-owned · manual personal data':
+   source.detected?'Detected browser profile · eight independent categories':
+   'Saved/imported data · source profile not currently detected');
   profileLabel.append(profileName,profileMeta);
   const profileCount=document.createElement('span');profileCount.className='ll-browser-category-count';
   profileCount.textContent=source.records.length+' item(s) · 8 categories';
@@ -5592,7 +5596,7 @@ function lifeLinkBrowserRuntimeCard(){
  body.appendChild(library);
 
  const note=document.createElement('p');note.className='ll-browser-profile-footnote';
- note.textContent='Refreshes automatically every 10 seconds while unlocked. After 10 minutes, only new vault-dependent requests need another passphrase; existing browser tabs and website sessions remain active. Source browser profiles are read-only.';
+ note.textContent='Browser-profile changes and supported CSV/cookie exports in Downloads are monitored in the background, with periodic checks to recover missed file events. Vault access lasts 10 minutes; after expiry, new protected actions require your passphrase. Existing browser tabs and website sessions remain active. Source browser profiles are read-only.';
  body.appendChild(note);
  card.appendChild(body);return card;
 }

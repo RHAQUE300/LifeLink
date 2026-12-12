@@ -1191,7 +1191,7 @@ internal static class DeviceInventory
         if (locked > 0)
             warnings.Add(profile.Browser + " · " + profile.Profile + ": " + locked +
                 " cookie value(s) could not be decrypted; " + appBoundLocked +
-                " use Chromium App-Bound Encryption (v20), which cannot be decrypted outside the browser's authorised protection context. Export cookies from the browser if you need to import them.");
+                " use Chromium App-Bound Encryption (v20). This build imports Chromium v10/v11 AES-GCM values when the profile's DPAPI-wrapped key is available, plus legacy DPAPI-protected values. It intentionally skips v20 values because they require the originating browser's authorised protection context; use a trusted, user-initiated exporter that produces a Netscape cookie file if you need to import them.");
         return results;
     }
 

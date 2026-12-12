@@ -220,6 +220,11 @@ assert.ok(html.includes("const section=document.createElement('details');section
 assert.ok(html.includes("className='ll-browser-source-profile'"), 'library categories must be nested under their originating browser profiles');
 assert.ok(html.includes("sourceProfiles.forEach(source=>"), 'detected/imported source profiles must each render their own category set');
 assert.ok(html.includes("categories.forEach(category=>"), 'every source profile must render all eight independent categories');
+assert.ok(html.includes("if(isDetected)source.detected=true"), 'detected profiles must be distinguished from record-only source groups');
+assert.ok(html.includes('LifeLink-owned · manual personal data'), 'the empty LifeLink personal-data profile must explain its purpose');
+assert.ok(html.includes('Saved/imported data · source profile not currently detected'), 'legacy/imported records must not be presented as currently detected browser profiles');
+assert.equal(html.includes('Refreshes automatically every 10 seconds'), false, 'the Browser UI must not describe polling that no longer exists');
+assert.ok(html.includes('monitored in the background, with periodic checks to recover missed file events'), 'the Browser UI must describe the actual monitoring model');
 assert.ok(html.includes("title.textContent='Profiles'"), 'Browser page must use the sketchs Profiles panel heading');
 assert.ok(html.includes('id="apps-page-title"') && html.includes("if(pageTitle)pageTitle.hidden=U.appTab==='browser'"), 'Browser tab must omit the generic Apps heading');
 assert.ok(html.includes('id="apps-page-description"') && html.includes("if(pageDescription)pageDescription.hidden=U.appTab==='browser'"), 'Browser tab must omit the generic Apps introduction');
@@ -251,6 +256,8 @@ assert.ok(desktop.includes('id = item.Id') && desktop.includes('updatedAt = item
 assert.ok(inventory.includes('CryptUnprotectData') && inventory.includes('AesGcm'), 'native import must use Windows DPAPI and supported Chromium AES-GCM decryption');
 assert.ok(inventory.includes('App-Bound Encryption'), 'unsupported App-Bound encrypted records must be reported rather than silently skipped');
 assert.ok(inventory.includes('appBoundLocked'), 'cookie import must distinguish App-Bound Encryption values in its warning');
+assert.ok(inventory.includes('v10/v11 AES-GCM values') && inventory.includes('legacy DPAPI-protected values'), 'cookie diagnostics must state the supported Chromium decryption formats');
+assert.ok(inventory.includes('trusted, user-initiated exporter'), 'v20 cookie guidance must not imply LifeLink can bypass browser protection');
 assert.ok(inventory.includes('last_visit_time DESC LIMIT 4000'), 'history import must read a larger recent history window');
 assert.ok(html.includes('lifeLinkBrowserVaultProfileInventoryChanged'), 'refresh must reflect browser profile additions and removals');
 assert.ok(desktop.includes('cardNumber = item.CardNumber'), 'decrypted card data must cross into the encrypted vault pipeline');
