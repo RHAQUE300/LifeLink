@@ -58,7 +58,7 @@ assert.doesNotMatch(desktopBuild, /--framework webview2|Setup\.exe/);
 assert.match(installDocs, /LifeLink-Installer-win-arm64\.zip/);
 assert.match(installDocs, /C:\\Program Files\\RHAQUE300\\LifeLink/);
 assert.match(installDocs, /No Desktop or Start menu shortcut/);
-assert.match(installDocs, /downloaded ZIP.*removed/);
+assert.match(installDocs, /removes the downloaded ZIP/);
 assert.match(desktopDocs, /LifeLink-Installer-win-arm64\.zip/);
 assert.match(desktopDocs, /checks the public GitHub release feed every time the desktop app opens/);
 assert.doesNotMatch(desktopDocs, /every six hours|six-hour/);
