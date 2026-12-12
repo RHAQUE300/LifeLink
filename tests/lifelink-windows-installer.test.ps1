@@ -30,6 +30,7 @@ Assert-Contains $release '--noPortable' "Release must not ship the portable ZIP.
 Assert-Contains $release '--shortcuts None' "Release must not create Desktop or Start menu shortcuts."
 Assert-Contains $release 'LifeLink-Installer-win-arm64\.zip' "Release must upload the installer ZIP."
 Assert-Contains $release 'gh release upload' "Release workflow must upload the installer ZIP to GitHub Releases."
+Assert-Contains $release 'RelativeFileName.*\.nupkg' "Release must publish updater packages but not a second raw installer asset."
 Assert-Contains $build '--msi' "PR preview must build an MSI."
 Assert-Contains $build '--instLocation PerMachine' "PR preview MSI must be per-machine."
 Assert-Contains $build 'LifeLink-Installer-win-arm64\.zip' "PR preview must validate the installer ZIP."
