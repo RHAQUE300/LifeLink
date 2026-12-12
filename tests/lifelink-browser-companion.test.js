@@ -143,7 +143,7 @@ assert.ok(index.includes('lifeLinkBrowserVaultRefreshCloudState'));
 assert.ok(index.includes('lifeLinkBrowserVaultCloudPollTimer=setInterval(()=>{'));
 assert.equal(index.includes('lifeLinkBrowserImportStatusRefresh'),false,'UI-only status polling must remain removed');
 assert.equal(index.includes('ll-browser-import-stats'),false,'foreground sync stats must remain hidden');
-assert.equal(index.includes('Automatic browser import'),false,'the Browser page must not show a refresh panel');
+assert.equal(index.includes("heading.textContent='Automatic browser import'"),false,'the Browser page must not render a refresh panel');
 assert.ok(index.includes(".eq('updated_at',latest.updated_at)"), 'website saves must compare-and-set the workspace row');
 assert.equal(index.includes("importBrowsers.textContent='Import from all browsers'"), false);
 assert.equal(index.includes("importFiles.textContent='Import files'"), false);

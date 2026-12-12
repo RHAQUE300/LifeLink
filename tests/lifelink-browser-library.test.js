@@ -113,10 +113,12 @@ const browserLayoutStart=html.indexOf('<style id="lifelink-browser-page-profiles
 const browserLayoutEnd=html.indexOf('</style>',browserLayoutStart);
 assert.ok(browserLayoutStart>=0&&browserLayoutEnd>browserLayoutStart,'the Browser page layout stylesheet must exist');
 const browserLayoutCss=html.slice(browserLayoutStart,browserLayoutEnd);
-assert.match(browserLayoutCss,/\.ll-app-drawer-nav\.is-browser\{padding:12px 18px 14px\}/,
-  'Browser navigation and the Profiles card must share the same desktop page gutter');
-assert.match(browserLayoutCss,/\.ll-app-drawer-nav\.is-browser\{padding:9px 12px 12px\}/,
-  'Browser navigation and the Profiles card must share the same mobile page gutter');
+assert.doesNotMatch(browserLayoutCss,/\.ll-app-drawer-nav\.is-browser\{padding:/,
+  'Browser navigation must not receive tab-specific horizontal padding');
+assert.match(html,/\.ll-app-drawer-nav\{[^}]*padding:12px 8px 18px/,
+  'desktop Browser navigation must share the standard Apps tab gutter');
+assert.match(html,/\.ll-app-drawer-nav\{padding:9px 2px 15px\}/,
+  'mobile Browser navigation must share the standard Apps tab gutter');
 assert.match(browserLayoutCss,/\.ll-browser-source-profile>summary::after\{content:"⌄"!important;display:flex!important/,
   'the profile disclosure chevron must override the app-wide disclosure reset');
 assert.match(browserLayoutCss,/\.ll-browser-profiles-heading\{[^}]*padding:18px/,
