@@ -74,7 +74,9 @@ const completedAt=new Date(2026,11,10,9).getTime();
 const dismissedAt=new Date(2026,11,10,15).getTime();
 context.S.taskHistory=[
  {id:'history-completed',taskId:'history-completed',due:'2026-12-09',due_at:'2026-12-09',status:'completed_late',createdAt:new Date(2026,11,8,8).getTime(),completedAt,completed_at:completedAt,closedAt:completedAt},
- {id:'history-dismissed',taskId:'history-dismissed',due:'2026-12-09',due_at:'2026-12-09',status:'dismissed',createdAt:new Date(2026,11,8,8).getTime(),dismissedAt,dismissed_at:dismissedAt,dismissal_date:'2026-12-09',closedAt:dismissedAt}
+ {id:'history-dismissed',taskId:'history-dismissed',due:'2026-12-09',due_at:'2026-12-09',status:'dismissed',createdAt:new Date(2026,11,8,8).getTime(),dismissedAt,dismissed_at:dismissedAt,dismissal_date:'2026-12-09',closedAt:dismissedAt},
+ {id:'history-untimed',taskId:'history-untimed',due:'2026-12-09',due_at:'2026-12-09',status:'completed_untimed',createdAt:new Date(2026,11,8,8).getTime(),completedAt:0,completed_at:0,closedAt:0},
+ {id:'history-unplaceable',taskId:'history-unplaceable',status:'completed_untimed',createdAt:0,completedAt:0,completed_at:0,closedAt:0}
 ];
 context.S.tasks=[
  {id:'live-completed',title:'Live completed',done:true,createdAt:new Date(2026,11,10,8).getTime(),due:'2026-12-11',completed_at:new Date(2026,11,11,9).getTime()},
@@ -86,15 +88,24 @@ context.S.calendarActivityOutcomes=[
  {trackable:true,sourceId:'calendar-completed',date:'2026-12-11',status:'completed',completedAt:new Date(2026,11,11,11).getTime(),title:'Calendar item'}
 ];
 const realRecords=chart.taskOutcomeDataset();
-assert.equal(realRecords.length,7,'saved task history, live tasks and trackable calendar outcomes must all reach the chart');
+assert.equal(realRecords.length,9,'saved task history, live tasks and trackable calendar outcomes must all reach the chart');
 assert.equal(realRecords.find(item=>item.id==='history-completed').status,'completed');
 assert.equal(realRecords.find(item=>item.id==='history-dismissed').status,'dismissed');
 assert.equal(realRecords.find(item=>item.id==='live-overdue').status,'open');
 assert.equal(realRecords.find(item=>item.id==='legacy-done').status,'completed','legacy completed tasks without a timestamp must not be reclassified as open');
+assert.ok(realRecords.find(item=>item.id==='legacy-done').chartCompletedAt,'legacy completed live task must receive a plotted fallback date');
+assert.equal(realRecords.find(item=>item.id==='legacy-done').estimatedOutcomeDate,true);
+assert.ok(realRecords.find(item=>item.id==='history-untimed').chartCompletedAt,'completed_untimed history must receive a plotted fallback date');
+assert.equal(realRecords.find(item=>item.id==='history-untimed').estimatedOutcomeDate,true);
+assert.equal(realRecords.find(item=>item.id==='history-unplaceable').chartCompletedAt,0,'outcomes without any saved date must not be assigned a fabricated date');
 const realBuckets=chart.taskChartBuildBuckets('weekly',now,'Mon');
 const realWeekly=chart.taskChartAggregateBuckets(realRecords,realBuckets,now,false,0);
+assert.equal(realWeekly[1].completed,1,'untimed live completed tasks must be charted using their past due date');
+assert.equal(realWeekly[1].estimatedCompletedCount,1,'the live task fallback date must be explicitly marked as estimated');
 assert.equal(realWeekly[2].dismissed,1,'dismissed history must be assigned to its saved dismissal date');
-assert.equal(realWeekly[3].completed,1,'completed history must be assigned to its completion timestamp');
+assert.equal(realWeekly[2].completed,1,'completed_untimed history must be charted using its past due date');
+assert.equal(realWeekly[2].estimatedCompletedCount,1,'the history fallback date must be explicitly marked as estimated');
+assert.equal(realWeekly[3].completed,1,'completed history must be assigned to its exact completion timestamp');
 assert.equal(realWeekly[4].completed,2,'live completed tasks and completed calendar outcomes must be included');
 assert.equal(realWeekly[4].overdue,1,'live overdue tasks must be represented in the weekly series');
 assert.equal(realWeekly[4].notCompleted,1,'live open tasks must be represented in the weekly series');
@@ -206,5 +217,7 @@ assert.ok(markup.includes('data-animation-duration="1280"'));
 assert.ok(markup.includes('stroke-width="4.5"'));
 assert.ok(markup.includes('r="6.5"'));
 assert.ok(markup.includes('Each local calendar day'));
+assert.ok(markup.includes('2 older outcome(s) are placed using the saved due date or creation date'),'untimed completed items must be disclosed as estimated rather than silently omitted');
+assert.ok(markup.includes('1 outcome(s) have no usable date and cannot be placed on the timeline.'),'outcomes with no saved date must be disclosed rather than silently dropped');
 
 console.log('LifeLink weekly task chart and AI display-control tests passed.');
