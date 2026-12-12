@@ -50,7 +50,7 @@ assert.ok(disclosureCss.includes('max-width:420px') && disclosureCss.includes('m
 
 
 const shelfFunctionStart = html.indexOf('function appShelfRecords(){');
-const shelfFunctionEnd = html.indexOf('\\nfunction lifeLinkBrowserCanonicalSite', shelfFunctionStart);
+const shelfFunctionEnd = html.indexOf('function lifeLinkBrowserCanonicalSite', shelfFunctionStart);
 assert.ok(shelfFunctionStart >= 0 && shelfFunctionEnd > shelfFunctionStart,
   'the My apps shelf record function must exist');
 const shelfFunctionSource = html.slice(shelfFunctionStart, shelfFunctionEnd);
