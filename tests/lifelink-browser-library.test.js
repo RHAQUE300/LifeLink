@@ -102,4 +102,25 @@ assert.match(html,/lifeLinkBrowserImportPasswordCsv\(file,\{browser:source\.brow
 assert.match(html,/lifeLinkBrowserVaultMergeAndSave\(protectedItems,silent\)/,'silent background imports must suppress vault status DOM updates');
 assert.match(html,/ll-browser-profile-enter/,'browser profile surfaces should animate smoothly');
 
+
+const browserRenderer=extractFunction('lifeLinkBrowserRuntimeCard','lifeLinkUnaddedDeviceApps');
+const visibleProfileFilterAt=browserRenderer.indexOf('const visibleProfiles=lifeLinkDesktopBrowserProfiles.filter(');
+const profileCountAt=browserRenderer.indexOf('counts.textContent=visibleProfiles.length');
+assert.ok(visibleProfileFilterAt>=0&&profileCountAt>visibleProfileFilterAt,
+  'the Browser renderer must calculate detected profiles before using their count');
+const browserLayoutStart=html.indexOf('<style id="lifelink-browser-page-profiles-redesign-v1">');
+const browserLayoutEnd=html.indexOf('</style>',browserLayoutStart);
+assert.ok(browserLayoutStart>=0&&browserLayoutEnd>browserLayoutStart,'the Browser page layout stylesheet must exist');
+const browserLayoutCss=html.slice(browserLayoutStart,browserLayoutEnd);
+assert.match(browserLayoutCss,/\.ll-app-drawer-nav\.is-browser\{padding:12px 18px 14px\}/,
+  'Browser navigation and the Profiles card must share the same desktop page gutter');
+assert.match(browserLayoutCss,/\.ll-app-drawer-nav\.is-browser\{padding:9px 12px 12px\}/,
+  'Browser navigation and the Profiles card must share the same mobile page gutter');
+assert.match(browserLayoutCss,/\.ll-browser-source-profile>summary::after\{content:"⌄"!important;display:flex!important/,
+  'the profile disclosure chevron must override the app-wide disclosure reset');
+assert.match(browserLayoutCss,/\.ll-browser-profiles-heading\{[^}]*padding:18px/,
+  'the Profiles heading must use the same inset as the panel body');
+assert.match(browserLayoutCss,/\.ll-browser-runtime-body\{display:grid;gap:14px;padding:18px\}/,
+  'the Profiles body must use the same card inset as its heading');
+
 console.log('LifeLink browser library regression tests passed.');
