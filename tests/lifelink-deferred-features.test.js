@@ -78,13 +78,13 @@ const overlap = chartRuntime.overlap([
   {key:'dismissed',values:[0,2,4]},
   {key:'overdue',values:[0,3,5]}
 ],3,'separate');
-assert.deepEqual(Array.from(overlap.completed),[-4,-2,-2], 'coincident line offsets should be symmetric and deterministic');
-assert.deepEqual(Array.from(overlap.dismissed),[0,2,0], 'middle coincident line should remain visible beside the completed line');
-assert.deepEqual(Array.from(overlap.overdue),[4,0,2], 'last coincident line should remain independently visible');
+assert.deepEqual(Array.from(overlap.completed),[-6,-3,-3], 'coincident markers should be separated horizontally with deterministic offsets');
+assert.deepEqual(Array.from(overlap.dismissed),[0,3,0], 'middle coincident marker should remain centred when it has no overlap');
+assert.deepEqual(Array.from(overlap.overdue),[6,0,3], 'last coincident marker should remain independently visible');
 const weeklyHtml=chartRuntime.render('weekly');
 assert.ok(weeklyHtml.includes('data-point-count="7"'), 'weekly chart must render seven daily points');
 assert.equal((weeklyHtml.match(/class="task-chart-line /g)||[]).length,4, 'weekly chart must render all four visible lines by default');
-assert.ok(weeklyHtml.includes('data-display-offsets="'), 'weekly chart must serialize the display-only collision offsets');
+assert.ok(weeklyHtml.includes('data-display-offsets="'), 'weekly chart must serialize horizontal marker offsets without altering plotted y-values');
 const aiResult=chartRuntime.setFromAI({period:'weekly',series:{completed:true,dismissed:false,overdue:true,notCompleted:false},colors:{completed:'#123456',overdue:'#abcdef'},animation:false,overlap:'natural'});
 assert.ok(aiResult && aiResult.includes('Updated Task Outcomes chart'), 'AI chart preference operation must apply valid settings');
 const savedChart=chartRuntime.preferences();
