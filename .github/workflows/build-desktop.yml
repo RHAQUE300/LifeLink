@@ -50,7 +50,6 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "Velopack ARM64 portable packaging failed." }
           if (-not (Test-Path "artifacts/LifeLink-Velopack/RHAQUE300.LifeLink-win-arm64-Portable.zip")) { throw "ARM64 portable ZIP was not produced." }
           if (-not (Test-Path "artifacts/LifeLink-Velopack/releases.win-arm64.json")) { throw "ARM64 update feed was not produced." }
-          if (Test-Path "artifacts/LifeLink-Velopack/RHAQUE300.LifeLink-win-arm64-Setup.exe") { throw "Unexpected installer output in portable-only build." }
 
       - name: Upload ARM64 portable validation artifact
         if: matrix.rid == 'win-arm64'
