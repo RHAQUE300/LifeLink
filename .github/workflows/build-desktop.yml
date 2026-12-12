@@ -48,7 +48,7 @@ jobs:
           $version = "1.0.0-pr.$env:GITHUB_RUN_NUMBER"
           vpk pack --packId RHAQUE300.LifeLink --packTitle LifeLink --packVersion $version --packDir artifacts/LifeLink-Desktop-win-arm64 --mainExe LifeLink.exe --runtime win-arm64 --channel win-arm64 --framework webview2 --outputDir artifacts/LifeLink-Velopack
           if ($LASTEXITCODE -ne 0) { throw "Velopack ARM64 packaging failed." }
-          if (-not (Test-Path "artifacts/LifeLink-Velopack/RHAQUE300.LifeLink-Setup.exe")) { throw "ARM64 Setup.exe was not produced." }
+          if (-not (Test-Path "artifacts/LifeLink-Velopack/RHAQUE300.LifeLink-win-arm64-Setup.exe")) { throw "ARM64 Setup.exe was not produced." }
           if (-not (Test-Path "artifacts/LifeLink-Velopack/releases.win-arm64.json")) { throw "ARM64 update feed was not produced." }
 
       - name: Upload ARM64 installer validation artifact
@@ -57,7 +57,7 @@ jobs:
         with:
           name: LifeLink-Windows-ARM64-Installer-Preview
           path: |
-            artifacts/LifeLink-Velopack/RHAQUE300.LifeLink-Setup.exe
+            artifacts/LifeLink-Velopack/RHAQUE300.LifeLink-win-arm64-Setup.exe
             artifacts/LifeLink-Velopack/releases.win-arm64.json
           if-no-files-found: error
           retention-days: 30
