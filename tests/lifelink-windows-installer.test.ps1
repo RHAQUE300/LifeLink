@@ -36,7 +36,7 @@ Assert-Contains $build 'LifeLink-Installer-win-arm64\.zip' "PR preview must vali
 Assert-NotContains $release 'RHAQUE300\.LifeLink-win-arm64-Portable\.zip' "Release must no longer publish the portable ZIP."
 Assert-NotContains $docs 'Portable\.zip' "Installer documentation must not describe the portable distribution."
 Assert-Contains $docs 'C:\\Program Files\\RHAQUE300\\LifeLink' "Documentation must show the Program Files destination."
-Assert-Contains $docs 'downloaded ZIP.*removed' "Documentation must explain archive cleanup."
+Assert-Contains $docs 'removes the downloaded ZIP' "Documentation must explain archive cleanup."
 Assert-Contains $desktopDocs 'C:\\Program Files\\RHAQUE300\\LifeLink' "Desktop README must document Program Files installation."
 
 Write-Host "LifeLink Windows per-machine installer regression tests passed."
