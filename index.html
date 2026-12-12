@@ -1092,7 +1092,7 @@ details>summary::after{content:none!important;display:none!important;background:
 @media(prefers-reduced-motion:reduce){details>summary::before{transition:none!important}}
 </style>
 <style id="lifelink-device-apps-polish-v1">
-.app-library-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,245px),1fr));gap:14px;align-items:stretch}
+.app-library-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,280px),1fr));gap:14px;align-items:stretch}
 .app-library-card{min-width:0;min-height:150px;display:flex;flex-direction:column;gap:8px;padding:16px!important;border-radius:19px}
 .app-library-card>button{width:100%;min-height:40px;margin:0!important}
 .device-app-card{gap:12px;min-height:174px}
@@ -1107,7 +1107,12 @@ details>summary::after{content:none!important;display:none!important;background:
 </style>
 <style id="lifelink-browser-library-polish-v2">
 #al .ll-app-tile,#al .ll-browser-site-tile{box-sizing:border-box;display:block;min-width:0;min-height:0;padding:0!important;overflow:hidden;border-radius:19px}
-#al .ll-app-tile>summary,#al .ll-browser-site-tile>summary{box-sizing:border-box;display:grid;grid-template-columns:38px minmax(0,1fr) auto 16px;align-items:center;gap:11px;min-height:74px;padding:14px 16px;list-style:none;cursor:pointer}
+#al .ll-app-tile>summary{box-sizing:border-box;display:grid;grid-template-columns:38px minmax(0,1fr) 16px;grid-template-rows:minmax(0,1fr) auto;align-items:center;column-gap:11px;row-gap:4px;min-height:82px;padding:13px 16px;list-style:none;cursor:pointer}
+#al .ll-app-tile>summary>.ll-app-tile-icon{grid-column:1;grid-row:1/span 2;align-self:center}
+#al .ll-app-tile>summary>.ll-app-tile-copy{grid-column:2;grid-row:1;align-self:end}
+#al .ll-app-tile>summary>.ll-app-tile-status{grid-column:2;grid-row:2;justify-self:start;max-width:100%;padding:3px 8px;white-space:nowrap}
+#al .ll-app-tile>summary::after{grid-column:3;grid-row:1/span 2;align-self:center}
+#al .ll-browser-site-tile>summary{box-sizing:border-box;display:grid;grid-template-columns:38px minmax(0,1fr) auto 16px;align-items:center;gap:11px;min-height:74px;padding:14px 16px;list-style:none;cursor:pointer}
 #al .ll-app-tile>summary::-webkit-details-marker,#al .ll-browser-site-tile>summary::-webkit-details-marker{display:none}
 #al .ll-app-tile>summary::marker,#al .ll-browser-site-tile>summary::marker{content:""}
 #al .ll-app-tile>summary::before,#al .ll-browser-site-tile>summary::before{display:none!important;content:none!important}
@@ -1208,7 +1213,7 @@ details>summary::before{border:0!important;border-radius:0!important;background:
 .browser-vault-controls .btn:hover{transform:translateY(-1px);box-shadow:0 7px 18px rgba(62,94,155,.12)}
 .browser-vault-controls .btn:active{transform:scale(.98)}
 .browser-vault-status{flex:1 1 100%;padding:8px 10px;border:1px solid var(--gb);border-radius:10px;background:rgba(79,124,255,.055);font-size:11px}
-#al{grid-template-columns:repeat(auto-fill,minmax(min(100%,245px),1fr))!important;gap:14px!important}
+#al{grid-template-columns:repeat(auto-fill,minmax(min(100%,280px),1fr))!important;gap:14px!important}
 @media(max-width:767px){#al{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:9px!important}}
 @media(max-width:420px){#al{grid-template-columns:minmax(0,1fr)!important}}
 details>summary{gap:8px!important}
@@ -3887,7 +3892,9 @@ function taskChartOverlapOffsets(series,count,mode){
   groups.forEach(keys=>{
    if(keys.length<2)return;
    const middle=(keys.length-1)/2;
-   keys.forEach((key,rank)=>{offsets[key][index]=(rank-middle)*(mode==='patterned'?5:4)});
+   // Separate coincident markers horizontally. Never move a point vertically:
+   // the y-coordinate must continue to represent the exact recorded count.
+   keys.forEach((key,rank)=>{offsets[key][index]=(rank-middle)*6});
   });
  }
  return offsets;
@@ -3981,8 +3988,8 @@ function animateTaskChart(from,svg){
  const left=Number(svg.dataset.plotLeft)||52,right=Number(svg.dataset.plotRight)||782,top=Number(svg.dataset.plotTop)||20,bottom=Number(svg.dataset.plotBottom)||278,height=bottom-top,width=right-left;
  const prior=from&&Array.isArray(from.series)?from.series:[];
  const ease=t=>1-Math.pow(1-t,3),offsetsFor=line=>(line.dataset.displayOffsets||'').split(',').map(Number);
- const xAt=i=>left+(i+.5)*width/count,yAt=(value,offset=0)=>bottom-(Math.max(0,value)/maxValue)*height+offset;
- const pathFor=(values,offsets)=>values.map((value,i)=>(i?'L':'M')+xAt(i).toFixed(2)+' '+yAt(value,offsets[i]||0).toFixed(2)).join(' ');
+ const xAt=(i,offset=0)=>left+(i+.5)*width/count+offset,yAt=value=>bottom-(Math.max(0,value)/maxValue)*height;
+ const pathFor=(values,offsets)=>values.map((value,i)=>(i?'L':'M')+xAt(i,offsets[i]||0).toFixed(2)+' '+yAt(value).toFixed(2)).join(' ');
  const motions=lines.map(line=>{
   const key=line.dataset.series,target=(line.dataset.values||"").split(",").map(Number),displayOffsets=offsetsFor(line),old=prior.find(item=>item.key===key);
   const initial=target.map((_,i)=>{
@@ -3996,7 +4003,7 @@ function animateTaskChart(from,svg){
   line.dataset.finalPath=finalPath;
   if(halo)halo.setAttribute("d",pathFor(initial,displayOffsets));line.style.animation='none';line.style.strokeDasharray=line.dataset.dashPattern||'none';line.style.strokeDashoffset='0';
   line.setAttribute("d",pathFor(initial,displayOffsets));
-  points.forEach((point,i)=>{point.setAttribute("cx",xAt(i));point.setAttribute("cy",yAt(initial[i]||0,displayOffsets[i]||0));point.style.opacity='1';});
+  points.forEach((point,i)=>{point.setAttribute("cx",xAt(i,displayOffsets[i]||0));point.setAttribute("cy",yAt(initial[i]||0));point.style.opacity='1';});
   return {line,points,initial,target,displayOffsets,finalPath};
  });
  const frame=now=>{
@@ -4007,7 +4014,7 @@ function animateTaskChart(from,svg){
    m.line.setAttribute("d",currentPath);
    const halo=svg.querySelector('.task-chart-line-halo[data-series="'+m.line.dataset.series+'"]');
    if(halo)halo.setAttribute("d",currentPath);
-   m.points.forEach((point,i)=>{point.setAttribute("cx",xAt(i));point.setAttribute("cy",yAt(values[i]||0,m.displayOffsets[i]||0));});
+   m.points.forEach((point,i)=>{point.setAttribute("cx",xAt(i,m.displayOffsets[i]||0));point.setAttribute("cy",yAt(values[i]||0));});
   });
   if(t<1)taskChartAnimationFrameId=requestAnimationFrame(frame);
   else{
@@ -4038,7 +4045,7 @@ function taskOutcomeChart(period){
  const maxValue=Math.max(0,...values.flatMap(row=>series.map(line=>row[line.key]||0)));
  const yMax=Math.max(4,Math.ceil(maxValue*1.18));
  const left=52,right=18,top=20,bottom=278,width=800-left-right,height=bottom-top,groupWidth=width/values.length;
- const xAt=i=>left+i*groupWidth+groupWidth/2,yAt=(value,offset=0)=>bottom-(value/yMax)*height+offset;
+ const xAt=(i,offset=0)=>left+i*groupWidth+groupWidth/2+offset,yAt=value=>bottom-(value/yMax)*height;
  const seriesValues=series.map(line=>({...line,values:values.map(row=>Math.max(0,Number(row[line.key])||0))}));
  const displayOffsets=taskChartOverlapOffsets(seriesValues,values.length,prefs.overlap);
  let grid='';
@@ -4053,14 +4060,14 @@ function taskOutcomeChart(period){
   const seriesIndex=TASK_CHART_SERIES.findIndex(item=>item.key===line.key);
   const actualValues=values.map(row=>Math.max(0,Number(row[line.key])||0));
   const encoded=actualValues.join(','),offsets=displayOffsets[line.key]||Array(values.length).fill(0);
-  const points=values.map((row,i)=>({x:xAt(i),y:yAt(actualValues[i],offsets[i]||0),value:actualValues[i],label:row.label,future:row.future,estimated:line.key==='completed'?row.estimatedCompletedCount>0:line.key==='dismissed'?row.estimatedDismissedCount>0:false}));
+  const points=values.map((row,i)=>({x:xAt(i,offsets[i]||0),y:yAt(actualValues[i]),value:actualValues[i],label:row.label,future:row.future,estimated:line.key==='completed'?row.estimatedCompletedCount>0:line.key==='dismissed'?row.estimatedDismissedCount>0:false}));
   const path=points.map((point,i)=>(i?'L':'M')+point.x.toFixed(1)+' '+point.y.toFixed(1)).join(' ');
   const encodedOffsets=offsets.join(','),dash=taskChartDashPattern(prefs.overlap,seriesIndex);
   halos+='<path class="task-chart-line-halo '+line.key+'" data-series="'+line.key+'" d="'+path+'" aria-hidden="true"></path>';
   linePaths+='<path class="task-chart-line '+line.key+'" data-series="'+line.key+'" data-values="'+encoded+'" data-display-offsets="'+encodedOffsets+'" data-dash-pattern="'+dash+'" d="'+path+'" fill="none" stroke="'+line.color+'" stroke-width="'+prefs.lineWidth+'"'+(dash?' stroke-dasharray="'+dash+'"':'')+'></path>';
   points.forEach(point=>{
    const title=(point.future?'Future bucket · provisional zero · ':'')+(point.estimated?'Estimated date from the saved due date or creation date; no exact outcome timestamp was stored · ':'')+line.label+' · '+point.label+': '+point.value;
-   pointMarks+='<circle class="task-chart-point '+line.key+'" data-series="'+line.key+'" cx="'+point.x.toFixed(1)+'" cy="'+point.y.toFixed(1)+'" r="'+prefs.pointRadius+'" fill="'+line.color+'"><title>'+esc(title)+'</title></circle>';
+   pointMarks+='<circle class="task-chart-point '+line.key+'" data-series="'+line.key+'" data-value="'+point.value+'" cx="'+point.x.toFixed(1)+'" cy="'+point.y.toFixed(1)+'" r="'+prefs.pointRadius+'" fill="'+line.color+'"><title>'+esc(title)+'</title></circle>';
   });
  });
  const lines=halos+linePaths+pointMarks;
