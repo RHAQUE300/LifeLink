@@ -19,7 +19,7 @@ concurrency:
 
 jobs:
   release:
-    name: Test, package and publish Windows ARM64 portable app
+    name: Test, package and publish Windows ARM64 per-machine installer
     if: ${{ (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success') || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') }}
     runs-on: windows-latest
     env:
@@ -59,6 +59,7 @@ jobs:
           node --check browser-extension/popup.js
           node -e "JSON.parse(require('node:fs').readFileSync('browser-extension/manifest.json','utf8'))"
           node -e "JSON.parse(require('node:fs').readFileSync('browser-extension/manifest.firefox.json','utf8'))"
+          pwsh -NoProfile -File tests/lifelink-windows-installer.test.ps1
 
       - name: Set up .NET 10
         uses: actions/setup-dotnet@v4
@@ -81,31 +82,90 @@ jobs:
         shell: pwsh
         run: |
           dotnet tool install --global vpk --version 1.2.161
+          if ($LASTEXITCODE -ne 0) { throw "Velopack CLI installation failed." }
           $toolPath = Join-Path $env:USERPROFILE ".dotnet/tools"
           $toolPath | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding utf8
 
-      - name: Create portable ARM64 package and update feed
+      - name: Create per-machine MSI and GitHub update feed
         shell: pwsh
         run: |
-          vpk pack --packId RHAQUE300.LifeLink --packTitle LifeLink --packVersion $env:LIFELINK_VERSION --packDir artifacts/LifeLink-Desktop-win-arm64 --mainExe LifeLink.exe --runtime win-arm64 --channel win-arm64 --noInst --outputDir artifacts/LifeLink-Velopack
-          if ($LASTEXITCODE -ne 0) { throw "Velopack portable packaging failed." }
-          if (-not (Test-Path "artifacts/LifeLink-Velopack/RHAQUE300.LifeLink-win-arm64-Portable.zip")) { throw "ARM64 portable ZIP was not produced." }
-          if (-not (Test-Path "artifacts/LifeLink-Velopack/releases.win-arm64.json")) { throw "ARM64 update feed was not produced." }
+          $msiVersion = "$($env:LIFELINK_VERSION).0"
+          vpk pack --packId RHAQUE300.LifeLink --packTitle LifeLink --packAuthors RHAQUE300 --packVersion $env:LIFELINK_VERSION --msiVersion $msiVersion --packDir artifacts/LifeLink-Desktop-win-arm64 --mainExe LifeLink.exe --runtime win-arm64 --channel win-arm64 --noPortable --shortcuts None --msi --instLocation PerMachine --outputDir artifacts/LifeLink-Velopack
+          if ($LASTEXITCODE -ne 0) { throw "Velopack ARM64 MSI packaging failed." }
 
-      - name: Publish the stable ARM64 portable release to GitHub Releases
+          $packageDir = "artifacts/LifeLink-Velopack"
+          $msi = @(Get-ChildItem $packageDir -Filter "*.msi" -File)
+          if ($msi.Count -ne 1) { throw "Expected exactly one per-machine MSI, found $($msi.Count)." }
+          if (-not (Test-Path "$packageDir/releases.win-arm64.json")) { throw "ARM64 update feed was not produced." }
+
+          $stage = "artifacts/LifeLink-Installer-win-arm64"
+          New-Item -ItemType Directory -Force -Path $stage | Out-Null
+          Copy-Item $msi[0].FullName $stage
+          Copy-Item desktop/installer/Install-LifeLink.ps1 $stage
+          Copy-Item desktop/installer/Install-LifeLink.cmd $stage
+          Copy-Item desktop/installer/README.txt $stage
+          Compress-Archive -Path "$stage/*" -DestinationPath artifacts/LifeLink-Installer-win-arm64.zip -Force
+
+          # Only publish the full/delta NuGet packages and release feed for in-app updates.
+          # The MSI is distributed solely inside our self-cleaning installer ZIP.
+          # Do not expose Velopack's per-user Setup.exe or a raw MSI as separate downloads.
+          $assetManifest = Join-Path $packageDir "assets.win-arm64.json"
+          if (-not (Test-Path $assetManifest)) { throw "Velopack asset manifest was not produced." }
+          $buildAssets = @(Get-Content $assetManifest -Raw | ConvertFrom-Json)
+          $updateAssets = @($buildAssets | Where-Object { $_.RelativeFileName -match '\.nupkg
+
+      - name: Publish the stable ARM64 Velopack update feed and packages
         shell: pwsh
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           vpk upload github --outputDir artifacts/LifeLink-Velopack --channel win-arm64 --repoUrl https://github.com/RHAQUE300/LifeLink --token $env:GITHUB_TOKEN --publish --tag "v$env:LIFELINK_VERSION" --releaseName "LifeLink $env:LIFELINK_VERSION · Windows ARM64" --targetCommitish $env:LIFELINK_RELEASE_SHA
-          if ($LASTEXITCODE -ne 0) { throw "Publishing the ARM64 portable release failed." }
+          if ($LASTEXITCODE -ne 0) { throw "Publishing the ARM64 GitHub update feed failed." }
 
-      - name: Retain the ARM64 portable ZIP and update feed as build artifacts
+      - name: Upload the per-machine installer ZIP to GitHub Releases
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release upload "v$env:LIFELINK_VERSION" artifacts/LifeLink-Installer-win-arm64.zip --repo RHAQUE300/LifeLink --clobber
+          if ($LASTEXITCODE -ne 0) { throw "Uploading the LifeLink installer ZIP failed." }
+
+      - name: Retain the ARM64 installer and update feed as build artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: LifeLink-Windows-ARM64-Portable
+          name: LifeLink-Windows-ARM64-Installer
           path: |
-            artifacts/LifeLink-Velopack/RHAQUE300.LifeLink-win-arm64-Portable.zip
+            artifacts/LifeLink-Installer-win-arm64.zip
+            artifacts/LifeLink-Velopack/releases.win-arm64.json
+          if-no-files-found: error
+          retention-days: 30
+ })
+          if ($updateAssets.Count -eq 0) { throw "No full/delta update packages were listed in the Velopack asset manifest." }
+          $assetJson = ConvertTo-Json -InputObject $updateAssets -Depth 5
+          [System.IO.File]::WriteAllText($assetManifest, $assetJson, [System.Text.UTF8Encoding]::new($false))
+
+      - name: Publish the stable ARM64 Velopack update feed and packages
+        shell: pwsh
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          vpk upload github --outputDir artifacts/LifeLink-Velopack --channel win-arm64 --repoUrl https://github.com/RHAQUE300/LifeLink --token $env:GITHUB_TOKEN --publish --tag "v$env:LIFELINK_VERSION" --releaseName "LifeLink $env:LIFELINK_VERSION · Windows ARM64" --targetCommitish $env:LIFELINK_RELEASE_SHA
+          if ($LASTEXITCODE -ne 0) { throw "Publishing the ARM64 GitHub update feed failed." }
+
+      - name: Upload the per-machine installer ZIP to GitHub Releases
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release upload "v$env:LIFELINK_VERSION" artifacts/LifeLink-Installer-win-arm64.zip --repo RHAQUE300/LifeLink --clobber
+          if ($LASTEXITCODE -ne 0) { throw "Uploading the LifeLink installer ZIP failed." }
+
+      - name: Retain the ARM64 installer and update feed as build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: LifeLink-Windows-ARM64-Installer
+          path: |
+            artifacts/LifeLink-Installer-win-arm64.zip
             artifacts/LifeLink-Velopack/releases.win-arm64.json
           if-no-files-found: error
           retention-days: 30

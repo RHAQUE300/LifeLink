@@ -38,7 +38,8 @@ jobs:
           --runtime ${{ matrix.rid }}
           --self-contained true
           --output artifacts/LifeLink-Desktop-${{ matrix.rid }}
-      - name: Build and validate the Windows ARM64 portable package
+
+      - name: Build and validate Windows ARM64 machine installer preview
         if: matrix.rid == 'win-arm64'
         shell: pwsh
         run: |
@@ -46,18 +47,30 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "Velopack CLI installation failed." }
           $env:PATH = "$env:PATH;$env:USERPROFILE\.dotnet\tools"
           $version = "1.0.0-pr.$env:GITHUB_RUN_NUMBER"
-          vpk pack --packId RHAQUE300.LifeLink --packTitle LifeLink --packVersion $version --packDir artifacts/LifeLink-Desktop-win-arm64 --mainExe LifeLink.exe --runtime win-arm64 --channel win-arm64 --noInst --outputDir artifacts/LifeLink-Velopack
-          if ($LASTEXITCODE -ne 0) { throw "Velopack ARM64 portable packaging failed." }
-          if (-not (Test-Path "artifacts/LifeLink-Velopack/RHAQUE300.LifeLink-win-arm64-Portable.zip")) { throw "ARM64 portable ZIP was not produced." }
-          if (-not (Test-Path "artifacts/LifeLink-Velopack/releases.win-arm64.json")) { throw "ARM64 update feed was not produced." }
+          vpk pack --packId RHAQUE300.LifeLink --packTitle LifeLink --packAuthors RHAQUE300 --packVersion $version --msiVersion 1.0.0.0 --packDir artifacts/LifeLink-Desktop-win-arm64 --mainExe LifeLink.exe --runtime win-arm64 --channel win-arm64 --noPortable --shortcuts None --msi --instLocation PerMachine --outputDir artifacts/LifeLink-Velopack
+          if ($LASTEXITCODE -ne 0) { throw "Velopack ARM64 MSI packaging failed." }
 
-      - name: Upload ARM64 portable validation artifact
+          $msi = @(Get-ChildItem "artifacts/LifeLink-Velopack" -Filter "*.msi" -File)
+          if ($msi.Count -ne 1) { throw "Expected exactly one per-machine MSI, found $($msi.Count)." }
+          $stage = "artifacts/LifeLink-Installer-win-arm64"
+          New-Item -ItemType Directory -Force -Path $stage | Out-Null
+          Copy-Item $msi[0].FullName $stage
+          Copy-Item desktop/installer/Install-LifeLink.ps1 $stage
+          Copy-Item desktop/installer/Install-LifeLink.cmd $stage
+          Copy-Item desktop/installer/README.txt $stage
+          Compress-Archive -Path "$stage/*" -DestinationPath artifacts/LifeLink-Installer-win-arm64.zip -Force
+
+          if (-not (Test-Path "artifacts/LifeLink-Installer-win-arm64.zip")) { throw "Installer ZIP was not produced." }
+          if (-not (Test-Path "artifacts/LifeLink-Velopack/releases.win-arm64.json")) { throw "ARM64 update feed was not produced." }
+          pwsh -NoProfile -File tests/lifelink-windows-installer.test.ps1
+
+      - name: Upload Windows ARM64 installer preview
         if: matrix.rid == 'win-arm64'
         uses: actions/upload-artifact@v4
         with:
-          name: LifeLink-Windows-ARM64-Portable-Preview
+          name: LifeLink-Windows-ARM64-Installer-Preview
           path: |
-            artifacts/LifeLink-Velopack/RHAQUE300.LifeLink-win-arm64-Portable.zip
+            artifacts/LifeLink-Installer-win-arm64.zip
             artifacts/LifeLink-Velopack/releases.win-arm64.json
           if-no-files-found: error
           retention-days: 30
