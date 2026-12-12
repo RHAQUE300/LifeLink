@@ -6,6 +6,8 @@ const app = fs.readFileSync('desktop/LifeLink.Desktop/App.xaml.cs', 'utf8');
 const window = fs.readFileSync('desktop/LifeLink.Desktop/MainWindow.xaml.cs', 'utf8');
 const release = fs.readFileSync('.github/workflows/release-windows-arm64.yml', 'utf8');
 const desktopBuild = fs.readFileSync('.github/workflows/build-desktop.yml', 'utf8');
+const installDocs = fs.readFileSync('desktop/INSTALLER.md', 'utf8');
+const desktopDocs = fs.readFileSync('desktop/README.md', 'utf8');
 const html = fs.readFileSync('index.html', 'utf8');
 
 assert.match(project, /<PackageReference Include="Velopack" Version="1\.2\.161" \/>/);
@@ -19,9 +21,10 @@ assert.ok(app.includes('DesktopProtocolRouter.GetSupportedLaunchUri(_startupArgu
 assert.ok(window.includes('new GithubSource("https://github.com/RHAQUE300/LifeLink", null, false)'));
 assert.ok(window.includes('RuntimeInformation.ProcessArchitecture != Architecture.Arm64'),
   'the first updater must be restricted to native Windows ARM64');
-assert.ok(window.includes('manager.IsInstalled'));
-assert.ok(window.includes('RuntimeInformation.ProcessArchitecture != Architecture.Arm64'));
-assert.match(release, /--channel win-arm64/);
+assert.ok(window.includes('manager.IsInstalled'),
+  'updates must only run from a managed Velopack installation');
+assert.ok(window.includes('manager.IsPortable'),
+  'portable copies must be recognized and identified in the update path');
 assert.ok(window.includes('await manager.DownloadUpdatesAsync(update'));
 assert.ok(window.includes('manager.UpdatePendingRestart'));
 assert.ok(window.includes('manager.WaitExitThenApplyUpdates(pending, silent: true, restart: false)'));
@@ -33,14 +36,23 @@ assert.match(release, /contents:\s*write/);
 assert.match(release, /dotnet publish desktop\/LifeLink\.Desktop\/LifeLink\.Desktop\.csproj/);
 assert.match(release, /--runtime win-arm64/);
 assert.match(release, /--self-contained true/);
-assert.match(release, /--framework webview2/);
 assert.match(release, /--channel win-arm64/);
+assert.match(release, /--noInst/);
+assert.match(release, /RHAQUE300\.LifeLink-win-arm64-Portable\.zip/);
+assert.match(release, /releases\.win-arm64\.json/);
 assert.match(release, /vpk upload github/);
 assert.match(release, /--publish/);
-assert.match(desktopBuild, /Build and validate the Windows ARM64 installer/);
-assert.match(desktopBuild, /LifeLink-Windows-ARM64-Installer-Preview/);
-assert.match(desktopBuild, /--framework webview2/);
-assert.match(desktopBuild, /RHAQUE300[.]LifeLink-win-arm64-Setup[.]exe/);
-assert.match(release, /RHAQUE300[.]LifeLink-win-arm64-Setup[.]exe/);
+assert.doesNotMatch(release, /Setup\.exe|--framework webview2/);
+assert.match(release, /LifeLink-Windows-ARM64-Portable/);
+assert.match(desktopBuild, /--noInst/);
+assert.match(desktopBuild, /RHAQUE300\.LifeLink-win-arm64-Portable\.zip/);
+assert.match(desktopBuild, /LifeLink-Windows-ARM64-Portable-Preview/);
+assert.doesNotMatch(desktopBuild, /Setup\.exe|--framework webview2/);
+assert.match(installDocs, /RHAQUE300\.LifeLink-win-arm64-Portable\.zip/);
+assert.match(installDocs, /No setup wizard, desktop shortcut, Start-menu shortcut/);
+assert.match(installDocs, /migrate once to the Velopack portable ZIP/);
+assert.match(desktopDocs, /RHAQUE300\.LifeLink-win-arm64-Portable\.zip/);
+assert.match(desktopDocs, /checks the public GitHub release feed at startup and every six hours/);
+assert.doesNotMatch(installDocs + desktopDocs, /Setup\.exe/);
 assert.doesNotMatch(html, /Your app shelf contains only apps you have added and accounts you have connected\./);
-console.log('LifeLink Windows ARM64 installer and updater regression tests passed.');
+console.log('LifeLink Windows ARM64 portable GitHub updater regression tests passed.');
