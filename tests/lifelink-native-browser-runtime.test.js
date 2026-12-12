@@ -119,15 +119,12 @@ assert.ok(html.includes('function lifeLinkBrowserVaultStartAutoRefresh(){'));
 assert.equal(html.includes('lifeLinkBrowserVaultRefreshTimer=setInterval('),false,'browser profile discovery must not be polled every ten seconds');
 assert.ok(html.includes('message?.silent===true||message?.refresh===true'), 'automatic refresh responses must be silent');
 assert.equal(html.includes('if(changed&&U?.appTab===\'browser\'&&S?.loggedIn)'), false, 'background refresh must not rebuild the Browser UI');
-assert.ok(html.includes('if(openState.has(key))node.open=openState.get(key)'), 'changed refreshes must preserve profile/category accordion state');
-assert.ok(html.includes('function lifeLinkBrowserVaultRefreshVisibleLibrary()'), 'background changes must refresh only the Browser library content');
-const refreshViewStart=html.indexOf('function lifeLinkBrowserVaultRefreshVisibleLibrary(){');
-const refreshViewEnd=html.indexOf('async function lifeLinkHandleBrowserImport(message){',refreshViewStart);
-assert.ok(refreshViewStart>=0&&refreshViewEnd>refreshViewStart);
-const refreshViewSource=html.slice(refreshViewStart,refreshViewEnd);
-assert.ok(refreshViewSource.includes('oldStack.replaceWith(freshStack)'), 'silent refresh must replace only the profile list, not the full page');
-assert.equal(refreshViewSource.includes('al();'), false, 'silent refresh must not rebuild the Apps page');
-assert.equal(refreshViewSource.includes('render();'), false, 'silent refresh must not rerender the workspace');
+assert.equal(html.includes('function lifeLinkBrowserVaultRefreshVisibleLibrary()'),false,
+  'background updates must not rebuild the visible Browser profile DOM');
+assert.equal(html.includes('oldStack.replaceWith(freshStack)'),false,
+  'background updates must not replace profile lists or disturb the visible page');
+assert.ok(html.includes('// Background refresh is data-only: never replace visible DOM or alter focus/scroll.'),
+  'incoming background records must merge without changing focus or scroll');
 const importHandlerStart=html.indexOf('async function lifeLinkHandleBrowserImport(message){');
 const importHandlerEnd=html.indexOf('function lifeLinkDesktopSend(message){',importHandlerStart);
 const importHandlerSource=html.slice(importHandlerStart,importHandlerEnd);
