@@ -238,7 +238,7 @@ assert.equal(html.includes('Refreshes automatically every 10 seconds'), false, '
 assert.ok(html.includes('monitored in the background, with periodic checks to recover missed file events'), 'the Browser UI must describe the actual monitoring model');
 assert.ok(html.includes("title.textContent='Profiles'"), 'Browser page must use the sketchs Profiles panel heading');
 assert.ok(html.includes('id="apps-page-title"') && html.includes("if(pageTitle)pageTitle.hidden=U.appTab==='browser'"), 'Browser tab must omit the generic Apps heading');
-assert.ok(html.includes('id="apps-page-description"') && html.includes("if(pageDescription)pageDescription.hidden=U.appTab==='browser'"), 'Browser tab must omit the generic Apps introduction');
+assert.ok(html.includes('id="apps-page-description" class="sub" hidden') && html.includes("if(pageDescription)pageDescription.hidden=true"), 'the generic Apps introduction must remain absent from every Apps subtab');
 assert.ok(desktopBuildWorkflow.includes('  pull_request:') && !desktopBuildWorkflow.includes('    paths:'), 'Windows package matrix must run for every PR and main-branch fix');
 assert.ok(desktopBuildWorkflow.includes('rid: [win-arm64, win-x64, win-x86]'), 'Windows builds must include ARM64, x64 and x86');
 assert.ok(desktopBuildWorkflow.includes('LifeLink-Desktop-${{ matrix.rid }}'), 'each Windows architecture must publish a separate runtime artifact');
