@@ -5,6 +5,7 @@ const project = fs.readFileSync('desktop/LifeLink.Desktop/LifeLink.Desktop.cspro
 const app = fs.readFileSync('desktop/LifeLink.Desktop/App.xaml.cs', 'utf8');
 const window = fs.readFileSync('desktop/LifeLink.Desktop/MainWindow.xaml.cs', 'utf8');
 const release = fs.readFileSync('.github/workflows/release-windows-arm64.yml', 'utf8');
+const desktopBuild = fs.readFileSync('.github/workflows/build-desktop.yml', 'utf8');
 const html = fs.readFileSync('index.html', 'utf8');
 
 assert.match(project, /<PackageReference Include="Velopack" Version="1\.2\.161" \/>/);
@@ -36,5 +37,8 @@ assert.match(release, /--framework webview2/);
 assert.match(release, /--channel win-arm64/);
 assert.match(release, /vpk upload github/);
 assert.match(release, /--publish/);
+assert.match(desktopBuild, /Build and validate the Windows ARM64 installer/);
+assert.match(desktopBuild, /LifeLink-Windows-ARM64-Installer-Preview/);
+assert.match(desktopBuild, /--framework webview2/);
 assert.doesNotMatch(html, /Your app shelf contains only apps you have added and accounts you have connected\./);
 console.log('LifeLink Windows ARM64 installer and updater regression tests passed.');
