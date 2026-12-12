@@ -74,7 +74,7 @@ function Test-LifeLinkVelopackRoot([string]$Path) {
 
     $currentExe = Join-Path $root 'current\LifeLink.exe'
     $updater = Join-Path $root 'Update.exe'
-    $versionMarker = Join-Path $root 'sq.version'
+    $versionMarker = Join-Path $root 'current\sq.version'
     return (Test-Path -LiteralPath $currentExe -PathType Leaf) -and
         (Test-Path -LiteralPath $updater -PathType Leaf) -and
         (Test-Path -LiteralPath $versionMarker -PathType Leaf)
@@ -244,7 +244,7 @@ function Remove-LegacyLifeLinkInstallations {
 
     # Velopack keeps the actual LifeLink user data outside the app root, at
     # %LOCALAPPDATA%\LifeLink. Only delete an old folder after verifying its
-    # Update.exe + sq.version + current\LifeLink.exe installation markers.
+    # Update.exe + current\sq.version + current\LifeLink.exe installation markers.
     foreach ($root in $roots) {
         if (-not (Test-LifeLinkVelopackRoot $root)) { continue }
         try {
