@@ -193,6 +193,11 @@ for(let i=0;i<3;i++){
   assert.equal(new Set(overlapping.map(item=>patterned[item.key][i])).size,4);
  }
  assert.ok(overlapping.every(item=>natural[item.key][i]===0));
+ if(allEqual){
+  assert.equal(separate[overlapping[0].key][i]+separate[overlapping[3].key][i],0,'horizontal offsets must be centred around the true data x-coordinate');
+  assert.equal(patterned[overlapping[0].key][i]+patterned[overlapping[3].key][i],0,'patterned offsets must remain centred around the true data x-coordinate');
+  assert.ok(overlapping.every(item=>Math.abs(separate[item.key][i])<=9),'marker separation must stay within a small horizontal jitter');
+ }
 }
 assert.equal(chart.taskChartDashPattern('patterned',0),'');
 assert.equal(chart.taskChartDashPattern('patterned',1),'9 4');
@@ -239,6 +244,12 @@ const markup=chart.taskOutcomeChart('weekly');
 assert.match(markup,/data-values="[^"]+"/, 'weekly SVG must include values from the real persisted workspace data');
 assert.ok(markup.includes('Weekly task outcomes'));
 assert.ok(markup.includes('data-point-count="7"'));
+assert.ok(markup.includes('data-value="0"'),'every plotted marker must expose its exact count for geometry regression checks');
+const zeroMarkers=[...markup.matchAll(/<circle class="task-chart-point [^"]+" data-series="[^"]+" data-value="0" cx="([^"]+)" cy="([^"]+)"/g)];
+if(zeroMarkers.length>1){
+ assert.equal(new Set(zeroMarkers.map(point=>point[2])).size,1,'coincident zero-count markers must remain on the exact zero baseline');
+ assert.ok(new Set(zeroMarkers.map(point=>point[1])).size>1,'coincident markers must separate horizontally rather than vertically');
+}
 assert.ok(markup.includes('task-chart-line-halo'));
 const lastHalo=markup.lastIndexOf('class="task-chart-line-halo ');
 const firstLine=markup.indexOf('class="task-chart-line ');
