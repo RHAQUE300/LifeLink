@@ -3954,14 +3954,10 @@ function setTaskChartPreferencesFromAI(action){
  if(TASK_CHART_SERIES.every(line=>!next.series[line.key]))return 'At least one chart series must remain visible.';
  if(!changes.length)return null;
  S.taskChartPreferences=next;U.taskPeriod=next.period;save();
- if(snapshot){
-  taskChartPendingSnapshot=snapshot;
-  requestAnimationFrame(()=>{
-   const pending=taskChartPendingSnapshot;taskChartPendingSnapshot=null;
-   const currentSvg=document.querySelector('.task-chart-svg');
-   if(pending&&currentSvg)animateTaskChart(pending,currentSvg);
-  });
- }
+ // The AI tool runs outside the page's click handlers. Re-render the visible
+ // chart here so its saved settings actually appear immediately; when the
+ // chart is not mounted, the preferences are applied on its next render.
+ if(oldSvg)taskChartRerenderWithTransition(snapshot);
  return 'Updated Task Outcomes chart: '+changes.join(', ');
 }
 function taskChartSnapshot(svg){
