@@ -49,9 +49,12 @@ assert.ok(disclosureCss.includes('max-width:420px') && disclosureCss.includes('m
   'the disclosure indicator layout must remain defined at mobile breakpoints');
 
 
-const shelfFunctionMatch = html.match(/function appShelfRecords\(\)\{[\\s\\S]*?\\n\}/);
-assert.ok(shelfFunctionMatch, 'the My apps shelf record function must exist');
-assert.match(shelfFunctionMatch[0], /\.sort\(\(a,b\)=>String\(a\.name\|\|' '\)\.localeCompare\(String\(b\.name\|\|' '\),undefined,\{sensitivity:'base',numeric:true\}\)\)/,
+const shelfFunctionStart = html.indexOf('function appShelfRecords(){');
+const shelfFunctionEnd = html.indexOf('\\nfunction lifeLinkBrowserCanonicalSite', shelfFunctionStart);
+assert.ok(shelfFunctionStart >= 0 && shelfFunctionEnd > shelfFunctionStart,
+  'the My apps shelf record function must exist');
+const shelfFunctionSource = html.slice(shelfFunctionStart, shelfFunctionEnd);
+assert.ok(shelfFunctionSource.includes(".sort((a,b)=>String(a.name||'').localeCompare(String(b.name||''),undefined,{sensitivity:'base',numeric:true}))"),
   'My apps records must be sorted alphabetically, case-insensitively, with natural number ordering');
 const shelfMotionStart = html.indexOf('<style id="lifelink-app-shelf-motion-v1">');
 assert.ok(shelfMotionStart >= 0, 'smooth app shelf disclosure motion styles must exist');
