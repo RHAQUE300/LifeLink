@@ -173,6 +173,10 @@ assert.equal(chart.taskChartDashPattern('patterned',2),'3 3');
 assert.equal(chart.taskChartDashPattern('patterned',3),'12 3 2 3');
 assert.equal(chart.taskChartDashPattern('natural',1),'');
 
+let visibleChartRenderCount=0;
+const visibleChart={dataset:{pointCount:'7',animation:'false'},querySelectorAll(){return[]}};
+context.document.querySelector=selector=>selector==='.task-chart-svg'?visibleChart:null;
+context.render=()=>{visibleChartRenderCount++};
 const result=chart.setTaskChartPreferencesFromAI({
  period:'weekly',
  series:['completed','overdue'],
@@ -180,6 +184,7 @@ const result=chart.setTaskChartPreferencesFromAI({
  animation:true,animationDurationMs:1280,lineWidth:4.5,pointRadius:6.5,overlap:'patterned'
 });
 assert.match(result,/Updated Task Outcomes chart/);
+assert.equal(visibleChartRenderCount,1,'AI chart controls must rerender the visible graph immediately');
 const prefs=chart.taskChartPreferences();
 assert.equal(prefs.period,'weekly');
 assert.equal(prefs.series.completed,true);
