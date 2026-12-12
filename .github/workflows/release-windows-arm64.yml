@@ -91,7 +91,7 @@ jobs:
         shell: pwsh
         run: |
           $msiVersion = "$($env:LIFELINK_VERSION).0"
-          vpk pack --packId RHAQUE300.LifeLink --packTitle LifeLink --packAuthors RHAQUE300 --packVersion $env:LIFELINK_VERSION --msiVersion $msiVersion --packDir artifacts/LifeLink-Desktop-win-arm64 --mainExe LifeLink.exe --runtime win-arm64 --channel win-arm64 --noPortable --shortcuts None --msi --instLocation PerMachine --outputDir artifacts/LifeLink-Velopack
+          vpk pack --packId RHAQUE300.LifeLink --packTitle LifeLink --packAuthors RHAQUE300 --packVersion $env:LIFELINK_VERSION --msiVersion $msiVersion --packDir artifacts/LifeLink-Desktop-win-arm64 --mainExe LifeLink.exe --icon desktop/LifeLink.Desktop/Assets/lifelink.ico --runtime win-arm64 --channel win-arm64 --noPortable --shortcuts StartMenuRoot --msi --instLocation PerMachine --outputDir artifacts/LifeLink-Velopack
           if ($LASTEXITCODE -ne 0) { throw "Velopack ARM64 MSI packaging failed." }
 
           $packageDir = "artifacts/LifeLink-Velopack"

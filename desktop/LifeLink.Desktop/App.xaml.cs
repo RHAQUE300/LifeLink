@@ -1,12 +1,17 @@
 using System.Windows;
 using System.Threading;
 using System.Threading.Tasks;
+using System.Runtime.InteropServices;
 using Velopack;
 
 namespace LifeLink.Desktop;
 
 public partial class App : Application
 {
+    private const string LifeLinkApplicationUserModelId = "RHAQUE300.LifeLink";
+
+    [DllImport("shell32.dll", CharSet = CharSet.Unicode, PreserveSig = true)]
+    private static extern int SetCurrentProcessExplicitAppUserModelID(string appId);
     private static string[] _startupArguments = Array.Empty<string>();
     private Mutex? _instanceMutex;
 
@@ -16,6 +21,18 @@ public partial class App : Application
     public static void Main(string[] args)
     {
         VelopackApp.Build().Run();
+
+        // Keep taskbar grouping and Start menu launching tied to one stable LifeLink identity.
+        try
+        {
+            var appIdResult = SetCurrentProcessExplicitAppUserModelID(LifeLinkApplicationUserModelId);
+            if (appIdResult != 0)
+                System.Diagnostics.Debug.WriteLine($"LifeLink Windows app identity could not be set (HRESULT 0x{appIdResult:X8}).");
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine("LifeLink Windows app identity registration failed: " + ex.Message);
+        }
         _startupArguments = args;
 
         var app = new App();

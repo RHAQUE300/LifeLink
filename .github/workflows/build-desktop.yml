@@ -47,7 +47,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "Velopack CLI installation failed." }
           $env:PATH = "$env:PATH;$env:USERPROFILE\.dotnet\tools"
           $version = "1.0.0-pr.$env:GITHUB_RUN_NUMBER"
-          vpk pack --packId RHAQUE300.LifeLink --packTitle LifeLink --packAuthors RHAQUE300 --packVersion $version --msiVersion 1.0.0.0 --packDir artifacts/LifeLink-Desktop-win-arm64 --mainExe LifeLink.exe --runtime win-arm64 --channel win-arm64 --noPortable --shortcuts None --msi --instLocation PerMachine --outputDir artifacts/LifeLink-Velopack
+          vpk pack --packId RHAQUE300.LifeLink --packTitle LifeLink --packAuthors RHAQUE300 --packVersion $version --msiVersion 1.0.0.0 --packDir artifacts/LifeLink-Desktop-win-arm64 --mainExe LifeLink.exe --icon desktop/LifeLink.Desktop/Assets/lifelink.ico --runtime win-arm64 --channel win-arm64 --noPortable --shortcuts StartMenuRoot --msi --instLocation PerMachine --outputDir artifacts/LifeLink-Velopack
           if ($LASTEXITCODE -ne 0) { throw "Velopack ARM64 MSI packaging failed." }
 
           $msi = @(Get-ChildItem "artifacts/LifeLink-Velopack" -Filter "*.msi" -File)

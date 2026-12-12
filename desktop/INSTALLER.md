@@ -10,7 +10,7 @@ The supported native Windows ARM64 download is LifeLink-Installer-win-arm64.zip 
 4. Approve the Windows administrator prompt. The installer uses a per-machine Velopack MSI and installs LifeLink to C:\Program Files\RHAQUE300\LifeLink.
 5. After Windows Installer succeeds and the installed application files are verified, the launcher removes the downloaded ZIP and its default extracted installer folder. If installation is cancelled or fails, the downloaded ZIP and extracted files are deliberately kept.
 
-No Desktop or Start menu shortcut is created. LifeLink is launched at the end of a successful installation. Microsoft Edge WebView2 Evergreen Runtime is required; .NET is self-contained in the package.
+The installer registers a **LifeLink** shortcut in the Windows Start menu using the embedded LifeLink icon. No Desktop shortcut is created. LifeLink is launched at the end of a successful installation. Its icon is also used by the native window, taskbar and Alt+Tab switcher. Microsoft Edge WebView2 Evergreen Runtime is required; .NET is self-contained in the package.
 
 ## GitHub update behaviour
 

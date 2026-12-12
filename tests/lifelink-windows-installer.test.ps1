@@ -7,6 +7,10 @@ $release = Get-Content (Join-Path $root ".github/workflows/release-windows-arm64
 $build = Get-Content (Join-Path $root ".github/workflows/build-desktop.yml") -Raw
 $docs = Get-Content (Join-Path $root "desktop/INSTALLER.md") -Raw
 $desktopDocs = Get-Content (Join-Path $root "desktop/README.md") -Raw
+$desktopProject = Get-Content (Join-Path $root "desktop/LifeLink.Desktop/LifeLink.Desktop.csproj") -Raw
+$desktopWindow = Get-Content (Join-Path $root "desktop/LifeLink.Desktop/MainWindow.xaml") -Raw
+$desktopApp = Get-Content (Join-Path $root "desktop/LifeLink.Desktop/App.xaml.cs") -Raw
+$iconPath = Join-Path $root "desktop/LifeLink.Desktop/Assets/lifelink.ico"
 
 function Assert-Contains([string]$Text, [string]$Pattern, [string]$Message) {
     if ($Text -notmatch $Pattern) { throw $Message }
@@ -27,7 +31,11 @@ Assert-Contains $readme 'automatically' "Installer README must explain automatic
 Assert-Contains $release '--msi' "Release must build an MSI."
 Assert-Contains $release '--instLocation PerMachine' "Release MSI must be per-machine."
 Assert-Contains $release '--noPortable' "Release must not ship the portable ZIP."
-Assert-Contains $release '--shortcuts None' "Release must not create Desktop or Start menu shortcuts."
+Assert-Contains $release '--shortcuts StartMenuRoot' "Release must register LifeLink in the Windows Start menu."
+Assert-Contains $release '--icon desktop/LifeLink.Desktop/Assets/lifelink\.ico' "Release packaging must apply the LifeLink icon to Velopack."
+Assert-NotContains $release '--shortcuts None' "Release must not disable Windows shortcut registration."
+Assert-Contains $build '--shortcuts StartMenuRoot' "Build preview must register LifeLink in the Windows Start menu."
+Assert-Contains $build '--icon desktop/LifeLink.Desktop/Assets/lifelink\.ico' "Build preview packaging must include the LifeLink icon."
 Assert-Contains $release 'LifeLink-Installer-win-arm64\.zip' "Release must upload the installer ZIP."
 Assert-Contains $release 'gh release upload' "Release workflow must upload the installer ZIP to GitHub Releases."
 Assert-Contains $release 'RelativeFileName.*\.nupkg' "Release must publish updater packages but not a second raw installer asset."
@@ -40,5 +48,20 @@ Assert-NotContains $docs 'Portable\.zip' "Installer documentation must not descr
 Assert-Contains $docs 'C:\\Program Files\\RHAQUE300\\LifeLink' "Documentation must show the Program Files destination."
 Assert-Contains $docs 'removes the downloaded ZIP' "Documentation must explain archive cleanup."
 Assert-Contains $desktopDocs 'C:\\Program Files\\RHAQUE300\\LifeLink' "Desktop README must document Program Files installation."
+Assert-Contains $desktopProject '<ApplicationIcon>Assets.lifelink\.ico</ApplicationIcon>' "Windows executable must embed the LifeLink icon."
+Assert-Contains $desktopProject '<Resource Include="Assets/lifelink\.ico"' "The WPF application must package the icon as a resource."
+Assert-Contains $desktopWindow 'Icon="pack://application:,,,/Assets/lifelink\.ico"' "The native LifeLink window must use the app icon."
+Assert-Contains $desktopApp 'SetCurrentProcessExplicitAppUserModelID' "LifeLink must register a stable Windows AppUserModelID."
+if (-not (Test-Path -LiteralPath $iconPath)) { throw "The LifeLink Windows icon file is missing." }
+$iconBytes = [System.IO.File]::ReadAllBytes($iconPath)
+if ($iconBytes.Length -lt 30 -or $iconBytes[0] -ne 0 -or $iconBytes[1] -ne 0 -or $iconBytes[2] -ne 1 -or $iconBytes[3] -ne 0 -or $iconBytes[4] -ne 1 -or $iconBytes[5] -ne 0) { throw "The LifeLink .ico header is invalid." }
+if ($iconBytes[6] -ne 192 -or $iconBytes[7] -ne 192) { throw "The LifeLink .ico must contain the 192x192 source logo." }
+$imageLength = [BitConverter]::ToUInt32($iconBytes, 14)
+$imageOffset = [BitConverter]::ToUInt32($iconBytes, 18)
+if ($imageOffset -ne 22 -or $imageLength -ne ($iconBytes.Length - $imageOffset)) { throw "The LifeLink .ico image directory is inconsistent." }
+$pngSignature = @(137, 80, 78, 71, 13, 10, 26, 10)
+for ($i = 0; $i -lt $pngSignature.Count; $i++) { if ($iconBytes[$imageOffset + $i] -ne $pngSignature[$i]) { throw "The LifeLink .ico does not embed the original PNG logo." } }
+Assert-Contains $readme 'Windows Start menu shortcut' "Installer README must explain Start menu registration."
+Assert-Contains $docs 'Windows Start menu' "Installer documentation must explain Start menu registration."
 
 Write-Host "LifeLink Windows per-machine installer regression tests passed."

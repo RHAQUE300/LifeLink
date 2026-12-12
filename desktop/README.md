@@ -79,7 +79,7 @@ The GitHub Actions workflow `.github/workflows/build-desktop.yml` publishes Wind
 4. LifeLink installs to C:\Program Files\RHAQUE300\LifeLink. After successful installation, the installer deletes the downloaded ZIP and the default extracted installer folder automatically.
 5. Sign in to LifeLink. Existing website sessions and local application data remain under %LOCALAPPDATA%\LifeLink, outside Program Files.
 
-The MSI is per-machine and therefore requires administrator approval. No Desktop or Start menu shortcut is created. If installation is cancelled or fails, the installer ZIP is retained. Microsoft Edge WebView2 Evergreen Runtime must already be present on Windows.
+The MSI is per-machine and therefore requires administrator approval. It creates a **LifeLink** shortcut in the Windows Start menu with the LifeLink icon; it does not create a Desktop shortcut. The same icon is embedded in the application for its title bar, taskbar and Alt+Tab entry. If installation is cancelled or fails, the installer ZIP is retained. Microsoft Edge WebView2 Evergreen Runtime must already be present on Windows.
 
 LifeLink checks the public GitHub release feed every time the desktop app opens. The Settings page also has a **Check for updates** button. Updates download silently and are applied after LifeLink closes normally. When replacing Program Files files, Velopack requests administrator approval for the update operation.
 

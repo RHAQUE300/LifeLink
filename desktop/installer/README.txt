@@ -14,5 +14,5 @@ If installation is cancelled or fails, the ZIP and extracted files are kept.
 Your LifeLink account, browser sessions and local data remain under:
 %LOCALAPPDATA%\LifeLink
 
-This installer does not create a desktop shortcut or Start menu shortcut.
+A LifeLink shortcut is registered in the Windows Start menu with the LifeLink app icon. No Desktop shortcut is created.
 Microsoft Edge WebView2 Evergreen Runtime is required.
