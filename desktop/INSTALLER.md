@@ -28,7 +28,7 @@ The updater stores staged packages in the current user's AppData when the applic
 
 LifeLink's browser profile, settings, and local application data remain under %LOCALAPPDATA%\LifeLink, separate from the application package. Installing or updating LifeLink does not move, replace, or delete this directory.
 
-An earlier portable or raw ZIP copy is not automatically relocated to Program Files by an in-app update. Install the new MSI once using the steps above. Confirm the new Program Files copy opens and your existing data is present before removing any older application folder. Do not delete %LOCALAPPDATA%\LifeLink.
+The installer recognises earlier LifeLink portable/Velopack folders and previous per-user MSI installs. It verifies the new Program Files installation first, then removes only recognised old application folders and obsolete shortcuts. Existing per-machine MSI installs are upgraded in place by Windows Installer. If a previous LifeLink process is still running, close it before installing; the installer will stop rather than risk leaving a duplicate or deleting files in use. The separate %LOCALAPPDATA%\LifeLink user-data and WebView2 profile directory is explicitly excluded from cleanup.
 
 After the one-time MSI installation, future versions are checked and downloaded by LifeLink itself; there is no need to manually download another installer ZIP.
 

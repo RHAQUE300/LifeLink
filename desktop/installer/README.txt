@@ -11,8 +11,12 @@ After Windows confirms a successful installation, the installer removes this
 downloaded ZIP and the default extracted installer folder automatically.
 If installation is cancelled or fails, the ZIP and extracted files are kept.
 
+The installer detects recognised older portable or per-user LifeLink installations
+and retires those application copies after the new installation is verified.
+Existing per-machine MSI installations are upgraded in place.
+
 Your LifeLink account, browser sessions and local data remain under:
-%LOCALAPPDATA%\LifeLink
+%LOCALAPPDATA%\LifeLink. This folder is never removed during migration.
 
 A LifeLink shortcut is registered in the Windows Start menu with the LifeLink app icon. No Desktop shortcut is created.
 Microsoft Edge WebView2 Evergreen Runtime is required.

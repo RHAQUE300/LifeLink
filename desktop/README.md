@@ -83,7 +83,7 @@ The MSI is per-machine and therefore requires administrator approval. It creates
 
 LifeLink checks the public GitHub release feed every time the desktop app opens. The Settings page also has a **Check for updates** button. Updates download silently and are applied after LifeLink closes normally. When replacing Program Files files, Velopack requests administrator approval for the update operation.
 
-An older portable or raw ZIP installation is not automatically moved to Program Files by an update. Run the MSI installer once and confirm your existing %LOCALAPPDATA%\LifeLink data is present before removing the older application folder.
+The installer detects recognised earlier portable/Velopack folders and per-user MSI installs. After verifying the new Program Files installation, it removes only those old application copies and their obsolete shortcuts. Existing per-machine MSI installations are upgraded in place. The separate %LOCALAPPDATA%\LifeLink data and WebView2 profile are preserved.
 ## Local apps
 
 Local Windows and Waydroid app launchers can be configured in `%LOCALAPPDATA%\LifeLink\local-apps.json`. The starter file includes the existing Waydroid package examples. The file supports:
