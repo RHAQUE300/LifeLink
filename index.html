@@ -3720,7 +3720,7 @@ function taskOutcomeDataset(){
   const date=dueDate&&isDate(dueDate)&&dueDate<=today
    ?dueDate
    :(Number(createdAt)>0?ymd(new Date(Number(createdAt))):'');
-  return date&&isDate(date)?new Date(date+'T12:00:00').getTime():0;
+  return date&&isDate(date)?new Date(date+'T00:00:00').getTime():0;
  };
  (S.taskHistory||[]).forEach(item=>{
   const id=String(item.taskId||item.id||'');if(!id||records.has(id))return;
@@ -3729,7 +3729,7 @@ function taskOutcomeDataset(){
   const completedAt=Number(item.completed_at)||Number(item.completedAt)||(rawStatus.indexOf('completed_')===0?closedAt:0);
   const dismissedAt=Number(item.dismissed_at)||Number(item.dismissedAt)||(rawStatus==='dismissed'?closedAt:0);
   const dismissalDate=String(item.dismissal_date||item.dismissalDate||(dismissedAt&&due&&ymd(new Date(dismissedAt))>due?due:dismissedAt?ymd(new Date(dismissedAt)):'' )).slice(0,10);
-  const dismissedOnAt=dismissalDate?new Date(dismissalDate+'T12:00:00').getTime():dismissedAt;
+  const dismissedOnAt=dismissalDate?new Date(dismissalDate+'T00:00:00').getTime():dismissedAt;
   const status=(completedAt||rawStatus.indexOf('completed_')===0)?'completed':(dismissedAt||rawStatus==='dismissed')?'dismissed':'open';
   const createdAt=Number(item.createdAt)||(due?new Date(due+'T00:00:00').getTime():0);
   const fallbackAt=fallbackOutcomeAt(due,createdAt);
