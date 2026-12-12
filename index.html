@@ -1276,7 +1276,7 @@ details>summary{gap:8px!important}
 @media(prefers-reduced-motion:reduce){.ll-app-drawer-tab,.ll-browser-source-profile,.ll-browser-source-profile>summary::after{transition:none!important}}
 </style><style id="lifelink-browser-page-profiles-redesign-v1">
 /* Browser page: align its navigation, card edge and content gutters with the other app sections. */
-.ll-app-drawer-nav.is-browser{padding:12px 18px 14px}
+
 #al .ll-browser-tab-grid{display:grid!important;grid-template-columns:minmax(0,1fr)!important;align-items:stretch;gap:14px!important;width:100%;min-width:0}
 #al .ll-browser-tab-grid>.ll-browser-runtime-card{grid-column:1/-1;width:100%;max-width:none;box-sizing:border-box}
 #al .ll-browser-profiles-panel{display:block!important;min-width:0;width:100%;max-width:none;box-sizing:border-box;padding:0!important;margin:0!important;overflow:hidden;border-radius:19px}
@@ -1296,8 +1296,8 @@ details>summary{gap:8px!important}
 .ll-browser-vault-locked p{max-width:520px}
 .ll-browser-profile-stack{display:grid;gap:11px;width:100%;min-width:0}
 .ll-browser-profile-counts{margin:0 2px 1px;color:var(--mut);font-size:10.5px;line-height:1.4}
-.ll-browser-source-profile{display:block;width:100%;box-sizing:border-box;margin:0!important;overflow:hidden;border:1px solid var(--gb);border-radius:16px;background:var(--g);transition:border-color .24s ease,box-shadow .24s ease,background .24s ease,transform .24s cubic-bezier(.2,.75,.25,1);animation:ll-browser-profile-enter .32s cubic-bezier(.2,.75,.25,1) both}
-@keyframes ll-browser-profile-enter{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:translateY(0)}}
+.ll-browser-source-profile{display:block;width:100%;box-sizing:border-box;margin:0!important;overflow:hidden;border:1px solid var(--gb);border-radius:16px;background:var(--g);transition:border-color .16s ease,box-shadow .16s ease,background .16s ease}
+
 .ll-browser-source-profile[open]{border-color:color-mix(in srgb,var(--ac) 42%,var(--gb));box-shadow:0 5px 18px rgba(25,35,60,.045)}
 .ll-browser-source-profile>summary{display:grid;grid-template-columns:42px minmax(0,1fr) auto 18px;align-items:center;gap:13px;min-height:76px;padding:13px 17px!important;cursor:pointer;list-style:none;background:transparent!important}
 .ll-browser-source-profile>summary::-webkit-details-marker{display:none}
@@ -1312,8 +1312,8 @@ details>summary{gap:8px!important}
 .ll-browser-source-profile>.ll-browser-library-category:first-of-type{margin-top:5px!important}
 .ll-browser-library-category{overflow:hidden;border:1px solid var(--gb);border-radius:12px;background:rgba(120,130,150,.025);transition:border-color .22s ease,background .22s ease,box-shadow .22s ease}
 .ll-browser-library-category[open]{box-shadow:0 3px 12px rgba(25,35,60,.035)}
-.ll-browser-category-content{animation:ll-browser-category-enter .22s cubic-bezier(.2,.75,.25,1)}
-@keyframes ll-browser-category-enter{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:translateY(0)}}
+
+
 .ll-browser-library-category>summary{display:grid;grid-template-columns:34px minmax(0,1fr) auto;align-items:center;gap:10px;min-height:58px;padding:10px 13px;cursor:pointer;list-style:none}
 .ll-browser-library-category>summary::-webkit-details-marker{display:none}
 .ll-browser-library-category>summary::before{display:none!important;content:none!important}
@@ -1333,7 +1333,7 @@ details>summary{gap:8px!important}
 [data-theme=dark] .ll-browser-library-category{background:rgba(255,255,255,.025)}
 @media(max-width:767px){
  .ll-app-drawer-nav{padding:9px 2px 15px}
- .ll-app-drawer-nav.is-browser{padding:9px 12px 12px}
+ 
  .ll-browser-profiles-heading{align-items:flex-start;padding:14px 12px 12px}
  .ll-browser-profiles-heading h2{font-size:17px}
  .ll-browser-profiles-heading p{max-width:260px;font-size:10px}
@@ -2277,8 +2277,6 @@ function lifeLinkBrowserVaultStoredRead(){
 }
 function lifeLinkBrowserVaultHasStored(){return !!lifeLinkBrowserVaultStoredRead()}
 let lifeLinkBrowserVaultCloudPollTimer=null,lifeLinkBrowserVaultCloudPollBusy=false;
-let lifeLinkBrowserImportStatus={profiles:[],updatedAt:0},lifeLinkBrowserImportStatusError='';
-let lifeLinkBrowserImportStatusBusy=false;
 async function lifeLinkBrowserVaultMergeLatestRemoteData(remoteData){
  if(!S?.loggedIn||!remoteData||typeof remoteData!=='object')return {changed:false,needsWrite:false};
  let changed=false,needsWrite=false;
@@ -2317,44 +2315,7 @@ async function lifeLinkBrowserVaultMergeLatestRemoteData(remoteData){
  }
  return {changed,needsWrite};
 }
-async function lifeLinkBrowserImportStatusRefresh(){
- if(lifeLinkBrowserImportStatusBusy||!S?.loggedIn)return false;
- lifeLinkBrowserImportStatusBusy=true;
- try{
-  if(!supabaseClient&&!await ensureSupabaseClient())return false;
-  const {data,error}=await supabaseClient.auth.getSession();
-  if(error)throw error;
-  const token=data.session?.access_token;
-  if(!token)return false;
-  const response=await fetch(LL_CONFIG.apiUrl+'/api/browser-sync/status',{
-   method:'GET',headers:{Authorization:'Bearer '+token,'X-Requested-With':'XMLHttpRequest'},cache:'no-store'
-  });
-  let payload={};try{payload=await response.json()}catch{}
-  if(!response.ok)throw new Error(payload.error||'Background import status is unavailable');
-  const deletedAt=Number(S?.browserVaultDeletedAt||0);
-  lifeLinkBrowserImportStatus={
-   profiles:Array.isArray(payload.profiles)?payload.profiles.filter(item=>item&&typeof item.profileId==='string'&&Number(item.updatedAt||item.lastSuccessAt||0)>deletedAt).slice(0,20):[],
-   updatedAt:Number(payload.updatedAt)||Date.now()
-  };
-  lifeLinkBrowserImportStatusError='';
-  return true;
- }catch(error){
-  lifeLinkBrowserImportStatusError=String(error?.message||error).slice(0,180);
-  const savedProfiles=Array.isArray(S?.browserImportSync?.profiles)?S.browserImportSync.profiles:[];
-  lifeLinkBrowserImportStatus={
-   profiles:savedProfiles.filter(item=>item&&typeof item.profileId==='string').map(item=>({
-    profileId:item.profileId,browser:item.browser,profile:item.profile,
-    totalRecords:Number(item.recordCount)||0,lastSuccessAt:Number(item.lastSyncAt)||0,
-    nextSyncAt:Number(item.nextSyncAt)||0,syncIntervalMs:Number(item.syncIntervalMs)||0,
-    scanned:Number(item.scanned)||0,lastBatchCounts:item.lastBatchCounts||item.counts||{},
-    unsupported:Array.isArray(item.unsupported)?item.unsupported:[],lastError:String(item.lastError||'')
-   })).slice(0,20),
-   updatedAt:Number(S?.browserImportSync?.updatedAt)||Date.now()
-  };
-  console.warn('LifeLink background browser import status refresh failed; using the last account sync snapshot:',lifeLinkBrowserImportStatusError);
-  return false;
- }finally{lifeLinkBrowserImportStatusBusy=false}
-}
+
 async function lifeLinkBrowserVaultRefreshCloudState(){
  if(lifeLinkBrowserVaultCloudPollBusy||!S?.loggedIn)return false;
  lifeLinkBrowserVaultCloudPollBusy=true;
@@ -2385,49 +2346,14 @@ function lifeLinkBrowserVaultStartCloudPoll(){
  if(!S?.loggedIn)return;
  if(lifeLinkBrowserVaultCloudPollTimer!==null)return;
  lifeLinkBrowserVaultRefreshCloudState();
- lifeLinkBrowserImportStatusRefresh();
- lifeLinkBrowserVaultCloudPollTimer=setInterval(()=>{
+  lifeLinkBrowserVaultCloudPollTimer=setInterval(()=>{
   if(!S?.loggedIn){lifeLinkBrowserVaultStopCloudPoll();return}
   lifeLinkBrowserVaultRefreshCloudState();
-  lifeLinkBrowserImportStatusRefresh();
- },10000);
+   },10000);
 }
 function lifeLinkBrowserVaultStopCloudPoll(){
  if(lifeLinkBrowserVaultCloudPollTimer!==null)clearInterval(lifeLinkBrowserVaultCloudPollTimer);
  lifeLinkBrowserVaultCloudPollTimer=null;
-}
-function lifeLinkBrowserVaultRenderImportStats(){
- const host=document.getElementById('ll-browser-import-stats');if(!host)return;
- host.replaceChildren();
- const heading=document.createElement('strong');heading.textContent='Automatic browser import';heading.style.cssText='font-size:13px;font-weight:750';
- host.appendChild(heading);
- const profiles=lifeLinkBrowserImportStatus.profiles||[];
- const description=document.createElement('p');description.className='ll-browser-runtime-intro';
- description.style.cssText='margin:0;font-size:11px;line-height:1.5;color:var(--mut)';
- description.textContent=profiles.length?'Read-only background synchronisation · each profile reports its live interval and latest successful import.':'Waiting for the LifeLink Browser Companion to sign in and discover this account’s encrypted library.';
- host.appendChild(description);
- if(lifeLinkBrowserImportStatusError){
-  const error=document.createElement('p');error.className='ll-browser-runtime-intro';error.style.cssText='margin:0;font-size:11px;color:var(--mut)';
-  error.textContent=profiles.length?'Live status feed unavailable; showing the last account sync snapshot.':'Status unavailable: '+lifeLinkBrowserImportStatusError;host.appendChild(error);
- }
- profiles.forEach(item=>{
-  const row=document.createElement('div');row.className='ll-browser-import-stat-row';
-  row.style.cssText='display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;padding-top:8px;border-top:1px solid var(--gb);font-size:11px';
-  const label=document.createElement('strong');label.textContent=String(item.browser||'Browser')+' · '+String(item.profile||'Profile');
-  const count=document.createElement('span');count.textContent=Number(item.totalRecords||0).toLocaleString()+' records';count.style.cssText='font-variant-numeric:tabular-nums;text-align:right';
-  const meta=document.createElement('small');meta.style.cssText='grid-column:1/-1;color:var(--mut);font-size:10px';
-  meta.textContent='Last sync '+(Number(item.lastSuccessAt)?new Date(Number(item.lastSuccessAt)).toLocaleString():'not yet')+' · next '+(Number(item.nextSyncAt)?new Date(Number(item.nextSyncAt)).toLocaleTimeString():'pending')+' · '+(Number(item.syncIntervalMs)===10000?'10-second channel':'30-second recovery')+' · scanned '+Number(item.scanned||0).toLocaleString();
-  row.append(label,count,meta);
-  if(item.lastError){const warning=document.createElement('small');warning.style.cssText='grid-column:1/-1;color:#b45a37;font-size:10px';warning.textContent='Sync issue: '+String(item.lastError).slice(0,180);row.appendChild(warning)}
-  const batch=item.lastBatchCounts||{};
-  const categories=document.createElement('small');categories.style.cssText='grid-column:1/-1;color:var(--mut);font-size:10px';
-  categories.textContent='Bookmarks '+Number(batch.bookmarks||0).toLocaleString()+' · History '+Number(batch.history||0).toLocaleString()+' · Cookies '+Number(batch.cookies||0).toLocaleString()+' · Downloads '+Number(batch.downloads||0).toLocaleString()+' · Tabs '+Number(batch.tabs||0).toLocaleString();
-  row.appendChild(categories);
-  if(Array.isArray(item.unsupported)&&item.unsupported.length){
-   const unsupported=document.createElement('small');unsupported.style.cssText='grid-column:1/-1;color:var(--mut);font-size:10px';unsupported.textContent='Not available through browser APIs: '+item.unsupported.join(' ');row.appendChild(unsupported);
-  }
-  host.appendChild(row);
- });
 }
 
 function lifeLinkBrowserVaultIsUnlocked(){return !!lifeLinkBrowserVaultKey&&Date.now()<lifeLinkBrowserVaultUnlockedUntil&&!lifeLinkBrowserVaultPendingLock}
@@ -2979,15 +2905,6 @@ async function lifeLinkBrowserVaultImportFiles(files){
   return accepted>0;
  });
 }
-function lifeLinkBrowserVaultRefreshNow(){
- return lifeLinkBrowserVaultWithAccess('Refresh browser profiles',async()=>{
-  if(!lifeLinkDesktopHostReady){toast('Automatic browser refresh is available in LifeLink Desktop.');return false}
-  if(lifeLinkBrowserVaultRefreshBusy){toast('Browser refresh is already running.');return false}
-  const started=lifeLinkBrowserVaultStartProfileRefresh();
-  if(!started)toast('LifeLink Desktop could not start the browser refresh.');
-  return started;
- });
-}
 
 function lifeLinkEnableDeviceAutoImport(enabled){
  if(!enabled){lifeLinkSetDeviceAutoImport(false);toast('Automatic browser import disabled.');return}
@@ -2998,52 +2915,6 @@ function lifeLinkMaybeAutoImportBrowserData(){
  const stampKey=lifeLinkDevicePreferenceKey()+'.last';let last=0;try{last=Number(localStorage.getItem(stampKey))||0}catch{}
  if(Date.now()-last<12*60*60*1000)return;
  if(lifeLinkSendBrowserImport()){try{localStorage.setItem(stampKey,String(Date.now()))}catch{}}
-}
-function lifeLinkBrowserVaultRefreshVisibleLibrary(){
- if(U?.appTab!=='browser'||!S?.loggedIn)return false;
- const grid=$('#al'),card=grid?.querySelector('.ll-browser-runtime-card');
- const oldStack=card?.querySelector('.ll-browser-profile-stack');
- if(!oldStack)return false;
- const freshCard=lifeLinkBrowserRuntimeCard();
- const freshStack=freshCard?.querySelector('.ll-browser-profile-stack');
- if(!freshStack)return false;
-
- const openState=new Map();
- oldStack.querySelectorAll('.ll-browser-source-profile,.ll-browser-library-category').forEach(node=>{
-  const key=(node.classList.contains('ll-browser-source-profile')?'profile:':'category:')+
-   String(node.dataset.profileKey||node.dataset.categoryKey||'');
-  openState.set(key,node.open);
- });
- const fieldKey=(node,index)=>[node.tagName,node.type||'',node.name||'',node.id||'',node.placeholder||'',index].join('|');
- const oldFields=[...oldStack.querySelectorAll('input,textarea,select')];
- const fieldState=oldFields.map((node,index)=>({
-  key:fieldKey(node,index),value:node.value,checked:!!node.checked,
-  start:typeof node.selectionStart==='number'?node.selectionStart:null,
-  end:typeof node.selectionEnd==='number'?node.selectionEnd:null
- }));
- const active=document.activeElement;
- const activeIndex=oldFields.indexOf(active);
- const scrollY=window.scrollY;
-
- oldStack.replaceWith(freshStack);
- freshStack.querySelectorAll('.ll-browser-source-profile,.ll-browser-library-category').forEach(node=>{
-  const key=(node.classList.contains('ll-browser-source-profile')?'profile:':'category:')+
-   String(node.dataset.profileKey||node.dataset.categoryKey||'');
-  if(openState.has(key))node.open=openState.get(key);
- });
- const newFields=[...freshStack.querySelectorAll('input,textarea,select')];
- const newByKey=new Map(newFields.map((node,index)=>[fieldKey(node,index),node]));
- fieldState.forEach(state=>{
-  const node=newByKey.get(state.key);if(!node)return;
-  node.value=state.value;if(node.type==='checkbox'||node.type==='radio')node.checked=state.checked;
-  if(state.start!==null&&typeof node.setSelectionRange==='function'){
-   try{node.setSelectionRange(state.start,state.end)}catch{}
-  }
- });
- if(activeIndex>=0)newFields[activeIndex]?.focus({preventScroll:true});
- window.scrollTo({top:scrollY,behavior:'instant'});
- lifeLinkBrowserVaultRenderStatus();
- return true;
 }
 
 async function lifeLinkHandleBrowserImport(message){
@@ -5049,7 +4920,7 @@ function al(){
   return;
  }
  if(U.appTab==='device'){
-  tools.innerHTML='<div class="row" style="border:0;gap:8px;flex-wrap:wrap"><p class="sub" style="margin:0;flex:1">Installed Windows desktop applications only. Browser websites and installed PWAs live in the Browser tab.</p><button class="btn" data-a="devicerescan">↻ Rescan device</button></div>';
+  tools.innerHTML='<div class="row" style="border:0;justify-content:flex-end"><button class="btn" data-a="devicerescan">↻ Rescan device</button></div>';
   if(!lifeLinkDesktopHostReady){const notice=document.createElement('div');notice.className='ll-browser-empty';notice.textContent='Open this workspace in LifeLink Desktop to scan installed Windows applications. The hosted PWA cannot inspect your local Windows app inventory.';grid.appendChild(notice);return}
   const apps=lifeLinkUnaddedDeviceApps(lifeLinkDesktopApps,S.deviceApps,S.apps);
   if(apps.length)apps.forEach(app=>grid.appendChild(appCardNode(app,'device','Installed','＋ Add to My apps','deviceappadd',app.id)));
@@ -5057,8 +4928,7 @@ function al(){
   return;
  }
  if(U.appTab==='browser'){
-  if(lifeLinkBrowserVaultIsUnlocked())lifeLinkBrowserVaultStartAutoRefresh();else lifeLinkBrowserVaultStopAutoRefresh();
-  tools.replaceChildren();
+    tools.replaceChildren();
   grid.classList.add('ll-browser-tab-grid');
   grid.appendChild(lifeLinkBrowserRuntimeCard());
   if(!lifeLinkBrowserVaultIsUnlocked())return;
@@ -5066,8 +4936,8 @@ function al(){
  }
  grid.classList.remove('ll-browser-tab-grid');
  if(U.appTab==='discover'){
-  tools.innerHTML='<div class="row" style="border:0;gap:8px;flex-wrap:wrap"><input id="aq" type="search" placeholder="Search apps, services or websites…" autocomplete="off" style="flex:1;min-width:220px"><button class="btn" data-a="appcustom">＋ Add website</button><button class="btn" data-a="apptab" data-i="connectors">Connected services</button></div><p class="sub" style="margin-top:8px">Discover only lists new items. Anything already in My apps, detected as a PWA, or found in the Browser library is left out.</p>';
-  if(lifeLinkBrowserVaultHasStored()&&!lifeLinkBrowserVaultKey){const locked=document.createElement('p');locked.className='sub';locked.style.margin='0 0 8px';locked.textContent='The browser vault is locked, so deduplication currently uses My apps and detected PWAs. Unlock it in Browser for complete matching against imported sites.';tools.appendChild(locked)}
+  tools.innerHTML='<div class="row" style="border:0;gap:8px;flex-wrap:wrap"><input id="aq" type="search" placeholder="Search apps, services or websites…" autocomplete="off" style="flex:1;min-width:220px"><button class="btn" data-a="appcustom">＋ Add website</button><button class="btn" data-a="apptab" data-i="connectors">Connected services</button></div>';
+  
   const search=$('#aq');if(search)search.value=U.aq||'';
   const q=String(U.aq||'').trim().toLowerCase();
   const results=APP_DISCOVERY_CATALOG.filter(app=>!lifeLinkAppIsAlreadyDiscovered(app)&&(!q||(app.name+' '+app.detail+' '+app.category+' '+app.url).toLowerCase().includes(q)));
@@ -5082,7 +4952,7 @@ function al(){
   if(!results.length&&!isUrl){const none=document.createElement('p');none.className='sub';none.textContent='No new catalogue matches. Search for another service or add a website by URL.';grid.appendChild(none)}
   return;
  }
- tools.innerHTML='<p class="sub" style="margin-top:0">My apps contains every app you have added, whether it is a Windows desktop app, an installed PWA or a website from a browser. Expand a tile to see its controls.</p>';
+ tools.replaceChildren();
  const entries=appShelfRecords();
  entries.forEach(app=>grid.appendChild(appCardNode(app,'mine','Added to My apps','Open app ↗','appopen',app.id,{name:'appremove',id:app.id,label:'Remove from My apps'})));
  if(!entries.length){const empty=document.createElement('div');empty.className='glass card smart-nudge';empty.style.padding='20px';empty.style.gridColumn='1/-1';const title=document.createElement('b');title.textContent='Your app shelf is empty';empty.appendChild(title);const text=document.createElement('p');text.className='sub';text.textContent='Add a desktop app from On device, a website from Discover, or a discovered site/PWA from Browser.';empty.appendChild(text);const button=document.createElement('button');button.className='btn pri';button.textContent='Explore apps';button.dataset.a='apptab';button.dataset.i='discover';empty.appendChild(button);grid.appendChild(empty)}
@@ -5893,9 +5763,7 @@ function lifeLinkBrowserRuntimeCard(){
  state.textContent=lifeLinkBrowserVaultIsUnlocked()?'Vault unlocked · 10-minute access':'Vault locked';
  heading.append(headingCopy,state);card.appendChild(heading);
  const body=document.createElement('div');body.className='ll-browser-runtime-body';
- const syncStats=document.createElement('section');syncStats.id='ll-browser-import-stats';syncStats.className='ll-browser-import-stats';
- syncStats.style.cssText='display:grid;gap:8px;padding:14px;margin:0 0 12px;border:1px solid var(--gb);border-radius:16px;background:rgba(255,255,255,.22)';
- body.appendChild(syncStats);lifeLinkBrowserVaultRenderImportStats();
+
  if(!lifeLinkBrowserVaultIsUnlocked()){
   const locked=document.createElement('section');locked.className='ll-browser-vault-locked';
   const lockedTitle=document.createElement('strong');lockedTitle.textContent='Browser vault locked';

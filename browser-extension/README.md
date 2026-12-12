@@ -21,7 +21,7 @@ The account password is exchanged with Supabase authentication and is not persis
 - While the authenticated background WebSocket is connected, the extension scans and synchronises changes on a 10-second interval. Data is merged into the account's existing encrypted vault; unchanged records are not re-written.
 - When the WebSocket cannot be maintained, Chrome's minimum 30-second alarm interval is used as a recovery fallback. The ten-second interval requires the updated LifeLink Cloudflare Worker endpoint `/api/browser-sync/keepalive` to be deployed.
 - The popup shows sync status and statistics only: account, profile, last successful sync, next expected sync, records scanned, category counts and errors.
-- LifeLink's Browser Data Library displays the latest per-profile sync statistics when the interface is open. Its cloud receiver polls the account state and sync-status endpoint every 10 seconds.
+- LifeLink silently merges updated encrypted vault snapshots in the background while the app is open. Sync completion never rebuilds the Browser page or changes focus or scroll position.
 - Each Edge profile is an isolated browser data store. Install and connect the Companion separately in each profile you want to import. An extension instance cannot read another Edge profile's private cookie store.
 
 ## Imported browser data
