@@ -110,6 +110,31 @@ assert.equal(realWeekly[4].completed,2,'live completed tasks and completed calen
 assert.equal(realWeekly[4].overdue,1,'live overdue tasks must be represented in the weekly series');
 assert.equal(realWeekly[4].notCompleted,1,'live open tasks must be represented in the weekly series');
 
+// A date-only legacy outcome on the current day must be included even when
+// the graph is opened early in the morning; noon markers would appear future.
+const earlyNow=new Date();
+earlyNow.setHours(6,0,0,0);
+const earlyDay=context.ymd(earlyNow);
+const earlyCreated=new Date(earlyNow.getFullYear(),earlyNow.getMonth(),earlyNow.getDate()-1,8).getTime();
+const savedHistory=context.S.taskHistory,savedTasks=context.S.tasks,savedCalendar=context.S.calendarActivityOutcomes;
+context.S.taskHistory=[
+ {id:'same-day-untimed-complete',taskId:'same-day-untimed-complete',due:earlyDay,due_at:earlyDay,status:'completed_untimed',createdAt:earlyCreated},
+ {id:'same-day-dismissed',taskId:'same-day-dismissed',due:earlyDay,due_at:earlyDay,status:'dismissed',createdAt:earlyCreated,dismissal_date:earlyDay}
+];
+context.S.tasks=[];
+context.S.calendarActivityOutcomes=[];
+const earlyRecords=chart.taskOutcomeDataset();
+const earlyBuckets=chart.taskChartBuildBuckets('weekly',earlyNow,'Mon');
+const earlyWeekly=chart.taskChartAggregateBuckets(earlyRecords,earlyBuckets,earlyNow,false,0);
+const earlyTodayIndex=earlyBuckets.findIndex(bucket=>bucket.start.getDate()===earlyNow.getDate()&&bucket.start.getMonth()===earlyNow.getMonth());
+assert.equal(earlyRecords.find(item=>item.id==='same-day-untimed-complete').chartCompletedAt,new Date(earlyDay+'T00:00:00').getTime(),'date-only completed outcomes should be anchored at local midnight');
+assert.equal(earlyRecords.find(item=>item.id==='same-day-dismissed').chartDismissedAt,new Date(earlyDay+'T00:00:00').getTime(),'date-only dismissals should be anchored at local midnight');
+assert.equal(earlyWeekly[earlyTodayIndex].completed,1,'date-only completion must not disappear before midday');
+assert.equal(earlyWeekly[earlyTodayIndex].dismissed,1,'date-only dismissal must not disappear before midday');
+context.S.taskHistory=savedHistory;
+context.S.tasks=savedTasks;
+context.S.calendarActivityOutcomes=savedCalendar;
+
 const mondayWeek=chart.taskChartBuildBuckets('weekly',now,'Mon');
 assert.equal(mondayWeek.length,7);
 assert.equal(mondayWeek[0].start.getDay(),1);
