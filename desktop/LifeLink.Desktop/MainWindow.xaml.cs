@@ -427,6 +427,11 @@ public partial class MainWindow : Window
                     SaveBrowserBookmark(GetString(root, "url"), GetString(root, "title"));
                     break;
 
+                case "lifelink.checkForUpdates":
+                    StatusText.Text = "Checking GitHub Releases for LifeLink updates…";
+                    _ = CheckForDesktopUpdatesAsync();
+                    break;
+
                 case "lifelink.refreshDeviceInventory":
                     _localApps = LocalAppLauncher.Load(_appDataDirectory);
                     SendHostReady();
