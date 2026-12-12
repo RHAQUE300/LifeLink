@@ -49,7 +49,6 @@ public partial class MainWindow : Window
     private bool _appViewConfigured;
     private string? _pendingDesktopDestination;
     private readonly DispatcherTimer _toolbarHideTimer = new() { Interval = TimeSpan.FromMilliseconds(1500) };
-    private readonly DispatcherTimer _updateCheckTimer = new() { Interval = TimeSpan.FromHours(6) };
     private bool _updateCheckInProgress;
     private bool _toolbarVisible;
     private readonly TranslateTransform _appPaneMotion = new(0, 0);
@@ -73,7 +72,6 @@ public partial class MainWindow : Window
         Closing += MainWindow_Closing;
         Closed += MainWindow_Closed;
         _toolbarHideTimer.Tick += (_, _) => { _toolbarHideTimer.Stop(); if (!AppToolbar.IsMouseOver) SetToolbarVisible(false); };
-        _updateCheckTimer.Tick += async (_, _) => await CheckForDesktopUpdatesAsync();
     }
 
 
@@ -138,7 +136,6 @@ public partial class MainWindow : Window
             // Update packages download silently while LifeLink is running. The
             // Velopack bootstrap applies a verified pending package next launch.
             _ = CheckForDesktopUpdatesAsync();
-            _updateCheckTimer.Start();
         }
         catch (Exception ex)
         {
@@ -1988,7 +1985,6 @@ public partial class MainWindow : Window
         try
         {
             _toolbarHideTimer.Stop();
-            _updateCheckTimer.Stop();
             _backgroundAgentBridge?.Dispose();
             LifeLinkView.Dispose();
             AppView.Dispose();

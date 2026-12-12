@@ -14,7 +14,7 @@ Microsoft Edge WebView2 Evergreen Runtime is required. .NET is self-contained in
 
 The desktop app uses Velopack's `GithubSource` to check the public repository's stable Windows ARM64 release feed. No GitHub token, private publishing credential, extra update server, paid hosting, or separate update client is embedded in the application.
 
-A managed portable copy checks for updates when the LifeLink workspace starts and every six hours while it remains open. Updates download silently. When LifeLink closes normally, the updater waits for the process to exit and applies the verified pending package without relaunching the app. The next normal launch runs the updated version.
+A managed portable copy checks for updates every time the LifeLink desktop app opens. It does not run a six-hour periodic check. Updates download silently. When LifeLink closes normally, the updater waits for the process to exit and applies the verified pending package without relaunching the app. The next normal launch runs the updated version.
 
 Velopack applies the release package to the application directory, replacing updated files and removing obsolete packaged files. User data is deliberately stored separately and is not part of the update package.
 

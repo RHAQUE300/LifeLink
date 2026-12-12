@@ -26,11 +26,12 @@ assert.ok(window.includes('manager.IsInstalled'),
 assert.ok(window.includes('manager.IsPortable'),
   'portable copies must be identified in the update path');
 assert.ok(window.includes('await manager.DownloadUpdatesAsync(update'));
+assert.ok(window.includes('_ = CheckForDesktopUpdatesAsync();'), 'check GitHub on every successful app startup');
+assert.doesNotMatch(window, /DispatcherTimer _updateCheckTimer|TimeSpan\.FromHours\(6\)|_updateCheckTimer/,
+  'do not run a six-hour periodic update timer');
 assert.ok(window.includes('manager.UpdatePendingRestart'));
 assert.ok(window.includes('manager.WaitExitThenApplyUpdates(pending, silent: true, restart: false)'));
 assert.ok(window.includes('Closing += MainWindow_Closing'));
-assert.ok(window.includes('TimeSpan.FromHours(6)'));
-assert.ok(window.includes('_updateCheckTimer.Stop()'));
 assert.match(release, /branches:\s*\n\s*- main/);
 assert.match(release, /contents:\s*write/);
 assert.match(release, /dotnet publish desktop\/LifeLink\.Desktop\/LifeLink\.Desktop\.csproj/);
@@ -53,7 +54,8 @@ assert.match(installDocs, /does not produce a Setup\.exe/);
 assert.match(installDocs, /No setup wizard, desktop shortcut, Start-menu shortcut/);
 assert.match(installDocs, /migrate once to the Velopack portable ZIP/);
 assert.match(desktopDocs, /RHAQUE300\.LifeLink-win-arm64-Portable\.zip/);
-assert.match(desktopDocs, /checks the public GitHub release feed at startup and every six hours/);
+assert.match(desktopDocs, /checks the public GitHub release feed every time the desktop app opens/);
+assert.doesNotMatch(desktopDocs, /every six hours|six-hour/);
 assert.match(desktopDocs, /not a raw publish folder or Setup\.exe/);
 assert.doesNotMatch(html, /Your app shelf contains only apps you have added and accounts you have connected\./);
 console.log('LifeLink Windows ARM64 portable GitHub updater regression tests passed.');

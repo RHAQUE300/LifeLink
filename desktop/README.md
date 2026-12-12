@@ -76,7 +76,7 @@ The GitHub Actions workflow `.github/workflows/build-desktop.yml` publishes Wind
 1. Download `RHAQUE300.LifeLink-win-arm64-Portable.zip` from the latest stable release at [LifeLink Releases](https://github.com/RHAQUE300/LifeLink/releases). Do not choose GitHub's **Source code** ZIP or the raw desktop build artifact.
 2. Extract the portable ZIP into a permanent, user-writable application folder and run `LifeLink.exe`.
 3. Sign in to LifeLink. Existing website sessions and application data remain under `%LOCALAPPDATA%\LifeLink`, separate from the application files.
-4. LifeLink checks the public GitHub release feed at startup and every six hours. It silently downloads updates and applies them after the next normal close. You do not need to download future ZIPs manually.
+4. LifeLink checks the public GitHub release feed every time the desktop app opens. It silently downloads updates and applies them after the next normal close. You do not need to download future ZIPs manually.
 
 A raw `dotnet publish` ZIP or older workflow artifact does not contain Velopack's portable update metadata. Migrate once to the release's Velopack portable ZIP to enable this behaviour. After confirming the portable copy retains your existing data, remove the old application folder; do not remove `%LOCALAPPDATA%\LifeLink`.
 
