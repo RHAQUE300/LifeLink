@@ -3731,8 +3731,9 @@ function taskOutcomeDataset(){
   const dismissalDate=String(item.dismissal_date||item.dismissalDate||(dismissedAt&&due&&ymd(new Date(dismissedAt))>due?due:dismissedAt?ymd(new Date(dismissedAt)):'' )).slice(0,10);
   const dismissedOnAt=dismissalDate?new Date(dismissalDate+'T00:00:00').getTime():dismissedAt;
   const status=(completedAt||rawStatus.indexOf('completed_')===0)?'completed':(dismissedAt||rawStatus==='dismissed')?'dismissed':'open';
-  const createdAt=Number(item.createdAt)||(due?new Date(due+'T00:00:00').getTime():0);
-  const fallbackAt=fallbackOutcomeAt(due,createdAt);
+  const savedCreatedAt=Number(item.createdAt)||0;
+  const createdAt=savedCreatedAt||(due?new Date(due+'T00:00:00').getTime():0);
+  const fallbackAt=fallbackOutcomeAt(due,savedCreatedAt);
   const chartCompletedAt=completedAt||(status==='completed'?fallbackAt:0);
   const chartDismissedAt=dismissedOnAt||dismissedAt||(status==='dismissed'?fallbackAt:0);
   const estimatedOutcomeDate=!!(
@@ -3749,8 +3750,9 @@ function taskOutcomeDataset(){
   const id=String(task.id);if(records.has(id))return;
   const due=String(task.due||'').slice(0,10),dueAt=String(task.missed_due_at||task.due_at||task.dueAt||due).slice(0,10),completedAt=task.done?(Number(task.completed_at)||Number(task.completedAt)||0):0,dismissedAt=Number(task.dismissed_at)||Number(task.dismissedAt)||0;
   const status=(task.done||completedAt)?'completed':dismissedAt?'dismissed':'open';
-  const createdAt=Number(task.createdAt)||(due?new Date(due+'T00:00:00').getTime():0);
-  const fallbackAt=fallbackOutcomeAt(dueAt||due,createdAt);
+  const savedCreatedAt=Number(task.createdAt)||0;
+  const createdAt=savedCreatedAt||(due?new Date(due+'T00:00:00').getTime():0);
+  const fallbackAt=fallbackOutcomeAt(dueAt||due,savedCreatedAt);
   const chartCompletedAt=completedAt||(status==='completed'?fallbackAt:0);
   const chartDismissedAt=dismissedAt||(status==='dismissed'?fallbackAt:0);
   const estimatedOutcomeDate=!!(
@@ -3765,9 +3767,10 @@ function taskOutcomeDataset(){
   if(!activity||activity.trackable!==true||!activity.sourceId)return;
   const due=String(activity.date||'').slice(0,10),status=['completed','dismissed'].includes(activity.status)?activity.status:'open';
   const completedAt=status==='completed'?(Number(activity.completedAt)||0):0,dismissedAt=status==='dismissed'?(Number(activity.dismissedAt)||0):0;
-  const createdAt=due&&isDate(due)?new Date(due+'T00:00:00').getTime():(Number(activity.createdAt)||0);
+  const savedCreatedAt=Number(activity.createdAt)||0;
+  const createdAt=due&&isDate(due)?new Date(due+'T00:00:00').getTime():savedCreatedAt;
   const id='calendar-activity:'+String(activity.sourceId);
-  const fallbackAt=fallbackOutcomeAt(due,createdAt);
+  const fallbackAt=fallbackOutcomeAt(due,savedCreatedAt);
   const chartCompletedAt=completedAt||(status==='completed'?fallbackAt:0);
   const chartDismissedAt=dismissedAt||(status==='dismissed'?fallbackAt:0);
   const estimatedOutcomeDate=!!(
