@@ -2261,8 +2261,33 @@ public partial class MainWindow : Window
         }
     }
 
+    private void PreparePendingDesktopUpdate()
+    {
+        if (!OperatingSystem.IsWindows() ||
+            RuntimeInformation.ProcessArchitecture != Architecture.Arm64)
+            return;
+
+        try
+        {
+            var manager = new UpdateManager(
+                new GithubSource("https://github.com/RHAQUE300/LifeLink", null, false));
+            var pending = manager.UpdatePendingRestart;
+            if (pending is not null)
+            {
+                // Schedule the verified package to apply only after LifeLink has exited.
+                manager.WaitExitThenApplyUpdates(pending, silent: true, restart: false);
+                System.Diagnostics.Debug.WriteLine("Applying the downloaded LifeLink update after shutdown.");
+            }
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine("Could not schedule the pending LifeLink update: " + ex.Message);
+        }
+    }
+
     private void CompleteApplicationTermination()
     {
+        PreparePendingDesktopUpdate();
         _allowWindowClose = true;
         DisposeTrayIcon();
         Application.Current.Shutdown();
