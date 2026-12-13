@@ -1,7 +1,7 @@
 /* LifeLink PWA service worker.
    Cache only the application shell and same-origin static assets.
    Authentication, account data, AI, APIs and third-party services are never cached. */
-const VERSION = "v11-webview2-content-bubbles";
+const VERSION = "v12-permanent-sonic-identity";
 const SHELL_CACHE = "lifelink-shell-" + VERSION;
 const ASSET_CACHE = "lifelink-assets-" + VERSION;
 const APP_BASE = new URL(self.registration.scope);
@@ -19,6 +19,22 @@ const CORE_FILES = [
   new URL("lifelink-integrations.js", APP_BASE).href,
   new URL("lifelink-bubble-engine.js", APP_BASE).href,
   new URL("lifelink-extensions.css", APP_BASE).href,
+  new URL("assets/sounds/motif-master.wav", APP_BASE).href,
+  new URL("assets/sounds/startup.wav", APP_BASE).href,
+  new URL("assets/sounds/shutdown.wav", APP_BASE).href,
+  new URL("assets/sounds/app-launch.wav", APP_BASE).href,
+  new URL("assets/sounds/app-close.wav", APP_BASE).href,
+  new URL("assets/sounds/app-switch.wav", APP_BASE).href,
+  new URL("assets/sounds/select.wav", APP_BASE).href,
+  new URL("assets/sounds/dropdown-open.wav", APP_BASE).href,
+  new URL("assets/sounds/dropdown-close.wav", APP_BASE).href,
+  new URL("assets/sounds/toggle-on.wav", APP_BASE).href,
+  new URL("assets/sounds/toggle-off.wav", APP_BASE).href,
+  new URL("assets/sounds/success.wav", APP_BASE).href,
+  new URL("assets/sounds/notification.wav", APP_BASE).href,
+  new URL("assets/sounds/error.wav", APP_BASE).href,
+  new URL("assets/sounds/warning.wav", APP_BASE).href,
+  new URL("assets/sounds/task-complete.wav", APP_BASE).href,
   OFFLINE_URL
 ];
 
@@ -72,7 +88,7 @@ self.addEventListener("fetch", event => {
 
   // Cache only static application resources. Never cache API calls, auth
   // endpoints, user content, compiler requests or cross-origin responses.
-  if (!/\.(?:css|js|mjs|svg|webmanifest|png|webp|ico|woff2?)$/i.test(url.pathname)) return;
+  if (!/\.(?:css|js|mjs|svg|webmanifest|png|webp|ico|wav|woff2?)$/i.test(url.pathname)) return;
   if (/\/api\//i.test(url.pathname)) return;
 
   const cachePromise = caches.open(ASSET_CACHE);
