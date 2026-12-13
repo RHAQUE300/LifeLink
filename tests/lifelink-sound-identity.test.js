@@ -1,0 +1,50 @@
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+
+const root = path.resolve(__dirname, '..');
+const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+const worker = fs.readFileSync(path.join(root, 'service-worker.js'), 'utf8');
+const project = fs.readFileSync(path.join(root, 'desktop/LifeLink.Desktop/LifeLink.Desktop.csproj'), 'utf8');
+const native = fs.readFileSync(path.join(root, 'desktop/LifeLink.Desktop/LifeLinkNativeSound.cs'), 'utf8');
+const desktop = fs.readFileSync(path.join(root, 'desktop/LifeLink.Desktop/MainWindow.xaml.cs'), 'utf8');
+const library = path.join(root, 'assets/sounds');
+const expected = [
+  'motif-master','startup','shutdown','app-launch','app-close','app-switch',
+  'select','dropdown-open','dropdown-close','toggle-on','toggle-off',
+  'success','notification','error','warning','task-complete'
+];
+
+for (const name of expected) {
+  const file = path.join(library, name + '.wav');
+  assert.ok(fs.existsSync(file), 'missing sonic identity asset: ' + name);
+  const wav = fs.readFileSync(file);
+  assert.equal(wav.toString('ascii', 0, 4), 'RIFF', name + ' must be a WAV/RIFF file');
+  assert.equal(wav.toString('ascii', 8, 12), 'WAVE', name + ' must contain a WAVE header');
+  assert.equal(wav.readUInt16LE(20), 1, name + ' must use PCM encoding');
+  assert.equal(wav.readUInt16LE(22), 1, name + ' must be mono');
+  assert.equal(wav.readUInt32LE(24), 44100, name + ' must use 44.1 kHz');
+  assert.equal(wav.readUInt16LE(34), 16, name + ' must use 16-bit samples');
+  assert.equal(wav.readUInt32LE(40), wav.length - 44, name + ' data length must match the WAV payload');
+  assert.ok(wav.length > 4000 && wav.length < 300000, name + ' duration/size must remain UI-appropriate');
+}
+
+const identity = JSON.parse(fs.readFileSync(path.join(library, 'identity.json'), 'utf8'));
+assert.deepEqual(identity.signature.notes, ['D5','F#5','A5','E6']);
+assert.equal(identity.format.sampleRateHz, 44100);
+assert.equal(identity.format.channels, 1);
+assert.ok(html.includes('function playLifeLinkSound('), 'UI must play the shared WAV library');
+assert.ok(html.includes('lifeLinkSoundCategoryKeys'), 'sound categories must be independently configurable');
+assert.ok(html.includes("playLifeLinkSound('task-complete','feedback')"), 'task completion must use the sonic identity');
+assert.ok(html.includes("type:'lifelink.soundPreferences'"), 'desktop host must receive current lifecycle sound preferences');
+assert.ok(worker.includes('v12-permanent-sonic-identity'), 'PWA cache must be versioned for the new sound library');
+assert.ok(worker.includes('assets/sounds/startup.wav') && worker.includes('assets/sounds/motif-master.wav'),
+  'PWA must precache signature and lifecycle assets for offline playback');
+assert.ok(worker.includes('|wav|'), 'PWA static asset caching must include WAV files');
+assert.ok(project.includes('../../assets/sounds/*.wav') && project.includes('Assets/Sounds/'),
+  'desktop build must package the WAV library beside the executable');
+assert.ok(native.includes('MediaPlayer') && native.includes('Assets', 'Sounds'),
+  'desktop lifecycle playback must use the packaged WAV files');
+assert.ok(desktop.includes('LifeLinkNativeSound.Play("startup"') && desktop.includes('LifeLinkNativeSound.Play("shutdown"'),
+  'desktop startup and shutdown must play the permanent signature');
+console.log('LifeLink permanent sonic identity tests passed.');
