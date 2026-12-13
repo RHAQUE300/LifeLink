@@ -45,16 +45,22 @@ internal static class AppIconExtractor
         if (!OperatingSystem.IsWindows() || string.IsNullOrWhiteSpace(path) || !File.Exists(path))
             return "";
 
+        IntPtr icon = IntPtr.Zero;
         try
         {
             var info = new ShellFileInfo();
             var result = SHGetFileInfo(path, 0, ref info,
                 (uint)Marshal.SizeOf<ShellFileInfo>(), ShgfiIcon | ShgfiLargeIcon);
-            return result == IntPtr.Zero || info.Icon == IntPtr.Zero ? "" : ToPngDataUri(info.Icon);
+            icon = info.Icon;
+            return result == IntPtr.Zero || icon == IntPtr.Zero ? "" : ToPngDataUri(icon);
         }
         catch
         {
             return "";
+        }
+        finally
+        {
+            if (icon != IntPtr.Zero) DestroyIcon(icon);
         }
     }
 
