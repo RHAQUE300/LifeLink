@@ -55,6 +55,8 @@ assert.ok(importHandler.includes('lifeLinkBrowserVaultMergeAndSave(protectedItem
 assert.ok(html.includes('lifeLinkRequestSingleBrowserProfileImport'));
 assert.ok(html.includes("lifeLinkBrowserAddProfileImportButton(tools,'History CSV'"));
 assert.ok(html.includes("lifeLinkBrowserAddProfileImportButton(tools,'Bookmarks HTML'"));
+assert.ok(html.includes("lifeLinkBrowserAddProfileImportButton(tools,'Tabs CSV'"));
+assert.ok(html.includes("lifeLinkBrowserAddProfileImportButton(tools,'Downloads CSV'"));
 assert.ok(html.includes("lifeLinkBrowserAddProfileImportButton(tools,'Passwords CSV'"));
 assert.ok(html.includes("lifeLinkBrowserAddProfileImportButton(tools,'Cookies.txt'"));
 assert.ok(html.includes("lifeLinkBrowserAddProfileImportButton(tools,'Autofill CSV'"));
