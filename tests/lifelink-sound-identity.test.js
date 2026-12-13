@@ -91,6 +91,9 @@ assert.ok(desktop.includes('ExitOverlay.Visibility = Visibility.Visible') && des
 assert.ok(xaml.includes('x:Name="LoadingOverlay"') && xaml.includes('x:Name="ExitOverlay"') &&
   xaml.includes('Assets/lifelink-icon-192.png') && xaml.includes('Text="LifeLink"'),
   'desktop startup and termination surfaces must show the LifeLink logo and name');
+assert.ok(html.includes('function lifeLinkSendDesktopSoundPreferences()') &&
+  html.includes('loadUserSession();\n  lifeLinkSendDesktopSoundPreferences();'),
+  'native lifecycle preferences must refresh after a user session is loaded');
 assert.ok(html.includes('Updates download in the background and are applied when you fully quit LifeLink.'),
   'update guidance must distinguish closing the window from fully quitting the background process');
 assert.ok(html.includes("runInBackground:true") &&
