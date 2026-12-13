@@ -155,8 +155,8 @@ assert.equal(html.includes('function lifeLinkBrowserVaultRefreshVisibleLibrary()
   'background updates must not rebuild the visible Browser profile DOM');
 assert.equal(html.includes('oldStack.replaceWith(freshStack)'),false,
   'background updates must not replace profile lists or disturb the visible page');
-assert.ok(html.includes('// Silent refreshes never touch the DOM. Explicit imports patch only the profile'),
-  'background refreshes remain silent and explicit imports patch only the Browser card');
+assert.ok(html.includes('// Background and explicit imports never rebuild LifeLink. When new records arrive,'),
+  'background and explicit imports patch only the Browser card without resetting the app layout');
 const importHandlerStart=html.indexOf('async function lifeLinkHandleBrowserImport(message){');
 const importHandlerEnd=html.indexOf('function lifeLinkDesktopSend(message){',importHandlerStart);
 const importHandlerSource=html.slice(importHandlerStart,importHandlerEnd);
