@@ -118,9 +118,9 @@ assert.ok(html.includes("function closeBrowser(){\\n void playLifeLinkSound('dro
   'closing the inline browser surface must use the collapse-style close cue');
 assert.ok(html.includes("playLifeLinkSound(checked?'toggle-on':'toggle-off','interaction')"),
   'toggle state changes must use distinct on/off sounds');
-assert.ok(html.includes("playLifeLinkSound('app-close','apps')") &&
-  html.includes("playLifeLinkSound(activeBrowserApp?'app-switch':'app-launch','apps')"),
-  'app opening, switching and closing must have distinct cues');
+assert.ok(html.includes("playLifeLinkSound(activeBrowserApp?'app-switch':'app-launch','apps')") &&
+  html.includes("function closeBrowser(){\\n void playLifeLinkSound('dropdown-close','interaction');"),
+  'app launch/switch and explicit close clicks must use their intended cue families');
 assert.ok(html.includes("playLifeLinkSound(kind,'feedback')"),
   'success, warning and error outcomes must use feedback variants');
 const iconExtractor = fs.readFileSync(path.join(root, 'desktop/LifeLink.Desktop/AppIconExtractor.cs'), 'utf8');
