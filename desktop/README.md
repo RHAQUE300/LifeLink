@@ -2,6 +2,10 @@
 
 LifeLink Desktop is the native Windows host for the LifeLink web workspace. It adds a real Microsoft Edge WebView2 browsing surface inside the LifeLink window, a local Windows-app launcher, and the Browser Data Library.
 
+## App and website icon sources
+
+LifeLink uses Windows Shell icons for installed desktop and packaged apps, and the installed shortcut plus Windows app identity for PWAs. Website entries try supplied favicon metadata and then the site's `/favicon.ico`, `/favicon.svg` and `/apple-touch-icon.png` endpoints. A neutral diamond is shown only when those sources return no usable image; hover it to see which source could not provide an icon. Android/Waydroid package icons are not currently exported by the Windows app inventory, so those entries use the neutral fallback until an Android-side icon bridge is added.
+
 ## Integrated browsing
 
 - Websites run as their original pages in WebView2: their own HTML, CSS, JavaScript, forms, navigation and sign-in flows are preserved.
