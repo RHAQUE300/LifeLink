@@ -10,6 +10,7 @@ using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
 using System.Windows.Threading;
@@ -60,6 +61,63 @@ public partial class MainWindow : Window
     private bool _systemSoundsEnabled = true;
     private bool _startupSoundPlayed;
     private bool _shutdownSoundStarted;
+    private bool _appSoundsEnabled = true;
+    private bool _runInBackground = true;
+    private bool _closeTransitionInProgress;
+    private bool _allowWindowClose;
+    private bool _forceTerminateRequested;
+    private IntPtr _windowHandle = IntPtr.Zero;
+    private IntPtr _trayIconHandle = IntPtr.Zero;
+    private bool _ownsTrayIconHandle;
+    private bool _trayIconAdded;
+    private HwndSource? _windowSource;
+    private readonly ContextMenu _trayContextMenu = new();
+
+    private const uint NIM_ADD = 0x00000000;
+    private const uint NIM_DELETE = 0x00000002;
+    private const uint NIF_MESSAGE = 0x00000001;
+    private const uint NIF_ICON = 0x00000002;
+    private const uint NIF_TIP = 0x00000004;
+    private const int TrayCallbackMessage = 0x8000 + 0x51;
+    private const int WmLeftButtonUp = 0x0202;
+    private const int WmLeftButtonDoubleClick = 0x0203;
+    private const int WmRightButtonUp = 0x0205;
+
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    private struct NotifyIconData
+    {
+        public int cbSize;
+        public IntPtr hWnd;
+        public uint uID;
+        public uint uFlags;
+        public uint uCallbackMessage;
+        public IntPtr hIcon;
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 128)]
+        public string szTip;
+        public uint dwState;
+        public uint dwStateMask;
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 256)]
+        public string szInfo;
+        public uint uTimeoutOrVersion;
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 64)]
+        public string szInfoTitle;
+        public uint dwInfoFlags;
+        public Guid guidItem;
+        public IntPtr hBalloonIcon;
+    }
+
+    [DllImport("shell32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    private static extern bool Shell_NotifyIcon(uint dwMessage, ref NotifyIconData data);
+
+    [DllImport("shell32.dll", CharSet = CharSet.Unicode)]
+    private static extern uint ExtractIconEx(string fileName, int iconIndex,
+        out IntPtr largeIcon, out IntPtr smallIcon, uint iconCount);
+
+    [DllImport("user32.dll", SetLastError = true)]
+    private static extern bool DestroyIcon(IntPtr iconHandle);
+
+    [DllImport("user32.dll", SetLastError = true)]
+    private static extern IntPtr LoadIcon(IntPtr instanceHandle, IntPtr iconName);
 
     public MainWindow()
     {
@@ -74,6 +132,7 @@ public partial class MainWindow : Window
         _backgroundAgentBridge = new BackgroundAgentBridge(_appDataDirectory, AppContext.BaseDirectory);
         _backgroundAgentBridge.BrowserProfilesChanged += BackgroundAgent_BrowserProfilesChanged;
         _backgroundAgentBridge.DownloadedExportsChanged += BackgroundAgent_DownloadedExportsChanged;
+        SourceInitialized += MainWindow_SourceInitialized;
         Loaded += MainWindow_Loaded;
         Closing += MainWindow_Closing;
         Closed += MainWindow_Closed;
@@ -153,6 +212,7 @@ public partial class MainWindow : Window
         catch (Exception ex)
         {
             StartupDiagnostics.Write("Main window initialization failed.", ex);
+            DismissLoadingOverlay();
             StatusText.Text = "Browser startup failed";
             var details = ex is AggregateException aggregate
                 ? string.Join(Environment.NewLine + Environment.NewLine, aggregate.Flatten().InnerExceptions.Select(error => error.Message))
@@ -423,11 +483,19 @@ public partial class MainWindow : Window
                     if (root.TryGetProperty("systemEnabled", out var systemEnabled) &&
                         (systemEnabled.ValueKind == JsonValueKind.True || systemEnabled.ValueKind == JsonValueKind.False))
                         _systemSoundsEnabled = systemEnabled.GetBoolean();
+                    if (root.TryGetProperty("appEnabled", out var appEnabled) &&
+                        (appEnabled.ValueKind == JsonValueKind.True || appEnabled.ValueKind == JsonValueKind.False))
+                        _appSoundsEnabled = appEnabled.GetBoolean();
+                    if (root.TryGetProperty("runInBackground", out var runInBackground) &&
+                        (runInBackground.ValueKind == JsonValueKind.True || runInBackground.ValueKind == JsonValueKind.False))
+                        _runInBackground = runInBackground.GetBoolean();
                     if (!_startupSoundPlayed)
                     {
                         _startupSoundPlayed = true;
                         if (_systemSoundsEnabled && _soundVolume > 0)
-                            LifeLinkNativeSound.Play("startup", _soundVolume);
+                            LifeLinkNativeSound.Play("startup", _soundVolume, DismissLoadingOverlay);
+                        else
+                            DismissLoadingOverlay();
                     }
                     break;
 
@@ -939,7 +1007,9 @@ public partial class MainWindow : Window
                 foreach (var item in profileIds.EnumerateArray())
                     if (item.ValueKind == JsonValueKind.String && item.GetString() is { Length: > 0 } id) ids.Add(id);
             var includeHistory = message.TryGetProperty("includeHistory", out var history) && history.ValueKind == JsonValueKind.True;
-            var result = await Task.Run(() => DeviceInventory.ImportBrowserData(ids, includeHistory));
+            var includeDownloadedExports = !message.TryGetProperty("includeDownloadedExports", out var exports) ||
+                exports.ValueKind != JsonValueKind.False;
+            var result = await Task.Run(() => DeviceInventory.ImportBrowserData(ids, includeHistory, includeDownloadedExports));
             SendBrowserImportResult(requestId, result, silent, refresh);
         }
         catch (Exception ex)
@@ -1239,7 +1309,7 @@ public partial class MainWindow : Window
         AddressBox.Foreground = foreground;
         AddressBox.CaretBrush = foreground;
         AddressBox.BorderBrush = edge;
-        foreach (var button in new[] { BackButton, ForwardButton, RefreshButton })
+        foreach (var button in new[] { BackButton, ForwardButton })
         {
             button.Background = inner;
             button.Foreground = foreground;
@@ -1253,7 +1323,6 @@ public partial class MainWindow : Window
         BackButton.IsEnabled = core.CanGoBack ||
             AppOverlayCanvas.Visibility == Visibility.Visible;
         ForwardButton.IsEnabled = core.CanGoForward;
-        RefreshButton.IsEnabled = true;
     }
 
     private void SetToolbarVisible(bool visible)
@@ -1990,22 +2059,211 @@ public partial class MainWindow : Window
         }
     }
 
+    private void DismissLoadingOverlay()
+    {
+        if (LoadingOverlay.Visibility != Visibility.Visible) return;
+        var fade = new DoubleAnimation(1, 0, TimeSpan.FromMilliseconds(240));
+        fade.Completed += (_, _) =>
+        {
+            LoadingOverlay.Visibility = Visibility.Collapsed;
+            LoadingOverlay.Opacity = 1;
+        };
+        LoadingOverlay.BeginAnimation(UIElement.OpacityProperty, fade);
+    }
+
+    private void MainWindow_SourceInitialized(object? sender, EventArgs e)
+    {
+        _windowHandle = new WindowInteropHelper(this).Handle;
+        _windowSource = HwndSource.FromHwnd(_windowHandle);
+        _windowSource?.AddHook(TrayWindowProc);
+    }
+
+    private IntPtr TrayWindowProc(IntPtr hwnd, int message, IntPtr wParam, IntPtr lParam, ref bool handled)
+    {
+        if (message != TrayCallbackMessage || wParam.ToInt32() != 1)
+            return IntPtr.Zero;
+
+        var trayEvent = lParam.ToInt32();
+        if (trayEvent == WmLeftButtonUp || trayEvent == WmLeftButtonDoubleClick)
+            Dispatcher.BeginInvoke(new Action(RestoreFromTray));
+        else if (trayEvent == WmRightButtonUp)
+            Dispatcher.BeginInvoke(new Action(ShowTrayContextMenu));
+
+        handled = true;
+        return IntPtr.Zero;
+    }
+
+    private bool EnsureTrayIcon()
+    {
+        if (_trayIconAdded) return true;
+        if (_windowHandle == IntPtr.Zero)
+        {
+            _windowHandle = new WindowInteropHelper(this).Handle;
+            _windowSource = HwndSource.FromHwnd(_windowHandle);
+            _windowSource?.AddHook(TrayWindowProc);
+        }
+        if (_windowHandle == IntPtr.Zero) return false;
+
+        if (_trayIconHandle == IntPtr.Zero)
+        {
+            var executable = Environment.ProcessPath;
+            if (!string.IsNullOrWhiteSpace(executable))
+            {
+                var count = ExtractIconEx(executable, 0, out var largeIcon, out var smallIcon, 1);
+                if (count > 0)
+                {
+                    _trayIconHandle = largeIcon != IntPtr.Zero ? largeIcon : smallIcon;
+                    _ownsTrayIconHandle = _trayIconHandle != IntPtr.Zero;
+                    if (largeIcon != IntPtr.Zero && largeIcon != _trayIconHandle) DestroyIcon(largeIcon);
+                    if (smallIcon != IntPtr.Zero && smallIcon != _trayIconHandle) DestroyIcon(smallIcon);
+                }
+            }
+
+            if (_trayIconHandle == IntPtr.Zero)
+            {
+                _trayIconHandle = LoadIcon(IntPtr.Zero, new IntPtr(32512)); // IDI_APPLICATION
+                _ownsTrayIconHandle = false;
+            }
+        }
+        if (_trayIconHandle == IntPtr.Zero) return false;
+
+        var data = new NotifyIconData
+        {
+            cbSize = Marshal.SizeOf<NotifyIconData>(),
+            hWnd = _windowHandle,
+            uID = 1,
+            uFlags = NIF_MESSAGE | NIF_ICON | NIF_TIP,
+            uCallbackMessage = TrayCallbackMessage,
+            hIcon = _trayIconHandle,
+            szTip = "LifeLink",
+            szInfo = string.Empty,
+            szInfoTitle = string.Empty,
+            guidItem = Guid.Empty
+        };
+        _trayIconAdded = Shell_NotifyIcon(NIM_ADD, ref data);
+        if (!_trayIconAdded)
+            StartupDiagnostics.Write("Could not register the LifeLink notification-area icon. The window will remain minimised instead.");
+        return _trayIconAdded;
+    }
+
+    private void ShowTrayContextMenu()
+    {
+        if (_trayContextMenu.Items.Count == 0)
+        {
+            var openItem = new MenuItem { Header = "Open LifeLink" };
+            openItem.Click += (_, _) => RestoreFromTray();
+            var quitItem = new MenuItem { Header = "Quit LifeLink" };
+            quitItem.Click += (_, _) =>
+            {
+                _forceTerminateRequested = true;
+                Close();
+            };
+            _trayContextMenu.Items.Add(openItem);
+            _trayContextMenu.Items.Add(new Separator());
+            _trayContextMenu.Items.Add(quitItem);
+        }
+
+        _trayContextMenu.PlacementTarget = this;
+        _trayContextMenu.Placement = System.Windows.Controls.Primitives.PlacementMode.MousePoint;
+        _trayContextMenu.IsOpen = true;
+    }
+
+    private void RestoreFromTray()
+    {
+        if (_trayContextMenu.IsOpen) _trayContextMenu.IsOpen = false;
+        if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
+        Show();
+        Activate();
+        Topmost = true;
+        Topmost = false;
+    }
+
+    private void DisposeTrayIcon()
+    {
+        if (_trayIconAdded && _windowHandle != IntPtr.Zero)
+        {
+            var data = new NotifyIconData
+            {
+                cbSize = Marshal.SizeOf<NotifyIconData>(),
+                hWnd = _windowHandle,
+                uID = 1,
+                szTip = string.Empty,
+                szInfo = string.Empty,
+                szInfoTitle = string.Empty,
+                guidItem = Guid.Empty
+            };
+            Shell_NotifyIcon(NIM_DELETE, ref data);
+            _trayIconAdded = false;
+        }
+
+        if (_ownsTrayIconHandle && _trayIconHandle != IntPtr.Zero)
+            DestroyIcon(_trayIconHandle);
+        _trayIconHandle = IntPtr.Zero;
+        _ownsTrayIconHandle = false;
+        _windowSource?.RemoveHook(TrayWindowProc);
+        _windowSource = null;
+    }
+
     private void MainWindow_Closing(object? sender, System.ComponentModel.CancelEventArgs e)
     {
-        if (!_shutdownSoundStarted && _systemSoundsEnabled && _soundVolume > 0)
+        if (_allowWindowClose) return;
+
+        e.Cancel = true;
+        if (_closeTransitionInProgress) return;
+        _closeTransitionInProgress = true;
+        IsEnabled = false;
+
+        if (_appSoundsEnabled && _soundVolume > 0)
+            LifeLinkNativeSound.Play("app-close", _soundVolume, CompleteWindowCloseCue);
+        else
+            CompleteWindowCloseCue();
+    }
+
+    private void CompleteWindowCloseCue()
+    {
+        if (_runInBackground && !_forceTerminateRequested)
         {
-            e.Cancel = true;
-            _shutdownSoundStarted = true;
-            IsEnabled = false;
-            LifeLinkNativeSound.Play("shutdown", _soundVolume, () =>
-                Dispatcher.BeginInvoke(() =>
-                {
-                    IsEnabled = true;
-                    Close();
-                }));
+            if (EnsureTrayIcon())
+            {
+                IsEnabled = true;
+                Hide();
+                _closeTransitionInProgress = false;
+                return;
+            }
+
+            // Keep a visible taskbar route back into LifeLink if the notification area
+            // is unavailable or Windows rejects the icon registration.
+            IsEnabled = true;
+            WindowState = WindowState.Minimized;
+            ShowInTaskbar = true;
+            _closeTransitionInProgress = false;
             return;
         }
 
+        ExitOverlay.Visibility = Visibility.Visible;
+        ExitOverlay.Opacity = 0;
+        var fade = new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(180));
+        ExitOverlay.BeginAnimation(UIElement.OpacityProperty, fade);
+
+        if (_systemSoundsEnabled && _soundVolume > 0)
+        {
+            _shutdownSoundStarted = true;
+            LifeLinkNativeSound.Play("shutdown", _soundVolume, CompleteApplicationTermination);
+        }
+        else
+        {
+            var finishTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(500) };
+            finishTimer.Tick += (_, _) =>
+            {
+                finishTimer.Stop();
+                CompleteApplicationTermination();
+            };
+            finishTimer.Start();
+        }
+    }
+
+    private void PreparePendingDesktopUpdate()
+    {
         if (!OperatingSystem.IsWindows() ||
             RuntimeInformation.ProcessArchitecture != Architecture.Arm64)
             return;
@@ -2017,7 +2275,7 @@ public partial class MainWindow : Window
             var pending = manager.UpdatePendingRestart;
             if (pending is not null)
             {
-                // Wait for the normal close, then apply silently without reopening.
+                // Schedule the verified package to apply only after LifeLink has exited.
                 manager.WaitExitThenApplyUpdates(pending, silent: true, restart: false);
                 System.Diagnostics.Debug.WriteLine("Applying the downloaded LifeLink update after shutdown.");
             }
@@ -2028,8 +2286,17 @@ public partial class MainWindow : Window
         }
     }
 
+    private void CompleteApplicationTermination()
+    {
+        PreparePendingDesktopUpdate();
+        _allowWindowClose = true;
+        DisposeTrayIcon();
+        Application.Current.Shutdown();
+    }
+
     private void MainWindow_Closed(object? sender, EventArgs e)
     {
+        DisposeTrayIcon();
         try
         {
             _toolbarHideTimer.Stop();

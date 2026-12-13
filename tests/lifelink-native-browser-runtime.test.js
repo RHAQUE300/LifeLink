@@ -9,6 +9,7 @@ const protocol = fs.readFileSync('desktop/LifeLink.Desktop/DesktopProtocolRouter
 const vault = fs.readFileSync('lifelink-browser-vault.js', 'utf8');
 const desktopBuildWorkflow = fs.readFileSync('.github/workflows/build-desktop.yml', 'utf8');
 const macBuildWorkflow = fs.readFileSync('.github/workflows/build-macos.yml', 'utf8');
+const xamlText = fs.readFileSync('desktop/LifeLink.Desktop/MainWindow.xaml', 'utf8');
 
 // Never repeat the destructive global activity cleanup.
 assert.equal(html.includes('runGlobalActivityCleanup'), false);
@@ -97,14 +98,45 @@ assert.ok(html.includes('lifeLinkBrowserImportCookiesFile'));
 assert.ok(html.includes('lifeLinkBrowserRecordActiveTab'));
 assert.ok(html.includes('lifeLinkBrowserRecordDownload'));
 assert.ok(html.includes('lifeLinkBrowserSaveBookmark'));
+for (const importer of [
+  'lifeLinkBrowserImportBookmarksHtml',
+  'lifeLinkBrowserImportHistoryCsv',
+  'lifeLinkBrowserImportAutofillCsv',
+  'lifeLinkBrowserImportPaymentCsv'
+]) assert.ok(html.includes(importer), 'missing profile-specific fallback importer: ' + importer);
+assert.ok(html.includes('lifeLinkRequestSingleBrowserProfileImport'),
+  'each detected browser profile needs an isolated native import action');
+assert.ok(html.includes("lifeLinkBrowserAddProfileImportButton(tools,'Passwords CSV'"));
+assert.ok(html.includes("lifeLinkBrowserAddProfileImportButton(tools,'Cookies.txt'"));
+assert.ok(html.includes("lifeLinkBrowserAddProfileImportButton(tools,'Payment CSV'"));
+assert.ok(html.includes("includeDownloadedExports:false"),
+  'a profile-only import must not pull generic Downloads exports into the wrong profile');
+assert.ok(html.includes("profileId:String(metadata.id||metadata.profileId||'')"),
+  'profile IDs must be retained for exact source attribution');
+assert.ok(html.includes('function lifeLinkBrowserRuntimePatchVisibleCard()'),
+  'only the Browser card should be patched when imported data changes');
+const cardPatchStart=html.indexOf('function lifeLinkBrowserRuntimePatchVisibleCard()');
+const cardPatchEnd=html.indexOf('function lifeLinkUnaddedDeviceApps',cardPatchStart);
+const cardPatchSource=html.slice(cardPatchStart,cardPatchEnd);
+assert.ok(cardPatchSource.includes('openProfiles') && cardPatchSource.includes('openCategories') &&
+  cardPatchSource.includes('previous.replaceWith(replacement)') && cardPatchSource.includes('nextBody.scrollTop=bodyScroll'),
+  'Browser profile updates must retain expanded groups and scroll position');
+assert.ok(!html.includes("Browser-profile changes and supported CSV/cookie exports in Downloads are monitored in the background"),
+  'the verbose browser-profile footnote must be removed');
 const historyStart = html.indexOf('function lifeLinkBrowserRecordHistory');
 const historyEnd = html.indexOf('function lifeLinkBrowserSaveBookmark', historyStart);
 const historySource = html.slice(historyStart, historyEnd);
 assert.ok(historySource.includes('if(!lifeLinkBrowserVaultIsUnlocked()||!lifeLinkBrowserCanonicalSite(url))return;'));
 
-// Browser Vault session policy: ten-minute access window, ten-second profile refresh,
+// Browser Vault session policy: a ten-minute access window, Realtime updates and a slower recovery check,
 // one shared prompt-and-resume gate, and no shutdown/clearing of WebView2 sessions.
 assert.ok(html.includes('LIFELINK_BROWSER_VAULT_SESSION_MS=10*60*1000'));
+assert.ok(html.includes('LIFELINK_BROWSER_VAULT_CLOUD_FALLBACK_MS=120000'),
+  'cloud recovery polling should be slow rather than a ten-second whole-snapshot poll');
+assert.ok(html.includes("on('postgres_changes'"),
+  'normal Browser Vault cloud updates should use Supabase Realtime');
+assert.ok(!html.includes('},10000);'),
+  'the ten-second Browser Vault cloud poll must be removed');
 assert.ok(html.includes('lifeLinkBrowserVaultUnlockedUntil'));
 assert.ok(html.includes('lifeLinkBrowserVaultWithAccess'));
 assert.ok(html.includes('function lifeLinkBrowserVaultHoldOperation()'), 'a running vault action must be able to hold its lease across a confirmation prompt');
@@ -123,8 +155,8 @@ assert.equal(html.includes('function lifeLinkBrowserVaultRefreshVisibleLibrary()
   'background updates must not rebuild the visible Browser profile DOM');
 assert.equal(html.includes('oldStack.replaceWith(freshStack)'),false,
   'background updates must not replace profile lists or disturb the visible page');
-assert.ok(html.includes('// Background refresh is data-only: never replace visible DOM or alter focus/scroll.'),
-  'incoming background records must merge without changing focus or scroll');
+assert.ok(html.includes('// Background and explicit imports never rebuild LifeLink. When new records arrive,'),
+  'background and explicit imports patch only the Browser card without resetting the app layout');
 const importHandlerStart=html.indexOf('async function lifeLinkHandleBrowserImport(message){');
 const importHandlerEnd=html.indexOf('function lifeLinkDesktopSend(message){',importHandlerStart);
 const importHandlerSource=html.slice(importHandlerStart,importHandlerEnd);
@@ -204,6 +236,14 @@ assert.ok(desktop.includes('type = "lifelink.browserImportResult", requestId'));
 assert.ok(desktop.includes('Dispatcher.BeginInvoke(() => AppView.CoreWebView2?.Navigate(target.AbsoluteUri)'));
 assert.ok(desktop.includes('ReturnToLifeLink()'));
 assert.ok(desktop.includes('private void Bookmark_Click'));
+assert.ok(inventory.includes('bool includeDownloadedExports = true'));
+assert.ok(inventory.includes('includeHistory && includeDownloadedExports'));
+assert.ok(desktop.includes('includeDownloadedExports = !message.TryGetProperty'),
+  'native host must honour selected-profile export scope');
+assert.equal(xamlText.includes('x:Name="RefreshButton"'), false,
+  'remove the visible website-viewer refresh button');
+assert.ok(xamlText.includes('x:Name="LoadingOverlay"') && xamlText.includes('Text="LifeLink"'),
+  'keep the branded desktop loading screen in the native window');
 assert.ok(desktop.includes('DesktopProtocolRouter.IsSupportedLaunchUri'));
 assert.equal(html.includes('lifelink-browser-runtime-extension'), false);
 assert.ok(html.includes('lifeLinkOpenDesktopApps'));
@@ -232,7 +272,7 @@ assert.ok(html.includes("if(isDetected)source.detected=true"), 'detected profile
 assert.ok(html.includes('const primaryProfile=visibleProfiles.find'), 'manual data must be assigned to a real detected browser profile');
 assert.ok(html.includes("browser.includes('webview2')") && html.includes("name==='current'"), 'LifeLink WebView2 and Edge Current pseudo-profiles must be excluded');
 assert.equal(html.includes('Refreshes automatically every 10 seconds'), false, 'the Browser UI must not describe polling that no longer exists');
-assert.ok(html.includes('monitored in the background, with periodic checks to recover missed file events'), 'the Browser UI must describe the actual monitoring model');
+assert.ok(html.includes('LIFELINK_BROWSER_VAULT_CLOUD_FALLBACK_MS=120000') && html.includes("on('postgres_changes'"), 'browser cloud updates must use Realtime with a slower recovery check');
 assert.ok(html.includes("title.textContent='Profiles'"), 'Browser page must use the sketchs Profiles panel heading');
 assert.ok(html.includes('id="apps-page-title"') && html.includes("pageTitle.textContent='Apps'") && !html.includes('Apps · Browser'), 'Browser tab must keep the Apps heading without a Browser suffix');
 assert.ok(html.includes('id="apps-page-description" class="sub" hidden') && html.includes("if(pageDescription)pageDescription.hidden=true"), 'the generic Apps introduction must remain absent from every Apps subtab');

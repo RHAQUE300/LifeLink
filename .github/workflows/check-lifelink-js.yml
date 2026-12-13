@@ -59,6 +59,8 @@ jobs:
         run: node --check lifelink-browser-vault.js
       - name: Run encrypted browser vault regression tests
         run: node tests/lifelink-browser-vault.test.js
+      - name: Run browser-to-task intelligence regression tests
+        run: node tests/lifelink-browser-ai.test.js
       - name: Run app shelf separation regression tests
         run: node tests/lifelink-app-shelf.test.js
       - name: Run permanent sonic identity regression tests

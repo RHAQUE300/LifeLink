@@ -100,5 +100,31 @@ const { TextEncoder, TextDecoder } = require('node:util');
   assert.equal(autofillOpened.records.find(item => item.field === 'email').value, 'ray@example.test');
   assert.ok(!autofillVault.vault.ciphertext.includes('ray@example.test'), 'personal autofill values must remain encrypted');
 
+  const pageText = "Please send the project update to the team before Friday. Draft a short email with the latest milestones.";
+  const pageUrl = 'https://teams.microsoft.com/l/channel/19%3Aproject?view=channel#messages';
+  const pageVault = await vault.create('webview page capture passphrase', [{
+    id:'webview-page-1',kind:'page',title:'Project thread · Microsoft Teams',
+    url:pageUrl,folder:'Pages read in LifeLink · WebView2',
+    sourceBrowser:'LifeLink',sourceProfile:'WebView2',updatedAt:1700000000000,
+    capturedAt:1700000000000,sourceKind:'desktop-webview2',pageText,
+    metadata:{siteName:'Microsoft Teams',headings:['Project update','Milestones'],description:'Project discussion'}
+  }]);
+  assert.equal(pageVault.vault.recordCount,1,'a deliberately-read WebView2 page should be retained in the encrypted library');
+  assert.ok(!pageVault.vault.ciphertext.includes('Please send the project update'),
+    'captured WebView2 page text must not appear as plaintext in the encrypted vault');
+  const pageOpened=await vault.unlock(pageVault.vault,'webview page capture passphrase');
+  assert.equal(pageOpened.records[0].kind,'page');
+  assert.equal(pageOpened.records[0].pageText,pageText);
+  assert.equal(pageOpened.records[0].metadata.siteName,'Microsoft Teams');
+  assert.equal(pageOpened.records[0].url,pageUrl,'page deep links must survive encrypted storage');
+  const pageUpdate=vault.mergeRecords(pageOpened.records,[{
+    id:'webview-page-1',kind:'page',title:'Project thread · Microsoft Teams',
+    url:pageUrl,sourceBrowser:'LifeLink',sourceProfile:'WebView2',
+    updatedAt:1700000001000,pageText:'Please post the final update in the channel.',
+    metadata:{siteName:'Microsoft Teams'}
+  }]);
+  assert.equal(pageUpdate.length,1,'re-reading a page should replace the prior snapshot rather than duplicate it');
+  assert.equal(pageUpdate[0].pageText,'Please post the final update in the channel.');
+
   console.log('LifeLink encrypted browser vault tests passed.');
 })().catch(error => { console.error(error); process.exitCode = 1; });
