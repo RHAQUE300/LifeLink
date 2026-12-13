@@ -56,7 +56,7 @@ internal static class DeviceInventory
                 app.Kind.Equals("pwa", StringComparison.OrdinalIgnoreCase),
                 app.Kind.Equals("pwa", StringComparison.OrdinalIgnoreCase)
                     ? AppIconExtractor.FromPath(app.ShortcutPath)
-                    : AppIconExtractor.FromAppId(app.AppId)));
+                    : AppIconExtractor.FromAppId(app.AppId))).ToList();
 
         cards.AddRange(ReadRegisteredApplications().Select(app =>
             new LocalAppCard(app.Id, app.Name, "Windows application",
