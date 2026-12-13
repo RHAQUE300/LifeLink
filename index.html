@@ -2117,6 +2117,15 @@ function playLifeLinkInteractionSound(kind='select'){
  const now=performance.now();if(now-lifeLinkLastInteractionSound<95)return;lifeLinkLastInteractionSound=now;
  void playLifeLinkSound(kind,'interaction');
 }
+function lifeLinkOpenCloseClickKind(target){
+ if(!(target instanceof Element))return '';
+ const labels=[target.getAttribute('aria-label'),target.getAttribute('title'),
+  target.getAttribute('data-action'),target.getAttribute('data-a'),
+  target.textContent].filter(Boolean).join(' ').toLowerCase().replace(/[✕×]/g,' ');
+ if(/(^|\\b)(open|show|expand)(\\b|$)/.test(labels))return 'dropdown-open';
+ if(/(^|\\b)(close|hide|collapse)(\\b|$)/.test(labels))return 'dropdown-close';
+ return '';
+}
 document.addEventListener('click',event=>{
  const target=event.target instanceof Element?event.target.closest('button,a[href],[role="button"],[role="tab"],[role="menuitem"],summary,[data-a],[data-action],[data-tab],[data-nav],[onclick],.clickable,.nav-item,.tab,.icon-btn,.switch,.toggle,input[type="button"],input[type="submit"],input[type="reset"]'):null;
  if(!target||target.disabled||target.getAttribute('aria-disabled')==='true'||target.getAttribute('aria-hidden')==='true'||target.closest('[inert]'))return;
@@ -2124,6 +2133,8 @@ document.addEventListener('click',event=>{
  if(target.matches('input[type="checkbox"],input[type="radio"],[role="switch"],[role="checkbox"],[role="radio"]'))return;
  if(target.matches('summary')&&target.parentElement instanceof HTMLDetailsElement){void playLifeLinkSound(target.parentElement.open?'dropdown-close':'dropdown-open','interaction');return}
  if(target.closest('.ll-app-tile,.ll-device-app-card,.ll-app-card')){void playLifeLinkSound(activeBrowserApp?'app-switch':'app-launch','apps');return}
+ const openCloseCue=lifeLinkOpenCloseClickKind(target);
+ if(openCloseCue){void playLifeLinkSound(openCloseCue,'interaction');return}
  playLifeLinkInteractionSound('select');
 },true);
 document.addEventListener('change',event=>{
@@ -3825,7 +3836,7 @@ async function uploadGoogleDriveFiles(files){
   }
 }
 function closeBrowser(){
- void playLifeLinkSound('app-close','apps');
+ void playLifeLinkSound('dropdown-close','interaction');
   clearTimeout(browserStatusTimer);clearTimeout(browserCloseTimer);lpeFetchToken++;activeLPEModel=null;
   const nativeView=$('#lpe-native-view');
   if(nativeView){nativeView.style.display='none';nativeView.innerHTML='';nativeView.onscroll=null}
