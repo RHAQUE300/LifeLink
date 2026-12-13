@@ -2100,11 +2100,16 @@ function updateLifeLinkAmbientUI(){
 async function toggleLifeLinkAmbience(){if(lifeLinkAmbientState){stopLifeLinkAmbience();return}const type=document.getElementById('s_ambientSound')?.value||S?.p?.ambientSound||'brown';await startLifeLinkAmbience(type)}
 function selectLifeLinkAmbience(type){if(S?.p)S.p.ambientSound=type;if(lifeLinkAmbientState)void startLifeLinkAmbience(type)}
 
+const lifeLinkSoundDurations={startup:2.65,select:.22,'dropdown-open':.43,'toggle-on':.48,'app-launch':.78,success:.9,notification:.85,warning:.84,error:.78};
 async function previewLifeLinkSounds(){
  const samples=[['startup','system'],['select','interaction'],['dropdown-open','interaction'],['toggle-on','interaction'],['app-launch','apps'],['success','feedback'],['notification','notifications'],['warning','feedback'],['error','feedback']];
  if(!samples.some(([name,category])=>lifeLinkSoundEnabled(category))){toast('Turn on a sound category and raise LifeLink sound volume first.');return}
  let played=false;
- for(const [name,category] of samples){if(!lifeLinkSoundEnabled(category))continue;if(played)await new Promise(resolve=>setTimeout(resolve,Math.max(260,name==='startup'?500:0)));played=(await playLifeLinkSound(name,category,{force:true,cooldown:0}))||played}
+ for(const [name,category] of samples){
+  if(!lifeLinkSoundEnabled(category))continue;
+  if(played)await new Promise(resolve=>setTimeout(resolve,Math.round((lifeLinkSoundDurations[name]||.5)*1000+110)));
+  played=(await playLifeLinkSound(name,category,{force:true,cooldown:0}))||played;
+ }
  if(!played)toast('Sound preview could not start. Check browser audio permissions and Windows volume.');
 }
 let lifeLinkLastInteractionSound=0;
@@ -2118,7 +2123,7 @@ document.addEventListener('click',event=>{
  if(target.id==='test-lifelink-sounds')return;
  if(target.matches('input[type="checkbox"],input[type="radio"],[role="switch"],[role="checkbox"],[role="radio"]'))return;
  if(target.matches('summary')&&target.parentElement instanceof HTMLDetailsElement){void playLifeLinkSound(target.parentElement.open?'dropdown-close':'dropdown-open','interaction');return}
- if(target.closest('.ll-app-tile,.ll-device-app-card,.ll-app-card')){void playLifeLinkSound('app-launch','apps');return}
+ if(target.closest('.ll-app-tile,.ll-device-app-card,.ll-app-card')){void playLifeLinkSound(activeBrowserApp?'app-switch':'app-launch','apps');return}
  playLifeLinkInteractionSound('select');
 },true);
 document.addEventListener('change',event=>{
