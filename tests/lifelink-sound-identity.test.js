@@ -110,6 +110,12 @@ assert.ok(html.includes("['systemSounds','Startup and shutdown sounds','checkbox
   'settings must expose category-level mute controls');
 assert.ok(html.includes("playLifeLinkSound(target.parentElement.open?'dropdown-close':'dropdown-open','interaction')"),
   'dropdown opening and closing must use matching short cues');
+assert.ok(html.includes('function lifeLinkOpenCloseClickKind(target)'),
+  'explicit Open/Show/Expand and Close/Hide/Collapse controls must be classified');
+assert.ok(html.includes("playLifeLinkSound(openCloseCue,'interaction')"),
+  'open and close clicks must reuse the expand/collapse sound family');
+assert.ok(html.includes("function closeBrowser(){\\n void playLifeLinkSound('dropdown-close','interaction');"),
+  'closing the inline browser surface must use the collapse-style close cue');
 assert.ok(html.includes("playLifeLinkSound(checked?'toggle-on':'toggle-off','interaction')"),
   'toggle state changes must use distinct on/off sounds');
 assert.ok(html.includes("playLifeLinkSound('app-close','apps')") &&
