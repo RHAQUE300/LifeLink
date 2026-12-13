@@ -114,12 +114,12 @@ assert.ok(html.includes('function lifeLinkOpenCloseClickKind(target)'),
   'explicit Open/Show/Expand and Close/Hide/Collapse controls must be classified');
 assert.ok(html.includes("playLifeLinkSound(openCloseCue,'interaction')"),
   'open and close clicks must reuse the expand/collapse sound family');
-assert.ok(html.includes("function closeBrowser(){\\n void playLifeLinkSound('dropdown-close','interaction');"),
+assert.ok(/function closeBrowser\(\)\{\s*void playLifeLinkSound\('dropdown-close','interaction'\);/.test(html),
   'closing the inline browser surface must use the collapse-style close cue');
 assert.ok(html.includes("playLifeLinkSound(checked?'toggle-on':'toggle-off','interaction')"),
   'toggle state changes must use distinct on/off sounds');
 assert.ok(html.includes("playLifeLinkSound(activeBrowserApp?'app-switch':'app-launch','apps')") &&
-  html.includes("function closeBrowser(){\\n void playLifeLinkSound('dropdown-close','interaction');"),
+  /function closeBrowser\(\)\{\s*void playLifeLinkSound\('dropdown-close','interaction'\);/.test(html),
   'app launch/switch and explicit close clicks must use their intended cue families');
 assert.ok(html.includes("playLifeLinkSound(kind,'feedback')"),
   'success, warning and error outcomes must use feedback variants');
