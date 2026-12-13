@@ -8,6 +8,7 @@ const worker = fs.readFileSync(path.join(root, 'service-worker.js'), 'utf8');
 const project = fs.readFileSync(path.join(root, 'desktop/LifeLink.Desktop/LifeLink.Desktop.csproj'), 'utf8');
 const native = fs.readFileSync(path.join(root, 'desktop/LifeLink.Desktop/LifeLinkNativeSound.cs'), 'utf8');
 const desktop = fs.readFileSync(path.join(root, 'desktop/LifeLink.Desktop/MainWindow.xaml.cs'), 'utf8');
+const xaml = fs.readFileSync(path.join(root, 'desktop/LifeLink.Desktop/MainWindow.xaml'), 'utf8');
 const library = path.join(root, 'assets/sounds');
 const expected = [
   'motif-master','startup','shutdown','app-launch','app-close','app-switch',
@@ -79,6 +80,21 @@ assert.ok(native.includes('MediaPlayer') && native.includes('"Assets", "Sounds"'
   'desktop lifecycle playback must use the packaged WAV files');
 assert.ok(desktop.includes('LifeLinkNativeSound.Play("startup"') && desktop.includes('LifeLinkNativeSound.Play("shutdown"'),
   'desktop startup and shutdown must play the permanent signature');
+assert.ok(desktop.includes('LifeLinkNativeSound.Play("app-close"'),
+  'closing the workspace window must use the distinct app-close cue');
+assert.ok(desktop.includes('Shell_NotifyIcon') && desktop.includes('RestoreFromTray') && desktop.includes('Quit LifeLink'),
+  'background mode must provide a notification-area entry point and an explicit quit action');
+assert.ok(desktop.includes('_runInBackground && !_forceTerminateRequested'),
+  'window close must respect the persisted background-running preference');
+assert.ok(desktop.includes('ExitOverlay.Visibility = Visibility.Visible') && desktop.includes('CompleteApplicationTermination()'),
+  'full termination must display the branded closing surface before process shutdown');
+assert.ok(xaml.includes('x:Name="LoadingOverlay"') && xaml.includes('x:Name="ExitOverlay"') &&
+  xaml.includes('Assets/lifelink-icon-192.png') && xaml.includes('Text="LifeLink"'),
+  'desktop startup and termination surfaces must show the LifeLink logo and name');
+assert.ok(html.includes("runInBackground:true") &&
+  html.includes("['runInBackground','Keep LifeLink running in the background when closed','checkbox']") &&
+  html.includes("runInBackground:S.p.runInBackground!==false"),
+  'background-running preference must be persisted and sent to the native desktop host');
 
 assert.ok(html.includes("system:'systemSounds',interaction:'clickSounds',apps:'appSounds',feedback:'feedbackSounds',notifications:'notificationSounds'"),
   'system, interaction, app, feedback and notification sounds must be independently muteable');
