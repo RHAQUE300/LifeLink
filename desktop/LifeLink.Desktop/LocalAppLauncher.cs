@@ -6,7 +6,7 @@ using System.Text.RegularExpressions;
 
 namespace LifeLink.Desktop;
 
-public sealed record LocalAppCard(string Id, string Name, string Category, string Detail, string Kind = "windows", bool IsPwa = false);
+public sealed record LocalAppCard(string Id, string Name, string Category, string Detail, string Kind = "windows", bool IsPwa = false, string IconDataUri = "");
 
 internal sealed class LocalAppConfiguration
 {
@@ -98,7 +98,10 @@ internal static class LocalAppLauncher
                 var kind = app.Kind.Equals("waydroid", StringComparison.OrdinalIgnoreCase)
                     ? "android"
                     : "windows";
-                cards.Add(new LocalAppCard(app.Id, app.Name, category, detail, kind, false));
+                var iconDataUri = app.Kind.Equals("windows", StringComparison.OrdinalIgnoreCase)
+                    ? AppIconExtractor.FromPath(Environment.ExpandEnvironmentVariables(app.Path))
+                    : "";
+                cards.Add(new LocalAppCard(app.Id, app.Name, category, detail, kind, false, iconDataUri));
             }
         }
         catch
