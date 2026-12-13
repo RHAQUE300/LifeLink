@@ -97,8 +97,11 @@ assert.equal(html.includes('.ll-app-drawer-nav.is-browser{grid-template-columns'
 assert.match(html,/browser\.includes\('webview2'\)/,'LifeLink WebView2 pseudo-profiles must be hidden');
 assert.match(html,/name==='current'/,'Microsoft Edge Current pseudo-profile must be hidden');
 assert.doesNotMatch(html,/ensureSource\('LifeLink','Personal data'\)/,'Personal data must not become a separate browser profile');
-assert.match(html,/profileId:primaryProfile\?\.id\|\|''/,'manual passwords must belong to a detected browser profile');
-assert.match(html,/lifeLinkBrowserImportPasswordCsv\(file,\{browser:source\.browser,profile:source\.profile/,'manual password CSV imports must target the selected browser profile');
+assert.match(html,/profileId:source\.profileId\|\|''/,'manual passwords must belong to the selected detected browser profile');
+assert.match(html,/lifeLinkBrowserAddProfileImportButton\(tools,'Passwords CSV'/,'each detected profile must expose a password CSV importer');
+assert.match(html,/lifeLinkBrowserAddProfileImportButton\(tools,'Cookies\.txt'/,'each detected profile must expose a cookie export importer');
+assert.match(html,/lifeLinkBrowserImportPasswordCsv\(file,targetProfile\)/,'profile password imports must carry the exact selected profile identity');
+assert.match(html,/lifeLinkRequestSingleBrowserProfileImport\(targetProfile\)/,'each detected profile must have its own native import action');
 assert.match(html,/lifeLinkBrowserVaultMergeAndSave\(protectedItems,silent\)/,'silent background imports must suppress vault status DOM updates');
 assert.match(html,/\.ll-browser-source-profile\{[^}]*transition:border-color \.16s ease,box-shadow \.16s ease,background \.16s ease/,'browser profile surfaces should use restrained state transitions without sliding');
 assert.doesNotMatch(html,/ll-browser-profile-enter|ll-browser-category-enter/,'browser profile and category content must not use entrance animations');
