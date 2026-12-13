@@ -4899,12 +4899,12 @@ function lifeLinkAppIconNode(source={},className='ll-app-tile-icon'){
  const image=document.createElement('img');image.alt='';image.loading='lazy';image.decoding='async';image.referrerPolicy='no-referrer';image.draggable=false;
  let candidateIndex=0;
  const nextCandidate=()=>{
-  if(candidateIndex>=candidates.length){image.remove();icon.classList.add('is-fallback');const fallback=document.createElement('span');fallback.className='ll-app-icon-fallback';fallback.textContent='◈';icon.appendChild(fallback);return}
+  if(candidateIndex>=candidates.length){image.remove();icon.classList.add('is-fallback');icon.title=local?.kind==='android'?'Android package icon is not currently exported by the Windows app inventory':local?.isPwa?'Windows did not expose an icon for this installed PWA shortcut':local?'Windows did not return an icon for this installed application':rawUrl?'No website favicon or app icon could be retrieved from this site':'No app icon is available';const fallback=document.createElement('span');fallback.className='ll-app-icon-fallback';fallback.textContent='◈';icon.appendChild(fallback);return}
   image.src=candidates[candidateIndex++];
  };
  image.addEventListener('error',nextCandidate);
  if(candidates.length){icon.appendChild(image);nextCandidate()}
- else{icon.classList.add('is-fallback');const fallback=document.createElement('span');fallback.className='ll-app-icon-fallback';fallback.textContent='◈';icon.appendChild(fallback)}
+ else{icon.classList.add('is-fallback');icon.title=local?.kind==='android'?'Android package icon is not currently exported by the Windows app inventory':local?.isPwa?'Windows did not expose an icon for this installed PWA shortcut':local?'Windows did not return an icon for this installed application':rawUrl?'No website favicon or app icon could be retrieved from this site':'No app icon is available';const fallback=document.createElement('span');fallback.className='ll-app-icon-fallback';fallback.textContent='◈';icon.appendChild(fallback)}
  return icon;
 }
 function lifeLinkBrowserSourceIconNode(browserName){
