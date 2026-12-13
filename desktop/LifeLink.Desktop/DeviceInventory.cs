@@ -457,7 +457,7 @@ internal static class DeviceInventory
     }
 
     public static BrowserDataImportResult ImportBrowserData(
-        IEnumerable<string> profileIds, bool includeHistory)
+        IEnumerable<string> profileIds, bool includeHistory, bool includeDownloadedExports = true)
     {
         var requested = new HashSet<string>(
             (profileIds ?? []).Where(id => !string.IsNullOrWhiteSpace(id)),
@@ -548,7 +548,7 @@ internal static class DeviceInventory
         // Password-manager CSVs and Netscape cookie exports are written by the
         // browser only after the user explicitly exports them. Once present in
         // Downloads, LifeLink imports them automatically into the unlocked vault.
-        if (includeHistory)
+        if (includeHistory && includeDownloadedExports)
         {
             items.AddRange(ReadPasswordCsvExports(warnings, detectedProfiles));
             items.AddRange(ReadNetscapeCookieExports(warnings));
