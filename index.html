@@ -7139,6 +7139,7 @@ function aiOrganiserCollectBrowser(sources,warnings){
    });
   }
  }
+}
 
 async function runAIOrganiser(){
   if(aiOrganiserBusy||!S||!S.loggedIn||!supabaseSession?.access_token||S.aiOrganizer?.enabled===false)return;
