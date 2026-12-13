@@ -5782,7 +5782,7 @@ function lifeLinkBrowserAddEntryToMyApps(entry){
 }
 function lifeLinkBrowserSiteCard(entry){
  const card=document.createElement('details');card.className='glass card ll-browser-site-tile';
- const summary=document.createElement('summary'),icon=lifeLinkAppIconNode({localAppId:entry.localAppId,url:entry.url,favicon:entry.favicon||entry.faviconUrl},'ll-browser-site-icon');
+ const summary=document.createElement('summary'),icon=lifeLinkAppIconNode({localAppId:entry.localAppId,url:entry.url||(entry.siteKey?(/^https?:\\/\\//i.test(entry.siteKey)?entry.siteKey:'https://'+entry.siteKey):''),favicon:entry.favicon||entry.faviconUrl},'ll-browser-site-icon');
  const copy=document.createElement('span');copy.className='ll-browser-site-copy';
  const title=document.createElement('strong');title.textContent=entry.name||entry.siteKey||'Website';
  const subtitle=document.createElement('span');subtitle.textContent=entry.siteKey||'Installed PWA';copy.append(title,subtitle);
