@@ -4948,7 +4948,7 @@ function lifeLinkBrowserSourceIconNode(browserName){
  const name=String(browserName||'').toLowerCase();
  const match=(Array.isArray(lifeLinkDesktopApps)?lifeLinkDesktopApps:[]).find(app=>{
   const appName=String(app.name||'').toLowerCase();
-  return name.includes('edge')?appName.includes('edge'):name.includes('chrome')?appName.includes('chrome'):name.includes('firefox')?appName.includes('firefox'):appName===name;
+  return !!app.iconDataUri&&(name.includes('edge')?appName.includes('edge'):name.includes('chrome')?appName.includes('chrome'):name.includes('firefox')?appName.includes('firefox'):appName===name);
  });
  const url=name.includes('edge')?'https://www.microsoft.com/edge/':name.includes('chrome')?'https://www.google.com/chrome/':name.includes('firefox')?'https://www.mozilla.org/firefox/':'';
  return lifeLinkAppIconNode({iconDataUri:match?.iconDataUri,url},'ll-browser-source-icon');
