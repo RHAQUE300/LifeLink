@@ -99,7 +99,7 @@ assert.ok(html.includes('Updates download in the background and are applied when
 assert.ok(html.includes("runInBackground:true") &&
   html.includes("['runInBackground','Keep LifeLink running in the background when closed','checkbox']") &&
   html.includes("['appSounds','App launch, close and switching sounds','checkbox']") &&
-  html.includes("runInBackground:S.p.runInBackground!==false"),
+  html.includes("runInBackground:S?.p?.runInBackground!==false"),
   'background-running preference must be persisted and sent to the native desktop host');
 
 assert.ok(html.includes("system:'systemSounds',interaction:'clickSounds',apps:'appSounds',feedback:'feedbackSounds',notifications:'notificationSounds'"),
