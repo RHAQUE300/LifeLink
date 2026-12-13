@@ -17,5 +17,6 @@
     <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4370.26" />
     <PackageReference Include="Velopack" Version="1.2.161" />
     <Resource Include="../../lifelink-icon-192.png" Link="Assets/lifelink-icon-192.png" />
+    <Content Include="../../assets/sounds/*.wav" Link="Assets/Sounds/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>
