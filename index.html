@@ -2122,8 +2122,8 @@ function lifeLinkOpenCloseClickKind(target){
  const labels=[target.getAttribute('aria-label'),target.getAttribute('title'),
   target.getAttribute('data-action'),target.getAttribute('data-a'),
   target.textContent].filter(Boolean).join(' ').toLowerCase().replace(/[✕×]/g,' ');
- if(/(^|\\b)(open|show|expand)(\\b|$)/.test(labels))return 'dropdown-open';
- if(/(^|\\b)(close|hide|collapse)(\\b|$)/.test(labels))return 'dropdown-close';
+ if(/(^|\b)(open|show|expand)(\b|$)/.test(labels))return 'dropdown-open';
+ if(/(^|\b)(close|hide|collapse)(\b|$)/.test(labels))return 'dropdown-close';
  return '';
 }
 document.addEventListener('click',event=>{
