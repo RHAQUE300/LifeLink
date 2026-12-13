@@ -93,6 +93,7 @@ assert.ok(xaml.includes('x:Name="LoadingOverlay"') && xaml.includes('x:Name="Exi
   'desktop startup and termination surfaces must show the LifeLink logo and name');
 assert.ok(html.includes("runInBackground:true") &&
   html.includes("['runInBackground','Keep LifeLink running in the background when closed','checkbox']") &&
+  html.includes("['appSounds','App launch, close and switching sounds','checkbox']") &&
   html.includes("runInBackground:S.p.runInBackground!==false"),
   'background-running preference must be persisted and sent to the native desktop host');
 
