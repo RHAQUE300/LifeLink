@@ -2257,9 +2257,9 @@ function toast(m){
   clearTimeout(toast.t);toast.t=setTimeout(()=>t.classList.remove('open'),3200);
   const message=String(m||'').toLowerCase(),now=performance.now();
   if(now-lifeLinkLastOutcomeSoundAt>1100){
-   const kind=/\\b(failed|could not|cannot|unable|error|rejected|did not)\\b/.test(message)?'error':
-    /\\b(warning|caution|overdue|needs attention)\\b/.test(message)?'warning':
-    /\\b(successfully|saved|updated|added|connected|completed|copied|deleted|removed|created|sent|imported|exported)\\b/.test(message)?'success':'';
+   const kind=/\b(failed|could not|cannot|unable|error|rejected|did not)\\b/.test(message)?'error':
+    /\b(warning|caution|overdue|needs attention)\\b/.test(message)?'warning':
+    /\b(successfully|saved|updated|added|connected|completed|copied|deleted|removed|created|sent|imported|exported)\\b/.test(message)?'success':'';
    if(kind&&typeof playLifeLinkSound==='function'){lifeLinkLastOutcomeSoundAt=now;void playLifeLinkSound(kind,'feedback')}
   }
 }
