@@ -508,7 +508,8 @@ public partial class MainWindow : Window
             localApps = _localApps.Select(app => new
             {
                 id = app.Id, name = app.Name, category = app.Category,
-                detail = app.Detail, kind = app.Kind, isPwa = app.IsPwa
+                detail = app.Detail, kind = app.Kind, isPwa = app.IsPwa,
+                iconDataUri = app.IconDataUri
             }),
             browserProfiles = browserProfiles.Select(profile => new
             {
