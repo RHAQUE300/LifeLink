@@ -69,4 +69,35 @@ assert.ok(shelfMotionCss.includes('prefers-reduced-motion:reduce'),
   'app shelf motion must respect reduced-motion preferences');
 
 assert.ok(!html.includes('</style>\\n</head>'), 'the page must not render a stray literal \\n before the document body');
-console.log('LifeLink app shelf separation tests passed.');
+
+assert.ok(html.includes('function lifeLinkAppIconNode('),
+  'all app and website cards must use the shared icon resolver');
+assert.ok(html.includes("lifeLinkAppIconNode(app,'ll-app-tile-icon')") &&
+  html.includes("lifeLinkAppIconNode(localApp,'ll-app-tile-icon')"),
+  'discovery, My apps and on-device app cards must render resolved images');
+assert.ok(html.includes("lifeLinkAppIconNode({localAppId:entry.localAppId,url:entry.url"),
+  'browser website cards must reuse app identity and website favicon resolution');
+assert.ok(html.includes('lifeLinkBrowserSourceIconNode(source.browser)'),
+  'browser profile headings must use browser app icons instead of letter badges');
+assert.ok(!html.includes('.slice(0,1).toUpperCase()'),
+  'app and website identities must not fall back to generated initials');
+assert.ok(html.includes("'/favicon.ico'") && html.includes("'/favicon.svg'"),
+  'website icons must be resolved from the website origin when no supplied favicon exists');
+assert.ok(html.includes("fallback.textContent='◈'"),
+  'failed icon retrieval must use a neutral fallback instead of a letter');
+
+const desktopLauncher = fs.readFileSync('desktop/LifeLink.Desktop/LocalAppLauncher.cs', 'utf8');
+const deviceInventory = fs.readFileSync('desktop/LifeLink.Desktop/DeviceInventory.cs', 'utf8');
+const iconExtractor = fs.readFileSync('desktop/LifeLink.Desktop/AppIconExtractor.cs', 'utf8');
+const desktopWindow = fs.readFileSync('desktop/LifeLink.Desktop/MainWindow.xaml.cs', 'utf8');
+assert.ok(desktopLauncher.includes('AppIconExtractor.FromPath('),
+  'configured Windows apps must export their native executable icons');
+assert.ok(deviceInventory.includes('AppIconExtractor.FromAppId(') &&
+  deviceInventory.includes('AppIconExtractor.FromPath('),
+  'Start menu apps, installed PWAs and registered apps must export native shell icons');
+assert.ok(iconExtractor.includes('SHGetFileInfo') && iconExtractor.includes('SHParseDisplayName'),
+  'native app icons must be read through the Windows shell');
+assert.ok(desktopWindow.includes('iconDataUri = app.IconDataUri'),
+  'the desktop bridge must provide native app icons to the shared UI');
+
+console.log('LifeLink app shelf and shared icon tests passed.');

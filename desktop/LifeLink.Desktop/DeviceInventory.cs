@@ -53,11 +53,15 @@ internal static class DeviceInventory
                     ? "Installed PWA · " + app.Browser + " · Start menu"
                     : "Installed in Windows · Start menu",
                 app.Kind,
-                app.Kind.Equals("pwa", StringComparison.OrdinalIgnoreCase))).ToList();
+                app.Kind.Equals("pwa", StringComparison.OrdinalIgnoreCase),
+                app.Kind.Equals("pwa", StringComparison.OrdinalIgnoreCase)
+                    ? AppIconExtractor.FromPath(app.ShortcutPath)
+                    : AppIconExtractor.FromAppId(app.AppId))).ToList();
 
         cards.AddRange(ReadRegisteredApplications().Select(app =>
             new LocalAppCard(app.Id, app.Name, "Windows application",
-                "Installed desktop program · " + app.Executable, "windows", false)));
+                "Installed desktop program · " + app.Executable, "windows", false,
+                AppIconExtractor.FromPath(app.Executable))));
 
         return cards.GroupBy(card => card.Id, StringComparer.Ordinal)
             .Select(group => group.First()).Take(600).ToArray();

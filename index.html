@@ -1463,6 +1463,12 @@ details>summary{gap:8px!important}
   }
 }
 </style>
+<style id="lifelink-shared-app-icons-v1">
+.ll-app-tile-icon,.ll-browser-site-icon,.ll-browser-source-icon{box-sizing:border-box;overflow:hidden;padding:4px;flex:none}
+.ll-app-tile-icon img,.ll-browser-site-icon img,.ll-browser-source-icon img{display:block;width:100%;height:100%;object-fit:contain;border-radius:inherit}
+.ll-app-tile-icon.is-fallback,.ll-browser-site-icon.is-fallback,.ll-browser-source-icon.is-fallback{background:rgba(120,130,150,.09);color:var(--mut)}
+.ll-app-icon-fallback{display:grid;place-items:center;width:100%;height:100%;font-size:19px;line-height:1}
+</style>
 </head><body>
 
 <header class="glass" id="app-header" style="display:none">
@@ -3079,7 +3085,7 @@ function lifeLinkDesktopMessage(event){
  if(message.type==='lifelink.hostReady'){
   lifeLinkDesktopHostReady=true;
   lifeLinkDesktopNativeWebsiteViewer=message.nativeWebsiteViewer===true;
-  lifeLinkDesktopApps=Array.isArray(message.localApps)?message.localApps.filter(app=>app&&typeof app.id==='string'&&typeof app.name==='string').map(app=>({id:app.id,name:app.name,category:String(app.category||'Local app'),detail:String(app.detail||''),kind:String(app.kind||'windows'),isPwa:app.isPwa===true||String(app.kind||'').toLowerCase()==='pwa'})):[];
+  lifeLinkDesktopApps=Array.isArray(message.localApps)?message.localApps.filter(app=>app&&typeof app.id==='string'&&typeof app.name==='string').map(app=>({id:app.id,name:app.name,category:String(app.category||'Local app'),detail:String(app.detail||''),kind:String(app.kind||'windows'),iconDataUri:typeof app.iconDataUri==='string'?app.iconDataUri:'',isPwa:app.isPwa===true||String(app.kind||'').toLowerCase()==='pwa'})):[];
   lifeLinkDesktopBrowserProfiles=Array.isArray(message.browserProfiles)?message.browserProfiles.filter(profile=>profile&&typeof profile.id==='string').map(profile=>({id:profile.id,browser:String(profile.browser||'Browser'),profile:String(profile.profile||'Profile'),account:String(profile.account||''),email:String(profile.email||''),bookmarks:Number(profile.bookmarkCount),historyAvailable:!!profile.hasHistory,nativeLaunchable:profile.canLaunch===true,adapter:String(profile.adapter||'discovery-only')})):[];
   if(location.hash.startsWith('#/apps')&&S?.loggedIn)al();
   if(S?.loggedIn)lifeLinkMaybeAutoImportBrowserData();
@@ -4908,12 +4914,52 @@ function appDesktopCandidates(app){
   const exact=candidates.filter(item=>normalise(item.name)===normalise(app.name));
   return exact.length?exact:candidates;
 }
+
+function lifeLinkAppIconNode(source={},className='ll-app-tile-icon'){
+ const icon=document.createElement('span');icon.className=className;icon.setAttribute('aria-hidden','true');
+ const localId=String(source.localAppId||'');
+ const local=localId&&Array.isArray(lifeLinkDesktopApps)?lifeLinkDesktopApps.find(item=>item.id===localId):null;
+ const dataUri=String(source.iconDataUri||local?.iconDataUri||'');
+ const candidates=[];
+ if(/^data:image\/png;base64,[a-z0-9+/]+=*$/i.test(dataUri)&&dataUri.length<350000)candidates.push(dataUri);
+ const addUrl=(value,base=location.href)=>{
+  try{const parsed=new URL(String(value||''),base);if(!['http:','https:'].includes(parsed.protocol)||parsed.username||parsed.password)return;const url=parsed.href;if(!candidates.includes(url))candidates.push(url)}catch{}
+ };
+ addUrl(source.favicon||source.faviconUrl||source.iconUrl,source.url||location.href);
+ const rawUrl=String(source.url||'');
+ try{
+  const page=new URL(rawUrl,location.href);
+  if(['http:','https:'].includes(page.protocol)&&!page.username&&!page.password){
+   for(const path of ['/favicon.ico','/favicon.svg','/apple-touch-icon.png'])addUrl(new URL(path,page.origin).href);
+  }
+ }catch{}
+ const image=document.createElement('img');image.alt='';image.loading='lazy';image.decoding='async';image.referrerPolicy='no-referrer';image.draggable=false;
+ let candidateIndex=0;
+ const nextCandidate=()=>{
+  if(candidateIndex>=candidates.length){image.remove();icon.classList.add('is-fallback');const fallback=document.createElement('span');fallback.className='ll-app-icon-fallback';fallback.textContent='◈';icon.appendChild(fallback);return}
+  image.src=candidates[candidateIndex++];
+ };
+ image.addEventListener('error',nextCandidate);
+ if(candidates.length){icon.appendChild(image);nextCandidate()}
+ else{icon.classList.add('is-fallback');const fallback=document.createElement('span');fallback.className='ll-app-icon-fallback';fallback.textContent='◈';icon.appendChild(fallback)}
+ return icon;
+}
+function lifeLinkBrowserSourceIconNode(browserName){
+ const name=String(browserName||'').toLowerCase();
+ const match=(Array.isArray(lifeLinkDesktopApps)?lifeLinkDesktopApps:[]).find(app=>{
+  const appName=String(app.name||'').toLowerCase();
+  return !!app.iconDataUri&&(name.includes('edge')?appName.includes('edge'):name.includes('chrome')?appName.includes('chrome'):name.includes('firefox')?appName.includes('firefox'):appName===name);
+ });
+ const url=name.includes('edge')?'https://www.microsoft.com/edge/':name.includes('chrome')?'https://www.google.com/chrome/':name.includes('firefox')?'https://www.mozilla.org/firefox/':'';
+ return lifeLinkAppIconNode({iconDataUri:match?.iconDataUri,url},'ll-browser-source-icon');
+}
+
 function lifeLinkDeviceAppCardNode(localApp){
  const id=String(localApp.id||'');
  const tile=(S.deviceApps||[]).find(item=>item.localAppId===id)||{id:'device:'+id,localAppId:id,name:localApp.name,category:localApp.category||'Desktop app',kind:'device'};
  const card=document.createElement('details');card.className='glass card app-library-card ll-app-tile';
  const summary=document.createElement('summary');
- const icon=document.createElement('span');icon.className='ll-app-tile-icon';icon.textContent=String(localApp.name||'A').trim().slice(0,1).toUpperCase();
+ const icon=lifeLinkAppIconNode(localApp,'ll-app-tile-icon');
  const copy=document.createElement('span');copy.className='ll-app-tile-copy';
  const title=document.createElement('strong');title.className='ll-app-tile-title';title.textContent=localApp.name||'Desktop app';
  const subtitle=document.createElement('span');subtitle.className='ll-app-tile-subtitle';subtitle.textContent=localApp.category||'Installed Windows application';
@@ -4932,7 +4978,7 @@ function appCardNode(app,mode,stateText,actionLabel,actionName,actionId,secondAc
  let preferredLaunch='web';
  const card=document.createElement('details');card.className='glass card app-library-card ll-app-tile';
  const summary=document.createElement('summary');
- const icon=document.createElement('span');icon.className='ll-app-tile-icon';icon.textContent=String(app.name||'A').trim().slice(0,1).toUpperCase();
+ const icon=lifeLinkAppIconNode(app,'ll-app-tile-icon');
  const copy=document.createElement('span');copy.className='ll-app-tile-copy';
  const title=document.createElement('strong');title.className='ll-app-tile-title';title.textContent=app.name||'App';
  const subtitle=document.createElement('span');subtitle.className='ll-app-tile-subtitle';subtitle.textContent=[app.category||'Website',app.detail||''].filter(Boolean).join(' · ');
@@ -5736,7 +5782,7 @@ function lifeLinkBrowserAddEntryToMyApps(entry){
 }
 function lifeLinkBrowserSiteCard(entry){
  const card=document.createElement('details');card.className='glass card ll-browser-site-tile';
- const summary=document.createElement('summary'),icon=document.createElement('span');icon.className='ll-browser-site-icon';icon.textContent=entry.isPwa?'P':String(entry.name||'W').trim().slice(0,1).toUpperCase();
+ const summary=document.createElement('summary'),icon=lifeLinkAppIconNode({localAppId:entry.localAppId,url:entry.url||(entry.siteKey?(/^https?:\/\//i.test(entry.siteKey)?entry.siteKey:'https://'+entry.siteKey):''),favicon:entry.favicon||entry.faviconUrl},'ll-browser-site-icon');
  const copy=document.createElement('span');copy.className='ll-browser-site-copy';
  const title=document.createElement('strong');title.textContent=entry.name||entry.siteKey||'Website';
  const subtitle=document.createElement('span');subtitle.textContent=entry.siteKey||'Installed PWA';copy.append(title,subtitle);
@@ -5943,9 +5989,7 @@ function lifeLinkBrowserRuntimeCard(){
   profileSection.open=false;
   profileSection.dataset.profileKey=source.key;
   const profileHead=document.createElement('summary');profileHead.className='ll-browser-source-profile-summary';
-  const profileIcon=document.createElement('span');profileIcon.className='ll-browser-source-icon';
-  const browserLower=source.browser.toLowerCase();
-  profileIcon.textContent=browserLower.includes('edge')?'Ｅ':browserLower.includes('chrome')?'Ｃ':browserLower.includes('firefox')?'Ｆ':'◉';
+  const profileIcon=lifeLinkBrowserSourceIconNode(source.browser);
   const profileLabel=document.createElement('span');profileLabel.className='ll-browser-category-label';
   const profileName=document.createElement('strong');profileName.textContent=source.browser+' · '+source.profile;
   const profileMeta=document.createElement('span');profileMeta.textContent=source.account||
