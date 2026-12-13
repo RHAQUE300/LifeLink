@@ -24,6 +24,14 @@
     "channels": 1
   },
   "assets": [
+    "motif-master.wav",
+    "startup.wav",
+    "shutdown.wav",
+    "app-launch.wav",
+    "app-close.wav",
+    "app-switch.wav",
+    "select.wav",
+    "dropdown-open.wav",
     "dropdown-close.wav",
     "toggle-on.wav",
     "toggle-off.wav",
