@@ -79,7 +79,7 @@ assert.ok(html.includes("lifeLinkAppIconNode({localAppId:entry.localAppId,url:en
   'browser website cards must reuse app identity and website favicon resolution');
 assert.ok(html.includes('lifeLinkBrowserSourceIconNode(source.browser)'),
   'browser profile headings must use browser app icons instead of letter badges');
-assert.ok(!/slice\\(0,1\\)\\.toUpperCase\\(\\)/.test(html),
+assert.ok(!html.includes('.slice(0,1).toUpperCase()'),
   'app and website identities must not fall back to generated initials');
 assert.ok(html.includes("'/favicon.ico'") && html.includes("'/favicon.svg'"),
   'website icons must be resolved from the website origin when no supplied favicon exists');
