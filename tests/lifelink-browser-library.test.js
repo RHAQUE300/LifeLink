@@ -98,6 +98,8 @@ assert.match(html,/browser\.includes\('webview2'\)/,'LifeLink WebView2 pseudo-pr
 assert.match(html,/name==='current'/,'Microsoft Edge Current pseudo-profile must be hidden');
 assert.doesNotMatch(html,/ensureSource\('LifeLink','Personal data'\)/,'Personal data must not become a separate browser profile');
 assert.match(html,/profileId:source\.profileId\|\|''/,'manual passwords must belong to the selected detected browser profile');
+assert.match(html,/lifeLinkBrowserAddProfileImportButton\(tools,'Tabs CSV'/,'each detected profile must expose a tabs CSV importer');
+assert.match(html,/lifeLinkBrowserAddProfileImportButton\(tools,'Downloads CSV'/,'each detected profile must expose a downloads CSV importer');
 assert.match(html,/lifeLinkBrowserAddProfileImportButton\(tools,'Passwords CSV'/,'each detected profile must expose a password CSV importer');
 assert.match(html,/lifeLinkBrowserAddProfileImportButton\(tools,'Cookies\.txt'/,'each detected profile must expose a cookie export importer');
 assert.match(html,/Promise\.resolve\(handler\(file,targetProfile\)\)/,'each profile file importer must receive the exact selected profile identity');
