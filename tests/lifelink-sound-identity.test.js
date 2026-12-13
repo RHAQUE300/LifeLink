@@ -100,7 +100,7 @@ assert.ok(html.includes("runInBackground:true") &&
 assert.ok(html.includes("system:'systemSounds',interaction:'clickSounds',apps:'appSounds',feedback:'feedbackSounds',notifications:'notificationSounds'"),
   'system, interaction, app, feedback and notification sounds must be independently muteable');
 assert.ok(html.includes("['systemSounds','Startup and shutdown sounds','checkbox']") &&
-  html.includes("['appSounds','App launch and switching sounds','checkbox']") &&
+  html.includes("['appSounds','App launch, close and switching sounds','checkbox']") &&
   html.includes("['feedbackSounds','Success, warning and error sounds','checkbox']"),
   'settings must expose category-level mute controls');
 assert.ok(html.includes("playLifeLinkSound(target.parentElement.open?'dropdown-close':'dropdown-open','interaction')"),
