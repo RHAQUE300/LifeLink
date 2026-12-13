@@ -61,6 +61,8 @@ jobs:
         run: node tests/lifelink-browser-vault.test.js
       - name: Run app shelf separation regression tests
         run: node tests/lifelink-app-shelf.test.js
+      - name: Run permanent sonic identity regression tests
+        run: node tests/lifelink-sound-identity.test.js
       - name: Run weekly task chart and AI display regression tests
         run: node tests/lifelink-task-chart.test.js
       - name: Run browser library and runtime regression tests

@@ -40,6 +40,9 @@ internal static class DeviceInventory
 
     private static readonly StringComparison IgnoreCase = StringComparison.OrdinalIgnoreCase;
 
+    private static string FirstAvailableIcon(params string[] candidates) =>
+        candidates.FirstOrDefault(value => !string.IsNullOrWhiteSpace(value)) ?? "";
+
     public static IReadOnlyList<LocalAppCard> DiscoverStartMenuApps()
     {
         var cards = ReadStartMenuApps().Select(app =>
@@ -55,7 +58,7 @@ internal static class DeviceInventory
                 app.Kind,
                 app.Kind.Equals("pwa", StringComparison.OrdinalIgnoreCase),
                 app.Kind.Equals("pwa", StringComparison.OrdinalIgnoreCase)
-                    ? AppIconExtractor.FromPath(app.ShortcutPath)
+                    ? FirstAvailableIcon(AppIconExtractor.FromPath(app.ShortcutPath), AppIconExtractor.FromAppId(app.AppId))
                     : AppIconExtractor.FromAppId(app.AppId))).ToList();
 
         cards.AddRange(ReadRegisteredApplications().Select(app =>

@@ -70,15 +70,31 @@ internal static class AppIconExtractor
             appId.Length > 240 || appId.Contains('/') || appId.Contains('\\'))
             return "";
 
-        IntPtr pidl = IntPtr.Zero;
+        var parsingName = @"shell:AppsFolder\" + appId;
         IntPtr icon = IntPtr.Zero;
+        IntPtr pidl = IntPtr.Zero;
         try
         {
-            var parsingName = @"shell:AppsFolder\" + appId;
+            // First ask the shell to resolve its parsing name directly. This covers
+            // packaged apps whose AppsFolder identity is not a normal filesystem path.
+            var info = new ShellFileInfo();
+            var directResult = SHGetFileInfo(parsingName, 0, ref info,
+                (uint)Marshal.SizeOf<ShellFileInfo>(), ShgfiIcon | ShgfiLargeIcon);
+            icon = info.Icon;
+            if (directResult != IntPtr.Zero && icon != IntPtr.Zero)
+                return ToPngDataUri(icon);
+
+            if (icon != IntPtr.Zero)
+            {
+                DestroyIcon(icon);
+                icon = IntPtr.Zero;
+            }
+
+            // Some shell providers only return an icon when given a PIDL.
             if (SHParseDisplayName(parsingName, IntPtr.Zero, out pidl, 0, out _) != 0 || pidl == IntPtr.Zero)
                 return "";
 
-            var info = new ShellFileInfo();
+            info = new ShellFileInfo();
             var result = SHGetFileInfoFromPidl(pidl, 0, ref info,
                 (uint)Marshal.SizeOf<ShellFileInfo>(), ShgfiPidl | ShgfiIcon | ShgfiLargeIcon);
             icon = info.Icon;
