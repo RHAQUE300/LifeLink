@@ -70,7 +70,7 @@ internal static class AppIconExtractor
             appId.Length > 240 || appId.Contains('/') || appId.Contains('\\'))
             return "";
 
-        var parsingName = @"shell:AppsFolder\\" + appId;
+        var parsingName = @"shell:AppsFolder\" + appId;
         IntPtr icon = IntPtr.Zero;
         IntPtr pidl = IntPtr.Zero;
         try
