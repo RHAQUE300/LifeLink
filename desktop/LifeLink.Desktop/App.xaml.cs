@@ -99,6 +99,7 @@ public partial class App : Application
     protected override async void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
+        ShutdownMode = System.Windows.ShutdownMode.OnExplicitShutdown;
         StartupDiagnostics.Write("WPF OnStartup entered.");
 
         try
