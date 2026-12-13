@@ -2246,9 +2246,17 @@ document.addEventListener('pointerdown',event=>{const card=event.target instance
 document.addEventListener('pointerup',event=>{const swipe=notificationSwipe;notificationSwipe=null;if(!swipe||event.pointerId!==swipe.pointerId)return;const dx=event.clientX-swipe.x,dy=event.clientY-swipe.y;if(Math.abs(dx)<65||Math.abs(dx)<Math.abs(dy)*1.25)return;const n=S.notifs.find(item=>String(item.id)===String(swipe.id));if(!n)return;n.read=!n.read;if(n.read)recordNotificationFeedback(n,'keep');save();badge();render();if(islandMode==='notifications')refreshIsland();toast(n.read?'Marked as read':'Marked as unread');},{passive:true});
 document.addEventListener('pointercancel',()=>{notificationSwipe=null;});
 
+let lifeLinkLastOutcomeSoundAt=0;
 function toast(m){
   const t=$('#toast');t.textContent=m;t.classList.add('open');
   clearTimeout(toast.t);toast.t=setTimeout(()=>t.classList.remove('open'),3200);
+  const message=String(m||'').toLowerCase(),now=performance.now();
+  if(now-lifeLinkLastOutcomeSoundAt>1100){
+   const kind=/\\b(failed|could not|cannot|unable|error|rejected|did not)\\b/.test(message)?'error':
+    /\\b(warning|caution|overdue|needs attention)\\b/.test(message)?'warning':
+    /\\b(successfully|saved|updated|added|connected|completed|copied|deleted|removed|created|sent|imported|exported)\\b/.test(message)?'success':'';
+   if(kind&&typeof playLifeLinkSound==='function'){lifeLinkLastOutcomeSoundAt=now;void playLifeLinkSound(kind,'feedback')}
+  }
 }
 let browserStatusTimer=null,browserCloseTimer=null,activeBrowserApp=null,activeLPEModel=null,lpeFetchToken=0;
 Object.defineProperty(window,'activeLPEModel',{configurable:true,get:()=>activeLPEModel});
@@ -3740,6 +3748,7 @@ async function uploadGoogleDriveFiles(files){
   }
 }
 function closeBrowser(){
+ void playLifeLinkSound('app-close','apps');
   clearTimeout(browserStatusTimer);clearTimeout(browserCloseTimer);lpeFetchToken++;activeLPEModel=null;
   const nativeView=$('#lpe-native-view');
   if(nativeView){nativeView.style.display='none';nativeView.innerHTML='';nativeView.onscroll=null}
@@ -5275,7 +5284,7 @@ function updateAvatar(){
 
 
 document.addEventListener('input',e=>{const el=e.target,k=el.dataset.s;if(el instanceof HTMLSelectElement||!k)return;
- let v=el.type=='checkbox'?el.checked:el.type=='range'||el.type=='number'?+el.value:el.value;if(el.type=='number')v=Math.min(180,Math.max(1,Math.round(v)||1));S.p[k]=v;if(k=='fLen')syncTimer();if(k=='aiHistory')refreshAIFull();if(el.type=='range'&&el.nextElementSibling)el.nextElementSibling.textContent=k=='soundVolume'?v+'%':v;if(k=='soundVolume')updateLifeLinkMasterVolume();save();applyPrefs()});
+ let v=el.type=='checkbox'?el.checked:el.type=='range'||el.type=='number'?+el.value:el.value;if(el.type=='number')v=Math.min(180,Math.max(1,Math.round(v)||1));S.p[k]=v;if(k=='fLen')syncTimer();if(k=='aiHistory')refreshAIFull();if(el.type=='range'&&el.nextElementSibling)el.nextElementSibling.textContent=k=='soundVolume'?v+'%':v;if(k=='soundVolume')updateLifeLinkMasterVolume();if(k==='soundVolume'||k==='systemSounds'){try{window.chrome?.webview?.postMessage({type:'lifelink.soundPreferences',volume:lifeLinkSoundLevel(),systemEnabled:S.p.systemSounds!==false})}catch{}}save();applyPrefs()});
 document.addEventListener('change',e=>{if(e.target?.id==='s_ambientSound')selectLifeLinkAmbience(e.target.value)});
 document.addEventListener('change',e=>{
  const el=e.target;if(!(el instanceof HTMLSelectElement)||!S?.loggedIn)return;
