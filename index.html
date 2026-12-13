@@ -1879,7 +1879,7 @@ function freshUserData(name){
     customApps:[],
     links:[{t:'Google Classroom',u:'https://classroom.google.com'},{t:'Gmail',u:'https://mail.google.com'},{t:'Google Drive',u:'https://drive.google.com'},{t:'Notion',u:'https://www.notion.so'}],
     aiOrganizer:{enabled:true,intervalSeconds:30,preferences:'',sourceHashes:{},lastChecked:0,lastRun:0},
-    p:{theme:'light',cursor:'chroma',bg:'pastel',blur:18,op:55,fs:15,motion:'on',density:'cozy',nTasks:true,nMsgs:true,nEdu:true,nFiles:true,nCal:true,nSys:true,nBrowser:false,desktopNotifs:true,notificationSounds:true,clickSounds:true,soundVolume:72,ambientSound:'brown',dPri:'Medium',hideDone:false,confirmDel:true,wk:'Sun',fLen:25,bLen:5,autoB:false,automaticBubbles:true,aiHistory:true,aiSidebar:true,logoSize:28,logoIcon:'default'}
+    p:{theme:'light',cursor:'chroma',bg:'pastel',blur:18,op:55,fs:15,motion:'on',density:'cozy',nTasks:true,nMsgs:true,nEdu:true,nFiles:true,nCal:true,nSys:true,nBrowser:false,desktopNotifs:true,notificationSounds:true,clickSounds:true,systemSounds:true,appSounds:true,feedbackSounds:true,soundVolume:72,ambientSound:'brown',dPri:'Medium',hideDone:false,confirmDel:true,wk:'Sun',fLen:25,bLen:5,autoB:false,automaticBubbles:true,aiHistory:true,aiSidebar:true,logoSize:28,logoIcon:'default'}
   };
 }
 
@@ -2012,95 +2012,50 @@ A=[
 ];
 
 let lifeLinkAudioContext=null,lifeLinkMasterGain=null,lifeLinkNoiseBuffer=null;
-function lifeLinkSoundLevel(){
-  return Math.min(100,Math.max(0,Number(S?.p?.soundVolume??72)))/100;
+const lifeLinkSoundBuffers=new Map(),lifeLinkSoundVoices=new Map(),lifeLinkSoundLastPlayed=new Map();
+const lifeLinkSoundCategoryKeys={system:'systemSounds',interaction:'clickSounds',apps:'appSounds',feedback:'feedbackSounds',notifications:'notificationSounds'};
+const lifeLinkSoundCategoryGain={system:.82,interaction:.48,apps:.62,feedback:.62,notifications:.52};
+function lifeLinkSoundLevel(){return Math.min(100,Math.max(0,Number(S?.p?.soundVolume??72)))/100}
+function updateLifeLinkMasterVolume(){if(lifeLinkAudioContext&&lifeLinkMasterGain)lifeLinkMasterGain.gain.setTargetAtTime(lifeLinkSoundLevel(),lifeLinkAudioContext.currentTime,.025)}
+function lifeLinkSoundEnabled(category){const key=lifeLinkSoundCategoryKeys[category]||lifeLinkSoundCategoryKeys.interaction;return S?.p?.[key]!==false&&lifeLinkSoundLevel()>0}
+async function lifeLinkEnsureAudioContext(){
+ const AudioCtx=window.AudioContext||window.webkitAudioContext;if(!AudioCtx)return null;
+ if(!lifeLinkAudioContext){lifeLinkAudioContext=new AudioCtx();lifeLinkMasterGain=lifeLinkAudioContext.createGain();lifeLinkMasterGain.gain.value=lifeLinkSoundLevel();lifeLinkMasterGain.connect(lifeLinkAudioContext.destination)}
+ if(lifeLinkAudioContext.state==='suspended')try{await lifeLinkAudioContext.resume()}catch{}
+ if(lifeLinkAudioContext.state!=='running')return null;
+ updateLifeLinkMasterVolume();return lifeLinkAudioContext;
 }
-function updateLifeLinkMasterVolume(){
-  if(!lifeLinkAudioContext||!lifeLinkMasterGain)return;
-  lifeLinkMasterGain.gain.setTargetAtTime(lifeLinkSoundLevel(),lifeLinkAudioContext.currentTime,.025);
+async function lifeLinkLoadSound(name){
+ if(lifeLinkSoundBuffers.has(name))return lifeLinkSoundBuffers.get(name);
+ const url=new URL('assets/sounds/'+encodeURIComponent(name)+'.wav',document.baseURI);
+ const response=await fetch(url.href,{cache:'force-cache',credentials:'same-origin'});
+ if(!response.ok)throw new Error('Sound asset unavailable: '+name);
+ const ctx=await lifeLinkEnsureAudioContext();if(!ctx)return null;
+ const buffer=await ctx.decodeAudioData(await response.arrayBuffer());
+ lifeLinkSoundBuffers.set(name,buffer);return buffer;
 }
-function lifeLinkNoiseSweep(ctx,at,duration,peak,startHz,endHz){
-  if(!lifeLinkNoiseBuffer){
-    const length=Math.max(1,Math.ceil(ctx.sampleRate*.16));
-    lifeLinkNoiseBuffer=ctx.createBuffer(1,length,ctx.sampleRate);
-    const data=lifeLinkNoiseBuffer.getChannelData(0);
-    for(let i=0;i<length;i++){
-      const fade=Math.pow(1-i/length,.7);
-      data[i]=(Math.random()*2-1)*fade;
-    }
-  }
-  const source=ctx.createBufferSource(),filter=ctx.createBiquadFilter(),gain=ctx.createGain();
-  source.buffer=lifeLinkNoiseBuffer;
-  filter.type='bandpass';filter.Q.value=.7;
-  filter.frequency.setValueAtTime(startHz,at);
-  filter.frequency.exponentialRampToValueAtTime(endHz,at+duration);
-  gain.gain.setValueAtTime(.0001,at);
-  gain.gain.exponentialRampToValueAtTime(peak,at+.003);
-  gain.gain.exponentialRampToValueAtTime(.0001,at+duration);
-  source.connect(filter);filter.connect(gain);gain.connect(lifeLinkMasterGain);
-  source.start(at);source.stop(at+duration+.008);
+async function playLifeLinkSound(name,category='interaction',options={}){
+ if(!lifeLinkSoundEnabled(category))return false;
+ const allowed=['motif-master','startup','shutdown','app-launch','app-close','app-switch','select','dropdown-open','dropdown-close','toggle-on','toggle-off','success','notification','error','warning','task-complete'];
+ if(!allowed.includes(name))return false;
+ const now=performance.now(),last=lifeLinkSoundLastPlayed.get(name)||0;
+ if(now-last<(options.force?0:(options.cooldown??90)))return false;
+ lifeLinkSoundLastPlayed.set(name,now);
+ try{
+  const ctx=await lifeLinkEnsureAudioContext();if(!ctx)return false;
+  const buffer=await lifeLinkLoadSound(name);if(!buffer)return false;
+  const channel=String(category),previous=lifeLinkSoundVoices.get(channel);
+  if(previous){try{previous.gain.gain.cancelScheduledValues(ctx.currentTime);previous.gain.gain.setTargetAtTime(.0001,ctx.currentTime,.012);previous.source.stop(ctx.currentTime+.06)}catch{}}
+  if(lifeLinkSoundVoices.size>=3){const oldest=lifeLinkSoundVoices.values().next().value;try{oldest.source.stop()}catch{}}
+  const source=ctx.createBufferSource(),gain=ctx.createGain();
+  source.buffer=buffer;gain.gain.value=lifeLinkSoundCategoryGain[channel]??.5;
+  source.connect(gain);gain.connect(lifeLinkMasterGain);
+  const voice={source,gain,started:ctx.currentTime};lifeLinkSoundVoices.set(channel,voice);
+  source.onended=()=>{if(lifeLinkSoundVoices.get(channel)===voice)lifeLinkSoundVoices.delete(channel);try{source.disconnect();gain.disconnect()}catch{}};
+  source.start();return true;
+ }catch(error){console.warn('LifeLink WAV playback failed:',error?.message||error);return false}
 }
-function lifeLinkSynthPulse(ctx,at,frequency,endFrequency,duration,peak,wave='sine',overtone=0){
-  // A rounded synthetic impact: a little weight on the front, then a clean digital tone.
-  const oscillator=ctx.createOscillator(),envelope=ctx.createGain();
-  oscillator.type=wave;
-  oscillator.frequency.setValueAtTime(frequency,at);
-  oscillator.frequency.exponentialRampToValueAtTime(Math.max(1,endFrequency),at+duration*.72);
-  envelope.gain.setValueAtTime(.0001,at);
-  envelope.gain.exponentialRampToValueAtTime(peak,at+.004);
-  envelope.gain.exponentialRampToValueAtTime(.0001,at+duration);
-  oscillator.connect(envelope);envelope.connect(lifeLinkMasterGain);
-  oscillator.start(at);oscillator.stop(at+duration+.01);
-  if(overtone){
-    const shimmer=ctx.createOscillator(),shimmerGain=ctx.createGain();
-    shimmer.type='sine';
-    shimmer.frequency.setValueAtTime(frequency*2.01,at);
-    shimmer.frequency.exponentialRampToValueAtTime(Math.max(1,endFrequency*2),at+duration*.68);
-    shimmerGain.gain.setValueAtTime(.0001,at);
-    shimmerGain.gain.exponentialRampToValueAtTime(peak*overtone,at+.006);
-    shimmerGain.gain.exponentialRampToValueAtTime(.0001,at+duration*.82);
-    shimmer.connect(shimmerGain);shimmerGain.connect(lifeLinkMasterGain);
-    shimmer.start(at);shimmer.stop(at+duration+.01);
-  }
-}
-async function playLifeLinkTone(kind){
-  if(!S?.p)return false;
-  const key=kind==='notification'?'notificationSounds':'clickSounds';
-  if(S.p[key]===false||lifeLinkSoundLevel()<=0)return false;
-  try{
-    const AudioCtx=window.AudioContext||window.webkitAudioContext;if(!AudioCtx)return false;
-    if(!lifeLinkAudioContext){
-      lifeLinkAudioContext=new AudioCtx();
-      lifeLinkMasterGain=lifeLinkAudioContext.createGain();
-      lifeLinkMasterGain.gain.value=lifeLinkSoundLevel();
-      lifeLinkMasterGain.connect(lifeLinkAudioContext.destination);
-    }
-    const ctx=lifeLinkAudioContext;
-    if(ctx.state==='suspended')await ctx.resume();
-    if(ctx.state!=='running')return false;
-    updateLifeLinkMasterVolume();
-    const now=ctx.currentTime+.018;
-    if(kind==='click'){
-      // A muted premium-keyboard tap: a compact low thock with a crisp, non-musical keycap transient.
-      lifeLinkSynthPulse(ctx,now,142,78,.052,.058,'triangle',0);
-      lifeLinkSynthPulse(ctx,now+.002,1040,620,.024,.010,'sine',0);
-      lifeLinkNoiseSweep(ctx,now,.026,.016,5200,1250);
-    }else if(kind==='toggle'){
-      // A tactile activation: rounded low body with a brighter, glassy synthetic bloom.
-      lifeLinkSynthPulse(ctx,now,205,132,.105,.052,'sine',.10);
-      lifeLinkSynthPulse(ctx,now+.012,535,690,.13,.032,'sine',.16);
-      lifeLinkSynthPulse(ctx,now+.045,820,980,.12,.018,'sine',.10);
-      lifeLinkNoiseSweep(ctx,now+.008,.085,.009,1250,6100);
-    }else{
-      // Notification: a short, recognisable rising digital bloom, kept below interaction loudness.
-      lifeLinkSynthPulse(ctx,now,410,470,.13,.025,'sine',.12);
-      lifeLinkSynthPulse(ctx,now+.105,615,760,.17,.021,'sine',.13);
-      lifeLinkNoiseSweep(ctx,now+.09,.105,.0045,1900,5400);
-    }
-    return true;
-  }catch(error){console.warn('LifeLink sound playback failed:',error?.message||error);return false}
-}
-
+async function playLifeLinkTone(kind){return playLifeLinkSound(kind==='click'?'select':kind==='toggle'?'toggle-on':'notification',kind==='notification'?'notifications':'interaction')}
 /* Optional focus ambience: generated locally with Web Audio; never autoplayed. */
 let lifeLinkAmbientState=null,lifeLinkAmbientBuffers={};
 function lifeLinkAmbientNoise(ctx,color){
@@ -2146,42 +2101,34 @@ async function toggleLifeLinkAmbience(){if(lifeLinkAmbientState){stopLifeLinkAmb
 function selectLifeLinkAmbience(type){if(S?.p)S.p.ambientSound=type;if(lifeLinkAmbientState)void startLifeLinkAmbience(type)}
 
 async function previewLifeLinkSounds(){
-  const enabled=[];
-  if(S?.p?.clickSounds!==false)enabled.push('click','toggle');
-  if(S?.p?.notificationSounds!==false)enabled.push('notification');
-  if(!enabled.length){toast('Turn on at least one sound option first.');return}
-  if(lifeLinkSoundLevel()<=0){toast('Raise LifeLink sound volume above 0% first.');return}
-  let played=false;
-  for(let i=0;i<enabled.length;i++){
-    if(i)await new Promise(resolve=>setTimeout(resolve,enabled[i]==='notification'?300:200));
-    played=(await playLifeLinkTone(enabled[i]))||played;
-  }
-  if(!played)toast('Sound could not start. Check your browser tab sound and Windows volume, then try again.');
+ const samples=[['startup','system'],['select','interaction'],['dropdown-open','interaction'],['toggle-on','interaction'],['app-launch','apps'],['success','feedback'],['notification','notifications'],['warning','feedback'],['error','feedback']];
+ if(!samples.some(([name,category])=>lifeLinkSoundEnabled(category))){toast('Turn on a sound category and raise LifeLink sound volume first.');return}
+ let played=false;
+ for(const [name,category] of samples){if(!lifeLinkSoundEnabled(category))continue;if(played)await new Promise(resolve=>setTimeout(resolve,Math.max(260,name==='startup'?500:0)));played=(await playLifeLinkSound(name,category,{force:true,cooldown:0}))||played}
+ if(!played)toast('Sound preview could not start. Check browser audio permissions and Windows volume.');
 }
 let lifeLinkLastInteractionSound=0;
-function playLifeLinkInteractionSound(kind='click'){
-  const now=performance.now();
-  if(now-lifeLinkLastInteractionSound<75)return;
-  lifeLinkLastInteractionSound=now;
-  void playLifeLinkTone(kind);
+function playLifeLinkInteractionSound(kind='select'){
+ const now=performance.now();if(now-lifeLinkLastInteractionSound<95)return;lifeLinkLastInteractionSound=now;
+ void playLifeLinkSound(kind,'interaction');
 }
 document.addEventListener('click',event=>{
-  const target=event.target instanceof Element?event.target.closest('button,a[href],[role="button"],[role="tab"],[role="menuitem"],summary,[data-a],[data-action],[data-tab],[data-nav],[onclick],.clickable,.nav-item,.tab,.icon-btn,.switch,.toggle,input[type="button"],input[type="submit"],input[type="reset"]'):null;
-  if(!target||target.disabled||target.getAttribute('aria-disabled')==='true'||target.getAttribute('aria-hidden')==='true')return;
-  if(target.id==='test-lifelink-sounds')return;
-  if(target.closest('[inert]'))return;
-  playLifeLinkInteractionSound('click');
+ const target=event.target instanceof Element?event.target.closest('button,a[href],[role="button"],[role="tab"],[role="menuitem"],summary,[data-a],[data-action],[data-tab],[data-nav],[onclick],.clickable,.nav-item,.tab,.icon-btn,.switch,.toggle,input[type="button"],input[type="submit"],input[type="reset"]'):null;
+ if(!target||target.disabled||target.getAttribute('aria-disabled')==='true'||target.getAttribute('aria-hidden')==='true'||target.closest('[inert]'))return;
+ if(target.id==='test-lifelink-sounds')return;
+ if(target.matches('input[type="checkbox"],input[type="radio"],[role="switch"],[role="checkbox"],[role="radio"]'))return;
+ if(target.matches('summary')&&target.parentElement instanceof HTMLDetailsElement){void playLifeLinkSound(target.parentElement.open?'dropdown-close':'dropdown-open','interaction');return}
+ if(target.closest('.ll-app-tile,.ll-device-app-card,.ll-app-card')){void playLifeLinkSound('app-launch','apps');return}
+ playLifeLinkInteractionSound('select');
 },true);
 document.addEventListener('change',event=>{
-  const target=event.target;
-  if(!(target instanceof Element)||!target.matches('input[type="checkbox"],input[type="radio"],input[type="range"],select,[role="switch"],[role="checkbox"],[role="radio"]'))return;
-  if(target.disabled||target.getAttribute('aria-disabled')==='true')return;
-  playLifeLinkInteractionSound('toggle');
+ const target=event.target;if(!(target instanceof Element)||!target.matches('input[type="checkbox"],input[type="radio"],select,[role="switch"],[role="checkbox"],[role="radio"]'))return;
+ if(target.disabled||target.getAttribute('aria-disabled')==='true')return;
+ if(target instanceof HTMLSelectElement){playLifeLinkInteractionSound('select');return}
+ const checked=target instanceof HTMLInputElement?target.checked:target.getAttribute('aria-checked')==='true';
+ void playLifeLinkSound(checked?'toggle-on':'toggle-off','interaction');
 },true);
-document.addEventListener('submit',event=>{
-  const form=event.target;
-  if(form instanceof HTMLFormElement&&!form.querySelector(':disabled'))playLifeLinkInteractionSound('click');
-},true);
+document.addEventListener('submit',event=>{const form=event.target;if(form instanceof HTMLFormElement&&!form.querySelector(':disabled'))playLifeLinkInteractionSound('select')},true);
 function desktopNotificationStatus(){
   if(!('Notification' in window))return 'This browser does not support desktop notifications.';
   if(Notification.permission==='granted')return 'Allowed · desktop alerts can appear when LifeLink is in the background.';
@@ -3085,6 +3032,7 @@ function lifeLinkDesktopMessage(event){
  if(message.type==='lifelink.hostReady'){
   lifeLinkDesktopHostReady=true;
   lifeLinkDesktopNativeWebsiteViewer=message.nativeWebsiteViewer===true;
+  try{window.chrome?.webview?.postMessage({type:'lifelink.soundPreferences',volume:lifeLinkSoundLevel(),systemEnabled:S?.p?.systemSounds!==false})}catch{}
   lifeLinkDesktopApps=Array.isArray(message.localApps)?message.localApps.filter(app=>app&&typeof app.id==='string'&&typeof app.name==='string').map(app=>({id:app.id,name:app.name,category:String(app.category||'Local app'),detail:String(app.detail||''),kind:String(app.kind||'windows'),iconDataUri:typeof app.iconDataUri==='string'?app.iconDataUri:'',isPwa:app.isPwa===true||String(app.kind||'').toLowerCase()==='pwa'})):[];
   lifeLinkDesktopBrowserProfiles=Array.isArray(message.browserProfiles)?message.browserProfiles.filter(profile=>profile&&typeof profile.id==='string').map(profile=>({id:profile.id,browser:String(profile.browser||'Browser'),profile:String(profile.profile||'Profile'),account:String(profile.account||''),email:String(profile.email||''),bookmarks:Number(profile.bookmarkCount),historyAvailable:!!profile.hasHistory,nativeLaunchable:profile.canLaunch===true,adapter:String(profile.adapter||'discovery-only')})):[];
   if(location.hash.startsWith('#/apps')&&S?.loggedIn)al();
@@ -3822,6 +3770,7 @@ function archiveTaskOutcome(task,outcome,reason=''){
 }
 function completeTask(task){
  if(!task||task.done)return false;
+ void playLifeLinkSound('task-complete','feedback');
  task.done=true;task.prog=100;task.completed_at=Date.now();task.completedAt=task.completed_at;
  note('Tasks','Completed: '+task.title,true,'task:completed:'+task.id);
  (S.pageProgress||[]).forEach(page=>{if(String(page.taskId)===String(task.id)){page.status='completed';page.completedAt=task.completed_at;page.dismissedAt=0;page.updatedAt=Date.now()}});
@@ -5298,7 +5247,7 @@ const SET=[['Appearance',[['theme','Theme','select',['light','dark']],['bg','Bac
 ['Bubbles',[['automaticBubbles','Automatically organise related tasks and resources','checkbox']]],
 ['Calendar',[['wk','Week starts on','select',['Sun','Mon']]]],
 ['AI Assistant',[['aiHistory','Save chat history (adds a history sidebar to full-screen chat)','checkbox']]],
-['Notifications & sounds',[['desktopNotifs','Desktop notifications','checkbox'],['notificationSounds','Notification sounds','checkbox'],['clickSounds','Interface click sounds','checkbox']]],
+['Notifications & sounds',[['desktopNotifs','Desktop notifications','checkbox'],['systemSounds','Startup and shutdown sounds','checkbox'],['appSounds','App launch and switching sounds','checkbox'],['clickSounds','Interface interaction sounds','checkbox'],['feedbackSounds','Success, warning and error sounds','checkbox'],['notificationSounds','Notification sounds','checkbox']]],
 ['Recovery',[['fLen','Default focus length (min)','number'],['bLen','Break length (min)','number'],['autoB','Start break automatically','checkbox']]]];
 const ctl=(k,t,o)=>{const v=S.p[k],a=`id="s_${k}" data-s="${k}"`;return t=='select'?`<select ${a} style="width:auto">${o.map(x=>`<option${v==x?' selected':''}>${x}</option>`).join('')}</select>`:t=='checkbox'?`<input ${a} type="checkbox" style="width:auto"${v?' checked':''}>`:t=='range'?`<input ${a} type="range" min="${o[0]}" max="${o[1]}" value="${v}" style="width:160px"><span class="tag">${v}</span>`:`<input ${a} type="${t}" value="${v}"${t=='number'?' min="1" max="180"':''} style="width:${t=='color'?'56px':'90px'}">`};
 
