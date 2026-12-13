@@ -1309,7 +1309,7 @@ public partial class MainWindow : Window
         AddressBox.Foreground = foreground;
         AddressBox.CaretBrush = foreground;
         AddressBox.BorderBrush = edge;
-        foreach (var button in new[] { BackButton, ForwardButton, RefreshButton })
+        foreach (var button in new[] { BackButton, ForwardButton })
         {
             button.Background = inner;
             button.Foreground = foreground;
@@ -1323,7 +1323,6 @@ public partial class MainWindow : Window
         BackButton.IsEnabled = core.CanGoBack ||
             AppOverlayCanvas.Visibility == Visibility.Visible;
         ForwardButton.IsEnabled = core.CanGoForward;
-        RefreshButton.IsEnabled = true;
     }
 
     private void SetToolbarVisible(bool visible)
