@@ -43,8 +43,31 @@ assert.ok(worker.includes('assets/sounds/startup.wav') && worker.includes('asset
 assert.ok(worker.includes('|wav|'), 'PWA static asset caching must include WAV files');
 assert.ok(project.includes('../../assets/sounds/*.wav') && project.includes('Assets/Sounds/'),
   'desktop build must package the WAV library beside the executable');
-assert.ok(native.includes('MediaPlayer') && native.includes('Assets', 'Sounds'),
+assert.ok(native.includes('MediaPlayer') && native.includes('"Assets", "Sounds"'),
   'desktop lifecycle playback must use the packaged WAV files');
 assert.ok(desktop.includes('LifeLinkNativeSound.Play("startup"') && desktop.includes('LifeLinkNativeSound.Play("shutdown"'),
   'desktop startup and shutdown must play the permanent signature');
+
+assert.ok(html.includes("system:'systemSounds',interaction:'clickSounds',apps:'appSounds',feedback:'feedbackSounds',notifications:'notificationSounds'"),
+  'system, interaction, app, feedback and notification sounds must be independently muteable');
+assert.ok(html.includes("['systemSounds','Startup and shutdown sounds','checkbox']") &&
+  html.includes("['appSounds','App launch and switching sounds','checkbox']") &&
+  html.includes("['feedbackSounds','Success, warning and error sounds','checkbox']"),
+  'settings must expose category-level mute controls');
+assert.ok(html.includes("playLifeLinkSound(target.parentElement.open?'dropdown-close':'dropdown-open','interaction')"),
+  'dropdown opening and closing must use matching short cues');
+assert.ok(html.includes("playLifeLinkSound(checked?'toggle-on':'toggle-off','interaction')"),
+  'toggle state changes must use distinct on/off sounds');
+assert.ok(html.includes("playLifeLinkSound('app-close','apps')") &&
+  html.includes("playLifeLinkSound(activeBrowserApp?'app-switch':'app-launch','apps')"),
+  'app opening, switching and closing must have distinct cues');
+assert.ok(html.includes("playLifeLinkSound(kind,'feedback')"),
+  'success, warning and error outcomes must use feedback variants');
+const iconExtractor = fs.readFileSync(path.join(root, 'desktop/LifeLink.Desktop/AppIconExtractor.cs'), 'utf8');
+const inventory = fs.readFileSync(path.join(root, 'desktop/LifeLink.Desktop/DeviceInventory.cs'), 'utf8');
+assert.ok(iconExtractor.includes('SHGetFileInfo(parsingName') && iconExtractor.includes('SHParseDisplayName'),
+  'packaged Windows apps must try both shell parsing-name and PIDL icon lookup');
+assert.ok(inventory.includes('FirstAvailableIcon(AppIconExtractor.FromPath(app.ShortcutPath), AppIconExtractor.FromAppId(app.AppId))'),
+  'installed PWAs must fall back from shortcut icon to their Windows app identity');
+
 console.log('LifeLink permanent sonic identity tests passed.');
