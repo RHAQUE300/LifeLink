@@ -29,6 +29,38 @@ for (const name of expected) {
   assert.ok(wav.length > 4000 && wav.length < 300000, name + ' duration/size must remain UI-appropriate');
 }
 
+
+const master = fs.readFileSync(path.join(library, 'motif-master.wav'));
+const sampleRate = master.readUInt32LE(24);
+function signatureMagnitude(frequency, startSeconds, duration = 0.12) {
+  const count = Math.floor(duration * sampleRate);
+  const offset = Math.floor(startSeconds * sampleRate);
+  let real = 0;
+  let imaginary = 0;
+  for (let i = 0; i < count; i++) {
+    const window = 0.5 - 0.5 * Math.cos(2 * Math.PI * i / (count - 1));
+    const sample = master.readInt16LE(44 + (offset + i) * 2) / 32768 * window;
+    const phase = 2 * Math.PI * frequency * i / sampleRate;
+    real += sample * Math.cos(phase);
+    imaginary -= sample * Math.sin(phase);
+  }
+  return Math.hypot(real, imaginary);
+}
+for (const cue of [
+  { note: 'D5', frequency: 587.33, start: 0.04 },
+  { note: 'F#5', frequency: 739.99, start: 0.43 },
+  { note: 'A5', frequency: 880, start: 0.82 },
+  { note: 'E6', frequency: 1318.51, start: 1.21 }
+]) {
+  const target = signatureMagnitude(cue.frequency, cue.start);
+  const competing = Math.max(...[
+    587.33, 739.99, 880, 1318.51
+  ].filter(frequency => frequency !== cue.frequency)
+    .map(frequency => signatureMagnitude(frequency, cue.start)));
+  assert.ok(target > competing * 1.8,
+    'signature master must audibly present ' + cue.note + ' in the expected note window');
+}
+
 const identity = JSON.parse(fs.readFileSync(path.join(library, 'identity.json'), 'utf8'));
 assert.deepEqual(identity.signature.notes, ['D5','F#5','A5','E6']);
 assert.equal(identity.format.sampleRateHz, 44100);
@@ -69,5 +101,15 @@ assert.ok(iconExtractor.includes('SHGetFileInfo(parsingName') && iconExtractor.i
   'packaged Windows apps must try both shell parsing-name and PIDL icon lookup');
 assert.ok(inventory.includes('FirstAvailableIcon(AppIconExtractor.FromPath(app.ShortcutPath), AppIconExtractor.FromAppId(app.AppId))'),
   'installed PWAs must fall back from shortcut icon to their Windows app identity');
+
+
+assert.ok(html.includes("LifeLink’s master sound level across startup and shutdown, app, interface, feedback and notification sounds"),
+  'the master-volume helper must accurately describe all sound categories');
+assert.ok(html.includes('This app is inside Waydroid. Its Android package icon is not yet exported to Windows'),
+  'Android icon fallback must explain why the image is unavailable');
+assert.ok(html.includes('LifeLink checked the PWA shortcut and its Windows AppsFolder identity'),
+  'PWA icon fallback must explain the lookup paths already attempted');
+assert.ok(html.includes('LifeLink checked the supplied site icon and common favicon paths'),
+  'website icon fallback must explain which favicon paths were tried');
 
 console.log('LifeLink permanent sonic identity tests passed.');
