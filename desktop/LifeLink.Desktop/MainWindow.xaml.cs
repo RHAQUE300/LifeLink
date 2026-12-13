@@ -1007,7 +1007,9 @@ public partial class MainWindow : Window
                 foreach (var item in profileIds.EnumerateArray())
                     if (item.ValueKind == JsonValueKind.String && item.GetString() is { Length: > 0 } id) ids.Add(id);
             var includeHistory = message.TryGetProperty("includeHistory", out var history) && history.ValueKind == JsonValueKind.True;
-            var result = await Task.Run(() => DeviceInventory.ImportBrowserData(ids, includeHistory));
+            var includeDownloadedExports = !message.TryGetProperty("includeDownloadedExports", out var exports) ||
+                exports.ValueKind != JsonValueKind.False;
+            var result = await Task.Run(() => DeviceInventory.ImportBrowserData(ids, includeHistory, includeDownloadedExports));
             SendBrowserImportResult(requestId, result, silent, refresh);
         }
         catch (Exception ex)
