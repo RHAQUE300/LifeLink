@@ -6025,6 +6025,78 @@ async function lifeLinkBrowserImportHistoryCsv(file,targetProfile={}){
   return records.length;
  });
 }
+async function lifeLinkBrowserImportTabsCsv(file,targetProfile={}){
+ if(!file)return false;
+ const rows=lifeLinkBrowserParseCsv(await file.text());
+ if(rows.length<2)throw new Error('The selected tabs CSV contains no tab rows.');
+ const headers=rows[0].map(value=>String(value).trim().toLowerCase().replace(/[^a-z0-9]/g,''));
+ const index=(...names)=>headers.findIndex(value=>names.includes(value));
+ const urlIndex=index('url','website','address','taburl','uri');
+ const titleIndex=index('title','name','pagetitle','tabtitle');
+ if(urlIndex<0)throw new Error('Tabs CSV needs a URL column.');
+ const records=[];
+ for(const values of rows.slice(1)){
+  const url=String(values[urlIndex]||'').trim();
+  if(!lifeLinkBrowserCanonicalSite(url))continue;
+  records.push({
+   id:'tab-import-'+Date.now()+'-'+records.length,kind:'tab',
+   title:String(titleIndex>=0&&values[titleIndex]?values[titleIndex]:url).slice(0,220),
+   url,folder:'Tabs · '+targetProfile.browser+' · '+targetProfile.profile,
+   sourceBrowser:targetProfile.browser,sourceProfile:targetProfile.profile,
+   profileId:targetProfile.profileId,updatedAt:Date.now()
+  });
+ }
+ if(!records.length)throw new Error('No valid HTTP/HTTPS tab URLs were found in the CSV.');
+ askConfirm('Import tabs for '+targetProfile.browser+' · '+targetProfile.profile,
+  'Import '+records.length+' tab reference(s) into the Browser Data Library for this exact profile? This stores references only and does not reopen tabs.',
+  ()=>{
+   const count=lifeLinkBrowserPublicMerge(records);
+   toast('Imported '+count+' tab reference(s) for '+targetProfile.browser+' · '+targetProfile.profile+'.');
+   lifeLinkBrowserRuntimePatchVisibleCard();
+  });
+ return records.length;
+}
+async function lifeLinkBrowserImportDownloadsCsv(file,targetProfile={}){
+ if(!file)return false;
+ const rows=lifeLinkBrowserParseCsv(await file.text());
+ if(rows.length<2)throw new Error('The selected downloads CSV contains no download rows.');
+ const headers=rows[0].map(value=>String(value).trim().toLowerCase().replace(/[^a-z0-9]/g,''));
+ const index=(...names)=>headers.findIndex(value=>names.includes(value));
+ const urlIndex=index('url','downloadurl','sourceurl','origin','website');
+ const titleIndex=index('filename','file','name','title','suggestedfilename');
+ const dateIndex=index('starttime','downloadedat','date','timestamp','time');
+ if(urlIndex<0)throw new Error('Downloads CSV needs a source URL column.');
+ const records=[];
+ for(const values of rows.slice(1)){
+  const url=String(values[urlIndex]||'').trim();
+  if(!lifeLinkBrowserCanonicalSite(url))continue;
+  const rawDate=String(dateIndex>=0?values[dateIndex]||'':'').trim();
+  let downloadedAt=Date.parse(rawDate);
+  const numeric=Number(rawDate);
+  if(Number.isFinite(numeric)&&numeric>0){
+   if(numeric>1e16)downloadedAt=(numeric-11644473600000000)/1000;
+   else if(numeric>1e12)downloadedAt=numeric;
+   else if(numeric>1e9)downloadedAt=numeric*1000;
+  }
+  records.push({
+   id:'download-import-'+Date.now()+'-'+records.length,kind:'download',
+   title:String(titleIndex>=0&&values[titleIndex]?values[titleIndex]:url).slice(0,220),
+   url,folder:'Downloads · '+targetProfile.browser+' · '+targetProfile.profile,
+   sourceBrowser:targetProfile.browser,sourceProfile:targetProfile.profile,
+   profileId:targetProfile.profileId,updatedAt:Number.isFinite(downloadedAt)&&downloadedAt>0?Math.round(downloadedAt):Date.now(),
+   lastVisitedAt:Number.isFinite(downloadedAt)&&downloadedAt>0?Math.round(downloadedAt):Date.now()
+  });
+ }
+ if(!records.length)throw new Error('No valid downloadable HTTP/HTTPS source URLs were found in the CSV.');
+ askConfirm('Import downloads for '+targetProfile.browser+' · '+targetProfile.profile,
+  'Import '+records.length+' download reference(s) into the Browser Data Library for this exact profile? File contents are not copied.',
+  ()=>{
+   const count=lifeLinkBrowserPublicMerge(records);
+   toast('Imported '+count+' download reference(s) for '+targetProfile.browser+' · '+targetProfile.profile+'.');
+   lifeLinkBrowserRuntimePatchVisibleCard();
+  });
+ return records.length;
+}
 async function lifeLinkBrowserImportAutofillCsv(file,targetProfile={}){
  if(!file)return false;
  return lifeLinkBrowserVaultWithAccess('Import autofill data',async()=>{
@@ -6216,6 +6288,8 @@ function lifeLinkBrowserRuntimeCard(){
    nativeImport.addEventListener('click',()=>lifeLinkRequestSingleBrowserProfileImport(targetProfile));
    tools.appendChild(nativeImport);
    lifeLinkBrowserAddProfileImportButton(tools,'Bookmarks HTML','.html,.htm,text/html',lifeLinkBrowserImportBookmarksHtml,targetProfile);
+   lifeLinkBrowserAddProfileImportButton(tools,'Tabs CSV','.csv,text/csv',lifeLinkBrowserImportTabsCsv,targetProfile);
+   lifeLinkBrowserAddProfileImportButton(tools,'Downloads CSV','.csv,text/csv',lifeLinkBrowserImportDownloadsCsv,targetProfile);
    lifeLinkBrowserAddProfileImportButton(tools,'History CSV','.csv,text/csv',lifeLinkBrowserImportHistoryCsv,targetProfile);
    lifeLinkBrowserAddProfileImportButton(tools,'Passwords CSV','.csv,text/csv',lifeLinkBrowserImportPasswordCsv,targetProfile);
    lifeLinkBrowserAddProfileImportButton(tools,'Cookies.txt','.txt,text/plain',lifeLinkBrowserImportCookiesFile,targetProfile);
