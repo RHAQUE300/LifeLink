@@ -98,6 +98,39 @@
       </Canvas>
     </Grid>
 
+    <Grid x:Name="LoadingOverlay" Panel.ZIndex="100" Background="#F4F7FC">
+      <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Width="280">
+        <Image Source="pack://application:,,,/Assets/lifelink-icon-192.png"
+               Width="76" Height="76" Stretch="Uniform" HorizontalAlignment="Center"
+               Margin="0,0,0,18" />
+        <TextBlock Text="LifeLink" FontSize="34" FontWeight="SemiBold"
+                   Foreground="#1C2A40" HorizontalAlignment="Center" />
+        <TextBlock Text="Preparing your workspace"
+                   FontSize="13" Foreground="#718099"
+                   HorizontalAlignment="Center" Margin="0,8,0,24" />
+        <ProgressBar IsIndeterminate="True" Height="4" Width="176"
+                     HorizontalAlignment="Center" Background="#DCE5F2"
+                     Foreground="#6588C9" BorderThickness="0" />
+      </StackPanel>
+    </Grid>
+
+    <Grid x:Name="ExitOverlay" Panel.ZIndex="101" Background="#F4F7FC"
+          Visibility="Collapsed">
+      <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Width="280">
+        <Image Source="pack://application:,,,/Assets/lifelink-icon-192.png"
+               Width="76" Height="76" Stretch="Uniform" HorizontalAlignment="Center"
+               Margin="0,0,0,18" />
+        <TextBlock Text="LifeLink" FontSize="34" FontWeight="SemiBold"
+                   Foreground="#1C2A40" HorizontalAlignment="Center" />
+        <TextBlock Text="Closing LifeLink"
+                   FontSize="13" Foreground="#718099"
+                   HorizontalAlignment="Center" Margin="0,8,0,24" />
+        <ProgressBar IsIndeterminate="True" Height="4" Width="176"
+                     HorizontalAlignment="Center" Background="#DCE5F2"
+                     Foreground="#6588C9" BorderThickness="0" />
+      </StackPanel>
+    </Grid>
+
     <TextBlock x:Name="StatusText" Visibility="Collapsed" />
   </Grid>
 </Window>
