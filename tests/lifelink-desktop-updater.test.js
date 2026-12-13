@@ -5,6 +5,9 @@ const project = fs.readFileSync('desktop/LifeLink.Desktop/LifeLink.Desktop.cspro
 const app = fs.readFileSync('desktop/LifeLink.Desktop/App.xaml.cs', 'utf8');
 const window = fs.readFileSync('desktop/LifeLink.Desktop/MainWindow.xaml.cs', 'utf8');
 const windowXaml = fs.readFileSync('desktop/LifeLink.Desktop/MainWindow.xaml', 'utf8');
+const agentBridge = fs.readFileSync('desktop/LifeLink.Desktop/BackgroundAgentBridge.cs', 'utf8');
+const agentProgram = fs.readFileSync('desktop/LifeLink.BackgroundAgent/Program.cs', 'utf8');
+const startupDiagnostics = fs.readFileSync('desktop/LifeLink.Desktop/StartupDiagnostics.cs', 'utf8');
 const release = fs.readFileSync('.github/workflows/release-windows-arm64.yml', 'utf8');
 const desktopBuild = fs.readFileSync('.github/workflows/build-desktop.yml', 'utf8');
 const installDocs = fs.readFileSync('desktop/INSTALLER.md', 'utf8');
@@ -20,7 +23,31 @@ assert.ok(app.indexOf('VelopackApp.Build().Run();') < app.indexOf('app.Initializ
 assert.ok(app.includes('DesktopProtocolRouter.GetSupportedLaunchUri(_startupArguments)'),
   'the custom entry point must preserve LifeLink protocol launch arguments');
 assert.ok(window.includes('new GithubSource("https://github.com/RHAQUE300/LifeLink", null, false)'));
-assert.ok(windowXaml.includes('Icon="pack://application:,,,/Assets/lifelink.ico"'));
+assert.doesNotMatch(windowXaml, /\bIcon="pack:\/\/application:/,
+  'window startup must not decode a separate ICO resource; use the executable application icon');
+assert.ok(project.includes('<ApplicationIcon>Assets\\lifelink.ico</ApplicationIcon>'),
+  'the native executable must retain the LifeLink icon for Windows shell integration');
+assert.doesNotMatch(project, /<Resource Include="Assets\/lifelink\.ico"/,
+  'do not load the single-image ICO as a WPF resource during window construction');
+const backgroundAgentStart = app.indexOf('BackgroundAgentBridge.EnsureAgentRunning');
+assert.ok(backgroundAgentStart >= 0 && backgroundAgentStart < app.indexOf('app.InitializeComponent()'),
+  'background monitoring must start before WPF resource initialization so it survives a UI startup failure');
+assert.ok(agentBridge.includes('"BackgroundAgent"'));
+assert.ok(agentBridge.includes('"LifeLink.BackgroundAgent.exe"'));
+assert.ok(agentBridge.includes('"host.log"'));
+assert.ok(agentBridge.includes('Process.GetProcessesByName("LifeLink.BackgroundAgent")'));
+assert.ok(agentBridge.includes('Process.Start(start)'));
+assert.ok(agentProgram.includes('static async Task Main(string[] args)'));
+assert.ok(agentProgram.includes('Per-user browser and Downloads monitoring started.'));
+assert.ok(startupDiagnostics.includes('"LifeLink", "Logs", "startup.log"'));
+assert.ok(app.includes('StartupDiagnostics.Write("Velopack startup hooks completed.")'));
+assert.ok(window.includes('StartupDiagnostics.Write("Main window initialization failed.", ex)'));
+assert.ok(release.includes('LifeLink-BackgroundAgent-win-arm64'));
+assert.ok(release.includes('Join-Path $output "BackgroundAgent"'));
+assert.ok(release.includes('LifeLink.BackgroundAgent.runtimeconfig.json'));
+assert.ok(desktopBuild.includes('LifeLink-BackgroundAgent-$rid'));
+assert.ok(desktopBuild.includes('Join-Path $desktopOutput "BackgroundAgent"'));
+assert.ok(desktopBuild.includes('LifeLink.BackgroundAgent.runtimeconfig.json'));
 assert.ok(window.includes('RuntimeInformation.ProcessArchitecture != Architecture.Arm64'),
   'the first updater must be restricted to native Windows ARM64');
 assert.ok(window.includes('manager.IsInstalled'),

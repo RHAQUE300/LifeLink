@@ -58,9 +58,13 @@ Assert-Contains $docs 'C:\\Program Files\\RHAQUE300\\LifeLink' "Documentation mu
 Assert-Contains $docs 'removes the downloaded ZIP' "Documentation must explain archive cleanup."
 Assert-Contains $desktopDocs 'C:\\Program Files\\RHAQUE300\\LifeLink' "Desktop README must document Program Files installation."
 Assert-Contains $desktopProject '<ApplicationIcon>Assets.lifelink\.ico</ApplicationIcon>' "Windows executable must embed the LifeLink icon."
-Assert-Contains $desktopProject '<Resource Include="Assets/lifelink\.ico"' "The WPF application must package the icon as a resource."
-Assert-Contains $desktopWindow 'Icon="pack://application:,,,/Assets/lifelink\.ico"' "The native LifeLink window must use the app icon."
+Assert-NotContains $desktopProject '<Resource Include="Assets/lifelink\.ico"' "The WPF window must not decode a separate ICO resource at startup."
+Assert-NotContains $desktopWindow 'Icon="pack://application:,,,/Assets/lifelink\.ico"' "The native window must rely on the embedded executable icon rather than a separate WPF ICO resource."
 Assert-Contains $desktopApp 'SetCurrentProcessExplicitAppUserModelID' "LifeLink must register a stable Windows AppUserModelID."
+Assert-Contains $desktopApp 'BackgroundAgentBridge.EnsureAgentRunning' "The background runtime must launch before the main window is constructed."
+Assert-Contains $desktopApp 'StartupDiagnostics.Write' "Desktop startup failures must be recorded in a persistent diagnostic log."
+Assert-Contains $release 'Join-Path $output "BackgroundAgent"' "The MSI package must include the background agent in its dedicated runtime folder."
+Assert-Contains $build 'Join-Path $desktopOutput "BackgroundAgent"' "Desktop build artifacts must include the background agent in its dedicated runtime folder."
 if (-not (Test-Path -LiteralPath $iconPath)) { throw "The LifeLink Windows icon file is missing." }
 $iconBytes = [System.IO.File]::ReadAllBytes($iconPath)
 if ($iconBytes.Length -lt 30 -or $iconBytes[0] -ne 0 -or $iconBytes[1] -ne 0 -or $iconBytes[2] -ne 1 -or $iconBytes[3] -ne 0 -or $iconBytes[4] -ne 1 -or $iconBytes[5] -ne 0) { throw "The LifeLink .ico header is invalid." }

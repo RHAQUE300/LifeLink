@@ -73,10 +73,17 @@ jobs:
           $version = "1.0.$env:GITHUB_RUN_NUMBER"
           "LIFELINK_VERSION=$version" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
           $output = "artifacts/LifeLink-Desktop-win-arm64"
-          dotnet publish desktop/LifeLink.BackgroundAgent/LifeLink.BackgroundAgent.csproj --configuration Release --runtime win-arm64 --self-contained true -p:Version=$version --output $output
+          $agentOutput = "artifacts/LifeLink-BackgroundAgent-win-arm64"
+          dotnet publish desktop/LifeLink.BackgroundAgent/LifeLink.BackgroundAgent.csproj --configuration Release --runtime win-arm64 --self-contained true -p:Version=$version --output $agentOutput
           if ($LASTEXITCODE -ne 0) { throw "Background agent publish failed." }
           dotnet publish desktop/LifeLink.Desktop/LifeLink.Desktop.csproj --configuration Release --runtime win-arm64 --self-contained true -p:Version=$version --output $output
           if ($LASTEXITCODE -ne 0) { throw "Desktop ARM64 publish failed." }
+          $agentPackageDir = Join-Path $output "BackgroundAgent"
+          New-Item -ItemType Directory -Force -Path $agentPackageDir | Out-Null
+          Copy-Item "$agentOutput/*" $agentPackageDir -Recurse -Force
+          foreach ($file in @("LifeLink.BackgroundAgent.exe", "LifeLink.BackgroundAgent.dll", "LifeLink.BackgroundAgent.deps.json", "LifeLink.BackgroundAgent.runtimeconfig.json")) {
+            if (-not (Test-Path (Join-Path $agentPackageDir $file))) { throw "Background agent package is missing $file." }
+          }
           if (-not (Test-Path "$output/LifeLink.exe")) { throw "LifeLink.exe was not produced." }
 
       - name: Install the pinned Velopack packager

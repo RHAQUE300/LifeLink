@@ -59,7 +59,9 @@ public partial class MainWindow : Window
 
     public MainWindow()
     {
+        StartupDiagnostics.Write("MainWindow constructor entered.");
         InitializeComponent();
+        StartupDiagnostics.Write("MainWindow XAML initialized.");
         AppPane.RenderTransform = _appPaneMotion;
         Title = "LifeLink";
         _profileDirectory = Path.Combine(_appDataDirectory, "WebView2");
@@ -101,24 +103,30 @@ public partial class MainWindow : Window
     {
         if (_initializing) return;
         _initializing = true;
+        StartupDiagnostics.Write("MainWindow Loaded event entered.");
 
         try
         {
             Directory.CreateDirectory(_appDataDirectory);
             _backgroundAgentBridge?.Start();
+            StartupDiagnostics.Write("Background-agent signal watcher attached.");
             _localApps = LocalAppLauncher.Load(_appDataDirectory);
+            StartupDiagnostics.Write("Local app configuration loaded.");
 
             StatusText.Text = "Checking the Microsoft Edge browser runtime…";
             var availableBrowserVersion = CoreWebView2Environment.GetAvailableBrowserVersionString();
             if (string.IsNullOrWhiteSpace(availableBrowserVersion))
                 throw new InvalidOperationException("The Microsoft Edge WebView2 Evergreen Runtime was not found.");
+            StartupDiagnostics.Write("WebView2 runtime located: " + availableBrowserVersion);
 
             StatusText.Text = "Preparing the local browser profile…";
             _environment = await CreateBrowserEnvironmentAsync();
+            StartupDiagnostics.Write("WebView2 browser environment initialized. Recovery profile=" + _usingRecoveryProfile);
 
             StatusText.Text = "Connecting the LifeLink workspace…";
             await LifeLinkView.EnsureCoreWebView2Async(_environment)
                 .WaitAsync(TimeSpan.FromSeconds(BrowserInitializationTimeoutSeconds));
+            StartupDiagnostics.Write("LifeLink WebView2 control initialized.");
 
             // Keep startup responsive. The real website surface is initialized lazily
             // on first use and shares this browser profile with the LifeLink workspace.
@@ -136,9 +144,11 @@ public partial class MainWindow : Window
             // Update packages download silently while LifeLink is running. The
             // Velopack bootstrap applies a verified pending package next launch.
             _ = CheckForDesktopUpdatesAsync();
+            StartupDiagnostics.Write("Main window startup completed successfully.");
         }
         catch (Exception ex)
         {
+            StartupDiagnostics.Write("Main window initialization failed.", ex);
             StatusText.Text = "Browser startup failed";
             var details = ex is AggregateException aggregate
                 ? string.Join(Environment.NewLine + Environment.NewLine, aggregate.Flatten().InnerExceptions.Select(error => error.Message))

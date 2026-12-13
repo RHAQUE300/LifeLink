@@ -24,20 +24,23 @@ jobs:
         uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '10.0.x'
-      - name: Publish background agent
-        run: >
-          dotnet publish desktop/LifeLink.BackgroundAgent/LifeLink.BackgroundAgent.csproj
-          --configuration Release
-          --runtime ${{ matrix.rid }}
-          --self-contained true
-          --output artifacts/LifeLink-Desktop-${{ matrix.rid }}
-      - name: Restore and publish
-        run: >
-          dotnet publish desktop/LifeLink.Desktop/LifeLink.Desktop.csproj
-          --configuration Release
-          --runtime ${{ matrix.rid }}
-          --self-contained true
-          --output artifacts/LifeLink-Desktop-${{ matrix.rid }}
+      - name: Publish desktop host and dedicated background agent
+        shell: pwsh
+        run: |
+          $rid = "${{ matrix.rid }}"
+          $agentOutput = "artifacts/LifeLink-BackgroundAgent-$rid"
+          $desktopOutput = "artifacts/LifeLink-Desktop-$rid"
+          dotnet publish desktop/LifeLink.BackgroundAgent/LifeLink.BackgroundAgent.csproj --configuration Release --runtime $rid --self-contained true --output $agentOutput
+          if ($LASTEXITCODE -ne 0) { throw "Background agent publish failed for $rid." }
+          dotnet publish desktop/LifeLink.Desktop/LifeLink.Desktop.csproj --configuration Release --runtime $rid --self-contained true --output $desktopOutput
+          if ($LASTEXITCODE -ne 0) { throw "Desktop publish failed for $rid." }
+          $agentPackageDir = Join-Path $desktopOutput "BackgroundAgent"
+          New-Item -ItemType Directory -Force -Path $agentPackageDir | Out-Null
+          Copy-Item "$agentOutput/*" $agentPackageDir -Recurse -Force
+          foreach ($file in @("LifeLink.BackgroundAgent.exe", "LifeLink.BackgroundAgent.dll", "LifeLink.BackgroundAgent.deps.json", "LifeLink.BackgroundAgent.runtimeconfig.json")) {
+            if (-not (Test-Path (Join-Path $agentPackageDir $file))) { throw "Background agent package is missing $file for $rid." }
+          }
+          if (-not (Test-Path "$desktopOutput/LifeLink.exe")) { throw "LifeLink.exe was not produced for $rid." }
 
       - name: Build and validate Windows ARM64 machine installer preview
         if: matrix.rid == 'win-arm64'

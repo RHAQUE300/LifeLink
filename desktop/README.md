@@ -101,4 +101,8 @@ Native Windows and Android apps launch as their own windows. They are not compos
 - The hosted PWA cannot host the native WebView2 surface. It hands browser/app actions to LifeLink Desktop or offers the desktop download workflow.
 - WebView2 permissions such as camera, microphone and location are requested per website.
 
+### Startup and background-runtime diagnostics
+
+The desktop host writes startup checkpoints and full exception details to `%LOCALAPPDATA%\LifeLink\Logs\startup.log`. The background-agent launcher writes process-launch checks and errors to `%LOCALAPPDATA%\LifeLink\BackgroundAgent\host.log`; the agent itself writes its runtime status to `%LOCALAPPDATA%\LifeLink\BackgroundAgent\agent.log`. The background agent is started before the WPF main window and WebView2 initialization, so it can still launch if browser initialization fails. In the installed package its executable and runtime files are under `current\BackgroundAgent\`.
+
 The normal LifeLink website remains usable in Edge, mobile browsers and as an installed PWA. The full native browsing surface requires LifeLink Desktop.
