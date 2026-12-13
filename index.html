@@ -3038,6 +3038,14 @@ function lifeLinkDesktopSend(message){
  if(!lifeLinkDesktopHostReady||!bridge||typeof bridge.postMessage!=='function')return false;
  try{bridge.postMessage(message);return true}catch(error){console.warn('LifeLink desktop bridge unavailable:',error?.message||error);return false}
 }
+function lifeLinkSendDesktopSoundPreferences(){
+ const bridge=window.chrome&&window.chrome.webview;
+ if(!bridge||typeof bridge.postMessage!=='function')return false;
+ try{
+  bridge.postMessage({type:'lifelink.soundPreferences',volume:lifeLinkSoundLevel(),systemEnabled:S?.p?.systemSounds!==false,appEnabled:S?.p?.appSounds!==false,runInBackground:S?.p?.runInBackground!==false});
+  return true;
+ }catch{return false}
+}
 function lifeLinkDesktopMessage(event){
  let message=event&&event.data;
  if(typeof message==='string'){try{message=JSON.parse(message)}catch(error){return}}
@@ -3045,7 +3053,7 @@ function lifeLinkDesktopMessage(event){
  if(message.type==='lifelink.hostReady'){
   lifeLinkDesktopHostReady=true;
   lifeLinkDesktopNativeWebsiteViewer=message.nativeWebsiteViewer===true;
-  try{window.chrome?.webview?.postMessage({type:'lifelink.soundPreferences',volume:lifeLinkSoundLevel(),systemEnabled:S?.p?.systemSounds!==false,appEnabled:S?.p?.appSounds!==false,runInBackground:S?.p?.runInBackground!==false})}catch{}
+  lifeLinkSendDesktopSoundPreferences();
   lifeLinkDesktopApps=Array.isArray(message.localApps)?message.localApps.filter(app=>app&&typeof app.id==='string'&&typeof app.name==='string').map(app=>({id:app.id,name:app.name,category:String(app.category||'Local app'),detail:String(app.detail||''),kind:String(app.kind||'windows'),iconDataUri:typeof app.iconDataUri==='string'?app.iconDataUri:'',isPwa:app.isPwa===true||String(app.kind||'').toLowerCase()==='pwa'})):[];
   lifeLinkDesktopBrowserProfiles=Array.isArray(message.browserProfiles)?message.browserProfiles.filter(profile=>profile&&typeof profile.id==='string').map(profile=>({id:profile.id,browser:String(profile.browser||'Browser'),profile:String(profile.profile||'Profile'),account:String(profile.account||''),email:String(profile.email||''),bookmarks:Number(profile.bookmarkCount),historyAvailable:!!profile.hasHistory,nativeLaunchable:profile.canLaunch===true,adapter:String(profile.adapter||'discovery-only')})):[];
   if(location.hash.startsWith('#/apps')&&S?.loggedIn)al();
@@ -4563,6 +4571,7 @@ function syncTimer(){
 function enterApp(msg){
   resetTransientState();
   loadUserSession();
+  lifeLinkSendDesktopSoundPreferences();
   startAIOrganiserLoop();
   syncTimer();
   loadAIHistory();
@@ -5289,7 +5298,7 @@ function updateAvatar(){
 
 
 document.addEventListener('input',e=>{const el=e.target,k=el.dataset.s;if(el instanceof HTMLSelectElement||!k)return;
- let v=el.type=='checkbox'?el.checked:el.type=='range'||el.type=='number'?+el.value:el.value;if(el.type=='number')v=Math.min(180,Math.max(1,Math.round(v)||1));S.p[k]=v;if(k=='fLen')syncTimer();if(k=='aiHistory')refreshAIFull();if(el.type=='range'&&el.nextElementSibling)el.nextElementSibling.textContent=k=='soundVolume'?v+'%':v;if(k=='soundVolume')updateLifeLinkMasterVolume();if(k==='soundVolume'||k==='systemSounds'||k==='appSounds'||k==='runInBackground'){try{window.chrome?.webview?.postMessage({type:'lifelink.soundPreferences',volume:lifeLinkSoundLevel(),systemEnabled:S.p.systemSounds!==false,appEnabled:S.p.appSounds!==false,runInBackground:S.p.runInBackground!==false})}catch{}}save();applyPrefs()});
+ let v=el.type=='checkbox'?el.checked:el.type=='range'||el.type=='number'?+el.value:el.value;if(el.type=='number')v=Math.min(180,Math.max(1,Math.round(v)||1));S.p[k]=v;if(k=='fLen')syncTimer();if(k=='aiHistory')refreshAIFull();if(el.type=='range'&&el.nextElementSibling)el.nextElementSibling.textContent=k=='soundVolume'?v+'%':v;if(k=='soundVolume')updateLifeLinkMasterVolume();if(k==='soundVolume'||k==='systemSounds'||k==='appSounds'||k==='runInBackground')lifeLinkSendDesktopSoundPreferences();save();applyPrefs()});
 document.addEventListener('change',e=>{if(e.target?.id==='s_ambientSound')selectLifeLinkAmbience(e.target.value)});
 document.addEventListener('change',e=>{
  const el=e.target;if(!(el instanceof HTMLSelectElement)||!S?.loggedIn)return;
