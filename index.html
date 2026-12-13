@@ -3083,9 +3083,9 @@ async function lifeLinkHandleBrowserImport(message){
    console.warn('LifeLink browser import notices:',warnings);
    if(!silent){const visible=warnings.slice(0,3).join(' ');toast('Some browser data needs attention: '+visible.slice(0,220))}
   }
-  // Silent refreshes never touch the DOM. Explicit imports patch only the profile
-  // card and preserve its open sections and scroll position.
-  if(changed&&!silent)lifeLinkBrowserRuntimePatchVisibleCard();
+  // Background and explicit imports never rebuild LifeLink. When new records arrive,
+  // patch only the Browser card and preserve expanded groups and scroll position.
+  if(changed)lifeLinkBrowserRuntimePatchVisibleCard();
   return received.length;
  }catch(error){if(!silent)toast('Browser data was not fully imported: '+String(error?.message||error).slice(0,160));else console.warn('Silent browser refresh failed:',error);return 0}
  finally{
@@ -6374,7 +6374,8 @@ function lifeLinkBrowserRuntimePatchVisibleCard(){
  const previous=document.querySelector('.ll-browser-runtime-card');
  if(!previous||!previous.parentNode)return false;
  const focused=document.activeElement;
- if(focused&&previous.contains(focused))return false;
+ if(focused&&previous.contains(focused)&&
+    focused.matches('input:not([type="file"]),textarea,select,[contenteditable="true"]'))return false;
  const openProfiles=new Map([...previous.querySelectorAll('.ll-browser-source-profile')].map(node=>[node.dataset.profileKey,node.open]));
  const openCategories=new Map([...previous.querySelectorAll('.ll-browser-library-category')].map(node=>[node.dataset.categoryKey,node.open]));
  const previousBody=previous.querySelector('.ll-browser-runtime-body');
