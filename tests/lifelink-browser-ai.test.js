@@ -24,8 +24,12 @@ assert.ok(html.includes('aiOrganiserCollectBrowser(sources,warnings);'),
   'browser evidence must enter the existing AI organiser task pipeline');
 assert.ok(html.includes('"browser-page":5')&&html.includes('"browser-activity":2'),
   'read page content should rank above metadata-only browsing activity');
-assert.ok(html.includes('source.kind==="browser-page"?4400:source.kind==="browser-activity"?1800'),
-  'page text and activity summaries must have bounded prompt sizes');
+assert.ok(html.includes('source.kind==="browser-page"?4400:source.kind==="browser-activity"?4200'),
+  'page text and activity batches must have bounded prompt sizes');
+assert.ok(html.includes('const batchSize=6,totalBatches=Math.ceil(group.records.length/batchSize)'),
+  'large browsing histories must be split into stable batches instead of truncated to a few records');
+assert.ok(html.includes('sources.length>=7500')&&html.includes('hashKeys.length>8000'),
+  'the organiser must retain enough source identities to work through large imported libraries');
 assert.ok(html.includes('Prepare a Teams post about [topic]')&&html.includes('Draft email to [person] about [subject]'),
   'AI should recognise when a response or Teams post preparation task is appropriate');
 assert.ok(html.includes('Never send email, submit replies, publish Teams posts'),
@@ -40,8 +44,10 @@ assert.ok(html.includes('id="ai-org-browser"')&&html.includes('browserSourcesEna
   'users must have an independent browser analysis setting');
 assert.ok(html.includes("e.target.id==='ai-org-browser'"),
   'the browser-analysis preference must be persisted');
-assert.ok(html.includes('That page text is sent to your selected LifeLink AI provider'),
+assert.ok(html.includes('Deliberately read page text is sent to your selected LifeLink AI provider'),
   'the UI must disclose AI processing of deliberately read page text');
+assert.ok(html.includes('Encrypted history and page captures are analysed only while the Browser Vault is unlocked'),
+  'the UI must explain the unlock requirement for protected browsing records');
 assert.ok(html.includes('Saved passwords, cookies, personal autofill and payment details are excluded'),
   'the UI must disclose that sensitive vault categories are excluded');
 
