@@ -1,0 +1,36 @@
+{
+  "identity": "LifeLink",
+  "version": 1,
+  "signature": {
+    "notes": [
+      "D5",
+      "F#5",
+      "A5",
+      "E6"
+    ],
+    "frequenciesHz": [
+      587.3295,
+      739.9888,
+      880,
+      1318.5102
+    ],
+    "keyColour": "D major with added ninth",
+    "reference": "motif-master.wav"
+  },
+  "format": {
+    "container": "WAV",
+    "codec": "PCM signed 16-bit",
+    "sampleRateHz": 44100,
+    "channels": 1
+  },
+  "assets": [
+    "dropdown-close.wav",
+    "toggle-on.wav",
+    "toggle-off.wav",
+    "success.wav",
+    "notification.wav",
+    "error.wav",
+    "warning.wav",
+    "task-complete.wav"
+  ]
+}
