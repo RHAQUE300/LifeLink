@@ -63,8 +63,8 @@ Assert-NotContains $desktopWindow 'Icon="pack://application:,,,/Assets/lifelink\
 Assert-Contains $desktopApp 'SetCurrentProcessExplicitAppUserModelID' "LifeLink must register a stable Windows AppUserModelID."
 Assert-Contains $desktopApp 'BackgroundAgentBridge.EnsureAgentRunning' "The background runtime must launch before the main window is constructed."
 Assert-Contains $desktopApp 'StartupDiagnostics.Write' "Desktop startup failures must be recorded in a persistent diagnostic log."
-Assert-Contains $release 'Join-Path $output "BackgroundAgent"' "The MSI package must include the background agent in its dedicated runtime folder."
-Assert-Contains $build 'Join-Path $desktopOutput "BackgroundAgent"' "Desktop build artifacts must include the background agent in its dedicated runtime folder."
+Assert-Contains $release 'Join-Path \$output "BackgroundAgent"' "The MSI package must include the background agent in its dedicated runtime folder."
+Assert-Contains $build 'Join-Path \$desktopOutput "BackgroundAgent"' "Desktop build artifacts must include the background agent in its dedicated runtime folder."
 if (-not (Test-Path -LiteralPath $iconPath)) { throw "The LifeLink Windows icon file is missing." }
 $iconBytes = [System.IO.File]::ReadAllBytes($iconPath)
 if ($iconBytes.Length -lt 30 -or $iconBytes[0] -ne 0 -or $iconBytes[1] -ne 0 -or $iconBytes[2] -ne 1 -or $iconBytes[3] -ne 0 -or $iconBytes[4] -ne 1 -or $iconBytes[5] -ne 0) { throw "The LifeLink .ico header is invalid." }
