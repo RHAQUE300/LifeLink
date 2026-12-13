@@ -56,6 +56,10 @@ public partial class MainWindow : Window
     private bool? _lastViewerThemeDark;
     private BackgroundAgentBridge? _backgroundAgentBridge;
     private bool _browserExportsChangedPending;
+    private double _soundVolume = 0.72;
+    private bool _systemSoundsEnabled = true;
+    private bool _startupSoundPlayed;
+    private bool _shutdownSoundStarted;
 
     public MainWindow()
     {
@@ -411,6 +415,20 @@ public partial class MainWindow : Window
                 case "lifelink.hello":
                     _shellReady = true;
                     SendHostReady();
+                    break;
+
+                case "lifelink.soundPreferences":
+                    if (root.TryGetProperty("volume", out var soundVolume) && soundVolume.TryGetDouble(out var parsedVolume))
+                        _soundVolume = Math.Clamp(parsedVolume, 0d, 1d);
+                    if (root.TryGetProperty("systemEnabled", out var systemEnabled) &&
+                        (systemEnabled.ValueKind == JsonValueKind.True || systemEnabled.ValueKind == JsonValueKind.False))
+                        _systemSoundsEnabled = systemEnabled.GetBoolean();
+                    if (!_startupSoundPlayed)
+                    {
+                        _startupSoundPlayed = true;
+                        if (_systemSoundsEnabled && _soundVolume > 0)
+                            LifeLinkNativeSound.Play("startup", _soundVolume);
+                    }
                     break;
 
                 case "lifelink.theme":
@@ -1974,6 +1992,20 @@ public partial class MainWindow : Window
 
     private void MainWindow_Closing(object? sender, System.ComponentModel.CancelEventArgs e)
     {
+        if (!_shutdownSoundStarted && _systemSoundsEnabled && _soundVolume > 0)
+        {
+            e.Cancel = true;
+            _shutdownSoundStarted = true;
+            IsEnabled = false;
+            LifeLinkNativeSound.Play("shutdown", _soundVolume, () =>
+                Dispatcher.BeginInvoke(() =>
+                {
+                    IsEnabled = true;
+                    Close();
+                }));
+            return;
+        }
+
         if (!OperatingSystem.IsWindows() ||
             RuntimeInformation.ProcessArchitecture != Architecture.Arm64)
             return;
