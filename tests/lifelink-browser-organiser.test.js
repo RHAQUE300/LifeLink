@@ -28,6 +28,7 @@ assert.ok(pageCollector.includes('Page type:'));
 assert.ok(pageCollector.includes('Actionable instructions extracted from page content'));
 assert.ok(pageCollector.includes('slice(0,16)'));
 assert.ok(html.includes('aiOrganiserCollectPageIntelligence(sources);'));
+assert.ok(html.includes('async()=>lifeLinkSendBrowserImport(true,{existingLease:true})'), 'profile import must transfer the existing operation lease to the native response');
 assert.ok(html.includes('lpeSanitisePageIntelligence(model.intelligence)'));
 assert.ok(html.includes('lpeSavePageProgress(String(model.title||activeBrowserApp?.name||\'Website activity\'),steps,model.intelligence)'));
 assert.ok(browserCollector.includes('lifeLinkBrowserVaultIsUnlocked()'));

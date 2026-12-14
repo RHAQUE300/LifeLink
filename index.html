@@ -2963,10 +2963,7 @@ async function lifeLinkRequestBrowserImport(){
   return await lifeLinkBrowserVaultAskConfirmWithLease(
    'Import browser profiles',
    'Import bookmarks, recent history, download references and supported profile data. Passwords, cookies, autofill and payment records are requested only while this encrypted Vault is unlocked. Original browser profiles are never changed and site sessions are not applied automatically.',
-   async()=>{
-    if(!lifeLinkSendBrowserImport(true,{existingLease:true}))throw new Error('LifeLink Desktop could not start the browser profile import.');
-    return true;
-   }
+   async()=>lifeLinkSendBrowserImport(true,{existingLease:true})
   );
  });
 }
@@ -6746,7 +6743,7 @@ function aiOrganiserCollectBrowser(sources){
 function aiOrganiserCollectPageIntelligence(sources){
  const now=Date.now(),cutoff=now-30*86400000;
  const pages=(Array.isArray(S.pageProgress)?S.pageProgress:[])
-  .filter(page=>page&&page.status!=="dismissed"&&Number(page.updatedAt||page.createdAt||0)>=cutoff&&page.intelligence&&String(page.intelligence.summary||"").trim())
+  .filter(page=>page&&page.status!=="dismissed"&&Number(page.updatedAt||page.createdAt||0)>=cutoff&&page.intelligence&&(String(page.intelligence.summary||"").trim()||(Array.isArray(page.intelligence.actions)&&page.intelligence.actions.length)||(Array.isArray(page.intelligence.facts)&&page.intelligence.facts.length)))
   .sort((a,b)=>Number(b.updatedAt||b.createdAt||0)-Number(a.updatedAt||a.createdAt||0)).slice(0,16);
  pages.forEach(page=>{
   let parsed;try{parsed=new URL(String(page.url||""));if(!["http:","https:"].includes(parsed.protocol)||parsed.username||parsed.password)return}catch{return}
