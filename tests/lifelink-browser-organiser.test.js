@@ -46,6 +46,13 @@ assert.ok(html.includes('aiSourceServices:Array.isArray(item.aiSourceServices)')
 assert.ok(html.includes('learnedPreferences'));
 assert.ok(html.includes('feedbackHash=aiOrganiserHash(JSON.stringify(taskFeedback))'));
 assert.ok(html.includes('state.feedbackHash=feedbackHash'));
+assert.ok(html.includes('function aiOrganiserMarkTaskSurfaced('));
+assert.ok(html.includes('aiSurfaceDays)>=3'));
+assert.ok(html.includes('outcome:"ignored_after_repeated_exposure"'));
+assert.ok(html.includes('visibly surfaced in expanded task bubbles'));
+assert.ok(html.includes('function aiOrganiserMicrosoftPages('));
+assert.ok(html.includes('page_token:token'));
+assert.ok(html.includes('const userId=/^[0-9a-f-]{32,36}$/i.test(resolvedUserId)?resolvedUserId:"me"'));
 assert.ok(html.includes("fetch(LL_CONFIG.apiUrl+'/api/chat'"));
 assert.ok(html.includes("model:($('#af-model')&&$('#af-model').value)||'auto'"));
 assert.ok(worker.includes('"microsoft_teams"'));
