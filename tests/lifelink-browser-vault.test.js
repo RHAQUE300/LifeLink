@@ -102,3 +102,9 @@ const { TextEncoder, TextDecoder } = require('node:util');
 
   console.log('LifeLink encrypted browser vault tests passed.');
 })().catch(error => { console.error(error); process.exitCode = 1; });
+
+const stableImportIdSource = html.slice(html.indexOf('function lifeLinkBrowserStableImportId('), html.indexOf('async function lifeLinkBrowserImportPasswordCsv('));
+assert.ok(stableImportIdSource.includes('Math.imul(hash,16777619)'), 'import identity hashing must be deterministic');
+assert.ok(html.includes("id:'credential-import-'+lifeLinkBrowserStableImportId('credential',url,username)"), 'password imports must reuse a stable identity');
+assert.ok(html.includes("id:'cookie-import-'+lifeLinkBrowserStableImportId('cookie',domain,rawPath||'/',name,flag)"), 'cookie imports must reuse a stable identity');
+assert.ok(!html.includes("id:'credential-import-'+Date.now()")&&!html.includes("id:'cookie-import-'+Date.now()"), 're-imports must not create new IDs each run');

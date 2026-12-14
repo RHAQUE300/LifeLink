@@ -5795,6 +5795,12 @@ function lifeLinkBrowserParseCsv(source){
  if(field.length||row.length){row.push(field);rows.push(row)}
  return rows.filter(line=>line.some(cell=>String(cell).trim()!==''));
 }
+function lifeLinkBrowserStableImportId(kind,...parts){
+ const source=[kind,...parts.map(value=>String(value??'').trim().toLowerCase())].join('\\u001f');
+ let hash=2166136261;
+ for(let i=0;i<source.length;i++){hash^=source.charCodeAt(i);hash=Math.imul(hash,16777619)}
+ return (hash>>>0).toString(36);
+}
 async function lifeLinkBrowserImportPasswordCsv(file,targetProfile={}){
  if(!file)return false;
  return lifeLinkBrowserVaultWithAccess('Import passwords',async()=>{
@@ -5815,7 +5821,7 @@ async function lifeLinkBrowserImportPasswordCsv(file,targetProfile={}){
    const username=String(values[userIndex]||''),password=String(values[passwordIndex]||'');
    if(!username&&!password)continue;
    const host=new URL(url).hostname;
-   records.push({id:'credential-import-'+Date.now()+'-'+records.length,kind:'credential',
+   records.push({id:'credential-import-'+lifeLinkBrowserStableImportId('credential',url,username),kind:'credential',
     title:String(nameIndex>=0&&values[nameIndex]?values[nameIndex]:host).slice(0,220),url,
     username,password,notes:notesIndex>=0?String(values[notesIndex]||''):'',
     folder:'Passwords · '+String(targetProfile.browser||'')+' · '+String(targetProfile.profile||''),sourceBrowser:String(targetProfile.browser||'CSV import'),sourceProfile:String(targetProfile.profile||file.name),profileId:String(targetProfile.profileId||''),updatedAt:Date.now()});
@@ -5848,7 +5854,7 @@ async function lifeLinkBrowserImportCookiesFile(file,targetProfile={}){
    if(!domain||!/^[a-z0-9.-]+$/i.test(domain)||!name)continue;
    const isSecure=String(secure).toUpperCase()==='TRUE';
    const expiration=Number(expiry)||0;
-   records.push({id:'cookie-import-'+Date.now()+'-'+records.length,kind:'cookie',
+   records.push({id:'cookie-import-'+lifeLinkBrowserStableImportId('cookie',domain,rawPath||'/',name,flag),kind:'cookie',
     title:String(name).slice(0,220),url:(isSecure?'https://':'http://')+domain+'/',
     domain:rawDomain,path:rawPath||'/',name,value:valueParts.join('\t'),secure:isSecure,httpOnly,
     hostOnly:!String(rawDomain).startsWith('.'),session:expiration<=0,expirationDate:expiration>0?expiration:undefined,
