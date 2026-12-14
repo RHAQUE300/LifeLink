@@ -5,6 +5,11 @@ const vm = require('node:vm');
 process.env.TZ = 'America/New_York';
 
 const html = fs.readFileSync('index.html', 'utf8');
+assert.doesNotMatch(html,/task-period-selector|task-period-options/,'the Daily/Weekly selector must never regress to a dropdown');
+assert.ok(html.includes('task-outcomes-disclosure'),'overall Task Outcomes stats must live in the collapsible summary');
+assert.ok(html.includes('task-outcomes-chart-header'),'graph period buttons must be rendered below daily progress');
+const serviceWorker = fs.readFileSync('service-worker.js', 'utf8');
+assert.ok(serviceWorker.includes('const VERSION = \"v13-daily-weekly-outcome-charts\";'),'PWA cache version must advance with the new offline app shell');
 
 const lineRuleStart = html.indexOf('.task-chart-line{');
 const lineRuleEnd = html.indexOf('}', lineRuleStart);
@@ -14,7 +19,7 @@ const promptStart = html.indexOf('set_task_chart{');
 const promptEnd = html.indexOf(' · mark_notifications_read', promptStart);
 const chartPrompt = html.slice(promptStart, promptEnd);
 for (const option of [
-  'animationDurationMs?:180-2000', 'lineWidth?:2-6',
+  'period?:daily|weekly', 'animationDurationMs?:180-2000', 'lineWidth?:2-6',
   'pointRadius?:2-8', 'overlap?:separate|natural|patterned'
 ]) assert.ok(chartPrompt.includes(option), 'AI prompt omits ' + option);
 
@@ -100,17 +105,25 @@ assert.ok(realRecords.find(item=>item.id==='history-untimed').chartCompletedAt,'
 assert.equal(realRecords.find(item=>item.id==='history-untimed').estimatedOutcomeDate,true);
 assert.equal(realRecords.find(item=>item.id==='history-unplaceable').chartCompletedAt,0,'outcomes without any saved date must not be assigned a fabricated date');
 assert.equal(realRecords.find(item=>item.id==='history-future-untimed').chartCompletedAt,0,'a future due date must not be mistaken for the creation date of an untimed completed task');
-const realBuckets=chart.taskChartBuildBuckets('weekly',now,'Mon');
-const realWeekly=chart.taskChartAggregateBuckets(realRecords,realBuckets,now,false,0);
-assert.equal(realWeekly[1].completed,1,'untimed live completed tasks must be charted using their past due date');
-assert.equal(realWeekly[1].estimatedCompletedCount,1,'the live task fallback date must be explicitly marked as estimated');
-assert.equal(realWeekly[2].dismissed,1,'dismissed history must be assigned to its saved dismissal date');
-assert.equal(realWeekly[2].completed,1,'completed_untimed history must be charted using its past due date');
-assert.equal(realWeekly[2].estimatedCompletedCount,1,'the history fallback date must be explicitly marked as estimated');
-assert.equal(realWeekly[3].completed,1,'completed history must be assigned to its exact completion timestamp');
-assert.equal(realWeekly[4].completed,2,'live completed tasks and completed calendar outcomes must be included');
-assert.equal(realWeekly[4].overdue,1,'live overdue tasks must be represented in the weekly series');
-assert.equal(realWeekly[4].notCompleted,1,'live open tasks must be represented in the weekly series');
+const realDailyBuckets=chart.taskChartBuildBuckets('daily',now,'Mon');
+assert.equal(realDailyBuckets.length,7,'daily charts must always contain seven actual local-day buckets');
+const realDaily=chart.taskChartAggregateBuckets(realRecords,realDailyBuckets,now,false,0);
+assert.equal(realDaily[3].completed,1,'untimed live completed tasks must be charted using their past due date');
+assert.equal(realDaily[3].estimatedCompletedCount,1,'the live task fallback date must be explicitly marked as estimated');
+assert.equal(realDaily[4].dismissed,1,'dismissed history must be assigned to its saved dismissal date');
+assert.equal(realDaily[4].completed,1,'completed_untimed history must be charted using its past due date');
+assert.equal(realDaily[4].estimatedCompletedCount,1,'the history fallback date must be explicitly marked as estimated');
+assert.equal(realDaily[5].completed,1,'completed history must be assigned to its exact completion timestamp');
+assert.equal(realDaily[6].completed,2,'live completed tasks and completed calendar outcomes must be included');
+assert.equal(realDaily[6].overdue,1,'live overdue tasks must be represented in the daily series');
+assert.equal(realDaily[6].notCompleted,1,'live open tasks must be represented in the daily series');
+const realWeeklyBuckets=chart.taskChartBuildBuckets('weekly',now,'Mon');
+assert.equal(realWeeklyBuckets.length,12,'weekly charts must contain twelve real calendar-week buckets');
+const realWeekly=chart.taskChartAggregateBuckets(realRecords,realWeeklyBuckets,now,false,0);
+assert.equal(realWeekly[11].completed,5,'the current week must aggregate all saved completed task and calendar outcomes');
+assert.equal(realWeekly[11].dismissed,1,'the current week must aggregate saved dismissed outcomes');
+assert.equal(realWeekly[11].overdue,1,'the current week must include overdue open work');
+assert.equal(realWeekly[11].notCompleted,1,'the current week must include open on-track work');
 
 // A date-only legacy outcome on the current day must be included even when
 // the graph is opened early in the morning; noon markers would appear future.
@@ -126,7 +139,7 @@ context.S.taskHistory=[
 context.S.tasks=[];
 context.S.calendarActivityOutcomes=[];
 const earlyRecords=chart.taskOutcomeDataset();
-const earlyBuckets=chart.taskChartBuildBuckets('weekly',earlyNow,'Mon');
+const earlyBuckets=chart.taskChartBuildBuckets('daily',earlyNow,'Mon');
 const earlyWeekly=chart.taskChartAggregateBuckets(earlyRecords,earlyBuckets,earlyNow,false,0);
 const earlyTodayIndex=earlyBuckets.findIndex(bucket=>bucket.start.getDate()===earlyNow.getDate()&&bucket.start.getMonth()===earlyNow.getMonth());
 assert.equal(earlyRecords.find(item=>item.id==='same-day-untimed-complete').chartCompletedAt,new Date(earlyDay+'T00:00:00').getTime(),'date-only completed outcomes should be anchored at local midnight');
@@ -137,40 +150,46 @@ context.S.taskHistory=savedHistory;
 context.S.tasks=savedTasks;
 context.S.calendarActivityOutcomes=savedCalendar;
 
-const mondayWeek=chart.taskChartBuildBuckets('weekly',now,'Mon');
-assert.equal(mondayWeek.length,7);
-assert.equal(mondayWeek[0].start.getDay(),1);
-assert.equal(mondayWeek[0].start.getDate(),7);
-assert.equal(mondayWeek[6].start.getDate(),13);
-assert.ok(mondayWeek.every((bucket,index)=>
+const daily=chart.taskChartBuildBuckets('daily',now,'Mon');
+assert.equal(daily.length,7);
+assert.equal(daily[0].start.getDate(),5);
+assert.equal(daily[6].start.getDate(),11);
+assert.ok(daily.every((bucket,index)=>
   bucket.start.getHours()===0&&bucket.end.getHours()===0&&bucket.end>bucket.start&&
-  (index===0||bucket.start.getTime()===mondayWeek[index-1].end.getTime())
+  (index===0||bucket.start.getTime()===daily[index-1].end.getTime())
 ));
 
-const sundayWeek=chart.taskChartBuildBuckets('weekly',now,'Sun');
-assert.equal(sundayWeek[0].start.getDay(),0);
-assert.equal(sundayWeek[0].start.getDate(),6);
-assert.equal(sundayWeek[6].start.getDate(),12);
+const mondayWeeks=chart.taskChartBuildBuckets('weekly',now,'Mon');
+assert.equal(mondayWeeks.length,12);
+assert.equal(mondayWeeks[11].start.getDay(),1);
+assert.equal(mondayWeeks[11].start.getDate(),7);
+assert.equal(mondayWeeks[11].end.getDate(),14);
+assert.ok(mondayWeeks.every((bucket,index)=>
+  bucket.start.getHours()===0&&bucket.end.getHours()===0&&bucket.end>bucket.start&&
+  (index===0||bucket.start.getTime()===mondayWeeks[index-1].end.getTime())
+));
 
-// Week containing the 2026 spring-forward date: calendar boundaries remain
-// consecutive local midnights even though the first day lasts 23 hours.
-const dstWeek=chart.taskChartBuildBuckets('weekly',new Date(2026,2,10,12),'Sun');
-assert.equal(dstWeek[0].start.getMonth(),2);
-assert.equal(dstWeek[0].start.getDate(),8);
-assert.equal(dstWeek[0].end.getTime()-dstWeek[0].start.getTime(),23*60*60*1000);
-assert.equal(dstWeek[1].start.getTime(),dstWeek[0].end.getTime());
+const sundayWeeks=chart.taskChartBuildBuckets('weekly',now,'Sun');
+assert.equal(sundayWeeks.length,12);
+assert.equal(sundayWeeks[11].start.getDay(),0);
+assert.equal(sundayWeeks[11].start.getDate(),6);
+assert.equal(sundayWeeks[11].end.getDate(),13);
 
-const weekly=chart.taskChartAggregateBuckets(records,mondayWeek,now,false,0);
-assert.equal(weekly.length,7);
-assert.equal(weekly[0].label,'Mon');
-assert.equal(weekly[0].completed,1);
-assert.equal(weekly[0].dismissed,0);
-assert.equal(weekly[1].dismissed,1);
-assert.equal(weekly[1].overdue,1);
-assert.equal(weekly[1].notCompleted,1);
-assert.equal(weekly[5].future,true);
-assert.equal(weekly[5].completed,0);
+// The seven-day daily view crosses the 2026 spring-forward transition while
+// keeping consecutive local-midnight boundaries and the correct 23-hour day.
+const dstDaily=chart.taskChartBuildBuckets('daily',new Date(2026,2,10,12),'Sun');
+assert.equal(dstDaily.length,7);
+assert.equal(dstDaily[4].start.getMonth(),2);
+assert.equal(dstDaily[4].start.getDate(),8);
+assert.equal(dstDaily[4].end.getTime()-dstDaily[4].start.getTime(),23*60*60*1000);
+assert.equal(dstDaily[5].start.getTime(),dstDaily[4].end.getTime());
 
+const weekly=chart.taskChartAggregateBuckets(records,mondayWeeks,now,false,0);
+assert.equal(weekly.length,12);
+assert.equal(weekly[11].completed,1);
+assert.equal(weekly[11].dismissed,1);
+assert.equal(weekly[11].overdue,1);
+assert.equal(weekly[11].notCompleted,1);
 const months=chart.taskChartBuildBuckets('monthly',now,'Mon');
 assert.equal(months.length,12);
 assert.equal(months[0].start.getMonth(),0);
@@ -241,9 +260,13 @@ assert.match(chart.setTaskChartPreferencesFromAI({
 }),/At least one chart series/);
 
 const markup=chart.taskOutcomeChart('weekly');
-assert.match(markup,/data-values="[^"]+"/, 'weekly SVG must include values from the real persisted workspace data');
+assert.match(markup,/data-values=\"[^\"]+\"/, 'weekly SVG must include values from the real persisted workspace data');
 assert.ok(markup.includes('Weekly task outcomes'));
-assert.ok(markup.includes('data-point-count="7"'));
+assert.ok(markup.includes('data-point-count=\"12\"'));
+const dailyMarkup=chart.taskOutcomeChart('daily');
+assert.ok(dailyMarkup.includes('Daily task outcomes'));
+assert.ok(dailyMarkup.includes('data-point-count=\"7\"'));
+assert.ok(dailyMarkup.includes('Each local calendar day from the past seven days is shown.'));
 assert.ok(markup.includes('data-value="0"'),'every plotted marker must expose its exact count for geometry regression checks');
 const zeroMarkers=[...markup.matchAll(/<circle class="task-chart-point [^"]+" data-series="[^"]+" data-value="0" cx="([^"]+)" cy="([^"]+)"/g)];
 if(zeroMarkers.length>1){
@@ -259,8 +282,8 @@ assert.ok(markup.includes('stroke-dasharray="3 3"'));
 assert.ok(markup.includes('data-animation-duration="1280"'));
 assert.ok(markup.includes('stroke-width="4.5"'));
 assert.ok(markup.includes('r="6.5"'));
-assert.ok(markup.includes('Each local calendar day'));
+
 assert.ok(markup.includes('2 older outcome(s) are placed using the saved due date or creation date'),'untimed completed items must be disclosed as estimated rather than silently omitted');
 assert.ok(markup.includes('2 outcome(s) have no usable date and cannot be placed on the timeline.'),'outcomes with no saved date must be disclosed rather than silently dropped');
 
-console.log('LifeLink weekly task chart and AI display-control tests passed.');
+console.log('LifeLink daily/weekly task charts, selector, and AI display-control tests passed.');
