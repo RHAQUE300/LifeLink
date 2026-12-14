@@ -1928,7 +1928,7 @@ function loadUserSession(){
   S.taskHistory=S.taskHistory.filter(item=>item.id&&['completed_ontime','completed_late','completed_untimed','dismissed'].includes(item.status)).map(item=>{const completedAt=Number(item.completed_at)||Number(item.completedAt)||0,dismissedAt=Number(item.dismissed_at)||Number(item.dismissedAt)||(item.status==='dismissed'?Number(item.closedAt)||0:0),dueAt=String(item.due_at||item.dueAt||item.due||''),dismissalDate=String(item.dismissal_date||item.dismissalDate||'');return {id:String(item.id),taskId:String(item.taskId||item.id),number:Number(item.number)||0,title:String(item.title||'Untitled task').slice(0,180),due:dueAt,due_at:dueAt,status:item.status,closedAt:Number(item.closedAt)||completedAt||dismissedAt,createdAt:Number(item.createdAt)||0,completedAt,completed_at:completedAt,dismissedAt,dismissed_at:dismissedAt,dismissal_date:dismissalDate,source:String(item.source||'Manual'),reason:String(item.reason||'').slice(0,180),aiManaged:item.aiManaged===true||/^AI\s*·/i.test(String(item.source||'')),aiSources:Array.isArray(item.aiSources)?item.aiSources.map(String).slice(-30):[],aiSourceServices:Array.isArray(item.aiSourceServices)?item.aiSourceServices.map(String).slice(0,5):[]}});
   const currentTaskYear=new Date().getFullYear(),historyBeforeYear=S.taskHistory.length;S.taskHistory=S.taskHistory.filter(item=>!(String(item.reason||'').toLowerCase().includes('deleted')&&new Date(item.closedAt).getFullYear()<currentTaskYear));if(S.taskHistory.length!==historyBeforeYear)console.info('LifeLink cleared deleted task records from previous years.');
   S.tasks=S.tasks.map(task=>{const dueAt=String(task.due_at||task.dueAt||task.due||'');const completedAt=Number(task.completed_at)||Number(task.completedAt)||0;const dismissedAt=Number(task.dismissed_at)||Number(task.dismissedAt)||0;return Object.assign({},task,{due_at:dueAt,completed_at:completedAt,completedAt,dismissed_at:dismissedAt,dismissedAt})});
-  S.pageProgress=S.pageProgress.filter(page=>page&&typeof page.url==='string'&&Array.isArray(page.steps)).slice(-300).map(page=>{const task=S.tasks.find(item=>String(item.id)===String(page.taskId||'')),history=S.taskHistory.find(item=>String(item.taskId||item.id)===String(page.taskId||'')),status=['completed','dismissed'].includes(page.status)?page.status:task?.done?'completed':history?.status==='dismissed'?'dismissed':'open';return {id:String(page.id||uid()),url:String(page.url).slice(0,2048),title:String(page.title||'Tracked page').slice(0,180),taskId:String(page.taskId||''),autoCompleteOnBottom:!!page.autoCompleteOnBottom,autoCompleteTriggeredAt:Number(page.autoCompleteTriggeredAt)||0,status,completedAt:Number(page.completedAt)||(status==='completed'?Number(task?.completed_at)||Number(task?.completedAt)||Number(history?.completed_at)||Number(history?.completedAt)||0:0),dismissedAt:Number(page.dismissedAt)||(status==='dismissed'?Number(history?.dismissed_at)||Number(history?.dismissedAt)||Number(history?.closedAt)||0:0),createdAt:Number(page.createdAt)||Date.now(),updatedAt:Number(page.updatedAt)||Date.now(),steps:page.steps.filter(step=>step&&typeof step==='object').slice(0,250).map(step=>({id:String(step.id||uid()),text:String(step.text||'').slice(0,500),checked:!!step.checked,completedAt:Number(step.completedAt)||0,section:String(step.section||'').slice(0,180)}))}});
+  S.pageProgress=S.pageProgress.filter(page=>page&&typeof page.url==='string'&&Array.isArray(page.steps)).slice(-300).map(page=>{const task=S.tasks.find(item=>String(item.id)===String(page.taskId||'')),history=S.taskHistory.find(item=>String(item.taskId||item.id)===String(page.taskId||'')),status=['completed','dismissed'].includes(page.status)?page.status:task?.done?'completed':history?.status==='dismissed'?'dismissed':'open';return {id:String(page.id||uid()),url:String(page.url).slice(0,2048),title:String(page.title||'Tracked page').slice(0,180),taskId:String(page.taskId||''),autoCompleteOnBottom:!!page.autoCompleteOnBottom,autoCompleteTriggeredAt:Number(page.autoCompleteTriggeredAt)||0,status,completedAt:Number(page.completedAt)||(status==='completed'?Number(task?.completed_at)||Number(task?.completedAt)||Number(history?.completed_at)||Number(history?.completedAt)||0:0),dismissedAt:Number(page.dismissedAt)||(status==='dismissed'?Number(history?.dismissed_at)||Number(history?.dismissedAt)||Number(history?.closedAt)||0:0),createdAt:Number(page.createdAt)||Date.now(),updatedAt:Number(page.updatedAt)||Date.now(),intelligence:lpeSanitisePageIntelligence(page.intelligence),steps:page.steps.filter(step=>step&&typeof step==='object').slice(0,250).map(step=>({id:String(step.id||uid()),text:String(step.text||'').slice(0,500),checked:!!step.checked,completedAt:Number(step.completedAt)||0,section:String(step.section||'').slice(0,180)}))}});
   S.tasks.filter(task=>task.done).forEach(task=>archiveTaskOutcome(task,'completed'));
   if(!S.recoveryPlan||typeof S.recoveryPlan!=='object'||Array.isArray(S.recoveryPlan)||!Array.isArray(S.recoveryPlan.steps)){S.recoveryPlan=null;}else{S.recoveryPlan.steps=S.recoveryPlan.steps.filter(x=>x&&typeof x==='object'&&!Array.isArray(x)).slice(0,80).map((x,i)=>({id:String(x.id||('recovery-'+i+'-'+Date.now())).slice(0,100),taskId:String(x.taskId||'').slice(0,100),title:String(x.title||'Recovery step').slice(0,180),detail:String(x.detail||'').slice(0,1200),estimate:String(x.estimate||'').slice(0,80),status:['pending','in_progress','blocked','done'].includes(x.status)?x.status:'pending',blocker:String(x.blocker||'').slice(0,800),blockedFrom:x.blockedFrom==='in_progress'?'in_progress':'pending',createdAt:Number(x.createdAt)||Date.now(),startedAt:Number(x.startedAt)||0,completedAt:Number(x.completedAt)||0}));if(!S.recoveryPlan.steps.length)S.recoveryPlan=null;else{S.recoveryPlan.id=String(S.recoveryPlan.id||uid()).slice(0,100);S.recoveryPlan.title=String(S.recoveryPlan.title||'Overdue task recovery').slice(0,120);S.recoveryPlan.rationale=String(S.recoveryPlan.rationale||'').slice(0,1800);S.recoveryPlan.createdAt=Number(S.recoveryPlan.createdAt)||Date.now();S.recoveryPlan.updatedAt=Number(S.recoveryPlan.updatedAt)||S.recoveryPlan.createdAt;}}
   if(!S.recoveryAlert||typeof S.recoveryAlert!=='object'||Array.isArray(S.recoveryAlert))S.recoveryAlert={seenTaskIds:[]};if(!Array.isArray(S.recoveryAlert.seenTaskIds))S.recoveryAlert.seenTaskIds=[];S.recoveryAlert.seenTaskIds=S.recoveryAlert.seenTaskIds.map(String).slice(-500);
@@ -3406,10 +3406,14 @@ function lpeAutoTrackReadPage(model){
  const currentUrl=lpeSafePageUrl(model.finalUrl||model.url,location.href);if(!currentUrl)return false;
  if(activeBrowserApp)activeBrowserApp.url=currentUrl;
  const existing=(S.pageProgress||[]).find(page=>lpeSafePageUrl(page.url,location.href)===currentUrl);
- if(existing)return false;
+ if(existing){
+  const intelligence=lpeSanitisePageIntelligence(model.intelligence);
+  if(intelligence){existing.intelligence=intelligence;existing.updatedAt=Date.now();save()}
+  return false;
+ }
  const steps=model.steps.slice(0,80).filter(step=>step&&String(step.text||'').trim());
  if(steps.length<2)return false;
- const created=lpeSavePageProgress(String(model.title||activeBrowserApp?.name||'Website activity'),steps);
+ const created=lpeSavePageProgress(String(model.title||activeBrowserApp?.name||'Website activity'),steps,model.intelligence);
  if(created)toast('Website read · '+steps.length+' actionable steps added to a new Bubble');
  return !!created;
 }
@@ -3454,17 +3458,26 @@ async function lpeAcceptDesktopSnapshot(message){
  }catch(error){toast('LifeLink could not read this page: '+String(error?.message||error).slice(0,180));return false}
 }
 
-function lpeSavePageProgress(title,rawSteps){
+function lpeSanitisePageIntelligence(value){
+ if(!value||typeof value!=='object')return null;
+ const clean=(text,max)=>String(text||'').replace(/\s+/g,' ').trim().slice(0,max);
+ const facts=Array.isArray(value.facts)?value.facts.slice(0,12).map(item=>({label:clean(item?.label,80),value:clean(item?.value,420)})).filter(item=>item.label&&item.value):[];
+ const actions=Array.isArray(value.actions)?value.actions.slice(0,20).map(item=>({text:clean(item?.text,420),section:clean(item?.section,120),confidence:Math.max(0,Math.min(1,Number(item?.confidence)||0))})).filter(item=>item.text):[];
+ const outline=Array.isArray(value.outline)?value.outline.slice(0,16).map(item=>({level:Math.max(1,Math.min(6,Number(item?.level)||1)),text:clean(item?.text,180)})).filter(item=>item.text):[];
+ return {pageType:clean(value.pageType,80),confidence:Math.max(0,Math.min(1,Number(value.confidence)||0)),summary:clean(value.summary,1200),facts,actions,outline,schemaTypes:Array.isArray(value.schemaTypes)?value.schemaTypes.slice(0,12).map(item=>clean(item,60)).filter(Boolean):[],capturedAt:Date.now()};
+}
+function lpeSavePageProgress(title,rawSteps,pageIntelligence=null){
  const url=lpeCurrentUrl();if(!url||!S||!S.loggedIn)return false;
  const steps=rawSteps.map(item=>typeof item==='string'?{text:item,section:''}:item).filter(item=>item&&String(item.text||'').trim()).slice(0,80);
  if(!steps.length){toast('Add at least one actionable step');return false}
  const existing=lpeCurrentPage();
  if(existing){
   existing.steps=steps.map((item,index)=>({id:existing.steps[index]?.id||uid(),text:String(item.text).trim().slice(0,500),section:String(item.section||'').slice(0,180),checked:!!existing.steps[index]?.checked,completedAt:Number(existing.steps[index]?.completedAt)||0}));
+  const intelligence=lpeSanitisePageIntelligence(pageIntelligence);if(intelligence)existing.intelligence=intelligence;
   existing.updatedAt=Date.now();save();lpeRenderProgressPanel();lpeRenderNativeView();render();toast('Page checklist updated');return true;
  }
  const task=addTask({title:String(title||activeBrowserApp?.name||'Tracked page').trim().slice(0,160),src:'Page Engine'});
- const page={id:uid(),url,title:String(title||activeBrowserApp?.name||'Tracked page').slice(0,180),taskId:task?.id||'',status:'open',completedAt:0,dismissedAt:0,autoCompleteOnBottom:false,autoCompleteTriggeredAt:0,createdAt:Date.now(),updatedAt:Date.now(),steps:steps.map(item=>({id:uid(),text:String(item.text).trim().slice(0,500),section:String(item.section||'').slice(0,180),checked:false,completedAt:0}))};
+ const page={id:uid(),url,title:String(title||activeBrowserApp?.name||'Tracked page').slice(0,180),taskId:task?.id||'',status:'open',completedAt:0,dismissedAt:0,autoCompleteOnBottom:false,autoCompleteTriggeredAt:0,createdAt:Date.now(),updatedAt:Date.now(),intelligence:lpeSanitisePageIntelligence(pageIntelligence),steps:steps.map(item=>({id:uid(),text:String(item.text).trim().slice(0,500),section:String(item.section||'').slice(0,180),checked:false,completedAt:0}))};
  S.pageProgress.push(page);if(activeBrowserApp)activeBrowserApp.linkedTaskId=page.taskId;
  save();lpeRenderProgressPanel();lpeRenderNativeView();render();toast('Page progress is now linked to LifeLink');return true;
 }
@@ -4949,7 +4962,7 @@ function lifeLinkDeviceAppCardNode(localApp){
 function appCardNode(app,mode,stateText,actionLabel,actionName,actionId,secondAction){
  if(mode==='device')return lifeLinkDeviceAppCardNode(app);
  let preferredLaunch='web';
- const card=document.createElement('details');card.className='glass card app-library-card ll-app-tile';
+ const card=document.createElement('details');card.className='glass card app-library-card ll-app-tile ll-app-tile-mode-'+(mode==='discover'?'discover':'compact');
  const summary=document.createElement('summary');
  const icon=lifeLinkAppIconNode(app,'ll-app-tile-icon');
  const copy=document.createElement('span');copy.className='ll-app-tile-copy';
@@ -6730,6 +6743,43 @@ function aiOrganiserCollectBrowser(sources){
     });
   });
 }
+function aiOrganiserCollectPageIntelligence(sources){
+ const now=Date.now(),cutoff=now-30*86400000;
+ const pages=(Array.isArray(S.pageProgress)?S.pageProgress:[])
+  .filter(page=>page&&page.status!=="dismissed"&&Number(page.updatedAt||page.createdAt||0)>=cutoff&&page.intelligence&&String(page.intelligence.summary||"").trim())
+  .sort((a,b)=>Number(b.updatedAt||b.createdAt||0)-Number(a.updatedAt||a.createdAt||0)).slice(0,16);
+ pages.forEach(page=>{
+  let parsed;try{parsed=new URL(String(page.url||""));if(!["http:","https:"].includes(parsed.protocol)||parsed.username||parsed.password)return}catch{return}
+  const host=parsed.hostname.toLowerCase();
+  if(/(^|\.)(mail\.google\.com|outlook\.office\.com|outlook\.live\.com|teams\.microsoft\.com|accounts\.google\.com|login\.microsoftonline\.com)$/.test(host))return;
+  const intel=page.intelligence||{};
+  const summary=aiOrganiserClean(intel.summary||"",1200);
+  const facts=(Array.isArray(intel.facts)?intel.facts:[]).slice(0,8).map(item=>aiOrganiserClean(String(item.label||"")+": "+String(item.value||""),360)).filter(Boolean);
+  const actions=(Array.isArray(intel.actions)?intel.actions:[]).slice(0,12).map(item=>({
+    text:aiOrganiserClean(item.text,420),
+    confidence:Math.max(0,Math.min(1,Number(item.confidence)||0)),
+    section:aiOrganiserClean(item.section,100)
+  })).filter(item=>item.text&&item.confidence>=0.72);
+  const steps=(Array.isArray(page.steps)?page.steps:[]).slice(0,16).map(item=>({
+    text:aiOrganiserClean(item.text,360),section:aiOrganiserClean(item.section,100),checked:!!item.checked
+  })).filter(item=>item.text);
+  if(!summary&&!facts.length&&!actions.length)return;
+  aiOrganiserAddSource(sources,{
+   id:"page-intelligence:"+String(page.id||aiOrganiserHash(host+"|"+page.title)),
+   service:"LifeLink Page Engine",
+   kind:"page-intelligence",
+   title:aiOrganiserClean(page.title||intel.pageType||host,140),
+   when:new Date(Number(page.updatedAt||page.createdAt||now)).toISOString(),
+   text:"Read-only structured understanding of a website page opened inside LifeLink. Page type: "+aiOrganiserClean(intel.pageType||"General page",80)+
+    ". Page confidence: "+(Math.round((Number(intel.confidence)||0)*100))+"%. Site: "+host+
+    ". Summary: "+summary+". Key facts: "+JSON.stringify(facts)+
+    ". Actionable instructions extracted from page content: "+JSON.stringify(actions)+
+    ". LifeLink page checklist: "+JSON.stringify(steps)+
+    ". This is page content context, not a mail, private account inbox, or proof that any step was completed.",
+   url:parsed.origin
+  });
+ });
+}
 async function runAIOrganiser(){
   if(aiOrganiserBusy||!S||!S.loggedIn||!supabaseSession?.access_token||S.aiOrganizer?.enabled===false)return;
   aiOrganiserBusy=true;
@@ -6741,6 +6791,7 @@ async function runAIOrganiser(){
       aiOrganiserAddSource(sources,{id:"lifelink:calendar:"+event.id,service:"LifeLink Calendar",kind:"event",title:event.title||"Calendar event",when:String(event.date)+(event.time?"T"+event.time:""),text:"User-created LifeLink calendar event. Title: "+(event.title||"")+". Date: "+event.date+". Time: "+(event.time||"All day")+". Details: "+String(event.description||event.notes||"")});
     });
     aiOrganiserCollectBrowser(sources);
+    aiOrganiserCollectPageIntelligence(sources);
     await Promise.all([
       aiOrganiserCollectGoogle(sources,warnings).catch(error=>warnings.push("Google: "+String(error&&error.message||error).slice(0,150))),
       aiOrganiserCollectMicrosoft(sources,warnings).catch(error=>warnings.push("Microsoft: "+String(error&&error.message||error).slice(0,150)))
@@ -6767,12 +6818,12 @@ async function runAIOrganiser(){
     const feedbackChanged=taskFeedback.length>0&&feedbackHash!==String(state.feedbackHash||"");
     state.lastChecked=Date.now();
     if(!changed.length&&!feedbackChanged){state.lastStatus=warnings.length?"Some connectors could not be checked":"Up to date";save();return}
-    const rank={email:6,event:5,spreadsheet:4,"existing-task":3,"browser-visit":2,"browser-bookmark":1,"browser-tab":1,"browser-download":1,file:1};
+    const rank={email:6,event:5,spreadsheet:4,"existing-task":3,"page-intelligence":4,"browser-visit":2,"browser-bookmark":1,"browser-tab":1,"browser-download":1,file:1};
     const ordered=changed.slice().sort((a,b)=>(rank[b.kind]||0)-(rank[a.kind]||0));
     const sourcePayload=[];let budget=48000;
     for(const source of ordered){
       if(budget<250)break;
-      const limit=source.kind==="email"?3200:source.kind==="spreadsheet"?4500:source.kind==="event"?1800:source.kind==="existing-task"?900:600;
+      const limit=source.kind==="email"?3200:source.kind==="spreadsheet"?4500:source.kind==="event"||source.kind==="page-intelligence"?2400:source.kind==="existing-task"?900:600;
       const text=source.text.slice(0,Math.min(limit,budget));budget-=text.length+180;
       sourcePayload.push({id:source.id,service:source.service,kind:source.kind,title:source.title,when:source.when,text,url:source.url});
     }
@@ -6795,7 +6846,8 @@ async function runAIOrganiser(){
       "First decide whether each changed source adds information to an existing task. If so, return an update using that exact task id. For an AI-managed task, rewrite the entire Notes brief as one concise, coherent, current brief that incorporates all still-relevant existing information plus the new evidence. Do not append updates, change logs, source lists, timestamps, or dated history. Remove superseded or outdated details. Do not create a duplicate task for that information. If it is a separate obligation, propose a new task.",
       "Preserve user-written notes on tasks that are not AI-managed. Never overwrite a completed task, manual priority choice, or manually set deadline. A changed deadline can be reflected in the rewritten brief; set due only when an explicit new date is supported by an exact dueEvidence quote. Never infer dates.",
       "Create tasks only for concrete actionable obligations, requests, commitments or preparation with explicit evidence. Ignore FYI, newsletters, completed work and generic events.",
-      "Browser records are passive metadata only: browsing visits, tabs, bookmarks and download references. Never create a task from browser-only evidence, a visit count, a bookmark, or a tab. Use browser metadata only as secondary context that corroborates a concrete actionable message or explicit commitment from email, calendar, or a task service. Do not assume page content was read; no page body or credentials are included.",
+      "Browser records are passive metadata only: browsing visits, tabs, bookmarks and download references. Never create a task from browser-only evidence, a visit count, a bookmark, or a tab. Use browser metadata only as secondary context that corroborates a concrete actionable message or explicit commitment from email, calendar, or a task service.",
+      "Page-intelligence records are structured, read-only summaries and action steps from website content that the user opened inside LifeLink's Page Engine. They may support one meaningful task when the page itself clearly contains a relevant obligation, assignment, deadline, or deliberate next step. Ignore generic instructions, recipes, product promotions and low-value browsing. A page checklist is evidence of intended work, not proof of completion. Never infer that a user agreed to, submitted, paid for, or completed anything merely because it appears on a site.",
       "Separately classify EVERY supplied calendar event source in calendarActivities. Track only genuinely optional, self-directed activities that represent effort a person can choose to do or defer, such as flute practice, independent exercise, reading, revision or homework. Do not track fixed/non-negotiable commitments: excursions, conferences, meetings, appointments, exams, classes, lessons, performances, ceremonies, travel, shifts, competitions, or externally scheduled obligations. Be conservative: if it appears to be an appointment or fixed commitment, trackable=false. Do not infer optionality from a vague title. Return the exact sourceId, trackable boolean, confidence from 0 to 1, short rationale, and category. This is only an assessment; never mark an activity completed or dismissed automatically.",
 
       "Keep separate actionable obligations as separate independently completable tasks. When multiple tasks come from the same connected service set, cite their relevant sourceIds; LifeLink groups tasks with the same source set into one visual Task Bubble. Do not merge distinct obligations into one task merely to group them.",
