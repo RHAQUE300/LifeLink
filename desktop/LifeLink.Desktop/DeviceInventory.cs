@@ -529,7 +529,6 @@ internal static class DeviceInventory
                         warnings.Add(profile.Browser + " · " + profile.Profile + ": Firefox form history detected; export/import support is not yet available for this profile.");
                 }
 
-                {
                 try
                 {
                     var history = ReadHistory(profilePath, root.Firefox, profile);

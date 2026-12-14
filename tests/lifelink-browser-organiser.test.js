@@ -11,7 +11,7 @@ const confirm = html.slice(html.indexOf('function lifeLinkBrowserVaultAskConfirm
 assert.ok(confirm.includes('return new Promise(resolve=>'));
 assert.ok(confirm.includes('resolve(false)'));
 assert.ok(confirm.includes('resolve(result!==false)'), 'a failed native send must not be reported as a confirmed import');
-assert.ok(confirm.includes('resolve(true)'));
+assert.ok(confirm.includes('resolve(result!==false)'));
 const importFiles = html.slice(html.indexOf('async function lifeLinkBrowserVaultImportFiles('), html.indexOf('\nfunction lifeLinkEnableDeviceAutoImport('));
 assert.ok(importFiles.includes('await lifeLinkBrowserImportPasswordCsv(file)'));
 assert.ok(importFiles.includes('await lifeLinkBrowserImportCookiesFile(file)'));
