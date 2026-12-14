@@ -609,19 +609,21 @@ const PROVIDERS = {
 
 const COMPOSIO_API_BASE = "https://backend.composio.dev/api/v3.1";
 const COMPOSIO_MICROSOFT_TOOLKIT = "microsoft_365";
-const COMPOSIO_MICROSOFT_TOOLKITS = ["microsoft_365", "outlook", "one_drive", "excel"];
+const COMPOSIO_MICROSOFT_TOOLKITS = ["microsoft_365", "outlook", "one_drive", "excel", "microsoft_teams"];
 
 // These personal-account configs omit organisation-only permissions.
 const COMPOSIO_PERSONAL_SCOPES = Object.freeze({
   outlook: "Calendars.Read,Calendars.ReadWrite,Contacts.ReadWrite,Mail.Read,Mail.ReadWrite,Mail.Send,offline_access,User.Read",
   one_drive: "Files.ReadWrite,offline_access",
-  excel: "Files.ReadWrite,offline_access,User.Read"
+  excel: "Files.ReadWrite,offline_access,User.Read",
+  microsoft_teams: "Chat.Read,ChannelMessage.Read.All,Channel.ReadBasic.All,Team.ReadBasic.All,offline_access,User.Read"
 });
 const COMPOSIO_MICROSOFT_CONNECT_OPTIONS = Object.freeze({
   work: { toolkit: "microsoft_365", alias: "LifeLink Microsoft 365" },
   personal_outlook: { toolkit: "outlook", alias: "LifeLink Personal Outlook" },
   personal_onedrive: { toolkit: "one_drive", alias: "LifeLink Personal OneDrive" },
-  personal_excel: { toolkit: "excel", alias: "LifeLink Personal Excel" }
+  personal_excel: { toolkit: "excel", alias: "LifeLink Personal Excel" },
+  teams: { toolkit: "microsoft_teams", alias: "LifeLink Microsoft Teams" }
 });
 
 function composioProjectApiKey(env) {
@@ -782,7 +784,8 @@ async function composioMicrosoftRoute(request, env, url, user) {
         ["MICROSOFT_365_", "microsoft_365"],
         ["OUTLOOK_", "outlook"],
         ["ONE_DRIVE_", "one_drive"],
-        ["EXCEL_", "excel"]
+        ["EXCEL_", "excel"],
+        ["MICROSOFT_TEAMS_", "microsoft_teams"]
       ];
       const requiredToolkit = toolkitByPrefix.find(([prefix]) => toolSlug.startsWith(prefix))?.[1];
       if (!requiredToolkit || !/^[A-Z0-9_]{8,140}$/.test(toolSlug)) return json({ error: "Unsupported Microsoft action." }, 400);

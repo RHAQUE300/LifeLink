@@ -6356,11 +6356,11 @@ function microsoftManagerMarkup(){
   const accounts=Array.isArray(microsoftConnectionStatus?.accounts)?microsoftConnectionStatus.accounts:[];
   const active=accounts.filter(a=>a.status==="ACTIVE");
   if(microsoftConnectionLoading&&!microsoftConnectionStatus)return '<p class="sub">Checking Microsoft connection…</p>';
-  const toolkitNames={microsoft_365:"Work/school Microsoft 365",outlook:"Personal Outlook",one_drive:"Personal OneDrive",excel:"Personal Excel"};
+  const toolkitNames={microsoft_365:"Work/school Microsoft 365",microsoft_teams:"Work/school Microsoft Teams",outlook:"Personal Outlook",one_drive:"Personal OneDrive",excel:"Personal Excel"};
   const rows=accounts.map(a=>'<div class="google-manager-account"><div style="display:flex;align-items:center;justify-content:space-between;gap:10px"><div><b>'+esc(a.alias||"Microsoft account")+'</b><div class="sub">'+esc(toolkitNames[a.toolkit]||"Microsoft service")+' · '+esc(a.status||"Unknown status")+'</div></div><button class="btn" data-a="microsoftdisconnect" data-i="'+esc(a.id)+'">Disconnect</button></div></div>').join("");
   return (microsoftConnectionError?'<div class="google-manager-error"><span>'+esc(microsoftConnectionError)+'</span><button class="btn" data-a="microsoftrefresh">Retry</button></div>':"")+
     '<div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap"><div><b>'+(active.length?active.length+" connected service"+(active.length===1?"":"s"):"Not connected")+'</b><p class="sub" style="margin:4px 0 0">Your Microsoft tokens are stored and refreshed by Composio, not in the browser.</p></div><button class="btn" data-a="microsoftrefresh">Refresh</button></div>'+
-    '<details class="microsoft-connectors-disclosure"><summary><span><b style="font-size:18px">Microsoft connectors</b><span class="sub microsoft-connectors-hint">Show available Microsoft connector tiles</span></span><span class="tag">4 connectors</span></summary><div class="microsoft-connectors-content"><div class="microsoft-connectors-inner"><div class="google-services-grid microsoft-connectors-grid"><div class="glass card google-service-card"><b>Outlook</b><div class="sub">Connect personal email, calendar and contacts</div><span class="tag">Personal Microsoft account</span><button class="btn pri" data-a="microsoftconnect" data-k="personal_outlook">＋ Connect Outlook</button></div><div class="glass card google-service-card"><b>OneDrive</b><div class="sub">Connect personal cloud files and documents</div><span class="tag">Personal Microsoft account</span><button class="btn" data-a="microsoftconnect" data-k="personal_onedrive">＋ Connect OneDrive</button></div><div class="glass card google-service-card"><b>Excel</b><div class="sub">Connect workbooks stored in OneDrive</div><span class="tag">Personal Microsoft account</span><button class="btn" data-a="microsoftconnect" data-k="personal_excel">＋ Connect Excel</button></div><div class="glass card google-service-card"><b>Microsoft 365</b><div class="sub">Connect work or school services, including eligible Teams and SharePoint features</div><span class="tag">Work or school account</span><button class="btn pri" data-a="microsoftconnect" data-k="work">＋ Connect Microsoft 365</button></div></div></div></div></details>'+rows;
+    '<details class="microsoft-connectors-disclosure"><summary><span><b style="font-size:18px">Microsoft connectors</b><span class="sub microsoft-connectors-hint">Show available Microsoft connector tiles</span></span><span class="tag">5 connectors</span></summary><div class="microsoft-connectors-content"><div class="microsoft-connectors-inner"><div class="google-services-grid microsoft-connectors-grid"><div class="glass card google-service-card"><b>Outlook</b><div class="sub">Connect personal email, calendar and contacts</div><span class="tag">Personal Microsoft account</span><button class="btn pri" data-a="microsoftconnect" data-k="personal_outlook">＋ Connect Outlook</button></div><div class="glass card google-service-card"><b>OneDrive</b><div class="sub">Connect personal cloud files and documents</div><span class="tag">Personal Microsoft account</span><button class="btn" data-a="microsoftconnect" data-k="personal_onedrive">＋ Connect OneDrive</button></div><div class="glass card google-service-card"><b>Excel</b><div class="sub">Connect workbooks stored in OneDrive</div><span class="tag">Personal Microsoft account</span><button class="btn" data-a="microsoftconnect" data-k="personal_excel">＋ Connect Excel</button></div><div class="glass card google-service-card"><b>Microsoft Teams</b><div class="sub">Read recent chats, mentions and channel posts to identify actionable work. Your organisation may require admin approval for channel messages.</div><span class="tag">Work or school account</span><button class="btn pri" data-a="microsoftconnect" data-k="teams">＋ Connect Teams</button></div><div class="glass card google-service-card"><b>Microsoft 365</b><div class="sub">Connect work or school services, including Outlook, calendar and To Do</div><span class="tag">Work or school account</span><button class="btn" data-a="microsoftconnect" data-k="work">＋ Connect Microsoft 365</button></div></div></div></div></details>'+rows;
 }
 function renderMicrosoftManager(){const el=$("#settings-microsoft-manager");if(el)el.innerHTML=microsoftManagerMarkup()}
 async function refreshMicrosoftConnectionStatus(){
@@ -6530,6 +6530,121 @@ async function aiOrganiserCollectGoogle(sources,warnings){
 }
 
 
+async function aiOrganiserCollectTeams(account,sources,warnings,since){
+  const sinceMs=Date.parse(since)||Date.now()-14*86400000;
+  const [profileResult,chatsResult,teamsResult]=await Promise.allSettled([
+    aiOrganiserMicrosoft(account,"MICROSOFT_TEAMS_GET_MY_PROFILE",{user_id:"me",select:"id,userPrincipalName,displayName"}),
+    aiOrganiserMicrosoft(account,"MICROSOFT_TEAMS_CHATS_GET_ALL_CHATS",{
+      user_id:"me",top:50,
+      select:["id","topic","chatType","createdDateTime","lastUpdatedDateTime","lastMessagePreview","webUrl"]
+    }),
+    aiOrganiserMicrosoft(account,"MICROSOFT_TEAMS_LIST_USER_JOINED_TEAMS",{user_id:"me"})
+  ]);
+  if(profileResult.status!=="fulfilled")throw profileResult.reason;
+  const profile=profileResult.value?.data||profileResult.value?.user||profileResult.value||{};
+  const userId=String(profile.id||profile.user?.id||"");
+  if(!/^[0-9a-f-]{32,36}$/i.test(userId))throw new Error("Teams did not return the signed-in user's Microsoft ID.");
+  const items=[];
+  if(chatsResult.status==="fulfilled"){
+    const chats=aiOrganiserFindArray(chatsResult.value,["value","chats","items"]);
+    const recentChats=chats.filter(chat=>{
+      const preview=chat.lastMessagePreview||{};
+      const stamp=Date.parse(preview.createdDateTime||chat.lastUpdatedDateTime||chat.createdDateTime||"");
+      return !Number.isFinite(stamp)||stamp>=sinceMs;
+    }).slice(0,8);
+    const batches=await Promise.all(recentChats.map(async chat=>{
+      if(!chat.id)return [];
+      try{
+        const response=await aiOrganiserMicrosoft(account,"MICROSOFT_TEAMS_LIST_USER_CHAT_MESSAGES",{
+          user_id:userId,chat_id:chat.id,top:40,
+          filter:"lastModifiedDateTime gt "+since,
+          orderby:"lastModifiedDateTime desc"
+        });
+        return aiOrganiserFindArray(response,["value","messages","items"]).map(message=>({message,chat,channel:null,team:null}));
+      }catch(error){
+        warnings.push("Teams chat "+String(chat.topic||chat.chatType||"conversation").slice(0,70)+": "+String(error?.message||error).slice(0,120));
+        return [];
+      }
+    }));
+    items.push(...batches.flat());
+  }else warnings.push("Teams chats: "+String(chatsResult.reason?.message||chatsResult.reason).slice(0,140));
+
+  if(teamsResult.status==="fulfilled"){
+    const teams=aiOrganiserFindArray(teamsResult.value,["value","teams","items"]).slice(0,6);
+    const teamChannels=await Promise.all(teams.map(async team=>{
+      if(!team.id)return [];
+      try{
+        const channelResponse=await aiOrganiserMicrosoft(account,"MICROSOFT_TEAMS_TEAMS_LIST_CHANNELS",{
+          team_id:team.id,select:"id,displayName,description,webUrl,membershipType"
+        });
+        return aiOrganiserFindArray(channelResponse,["value","channels","items"]).slice(0,5).map(channel=>({team,channel}));
+      }catch(error){
+        warnings.push("Teams channels for "+String(team.display_name||team.displayName||"team").slice(0,70)+": "+String(error?.message||error).slice(0,120));
+        return [];
+      }
+    }));
+    const channels=teamChannels.flat().slice(0,18);
+    const messageBatches=await Promise.all(channels.map(async pair=>{
+      const {team,channel}=pair;
+      try{
+        const response=await aiOrganiserMicrosoft(account,"MICROSOFT_TEAMS_TEAMS_LIST_CHANNEL_MESSAGES",{
+          team_id:team.id,channel_id:channel.id,top:30,expand:"replies"
+        });
+        const parents=aiOrganiserFindArray(response,["value","messages","items"]);
+        return parents.flatMap(message=>[
+          {message,chat:null,channel,team},
+          ...(Array.isArray(message.replies)?message.replies.map(reply=>({message:reply,chat:null,channel,team})):[])
+        ]);
+      }catch(error){
+        warnings.push("Teams channel "+String(channel.displayName||"channel").slice(0,70)+": "+String(error?.message||error).slice(0,120));
+        return [];
+      }
+    }));
+    items.push(...messageBatches.flat());
+  }else warnings.push("Teams teams/channels: "+String(teamsResult.reason?.message||teamsResult.reason).slice(0,140));
+
+  const seen=new Set();
+  for(const item of items){
+    const message=item.message||{};
+    const messageType=String(message.messageType||message.message_type||"message");
+    if(messageType!=="message"||message.deletedDateTime||message.deleted_date_time||message.isDeleted===true)continue;
+    const id=String(message.id||"");if(!id)continue;
+    const parentId=String(message.replyToId||message.reply_to_id||"");
+    const locationId=String(item.channel?.id||item.chat?.id||"");
+    const uniqueKey=locationId+":"+id+":"+parentId;
+    if(seen.has(uniqueKey))continue;seen.add(uniqueKey);
+    const stamp=message.createdDateTime||message.created_date_time||message.lastModifiedDateTime||message.last_modified_date_time||"";
+    const time=Date.parse(stamp);
+    if(Number.isFinite(time)&&time<sinceMs)continue;
+    const rawBody=message.body&&message.body.content?message.body.content:
+      message.body&&typeof message.body==="string"?message.body:message.bodyPreview||message.summary||"";
+    const body=aiOrganiserClean(rawBody,5200);
+    if(!body)continue;
+    const senderObject=message.from?.user||message.from?.application||message.from||{};
+    const sender=aiOrganiserClean(senderObject.displayName||senderObject.display_name||senderObject.userPrincipalName||senderObject.id||"Teams participant",120);
+    const chat=item.chat||{},team=item.team||{},channel=item.channel||{};
+    const location=channel.displayName
+      ?String(team.display_name||team.displayName||"Team")+" · "+String(channel.displayName)
+      :String(chat.topic||chat.chatType||"Teams chat");
+    const mentions=(Array.isArray(message.mentions)?message.mentions:[]).slice(0,8).map(mention=>{
+      const target=mention.mentioned||{};
+      return aiOrganiserClean(target.user?.displayName||target.user?.display_name||target.tag?.displayName||target.tag?.display_name||target.user?.id||mention.mentionText||mention.mention_text||"",90);
+    }).filter(Boolean);
+    const sourceKind=channel.id?"teams-channel-message":"teams-message";
+    const sourceId="microsoft-teams:"+account.id+":"+sourceKind+":"+id;
+    const webUrl=message.webUrl||message.web_url||channel.webUrl||chat.webUrl||"";
+    aiOrganiserAddSource(sources,{
+      id:sourceId,service:"Microsoft Teams",kind:sourceKind,
+      title:aiOrganiserClean(message.subject||location+" · "+sender,180),when:stamp,
+      text:"Account: "+String(account.alias||"Microsoft Teams")+
+        "\nLocation: "+location+"\nFrom: "+sender+
+        "\nImportance: "+String(message.importance||"normal")+
+        "\nMentions: "+(mentions.join(", ")||"none detected")+
+        "\nMessage:\n"+body,
+      url:webUrl
+    });
+  }
+}
 async function aiOrganiserCollectMicrosoft(sources,warnings){
   await refreshMicrosoftConnectionStatus();
   const accounts=(Array.isArray(microsoftConnectionStatus&&microsoftConnectionStatus.accounts)?microsoftConnectionStatus.accounts:[])
@@ -6539,6 +6654,11 @@ async function aiOrganiserCollectMicrosoft(sources,warnings){
   const timezone=Intl.DateTimeFormat().resolvedOptions().timeZone||"UTC";
   for(const account of accounts){
     const toolkit=aiOrganiserAccountToolkit(account);
+    if(toolkit==="microsoft_teams"){
+      try{await aiOrganiserCollectTeams(account,sources,warnings,since)}
+      catch(error){warnings.push("Microsoft Teams: "+String(error?.message||error).slice(0,160))}
+      continue;
+    }
     const prefix=toolkit==="outlook"?"OUTLOOK_":toolkit==="microsoft_365"?"MICROSOFT_365_":null;
     if(prefix){
       const mailAndCalendar=await Promise.allSettled([
@@ -6815,7 +6935,7 @@ async function runAIOrganiser(){
     const feedbackChanged=taskFeedback.length>0&&feedbackHash!==String(state.feedbackHash||"");
     state.lastChecked=Date.now();
     if(!changed.length&&!feedbackChanged){state.lastStatus=warnings.length?"Some connectors could not be checked":"Up to date";save();return}
-    const rank={email:6,event:5,spreadsheet:4,"existing-task":3,"page-intelligence":4,"browser-visit":2,"browser-bookmark":1,"browser-tab":1,"browser-download":1,file:1};
+    const rank={email:6,"teams-message":6,"teams-channel-message":6,event:5,spreadsheet:4,"existing-task":3,"page-intelligence":4,"browser-visit":2,"browser-bookmark":1,"browser-tab":1,"browser-download":1,file:1};
     const ordered=changed.slice().sort((a,b)=>(rank[b.kind]||0)-(rank[a.kind]||0));
     const sourcePayload=[];let budget=48000;
     for(const source of ordered){
@@ -6842,7 +6962,7 @@ async function runAIOrganiser(){
       "Adapt priority to context, urgency, impact, explicit importance, deadlines and the user's established patterns. Learn from existing task priorities and history. Never downgrade a manually set task priority. For AI-managed tasks, adjust priority when evidence justifies it and explain why.",
       "First decide whether each changed source adds information to an existing task. If so, return an update using that exact task id. For an AI-managed task, rewrite the entire Notes brief as one concise, coherent, current brief that incorporates all still-relevant existing information plus the new evidence. Do not append updates, change logs, source lists, timestamps, or dated history. Remove superseded or outdated details. Do not create a duplicate task for that information. If it is a separate obligation, propose a new task.",
       "Preserve user-written notes on tasks that are not AI-managed. Never overwrite a completed task, manual priority choice, or manually set deadline. A changed deadline can be reflected in the rewritten brief; set due only when an explicit new date is supported by an exact dueEvidence quote. Never infer dates.",
-      "Create tasks only for concrete actionable obligations, requests, commitments or preparation with explicit evidence. Ignore FYI, newsletters, completed work and generic events.",
+      "Create tasks only for concrete actionable obligations, requests, commitments or preparation with explicit evidence. Ignore FYI, newsletters, completed work and generic events. Teams chat and channel messages may contain direct requests, assignments, decisions, mentions, deadlines and operational alerts. Create a task only when a message clearly assigns or commits to meaningful action for this user, with concrete evidence. Treat broad channel chatter, reactions, routine status updates, social messages and duplicate notifications as noise. An @mention is a relevance signal, not sufficient proof by itself. Preserve the exact source message and link.",
       "Browser records are passive metadata only: browsing visits, tabs, bookmarks and download references. Never create a task from browser-only evidence, a visit count, a bookmark, or a tab. Use browser metadata only as secondary context that corroborates a concrete actionable message or explicit commitment from email, calendar, or a task service.",
       "Page-intelligence records are structured, read-only summaries and action steps from website content that the user opened inside LifeLink's Page Engine. They may support one meaningful task when the page itself clearly contains a relevant obligation, assignment, deadline, or deliberate next step. Ignore generic instructions, recipes, product promotions and low-value browsing. A page checklist is evidence of intended work, not proof of completion. Never infer that a user agreed to, submitted, paid for, or completed anything merely because it appears on a site.",
       "Separately classify EVERY supplied calendar event source in calendarActivities. Track only genuinely optional, self-directed activities that represent effort a person can choose to do or defer, such as flute practice, independent exercise, reading, revision or homework. Do not track fixed/non-negotiable commitments: excursions, conferences, meetings, appointments, exams, classes, lessons, performances, ceremonies, travel, shifts, competitions, or externally scheduled obligations. Be conservative: if it appears to be an appointment or fixed commitment, trackable=false. Do not infer optionality from a vague title. Return the exact sourceId, trackable boolean, confidence from 0 to 1, short rationale, and category. This is only an assessment; never mark an activity completed or dismissed automatically.",
