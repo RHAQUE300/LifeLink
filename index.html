@@ -1107,7 +1107,7 @@ details>summary::after{content:none!important;display:none!important;background:
 </style>
 <style id="lifelink-browser-library-polish-v2">
 #al .ll-app-tile,#al .ll-browser-site-tile{box-sizing:border-box;display:block;min-width:0;min-height:0;padding:0!important;overflow:hidden;border-radius:19px}
-#al .ll-app-tile>summary{box-sizing:border-box;display:grid;grid-template-columns:38px minmax(0,1fr) 16px;grid-template-rows:minmax(0,1fr) auto;align-items:center;column-gap:11px;row-gap:4px;min-height:82px;padding:13px 16px;list-style:none;cursor:pointer}
+#al .ll-app-tile-mode-compact .ll-app-tile-subtitle{display:none!important} #al .ll-app-tile-mode-compact .ll-app-tile-body>p.sub{display:none!important} #al .ll-app-tile>summary{box-sizing:border-box;display:grid;grid-template-columns:38px minmax(0,1fr) 16px;grid-template-rows:minmax(0,1fr) auto;align-items:center;column-gap:11px;row-gap:4px;min-height:82px;padding:13px 16px;list-style:none;cursor:pointer}
 #al .ll-app-tile>summary>.ll-app-tile-icon{grid-column:1;grid-row:1/span 2;align-self:center}
 #al .ll-app-tile>summary>.ll-app-tile-copy{grid-column:2;grid-row:1;align-self:end}
 #al .ll-app-tile>summary>.ll-app-tile-status{grid-column:2;grid-row:2;justify-self:start;max-width:100%;padding:3px 8px;white-space:nowrap}
@@ -4920,7 +4920,7 @@ function lifeLinkBrowserSourceIconNode(browserName){
 function lifeLinkDeviceAppCardNode(localApp){
  const id=String(localApp.id||'');
  const tile=(S.deviceApps||[]).find(item=>item.localAppId===id)||{id:'device:'+id,localAppId:id,name:localApp.name,category:localApp.category||'Desktop app',kind:'device'};
- const card=document.createElement('details');card.className='glass card app-library-card ll-app-tile';
+ const card=document.createElement('details');card.className='glass card app-library-card ll-app-tile ll-app-tile-mode-'+(mode==='discover'?'discover':'compact');
  const summary=document.createElement('summary');
  const icon=lifeLinkAppIconNode(localApp,'ll-app-tile-icon');
  const copy=document.createElement('span');copy.className='ll-app-tile-copy';
@@ -4944,12 +4944,11 @@ function appCardNode(app,mode,stateText,actionLabel,actionName,actionId,secondAc
  const icon=lifeLinkAppIconNode(app,'ll-app-tile-icon');
  const copy=document.createElement('span');copy.className='ll-app-tile-copy';
  const title=document.createElement('strong');title.className='ll-app-tile-title';title.textContent=app.name||'App';
- const subtitle=document.createElement('span');subtitle.className='ll-app-tile-subtitle';subtitle.textContent=[app.category||'Website',app.detail||''].filter(Boolean).join(' · ');
- copy.append(title,subtitle);
+ if(mode==='discover'){const subtitle=document.createElement('span');subtitle.className='ll-app-tile-subtitle';subtitle.textContent=[app.category||'Website',app.detail||''].filter(Boolean).join(' · ');copy.append(title,subtitle)}else copy.append(title);
  const status=document.createElement('span');status.className='ll-app-tile-status';status.textContent=stateText||'Available';
  summary.append(icon,copy,status);card.appendChild(summary);
  const body=document.createElement('div');body.className='ll-app-tile-body';
- if(app.detail||app.url){const detail=document.createElement('p');detail.className='sub';detail.textContent=app.detail||app.url;body.appendChild(detail)}
+ if(mode==='discover'&&(app.detail||app.url)){const detail=document.createElement('p');detail.className='sub';detail.textContent=app.detail||app.url;body.appendChild(detail)}
  if(actionName==='appopen'){
   const preference=appLaunchPreference(app),candidates=appDesktopCandidates(app);preferredLaunch=preference.mode;
   const settings=document.createElement('div');settings.style.display='grid';settings.style.gap='10px';

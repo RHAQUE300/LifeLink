@@ -101,3 +101,8 @@ assert.ok(desktopWindow.includes('iconDataUri = app.IconDataUri'),
   'the desktop bridge must provide native app icons to the shared UI');
 
 console.log('LifeLink app shelf and shared icon tests passed.');
+
+assert.ok(html.includes("ll-app-tile-mode-'+(mode==='discover'?'discover':'compact')"), 'app tiles must distinguish Discover from compact shelf tiles');
+assert.ok(html.includes("if(mode==='discover'){const subtitle"), 'only Discover app tiles may render description subtitles');
+assert.ok(html.includes("if(mode==='discover'&&(app.detail||app.url))"), 'only Discover app tiles may render expanded descriptions');
+assert.ok(html.includes('.ll-app-tile-mode-compact .ll-app-tile-subtitle{display:none!important}'), 'compact app tiles must hide legacy description text');
