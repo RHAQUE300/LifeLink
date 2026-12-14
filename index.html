@@ -2506,7 +2506,7 @@ function lifeLinkBrowserVaultAskConfirmWithLease(title,message,onConfirm){
  };
  return new Promise(resolve=>{
   askConfirm(title,message,async()=>{
-   try{transferred=(await onConfirm())===true;resolve(true)}
+   try{const result=await onConfirm();transferred=result===true;resolve(result!==false)}
    catch(error){toast(String(error?.message||error));resolve(false)}
    finally{if(!transferred)release()}
   },()=>{release();resolve(false)});
@@ -5853,7 +5853,7 @@ async function lifeLinkBrowserImportPasswordCsv(file,targetProfile={}){
    async()=>{
     const count=await lifeLinkBrowserVaultMergeAndSave(records);
     toast('Imported '+records.length+' credential(s) into the encrypted vault.');
-    console.info('LifeLink encrypted credentials stored:',count);al();return false;
+    console.info('LifeLink encrypted credentials stored:',count);al();
    }
   );
   return confirmed?records.length:false;
@@ -5889,7 +5889,7 @@ async function lifeLinkBrowserImportCookiesFile(file,targetProfile={}){
    async()=>{
     const count=await lifeLinkBrowserVaultMergeAndSave(records);
     toast('Imported '+records.length+' cookie(s) into the encrypted vault.');
-    console.info('LifeLink encrypted cookie records stored:',count);al();return false;
+    console.info('LifeLink encrypted cookie records stored:',count);al();
    }
   );
   return confirmed?records.length:false;

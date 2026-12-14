@@ -10,6 +10,7 @@ assert.equal(deviceTile.includes('ll-app-tile-subtitle'), false);
 const confirm = html.slice(html.indexOf('function lifeLinkBrowserVaultAskConfirmWithLease('), html.indexOf('\nasync function lifeLinkBrowserVaultEnsureUnlocked('));
 assert.ok(confirm.includes('return new Promise(resolve=>'));
 assert.ok(confirm.includes('resolve(false)'));
+assert.ok(confirm.includes('resolve(result!==false)'), 'a failed native send must not be reported as a confirmed import');
 assert.ok(confirm.includes('resolve(true)'));
 const importFiles = html.slice(html.indexOf('async function lifeLinkBrowserVaultImportFiles('), html.indexOf('\nfunction lifeLinkEnableDeviceAutoImport('));
 assert.ok(importFiles.includes('await lifeLinkBrowserImportPasswordCsv(file)'));
