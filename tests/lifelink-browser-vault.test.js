@@ -2,6 +2,7 @@ const assert = require('node:assert/strict');
 const vm = require('node:vm');
 const { webcrypto } = require('node:crypto');
 const { TextEncoder, TextDecoder } = require('node:util');
+const html = require('node:fs').readFileSync('index.html', 'utf8');
 (async () => {
   const scope = { crypto:webcrypto, TextEncoder, TextDecoder, URL, btoa, atob, Date, String, Number, Map, Math, Object, Array, JSON };
   scope.window = scope; scope.globalThis = scope;

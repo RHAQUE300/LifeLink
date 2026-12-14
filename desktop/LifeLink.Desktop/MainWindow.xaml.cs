@@ -938,8 +938,10 @@ public partial class MainWindow : Window
             if (message.TryGetProperty("profileIds", out var profileIds) && profileIds.ValueKind == JsonValueKind.Array)
                 foreach (var item in profileIds.EnumerateArray())
                     if (item.ValueKind == JsonValueKind.String && item.GetString() is { Length: > 0 } id) ids.Add(id);
-            var includeHistory = message.TryGetProperty("includeHistory", out var history) && history.ValueKind == JsonValueKind.True;
-            var result = await Task.Run(() => DeviceInventory.ImportBrowserData(ids, includeHistory));
+            var includeProtectedData =
+                (message.TryGetProperty("includeProtectedData", out var protectedData) && protectedData.ValueKind == JsonValueKind.True) ||
+                (message.TryGetProperty("includeHistory", out var legacyHistory) && legacyHistory.ValueKind == JsonValueKind.True);
+            var result = await Task.Run(() => DeviceInventory.ImportBrowserData(ids, includeProtectedData));
             SendBrowserImportResult(requestId, result, silent, refresh);
         }
         catch (Exception ex)
