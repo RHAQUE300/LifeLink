@@ -7013,7 +7013,7 @@ async function runAIOrganiser(){
       .filter(item=>item&&item.trackable===true&&item.status==="open"&&
         Number(item.aiSurfaceDays)>=3&&Number(item.aiFirstSurfacedAt)>0&&
         Date.now()-Number(item.aiFirstSurfacedAt)>=7*86400000&&
-        String(item.date||"")<ymd(new Date()))
+        String(item.date||"").length===10&&isDate(String(item.date||""))&&String(item.date||"")<ymd(new Date()))
       .map(item=>({
         taskId:"calendar:"+String(item.sourceId),
         title:String(item.title||"Optional calendar activity").slice(0,140),

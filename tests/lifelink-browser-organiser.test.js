@@ -55,6 +55,7 @@ assert.ok(html.includes('page_token:token'));
 assert.ok(html.includes('const userId=/^[0-9a-f-]{32,36}$/i.test(resolvedUserId)?resolvedUserId:"me"'));
 assert.ok(html.includes('function aiOrganiserMarkCalendarActivitySurfaced('));
 assert.ok(html.includes('const passiveCalendarFeedback='));
+assert.ok(html.includes('String(item.date||"").length===10&&isDate(String(item.date||""))'), 'undated calendar items must not be inferred as ignored');
 assert.ok(html.includes('outcome:"calendar_ignored_after_repeated_exposure"'));
 assert.ok(html.includes('explicitCalendarFeedback'));
 const calendarMarkup=html.slice(html.indexOf('function taskCalendarActivitiesHtml('),html.indexOf('\nfunction ',html.indexOf('function taskCalendarActivitiesHtml(')+15));
