@@ -1,11 +1,9 @@
 name: Release LifeLink Windows ARM64
 
 on:
-  workflow_run:
-    workflows:
-      - Check LifeLink JavaScript
-    types:
-      - completed
+  # Publish from the exact main commit on every push. Do not make desktop
+  # releases depend on another workflow's path filters or completion event.
+  push:
     branches:
       - main
   workflow_dispatch:
@@ -20,15 +18,15 @@ concurrency:
 jobs:
   release:
     name: Test, package and publish Windows ARM64 per-machine installer
-    if: ${{ (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success') || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') }}
+    if: ${{ github.ref == 'refs/heads/main' }}
     runs-on: windows-latest
     env:
-      LIFELINK_RELEASE_SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+      LIFELINK_RELEASE_SHA: ${{ github.sha }}
     steps:
-      - name: Check out the exact main-branch commit
+      - name: Check out the exact pushed main-branch commit
         uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+          ref: ${{ github.sha }}
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
