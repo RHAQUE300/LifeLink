@@ -7441,7 +7441,7 @@ function localGoogleEventPayload(event){
  const date=String(event.date||'');if(!isDate(date))throw new Error('Choose a valid calendar date.');
  const tz=Intl.DateTimeFormat().resolvedOptions().timeZone||'UTC',time=String(event.time||'').trim();
  if(!time)return {summary:String(event.title||'').slice(0,300),start:{date},end:{date:(()=>{const d=new Date(date+'T00:00:00');d.setDate(d.getDate()+1);return ymd(d)})()}};
- if(!/^([01]\\d|2[0-3]):[0-5]\\d$/.test(time))throw new Error('Choose a valid event time.');
+ if(!/^([01]\d|2[0-3]):[0-5]\d$/.test(time))throw new Error('Choose a valid event time.');
  const start=new Date(date+'T'+time+':00'),end=new Date(start.getTime()+60*60000);
  const stamp=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')+'T'+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')+':00';
  return {summary:String(event.title||'').slice(0,300),start:{dateTime:stamp(start),timeZone:tz},end:{dateTime:stamp(end),timeZone:tz}};
