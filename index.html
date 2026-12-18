@@ -1546,7 +1546,7 @@ details>summary{gap:8px!important}
         <div class="af-file-actions"><label class="btn" for="af-file-input" id="af-attach">＋ Attach files</label><input id="af-file-input" type="file" multiple hidden accept=".txt,.md,.markdown,.rtf,.html,.htm,.css,.js,.mjs,.ts,.tsx,.jsx,.json,.xml,.yaml,.yml,.toml,.ini,.csv,.tsv,.log,.py,.ipynb,.sql,.sh,.ps1,.java,.c,.h,.cpp,.cs,.go,.rs,.php,.rb,.tex,.pdf,.docx,.doc,.pptx,.ppt,.xlsx,.xls,.ods,.odt,.odp,.epub,.zip,.png,.jpg,.jpeg,.webp,.gif,.bmp,.mp3,.wav,.m4a,.aac,.ogg,.flac,.mp4,.mov,.webm,.mkv,image/*,audio/*,video/*"></div>
       </div>
       <div class="af-box"><textarea id="af-q" rows="1" placeholder="Message LifeLink AI…" aria-label="Message LifeLink AI"></textarea><button class="btn pri" id="af-send" type="button" aria-label="Send message" title="Send message"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 19V5M6 11l6-6 6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
-      <details class="af-note-menu"><summary><span>File handling &amp; AI disclaimer</span><svg class="af-note-arrow" viewBox="0 0 24 12" aria-hidden="true"><path d="M2 2l10 8 10-8" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/></svg></summary><div class="af-note-content"><p>Text and code files up to 5 GB total per message are sampled locally in your browser (beginning, middle and end); the original large file is not uploaded. The AI can answer from those excerpts, but cannot inspect every part of a sampled file. Images are automatically resized and re-encoded locally. Audio and video over 10 MB are automatically re-encoded in your browser when supported; clips longer than 30 minutes or clips that cannot fit under the provider limit at useful quality may still need trimming. PDF, Office and archive files are limited to 50 MB because their extractors must read them and cannot safely recompress every format. For those formats, you may try <a href="https://www.freeconvert.com/" target="_blank" rel="noopener noreferrer">FreeConvert</a> manually; this sends the file to FreeConvert, its free usage has conversion and file-size limits, and large-file processing may require a paid plan. LifeLink does not charge for local compression; your selected AI provider’s free quota and request limits still apply.</p><p>Files are extracted in your browser where supported. Extracted content is sent to your selected AI provider; image, audio and video understanding requires a connected multimodal provider. Google may use free-tier requests to improve its products. Do not attach sensitive material unless you are comfortable with the providers’ data handling.</p><p class="af-disclaimer">AI-generated content may be inaccurate or incomplete. Verify important information independently. LifeLink is not responsible for decisions made solely on AI-generated output.</p></div></details>
+      <details class="af-note-menu"><summary><span>File handling &amp; privacy</span><svg class="af-note-arrow" viewBox="0 0 24 12" aria-hidden="true"><path d="M2 2l10 8 10-8" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/></svg></summary><div class="af-note-content"><p>Text and code files up to 5 GB total per message are sampled locally in your browser (beginning, middle and end); the original large file is not uploaded. The AI can answer from those excerpts, but cannot inspect every part of a sampled file. Images are automatically resized and re-encoded locally. Audio and video over 10 MB are automatically re-encoded in your browser when supported; clips longer than 30 minutes or clips that cannot fit under the provider limit at useful quality may still need trimming. PDF, Office and archive files are limited to 50 MB because their extractors must read them and cannot safely recompress every format. For those formats, you may try <a href="https://www.freeconvert.com/" target="_blank" rel="noopener noreferrer">FreeConvert</a> manually; this sends the file to FreeConvert, its free usage has conversion and file-size limits, and large-file processing may require a paid plan. LifeLink does not charge for local compression; your selected AI provider’s free quota and request limits still apply.</p><p>Files are extracted in your browser where supported. Extracted content is sent to your selected AI provider; image, audio and video understanding requires a connected multimodal provider. Google may use free-tier requests to improve its products. Do not attach sensitive material unless you are comfortable with the providers’ data handling.</p></div></details>
     </div>
   </section>
 </div>
@@ -7622,10 +7622,40 @@ function openChat(id){
   aiChatId=c.id;aiHistory=c.msgs.length?c.msgs.map(aiClone):aiBlank();S.curChat=c.id;save();refreshAIFull();
   if(innerWidth<760&&S.p.aiSidebar!==false){S.p.aiSidebar=false;refreshAIFull()}
 }
+function chatRetentionHours(chat){
+ const messages=Array.isArray(chat?.msgs)?chat.msgs:(Array.isArray(chat?.messages)?chat.messages:[]);
+ const size=messages.reduce((sum,message)=>sum+String(message?.text||message?.html||'').length,0);
+ const attachmentCount=messages.reduce((sum,message)=>sum+(Array.isArray(message?.attachments)?message.attachments.length:0),0);
+ return messages.length>=24||size>=12000||attachmentCount>=2?48:24;
+}
+function pruneDeletedChats(){
+ if(!S||!Array.isArray(S.deletedChats))return;
+ const now=Date.now();S.deletedChats=S.deletedChats.filter(entry=>entry&&entry.chat&&Number(entry.purgeAt)>now).slice(0,40);
+}
+function aiChatSummary(chat){
+ const messages=Array.isArray(chat?.msgs)?chat.msgs:(Array.isArray(chat?.messages)?chat.messages:[]);
+ const first=messages.find(message=>message?.role==='user'&&String(message.text||'').trim());
+ const latest=[...messages].reverse().find(message=>message?.role==='user'&&String(message.text||'').trim());
+ const start=String(first?.text||'').replace(/\s+/g,' ').trim(),end=String(latest?.text||'').replace(/\s+/g,' ').trim();
+ return (start&&end&&start!==end?start+' · Latest: '+end:start||chat?.title||'No messages yet').slice(0,420);
+}
+function archiveChatForRecovery(chat){
+ if(!S||!chat)return;if(!Array.isArray(S.deletedChats))S.deletedChats=[];
+ const deletedAt=Date.now(),retentionHours=chatRetentionHours(chat);
+ S.deletedChats.unshift({chat:cloneData(chat),deletedAt,purgeAt:deletedAt+retentionHours*3600000,retentionHours});
+ S.deletedChats=S.deletedChats.slice(0,40);
+}
+function restoreDeletedChat(id){
+ pruneDeletedChats();const index=(S.deletedChats||[]).findIndex(entry=>String(entry.chat?.id)===String(id));
+ if(index<0){toast('That deleted chat has expired.');renderAIChatList();return}
+ const entry=S.deletedChats.splice(index,1)[0];S.chats=(S.chats||[]).filter(chat=>chat.id!==entry.chat.id);
+ S.chats.unshift(entry.chat);S.curChat=entry.chat.id;save();openChat(entry.chat.id);renderAIChatList();
+}
+function permanentlyDeleteChat(id){S.deletedChats=(S.deletedChats||[]).filter(entry=>String(entry.chat?.id)!==String(id));save();renderAIChatList()}
 function deleteChat(id){
   const c=(S.chats||[]).find(x=>x.id===id);if(!c)return;
   askConfirm('Delete chat',`Delete “${c.title}”?`,()=>{
-    S.chats=S.chats.filter(x=>x.id!==id);
+    archiveChatForRecovery(c);S.chats=S.chats.filter(x=>x.id!==id);
     if(aiChatId===id){aiChatId=null;aiHistory=aiBlank();S.curChat=''}
     save();refreshAIFull();
   });
@@ -7635,8 +7665,8 @@ function renameChat(id){
   ask('Rename chat',[['t','Title*','text']],{t:c.title},d=>{c.title=String(d.t||'').trim().slice(0,80)||c.title;c.custom=true;save();renderAIChatList()});
 }
 function clearAllChats(){
-  askConfirm('Clear all chats','Delete every saved AI chat? This can’t be undone.',()=>{
-    S.chats=[];S.curChat='';aiChatId=null;aiHistory=aiBlank();save();refreshAIFull();toast('Chat history cleared');
+  askConfirm('Clear all chats','Move every saved chat to Recently deleted? Chats are retained for 24 or 48 hours depending on their content.',()=>{
+    (S.chats||[]).forEach(chat=>archiveChatForRecovery(chat));S.chats=[];S.curChat='';aiChatId=null;aiHistory=aiBlank();save();refreshAIFull();toast('Chats moved to Recently deleted');
   });
 }
 
@@ -7716,11 +7746,12 @@ document.addEventListener('click',e=>{
   }
 });
 function renderAIChatList(){
-  const l=$('#af-list');if(!l)return;
-  const chats=(S&&S.chats)||[];
-  l.innerHTML=chats.length?chats.map(c=>`<div class="af-chat${c.id===aiChatId?' on':''}" data-a="aichat" data-i="${c.id}"><span class="af-ct">${esc(c.title||'New chat')}</span><button class="af-x" data-a="aichatren" data-i="${c.id}" title="Rename" aria-label="Rename chat">✎</button><button class="af-x" data-a="aichatdel" data-i="${c.id}" title="Delete" aria-label="Delete chat">✕</button></div>`).join(''):'<p class="sub" style="font-size:13px;padding:10px 6px">No saved chats yet. Start talking and they’ll appear here.</p>';
-}
-function refreshAIFull(){
+ const l=$('#af-list');if(!l)return;pruneDeletedChats();
+ const chats=(S&&S.chats)||[];
+ const active=chats.map(c=>{const summary=aiChatSummary(c);return '<div class="af-chat'+(c.id===aiChatId?' on':'')+'" data-a="aichat" data-i="'+esc(c.id)+'" title="'+esc(summary)+'" aria-label="'+esc((c.title||'Chat')+'. '+summary)+'"><span class="af-ct">'+esc(c.title||'New chat')+'</span><button class="af-x" data-a="aichatren" data-i="'+esc(c.id)+'" title="Rename" aria-label="Rename chat">✎</button><button class="af-x" data-a="aichatdel" data-i="'+esc(c.id)+'" title="Delete" aria-label="Delete chat">✕</button></div>'}).join('');
+ const trash=(S.deletedChats||[]).map(entry=>{const c=entry.chat,remaining=Math.max(1,Math.ceil((entry.purgeAt-Date.now())/3600000));return '<div class="af-chat af-chat-deleted" title="'+esc(aiChatSummary(c))+'"><span class="af-ct">'+esc(c.title||'Deleted chat')+'<small class="af-trash-meta">Restore for '+remaining+'h</small></span><button class="af-x" data-a="aichatrestore" data-i="'+esc(c.id)+'" title="Restore chat" aria-label="Restore chat">↶</button><button class="af-x" data-a="aichatpurge" data-i="'+esc(c.id)+'" title="Delete permanently" aria-label="Delete permanently">×</button></div>'}).join('');
+ l.innerHTML=(active||'<p class="sub" style="font-size:13px;padding:10px 6px">No saved chats yet.</p>')+(trash?'<details class="af-deleted-chats"><summary>Recently deleted · '+(S.deletedChats||[]).length+'</summary>'+trash+'</details>':'');
+}function refreshAIFull(){
   const f=$('#ai-full');if(!f||!S||!S.p)return;
   const hist=!!S.p.aiHistory;
   f.classList.toggle('nohist',!hist);
@@ -7872,6 +7903,7 @@ async function quickCommandAISearch(query,candidates){
  }catch(error){console.warn("AI workspace search fell back to local ranking:",error?.message||error);return fallback()}
 }
 async function sendMsg(text){
+  if(S&&S.loggedIn&&!S.aiFirstUseAcknowledged){askConfirm('Using LifeLink AI','AI responses can be inaccurate. Messages, selected workspace context and uploaded files may be processed by the AI provider selected in LifeLink. Check important information and confirm consequential actions before relying on them.',()=>{S.aiFirstUseAcknowledged=true;save();sendMsg(text)});return}
   if(aiBusy())return;
   text=String(text||'').trim();
   const picked=aiPendingFiles.splice(0,6);
@@ -8851,7 +8883,7 @@ const X=(i,b)=>{const t=S.tasks.find(x=>x.id==i),delT=()=>{removeTask(t,'Deleted
  notifexpand:()=>{if(expandedNotificationIds.has(i))expandedNotificationIds.delete(i);else expandedNotificationIds.add(i);render();if(islandMode==='notifications')refreshIsland()},
  notifopen:()=>{const n=S.notifs.find(x=>x.id==i),url=n&&notificationDetails(n).url;if(n)recordNotificationFeedback(n,'open');if(url)openBrowser(url)},
  pwreset:()=>startPasswordReset(),resetpw:()=>toast('Use the password-reset link sent by Supabase.'),
- aichat:()=>openChat(i),aichatren:()=>renameChat(i),aichatdel:()=>deleteChat(i),clearchats:()=>clearAllChats(),
+ aichat:()=>openChat(i),aichatren:()=>renameChat(i),aichatdel:()=>deleteChat(i),aichatrestore:()=>restoreDeletedChat(i),aichatpurge:()=>permanentlyDeleteChat(i),clearchats:()=>clearAllChats(),
  aifeedback:()=>{const rating=b.dataset.k;if(rating==='up')recordAIFeedback(i,'up');else ask('Improve this response',[['reason','What should LifeLink change or learn?','text']],{},d=>recordAIFeedback(i,'down',d.reason||''));},
  aimemdel:()=>{S.aiLearning.memories=S.aiLearning.memories.filter(m=>m.id!==i);save();render()},aimemclear:()=>clearAILearning(),
  aiundo:()=>{const sn=aiUndo[i];if(!sn){toast('Undo is no longer available for this change.');return}delete aiUndo[i];aiRestore(sn);toast('Undone ✓')},
