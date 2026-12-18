@@ -2155,7 +2155,7 @@ async function enableDesktopNotifications(){
   }catch(error){toast('Could not request notification permission.')}
 }
 function showDesktopNotification(notification){
-  if(!S?.p||S.p.desktopNotifs===false||!document.hidden||!('Notification' in window)||Notification.permission!=='granted')return;
+  if(!notificationIsUseful(notification)||!S?.p||S.p.desktopNotifs===false||!document.hidden||!('Notification' in window)||Notification.permission!=='granted')return;
   const details=notificationDetails(notification),title=details.connector+' · '+details.kind;
   const options={body:String(details.content||'').slice(0,220)||'You have a new LifeLink notification.',icon:'./lifelink-logo.webp',badge:'./lifelink-icon-192.png',tag:'lifelink-'+String(notification.id||Date.now()),renotify:false};
   const open=()=>{try{window.focus();location.hash='#/activity'}catch{}};
@@ -2217,7 +2217,8 @@ function pushLifeLinkNotification(notification,dedupeKey){
  if(duplicate||!claimNotificationKey(fingerprint,ttl))return false;
  n.dedupeKey=key?String(dedupeKey):'';
  S.notifs.unshift(n);if(S.notifs.length>200)S.notifs.length=200;
- save();badge();ringBell();playLifeLinkTone('notification');showDesktopNotification(n);
+ save();badge();
+ if(notificationIsUseful(n))alertUsefulNotification(n);
  if(!notificationIsSystem(n))setTimeout(()=>classifyNotificationsWithAI(),1200);
  return true;
 }
@@ -2247,9 +2248,28 @@ function notificationIsSystem(n){return String(n.type||'').toLowerCase()==='syst
 function notificationPreferenceKey(n){return [String(n.type||'Other'),String(n.connector||n.service||n.provider||'LifeLink')].join('|').toLowerCase()}
 function recordNotificationFeedback(n,action){if(!S||!n)return;if(!S.aiNotificationPrefs||typeof S.aiNotificationPrefs!=='object')S.aiNotificationPrefs={};const key=notificationPreferenceKey(n),entry=S.aiNotificationPrefs[key]||(S.aiNotificationPrefs[key]={kept:0,dismissed:0,fastDismissed:0,opened:0,lastActionAt:0});const age=Math.max(0,Date.now()-(Number(n.ts)||Date.now()));if(action==='dismiss'){entry.dismissed=(entry.dismissed||0)+1;if(age<30000)entry.fastDismissed=(entry.fastDismissed||0)+1}if(action==='keep')entry.kept=(entry.kept||0)+1;if(action==='open')entry.opened=(entry.opened||0)+1;entry.lastActionAt=Date.now();save()}
 let notificationAIReviewBusy=false;
-async function classifyNotificationsWithAI(){if(notificationAIReviewBusy||!S?.loggedIn)return;const pending=S.notifs.filter(n=>!notificationIsSystem(n)&&!n.aiBucket).slice(0,50);if(!pending.length)return;notificationAIReviewBusy=true;try{const rows=pending.map(n=>({id:String(n.id),category:String(n.type||''),source:String(n.connector||n.service||n.provider||''),kind:notificationDetails(n).kind,summary:notificationDetails(n).content.slice(0,180)}));const raw=await callLLM([{role:'user',text:'Sort these LifeLink notifications into useful or other. Useful means likely to need attention, action, or awareness soon; other means low-priority, repetitive, informational, or optional. Do not delete or suppress anything. Return strict JSON: {"items":[{"id":"exact id","bucket":"useful|other","reason":"brief reason"}]}. Records: '+JSON.stringify(rows)}],{sys:'You are LifeLink’s notification triage assistant. Classify only supplied notifications, preserve every id exactly, and do not infer unsupported urgency. Return JSON only.',webSearch:false,timeout:22000});const match=String(raw||'').match(/\{[\s\S]*\}/);if(!match)return;const parsed=JSON.parse(match[0]),byId=new Map(pending.map(n=>[String(n.id),n]));(Array.isArray(parsed.items)?parsed.items:[]).forEach(row=>{const n=byId.get(String(row?.id||''));if(!n||!['useful','other'].includes(row.bucket))return;n.aiBucket=row.bucket;n.aiReason=String(row.reason||'').slice(0,160)});save();if(location.hash==='#/activity')render()}catch(error){console.warn('LifeLink notification AI sorting unavailable:',error?.message||error)}finally{notificationAIReviewBusy=false}}
-function notificationUsefulScore(n){const p=(S.aiNotificationPrefs||{})[notificationPreferenceKey(n)]||{},learned=Number(p.kept||0)*1.5+Number(p.opened||0)*2-Number(p.dismissed||0)-Number(p.fastDismissed||0)*2,text=(notificationDetails(n).kind+' '+notificationDetails(n).content).toLowerCase(),urgency=/due|overdue|deadline|urgent|failed|security|password|invitation|mention|reply|exam|class|meeting|payment|action required/.test(text)?2:0,lowValue=/weekly summary|daily summary|tip of the day|recommendation|promotion|newsletter/.test(text)?-1:0;return learned+urgency+lowValue+(n.read?0.2:0)}
-function renderNotificationList(){const list=S.notifs.filter(n=>!notificationIsSystem(n)&&(U.nf==='All'||n.type===U.nf)),sorted=list.slice().sort((a,b)=>notificationUsefulScore(b)-notificationUsefulScore(a)||(Number(b.ts)||0)-(Number(a.ts)||0)),useful=sorted.filter(n=>n.aiBucket==='useful'||(!n.aiBucket&&notificationUsefulScore(n)>=0)),other=sorted.filter(n=>!useful.includes(n)),section=(title,items,description,open)=>'<section class="ll-notif-section"><details '+(open?'open':'')+'><summary><b>'+title+' · '+items.length+'</b></summary><p class="sub" style="font-size:11px;margin:6px 0 10px">'+description+'</p><div class="ll-notif-list">'+(items.length?items.map(notificationCard).join(''):empty('Nothing here yet'))+'</div></details></section>';return section('Useful · AI filtered',useful,'Prioritised from urgency and your notification choices.',true)+section('Other notifications · AI sorted',other,'Lower-priority items are kept here rather than discarded.',false)}
+async function classifyNotificationsWithAI(){
+ if(notificationAIReviewBusy||!S?.loggedIn)return;
+ const pending=S.notifs.filter(n=>!notificationIsSystem(n)&&!n.aiBucket).slice(0,50);if(!pending.length)return;
+ notificationAIReviewBusy=true;
+ try{
+  const rows=pending.map(n=>({id:String(n.id),category:String(n.type||''),source:String(n.connector||n.service||n.provider||''),kind:notificationDetails(n).kind,summary:notificationDetails(n).content.slice(0,180)}));
+  const raw=await callLLM([{role:'user',text:'Sort these LifeLink notifications into useful or other. Useful means likely to need attention, action, or awareness soon; other means low-priority, repetitive, informational, or optional. Do not delete or suppress anything. Return strict JSON: {"items":[{"id":"exact id","bucket":"useful|other","reason":"brief reason"}]}. Records: '+JSON.stringify(rows)}],{sys:'You are LifeLink’s notification triage assistant. Classify only supplied notifications, preserve every id exactly, and do not infer unsupported urgency. Return JSON only.',webSearch:false,timeout:22000});
+  const match=String(raw||'').match(/\{[\s\S]*\}/);if(!match)return;
+  const parsed=JSON.parse(match[0]),byId=new Map(pending.map(n=>[String(n.id),n]));
+  (Array.isArray(parsed.items)?parsed.items:[]).forEach(row=>{
+   const n=byId.get(String(row?.id||''));if(!n||!['useful','other'].includes(row.bucket))return;
+   const wasUseful=notificationIsUseful(n);n.aiBucket=row.bucket;n.aiReason=String(row.reason||'').slice(0,160);
+   if(row.bucket==='useful'&&!wasUseful&&!n.read&&!n.alertedAsUseful&&Date.now()-(Number(n.ts)||0)<120000)alertUsefulNotification(n);
+  });
+  save();badge();if(location.hash==='#/activity')render();
+ }catch(error){console.warn('LifeLink notification AI sorting unavailable:',error?.message||error)}
+ finally{notificationAIReviewBusy=false}
+}
+function notificationUsefulScore(n){const p=(S.aiNotificationPrefs||{})[notificationPreferenceKey(n)]||{},learned=Number(p.kept||0)*1.5+Number(p.opened||0)*2-Number(p.dismissed||0)-Number(p.fastDismissed||0)*2,text=(notificationDetails(n).kind+' '+notificationDetails(n).content).toLowerCase(),urgency=/due|overdue|deadline|urgent|failed|security|password|invitation|mention|reply|exam|class|meeting|payment|action required|starting soon/.test(text)?2:0,lowValue=/weekly summary|daily summary|tip of the day|recommendation|promotion|newsletter/.test(text)?-1:0;return learned+urgency+lowValue}
+function notificationIsUseful(n){if(!n)return false;if(n.isReminder===true||n.priority==='useful')return true;if(n.aiBucket==='useful')return true;if(n.aiBucket==='other')return false;return notificationUsefulScore(n)>=2}
+function alertUsefulNotification(n){if(!n||n.alertedAsUseful)return;n.alertedAsUseful=true;ringBell();playLifeLinkTone('notification');showDesktopNotification(n)}
+function renderNotificationList(){const list=S.notifs.filter(n=>!notificationIsSystem(n)&&(U.nf==='All'||n.type===U.nf)),sorted=list.slice().sort((a,b)=>notificationUsefulScore(b)-notificationUsefulScore(a)||(Number(b.ts)||0)-(Number(a.ts)||0)),useful=sorted.filter(notificationIsUseful),other=sorted.filter(n=>!useful.includes(n)),section=(title,items,open)=>'<section class="ll-notif-section"><details '+(open?'open':'')+'><summary><b>'+title+' · '+items.length+'</b></summary><div class="ll-notif-list">'+(items.length?items.map(notificationCard).join(''):empty('Nothing here yet'))+'</div></details></section>';return section('Useful',useful,true)+section('Other',other,false)}
 let notificationSwipe=null;
 document.addEventListener('pointerdown',event=>{const card=event.target instanceof Element?event.target.closest('.ll-notif-card[data-notif-id]'):null;if(!card||event.button!==0||event.target.closest('button,a'))return;notificationSwipe={id:card.dataset.notifId,x:event.clientX,y:event.clientY,pointerId:event.pointerId};},{passive:true});
 document.addEventListener('pointerup',event=>{const swipe=notificationSwipe;notificationSwipe=null;if(!swipe||event.pointerId!==swipe.pointerId)return;const dx=event.clientX-swipe.x,dy=event.clientY-swipe.y;if(Math.abs(dx)<65||Math.abs(dx)<Math.abs(dy)*1.25)return;const n=S.notifs.find(item=>String(item.id)===String(swipe.id));if(!n)return;n.read=!n.read;if(n.read)recordNotificationFeedback(n,'keep');save();badge();render();if(islandMode==='notifications')refreshIsland();toast(n.read?'Marked as read':'Marked as unread');},{passive:true});
@@ -2269,7 +2289,32 @@ function toast(m){
 }
 let browserStatusTimer=null,browserCloseTimer=null,activeBrowserApp=null,activeLPEModel=null,lpeFetchToken=0;
 Object.defineProperty(window,'activeLPEModel',{configurable:true,get:()=>activeLPEModel});
-let recoveryAlertTimer=setInterval(()=>{if(S?.loggedIn)checkRecoveryAlerts()},60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden&&S?.loggedIn)checkRecoveryAlerts()});
+function checkTaskCalendarReminders(){
+ if(!S?.loggedIn)return;
+ const now=new Date(),today=ymd(now),log=S.reminderLog||(S.reminderLog={});
+ const sendOnce=(key,record)=>{if(log[key])return;log[key]=Date.now();pushLifeLinkNotification({id:uid(),type:record.type,connector:record.connector||'LifeLink',notificationType:record.kind,content:record.content,text:record.content,ts:Date.now(),read:false,dismissable:true,isReminder:true,priority:'useful',url:record.url||''},key)};
+ if(S.p?.nTasks!==false){
+  for(const task of (S.tasks||[])){
+   if(!task||task.done||!task.due||!isDate(String(task.due).slice(0,10)))continue;
+   const due=String(task.due).slice(0,10);if(due>today)continue;
+   sendOnce('task:deadline:'+task.id+':'+due,{type:'Tasks',kind:due<today?'Overdue task':'Task due today',content:(due<today?'Overdue: ':'Due today: ')+String(task.title||'Untitled task')+' · '+due});
+  }
+ }
+ if(S.p?.nCal!==false){
+  const local=(S.events||[]).map(event=>({id:'local:'+event.id,title:event.title,date:event.date,time:event.time,connector:'LifeLink Calendar'}));
+  const remote=(googleCalendarEvents||[]).map(event=>({id:'google:'+event.id,title:event.summary,date:googleEventDay(event),time:googleEventTime(event),connector:'Google Calendar',url:event.htmlLink}));
+  for(const event of [...local,...remote]){
+   if(!event.id||!event.date||!isDate(String(event.date).slice(0,10)))continue;
+   const date=String(event.date).slice(0,10);let start;
+   if(event.time&&/^\d{1,2}:\d{2}$/.test(event.time)){const [hour,minute]=event.time.split(':').map(Number);start=new Date(+date.slice(0,4),+date.slice(5,7)-1,+date.slice(8,10),hour,minute)}
+   else start=new Date(+date.slice(0,4),+date.slice(5,7)-1,+date.slice(8,10),9,0);
+   const delta=start.getTime()-now.getTime();
+   if(delta<=15*60000&&delta>=-5*60000)sendOnce('calendar:event:'+event.id+':'+date+':'+(event.time||'09:00'),{type:'Calendar',connector:event.connector,kind:'Calendar event starting soon',content:String(event.title||'Calendar event')+' · '+start.toLocaleTimeString([], {hour:'numeric',minute:'2-digit'}),url:event.url});
+  }
+ }
+ const cutoff=Date.now()-45*86400000;for(const [key,stamp] of Object.entries(log))if(Number(stamp)<cutoff)delete log[key];
+}
+let recoveryAlertTimer=setInterval(()=>{if(S?.loggedIn){checkRecoveryAlerts();checkTaskCalendarReminders()}},60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden&&S?.loggedIn){checkRecoveryAlerts();checkTaskCalendarReminders()}});
 const NATIVE_COMPAT_KEY='lifelink.native.viewer.compat.v1',LPE_NUDGE_KEY='lifelink.page-engine.nudges.v1';
 
 // The desktop companion provides a real top-level WebView2 surface and optional
