@@ -542,7 +542,7 @@ async function askOpenAI(messages, env) {
         "Content-Type": "application/json"
       },
       body: JSON.stringify({
-        model: env.OPENAI_MODEL || "gpt-5.4",
+        model: env.OPENAI_MODEL || "gpt-6.3-astra",
         messages,
         max_completion_tokens: 2048
       }),
