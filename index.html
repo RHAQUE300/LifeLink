@@ -1481,7 +1481,6 @@ details>summary{gap:8px!important}
   <button class="ib smart-break-launcher" id="smart-break-launcher" onclick="openSmartBreak()" title="Smart break · calculated from your active LifeLink work" aria-label="Take an AI-calculated break"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h13v8a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4V8Z"/><path d="M17 10h1.5a2.5 2.5 0 0 1 0 5H17M8 3c0 1 1 1 1 2M12 3c0 1 1 1 1 2"/></svg></button>
   <button class="ib" id="dev-mode-launcher" hidden onclick="loadDeveloperMode(this)" title="Developer Mode · open coding workspace" aria-label="Developer Mode" aria-keyshortcuts="Alt+D"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m8 8-4 4 4 4M16 8l4 4-4 4M14 4l-4 16"/></svg></button>
   <button class="ib" id="bell" onclick="openIsland('notifications')" title="Notifications · Alt+N (Option+N on Mac; Ctrl+Alt+N on Chromebook)" aria-label="Notifications" aria-keyshortcuts="Alt+N"><span class="bell-icon" aria-hidden="true">🔔</span><b></b></button>
-  <button class="ib" onclick="openIsland('settings')" title="Settings" aria-label="Settings">⚙</button>
   <button class="ib" id="av" onclick="openIsland('account')" title="Account" aria-label="Account"></button>
 </header>
 <main></main>
@@ -3592,12 +3591,35 @@ function lpeShowExternalFallback(target,app,reason){
  hideBrowserDiagnostics();
  lpeRefreshToolbar();
 }
+function recordRecentlyOpened(item){
+ if(!S||!S.loggedIn||!item)return;
+ if(!Array.isArray(S.recentlyOpened))S.recentlyOpened=[];
+ const type=item.type==='desktop'?'desktop':'web';
+ const id=String(item.id||item.url||item.name||'').slice(0,220);if(!id)return;
+ const entry={id,type,name:String(item.name||'Opened item').slice(0,100),url:type==='web'?String(item.url||'').slice(0,2048):'',appId:type==='desktop'?String(item.appId||id).slice(0,220):'',ts:Date.now()};
+ S.recentlyOpened=S.recentlyOpened.filter(old=>!(old.type===entry.type&&(old.id===entry.id||(entry.url&&old.url===entry.url))));
+ S.recentlyOpened.unshift(entry);S.recentlyOpened=S.recentlyOpened.slice(0,12);save();
+}
+function recentlyOpenedHtml(){
+ const items=(Array.isArray(S.recentlyOpened)?S.recentlyOpened:[]).slice(0,8);
+ const rows=items.map(item=>'<button type="button" class="recent-open-item" data-a="recentopen" data-i="'+esc(item.id)+'"><span class="recent-open-icon">'+(item.type==='desktop'?'▣':'↗')+'</span><span class="recent-open-copy"><b>'+esc(item.name)+'</b><small>'+ago(item.ts)+'</small></span></button>').join('');
+ return '<section class="glass card recent-open-card"><div class="recent-open-heading"><h2>Recents</h2><span class="sub">Recently opened</span></div>'+(rows||'<p class="sub">Pages and on-device apps you open will appear here.</p>')+'</section>';
+}
+function openRecentItem(id){
+ const item=(S.recentlyOpened||[]).find(entry=>String(entry.id)===String(id));if(!item)return;
+ if(item.type==='desktop'){
+  if(!lifeLinkDesktopHostReady){toast('Open this app in LifeLink Desktop to return to it.');return}
+  lifeLinkDesktopSend({type:'lifelink.launchLocalApp',appId:String(item.appId||item.id)});
+  return;
+ }
+ if(item.url)openBrowser(item.url,{id:item.id,name:item.name,url:item.url,kind:'recent'});
+}
 async function openBrowser(u,app=null){
  let target=String(u||'').trim();if(!/^https?:\/\//i.test(target))target='https://'+target;
  try{const parsed=new URL(target);if(!['http:','https:'].includes(parsed.protocol))throw new Error('Invalid protocol');target=parsed.href}
  catch(error){toast('Enter a valid website URL');return}
  const selectedApp={...(app&&typeof app==='object'?app:{}),name:String(app?.name||new URL(target).hostname.replace(/^www\./,'')),url:target,kind:app?.kind||'web'};
- activeBrowserApp=selectedApp;$('#browser-url').value=target;
+ activeBrowserApp=selectedApp;recordRecentlyOpened({type:'web',id:selectedApp.id||target,name:selectedApp.name,url:target});$('#browser-url').value=target;
  // The live desktop site stays isolated in WebView2. Keep the LifeLink reader
  // open underneath it so the host can hand a compressed DOM snapshot back here.
  if(lifeLinkDesktopHostReady&&lifeLinkDesktopNativeWebsiteViewer){
@@ -4681,9 +4703,9 @@ function recoveryChecklistHtml(){
 }
 
 const V={
-home:()=>{const h=new Date().getHours(),wk=(S.sessions||[]).filter(s=>Date.now()-s.ts<6048e5).reduce((a,s)=>a+s.min,0);
+home:()=>{const h=new Date().getHours();
  return `<h1>${h<12?'Good morning':h<18?'Good afternoon':'Good evening'}, ${esc(S.name)}</h1>
-<div class="grid" style="grid-template-columns:1fr"><div class="col">${taskStatsHtml()}
+<div class="grid" style="grid-template-columns:1fr"><div class="col">${taskStatsHtml()}${recentlyOpenedHtml()}
 <div class="glass card"><div style="display:flex;align-items:center;justify-content:space-between"><h2>Quick Links</h2><button class="btn" data-a="addlinkhome" style="font-size:12px;padding:2px 10px">+ Add Link</button></div><div class="row" style="flex-wrap:wrap;border:0">${S.links.map((l,idx)=>`<span style="display:inline-flex;align-items:center;gap:6px"><a class="btn" href="#" data-a="openlink" data-k="home" data-i="${idx}">${esc(l.t)} ↗</a><button class="btn" onclick="S.links.splice(${idx},1);save();render()" style="padding:2px 6px;font-size:10px" title="Remove">×</button></span>`).join('')}</div></div>
 </div>
 </div>`},
@@ -4889,10 +4911,10 @@ function openTaskFocusWorkspace(encodedKey){
  renderFocusWorkspace(group.source,taskBubblePageItems(group.tasks));
 }
 function smartNudgeHtml(kind){
- const content=kind==='notes'?{title:'Start with one thought',body:'Capture an idea, a reminder or something you want to remember. It stays in your LifeLink notes.',action:'newnote',label:'＋ Write a note'}:kind==='tasks'?{title:'Nothing on your task list yet',body:'Add one small next action. You can set a deadline later and let Focus Bubbles organise related work.',action:'newtask',label:'＋ Create a task'}:{title:'Make this space yours',body:'Add a website, or import a browser bookmarks export to create local Focus Bubbles on this device.',action:'apptab',label:'Explore apps'};
- return '<div class="glass card smart-nudge"><b>'+content.title+'</b><p class="sub">'+content.body+'</p><button class="btn pri" data-a="'+content.action+'"'+(kind==='notes'?'':' data-i="discover"')+'>'+content.label+'</button>'+(kind==='apps'?'<button class="btn" data-a="importbookmarks">Import bookmarks</button>':'')+'</div>';
+ const content=kind==='notes'?{title:'',body:'',action:'newnote',label:'＋ Write a note'}:kind==='tasks'?{title:'Nothing on your task list yet',body:'Add one small next action. You can set a deadline later and let Focus Bubbles organise related work.',action:'newtask',label:'＋ Create a task'}:{title:'Make this space yours',body:'Add a website, or import a browser bookmarks export to create local Focus Bubbles on this device.',action:'apptab',label:'Explore apps'};
+ if(kind==='notes')return '';return '<div class="glass card smart-nudge"><b>'+content.title+'</b><p class="sub">'+content.body+'</p><button class="btn pri" data-a="'+content.action+'" data-i="discover">'+content.label+'</button>'+(kind==='apps'?'<button class="btn" data-a="importbookmarks">Import bookmarks</button>':'')+'</div>';
 }
-function nl(){const q=U.nq.toLowerCase();$('#nl').innerHTML=S.notes.filter(n=>(n.title+n.body).toLowerCase().includes(q)).sort((a,b)=>b.ts-a.ts).map(n=>`<div class="row" data-a="pick" data-i="${n.id}" style="cursor:pointer;${n.id==U.nid?'font-weight:600':''}"><div style="min-width:0"><div>${esc(n.title||'Untitled')}</div><div class="sub" style="margin:0;font-size:12px">${ago(n.ts)}</div></div></div>`).join('')||(S.notes.length?empty('No matches'):smartNudgeHtml('notes'))}
+function nl(){const q=U.nq.toLowerCase();$('#nl').innerHTML=S.notes.filter(n=>(n.title+n.body).toLowerCase().includes(q)).sort((a,b)=>b.ts-a.ts).map(n=>`<div class="row" data-a="pick" data-i="${n.id}" style="cursor:pointer;${n.id==U.nid?'font-weight:600':''}"><div style="min-width:0"><div>${esc(n.title||'Untitled')}</div><div class="sub" style="margin:0;font-size:12px">${ago(n.ts)}</div></div></div>`).join('')||(S.notes.length?empty('No matches'):'')}
 function appLaunchPreference(app){
   if(!S.appLaunchPreferences||typeof S.appLaunchPreferences!=='object')S.appLaunchPreferences={};
   const saved=S.appLaunchPreferences[String(app.id)]||{};
@@ -5936,7 +5958,7 @@ function lifeLinkBrowserRuntimeCard(){
   const locked=document.createElement('section');locked.className='ll-browser-vault-locked';
   const lockedTitle=document.createElement('strong');lockedTitle.textContent='Browser vault locked';
   const note=document.createElement('p');note.className='ll-browser-runtime-intro';
-  note.textContent=lifeLinkBrowserVaultHasStored()?'Unlock with your passphrase to view the eight categories of imported browser data. The extension imports authorised data silently in the background; existing website tabs and sign-in sessions remain open.':'Create a passphrase to protect imported browser data. The signed-in extension will synchronise supported data automatically.';
+  note.textContent=lifeLinkBrowserVaultHasStored()?'Your imported browser data is protected. Unlock the vault when you need to inspect or use its contents in LifeLink.':'Create a passphrase to protect imported browser data. The signed-in extension will synchronise supported data automatically.';
   const unlock=document.createElement('button');unlock.id='browser-vault-action';unlock.type='button';unlock.className='btn pri';unlock.textContent=lifeLinkBrowserVaultActionLabel();
   unlock.addEventListener('click',async()=>{try{if(await lifeLinkBrowserVaultUnlockPrompt()){lifeLinkBrowserVaultStartAutoRefresh();al()}}catch(error){toast(String(error?.message||error))}});
   locked.append(lockedTitle,note,unlock);body.appendChild(locked);body.appendChild(lifeLinkBrowserVaultResetControls());card.appendChild(body);return card;
@@ -7460,7 +7482,7 @@ function openIsland(mode){
       </div>
       <input id="island-profile-name" value="${esc(S.name)}" placeholder="Display name" style="margin-bottom:6px">
       <p class="sub" style="font-size:13px">Account: <b>${esc(currentEmail)}</b></p>
-      <button class="btn pri" onclick="closeIsland();toast('Profile saved')">Save Profile</button>
+      <div class="row" style="border:0;margin-top:10px;padding:0"><button class="btn" onclick="closeIsland();location.hash='#/settings'">Settings</button><button class="btn pri" onclick="closeIsland();toast('Profile saved')">Save Profile</button></div>
     </div>`;
   }
 }
@@ -8745,6 +8767,7 @@ const stopIslandDrag=e=>{if(isDragging&&(e.pointerId===undefined||e.pointerId===
 document.addEventListener('pointerup',stopIslandDrag);document.addEventListener('pointercancel',stopIslandDrag);
 
 const X=(i,b)=>{const t=S.tasks.find(x=>x.id==i),delT=()=>{removeTask(t,'Deleted by user');save();render()};return{
+ recentopen:()=>openRecentItem(i),
  workspaceSearchOpen:()=>{const id=String(i||''),[kind,...rest]=id.split(':'),recordId=rest.join(':'),found=quickCommandSearchCorpus().find(item=>item.id===id);if(!found){toast('That workspace item is no longer available.');return}if(kind==='task'){location.hash='#/task/'+encodeURIComponent(recordId);return}if(kind==='note'){U.nid=recordId;location.hash='#/notes';render();return}if(kind==='event'||kind==='google-event'){U.cm=new Date();location.hash='#/calendar';render();return}toast('This result cannot be opened directly yet.')},
  lpeNavigate:()=>{let url='';try{url=decodeURIComponent(String(i||''))}catch(error){return}if(lpeSafePageUrl(url,lpeCurrentUrl()))openBrowser(url)},
  lpeShowLiveView:()=>{lpeShowLiveView()},
@@ -8850,7 +8873,7 @@ const X=(i,b)=>{const t=S.tasks.find(x=>x.id==i),delT=()=>{removeTask(t,'Deleted
      const target=preference.desktopAppId||app.localAppId||'';
      if(!target){toast('Choose an installed desktop app for this tile first.');return}
      if(!lifeLinkDesktopApps.some(item=>item.id===target)){toast('That desktop app is no longer detected. Rescan the device or choose another app.');return}
-     if(!lifeLinkDesktopSend({type:'lifelink.launchApp',mode:'desktop',appId:target,name:app.name})){toast('Desktop launch is available in LifeLink Desktop.');return}
+     recordRecentlyOpened({type:'desktop',id:target,appId:target,name:app.name});if(!lifeLinkDesktopSend({type:'lifelink.launchApp',mode:'desktop',appId:target,name:app.name})){toast('Desktop launch is available in LifeLink Desktop.');return}
      return;
    }
    if(app.url)openBrowser(app.url,app);
@@ -8865,7 +8888,7 @@ const X=(i,b)=>{const t=S.tasks.find(x=>x.id==i),delT=()=>{removeTask(t,'Deleted
    if(String(i).startsWith('google:')){openGoogleService(String(i).slice(7));return}
    toast('This tile has no web destination yet.');
  },
- desktopopen:()=>{if(!lifeLinkDesktopHostReady){toast('Launch local apps through LifeLink');return}if(!lifeLinkDesktopSend({type:'lifelink.launchLocalApp',appId:String(i||'')}))toast('The desktop companion is not connected')},
+ desktopopen:()=>{const local=Array.isArray(lifeLinkDesktopApps)?lifeLinkDesktopApps.find(app=>String(app.id)===String(i)):null;if(local)recordRecentlyOpened({type:'desktop',id:local.id,appId:local.id,name:local.name});if(!lifeLinkDesktopHostReady){toast('Launch local apps through LifeLink');return}if(!lifeLinkDesktopSend({type:'lifelink.launchLocalApp',appId:String(i||'')}))toast('The desktop companion is not connected')},
  deviceappadd:()=>addDeviceAppToShelf(i),
  appcustom:()=>ask('Add a website to My Apps',[['name','App name*','text'],['url','Website URL*','url']],{name:U.aq.trim(),url:/^https?:\/\//i.test(U.aq.trim())?U.aq.trim():''},data=>{
    const name=String(data.name||'').trim(),raw=String(data.url||'').trim();
