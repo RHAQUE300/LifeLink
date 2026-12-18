@@ -50,6 +50,8 @@ public partial class MainWindow : Window
     private string? _pendingDesktopDestination;
     private readonly DispatcherTimer _toolbarHideTimer = new() { Interval = TimeSpan.FromMilliseconds(1500) };
     private bool _updateCheckInProgress;
+    private bool _recentSnapshotsEnabled = true;
+    private int _recentSnapshotCaptureSequence;
     private bool _toolbarVisible;
     private readonly TranslateTransform _appPaneMotion = new(0, 0);
     private int _overlayTransitionVersion;
@@ -438,6 +440,8 @@ public partial class MainWindow : Window
                     return;
                 }
                 SendWebsiteNavigation(current.AbsoluteUri, args.IsSuccess, core.DocumentTitle);
+                if (args.IsSuccess)
+                    _ = SendRecentWebsiteSnapshotAsync(core, current.AbsoluteUri, core.DocumentTitle);
             }
             UpdateNavigationButtons();
             StatusText.Text = args.IsSuccess ? "Website ready" : "Website navigation error: " + args.WebErrorStatus;
@@ -509,6 +513,16 @@ public partial class MainWindow : Window
 
                 case "lifelink.theme":
                     ApplyViewerTheme(string.Equals(GetString(root, "theme"), "dark", StringComparison.OrdinalIgnoreCase));
+                    break;
+
+                case "lifelink.recentSnapshotsPreference":
+                    if (root.TryGetProperty("enabled", out var snapshotsEnabled) &&
+                        (snapshotsEnabled.ValueKind == JsonValueKind.True || snapshotsEnabled.ValueKind == JsonValueKind.False))
+                    {
+                        _recentSnapshotsEnabled = snapshotsEnabled.GetBoolean();
+                        if (!_recentSnapshotsEnabled)
+                            Interlocked.Increment(ref _recentSnapshotCaptureSequence);
+                    }
                     break;
 
                 case "lifelink.openWebApp":
@@ -1228,6 +1242,44 @@ public partial class MainWindow : Window
             succeeded
         });
         LifeLinkView.CoreWebView2.PostWebMessageAsJson(payload);
+    }
+
+    private async Task SendRecentWebsiteSnapshotAsync(CoreWebView2 core, string sourceUrl, string title)
+    {
+        if (!_recentSnapshotsEnabled || !_shellReady || LifeLinkView.CoreWebView2 is null ||
+            AppOverlayCanvas.Visibility != Visibility.Visible || !TryGetSafeWebUri(sourceUrl, out _))
+            return;
+
+        var sequence = Interlocked.Increment(ref _recentSnapshotCaptureSequence);
+        try
+        {
+            // Wait for page layout and paint to settle. A newer navigation or a
+            // Settings opt-out invalidates the capture before pixels are sent.
+            await Task.Delay(450);
+            if (!_recentSnapshotsEnabled || sequence != Volatile.Read(ref _recentSnapshotCaptureSequence) ||
+                AppOverlayCanvas.Visibility != Visibility.Visible ||
+                !Uri.TryCreate(core.Source, UriKind.Absolute, out var current) ||
+                !string.Equals(current.AbsoluteUri, sourceUrl, StringComparison.OrdinalIgnoreCase))
+                return;
+
+            using var stream = new MemoryStream();
+            await core.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Jpeg, stream);
+            if (stream.Length == 0 || stream.Length > 2_500_000) return;
+
+            var payload = JsonSerializer.Serialize(new
+            {
+                type = "lifelink.recentWebsiteSnapshot",
+                url = current.AbsoluteUri,
+                title = string.IsNullOrWhiteSpace(title) ? current.Host : title,
+                capturedAt = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
+                imageJpegBase64 = Convert.ToBase64String(stream.ToArray())
+            });
+            LifeLinkView.CoreWebView2?.PostWebMessageAsJson(payload);
+        }
+        catch (Exception ex)
+        {
+            StartupDiagnostics.Write("Could not capture a local LifeLink Recents preview.", ex);
+        }
     }
 
     private void SendLaunchResult(bool success, string message)
