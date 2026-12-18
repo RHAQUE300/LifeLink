@@ -1561,7 +1561,7 @@ details>summary{gap:8px!important}
     <div id="af-head">
       <button class="ib" id="af-toggle" onclick="toggleAISide()" aria-label="Show or hide chat history" aria-expanded="true">☰</button>
       <b style="font-size:17px">✦ LifeLink AI</b><span class="tag" id="af-prov" title="Selected AI provider">Auto</span>
-      <label for="af-model" class="lbl" style="font-size:12px;color:var(--mut)">Model</label><select id="af-model" aria-label="AI model" style="width:auto;max-width:190px;padding:6px 10px;border-radius:10px;font-size:12px"><option value="auto">Auto · best available</option><option value="groq">Groq</option><option value="gemini">Google Gemini</option><option value="openai">OpenAI</option><option value="anthropic">Anthropic</option></select>
+      <label for="af-model" class="lbl" style="font-size:12px;color:var(--mut)">Model</label><select id="af-model" aria-label="AI model" style="width:auto;max-width:190px;padding:6px 10px;border-radius:10px;font-size:12px"><option value="auto">Auto · best available</option><option value="groq">Groq</option><option value="gemini">Google Gemini</option><option value="openai">OpenAI</option><option value="anthropic">Anthropic</option><option value="muse" data-label="Meta Muse Spark">Meta Muse Spark</option></select>
       <span class="sp"></span>
       <button class="btn" id="af-new" onclick="clearAI()" aria-label="New chat">＋<span class="lbl"> New chat</span></button>
       
@@ -7721,7 +7721,7 @@ function dismissNotif(id){
 
 function leaveAICfg(){closeModal()}
 function openAIModelConnect(model){
-  const names={groq:'Groq · GPT-OSS 120B',gemini:'Google · Gemini 3.8 Flash',openai:'OpenAI · GPT-4o mini',anthropic:'Anthropic · Claude Sonnet'};
+  const names={groq:'Groq · GPT-OSS 120B',gemini:'Google · Gemini 3.1 Flash-Lite',openai:'OpenAI · GPT-5.4',anthropic:'Anthropic · Claude Sonnet 5.5',muse:'Meta Muse Spark 1.3 · paid use'};
   const name=names[model]||'this model';
   alert(name+' is not connected to LifeLink yet. To connect it securely, add the provider API key as a Cloudflare Worker secret, then redeploy the LifeLink API. Never paste provider API keys into this page.');
 }
