@@ -61,7 +61,7 @@ assert.doesNotMatch(window, /DispatcherTimer _updateCheckTimer|TimeSpan\.FromHou
 assert.ok(window.includes('manager.UpdatePendingRestart'));
 assert.ok(window.includes('manager.WaitExitThenApplyUpdates(pending, silent: false, restart: false)'),
   'per-machine installs must allow the updater to display the required elevation prompt');
-assert.match(window, /SendDesktopUpdateStatus\\(\\s*"ready"/,
+assert.match(window, /SendDesktopUpdateStatus\(\s*"ready"/,
   'a successfully staged update must be reported back to Settings');
 assert.ok(window.includes('CheckForDesktopUpdatesAsync(manual: true)'));
 assert.ok(html.includes("message.type==='lifelink.desktopUpdateStatus'"),
