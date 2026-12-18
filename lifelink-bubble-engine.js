@@ -503,8 +503,9 @@
   function suggestionsHtml() {
     const state = window.__lifelinkBubbleState;
     if (state && Array.isArray(state.bubbleSuggestions)) {
-      state.bubbleSuggestions.forEach(markSuggestionSurfaced);
-      learnIgnoredSuggestions(state);
+      const exposureChanged = state.bubbleSuggestions.some(markSuggestionSurfaced);
+      const ignoredChanged = learnIgnoredSuggestions(state);
+      if ((exposureChanged || ignoredChanged) && typeof save === "function") save();
     }
     const pending = state && Array.isArray(state.bubbleSuggestions)
       ? state.bubbleSuggestions.filter(item => item && item.status === "pending").sort((a, b) => {
