@@ -3179,6 +3179,9 @@ function lifeLinkDesktopMessage(event){
   else{try{const result=JSON.parse(message.result||'{}');toast('Filled '+Number(result.filled||0)+' matching personal detail field(s) · review before submitting.')}catch{toast('Personal autofill completed · review before submitting.')}}
  }else if(message.type==='lifelink.websiteSnapshot'){
   lpeAcceptDesktopSnapshot(message);
+ }else if(message.type==='lifelink.desktopUpdateStatus'){
+  const status=$('#lifelink-desktop-update-status');
+  if(status)status.textContent=String(message.message||'LifeLink update status unavailable.');
  }else if(message.type==='lifelink.launchResult'){
   const result=String(message.message||'Local app launch requested');
   if(message.success)toast(result);else toast('Could not launch app: '+result);
