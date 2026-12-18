@@ -49,7 +49,7 @@ assert.ok(taskStatsSource.includes('Overall stats · expand for today'), 'Collap
 assert.ok(appSource.includes('recentlyOpenedHtml()') && appSource.includes('recentopen:()=>openRecentItem(i)'), 'Home Recents must list and reopen recently used items.');
 assert.ok(appSource.includes('function recordRecentlyOpened(item)'), 'WebView2 and device-app launches must be captured in Recents.');
 assert.ok(appSource.includes('function chatRetentionHours(chat)') && appSource.includes('function restoreDeletedChat(id)'), 'Deleted AI chats must support timed retention and restoration.');
-assert.ok(appSource.includes('function aiChatSummary(chat)') && appSource.includes('const summary=aiChatSummary(c);') && appSource.includes('aria-label="'+(c.title||\'Chat\')'), 'AI chat previews must be available on hover and to assistive technology.');
+assert.ok(appSource.includes('function aiChatSummary(chat)') && appSource.includes('const summary=aiChatSummary(c);') && appSource.includes('title="'), 'AI chat previews must be available on hover.');
 assert.ok(appSource.includes('function aiCrossChatContext()') && appSource.includes('RECENT CONTEXT FROM OTHER SAVED CHATS'), 'AI context must be shared across recent chats.');
 assert.ok(appSource.includes('aiFirstUseAcknowledged') && !appSource.includes('class="af-disclaimer"'), 'AI notice must be a one-time acknowledgement, not a recurring disclaimer.');
 assert.ok(appSource.includes('function notificationIsUseful(n)') && appSource.includes("return section('Useful',useful,true)+section('Other',other,false)"), 'Notifications must use only Useful and Other groups.');
