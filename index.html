@@ -4758,7 +4758,7 @@ todo:()=>`<h1>To Do</h1><div class="glass card todo-hub"><div class="todo-contro
 calendar:()=>{const c=U.cm,y=c.getFullYear(),m=c.getMonth(),wk=U.cv=='Week',W=S.p.wk=='Mon'?1:0,st=wk?new Date(y,m,c.getDate()-(c.getDay()-W+7)%7):new Date(y,m,1-(new Date(y,m,1).getDay()-W+7)%7),td=ymd(new Date()),calendarOutcomes=taskOutcomeDataset();let cells='';
  for(let i=0;i<(wk?7:42);i++){const d=new Date(st);d.setDate(st.getDate()+i);const k=ymd(d);
   const local=S.events.filter(e=>e.date==k).sort((a,b)=>(a.time||'').localeCompare(b.time||'')).map(e=>`<span class="ev" data-a="evedit" data-i="${e.id}">${e.time||''} ${esc(e.title)}</span>`).join('');
-  const remote=googleCalendarEvents.filter(e=>googleEventDay(e)==k).sort((a,b)=>(googleEventTime(a)||'').localeCompare(googleEventTime(b)||'')).map(e=>`<span class="ev gcal" data-a="gcalopen" data-i="${e.id}" title="Google Calendar · ${esc(e.location||'')}">${googleEventTime(e)||''} ▣ ${esc(e.summary||'Untitled event')}</span>`).join('');
+  const mappedGoogleIds=new Set((S.events||[]).map(event=>String(event.googleId||'')).filter(Boolean));const remote=googleCalendarEvents.filter(e=>googleEventDay(e)==k&&!mappedGoogleIds.has(String(e.id))).sort((a,b)=>(googleEventTime(a)||'').localeCompare(googleEventTime(b)||'')).map(e=>`<button type="button" class="ev gcal" data-a="gcaleventedit" data-i="${esc(e.id)}" title="Edit Google Calendar event">${googleEventTime(e)||''} ▣ ${esc(e.summary||'Untitled event')}</button>`).join('');
   const completed=calendarOutcomes.filter(item=>item.completedAt&&ymd(new Date(item.completedAt))===k).map(item=>'<span class="ev done" title="Completed on '+k+'">✓ '+esc(item.title)+'</span>').join('');
   const dismissed=calendarOutcomes.filter(item=>item.dismissedAt&&ymd(new Date(item.dismissedAt))===k).map(item=>'<span class="ev dismissed" title="Dismissed on '+k+'">× '+esc(item.title)+'</span>').join('');
   const overdue=calendarOutcomes.filter(item=>item.missedDeadline&&item.dueAt===k).map(item=>{
@@ -4767,7 +4767,7 @@ calendar:()=>{const c=U.cm,y=c.getFullYear(),m=c.getMonth(),wk=U.cv=='Week',W=S.
   }).join('');
   const dueTasks=(S.tasks||[]).filter(t=>String(t.due||'')===k&&!t.done&&String(t.due||'')>=td).map(t=>'<a class="ev dl" href="#/task/'+encodeURIComponent(t.id)+'">⚑ '+esc(t.title)+'</a>').join('');
   cells+=`<div class="cd${k==td?' t':''}${!wk&&d.getMonth()!=m?' o':''}${recoveryModeIsActive()&&S.recoveryMode.date===k?' recovery-neutral':''}" data-a="evnew" data-i="${k}"><b>${d.getDate()}</b>${local}${remote}${dueTasks}${overdue}${completed}${dismissed}</div>`}
- return `<h1>Calendar</h1><div class="row" style="border:0;flex-wrap:wrap"><button class="btn" data-a="cprev" aria-label="Previous">‹</button><h2 style="margin:0;min-width:170px;text-align:center">${c.toLocaleString((S.p&&S.p.language)||'en',{month:'long',year:'numeric'})}</h2><button class="btn" data-a="cnext" aria-label="Next">›</button><button class="btn" data-a="ctoday">Today</button><select id="cv" style="width:auto">${['Month','Week'].map(x=>`<option${U.cv==x?' selected':''}>${x}</option>`).join('')}</select><button class="btn" data-a="gcalrefresh">↻ Sync Google</button><button class="btn pri" data-a="evnew" data-i="${td}" style="margin-left:auto">New event</button></div><p class="sub" style="margin:0 0 8px">${googleCalendarSyncing?'Syncing Google Calendar…':googleCalendarError?esc(googleCalendarError):googleCalendarLoaded?'Google Calendar synced · '+googleCalendarEvents.length+' events loaded':'Connect Google in Settings to show your Google events here.'}</p><div class="glass card"><div class="cal">${'Sun Mon Tue Wed Thu Fri Sat Sun'.split(' ').slice(W,W+7).map(d=>`<b class="sub" style="margin:0">${d}</b>`).join('')}${cells}</div></div>`},notes:()=>{
+ return `<h1>Calendar</h1><div class="row" style="border:0;flex-wrap:wrap"><button class="btn" data-a="cprev" aria-label="Previous">‹</button><h2 style="margin:0;min-width:170px;text-align:center">${c.toLocaleString((S.p&&S.p.language)||'en',{month:'long',year:'numeric'})}</h2><button class="btn" data-a="cnext" aria-label="Next">›</button><button class="btn" data-a="ctoday">Today</button><select id="cv" style="width:auto">${['Month','Week'].map(x=>`<option${U.cv==x?' selected':''}>${x}</option>`).join('')}</select><button class="btn" data-a="gcalrefresh">↻ Sync</button><button class="btn pri" data-a="evnew" data-i="${td}" style="margin-left:auto">New event</button></div><p class="sub" style="margin:0 0 8px">${googleCalendarSyncing?'Syncing…':googleCalendarError?esc(googleCalendarError):googleCalendarLoaded?'Synced · '+googleCalendarEvents.length+' Google events':'Connect Google in Settings to sync your calendar.'}</p><div class="glass card"><div class="cal">${'Sun Mon Tue Wed Thu Fri Sat Sun'.split(' ').slice(W,W+7).map(d=>`<b class="sub" style="margin:0">${d}</b>`).join('')}${cells}</div></div>`},notes:()=>{
  if(!Array.isArray(S.notes))S.notes=[];
  if(!S.notes.some(note=>note.id==U.nid))U.nid=S.notes[0]?.id||null;
  const n=S.notes.find(note=>note.id==U.nid),ink=U.noteEditorMode==='ink',tool=U.noteInkTool||'draw';
@@ -5358,7 +5358,16 @@ function render(){
   if(rt==='activity')setTimeout(()=>classifyNotificationsWithAI(),180);if(rt=='todo')tl();if(rt=='notes')nl();if(rt=='apps')al();if(rt=='settings'&&googleConnectionStatus===null)refreshGoogleConnectionStatus();if(rt==='calendar'&&S.loggedIn&&!googleCalendarSyncing&&(!googleCalendarLastAttempt||Date.now()-googleCalendarLastAttempt>600000))refreshGoogleCalendar();
 }
 function nav(k){const c=U.cm;U.cm=U.cv=='Week'?new Date(c.getFullYear(),c.getMonth(),c.getDate()+7*k):new Date(c.getFullYear(),c.getMonth()+k,1)}
-function saveEv(e,o){const isNew=!S.events.includes(e);Object.assign(e,{title:o.title,date:o.date,time:o.time||''});if(isNew)S.events.push(e);if(o.task&&isNew)addTask({title:e.title,src:'Calendar',due:e.date,sid:'cal:'+e.id});note('Calendar','Event saved: '+e.title,true,'event:saved:'+e.id+':'+e.date+':'+e.time);save();render()}
+function saveEv(e,o){
+ const isNew=!S.events.includes(e);
+ Object.assign(e,{title:o.title,date:o.date,time:o.time||''});
+ if(isNew)S.events.push(e);
+ if(o.task&&isNew)addTask({title:e.title,src:'Calendar',due:e.date,sid:'cal:'+e.id});
+ note('Calendar','Event saved: '+e.title,true,'event:saved:'+e.id+':'+e.date+':'+e.time);
+ save();render();
+ if(googleConnectionStatus?.accounts?.length||e.googleId)void syncLocalCalendarEventToGoogle(e);
+ else refreshGoogleConnectionStatus().then(()=>{if(googleConnectionStatus?.accounts?.length)syncLocalCalendarEventToGoogle(e)});
+}
 function tick(){T.left=Math.max(0,Math.round((T.end-Date.now())/1000));const e=$('#tm');if(e)e.textContent=fmt(T.left);document.title=T.run?fmt(T.left)+' · LifeLink':'LifeLink';
  if(T.left<=0){clearInterval(iv);T.run=false;if(T.brk){toast('Break over');T.brk=false;T.left=T.len*60}else{(S.sessions=S.sessions||[]).push({ts:Date.now(),min:T.len});note('System','Focus session complete: '+T.len+' min',true,'session:complete:'+((S.sessions||[]).at(-1)?.ts||Date.now()));toast('Session complete.');T.brk=true;T.left=S.p.bLen*60;if(S.p.autoB){T.run=true;T.end=Date.now()+T.left*1000;iv=setInterval(tick,500)}}save();document.title=T.run?fmt(T.left)+' · LifeLink':'LifeLink';if(location.hash=='#/recovery')render()}}
 
@@ -7351,14 +7360,86 @@ function googleContactDelete(person){
   return `<div class="google-workspace drive-workspace">${header}<div class="google-app-layout"><aside class="google-app-sidebar">${driveNav}<div class="google-sidebar-foot">Files stay in your Google Drive. Upload images, videos and other files, and preview supported documents and media inside LifeLink.</div></aside><section class="google-app-content"><div class="google-toolbar">${folderBack}<button class="btn" data-a="drivecreatefolder">＋ New folder</button><label class="btn" for="google-drive-upload">↑ Upload files</label><input id="google-drive-upload" type="file" multiple hidden><input id="google-app-search" type="search" placeholder="Search in Drive" value="${esc(googleServiceQuery)}"><button class="btn pri" data-a="googlesearch">Search</button></div><div class="google-section-heading"><div><h2>${esc(title)}</h2><span>${files.length} items shown · synced with Google Drive</span></div><button class="btn" data-a="googlerefreshapp">↻</button></div><div class="drive-files-head"><span>Name</span><span>Last modified</span><span></span></div><div class="drive-file-list">${files.length?fileRows:'<div class="google-workspace-empty">This location is empty, or no files match your search.</div>'}</div></section></div></div>`;
 }
 function renderGoogleService(){const service=GOOGLE_SERVICE_CATALOG.find(item=>item.id===activeGoogleService);if(!service)return;$('#island-title').textContent=service.name;$('#island-expand').style.display='inline-block';$('#island-expand').textContent='Google apps';$('#island-expand').onclick=()=>openIsland('google');$('#island-body').innerHTML=googleServiceMarkup()}
+function localGoogleEventPayload(event){
+ const date=String(event.date||'');if(!isDate(date))throw new Error('Choose a valid calendar date.');
+ const tz=Intl.DateTimeFormat().resolvedOptions().timeZone||'UTC',time=String(event.time||'').trim();
+ if(!time)return {summary:String(event.title||'').slice(0,300),start:{date},end:{date:(()=>{const d=new Date(date+'T00:00:00');d.setDate(d.getDate()+1);return ymd(d)})()}};
+ if(!/^([01]\\d|2[0-3]):[0-5]\\d$/.test(time))throw new Error('Choose a valid event time.');
+ const start=new Date(date+'T'+time+':00'),end=new Date(start.getTime()+60*60000);
+ const stamp=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')+'T'+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')+':00';
+ return {summary:String(event.title||'').slice(0,300),start:{dateTime:stamp(start),timeZone:tz},end:{dateTime:stamp(end),timeZone:tz}};
+}
+async function ensureGoogleCalendarAccount(){
+ if(googleConnectionStatus===null)await refreshGoogleConnectionStatus();
+ const accounts=Array.isArray(googleConnectionStatus?.accounts)?googleConnectionStatus.accounts:[];
+ if(!accounts.length)throw new Error('Connect Google in Settings to sync calendar changes.');
+ return accounts.some(account=>account.id===S.googleActiveAccountId)?S.googleActiveAccountId:accounts[0].id;
+}
+async function syncLocalCalendarEventToGoogle(event){
+ if(!event)return false;
+ try{
+  await ensureGoogleCalendarAccount();
+  const payload=localGoogleEventPayload(event);
+  const result=event.googleId
+   ?await requestGoogleService('calendar.update',{eventId:event.googleId,event:payload})
+   :await requestGoogleService('calendar.create',{event:payload});
+  if(!result?.event?.id)throw new Error('Google Calendar did not return the saved event ID.');
+  event.googleId=result.event.id;event.googleUpdatedAt=result.event.updated||new Date().toISOString();event.googleSyncError='';
+  save();await refreshGoogleCalendar();return true;
+ }catch(error){event.googleSyncError=String(error?.message||error);save();toast('Google Calendar sync failed: '+event.googleSyncError.slice(0,180));return false}
+}
+async function deleteLocalCalendarEvent(event){
+ if(!event)return;
+ if(event.googleId){
+  try{await ensureGoogleCalendarAccount();await requestGoogleService('calendar.delete',{eventId:event.googleId})}
+  catch(error){toast('Google event was not deleted, so the LifeLink event was kept: '+String(error?.message||error).slice(0,160));return}
+ }
+ S.events=S.events.filter(item=>item.id!==event.id);save();render();toast('Event deleted');
+}
+async function editGoogleCalendarEvent(id){
+ const event=(googleCalendarEvents||[]).find(item=>String(item.id)===String(id));if(!event)return;
+ const start=String(event.start?.dateTime||event.start||''),time=start.length>10?(()=>{const d=new Date(start);return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')})():'';
+ const values={title:event.summary||'',date:googleEventDay(event),time};
+ ask('Edit Google Calendar event',EF.slice(0,3),values,async data=>{
+  try{
+   const payload=localGoogleEventPayload(data);
+   await requestGoogleService('calendar.update',{eventId:event.id,event:payload});
+   await refreshGoogleCalendar();toast('Google Calendar event updated');
+  }catch(error){toast('Google Calendar update failed: '+String(error?.message||error).slice(0,180))}
+ },()=>askConfirm('Delete Google Calendar event','Delete “'+String(event.summary||'this event')+'” from Google Calendar?',async()=>{
+  try{await requestGoogleService('calendar.delete',{eventId:event.id});await refreshGoogleCalendar();toast('Google Calendar event deleted')}
+  catch(error){toast('Google event could not be deleted: '+String(error?.message||error).slice(0,180))}
+ }));
+}
 function googleEventStart(e){const start=e?.start;return typeof start==='string'?start:String(start?.dateTime||start?.date||'')}
 function googleEventDay(e){return googleEventStart(e).slice(0,10)}
 function googleEventTime(e){const v=googleEventStart(e);if(v.length<=10)return '';try{return new Date(v).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'})}catch{return ''}}
 async function refreshGoogleCalendar(){
  if(!S?.loggedIn)return;
  googleCalendarSyncing=true;googleCalendarError='';googleCalendarLastAttempt=Date.now();if(location.hash==='#/calendar')render();
- try{const data=await requestGoogleService('calendar.list',{maxResults:100});googleCalendarEvents=Array.isArray(data.events)?data.events:[];googleCalendarLastSync=Date.now();googleCalendarLoaded=true}
- catch(err){googleCalendarError=String(err?.message||err||'Google Calendar sync failed')}
+ try{
+  await ensureGoogleCalendarAccount();
+  const now=new Date(),from=new Date(now.getFullYear(),now.getMonth()-2,1),to=new Date(now.getFullYear(),now.getMonth()+13,1);
+  let pageToken=null,all=[],pages=0;
+  do{
+   const data=await requestGoogleService('calendar.list',{maxResults:250,timeMin:from.toISOString(),timeMax:to.toISOString(),...(pageToken?{pageToken}:{})});
+   all.push(...(Array.isArray(data.events)?data.events:[]));pageToken=data.nextPageToken||null;pages++;
+  }while(pageToken&&pages<8);
+  googleCalendarEvents=all;googleCalendarLastSync=Date.now();googleCalendarLoaded=true;
+  const byId=new Map(all.map(event=>[String(event.id),event]));
+  for(const local of (S.events||[]).filter(event=>event.googleId)){
+   const remote=byId.get(String(local.googleId));
+   if(!remote){S.events=S.events.filter(item=>item.id!==local.id);continue}
+   const remoteUpdated=Date.parse(remote.updated||'')||0,localUpdated=Date.parse(local.googleUpdatedAt||'')||0;
+   if(remoteUpdated>localUpdated){
+    local.title=remote.summary||local.title;local.date=googleEventDay(remote);
+    const start=String(remote.start||'');
+    local.time=start.length>10?(()=>{const d=new Date(start);return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')})():'';
+    local.googleUpdatedAt=remote.updated||local.googleUpdatedAt;
+   }
+  }
+  save();checkTaskCalendarReminders();
+ }catch(err){googleCalendarError=String(err?.message||err||'Google Calendar sync failed')}
  finally{googleCalendarSyncing=false;if(location.hash==='#/calendar')render()}
 }
 async function pollGoogleMail(){
@@ -8934,7 +9015,7 @@ const X=(i,b)=>{const t=S.tasks.find(x=>x.id==i),delT=()=>{removeTask(t,'Deleted
  delnote:()=>askConfirm('Delete note','Delete this note permanently?',()=>{S.notes=S.notes.filter(n=>n.id!=U.nid);U.nid=null;save();render()}),
  cprev:()=>{nav(-1);render()},cnext:()=>{nav(1);render()},ctoday:()=>{U.cm=new Date();render()},
  evnew:()=>ask('New event',EF,{date:i},o=>saveEv({id:uid()},o)),
- evedit:()=>{const e=S.events.find(x=>x.id==i);if(!e)return;ask('Edit event',EF.slice(0,3),e,o=>saveEv(e,o),()=>{S.events=S.events.filter(x=>x!==e);save();render()})},
+ evedit:()=>{const e=S.events.find(x=>x.id==i);if(!e)return;ask('Edit event',EF.slice(0,3),e,o=>saveEv(e,o),()=>deleteLocalCalendarEvent(e))},
  nf:()=>{U.nf=i;render()},readall:()=>{const markRead=S.notifs.some(n=>!n.read);S.notifs.forEach(n=>{n.read=!markRead;if(markRead)recordNotificationFeedback(n,'keep')});save();badge();render()},
  dismissall:()=>{if(!S.notifs.length)return;askConfirm('Dismiss all notifications','Remove all notifications from your notification list?',()=>{S.notifs.forEach(clearResetFlag);S.notifs=[];save();badge();if(islandMode==='notifications')refreshIsland();render();toast('All notifications dismissed')})},
  nread:()=>{const n=S.notifs.find(x=>x.id==i);if(n){n.read=!n.read;if(n.read)recordNotificationFeedback(n,'keep')}save();badge();render()},
@@ -8948,7 +9029,7 @@ const X=(i,b)=>{const t=S.tasks.find(x=>x.id==i),delT=()=>{removeTask(t,'Deleted
  aiundo:()=>{const sn=aiUndo[i];if(!sn){toast('Undo is no longer available for this change.');return}delete aiUndo[i];aiRestore(sn);toast('Undone ✓')},
  openlink:()=>{const arr=b.dataset.k==='home'?S.links:((S.tasks.find(x=>x.id==U.tid)||{}).links||[]);const l=arr[+i];if(l)openBrowser(l.u)},
  nologo:()=>{S.logo='';save();applyPrefs();updateAvatar();if(islandMode=='account')refreshIsland();toast('Profile picture reset')},
- microsoftconnect:()=>startMicrosoftConnect(b.dataset.k||"work"),microsoftrefresh:()=>refreshMicrosoftConnectionStatus(),microsoftdisconnect:()=>disconnectMicrosoft(i),ghconn:()=>startGitHubConnect(),ghdisc:()=>disconnectGitHub(),googlepopup:()=>{closeIsland();location.hash='#/settings'},googleconn:()=>startGoogleConnect(),googleswitch:()=>showGoogleAccountSwitcher(),googleaccountselect:()=>{S.googleActiveAccountId=i;save();closeModal();googleServiceData=null;refreshGoogleService();},googleaccountadd:()=>{closeModal();startGoogleConnect(true)},gmailcompose:()=>googleCompose(),gmailtrash:()=>googleMessageAction(i,'trash'),gmailarchive:()=>googleMessageAction(i,'archive'),gmailread:()=>googleMessageAction(i,b.dataset.k||'unread'),gmailstar:()=>googleMessageAction(i,b.dataset.k||'star'),gmailreply:()=>{const m=googleServiceData?.message;if(m)ask('Reply to email',[['to','To','email'],['subject','Subject','text'],['message','Message*','text']],{to:m.from,subject:'Re: '+(m.subject||''),message:''},d=>googleWrite('gmail.send',d).catch(e=>toast(e.message)))},gcalcreate:()=>googleCalendarCreate(null),gcaledit:()=>{const ev=(googleServiceData?.events||[]).find(x=>x.id===i);if(ev)googleCalendarCreate(ev)},drivecreatefolder:()=>googleDriveCreateFolder(),drivepreview:()=>{const f=(googleServiceData?.files||[]).find(x=>x.id===i);if(f)googleDrivePreviewFile(f)},driverename:()=>{const f=(googleServiceData?.files||[]).find(x=>x.id===i);if(f)googleDriveRename(f)},drivestar:()=>{const f=(googleServiceData?.files||[]).find(x=>x.id===i);if(f)googleDriveAction(f,b.dataset.k==='star'?'star':'unstar')},drivetrash:()=>{const f=(googleServiceData?.files||[]).find(x=>x.id===i);if(f)googleDriveAction(f,'trash')},googleopen:()=>openGoogleService(i),googlehome:()=>openIsland('google'),googleexternal:()=>openGoogleOfficialApp(),googleauthservice:()=>requestGoogleServiceAccess(activeGoogleService),googletasknewlist:()=>googleTaskCreateList(),googletaskcreate:()=>googleTaskCreate(),googletasklist:()=>{googleSelectedTaskListId=i;refreshGoogleService()},googletasktoggle:()=>{const task=(googleServiceData?.tasks||[]).find(item=>item.id===i);if(task)googleTaskToggle(task)},googletaskdelete:()=>{const task=(googleServiceData?.tasks||[]).find(item=>item.id===i);if(task)googleTaskDelete(task)},googlecontactcreate:()=>googleContactCreate(),googlecontactdelete:()=>{const person=(googleServiceData?.people||[]).find(item=>item.resourceName===i);if(person)googleContactDelete(person)},googlerefreshapp:()=>refreshGoogleService(),googlesearch:()=>{googleServiceQuery=$('#google-app-search')?.value?.trim()||'';refreshGoogleService(googleServiceQuery)},googlemsg:()=>openGoogleMessage(i),gmailto:()=>{activeGoogleService='gmail';googleMailFolder='in:inbox';googleMailFolderName='Inbox';googleServiceQuery='';googleMessageOpen=i;openIsland('google-service');openGoogleMessage(i)},gmailfolder:()=>{googleMailFolder=i;googleMailFolderName=b.dataset.k||'Inbox';googleServiceQuery='';googleMessageOpen=null;refreshGoogleService('')},driveview:()=>{googleDriveView=i;googleDriveFolderId='';googleDriveFolderName='';googleServiceQuery='';refreshGoogleService('')},drivefolder:()=>{googleDriveFolderId=i;googleDriveFolderName=b.dataset.k||'Folder';googleServiceQuery='';refreshGoogleService('')},gcalprev:()=>{googleCalendarViewDate=new Date(googleCalendarViewDate.getFullYear(),googleCalendarViewDate.getMonth()-1,1);googleCalendarSelectedEventId='';refreshGoogleService()},gcalnext:()=>{googleCalendarViewDate=new Date(googleCalendarViewDate.getFullYear(),googleCalendarViewDate.getMonth()+1,1);googleCalendarSelectedEventId='';refreshGoogleService()},gcalnow:()=>{googleCalendarViewDate=new Date();googleCalendarSelectedEventId='';refreshGoogleService()},gcalview:()=>{googleCalendarView=i;renderGoogleService()},gcalevent:()=>{googleCalendarSelectedEventId=i;renderGoogleService()},gcaleventclose:()=>{googleCalendarSelectedEventId='';renderGoogleService()},gcalrefresh:()=>refreshGoogleCalendar(),gcalopen:()=>{const ev=googleCalendarEvents.find(e=>e.id===i);if(ev?.htmlLink)window.open(ev.htmlLink,'_blank','noopener');else openGoogleService('calendar')},googleback:()=>{googleMessageOpen=null;refreshGoogleService('')},googleservice:()=>setGoogleService(i,b.dataset.k==='add'),googleserviceremove:()=>setGoogleService(i,false),googlerefresh:()=>{googleConnectionStatus=null;googleConnectionError='';refreshGoogleConnectionStatus()},googleuse:()=>{S.googleActiveAccountId=i;save();renderGoogleManager();if(location.hash.includes('/apps'))al()},googledisc:()=>disconnectGoogleAccount(i),
+ microsoftconnect:()=>startMicrosoftConnect(b.dataset.k||"work"),microsoftrefresh:()=>refreshMicrosoftConnectionStatus(),microsoftdisconnect:()=>disconnectMicrosoft(i),ghconn:()=>startGitHubConnect(),ghdisc:()=>disconnectGitHub(),googlepopup:()=>{closeIsland();location.hash='#/settings'},googleconn:()=>startGoogleConnect(),googleswitch:()=>showGoogleAccountSwitcher(),googleaccountselect:()=>{S.googleActiveAccountId=i;save();closeModal();googleServiceData=null;refreshGoogleService();},googleaccountadd:()=>{closeModal();startGoogleConnect(true)},gmailcompose:()=>googleCompose(),gmailtrash:()=>googleMessageAction(i,'trash'),gmailarchive:()=>googleMessageAction(i,'archive'),gmailread:()=>googleMessageAction(i,b.dataset.k||'unread'),gmailstar:()=>googleMessageAction(i,b.dataset.k||'star'),gmailreply:()=>{const m=googleServiceData?.message;if(m)ask('Reply to email',[['to','To','email'],['subject','Subject','text'],['message','Message*','text']],{to:m.from,subject:'Re: '+(m.subject||''),message:''},d=>googleWrite('gmail.send',d).catch(e=>toast(e.message)))},gcalcreate:()=>googleCalendarCreate(null),gcaledit:()=>{const ev=(googleServiceData?.events||[]).find(x=>x.id===i);if(ev)googleCalendarCreate(ev)},drivecreatefolder:()=>googleDriveCreateFolder(),drivepreview:()=>{const f=(googleServiceData?.files||[]).find(x=>x.id===i);if(f)googleDrivePreviewFile(f)},driverename:()=>{const f=(googleServiceData?.files||[]).find(x=>x.id===i);if(f)googleDriveRename(f)},drivestar:()=>{const f=(googleServiceData?.files||[]).find(x=>x.id===i);if(f)googleDriveAction(f,b.dataset.k==='star'?'star':'unstar')},drivetrash:()=>{const f=(googleServiceData?.files||[]).find(x=>x.id===i);if(f)googleDriveAction(f,'trash')},googleopen:()=>openGoogleService(i),googlehome:()=>openIsland('google'),googleexternal:()=>openGoogleOfficialApp(),googleauthservice:()=>requestGoogleServiceAccess(activeGoogleService),googletasknewlist:()=>googleTaskCreateList(),googletaskcreate:()=>googleTaskCreate(),googletasklist:()=>{googleSelectedTaskListId=i;refreshGoogleService()},googletasktoggle:()=>{const task=(googleServiceData?.tasks||[]).find(item=>item.id===i);if(task)googleTaskToggle(task)},googletaskdelete:()=>{const task=(googleServiceData?.tasks||[]).find(item=>item.id===i);if(task)googleTaskDelete(task)},googlecontactcreate:()=>googleContactCreate(),googlecontactdelete:()=>{const person=(googleServiceData?.people||[]).find(item=>item.resourceName===i);if(person)googleContactDelete(person)},googlerefreshapp:()=>refreshGoogleService(),googlesearch:()=>{googleServiceQuery=$('#google-app-search')?.value?.trim()||'';refreshGoogleService(googleServiceQuery)},googlemsg:()=>openGoogleMessage(i),gmailto:()=>{activeGoogleService='gmail';googleMailFolder='in:inbox';googleMailFolderName='Inbox';googleServiceQuery='';googleMessageOpen=i;openIsland('google-service');openGoogleMessage(i)},gmailfolder:()=>{googleMailFolder=i;googleMailFolderName=b.dataset.k||'Inbox';googleServiceQuery='';googleMessageOpen=null;refreshGoogleService('')},driveview:()=>{googleDriveView=i;googleDriveFolderId='';googleDriveFolderName='';googleServiceQuery='';refreshGoogleService('')},drivefolder:()=>{googleDriveFolderId=i;googleDriveFolderName=b.dataset.k||'Folder';googleServiceQuery='';refreshGoogleService('')},gcalprev:()=>{googleCalendarViewDate=new Date(googleCalendarViewDate.getFullYear(),googleCalendarViewDate.getMonth()-1,1);googleCalendarSelectedEventId='';refreshGoogleService()},gcalnext:()=>{googleCalendarViewDate=new Date(googleCalendarViewDate.getFullYear(),googleCalendarViewDate.getMonth()+1,1);googleCalendarSelectedEventId='';refreshGoogleService()},gcalnow:()=>{googleCalendarViewDate=new Date();googleCalendarSelectedEventId='';refreshGoogleService()},gcalview:()=>{googleCalendarView=i;renderGoogleService()},gcalevent:()=>{googleCalendarSelectedEventId=i;renderGoogleService()},gcaleventclose:()=>{googleCalendarSelectedEventId='';renderGoogleService()},gcalrefresh:()=>refreshGoogleCalendar(),gcaleventedit:()=>editGoogleCalendarEvent(i),gcalopen:()=>{const ev=googleCalendarEvents.find(e=>e.id===i);if(ev?.htmlLink)openBrowser(ev.htmlLink,{name:ev.summary||'Google Calendar event',url:ev.htmlLink,kind:'google-calendar-event'});else openGoogleService('calendar')},googleback:()=>{googleMessageOpen=null;refreshGoogleService('')},googleservice:()=>setGoogleService(i,b.dataset.k==='add'),googleserviceremove:()=>setGoogleService(i,false),googlerefresh:()=>{googleConnectionStatus=null;googleConnectionError='';refreshGoogleConnectionStatus()},googleuse:()=>{S.googleActiveAccountId=i;save();renderGoogleManager();if(location.hash.includes('/apps'))al()},googledisc:()=>disconnectGoogleAccount(i),
  apptab:()=>{U.appTab=['discover','browser','device','connectors'].includes(i)?i:'mine';if(U.appTab==='mine')U.aq='';al()},
   deviceimportall:()=>lifeLinkRequestBrowserImport(),
   devicerescan:()=>{if(!lifeLinkDesktopSend({type:'lifelink.refreshDeviceInventory'}))toast('The desktop companion is not connected')},
