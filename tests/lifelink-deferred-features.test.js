@@ -36,6 +36,17 @@ assert.equal(api.safeEndpoint({baseUrl:'https://api.example.com/v1/'},'tasks',{l
 assert.deepEqual(JSON.parse(JSON.stringify(api.redact({title:'safe',access_token:'secret',nested:{api_key:'hidden'}},0))),{title:'safe',access_token:'[redacted]',nested:{api_key:'[redacted]'}});
 const appSource = fs.readFileSync('index.html', 'utf8');
 const idxContent = appSource;
+const workerSource = fs.readFileSync('cloudflare-worker.js', 'utf8');
+assert.ok(workerSource.includes('if (operation === "calendar.list")') && workerSource.includes('if (["calendar.create", "calendar.update"].includes(operation))') && workerSource.includes('if (operation === "calendar.delete")'), 'Google Calendar list, create, update and delete must share the validated Worker API.');
+assert.equal((workerSource.match(/if \(\["calendar\.create", "calendar\.update"\]\.includes\(operation\)\)/g)||[]).length,1,'Only one Google Calendar create/update handler may be active.');
+assert.ok(workerSource.includes('Event end must be after its start'), 'Google Calendar writes must validate event end/start ordering.');
+assert.ok(workerSource.includes('new Date(Date.UTC(year, month - 1, day))'), 'Date-only Google Calendar dates must reject impossible days such as February 30.');
+assert.ok(workerSource.includes('async function askMuse(messages, env)') && workerSource.includes('env.META_MODEL_API_KEY') && workerSource.includes('muse: askMuse'), 'Meta Muse must be supported as an optional API provider.');
+assert.ok(workerSource.includes('model: env.META_MODEL_NAME || "muse-spark-1.3"'), 'Muse requests must use the current Spark model or a Worker override.');
+assert.ok(workerSource.includes('const order = requested === "auto"') && workerSource.includes('? ["groq", "gemini", "openai", "anthropic"]'), 'Muse must never be auto-selected and incur spend without an explicit choice.');
+assert.ok(workerSource.includes('model: env.OPENAI_MODEL || "gpt-5.4"') && workerSource.includes('model: env.ANTHROPIC_MODEL || "claude-sonnet-5-5"'), 'OpenAI and Claude model choices must be current and configurable by Worker secret.');
+assert.ok(appSource.includes('<option value="muse" data-label="Meta Muse Spark">'), 'Muse must be selectable in the LifeLink AI panel.');
+assert.ok(appSource.includes('.psm1,.psd1,.ps1xml,.bat,.cmd,.reg,.ahk,.vbs,.wsf') && appSource.includes('.csproj,.sln,.props,.targets'), 'The upload picker must accept PowerShell and project formats.');
 assert.ok(appSource.includes('lpeSemanticStepToggle:()=>'), 'Native Page Engine must provide a working handler for semantic checklist checkboxes.');
 assert.ok(pageSource.includes('lpe-intelligence-checklist-item'), 'Semantic suggestions must render as persisted checklist items once saved.');
 const taskStatsStart = appSource.indexOf('function taskStatsHtml(){');
@@ -74,6 +85,7 @@ const completionSources = new Map([['mail:biology',submissionSource]]);
 assert.equal(completionCheck(submissionTask,{evidence:'Your Biology assignment has been successfully submitted.',sourceIds:['mail:biology'],confidence:0.98},completionSources),true,'Exact, high-confidence source confirmation should complete a submission.');
 assert.equal(completionCheck(submissionTask,{evidence:'Your Biology assignment has not been submitted yet.',sourceIds:['mail:biology'],confidence:0.99},completionSources),false,'A negative submission status must never auto-complete.');
 assert.equal(completionCheck(submissionTask,{evidence:'Your Biology assignment has been successfully submitted.',sourceIds:['browser:visit'],confidence:0.99},new Map([['browser:visit',{id:'browser:visit',kind:'browser-visit',text:'Your Biology assignment has been successfully submitted.'}]])),false,'Browser visits alone must never auto-complete a submission.');
+assert.equal(completionCheck(submissionTask,{evidence:'Your Biology assignment has been successfully submitted.',sourceIds:['calendar:event'],confidence:0.99},new Map([['calendar:event',{id:'calendar:event',kind:'calendar-event',text:'Your Biology assignment has been successfully submitted.'}]])),false,'Calendar event records must not be accepted as submission proof.');
 assert.equal(completionCheck({id:'read',title:'Read Biology chapter',notes:''},{evidence:'Your Biology assignment has been successfully submitted.',sourceIds:['mail:biology'],confidence:0.99},completionSources),false,'Ordinary tasks must not be auto-completed by submission confirmation.');
 assert.equal(completionCheck(submissionTask,{evidence:'Your Biology assignment has been successfully submitted.',sourceIds:['mail:biology'],confidence:0.9},completionSources),false,'Low-confidence completion proposals must be rejected.');
 
