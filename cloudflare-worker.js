@@ -238,7 +238,7 @@ function availableModels(env) {
 }
 
 function providerLabel(provider) {
-  return ({ groq: "Groq · auto-selected model", gemini: "Gemini 3.1 Flash-Lite", openai: "OpenAI · GPT-5.4", anthropic: "Anthropic · Claude Sonnet 5.5", muse: "Meta Muse Spark 1.3 · paid use" })[provider] || provider;
+  return ({ groq: "Groq · auto-selected model", gemini: "Gemini 3.1 Flash-Lite", openai: "OpenAI · GPT-6.3 Astra", anthropic: "Anthropic · Claude Sonnet 5.5", muse: "Meta Muse Spark 1.3 · paid use" })[provider] || provider;
 }
 
 function extractGeminiText(data) {
