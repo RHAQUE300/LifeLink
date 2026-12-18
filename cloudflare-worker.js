@@ -1316,25 +1316,6 @@ export default {
             const result = await googleApiFetch("/gmail/v1/users/me/messages/" + encodeURIComponent(messageId) + "/modify", accessToken, "POST", { addLabelIds, removeLabelIds });
             return json({ updated: true, labelIds: result.labelIds || [] });
           }
-          if (operation === "calendar.create" || operation === "calendar.update" || operation === "calendar.delete") {
-            const eventId = typeof body.eventId === "string" ? body.eventId : "";
-            if (operation !== "calendar.create" && !/^[A-Za-z0-9_-]{1,200}$/.test(eventId)) return json({ error: "Invalid event identifier" }, 400);
-            if (operation === "calendar.delete") {
-              await googleApiFetch("/calendar/v3/calendars/primary/events/" + encodeURIComponent(eventId), accessToken, "DELETE");
-              return json({ deleted: true, eventId });
-            }
-            const summary = typeof body.summary === "string" ? body.summary.trim().slice(0, 500) : "";
-            const start = typeof body.start === "string" ? body.start.slice(0, 40) : "";
-            const end = typeof body.end === "string" ? body.end.slice(0, 40) : "";
-            if (!summary || !start || !end || !Number.isFinite(Date.parse(start)) || !Number.isFinite(Date.parse(end)) || Date.parse(end) <= Date.parse(start)) return json({ error: "A title and valid start/end times are required" }, 400);
-            const event = { summary, start: { dateTime: new Date(start).toISOString() }, end: { dateTime: new Date(end).toISOString() } };
-            if (typeof body.description === "string") event.description = body.description.slice(0, 4000);
-            if (typeof body.location === "string") event.location = body.location.slice(0, 500);
-            const result = operation === "calendar.create"
-              ? await googleApiFetch("/calendar/v3/calendars/primary/events", accessToken, "POST", event)
-              : await googleApiFetch("/calendar/v3/calendars/primary/events/" + encodeURIComponent(eventId), accessToken, "PATCH", event);
-            return json({ saved: true, event: { id: result.id, summary: result.summary, start: result.start?.dateTime || result.start?.date || "", end: result.end?.dateTime || result.end?.date || "", htmlLink: result.htmlLink || "" } });
-          }
           if (operation === "drive.createFolder" || operation === "drive.rename" || operation === "drive.trash" || operation === "drive.star") {
             const fileId = typeof body.fileId === "string" ? body.fileId : "";
             if (operation !== "drive.createFolder" && !/^[A-Za-z0-9_-]{1,200}$/.test(fileId)) return json({ error: "Invalid Drive file identifier" }, 400);
