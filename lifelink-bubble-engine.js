@@ -49,14 +49,6 @@
     "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
   })[char]);
 
-  function ensureArrays(state) {
-    let changed = false;
-    for (const key of ["bubbles", "resources", "bubbleSuggestions"]) {
-      if (!Array.isArray(state[key])) {
-        state[key] = [];
-        changed = true;
-      }
-    }
   function resourcePreferenceKey(resource) {
     let host = "";
     try { host = new URL(resource?.url || "").hostname.toLowerCase().replace(/^www\./, ""); } catch (_) {}
@@ -76,6 +68,14 @@
     const state = window.__lifelinkBubbleState;
     const resource = state?.resources?.find(item => item && item.id === String(id));
     if (!state || !resource || !["opened", "accepted", "dismissed"].includes(action)) return false;
+  function ensureArrays(state) {
+    let changed = false;
+    for (const key of ["bubbles", "resources", "bubbleSuggestions"]) {
+      if (!Array.isArray(state[key])) {
+        state[key] = [];
+        changed = true;
+      }
+    }
     if (!state.resourcePreferences || typeof state.resourcePreferences !== "object" || Array.isArray(state.resourcePreferences)) state.resourcePreferences = {};
     const key = resourcePreferenceKey(resource);
     const pref = state.resourcePreferences[key] || (state.resourcePreferences[key] = {
