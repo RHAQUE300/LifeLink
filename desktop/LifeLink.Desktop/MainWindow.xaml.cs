@@ -167,49 +167,125 @@ public partial class MainWindow : Window
         }
     }
 
-    private async Task CheckForDesktopUpdatesAsync()
+    private static UpdateManager CreateDesktopUpdateManager() =>
+        new(new GithubSource("https://github.com/RHAQUE300/LifeLink", null, false));
+
+    private async Task CheckForDesktopUpdatesAsync(bool manual = false)
     {
-        if (_updateCheckInProgress ||
-            !OperatingSystem.IsWindows() ||
-            RuntimeInformation.ProcessArchitecture != Architecture.Arm64)
+        if (_updateCheckInProgress)
+        {
+            if (manual)
+                SendDesktopUpdateStatus("checking", "A LifeLink update check is already running.");
             return;
+        }
+
+        if (!OperatingSystem.IsWindows() ||
+            RuntimeInformation.ProcessArchitecture != Architecture.Arm64)
+        {
+            if (manual)
+                SendDesktopUpdateStatus("unavailable", "In-app updates are currently published for Windows ARM64 only.");
+            return;
+        }
 
         _updateCheckInProgress = true;
+        SendDesktopUpdateStatus("checking", "Checking the official LifeLink update feed…");
+
         try
         {
-            var manager = new UpdateManager(
-                new GithubSource("https://github.com/RHAQUE300/LifeLink", null, false));
+            var manager = CreateDesktopUpdateManager();
+            StartupDiagnostics.Write(
+                $"Updater started. Installed={manager.IsInstalled}; Portable={manager.IsPortable}; CurrentVersion={manager.CurrentVersion?.ToString() ?? "unknown"}.");
 
-            // Velopack-managed MSI installs and existing portable copies can update from GitHub.
-            // Raw publish/debug folders are intentionally left alone until installed.
+            // Only Velopack-managed MSI and portable installations contain the
+            // updater bootstrap and metadata required to safely replace the app.
             if (!manager.IsInstalled)
             {
-                Debug.WriteLine("LifeLink self-update skipped: this folder is not a Velopack-managed copy.");
+                const string message = "This LifeLink copy is not a managed installation, so it cannot update itself.";
+                StartupDiagnostics.Write(message);
+                SendDesktopUpdateStatus("unavailable", message);
                 return;
             }
 
-            Debug.WriteLine(manager.IsPortable
-                ? "Checking GitHub Releases for portable LifeLink updates."
-                : "Checking GitHub Releases for installed LifeLink updates.");
-
             var update = await manager.CheckForUpdatesAsync();
-            if (update is null) return;
+            if (update is null)
+            {
+                var currentVersion = manager.CurrentVersion?.ToString() ?? "current version";
+                SendDesktopUpdateStatus("up-to-date", $"LifeLink is up to date ({currentVersion}).");
+                return;
+            }
 
-            await manager.DownloadUpdatesAsync(update,
-                progress => System.Diagnostics.Debug.WriteLine($"LifeLink update download: {progress}%"));
+            var targetVersion = update.TargetFullRelease.Version.ToString();
+            SendDesktopUpdateStatus("downloading", $"Downloading LifeLink {targetVersion}…", 0, targetVersion);
 
-            System.Diagnostics.Debug.WriteLine(
-                $"LifeLink {update.TargetFullRelease.Version} downloaded; it will be applied on next launch.");
+            var lastReportedProgress = -5;
+            await manager.DownloadUpdatesAsync(update, progress =>
+            {
+                var value = Math.Clamp(progress, 0, 100);
+                if (value == 100 || value >= lastReportedProgress + 5)
+                {
+                    lastReportedProgress = value;
+                    SendDesktopUpdateStatus(
+                        "downloading",
+                        $"Downloading LifeLink {targetVersion}… {value}%",
+                        value,
+                        targetVersion);
+                }
+            });
+
+            if (manager.UpdatePendingRestart is null)
+                throw new InvalidOperationException(
+                    "Velopack finished downloading but did not stage a pending update.");
+
+            SendDesktopUpdateStatus(
+                "ready",
+                $"LifeLink {targetVersion} is downloaded and verified. Close LifeLink to install it.",
+                100,
+                targetVersion);
         }
         catch (Exception ex)
         {
-            // A release-feed/network failure must never block normal startup.
-            System.Diagnostics.Debug.WriteLine("LifeLink update check failed: " + ex.Message);
+            // Update failures are visible in Settings and persisted for support;
+            // they must never prevent LifeLink itself from starting.
+            StartupDiagnostics.Write("LifeLink update check or download failed.", ex);
+            SendDesktopUpdateStatus("error", "LifeLink could not update: " + ex.Message);
         }
         finally
         {
             _updateCheckInProgress = false;
         }
+    }
+
+    private void SendDesktopUpdateStatus(
+        string status,
+        string message,
+        int? progress = null,
+        string? targetVersion = null)
+    {
+        StartupDiagnostics.Write($"Desktop updater [{status}]: {message}");
+
+        var payload = JsonSerializer.Serialize(new
+        {
+            type = "lifelink.desktopUpdateStatus",
+            status,
+            message,
+            progress,
+            targetVersion
+        });
+
+        void Publish()
+        {
+            try
+            {
+                LifeLinkView.CoreWebView2?.PostWebMessageAsJson(payload);
+            }
+            catch (Exception ex)
+            {
+                StartupDiagnostics.Write("Could not publish desktop update status to LifeLink.", ex);
+            }
+        }
+
+        if (Dispatcher.CheckAccess()) Publish();
+        else Dispatcher.BeginInvoke(Publish);
     }
 
     private async Task<CoreWebView2Environment> CreateBrowserEnvironmentAsync()
@@ -457,7 +533,7 @@ public partial class MainWindow : Window
 
                 case "lifelink.checkForUpdates":
                     StatusText.Text = "Checking GitHub Releases for LifeLink updates…";
-                    _ = CheckForDesktopUpdatesAsync();
+                    _ = CheckForDesktopUpdatesAsync(manual: true);
                     break;
 
                 case "lifelink.refreshDeviceInventory":
@@ -2014,19 +2090,19 @@ public partial class MainWindow : Window
 
         try
         {
-            var manager = new UpdateManager(
-                new GithubSource("https://github.com/RHAQUE300/LifeLink", null, false));
+            var manager = CreateDesktopUpdateManager();
             var pending = manager.UpdatePendingRestart;
             if (pending is not null)
             {
-                // Wait for the normal close, then apply silently without reopening.
-                manager.WaitExitThenApplyUpdates(pending, silent: true, restart: false);
-                System.Diagnostics.Debug.WriteLine("Applying the downloaded LifeLink update after shutdown.");
+                // Do not suppress the updater UI: per-machine MSI installations live
+                // under Program Files and may need the Windows elevation prompt.
+                manager.WaitExitThenApplyUpdates(pending, silent: false, restart: false);
+                StartupDiagnostics.Write("Launching Velopack to apply the verified update after LifeLink exits.");
             }
         }
         catch (Exception ex)
         {
-            System.Diagnostics.Debug.WriteLine("Could not schedule the pending LifeLink update: " + ex.Message);
+            StartupDiagnostics.Write("Could not schedule the pending LifeLink update.", ex);
         }
     }
 
