@@ -1408,11 +1408,63 @@ export default {
               start: event.start?.dateTime || event.start?.date || "",
               end: event.end?.dateTime || event.end?.date || "",
               htmlLink: event.htmlLink || "", colorId: event.colorId || "",
-              status: event.status || "", attendees: (event.attendees || []).slice(0, 20).map(person => ({
+              status: event.status || "", updated: event.updated || "",
+              attendees: (event.attendees || []).slice(0, 20).map(person => ({
                 email: person.email || "", displayName: person.displayName || "", responseStatus: person.responseStatus || ""
               }))
             }));
             return json({ events, nextPageToken: result.nextPageToken || null });
+          }
+          if (["calendar.create", "calendar.update"].includes(operation)) {
+            const eventId = typeof body.eventId === "string" ? body.eventId.trim() : "";
+            if (operation === "calendar.update" && (!eventId || !/^[A-Za-z0-9_@.-]{5,256}$/.test(eventId))) {
+              return json({ error: "Invalid Google Calendar event ID" }, 400);
+            }
+            const incoming = body.event && typeof body.event === "object" && !Array.isArray(body.event) ? body.event : {};
+            const validEndpoint = value => value && typeof value === "object" && (
+              (typeof value.date === "string" && /^\\d{4}-\\d{2}-\\d{2}$/.test(value.date) && Number.isFinite(Date.parse(value.date + "T00:00:00Z"))) ||
+              (typeof value.dateTime === "string" && value.dateTime.length <= 40 && Number.isFinite(Date.parse(value.dateTime)))
+            );
+            const endpoint = value => {
+              if (typeof value.date === "string") return { date: value.date };
+              const dateTime = String(value.dateTime || "");
+              const result = { dateTime };
+              if (typeof value.timeZone === "string" && value.timeZone.length <= 80) result.timeZone = value.timeZone;
+              return result;
+            };
+            const calendarEvent = {};
+            if (operation === "calendar.create" || Object.prototype.hasOwnProperty.call(incoming, "summary")) {
+              const summary = typeof incoming.summary === "string" ? incoming.summary.trim().slice(0, 300) : "";
+              if (!summary) return json({ error: "Event title is required" }, 400);
+              calendarEvent.summary = summary;
+            }
+            if (operation === "calendar.create" || Object.prototype.hasOwnProperty.call(incoming, "start")) {
+              if (!validEndpoint(incoming.start)) return json({ error: "A valid event start is required" }, 400);
+              calendarEvent.start = endpoint(incoming.start);
+            }
+            if (operation === "calendar.create" || Object.prototype.hasOwnProperty.call(incoming, "end")) {
+              if (!validEndpoint(incoming.end)) return json({ error: "A valid event end is required" }, 400);
+              calendarEvent.end = endpoint(incoming.end);
+            }
+            if (calendarEvent.start && calendarEvent.end) {
+              const startValue = calendarEvent.start.date || calendarEvent.start.dateTime;
+              const endValue = calendarEvent.end.date || calendarEvent.end.dateTime;
+              if (Date.parse(endValue) <= Date.parse(startValue)) return json({ error: "Event end must be after its start" }, 400);
+            }
+            for (const [field, limit] of [["description", 8000], ["location", 500]]) {
+              if (operation === "calendar.create" || Object.prototype.hasOwnProperty.call(incoming, field)) {
+                calendarEvent[field] = typeof incoming[field] === "string" ? incoming[field].trim().slice(0, limit) : "";
+              }
+            }
+            const path = "/calendar/v3/calendars/primary/events" + (operation === "calendar.update" ? "/" + encodeURIComponent(eventId) : "");
+            const result = await googleApiFetch(path, accessToken, operation === "calendar.create" ? "POST" : "PATCH", calendarEvent);
+            return json({ event: { id: result.id || eventId, summary: result.summary || calendarEvent.summary || "", description: result.description || "", location: result.location || "", start: result.start?.dateTime || result.start?.date || "", end: result.end?.dateTime || result.end?.date || "", htmlLink: result.htmlLink || "", updated: result.updated || "" } });
+          }
+          if (operation === "calendar.delete") {
+            const eventId = typeof body.eventId === "string" ? body.eventId.trim() : "";
+            if (!eventId || !/^[A-Za-z0-9_@.-]{5,256}$/.test(eventId)) return json({ error: "Invalid Google Calendar event ID" }, 400);
+            await googleApiFetch("/calendar/v3/calendars/primary/events/" + encodeURIComponent(eventId), accessToken, "DELETE");
+            return json({ deleted: true, eventId });
           }
           if (operation === "drive.list") {
             const query = typeof body.query === "string" ? body.query.trim().slice(0, 120) : "";
