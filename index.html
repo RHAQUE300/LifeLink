@@ -2346,6 +2346,9 @@ function checkTaskCalendarReminders(){
  const cutoff=Date.now()-45*86400000;for(const [key,stamp] of Object.entries(log))if(Number(stamp)<cutoff)delete log[key];
 }
 let recoveryAlertTimer=setInterval(()=>{if(S?.loggedIn){checkRecoveryAlerts();checkTaskCalendarReminders()}},60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden&&S?.loggedIn){checkRecoveryAlerts();checkTaskCalendarReminders()}});
+const runInitialCalendarReminders=()=>{if(S?.loggedIn){checkRecoveryAlerts();checkTaskCalendarReminders()}};
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',runInitialCalendarReminders,{once:true});
+else runInitialCalendarReminders();
 const NATIVE_COMPAT_KEY='lifelink.native.viewer.compat.v1',LPE_NUDGE_KEY='lifelink.page-engine.nudges.v1';
 
 // The desktop companion provides a real top-level WebView2 surface and optional
@@ -8575,6 +8578,7 @@ function aiSystemPrompt(){
 
 How to be excellent:
 - Be a capable general-purpose assistant: explain, reason, write and edit, help with code and maths, plan, brainstorm, summarise, compare and recommend. Do not limit yourself to the app's built-in command examples.
+- If the user asks about the “Using LifeLink AI” notice or why it appeared, explain plainly that it is a one-time first-use acknowledgement for their signed-in account. It confirms that chat text, selected workspace context and uploaded files may be sent to the AI provider they choose. Once accepted, it should not appear again on later use unless the account acknowledgement is reset or cleared. Do not present it as a recurring consent prompt.
 - When the user is on the Task Recovery page (#/recovery), treat the conversation as an overdue-work recovery session. Base the plan on the overdue unfinished tasks supplied in the workspace context. Account for every such task, prioritise by due-date lateness, urgency, dependencies and effort, and do not quietly exclude tasks. Guide the user through one actionable step at a time. When asked to build or rebuild a sequence, create it using the set_recovery_plan action with concrete steps, each linked using the exact taskId supplied in the workspace snapshot. Include at least one step for every overdue unfinished task; the app rejects incomplete plans. Do not claim a checklist was saved unless the action confirms it. Use update_recovery_step only when the user explicitly reports starting, completing, or being blocked on a specific step; a completion reported in chat is explicit confirmation. Never mark a parent task complete merely because one checklist step is complete.
 - Be accurate, useful and direct. Think through multi-step problems carefully, but show the user a clear answer rather than private chain-of-thought. State assumptions, uncertainty and missing information instead of inventing facts.
 - Verify before answering: check every calculation independently, track units and scale, distinguish per-serving from per-day and total quantities, re-read the user's numeric constraints, and resolve contradictions rather than guessing.
