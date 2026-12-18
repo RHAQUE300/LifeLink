@@ -1577,7 +1577,7 @@ details>summary{gap:8px!important}
     </div>
     <div id="af-input">
       <div id="af-file-tools"><div id="af-file-list" aria-live="polite"></div>
-        <div class="af-file-actions"><label class="btn" for="af-file-input" id="af-attach">＋ Attach files</label><input id="af-file-input" type="file" multiple hidden accept=".txt,.md,.markdown,.rtf,.html,.htm,.css,.js,.mjs,.ts,.tsx,.jsx,.json,.xml,.yaml,.yml,.toml,.ini,.csv,.tsv,.log,.py,.ipynb,.sql,.sh,.ps1,.java,.c,.h,.cpp,.cs,.go,.rs,.php,.rb,.tex,.pdf,.docx,.doc,.pptx,.ppt,.xlsx,.xls,.ods,.odt,.odp,.epub,.zip,.png,.jpg,.jpeg,.webp,.gif,.bmp,.mp3,.wav,.m4a,.aac,.ogg,.flac,.mp4,.mov,.webm,.mkv,image/*,audio/*,video/*"></div>
+        <div class="af-file-actions"><label class="btn" for="af-file-input" id="af-attach">＋ Attach files</label><input id="af-file-input" type="file" multiple hidden accept=".txt,.md,.markdown,.rst,.adoc,.org,.rtf,.html,.htm,.css,.js,.mjs,.ts,.tsx,.jsx,.json,.jsonl,.ndjson,.xml,.yaml,.yml,.toml,.ini,.properties,.csv,.tsv,.log,.py,.ipynb,.sql,.sh,.bash,.zsh,.ps1,.psm1,.psd1,.ps1xml,.bat,.cmd,.reg,.ahk,.vbs,.wsf,.java,.c,.h,.hpp,.cpp,.cs,.csproj,.sln,.props,.targets,.go,.rs,.php,.rb,.tex,.tf,.hcl,.dockerfile,.makefile,.pdf,.docx,.doc,.pptx,.ppt,.xlsx,.xls,.ods,.odt,.odp,.epub,.zip,.png,.jpg,.jpeg,.webp,.gif,.bmp,.mp3,.wav,.m4a,.aac,.ogg,.flac,.mp4,.mov,.webm,.mkv,image/*,audio/*,video/*"></div>
       </div>
       <div class="af-box"><textarea id="af-q" rows="1" placeholder="Message LifeLink AI…" aria-label="Message LifeLink AI"></textarea><button class="btn pri" id="af-send" type="button" aria-label="Send message" title="Send message"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 19V5M6 11l6-6 6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
       <details class="af-note-menu"><summary><span>File handling &amp; privacy</span><svg class="af-note-arrow" viewBox="0 0 24 12" aria-hidden="true"><path d="M2 2l10 8 10-8" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/></svg></summary><div class="af-note-content"><p>Text and code files up to 5 GB total per message are processed locally in your browser; files over 4 MB are sampled from the beginning, middle and end. Extracted text sent to AI is capped at 80,000 characters per message, so large files may be only partially represented. PDF, Office and archive files can be extracted locally up to 100 MB each. Images are resized locally. Audio and video are transcoded locally where supported; compressed media sent to the AI provider remains capped at 12 MB per message. For those formats, you may try <a href="https://www.freeconvert.com/" target="_blank" rel="noopener noreferrer">FreeConvert</a> manually; this sends the file to FreeConvert, its free usage has conversion and file-size limits, and large-file processing may require a paid plan. LifeLink does not charge for local compression; your selected AI provider’s free quota and request limits still apply.</p><p>Files are extracted in your browser where supported. Extracted content is sent to your selected AI provider; image, audio and video understanding requires a connected multimodal provider. Google may use free-tier requests to improve its products. Do not attach sensitive material unless you are comfortable with the providers’ data handling.</p></div></details>
@@ -3284,7 +3284,7 @@ function lpeRenderProgressPanel(){
  if(!page){panel.style.display='none';panel.innerHTML='';return}
  const done=page.steps.filter(step=>step.checked).length,total=page.steps.length;
  panel.style.display='block';
- panel.innerHTML='<div style="display:flex;align-items:center;gap:10px;margin-bottom:8px"><b style="font-size:12px">'+esc(page.title)+'</b><span class="sub" style="font-size:11px">'+done+'/'+total+' steps</span><button class="btn" onclick="lpeAddPageSteps()" style="padding:4px 8px">Add steps</button><button class="btn" onclick="lpeHideProgress()" style="margin-left:auto;padding:4px 8px">Hide</button></div>'+
+ panel.innerHTML='<div style="display:flex;align-items:center;gap:10px;margin-bottom:8px"><b style="font-size:12px">'+esc(page.title)+'</b><button class="btn" onclick="lpeAddPageSteps()" style="padding:4px 8px">Add steps</button><button class="btn" onclick="lpeHideProgress()" style="margin-left:auto;padding:4px 8px">Hide</button></div>'+
   (page.steps.map(step=>'<label style="display:flex;align-items:flex-start;gap:8px;padding:5px 0;font-size:12px"><input type="checkbox" data-a="lpeStepToggle" data-i="'+esc(step.id)+'" '+(step.checked?'checked':'')+' style="width:auto;margin-top:2px"><span style="'+(step.checked?'text-decoration:line-through;opacity:.65':'')+'">'+esc(step.text)+'</span></label>').join('')||'<p class="sub">No steps have been added.</p>');
 }
 function lpeExtractSteps(){
@@ -3312,7 +3312,7 @@ function lpeCheckNativeAutoComplete(){
  const task=(S.tasks||[]).find(item=>String(item.id)===String(page.taskId));
  if(!task||task.done)return;
  if(/\b(submission|submit|submitted|assignment|application|hand.?in|deliverable|form)\b/i.test(String(task.title||'')+' '+String(task.notes||''))){
-  page.autoCompleteTriggeredAt=0;
+  page.autoCompleteTriggeredAt=Date.now();page.updatedAt=page.autoCompleteTriggeredAt;save();
   toast('Submission tasks need a receipt or confirmation before LifeLink marks them complete.');
   return;
  }
@@ -7074,7 +7074,7 @@ function aiOrganiserCompletionEvidenceIsValid(task,completion,sourceById){
  if(!Number.isFinite(confidence)||confidence<0.95)return false;
  const titleWords=(String(task.title||'').toLowerCase().match(/[a-z0-9]{3,}/g)||[]).filter(word=>!['submit','submission','submitted','task','the','and','for','your'].includes(word));
  return cited.some(source=>{
-  if(!source||String(source.kind||'').startsWith('browser-'))return false;
+  if(!source||/(browser|webview|bookmark|tab|history|navigation|page|download|calendar|event|notification)/i.test(String(source.kind||'')))return false;
   const sourceText=String(source.text||'');
   if(!sourceText.toLowerCase().includes(evidence.toLowerCase()))return false;
   const sourceAll=String(source.title||'')+' '+sourceText;
