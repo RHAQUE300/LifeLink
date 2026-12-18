@@ -8102,7 +8102,6 @@ async function quickCommandAISearch(query,candidates){
  }catch(error){console.warn("AI workspace search fell back to local ranking:",error?.message||error);return fallback()}
 }
 async function sendMsg(text){
-  if(S&&S.loggedIn&&!S.aiFirstUseAcknowledged){askConfirm('Using LifeLink AI','AI responses can be inaccurate. Messages, selected workspace context and uploaded files may be processed by the AI provider selected in LifeLink. Check important information and confirm consequential actions before relying on them.',()=>{S.aiFirstUseAcknowledged=true;save();sendMsg(text)});return}
   if(aiBusy())return;
   text=String(text||'').trim();
   const picked=aiPendingFiles.splice(0,6);
@@ -8688,10 +8687,26 @@ function aiMessages(){
 function shouldUseWebSearch(text){
   return /\b(?:latest|most recent|recent|current|currently|today|tonight|this week|this month|right now|as of|breaking|news|price|cost|weather|forecast|stock|exchange rate|release date|version|availability|schedule|opening hours|updated|documentation|docs|research|sources?|citations?|search the web|look up|find out|compare|reviews?|best|recommendations?|what happened|who won|who is the current|has .{2,50} (?:released|announced|changed)|is .{2,50} (?:available|open|still supported)|(?:what|who|where|when|why|how|explain|define|describe)\b)/i.test(String(text||''));
 }
+let aiFirstUseConsentPending=null;
+async function ensureAIFirstUseAcknowledged(){
+ if(!S?.loggedIn||S.aiFirstUseAcknowledged===true)return true;
+ if(!aiFirstUseConsentPending){
+  aiFirstUseConsentPending=new Promise(resolve=>{
+   askConfirm('Using LifeLink AI','AI can make mistakes. Before LifeLink sends any chat, workspace context, notification or uploaded-file content to your selected AI provider, review this notice. Check important information and confirm consequential actions before relying on AI output.',()=>{
+    S.aiFirstUseAcknowledged=true;save();resolve(true);
+   },()=>resolve(false));
+  });
+ }
+ const pending=aiFirstUseConsentPending;
+ const approved=await pending;
+ if(aiFirstUseConsentPending===pending)aiFirstUseConsentPending=null;
+ return approved;
+}
 async function callLLM(msgs,opts={}){
   if(!supabaseClient)throw new Error('Supabase is not configured');
   const {data:{session},error:se}=await supabaseClient.auth.getSession();
   if(se||!session?.access_token)throw new Error('Please sign in again to use LifeLink AI.');
+  if(!(await ensureAIFirstUseAcknowledged()))throw new Error('LifeLink AI was not approved. No data was sent to an AI provider.');
   const fullMsgs=[{role:'system',text:opts.sys!=null?opts.sys:aiSystemPrompt()},...msgs].slice(-20);
   const latestUser=[...fullMsgs].reverse().find(m=>m.role==='user');
   const webSearch=opts.webSearch===false?false:(opts.webSearch===true||shouldUseWebSearch(latestUser&&latestUser.text));
