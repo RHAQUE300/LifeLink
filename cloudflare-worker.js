@@ -222,7 +222,9 @@ async function googleApiFetch(path, accessToken, method = "GET", body, hostOverr
   try { data = await response.json(); } catch {}
   if (!response.ok) {
     const message = data?.error?.message || "Google API request failed (" + response.status + ")";
-    throw new Error(String(message).slice(0, 240));
+    const error = new Error(String(message).slice(0, 240));
+    error.status = response.status;
+    throw error;
   }
   return data;
 }
@@ -1442,6 +1444,13 @@ export default {
               return result;
             };
             const calendarEvent = {};
+            if (operation === "calendar.create") {
+              const localId = typeof body.localId === "string" ? body.localId.trim().slice(0, 180) : "";
+              if (!localId) return json({ error: "A local LifeLink event ID is required for safe sync" }, 400);
+              const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(String(user.id) + "|" + localId));
+              const hex = Array.from(new Uint8Array(digest)).map(value => value.toString(16).padStart(2, "0")).join("");
+              calendarEvent.id = "ll" + hex.slice(0, 40);
+            }
             if (operation === "calendar.create" || Object.prototype.hasOwnProperty.call(incoming, "summary")) {
               const summary = typeof incoming.summary === "string" ? incoming.summary.trim().slice(0, 300) : "";
               if (!summary) return json({ error: "Event title is required" }, 400);
@@ -1466,8 +1475,14 @@ export default {
               }
             }
             const path = "/calendar/v3/calendars/primary/events" + (operation === "calendar.update" ? "/" + encodeURIComponent(eventId) : "");
-            const result = await googleApiFetch(path, accessToken, operation === "calendar.create" ? "POST" : "PATCH", calendarEvent);
-            return json({ event: { id: result.id || eventId, summary: result.summary || calendarEvent.summary || "", description: result.description || "", location: result.location || "", start: result.start?.dateTime || result.start?.date || "", end: result.end?.dateTime || result.end?.date || "", htmlLink: result.htmlLink || "", updated: result.updated || "" } });
+            let result;
+            try {
+              result = await googleApiFetch(path, accessToken, operation === "calendar.create" ? "POST" : "PATCH", calendarEvent);
+            } catch (error) {
+              if (operation !== "calendar.create" || error.status !== 409 || !calendarEvent.id) throw error;
+              result = await googleApiFetch(path + "/" + encodeURIComponent(calendarEvent.id), accessToken);
+            }
+            return json({ event: { id: result.id || eventId || calendarEvent.id, summary: result.summary || calendarEvent.summary || "", description: result.description || "", location: result.location || "", start: result.start?.dateTime || result.start?.date || "", end: result.end?.dateTime || result.end?.date || "", htmlLink: result.htmlLink || "", updated: result.updated || "" } });
           }
           if (operation === "calendar.delete") {
             const eventId = typeof body.eventId === "string" ? body.eventId.trim() : "";
