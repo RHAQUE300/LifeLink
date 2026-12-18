@@ -65,8 +65,10 @@ jobs:
         run: node tests/lifelink-app-shelf.test.js
       - name: Run permanent sonic identity regression tests
         run: node tests/lifelink-sound-identity.test.js
-      - name: Run weekly task chart and AI display regression tests
+      - name: Run daily and weekly Task Outcomes regression tests
         run: node tests/lifelink-task-chart.test.js
+      - name: Run Recents snapshots and calendar reminder regressions
+        run: node tests/lifelink-recent-calendar-cleanup.test.js
       - name: Run browser library and runtime regression tests
         run: node tests/lifelink-browser-library.test.js
       - name: Run native browser runtime and library regression tests
