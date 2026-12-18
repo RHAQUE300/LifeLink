@@ -232,12 +232,13 @@ function availableModels(env) {
     groq: !!env.GROQ_API_KEY,
     gemini: !!env.GEMINI_API_KEY,
     openai: !!env.OPENAI_API_KEY,
-    anthropic: !!env.ANTHROPIC_API_KEY
+    anthropic: !!env.ANTHROPIC_API_KEY,
+    muse: !!env.META_MODEL_API_KEY
   };
 }
 
 function providerLabel(provider) {
-  return ({ groq: "Groq · auto-selected model", gemini: "Gemini 3.1 Flash-Lite", openai: "OpenAI · GPT-4o mini", anthropic: "Anthropic · Claude" })[provider] || provider;
+  return ({ groq: "Groq · auto-selected model", gemini: "Gemini 3.1 Flash-Lite", openai: "OpenAI · GPT-5.4", anthropic: "Anthropic · Claude Sonnet 5.5", muse: "Meta Muse Spark 1.3 · paid use" })[provider] || provider;
 }
 
 function extractGeminiText(data) {
@@ -541,9 +542,9 @@ async function askOpenAI(messages, env) {
         "Content-Type": "application/json"
       },
       body: JSON.stringify({
-        model: "gpt-4o-mini",
+        model: env.OPENAI_MODEL || "gpt-5.4",
         messages,
-        max_tokens: 2048
+        max_completion_tokens: 2048
       }),
       signal: AbortSignal.timeout(30000)
     }
@@ -576,11 +577,11 @@ async function askAnthropic(messages, env) {
       method: "POST",
       headers: {
         "x-api-key": env.ANTHROPIC_API_KEY,
-        "anthropic-version": "2023-06-01",
+        "anthropic-version": "2026-10-21",
         "Content-Type": "application/json"
       },
       body: JSON.stringify({
-        model: "claude-sonnet-4-5",
+        model: env.ANTHROPIC_MODEL || "claude-sonnet-5-5",
         max_tokens: 2048,
         system,
         messages: conversation
@@ -599,11 +600,38 @@ async function askAnthropic(messages, env) {
   return reply;
 }
 
+async function askMuse(messages, env) {
+  const response = await fetch(
+    "https://api.meta.ai/v1/chat/completions",
+    {
+      method: "POST",
+      headers: {
+        "Authorization": "Bearer " + env.META_MODEL_API_KEY,
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({
+        model: env.META_MODEL_NAME || "muse-spark-1.3",
+        messages,
+        max_tokens: 2048
+      }),
+      signal: AbortSignal.timeout(30000)
+    }
+  );
+  const data = await readProviderResponse(response, "Meta Muse");
+  const content = data.choices?.[0]?.message?.content;
+  const reply = Array.isArray(content)
+    ? content.map(part => part.text || "").join("").trim()
+    : String(content || "").trim();
+  if (!reply) throw new Error("Muse returned no text");
+  return reply;
+}
+
 const PROVIDERS = {
   groq: askGroq,
   gemini: askGemini,
   openai: askOpenAI,
-  anthropic: askAnthropic
+  anthropic: askAnthropic,
+  muse: askMuse
 };
 
 
@@ -1696,7 +1724,7 @@ export default {
 
       // Model selection is explicit in the chat; Auto tries connected providers in priority order.
       const requestedRaw = typeof body.model === "string" ? body.model.toLowerCase() : "auto";
-      const requested = ["auto", "groq", "gemini", "openai", "anthropic"].includes(requestedRaw) ? requestedRaw : "auto";
+      const requested = ["auto", "groq", "gemini", "openai", "anthropic", "muse"].includes(requestedRaw) ? requestedRaw : "auto";
       const available = availableModels(env);
       if (!Object.values(available).some(Boolean)) {
         return json({ error: "No AI provider is connected. Add a provider API key to the Worker first." }, 503);
@@ -1722,7 +1750,7 @@ export default {
 
       const order = requested === "auto"
         ? ["groq", "gemini", "openai", "anthropic"]
-        : [requested, ...["groq", "gemini", "openai", "anthropic"].filter(name => name !== requested)];
+        : [requested, ...["groq", "gemini", "openai", "anthropic", "muse"].filter(name => name !== requested)];
       const failures = [];
       let draft = "";
       let draftProvider = "";
