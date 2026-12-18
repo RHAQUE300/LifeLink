@@ -285,7 +285,7 @@ public partial class MainWindow : Window
         }
 
         if (Dispatcher.CheckAccess()) Publish();
-        else Dispatcher.BeginInvoke(Publish);
+        else Dispatcher.BeginInvoke(new Action(Publish));
     }
 
     private async Task<CoreWebView2Environment> CreateBrowserEnvironmentAsync()
