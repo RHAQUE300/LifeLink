@@ -211,6 +211,17 @@ input,select,textarea{border:1px solid rgba(0,0,0,.1);background:rgba(255,255,25
 
 
 .task-outcomes-card{overflow:hidden}
+.recent-open-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:12px;margin-top:12px}
+.recent-open-item{display:flex;flex-direction:column;gap:8px;min-width:0;padding:8px;border:1px solid var(--gb);border-radius:20px;background:rgba(120,130,150,.045);color:var(--tx);text-align:left;cursor:pointer;overflow:hidden;transition:transform .22s cubic-bezier(.22,1,.36,1),background .22s}
+.recent-open-item:hover{transform:translateY(-2px);background:rgba(120,130,150,.09)}
+.recent-open-preview{display:grid;place-items:center;width:100%;aspect-ratio:16/9;overflow:hidden;border-radius:16px;background:rgba(120,130,150,.12);border:1px solid var(--gb)}
+.recent-open-preview img{display:block;width:100%;height:100%;object-fit:cover}
+.recent-open-link{font-size:30px;color:var(--mut)}
+.recent-open-copy{display:grid;gap:3px;min-width:0;padding:0 3px 3px}
+.recent-open-copy b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px}
+.recent-open-copy small{color:var(--mut);font-size:10px}
+[data-theme=dark] .recent-open-item{background:rgba(255,255,255,.035)}
+@media(max-width:520px){.recent-open-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.recent-open-item{padding:6px;border-radius:16px}.recent-open-preview{border-radius:12px}}
 .task-outcomes-header{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
 .task-outcomes-header>div:first-child{min-width:180px}
 .task-outcomes-tabs{display:flex;gap:6px;flex-wrap:wrap}
@@ -1580,7 +1591,6 @@ details>summary{gap:8px!important}
         <div class="af-file-actions"><label class="btn" for="af-file-input" id="af-attach">＋ Attach files</label><input id="af-file-input" type="file" multiple hidden accept=".txt,.md,.markdown,.rst,.adoc,.org,.rtf,.html,.htm,.css,.js,.mjs,.ts,.tsx,.jsx,.json,.jsonl,.ndjson,.xml,.yaml,.yml,.toml,.ini,.properties,.csv,.tsv,.log,.py,.ipynb,.sql,.sh,.bash,.zsh,.ps1,.psm1,.psd1,.ps1xml,.bat,.cmd,.reg,.ahk,.vbs,.wsf,.java,.c,.h,.hpp,.cpp,.cs,.csproj,.sln,.props,.targets,.go,.rs,.php,.rb,.tex,.tf,.hcl,.dockerfile,.makefile,.pdf,.docx,.doc,.pptx,.ppt,.xlsx,.xls,.ods,.odt,.odp,.epub,.zip,.png,.jpg,.jpeg,.webp,.gif,.bmp,.mp3,.wav,.m4a,.aac,.ogg,.flac,.mp4,.mov,.webm,.mkv,image/*,audio/*,video/*"></div>
       </div>
       <div class="af-box"><textarea id="af-q" rows="1" placeholder="Message LifeLink AI…" aria-label="Message LifeLink AI"></textarea><button class="btn pri" id="af-send" type="button" aria-label="Send message" title="Send message"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 19V5M6 11l6-6 6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
-      <details class="af-note-menu"><summary><span>File handling &amp; privacy</span><svg class="af-note-arrow" viewBox="0 0 24 12" aria-hidden="true"><path d="M2 2l10 8 10-8" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/></svg></summary><div class="af-note-content"><p>Text and code files up to 5 GB total per message are processed locally in your browser; files over 4 MB are sampled from the beginning, middle and end. Extracted text sent to AI is capped at 80,000 characters per message, so large files may be only partially represented. PDF, Office and archive files can be extracted locally up to 100 MB each. Images are resized locally. Audio and video are transcoded locally where supported; compressed media sent to the AI provider remains capped at 12 MB per message. For those formats, you may try <a href="https://www.freeconvert.com/" target="_blank" rel="noopener noreferrer">FreeConvert</a> manually; this sends the file to FreeConvert, its free usage has conversion and file-size limits, and large-file processing may require a paid plan. LifeLink does not charge for local compression; your selected AI provider’s free quota and request limits still apply.</p><p>Files are extracted in your browser where supported. Extracted content is sent to your selected AI provider; image, audio and video understanding requires a connected multimodal provider. Google may use free-tier requests to improve its products. Do not attach sensitive material unless you are comfortable with the providers’ data handling.</p></div></details>
     </div>
   </section>
 </div>
@@ -3137,6 +3147,7 @@ function lifeLinkDesktopMessage(event){
   lifeLinkDesktopApps=Array.isArray(message.localApps)?message.localApps.filter(app=>app&&typeof app.id==='string'&&typeof app.name==='string').map(app=>({id:app.id,name:app.name,category:String(app.category||'Local app'),detail:String(app.detail||''),kind:String(app.kind||'windows'),iconDataUri:typeof app.iconDataUri==='string'?app.iconDataUri:'',isPwa:app.isPwa===true||String(app.kind||'').toLowerCase()==='pwa'})):[];
   lifeLinkDesktopBrowserProfiles=Array.isArray(message.browserProfiles)?message.browserProfiles.filter(profile=>profile&&typeof profile.id==='string').map(profile=>({id:profile.id,browser:String(profile.browser||'Browser'),profile:String(profile.profile||'Profile'),account:String(profile.account||''),email:String(profile.email||''),bookmarks:Number(profile.bookmarkCount),historyAvailable:!!profile.hasHistory,nativeLaunchable:profile.canLaunch===true,adapter:String(profile.adapter||'discovery-only')})):[];
   if(location.hash.startsWith('#/apps')&&S?.loggedIn)al();
+  if(S?.loggedIn)lifeLinkDesktopSend({type:'lifelink.recentSnapshotsPreference',enabled:S.p?.recentSnapshotsEnabled!==false});
   if(S?.loggedIn)lifeLinkMaybeAutoImportBrowserData();
   if(lifeLinkBrowserVaultIsUnlocked())lifeLinkBrowserVaultStartAutoRefresh();
   toast('LifeLink is ready');
@@ -3153,7 +3164,11 @@ function lifeLinkDesktopMessage(event){
   closeBrowser();
  }else if(message.type==='lifelink.websiteNavigation'){
   lifeLinkDesktopWebsiteUrl=String(message.url||'');
-  if(message.succeeded!==false){lifeLinkBrowserRecordHistory(message.url,message.title||'');lifeLinkBrowserRecordActiveTab(message.url,message.title||'')}
+  if(message.succeeded!==false){
+   lifeLinkBrowserRecordHistory(message.url,message.title||'');lifeLinkBrowserRecordActiveTab(message.url,message.title||'');
+   const safe=recentSafeUrl(message.url);
+   if(safe)recordRecentlyOpened({type:'web',id:safe,name:message.title||new URL(safe).hostname.replace(/^www\./,''),url:safe});
+  }
 
   const navigated=lpeSafePageUrl(message.url,location.href);
   if(navigated&&activeBrowserApp&&activeBrowserApp.kind!=='drive-file'){
@@ -3179,6 +3194,8 @@ function lifeLinkDesktopMessage(event){
   else{try{const result=JSON.parse(message.result||'{}');toast('Filled '+Number(result.filled||0)+' matching personal detail field(s) · review before submitting.')}catch{toast('Personal autofill completed · review before submitting.')}}
  }else if(message.type==='lifelink.websiteSnapshot'){
   lpeAcceptDesktopSnapshot(message);
+ }else if(message.type==='lifelink.recentWebsiteSnapshot'){
+  void persistRecentWebsiteSnapshot(message);
  }else if(message.type==='lifelink.desktopUpdateStatus'){
   const status=$('#lifelink-desktop-update-status');
   if(status)status.textContent=String(message.message||'LifeLink update status unavailable.');
@@ -3687,6 +3704,55 @@ function recentSafeUrl(value){
   return url.href;
  }catch(error){return ''}
 }
+function recentSnapshotStorageKey(){
+ const account=String(currentEmail||S?.email||'local').trim().toLowerCase().slice(0,180);
+ return 'lifelink.recent-snapshots.v1.'+encodeURIComponent(account||'local');
+}
+function readRecentSnapshotStore(){
+ try{const value=JSON.parse(localStorage.getItem(recentSnapshotStorageKey())||'{}');return value&&typeof value==='object'&&!Array.isArray(value)?value:{}}
+ catch(error){return {}}
+}
+function recentSnapshotFor(item){
+ if(S?.p?.recentSnapshotsEnabled===false||item?.type!=='web'||!item?.url)return '';
+ const key=recentSafeUrl(item.url),store=readRecentSnapshotStore();
+ const snapshot=key?store[key]:null;
+ return snapshot&&typeof snapshot.dataUrl==='string'?snapshot.dataUrl:'';
+}
+function setRecentSnapshotsEnabled(enabled){
+ if(!S?.p)return;
+ S.p.recentSnapshotsEnabled=enabled===true;
+ if(!enabled){try{localStorage.removeItem(recentSnapshotStorageKey())}catch(error){}}
+ save();
+ if(lifeLinkDesktopHostReady)lifeLinkDesktopSend({type:'lifelink.recentSnapshotsPreference',enabled:enabled===true});
+ const recent=document.querySelector('.recent-open-card');
+ if(recent)recent.outerHTML=recentlyOpenedHtml();
+ toast(enabled?'Recent webpage snapshots enabled':'Recents will show links only');
+}
+async function persistRecentWebsiteSnapshot(message){
+ if(!S?.loggedIn||S.p?.recentSnapshotsEnabled===false||!message)return;
+ const url=recentSafeUrl(message.url),encoded=String(message.imageJpegBase64||'');
+ if(!url||!encoded||encoded.length>3500000)return;
+ try{
+  const image=new Image();image.src='data:image/jpeg;base64,'+encoded;
+  await image.decode();
+  if(S.p?.recentSnapshotsEnabled===false)return;
+  const scale=Math.min(1,420/image.naturalWidth,236/image.naturalHeight);
+  const canvas=document.createElement('canvas');
+  canvas.width=Math.max(1,Math.round(image.naturalWidth*scale));
+  canvas.height=Math.max(1,Math.round(image.naturalHeight*scale));
+  const context=canvas.getContext('2d');
+  if(!context)return;
+  context.drawImage(image,0,0,canvas.width,canvas.height);
+  const dataUrl=canvas.toDataURL('image/jpeg',0.58);
+  const store=readRecentSnapshotStore();
+  store[url]={dataUrl,capturedAt:Number(message.capturedAt)||Date.now(),title:String(message.title||'').slice(0,120)};
+  const entries=Object.entries(store).sort((a,b)=>(Number(b[1]?.capturedAt)||0)-(Number(a[1]?.capturedAt)||0)).slice(0,8);
+  try{localStorage.setItem(recentSnapshotStorageKey(),JSON.stringify(Object.fromEntries(entries)))}
+  catch(error){localStorage.setItem(recentSnapshotStorageKey(),JSON.stringify(Object.fromEntries(entries.slice(0,3))))}
+  const recent=document.querySelector('.recent-open-card');
+  if(recent)recent.outerHTML=recentlyOpenedHtml();
+ }catch(error){console.warn('Could not save the local Recents preview:',error?.message||error)}
+}
 function recordRecentlyOpened(item){
  if(!S||!S.loggedIn||!item)return;
  if(!Array.isArray(S.recentlyOpened))S.recentlyOpened=[];
@@ -3698,8 +3764,14 @@ function recordRecentlyOpened(item){
 }
 function recentlyOpenedHtml(){
  const items=(Array.isArray(S.recentlyOpened)?S.recentlyOpened:[]).slice(0,8);
- const rows=items.map(item=>'<button type="button" class="recent-open-item" data-a="recentopen" data-i="'+esc(item.id)+'"><span class="recent-open-icon">'+(item.type==='desktop'?'▣':'↗')+'</span><span class="recent-open-copy"><b>'+esc(item.name)+'</b><small>'+ago(item.ts)+'</small></span></button>').join('');
- return '<section class="glass card recent-open-card"><div class="recent-open-heading"><h2>Recents</h2><span class="sub">Recently opened</span></div>'+(rows||'<p class="sub">Pages and on-device apps you open will appear here.</p>')+'</section>';
+ const rows=items.map(item=>{
+  const image=recentSnapshotFor(item);
+  const preview=image
+   ?'<span class="recent-open-preview"><img loading="lazy" src="'+esc(image)+'" alt="'+esc(item.name)+' webpage snapshot"></span>'
+   :'<span class="recent-open-preview recent-open-link" aria-hidden="true">'+(item.type==='desktop'?'▣':'↗')+'</span>';
+  return '<button type="button" class="recent-open-item" data-a="recentopen" data-i="'+esc(item.id)+'">'+preview+'<span class="recent-open-copy"><b>'+esc(item.name)+'</b><small>'+ago(item.ts)+'</small></span></button>';
+ }).join('');
+ return '<section class="glass card recent-open-card"><div class="recent-open-heading"><h2>Recents</h2><span class="sub">Recently opened</span></div><div class="recent-open-grid">'+(rows||'<p class="sub">Pages and on-device apps you open will appear here.</p>')+'</div></section>';
 }
 function openRecentItem(id){
  const item=(S.recentlyOpened||[]).find(entry=>String(entry.id)===String(id));if(!item)return;
@@ -4842,7 +4914,7 @@ apps:()=>`<h1 id="apps-page-title">Apps</h1><p id="apps-page-description" class=
  activity:()=>{const normal=S.notifs.filter(n=>!notificationIsSystem(n)),unread=normal.filter(n=>!n.read).length,allRead=unread===0;return `<h1>Notifications</h1><p class="sub">${unread} unread · ${normal.length} regular notifications · system notices are in the corner bubble</p><div class="row" style="border:0;flex-wrap:wrap">${['All','Tasks','Messages','Education','Files','Calendar'].map(f=>`<button class="btn${U.nf==f?' pri':''}" data-a="nf" data-i="${f}">${f}</button>`).join('')}<button class="btn" data-a="readall" style="margin-left:auto">${allRead?'Mark all as unread':'Mark all as read'}</button><button class="btn" data-a="dismissall">Dismiss all</button></div>${renderNotificationList()}`},
 recovery:()=>{const today=ymd(new Date()),allLate=S.tasks.filter(t=>!t.done&&t.due&&t.due<today).sort((a,b)=>a.due.localeCompare(b.due)),late=recoveryModeIsActive()?allLate.filter(task=>recoveryModeTaskIds().includes(String(task.id))):allLate,full=T.brk?S.p.bLen*60:T.len*60,tot=(S.sessions||[]).reduce((a,x)=>a+x.min,0),td=(S.sessions||[]).filter(x=>new Date(x.ts).toDateString()==new Date().toDateString()).reduce((a,x)=>a+x.min,0);
  return `<h1>Task Recovery</h1>${recoveryModeIsActive()?'<div class="recovery-mode-banner"><span>Recovery Mode active · '+Math.max(0,Math.ceil((S.recoveryMode.until-Date.now())/3600000))+'h remaining</span><b>Penalties paused · '+late.length+' essential tasks selected</b></div>':''}<div class="glass card" style="margin-bottom:14px"><div class="row" style="align-items:center;border:0;flex-wrap:wrap"><div style="flex:1;min-width:180px"><h2 style="margin:0">Overdue tasks</h2><p class="sub" style="margin:4px 0 0">${late.length} unfinished task${late.length===1?'':'s'} past their due date</p></div><span class="tag">${late.length?'Needs attention':'All caught up'}</span></div>${late.length?late.map((t,i)=>`<div class="row" style="align-items:center;gap:10px"><span class="tag">${esc(t.due)}</span><a href="#/task/${t.id}" style="flex:1;min-width:0">${esc(t.title)}</a><span class="sub" style="margin:0">${t.pri?esc(t.pri):''}</span><button class="btn" data-a="recoverytask" data-i="${t.id}">Get help</button></div>`).join(''):'<p class="sub">There are no overdue unfinished tasks. Recovery will become available when a task passes its due date.</p>'}<div class="row" style="border:0;margin-top:12px"><button class="btn pri" data-a="recoveryplan" ${late.length?'':'disabled'}>✦ ${S.recoveryPlan&&S.recoveryPlan.steps&&S.recoveryPlan.steps.length?'Rebuild recovery sequence':'Build my recovery sequence'}</button><a class="btn" href="#/todo">View all tasks</a></div></div>${recoveryChecklistHtml()}<div class="glass card focus-timer-card"><h2>Focus timer</h2><p class="sub">Use a focused session while working through your recovery sequence.</p><div id="tm" style="font-size:64px;font-weight:300;letter-spacing:2px;text-align:center;margin:8px 0">${fmt(T.left)}</div><div class="row" style="justify-content:center;border:0">${[25,45,60].map(m=>`<button class="btn${T.len==m?' pri':''}" data-a="tset" data-i="${m}">${m} min</button>`).join('')}<button class="btn" data-a="tcus">Custom</button><button class="btn pri" data-a="tgo">${T.run?'Pause':T.left<full?'Resume':'Start focus'}</button><button class="btn" data-a="trs">Reset</button></div></div>`},
-settings:()=>`<h1>Settings</h1><p class="sub">Account: <b>${esc(currentEmail)}</b></p><div class="col"><div class="glass card"><h2>LifeLink updates</h2><p class="sub" style="font-size:13px">Check GitHub Releases for the latest LifeLink Desktop version. Updates download in the background and are applied after you close LifeLink.</p><div class="row" style="border:0;flex-wrap:wrap"><button class="btn pri" type="button" onclick="lifeLinkRequestDesktopUpdate()">↻ Check for updates</button><span id="lifelink-desktop-update-status" class="sub" style="margin:0">Checks the official LifeLink GitHub release feed.</span></div></div><div class="glass card"><h2>Language</h2><p class="sub" style="font-size:13px">Choose the language used across the LifeLink interface. Your choice is saved to this account.</p><select id="lifelink-language" aria-label="Interface language" style="max-width:320px"><option value="en" ${((S.p||{}).language||"en")==="en"?"selected":""}>English</option><option value="es" ${S.p.language==="es"?"selected":""}>Español</option><option value="fr" ${S.p.language==="fr"?"selected":""}>Français</option><option value="de" ${S.p.language==="de"?"selected":""}>Deutsch</option><option value="ar" ${S.p.language==="ar"?"selected":""}>العربية</option><option value="hi" ${S.p.language==="hi"?"selected":""}>हिन्दी</option></select></div><div class="glass card"><h2>Developer Mode</h2><p class="sub" style="font-size:13px">Enable the in-app coding workspace and its toolbar button. When disabled, the launcher is hidden and the Alt+D shortcut is inactive.</p><div class="row"><label for="lifelink-dev-mode" style="flex:1">Enable Developer Mode</label><input id="lifelink-dev-mode" type="checkbox" ${S.p?.developerModeEnabled===true?'checked':''} style="width:auto"></div><p class="sub" style="font-size:12px;margin-top:5px">Developer Mode loads only when opened. Your workspace files remain stored locally in this browser.</p></div><div class="glass card"><h2>Profile</h2><input id="settings-profile-name" value="${esc(S.name)}" aria-label="Display name"><p class="sub" style="margin:10px 0 0">Data synced exclusively to account: <code>${esc(currentEmail)}</code></p><button class="btn" data-a="logout" style="margin-top:12px;color:#d6335c">Sign Out</button></div><div class="glass card"><h2>Uninstall LifeLink</h2><p class="sub" style="font-size:13px">Remove the installed app from this device. Your LifeLink account and cloud-synced workspace are not deleted.</p><button class="btn" data-a="uninstallHelp">Show uninstall steps</button></div><div class="glass card"><h2>Backup &amp; restore</h2><p class="sub" style="font-size:13px">Export this browser’s LifeLink workspace to a JSON file, or restore a previous LifeLink backup. The file stays on your device unless you choose to share it.</p><div class="row" style="border:0;flex-wrap:wrap;gap:8px"><button class="btn pri" data-a="exportbackup">↓ Export JSON</button><button class="btn" data-a="importbackup">↑ Import JSON</button><input id="lifelink-backup-file" type="file" accept="application/json,.json" hidden></div><p class="sub" style="font-size:11px;margin-top:7px">Includes tasks, history, calendar items, notes, preferences, Page Engine checklists and local links. Does not include external account passwords or OAuth tokens.</p></div><div class="glass card"><h2>Local bookmarks &amp; tab groups</h2><p class="sub" style="font-size:13px">Import a browser bookmarks HTML export or a tab-group JSON file. These links are stored only in this browser and can seed your Focus Bubbles.</p><button class="btn" data-a="importbookmarks">＋ Import bookmarks / tab groups</button><p class="sub" style="font-size:11px;margin-top:7px">No upload, server sync or AI processing. You can remove imported links from the local Focus Bubbles.</p></div><div class="glass card"><h2>AI Organiser</h2><p class="sub" style="font-size:13px">Automatically checks connected Google and Microsoft sources while LifeLink is open. It learns from your priorities and rewrites AI-managed task briefs when related information changes.</p><div class="row"><label for="ai-org-enabled" style="flex:1">Automatic organisation</label><input id="ai-org-enabled" type="checkbox" ${S.aiOrganizer?.enabled!==false?'checked':''} style="width:auto"></div><div class="row"><label for="ai-org-interval" style="flex:1">Check interval</label><select id="ai-org-interval" style="width:auto">${[10,15,20,30,45,60].map(seconds=>'<option value="'+seconds+'"'+(Number(S.aiOrganizer?.intervalSeconds||30)===seconds?' selected':'')+'>'+seconds+' seconds</option>').join('')}</select></div><label for="ai-org-priorities">Your priorities and rules</label><textarea id="ai-org-priorities" rows="4" placeholder="Example: Work deadlines come first. University assignments are important. Messages from my manager should be treated as urgent. Keep personal errands below work commitments.">${esc(S.aiOrganizer?.preferences||'')}</textarea><p class="sub" style="font-size:12px;margin:6px 0 0">Your instructions guide the AI. It may adapt priorities from context, but it will not silently override a priority you set manually.</p><p class="sub" style="font-size:12px;margin:6px 0 0">Last check: ${S.aiOrganizer?.lastChecked?ago(S.aiOrganizer.lastChecked):'Waiting for first check'} · AI analyses only new or changed source records.</p></div><div class="glass card"><h2>Security</h2><p class="sub" style="font-size:13px;margin-bottom:10px">Want a new password? We’ll email your current one to <b>${esc(currentEmail)}</b>. Enter it to continue, then you can choose a new one.</p><button class="btn" data-a="pwreset">Reset password</button></div><details class="glass card settings-google-card settings-collapsible" open><summary onclick="event.preventDefault();const panel=this.parentElement;panel.open=!panel.open" aria-label="Toggle Google account manager"><span>Google account manager</span><span class="settings-collapse-hint">Click to expand</span></summary><div id="settings-google-manager">${googleManagerMarkup()}</div></details><div class="glass card settings-google-card"><h2>Microsoft accounts</h2><p class="sub" style="font-size:13px">Personal accounts connect through Outlook, OneDrive and Excel. Work or school accounts use Microsoft 365, including eligible Teams and SharePoint features. </p><div id="settings-microsoft-manager"><p class="sub">Checking Microsoft connection…</p></div></div>`
+settings:()=>`<h1>Settings</h1><p class="sub">Account: <b>${esc(currentEmail)}</b></p><div class="col"><div class="glass card"><h2>LifeLink updates</h2><p class="sub" style="font-size:13px">Check GitHub Releases for the latest LifeLink Desktop version. Updates download in the background and are applied after you close LifeLink.</p><div class="row" style="border:0;flex-wrap:wrap"><button class="btn pri" type="button" onclick="lifeLinkRequestDesktopUpdate()">↻ Check for updates</button><span id="lifelink-desktop-update-status" class="sub" style="margin:0">Checks the official LifeLink GitHub release feed.</span></div></div><div class="glass card"><h2>Recents</h2><p class="sub" style="font-size:13px">Keep a small, device-local screenshot preview for recently opened webpages. Turn this off to show links only and remove saved screenshots from this device.</p><div class="row"><label for="lifelink-recent-snapshots" style="flex:1">Show webpage snapshots in Recents</label><input id="lifelink-recent-snapshots" type="checkbox" ${S.p?.recentSnapshotsEnabled!==false?'checked':''} style="width:auto"></div></div><div class="glass card"><h2>Language</h2><p class="sub" style="font-size:13px">Choose the language used across the LifeLink interface. Your choice is saved to this account.</p><select id="lifelink-language" aria-label="Interface language" style="max-width:320px"><option value="en" ${((S.p||{}).language||"en")==="en"?"selected":""}>English</option><option value="es" ${S.p.language==="es"?"selected":""}>Español</option><option value="fr" ${S.p.language==="fr"?"selected":""}>Français</option><option value="de" ${S.p.language==="de"?"selected":""}>Deutsch</option><option value="ar" ${S.p.language==="ar"?"selected":""}>العربية</option><option value="hi" ${S.p.language==="hi"?"selected":""}>हिन्दी</option></select></div><div class="glass card"><h2>Developer Mode</h2><p class="sub" style="font-size:13px">Enable the in-app coding workspace and its toolbar button. When disabled, the launcher is hidden and the Alt+D shortcut is inactive.</p><div class="row"><label for="lifelink-dev-mode" style="flex:1">Enable Developer Mode</label><input id="lifelink-dev-mode" type="checkbox" ${S.p?.developerModeEnabled===true?'checked':''} style="width:auto"></div><p class="sub" style="font-size:12px;margin-top:5px">Developer Mode loads only when opened. Your workspace files remain stored locally in this browser.</p></div><div class="glass card"><h2>Profile</h2><input id="settings-profile-name" value="${esc(S.name)}" aria-label="Display name"><p class="sub" style="margin:10px 0 0">Data synced exclusively to account: <code>${esc(currentEmail)}</code></p><button class="btn" data-a="logout" style="margin-top:12px;color:#d6335c">Sign Out</button></div><div class="glass card"><h2>Uninstall LifeLink</h2><p class="sub" style="font-size:13px">Remove the installed app from this device. Your LifeLink account and cloud-synced workspace are not deleted.</p><button class="btn" data-a="uninstallHelp">Show uninstall steps</button></div><div class="glass card"><h2>Backup &amp; restore</h2><p class="sub" style="font-size:13px">Export this browser’s LifeLink workspace to a JSON file, or restore a previous LifeLink backup. The file stays on your device unless you choose to share it.</p><div class="row" style="border:0;flex-wrap:wrap;gap:8px"><button class="btn pri" data-a="exportbackup">↓ Export JSON</button><button class="btn" data-a="importbackup">↑ Import JSON</button><input id="lifelink-backup-file" type="file" accept="application/json,.json" hidden></div><p class="sub" style="font-size:11px;margin-top:7px">Includes tasks, history, calendar items, notes, preferences, Page Engine checklists and local links. Does not include external account passwords or OAuth tokens.</p></div><div class="glass card"><h2>Local bookmarks &amp; tab groups</h2><p class="sub" style="font-size:13px">Import a browser bookmarks HTML export or a tab-group JSON file. These links are stored only in this browser and can seed your Focus Bubbles.</p><button class="btn" data-a="importbookmarks">＋ Import bookmarks / tab groups</button><p class="sub" style="font-size:11px;margin-top:7px">No upload, server sync or AI processing. You can remove imported links from the local Focus Bubbles.</p></div><div class="glass card"><h2>AI Organiser</h2><p class="sub" style="font-size:13px">Automatically checks connected Google and Microsoft sources while LifeLink is open. It learns from your priorities and rewrites AI-managed task briefs when related information changes.</p><div class="row"><label for="ai-org-enabled" style="flex:1">Automatic organisation</label><input id="ai-org-enabled" type="checkbox" ${S.aiOrganizer?.enabled!==false?'checked':''} style="width:auto"></div><div class="row"><label for="ai-org-interval" style="flex:1">Check interval</label><select id="ai-org-interval" style="width:auto">${[10,15,20,30,45,60].map(seconds=>'<option value="'+seconds+'"'+(Number(S.aiOrganizer?.intervalSeconds||30)===seconds?' selected':'')+'>'+seconds+' seconds</option>').join('')}</select></div><label for="ai-org-priorities">Your priorities and rules</label><textarea id="ai-org-priorities" rows="4" placeholder="Example: Work deadlines come first. University assignments are important. Messages from my manager should be treated as urgent. Keep personal errands below work commitments.">${esc(S.aiOrganizer?.preferences||'')}</textarea><p class="sub" style="font-size:12px;margin:6px 0 0">Your instructions guide the AI. It may adapt priorities from context, but it will not silently override a priority you set manually.</p><p class="sub" style="font-size:12px;margin:6px 0 0">Last check: ${S.aiOrganizer?.lastChecked?ago(S.aiOrganizer.lastChecked):'Waiting for first check'} · AI analyses only new or changed source records.</p></div><div class="glass card"><h2>Security</h2><p class="sub" style="font-size:13px;margin-bottom:10px">Want a new password? We’ll email your current one to <b>${esc(currentEmail)}</b>. Enter it to continue, then you can choose a new one.</p><button class="btn" data-a="pwreset">Reset password</button></div><details class="glass card settings-google-card settings-collapsible" open><summary onclick="event.preventDefault();const panel=this.parentElement;panel.open=!panel.open" aria-label="Toggle Google account manager"><span>Google account manager</span><span class="settings-collapse-hint">Click to expand</span></summary><div id="settings-google-manager">${googleManagerMarkup()}</div></details><div class="glass card settings-google-card"><h2>Microsoft accounts</h2><p class="sub" style="font-size:13px">Personal accounts connect through Outlook, OneDrive and Excel. Work or school accounts use Microsoft 365, including eligible Teams and SharePoint features. </p><div id="settings-microsoft-manager"><p class="sub">Checking Microsoft connection…</p></div></div>`
  +SET.map(([h,f])=>`<div class="glass card"><h2>${h}</h2>${f.map(([k,l,t,o])=>`<div class="row"><label for="s_${k}" style="flex:1">${l}</label>${ctl(k,t,o)}</div>`).join('')}${h=='Appearance'?'<div class="row"><span style="flex:1">Profile icon / Custom picture (supports large MB images)</span><label class="btn">Upload<input id="settings-profile-image" type="file" accept="image/*" hidden></label><button class="btn" data-a="nologo">Reset</button></div>':''}${h=='Notifications & sounds'?'<p class="sub" style="font-size:12px;margin-bottom:12px">Calm, understated interaction sounds designed to stay out of the way while you work.</p><div class="row" style="flex-wrap:wrap"><label for="s_soundVolume" style="flex:1;min-width:145px">LifeLink sound volume</label><input id="s_soundVolume" data-s="soundVolume" type="range" min="0" max="100" step="1" value="'+Math.round(Number(S.p.soundVolume??72))+'" style="width:min(260px,48%)"><span id="s_soundVolume_value" class="tag">'+Math.round(Number(S.p.soundVolume??72))+'%</span></div><p class="sub" style="font-size:12px;margin:0 0 10px">This slider controls LifeLink interaction sounds and ambience only. Windows/device volume remains separate and is controlled by your device’s hardware buttons.</p><div class="glass card" style="padding:12px;margin:0 0 12px"><div style="font-weight:600;margin-bottom:4px">Focus ambience</div><p class="sub" style="font-size:12px;margin-bottom:9px">Optional background soundscapes. They never start automatically and use the LifeLink volume slider above.</p><div class="row" style="border:0;padding:0;flex-wrap:wrap"><label for="s_ambientSound" style="flex:1;min-width:130px">Soundscape</label><select id="s_ambientSound" data-s="ambientSound" style="width:auto;min-width:150px"><option value="brown"'+((S.p.ambientSound||'brown')==='brown'?' selected':'')+'>Brown noise</option><option value="white"'+(S.p.ambientSound==='white'?' selected':'')+'>White noise</option><option value="rain"'+(S.p.ambientSound==='rain'?' selected':'')+'>Gentle rain</option><option value="forest"'+(S.p.ambientSound==='forest'?' selected':'')+'>Forest breeze</option><option value="stream"'+(S.p.ambientSound==='stream'?' selected':'')+'>Flowing stream</option></select><button class="btn" id="toggle-lifelink-ambience" type="button" onclick="toggleLifeLinkAmbience()">Start ambience</button></div><p id="lifelink-ambience-status" class="sub" style="font-size:11px;margin:7px 0 0">Stopped · starts only when you choose</p></div><div class="row" style="border:0;flex-wrap:wrap"><span id="desktop-notification-status" class="sub" style="flex:1;min-width:180px">'+desktopNotificationStatus()+'</span><button class="btn" id="test-lifelink-sounds" type="button" onclick="previewLifeLinkSounds()">Test sounds</button><button class="btn pri" id="request-desktop-notifications" type="button" onclick="enableDesktopNotifications()">Enable desktop alerts</button></div>':''}</div>`).join('')
 +`<div class="glass card">
   <h2>AI model</h2>
@@ -5501,6 +5573,8 @@ document.addEventListener('change',e=>{
   if(['settings-profile-image','island-profile-image'].includes(e.target.id)&&e.target.files[0]){
     const f=e.target.files[0];if(f.size>25*1024*1024)return toast('Image must be under 25 MB');
     const r=new FileReader();r.onload=()=>openProfileImageCropper(String(r.result||''));r.onerror=()=>toast('LifeLink could not read this image');r.readAsDataURL(f);
+  } else if(e.target.id==='lifelink-recent-snapshots'){
+    setRecentSnapshotsEnabled(!!e.target.checked);
   } else if(e.target.id==='lifelink-dev-mode'){
     S.p.developerModeEnabled=!!e.target.checked;save();applyPrefs();
     if(!e.target.checked&&window.LifeLinkDevMode)window.LifeLinkDevMode.close();
@@ -8715,12 +8789,29 @@ function shouldUseWebSearch(text){
   return /\b(?:latest|most recent|recent|current|currently|today|tonight|this week|this month|right now|as of|breaking|news|price|cost|weather|forecast|stock|exchange rate|release date|version|availability|schedule|opening hours|updated|documentation|docs|research|sources?|citations?|search the web|look up|find out|compare|reviews?|best|recommendations?|what happened|who won|who is the current|has .{2,50} (?:released|announced|changed)|is .{2,50} (?:available|open|still supported)|(?:what|who|where|when|why|how|explain|define|describe)\b)/i.test(String(text||''));
 }
 let aiFirstUseConsentPending=null;
+function aiFirstUseAcknowledgementKey(){
+ const account=String(currentEmail||S?.email||'').trim().toLowerCase();
+ return 'lifelink.ai.first-use.v1.'+encodeURIComponent(account||'local');
+}
 async function ensureAIFirstUseAcknowledged(){
- if(!S?.loggedIn||S.aiFirstUseAcknowledged===true)return true;
+ if(!S?.loggedIn)return true;
+ const key=aiFirstUseAcknowledgementKey();
+ try{
+  if(localStorage.getItem(key)==='true'){
+   if(S.aiFirstUseAcknowledged!==true){S.aiFirstUseAcknowledged=true;save()}
+   return true;
+  }
+ }catch(error){}
+ if(S.aiFirstUseAcknowledged===true){
+  try{localStorage.setItem(key,'true')}catch(error){}
+  return true;
+ }
  if(!aiFirstUseConsentPending){
   aiFirstUseConsentPending=new Promise(resolve=>{
    askConfirm('Using LifeLink AI','AI can make mistakes. Before LifeLink sends any chat, workspace context, notification or uploaded-file content to your selected AI provider, review this notice. Check important information and confirm consequential actions before relying on AI output.',()=>{
-    S.aiFirstUseAcknowledged=true;save();resolve(true);
+    S.aiFirstUseAcknowledged=true;
+    try{localStorage.setItem(key,'true')}catch(error){}
+    save();resolve(true);
    },()=>resolve(false));
   });
  }
