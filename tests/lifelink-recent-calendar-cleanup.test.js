@@ -39,7 +39,6 @@ const timeAt = offsetMinutes => {
 const dayKey = d => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
 const pastStart = new FixedDate(nowMs - 2 * 60000);
 const oldStart = new FixedDate(nowMs - 25 * 60 * 60000);
-const futureStart = new FixedDate(nowMs + 60 * 60000);
 const pushed = [];
 const context = vm.createContext({
   Date: FixedDate, Math, Number, String, Array, Object, Map, Set, JSON, RegExp,
@@ -62,7 +61,7 @@ const context = vm.createContext({
   googleEventTime(event) { return String(event.start?.dateTime || '').slice(11,16); },
   googleEventStart(event) { return String(event.start?.dateTime || ''); },
   ymd(date) { return dayKey(date); },
-  isDate(value) { return /^\\d{4}-\\d{2}-\\d{2}$/.test(String(value)); },
+  isDate(value) { return /^\d{4}-\d{2}-\d{2}$/.test(String(value)); },
   uid() { return 'notification-' + (pushed.length + 1); },
   pushLifeLinkNotification(notification) { pushed.push(notification); },
   console
