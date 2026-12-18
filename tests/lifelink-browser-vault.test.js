@@ -2,6 +2,7 @@ const assert = require('node:assert/strict');
 const vm = require('node:vm');
 const { webcrypto } = require('node:crypto');
 const { TextEncoder, TextDecoder } = require('node:util');
+const html = require('node:fs').readFileSync('index.html', 'utf8');
 (async () => {
   const scope = { crypto:webcrypto, TextEncoder, TextDecoder, URL, btoa, atob, Date, String, Number, Map, Math, Object, Array, JSON };
   scope.window = scope; scope.globalThis = scope;
@@ -102,3 +103,9 @@ const { TextEncoder, TextDecoder } = require('node:util');
 
   console.log('LifeLink encrypted browser vault tests passed.');
 })().catch(error => { console.error(error); process.exitCode = 1; });
+
+const stableImportIdSource = html.slice(html.indexOf('function lifeLinkBrowserStableImportId('), html.indexOf('async function lifeLinkBrowserImportPasswordCsv('));
+assert.ok(stableImportIdSource.includes('Math.imul(hash,16777619)'), 'import identity hashing must be deterministic');
+assert.ok(html.includes("id:'credential-import-'+lifeLinkBrowserStableImportId('credential',url,username)"), 'password imports must reuse a stable identity');
+assert.ok(html.includes("id:'cookie-import-'+lifeLinkBrowserStableImportId('cookie',domain,rawPath||'/',name,flag)"), 'cookie imports must reuse a stable identity');
+assert.ok(!html.includes("id:'credential-import-'+Date.now()")&&!html.includes("id:'cookie-import-'+Date.now()"), 're-imports must not create new IDs each run');

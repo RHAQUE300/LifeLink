@@ -457,7 +457,7 @@ internal static class DeviceInventory
     }
 
     public static BrowserDataImportResult ImportBrowserData(
-        IEnumerable<string> profileIds, bool includeHistory)
+        IEnumerable<string> profileIds, bool includeProtectedData)
     {
         var requested = new HashSet<string>(
             (profileIds ?? []).Where(id => !string.IsNullOrWhiteSpace(id)),
@@ -501,34 +501,34 @@ internal static class DeviceInventory
                 }
             }
 
-            // Import additional Chromium vault categories from the browser's own
-            // SQLite stores. Secrets are returned only to the encrypted LifeLink vault.
-            if (!root.Firefox)
+            if (includeProtectedData)
             {
-                try { items.AddRange(ReadChromiumPasswords(profilePath, root, profile, warnings)); }
-                catch (Exception ex) { warnings.Add(profile.Browser + " · " + profile.Profile + ": saved passwords could not be read (" + ex.Message + ")"); }
-                try { items.AddRange(ReadChromiumCookies(profilePath, root, profile, warnings)); }
-                catch (Exception ex) { warnings.Add(profile.Browser + " · " + profile.Profile + ": cookies could not be read (" + ex.Message + ")"); }
-                try { items.AddRange(ReadChromiumAutofill(profilePath, profile)); }
-                catch (Exception ex) { warnings.Add(profile.Browser + " · " + profile.Profile + ": autofill data could not be read (" + ex.Message + ")"); }
-                try { items.AddRange(ReadChromiumPayments(profilePath, root, profile, warnings)); }
-                catch (Exception ex) { warnings.Add(profile.Browser + " · " + profile.Profile + ": payment metadata could not be read (" + ex.Message + ")"); }
-            }
-            else
-            {
-                // Firefox-family login and cookie values use NSS profile encryption.
-                // Do not silently claim they were imported: the user can import the
-                // browser's authorised CSV/cookie export through the vault UI.
-                if (File.Exists(Path.Combine(profilePath, "logins.json")))
-                    warnings.Add(profile.Browser + " · " + profile.Profile + ": Firefox saved logins require an authorised password CSV export (NSS-encrypted logins are not decrypted by LifeLink).");
-                if (File.Exists(Path.Combine(profilePath, "cookies.sqlite")))
-                    warnings.Add(profile.Browser + " · " + profile.Profile + ": Firefox cookies require an authorised cookie export; protected NSS cookie values are not decrypted by LifeLink.");
-                if (File.Exists(Path.Combine(profilePath, "formhistory.sqlite")))
-                    warnings.Add(profile.Browser + " · " + profile.Profile + ": Firefox form history detected; export/import support is not yet available for this profile.");
-            }
+                // Read protected categories only while the encrypted LifeLink Vault
+                // has explicitly requested them under an active import lease.
+                if (!root.Firefox)
+                {
+                    try { items.AddRange(ReadChromiumPasswords(profilePath, root, profile, warnings)); }
+                    catch (Exception ex) { warnings.Add(profile.Browser + " · " + profile.Profile + ": saved passwords could not be read (" + ex.Message + ")"); }
+                    try { items.AddRange(ReadChromiumCookies(profilePath, root, profile, warnings)); }
+                    catch (Exception ex) { warnings.Add(profile.Browser + " · " + profile.Profile + ": cookies could not be read (" + ex.Message + ")"); }
+                    try { items.AddRange(ReadChromiumAutofill(profilePath, profile)); }
+                    catch (Exception ex) { warnings.Add(profile.Browser + " · " + profile.Profile + ": autofill data could not be read (" + ex.Message + ")"); }
+                    try { items.AddRange(ReadChromiumPayments(profilePath, root, profile, warnings)); }
+                    catch (Exception ex) { warnings.Add(profile.Browser + " · " + profile.Profile + ": payment metadata could not be read (" + ex.Message + ")"); }
+                }
+                else
+                {
+                    // Firefox-family login and cookie values use NSS profile encryption.
+                    // Do not silently claim they were imported: the user can import the
+                    // browser's authorised CSV/cookie export through the vault UI.
+                    if (File.Exists(Path.Combine(profilePath, "logins.json")))
+                        warnings.Add(profile.Browser + " · " + profile.Profile + ": Firefox saved logins require an authorised password CSV export (NSS-encrypted logins are not decrypted by LifeLink).");
+                    if (File.Exists(Path.Combine(profilePath, "cookies.sqlite")))
+                        warnings.Add(profile.Browser + " · " + profile.Profile + ": Firefox cookies require an authorised cookie export; protected NSS cookie values are not decrypted by LifeLink.");
+                    if (File.Exists(Path.Combine(profilePath, "formhistory.sqlite")))
+                        warnings.Add(profile.Browser + " · " + profile.Profile + ": Firefox form history detected; export/import support is not yet available for this profile.");
+                }
 
-            if (includeHistory)
-            {
                 try
                 {
                     var history = ReadHistory(profilePath, root.Firefox, profile);
@@ -548,7 +548,7 @@ internal static class DeviceInventory
         // Password-manager CSVs and Netscape cookie exports are written by the
         // browser only after the user explicitly exports them. Once present in
         // Downloads, LifeLink imports them automatically into the unlocked vault.
-        if (includeHistory)
+        if (includeProtectedData)
         {
             items.AddRange(ReadPasswordCsvExports(warnings, detectedProfiles));
             items.AddRange(ReadNetscapeCookieExports(warnings));
@@ -561,7 +561,7 @@ internal static class DeviceInventory
             .Take(12000)
             .ToArray();
 
-        if (includeHistory && !OperatingSystem.IsWindows())
+        if (includeProtectedData && !OperatingSystem.IsWindows())
             warnings.Add("Browser history import is available only in LifeLink Desktop on Windows.");
         return new BrowserDataImportResult(unique, profiles, warnings.Distinct().Take(40).ToArray());
     }

@@ -49,6 +49,78 @@
     "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
   })[char]);
 
+  function resourcePreferenceKey(resource) {
+    let host = "";
+    try { host = new URL(resource?.url || "").hostname.toLowerCase().replace(/^www\./, ""); } catch (_) {}
+    return [asText(resource?.type || "web", 40).toLowerCase(), host].join("|");
+  }
+
+  function resourcePreferenceScore(state, resource) {
+    const pref = state?.resourcePreferences?.[resourcePreferenceKey(resource)] || {};
+    const opened = Math.min(12, Number(pref.opened) || 0);
+    const accepted = Math.min(12, Number(pref.accepted) || 0);
+    const dismissed = Math.min(12, Number(pref.dismissed) || 0);
+    const ignored = Math.min(12, Number(pref.ignored) || 0);
+    return opened * 1.5 + accepted * 2 - dismissed * 1.8 - ignored * 0.8;
+  }
+
+  function recordResourceInteraction(id, action) {
+    const state = window.__lifelinkBubbleState;
+    const resource = state?.resources?.find(item => item && item.id === String(id));
+    if (!state || !resource || !["opened", "accepted", "dismissed"].includes(action)) return false;
+    if (!state.resourcePreferences || typeof state.resourcePreferences !== "object" || Array.isArray(state.resourcePreferences)) state.resourcePreferences = {};
+    const key = resourcePreferenceKey(resource);
+    const pref = state.resourcePreferences[key] || (state.resourcePreferences[key] = {
+      type: resource.type || "web", host: (() => { try { return new URL(resource.url).hostname } catch (_) { return ""; } })(),
+      opened: 0, accepted: 0, dismissed: 0, ignored: 0, updatedAt: now()
+    });
+    pref[action] = Math.min(100, (Number(pref[action]) || 0) + 1);
+    pref.lastResourceId = resource.id;
+    pref.updatedAt = now();
+    if (action === "opened") {
+      resource.lastOpenedAt = now();
+      resource.openCount = Math.min(1000, (Number(resource.openCount) || 0) + 1);
+    }
+    resource.preferenceScore = resourcePreferenceScore(state, resource);
+    if (typeof save === "function") save();
+    return true;
+  }
+
+  function markSuggestionSurfaced(item) {
+    if (!item || item.status !== "pending") return false;
+    const day = new Date().toISOString().slice(0, 10);
+    if (!Array.isArray(item.surfaceDays)) item.surfaceDays = [];
+    if (item.lastShownDay === day) return false;
+    item.lastShownDay = day;
+    item.surfaceDays = unique(item.surfaceDays.concat(day)).slice(-14);
+    item.lastShownAt = now();
+    return true;
+  }
+
+  function learnIgnoredSuggestions(state) {
+    let changed = false;
+    const current = now();
+    state.bubbleSuggestions.forEach(item => {
+      if (!item || item.status !== "pending" || item.ignoredLearnedAt) return;
+      const age = current - Number(item.createdAt || current);
+      const surfaceDays = Array.isArray(item.surfaceDays) ? item.surfaceDays.length : 0;
+      if (age < 7 * 86400000 || surfaceDays < 3) return;
+      const resource = state.resources.find(entry => entry && entry.id === item.resourceId);
+      if (!resource) return;
+      if (!state.resourcePreferences || typeof state.resourcePreferences !== "object" || Array.isArray(state.resourcePreferences)) state.resourcePreferences = {};
+      const key = resourcePreferenceKey(resource);
+      const pref = state.resourcePreferences[key] || (state.resourcePreferences[key] = {
+        type: resource.type || "web", host: resourcePreferenceKey(resource).split("|")[1],
+        opened: 0, accepted: 0, dismissed: 0, ignored: 0, updatedAt: current
+      });
+      pref.ignored = Math.min(100, (Number(pref.ignored) || 0) + 1);
+      pref.updatedAt = current;
+      item.ignoredLearnedAt = current;
+      changed = true;
+    });
+    return changed;
+  }
+
   function ensureArrays(state) {
     let changed = false;
     for (const key of ["bubbles", "resources", "bubbleSuggestions"]) {
@@ -56,6 +128,10 @@
         state[key] = [];
         changed = true;
       }
+    }
+    if (!state.resourcePreferences || typeof state.resourcePreferences !== "object" || Array.isArray(state.resourcePreferences)) {
+      state.resourcePreferences = {};
+      changed = true;
     }
     if (!state.bubbleEngine || typeof state.bubbleEngine !== "object" || Array.isArray(state.bubbleEngine)) {
       state.bubbleEngine = { version: 1, lastReconciledAt: 0 };
@@ -426,9 +502,16 @@
 
   function suggestionsHtml() {
     const state = window.__lifelinkBubbleState;
-    const pending = state && Array.isArray(state.bubbleSuggestions)
-      ? state.bubbleSuggestions.filter(item => item && item.status === "pending").slice(0, 5)
-      : [];
+    if (!state || !Array.isArray(state.bubbleSuggestions)) return "";
+    const ordered = state.bubbleSuggestions.filter(item => item && item.status === "pending").sort((a, b) => {
+      const ar = state.resources.find(resource => resource && resource.id === a.resourceId);
+      const br = state.resources.find(resource => resource && resource.id === b.resourceId);
+      return resourcePreferenceScore(state, br) - resourcePreferenceScore(state, ar) || (Number(b.confidence) || 0) - (Number(a.confidence) || 0);
+    });
+    const pending = ordered.slice(0, 5);
+    const exposureChanged = pending.some(markSuggestionSurfaced);
+    const ignoredChanged = learnIgnoredSuggestions(state);
+    if ((exposureChanged || ignoredChanged) && typeof save === "function") save();
     if (!pending.length) return "";
     const rows = pending.map(item => {
       const resource = state.resources.find(entry => entry && entry.id === item.resourceId);
@@ -453,6 +536,7 @@
     if (!resource || !bubble) return false;
     item.status = "accepted";
     item.decidedAt = now();
+    recordResourceInteraction(resource.id, "accepted");
     attachResourceToBubble(state, resource, bubble);
     return true;
   }
@@ -463,6 +547,7 @@
     if (!item || item.status !== "pending") return false;
     item.status = "dismissed";
     item.decidedAt = now();
+    recordResourceInteraction(item.resourceId, "dismissed");
     return true;
   }
 
@@ -473,6 +558,7 @@
       if (typeof toast === "function") toast("This resource no longer has a valid web destination.");
       return false;
     }
+    recordResourceInteraction(resource.id, "opened");
     const app = { id: "bubble-resource:" + resource.id, name: resource.title || "Bubble resource", url: resource.url, category: "Bubble resource" };
     if (typeof openBrowser === "function") {
       openBrowser(resource.url, app);
@@ -487,6 +573,9 @@
     bindState,
     taskGroups,
     resourcesForBubble,
+    resourcePreferenceKey,
+    resourcePreferenceScore,
+    recordResourceInteraction,
     suggestionsHtml,
     acceptSuggestion,
     dismissSuggestion,

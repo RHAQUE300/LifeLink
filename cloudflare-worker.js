@@ -222,7 +222,9 @@ async function googleApiFetch(path, accessToken, method = "GET", body, hostOverr
   try { data = await response.json(); } catch {}
   if (!response.ok) {
     const message = data?.error?.message || "Google API request failed (" + response.status + ")";
-    throw new Error(String(message).slice(0, 240));
+    const error = new Error(String(message).slice(0, 240));
+    error.status = response.status;
+    throw error;
   }
   return data;
 }
@@ -232,12 +234,13 @@ function availableModels(env) {
     groq: !!env.GROQ_API_KEY,
     gemini: !!env.GEMINI_API_KEY,
     openai: !!env.OPENAI_API_KEY,
-    anthropic: !!env.ANTHROPIC_API_KEY
+    anthropic: !!env.ANTHROPIC_API_KEY,
+    muse: !!env.META_MODEL_API_KEY
   };
 }
 
 function providerLabel(provider) {
-  return ({ groq: "Groq · auto-selected model", gemini: "Gemini 3.1 Flash-Lite", openai: "OpenAI · GPT-4o mini", anthropic: "Anthropic · Claude" })[provider] || provider;
+  return ({ groq: "Groq · auto-selected model", gemini: "Gemini 3.1 Flash-Lite", openai: "OpenAI · GPT-6.3 Astra", anthropic: "Anthropic · Claude Sonnet 5.5", muse: "Meta Muse Spark 1.3 · paid use" })[provider] || provider;
 }
 
 function extractGeminiText(data) {
@@ -532,8 +535,12 @@ async function searchWithGemini(messages, env) {
 }
 
 async function askOpenAI(messages, env) {
+  const input = (Array.isArray(messages) ? messages : []).map(message => ({
+    role: message?.role === "system" ? "developer" : String(message?.role || "user"),
+    content: typeof message?.content === "string" ? message.content : String(message?.content ?? "")
+  }));
   const response = await fetch(
-    "https://api.openai.com/v1/chat/completions",
+    "https://api.openai.com/v1/responses",
     {
       method: "POST",
       headers: {
@@ -541,19 +548,22 @@ async function askOpenAI(messages, env) {
         "Content-Type": "application/json"
       },
       body: JSON.stringify({
-        model: "gpt-4o-mini",
-        messages,
-        max_tokens: 2048
+        model: env.OPENAI_MODEL || "gpt-6.3-astra",
+        input,
+        max_output_tokens: 2048
       }),
       signal: AbortSignal.timeout(30000)
     }
   );
 
   const data = await readProviderResponse(response, "OpenAI");
-  const content = data.choices?.[0]?.message?.content;
-  const reply = Array.isArray(content)
-    ? content.map(part => part.text || "").join("").trim()
-    : String(content || "").trim();
+  const reply = typeof data.output_text === "string" ? data.output_text.trim()
+    : Array.isArray(data.output)
+      ? data.output.flatMap(item => Array.isArray(item.content) ? item.content : [])
+          .filter(part => part && part.type === "output_text")
+          .map(part => String(part.text || ""))
+          .join("").trim()
+      : "";
   if (!reply) throw new Error("OpenAI returned no text");
   return reply;
 }
@@ -576,11 +586,11 @@ async function askAnthropic(messages, env) {
       method: "POST",
       headers: {
         "x-api-key": env.ANTHROPIC_API_KEY,
-        "anthropic-version": "2023-06-01",
+        "anthropic-version": "2026-10-21",
         "Content-Type": "application/json"
       },
       body: JSON.stringify({
-        model: "claude-sonnet-4-5",
+        model: env.ANTHROPIC_MODEL || "claude-sonnet-5-5",
         max_tokens: 2048,
         system,
         messages: conversation
@@ -599,29 +609,58 @@ async function askAnthropic(messages, env) {
   return reply;
 }
 
+async function askMuse(messages, env) {
+  const response = await fetch(
+    "https://api.meta.ai/v1/chat/completions",
+    {
+      method: "POST",
+      headers: {
+        "Authorization": "Bearer " + env.META_MODEL_API_KEY,
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({
+        model: env.META_MODEL_NAME || "muse-spark-1.3",
+        messages,
+        max_tokens: 2048
+      }),
+      signal: AbortSignal.timeout(30000)
+    }
+  );
+  const data = await readProviderResponse(response, "Meta Muse");
+  const content = data.choices?.[0]?.message?.content;
+  const reply = Array.isArray(content)
+    ? content.map(part => part.text || "").join("").trim()
+    : String(content || "").trim();
+  if (!reply) throw new Error("Muse returned no text");
+  return reply;
+}
+
 const PROVIDERS = {
   groq: askGroq,
   gemini: askGemini,
   openai: askOpenAI,
-  anthropic: askAnthropic
+  anthropic: askAnthropic,
+  muse: askMuse
 };
 
 
 const COMPOSIO_API_BASE = "https://backend.composio.dev/api/v3.1";
 const COMPOSIO_MICROSOFT_TOOLKIT = "microsoft_365";
-const COMPOSIO_MICROSOFT_TOOLKITS = ["microsoft_365", "outlook", "one_drive", "excel"];
+const COMPOSIO_MICROSOFT_TOOLKITS = ["microsoft_365", "outlook", "one_drive", "excel", "microsoft_teams"];
 
 // These personal-account configs omit organisation-only permissions.
 const COMPOSIO_PERSONAL_SCOPES = Object.freeze({
   outlook: "Calendars.Read,Calendars.ReadWrite,Contacts.ReadWrite,Mail.Read,Mail.ReadWrite,Mail.Send,offline_access,User.Read",
   one_drive: "Files.ReadWrite,offline_access",
-  excel: "Files.ReadWrite,offline_access,User.Read"
+  excel: "Files.ReadWrite,offline_access,User.Read",
+  microsoft_teams: "Chat.Read,ChannelMessage.Read.All,Channel.ReadBasic.All,Team.ReadBasic.All,offline_access,User.Read"
 });
 const COMPOSIO_MICROSOFT_CONNECT_OPTIONS = Object.freeze({
   work: { toolkit: "microsoft_365", alias: "LifeLink Microsoft 365" },
   personal_outlook: { toolkit: "outlook", alias: "LifeLink Personal Outlook" },
   personal_onedrive: { toolkit: "one_drive", alias: "LifeLink Personal OneDrive" },
-  personal_excel: { toolkit: "excel", alias: "LifeLink Personal Excel" }
+  personal_excel: { toolkit: "excel", alias: "LifeLink Personal Excel" },
+  teams: { toolkit: "microsoft_teams", alias: "LifeLink Microsoft Teams" }
 });
 
 function composioProjectApiKey(env) {
@@ -782,7 +821,8 @@ async function composioMicrosoftRoute(request, env, url, user) {
         ["MICROSOFT_365_", "microsoft_365"],
         ["OUTLOOK_", "outlook"],
         ["ONE_DRIVE_", "one_drive"],
-        ["EXCEL_", "excel"]
+        ["EXCEL_", "excel"],
+        ["MICROSOFT_TEAMS_", "microsoft_teams"]
       ];
       const requiredToolkit = toolkitByPrefix.find(([prefix]) => toolSlug.startsWith(prefix))?.[1];
       if (!requiredToolkit || !/^[A-Z0-9_]{8,140}$/.test(toolSlug)) return json({ error: "Unsupported Microsoft action." }, 400);
@@ -1313,25 +1353,6 @@ export default {
             const result = await googleApiFetch("/gmail/v1/users/me/messages/" + encodeURIComponent(messageId) + "/modify", accessToken, "POST", { addLabelIds, removeLabelIds });
             return json({ updated: true, labelIds: result.labelIds || [] });
           }
-          if (operation === "calendar.create" || operation === "calendar.update" || operation === "calendar.delete") {
-            const eventId = typeof body.eventId === "string" ? body.eventId : "";
-            if (operation !== "calendar.create" && !/^[A-Za-z0-9_-]{1,200}$/.test(eventId)) return json({ error: "Invalid event identifier" }, 400);
-            if (operation === "calendar.delete") {
-              await googleApiFetch("/calendar/v3/calendars/primary/events/" + encodeURIComponent(eventId), accessToken, "DELETE");
-              return json({ deleted: true, eventId });
-            }
-            const summary = typeof body.summary === "string" ? body.summary.trim().slice(0, 500) : "";
-            const start = typeof body.start === "string" ? body.start.slice(0, 40) : "";
-            const end = typeof body.end === "string" ? body.end.slice(0, 40) : "";
-            if (!summary || !start || !end || !Number.isFinite(Date.parse(start)) || !Number.isFinite(Date.parse(end)) || Date.parse(end) <= Date.parse(start)) return json({ error: "A title and valid start/end times are required" }, 400);
-            const event = { summary, start: { dateTime: new Date(start).toISOString() }, end: { dateTime: new Date(end).toISOString() } };
-            if (typeof body.description === "string") event.description = body.description.slice(0, 4000);
-            if (typeof body.location === "string") event.location = body.location.slice(0, 500);
-            const result = operation === "calendar.create"
-              ? await googleApiFetch("/calendar/v3/calendars/primary/events", accessToken, "POST", event)
-              : await googleApiFetch("/calendar/v3/calendars/primary/events/" + encodeURIComponent(eventId), accessToken, "PATCH", event);
-            return json({ saved: true, event: { id: result.id, summary: result.summary, start: result.start?.dateTime || result.start?.date || "", end: result.end?.dateTime || result.end?.date || "", htmlLink: result.htmlLink || "" } });
-          }
           if (operation === "drive.createFolder" || operation === "drive.rename" || operation === "drive.trash" || operation === "drive.star") {
             const fileId = typeof body.fileId === "string" ? body.fileId : "";
             if (operation !== "drive.createFolder" && !/^[A-Za-z0-9_-]{1,200}$/.test(fileId)) return json({ error: "Invalid Drive file identifier" }, 400);
@@ -1405,11 +1426,76 @@ export default {
               start: event.start?.dateTime || event.start?.date || "",
               end: event.end?.dateTime || event.end?.date || "",
               htmlLink: event.htmlLink || "", colorId: event.colorId || "",
-              status: event.status || "", attendees: (event.attendees || []).slice(0, 20).map(person => ({
+              status: event.status || "", updated: event.updated || "",
+              attendees: (event.attendees || []).slice(0, 20).map(person => ({
                 email: person.email || "", displayName: person.displayName || "", responseStatus: person.responseStatus || ""
               }))
             }));
             return json({ events, nextPageToken: result.nextPageToken || null });
+          }
+          if (["calendar.create", "calendar.update"].includes(operation)) {
+            const eventId = typeof body.eventId === "string" ? body.eventId.trim() : "";
+            if (operation === "calendar.update" && (!eventId || !/^[A-Za-z0-9_@.-]{5,256}$/.test(eventId))) {
+              return json({ error: "Invalid Google Calendar event ID" }, 400);
+            }
+            const incoming = body.event && typeof body.event === "object" && !Array.isArray(body.event) ? body.event : {};
+            const validEndpoint = value => value && typeof value === "object" && (
+              (typeof value.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value.date) && (() => { const [year, month, day] = value.date.split("-").map(Number); const parsed = new Date(Date.UTC(year, month - 1, day)); return parsed.getUTCFullYear() === year && parsed.getUTCMonth() === month - 1 && parsed.getUTCDate() === day; })()) ||
+              (typeof value.dateTime === "string" && value.dateTime.length <= 40 && Number.isFinite(Date.parse(value.dateTime)))
+            );
+            const endpoint = value => {
+              if (typeof value.date === "string") return { date: value.date };
+              const dateTime = String(value.dateTime || "");
+              const result = { dateTime };
+              if (typeof value.timeZone === "string" && value.timeZone.length <= 80) result.timeZone = value.timeZone;
+              return result;
+            };
+            const calendarEvent = {};
+            if (operation === "calendar.create") {
+              const localId = typeof body.localId === "string" ? body.localId.trim().slice(0, 180) : "";
+              if (!localId) return json({ error: "A local LifeLink event ID is required for safe sync" }, 400);
+              const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(String(user.id) + "|" + localId));
+              const hex = Array.from(new Uint8Array(digest)).map(value => value.toString(16).padStart(2, "0")).join("");
+              calendarEvent.id = "ll" + hex.slice(0, 40);
+            }
+            if (operation === "calendar.create" || Object.prototype.hasOwnProperty.call(incoming, "summary")) {
+              const summary = typeof incoming.summary === "string" ? incoming.summary.trim().slice(0, 300) : "";
+              if (!summary) return json({ error: "Event title is required" }, 400);
+              calendarEvent.summary = summary;
+            }
+            if (operation === "calendar.create" || Object.prototype.hasOwnProperty.call(incoming, "start")) {
+              if (!validEndpoint(incoming.start)) return json({ error: "A valid event start is required" }, 400);
+              calendarEvent.start = endpoint(incoming.start);
+            }
+            if (operation === "calendar.create" || Object.prototype.hasOwnProperty.call(incoming, "end")) {
+              if (!validEndpoint(incoming.end)) return json({ error: "A valid event end is required" }, 400);
+              calendarEvent.end = endpoint(incoming.end);
+            }
+            if (calendarEvent.start && calendarEvent.end) {
+              const startValue = calendarEvent.start.date || calendarEvent.start.dateTime;
+              const endValue = calendarEvent.end.date || calendarEvent.end.dateTime;
+              if (Date.parse(endValue) <= Date.parse(startValue)) return json({ error: "Event end must be after its start" }, 400);
+            }
+            for (const [field, limit] of [["description", 8000], ["location", 500]]) {
+              if (operation === "calendar.create" || Object.prototype.hasOwnProperty.call(incoming, field)) {
+                calendarEvent[field] = typeof incoming[field] === "string" ? incoming[field].trim().slice(0, limit) : "";
+              }
+            }
+            const path = "/calendar/v3/calendars/primary/events" + (operation === "calendar.update" ? "/" + encodeURIComponent(eventId) : "");
+            let result;
+            try {
+              result = await googleApiFetch(path, accessToken, operation === "calendar.create" ? "POST" : "PATCH", calendarEvent);
+            } catch (error) {
+              if (operation !== "calendar.create" || error.status !== 409 || !calendarEvent.id) throw error;
+              result = await googleApiFetch(path + "/" + encodeURIComponent(calendarEvent.id), accessToken);
+            }
+            return json({ event: { id: result.id || eventId || calendarEvent.id, summary: result.summary || calendarEvent.summary || "", description: result.description || "", location: result.location || "", start: result.start?.dateTime || result.start?.date || "", end: result.end?.dateTime || result.end?.date || "", htmlLink: result.htmlLink || "", updated: result.updated || "" } });
+          }
+          if (operation === "calendar.delete") {
+            const eventId = typeof body.eventId === "string" ? body.eventId.trim() : "";
+            if (!eventId || !/^[A-Za-z0-9_@.-]{5,256}$/.test(eventId)) return json({ error: "Invalid Google Calendar event ID" }, 400);
+            await googleApiFetch("/calendar/v3/calendars/primary/events/" + encodeURIComponent(eventId), accessToken, "DELETE");
+            return json({ deleted: true, eventId });
           }
           if (operation === "drive.list") {
             const query = typeof body.query === "string" ? body.query.trim().slice(0, 120) : "";
@@ -1660,7 +1746,7 @@ export default {
 
       // Model selection is explicit in the chat; Auto tries connected providers in priority order.
       const requestedRaw = typeof body.model === "string" ? body.model.toLowerCase() : "auto";
-      const requested = ["auto", "groq", "gemini", "openai", "anthropic"].includes(requestedRaw) ? requestedRaw : "auto";
+      const requested = ["auto", "groq", "gemini", "openai", "anthropic", "muse"].includes(requestedRaw) ? requestedRaw : "auto";
       const available = availableModels(env);
       if (!Object.values(available).some(Boolean)) {
         return json({ error: "No AI provider is connected. Add a provider API key to the Worker first." }, 503);
@@ -1686,7 +1772,7 @@ export default {
 
       const order = requested === "auto"
         ? ["groq", "gemini", "openai", "anthropic"]
-        : [requested, ...["groq", "gemini", "openai", "anthropic"].filter(name => name !== requested)];
+        : [requested, ...["groq", "gemini", "openai", "anthropic", "muse"].filter(name => name !== requested)];
       const failures = [];
       let draft = "";
       let draftProvider = "";
