@@ -1873,6 +1873,9 @@ function freshUserData(name){
     notes:[],
     notifs:[],
     sessions:[],
+    recentlyOpened:[],
+    deletedChats:[],
+    reminderLog:{},
     oauth:{githubClientId:'',googleClientId:'',connected:{}},
     googleServices:[],
     apps:[],
@@ -1922,9 +1925,11 @@ function loadUserSession(){
   S.ownerEmail = currentEmail;
   S.loggedIn = true;
   S.p = Object.assign({},base.p,raw.p&&typeof raw.p==='object'&&!Array.isArray(raw.p)?raw.p:{});
-  ['tasks','taskHistory','events','notes','notifs','sessions','links','chats','pageProgress','calendarActivityOutcomes','bubbles','resources','bubbleSuggestions'].forEach(k=>{if(!Array.isArray(S[k]))S[k]=base[k]||[];});
+  ['tasks','taskHistory','events','notes','notifs','sessions','links','chats','deletedChats','recentlyOpened','pageProgress','calendarActivityOutcomes','bubbles','resources','bubbleSuggestions'].forEach(k=>{if(!Array.isArray(S[k]))S[k]=base[k]||[];});
   ['tasks','taskHistory','events','notes','notifs','sessions','links','chats','pageProgress'].forEach(k=>{S[k]=S[k].filter(item=>item&&typeof item==='object'&&!Array.isArray(item));});
   S.notifs=deduplicateStoredNotifications(S.notifs);
+  if(!S.reminderLog||typeof S.reminderLog!=='object'||Array.isArray(S.reminderLog))S.reminderLog={};
+  pruneDeletedChats();
   S.taskHistory=S.taskHistory.filter(item=>item.id&&['completed_ontime','completed_late','completed_untimed','dismissed'].includes(item.status)).map(item=>{const completedAt=Number(item.completed_at)||Number(item.completedAt)||0,dismissedAt=Number(item.dismissed_at)||Number(item.dismissedAt)||(item.status==='dismissed'?Number(item.closedAt)||0:0),dueAt=String(item.due_at||item.dueAt||item.due||''),dismissalDate=String(item.dismissal_date||item.dismissalDate||'');return {id:String(item.id),taskId:String(item.taskId||item.id),number:Number(item.number)||0,title:String(item.title||'Untitled task').slice(0,180),due:dueAt,due_at:dueAt,status:item.status,closedAt:Number(item.closedAt)||completedAt||dismissedAt,createdAt:Number(item.createdAt)||0,completedAt,completed_at:completedAt,dismissedAt,dismissed_at:dismissedAt,dismissal_date:dismissalDate,source:String(item.source||'Manual'),reason:String(item.reason||'').slice(0,180),aiManaged:item.aiManaged===true||/^AI\s*·/i.test(String(item.source||'')),aiSources:Array.isArray(item.aiSources)?item.aiSources.map(String).slice(-30):[],aiSourceServices:Array.isArray(item.aiSourceServices)?item.aiSourceServices.map(String).slice(0,5):[]}});
   const currentTaskYear=new Date().getFullYear(),historyBeforeYear=S.taskHistory.length;S.taskHistory=S.taskHistory.filter(item=>!(String(item.reason||'').toLowerCase().includes('deleted')&&new Date(item.closedAt).getFullYear()<currentTaskYear));if(S.taskHistory.length!==historyBeforeYear)console.info('LifeLink cleared deleted task records from previous years.');
   S.tasks=S.tasks.map(task=>{const dueAt=String(task.due_at||task.dueAt||task.due||'');const completedAt=Number(task.completed_at)||Number(task.completedAt)||0;const dismissedAt=Number(task.dismissed_at)||Number(task.dismissedAt)||0;return Object.assign({},task,{due_at:dueAt,completed_at:completedAt,completedAt,dismissed_at:dismissedAt,dismissedAt})});
@@ -4272,39 +4277,32 @@ function taskCalendarActivitiesHtml(){
  return '<section class="glass card task-calendar-card"><details class="task-calendar-disclosure"><summary>Calendar activities</summary><div class="task-calendar-list">'+rows+'</div></details></section>';
 }
 function taskStatsHtml(){
- const chartPrefs=taskChartPreferences(),period=chartPrefs.period;
- const tabs=[['daily','Daily'],['weekly','Weekly'],['monthly','Monthly']].map(([key,label])=>'<button class="btn '+(period===key?'pri':'')+'" data-a="taskperiod" data-i="'+key+'" aria-pressed="'+(period===key)+'">'+label+'</button>').join('');
- const periodSelector='<details class="task-period-selector"><summary><span>View</span><b>'+({daily:'Daily',weekly:'Weekly',monthly:'Monthly'}[period])+'</b></summary><div class="task-period-options">'+tabs+'</div></details>';
  const records=taskOutcomeDataset(),today=ymd(new Date()),total=records.length;
  const completedCount=records.filter(item=>item.status==='completed').length;
  const dismissedCount=records.filter(item=>item.status==='dismissed').length;
  const recoveryActive=recoveryModeIsActive(),overdueCount=recoveryActive?0:records.filter(item=>item.status==='open'&&item.due&&isDate(item.due)&&item.due<today).length;
  const onTrackCount=Math.max(0,total-completedCount-dismissedCount-overdueCount);
- const reasonLabels=['Too Tired','No Longer Matters','Took Too Long','Blocked'];
- const reasonWindow=Date.now()-30*86400000,reasonCounts=reasonLabels.map(label=>({label,count:records.filter(item=>item.status==='dismissed'&&String(item.reason||'').toLowerCase()===label.toLowerCase()&&(item.dismissedOnAt||item.dismissedAt)>=reasonWindow).length})).filter(item=>item.count>0);
- const reasonInsights=reasonCounts.length?'<div class="dismiss-reason-insights"><b>Why tasks were dismissed · last 30 days</b><div>'+reasonCounts.map(item=>'<span><strong>'+item.count+'</strong> '+esc(item.label)+'</span>').join('')+'</div></div>':'';
- const metric=(label,count,color)=>'<div style="padding:12px 14px;border:1px solid var(--gb);border-radius:14px;min-width:0"><div class="sub" style="font-size:11px">'+label+'</div><div style="font-size:25px;font-weight:750;color:'+color+'">'+count+'</div><div class="sub" style="font-size:11px">'+(total?Math.round(count/total*100):0)+'% of '+total+' tracked</div></div>';
- const overview='<div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(128px,1fr));gap:10px;margin:12px 0 16px">'+metric('Completed',completedCount,'#269b70')+metric('Dismissed',dismissedCount,'#a477d1')+metric('Overdue',overdueCount,'#d65b70')+metric('Open / on track',onTrackCount,'var(--tx)')+'</div>';
- let view='';
- if(period==='daily'){
-  const groups=bubbleGroups().slice(0,10).map((group,index)=>bubbleGroup(group,index)).join('');
-  const plannedToday=(S.tasks||[]).filter(task=>!task.done&&String(task.due||'').slice(0,10)===today).length;
-  const completedLast30=records.filter(item=>item.status==='completed'&&item.completedAt>=Date.now()-30*86400000&&item.completedAt<=Date.now()).length;
-  const dailyAverage=completedLast30/30;
-  const capacityWarning=plannedToday>Math.max(1,dailyAverage)&&plannedToday>=3?'<div class="capacity-nudge"><b>Today may be over capacity</b><span>'+plannedToday+' tasks are planned for today; your 30-day average is '+dailyAverage.toFixed(1)+' completions per day. Consider moving or dropping one.</span></div>':'';
-  const recoveryNudge=recoveryActive?'<div class="recovery-mode-banner"><span>▶ Recovery Mode · penalties paused for '+Math.max(0,Math.ceil((S.recoveryMode.until-Date.now())/3600000))+'h</span><b>Focusing on '+(recoveryModeTaskIds().length||'0')+' essential tasks</b></div>':'';
-  const now=new Date(),start=new Date(now.getFullYear(),now.getMonth(),now.getDate()),end=new Date(now.getFullYear(),now.getMonth(),now.getDate()+1),todayKey=ymd(start);
-  const activePages=(S.pageProgress||[]).filter(page=>!['completed','dismissed','archived'].includes(page.status||'open')&&((Number(page.createdAt)>=start.getTime()&&Number(page.createdAt)<end.getTime())||(Number(page.updatedAt)>=start.getTime()&&Number(page.updatedAt)<end.getTime())));
-  const pageTaskIds=new Set(activePages.map(page=>String(page.taskId||'')).filter(Boolean)),progressRecords=records.filter(item=>!pageTaskIds.has(String(item.id)));
-  const completedTasks=progressRecords.filter(item=>item.completedAt>=start.getTime()&&item.completedAt<end.getTime()).length;
-  const trackedTasks=progressRecords.filter(item=>(item.createdAt>=start.getTime()&&item.createdAt<end.getTime())||item.due===todayKey||(item.completedAt>=start.getTime()&&item.completedAt<end.getTime())).length;
-  const pageSteps=activePages.flatMap(page=>Array.isArray(page.steps)?page.steps:[]);
-  const pageDone=pageSteps.filter(step=>step.checked&&Number(step.completedAt)>=start.getTime()&&Number(step.completedAt)<end.getTime()).length;
-  const trackedToday=trackedTasks+pageSteps.length,completedToday=completedTasks+pageDone;
-  const progress=trackedToday?Math.min(100,Math.round(completedToday/trackedToday*100)):0;
-  view='<div class="task-period-view task-daily-view">'+recoveryNudge+capacityWarning+'<div class="task-daily-heading"><div><h3>Daily progress</h3><p class="sub">'+completedToday+' of '+trackedToday+' tracked items completed today, including page steps</p></div><strong>'+progress+'%</strong></div><div class="task-daily-progress" role="progressbar" aria-label="Daily tasks and tracked page steps" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+progress+'"><i style="width:'+progress+'%"></i></div><div class="task-daily-heading" style="margin-top:18px"><div><h3>Active task bubbles</h3><p class="sub">Your open tasks, grouped by source</p></div><span class="tag">'+openT().length+' active</span></div>'+(groups||smartNudgeHtml('tasks'))+(window.LifeLinkBubbleEngine?window.LifeLinkBubbleEngine.suggestionsHtml():'')+localBookmarkBubblesHtml()+'<button class="btn pri" data-a="newtask">New task</button></div>';
- }else view=taskOutcomeChart(period);
- return '<section class="glass card task-outcomes-card"><div class="task-outcomes-header"><div><h2 style="margin:0">Task Outcomes</h2><p class="sub" style="margin:4px 0 0">Tasks and AI-selected optional calendar activities: completed, dismissed, missed, or still on track</p></div>'+periodSelector+'</div>'+overview+reasonInsights+view+taskCalendarActivitiesHtml()+'</section>';
+ const metric=(label,count,color)=>'<div class="task-outcome-metric"><span class="sub">'+label+'</span><strong style="color:'+color+'">'+count+'</strong><span class="sub">'+(total?Math.round(count/total*100):0)+'% of '+total+'</span></div>';
+ const overview='<div class="task-outcomes-overview">'+metric('Completed',completedCount,'#269b70')+metric('Dismissed',dismissedCount,'#a477d1')+metric('Overdue',overdueCount,'#d65b70')+metric('Open / on track',onTrackCount,'var(--tx)')+'</div>';
+ const now=new Date(),start=new Date(now.getFullYear(),now.getMonth(),now.getDate()),end=new Date(now.getFullYear(),now.getMonth(),now.getDate()+1),todayKey=ymd(start);
+ const activePages=(S.pageProgress||[]).filter(page=>!['completed','dismissed','archived'].includes(page.status||'open')&&((Number(page.createdAt)>=start.getTime()&&Number(page.createdAt)<end.getTime())||(Number(page.updatedAt)>=start.getTime()&&Number(page.updatedAt)<end.getTime())));
+ const pageTaskIds=new Set(activePages.map(page=>String(page.taskId||'')).filter(Boolean));
+ const progressRecords=records.filter(item=>!pageTaskIds.has(String(item.id)));
+ const completedTasks=progressRecords.filter(item=>item.completedAt>=start.getTime()&&item.completedAt<end.getTime()).length;
+ const trackedTasks=progressRecords.filter(item=>(item.createdAt>=start.getTime()&&item.createdAt<end.getTime())||item.due===todayKey||(item.completedAt>=start.getTime()&&item.completedAt<end.getTime())).length;
+ const pageSteps=activePages.flatMap(page=>Array.isArray(page.steps)?page.steps:[]);
+ const pageDone=pageSteps.filter(step=>step.checked&&Number(step.completedAt)>=start.getTime()&&Number(step.completedAt)<end.getTime()).length;
+ const trackedToday=trackedTasks+pageSteps.length,completedToday=completedTasks+pageDone;
+ const progress=trackedToday?Math.min(100,Math.round(completedToday/trackedToday*100)):0;
+ const groups=bubbleGroups().slice(0,10).map((group,index)=>bubbleGroup(group,index)).join('');
+ const plannedToday=(S.tasks||[]).filter(task=>!task.done&&String(task.due||'').slice(0,10)===today).length;
+ const completedLast30=records.filter(item=>item.status==='completed'&&item.completedAt>=Date.now()-30*86400000&&item.completedAt<=Date.now()).length;
+ const dailyAverage=completedLast30/30;
+ const capacityWarning=plannedToday>Math.max(1,dailyAverage)&&plannedToday>=3?'<div class="capacity-nudge"><b>Today may be over capacity</b><span>'+plannedToday+' tasks are planned for today; your 30-day average is '+dailyAverage.toFixed(1)+' completions per day. Consider moving or dropping one.</span></div>':'';
+ const recoveryNudge=recoveryActive?'<div class="recovery-mode-banner"><span>▶ Recovery Mode · penalties paused for '+Math.max(0,Math.ceil((S.recoveryMode.until-Date.now())/3600000))+'h</span><b>Focusing on '+(recoveryModeTaskIds().length||'0')+' essential tasks</b></div>':'';
+ const daily='<section class="task-period-view task-daily-view">'+recoveryNudge+capacityWarning+'<div class="task-daily-heading"><div><h3>Daily progress</h3></div><strong>'+progress+'%</strong></div><div class="task-daily-progress" role="progressbar" aria-label="Daily progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+progress+'"><i style="width:'+progress+'%"></i></div><div class="task-daily-heading" style="margin-top:18px"><div><h3>Active task bubbles</h3><p class="sub">Your open tasks, grouped by source</p></div><span class="tag">'+openT().length+' active</span></div>'+(groups||smartNudgeHtml('tasks'))+(window.LifeLinkBubbleEngine?window.LifeLinkBubbleEngine.suggestionsHtml():'')+localBookmarkBubblesHtml()+'<button class="btn pri" data-a="newtask">New task</button><section class="task-outcomes-chart-section"><div class="task-outcomes-chart-header"><div><h3>Daily task outcomes</h3></div></div>'+taskOutcomeChart('daily')+'</section></section>';
+ const summary='<summary class="task-outcomes-summary"><div class="task-outcomes-summary-heading"><h2 style="margin:0">Task Outcomes</h2><span class="sub">Overall stats · expand for today</span></div>'+overview+'</summary>';
+ return '<section class="glass card task-outcomes-card"><details class="task-outcomes-disclosure">'+summary+'<div class="task-outcomes-expanded">'+daily+'</div></details>'+taskCalendarActivitiesHtml()+'</section>';
 }
 function addTask(o){
  if(S.tasks.filter(t=>!t.done).length>=25){toast('Task limit reached');return null}
