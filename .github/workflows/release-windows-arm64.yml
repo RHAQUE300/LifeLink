@@ -40,6 +40,7 @@ jobs:
           node tests/lifelink-browser-vault.test.js
           node tests/lifelink-app-shelf.test.js
           node tests/lifelink-task-chart.test.js
+          node tests/lifelink-recent-calendar-cleanup.test.js
           node tests/lifelink-browser-library.test.js
           node tests/lifelink-native-browser-runtime.test.js
           node tests/lifelink-browser-companion.test.js
