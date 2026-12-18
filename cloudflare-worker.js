@@ -1422,7 +1422,7 @@ export default {
             }
             const incoming = body.event && typeof body.event === "object" && !Array.isArray(body.event) ? body.event : {};
             const validEndpoint = value => value && typeof value === "object" && (
-              (typeof value.date === "string" && /^\\d{4}-\\d{2}-\\d{2}$/.test(value.date) && Number.isFinite(Date.parse(value.date + "T00:00:00Z"))) ||
+              (typeof value.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value.date) && Number.isFinite(Date.parse(value.date + "T00:00:00Z"))) ||
               (typeof value.dateTime === "string" && value.dateTime.length <= 40 && Number.isFinite(Date.parse(value.dateTime)))
             );
             const endpoint = value => {
