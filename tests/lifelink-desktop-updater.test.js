@@ -59,7 +59,16 @@ assert.ok(window.includes('_ = CheckForDesktopUpdatesAsync();'), 'check GitHub o
 assert.doesNotMatch(window, /DispatcherTimer _updateCheckTimer|TimeSpan\.FromHours\(6\)|_updateCheckTimer/,
   'do not run a six-hour periodic update timer');
 assert.ok(window.includes('manager.UpdatePendingRestart'));
-assert.ok(window.includes('manager.WaitExitThenApplyUpdates(pending, silent: true, restart: false)'));
+assert.ok(window.includes('manager.WaitExitThenApplyUpdates(pending, silent: false, restart: false)'),
+  'per-machine installs must allow the updater to display the required elevation prompt');
+assert.match(window, /SendDesktopUpdateStatus\(\s*"ready"/,
+  'a successfully staged update must be reported back to Settings');
+assert.ok(window.includes('CheckForDesktopUpdatesAsync(manual: true)'));
+assert.ok(html.includes("message.type==='lifelink.desktopUpdateStatus'"),
+  'the Settings page must display native updater results');
+assert.match(release, /push:\s*\n\s*branches:\s*\n\s*- main/);
+assert.doesNotMatch(release, /workflow_run:/,
+  'desktop releases must run on every main push rather than depend on another workflow');
 assert.ok(window.includes('Closing += MainWindow_Closing'));
 assert.match(release, /branches:\s*\n\s*- main/);
 assert.match(release, /contents:\s*write/);
