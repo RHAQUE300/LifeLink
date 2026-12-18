@@ -535,8 +535,12 @@ async function searchWithGemini(messages, env) {
 }
 
 async function askOpenAI(messages, env) {
+  const input = (Array.isArray(messages) ? messages : []).map(message => ({
+    role: message?.role === "system" ? "developer" : String(message?.role || "user"),
+    content: typeof message?.content === "string" ? message.content : String(message?.content ?? "")
+  }));
   const response = await fetch(
-    "https://api.openai.com/v1/chat/completions",
+    "https://api.openai.com/v1/responses",
     {
       method: "POST",
       headers: {
@@ -545,18 +549,21 @@ async function askOpenAI(messages, env) {
       },
       body: JSON.stringify({
         model: env.OPENAI_MODEL || "gpt-6.3-astra",
-        messages,
-        max_completion_tokens: 2048
+        input,
+        max_output_tokens: 2048
       }),
       signal: AbortSignal.timeout(30000)
     }
   );
 
   const data = await readProviderResponse(response, "OpenAI");
-  const content = data.choices?.[0]?.message?.content;
-  const reply = Array.isArray(content)
-    ? content.map(part => part.text || "").join("").trim()
-    : String(content || "").trim();
+  const reply = typeof data.output_text === "string" ? data.output_text.trim()
+    : Array.isArray(data.output)
+      ? data.output.flatMap(item => Array.isArray(item.content) ? item.content : [])
+          .filter(part => part && part.type === "output_text")
+          .map(part => String(part.text || ""))
+          .join("").trim()
+      : "";
   if (!reply) throw new Error("OpenAI returned no text");
   return reply;
 }
