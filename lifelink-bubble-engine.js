@@ -502,18 +502,16 @@
 
   function suggestionsHtml() {
     const state = window.__lifelinkBubbleState;
-    if (state && Array.isArray(state.bubbleSuggestions)) {
-      const exposureChanged = state.bubbleSuggestions.some(markSuggestionSurfaced);
-      const ignoredChanged = learnIgnoredSuggestions(state);
-      if ((exposureChanged || ignoredChanged) && typeof save === "function") save();
-    }
-    const pending = state && Array.isArray(state.bubbleSuggestions)
-      ? state.bubbleSuggestions.filter(item => item && item.status === "pending").sort((a, b) => {
-        const ar = state.resources.find(resource => resource && resource.id === a.resourceId);
-        const br = state.resources.find(resource => resource && resource.id === b.resourceId);
-        return resourcePreferenceScore(state, br) - resourcePreferenceScore(state, ar) || (Number(b.confidence) || 0) - (Number(a.confidence) || 0);
-      }).slice(0, 5)
-      : [];
+    if (!state || !Array.isArray(state.bubbleSuggestions)) return "";
+    const ordered = state.bubbleSuggestions.filter(item => item && item.status === "pending").sort((a, b) => {
+      const ar = state.resources.find(resource => resource && resource.id === a.resourceId);
+      const br = state.resources.find(resource => resource && resource.id === b.resourceId);
+      return resourcePreferenceScore(state, br) - resourcePreferenceScore(state, ar) || (Number(b.confidence) || 0) - (Number(a.confidence) || 0);
+    });
+    const pending = ordered.slice(0, 5);
+    const exposureChanged = pending.some(markSuggestionSurfaced);
+    const ignoredChanged = learnIgnoredSuggestions(state);
+    if ((exposureChanged || ignoredChanged) && typeof save === "function") save();
     if (!pending.length) return "";
     const rows = pending.map(item => {
       const resource = state.resources.find(entry => entry && entry.id === item.resourceId);
