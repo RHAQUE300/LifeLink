@@ -68,18 +68,10 @@
     const state = window.__lifelinkBubbleState;
     const resource = state?.resources?.find(item => item && item.id === String(id));
     if (!state || !resource || !["opened", "accepted", "dismissed"].includes(action)) return false;
-  function ensureArrays(state) {
-    let changed = false;
-    for (const key of ["bubbles", "resources", "bubbleSuggestions"]) {
-      if (!Array.isArray(state[key])) {
-        state[key] = [];
-        changed = true;
-      }
-    }
     if (!state.resourcePreferences || typeof state.resourcePreferences !== "object" || Array.isArray(state.resourcePreferences)) state.resourcePreferences = {};
     const key = resourcePreferenceKey(resource);
     const pref = state.resourcePreferences[key] || (state.resourcePreferences[key] = {
-      type: resource.type || "web", host: (() => { try { return new URL(resource.url).hostname } catch (_) { return "" } })(),
+      type: resource.type || "web", host: (() => { try { return new URL(resource.url).hostname } catch (_) { return ""; } })(),
       opened: 0, accepted: 0, dismissed: 0, ignored: 0, updatedAt: now()
     });
     pref[action] = Math.min(100, (Number(pref[action]) || 0) + 1);
@@ -90,6 +82,7 @@
       resource.openCount = Math.min(1000, (Number(resource.openCount) || 0) + 1);
     }
     resource.preferenceScore = resourcePreferenceScore(state, resource);
+    if (typeof save === "function") save();
     return true;
   }
 
@@ -128,7 +121,18 @@
     return changed;
   }
 
-    if (!state.resourcePreferences || typeof state.resourcePreferences !== "object" || Array.isArray(state.resourcePreferences)) state.resourcePreferences = {};
+  function ensureArrays(state) {
+    let changed = false;
+    for (const key of ["bubbles", "resources", "bubbleSuggestions"]) {
+      if (!Array.isArray(state[key])) {
+        state[key] = [];
+        changed = true;
+      }
+    }
+    if (!state.resourcePreferences || typeof state.resourcePreferences !== "object" || Array.isArray(state.resourcePreferences)) {
+      state.resourcePreferences = {};
+      changed = true;
+    }
     if (!state.bubbleEngine || typeof state.bubbleEngine !== "object" || Array.isArray(state.bubbleEngine)) {
       state.bubbleEngine = { version: 1, lastReconciledAt: 0 };
       changed = true;
