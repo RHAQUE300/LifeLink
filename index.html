@@ -7500,6 +7500,22 @@ async function refreshGoogleCalendar(){
  googleCalendarSyncing=true;googleCalendarError='';googleCalendarLastAttempt=Date.now();if(location.hash==='#/calendar')render();
  try{
   await ensureGoogleCalendarAccount();
+  // Push locally saved or previously failed writes first. This is deliberately
+  // implemented inline so the manual Sync action cannot recurse through
+  // syncLocalCalendarEventToGoogle -> refreshGoogleCalendar.
+  const pendingLocal=(S.events||[]).filter(event=>event&&!event.googleId||event&&event.googleSyncError);
+  for(const local of pendingLocal){
+   try{
+    const payload=localGoogleEventPayload(local);
+    const result=local.googleId
+     ?await requestGoogleService('calendar.update',{eventId:local.googleId,event:payload})
+     :await requestGoogleService('calendar.create',{event:payload});
+    if(!result?.event?.id)throw new Error('Google Calendar did not return the saved event ID.');
+    local.googleId=result.event.id;local.googleUpdatedAt=result.event.updated||new Date().toISOString();local.googleSyncError='';
+   }catch(error){
+    local.googleSyncError=String(error?.message||error).slice(0,240);
+   }
+  }
   const now=new Date(),from=new Date(now.getFullYear(),now.getMonth()-2,1),to=new Date(now.getFullYear(),now.getMonth()+13,1);
   let pageToken=null,all=[],pages=0;
   do{
