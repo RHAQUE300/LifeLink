@@ -1469,6 +1469,14 @@ details>summary{gap:8px!important}
 .ll-app-tile-icon.is-fallback,.ll-browser-site-icon.is-fallback,.ll-browser-source-icon.is-fallback{background:rgba(120,130,150,.09);color:var(--mut)}
 .ll-app-icon-fallback{display:grid;place-items:center;width:100%;height:100%;font-size:19px;line-height:1}
 </style>
+<style>
+.profile-crop-stage{display:grid;place-items:center;width:100%;padding:16px;background:rgba(110,130,170,.08);border:1px solid var(--gb);border-radius:18px}
+#profile-crop-preview{width:min(100%,320px);height:auto;aspect-ratio:1;border-radius:50%;touch-action:none;cursor:grab;background:rgba(120,130,160,.12);box-shadow:0 8px 24px rgba(20,30,50,.18)}
+#profile-crop-preview:active{cursor:grabbing}
+.profile-crop-control{display:grid;grid-template-columns:92px minmax(0,1fr);align-items:center;gap:12px;margin-top:12px;font-size:12px}
+.profile-crop-control input{width:100%}
+#av>img{display:block;width:100%;height:100%;object-fit:cover;border-radius:50%}
+</style>
 </head><body>
 
 <header class="glass" id="app-header" style="display:none">
@@ -1546,7 +1554,7 @@ details>summary{gap:8px!important}
         <div class="af-file-actions"><label class="btn" for="af-file-input" id="af-attach">＋ Attach files</label><input id="af-file-input" type="file" multiple hidden accept=".txt,.md,.markdown,.rtf,.html,.htm,.css,.js,.mjs,.ts,.tsx,.jsx,.json,.xml,.yaml,.yml,.toml,.ini,.csv,.tsv,.log,.py,.ipynb,.sql,.sh,.ps1,.java,.c,.h,.cpp,.cs,.go,.rs,.php,.rb,.tex,.pdf,.docx,.doc,.pptx,.ppt,.xlsx,.xls,.ods,.odt,.odp,.epub,.zip,.png,.jpg,.jpeg,.webp,.gif,.bmp,.mp3,.wav,.m4a,.aac,.ogg,.flac,.mp4,.mov,.webm,.mkv,image/*,audio/*,video/*"></div>
       </div>
       <div class="af-box"><textarea id="af-q" rows="1" placeholder="Message LifeLink AI…" aria-label="Message LifeLink AI"></textarea><button class="btn pri" id="af-send" type="button" aria-label="Send message" title="Send message"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 19V5M6 11l6-6 6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
-      <details class="af-note-menu"><summary><span>File handling &amp; privacy</span><svg class="af-note-arrow" viewBox="0 0 24 12" aria-hidden="true"><path d="M2 2l10 8 10-8" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/></svg></summary><div class="af-note-content"><p>Text and code files up to 5 GB total per message are sampled locally in your browser (beginning, middle and end); the original large file is not uploaded. The AI can answer from those excerpts, but cannot inspect every part of a sampled file. Images are automatically resized and re-encoded locally. Audio and video over 10 MB are automatically re-encoded in your browser when supported; clips longer than 30 minutes or clips that cannot fit under the provider limit at useful quality may still need trimming. PDF, Office and archive files are limited to 50 MB because their extractors must read them and cannot safely recompress every format. For those formats, you may try <a href="https://www.freeconvert.com/" target="_blank" rel="noopener noreferrer">FreeConvert</a> manually; this sends the file to FreeConvert, its free usage has conversion and file-size limits, and large-file processing may require a paid plan. LifeLink does not charge for local compression; your selected AI provider’s free quota and request limits still apply.</p><p>Files are extracted in your browser where supported. Extracted content is sent to your selected AI provider; image, audio and video understanding requires a connected multimodal provider. Google may use free-tier requests to improve its products. Do not attach sensitive material unless you are comfortable with the providers’ data handling.</p></div></details>
+      <details class="af-note-menu"><summary><span>File handling &amp; privacy</span><svg class="af-note-arrow" viewBox="0 0 24 12" aria-hidden="true"><path d="M2 2l10 8 10-8" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/></svg></summary><div class="af-note-content"><p>Text and code files up to 5 GB total per message are processed locally in your browser; files over 4 MB are sampled from the beginning, middle and end. Extracted text sent to AI is capped at 80,000 characters per message, so large files may be only partially represented. PDF, Office and archive files can be extracted locally up to 100 MB each. Images are resized locally. Audio and video are transcoded locally where supported; compressed media sent to the AI provider remains capped at 12 MB per message. For those formats, you may try <a href="https://www.freeconvert.com/" target="_blank" rel="noopener noreferrer">FreeConvert</a> manually; this sends the file to FreeConvert, its free usage has conversion and file-size limits, and large-file processing may require a paid plan. LifeLink does not charge for local compression; your selected AI provider’s free quota and request limits still apply.</p><p>Files are extracted in your browser where supported. Extracted content is sent to your selected AI provider; image, audio and video understanding requires a connected multimodal provider. Google may use free-tier requests to improve its products. Do not attach sensitive material unless you are comfortable with the providers’ data handling.</p></div></details>
     </div>
   </section>
 </div>
@@ -5391,6 +5399,23 @@ function applyPrefs(){if(!S || !S.p){document.body.classList.add('chroma-cursor'
  if(l){l.innerHTML=defaultLogoSVG}
  updateAvatar();
 }
+function openProfileImageCropper(sourceUrl){
+ const source=new Image();
+ source.onload=()=>{
+  const backdrop=$('#modal-backdrop'),card=$('#modal-card');let zoom=1,panX=0,panY=0,drag=null;
+  card.style.width='';card.innerHTML='<h2>Fit profile picture</h2><p class="sub">Move and zoom the image inside the circular frame.</p><div class="profile-crop-stage"><canvas id="profile-crop-preview" width="320" height="320" aria-label="Circular profile image crop preview"></canvas></div><label class="profile-crop-control">Zoom <input id="profile-crop-zoom" type="range" min="1" max="3" step=".01" value="1"></label><label class="profile-crop-control">Horizontal <input id="profile-crop-x" type="range" min="-1" max="1" step=".01" value="0"></label><label class="profile-crop-control">Vertical <input id="profile-crop-y" type="range" min="-1" max="1" step=".01" value="0"></label><div class="row" style="border:0;margin-top:12px"><button class="btn" type="button" onclick="closeModal()">Cancel</button><button class="btn pri" id="profile-crop-save" type="button">Save picture</button></div>';
+  backdrop.classList.add('open');const canvas=$('#profile-crop-preview'),ctx=canvas.getContext('2d');
+  const rect=()=>{const side=Math.min(source.naturalWidth,source.naturalHeight)/zoom;return{x:(source.naturalWidth-side)/2+panX*(source.naturalWidth-side)/2,y:(source.naturalHeight-side)/2+panY*(source.naturalHeight-side)/2,side}};
+  const draw=()=>{const r=rect();ctx.clearRect(0,0,320,320);ctx.save();ctx.beginPath();ctx.arc(160,160,153,0,Math.PI*2);ctx.clip();ctx.drawImage(source,r.x,r.y,r.side,r.side,7,7,306,306);ctx.restore();ctx.beginPath();ctx.arc(160,160,153,0,Math.PI*2);ctx.strokeStyle='rgba(90,120,180,.7)';ctx.lineWidth=3;ctx.stroke()};
+  [['profile-crop-zoom',v=>zoom=Number(v)],['profile-crop-x',v=>panX=Number(v)],['profile-crop-y',v=>panY=Number(v)]].forEach(([id,set])=>$('#'+id).addEventListener('input',event=>{set(event.target.value);draw()}));
+  canvas.addEventListener('pointerdown',event=>{drag={x:event.clientX,y:event.clientY,panX,panY};canvas.setPointerCapture(event.pointerId)});
+  canvas.addEventListener('pointermove',event=>{if(!drag)return;const area=canvas.getBoundingClientRect(),dx=(event.clientX-drag.x)/Math.max(1,area.width),dy=(event.clientY-drag.y)/Math.max(1,area.height);panX=Math.max(-1,Math.min(1,drag.panX-2*dx));panY=Math.max(-1,Math.min(1,drag.panY-2*dy));$('#profile-crop-x').value=panX;$('#profile-crop-y').value=panY;draw()});
+  const stop=()=>drag=null;canvas.addEventListener('pointerup',stop);canvas.addEventListener('pointercancel',stop);
+  $('#profile-crop-save').addEventListener('click',()=>{const r=rect(),out=document.createElement('canvas');out.width=512;out.height=512;const output=out.getContext('2d');output.drawImage(source,r.x,r.y,r.side,r.side,0,0,512,512);S.logo=out.toDataURL('image/webp',.9);try{save()}catch(error){S.logo=out.toDataURL('image/jpeg',.78);save()}applyPrefs();updateAvatar();if(islandMode==='account')refreshIsland();closeModal();toast('Profile picture saved')});
+  draw();
+ };
+ source.onerror=()=>toast('LifeLink could not read this image');source.src=sourceUrl;
+}
 function updateAvatar(){
  const av=$('#av');
  if(!av||!S)return;
@@ -5422,39 +5447,8 @@ document.addEventListener('change',e=>{
 
 document.addEventListener('change',e=>{
   if(['settings-profile-image','island-profile-image'].includes(e.target.id)&&e.target.files[0]){
-    const f=e.target.files[0];
-    if(f.size>25*1024*1024)return toast('Image must be under 25 MB');
-    toast('Processing image...');
-    const r=new FileReader();
-    r.onload=()=>{
-      if(f.type==='image/svg+xml' && f.size<500000){
-        S.logo=r.result;save();applyPrefs();updateAvatar();
-        if(islandMode=='account')refreshIsland();
-        return toast('Profile picture updated');
-      }
-      const img=new Image();
-      img.onload=()=>{
-        const maxDim=512;
-        let w=img.width,h=img.height;
-        if(w>maxDim||h>maxDim){
-          if(w>h){h=Math.round(h*maxDim/w);w=maxDim;}
-          else{w=Math.round(w*maxDim/h);h=maxDim;}
-        }
-        const canvas=document.createElement('canvas');
-        canvas.width=w;canvas.height=h;
-        const ctx=canvas.getContext('2d');
-        ctx.drawImage(img,0,0,w,h);
-        const compressed=canvas.toDataURL('image/webp',0.86);
-        S.logo=compressed;
-        try{save();}catch(err){S.logo=canvas.toDataURL('image/jpeg',0.72);save();}
-        applyPrefs();updateAvatar();
-        if(islandMode=='account')refreshIsland();
-        toast('Profile picture updated!');
-      };
-      img.onerror=()=>{S.logo=r.result;save();applyPrefs();updateAvatar();toast('Profile picture updated')};
-      img.src=r.result;
-    };
-    r.readAsDataURL(f);
+    const f=e.target.files[0];if(f.size>25*1024*1024)return toast('Image must be under 25 MB');
+    const r=new FileReader();r.onload=()=>openProfileImageCropper(String(r.result||''));r.onerror=()=>toast('LifeLink could not read this image');r.readAsDataURL(f);
   } else if(e.target.id==='lifelink-dev-mode'){
     S.p.developerModeEnabled=!!e.target.checked;save();applyPrefs();
     if(!e.target.checked&&window.LifeLinkDevMode)window.LifeLinkDevMode.close();
@@ -9425,7 +9419,7 @@ document.addEventListener('change',e=>{
 
 
 /* ---------- AI attachments, media generation and portable exports ---------- */
-const AI_TEXT_EXT=new Set(["txt","md","markdown","rtf","html","htm","css","js","mjs","ts","tsx","jsx","json","xml","yaml","yml","toml","ini","csv","tsv","log","py","ipynb","sql","sh","ps1","java","c","h","cpp","cs","go","rs","php","rb","tex","ics","vcf","svg"]);
+const AI_TEXT_EXT=new Set(["txt","md","markdown","rst","adoc","org","rtf","html","htm","css","js","mjs","ts","tsx","jsx","json","jsonl","ndjson","xml","yaml","yml","toml","ini","properties","csv","tsv","log","py","ipynb","sql","sh","bash","zsh","ps1","psm1","psd1","ps1xml","bat","cmd","reg","ahk","vbs","wsf","java","c","h","hpp","cpp","cs","csproj","sln","props","targets","go","rs","php","rb","tex","ics","vcf","svg","tf","hcl","dockerfile","makefile"]);
 const AI_MEDIA_EXT=new Set(["png","jpg","jpeg","webp","gif","bmp","mp3","wav","m4a","aac","ogg","flac","aiff","aif","opus","mpga","mp4","mov","webm","mkv","avi","flv","wmv","3gp"]);
 const aiLibPromises={};
 function aiLoadLibrary(key,url,test){
@@ -9448,8 +9442,8 @@ function aiRenderPendingFiles(){
   const markup=aiPendingFiles.map((file,i)=>'<span class="ai-file-pill"><span>📎 '+esc(file.name)+' · '+aiByteSize(file.size)+'</span><button type="button" data-ai-remove-file="'+i+'" aria-label="Remove attachment">×</button></span>').join("");
   ["#af-file-list","#ai-mini-file-list"].forEach(selector=>{const root=$(selector);if(root)root.innerHTML=markup});
 }
-const AI_MAX_LOCAL_FILE=5*1024*1024*1024,AI_MAX_LOCAL_TOTAL=5*1024*1024*1024,AI_MAX_BROWSER_BINARY=50*1024*1024,AI_LARGE_TEXT_SAMPLE=4*1024*1024;
-async function aiReadTextSample(file,maxChars=26000){
+const AI_MAX_LOCAL_FILE=5*1024*1024*1024,AI_MAX_LOCAL_TOTAL=5*1024*1024*1024,AI_MAX_BROWSER_BINARY=100*1024*1024,AI_LARGE_TEXT_SAMPLE=4*1024*1024;
+async function aiReadTextSample(file,maxChars=80000){
   if(file.size<=AI_LARGE_TEXT_SAMPLE){const text=await file.text();return{text:text.slice(0,maxChars),sampled:text.length>maxChars}}
   const part=Math.floor(maxChars/3),middle=Math.max(0,Math.floor(file.size/2)-Math.floor(part/2)),tail=Math.max(0,file.size-part),ranges=[[0,part],[middle,middle+part],[tail,file.size]],labels=['BEGINNING','MIDDLE','END'],chunks=[];
   for(let i=0;i<ranges.length;i++){const [start,end]=ranges[i];chunks.push('--- '+labels[i]+' EXCERPT ---\n'+await file.slice(start,end).text())}
@@ -9502,14 +9496,14 @@ async function aiReadPdfForChat(file){
 async function aiExtractText(file,ext){
   const textFile=()=>file.text();
   if(AI_TEXT_EXT.has(ext)){
-      const sampled=await aiReadTextSample(file,26000);let value=sampled.text;
+      const sampled=await aiReadTextSample(file,80000);let value=sampled.text;
       if(ext==="rtf"&&!sampled.sampled)value=value.replace(/\\'[0-9a-f]{2}/gi," ").replace(/\\[a-z]+-?\d* ?/gi," ").replace(/[{}]/g," ");
       if((ext==="html"||ext==="htm")&&!sampled.sampled)value=aiStripMarkup(value);
       if(ext==="ipynb"&&!sampled.sampled){
         try{const j=JSON.parse(value);value=(j.cells||[]).map(c=>(c.source||[]).join?c.source.join(""):String(c.source||"")).join("\n\n");}catch{}
       }
       if(sampled.sampled)value='LARGE TEXT/CODE FILE: only selected excerpts were read locally; the original file was not uploaded.\n'+value;
-      return value.slice(0,30000);
+      return value.slice(0,80000)
     }
   if(ext==="zip"){
     await aiLoadLibrary("jszip","https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js",()=>!!window.JSZip);
@@ -9517,13 +9511,13 @@ async function aiExtractText(file,ext){
     const readable=[];
     for(const name of names){
       const subExt=(name.split(".").pop()||"").toLowerCase();
-      if(!["txt","md","markdown","csv","tsv","json","xml","html","htm","yaml","yml","toml","log","py","js","css","sql"].includes(subExt))continue;
+      if(!["txt","md","markdown","rst","adoc","csv","tsv","json","jsonl","xml","html","htm","yaml","yml","toml","ini","properties","log","py","ipynb","js","mjs","ts","tsx","jsx","css","sql","sh","bash","zsh","ps1","psm1","psd1","ps1xml","bat","cmd","reg","ahk","vbs","cs","csproj","sln","props","targets","java","c","h","hpp","cpp","go","rs","php","rb","tf","hcl","dockerfile","makefile"].includes(subExt))continue;
       const value=await archive.file(name).async("string");
       if(value.trim())readable.push("ARCHIVE FILE: "+name+"\n"+value.slice(0,6000));
-      if(readable.join("\n").length>26000)break;
+      if(readable.join("\n").length>76000)break;
     }
     if(!readable.length)throw new Error("No supported text or code files were found inside "+file.name+". Extract the archive and attach its supported files directly.");
-    return readable.join("\n\n---\n\n").slice(0,30000);
+    return readable.join("\n\n---\n\n").slice(0,80000);
   }
   if(ext==="pdf"){
     await aiLoadLibrary("pdfjs","https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js",()=>!!window.pdfjsLib);
@@ -9537,17 +9531,17 @@ async function aiExtractText(file,ext){
     }
     const out=pages.join("\n\n");
     if(!out.trim())throw new Error(file.name+" appears to be a scanned/image-only PDF. Convert it to a searchable PDF or attach page images.");
-    return out.slice(0,30000);
+    return out.slice(0,80000);
   }
   if(ext==="docx"){
     await aiLoadLibrary("mammoth","https://cdn.jsdelivr.net/npm/mammoth@1.8.0/mammoth.browser.min.js",()=>!!window.mammoth);
     const result=await window.mammoth.extractRawText({arrayBuffer:await file.arrayBuffer()});
-    return String(result.value||"").slice(0,30000);
+    return String(result.value||"").slice(0,80000);
   }
   if(["xlsx","xls","ods"].includes(ext)){
     await aiLoadLibrary("xlsx","https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js",()=>!!window.XLSX);
     const book=window.XLSX.read(await file.arrayBuffer(),{type:"array"});
-    return book.SheetNames.slice(0,12).map(name=>"SHEET: "+name+"\n"+window.XLSX.utils.sheet_to_csv(book.Sheets[name])).join("\n\n").slice(0,30000);
+    return book.SheetNames.slice(0,12).map(name=>"SHEET: "+name+"\n"+window.XLSX.utils.sheet_to_csv(book.Sheets[name])).join("\n\n").slice(0,80000);
   }
   if(ext==="pptx"){
     await aiLoadLibrary("jszip","https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js",()=>!!window.JSZip);
@@ -9701,7 +9695,7 @@ async function aiPrepareFiles(files){
     const ext=(file.name.split(".").pop()||"").toLowerCase();names.push(file.name);if(file.size>AI_MAX_BROWSER_BINARY&&!AI_TEXT_EXT.has(ext)&&!AI_MEDIA_EXT.has(ext))throw new Error(file.name+' is too large for browser extraction. LifeLink cannot safely shrink this PDF, Office file or archive without risking its contents. FreeConvert can be tried manually, but its free tier has conversion and file-size limits; see the file-handling details below.');
     if(ext==="pdf"){
       const pdf=await aiReadPdfForChat(file);
-      if(pdf.text){totalText+=pdf.text.length;if(totalText>30000)throw new Error("Extracted file text is over 30,000 characters. Attach fewer pages or files.");textParts.push("FILE: "+file.name+"\n"+pdf.text.slice(0,30000));}
+      if(pdf.text){totalText+=pdf.text.length;if(totalText>80000)throw new Error("Extracted file text is over 80,000 characters. Attach fewer pages or files.");textParts.push("FILE: "+file.name+"\n"+pdf.text.slice(0,80000));}
       if(pdf.media.length){
         if(media.length+pdf.media.length>6)throw new Error("A scanned PDF adds page images. Attach up to 6 image/audio/video items in one message.");
         for(const item of pdf.media){binarySize+=Math.floor(item.data.length*.75);if(binarySize>12*1024*1024)throw new Error("Scanned PDF page images exceed the 12 MB media limit.");media.push(item);}
