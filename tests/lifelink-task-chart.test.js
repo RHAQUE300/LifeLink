@@ -10,13 +10,8 @@ const lineRuleStart = html.indexOf('.task-chart-line{');
 const lineRuleEnd = html.indexOf('}', lineRuleStart);
 assert.ok(lineRuleStart >= 0 && lineRuleEnd > lineRuleStart);
 assert.doesNotMatch(html.slice(lineRuleStart,lineRuleEnd),/stroke-dasharray:none/,'patterned chart series must not have their SVG dash patterns reset by CSS');
-const promptStart = html.indexOf('set_task_chart{');
-const promptEnd = html.indexOf(' · mark_notifications_read', promptStart);
-const chartPrompt = html.slice(promptStart, promptEnd);
-for (const option of [
-  'animationDurationMs?:180-2000', 'lineWidth?:2-6',
-  'pointRadius?:2-8', 'overlap?:separate|natural|patterned'
-]) assert.ok(chartPrompt.includes(option), 'AI prompt omits ' + option);
+assert.doesNotMatch(html,/set_task_chart\{|taskchartseries|taskchartanimation|taskchartcollision/,'Task Outcomes display controls must not be exposed to the UI or AI.');
+assert.doesNotMatch(html,/Monthly task outcomes|Chart display controls|task-period-selector/,'Monthly charts and chart controls must be removed.');
 
 const datasetStart = html.indexOf('function taskOutcomeDataset(){');
 const seriesStart = html.indexOf('const TASK_CHART_SERIES=', datasetStart);
@@ -25,7 +20,7 @@ assert.ok(datasetStart >= 0 && seriesStart > datasetStart, 'real task outcome da
 const coreStart = html.indexOf('function taskChartPreferences(){');
 const snapshotStart = html.indexOf('function taskChartSnapshot(svg){', coreStart);
 const outcomeStart = html.indexOf('function taskOutcomeChart(period){', snapshotStart);
-const outcomeEnd = html.indexOf("\ndocument.addEventListener('change',event=>{", outcomeStart);
+const outcomeEnd = html.indexOf("\nfunction aiOrganiserMarkCalendarActivitySurfaced", outcomeStart);
 assert.ok(coreStart >= 0 && snapshotStart > coreStart && outcomeStart > snapshotStart && outcomeEnd > outcomeStart);
 
 const records = [
@@ -64,7 +59,7 @@ const setup = [
   html.slice(coreStart,snapshotStart),
   html.slice(snapshotStart,outcomeStart),
   html.slice(outcomeStart,outcomeEnd),
-  'globalThis.chart={taskOutcomeDataset,taskChartPreferences,taskChartBuildBuckets,taskChartAggregateBuckets,taskChartOverlapOffsets,taskChartDashPattern,setTaskChartPreferencesFromAI,taskOutcomeChart};'
+  'globalThis.chart={taskOutcomeDataset,taskChartPreferences,taskChartBuildBuckets,taskChartAggregateBuckets,taskChartOverlapOffsets,taskChartDashPattern,taskOutcomeChart};'
 ].join('\n');
 vm.runInContext(setup,context);
 const chart=context.chart;
@@ -171,11 +166,11 @@ assert.equal(weekly[1].notCompleted,1);
 assert.equal(weekly[5].future,true);
 assert.equal(weekly[5].completed,0);
 
-const months=chart.taskChartBuildBuckets('monthly',now,'Mon');
-assert.equal(months.length,12);
-assert.equal(months[0].start.getMonth(),0);
-assert.equal(months[11].start.getMonth(),11);
-assert.equal(months[11].end.getFullYear(),2027);
+const rollingDays=chart.taskChartBuildBuckets('daily',now,'Mon');
+assert.equal(rollingDays.length,7,'daily chart must cover the last seven calendar days');
+assert.equal(rollingDays[0].start.getDate(),5);
+assert.equal(rollingDays[6].start.getDate(),11);
+assert.ok(rollingDays.every((bucket,index)=>bucket.end>bucket.start&&(index===0||bucket.start.getTime()===rollingDays[index-1].end.getTime())));
 
 const overlapping=[
  {key:'completed',values:[0,2,3]},
@@ -205,62 +200,40 @@ assert.equal(chart.taskChartDashPattern('patterned',2),'3 3');
 assert.equal(chart.taskChartDashPattern('patterned',3),'12 3 2 3');
 assert.equal(chart.taskChartDashPattern('natural',1),'');
 
-let visibleChartRenderCount=0;
-const visibleChart={dataset:{pointCount:'7',animation:'false'},querySelectorAll(){return[]}};
-context.document.querySelector=selector=>selector==='.task-chart-svg'?visibleChart:null;
-context.render=()=>{visibleChartRenderCount++};
-const result=chart.setTaskChartPreferencesFromAI({
- period:'weekly',
- series:['completed','overdue'],
- colors:{completed:'#123456',overdue:'#abcdef'},
- animation:true,animationDurationMs:1280,lineWidth:4.5,pointRadius:6.5,overlap:'patterned'
-});
-assert.match(result,/Updated Task Outcomes chart/);
-assert.equal(visibleChartRenderCount,1,'AI chart controls must rerender the visible graph immediately');
 const prefs=chart.taskChartPreferences();
-assert.equal(prefs.period,'weekly');
-assert.equal(prefs.series.completed,true);
-assert.equal(prefs.series.dismissed,false);
-assert.equal(prefs.series.overdue,true);
-assert.equal(prefs.colors.completed,'#123456');
-assert.equal(prefs.colors.overdue,'#abcdef');
+assert.equal(prefs.period,'daily');
+assert.deepEqual(Object.values(prefs.series),[true,true,true,true],'all four outcome lines must always remain visible');
+assert.deepEqual(Object.values(prefs.colors),['#269b70','#a477d1','#d65b70','#5988e8'],'chart colours must use the fixed built-in palette');
 assert.equal(prefs.animation,true);
-assert.equal(prefs.animationDurationMs,1280);
-assert.equal(prefs.lineWidth,4.5);
-assert.equal(prefs.pointRadius,6.5);
-assert.equal(prefs.overlap,'patterned');
-
-const writes=saveCount;
-assert.match(chart.setTaskChartPreferencesFromAI({animationDurationMs:100}),/between 180 and 2000/);
-assert.match(chart.setTaskChartPreferencesFromAI({lineWidth:7}),/between 2 and 6/);
-assert.match(chart.setTaskChartPreferencesFromAI({pointRadius:9}),/between 2 and 8/);
-assert.match(chart.setTaskChartPreferencesFromAI({overlap:'invalid'}),/separate, natural or patterned/);
-assert.equal(saveCount,writes,'invalid settings must not be persisted');
-assert.match(chart.setTaskChartPreferencesFromAI({
- series:{completed:false,dismissed:false,overdue:false,notCompleted:false}
-}),/At least one chart series/);
+assert.equal(prefs.lineWidth,3);
+assert.equal(prefs.pointRadius,4);
 
 const markup=chart.taskOutcomeChart('weekly');
-assert.match(markup,/data-values="[^"]+"/, 'weekly SVG must include values from the real persisted workspace data');
+assert.match(markup,/data-values="[^"]+"/,'weekly SVG must include values from the real workspace data');
 assert.ok(markup.includes('Weekly task outcomes'));
 assert.ok(markup.includes('data-point-count="7"'));
-assert.ok(markup.includes('data-value="0"'),'every plotted marker must expose its exact count for geometry regression checks');
+assert.equal((markup.match(/class="task-chart-line /g)||[]).length,4,'weekly chart must render all four outcome lines');
+assert.ok(markup.includes('data-value="0"'),'every plotted marker must expose its exact count');
 const zeroMarkers=[...markup.matchAll(/<circle class="task-chart-point [^"]+" data-series="[^"]+" data-value="0" cx="([^"]+)" cy="([^"]+)"/g)];
 if(zeroMarkers.length>1){
  assert.equal(new Set(zeroMarkers.map(point=>point[2])).size,1,'coincident zero-count markers must remain on the exact zero baseline');
- assert.ok(new Set(zeroMarkers.map(point=>point[1])).size>1,'coincident markers must separate horizontally rather than vertically');
+ assert.ok(new Set(zeroMarkers.map(point=>point[1])).size>1,'coincident markers must separate horizontally');
 }
 assert.ok(markup.includes('task-chart-line-halo'));
 const lastHalo=markup.lastIndexOf('class="task-chart-line-halo ');
 const firstLine=markup.indexOf('class="task-chart-line ');
 const firstPoint=markup.indexOf('class="task-chart-point ');
-assert.ok(lastHalo>=0&&firstLine>lastHalo&&firstPoint>firstLine,'all contrast halos must render below every coloured series and point');
-assert.ok(markup.includes('stroke-dasharray="3 3"'));
-assert.ok(markup.includes('data-animation-duration="1280"'));
-assert.ok(markup.includes('stroke-width="4.5"'));
-assert.ok(markup.includes('r="6.5"'));
-assert.ok(markup.includes('Each local calendar day'));
-assert.ok(markup.includes('2 older outcome(s) are placed using the saved due date or creation date'),'untimed completed items must be disclosed as estimated rather than silently omitted');
-assert.ok(markup.includes('2 outcome(s) have no usable date and cannot be placed on the timeline.'),'outcomes with no saved date must be disclosed rather than silently dropped');
+assert.ok(lastHalo>=0&&firstLine>lastHalo&&firstPoint>firstLine,'contrast halos must render below every coloured series and point');
+assert.ok(markup.includes('data-animation-duration="720"'));
+assert.ok(markup.includes('stroke-width="3"'));
+assert.ok(markup.includes('r="4"'));
+assert.ok(markup.includes('Each day in the current local calendar week'));
+assert.doesNotMatch(markup,/Chart display controls|Monthly/);
+const dailyMarkup=chart.taskOutcomeChart('daily');
+assert.ok(dailyMarkup.includes('Daily task outcomes · last seven days'));
+assert.ok(dailyMarkup.includes('data-point-count="7"'));
+assert.ok(dailyMarkup.includes('Each of the last seven local calendar days'));
+assert.ok(dailyMarkup.includes('2 older outcome(s) are placed using the saved due date or creation date'));
+assert.ok(dailyMarkup.includes('2 outcome(s) have no usable date and cannot be placed on the timeline.'));
 
 console.log('LifeLink weekly task chart and AI display-control tests passed.');

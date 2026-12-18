@@ -1,0 +1,77 @@
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const vm = require('node:vm');
+
+const html = fs.readFileSync('index.html', 'utf8');
+const desktop = fs.readFileSync('desktop/LifeLink.Desktop/MainWindow.xaml.cs', 'utf8');
+
+assert.doesNotMatch(html, /File handling &amp; privacy/, 'The composer privacy/file-handling collapsible must be gone.');
+assert.match(html, /id="lifelink-recent-snapshots"/, 'Settings must expose the Recents snapshots switch.');
+assert.match(html, /function recentSnapshotStorageKey\(\)/, 'Snapshots must have a device-local storage namespace.');
+assert.match(html, /localStorage\.removeItem\(recentSnapshotStorageKey\(\)\)/, 'Turning snapshots off must delete the local preview cache.');
+assert.match(desktop, /CapturePreviewAsync\(CoreWebView2CapturePreviewImageFormat\.Jpeg/, 'Desktop must capture the real WebView2 viewport.');
+assert.match(html, /lifelink\.recentWebsiteSnapshot/, 'The captured viewport must be routed to Recents.');
+assert.match(html, /recent-open-preview[^}]*border-radius:/, 'Recents previews must use rounded thumbnail shapes.');
+assert.match(html, /filter\(item=>item&&item\.trackable===true&&item\.status==='open'\)/, 'Completed and dismissed calendar activities must be hidden from the active list.');
+assert.doesNotMatch(html, /Monthly task outcomes|Chart display controls|task-period-selector|taskchartseries|taskchartanimation|taskchartcollision/, 'Monthly outcomes and graph controls must be removed.');
+assert.match(html, /taskOutcomeChart\('daily'\)/);
+assert.match(html, /taskOutcomeChart\('weekly'\)/);
+assert.doesNotMatch(html, /taskOutcomeChart\('monthly'\)/);
+assert.match(html, /lifelink\.ai\.first-use\.v1\./, 'First-use AI approval must persist per signed-in account.');
+assert.match(html, /localStorage\.getItem\(key\)==='true'/, 'Accepted AI notice must not reappear after reopening LifeLink.');
+
+const reminderStart = html.indexOf('function checkTaskCalendarReminders(){');
+const reminderEnd = html.indexOf('\nlet recoveryAlertTimer=', reminderStart);
+assert.ok(reminderStart >= 0 && reminderEnd > reminderStart, 'Calendar reminder function must remain testable.');
+const reminderSource = html.slice(reminderStart, reminderEnd);
+
+const nowMs = new Date(2026, 11, 19, 12, 30, 30).getTime();
+class FixedDate extends Date {
+  constructor(...args) { super(...(args.length ? args : [nowMs])); }
+  static now() { return nowMs; }
+}
+const pad = value => String(value).padStart(2, '0');
+const dateKey = new FixedDate().getFullYear() + '-' + pad(new FixedDate().getMonth() + 1) + '-' + pad(new FixedDate().getDate());
+const timeAt = offsetMinutes => {
+  const d = new FixedDate(nowMs + offsetMinutes * 60000);
+  return pad(d.getHours()) + ':' + pad(d.getMinutes());
+};
+const dayKey = d => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+const pastStart = new FixedDate(nowMs - 2 * 60000);
+const oldStart = new FixedDate(nowMs - 25 * 60 * 60000);
+const pushed = [];
+const context = vm.createContext({
+  Date: FixedDate, Math, Number, String, Array, Object, Map, Set, JSON, RegExp,
+  S: {
+    loggedIn: true,
+    p: { nTasks: false, nCal: true },
+    tasks: [],
+    events: [
+      { id:'local-started', title:'Local event just started', date:dateKey, time:timeAt(-2) },
+      { id:'local-future', title:'Local future event', date:dateKey, time:timeAt(60) },
+      { id:'local-old', title:'Old local event', date:dayKey(oldStart), time:timeAt(-25*60) }
+    ],
+    notifs: [],
+    reminderLog: {}
+  },
+  googleCalendarEvents: [
+    { id:'google-started', summary:'Google event just started', start:{dateTime:pastStart.toISOString()}, htmlLink:'https://calendar.google.com/' }
+  ],
+  googleEventDay(event) { return String(event.start?.dateTime || event.start?.date || '').slice(0,10); },
+  googleEventTime(event) { return String(event.start?.dateTime || '').slice(11,16); },
+  googleEventStart(event) { return String(event.start?.dateTime || ''); },
+  ymd(date) { return dayKey(date); },
+  isDate(value) { return /^\d{4}-\d{2}-\d{2}$/.test(String(value)); },
+  uid() { return 'notification-' + (pushed.length + 1); },
+  pushLifeLinkNotification(notification) { pushed.push(notification); },
+  console
+});
+vm.runInContext(reminderSource + '\ncheckTaskCalendarReminders(); checkTaskCalendarReminders();', context);
+assert.equal(pushed.length, 2, 'A reminder must fire for a local and Google event which has reached its scheduled time.');
+assert.ok(pushed.some(item => item.content.includes('Local event just started')));
+assert.ok(pushed.some(item => item.content.includes('Google event just started')));
+assert.ok(!pushed.some(item => item.content.includes('Local future event')), 'Future events must not notify early.');
+assert.ok(!pushed.some(item => item.content.includes('Old local event')), 'Reminders older than 24 hours must not replay.');
+assert.equal(Object.keys(context.S.reminderLog).filter(key => key.startsWith('calendar:event:')).length, 2, 'Each due calendar reminder must be deduplicated.');
+
+console.log('LifeLink Recents snapshot, calendar visibility, and scheduled-reminder regressions passed.');

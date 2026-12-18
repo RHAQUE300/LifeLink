@@ -211,6 +211,17 @@ input,select,textarea{border:1px solid rgba(0,0,0,.1);background:rgba(255,255,25
 
 
 .task-outcomes-card{overflow:hidden}
+.recent-open-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:12px;margin-top:12px}
+.recent-open-item{display:flex;flex-direction:column;gap:8px;min-width:0;padding:8px;border:1px solid var(--gb);border-radius:20px;background:rgba(120,130,150,.045);color:var(--tx);text-align:left;cursor:pointer;overflow:hidden;transition:transform .22s cubic-bezier(.22,1,.36,1),background .22s}
+.recent-open-item:hover{transform:translateY(-2px);background:rgba(120,130,150,.09)}
+.recent-open-preview{display:grid;place-items:center;width:100%;aspect-ratio:16/9;overflow:hidden;border-radius:16px;background:rgba(120,130,150,.12);border:1px solid var(--gb)}
+.recent-open-preview img{display:block;width:100%;height:100%;object-fit:cover}
+.recent-open-link{font-size:30px;color:var(--mut)}
+.recent-open-copy{display:grid;gap:3px;min-width:0;padding:0 3px 3px}
+.recent-open-copy b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px}
+.recent-open-copy small{color:var(--mut);font-size:10px}
+[data-theme=dark] .recent-open-item{background:rgba(255,255,255,.035)}
+@media(max-width:520px){.recent-open-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.recent-open-item{padding:6px;border-radius:16px}.recent-open-preview{border-radius:12px}}
 .task-outcomes-header{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
 .task-outcomes-header>div:first-child{min-width:180px}
 .task-outcomes-tabs{display:flex;gap:6px;flex-wrap:wrap}
@@ -232,39 +243,10 @@ input,select,textarea{border:1px solid rgba(0,0,0,.1);background:rgba(255,255,25
 .task-chart-view.no-chart-animation{animation:none!important}
 .task-chart-point{stroke:rgba(24,32,48,.42);stroke-width:2;opacity:1;vector-effect:non-scaling-stroke}
 [data-theme=dark] .task-chart-point{stroke:rgba(248,250,255,.92)}
-.task-chart-controls .task-chart-range{display:grid;grid-template-columns:110px minmax(100px,1fr) 42px;align-items:center;gap:10px;font-size:11px;color:var(--mut)}
-.task-chart-controls .task-chart-range input{width:100%;min-width:0;accent-color:var(--ac)}
-.task-chart-overlap-mode{font-size:11px;color:var(--mut);margin:0}
-.task-chart-zero-label{pointer-events:none}
-::view-transition-old(task-outcome-graph),::view-transition-new(task-outcome-graph){animation-duration:.48s;animation-timing-function:cubic-bezier(.22,1,.36,1)}
-::view-transition-old(task-outcome-graph){animation-name:taskGraphOld}
-::view-transition-new(task-outcome-graph){animation-name:taskGraphNew}
-@keyframes taskGraphOld{to{opacity:0;transform:scale(.985)}}
-@keyframes taskGraphNew{from{opacity:0;transform:scale(1.015)}to{opacity:1;transform:scale(1)}}
-@media(prefers-reduced-motion:reduce){::view-transition-old(task-outcome-graph),::view-transition-new(task-outcome-graph){animation:none}}
-.task-chart-grid{stroke:rgba(105,120,150,.18);stroke-width:1}
-.task-chart-axis{fill:var(--mut);font-size:11px}
-.task-chart-xlabel{font-size:10px}
-
-.task-period-selector{position:relative;min-width:158px;max-width:100%;border:1px solid var(--gb);border-radius:13px;background:rgba(120,130,150,.055)}
-.task-period-selector>summary{display:flex;align-items:center;gap:8px;padding:9px 12px;cursor:pointer;list-style:none;font-size:12px;color:var(--mut)}
-.task-period-selector>summary::-webkit-details-marker{display:none}
-.task-period-selector>summary b{color:var(--tx);font-size:12px;font-weight:700}
-.task-period-options{display:grid;grid-template-columns:1fr;gap:5px;padding:0 8px 8px}
-.task-period-options .btn{width:100%;text-align:left;justify-content:flex-start}
-.task-chart-controls{margin-top:12px;border:1px solid var(--gb);border-radius:14px;background:rgba(120,130,150,.035);padding:0 12px}
-.task-chart-controls>summary{padding:11px 0;cursor:pointer;font-size:12px;font-weight:650;color:var(--tx)}
-.task-chart-controls-body{padding:0 0 12px;display:grid;gap:10px}
-.task-chart-control-title{font-size:11px;color:var(--mut);font-weight:700;text-transform:uppercase;letter-spacing:.04em}
-.task-chart-series-controls{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:7px}
-.task-chart-series-control{display:flex;align-items:center;gap:8px;min-width:0;padding:7px 9px;border:1px solid var(--gb);border-radius:10px;background:rgba(120,130,150,.045);color:var(--mut);font-size:11px}
-.task-chart-series-control button{flex:1;min-width:0;border:0;background:transparent;color:inherit;text-align:left;cursor:pointer;font:inherit;padding:2px 0}
-.task-chart-series-control button[aria-pressed="true"]{color:var(--tx);font-weight:700}
-.task-chart-series-control input[type="color"]{width:28px;height:25px;padding:2px;border:1px solid var(--gb);border-radius:7px;background:transparent;cursor:pointer;flex:none}
 .task-chart-line{vector-effect:non-scaling-stroke}
-.task-chart-controls-actions{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
-.task-chart-control-action{border:1px solid var(--gb);border-radius:10px;padding:7px 10px;background:rgba(120,130,150,.06);color:var(--tx);font:inherit;font-size:11px;cursor:pointer}
-.task-chart-empty{padding:18px;border:1px dashed var(--gb);border-radius:12px;color:var(--mut);font-size:12px;text-align:center}
+
+
+
 
 .task-chart-legend{display:flex;align-items:center;justify-content:center;gap:10px 22px;flex-wrap:wrap;padding:12px 4px 2px}
 .task-chart-legend-item{display:inline-flex;align-items:center;gap:7px;font-size:12px;color:var(--mut)}
@@ -1580,7 +1562,6 @@ details>summary{gap:8px!important}
         <div class="af-file-actions"><label class="btn" for="af-file-input" id="af-attach">＋ Attach files</label><input id="af-file-input" type="file" multiple hidden accept=".txt,.md,.markdown,.rst,.adoc,.org,.rtf,.html,.htm,.css,.js,.mjs,.ts,.tsx,.jsx,.json,.jsonl,.ndjson,.xml,.yaml,.yml,.toml,.ini,.properties,.csv,.tsv,.log,.py,.ipynb,.sql,.sh,.bash,.zsh,.ps1,.psm1,.psd1,.ps1xml,.bat,.cmd,.reg,.ahk,.vbs,.wsf,.java,.c,.h,.hpp,.cpp,.cs,.csproj,.sln,.props,.targets,.go,.rs,.php,.rb,.tex,.tf,.hcl,.dockerfile,.makefile,.pdf,.docx,.doc,.pptx,.ppt,.xlsx,.xls,.ods,.odt,.odp,.epub,.zip,.png,.jpg,.jpeg,.webp,.gif,.bmp,.mp3,.wav,.m4a,.aac,.ogg,.flac,.mp4,.mov,.webm,.mkv,image/*,audio/*,video/*"></div>
       </div>
       <div class="af-box"><textarea id="af-q" rows="1" placeholder="Message LifeLink AI…" aria-label="Message LifeLink AI"></textarea><button class="btn pri" id="af-send" type="button" aria-label="Send message" title="Send message"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 19V5M6 11l6-6 6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
-      <details class="af-note-menu"><summary><span>File handling &amp; privacy</span><svg class="af-note-arrow" viewBox="0 0 24 12" aria-hidden="true"><path d="M2 2l10 8 10-8" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/></svg></summary><div class="af-note-content"><p>Text and code files up to 5 GB total per message are processed locally in your browser; files over 4 MB are sampled from the beginning, middle and end. Extracted text sent to AI is capped at 80,000 characters per message, so large files may be only partially represented. PDF, Office and archive files can be extracted locally up to 100 MB each. Images are resized locally. Audio and video are transcoded locally where supported; compressed media sent to the AI provider remains capped at 12 MB per message. For those formats, you may try <a href="https://www.freeconvert.com/" target="_blank" rel="noopener noreferrer">FreeConvert</a> manually; this sends the file to FreeConvert, its free usage has conversion and file-size limits, and large-file processing may require a paid plan. LifeLink does not charge for local compression; your selected AI provider’s free quota and request limits still apply.</p><p>Files are extracted in your browser where supported. Extracted content is sent to your selected AI provider; image, audio and video understanding requires a connected multimodal provider. Google may use free-tier requests to improve its products. Do not attach sensitive material unless you are comfortable with the providers’ data handling.</p></div></details>
     </div>
   </section>
 </div>
@@ -2025,7 +2006,7 @@ document.addEventListener('visibilitychange',()=>{
 });
 
 
-const U={q:'',f:'All',s:'Deadline',aq:'',ac:'All',appTab:'mine',nq:'',nid:null,nf:'All',cm:new Date(),cv:'Month',tid:null,taskPeriod:'daily',todoRange:'upcoming',todoSections:{events:true,tasks:true},todoEventGroups:{},noteEditorMode:'type',noteInkTool:'draw'};
+const U={q:'',f:'All',s:'Deadline',aq:'',ac:'All',appTab:'mine',nq:'',nid:null,nf:'All',cm:new Date(),cv:'Month',tid:null,todoRange:'upcoming',todoSections:{events:true,tasks:true},todoEventGroups:{},noteEditorMode:'type',noteInkTool:'draw'};
 let T={len:25,left:25*60,run:false,end:0,brk:false},iv;
 let smartWorkTrackingTimer=null,smartWorkTrackingBound=false,smartWorkLastSave=0,smartBreakPlanning=false;
 const CATS=['Productivity','Communication','Email & calendars','Cloud storage','Education','AI','Creative & media','Browsers & search','Google'],
@@ -2336,19 +2317,38 @@ function checkTaskCalendarReminders(){
  }
  if(S.p?.nCal!==false){
   const local=(S.events||[]).map(event=>({id:'local:'+event.id,title:event.title,date:event.date,time:event.time,connector:'LifeLink Calendar'}));
-  const remote=(googleCalendarEvents||[]).map(event=>({id:'google:'+event.id,title:event.summary,date:googleEventDay(event),time:googleEventTime(event),connector:'Google Calendar',url:event.htmlLink}));
+  const remote=(googleCalendarEvents||[]).map(event=>({id:'google:'+event.id,title:event.summary,date:googleEventDay(event),time:googleEventTime(event),startAt:googleEventStart(event),connector:'Google Calendar',url:event.htmlLink}));
   for(const event of [...local,...remote]){
    if(!event.id||!event.date||!isDate(String(event.date).slice(0,10)))continue;
-   const date=String(event.date).slice(0,10);let start;
-   if(event.time&&/^\d{1,2}:\d{2}$/.test(event.time)){const [hour,minute]=event.time.split(':').map(Number);start=new Date(+date.slice(0,4),+date.slice(5,7)-1,+date.slice(8,10),hour,minute)}
-   else start=new Date(+date.slice(0,4),+date.slice(5,7)-1,+date.slice(8,10),9,0);
-   const delta=start.getTime()-now.getTime();
-   if(delta<=15*60000&&delta>=-5*60000)sendOnce('calendar:event:'+event.id+':'+date+':'+(event.time||'09:00'),{type:'Calendar',connector:event.connector,kind:'Calendar event starting soon',content:String(event.title||'Calendar event')+' · '+start.toLocaleTimeString([], {hour:'numeric',minute:'2-digit'}),url:event.url});
+   const date=String(event.date).slice(0,10);let start=null;
+   const exactStart=String(event.startAt||'');
+   if(exactStart.includes('T')){
+    const parsed=new Date(exactStart);
+    if(!Number.isNaN(parsed.getTime()))start=parsed;
+   }
+   if(!start){
+    const match=String(event.time||'').trim().match(/^(\d{1,2}):(\d{2})(?:\s*(AM|PM))?$/i);
+    if(match){
+     let hour=Number(match[1]);const minute=Number(match[2]),meridiem=String(match[3]||'').toUpperCase();
+     if(minute>59||hour>23||(meridiem&&(hour<1||hour>12)))continue;
+     if(meridiem)hour=(hour%12)+(meridiem==='PM'?12:0);
+     start=new Date(+date.slice(0,4),+date.slice(5,7)-1,+date.slice(8,10),hour,minute);
+    }else start=new Date(+date.slice(0,4),+date.slice(5,7)-1,+date.slice(8,10),9,0);
+   }
+   const delta=now.getTime()-start.getTime();
+   // Deliver at the scheduled time or on the first app open within 24 hours.
+   if(delta>=0&&delta<=24*60*60000){
+    const scheduledKey=event.startAt||event.time||'09:00';
+    sendOnce('calendar:event:'+event.id+':'+date+':'+scheduledKey,{type:'Calendar',connector:event.connector,kind:'Calendar event reminder',content:String(event.title||'Calendar event')+' · scheduled '+start.toLocaleTimeString([], {hour:'numeric',minute:'2-digit'}),url:event.url});
+   }
   }
  }
  const cutoff=Date.now()-45*86400000;for(const [key,stamp] of Object.entries(log))if(Number(stamp)<cutoff)delete log[key];
 }
 let recoveryAlertTimer=setInterval(()=>{if(S?.loggedIn){checkRecoveryAlerts();checkTaskCalendarReminders()}},60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden&&S?.loggedIn){checkRecoveryAlerts();checkTaskCalendarReminders()}});
+const runInitialCalendarReminders=()=>{if(S?.loggedIn){checkRecoveryAlerts();checkTaskCalendarReminders()}};
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',runInitialCalendarReminders,{once:true});
+else runInitialCalendarReminders();
 const NATIVE_COMPAT_KEY='lifelink.native.viewer.compat.v1',LPE_NUDGE_KEY='lifelink.page-engine.nudges.v1';
 
 // The desktop companion provides a real top-level WebView2 surface and optional
@@ -3137,6 +3137,7 @@ function lifeLinkDesktopMessage(event){
   lifeLinkDesktopApps=Array.isArray(message.localApps)?message.localApps.filter(app=>app&&typeof app.id==='string'&&typeof app.name==='string').map(app=>({id:app.id,name:app.name,category:String(app.category||'Local app'),detail:String(app.detail||''),kind:String(app.kind||'windows'),iconDataUri:typeof app.iconDataUri==='string'?app.iconDataUri:'',isPwa:app.isPwa===true||String(app.kind||'').toLowerCase()==='pwa'})):[];
   lifeLinkDesktopBrowserProfiles=Array.isArray(message.browserProfiles)?message.browserProfiles.filter(profile=>profile&&typeof profile.id==='string').map(profile=>({id:profile.id,browser:String(profile.browser||'Browser'),profile:String(profile.profile||'Profile'),account:String(profile.account||''),email:String(profile.email||''),bookmarks:Number(profile.bookmarkCount),historyAvailable:!!profile.hasHistory,nativeLaunchable:profile.canLaunch===true,adapter:String(profile.adapter||'discovery-only')})):[];
   if(location.hash.startsWith('#/apps')&&S?.loggedIn)al();
+  if(S?.loggedIn)lifeLinkDesktopSend({type:'lifelink.recentSnapshotsPreference',enabled:S.p?.recentSnapshotsEnabled!==false});
   if(S?.loggedIn)lifeLinkMaybeAutoImportBrowserData();
   if(lifeLinkBrowserVaultIsUnlocked())lifeLinkBrowserVaultStartAutoRefresh();
   toast('LifeLink is ready');
@@ -3153,7 +3154,11 @@ function lifeLinkDesktopMessage(event){
   closeBrowser();
  }else if(message.type==='lifelink.websiteNavigation'){
   lifeLinkDesktopWebsiteUrl=String(message.url||'');
-  if(message.succeeded!==false){lifeLinkBrowserRecordHistory(message.url,message.title||'');lifeLinkBrowserRecordActiveTab(message.url,message.title||'')}
+  if(message.succeeded!==false){
+   lifeLinkBrowserRecordHistory(message.url,message.title||'');lifeLinkBrowserRecordActiveTab(message.url,message.title||'');
+   const safe=recentSafeUrl(message.url);
+   if(safe)recordRecentlyOpened({type:'web',id:safe,name:message.title||new URL(safe).hostname.replace(/^www\./,''),url:safe});
+  }
 
   const navigated=lpeSafePageUrl(message.url,location.href);
   if(navigated&&activeBrowserApp&&activeBrowserApp.kind!=='drive-file'){
@@ -3179,6 +3184,8 @@ function lifeLinkDesktopMessage(event){
   else{try{const result=JSON.parse(message.result||'{}');toast('Filled '+Number(result.filled||0)+' matching personal detail field(s) · review before submitting.')}catch{toast('Personal autofill completed · review before submitting.')}}
  }else if(message.type==='lifelink.websiteSnapshot'){
   lpeAcceptDesktopSnapshot(message);
+ }else if(message.type==='lifelink.recentWebsiteSnapshot'){
+  void persistRecentWebsiteSnapshot(message);
  }else if(message.type==='lifelink.desktopUpdateStatus'){
   const status=$('#lifelink-desktop-update-status');
   if(status)status.textContent=String(message.message||'LifeLink update status unavailable.');
@@ -3687,6 +3694,55 @@ function recentSafeUrl(value){
   return url.href;
  }catch(error){return ''}
 }
+function recentSnapshotStorageKey(){
+ const account=String(currentEmail||S?.email||'local').trim().toLowerCase().slice(0,180);
+ return 'lifelink.recent-snapshots.v1.'+encodeURIComponent(account||'local');
+}
+function readRecentSnapshotStore(){
+ try{const value=JSON.parse(localStorage.getItem(recentSnapshotStorageKey())||'{}');return value&&typeof value==='object'&&!Array.isArray(value)?value:{}}
+ catch(error){return {}}
+}
+function recentSnapshotFor(item){
+ if(S?.p?.recentSnapshotsEnabled===false||item?.type!=='web'||!item?.url)return '';
+ const key=recentSafeUrl(item.url),store=readRecentSnapshotStore();
+ const snapshot=key?store[key]:null;
+ return snapshot&&typeof snapshot.dataUrl==='string'?snapshot.dataUrl:'';
+}
+function setRecentSnapshotsEnabled(enabled){
+ if(!S?.p)return;
+ S.p.recentSnapshotsEnabled=enabled===true;
+ if(!enabled){try{localStorage.removeItem(recentSnapshotStorageKey())}catch(error){}}
+ save();
+ if(lifeLinkDesktopHostReady)lifeLinkDesktopSend({type:'lifelink.recentSnapshotsPreference',enabled:enabled===true});
+ const recent=document.querySelector('.recent-open-card');
+ if(recent)recent.outerHTML=recentlyOpenedHtml();
+ toast(enabled?'Recent webpage snapshots enabled':'Recents will show links only');
+}
+async function persistRecentWebsiteSnapshot(message){
+ if(!S?.loggedIn||S.p?.recentSnapshotsEnabled===false||!message)return;
+ const url=recentSafeUrl(message.url),encoded=String(message.imageJpegBase64||'');
+ if(!url||!encoded||encoded.length>3500000)return;
+ try{
+  const image=new Image();image.src='data:image/jpeg;base64,'+encoded;
+  await image.decode();
+  if(S.p?.recentSnapshotsEnabled===false)return;
+  const scale=Math.min(1,420/image.naturalWidth,236/image.naturalHeight);
+  const canvas=document.createElement('canvas');
+  canvas.width=Math.max(1,Math.round(image.naturalWidth*scale));
+  canvas.height=Math.max(1,Math.round(image.naturalHeight*scale));
+  const context=canvas.getContext('2d');
+  if(!context)return;
+  context.drawImage(image,0,0,canvas.width,canvas.height);
+  const dataUrl=canvas.toDataURL('image/jpeg',0.58);
+  const store=readRecentSnapshotStore();
+  store[url]={dataUrl,capturedAt:Number(message.capturedAt)||Date.now(),title:String(message.title||'').slice(0,120)};
+  const entries=Object.entries(store).sort((a,b)=>(Number(b[1]?.capturedAt)||0)-(Number(a[1]?.capturedAt)||0)).slice(0,8);
+  try{localStorage.setItem(recentSnapshotStorageKey(),JSON.stringify(Object.fromEntries(entries)))}
+  catch(error){localStorage.setItem(recentSnapshotStorageKey(),JSON.stringify(Object.fromEntries(entries.slice(0,3))))}
+  const recent=document.querySelector('.recent-open-card');
+  if(recent)recent.outerHTML=recentlyOpenedHtml();
+ }catch(error){console.warn('Could not save the local Recents preview:',error?.message||error)}
+}
 function recordRecentlyOpened(item){
  if(!S||!S.loggedIn||!item)return;
  if(!Array.isArray(S.recentlyOpened))S.recentlyOpened=[];
@@ -3698,8 +3754,14 @@ function recordRecentlyOpened(item){
 }
 function recentlyOpenedHtml(){
  const items=(Array.isArray(S.recentlyOpened)?S.recentlyOpened:[]).slice(0,8);
- const rows=items.map(item=>'<button type="button" class="recent-open-item" data-a="recentopen" data-i="'+esc(item.id)+'"><span class="recent-open-icon">'+(item.type==='desktop'?'▣':'↗')+'</span><span class="recent-open-copy"><b>'+esc(item.name)+'</b><small>'+ago(item.ts)+'</small></span></button>').join('');
- return '<section class="glass card recent-open-card"><div class="recent-open-heading"><h2>Recents</h2><span class="sub">Recently opened</span></div>'+(rows||'<p class="sub">Pages and on-device apps you open will appear here.</p>')+'</section>';
+ const rows=items.map(item=>{
+  const image=recentSnapshotFor(item);
+  const preview=image
+   ?'<span class="recent-open-preview"><img loading="lazy" src="'+esc(image)+'" alt="'+esc(item.name)+' webpage snapshot"></span>'
+   :'<span class="recent-open-preview recent-open-link" aria-hidden="true">'+(item.type==='desktop'?'▣':'↗')+'</span>';
+  return '<button type="button" class="recent-open-item" data-a="recentopen" data-i="'+esc(item.id)+'">'+preview+'<span class="recent-open-copy"><b>'+esc(item.name)+'</b><small>'+ago(item.ts)+'</small></span></button>';
+ }).join('');
+ return '<section class="glass card recent-open-card"><div class="recent-open-heading"><h2>Recents</h2><span class="sub">Recently opened</span></div><div class="recent-open-grid">'+(rows||'<p class="sub">Pages and on-device apps you open will appear here.</p>')+'</div></section>';
 }
 function openRecentItem(id){
  const item=(S.recentlyOpened||[]).find(entry=>String(entry.id)===String(id));if(!item)return;
@@ -4044,34 +4106,20 @@ const TASK_CHART_SERIES=[
  {key:'notCompleted',label:'Open / on track',color:'#5988e8'}
 ];
 function taskChartPreferences(){
- const defaults={
-  period:'daily',
-  series:{completed:true,dismissed:true,overdue:true,notCompleted:true},
-  colors:{completed:'#269b70',dismissed:'#a477d1',overdue:'#d65b70',notCompleted:'#5988e8'},
-  animation:true,animationDurationMs:720,lineWidth:3,pointRadius:4,overlap:'separate'
- };
- const raw=S.taskChartPreferences&&typeof S.taskChartPreferences==='object'?S.taskChartPreferences:{};
- const periods=['daily','weekly','monthly'];
- const clamp=(value,min,max,fallback)=>Number.isFinite(Number(value))?Math.min(max,Math.max(min,Number(value))):fallback;
- const period=periods.includes(raw.period)?raw.period:(periods.includes(U.taskPeriod)?U.taskPeriod:defaults.period);
  const series={},colors={};
- TASK_CHART_SERIES.forEach(line=>{
-  series[line.key]=raw.series&&typeof raw.series[line.key]==='boolean'?raw.series[line.key]:defaults.series[line.key];
-  const candidate=String(raw.colors&&raw.colors[line.key]||'').toLowerCase();
-  colors[line.key]=/^#[0-9a-f]{6}$/.test(candidate)?candidate:defaults.colors[line.key];
- });
- const prefs={
-  period,series,colors,animation:raw.animation!==false,
-  animationDurationMs:Math.round(clamp(raw.animationDurationMs,180,2000,defaults.animationDurationMs)/10)*10,
-  lineWidth:Math.round(clamp(raw.lineWidth,2,6,defaults.lineWidth)*10)/10,
-  pointRadius:Math.round(clamp(raw.pointRadius,2,8,defaults.pointRadius)*10)/10,
-  overlap:['separate','natural','patterned'].includes(raw.overlap)?raw.overlap:defaults.overlap
- };
- S.taskChartPreferences=prefs;U.taskPeriod=period;
- return prefs;
+ TASK_CHART_SERIES.forEach(line=>{series[line.key]=true;colors[line.key]=line.color});
+ return {period:'daily',series,colors,animation:true,animationDurationMs:720,lineWidth:3,pointRadius:4,overlap:'separate'};
 }
 function taskChartBuildBuckets(period,now,weekStart){
  const current=new Date(now.getFullYear(),now.getMonth(),now.getDate());
+ if(period==='daily'){
+  const firstDay=new Date(current.getFullYear(),current.getMonth(),current.getDate()-6);
+  return Array.from({length:7},(_,index)=>{
+   const start=new Date(firstDay.getFullYear(),firstDay.getMonth(),firstDay.getDate()+index);
+   const end=new Date(firstDay.getFullYear(),firstDay.getMonth(),firstDay.getDate()+index+1);
+   return {start,end,label:start.toLocaleDateString(undefined,{weekday:'short',day:'numeric'})};
+  });
+ }
  if(period==='weekly'){
   const offset=weekStart==='Mon'?(current.getDay()+6)%7:current.getDay();
   const weekStartDate=new Date(current.getFullYear(),current.getMonth(),current.getDate()-offset);
@@ -4079,13 +4127,6 @@ function taskChartBuildBuckets(period,now,weekStart){
    const start=new Date(weekStartDate.getFullYear(),weekStartDate.getMonth(),weekStartDate.getDate()+index);
    const end=new Date(weekStartDate.getFullYear(),weekStartDate.getMonth(),weekStartDate.getDate()+index+1);
    return {start,end,label:start.toLocaleDateString(undefined,{weekday:'short'})};
-  });
- }
- if(period==='monthly'){
-  const year=now.getFullYear();
-  return Array.from({length:12},(_,index)=>{
-   const start=new Date(year,index,1),end=new Date(year,index+1,1);
-   return {start,end,label:start.toLocaleDateString(undefined,{month:'short'})};
   });
  }
  return [];
@@ -4153,73 +4194,6 @@ function taskChartOverlapOffsets(series,count,mode){
 function taskChartDashPattern(mode,index){
  if(mode!=='patterned')return '';
  return ['', '9 4', '3 3', '12 3 2 3'][index%4];
-}
-function setTaskChartPreferencesFromAI(action){
- if(!action||typeof action!=='object'||Array.isArray(action))return 'Chart settings must be an object.';
- const oldSvg=document.querySelector('.task-chart-svg'),snapshot=oldSvg?taskChartSnapshot(oldSvg):null;
- const prefs=taskChartPreferences(),next={...prefs,series:{...prefs.series},colors:{...prefs.colors}},changes=[];
- const numeric=(value,min,max,label)=>{
-  const number=Number(value);
-  return Number.isFinite(number)&&number>=min&&number<=max?number:null;
- };
- if(action.period!=null){
-  const period=String(action.period).toLowerCase();
-  if(!['daily','weekly','monthly'].includes(period))return 'Chart period must be daily, weekly or monthly.';
-  if(next.period!==period){next.period=period;changes.push('period '+period)}
- }
- if(action.series!=null){
-  if(Array.isArray(action.series)){
-   const allowed=new Set(TASK_CHART_SERIES.map(line=>line.key)),requested=new Set(action.series.map(String));
-   if([...requested].some(key=>!allowed.has(key)))return 'Unknown chart series. Use completed, dismissed, overdue or notCompleted.';
-   TASK_CHART_SERIES.forEach(line=>{next.series[line.key]=requested.has(line.key)});
-  }else if(action.series&&typeof action.series==='object'&&!Array.isArray(action.series)){
-   for(const line of TASK_CHART_SERIES)if(Object.prototype.hasOwnProperty.call(action.series,line.key)){
-    if(typeof action.series[line.key]!=='boolean')return 'Chart series visibility values must be true or false.';
-    next.series[line.key]=action.series[line.key];
-   }
-  }else return 'Chart series must be an array of visible series or an object of boolean visibility values.';
-  changes.push('visible series updated');
- }
- if(action.colors!=null){
-  if(!action.colors||typeof action.colors!=='object'||Array.isArray(action.colors))return 'Chart colors must be an object keyed by series.';
-  for(const [key,value] of Object.entries(action.colors)){
-   if(!TASK_CHART_SERIES.some(line=>line.key===key)||!/^#[0-9a-f]{6}$/i.test(String(value)))return 'Chart colors must use a known series and a six-digit hex color such as #269b70.';
-   next.colors[key]=String(value).toLowerCase();
-  }
-  changes.push('line colours updated');
- }
- if(action.animation!=null){
-  if(typeof action.animation!=='boolean')return 'Chart animation must be true or false.';
-  next.animation=action.animation;changes.push('animation '+(next.animation?'on':'off'));
- }
- if(action.animationDurationMs!=null){
-  const value=numeric(action.animationDurationMs,180,2000,'Animation duration');
-  if(value===null)return 'Animation duration must be between 180 and 2000 milliseconds.';
-  next.animationDurationMs=Math.round(value/10)*10;changes.push('animation duration '+next.animationDurationMs+' ms');
- }
- if(action.lineWidth!=null){
-  const value=numeric(action.lineWidth,2,6,'Line width');
-  if(value===null)return 'Line width must be between 2 and 6 pixels.';
-  next.lineWidth=Math.round(value*10)/10;changes.push('line width '+next.lineWidth+' px');
- }
- if(action.pointRadius!=null){
-  const value=numeric(action.pointRadius,2,8,'Point radius');
-  if(value===null)return 'Point radius must be between 2 and 8 pixels.';
-  next.pointRadius=Math.round(value*10)/10;changes.push('point size '+next.pointRadius+' px');
- }
- if(action.overlap!=null){
-  const mode=String(action.overlap).toLowerCase();
-  if(!['separate','natural','patterned'].includes(mode))return 'Overlap must be separate, natural or patterned.';
-  next.overlap=mode;changes.push('overlap display '+mode);
- }
- if(TASK_CHART_SERIES.every(line=>!next.series[line.key]))return 'At least one chart series must remain visible.';
- if(!changes.length)return null;
- S.taskChartPreferences=next;U.taskPeriod=next.period;save();
- // The AI tool runs outside the page's click handlers. Re-render the visible
- // chart here so its saved settings actually appear immediately; when the
- // chart is not mounted, the preferences are applied on its next render.
- if(oldSvg)taskChartRerenderWithTransition(snapshot);
- return 'Updated Task Outcomes chart: '+changes.join(', ');
 }
 function taskChartSnapshot(svg){
  return {pointCount:Number(svg.dataset.pointCount)||1,series:Array.from(svg.querySelectorAll(".task-chart-line[data-series]")).map(line=>({key:line.dataset.series,values:(line.dataset.values||"").split(",").map(Number)}))};
@@ -4325,9 +4299,10 @@ function taskOutcomeChart(period){
  const renderId=String(++taskChartRenderSequence);
  const svg='<svg class="task-chart-svg'+(prefs.animation?'':' no-animation')+'" data-chart-render-id="'+renderId+'" data-animation="'+prefs.animation+'" data-animation-duration="'+prefs.animationDurationMs+'" data-point-count="'+values.length+'" data-y-max="'+yMax+'" data-plot-left="'+left+'" data-plot-right="'+(left+width)+'" data-plot-top="'+top+'" data-plot-bottom="'+bottom+'" data-plot-height="'+height+'" style="--task-chart-line-width:'+prefs.lineWidth+'px" viewBox="0 0 800 322" role="img" aria-label="Continuous line chart showing '+series.map(line=>line.label.toLowerCase()).join(', ')+' task outcomes"><g>'+grid+'</g>'+lines+'<g>'+labels+'</g></svg>';
  const legend=series.map(line=>'<span class="task-chart-legend-item"><i style="background:'+line.color+'"></i>'+line.label+'</span>').join('');
+ const firstDate=buckets[0]?.start||now,lastDate=buckets[buckets.length-1]?.start||now;
  const heading=period==='weekly'
-  ?'Weekly task outcomes · '+buckets[0].start.toLocaleDateString(undefined,{day:'numeric',month:'short'})+' – '+buckets[6].start.toLocaleDateString(undefined,{day:'numeric',month:'short'})
-  :'Monthly task outcomes · '+now.getFullYear();
+  ?'Weekly task outcomes · '+firstDate.toLocaleDateString(undefined,{day:'numeric',month:'short'})+' – '+lastDate.toLocaleDateString(undefined,{day:'numeric',month:'short'})
+  :'Daily task outcomes · last seven days';
  const estimatedOutcomeCount=records.filter(item=>item.estimatedOutcomeDate).length;
  const unplacedOutcomeCount=records.filter(item=>
   item.status==='completed'
@@ -4339,41 +4314,18 @@ function taskOutcomeChart(period){
  const timelineNote=(estimatedOutcomeCount||unplacedOutcomeCount)
   ?'<p class="task-chart-note">'+(estimatedOutcomeCount?estimatedOutcomeCount+' older outcome(s) are placed using the saved due date or creation date because no exact outcome timestamp was saved. ':'')+(unplacedOutcomeCount?unplacedOutcomeCount+' outcome(s) have no usable date and cannot be placed on the timeline.':'')+'</p>'
   :'';
- const controls='<details class="task-chart-controls"><summary>Chart display controls</summary><div class="task-chart-controls-body"><div class="task-chart-control-title">Visible lines and colours</div><div class="task-chart-series-controls">'+TASK_CHART_SERIES.map(line=>{
-  const color=prefs.colors[line.key],visible=!!prefs.series[line.key];
-  return '<div class="task-chart-series-control"><button type="button" data-a="taskchartseries" data-i="'+line.key+'" aria-pressed="'+visible+'" title="Toggle '+line.label+' line">'+line.label+' · '+(visible?'On':'Off')+'</button><input type="color" data-task-chart-color="'+line.key+'" value="'+color+'" aria-label="'+line.label+' line colour"></div>';
- }).join('')+'</div><div class="task-chart-controls-actions"><button type="button" class="task-chart-control-action" data-a="taskchartanimation" aria-pressed="'+prefs.animation+'">Animation: '+(prefs.animation?'On':'Off')+'</button><button type="button" class="task-chart-control-action" data-a="taskchartcollision">Overlap: '+({separate:'Separated',natural:'Natural',patterned:'Patterned'}[prefs.overlap])+'</button></div><div class="task-chart-range"><label for="task-chart-duration">Animation speed</label><input id="task-chart-duration" type="range" min="180" max="2000" step="20" data-task-chart-option="animationDurationMs" value="'+prefs.animationDurationMs+'"><output>'+prefs.animationDurationMs+' ms</output></div><div class="task-chart-range"><label for="task-chart-line-width">Line thickness</label><input id="task-chart-line-width" type="range" min="2" max="6" step="0.5" data-task-chart-option="lineWidth" value="'+prefs.lineWidth+'"><output>'+prefs.lineWidth.toFixed(1)+'</output></div><div class="task-chart-range"><label for="task-chart-point-radius">Point size</label><input id="task-chart-point-radius" type="range" min="2" max="8" step="0.5" data-task-chart-option="pointRadius" value="'+prefs.pointRadius+'"><output>'+prefs.pointRadius.toFixed(1)+'</output></div><p class="sub task-chart-overlap-mode">Separated mode displaces coincident data points without changing the underlying counts. Patterned mode adds a distinct dash pattern to every series so overlapping colours remain identifiable.</p></div></details>';
- const emptyState=series.length?'':'<div class="task-chart-empty">No lines are selected. Turn on at least one line in Chart display controls.</div>';
  if(prefs.animation&&!taskChartPendingSnapshot){
   requestAnimationFrame(()=>{
    const mounted=document.querySelector('.task-chart-svg[data-chart-render-id="'+renderId+'"]');
    if(mounted)animateTaskChart(null,mounted);
   });
  }
- return '<div class="task-period-view task-chart-view'+(prefs.animation?'':' no-chart-animation')+'"><div class="task-chart-heading"><div><h3>'+heading+'</h3><p class="sub">'+(period==='weekly'?'Each local calendar day in your selected week is shown. Future days stay at a provisional zero until observed.':'Each month of the current calendar year is shown. Future months stay at a provisional zero until observed.')+'</p></div></div>'+emptyState+'<div class="task-chart-wrap">'+(series.length?svg:'')+'</div>'+(series.length?'<div class="task-chart-legend">'+legend+'</div>':'')+timelineNote+controls+'</div>';
+ const description=period==='weekly'
+  ?'Each day in the current local calendar week is shown. Future days stay at a provisional zero until observed.'
+  :'Each of the last seven local calendar days is shown.';
+ return '<div class="task-period-view task-chart-view"><div class="task-chart-heading"><div><h3>'+heading+'</h3><p class="sub">'+description+'</p></div></div><div class="task-chart-wrap">'+svg+'</div><div class="task-chart-legend">'+legend+'</div>'+timelineNote+'</div>';
 }
 
-document.addEventListener('change',event=>{
- const input=event.target;
- if(!(input instanceof HTMLInputElement))return;
- const key=input.getAttribute('data-task-chart-color');
- const option=input.getAttribute('data-task-chart-option');
- if(!key&&!option)return;
- const snapshot=(()=>{const svg=document.querySelector('.task-chart-svg');return svg?taskChartSnapshot(svg):null})();
- const prefs=taskChartPreferences();
- if(key){
-  const color=String(input.value||'').toLowerCase();
-  if(!TASK_CHART_SERIES.some(line=>line.key===key)||!/^#[0-9a-f]{6}$/.test(color))return;
-  prefs.colors[key]=color;
- }else{
-  const value=Number(input.value);
-  const ranges={animationDurationMs:[180,2000],lineWidth:[2,6],pointRadius:[2,8]};
-  const range=ranges[option];
-  if(!range||!Number.isFinite(value)||value<range[0]||value>range[1])return;
-  prefs[option]=option==='animationDurationMs'?Math.round(value/10)*10:Math.round(value*10)/10;
- }
- save();taskChartRerenderWithTransition(snapshot);
-});
 function aiOrganiserMarkCalendarActivitySurfaced(activity,at=Date.now()){
  if(!activity||activity.trackable!==true||activity.status!=="open"||!activity.sourceId)return false;
  const day=ymd(new Date(at));
@@ -4385,12 +4337,12 @@ function aiOrganiserMarkCalendarActivitySurfaced(activity,at=Date.now()){
  return true;
 }
 function taskCalendarActivitiesHtml(){
- const activities=(Array.isArray(S.calendarActivityOutcomes)?S.calendarActivityOutcomes:[]).filter(item=>item&&item.trackable===true).slice().sort((a,b)=>String(a.date||'').localeCompare(String(b.date||''))||String(a.title||'').localeCompare(String(b.title||'')));
+ const activities=(Array.isArray(S.calendarActivityOutcomes)?S.calendarActivityOutcomes:[]).filter(item=>item&&item.trackable===true&&item.status==='open').slice().sort((a,b)=>String(a.date||'').localeCompare(String(b.date||''))||String(a.title||'').localeCompare(String(b.title||'')));
  if(!activities.length)return '';
  activities.forEach(item=>aiOrganiserMarkCalendarActivitySurfaced(item));
  const rows=activities.map(item=>{
-  const status=item.status==='completed'?'Completed':item.status==='dismissed'?'Dismissed':item.date&&item.date<ymd(new Date())?'Past date · not marked complete':'Upcoming';
-  const actions=item.status==='completed'||item.status==='dismissed'?'<button class="btn" data-a="calendarActivityReopen" data-i="'+esc(item.sourceId)+'">Reopen</button>':'<button class="btn pri" data-a="calendarActivityComplete" data-i="'+esc(item.sourceId)+'">Complete</button><button class="btn" data-a="calendarActivityDismiss" data-i="'+esc(item.sourceId)+'">Dismiss</button>';
+  const status=item.date&&item.date<ymd(new Date())?'Past date · not marked complete':'Upcoming';
+  const actions='<button class="btn pri" data-a="calendarActivityComplete" data-i="'+esc(item.sourceId)+'">Complete</button><button class="btn" data-a="calendarActivityDismiss" data-i="'+esc(item.sourceId)+'">Dismiss</button>';
   return '<div class="task-calendar-row"><div class="task-calendar-info"><div class="task-calendar-title">'+esc(item.title)+'</div><div class="task-calendar-meta">'+esc(item.date||'Date not set')+' · '+esc(item.service||'Calendar')+' · '+esc(status)+'</div></div><div class="task-calendar-actions">'+actions+'</div></div>';
  }).join('');
  return '<section class="glass card task-calendar-card"><details class="task-calendar-disclosure"><summary>Calendar activities</summary><div class="task-calendar-list">'+rows+'</div></details></section>';
@@ -4419,7 +4371,7 @@ function taskStatsHtml(){
  const dailyAverage=completedLast30/30;
  const capacityWarning=plannedToday>Math.max(1,dailyAverage)&&plannedToday>=3?'<div class="capacity-nudge"><b>Today may be over capacity</b><span>'+plannedToday+' tasks are planned for today; your 30-day average is '+dailyAverage.toFixed(1)+' completions per day. Consider moving or dropping one.</span></div>':'';
  const recoveryNudge=recoveryActive?'<div class="recovery-mode-banner"><span>▶ Recovery Mode · penalties paused for '+Math.max(0,Math.ceil((S.recoveryMode.until-Date.now())/3600000))+'h</span><b>Focusing on '+(recoveryModeTaskIds().length||'0')+' essential tasks</b></div>':'';
- const daily='<section class="task-period-view task-daily-view">'+recoveryNudge+capacityWarning+'<div class="task-daily-heading"><div><h3>Daily progress</h3></div><strong>'+progress+'%</strong></div><div class="task-daily-progress" role="progressbar" aria-label="Daily progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+progress+'"><i style="width:'+progress+'%"></i></div><div class="task-daily-heading" style="margin-top:18px"><div><h3>Active task bubbles</h3><p class="sub">Your open tasks, grouped by source</p></div><span class="tag">'+openT().length+' active</span></div>'+(groups||smartNudgeHtml('tasks'))+'<div id="task-bubble-suggestions">'+(U.taskStatsExpanded&&window.LifeLinkBubbleEngine?window.LifeLinkBubbleEngine.suggestionsHtml():'')+'</div>'+localBookmarkBubblesHtml()+'<button class="btn pri" data-a="newtask">New task</button><section class="task-outcomes-chart-section"><div class="task-outcomes-chart-header"><div><h3>Daily task outcomes</h3></div></div>'+taskOutcomeChart('daily')+'</section></section>';
+ const daily='<section class="task-period-view task-daily-view">'+recoveryNudge+capacityWarning+'<div class="task-daily-heading"><div><h3>Daily progress</h3></div><strong>'+progress+'%</strong></div><div class="task-daily-progress" role="progressbar" aria-label="Daily progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+progress+'"><i style="width:'+progress+'%"></i></div><div class="task-daily-heading" style="margin-top:18px"><div><h3>Active task bubbles</h3><p class="sub">Your open tasks, grouped by source</p></div><span class="tag">'+openT().length+' active</span></div>'+(groups||smartNudgeHtml('tasks'))+'<div id="task-bubble-suggestions">'+(U.taskStatsExpanded&&window.LifeLinkBubbleEngine?window.LifeLinkBubbleEngine.suggestionsHtml():'')+'</div>'+localBookmarkBubblesHtml()+'<button class="btn pri" data-a="newtask">New task</button><section class="task-outcomes-chart-section"><div class="task-outcomes-chart-header"><div><h3>Daily task outcomes</h3></div></div>'+taskOutcomeChart('daily')+'</section><section class="task-outcomes-chart-section"><div class="task-outcomes-chart-header"><div><h3>Weekly task outcomes</h3></div></div>'+taskOutcomeChart('weekly')+'</section></section>';
  const summary='<summary class="task-outcomes-summary"><div class="task-outcomes-summary-heading"><h2 style="margin:0">Task Outcomes</h2><span class="sub">Overall stats · expand for today</span></div>'+overview+'</summary>';
  return '<section class="glass card task-outcomes-card"><details class="task-outcomes-disclosure"'+(U.taskStatsExpanded?' open':'')+'>'+summary+'<div class="task-outcomes-expanded">'+daily+'</div></details>'+taskCalendarActivitiesHtml()+'</section>';
 }
@@ -4842,7 +4794,7 @@ apps:()=>`<h1 id="apps-page-title">Apps</h1><p id="apps-page-description" class=
  activity:()=>{const normal=S.notifs.filter(n=>!notificationIsSystem(n)),unread=normal.filter(n=>!n.read).length,allRead=unread===0;return `<h1>Notifications</h1><p class="sub">${unread} unread · ${normal.length} regular notifications · system notices are in the corner bubble</p><div class="row" style="border:0;flex-wrap:wrap">${['All','Tasks','Messages','Education','Files','Calendar'].map(f=>`<button class="btn${U.nf==f?' pri':''}" data-a="nf" data-i="${f}">${f}</button>`).join('')}<button class="btn" data-a="readall" style="margin-left:auto">${allRead?'Mark all as unread':'Mark all as read'}</button><button class="btn" data-a="dismissall">Dismiss all</button></div>${renderNotificationList()}`},
 recovery:()=>{const today=ymd(new Date()),allLate=S.tasks.filter(t=>!t.done&&t.due&&t.due<today).sort((a,b)=>a.due.localeCompare(b.due)),late=recoveryModeIsActive()?allLate.filter(task=>recoveryModeTaskIds().includes(String(task.id))):allLate,full=T.brk?S.p.bLen*60:T.len*60,tot=(S.sessions||[]).reduce((a,x)=>a+x.min,0),td=(S.sessions||[]).filter(x=>new Date(x.ts).toDateString()==new Date().toDateString()).reduce((a,x)=>a+x.min,0);
  return `<h1>Task Recovery</h1>${recoveryModeIsActive()?'<div class="recovery-mode-banner"><span>Recovery Mode active · '+Math.max(0,Math.ceil((S.recoveryMode.until-Date.now())/3600000))+'h remaining</span><b>Penalties paused · '+late.length+' essential tasks selected</b></div>':''}<div class="glass card" style="margin-bottom:14px"><div class="row" style="align-items:center;border:0;flex-wrap:wrap"><div style="flex:1;min-width:180px"><h2 style="margin:0">Overdue tasks</h2><p class="sub" style="margin:4px 0 0">${late.length} unfinished task${late.length===1?'':'s'} past their due date</p></div><span class="tag">${late.length?'Needs attention':'All caught up'}</span></div>${late.length?late.map((t,i)=>`<div class="row" style="align-items:center;gap:10px"><span class="tag">${esc(t.due)}</span><a href="#/task/${t.id}" style="flex:1;min-width:0">${esc(t.title)}</a><span class="sub" style="margin:0">${t.pri?esc(t.pri):''}</span><button class="btn" data-a="recoverytask" data-i="${t.id}">Get help</button></div>`).join(''):'<p class="sub">There are no overdue unfinished tasks. Recovery will become available when a task passes its due date.</p>'}<div class="row" style="border:0;margin-top:12px"><button class="btn pri" data-a="recoveryplan" ${late.length?'':'disabled'}>✦ ${S.recoveryPlan&&S.recoveryPlan.steps&&S.recoveryPlan.steps.length?'Rebuild recovery sequence':'Build my recovery sequence'}</button><a class="btn" href="#/todo">View all tasks</a></div></div>${recoveryChecklistHtml()}<div class="glass card focus-timer-card"><h2>Focus timer</h2><p class="sub">Use a focused session while working through your recovery sequence.</p><div id="tm" style="font-size:64px;font-weight:300;letter-spacing:2px;text-align:center;margin:8px 0">${fmt(T.left)}</div><div class="row" style="justify-content:center;border:0">${[25,45,60].map(m=>`<button class="btn${T.len==m?' pri':''}" data-a="tset" data-i="${m}">${m} min</button>`).join('')}<button class="btn" data-a="tcus">Custom</button><button class="btn pri" data-a="tgo">${T.run?'Pause':T.left<full?'Resume':'Start focus'}</button><button class="btn" data-a="trs">Reset</button></div></div>`},
-settings:()=>`<h1>Settings</h1><p class="sub">Account: <b>${esc(currentEmail)}</b></p><div class="col"><div class="glass card"><h2>LifeLink updates</h2><p class="sub" style="font-size:13px">Check GitHub Releases for the latest LifeLink Desktop version. Updates download in the background and are applied after you close LifeLink.</p><div class="row" style="border:0;flex-wrap:wrap"><button class="btn pri" type="button" onclick="lifeLinkRequestDesktopUpdate()">↻ Check for updates</button><span id="lifelink-desktop-update-status" class="sub" style="margin:0">Checks the official LifeLink GitHub release feed.</span></div></div><div class="glass card"><h2>Language</h2><p class="sub" style="font-size:13px">Choose the language used across the LifeLink interface. Your choice is saved to this account.</p><select id="lifelink-language" aria-label="Interface language" style="max-width:320px"><option value="en" ${((S.p||{}).language||"en")==="en"?"selected":""}>English</option><option value="es" ${S.p.language==="es"?"selected":""}>Español</option><option value="fr" ${S.p.language==="fr"?"selected":""}>Français</option><option value="de" ${S.p.language==="de"?"selected":""}>Deutsch</option><option value="ar" ${S.p.language==="ar"?"selected":""}>العربية</option><option value="hi" ${S.p.language==="hi"?"selected":""}>हिन्दी</option></select></div><div class="glass card"><h2>Developer Mode</h2><p class="sub" style="font-size:13px">Enable the in-app coding workspace and its toolbar button. When disabled, the launcher is hidden and the Alt+D shortcut is inactive.</p><div class="row"><label for="lifelink-dev-mode" style="flex:1">Enable Developer Mode</label><input id="lifelink-dev-mode" type="checkbox" ${S.p?.developerModeEnabled===true?'checked':''} style="width:auto"></div><p class="sub" style="font-size:12px;margin-top:5px">Developer Mode loads only when opened. Your workspace files remain stored locally in this browser.</p></div><div class="glass card"><h2>Profile</h2><input id="settings-profile-name" value="${esc(S.name)}" aria-label="Display name"><p class="sub" style="margin:10px 0 0">Data synced exclusively to account: <code>${esc(currentEmail)}</code></p><button class="btn" data-a="logout" style="margin-top:12px;color:#d6335c">Sign Out</button></div><div class="glass card"><h2>Uninstall LifeLink</h2><p class="sub" style="font-size:13px">Remove the installed app from this device. Your LifeLink account and cloud-synced workspace are not deleted.</p><button class="btn" data-a="uninstallHelp">Show uninstall steps</button></div><div class="glass card"><h2>Backup &amp; restore</h2><p class="sub" style="font-size:13px">Export this browser’s LifeLink workspace to a JSON file, or restore a previous LifeLink backup. The file stays on your device unless you choose to share it.</p><div class="row" style="border:0;flex-wrap:wrap;gap:8px"><button class="btn pri" data-a="exportbackup">↓ Export JSON</button><button class="btn" data-a="importbackup">↑ Import JSON</button><input id="lifelink-backup-file" type="file" accept="application/json,.json" hidden></div><p class="sub" style="font-size:11px;margin-top:7px">Includes tasks, history, calendar items, notes, preferences, Page Engine checklists and local links. Does not include external account passwords or OAuth tokens.</p></div><div class="glass card"><h2>Local bookmarks &amp; tab groups</h2><p class="sub" style="font-size:13px">Import a browser bookmarks HTML export or a tab-group JSON file. These links are stored only in this browser and can seed your Focus Bubbles.</p><button class="btn" data-a="importbookmarks">＋ Import bookmarks / tab groups</button><p class="sub" style="font-size:11px;margin-top:7px">No upload, server sync or AI processing. You can remove imported links from the local Focus Bubbles.</p></div><div class="glass card"><h2>AI Organiser</h2><p class="sub" style="font-size:13px">Automatically checks connected Google and Microsoft sources while LifeLink is open. It learns from your priorities and rewrites AI-managed task briefs when related information changes.</p><div class="row"><label for="ai-org-enabled" style="flex:1">Automatic organisation</label><input id="ai-org-enabled" type="checkbox" ${S.aiOrganizer?.enabled!==false?'checked':''} style="width:auto"></div><div class="row"><label for="ai-org-interval" style="flex:1">Check interval</label><select id="ai-org-interval" style="width:auto">${[10,15,20,30,45,60].map(seconds=>'<option value="'+seconds+'"'+(Number(S.aiOrganizer?.intervalSeconds||30)===seconds?' selected':'')+'>'+seconds+' seconds</option>').join('')}</select></div><label for="ai-org-priorities">Your priorities and rules</label><textarea id="ai-org-priorities" rows="4" placeholder="Example: Work deadlines come first. University assignments are important. Messages from my manager should be treated as urgent. Keep personal errands below work commitments.">${esc(S.aiOrganizer?.preferences||'')}</textarea><p class="sub" style="font-size:12px;margin:6px 0 0">Your instructions guide the AI. It may adapt priorities from context, but it will not silently override a priority you set manually.</p><p class="sub" style="font-size:12px;margin:6px 0 0">Last check: ${S.aiOrganizer?.lastChecked?ago(S.aiOrganizer.lastChecked):'Waiting for first check'} · AI analyses only new or changed source records.</p></div><div class="glass card"><h2>Security</h2><p class="sub" style="font-size:13px;margin-bottom:10px">Want a new password? We’ll email your current one to <b>${esc(currentEmail)}</b>. Enter it to continue, then you can choose a new one.</p><button class="btn" data-a="pwreset">Reset password</button></div><details class="glass card settings-google-card settings-collapsible" open><summary onclick="event.preventDefault();const panel=this.parentElement;panel.open=!panel.open" aria-label="Toggle Google account manager"><span>Google account manager</span><span class="settings-collapse-hint">Click to expand</span></summary><div id="settings-google-manager">${googleManagerMarkup()}</div></details><div class="glass card settings-google-card"><h2>Microsoft accounts</h2><p class="sub" style="font-size:13px">Personal accounts connect through Outlook, OneDrive and Excel. Work or school accounts use Microsoft 365, including eligible Teams and SharePoint features. </p><div id="settings-microsoft-manager"><p class="sub">Checking Microsoft connection…</p></div></div>`
+settings:()=>`<h1>Settings</h1><p class="sub">Account: <b>${esc(currentEmail)}</b></p><div class="col"><div class="glass card"><h2>LifeLink updates</h2><p class="sub" style="font-size:13px">Check GitHub Releases for the latest LifeLink Desktop version. Updates download in the background and are applied after you close LifeLink.</p><div class="row" style="border:0;flex-wrap:wrap"><button class="btn pri" type="button" onclick="lifeLinkRequestDesktopUpdate()">↻ Check for updates</button><span id="lifelink-desktop-update-status" class="sub" style="margin:0">Checks the official LifeLink GitHub release feed.</span></div></div><div class="glass card"><h2>Recents</h2><p class="sub" style="font-size:13px">Keep a small, device-local screenshot preview for recently opened webpages. Turn this off to show links only and remove saved screenshots from this device.</p><div class="row"><label for="lifelink-recent-snapshots" style="flex:1">Show webpage snapshots in Recents</label><input id="lifelink-recent-snapshots" type="checkbox" ${S.p?.recentSnapshotsEnabled!==false?'checked':''} style="width:auto"></div></div><div class="glass card"><h2>Language</h2><p class="sub" style="font-size:13px">Choose the language used across the LifeLink interface. Your choice is saved to this account.</p><select id="lifelink-language" aria-label="Interface language" style="max-width:320px"><option value="en" ${((S.p||{}).language||"en")==="en"?"selected":""}>English</option><option value="es" ${S.p.language==="es"?"selected":""}>Español</option><option value="fr" ${S.p.language==="fr"?"selected":""}>Français</option><option value="de" ${S.p.language==="de"?"selected":""}>Deutsch</option><option value="ar" ${S.p.language==="ar"?"selected":""}>العربية</option><option value="hi" ${S.p.language==="hi"?"selected":""}>हिन्दी</option></select></div><div class="glass card"><h2>Developer Mode</h2><p class="sub" style="font-size:13px">Enable the in-app coding workspace and its toolbar button. When disabled, the launcher is hidden and the Alt+D shortcut is inactive.</p><div class="row"><label for="lifelink-dev-mode" style="flex:1">Enable Developer Mode</label><input id="lifelink-dev-mode" type="checkbox" ${S.p?.developerModeEnabled===true?'checked':''} style="width:auto"></div><p class="sub" style="font-size:12px;margin-top:5px">Developer Mode loads only when opened. Your workspace files remain stored locally in this browser.</p></div><div class="glass card"><h2>Profile</h2><input id="settings-profile-name" value="${esc(S.name)}" aria-label="Display name"><p class="sub" style="margin:10px 0 0">Data synced exclusively to account: <code>${esc(currentEmail)}</code></p><button class="btn" data-a="logout" style="margin-top:12px;color:#d6335c">Sign Out</button></div><div class="glass card"><h2>Uninstall LifeLink</h2><p class="sub" style="font-size:13px">Remove the installed app from this device. Your LifeLink account and cloud-synced workspace are not deleted.</p><button class="btn" data-a="uninstallHelp">Show uninstall steps</button></div><div class="glass card"><h2>Backup &amp; restore</h2><p class="sub" style="font-size:13px">Export this browser’s LifeLink workspace to a JSON file, or restore a previous LifeLink backup. The file stays on your device unless you choose to share it.</p><div class="row" style="border:0;flex-wrap:wrap;gap:8px"><button class="btn pri" data-a="exportbackup">↓ Export JSON</button><button class="btn" data-a="importbackup">↑ Import JSON</button><input id="lifelink-backup-file" type="file" accept="application/json,.json" hidden></div><p class="sub" style="font-size:11px;margin-top:7px">Includes tasks, history, calendar items, notes, preferences, Page Engine checklists and local links. Does not include external account passwords or OAuth tokens.</p></div><div class="glass card"><h2>Local bookmarks &amp; tab groups</h2><p class="sub" style="font-size:13px">Import a browser bookmarks HTML export or a tab-group JSON file. These links are stored only in this browser and can seed your Focus Bubbles.</p><button class="btn" data-a="importbookmarks">＋ Import bookmarks / tab groups</button><p class="sub" style="font-size:11px;margin-top:7px">No upload, server sync or AI processing. You can remove imported links from the local Focus Bubbles.</p></div><div class="glass card"><h2>AI Organiser</h2><p class="sub" style="font-size:13px">Automatically checks connected Google and Microsoft sources while LifeLink is open. It learns from your priorities and rewrites AI-managed task briefs when related information changes.</p><div class="row"><label for="ai-org-enabled" style="flex:1">Automatic organisation</label><input id="ai-org-enabled" type="checkbox" ${S.aiOrganizer?.enabled!==false?'checked':''} style="width:auto"></div><div class="row"><label for="ai-org-interval" style="flex:1">Check interval</label><select id="ai-org-interval" style="width:auto">${[10,15,20,30,45,60].map(seconds=>'<option value="'+seconds+'"'+(Number(S.aiOrganizer?.intervalSeconds||30)===seconds?' selected':'')+'>'+seconds+' seconds</option>').join('')}</select></div><label for="ai-org-priorities">Your priorities and rules</label><textarea id="ai-org-priorities" rows="4" placeholder="Example: Work deadlines come first. University assignments are important. Messages from my manager should be treated as urgent. Keep personal errands below work commitments.">${esc(S.aiOrganizer?.preferences||'')}</textarea><p class="sub" style="font-size:12px;margin:6px 0 0">Your instructions guide the AI. It may adapt priorities from context, but it will not silently override a priority you set manually.</p><p class="sub" style="font-size:12px;margin:6px 0 0">Last check: ${S.aiOrganizer?.lastChecked?ago(S.aiOrganizer.lastChecked):'Waiting for first check'} · AI analyses only new or changed source records.</p></div><div class="glass card"><h2>Security</h2><p class="sub" style="font-size:13px;margin-bottom:10px">Want a new password? We’ll email your current one to <b>${esc(currentEmail)}</b>. Enter it to continue, then you can choose a new one.</p><button class="btn" data-a="pwreset">Reset password</button></div><details class="glass card settings-google-card settings-collapsible" open><summary onclick="event.preventDefault();const panel=this.parentElement;panel.open=!panel.open" aria-label="Toggle Google account manager"><span>Google account manager</span><span class="settings-collapse-hint">Click to expand</span></summary><div id="settings-google-manager">${googleManagerMarkup()}</div></details><div class="glass card settings-google-card"><h2>Microsoft accounts</h2><p class="sub" style="font-size:13px">Personal accounts connect through Outlook, OneDrive and Excel. Work or school accounts use Microsoft 365, including eligible Teams and SharePoint features. </p><div id="settings-microsoft-manager"><p class="sub">Checking Microsoft connection…</p></div></div>`
  +SET.map(([h,f])=>`<div class="glass card"><h2>${h}</h2>${f.map(([k,l,t,o])=>`<div class="row"><label for="s_${k}" style="flex:1">${l}</label>${ctl(k,t,o)}</div>`).join('')}${h=='Appearance'?'<div class="row"><span style="flex:1">Profile icon / Custom picture (supports large MB images)</span><label class="btn">Upload<input id="settings-profile-image" type="file" accept="image/*" hidden></label><button class="btn" data-a="nologo">Reset</button></div>':''}${h=='Notifications & sounds'?'<p class="sub" style="font-size:12px;margin-bottom:12px">Calm, understated interaction sounds designed to stay out of the way while you work.</p><div class="row" style="flex-wrap:wrap"><label for="s_soundVolume" style="flex:1;min-width:145px">LifeLink sound volume</label><input id="s_soundVolume" data-s="soundVolume" type="range" min="0" max="100" step="1" value="'+Math.round(Number(S.p.soundVolume??72))+'" style="width:min(260px,48%)"><span id="s_soundVolume_value" class="tag">'+Math.round(Number(S.p.soundVolume??72))+'%</span></div><p class="sub" style="font-size:12px;margin:0 0 10px">This slider controls LifeLink interaction sounds and ambience only. Windows/device volume remains separate and is controlled by your device’s hardware buttons.</p><div class="glass card" style="padding:12px;margin:0 0 12px"><div style="font-weight:600;margin-bottom:4px">Focus ambience</div><p class="sub" style="font-size:12px;margin-bottom:9px">Optional background soundscapes. They never start automatically and use the LifeLink volume slider above.</p><div class="row" style="border:0;padding:0;flex-wrap:wrap"><label for="s_ambientSound" style="flex:1;min-width:130px">Soundscape</label><select id="s_ambientSound" data-s="ambientSound" style="width:auto;min-width:150px"><option value="brown"'+((S.p.ambientSound||'brown')==='brown'?' selected':'')+'>Brown noise</option><option value="white"'+(S.p.ambientSound==='white'?' selected':'')+'>White noise</option><option value="rain"'+(S.p.ambientSound==='rain'?' selected':'')+'>Gentle rain</option><option value="forest"'+(S.p.ambientSound==='forest'?' selected':'')+'>Forest breeze</option><option value="stream"'+(S.p.ambientSound==='stream'?' selected':'')+'>Flowing stream</option></select><button class="btn" id="toggle-lifelink-ambience" type="button" onclick="toggleLifeLinkAmbience()">Start ambience</button></div><p id="lifelink-ambience-status" class="sub" style="font-size:11px;margin:7px 0 0">Stopped · starts only when you choose</p></div><div class="row" style="border:0;flex-wrap:wrap"><span id="desktop-notification-status" class="sub" style="flex:1;min-width:180px">'+desktopNotificationStatus()+'</span><button class="btn" id="test-lifelink-sounds" type="button" onclick="previewLifeLinkSounds()">Test sounds</button><button class="btn pri" id="request-desktop-notifications" type="button" onclick="enableDesktopNotifications()">Enable desktop alerts</button></div>':''}</div>`).join('')
 +`<div class="glass card">
   <h2>AI model</h2>
@@ -5501,6 +5453,8 @@ document.addEventListener('change',e=>{
   if(['settings-profile-image','island-profile-image'].includes(e.target.id)&&e.target.files[0]){
     const f=e.target.files[0];if(f.size>25*1024*1024)return toast('Image must be under 25 MB');
     const r=new FileReader();r.onload=()=>openProfileImageCropper(String(r.result||''));r.onerror=()=>toast('LifeLink could not read this image');r.readAsDataURL(f);
+  } else if(e.target.id==='lifelink-recent-snapshots'){
+    setRecentSnapshotsEnabled(!!e.target.checked);
   } else if(e.target.id==='lifelink-dev-mode'){
     S.p.developerModeEnabled=!!e.target.checked;save();applyPrefs();
     if(!e.target.checked&&window.LifeLinkDevMode)window.LifeLinkDevMode.close();
@@ -8335,7 +8289,7 @@ function setSetting(k,v){
 const AI_PAGES={home:'#/home',todo:'#/todo',tasks:'#/todo',task:'#/todo',calendar:'#/calendar',notes:'#/notes',note:'#/notes',apps:'#/apps',timer:'#/recovery',focus:'#/recovery',focustimer:'#/recovery',recovery:'#/recovery',notifications:'#/activity',activity:'#/activity',settings:'#/settings'};
 
 /* snapshots power the Undo link under every change the AI makes */
-const aiUndo={},SNAP_KEYS=['tasks','taskHistory','events','notes','notifs','links','p','taskChartPreferences','name','next','sessions'];
+const aiUndo={},SNAP_KEYS=['tasks','taskHistory','events','notes','notifs','links','p','name','next','sessions'];
 const aiSnap=()=>{const o={};SNAP_KEYS.forEach(k=>o[k]=S[k]);return JSON.stringify(o)};
 function aiRestore(str){const o=JSON.parse(str);SNAP_KEYS.forEach(k=>{S[k]=o[k]});save();applyPrefs();syncTimer();render();badge();refreshAIFull();if(islandMode&&islandMode!=='ai')refreshIsland()}
 function stashUndo(snap){
@@ -8497,7 +8451,6 @@ function runAIAction(a){
       return null;
     }
     case 'set_setting':return setSetting(String(a.key||''),a.value);
-    case 'set_task_chart':return setTaskChartPreferencesFromAI(a);
     case 'timer':{
       const act=String(a.action||'').toLowerCase();
       if(act==='start'){timerStart(a.minutes);return `Started the focus timer (${T.len} min)`}
@@ -8588,7 +8541,6 @@ function aiStateText(){
   const unaddedDeviceApps=(lifeLinkDesktopApps||[]).filter(app=>!addedDeviceIds.has(String(app.id))).slice(0,60).map(app=>app.name+' ['+app.id+']').join('; ')||'(none detected or all added)';
   const unread=S.notifs.filter(n=>!n.read).length;
   const settings=['theme','bg','density','dPri','wk','fLen','bLen','autoB','hideDone','confirmDel','aiHistory'].map(k=>k+'='+S.p[k]).join(', ');
-  const chartPrefs=taskChartPreferences(),chartSettings='period='+chartPrefs.period+'; visible='+TASK_CHART_SERIES.filter(line=>chartPrefs.series[line.key]).map(line=>line.key).join(',')+'; colors='+TASK_CHART_SERIES.map(line=>line.key+':'+chartPrefs.colors[line.key]).join(',')+'; animation='+(chartPrefs.animation?'on':'off')+'; overlap='+chartPrefs.overlap;
   const timer=T.run?`running, ${fmt(Math.max(0,Math.round((T.end-Date.now())/1000)))} left (${T.brk?'break':'focus'})`:`idle (${T.len}-minute focus sessions)`;
   const gh=S.oauth&&S.oauth.connected&&S.oauth.connected.github;
   return `Open tasks (${open.length}; ${doneN} completed${recent?', recently: '+recent:''}):
@@ -8607,7 +8559,6 @@ Unread notifications: ${unread}
 Saved recovery checklist: ${recovery}
 Focus timer: ${timer}
 Settings: ${settings}
-Task Outcomes chart: ${chartSettings}
 GitHub connector: ${gh?'connected as @'+gh:'not connected'}
 Page the user is on: ${location.hash||'#/home'}`;
 }
@@ -8627,6 +8578,7 @@ function aiSystemPrompt(){
 
 How to be excellent:
 - Be a capable general-purpose assistant: explain, reason, write and edit, help with code and maths, plan, brainstorm, summarise, compare and recommend. Do not limit yourself to the app's built-in command examples.
+- If the user asks about the “Using LifeLink AI” notice or why it appeared, explain plainly that it is a one-time first-use acknowledgement for their signed-in account. It confirms that chat text, selected workspace context and uploaded files may be sent to the AI provider they choose. Once accepted, it should not appear again on later use unless the account acknowledgement is reset or cleared. Do not present it as a recurring consent prompt.
 - When the user is on the Task Recovery page (#/recovery), treat the conversation as an overdue-work recovery session. Base the plan on the overdue unfinished tasks supplied in the workspace context. Account for every such task, prioritise by due-date lateness, urgency, dependencies and effort, and do not quietly exclude tasks. Guide the user through one actionable step at a time. When asked to build or rebuild a sequence, create it using the set_recovery_plan action with concrete steps, each linked using the exact taskId supplied in the workspace snapshot. Include at least one step for every overdue unfinished task; the app rejects incomplete plans. Do not claim a checklist was saved unless the action confirms it. Use update_recovery_step only when the user explicitly reports starting, completing, or being blocked on a specific step; a completion reported in chat is explicit confirmation. Never mark a parent task complete merely because one checklist step is complete.
 - Be accurate, useful and direct. Think through multi-step problems carefully, but show the user a clear answer rather than private chain-of-thought. State assumptions, uncertainty and missing information instead of inventing facts.
 - Verify before answering: check every calculation independently, track units and scale, distinguish per-serving from per-day and total quantities, re-read the user's numeric constraints, and resolve contradictions rather than guessing.
@@ -8667,7 +8619,7 @@ Operations (fields marked ? are optional):
 - Events: add_event{title,date,time?} · update_event{id,title?,date?,time?} · delete_event{id}
 - Notes: add_note{title,body} · update_note{id,title?,body?,append?} · delete_note{id}
 - Quick links: add_link{title?,url} · delete_link{title}
-- Apps & workspace: add_app{name or id} adds an exact catalogue or detected device app to My Apps; remove_app{name or id} removes only its My Apps tile; open_app{name or id} opens an app already in My Apps and respects its WebView/Desktop preference. Use exact names/IDs from the app context. navigate{page: home|todo|calendar|notes|apps|timer|notifications|settings, or page:"task" with n} · timer{action: start|pause|reset, minutes?} · set_setting{key,value} · set_task_chart{period?:daily|weekly|monthly,series?:[completed|dismissed|overdue|notCompleted] or boolean map,colors?:{completed:#RRGGBB,dismissed:#RRGGBB,overdue:#RRGGBB,notCompleted:#RRGGBB},animation?:true|false,animationDurationMs?:180-2000,lineWidth?:2-6,pointRadius?:2-8,overlap?:separate|natural|patterned} · mark_notifications_read{} · clear_notifications{} · set_name{name} · open_url{url}
+- Apps & workspace: add_app{name or id} adds an exact catalogue or detected device app to My Apps; remove_app{name or id} removes only its My Apps tile; open_app{name or id} opens an app already in My Apps and respects its WebView/Desktop preference. Use exact names/IDs from the app context. navigate{page: home|todo|calendar|notes|apps|timer|notifications|settings, or page:"task" with n} · timer{action: start|pause|reset, minutes?} · set_setting{key,value} · mark_notifications_read{} · clear_notifications{} · set_name{name} · open_url{url}
 - Setting keys: theme(light|dark), bg(pastel|sunset|mint|slate), density(cozy|compact), motion(on|reduced), dPri(High|Medium|Low), wk(Sun|Mon), blur(0-40), op(20-90), fs(13-19), fLen(1-180), bLen(1-180), autoB, hideDone, confirmDel, aiHistory (true/false), and notification switches nTasks, nMsgs, nEdu, nFiles, nCal, nSys.
 Rules: tasks are referenced by their number n, events and notes by the [id] shown above. priority is High, Medium or Low. Dates are YYYY-MM-DD and times are 24-hour HH:MM; convert relative dates ("Friday", "next week") using today's date. You may include up to 25 operations. Use the block only when the user actually asks for a change, and only perform deletions when they explicitly ask to delete or remove something. Non-destructive changes can be applied when clearly requested. Destructive operations (deleting tasks, events, notes, links, or clearing notifications) always trigger a separate in-app confirmation before execution. Never describe a pending operation as completed. Successful changes provide an Undo option where supported. Also write a normal reply that says in plain words what you did or found. Never mention the block or its format. You cannot see or change passwords, API keys, the account email, or sign-in and sign-out; if asked, explain that those are handled in Settings.`;
 }
@@ -8715,12 +8667,29 @@ function shouldUseWebSearch(text){
   return /\b(?:latest|most recent|recent|current|currently|today|tonight|this week|this month|right now|as of|breaking|news|price|cost|weather|forecast|stock|exchange rate|release date|version|availability|schedule|opening hours|updated|documentation|docs|research|sources?|citations?|search the web|look up|find out|compare|reviews?|best|recommendations?|what happened|who won|who is the current|has .{2,50} (?:released|announced|changed)|is .{2,50} (?:available|open|still supported)|(?:what|who|where|when|why|how|explain|define|describe)\b)/i.test(String(text||''));
 }
 let aiFirstUseConsentPending=null;
+function aiFirstUseAcknowledgementKey(){
+ const account=String(currentEmail||S?.email||'').trim().toLowerCase();
+ return 'lifelink.ai.first-use.v1.'+encodeURIComponent(account||'local');
+}
 async function ensureAIFirstUseAcknowledged(){
- if(!S?.loggedIn||S.aiFirstUseAcknowledged===true)return true;
+ if(!S?.loggedIn)return true;
+ const key=aiFirstUseAcknowledgementKey();
+ try{
+  if(localStorage.getItem(key)==='true'){
+   if(S.aiFirstUseAcknowledged!==true){S.aiFirstUseAcknowledged=true;save()}
+   return true;
+  }
+ }catch(error){}
+ if(S.aiFirstUseAcknowledged===true){
+  try{localStorage.setItem(key,'true')}catch(error){}
+  return true;
+ }
  if(!aiFirstUseConsentPending){
   aiFirstUseConsentPending=new Promise(resolve=>{
    askConfirm('Using LifeLink AI','AI can make mistakes. Before LifeLink sends any chat, workspace context, notification or uploaded-file content to your selected AI provider, review this notice. Check important information and confirm consequential actions before relying on AI output.',()=>{
-    S.aiFirstUseAcknowledged=true;save();resolve(true);
+    S.aiFirstUseAcknowledged=true;
+    try{localStorage.setItem(key,'true')}catch(error){}
+    save();resolve(true);
    },()=>resolve(false));
   });
  }
@@ -9087,10 +9056,6 @@ const X=(i,b)=>{const t=S.tasks.find(x=>x.id==i),delT=()=>{removeTask(t,'Deleted
  recoveryStepAsk:()=>{const step=S.recoveryPlan&&S.recoveryPlan.steps.find(x=>x.id===i);if(!step)return;const task=S.tasks.find(x=>x.id===step.taskId);openAIFull();sendMsg('Help me with this recovery checklist step. Step: '+JSON.stringify(step)+'. Linked task: '+JSON.stringify(task?{id:task.id,number:task.n,title:task.title,due:task.due,notes:task.notes||''}:null)+'. Give me the next practical action only. If I later report that I started, completed or am blocked on this step, keep the persistent checklist in sync using update_recovery_step with this exact stepId: '+step.id+'.')},
  recoveryTaskComplete:()=>{const task=S.tasks.find(x=>x.id===i);if(!task||task.done)return;const related=S.recoveryPlan&&S.recoveryPlan.steps.filter(x=>x.taskId===task.id);if(!related||!related.length||!related.every(x=>x.status==='done')){toast('Complete every recovery step for this task first.');return}askConfirm('Complete task','Mark "'+task.title+'" as completed?',()=>{completeTask(task);save();render();toast('Task completed')})},
  dismiss:()=>{if(!t||t.done)return;dismissTask(t)},
- taskperiod:()=>{const next=['daily','weekly','monthly'].includes(i)?i:'daily',prefs=taskChartPreferences(),details=b.closest('details');if(details)details.removeAttribute('open');if(next===prefs.period)return;const oldSvg=document.querySelector('.task-chart-svg'),snapshot=oldSvg?taskChartSnapshot(oldSvg):null;prefs.period=next;U.taskPeriod=next;save();taskChartRerenderWithTransition(snapshot)},
- taskchartseries:()=>{const prefs=taskChartPreferences(),key=i;if(!TASK_CHART_SERIES.some(line=>line.key===key))return;const visible=TASK_CHART_SERIES.filter(line=>prefs.series[line.key]).length;if(prefs.series[key]&&visible<=1){toast('Keep at least one chart line visible.');return}const oldSvg=document.querySelector('.task-chart-svg'),snapshot=oldSvg?taskChartSnapshot(oldSvg):null;prefs.series[key]=!prefs.series[key];save();taskChartRerenderWithTransition(snapshot)},
- taskchartanimation:()=>{const prefs=taskChartPreferences(),oldSvg=document.querySelector('.task-chart-svg'),snapshot=oldSvg?taskChartSnapshot(oldSvg):null;prefs.animation=!prefs.animation;save();taskChartRerenderWithTransition(snapshot);toast('Chart animation '+(prefs.animation?'enabled':'disabled'))},
- taskchartcollision:()=>{const prefs=taskChartPreferences(),oldSvg=document.querySelector('.task-chart-svg'),snapshot=oldSvg?taskChartSnapshot(oldSvg):null;const modes=['separate','natural','patterned'];prefs.overlap=modes[(modes.indexOf(prefs.overlap)+1)%modes.length];save();taskChartRerenderWithTransition(snapshot);toast('Overlapping lines: '+prefs.overlap)},
  bubbleworkspace:()=>openTaskFocusWorkspace(i),
  bubbleOpenResource:()=>{if(window.LifeLinkBubbleEngine){window.LifeLinkBubbleEngine.bindState(S);window.LifeLinkBubbleEngine.openResource(i)}},
  bubbleSuggestionAccept:()=>{if(window.LifeLinkBubbleEngine&&window.LifeLinkBubbleEngine.acceptSuggestion(i)){save();render();toast('Resource linked to Bubble')}},

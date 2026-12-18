@@ -35,6 +35,7 @@ assert.throws(()=>api.safeEndpoint({baseUrl:'https://api.example.com/'},'//evil.
 assert.equal(api.safeEndpoint({baseUrl:'https://api.example.com/v1/'},'tasks',{limit:5}).href,'https://api.example.com/v1/tasks?limit=5');
 assert.deepEqual(JSON.parse(JSON.stringify(api.redact({title:'safe',access_token:'secret',nested:{api_key:'hidden'}},0))),{title:'safe',access_token:'[redacted]',nested:{api_key:'[redacted]'}});
 const appSource = fs.readFileSync('index.html', 'utf8');
+const desktopSource = fs.readFileSync('desktop/LifeLink.Desktop/MainWindow.xaml.cs', 'utf8');
 const idxContent = appSource;
 const workerSource = fs.readFileSync('cloudflare-worker.js', 'utf8');
 assert.ok(workerSource.includes('if (operation === "calendar.list")') && workerSource.includes('if (["calendar.create", "calendar.update"].includes(operation))') && workerSource.includes('if (operation === "calendar.delete")'), 'Google Calendar list, create, update and delete must share the validated Worker API.');
@@ -56,14 +57,17 @@ const taskStatsStart = appSource.indexOf('function taskStatsHtml(){');
 const taskStatsEnd = appSource.indexOf('function addTask(', taskStatsStart);
 assert.ok(taskStatsStart >= 0 && taskStatsEnd > taskStatsStart, 'Home Task Outcomes renderer must remain testable.');
 const taskStatsSource = appSource.slice(taskStatsStart, taskStatsEnd);
-assert.ok(taskStatsSource.includes("taskOutcomeChart('daily')"), 'Home must show the daily task graph.');
-assert.doesNotMatch(taskStatsSource, /taskOutcomeChart\('(weekly|monthly)'\)|task-period-selector|task-outcomes-tabs|Weekly|Monthly/, 'Home must not show weekly/monthly graphs or a period selector.');
+assert.ok(taskStatsSource.includes("taskOutcomeChart('daily')")&&taskStatsSource.includes("taskOutcomeChart('weekly')"), 'Home must show daily and weekly graphs.');
+assert.doesNotMatch(taskStatsSource, /taskOutcomeChart\('monthly'\)|task-period-selector|task-outcomes-tabs|Monthly|Chart display controls/, 'Monthly outcomes and chart settings must be removed.');
 assert.ok(taskStatsSource.includes('task-outcomes-disclosure'), 'Overall Task Outcomes metrics must be collapsed by default.');
 assert.ok(taskStatsSource.includes('Overall stats · expand for today'), 'Collapsed Task Outcomes summary must focus on overall stats.');
 assert.ok(appSource.includes('U.taskStatsExpanded&&window.LifeLinkBubbleEngine?window.LifeLinkBubbleEngine.suggestionsHtml()'), 'Collapsed recommendations must not be counted as ignored before the user can see them.');
 assert.ok(appSource.includes("(U.taskStatsExpanded?' open':'')"), 'Task Outcomes expanded state must survive homepage rerenders.');
 assert.ok(appSource.includes("disclosure.querySelector('#task-bubble-suggestions')") && appSource.includes('slot.innerHTML=window.LifeLinkBubbleEngine.suggestionsHtml()'), 'Recommendations must only be surfaced after the user opens Task Outcomes.');
 assert.ok(appSource.includes('recentlyOpenedHtml()') && appSource.includes('recentopen:()=>openRecentItem(i)'), 'Home Recents must list and reopen recently used items.');
+assert.ok(appSource.includes('recentSnapshotsEnabled')&&appSource.includes('id="lifelink-recent-snapshots"')&&appSource.includes('recentSnapshotStorageKey()'), 'Recents must provide a Settings toggle and device-local snapshot storage.');
+assert.ok(appSource.includes('lifelink.recentWebsiteSnapshot')&&desktopSource.includes('CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Jpeg'), 'Native WebView2 viewport snapshots must reach Recents.');
+assert.ok(appSource.includes("item.status==='open'"), 'Calendar activities list only open outcomes.');
 assert.ok(appSource.includes('function recordRecentlyOpened(item)'), 'WebView2 and device-app launches must be captured in Recents.');
 assert.ok(appSource.includes('function chatRetentionHours(chat)') && appSource.includes('function restoreDeletedChat(id)'), 'Deleted AI chats must support timed retention and restoration.');
 assert.ok(appSource.includes('function aiChatSummary(chat)') && appSource.includes('const summary=aiChatSummary(c);') && appSource.includes('title="'), 'AI chat previews must be available on hover.');
@@ -80,7 +84,7 @@ assert.ok(appSource.includes('function openProfileImageCropper(sourceUrl)') && a
 assert.ok(!appSource.includes('Unlock with your passphrase to view the eight categories of imported browser data.'), 'Outdated Browser Vault notice must be removed without disabling the vault.');
 assert.ok(!appSource.includes('Focus statistics &amp; history'), 'Focus statistics and history panel must be removed.');
 assert.ok(!appSource.includes('Start with one thought'), 'The empty Notes promo panel must be removed.');
-assert.ok(appSource.includes('File handling &amp; privacy') && appSource.includes('.psm1') && appSource.includes('.psd1'), 'PowerShell and privacy-aware local file processing must be exposed.');
+assert.ok(!appSource.includes('File handling &amp; privacy') && appSource.includes('.psm1') && appSource.includes('.psd1'), 'The collapsible is removed while PowerShell formats remain accepted.');
 assert.ok(appSource.includes('function aiOrganiserCompletionEvidenceIsValid(task,completion,sourceById)'), 'Submission auto-completion must use an evidence validator.');
 
 const completionStart = appSource.indexOf('function aiOrganiserCompletionEvidenceIsValid(task,completion,sourceById)');
@@ -98,29 +102,28 @@ assert.equal(completionCheck({id:'read',title:'Read Biology chapter',notes:''},{
 assert.equal(completionCheck(submissionTask,{evidence:'Your Biology assignment has been successfully submitted.',sourceIds:['mail:biology'],confidence:0.9},completionSources),false,'Low-confidence completion proposals must be rejected.');
 
 const chartStart = appSource.indexOf('function taskOutcomeChart(period){');
-const chartEnd = appSource.indexOf("document.addEventListener('change',event=>{", chartStart);
+const chartEnd = appSource.indexOf("function aiOrganiserMarkCalendarActivitySurfaced", chartStart);
 assert.ok(chartStart >= 0 && chartEnd > chartStart, 'Task outcome chart renderer must remain discoverable for regression tests.');
 const chartSource = appSource.slice(chartStart, chartEnd);
-assert.ok(taskStatsSource.includes("taskOutcomeChart('daily')") && !taskStatsSource.includes('task-period-selector'), 'Home Task Outcomes must show daily only with no period selector.');
-assert.ok(appSource.includes('function animateTaskChart(from,svg)'), 'Weekly and monthly charts must use the shared JavaScript line animation.');
+assert.ok(taskStatsSource.includes("taskOutcomeChart('daily')")&&taskStatsSource.includes("taskOutcomeChart('weekly')"), 'Home Task Outcomes must show daily and weekly graphs.');
+assert.ok(appSource.includes('function animateTaskChart(from,svg)'), 'Daily and weekly charts must use the shared JavaScript line animation.');
 assert.ok(appSource.includes('taskChartAnimationFrameId=requestAnimationFrame(frame)'), 'The chart must animate each line through one cancellable animation frame loop.');
 assert.ok(appSource.includes('cancelAnimationFrame(taskChartAnimationFrameId)'), 'Changing chart settings must cancel the previous animation before drawing a new one.');
 assert.ok(appSource.includes('data-animation-duration'), 'The chart SVG must expose its validated animation duration.');
 assert.ok(!appSource.includes('.task-chart-svg[data-point-count="7"] .task-chart-line,'), 'Weekly lines must not have their draw animation forcibly disabled.');
 assert.ok(appSource.includes('data-display-offsets'), 'Coincident series must have independent display offsets so their colours remain visible.');
-assert.ok(appSource.includes('data-task-chart-color='), 'Each chart series must expose its own colour control.');
+assert.ok(!appSource.includes('data-task-chart-color=')&&!appSource.includes('task-chart-controls'), 'Chart display controls must not exist.');
 assert.ok(appSource.includes('taskChartOverlapOffsets('), 'The renderer must apply overlap separation without mutating source values.');
-assert.ok(appSource.includes('case \'set_task_chart\':return setTaskChartPreferencesFromAI(a);'), 'LifeLink AI must be able to update chart preferences.');
-assert.ok(appSource.includes('set_task_chart{period?'), 'The AI system prompt must document the Task Outcomes chart operation.');
+assert.ok(!appSource.includes("case 'set_task_chart':return setTaskChartPreferencesFromAI(a);")&&!appSource.includes('set_task_chart{period?'), 'AI cannot change chart preferences.');
 
-// Exercise the chart preference/overlap helpers and the actual weekly SVG renderer.
+// Exercise the fixed daily/weekly chart configuration, overlap and SVGs.
 const chartHelpersStart = appSource.indexOf('const TASK_CHART_SERIES=[');
 const chartHelpersEnd = appSource.indexOf('function taskChartSnapshot(svg){', chartHelpersStart);
-assert.ok(chartHelpersStart >= 0 && chartHelpersEnd > chartHelpersStart, 'Chart preference helpers must remain extractable for regression tests.');
+assert.ok(chartHelpersStart >= 0 && chartHelpersEnd > chartHelpersStart, 'Chart helpers must remain extractable.');
 const chartHelpersSource = appSource.slice(chartHelpersStart, chartHelpersEnd);
-const chartRuntime = vm.runInNewContext('(()=>{' + chartHelpersSource + '\n' + chartSource + '\nreturn {preferences:taskChartPreferences,overlap:taskChartOverlapOffsets,setFromAI:setTaskChartPreferencesFromAI,render:taskOutcomeChart};})()', {
+const chartRuntime = vm.runInNewContext('(()=>{' + chartHelpersSource + '\n' + chartSource + '\nreturn {preferences:taskChartPreferences,overlap:taskChartOverlapOffsets,render:taskOutcomeChart};})()', {
   S:{p:{wk:'Mon'},tasks:[],taskHistory:[],calendarActivityOutcomes:[]},
-  U:{taskPeriod:'weekly'},
+  U:{},
   taskChartPendingSnapshot:null,
   taskChartRenderSequence:0,
   requestAnimationFrame:()=>1,
@@ -129,36 +132,23 @@ const chartRuntime = vm.runInNewContext('(()=>{' + chartHelpersSource + '\n' + c
   ymd:d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'),
   isDate:d=>/^\\d{4}-\\d{2}-\\d{2}$/.test(String(d)),
   recoveryModeIsActive:()=>false,
-  esc:v=>String(v),
-  save:()=>{}
+  esc:v=>String(v)
 });
-const overlap = chartRuntime.overlap([
-  {key:'completed',values:[0,2,5]},
-  {key:'dismissed',values:[0,2,4]},
-  {key:'overdue',values:[0,3,5]}
-],3,'separate');
-assert.deepEqual(Array.from(overlap.completed),[-6,-3,-3], 'coincident markers should be separated horizontally with deterministic offsets');
-assert.deepEqual(Array.from(overlap.dismissed),[0,3,0], 'middle coincident marker should remain centred when it has no overlap');
-assert.deepEqual(Array.from(overlap.overdue),[6,0,3], 'last coincident marker should remain independently visible');
+const defaults=chartRuntime.preferences();
+assert.equal(defaults.period,'daily');
+assert.deepEqual(Object.values(defaults.series),[true,true,true,true]);
+const overlap=chartRuntime.overlap([{key:'completed',values:[0,2,5]},{key:'dismissed',values:[0,2,4]},{key:'overdue',values:[0,3,5]}],3,'separate');
+assert.deepEqual(Array.from(overlap.completed),[-6,-3,-3]);
+assert.deepEqual(Array.from(overlap.dismissed),[0,3,0]);
+assert.deepEqual(Array.from(overlap.overdue),[6,0,3]);
 const weeklyHtml=chartRuntime.render('weekly');
-assert.ok(weeklyHtml.includes('data-point-count="7"'), 'internal weekly renderer regression must remain stable');
-assert.equal((weeklyHtml.match(/class="task-chart-line /g)||[]).length,4, 'weekly chart must render all four visible lines by default');
-assert.ok(weeklyHtml.includes('data-display-offsets="'), 'weekly chart must serialize horizontal marker offsets without altering plotted y-values');
-const aiResult=chartRuntime.setFromAI({period:'weekly',series:{completed:true,dismissed:false,overdue:true,notCompleted:false},colors:{completed:'#123456',overdue:'#abcdef'},animation:false,overlap:'natural'});
-assert.ok(aiResult && aiResult.includes('Updated Task Outcomes chart'), 'AI chart preference operation must apply valid settings');
-const savedChart=chartRuntime.preferences();
-assert.equal(savedChart.period,'weekly');
-assert.equal(savedChart.series.dismissed,false);
-assert.equal(savedChart.colors.completed,'#123456');
-assert.equal(savedChart.colors.overdue,'#abcdef');
-assert.equal(savedChart.animation,false);
-assert.equal(savedChart.overlap,'natural');
-const styledWeeklyHtml=chartRuntime.render('weekly');
-assert.equal((styledWeeklyHtml.match(/class="task-chart-line /g)||[]).length,2,'saved series visibility must affect the rendered weekly graph');
-assert.ok(styledWeeklyHtml.includes('stroke="#123456"') && styledWeeklyHtml.includes('stroke="#abcdef"'),'saved AI colour choices must be used by the matching SVG series');
-assert.ok(styledWeeklyHtml.includes('no-animation'),'saved animation-off preference must disable chart animation');
-assert.match(chartRuntime.setFromAI({colors:{completed:'red'}}),/six-digit hex color/i,'AI must reject unsafe/non-hex colour strings');
-assert.match(chartRuntime.setFromAI({series:[]}),/at least one chart series/i,'AI must not hide every series');
+assert.ok(weeklyHtml.includes('data-point-count="7"')&&weeklyHtml.includes('Weekly task outcomes'));
+assert.equal((weeklyHtml.match(/class="task-chart-line /g)||[]).length,4);
+assert.ok(!weeklyHtml.includes('Chart display controls'));
+const dailyHtml=chartRuntime.render('daily');
+assert.ok(dailyHtml.includes('data-point-count="7"')&&dailyHtml.includes('Daily task outcomes · last seven days'));
+assert.ok(dailyHtml.includes('Each of the last seven local calendar days'));
+
 assert.ok(appSource.includes('id="lifelink-disclosure-stability-v1"'), 'Stable disclosure overrides must be present.');
 assert.ok(appSource.includes('block-size:auto!important;') && appSource.includes('transition:none!important;'), 'Native details-content interpolation must not collapse dropdowns during toggles.');
 assert.ok(appSource.includes("details[open]>summary::before{content:'−'!important}"), 'Disclosure plus icons must switch to a minus when expanded.');
