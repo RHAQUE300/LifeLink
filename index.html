@@ -7509,7 +7509,7 @@ async function refreshGoogleCalendar(){
     const payload=localGoogleEventPayload(local);
     const result=local.googleId
      ?await requestGoogleService('calendar.update',{eventId:local.googleId,event:payload})
-     :await requestGoogleService('calendar.create',{event:payload});
+     :await requestGoogleService('calendar.create',{localId:String(local.id),event:payload});
     if(!result?.event?.id)throw new Error('Google Calendar did not return the saved event ID.');
     local.googleId=result.event.id;local.googleUpdatedAt=result.event.updated||new Date().toISOString();local.googleSyncError='';
    }catch(error){
