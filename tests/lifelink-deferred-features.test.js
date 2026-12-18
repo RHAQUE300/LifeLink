@@ -177,6 +177,25 @@ assert.equal(manualTask.autoBubbleId,undefined,'turning automatic Bubbles off mu
 assert.ok(bubbleApi.safeUrl('javascript:alert(1)')==='','resource URLs must reject unsafe schemes');
 assert.ok(bubbleApi.safeUrl('https://user:pass@example.com')==='','resource URLs must reject embedded credentials');
 assert.ok(bubbleApi.safeUrl('https://example.com/path#section')==='https://example.com/path','resource URLs must remove fragments for canonical identity');
+const adaptiveResource=bubbleState.resources.find(item=>item.url==='https://school.example/biology/assignment');
+assert.ok(adaptiveResource,'The Biology task resource must be indexed.');
+const neutralScore=bubbleApi.resourcePreferenceScore(bubbleState,adaptiveResource);
+assert.equal(bubbleApi.recordResourceInteraction(adaptiveResource.id,'opened'),true);
+const openedScore=bubbleApi.resourcePreferenceScore(bubbleState,adaptiveResource);
+assert.ok(openedScore>neutralScore,'Opening a recommended resource must increase the score for similar resources.');
+assert.equal(bubbleApi.recordResourceInteraction(adaptiveResource.id,'accepted'),true);
+const acceptedScore=bubbleApi.resourcePreferenceScore(bubbleState,adaptiveResource);
+assert.ok(acceptedScore>openedScore,'Accepting a resource must further increase its preference score.');
+assert.equal(bubbleApi.recordResourceInteraction(adaptiveResource.id,'dismissed'),true);
+assert.ok(bubbleApi.resourcePreferenceScore(bubbleState,adaptiveResource)<acceptedScore,'Dismissing a resource must lower its future recommendation score.');
+const priorDay1=new Date(Date.now()-2*86400000).toISOString().slice(0,10);
+const priorDay2=new Date(Date.now()-86400000).toISOString().slice(0,10);
+const ignoredSuggestion={id:'ignored-suggestion',type:'resource-to-bubble',resourceId:adaptiveResource.id,bubbleId:biologyBubble.id,confidence:.4,reason:'Old low-priority resource',status:'pending',createdAt:Date.now()-8*86400000,surfaceDays:[priorDay1,priorDay2]};
+bubbleState.bubbleSuggestions.push(ignoredSuggestion);
+bubbleApi.suggestionsHtml();
+assert.ok(ignoredSuggestion.ignoredLearnedAt,'Suggestions ignored across repeated exposures must become an adaptive preference signal.');
+assert.ok((bubbleState.resourcePreferences||{})[bubbleApi.resourcePreferenceKey(adaptiveResource)].ignored>=1,'Repeated ignored suggestions must reduce preference for that resource type/site.');
+
 assert.ok(idxContent.includes('Launch web version ↗'),'desktop tiles must expose the web launch action when Desktop is primary');
 assert.ok(idxContent.includes('lifeLinkDesktopHostReady&&hasExactDesktop'),'a matching installed app should default to Desktop in the desktop runtime');
 assert.ok(idxContent.includes('bubbleSuggestionAccept'),'Bubble resource suggestions must be reviewable from the UI');
