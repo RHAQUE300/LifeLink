@@ -3311,6 +3311,11 @@ function lpeCheckNativeAutoComplete(){
  if(!panel||!page||!page.autoCompleteOnBottom||page.status!=='open'||page.autoCompleteTriggeredAt)return;
  const task=(S.tasks||[]).find(item=>String(item.id)===String(page.taskId));
  if(!task||task.done)return;
+ if(/\b(submission|submit|submitted|assignment|application|hand.?in|deliverable|form)\b/i.test(String(task.title||'')+' '+String(task.notes||''))){
+  page.autoCompleteTriggeredAt=0;
+  toast('Submission tasks need a receipt or confirmation before LifeLink marks them complete.');
+  return;
+ }
  const steps=Array.isArray(page.steps)?page.steps:[];
  if(!steps.length||!steps.every(step=>step.checked))return;
  if(panel.scrollTop+panel.clientHeight<panel.scrollHeight-48)return;
@@ -3670,12 +3675,21 @@ function lpeShowExternalFallback(target,app,reason){
  hideBrowserDiagnostics();
  lpeRefreshToolbar();
 }
+function recentSafeUrl(value){
+ try{
+  const url=new URL(String(value||''));
+  if(!['http:','https:'].includes(url.protocol)||url.username||url.password)return '';
+  for(const key of Array.from(url.searchParams.keys()))if(/token|secret|password|passwd|auth|code|session|signature|(^|_)key($|_)/i.test(key))url.searchParams.delete(key);
+  url.hash='';
+  return url.href;
+ }catch(error){return ''}
+}
 function recordRecentlyOpened(item){
  if(!S||!S.loggedIn||!item)return;
  if(!Array.isArray(S.recentlyOpened))S.recentlyOpened=[];
  const type=item.type==='desktop'?'desktop':'web';
  const id=String(item.id||item.url||item.name||'').slice(0,220);if(!id)return;
- const entry={id,type,name:String(item.name||'Opened item').slice(0,100),url:type==='web'?String(item.url||'').slice(0,2048):'',appId:type==='desktop'?String(item.appId||id).slice(0,220):'',ts:Date.now()};
+ const entry={id,type,name:String(item.name||'Opened item').slice(0,100),url:type==='web'?recentSafeUrl(item.url).slice(0,2048):'',appId:type==='desktop'?String(item.appId||id).slice(0,220):'',launchMode:item.launchMode==='shelf'?'shelf':'local',ts:Date.now()};
  S.recentlyOpened=S.recentlyOpened.filter(old=>!(old.type===entry.type&&(old.id===entry.id||(entry.url&&old.url===entry.url))));
  S.recentlyOpened.unshift(entry);S.recentlyOpened=S.recentlyOpened.slice(0,12);save();
 }
@@ -3688,7 +3702,8 @@ function openRecentItem(id){
  const item=(S.recentlyOpened||[]).find(entry=>String(entry.id)===String(id));if(!item)return;
  if(item.type==='desktop'){
   if(!lifeLinkDesktopHostReady){toast('Open this app in LifeLink Desktop to return to it.');return}
-  lifeLinkDesktopSend({type:'lifelink.launchLocalApp',appId:String(item.appId||item.id)});
+  const message=item.launchMode==='shelf'?{type:'lifelink.launchApp',mode:'desktop',appId:String(item.appId||item.id),name:item.name}:{type:'lifelink.launchLocalApp',appId:String(item.appId||item.id)};
+  if(!lifeLinkDesktopSend(message))toast('The desktop companion is not connected');
   return;
  }
  if(item.url)openBrowser(item.url,{id:item.id,name:item.name,url:item.url,kind:'recent'});
@@ -9103,7 +9118,7 @@ const X=(i,b)=>{const t=S.tasks.find(x=>x.id==i),delT=()=>{removeTask(t,'Deleted
      const target=preference.desktopAppId||app.localAppId||'';
      if(!target){toast('Choose an installed desktop app for this tile first.');return}
      if(!lifeLinkDesktopApps.some(item=>item.id===target)){toast('That desktop app is no longer detected. Rescan the device or choose another app.');return}
-     recordRecentlyOpened({type:'desktop',id:target,appId:target,name:app.name});if(!lifeLinkDesktopSend({type:'lifelink.launchApp',mode:'desktop',appId:target,name:app.name})){toast('Desktop launch is available in LifeLink Desktop.');return}
+     recordRecentlyOpened({type:'desktop',id:target,appId:target,name:app.name,launchMode:'shelf'});if(!lifeLinkDesktopSend({type:'lifelink.launchApp',mode:'desktop',appId:target,name:app.name})){toast('Desktop launch is available in LifeLink Desktop.');return}
      return;
    }
    if(app.url)openBrowser(app.url,app);
