@@ -2927,39 +2927,31 @@ function lifeLinkBrowserVaultDialogStyle(){
  document.head.appendChild(style);
 }
 function lifeLinkBrowserVaultShowDialog(exists,onSubmit){
- lifeLinkBrowserVaultDialogStyle();
+ const backdrop=$('#modal-backdrop'),card=$('#modal-card');
+ if(!backdrop||!card)throw new Error('LifeLink popup is unavailable.');
  return new Promise(resolve=>{
-  const backdrop=document.createElement('div');backdrop.className='ll-vault-dialog-backdrop';
-  backdrop.innerHTML=
-   '<section class="ll-vault-dialog" role="dialog" aria-modal="true" aria-labelledby="ll-vault-title" aria-describedby="ll-vault-description">'+
-    '<header class="ll-vault-dialog-head"><span class="ll-vault-dialog-mark" aria-hidden="true">L</span><div class="ll-vault-dialog-heading"><h2 class="ll-vault-dialog-title" id="ll-vault-title">'+(exists?'Unlock your library':'Create your library passphrase')+'</h2><p class="ll-vault-dialog-subtitle">'+(exists?'Open your existing encrypted Browser Data Library':'Protect sensitive browser data with a private passphrase')+'</p></div></header>'+
-    '<p class="ll-vault-dialog-note" id="ll-vault-description">'+(exists?'<strong>Existing encrypted library found.</strong> Your saved records will be kept. LifeLink will not create or replace it.':'<strong>Keep your passphrase safe.</strong> LifeLink cannot recover a forgotten passphrase. Use at least 12 characters.')+'</p>'+
-    '<form class="ll-vault-dialog-form" id="ll-vault-dialog-form" novalidate>'+
-     '<div class="ll-vault-dialog-field"><label class="ll-vault-dialog-label" for="ll-vault-passphrase">Passphrase</label><div class="ll-vault-dialog-input-wrap"><input class="ll-vault-dialog-input" id="ll-vault-passphrase" type="password" autocomplete="'+(exists?'current-password':'new-password')+'" minlength="12" required autocapitalize="off" spellcheck="false"><button type="button" class="ll-vault-dialog-reveal" data-ll-reveal="ll-vault-passphrase">Show</button></div></div>'+
-     (exists?'':'<div class="ll-vault-dialog-field"><label class="ll-vault-dialog-label" for="ll-vault-confirm">Confirm passphrase</label><div class="ll-vault-dialog-input-wrap"><input class="ll-vault-dialog-input" id="ll-vault-confirm" type="password" autocomplete="new-password" minlength="12" required autocapitalize="off" spellcheck="false"><button type="button" class="ll-vault-dialog-reveal" data-ll-reveal="ll-vault-confirm">Show</button></div></div>')+
-     '<p class="ll-vault-dialog-hint">'+(exists?'Enter the passphrase you used for this Browser Data Library.':'Use 12 or more characters. A longer unique passphrase is stronger.')+'</p>'+
-     '<p class="ll-vault-dialog-error" id="ll-vault-dialog-error" role="alert" aria-live="polite"></p>'+
-     '<div class="ll-vault-dialog-actions"><button type="button" class="btn" id="ll-vault-cancel">Cancel</button><button type="submit" class="btn pri" id="ll-vault-submit">'+(exists?'Unlock library':'Create passphrase')+'</button></div>'+
-    '</form>'+
-   '</section>';
-  const form=backdrop.querySelector('#ll-vault-dialog-form'),pass=backdrop.querySelector('#ll-vault-passphrase'),confirm=backdrop.querySelector('#ll-vault-confirm'),error=backdrop.querySelector('#ll-vault-dialog-error'),submit=backdrop.querySelector('#ll-vault-submit'),cancel=backdrop.querySelector('#ll-vault-cancel');
+  card.style.width='min(440px,92vw)';
+  card.innerHTML=
+   '<form id="ll-vault-dialog-form" novalidate>'+
+    '<h2>'+(exists?'Unlock your library':'Create your library passphrase')+'</h2>'+
+    '<p class="sub" style="margin:8px 0 14px">'+(exists?'Open your existing encrypted Browser Data Library.':'Protect sensitive browser data with a private passphrase. LifeLink cannot recover a forgotten passphrase.')+'</p>'+
+    '<p class="sub" style="margin:0 0 12px">'+(exists?'An existing encrypted library was found. Your saved records will be kept.':'Use at least 12 characters and keep your passphrase safe.')+'</p>'+
+    '<label for="ll-vault-passphrase">Passphrase</label>'+
+    '<div style="display:flex;align-items:center;gap:8px"><input id="ll-vault-passphrase" type="password" autocomplete="'+(exists?'current-password':'new-password')+'" minlength="12" required autocapitalize="off" spellcheck="false" style="flex:1;min-width:0"><button type="button" class="btn" data-ll-reveal="ll-vault-passphrase">Show</button></div>'+
+    (exists?'':'<label for="ll-vault-confirm">Confirm passphrase</label><div style="display:flex;align-items:center;gap:8px"><input id="ll-vault-confirm" type="password" autocomplete="new-password" minlength="12" required autocapitalize="off" spellcheck="false" style="flex:1;min-width:0"><button type="button" class="btn" data-ll-reveal="ll-vault-confirm">Show</button></div>')+
+    '<p class="sub" id="ll-vault-dialog-error" role="alert" aria-live="polite" style="min-height:18px;margin:10px 0 0;color:#c33d51"></p>'+
+    '<div class="row" style="border:0;margin-top:12px;padding-bottom:0"><button type="button" class="btn" id="ll-vault-cancel">Cancel</button><button type="submit" class="btn pri" id="ll-vault-submit">'+(exists?'Unlock library':'Create passphrase')+'</button></div>'+
+   '</form>';
+  backdrop.classList.add('open');
+  const form=card.querySelector('#ll-vault-dialog-form'),pass=card.querySelector('#ll-vault-passphrase'),confirm=card.querySelector('#ll-vault-confirm'),error=card.querySelector('#ll-vault-dialog-error'),submit=card.querySelector('#ll-vault-submit'),cancel=card.querySelector('#ll-vault-cancel');
   let settled=false,busy=false;
-  const finish=value=>{if(settled)return;settled=true;document.removeEventListener('keydown',onKeyDown,true);backdrop.remove();resolve(value)};
-  const onKeyDown=event=>{
-   if(event.key==='Escape'&&!busy){event.preventDefault();finish(false);return}
-   if(event.key==='Tab'){
-    const focusable=[...backdrop.querySelectorAll('input:not([disabled]),button:not([disabled])')];
-    if(!focusable.length)return;const first=focusable[0],last=focusable[focusable.length-1];
-    if(event.shiftKey&&document.activeElement===first){event.preventDefault();last.focus()}
-    else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first.focus()}
-   }
-  };
-  backdrop.querySelectorAll('[data-ll-reveal]').forEach(button=>{
-   const target=backdrop.querySelector('#'+button.dataset.llReveal);
+  const finish=value=>{if(settled)return;settled=true;document.removeEventListener('keydown',onKeyDown,true);closeModal();resolve(value)};
+  const onKeyDown=event=>{if(event.key==='Escape'&&!busy&&backdrop.classList.contains('open')){event.preventDefault();finish(false)}};
+  card.querySelectorAll('[data-ll-reveal]').forEach(button=>{
+   const target=card.querySelector('#'+button.dataset.llReveal);
    button.addEventListener('click',()=>{if(!target)return;const visible=target.type==='text';target.type=visible?'password':'text';button.textContent=visible?'Show':'Hide';target.focus()});
   });
   cancel.addEventListener('click',()=>{if(!busy)finish(false)});
-  backdrop.addEventListener('pointerdown',event=>{if(event.target===backdrop&&!busy)finish(false)});
   document.addEventListener('keydown',onKeyDown,true);
   form.addEventListener('submit',async event=>{
    event.preventDefault();if(busy)return;
@@ -2967,16 +2959,18 @@ function lifeLinkBrowserVaultShowDialog(exists,onSubmit){
    if(phrase.length<12){error.textContent='Use a passphrase with at least 12 characters.';pass.focus();return}
    if(!exists&&phrase!==String(confirm?.value||'')){error.textContent='The passphrases do not match.';confirm.focus();return}
    busy=true;pass.disabled=true;if(confirm)confirm.disabled=true;cancel.disabled=true;submit.disabled=true;
-   backdrop.querySelectorAll('[data-ll-reveal]').forEach(button=>button.disabled=true);
+   card.querySelectorAll('[data-ll-reveal]').forEach(button=>button.disabled=true);
    submit.textContent=exists?'Unlocking…':'Creating…';error.textContent='';
    try{await onSubmit(phrase);finish(true)}
    catch(failure){
     busy=false;pass.disabled=false;if(confirm)confirm.disabled=false;cancel.disabled=false;submit.disabled=false;
-    backdrop.querySelectorAll('[data-ll-reveal]').forEach(button=>button.disabled=false);
-    submit.textContent=exists?'Unlock library':'Create passphrase';error.textContent=String(failure?.message||failure||'The vault could not be opened.');pass.focus();pass.select();
+    card.querySelectorAll('[data-ll-reveal]').forEach(button=>button.disabled=false);
+    submit.textContent=exists?'Unlock library':'Create passphrase';
+    error.textContent=String(failure?.message||failure||'The vault could not be opened.');
+    pass.focus();pass.select();
    }
   });
-  document.body.appendChild(backdrop);requestAnimationFrame(()=>pass.focus());
+  requestAnimationFrame(()=>pass.focus());
  });
 }
 
