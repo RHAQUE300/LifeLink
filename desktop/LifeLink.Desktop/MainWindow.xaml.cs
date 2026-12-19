@@ -2047,7 +2047,7 @@ public partial class MainWindow : Window
             AddressBox.SelectAll();
             e.Handled = true;
         }
-        else if (alt && e.Key == Key.H)
+        else if (alt && shift && e.Key == Key.H)
         {
             _ = OpenBrowserHistoryAsync();
             e.Handled = true;
