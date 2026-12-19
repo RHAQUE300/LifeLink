@@ -3899,7 +3899,9 @@ function recentlyOpenedHtml(expanded=false){
   return '<button type="button" class="recent-open-item" data-a="recentopen" data-i="'+esc(item.id)+'">'+preview+'<span class="recent-open-copy"><b>'+esc(item.name)+'</b><small>'+ago(item.ts)+'</small></span></button>';
  };
  const strip=items.slice(0,7).map(renderItem).join('');
- const grid=items.map(renderItem).join('');
+ // The first seven entries are already rendered in the summary preview above.
+ // Start the expanded grid after those entries to avoid showing the same top row twice.
+ const grid=items.slice(7).map(renderItem).join('');
  return '<section class="glass card recent-open-card"><details class="recent-open-disclosure"'+(expanded?' open':'')+'><summary class="recent-open-summary"><div class="recent-open-heading"><h2>Recents</h2></div><div class="recent-open-strip">'+strip+'</div></summary><div class="recent-open-content"><div class="recent-open-grid">'+grid+'</div></div></details></section>';
 }
 function refreshRecentOpenCard(){
