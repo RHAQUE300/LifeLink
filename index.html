@@ -2460,8 +2460,7 @@ function lifeLinkIsNativeDesktopRuntime(){
 }
 function lifeLinkAppsAreAvailable(){
   // The hosted website alone hides Apps. Installed PWAs and desktop shells keep it.
-  try{return lifeLinkIsNativeDesktopRuntime()||window.matchMedia?.('(display-mode: standalone)').matches===true||window.navigator.standalone===true}
-  catch{return lifeLinkIsNativeDesktopRuntime()}
+  return lifeLinkIsNativeDesktopRuntime()||window.matchMedia?.('(display-mode: standalone)').matches===true||window.navigator.standalone===true;
 }
 function lifeLinkUpdateAppsNavigation(){
   const dockContent=document.querySelector('#dock .it');
