@@ -26,3 +26,9 @@ This file records user-requested changes merged into `main`. Keep each entry ide
 - Kept the Recents seven-item preview visible in its disclosure summary while expanded and removed the plus/minus indicator.
 - Refined coordinated expand/collapse motion for Recents and Task Outcomes, including reduced-motion handling.
 - Merge commit: `04df9f944cb0668f416aed3358dea412b1eef8c5`.
+## 2026-12-20 — PR #39
+- Added the AI-filtered notification island, swipe actions, startup screen, and Supabase account sign-up experience.
+- Fixed Recents so the seven-item preview row is not repeated in the expanded grid; the expanded grid begins with item eight.
+- Kept Alt+H exclusively for Home and Alt+Shift+H exclusively for native Browser History; the desktop History shortcut now requires exactly Alt+Shift (no Ctrl or Windows modifier).
+- Fixed the Browser Vault passphrase dialog so successful unlock/create operations remain successful even if optional profile refresh or library-view rendering fails afterward.
+- Merge commit: `2f1d7f86994515790e48722b308aaeee98532b2c`.
