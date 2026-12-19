@@ -2657,7 +2657,9 @@ async function lifeLinkBrowserVaultUnlock(passphrase){
  if(!stored)throw new Error('No encrypted library was found. Create a passphrase to set one up.');
  const opened=await window.LifeLinkBrowserVault.unlock(stored,passphrase);
  lifeLinkBrowserVaultKey=opened.key;lifeLinkBrowserVaultRecords=opened.records;
- lifeLinkBrowserVaultStartUnlockWindow();return opened.records.length;
+ lifeLinkBrowserVaultStartUnlockWindow();
+ void lifeLinkBrowserFlushPendingHistory().catch(error=>console.warn('Could not store pending WebView2 history in the encrypted vault:',error?.message||error));
+ return opened.records.length;
 }
 async function lifeLinkBrowserVaultCreate(passphrase){
  if(lifeLinkBrowserVaultStoredRead())throw new Error('An encrypted library already exists. Unlock it instead of creating another one.');
@@ -2674,7 +2676,9 @@ async function lifeLinkBrowserVaultCreate(passphrase){
   lifeLinkBrowserVaultKey=null;lifeLinkBrowserVaultRecords=[];
   throw new Error('The new library could not be saved to this browser: '+String(error?.message||error));
  }
- lifeLinkBrowserVaultStartUnlockWindow();return 0;
+ lifeLinkBrowserVaultStartUnlockWindow();
+ void lifeLinkBrowserFlushPendingHistory().catch(error=>console.warn('Could not store pending WebView2 history in the encrypted vault:',error?.message||error));
+ return 0;
 }
 async function lifeLinkBrowserVaultClearRemoteProfileStatus(){
  const unavailable={sessionAvailable:false,profileStatusCleared:false,latestVaultUpdatedAt:0,latestDeletedAt:0};
@@ -5837,15 +5841,34 @@ function lifeLinkBrowserRecordDownload(message){
  if(location.hash.startsWith('#/apps')&&S?.loggedIn)al();
 }
 
+// Locked-session history stays in memory only. It is never written as plaintext;
+// unlocking or creating the encrypted Vault flushes this bounded queue to the Vault.
+let lifeLinkBrowserPendingHistory=[];
+async function lifeLinkBrowserFlushPendingHistory(){
+ if(!lifeLinkBrowserVaultIsUnlocked()||!lifeLinkBrowserPendingHistory.length)return 0;
+ const batch=lifeLinkBrowserPendingHistory.splice(0,lifeLinkBrowserPendingHistory.length);
+ try{
+  const count=await lifeLinkBrowserVaultQueueMergeAndSave(batch);
+  if(!count){
+   lifeLinkBrowserPendingHistory.unshift(...batch);
+   return 0;
+  }
+  return count;
+ }catch(error){
+  lifeLinkBrowserPendingHistory.unshift(...batch);
+  lifeLinkBrowserPendingHistory=lifeLinkBrowserPendingHistory.slice(-500);
+  throw error;
+ }
+}
 function lifeLinkBrowserRecordHistory(url,title,source='LifeLink WebView2'){
- // History is sensitive. Do not queue plaintext visits while the shared library
- // passphrase is locked; capture resumes immediately after the user unlocks it.
- if(!lifeLinkBrowserVaultIsUnlocked()||!lifeLinkBrowserCanonicalSite(url))return;
+ if(!lifeLinkBrowserCanonicalSite(url))return;
  const now=Date.now(),record={id:'webview-history-'+now+'-'+Math.random().toString(36).slice(2),kind:'history',
   title:String(title||new URL(url).hostname).slice(0,220),url:String(url).slice(0,2048),
   folder:'History · LifeLink',sourceBrowser:source,sourceProfile:'LifeLink Browser Runtime',
   lastVisitedAt:now,updatedAt:now};
- lifeLinkBrowserVaultQueueMergeAndSave([record]).catch(error=>console.warn('LifeLink history sync failed:',error));
+ lifeLinkBrowserPendingHistory.push(record);
+ if(lifeLinkBrowserPendingHistory.length>500)lifeLinkBrowserPendingHistory.shift();
+ void lifeLinkBrowserFlushPendingHistory().catch(error=>console.warn('LifeLink history sync failed:',error));
 }
 
 function lifeLinkBrowserSaveBookmark(url,title){

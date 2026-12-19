@@ -12,7 +12,13 @@ assert.match(html, /localStorage\.removeItem\(recentSnapshotStorageKey\(\)\)/, '
 assert.match(desktop, /CapturePreviewAsync\(CoreWebView2CapturePreviewImageFormat\.Jpeg/, 'Desktop must capture the real WebView2 viewport.');
 assert.match(html, /lifelink\.recentWebsiteSnapshot/, 'The captured viewport must be routed to Recents.');
 assert.match(html, /lifeLinkBrowserRecordHistory\(message\.url,message\.title\|\|''\)/, 'Every successful WebView2 navigation must enter encrypted browser history when unlocked.');
-assert.match(html, /if\(!lifeLinkBrowserVaultIsUnlocked\(\)\|\|!lifeLinkBrowserCanonicalSite\(url\)\)return;/, 'History must not be written in plaintext while the encrypted Vault is locked.');
+assert.match(html, /let lifeLinkBrowserPendingHistory=\[\]/, 'Locked-session visits must be held in memory until the Vault can encrypt them.');
+assert.match(html, /lifeLinkBrowserPendingHistory\.push\(record\)/, 'Every WebView2 navigation must create a history record even while the Vault is locked.');
+assert.match(html, /async function lifeLinkBrowserFlushPendingHistory\(\)/, 'Pending visits must be flushed to the encrypted browser Vault.');
+assert.match(html, /lifeLinkBrowserVaultQueueMergeAndSave\(batch\)/, 'Pending visits must use the encrypted Vault writer.');
+assert.match(html, /void lifeLinkBrowserFlushPendingHistory\(\)\.catch/, 'Vault unlock and creation must automatically flush pending visits.');
+assert.match(html, /lifeLinkBrowserPendingHistory\.length>500/, 'The in-memory pending history queue must be bounded.');
+assert.doesNotMatch(html, /localStorage\.setItem\([^\n]*lifeLinkBrowserPendingHistory/, 'Locked-session history must not be persisted as plaintext.');
 assert.match(html, /recent-open-preview[^}]*border-radius:/, 'Recents previews must use rounded thumbnail shapes.');
 assert.match(html, /filter\(item=>item&&item\.trackable===true&&item\.status==='open'\)/, 'Completed and dismissed calendar activities must be hidden from the active list.');
 assert.doesNotMatch(html, /Monthly task outcomes|Chart display controls|task-period-selector|taskchartseries|taskchartanimation|taskchartcollision/, 'Monthly outcomes and graph controls must be removed.');
