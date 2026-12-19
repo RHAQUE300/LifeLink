@@ -2458,11 +2458,16 @@ let lifeLinkDesktopHostReady=false,lifeLinkDesktopNativeWebsiteViewer=false,life
 function lifeLinkIsNativeDesktopRuntime(){
   return lifeLinkDesktopHostReady===true||window.__LIFELINK_NATIVE_MAC__===true||typeof window.chrome?.webview?.postMessage==='function';
 }
+function lifeLinkAppsAreAvailable(){
+  // The hosted website alone hides Apps. Installed PWAs and desktop shells keep it.
+  try{return lifeLinkIsNativeDesktopRuntime()||window.matchMedia?.('(display-mode: standalone)').matches===true||window.navigator.standalone===true}
+  catch{return lifeLinkIsNativeDesktopRuntime()}
+}
 function lifeLinkUpdateAppsNavigation(){
   const dockContent=document.querySelector('#dock .it');
   if(!dockContent)return;
   let link=dockContent.querySelector('.dk[data-r="apps"]');
-  if(!lifeLinkIsNativeDesktopRuntime()){if(link)link.remove();return}
+  if(!lifeLinkAppsAreAvailable()){if(link)link.remove();return}
   if(link)return;
   link=document.createElement('a');
   link.className='dk';link.dataset.r='apps';link.href='#/apps';
@@ -5278,7 +5283,7 @@ function appCardNode(app,mode,stateText,actionLabel,actionName,actionId,secondAc
 
 
 function lifeLinkOpenDesktopApps(){
- if(!lifeLinkIsNativeDesktopRuntime())return;
+ if(!lifeLinkAppsAreAvailable())return;
  if(lifeLinkDesktopHostReady){U.appTab='mine';al();return}
  try{window.location.href='lifelink://open/apps'}catch(error){console.info('LifeLink desktop protocol was unavailable:',error)}
  setTimeout(()=>{
@@ -5305,7 +5310,7 @@ function lifeLinkRequestDesktopUpdate(){
  window.chrome.webview.postMessage({type:'lifelink.checkForUpdates'});
 }
 function al(){
- if(!lifeLinkIsNativeDesktopRuntime())return;
+ if(!lifeLinkAppsAreAvailable())return;
  if(S?.loggedIn&&googleConnectionStatus===null)refreshGoogleConnectionStatus();
  const grid=$('#al'),tabs=$('#app-tabs'),tools=$('#app-tools');if(!grid||!tabs||!tools)return;
  const pageTitle=$('#apps-page-title'),pageDescription=$('#apps-page-description');
@@ -5532,7 +5537,7 @@ function render(){
   startSmartWorkTracking();
 
   const [r,id]=(location.hash.slice(2)||'home').split('/');
-  const appsRouteBlocked=r==='apps'&&!lifeLinkIsNativeDesktopRuntime();
+  const appsRouteBlocked=r==='apps'&&!lifeLinkAppsAreAvailable();
   if(appsRouteBlocked)history.replaceState({},document.title,location.pathname+location.search+'#/home');
   const rt=appsRouteBlocked?'home':(Object.prototype.hasOwnProperty.call(V,r)?r:'home');
   $('main').innerHTML=V[rt](id);
@@ -9392,7 +9397,7 @@ const X=(i,b)=>{const t=S.tasks.find(x=>x.id==i),delT=()=>{removeTask(t,'Deleted
 document.addEventListener('change',e=>{
   const website=e.target?.dataset?.appLaunchUrl;
   if(website){
-    if(!lifeLinkIsNativeDesktopRuntime())return;
+    if(!lifeLinkAppsAreAvailable())return;
     const value=String(e.target.value||'').trim();
     if(value){
       try{const parsed=new URL(value);if(!['http:','https:'].includes(parsed.protocol)||parsed.username||parsed.password)throw new Error('invalid');}
@@ -9402,9 +9407,9 @@ document.addEventListener('change',e=>{
     al();toast(value?'Website destination saved.':'Website destination cleared.');return;
   }
   const mode=e.target?.dataset?.appLaunchMode;
-  if(mode){if(!lifeLinkIsNativeDesktopRuntime())return;setAppLaunchPreference(mode,{mode:e.target.value});al();return}
+  if(mode){if(!lifeLinkAppsAreAvailable())return;setAppLaunchPreference(mode,{mode:e.target.value});al();return}
   const target=e.target?.dataset?.appLaunchTarget;
-  if(target){if(!lifeLinkIsNativeDesktopRuntime())return;setAppLaunchPreference(target,{desktopAppId:e.target.value});al();return}
+  if(target){if(!lifeLinkAppsAreAvailable())return;setAppLaunchPreference(target,{desktopAppId:e.target.value});al();return}
   if(e.target&&e.target.id==='google-drive-upload'){
     const files=Array.from(e.target.files||[]);
     e.target.value='';
@@ -9413,7 +9418,7 @@ document.addEventListener('change',e=>{
 });
 document.addEventListener('click',e=>{
   const b=e.target.closest('[data-a]');if(!b||!S||!S.loggedIn)return;
-  if(!lifeLinkIsNativeDesktopRuntime()&&/^(?:apptab|appadd|appremove|appopen|appweb|appcustom|deviceappadd|deviceimportall|devicerescan|desktopopen)$/.test(b.dataset.a||''))return;
+  if(!lifeLinkAppsAreAvailable()&&/^(?:apptab|appadd|appremove|appopen|appweb|appcustom|deviceappadd|deviceimportall|devicerescan|desktopopen)$/.test(b.dataset.a||''))return;
   const a=e.target.closest('a[href]');if(a&&a!==b)return;   // a real link inside a clickable card: let the link win
   if(b.tagName==='A')e.preventDefault();
   const f=X(b.dataset.i,b)[b.dataset.a];if(f)f();
@@ -9451,7 +9456,7 @@ addEventListener('keydown',e=>{
   else if(llShortcut('Digit1','1')){e.preventDefault();location.hash='#/todo'}
   else if(llShortcut('Digit2','2')){e.preventDefault();location.hash='#/calendar'}
   else if(llShortcut('Digit3','3')){e.preventDefault();location.hash='#/notes'}
-  else if(lifeLinkIsNativeDesktopRuntime()&&llShortcut('Digit4','4')){e.preventDefault();location.hash='#/apps'}
+  else if(lifeLinkAppsAreAvailable()&&llShortcut('Digit4','4')){e.preventDefault();location.hash='#/apps'}
   else if(llShortcut('Digit5','5')){e.preventDefault();location.hash='#/recovery'}
   else if(llShortcut('KeyN','n')){e.preventDefault();openIsland('notifications')}
   else if(llShortcut('KeyA','a')){e.preventDefault();openIsland('ai')}
