@@ -36,3 +36,11 @@ This file records user-requested changes merged into `main`. Keep each entry ide
 ## 2026-12-20 — PR #40
 - Fixed Recents hover/active/focus styling so the disclosure summary and preview strip stay visually neutral; only the “Recents” heading receives the accent highlight.
 - Merge commit: `fbb38f6b838bb772f01c8e6a93c0c5e6a3eb9ac6`.
+
+## 2026-12-20 — PR #41
+- Hid the redundant “0 unfinished tasks past their due date” message when there are no overdue unfinished tasks.
+- Removed the “Browser vault locked” heading and its explanatory paragraph.
+- Moved Unlock, Delete vault, and Complete data reset into a single horizontal action row beside the Profiles title; the row can scroll horizontally on narrow screens.
+- These overdue-task, Browser Vault, and Profiles changes apply across the hosted website, installed PWA, and LifeLink Desktop.
+- Kept Apps hidden only on the ordinary hosted website; installed PWA and LifeLink Desktop retain Apps.
+- Merge commit: `b651fef8ab66efc4cdfdd762fa9cff50e87a37c5`.
