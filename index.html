@@ -1575,7 +1575,7 @@ body:not(.rm) :is(details.task-outcomes-disclosure,details.recent-open-disclosur
 <section id="pwa-install-notice" class="glass" role="status" aria-live="polite" hidden><div class="pwa-notice-top"><span class="pwa-notice-orb" aria-hidden="true"></span><strong class="pwa-notice-title">Install LifeLink</strong><button class="pwa-notice-close" id="pwa-install-dismiss" type="button" aria-label="Dismiss install notification">×</button></div><div id="pwa-install-copy">Keep LifeLink close by with its own app window and icon.</div><div class="pwa-notice-actions"><button class="pwa-notice-dismiss" id="pwa-install-not-now" type="button">Not now</button><button class="pwa-notice-install" id="pwa-install-action" type="button">Install</button></div></section>
 
 <div id="island" class="glass">
-  <div id="island-header"><span id="island-title">Panel</span><span style="display:flex;gap:8px"><button class="btn" id="island-expand" style="padding:3px 12px;font-size:12px">Show more</button><button class="btn" onclick="closeIsland()" style="padding:3px 10px;font-size:12px">✕</button></span></div>
+  <div id="island-header"><span id="island-title">Panel</span><span style="display:flex;gap:8px"><button class="btn" id="island-expand" style="padding:3px 12px;font-size:12px">Show more</button><button class="btn" id="island-close" onclick="closeIsland()" style="padding:3px 10px;font-size:12px">✕</button></span></div>
   <div id="island-body"></div>
 </div>
 
@@ -2297,7 +2297,7 @@ function pushLifeLinkNotification(notification,dedupeKey){
  n.dedupeKey=key?String(dedupeKey):'';
  S.notifs.unshift(n);if(S.notifs.length>200)S.notifs.length=200;
  save();badge();
- if(notificationIsUseful(n))alertUsefulNotification(n);
+ if(n.aiBucket==='useful')alertUsefulNotification(n);
  if(!notificationIsSystem(n))setTimeout(()=>classifyNotificationsWithAI(),1200);
  return true;
 }
@@ -2339,7 +2339,7 @@ async function classifyNotificationsWithAI(){
   (Array.isArray(parsed.items)?parsed.items:[]).forEach(row=>{
    const n=byId.get(String(row?.id||''));if(!n||!['useful','other'].includes(row.bucket))return;
    const wasUseful=notificationIsUseful(n);n.aiBucket=row.bucket;n.aiReason=String(row.reason||'').slice(0,160);
-   if(row.bucket==='useful'&&!wasUseful&&!n.read&&!n.alertedAsUseful&&Date.now()-(Number(n.ts)||0)<120000)alertUsefulNotification(n);
+   if(row.bucket==='useful'&&!n.read&&!n.alertedAsUseful&&Date.now()-(Number(n.ts)||0)<120000)alertUsefulNotification(n);
   });
   save();badge();if(location.hash==='#/activity')render();
  }catch(error){console.warn('LifeLink notification AI sorting unavailable:',error?.message||error)}
@@ -2347,12 +2347,42 @@ async function classifyNotificationsWithAI(){
 }
 function notificationUsefulScore(n){const p=(S.aiNotificationPrefs||{})[notificationPreferenceKey(n)]||{},learned=Number(p.kept||0)*1.5+Number(p.opened||0)*2-Number(p.dismissed||0)-Number(p.fastDismissed||0)*2,text=(notificationDetails(n).kind+' '+notificationDetails(n).content).toLowerCase(),urgency=/due|overdue|deadline|urgent|failed|security|password|invitation|mention|reply|exam|class|meeting|payment|action required|starting soon/.test(text)?2:0,lowValue=/weekly summary|daily summary|tip of the day|recommendation|promotion|newsletter/.test(text)?-1:0;return learned+urgency+lowValue}
 function notificationIsUseful(n){if(!n)return false;if(n.isReminder===true||n.priority==='useful')return true;if(n.aiBucket==='useful')return true;if(n.aiBucket==='other')return false;return notificationUsefulScore(n)>=2}
-function alertUsefulNotification(n){if(!n||n.alertedAsUseful)return;n.alertedAsUseful=true;ringBell();playLifeLinkTone('notification');showDesktopNotification(n)}
+function alertUsefulNotification(n){if(!n||n.alertedAsUseful||n.aiBucket!=='useful')return;n.alertedAsUseful=true;ringBell();playLifeLinkTone('notification');if(islandMode==='notifications')refreshIsland();else openIsland('notifications');}
 function renderNotificationList(){const list=S.notifs.filter(n=>!notificationIsSystem(n)&&(U.nf==='All'||n.type===U.nf)),sorted=list.slice().sort((a,b)=>notificationUsefulScore(b)-notificationUsefulScore(a)||(Number(b.ts)||0)-(Number(a.ts)||0)),useful=sorted.filter(notificationIsUseful),other=sorted.filter(n=>!useful.includes(n)),section=(title,items,open)=>'<section class="ll-notif-section"><details '+(open?'open':'')+'><summary><b>'+title+' · '+items.length+'</b></summary><div class="ll-notif-list">'+(items.length?items.map(notificationCard).join(''):empty('Nothing here yet'))+'</div></details></section>';return section('Useful',useful,true)+section('Other',other,false)}
 let notificationSwipe=null;
-document.addEventListener('pointerdown',event=>{const card=event.target instanceof Element?event.target.closest('.ll-notif-card[data-notif-id]'):null;if(!card||event.button!==0||event.target.closest('button,a'))return;notificationSwipe={id:card.dataset.notifId,x:event.clientX,y:event.clientY,pointerId:event.pointerId};},{passive:true});
-document.addEventListener('pointerup',event=>{const swipe=notificationSwipe;notificationSwipe=null;if(!swipe||event.pointerId!==swipe.pointerId)return;const dx=event.clientX-swipe.x,dy=event.clientY-swipe.y;if(Math.abs(dx)<65||Math.abs(dx)<Math.abs(dy)*1.25)return;const n=S.notifs.find(item=>String(item.id)===String(swipe.id));if(!n)return;n.read=!n.read;if(n.read)recordNotificationFeedback(n,'keep');save();badge();render();if(islandMode==='notifications')refreshIsland();toast(n.read?'Marked as read':'Marked as unread');},{passive:true});
-document.addEventListener('pointercancel',()=>{notificationSwipe=null;});
+document.addEventListener('pointerdown',event=>{
+ const card=event.target instanceof Element?event.target.closest('.ll-notif-card[data-notif-id]'):null;
+ if(!card||event.button!==0||event.target.closest('button,a'))return;
+ notificationSwipe={id:card.dataset.notifId,x:event.clientX,y:event.clientY,pointerId:event.pointerId,card};
+},{passive:true});
+document.addEventListener('pointermove',event=>{
+ const swipe=notificationSwipe;if(!swipe||event.pointerId!==swipe.pointerId)return;
+ const dx=event.clientX-swipe.x,dy=event.clientY-swipe.y;if(Math.abs(dx)<Math.abs(dy)*1.1)return;
+ swipe.card.style.transform='translateX('+Math.max(-110,Math.min(110,dx))+'px)';
+ swipe.card.style.opacity=String(Math.max(.55,1-Math.abs(dx)/260));
+},{passive:true});
+document.addEventListener('pointerup',event=>{
+ const swipe=notificationSwipe;notificationSwipe=null;if(!swipe||event.pointerId!==swipe.pointerId)return;
+ swipe.card.style.transform='';swipe.card.style.opacity='';
+ const dx=event.clientX-swipe.x,dy=event.clientY-swipe.y;if(Math.abs(dx)<68||Math.abs(dx)<Math.abs(dy)*1.25)return;
+ const n=S?.notifs?.find(item=>String(item.id)===String(swipe.id));if(!n)return;
+ if(dx>0)dismissNotif(n.id);
+ else{
+  n.read=!n.read;if(n.read)recordNotificationFeedback(n,'keep');
+  save();badge();render();
+  if(islandMode==='notifications'){
+   if(S.notifs.some(item=>!notificationIsSystem(item)&&item.aiBucket==='useful'))refreshIsland();
+   else closeIsland(true);
+  }
+  toast(n.read?'Marked as read':'Marked as unread');
+ }
+},{passive:true});
+document.addEventListener('pointercancel',()=>{
+ if(notificationSwipe?.card){notificationSwipe.card.style.transform='';notificationSwipe.card.style.opacity='';}
+ notificationSwipe=null;
+});
+
+let lifeLinkLastOutcomeSoundAt
 
 let lifeLinkLastOutcomeSoundAt=0;
 function toast(m){
@@ -7770,12 +7800,13 @@ function openIsland(mode){
   }
   else if(mode=='notifications'){
     tit.textContent='Notifications';exp.textContent='Show more';
-    exp.onclick=()=>{closeIsland();location.hash='#/activity'};
-    const systemNotifs=S.notifs.filter(notificationIsSystem);body.innerHTML='<div id="notification-install-slot" class="notification-install-slot"></div><div class="ll-notif-list">'+(systemNotifs.map(n=>notificationCard(n)).join('')||empty('No system notices'))+'</div>';
-    const install=$('pwa-install-notice'),installSlot=$('notification-install-slot');
-    if(install&&installSlot){installSlot.appendChild(install);if(window.updateLifeLinkPwaInstallButton)window.updateLifeLinkPwaInstallButton();}
+    exp.onclick=()=>{closeIsland(true);location.hash='#/activity'};
+    const closeButton=$('#island-close');
+    const useful=S.notifs.filter(n=>!notificationIsSystem(n)&&n.aiBucket==='useful').sort((a,b)=>(Number(b.ts)||0)-(Number(a.ts)||0));
+    if(closeButton)closeButton.style.display=useful.length?'none':'inline-block';
+    body.innerHTML='<div class="ll-notification-island-list">'+(useful.length?useful.map(notificationCard).join(''):empty('No AI-prioritised notifications right now.'))+'</div>';
   }
-  else if(mode=='settings'){
+    else if(mode=='settings'){
     tit.textContent='Settings';exp.textContent='Show more';
     exp.onclick=()=>{closeIsland();location.hash='#/settings'};
     body.innerHTML=`<p class="sub" style="font-size:13px">Quick Appearance & Preferences</p>`+SET[0][1].map(([k,l,t,o])=>`<div class="row" style="font-size:13px"><label style="flex:1">${l}</label>${ctl(k,t,o)}</div>`).join('');
@@ -7802,7 +7833,8 @@ function openIsland(mode){
   }
 }
 function refreshIsland(){const m=islandMode;if(!m)return;islandMode=null;openIsland(m)}
-function closeIsland(){
+function closeIsland(force=false){
+  if(!force&&islandMode==='notifications'&&S?.notifs?.some(n=>!notificationIsSystem(n)&&n.aiBucket==='useful'))return;
   const isl=$('#island');
   if(isl.classList.contains('google-manager-open')){
     if(!isl.classList.contains('open'))return;
@@ -7830,7 +7862,10 @@ function dismissNotif(id){
   S.notifs = S.notifs.filter(n => n.id !== id);
   save();
   badge();
-  if(islandMode=='notifications')refreshIsland();
+  if(islandMode=='notifications'){
+    if(S.notifs.some(n=>!notificationIsSystem(n)&&n.aiBucket==='useful'))refreshIsland();
+    else closeIsland(true);
+  }
   if(location.hash=='#/activity') render();
   toast('Notification dismissed');
 }
