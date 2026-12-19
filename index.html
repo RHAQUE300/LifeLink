@@ -1502,6 +1502,7 @@ body:not(.rm) details.task-outcomes-disclosure>.task-outcomes-summary:focus-visi
 .recent-open-summary::-webkit-details-marker{display:none}
 .recent-open-summary h2{margin:0;font-size:16px;font-weight:700}
 .recent-open-strip{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px;margin-top:10px}
+.recent-open-disclosure[open]+.recent-open-strip{display:none}
 .recent-open-strip .recent-open-item{padding:5px;border-radius:10px}
 .recent-open-strip .recent-open-preview{aspect-ratio:16/9;border-radius:7px}
 .recent-open-strip .recent-open-copy{gap:0;padding:0 2px 1px}
@@ -3779,7 +3780,7 @@ function recordRecentlyOpened(item){
  const id=String(item.id||item.url||item.name||'').slice(0,220);if(!id)return;
  const entry={id,type,name:String(item.name||'Opened item').slice(0,100),url:type==='web'?recentSafeUrl(item.url).slice(0,2048):'',appId:type==='desktop'?String(item.appId||id).slice(0,220):'',launchMode:item.launchMode==='shelf'?'shelf':'local',ts:Date.now()};
  S.recentlyOpened=S.recentlyOpened.filter(old=>!(old.type===entry.type&&(old.id===entry.id||(entry.url&&old.url===entry.url))));
- S.recentlyOpened.unshift(entry);S.recentlyOpened=S.recentlyOpened.slice(0,12);save();
+ S.recentlyOpened.unshift(entry);S.recentlyOpened=S.recentlyOpened.slice(0,500);save();
 }
 function recentRefreshDayStorageKey(){
  const account=String(currentEmail||S?.ownerEmail||S?.email||S?.user?.email||'local').trim().toLowerCase().slice(0,180);
