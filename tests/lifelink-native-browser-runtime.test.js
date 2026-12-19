@@ -109,7 +109,7 @@ const pendingHistorySource = html.slice(pendingHistoryStart, pendingHistoryEnd);
 assert.ok(pendingHistorySource.includes('lifeLinkBrowserVaultQueueMergeAndSave(batch)'), 'Pending history is saved through the encrypted Vault writer.');
 assert.ok(pendingHistorySource.includes('lifeLinkBrowserPendingHistory=lifeLinkBrowserPendingHistory.slice(-500)'), 'Pending locked-session history is bounded.');
 assert.ok(html.includes('void lifeLinkBrowserFlushPendingHistory().catch(error=>console.warn'), 'Unlocking and creating the Vault flush pending visits.');
-assert.equal(/localStorage\\.setItem\\([^\\n]*lifeLinkBrowserPendingHistory/.test(pendingHistorySource), false, 'Locked-session history must never be persisted as plaintext.');
+assert.equal(pendingHistorySource.includes('localStorage.setItem('), false, 'Locked-session history must never be persisted as plaintext.');
 
 // Browser Vault session policy: ten-minute access window, ten-second profile refresh,
 // one shared prompt-and-resume gate, and no shutdown/clearing of WebView2 sessions.
