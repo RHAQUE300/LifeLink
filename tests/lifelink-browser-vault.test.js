@@ -109,3 +109,10 @@ assert.ok(stableImportIdSource.includes('Math.imul(hash,16777619)'), 'import ide
 assert.ok(html.includes("id:'credential-import-'+lifeLinkBrowserStableImportId('credential',url,username)"), 'password imports must reuse a stable identity');
 assert.ok(html.includes("id:'cookie-import-'+lifeLinkBrowserStableImportId('cookie',domain,rawPath||'/',name,flag)"), 'cookie imports must reuse a stable identity');
 assert.ok(!html.includes("id:'credential-import-'+Date.now()")&&!html.includes("id:'cookie-import-'+Date.now()"), 're-imports must not create new IDs each run');
+
+const vaultPromptSource = html.slice(html.indexOf('function lifeLinkBrowserVaultShowDialog('), html.indexOf('async function lifeLinkBrowserVaultUnlockPrompt('));
+assert.ok(vaultPromptSource, 'Browser Vault unlock prompt source must exist.');
+assert.ok(!vaultPromptSource.includes('An existing encrypted library was found.'), 'the existing-library reassurance line must not appear in the prompt.');
+assert.ok(!vaultPromptSource.includes('data-ll-reveal'), 'the passphrase Show/Hide controls must be removed from the prompt.');
+assert.ok(!vaultPromptSource.includes('>Show</button>') && !vaultPromptSource.includes('>Hide</button>'), 'the passphrase visibility buttons must not appear in the prompt.');
+
