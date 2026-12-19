@@ -1610,7 +1610,8 @@ public partial class MainWindow : Window
             var encodedPassphrase = JsonSerializer.Serialize(passphrase);
             var script =
                 "(async()=>{try{await " + operation + "(" + encodedPassphrase + ");" +
-                "if(typeof al==='function')al();return {ok:true};}" +
+                "try{if(typeof al==='function')al();}catch(refreshError){console.warn('Vault unlocked; browser UI refresh will retry:',refreshError);}" +
+                "return {ok:true};}" +
                 "catch(error){return {ok:false,message:String(error?.message||error)};}})()";
 
             try
@@ -1936,6 +1937,11 @@ public partial class MainWindow : Window
             SetToolbarVisible(true);
             AddressBox.Focus();
             AddressBox.SelectAll();
+            e.Handled = true;
+        }
+        else if (alt && e.Key == Key.F)
+        {
+            FillLogin_Click(this, new RoutedEventArgs());
             e.Handled = true;
         }
         else if (alt && e.Key == Key.Left)

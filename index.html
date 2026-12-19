@@ -7754,7 +7754,11 @@ function openIsland(mode){
       </div>
       <input id="island-profile-name" value="${esc(S.name)}" placeholder="Display name" style="margin-bottom:6px">
       <p class="sub" style="font-size:13px">Account: <b>${esc(currentEmail)}</b></p>
-      <div class="row" style="border:0;margin-top:10px;padding:0"><button class="btn" onclick="closeIsland();location.hash='#/settings'">Settings</button><button class="btn pri" onclick="closeIsland();toast('Profile saved')">Save Profile</button></div>
+      <div style="border-top:1px solid var(--gb);margin-top:12px;padding-top:10px">
+       <div style="font-weight:650;font-size:12px;margin-bottom:6px">Quick settings</div>
+       ${SET[0][1].map(([k,l,t,o])=>`<div class="row" style="font-size:13px"><label style="flex:1">${l}</label>${ctl(k,t,o)}</div>`).join('')}
+      </div>
+      <div class="row" style="border:0;margin-top:10px;padding:0"><button class="btn" onclick="closeIsland();location.hash='#/settings'">Show more</button><button class="btn pri" onclick="closeIsland();toast('Profile saved')">Save Profile</button></div>
     </div>`;
   }
 }
