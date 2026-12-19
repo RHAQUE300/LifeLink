@@ -951,7 +951,6 @@ public partial class MainWindow : Window
             if (!Uri.TryCreate(core.Source, UriKind.Absolute, out var current) ||
                 current.Scheme is not ("http" or "https"))
                 throw new InvalidOperationException("The current page is not an HTTP(S) website.");
-
             if (!message.TryGetProperty("fields", out var input) || input.ValueKind != JsonValueKind.Array)
                 throw new InvalidOperationException("No personal autofill fields were supplied.");
 
@@ -961,58 +960,102 @@ public partial class MainWindow : Window
                 "organization", "address-line1", "address-line2", "address-level2",
                 "address-level1", "postal-code", "country-name"
             };
-            var fields = input.EnumerateArray().Take(20)
+            var fields = input.EnumerateArray().Take(60)
                 .Where(item => item.ValueKind == JsonValueKind.Object)
-                .Select(item => new
-                {
-                    Field = GetString(item, "field").Trim().ToLowerInvariant(),
-                    Value = GetString(item, "value")
-                })
+                .Select(item => new { Field = GetString(item, "field").Trim().ToLowerInvariant(), Value = GetString(item, "value") })
                 .Where(item => allowed.Contains(item.Field) && item.Value.Length > 0 && item.Value.Length <= 4000)
+                .GroupBy(item => item.Field, StringComparer.Ordinal)
+                .Select(group => group.First())
                 .ToArray();
             if (fields.Length == 0)
                 throw new InvalidOperationException("The selected profile contains no supported personal details.");
 
-            var payload = JsonSerializer.Serialize(fields.Select(item => new
-            {
-                field = item.Field,
-                value = item.Value
-            }));
+            var payload = JsonSerializer.Serialize(fields.Select(item => new { field = item.Field, value = item.Value }));
             var script = """
                 (data => {
                   const visible = el => !!(el.offsetWidth || el.offsetHeight || el.getClientRects().length);
-                  const candidates = Array.from(document.querySelectorAll('input,textarea,select')).filter(el =>
-                    visible(el) && !el.disabled && !el.readOnly &&
-                    (el.tagName !== 'INPUT' || !['password','hidden','submit','button','checkbox','radio','file'].includes((el.type || '').toLowerCase())));
-                  let filled = 0;
-                  for (const item of data) {
-                    const target = candidates.find(el =>
-                      String(el.autocomplete || '').toLowerCase().split(/\s+/).includes(item.field));
-                    if (!target) continue;
+                  const normalise = value => String(value || '').toLowerCase()
+                    .normalize('NFKD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,' ').trim();
+                  const patterns = {
+                    'given-name': /\b(first name|given name|forename)\b/i,
+                    'additional-name': /\b(middle name|additional name|middle initial)\b/i,
+                    'family-name': /\b(last name|family name|surname)\b/i,
+                    'name': /(^| )(name|full name|your name|customer name|recipient name)( |$)/i,
+                    'email': /\b(e mail|email address|email)\b/i,
+                    'tel': /\b(phone|telephone|mobile|cell phone|phone number)\b/i,
+                    'organization': /\b(company|organisation|organization|employer|business name)\b/i,
+                    'address-line1': /\b(street address|address line 1|address1|street|address)\b/i,
+                    'address-line2': /\b(address line 2|address2|apartment|suite|unit|floor)\b/i,
+                    'address-level2': /\b(city|town|locality|suburb)\b/i,
+                    'address-level1': /\b(state|province|region)\b/i,
+                    'postal-code': /\b(postal code|postcode|zip code|zip)\b/i,
+                    'country-name': /\b(country|country name)\b/i
+                  };
+                  const blocked = /password|one.?time|verification|captcha|security.?code|access.?token|search|credit.?card|card.?number|cvv|cvc/i;
+                  const candidates = Array.from(document.querySelectorAll('input,textarea,select')).filter(el => {
+                    if (!visible(el) || el.disabled || el.readOnly) return false;
+                    if (el.tagName === 'INPUT' && ['password','hidden','submit','button','checkbox','radio','file','image','reset'].includes((el.type || '').toLowerCase())) return false;
+                    const autocomplete = String(el.autocomplete || '').toLowerCase();
+                    const hints = [el.name,el.id,autocomplete,el.placeholder,el.getAttribute('aria-label'),
+                      el.getAttribute('data-testid'),el.getAttribute('data-qa'),
+                      Array.from(el.labels || []).map(label => label.textContent || '').join(' ')]
+                      .filter(Boolean).join(' ').toLowerCase();
+                    return !blocked.test(autocomplete + ' ' + hints);
+                  });
+                  const hintsFor = el => normalise([
+                    el.name,el.id,el.autocomplete,el.placeholder,el.getAttribute('aria-label'),
+                    el.getAttribute('data-testid'),el.getAttribute('data-qa'),
+                    Array.from(el.labels || []).map(label => label.textContent || '').join(' ')
+                  ].filter(Boolean).join(' '));
+                  const matches = (el, field) => {
+                    const tokens = String(el.autocomplete || '').toLowerCase().split(/\s+/);
+                    if (tokens.includes(field)) return true;
+                    const hints = hintsFor(el);
+                    if (field === 'name' && /\b(first|given|middle|last|family|surname|user)\b/.test(hints)) return false;
+                    if (field === 'address-line1' && /\b(address line 2|address2|apartment|suite|unit|floor)\b/.test(hints)) return false;
+                    if (field === 'address-line2' && /\b(address line 1|address1|street address)\b/.test(hints)) return false;
+                    return !!patterns[field] && patterns[field].test(hints);
+                  };
+                  const setValue = (target, value) => {
+                    let finalValue = value;
+                    if (target.tagName === 'SELECT') {
+                      const wanted = normalise(value);
+                      const option = Array.from(target.options).find(item => normalise(item.value) === wanted || normalise(item.textContent) === wanted);
+                      if (!option) return false;
+                      finalValue = option.value;
+                    }
                     const proto = target.tagName === 'TEXTAREA' ? HTMLTextAreaElement.prototype :
                       target.tagName === 'SELECT' ? HTMLSelectElement.prototype : HTMLInputElement.prototype;
                     const setter = Object.getOwnPropertyDescriptor(proto,'value')?.set;
-                    if (setter) setter.call(target,item.value); else target.value=item.value;
-                    target.dispatchEvent(new Event('input',{bubbles:true}));
-                    target.dispatchEvent(new Event('change',{bubbles:true}));
-                    filled++;
+                    if (setter) setter.call(target,finalValue); else target.value = finalValue;
+                    target.dispatchEvent(new Event('input',{bubbles:true,composed:true}));
+                    target.dispatchEvent(new Event('change',{bubbles:true,composed:true}));
+                    return true;
+                  };
+                  let filled = 0, matchedFields = 0;
+                  const changed = new Set();
+                  for (const item of data) {
+                    const targets = candidates.filter(el => !changed.has(el) && matches(el,item.field));
+                    if (targets.length) matchedFields++;
+                    for (const target of targets) {
+                      if (setValue(target,item.value)) { filled++; changed.add(target); }
+                    }
                   }
-                  return {filled,available:data.length};
+                  // Deliberately do not submit, click, navigate, or synthesize Enter.
+                  return {filled,matchedFields,available:data.length};
                 })
                 """ + "(" + payload + ");";
             var result = await core.ExecuteScriptAsync(script);
             LifeLinkView.CoreWebView2?.PostWebMessageAsJson(JsonSerializer.Serialize(new
             {
-                type = "lifelink.websiteAutofillFilled",
-                result
+                type = "lifelink.websiteAutofillFilled", result
             }));
         }
         catch (Exception ex)
         {
             LifeLinkView.CoreWebView2?.PostWebMessageAsJson(JsonSerializer.Serialize(new
             {
-                type = "lifelink.websiteAutofillFilled",
-                error = ex.Message
+                type = "lifelink.websiteAutofillFilled", error = ex.Message
             }));
         }
     }
@@ -1247,7 +1290,7 @@ public partial class MainWindow : Window
     private async Task SendRecentWebsiteSnapshotAsync(CoreWebView2 core, string sourceUrl, string title)
     {
         if (!_recentSnapshotsEnabled || !_shellReady || LifeLinkView.CoreWebView2 is null ||
-            AppOverlayCanvas.Visibility != Visibility.Visible || !TryGetSafeWebUri(sourceUrl, out _))
+            !TryGetSafeWebUri(sourceUrl, out _))
             return;
 
         var sequence = Interlocked.Increment(ref _recentSnapshotCaptureSequence);
@@ -1257,7 +1300,6 @@ public partial class MainWindow : Window
             // Settings opt-out invalidates the capture before pixels are sent.
             await Task.Delay(450);
             if (!_recentSnapshotsEnabled || sequence != Volatile.Read(ref _recentSnapshotCaptureSequence) ||
-                AppOverlayCanvas.Visibility != Visibility.Visible ||
                 !Uri.TryCreate(core.Source, UriKind.Absolute, out var current) ||
                 !string.Equals(current.AbsoluteUri, sourceUrl, StringComparison.OrdinalIgnoreCase))
                 return;
@@ -1272,6 +1314,7 @@ public partial class MainWindow : Window
                 url = current.AbsoluteUri,
                 title = string.IsNullOrWhiteSpace(title) ? current.Host : title,
                 capturedAt = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
+                snapshotId = Guid.NewGuid().ToString("N"),
                 imageJpegBase64 = Convert.ToBase64String(stream.ToArray())
             });
             LifeLinkView.CoreWebView2?.PostWebMessageAsJson(payload);
