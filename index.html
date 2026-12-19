@@ -1514,6 +1514,15 @@ body:not(.rm) details.task-outcomes-disclosure>.task-outcomes-summary:focus-visi
 .recent-open-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:10px;margin-top:0}
 body:not(.rm) :is(details.task-outcomes-disclosure,details.recent-open-disclosure)>.task-outcomes-summary,
 body:not(.rm) details.recent-open-disclosure>.recent-open-summary{transition:color var(--ll-motion-normal,300ms) var(--motion-ease,cubic-bezier(.22,1,.36,1))}
+/* Keep the clickable preview row visually neutral; only its heading highlights. */
+body:not(.rm) details.recent-open-disclosure>.recent-open-summary:hover,
+body:not(.rm) details.recent-open-disclosure>.recent-open-summary:active,
+body:not(.rm) details.recent-open-disclosure>.recent-open-summary:focus-visible{
+ color:var(--tx)!important;filter:none!important;transform:none!important;
+}
+body:not(.rm) details.recent-open-disclosure>.recent-open-summary .recent-open-strip{
+ color:var(--tx)!important;filter:none!important;
+}
 body:not(.rm) details.recent-open-disclosure>.recent-open-summary:hover h2,
 body:not(.rm) details.recent-open-disclosure>.recent-open-summary:active h2,
 body:not(.rm) details.recent-open-disclosure>.recent-open-summary:focus-visible h2{color:var(--ac)}
