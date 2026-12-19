@@ -5431,38 +5431,38 @@ function showLifeLinkUninstallHelp(){
 function render(){
   if(!S || !S.loggedIn){
     lifeLinkBrowserVaultStopCloudPoll();
-    $('#app-header').style.display='none';
-    $('#dock').style.display='none';
-    $('main').innerHTML=V_login();
-    const lf=$('#login-form');
-    if(lf) lf.onsubmit=async e=>{
+    $('#app-header').style.display='none';$('#dock').style.display='none';
+    if(!lifeLinkAuthMode)lifeLinkAuthMode=deviceHasRegisteredAccount()?'login':'signup';
+    const signingUp=lifeLinkAuthMode==='signup';
+    $('main').innerHTML=signingUp?V_signup():V_login();
+    const form=$(signingUp?'#signup-form':'#login-form');
+    if(form)form.onsubmit=async e=>{
       e.preventDefault();
-      const email=$('#l-email').value.trim().toLowerCase();
-      const pass=$('#l-pass').value;
-      if(!await ensureSupabaseClient()){toast('The sign-in service could not be loaded. Please try again or use Demo Account.');return}
+      const email=$(signingUp?'#s-email':'#l-email').value.trim().toLowerCase();
+      const password=$(signingUp?'#s-pass':'#l-pass').value;
+      if(!await ensureSupabaseClient()){toast('The sign-in service could not be loaded. Please try again.');return}
       try{
-        const {data,error}=await supabaseClient.auth.signInWithPassword({email,password:pass});
-        if(error){
-          if(/invalid login credentials|user not found/i.test(error.message)){
-            askConfirm('Create LifeLink account',`No account could be signed in for ${email}. Create a new account?`,async()=>{
-              try{
-                const {data:signup,error:se}=await supabaseClient.auth.signUp({email,password:pass,options:{emailRedirectTo:location.origin+location.pathname}});
-                if(se)throw se;
-                if(signup.session){await finishSupabaseLogin(signup.user);toast('Account created and signed in');}
-                else toast('Account created. Check your email to confirm, then sign in.');
-              }catch(err){toast('Sign-up failed: '+String(err.message||err).slice(0,160))}
-            });
-          }else toast(error.message);
-          return;
+        if(signingUp){
+          const {data,error}=await supabaseClient.auth.signUp({email,password,options:{emailRedirectTo:location.origin+location.pathname}});
+          if(error)throw error;
+          if(data.session){await finishSupabaseLogin(data.user);toast('Account created successfully');}
+          else toast('Account created. Check your email to confirm, then sign in.');
+        }else{
+          const {data,error}=await supabaseClient.auth.signInWithPassword({email,password});
+          if(error)throw error;
+          await finishSupabaseLogin(data.user);lifeLinkAuthMode='login';toast('Signed in successfully');
         }
-        await finishSupabaseLogin(data.user);
-        toast('Signed in successfully');
-      }catch(err){toast('Sign-in failed: '+String(err.message||err).slice(0,160))}
+      }catch(err){
+        const message=String(err?.message||err);
+        if(signingUp&&/already registered|already exists|user already/i.test(message)){
+          toast('An account already exists for this email. Sign in instead.');switchLifeLinkAuthPage('login');
+        }else toast((signingUp?'Sign-up':'Sign-in')+' failed: '+message.slice(0,180));
+      }
     };
     return;
   }
 
-  // Keep the shared navigation visible whenever the authenticated app renders.
+  // Keep the shared navigation visible whenever the authenticated app renders.  // Keep the shared navigation visible whenever the authenticated app renders.
   // This also covers sessions restored by bootAuth() after a page refresh.
   $('#app-header').style.display='flex';
   $('#dock').style.display='flex';
@@ -10098,7 +10098,18 @@ document.addEventListener("click",async e=>{
   const aud=e.target.closest("[data-ai-audio]");if(aud){e.preventDefault();e.stopPropagation();aud.disabled=true;try{const m=aiHistory[Number(aud.dataset.i)];aiDownload(await aiCreateWav(aiPlainText(m)),"lifelink-ai-narration.wav");toast("Narrated WAV created.")}catch(err){toast("Audio creation failed: "+String(err.message||err).slice(0,150))}finally{aud.disabled=false}}
 });
 
+function updateLifeLinkStartup(label,progress){
+ const copy=document.getElementById('ll-startup-label'),bar=document.getElementById('ll-startup-progress');
+ if(copy)copy.textContent=label||'Starting LifeLink…';
+ if(bar)bar.style.width=Math.max(0,Math.min(100,Number(progress)||0))+'%';
+}
+function finishLifeLinkStartup(){
+ updateLifeLinkStartup('Ready',100);
+ const screen=document.getElementById('ll-startup-screen');
+ if(screen){screen.classList.add('is-done');setTimeout(()=>screen.remove(),380);}
+}
 (async function bootAuth(){
+  updateLifeLinkStartup('Preparing LifeLink…',8);
   // Render before loading network libraries or optional enhancements.
   S={loggedIn:false};
   const showStartupError=error=>{
@@ -10109,7 +10120,9 @@ document.addEventListener("click",async e=>{
   try{render();}catch(error){showStartupError(error);}
   try{applyPrefs();}catch(error){console.warn('LifeLink appearance preferences could not be applied.',error);}
   try{startLanguageObserver();}catch(error){console.warn('LifeLink language observer could not be started.',error);}
+  updateLifeLinkStartup('Connecting to your account…',38);
   try{await ensureSupabaseClient();}catch(error){console.warn('LifeLink sign-in service could not be loaded.',error);}
+  updateLifeLinkStartup('Restoring your workspace…',66);
   if(supabaseClient){
     try{
       const {data,error}=await supabaseClient.auth.getSession();
@@ -10141,12 +10154,15 @@ document.addEventListener("click",async e=>{
     loadAIHistory();
     render();
     $('main').classList.add('in');
+    updateLifeLinkStartup('Finishing setup…',92);
+    if(S?.loggedIn)setTimeout(()=>classifyNotificationsWithAI(),700);
   }catch(error){
     S={loggedIn:false};
     showStartupError(error);
   }
   try{startGoogleBackgroundSync();}catch(error){console.warn('Google background sync could not start.',error);}
   if(S?.loggedIn)refreshMicrosoftConnectionStatus().catch(error=>console.warn('Microsoft connection status refresh failed.',error));
+  finishLifeLinkStartup();
 })();
 </script><script>
 /* Developer Mode resources are fetched only after the user opens the feature. */
