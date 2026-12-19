@@ -32,6 +32,10 @@ assert.match(taskStatsSource, /Open \/ on track/, 'The Open / on track metric mu
 assert.match(taskStatsSource, /taskCalendarActivitiesHtml\(\)/, 'Calendar activities must be inside the Task Outcomes disclosure.');
 assert.match(html, /<details class="recent-open-disclosure"/, 'Recents must collapse to a single disclosure row.');
 assert.match(html, /function refreshRecentlyOpenedDaily\(\)/, 'Recents must refresh its persisted list once daily.');
+assert.match(html, /lifeLinkBrowserVaultRecords\)/, 'Daily Recents refresh must reconcile against encrypted WebView2 history.');
+assert.match(html, /visit\.sourceBrowser!=='LifeLink WebView2'/, 'Recents must import only native LifeLink WebView2 history records.');
+assert.match(html, /if\(vaultUnlocked\)\{try\{localStorage\.setItem\(key,today\)/, 'A locked vault must not suppress the later daily history reconciliation.');
+assert.match(html, /S\?\.ownerEmail\|\|S\?\.email\|\|S\?\.user\?\.email/, 'Daily Recents refresh state must be isolated by account.');
 assert.match(html, /function refreshRecentOpenCard\(\)/, 'Recents refresh must preserve the dropdown state.');
 assert.match(desktop, /imageJpegBase64 = Convert\.ToBase64String\(stream\.ToArray\(\)\)/, 'Screenshots must be sent as actual captured JPEG pixels.');
 assert.match(desktop, /snapshotId = Guid\.NewGuid\(\)\.ToString\("N"\)/, 'Each WebView2 screenshot needs a unique snapshot id.');

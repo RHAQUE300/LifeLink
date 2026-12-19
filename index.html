@@ -3776,16 +3776,33 @@ function recordRecentlyOpened(item){
  S.recentlyOpened.unshift(entry);S.recentlyOpened=S.recentlyOpened.slice(0,12);save();
 }
 function recentRefreshDayStorageKey(){
- const account=String(currentEmail||S?.email||'local').trim().toLowerCase().slice(0,180);
+ const account=String(currentEmail||S?.ownerEmail||S?.email||S?.user?.email||'local').trim().toLowerCase().slice(0,180);
  return 'lifelink.recents-refresh.v1.'+encodeURIComponent(account||'local');
 }
 function refreshRecentlyOpenedDaily(){
  if(!S?.loggedIn)return;
  const today=ymd(new Date()),key=recentRefreshDayStorageKey();
- try{if(localStorage.getItem(key)===today)return}catch(error){}
+ const vaultUnlocked=lifeLinkBrowserVaultIsUnlocked();
+ try{if(vaultUnlocked&&localStorage.getItem(key)===today)return}catch(error){}
  const cutoff=Date.now()-30*86400000,now=Date.now();
  const before=JSON.stringify(Array.isArray(S.recentlyOpened)?S.recentlyOpened:[]);
- S.recentlyOpened=(Array.isArray(S.recentlyOpened)?S.recentlyOpened:[])
+ const refreshed=Array.isArray(S.recentlyOpened)?S.recentlyOpened.slice():[];
+ // Once the encrypted Browser Vault is unlocked, reconcile Recents from its
+ // WebView2 history so the dropdown can recover visits across app sessions.
+ if(vaultUnlocked&&Array.isArray(lifeLinkBrowserVaultRecords)){
+  for(const visit of lifeLinkBrowserVaultRecords){
+   if(visit?.kind!=='history'||(visit.sourceBrowser!=='LifeLink WebView2'&&visit.sourceProfile!=='LifeLink Browser Runtime'))continue;
+   const url=recentSafeUrl(visit.url),ts=Number(visit.lastVisitedAt||visit.updatedAt||0);
+   if(!url||ts<cutoff||ts>now)continue;
+   const existing=refreshed.findIndex(item=>item?.type==='web'&&item.url===url);
+   if(existing>=0&&Number(refreshed[existing].ts||0)>=ts)continue;
+   const name=String(visit.title||new URL(url).hostname).slice(0,100);
+   const entry={id:url,type:'web',name,url,appId:'',launchMode:'local',ts};
+   if(existing>=0)refreshed.splice(existing,1);
+   refreshed.push(entry);
+  }
+ }
+ S.recentlyOpened=refreshed
   .filter(item=>{
    if(!item||!['web','desktop'].includes(item.type))return false;
    const ts=Number(item.ts)||0;
@@ -3795,7 +3812,9 @@ function refreshRecentlyOpenedDaily(){
   })
   .sort((a,b)=>(Number(b.ts)||0)-(Number(a.ts)||0))
   .slice(0,12);
- try{localStorage.setItem(key,today)}catch(error){}
+ // Do not mark the daily vault refresh complete while locked; the next Home
+ // visit after unlocking will reconcile from the encrypted browser history.
+ if(vaultUnlocked){try{localStorage.setItem(key,today)}catch(error){}}
  if(before!==JSON.stringify(S.recentlyOpened))save();
 }
 function recentlyOpenedHtml(expanded=false){
