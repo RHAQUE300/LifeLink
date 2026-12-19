@@ -10189,7 +10189,7 @@ function finishLifeLinkStartup(){
     render();
     $('main').classList.add('in');
     updateLifeLinkStartup('Finishing setup…',92);
-    if(S?.loggedIn)setTimeout(()=>classifyNotificationsWithAI(),700);
+    if(S?.loggedIn)setTimeout(()=>{const waiting=(S.notifs||[]).filter(n=>!notificationIsSystem(n)&&n.aiBucket==='useful'&&!n.alertedAsUseful);waiting.forEach(alertUsefulNotification);classifyNotificationsWithAI();},700);
   }catch(error){
     S={loggedIn:false};
     showStartupError(error);
