@@ -24,6 +24,12 @@ final class LifeLinkAppDelegate: NSObject, NSApplicationDelegate, WKNavigationDe
         installMainMenu()
 
         let configuration = WKWebViewConfiguration()
+        let nativeRuntimeScript = WKUserScript(
+            source: "window.__LIFELINK_NATIVE_MAC__ = true;",
+            injectionTime: .atDocumentStart,
+            forMainFrameOnly: true
+        )
+        configuration.userContentController.addUserScript(nativeRuntimeScript)
         // Keep website sessions in WebKit's persistent, app-scoped data store.
         // It is separate from Safari and other browsers' profiles.
         configuration.websiteDataStore = .default()
