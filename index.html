@@ -2338,7 +2338,7 @@ async function classifyNotificationsWithAI(){
   const parsed=JSON.parse(match[0]),byId=new Map(pending.map(n=>[String(n.id),n]));
   (Array.isArray(parsed.items)?parsed.items:[]).forEach(row=>{
    const n=byId.get(String(row?.id||''));if(!n||!['useful','other'].includes(row.bucket))return;
-   const wasUseful=notificationIsUseful(n);n.aiBucket=row.bucket;n.aiReason=String(row.reason||'').slice(0,160);
+   n.aiBucket=row.bucket;n.aiReason=String(row.reason||'').slice(0,160);
    if(row.bucket==='useful'&&!n.read&&!n.alertedAsUseful&&Date.now()-(Number(n.ts)||0)<120000)alertUsefulNotification(n);
   });
   save();badge();if(location.hash==='#/activity')render();
@@ -5490,7 +5490,7 @@ function render(){
     return;
   }
 
-  // Keep the shared navigation visible whenever the authenticated app renders.  // Keep the shared navigation visible whenever the authenticated app renders.
+  // Keep the shared navigation visible whenever the authenticated app renders.
   // This also covers sessions restored by bootAuth() after a page refresh.
   $('#app-header').style.display='flex';
   $('#dock').style.display='flex';
