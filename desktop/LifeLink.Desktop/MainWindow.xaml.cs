@@ -1562,8 +1562,9 @@ public partial class MainWindow : Window
                 return;
             }
 
-            // Invoke the shared vault fill workflow in the shell with the actual
-            // WebView2 URL. This does not depend on a delayed navigation event.
+            // Invoke the shared Vault login-fill workflow with the actual active
+            // WebView2 URL. This uses the same secure profile selection and
+            // website matching as the in-app Browser Vault, without submitting.
             var url = JsonSerializer.Serialize(current.AbsoluteUri);
             await shell.ExecuteScriptAsync(
                 "if(typeof lifeLinkBrowserVaultFillWebsiteLogin==='function')" +
@@ -1573,6 +1574,113 @@ public partial class MainWindow : Window
         catch (Exception ex)
         {
             StatusText.Text = "Could not start login autofill: " + ex.Message;
+        }
+    }
+
+    private async Task OpenBrowserHistoryAsync()
+    {
+        var shell = LifeLinkView.CoreWebView2;
+        if (!_shellReady || shell is null)
+        {
+            StatusText.Text = "LifeLink workspace is not ready for browser history";
+            return;
+        }
+
+        try
+        {
+            if (!await EnsureBrowserVaultUnlockedForToolbarAsync(shell))
+            {
+                StatusText.Text = "History cancelled · the Browser Vault remains locked.";
+                return;
+            }
+
+            const string historyScript =
+                "JSON.stringify((Array.isArray(lifeLinkBrowserVaultRecords)?lifeLinkBrowserVaultRecords:[])" +
+                ".filter(item=>item&&item.kind==='history'&&/^https?:/i.test(String(item.url||'')))" +
+                ".sort((a,b)=>Number(b.lastVisitedAt||b.updatedAt||0)-Number(a.lastVisitedAt||a.updatedAt||0))" +
+                ".slice(0,500).map(item=>({title:String(item.title||item.url||'Website'),url:String(item.url||'')," +
+                "visitedAt:Number(item.lastVisitedAt||item.updatedAt||0)})))";
+            var raw = await shell.ExecuteScriptAsync(historyScript);
+            var json = JsonDocument.Parse(raw).RootElement.GetString() ?? "[]";
+            using var document = JsonDocument.Parse(json);
+            var entries = document.RootElement.EnumerateArray().Select(item => new
+            {
+                Title = item.TryGetProperty("title", out var title) ? title.GetString() ?? "Website" : "Website",
+                Url = item.TryGetProperty("url", out var url) ? url.GetString() ?? "" : "",
+                VisitedAt = item.TryGetProperty("visitedAt", out var visited) && visited.TryGetInt64(out var timestamp) ? timestamp : 0L
+            }).Where(item => Uri.TryCreate(item.Url, UriKind.Absolute, out var parsed) &&
+                parsed.Scheme is "http" or "https").ToArray();
+
+            var window = new Window
+            {
+                Title = "LifeLink · Browsing history",
+                Owner = this,
+                Width = 620,
+                Height = 720,
+                MinWidth = 420,
+                MinHeight = 420,
+                WindowStartupLocation = WindowStartupLocation.CenterOwner,
+                Background = new SolidColorBrush(Color.FromRgb(15, 23, 42)),
+                Foreground = Brushes.White,
+                FontFamily = new System.Windows.Media.FontFamily("Segoe UI"),
+                ShowInTaskbar = false
+            };
+            var root = new DockPanel { Margin = new Thickness(22) };
+            var heading = new StackPanel { Margin = new Thickness(0, 0, 0, 16) };
+            heading.Children.Add(new TextBlock { Text = "Browsing history", FontSize = 24, FontWeight = FontWeights.SemiBold, Foreground = Brushes.White });
+            heading.Children.Add(new TextBlock { Text = "Your encrypted LifeLink WebView2 history", Margin = new Thickness(0, 5, 0, 0), FontSize = 12, Foreground = new SolidColorBrush(Color.FromRgb(160, 174, 195)) });
+            DockPanel.SetDock(heading, Dock.Top);
+            root.Children.Add(heading);
+
+            var close = new Button { Content = "Close", Padding = new Thickness(16, 8, 16, 8), Margin = new Thickness(0, 14, 0, 0), HorizontalAlignment = HorizontalAlignment.Right, Background = new SolidColorBrush(Color.FromRgb(47, 69, 102)), Foreground = Brushes.White, BorderThickness = new Thickness(0) };
+            close.Click += (_, _) => window.Close();
+            DockPanel.SetDock(close, Dock.Bottom);
+            root.Children.Add(close);
+
+            var list = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
+            var items = new StackPanel();
+            if (entries.Length == 0)
+                items.Children.Add(new TextBlock { Text = "No saved browsing history yet.", Foreground = new SolidColorBrush(Color.FromRgb(185, 198, 216)), Margin = new Thickness(4, 18, 4, 4) });
+            foreach (var entry in entries)
+            {
+                var card = new Button
+                {
+                    HorizontalContentAlignment = HorizontalAlignment.Stretch,
+                    Padding = new Thickness(13, 11, 13, 11),
+                    Margin = new Thickness(0, 0, 0, 8),
+                    Background = new SolidColorBrush(Color.FromRgb(27, 39, 59)),
+                    Foreground = Brushes.White,
+                    BorderBrush = new SolidColorBrush(Color.FromRgb(52, 70, 98)),
+                    BorderThickness = new Thickness(1),
+                    Content = new StackPanel
+                    {
+                        Children =
+                        {
+                            new TextBlock { Text = entry.Title, FontSize = 13, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis },
+                            new TextBlock { Text = entry.Url, FontSize = 11, Foreground = new SolidColorBrush(Color.FromRgb(155, 174, 199)), TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 4, 0, 0) },
+                            new TextBlock { Text = entry.VisitedAt > 0 ? DateTimeOffset.FromUnixTimeMilliseconds(entry.VisitedAt).ToLocalTime().ToString("ddd, d MMM · h:mm tt") : "", FontSize = 10, Foreground = new SolidColorBrush(Color.FromRgb(128, 148, 175)), Margin = new Thickness(0, 5, 0, 0) }
+                        }
+                    }
+                };
+                card.Click += (_, _) =>
+                {
+                    if (TryGetSafeWebUri(entry.Url, out var target))
+                    {
+                        AppView.CoreWebView2?.Navigate(target.AbsoluteUri);
+                        window.Close();
+                        AppView.Focus();
+                    }
+                };
+                items.Children.Add(card);
+            }
+            list.Content = items;
+            root.Children.Add(list);
+            window.Content = root;
+            window.ShowDialog();
+        }
+        catch (Exception ex)
+        {
+            StatusText.Text = "Could not open browser history: " + ex.Message;
         }
     }
 
@@ -1610,7 +1718,8 @@ public partial class MainWindow : Window
             var encodedPassphrase = JsonSerializer.Serialize(passphrase);
             var script =
                 "(async()=>{try{await " + operation + "(" + encodedPassphrase + ");" +
-                "if(typeof al==='function')al();return {ok:true};}" +
+                "try{if(typeof al==='function')al();}catch(refreshError){console.warn('Vault unlocked; browser UI refresh will retry:',refreshError);}" +
+                "return {ok:true};}" +
                 "catch(error){return {ok:false,message:String(error?.message||error)};}})()";
 
             try
@@ -1936,6 +2045,16 @@ public partial class MainWindow : Window
             SetToolbarVisible(true);
             AddressBox.Focus();
             AddressBox.SelectAll();
+            e.Handled = true;
+        }
+        else if (alt && e.Key == Key.H)
+        {
+            _ = OpenBrowserHistoryAsync();
+            e.Handled = true;
+        }
+        else if (alt && e.Key == Key.F)
+        {
+            FillLogin_Click(this, new RoutedEventArgs());
             e.Handled = true;
         }
         else if (alt && e.Key == Key.Left)

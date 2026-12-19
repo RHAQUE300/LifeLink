@@ -211,7 +211,7 @@ input,select,textarea{border:1px solid rgba(0,0,0,.1);background:rgba(255,255,25
 
 
 .task-outcomes-card{overflow:hidden}
-.recent-open-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:12px;margin-top:12px}
+.recent-open-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:10px;margin-top:0}
 .recent-open-item{display:flex;flex-direction:column;gap:8px;min-width:0;padding:8px;border:1px solid var(--gb);border-radius:20px;background:rgba(120,130,150,.045);color:var(--tx);text-align:left;cursor:pointer;overflow:hidden;transition:transform .22s cubic-bezier(.22,1,.36,1),background .22s}
 .recent-open-item:hover{transform:translateY(-2px);background:rgba(120,130,150,.09)}
 .recent-open-preview{display:grid;place-items:center;width:100%;aspect-ratio:16/9;overflow:hidden;border-radius:16px;background:rgba(120,130,150,.12);border:1px solid var(--gb)}
@@ -221,7 +221,7 @@ input,select,textarea{border:1px solid rgba(0,0,0,.1);background:rgba(255,255,25
 .recent-open-copy b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px}
 .recent-open-copy small{color:var(--mut);font-size:10px}
 [data-theme=dark] .recent-open-item{background:rgba(255,255,255,.035)}
-@media(max-width:520px){.recent-open-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.recent-open-item{padding:6px;border-radius:16px}.recent-open-preview{border-radius:12px}}
+@media(max-width:760px){.recent-open-strip,.recent-open-grid{grid-template-columns:repeat(7,minmax(0,1fr));gap:5px}.recent-open-item{padding:4px;border-radius:9px}.recent-open-preview{border-radius:7px}.recent-open-copy b{font-size:9px}}
 .task-outcomes-header{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
 .task-outcomes-header>div:first-child{min-width:180px}
 .task-outcomes-tabs{display:flex;gap:6px;flex-wrap:wrap}
@@ -1498,12 +1498,19 @@ body:not(.rm) details.task-outcomes-disclosure>.task-outcomes-summary:focus-visi
 .task-calendar-card{margin-top:16px;padding-top:12px;border-top:1px solid var(--gb)}
 .task-calendar-heading{font-size:14px;font-weight:650;margin:0 0 8px}
 .recent-open-disclosure{width:100%}
-.recent-open-summary{display:flex;align-items:center;gap:9px;min-height:24px}
+.recent-open-summary{display:flex;align-items:center;min-height:24px;cursor:pointer;list-style:none}
+.recent-open-summary::-webkit-details-marker{display:none}
 .recent-open-summary h2{margin:0;font-size:16px;font-weight:700}
-.recent-open-summary>.sub{font-size:11px}
-.recent-open-count{margin-left:auto;min-width:22px;padding:2px 7px;border:1px solid var(--gb);border-radius:99px;color:var(--mut);font-size:10px;text-align:center}
-.recent-open-content{padding-top:12px}
-.recent-open-grid{grid-template-columns:repeat(auto-fill,minmax(170px,1fr))}
+.recent-open-strip{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px;margin-top:10px}
+.recent-open-disclosure[open]+.recent-open-strip{display:none}
+.recent-open-strip .recent-open-item{padding:5px;border-radius:10px}
+.recent-open-strip .recent-open-preview{aspect-ratio:16/9;border-radius:7px}
+.recent-open-strip .recent-open-copy{gap:0;padding:0 2px 1px}
+.recent-open-strip .recent-open-copy b{font-size:10px}
+.recent-open-strip .recent-open-copy small{display:none}
+.recent-open-content{display:none;padding-top:12px;max-height:58vh;overflow-y:auto;overscroll-behavior:contain}
+.recent-open-disclosure[open] .recent-open-content{display:block}
+.recent-open-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:10px;margin-top:0}
 .task-outcomes-disclosure>.task-outcomes-summary .task-outcome-metric,
 .task-outcomes-disclosure>.task-outcomes-summary .task-outcome-metric *{transition:none!important;filter:none!important}
 </style></head><body>
@@ -3760,7 +3767,7 @@ async function persistRecentWebsiteSnapshot(message){
   const dataUrl=canvas.toDataURL('image/jpeg',0.68);
   const store=readRecentSnapshotStore();
   store[url]={dataUrl,capturedAt:Number(message.capturedAt)||Date.now(),title:String(message.title||'').slice(0,120)};
-  const entries=Object.entries(store).sort((a,b)=>(Number(b[1]?.capturedAt)||0)-(Number(a[1]?.capturedAt)||0)).slice(0,8);
+  const entries=Object.entries(store).sort((a,b)=>(Number(b[1]?.capturedAt)||0)-(Number(a[1]?.capturedAt)||0)).slice(0,500);
   try{localStorage.setItem(recentSnapshotStorageKey(),JSON.stringify(Object.fromEntries(entries)))}
   catch(error){localStorage.setItem(recentSnapshotStorageKey(),JSON.stringify(Object.fromEntries(entries.slice(0,3))))}
   refreshRecentOpenCard();
@@ -3773,7 +3780,7 @@ function recordRecentlyOpened(item){
  const id=String(item.id||item.url||item.name||'').slice(0,220);if(!id)return;
  const entry={id,type,name:String(item.name||'Opened item').slice(0,100),url:type==='web'?recentSafeUrl(item.url).slice(0,2048):'',appId:type==='desktop'?String(item.appId||id).slice(0,220):'',launchMode:item.launchMode==='shelf'?'shelf':'local',ts:Date.now()};
  S.recentlyOpened=S.recentlyOpened.filter(old=>!(old.type===entry.type&&(old.id===entry.id||(entry.url&&old.url===entry.url))));
- S.recentlyOpened.unshift(entry);S.recentlyOpened=S.recentlyOpened.slice(0,12);save();
+ S.recentlyOpened.unshift(entry);S.recentlyOpened=S.recentlyOpened.slice(0,500);save();
 }
 function recentRefreshDayStorageKey(){
  const account=String(currentEmail||S?.ownerEmail||S?.email||S?.user?.email||'local').trim().toLowerCase().slice(0,180);
@@ -3784,7 +3791,7 @@ function refreshRecentlyOpenedDaily(){
  const today=ymd(new Date()),key=recentRefreshDayStorageKey();
  const vaultUnlocked=lifeLinkBrowserVaultIsUnlocked();
  try{if(vaultUnlocked&&localStorage.getItem(key)===today)return}catch(error){}
- const cutoff=Date.now()-30*86400000,now=Date.now();
+ const now=Date.now(),dayStart=new Date();dayStart.setHours(0,0,0,0);const cutoff=dayStart.getTime();
  const before=JSON.stringify(Array.isArray(S.recentlyOpened)?S.recentlyOpened:[]);
  const refreshed=Array.isArray(S.recentlyOpened)?S.recentlyOpened.slice():[];
  // Once the encrypted Browser Vault is unlocked, reconcile Recents from its
@@ -3811,7 +3818,7 @@ function refreshRecentlyOpenedDaily(){
    return !!String(item.appId||item.id||'').trim();
   })
   .sort((a,b)=>(Number(b.ts)||0)-(Number(a.ts)||0))
-  .slice(0,12);
+  .slice(0,500);
  // Do not mark the daily vault refresh complete while locked; the next Home
  // visit after unlocking will reconcile from the encrypted browser history.
  if(vaultUnlocked){try{localStorage.setItem(key,today)}catch(error){}}
@@ -3819,16 +3826,17 @@ function refreshRecentlyOpenedDaily(){
 }
 function recentlyOpenedHtml(expanded=false){
  refreshRecentlyOpenedDaily();
- const items=(Array.isArray(S.recentlyOpened)?S.recentlyOpened:[]).slice(0,8);
- const rows=items.map(item=>{
+ const items=(Array.isArray(S.recentlyOpened)?S.recentlyOpened:[]).slice().sort((a,b)=>(Number(b.ts)||0)-(Number(a.ts)||0));
+ const renderItem=item=>{
   const image=recentSnapshotFor(item);
   const preview=image
    ?'<span class="recent-open-preview"><img loading="lazy" src="'+esc(image)+'" alt="'+esc(item.name)+' webpage snapshot"></span>'
    :'<span class="recent-open-preview recent-open-link" aria-hidden="true">'+(item.type==='desktop'?'▣':'↗')+'</span>';
   return '<button type="button" class="recent-open-item" data-a="recentopen" data-i="'+esc(item.id)+'">'+preview+'<span class="recent-open-copy"><b>'+esc(item.name)+'</b><small>'+ago(item.ts)+'</small></span></button>';
- }).join('');
- const content=rows||'<p class="sub">Pages and on-device apps you open will appear here.</p>';
- return '<section class="glass card recent-open-card"><details class="recent-open-disclosure"'+(expanded?' open':'')+'><summary class="recent-open-summary"><h2>Recents</h2><span class="sub">Recently opened</span><span class="recent-open-count">'+items.length+'</span></summary><div class="recent-open-content"><div class="recent-open-grid">'+content+'</div></div></details></section>';
+ };
+ const strip=items.slice(0,7).map(renderItem).join('');
+ const grid=items.map(renderItem).join('');
+ return '<section class="glass card recent-open-card"><details class="recent-open-disclosure"'+(expanded?' open':'')+'><summary class="recent-open-summary"><h2>Recents</h2></summary><div class="recent-open-content"><div class="recent-open-grid">'+grid+'</div></div></details><div class="recent-open-strip">'+strip+'</div></section>';
 }
 function refreshRecentOpenCard(){
  const recent=document.querySelector('.recent-open-card');
@@ -7754,7 +7762,11 @@ function openIsland(mode){
       </div>
       <input id="island-profile-name" value="${esc(S.name)}" placeholder="Display name" style="margin-bottom:6px">
       <p class="sub" style="font-size:13px">Account: <b>${esc(currentEmail)}</b></p>
-      <div class="row" style="border:0;margin-top:10px;padding:0"><button class="btn" onclick="closeIsland();location.hash='#/settings'">Settings</button><button class="btn pri" onclick="closeIsland();toast('Profile saved')">Save Profile</button></div>
+      <div style="border-top:1px solid var(--gb);margin-top:12px;padding-top:10px">
+       <div style="font-weight:650;font-size:12px;margin-bottom:6px">Quick settings</div>
+       ${SET[0][1].map(([k,l,t,o])=>`<div class="row" style="font-size:13px"><label style="flex:1">${l}</label>${ctl(k,t,o)}</div>`).join('')}
+      </div>
+      <div class="row" style="border:0;margin-top:10px;padding:0"><button class="btn" onclick="closeIsland();location.hash='#/settings'">Show more</button><button class="btn pri" onclick="closeIsland();toast('Profile saved')">Save Profile</button></div>
     </div>`;
   }
 }
