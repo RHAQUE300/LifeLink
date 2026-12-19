@@ -106,3 +106,38 @@ assert.ok(html.includes("ll-app-tile-mode-'+(mode==='discover'?'discover':'compa
 assert.ok(html.includes("if(mode==='discover'){const subtitle"), 'only Discover app tiles may render description subtitles');
 assert.ok(html.includes("if(mode==='discover'&&(app.detail||app.url))"), 'only Discover app tiles may render expanded descriptions');
 assert.ok(html.includes('.ll-app-tile-mode-compact .ll-app-tile-subtitle{display:none!important}'), 'compact app tiles must hide legacy description text');
+
+
+// Apps is a native-desktop-only area. Browser tabs and installed PWAs must not
+// receive a native runtime marker; Windows WebView2 and the macOS shell do.
+const runtimeMatch = html.match(/function lifeLinkIsNativeDesktopRuntime\(\)\s*\{[^}]*\}/);
+assert.ok(runtimeMatch, 'the shared UI must expose one native desktop runtime check');
+const isNativeRuntime = ({ hostReady = false, mac = false, webview = false } = {}) => {
+  const context = {
+    lifeLinkDesktopHostReady: hostReady,
+    window: {
+      __LIFELINK_NATIVE_MAC__: mac,
+      chrome: webview ? { webview: { postMessage() {} } } : undefined
+    }
+  };
+  return vm.runInNewContext(runtimeMatch[0] + '; lifeLinkIsNativeDesktopRuntime()', context);
+};
+assert.equal(isNativeRuntime(), false, 'ordinary web and PWA runtimes must not be treated as native desktop');
+assert.equal(isNativeRuntime({ hostReady: true }), true, 'Windows desktop must retain Apps after its host handshake');
+assert.equal(isNativeRuntime({ webview: true }), true, 'Windows WebView2 must be detected before its host handshake');
+assert.equal(isNativeRuntime({ mac: true }), true, 'the packaged macOS desktop shell must retain Apps');
+assert.ok(!html.includes('data-r="apps" href="#/apps"'),
+  'the Apps dock link must not be present in the shared web/PWA markup');
+assert.ok(html.includes("link.dataset.r='apps'") && html.includes('lifeLinkUpdateAppsNavigation()'),
+  'the Apps dock link must be added dynamically only for a native desktop runtime');
+assert.ok(html.includes("const appsRouteBlocked=r==='apps'&&!lifeLinkIsNativeDesktopRuntime()"),
+  'the Apps route must redirect to Home outside native desktop runtimes');
+assert.ok(/function al\(\)\s*\{\s*if\(!lifeLinkIsNativeDesktopRuntime\(\)\)return;/.test(html),
+  'the app shelf renderer must be disabled outside native desktop runtimes');
+assert.ok(html.includes("lifeLinkIsNativeDesktopRuntime()&&llShortcut('Digit4','4')"),
+  'Alt+4 must be disabled outside native desktop runtimes');
+assert.ok(html.includes("!lifeLinkIsNativeDesktopRuntime()&&/^(?:apptab|appadd|appremove|appopen|appweb|appcustom|deviceappadd|deviceimportall|devicerescan|desktopopen)$/"),
+  'app shelf actions must be rejected outside native desktop runtimes');
+const macShell = fs.readFileSync('macos/LifeLinkMac/LifeLinkMac.swift', 'utf8');
+assert.ok(macShell.includes('window.__LIFELINK_NATIVE_MAC__ = true;'),
+  'the native macOS shell must identify itself to the shared UI');
