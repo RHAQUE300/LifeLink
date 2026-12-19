@@ -1562,32 +1562,14 @@ public partial class MainWindow : Window
                 return;
             }
 
-            // Alt+F and the toolbar Fill action populate the saved personal
-            // details profile. The page is never submitted and Enter is never sent.
-            var result = await shell.ExecuteScriptAsync(
-                "(async()=>{" +
-                "const records=Array.isArray(lifeLinkBrowserVaultRecords)?lifeLinkBrowserVaultRecords:[];" +
-                "const profiles=new Map();" +
-                "for(const item of records){if(item?.kind!=='autofill'||!item.value)continue;" +
-                "const key=String(item.profileId||item.profileName||'personal');" +
-                "if(!profiles.has(key))profiles.set(key,[]);profiles.get(key).push({field:String(item.field||''),value:String(item.value||'')});}" +
-                "const fields=[...profiles.values()].sort((a,b)=>b.length-a.length)[0]||[];" +
-                "if(!fields.length)return JSON.stringify({ok:false,message:'No saved personal details were found in the unlocked Vault.'});" +
-                "if(!lifeLinkDesktopSend({type:'lifelink.fillWebsiteAutofill',fields}))return JSON.stringify({ok:false,message:'LifeLink could not reach the active WebView2 page.'});" +
-                "return JSON.stringify({ok:true,count:fields.length});})()");
-            using var resultDocument = JsonDocument.Parse(result);
-            var resultJson = resultDocument.RootElement.GetString() ?? "{}";
-            using var resultPayload = JsonDocument.Parse(resultJson);
-            if (!resultPayload.RootElement.TryGetProperty("ok", out var success) || success.ValueKind != JsonValueKind.True)
-            {
-                var message = resultPayload.RootElement.TryGetProperty("message", out var detail)
-                    ? detail.GetString() : "No personal details could be filled.";
-                StatusText.Text = message ?? "No personal details could be filled.";
-            }
-            else
-            {
-                StatusText.Text = "Personal details filled · review the form before submitting.";
-            }
+            // Invoke the shared Vault login-fill workflow with the actual active
+            // WebView2 URL. This uses the same secure profile selection and
+            // website matching as the in-app Browser Vault, without submitting.
+            var url = JsonSerializer.Serialize(current.AbsoluteUri);
+            await shell.ExecuteScriptAsync(
+                "if(typeof lifeLinkBrowserVaultFillWebsiteLogin==='function')" +
+                "lifeLinkBrowserVaultFillWebsiteLogin(null," + url + ");" +
+                "else console.warn('LifeLink login-fill handler is unavailable');");
         }
         catch (Exception ex)
         {
