@@ -1533,7 +1533,23 @@ body:not(.rm) :is(details.task-outcomes-disclosure,details.recent-open-disclosur
  body:not(.rm) :is(details.task-outcomes-disclosure,details.recent-open-disclosure)::details-content{transition:none!important}
  body:not(.rm) details.recent-open-disclosure>.recent-open-summary{transition:none!important}
 }
-</style></head><body>
+</style><style id="lifelink-startup-auth-notifications">
+#ll-startup-screen{position:fixed;inset:0;z-index:10000;display:grid;place-items:center;padding:24px;background:radial-gradient(55% 45% at 8% 8%,#bcd7ff,transparent),radial-gradient(45% 45% at 92% 18%,#ffcfe4,transparent),radial-gradient(60% 55% at 55% 100%,#c3f3e0,transparent),#eef3fb;transition:opacity .32s ease,visibility .32s}
+#ll-startup-screen.is-done{opacity:0;visibility:hidden;pointer-events:none}
+.ll-startup-inner{width:min(430px,92vw);display:grid;gap:24px}.ll-startup-brand{display:flex;align-items:center;justify-content:center;gap:15px}
+.ll-startup-brand img{width:62px;height:62px;object-fit:contain;flex:none}.ll-startup-brand strong{font-size:clamp(28px,5vw,38px);font-weight:750;letter-spacing:-.045em;color:#1d2433}
+.ll-startup-status{display:flex;align-items:center;gap:12px}.ll-startup-status span{font-size:12px;color:#59657b;text-align:left;flex:0 0 145px}.ll-startup-track{flex:1;min-width:120px}
+.ll-startup-track{height:7px;border-radius:99px;background:rgba(80,105,150,.16);overflow:hidden}.ll-startup-track i{display:block;height:100%;width:8%;border-radius:99px;background:linear-gradient(90deg,#6aa0ff,#7fe6bd);transition:width .32s ease}
+.ll-auth-shell{min-height:75vh;display:grid;place-items:center;padding:18px 0}.ll-auth-card{width:min(440px,94vw);min-height:560px;padding:34px 36px;display:flex;flex-direction:column;text-align:center}
+.ll-auth-logo{width:58px;height:58px;object-fit:contain;display:block;margin:0 auto 15px}.ll-auth-card h1{font-size:26px;margin:0 0 5px}
+.ll-auth-card .ll-auth-sub{font-size:13px;margin:0 0 20px;color:var(--mut)}.ll-auth-form{text-align:left;display:flex;flex-direction:column;flex:1}
+.ll-auth-form label{display:block;font-size:12px;color:var(--mut);margin:8px 0 4px;font-weight:600}.ll-auth-form input{height:46px;border-radius:13px;margin-bottom:7px}
+.ll-auth-actions{display:grid;gap:10px;margin-top:auto;padding-top:17px}.ll-auth-actions .btn{width:100%;min-height:45px;border-radius:999px;padding:10px 14px}
+.ll-auth-links{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:17px;font-size:12px}.ll-auth-links a{color:var(--ac);font-weight:650}
+.ll-notification-island-list{display:grid;gap:10px}.ll-notification-island-list .ll-notif-card{cursor:grab;touch-action:pan-y}
+@media(max-width:520px){.ll-auth-card{min-height:540px;padding:28px 22px}.ll-startup-brand img{width:54px;height:54px}}
+@media(prefers-reduced-motion:reduce){#ll-startup-screen,#ll-startup-track i{transition:none}}
+</style></head><body><div id="ll-startup-screen" role="status" aria-live="polite"><div class="ll-startup-inner"><div class="ll-startup-brand"><img src="./lifelink-logo.webp" alt=""><strong>LifeLink</strong></div><div class="ll-startup-status"><span id="ll-startup-label">Starting LifeLink…</span><div class="ll-startup-track"><i id="ll-startup-progress"></i></div></div></div></div>
 
 <header class="glass" id="app-header" style="display:none">
   <a class="logo" href="#/home" aria-label="LifeLink home" aria-keyshortcuts="Alt+H" title="Home · Alt+H (Option+H on Mac; Ctrl+Alt+H on Chromebook)">
@@ -1559,7 +1575,7 @@ body:not(.rm) :is(details.task-outcomes-disclosure,details.recent-open-disclosur
 <section id="pwa-install-notice" class="glass" role="status" aria-live="polite" hidden><div class="pwa-notice-top"><span class="pwa-notice-orb" aria-hidden="true"></span><strong class="pwa-notice-title">Install LifeLink</strong><button class="pwa-notice-close" id="pwa-install-dismiss" type="button" aria-label="Dismiss install notification">×</button></div><div id="pwa-install-copy">Keep LifeLink close by with its own app window and icon.</div><div class="pwa-notice-actions"><button class="pwa-notice-dismiss" id="pwa-install-not-now" type="button">Not now</button><button class="pwa-notice-install" id="pwa-install-action" type="button">Install</button></div></section>
 
 <div id="island" class="glass">
-  <div id="island-header"><span id="island-title">Panel</span><span style="display:flex;gap:8px"><button class="btn" id="island-expand" style="padding:3px 12px;font-size:12px">Show more</button><button class="btn" onclick="closeIsland()" style="padding:3px 10px;font-size:12px">✕</button></span></div>
+  <div id="island-header"><span id="island-title">Panel</span><span style="display:flex;gap:8px"><button class="btn" id="island-expand" style="padding:3px 12px;font-size:12px">Show more</button><button class="btn" id="island-close" onclick="closeIsland()" style="padding:3px 10px;font-size:12px">✕</button></span></div>
   <div id="island-body"></div>
 </div>
 
@@ -2281,7 +2297,7 @@ function pushLifeLinkNotification(notification,dedupeKey){
  n.dedupeKey=key?String(dedupeKey):'';
  S.notifs.unshift(n);if(S.notifs.length>200)S.notifs.length=200;
  save();badge();
- if(notificationIsUseful(n))alertUsefulNotification(n);
+ if(n.aiBucket==='useful')alertUsefulNotification(n);
  if(!notificationIsSystem(n))setTimeout(()=>classifyNotificationsWithAI(),1200);
  return true;
 }
@@ -2322,8 +2338,8 @@ async function classifyNotificationsWithAI(){
   const parsed=JSON.parse(match[0]),byId=new Map(pending.map(n=>[String(n.id),n]));
   (Array.isArray(parsed.items)?parsed.items:[]).forEach(row=>{
    const n=byId.get(String(row?.id||''));if(!n||!['useful','other'].includes(row.bucket))return;
-   const wasUseful=notificationIsUseful(n);n.aiBucket=row.bucket;n.aiReason=String(row.reason||'').slice(0,160);
-   if(row.bucket==='useful'&&!wasUseful&&!n.read&&!n.alertedAsUseful&&Date.now()-(Number(n.ts)||0)<120000)alertUsefulNotification(n);
+   n.aiBucket=row.bucket;n.aiReason=String(row.reason||'').slice(0,160);
+   if(row.bucket==='useful'&&!n.read&&!n.alertedAsUseful&&Date.now()-(Number(n.ts)||0)<120000)alertUsefulNotification(n);
   });
   save();badge();if(location.hash==='#/activity')render();
  }catch(error){console.warn('LifeLink notification AI sorting unavailable:',error?.message||error)}
@@ -2331,12 +2347,40 @@ async function classifyNotificationsWithAI(){
 }
 function notificationUsefulScore(n){const p=(S.aiNotificationPrefs||{})[notificationPreferenceKey(n)]||{},learned=Number(p.kept||0)*1.5+Number(p.opened||0)*2-Number(p.dismissed||0)-Number(p.fastDismissed||0)*2,text=(notificationDetails(n).kind+' '+notificationDetails(n).content).toLowerCase(),urgency=/due|overdue|deadline|urgent|failed|security|password|invitation|mention|reply|exam|class|meeting|payment|action required|starting soon/.test(text)?2:0,lowValue=/weekly summary|daily summary|tip of the day|recommendation|promotion|newsletter/.test(text)?-1:0;return learned+urgency+lowValue}
 function notificationIsUseful(n){if(!n)return false;if(n.isReminder===true||n.priority==='useful')return true;if(n.aiBucket==='useful')return true;if(n.aiBucket==='other')return false;return notificationUsefulScore(n)>=2}
-function alertUsefulNotification(n){if(!n||n.alertedAsUseful)return;n.alertedAsUseful=true;ringBell();playLifeLinkTone('notification');showDesktopNotification(n)}
+function alertUsefulNotification(n){if(!n||n.alertedAsUseful||n.aiBucket!=='useful')return;n.alertedAsUseful=true;ringBell();playLifeLinkTone('notification');if(islandMode==='notifications')refreshIsland();else openIsland('notifications');}
 function renderNotificationList(){const list=S.notifs.filter(n=>!notificationIsSystem(n)&&(U.nf==='All'||n.type===U.nf)),sorted=list.slice().sort((a,b)=>notificationUsefulScore(b)-notificationUsefulScore(a)||(Number(b.ts)||0)-(Number(a.ts)||0)),useful=sorted.filter(notificationIsUseful),other=sorted.filter(n=>!useful.includes(n)),section=(title,items,open)=>'<section class="ll-notif-section"><details '+(open?'open':'')+'><summary><b>'+title+' · '+items.length+'</b></summary><div class="ll-notif-list">'+(items.length?items.map(notificationCard).join(''):empty('Nothing here yet'))+'</div></details></section>';return section('Useful',useful,true)+section('Other',other,false)}
 let notificationSwipe=null;
-document.addEventListener('pointerdown',event=>{const card=event.target instanceof Element?event.target.closest('.ll-notif-card[data-notif-id]'):null;if(!card||event.button!==0||event.target.closest('button,a'))return;notificationSwipe={id:card.dataset.notifId,x:event.clientX,y:event.clientY,pointerId:event.pointerId};},{passive:true});
-document.addEventListener('pointerup',event=>{const swipe=notificationSwipe;notificationSwipe=null;if(!swipe||event.pointerId!==swipe.pointerId)return;const dx=event.clientX-swipe.x,dy=event.clientY-swipe.y;if(Math.abs(dx)<65||Math.abs(dx)<Math.abs(dy)*1.25)return;const n=S.notifs.find(item=>String(item.id)===String(swipe.id));if(!n)return;n.read=!n.read;if(n.read)recordNotificationFeedback(n,'keep');save();badge();render();if(islandMode==='notifications')refreshIsland();toast(n.read?'Marked as read':'Marked as unread');},{passive:true});
-document.addEventListener('pointercancel',()=>{notificationSwipe=null;});
+document.addEventListener('pointerdown',event=>{
+ const card=event.target instanceof Element?event.target.closest('.ll-notif-card[data-notif-id]'):null;
+ if(!card||event.button!==0||event.target.closest('button,a'))return;
+ notificationSwipe={id:card.dataset.notifId,x:event.clientX,y:event.clientY,pointerId:event.pointerId,card};
+},{passive:true});
+document.addEventListener('pointermove',event=>{
+ const swipe=notificationSwipe;if(!swipe||event.pointerId!==swipe.pointerId)return;
+ const dx=event.clientX-swipe.x,dy=event.clientY-swipe.y;if(Math.abs(dx)<Math.abs(dy)*1.1)return;
+ swipe.card.style.transform='translateX('+Math.max(-110,Math.min(110,dx))+'px)';
+ swipe.card.style.opacity=String(Math.max(.55,1-Math.abs(dx)/260));
+},{passive:true});
+document.addEventListener('pointerup',event=>{
+ const swipe=notificationSwipe;notificationSwipe=null;if(!swipe||event.pointerId!==swipe.pointerId)return;
+ swipe.card.style.transform='';swipe.card.style.opacity='';
+ const dx=event.clientX-swipe.x,dy=event.clientY-swipe.y;if(Math.abs(dx)<68||Math.abs(dx)<Math.abs(dy)*1.25)return;
+ const n=S?.notifs?.find(item=>String(item.id)===String(swipe.id));if(!n)return;
+ if(dx>0)dismissNotif(n.id);
+ else{
+  n.read=!n.read;if(n.read)recordNotificationFeedback(n,'keep');
+  save();badge();render();
+  if(islandMode==='notifications'){
+   if(S.notifs.some(item=>!notificationIsSystem(item)&&item.aiBucket==='useful'))refreshIsland();
+   else closeIsland(true);
+  }
+  toast(n.read?'Marked as read':'Marked as unread');
+ }
+},{passive:true});
+document.addEventListener('pointercancel',()=>{
+ if(notificationSwipe?.card){notificationSwipe.card.style.transform='';notificationSwipe.card.style.opacity='';}
+ notificationSwipe=null;
+});
 
 let lifeLinkLastOutcomeSoundAt=0;
 function toast(m){
@@ -2912,9 +2956,12 @@ async function lifeLinkBrowserVaultUnlockPrompt(){
   const exists=lifeLinkBrowserVaultHasStored();let opened=false;
   await lifeLinkBrowserVaultShowDialog(exists,async phrase=>{
    const n=exists?await lifeLinkBrowserVaultUnlock(phrase):await lifeLinkBrowserVaultCreate(phrase);
-   opened=true;toast((exists?'Browser vault unlocked':'Browser vault protected')+' · '+n+' protected item(s) ready.');
-   lifeLinkBrowserVaultStartAutoRefresh();
-   al();
+   // Unlock/create is the authoritative operation. Follow-up UI refreshes are
+   // best-effort and must never turn a successful unlock into a false failure.
+   opened=true;
+   toast((exists?'Browser vault unlocked':'Browser vault protected')+' · '+n+' protected item(s) ready.');
+   try{lifeLinkBrowserVaultStartAutoRefresh()}catch(error){console.warn('Browser Vault opened, but automatic profile refresh could not start:',error?.message||error)}
+   try{al()}catch(error){console.warn('Browser Vault opened, but the Browser Library view could not refresh:',error?.message||error)}
   });
   return opened&&lifeLinkBrowserVaultIsUnlocked();
  })();
@@ -3855,7 +3902,9 @@ function recentlyOpenedHtml(expanded=false){
   return '<button type="button" class="recent-open-item" data-a="recentopen" data-i="'+esc(item.id)+'">'+preview+'<span class="recent-open-copy"><b>'+esc(item.name)+'</b><small>'+ago(item.ts)+'</small></span></button>';
  };
  const strip=items.slice(0,7).map(renderItem).join('');
- const grid=items.map(renderItem).join('');
+ // The first seven entries are already rendered in the summary preview above.
+ // Start the expanded grid after those entries to avoid showing the same top row twice.
+ const grid=items.slice(7).map(renderItem).join('');
  return '<section class="glass card recent-open-card"><details class="recent-open-disclosure"'+(expanded?' open':'')+'><summary class="recent-open-summary"><div class="recent-open-heading"><h2>Recents</h2></div><div class="recent-open-strip">'+strip+'</div></summary><div class="recent-open-content"><div class="recent-open-grid">'+grid+'</div></div></details></section>';
 }
 function refreshRecentOpenCard(){
@@ -4756,26 +4805,21 @@ function openTaskBubble(id){location.hash='#/task/'+id;}
  document.addEventListener('click',event=>{if(Date.now()-lastSwipeAt<550&&event.target.closest('.bub-task')){event.preventDefault();event.stopPropagation();}},true);
 })();
 
-/* Login View */
-const V_login=()=>`<div style="display:grid;place-items:center;min-height:75vh"><div class="glass card" style="width:min(440px,94vw);padding:36px;text-align:center">
-  <div style="display:inline-grid;place-items:center;width:56px;height:56px;border-radius:50%;margin-bottom:16px;box-shadow:0 4px 16px rgba(106,160,255,.3);overflow:hidden">
-    <img src="./lifelink-logo.webp" alt="LifeLink" width="56" height="56" style="display:block;object-fit:contain;background:transparent">
-  </div>
-  <h1 style="font-size:26px;margin-bottom:6px">Welcome to LifeLink</h1>
-  <p class="sub" style="margin-bottom:16px">Link your day, your way.</p>
-  <form id="login-form" style="text-align:left">
-    <label>Email address</label>
-    <input id="l-email" type="email" placeholder="e.g. alex@university.edu" required style="margin-bottom:12px">
-    <label>Password</label>
-    <input id="l-pass" type="password" placeholder="••••••••" required style="margin-bottom:16px">
-    <button type="submit" class="btn pri" style="width:100%;padding:10px">Sign In to LifeLink</button>
-    <button type="button" class="btn" onclick="signInWithGoogle()" style="width:100%;padding:10px;margin-top:10px">Continue with Google</button>
-  </form>
-  <div style="margin-top:16px;display:flex;justify-content:space-between;font-size:13px">
-    <a href="#" onclick="openRecoveryModal();return false" style="color:var(--mut)">Forgot password?</a>
-    <a href="#" onclick="loginAsDemo();return false" style="color:var(--ac);font-weight:600">Demo Account</a>
-  </div>
-</div></div>`;
+/* Login and account creation views share one card and the Supabase authentication service. */
+let lifeLinkAuthMode=null;
+function deviceHasRegisteredAccount(){
+ try{return Object.keys(userAccounts||{}).some(email=>String(email).toLowerCase()!=='demo@lifelink.com'&&!!userAccounts[email])}
+ catch{return false}
+}
+const authLogo='<img class="ll-auth-logo" src="./lifelink-logo.webp" alt="LifeLink">';
+const V_login=()=>'<div class="ll-auth-shell"><section class="glass ll-auth-card">'+authLogo+'<h1>Welcome to LifeLink</h1><p class="ll-auth-sub">Link your day, your way.</p><form id="login-form" class="ll-auth-form"><label for="l-email">Email address</label><input id="l-email" type="email" autocomplete="email" placeholder="Email address" required><label for="l-pass">Password</label><input id="l-pass" type="password" autocomplete="current-password" placeholder="Password" required><div class="ll-auth-actions"><button type="submit" class="btn pri">Sign in</button><button type="button" class="btn" onclick="signInWithGoogle()">Continue with Google</button><button type="button" class="btn" onclick="signInWithMicrosoft()">Continue with Microsoft</button></div></form><div class="ll-auth-links"><a href="#" onclick="openRecoveryModal();return false">Forgot password?</a><a href="#" onclick="switchLifeLinkAuthPage(\'signup\');return false">Create an account</a><a href="#" onclick="loginAsDemo();return false">Demo Account</a></div></section></div>';
+const V_signup=()=>'<div class="ll-auth-shell"><section class="glass ll-auth-card">'+authLogo+'<h1>Welcome to LifeLink</h1><p class="ll-auth-sub">Link your day, your way.</p><form id="signup-form" class="ll-auth-form"><label for="s-email">Email address</label><input id="s-email" type="email" autocomplete="email" placeholder="Email address" required><label for="s-pass">Password</label><input id="s-pass" type="password" autocomplete="new-password" minlength="8" placeholder="Password (at least 8 characters)" required><div class="ll-auth-actions"><button type="submit" class="btn pri">Sign up</button><button type="button" class="btn" onclick="signInWithGoogle()">Continue with Google</button><button type="button" class="btn" onclick="signInWithMicrosoft()">Continue with Microsoft</button></div></form><div class="ll-auth-links"><span>Already have an account?</span><a href="#" onclick="switchLifeLinkAuthPage(\'login\');return false">Sign in</a></div></section></div>';
+function switchLifeLinkAuthPage(mode){lifeLinkAuthMode=mode==='signup'?'signup':'login';render();}
+async function signInWithMicrosoft(){
+ if(!await ensureSupabaseClient()){toast('The sign-in service could not be loaded.');return}
+ const {error}=await supabaseClient.auth.signInWithOAuth({provider:'azure',options:{redirectTo:location.origin+location.pathname,scopes:'email'}});
+ if(error)toast('Microsoft sign-in failed: '+error.message);
+}
 
 function syncTimer(){
   if(T.run)return;
@@ -5420,33 +5464,33 @@ function showLifeLinkUninstallHelp(){
 function render(){
   if(!S || !S.loggedIn){
     lifeLinkBrowserVaultStopCloudPoll();
-    $('#app-header').style.display='none';
-    $('#dock').style.display='none';
-    $('main').innerHTML=V_login();
-    const lf=$('#login-form');
-    if(lf) lf.onsubmit=async e=>{
+    $('#app-header').style.display='none';$('#dock').style.display='none';
+    if(!lifeLinkAuthMode)lifeLinkAuthMode=deviceHasRegisteredAccount()?'login':'signup';
+    const signingUp=lifeLinkAuthMode==='signup';
+    $('main').innerHTML=signingUp?V_signup():V_login();
+    const form=$(signingUp?'#signup-form':'#login-form');
+    if(form)form.onsubmit=async e=>{
       e.preventDefault();
-      const email=$('#l-email').value.trim().toLowerCase();
-      const pass=$('#l-pass').value;
-      if(!await ensureSupabaseClient()){toast('The sign-in service could not be loaded. Please try again or use Demo Account.');return}
+      const email=$(signingUp?'#s-email':'#l-email').value.trim().toLowerCase();
+      const password=$(signingUp?'#s-pass':'#l-pass').value;
+      if(!await ensureSupabaseClient()){toast('The sign-in service could not be loaded. Please try again.');return}
       try{
-        const {data,error}=await supabaseClient.auth.signInWithPassword({email,password:pass});
-        if(error){
-          if(/invalid login credentials|user not found/i.test(error.message)){
-            askConfirm('Create LifeLink account',`No account could be signed in for ${email}. Create a new account?`,async()=>{
-              try{
-                const {data:signup,error:se}=await supabaseClient.auth.signUp({email,password:pass,options:{emailRedirectTo:location.origin+location.pathname}});
-                if(se)throw se;
-                if(signup.session){await finishSupabaseLogin(signup.user);toast('Account created and signed in');}
-                else toast('Account created. Check your email to confirm, then sign in.');
-              }catch(err){toast('Sign-up failed: '+String(err.message||err).slice(0,160))}
-            });
-          }else toast(error.message);
-          return;
+        if(signingUp){
+          const {data,error}=await supabaseClient.auth.signUp({email,password,options:{emailRedirectTo:location.origin+location.pathname}});
+          if(error)throw error;
+          if(data.session){await finishSupabaseLogin(data.user);toast('Account created successfully');}
+          else toast('Account created. Check your email to confirm, then sign in.');
+        }else{
+          const {data,error}=await supabaseClient.auth.signInWithPassword({email,password});
+          if(error)throw error;
+          await finishSupabaseLogin(data.user);lifeLinkAuthMode='login';toast('Signed in successfully');
         }
-        await finishSupabaseLogin(data.user);
-        toast('Signed in successfully');
-      }catch(err){toast('Sign-in failed: '+String(err.message||err).slice(0,160))}
+      }catch(err){
+        const message=String(err?.message||err);
+        if(signingUp&&/already registered|already exists|user already/i.test(message)){
+          toast('An account already exists for this email. Sign in instead.');switchLifeLinkAuthPage('login');
+        }else toast((signingUp?'Sign-up':'Sign-in')+' failed: '+message.slice(0,180));
+      }
     };
     return;
   }
@@ -7719,6 +7763,7 @@ async function openGoogleMessage(messageId){
   finally{googleServiceLoading=false;renderGoogleService()}
 }
 function openIsland(mode){
+  if(islandMode==='notifications'&&mode!=='notifications'&&S?.notifs?.some(n=>!notificationIsSystem(n)&&n.aiBucket==='useful'))return;
   const isl=$('#island'),tit=$('#island-title'),body=$('#island-body'),exp=$('#island-expand');
   clearTimeout(islandCloseTimer);islandCloseSeq++;
   if(isl.classList.contains('closing'))isl.classList.remove('closing');
@@ -7759,12 +7804,13 @@ function openIsland(mode){
   }
   else if(mode=='notifications'){
     tit.textContent='Notifications';exp.textContent='Show more';
-    exp.onclick=()=>{closeIsland();location.hash='#/activity'};
-    const systemNotifs=S.notifs.filter(notificationIsSystem);body.innerHTML='<div id="notification-install-slot" class="notification-install-slot"></div><div class="ll-notif-list">'+(systemNotifs.map(n=>notificationCard(n)).join('')||empty('No system notices'))+'</div>';
-    const install=$('pwa-install-notice'),installSlot=$('notification-install-slot');
-    if(install&&installSlot){installSlot.appendChild(install);if(window.updateLifeLinkPwaInstallButton)window.updateLifeLinkPwaInstallButton();}
+    exp.onclick=()=>{location.hash='#/activity'};
+    const closeButton=$('#island-close');
+    const useful=S.notifs.filter(n=>!notificationIsSystem(n)&&n.aiBucket==='useful').sort((a,b)=>(Number(b.ts)||0)-(Number(a.ts)||0));
+    if(closeButton)closeButton.style.display=useful.length?'none':'inline-block';
+    body.innerHTML='<div class="ll-notification-island-list">'+(useful.length?useful.map(notificationCard).join(''):empty('No AI-prioritised notifications right now.'))+'</div>';
   }
-  else if(mode=='settings'){
+    else if(mode=='settings'){
     tit.textContent='Settings';exp.textContent='Show more';
     exp.onclick=()=>{closeIsland();location.hash='#/settings'};
     body.innerHTML=`<p class="sub" style="font-size:13px">Quick Appearance & Preferences</p>`+SET[0][1].map(([k,l,t,o])=>`<div class="row" style="font-size:13px"><label style="flex:1">${l}</label>${ctl(k,t,o)}</div>`).join('');
@@ -7791,7 +7837,8 @@ function openIsland(mode){
   }
 }
 function refreshIsland(){const m=islandMode;if(!m)return;islandMode=null;openIsland(m)}
-function closeIsland(){
+function closeIsland(force=false){
+  if(!force&&islandMode==='notifications'&&S?.notifs?.some(n=>!notificationIsSystem(n)&&n.aiBucket==='useful'))return;
   const isl=$('#island');
   if(isl.classList.contains('google-manager-open')){
     if(!isl.classList.contains('open'))return;
@@ -7819,7 +7866,10 @@ function dismissNotif(id){
   S.notifs = S.notifs.filter(n => n.id !== id);
   save();
   badge();
-  if(islandMode=='notifications')refreshIsland();
+  if(islandMode=='notifications'){
+    if(S.notifs.some(n=>!notificationIsSystem(n)&&n.aiBucket==='useful'))refreshIsland();
+    else closeIsland(true);
+  }
   if(location.hash=='#/activity') render();
   toast('Notification dismissed');
 }
@@ -10087,7 +10137,18 @@ document.addEventListener("click",async e=>{
   const aud=e.target.closest("[data-ai-audio]");if(aud){e.preventDefault();e.stopPropagation();aud.disabled=true;try{const m=aiHistory[Number(aud.dataset.i)];aiDownload(await aiCreateWav(aiPlainText(m)),"lifelink-ai-narration.wav");toast("Narrated WAV created.")}catch(err){toast("Audio creation failed: "+String(err.message||err).slice(0,150))}finally{aud.disabled=false}}
 });
 
+function updateLifeLinkStartup(label,progress){
+ const copy=document.getElementById('ll-startup-label'),bar=document.getElementById('ll-startup-progress');
+ if(copy)copy.textContent=label||'Starting LifeLink…';
+ if(bar)bar.style.width=Math.max(0,Math.min(100,Number(progress)||0))+'%';
+}
+function finishLifeLinkStartup(){
+ updateLifeLinkStartup('Ready',100);
+ const screen=document.getElementById('ll-startup-screen');
+ if(screen){screen.classList.add('is-done');setTimeout(()=>screen.remove(),380);}
+}
 (async function bootAuth(){
+  updateLifeLinkStartup('Preparing LifeLink…',8);
   // Render before loading network libraries or optional enhancements.
   S={loggedIn:false};
   const showStartupError=error=>{
@@ -10098,7 +10159,9 @@ document.addEventListener("click",async e=>{
   try{render();}catch(error){showStartupError(error);}
   try{applyPrefs();}catch(error){console.warn('LifeLink appearance preferences could not be applied.',error);}
   try{startLanguageObserver();}catch(error){console.warn('LifeLink language observer could not be started.',error);}
+  updateLifeLinkStartup('Connecting to your account…',38);
   try{await ensureSupabaseClient();}catch(error){console.warn('LifeLink sign-in service could not be loaded.',error);}
+  updateLifeLinkStartup('Restoring your workspace…',66);
   if(supabaseClient){
     try{
       const {data,error}=await supabaseClient.auth.getSession();
@@ -10130,12 +10193,15 @@ document.addEventListener("click",async e=>{
     loadAIHistory();
     render();
     $('main').classList.add('in');
+    updateLifeLinkStartup('Finishing setup…',92);
+    if(S?.loggedIn)setTimeout(()=>{const waiting=(S.notifs||[]).filter(n=>!notificationIsSystem(n)&&n.aiBucket==='useful'&&!n.alertedAsUseful);waiting.forEach(alertUsefulNotification);classifyNotificationsWithAI();},700);
   }catch(error){
     S={loggedIn:false};
     showStartupError(error);
   }
   try{startGoogleBackgroundSync();}catch(error){console.warn('Google background sync could not start.',error);}
   if(S?.loggedIn)refreshMicrosoftConnectionStatus().catch(error=>console.warn('Microsoft connection status refresh failed.',error));
+  finishLifeLinkStartup();
 })();
 </script><script>
 /* Developer Mode resources are fetched only after the user opens the feature. */

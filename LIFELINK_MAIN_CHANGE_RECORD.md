@@ -21,3 +21,8 @@ This file records user-requested changes merged into `main`. Keep each entry ide
 - Extended the daily Recents collection and snapshot cache limits; prior visits remain in encrypted Browser Vault history.
 - Passkey / Windows Hello Vault unlocking remains explicitly out of scope and is not implemented.
 - Merge commit: `326a202a3079b5ca7fb130b51c8234532c880afe`.
+## 2026-12-20 — PR #38
+- Corrected the native Browser History shortcut to Alt+Shift+H; Alt+H no longer opens History.
+- Kept the Recents seven-item preview visible in its disclosure summary while expanded and removed the plus/minus indicator.
+- Refined coordinated expand/collapse motion for Recents and Task Outcomes, including reduced-motion handling.
+- Merge commit: `04df9f944cb0668f416aed3358dea412b1eef8c5`.
