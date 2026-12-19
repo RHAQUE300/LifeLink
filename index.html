@@ -1574,7 +1574,7 @@ body:not(.rm) :is(details.task-outcomes-disclosure,details.recent-open-disclosur
 </header>
 <main></main>
 <section id="smart-break-panel" class="smart-break-panel glass" hidden aria-live="polite" aria-label="Smart break"></section>
-<nav id="dock" class="glass" aria-label="Dock" style="display:none"><button class="ib" id="dt" aria-label="Hide dock" aria-expanded="true"></button><div class="it"><span class="vd"></span><a class="dk" data-r="todo" href="#/todo" aria-label="To Do" aria-keyshortcuts="Alt+1" title="To Do · Alt+1 (Option+1 on Mac; Ctrl+Alt+1 on Chromebook)">☑ <span>To Do</span></a><a class="dk" data-r="calendar" href="#/calendar" aria-label="Calendar" aria-keyshortcuts="Alt+2" title="Calendar · Alt+2 (Option+2 on Mac; Ctrl+Alt+2 on Chromebook)">▦ <span>Calendar</span></a><a class="dk" data-r="notes" href="#/notes" aria-label="Notes" aria-keyshortcuts="Alt+3" title="Notes · Alt+3 (Option+3 on Mac; Ctrl+Alt+3 on Chromebook)">✎ <span>Notes</span></a><a class="dk" data-r="apps" href="#/apps" aria-label="Apps" aria-keyshortcuts="Alt+4" title="Apps · Alt+4 (Option+4 on Mac; Ctrl+Alt+4 on Chromebook)">⊞ <span>Apps</span></a><a class="dk go" href="#/recovery" aria-label="Recovery" aria-keyshortcuts="Alt+5" title="Recovery · Alt+5 (Option+5 on Mac; Ctrl+Alt+5 on Chromebook)">↺ <span>Recovery</span><b class="recovery-count" aria-hidden="true"></b></a></div></nav>
+<nav id="dock" class="glass" aria-label="Dock" style="display:none"><button class="ib" id="dt" aria-label="Hide dock" aria-expanded="true"></button><div class="it"><span class="vd"></span><a class="dk" data-r="todo" href="#/todo" aria-label="To Do" aria-keyshortcuts="Alt+1" title="To Do · Alt+1 (Option+1 on Mac; Ctrl+Alt+1 on Chromebook)">☑ <span>To Do</span></a><a class="dk" data-r="calendar" href="#/calendar" aria-label="Calendar" aria-keyshortcuts="Alt+2" title="Calendar · Alt+2 (Option+2 on Mac; Ctrl+Alt+2 on Chromebook)">▦ <span>Calendar</span></a><a class="dk" data-r="notes" href="#/notes" aria-label="Notes" aria-keyshortcuts="Alt+3" title="Notes · Alt+3 (Option+3 on Mac; Ctrl+Alt+3 on Chromebook)">✎ <span>Notes</span></a><a class="dk go" href="#/recovery" aria-label="Recovery" aria-keyshortcuts="Alt+5" title="Recovery · Alt+5 (Option+5 on Mac; Ctrl+Alt+5 on Chromebook)">↺ <span>Recovery</span><b class="recovery-count" aria-hidden="true"></b></a></div></nav>
 
 <div id="modal-backdrop" onclick="if(event.target===this)closeModal()">
   <div id="modal-card" role="dialog" aria-modal="true"></div>
@@ -2455,6 +2455,23 @@ const NATIVE_COMPAT_KEY='lifelink.native.viewer.compat.v1',LPE_NUDGE_KEY='lifeli
 // The desktop companion provides a real top-level WebView2 surface and optional
 // local Windows/Waydroid launchers. A normal browser never receives this bridge.
 let lifeLinkDesktopHostReady=false,lifeLinkDesktopNativeWebsiteViewer=false,lifeLinkDesktopApps=[],lifeLinkDesktopBrowserProfiles=[],lifeLinkDesktopWebsiteUrl='';
+function lifeLinkIsNativeDesktopRuntime(){
+  return lifeLinkDesktopHostReady===true||window.__LIFELINK_NATIVE_MAC__===true||typeof window.chrome?.webview?.postMessage==='function';
+}
+function lifeLinkUpdateAppsNavigation(){
+  const dockContent=document.querySelector('#dock .it');
+  if(!dockContent)return;
+  let link=dockContent.querySelector('.dk[data-r="apps"]');
+  if(!lifeLinkIsNativeDesktopRuntime()){if(link)link.remove();return}
+  if(link)return;
+  link=document.createElement('a');
+  link.className='dk';link.dataset.r='apps';link.href='#/apps';
+  link.setAttribute('aria-label','Apps');link.setAttribute('aria-keyshortcuts','Alt+4');
+  link.title='Apps · Alt+4 (Option+4 on Mac; Ctrl+Alt+4 on Chromebook)';
+  link.innerHTML='⊞ <span>Apps</span>';
+  const recoveryLink=dockContent.querySelector('.dk.go[href="#/recovery"]');
+  if(recoveryLink)dockContent.insertBefore(link,recoveryLink);else dockContent.appendChild(link);
+}
 const LIFELINK_DEVICE_AUTO_IMPORT_KEY='lifelink.device-browser-auto-import.v1.';
 let lifeLinkBrowserVaultKey=null,lifeLinkBrowserVaultRecords=[],lifeLinkBrowserVaultBusy=false,lifeLinkBrowserVaultLastCloudSync=false;
 const LIFELINK_BROWSER_VAULT_SESSION_MS=10*60*1000;
@@ -3239,7 +3256,7 @@ function lifeLinkDesktopMessage(event){
  if(typeof message==='string'){try{message=JSON.parse(message)}catch(error){return}}
  if(!message||typeof message!=='object')return;
  if(message.type==='lifelink.hostReady'){
-  lifeLinkDesktopHostReady=true;
+  lifeLinkDesktopHostReady=true;lifeLinkUpdateAppsNavigation();
   lifeLinkDesktopNativeWebsiteViewer=message.nativeWebsiteViewer===true;
   try{window.chrome?.webview?.postMessage({type:'lifelink.soundPreferences',volume:lifeLinkSoundLevel(),systemEnabled:S?.p?.systemSounds!==false})}catch{}
   lifeLinkDesktopApps=Array.isArray(message.localApps)?message.localApps.filter(app=>app&&typeof app.id==='string'&&typeof app.name==='string').map(app=>({id:app.id,name:app.name,category:String(app.category||'Local app'),detail:String(app.detail||''),kind:String(app.kind||'windows'),iconDataUri:typeof app.iconDataUri==='string'?app.iconDataUri:'',isPwa:app.isPwa===true||String(app.kind||'').toLowerCase()==='pwa'})):[];
@@ -5261,6 +5278,7 @@ function appCardNode(app,mode,stateText,actionLabel,actionName,actionId,secondAc
 
 
 function lifeLinkOpenDesktopApps(){
+ if(!lifeLinkIsNativeDesktopRuntime())return;
  if(lifeLinkDesktopHostReady){U.appTab='mine';al();return}
  try{window.location.href='lifelink://open/apps'}catch(error){console.info('LifeLink desktop protocol was unavailable:',error)}
  setTimeout(()=>{
@@ -5287,6 +5305,7 @@ function lifeLinkRequestDesktopUpdate(){
  window.chrome.webview.postMessage({type:'lifelink.checkForUpdates'});
 }
 function al(){
+ if(!lifeLinkIsNativeDesktopRuntime())return;
  if(S?.loggedIn&&googleConnectionStatus===null)refreshGoogleConnectionStatus();
  const grid=$('#al'),tabs=$('#app-tabs'),tools=$('#app-tools');if(!grid||!tabs||!tools)return;
  const pageTitle=$('#apps-page-title'),pageDescription=$('#apps-page-description');
@@ -5506,13 +5525,16 @@ function render(){
 
   // Keep the shared navigation visible whenever the authenticated app renders.
   // This also covers sessions restored by bootAuth() after a page refresh.
+  lifeLinkUpdateAppsNavigation();
   $('#app-header').style.display='flex';
   $('#dock').style.display='flex';
   lifeLinkBrowserVaultStartCloudPoll();
   startSmartWorkTracking();
 
   const [r,id]=(location.hash.slice(2)||'home').split('/');
-  const rt=Object.prototype.hasOwnProperty.call(V,r)?r:'home';
+  const appsRouteBlocked=r==='apps'&&!lifeLinkIsNativeDesktopRuntime();
+  if(appsRouteBlocked)history.replaceState({},document.title,location.pathname+location.search+'#/home');
+  const rt=appsRouteBlocked?'home':(Object.prototype.hasOwnProperty.call(V,r)?r:'home');
   $('main').innerHTML=V[rt](id);
   if(noteInkObserver){noteInkObserver.disconnect();noteInkObserver=null}
   if(rt==='notes'&&U.noteEditorMode==='ink'&&U.nid)initNoteInkCanvas(U.nid);
@@ -9370,6 +9392,7 @@ const X=(i,b)=>{const t=S.tasks.find(x=>x.id==i),delT=()=>{removeTask(t,'Deleted
 document.addEventListener('change',e=>{
   const website=e.target?.dataset?.appLaunchUrl;
   if(website){
+    if(!lifeLinkIsNativeDesktopRuntime())return;
     const value=String(e.target.value||'').trim();
     if(value){
       try{const parsed=new URL(value);if(!['http:','https:'].includes(parsed.protocol)||parsed.username||parsed.password)throw new Error('invalid');}
@@ -9379,9 +9402,9 @@ document.addEventListener('change',e=>{
     al();toast(value?'Website destination saved.':'Website destination cleared.');return;
   }
   const mode=e.target?.dataset?.appLaunchMode;
-  if(mode){setAppLaunchPreference(mode,{mode:e.target.value});al();return}
+  if(mode){if(!lifeLinkIsNativeDesktopRuntime())return;setAppLaunchPreference(mode,{mode:e.target.value});al();return}
   const target=e.target?.dataset?.appLaunchTarget;
-  if(target){setAppLaunchPreference(target,{desktopAppId:e.target.value});al();return}
+  if(target){if(!lifeLinkIsNativeDesktopRuntime())return;setAppLaunchPreference(target,{desktopAppId:e.target.value});al();return}
   if(e.target&&e.target.id==='google-drive-upload'){
     const files=Array.from(e.target.files||[]);
     e.target.value='';
@@ -9390,6 +9413,7 @@ document.addEventListener('change',e=>{
 });
 document.addEventListener('click',e=>{
   const b=e.target.closest('[data-a]');if(!b||!S||!S.loggedIn)return;
+  if(!lifeLinkIsNativeDesktopRuntime()&&/^(?:apptab|appadd|appremove|appopen|appweb|appcustom|deviceappadd|deviceimportall|devicerescan|desktopopen)$/.test(b.dataset.a||''))return;
   const a=e.target.closest('a[href]');if(a&&a!==b)return;   // a real link inside a clickable card: let the link win
   if(b.tagName==='A')e.preventDefault();
   const f=X(b.dataset.i,b)[b.dataset.a];if(f)f();
@@ -9427,7 +9451,7 @@ addEventListener('keydown',e=>{
   else if(llShortcut('Digit1','1')){e.preventDefault();location.hash='#/todo'}
   else if(llShortcut('Digit2','2')){e.preventDefault();location.hash='#/calendar'}
   else if(llShortcut('Digit3','3')){e.preventDefault();location.hash='#/notes'}
-  else if(llShortcut('Digit4','4')){e.preventDefault();location.hash='#/apps'}
+  else if(lifeLinkIsNativeDesktopRuntime()&&llShortcut('Digit4','4')){e.preventDefault();location.hash='#/apps'}
   else if(llShortcut('Digit5','5')){e.preventDefault();location.hash='#/recovery'}
   else if(llShortcut('KeyN','n')){e.preventDefault();openIsland('notifications')}
   else if(llShortcut('KeyA','a')){e.preventDefault();openIsland('ai')}
