@@ -10,3 +10,14 @@ This file records user-requested changes merged into `main`. Keep each entry ide
 - Improved one-click personal autofill while preserving the no-submit/no-Enter behavior.
 - Queued locked-session WebView2 visits in memory and flushed them to encrypted Vault storage after unlock.
 - Merge commit: `c059c9b`.
+
+## 2026-12-20 — PR #37
+- Added the native Alt+H Browser History window backed by encrypted Browser Vault history.
+- Restored Alt+F / toolbar Fill to the shared Vault website-login workflow; it matches the active site's host and never submits the page.
+- Prevented optional post-unlock UI refresh failures from being reported as Vault authentication failures.
+- Added profile-island quick settings with a Show more route to full Settings.
+- Redesigned Recents: collapsed mode displays seven compact preview tiles in one row; expanded mode displays the current day's snapshots in a vertically scrollable seven-column grid.
+- Removed the grey “Recently opened” subtitle and count from Recents.
+- Extended the daily Recents collection and snapshot cache limits; prior visits remain in encrypted Browser Vault history.
+- Passkey / Windows Hello Vault unlocking remains explicitly out of scope and is not implemented.
+- Merge commit: `326a202a3079b5ca7fb130b51c8234532c880afe`.
