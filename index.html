@@ -1485,6 +1485,27 @@ details>summary{gap:8px!important}
 .google-calendar-event-row .ev{min-width:0;flex:1}
 .google-calendar-event-delete{width:22px;height:22px;flex:none;border:0;border-radius:7px;background:transparent;color:var(--mut);cursor:pointer}
 .google-calendar-event-delete:hover{background:rgba(220,75,90,.12);color:#d34b5a}
+</style><style id="lifelink-home-recents-dropdown-v2">
+details.task-outcomes-disclosure>.task-outcomes-summary::before{content:none!important;display:none!important}
+body:not(.rm) details.task-outcomes-disclosure>.task-outcomes-summary:hover,
+body:not(.rm) details.task-outcomes-disclosure>.task-outcomes-summary:active,
+body:not(.rm) details.task-outcomes-disclosure>.task-outcomes-summary:focus-visible{
+ color:var(--tx)!important;filter:none!important;transform:none!important;
+}
+body:not(.rm) details.task-outcomes-disclosure>.task-outcomes-summary:hover .task-outcomes-summary-heading h2,
+body:not(.rm) details.task-outcomes-disclosure>.task-outcomes-summary:active .task-outcomes-summary-heading h2,
+body:not(.rm) details.task-outcomes-disclosure>.task-outcomes-summary:focus-visible .task-outcomes-summary-heading h2{color:var(--ac)!important}
+.task-calendar-card{margin-top:16px;padding-top:12px;border-top:1px solid var(--gb)}
+.task-calendar-heading{font-size:14px;font-weight:650;margin:0 0 8px}
+.recent-open-disclosure{width:100%}
+.recent-open-summary{display:flex;align-items:center;gap:9px;min-height:24px}
+.recent-open-summary h2{margin:0;font-size:16px;font-weight:700}
+.recent-open-summary>.sub{font-size:11px}
+.recent-open-count{margin-left:auto;min-width:22px;padding:2px 7px;border:1px solid var(--gb);border-radius:99px;color:var(--mut);font-size:10px;text-align:center}
+.recent-open-content{padding-top:12px}
+.recent-open-grid{grid-template-columns:repeat(auto-fill,minmax(170px,1fr))}
+.task-outcomes-disclosure>.task-outcomes-summary .task-outcome-metric,
+.task-outcomes-disclosure>.task-outcomes-summary .task-outcome-metric *{transition:none!important;filter:none!important}
 </style></head><body>
 
 <header class="glass" id="app-header" style="display:none">
@@ -2636,7 +2657,9 @@ async function lifeLinkBrowserVaultUnlock(passphrase){
  if(!stored)throw new Error('No encrypted library was found. Create a passphrase to set one up.');
  const opened=await window.LifeLinkBrowserVault.unlock(stored,passphrase);
  lifeLinkBrowserVaultKey=opened.key;lifeLinkBrowserVaultRecords=opened.records;
- lifeLinkBrowserVaultStartUnlockWindow();return opened.records.length;
+ lifeLinkBrowserVaultStartUnlockWindow();
+ void lifeLinkBrowserFlushPendingHistory().catch(error=>console.warn('Could not store pending WebView2 history in the encrypted vault:',error?.message||error));
+ return opened.records.length;
 }
 async function lifeLinkBrowserVaultCreate(passphrase){
  if(lifeLinkBrowserVaultStoredRead())throw new Error('An encrypted library already exists. Unlock it instead of creating another one.');
@@ -2653,7 +2676,9 @@ async function lifeLinkBrowserVaultCreate(passphrase){
   lifeLinkBrowserVaultKey=null;lifeLinkBrowserVaultRecords=[];
   throw new Error('The new library could not be saved to this browser: '+String(error?.message||error));
  }
- lifeLinkBrowserVaultStartUnlockWindow();return 0;
+ lifeLinkBrowserVaultStartUnlockWindow();
+ void lifeLinkBrowserFlushPendingHistory().catch(error=>console.warn('Could not store pending WebView2 history in the encrypted vault:',error?.message||error));
+ return 0;
 }
 async function lifeLinkBrowserVaultClearRemoteProfileStatus(){
  const unavailable={sessionAvailable:false,profileStatusCleared:false,latestVaultUpdatedAt:0,latestDeletedAt:0};
@@ -3714,8 +3739,7 @@ function setRecentSnapshotsEnabled(enabled){
  if(!enabled){try{localStorage.removeItem(recentSnapshotStorageKey())}catch(error){}}
  save();
  if(lifeLinkDesktopHostReady)lifeLinkDesktopSend({type:'lifelink.recentSnapshotsPreference',enabled:enabled===true});
- const recent=document.querySelector('.recent-open-card');
- if(recent)recent.outerHTML=recentlyOpenedHtml();
+ refreshRecentOpenCard();
  toast(enabled?'Recent webpage snapshots enabled':'Recents will show links only');
 }
 async function persistRecentWebsiteSnapshot(message){
@@ -3726,21 +3750,20 @@ async function persistRecentWebsiteSnapshot(message){
   const image=new Image();image.src='data:image/jpeg;base64,'+encoded;
   await image.decode();
   if(S.p?.recentSnapshotsEnabled===false)return;
-  const scale=Math.min(1,420/image.naturalWidth,236/image.naturalHeight);
+  const scale=Math.min(1,640/image.naturalWidth,360/image.naturalHeight);
   const canvas=document.createElement('canvas');
   canvas.width=Math.max(1,Math.round(image.naturalWidth*scale));
   canvas.height=Math.max(1,Math.round(image.naturalHeight*scale));
   const context=canvas.getContext('2d');
   if(!context)return;
   context.drawImage(image,0,0,canvas.width,canvas.height);
-  const dataUrl=canvas.toDataURL('image/jpeg',0.58);
+  const dataUrl=canvas.toDataURL('image/jpeg',0.68);
   const store=readRecentSnapshotStore();
   store[url]={dataUrl,capturedAt:Number(message.capturedAt)||Date.now(),title:String(message.title||'').slice(0,120)};
   const entries=Object.entries(store).sort((a,b)=>(Number(b[1]?.capturedAt)||0)-(Number(a[1]?.capturedAt)||0)).slice(0,8);
   try{localStorage.setItem(recentSnapshotStorageKey(),JSON.stringify(Object.fromEntries(entries)))}
   catch(error){localStorage.setItem(recentSnapshotStorageKey(),JSON.stringify(Object.fromEntries(entries.slice(0,3))))}
-  const recent=document.querySelector('.recent-open-card');
-  if(recent)recent.outerHTML=recentlyOpenedHtml();
+  refreshRecentOpenCard();
  }catch(error){console.warn('Could not save the local Recents preview:',error?.message||error)}
 }
 function recordRecentlyOpened(item){
@@ -3752,7 +3775,50 @@ function recordRecentlyOpened(item){
  S.recentlyOpened=S.recentlyOpened.filter(old=>!(old.type===entry.type&&(old.id===entry.id||(entry.url&&old.url===entry.url))));
  S.recentlyOpened.unshift(entry);S.recentlyOpened=S.recentlyOpened.slice(0,12);save();
 }
-function recentlyOpenedHtml(){
+function recentRefreshDayStorageKey(){
+ const account=String(currentEmail||S?.ownerEmail||S?.email||S?.user?.email||'local').trim().toLowerCase().slice(0,180);
+ return 'lifelink.recents-refresh.v1.'+encodeURIComponent(account||'local');
+}
+function refreshRecentlyOpenedDaily(){
+ if(!S?.loggedIn)return;
+ const today=ymd(new Date()),key=recentRefreshDayStorageKey();
+ const vaultUnlocked=lifeLinkBrowserVaultIsUnlocked();
+ try{if(vaultUnlocked&&localStorage.getItem(key)===today)return}catch(error){}
+ const cutoff=Date.now()-30*86400000,now=Date.now();
+ const before=JSON.stringify(Array.isArray(S.recentlyOpened)?S.recentlyOpened:[]);
+ const refreshed=Array.isArray(S.recentlyOpened)?S.recentlyOpened.slice():[];
+ // Once the encrypted Browser Vault is unlocked, reconcile Recents from its
+ // WebView2 history so the dropdown can recover visits across app sessions.
+ if(vaultUnlocked&&Array.isArray(lifeLinkBrowserVaultRecords)){
+  for(const visit of lifeLinkBrowserVaultRecords){
+   if(visit?.kind!=='history'||(visit.sourceBrowser!=='LifeLink WebView2'&&visit.sourceProfile!=='LifeLink Browser Runtime'))continue;
+   const url=recentSafeUrl(visit.url),ts=Number(visit.lastVisitedAt||visit.updatedAt||0);
+   if(!url||ts<cutoff||ts>now)continue;
+   const existing=refreshed.findIndex(item=>item?.type==='web'&&item.url===url);
+   if(existing>=0&&Number(refreshed[existing].ts||0)>=ts)continue;
+   const name=String(visit.title||new URL(url).hostname).slice(0,100);
+   const entry={id:url,type:'web',name,url,appId:'',launchMode:'local',ts};
+   if(existing>=0)refreshed.splice(existing,1);
+   refreshed.push(entry);
+  }
+ }
+ S.recentlyOpened=refreshed
+  .filter(item=>{
+   if(!item||!['web','desktop'].includes(item.type))return false;
+   const ts=Number(item.ts)||0;
+   if(ts<cutoff||ts>now)return false;
+   if(item.type==='web')return !!recentSafeUrl(item.url);
+   return !!String(item.appId||item.id||'').trim();
+  })
+  .sort((a,b)=>(Number(b.ts)||0)-(Number(a.ts)||0))
+  .slice(0,12);
+ // Do not mark the daily vault refresh complete while locked; the next Home
+ // visit after unlocking will reconcile from the encrypted browser history.
+ if(vaultUnlocked){try{localStorage.setItem(key,today)}catch(error){}}
+ if(before!==JSON.stringify(S.recentlyOpened))save();
+}
+function recentlyOpenedHtml(expanded=false){
+ refreshRecentlyOpenedDaily();
  const items=(Array.isArray(S.recentlyOpened)?S.recentlyOpened:[]).slice(0,8);
  const rows=items.map(item=>{
   const image=recentSnapshotFor(item);
@@ -3761,7 +3827,14 @@ function recentlyOpenedHtml(){
    :'<span class="recent-open-preview recent-open-link" aria-hidden="true">'+(item.type==='desktop'?'▣':'↗')+'</span>';
   return '<button type="button" class="recent-open-item" data-a="recentopen" data-i="'+esc(item.id)+'">'+preview+'<span class="recent-open-copy"><b>'+esc(item.name)+'</b><small>'+ago(item.ts)+'</small></span></button>';
  }).join('');
- return '<section class="glass card recent-open-card"><div class="recent-open-heading"><h2>Recents</h2><span class="sub">Recently opened</span></div><div class="recent-open-grid">'+(rows||'<p class="sub">Pages and on-device apps you open will appear here.</p>')+'</div></section>';
+ const content=rows||'<p class="sub">Pages and on-device apps you open will appear here.</p>';
+ return '<section class="glass card recent-open-card"><details class="recent-open-disclosure"'+(expanded?' open':'')+'><summary class="recent-open-summary"><h2>Recents</h2><span class="sub">Recently opened</span><span class="recent-open-count">'+items.length+'</span></summary><div class="recent-open-content"><div class="recent-open-grid">'+content+'</div></div></details></section>';
+}
+function refreshRecentOpenCard(){
+ const recent=document.querySelector('.recent-open-card');
+ if(!recent)return;
+ const expanded=recent.querySelector('details.recent-open-disclosure')?.open===true;
+ recent.outerHTML=recentlyOpenedHtml(expanded);
 }
 function openRecentItem(id){
  const item=(S.recentlyOpened||[]).find(entry=>String(entry.id)===String(id));if(!item)return;
@@ -4345,7 +4418,7 @@ function taskCalendarActivitiesHtml(){
   const actions='<button class="btn pri" data-a="calendarActivityComplete" data-i="'+esc(item.sourceId)+'">Complete</button><button class="btn" data-a="calendarActivityDismiss" data-i="'+esc(item.sourceId)+'">Dismiss</button>';
   return '<div class="task-calendar-row"><div class="task-calendar-info"><div class="task-calendar-title">'+esc(item.title)+'</div><div class="task-calendar-meta">'+esc(item.date||'Date not set')+' · '+esc(item.service||'Calendar')+' · '+esc(status)+'</div></div><div class="task-calendar-actions">'+actions+'</div></div>';
  }).join('');
- return '<section class="glass card task-calendar-card"><details class="task-calendar-disclosure"><summary>Calendar activities</summary><div class="task-calendar-list">'+rows+'</div></details></section>';
+ return '<section class="task-calendar-card"><h3 class="task-calendar-heading">Calendar activities</h3><div class="task-calendar-list">'+rows+'</div></section>';
 }
 function taskStatsHtml(){
  const records=taskOutcomeDataset(),today=ymd(new Date()),total=records.length;
@@ -4371,9 +4444,9 @@ function taskStatsHtml(){
  const dailyAverage=completedLast30/30;
  const capacityWarning=plannedToday>Math.max(1,dailyAverage)&&plannedToday>=3?'<div class="capacity-nudge"><b>Today may be over capacity</b><span>'+plannedToday+' tasks are planned for today; your 30-day average is '+dailyAverage.toFixed(1)+' completions per day. Consider moving or dropping one.</span></div>':'';
  const recoveryNudge=recoveryActive?'<div class="recovery-mode-banner"><span>▶ Recovery Mode · penalties paused for '+Math.max(0,Math.ceil((S.recoveryMode.until-Date.now())/3600000))+'h</span><b>Focusing on '+(recoveryModeTaskIds().length||'0')+' essential tasks</b></div>':'';
- const daily='<section class="task-period-view task-daily-view">'+recoveryNudge+capacityWarning+'<div class="task-daily-heading"><div><h3>Daily progress</h3></div><strong>'+progress+'%</strong></div><div class="task-daily-progress" role="progressbar" aria-label="Daily progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+progress+'"><i style="width:'+progress+'%"></i></div><div class="task-daily-heading" style="margin-top:18px"><div><h3>Active task bubbles</h3><p class="sub">Your open tasks, grouped by source</p></div><span class="tag">'+openT().length+' active</span></div>'+(groups||smartNudgeHtml('tasks'))+'<div id="task-bubble-suggestions">'+(U.taskStatsExpanded&&window.LifeLinkBubbleEngine?window.LifeLinkBubbleEngine.suggestionsHtml():'')+'</div>'+localBookmarkBubblesHtml()+'<button class="btn pri" data-a="newtask">New task</button><section class="task-outcomes-chart-section"><div class="task-outcomes-chart-header"><div><h3>Daily task outcomes</h3></div></div>'+taskOutcomeChart('daily')+'</section><section class="task-outcomes-chart-section"><div class="task-outcomes-chart-header"><div><h3>Weekly task outcomes</h3></div></div>'+taskOutcomeChart('weekly')+'</section></section>';
- const summary='<summary class="task-outcomes-summary"><div class="task-outcomes-summary-heading"><h2 style="margin:0">Task Outcomes</h2><span class="sub">Overall stats · expand for today</span></div>'+overview+'</summary>';
- return '<section class="glass card task-outcomes-card"><details class="task-outcomes-disclosure"'+(U.taskStatsExpanded?' open':'')+'>'+summary+'<div class="task-outcomes-expanded">'+daily+'</div></details>'+taskCalendarActivitiesHtml()+'</section>';
+ const daily='<section class="task-period-view task-daily-view">'+recoveryNudge+capacityWarning+'<div class="task-daily-heading"><div><h3>Daily progress</h3></div><strong>'+progress+'%</strong></div><div class="task-daily-progress" role="progressbar" aria-label="Daily progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+progress+'"><i style="width:'+progress+'%"></i></div><div class="task-daily-heading" style="margin-top:18px"><div><h3>Active task bubbles</h3><p class="sub">Your open tasks, grouped by source</p></div><span class="tag">'+openT().length+' active</span></div>'+(groups||smartNudgeHtml('tasks'))+'<div id="task-bubble-suggestions">'+(U.taskStatsExpanded&&window.LifeLinkBubbleEngine?window.LifeLinkBubbleEngine.suggestionsHtml():'')+'</div>'+localBookmarkBubblesHtml()+'<button class="btn pri" data-a="newtask">New task</button>'+taskCalendarActivitiesHtml()+'</section>';
+ const summary='<summary class="task-outcomes-summary"><div class="task-outcomes-summary-heading"><h2 style="margin:0">Task Outcomes</h2></div>'+overview+'</summary>';
+ return '<section class="glass card task-outcomes-card"><details class="task-outcomes-disclosure"'+(U.taskStatsExpanded?' open':'')+'>'+summary+'<div class="task-outcomes-expanded">'+daily+'</div></details></section>';
 }
 document.addEventListener('toggle',event=>{
  const disclosure=event.target;
@@ -4760,7 +4833,7 @@ function recoveryChecklistHtml(){
 }
 
 const V={
-home:()=>{const h=new Date().getHours();
+home:()=>{refreshRecentlyOpenedDaily();const h=new Date().getHours();
  return `<h1>${h<12?'Good morning':h<18?'Good afternoon':'Good evening'}, ${esc(S.name)}</h1>
 <div class="grid" style="grid-template-columns:1fr"><div class="col">${taskStatsHtml()}${recentlyOpenedHtml()}
 <div class="glass card"><div style="display:flex;align-items:center;justify-content:space-between"><h2>Quick Links</h2><button class="btn" data-a="addlinkhome" style="font-size:12px;padding:2px 10px">+ Add Link</button></div><div class="row" style="flex-wrap:wrap;border:0">${S.links.map((l,idx)=>`<span style="display:inline-flex;align-items:center;gap:6px"><a class="btn" href="#" data-a="openlink" data-k="home" data-i="${idx}">${esc(l.t)} ↗</a><button class="btn" onclick="S.links.splice(${idx},1);save();render()" style="padding:2px 6px;font-size:10px" title="Remove">×</button></span>`).join('')}</div></div>
@@ -5787,15 +5860,34 @@ function lifeLinkBrowserRecordDownload(message){
  if(location.hash.startsWith('#/apps')&&S?.loggedIn)al();
 }
 
+// Locked-session history stays in memory only. It is never written as plaintext;
+// unlocking or creating the encrypted Vault flushes this bounded queue to the Vault.
+let lifeLinkBrowserPendingHistory=[];
+async function lifeLinkBrowserFlushPendingHistory(){
+ if(!lifeLinkBrowserVaultIsUnlocked()||!lifeLinkBrowserPendingHistory.length)return 0;
+ const batch=lifeLinkBrowserPendingHistory.splice(0,lifeLinkBrowserPendingHistory.length);
+ try{
+  const count=await lifeLinkBrowserVaultQueueMergeAndSave(batch);
+  if(!count){
+   lifeLinkBrowserPendingHistory.unshift(...batch);
+   return 0;
+  }
+  return count;
+ }catch(error){
+  lifeLinkBrowserPendingHistory.unshift(...batch);
+  lifeLinkBrowserPendingHistory=lifeLinkBrowserPendingHistory.slice(-500);
+  throw error;
+ }
+}
 function lifeLinkBrowserRecordHistory(url,title,source='LifeLink WebView2'){
- // History is sensitive. Do not queue plaintext visits while the shared library
- // passphrase is locked; capture resumes immediately after the user unlocks it.
- if(!lifeLinkBrowserVaultIsUnlocked()||!lifeLinkBrowserCanonicalSite(url))return;
+ if(!lifeLinkBrowserCanonicalSite(url))return;
  const now=Date.now(),record={id:'webview-history-'+now+'-'+Math.random().toString(36).slice(2),kind:'history',
   title:String(title||new URL(url).hostname).slice(0,220),url:String(url).slice(0,2048),
   folder:'History · LifeLink',sourceBrowser:source,sourceProfile:'LifeLink Browser Runtime',
   lastVisitedAt:now,updatedAt:now};
- lifeLinkBrowserVaultQueueMergeAndSave([record]).catch(error=>console.warn('LifeLink history sync failed:',error));
+ lifeLinkBrowserPendingHistory.push(record);
+ if(lifeLinkBrowserPendingHistory.length>500)lifeLinkBrowserPendingHistory.shift();
+ void lifeLinkBrowserFlushPendingHistory().catch(error=>console.warn('LifeLink history sync failed:',error));
 }
 
 function lifeLinkBrowserSaveBookmark(url,title){

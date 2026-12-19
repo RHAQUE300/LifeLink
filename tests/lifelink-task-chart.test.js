@@ -12,6 +12,10 @@ assert.ok(lineRuleStart >= 0 && lineRuleEnd > lineRuleStart);
 assert.doesNotMatch(html.slice(lineRuleStart,lineRuleEnd),/stroke-dasharray:none/,'patterned chart series must not have their SVG dash patterns reset by CSS');
 assert.doesNotMatch(html,/set_task_chart\{|taskchartseries|taskchartanimation|taskchartcollision/,'Task Outcomes display controls must not be exposed to the UI or AI.');
 assert.doesNotMatch(html,/Monthly task outcomes|Chart display controls|task-period-selector/,'Monthly charts and chart controls must be removed.');
+const homeStatsStart=html.indexOf('function taskStatsHtml(){');
+const homeStatsEnd=html.indexOf("document.addEventListener('toggle'",homeStatsStart);
+assert.ok(homeStatsStart>=0&&homeStatsEnd>homeStatsStart,'Home Task Outcomes renderer must be present.');
+assert.doesNotMatch(html.slice(homeStatsStart,homeStatsEnd),/taskOutcomeChart\('(daily|weekly)'\)|Daily task outcomes|Weekly task outcomes|task-outcomes-chart-section/,'The Home UI must no longer render either graph.');
 
 const datasetStart = html.indexOf('function taskOutcomeDataset(){');
 const seriesStart = html.indexOf('const TASK_CHART_SERIES=', datasetStart);

@@ -100,7 +100,16 @@ assert.ok(html.includes('lifeLinkBrowserSaveBookmark'));
 const historyStart = html.indexOf('function lifeLinkBrowserRecordHistory');
 const historyEnd = html.indexOf('function lifeLinkBrowserSaveBookmark', historyStart);
 const historySource = html.slice(historyStart, historyEnd);
-assert.ok(historySource.includes('if(!lifeLinkBrowserVaultIsUnlocked()||!lifeLinkBrowserCanonicalSite(url))return;'));
+assert.ok(historySource.includes('if(!lifeLinkBrowserCanonicalSite(url))return;'));
+assert.ok(historySource.includes('lifeLinkBrowserPendingHistory.push(record)'), 'Every WebView2 visit is recorded even while the Vault is locked.');
+assert.ok(historySource.includes('void lifeLinkBrowserFlushPendingHistory()'), 'Each recorded visit attempts an encrypted Vault flush.');
+const pendingHistoryStart = html.indexOf('// Locked-session history stays in memory only.');
+const pendingHistoryEnd = html.indexOf('function lifeLinkBrowserRecordHistory', pendingHistoryStart);
+const pendingHistorySource = html.slice(pendingHistoryStart, pendingHistoryEnd);
+assert.ok(pendingHistorySource.includes('lifeLinkBrowserVaultQueueMergeAndSave(batch)'), 'Pending history is saved through the encrypted Vault writer.');
+assert.ok(pendingHistorySource.includes('lifeLinkBrowserPendingHistory=lifeLinkBrowserPendingHistory.slice(-500)'), 'Pending locked-session history is bounded.');
+assert.ok(html.includes('void lifeLinkBrowserFlushPendingHistory().catch(error=>console.warn'), 'Unlocking and creating the Vault flush pending visits.');
+assert.equal(pendingHistorySource.includes('localStorage.setItem('), false, 'Locked-session history must never be persisted as plaintext.');
 
 // Browser Vault session policy: ten-minute access window, ten-second profile refresh,
 // one shared prompt-and-resume gate, and no shutdown/clearing of WebView2 sessions.
