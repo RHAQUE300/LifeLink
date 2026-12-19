@@ -1498,21 +1498,41 @@ body:not(.rm) details.task-outcomes-disclosure>.task-outcomes-summary:focus-visi
 .task-calendar-card{margin-top:16px;padding-top:12px;border-top:1px solid var(--gb)}
 .task-calendar-heading{font-size:14px;font-weight:650;margin:0 0 8px}
 .recent-open-disclosure{width:100%}
-.recent-open-summary{display:flex;align-items:center;min-height:24px;cursor:pointer;list-style:none}
+.recent-open-disclosure>.recent-open-summary{display:block;position:relative;min-height:0;padding:0 4px 0 0;cursor:pointer;list-style:none}
 .recent-open-summary::-webkit-details-marker{display:none}
+.recent-open-disclosure>.recent-open-summary::before,
+.recent-open-disclosure>.recent-open-summary::after{content:none!important;display:none!important}
+.recent-open-heading{display:flex;align-items:center;min-height:24px}
 .recent-open-summary h2{margin:0;font-size:16px;font-weight:700}
 .recent-open-strip{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px;margin-top:10px}
-.recent-open-disclosure[open]+.recent-open-strip{display:none}
 .recent-open-strip .recent-open-item{padding:5px;border-radius:10px}
 .recent-open-strip .recent-open-preview{aspect-ratio:16/9;border-radius:7px}
 .recent-open-strip .recent-open-copy{gap:0;padding:0 2px 1px}
 .recent-open-strip .recent-open-copy b{font-size:10px}
 .recent-open-strip .recent-open-copy small{display:none}
-.recent-open-content{display:none;padding-top:12px;max-height:58vh;overflow-y:auto;overscroll-behavior:contain}
-.recent-open-disclosure[open] .recent-open-content{display:block}
+.recent-open-content{padding-top:12px;max-height:58vh;overflow-y:auto;overscroll-behavior:contain}
 .recent-open-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:10px;margin-top:0}
-.task-outcomes-disclosure>.task-outcomes-summary .task-outcome-metric,
-.task-outcomes-disclosure>.task-outcomes-summary .task-outcome-metric *{transition:none!important;filter:none!important}
+body:not(.rm) :is(details.task-outcomes-disclosure,details.recent-open-disclosure)>.task-outcomes-summary,
+body:not(.rm) details.recent-open-disclosure>.recent-open-summary{transition:color var(--ll-motion-normal,300ms) var(--motion-ease,cubic-bezier(.22,1,.36,1))}
+body:not(.rm) details.recent-open-disclosure>.recent-open-summary:hover h2,
+body:not(.rm) details.recent-open-disclosure>.recent-open-summary:active h2,
+body:not(.rm) details.recent-open-disclosure>.recent-open-summary:focus-visible h2{color:var(--ac)}
+body:not(.rm) details.recent-open-disclosure>.recent-open-summary:focus-visible{outline:2px solid var(--ac);outline-offset:4px;border-radius:8px}
+body:not(.rm) :is(details.task-outcomes-disclosure,details.recent-open-disclosure)>.task-outcomes-summary .task-outcome-metric,
+body:not(.rm) :is(details.task-outcomes-disclosure,details.recent-open-disclosure)>.task-outcomes-summary .task-outcome-metric *{transition:none!important;filter:none!important}
+@supports selector(details::details-content){
+ body:not(.rm) :is(details.task-calendar-disclosure,details.task-outcomes-disclosure,details.recent-open-disclosure,details.af-deleted-chats){interpolate-size:allow-keywords!important}
+ body:not(.rm) :is(details.task-calendar-disclosure,details.task-outcomes-disclosure,details.recent-open-disclosure,details.af-deleted-chats)::details-content,
+ body:not(.rm) :is(details.task-calendar-disclosure,details.task-outcomes-disclosure,details.recent-open-disclosure,details.af-deleted-chats)[open]::details-content{
+  block-size:0!important;opacity:0;overflow:clip;
+  transition:block-size var(--ll-motion-slow,480ms) var(--motion-ease,cubic-bezier(.22,1,.36,1)),opacity var(--ll-motion-normal,320ms) var(--motion-ease,cubic-bezier(.22,1,.36,1)),content-visibility var(--ll-motion-slow,480ms) allow-discrete!important;
+ }
+ body:not(.rm) :is(details.task-calendar-disclosure,details.task-outcomes-disclosure,details.recent-open-disclosure,details.af-deleted-chats)[open]::details-content{block-size:auto!important;opacity:1}
+}
+@media(prefers-reduced-motion:reduce){
+ body:not(.rm) :is(details.task-outcomes-disclosure,details.recent-open-disclosure)::details-content{transition:none!important}
+ body:not(.rm) details.recent-open-disclosure>.recent-open-summary{transition:none!important}
+}
 </style></head><body>
 
 <header class="glass" id="app-header" style="display:none">
@@ -3836,7 +3856,7 @@ function recentlyOpenedHtml(expanded=false){
  };
  const strip=items.slice(0,7).map(renderItem).join('');
  const grid=items.map(renderItem).join('');
- return '<section class="glass card recent-open-card"><details class="recent-open-disclosure"'+(expanded?' open':'')+'><summary class="recent-open-summary"><h2>Recents</h2></summary><div class="recent-open-content"><div class="recent-open-grid">'+grid+'</div></div></details><div class="recent-open-strip">'+strip+'</div></section>';
+ return '<section class="glass card recent-open-card"><details class="recent-open-disclosure"'+(expanded?' open':'')+'><summary class="recent-open-summary"><div class="recent-open-heading"><h2>Recents</h2></div><div class="recent-open-strip">'+strip+'</div></summary><div class="recent-open-content"><div class="recent-open-grid">'+grid+'</div></div></details></section>';
 }
 function refreshRecentOpenCard(){
  const recent=document.querySelector('.recent-open-card');
