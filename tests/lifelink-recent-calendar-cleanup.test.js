@@ -5,6 +5,36 @@ const vm = require('node:vm');
 const html = fs.readFileSync('index.html', 'utf8');
 const desktop = fs.readFileSync('desktop/LifeLink.Desktop/MainWindow.xaml.cs', 'utf8');
 
+const runtimeMatch = html.match(/function lifeLinkIsNativeDesktopRuntime\(\)\s*\{[^}]*\}/);
+const recentsMatch = html.match(/function lifeLinkRecentsAreAvailable\(\)\s*\{[^}]*\}/);
+assert.ok(runtimeMatch && recentsMatch, 'Recents must share the native desktop runtime gate.');
+const recentsAvailable = ({ hostReady = false, mac = false, webview = false, pwa = false, iosPwa = false } = {}) => {
+  const context = {
+    lifeLinkDesktopHostReady: hostReady,
+    window: {
+      __LIFELINK_NATIVE_MAC__: mac,
+      chrome: webview ? { webview: { postMessage() {} } } : undefined,
+      matchMedia: () => ({ matches: pwa }),
+      navigator: { standalone: iosPwa }
+    }
+  };
+  return vm.runInNewContext(runtimeMatch[0] + ';' + recentsMatch[0] + '; lifeLinkRecentsAreAvailable()', context);
+};
+assert.equal(recentsAvailable(), false, 'hosted website must not expose Recents.');
+assert.equal(recentsAvailable({ pwa: true }), false, 'installed Chromium PWA must not expose Recents.');
+assert.equal(recentsAvailable({ iosPwa: true }), false, 'installed iOS PWA must not expose Recents.');
+assert.equal(recentsAvailable({ hostReady: true }), true, 'LifeLink Desktop must retain Recents.');
+assert.equal(recentsAvailable({ webview: true }), true, 'WebView2 must retain Recents before the host handshake.');
+assert.equal(recentsAvailable({ mac: true }), true, 'macOS desktop must retain Recents.');
+assert.match(html, /function recentlyOpenedHtml\(expanded=false\)\{\s*if\(!lifeLinkRecentsAreAvailable\(\)\)return '';/,
+  'the Recents card must not render outside LifeLink Desktop.');
+assert.match(html, /function recordRecentlyOpened\(item\)\{\s*if\(!lifeLinkRecentsAreAvailable\(\)/,
+  'recent-item tracking must be disabled outside LifeLink Desktop.');
+assert.match(html, /function persistRecentWebsiteSnapshot\(message\)\{\s*if\(!lifeLinkRecentsAreAvailable\(\)/,
+  'recent website snapshots must not be captured outside LifeLink Desktop.');
+assert.match(html, /id="lifelink-recents-settings-card" class="glass card" style="\$\{lifeLinkRecentsAreAvailable\(\)\?'':'display:none'\}"/,
+  'Recents snapshot settings must be hidden outside LifeLink Desktop.');
+
 assert.doesNotMatch(html, /File handling &amp; privacy/, 'The composer privacy/file-handling collapsible must be gone.');
 assert.match(html, /id="lifelink-recent-snapshots"/, 'Settings must expose the Recents snapshots switch.');
 assert.match(html, /function recentSnapshotStorageKey\(\)/, 'Snapshots must have a device-local storage namespace.');

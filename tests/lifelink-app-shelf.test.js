@@ -108,8 +108,8 @@ assert.ok(html.includes("if(mode==='discover'&&(app.detail||app.url))"), 'only D
 assert.ok(html.includes('.ll-app-tile-mode-compact .ll-app-tile-subtitle{display:none!important}'), 'compact app tiles must hide legacy description text');
 
 
-// Apps is hidden only on the ordinary hosted website. Installed PWAs and
-// both native desktop shells must retain the Apps dock, route and actions.
+// Apps is a native desktop feature. Hosted websites and installed PWAs do not
+// expose the Apps dock, route or actions.
 const runtimeMatch = html.match(/function lifeLinkIsNativeDesktopRuntime\(\)\s*\{[^}]*\}/);
 assert.ok(runtimeMatch, 'the shared UI must expose one native desktop runtime check');
 const appsMatch = html.match(/function lifeLinkAppsAreAvailable\(\)\s*\{[^}]*\}/);
@@ -127,8 +127,8 @@ const appsAvailable = ({ hostReady = false, mac = false, webview = false, pwa = 
   return vm.runInNewContext(runtimeMatch[0] + ';' + appsMatch[0] + '; lifeLinkAppsAreAvailable()', context);
 };
 assert.equal(appsAvailable(), false, 'ordinary hosted website must not expose Apps');
-assert.equal(appsAvailable({ pwa: true }), true, 'installed Chromium PWA must retain Apps');
-assert.equal(appsAvailable({ iosPwa: true }), true, 'installed iOS PWA must retain Apps');
+assert.equal(appsAvailable({ pwa: true }), false, 'installed Chromium PWA must not expose Apps');
+assert.equal(appsAvailable({ iosPwa: true }), false, 'installed iOS PWA must not expose Apps');
 assert.equal(appsAvailable({ hostReady: true }), true, 'Windows desktop must retain Apps after its host handshake');
 assert.equal(appsAvailable({ webview: true }), true, 'Windows WebView2 must be detected before its host handshake');
 assert.equal(appsAvailable({ mac: true }), true, 'the packaged macOS desktop shell must retain Apps');
@@ -141,9 +141,9 @@ assert.ok(html.includes("const appsRouteBlocked=r==='apps'&&!lifeLinkAppsAreAvai
 assert.ok(/function al\(\)\s*\{\s*if\(!lifeLinkAppsAreAvailable\(\)\)return;/.test(html),
   'the app shelf renderer must be disabled only where Apps are unavailable');
 assert.ok(html.includes("lifeLinkAppsAreAvailable()&&llShortcut('Digit4','4')"),
-  'Alt+4 must remain available in PWA and desktop runtimes');
+  'Alt+4 must remain available only where the native desktop Apps feature is enabled');
 assert.ok(html.includes("!lifeLinkAppsAreAvailable()&&/^(?:apptab|appadd|appremove|appopen|appweb|appcustom|deviceappadd|deviceimportall|devicerescan|desktopopen)$/"),
-  'app shelf actions must be rejected only on the hosted website');
+  'app shelf actions must be rejected outside the native desktop runtime');
 const macShell = fs.readFileSync('macos/LifeLinkMac/LifeLinkMac.swift', 'utf8');
 assert.ok(macShell.includes('window.__LIFELINK_NATIVE_MAC__ = true;'),
   'the native macOS shell must identify itself to the shared UI');
