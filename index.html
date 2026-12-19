@@ -7758,6 +7758,7 @@ async function openGoogleMessage(messageId){
   finally{googleServiceLoading=false;renderGoogleService()}
 }
 function openIsland(mode){
+  if(islandMode==='notifications'&&mode!=='notifications'&&S?.notifs?.some(n=>!notificationIsSystem(n)&&n.aiBucket==='useful'))return;
   const isl=$('#island'),tit=$('#island-title'),body=$('#island-body'),exp=$('#island-expand');
   clearTimeout(islandCloseTimer);islandCloseSeq++;
   if(isl.classList.contains('closing'))isl.classList.remove('closing');
@@ -7798,7 +7799,7 @@ function openIsland(mode){
   }
   else if(mode=='notifications'){
     tit.textContent='Notifications';exp.textContent='Show more';
-    exp.onclick=()=>{closeIsland(true);location.hash='#/activity'};
+    exp.onclick=()=>{location.hash='#/activity'};
     const closeButton=$('#island-close');
     const useful=S.notifs.filter(n=>!notificationIsSystem(n)&&n.aiBucket==='useful').sort((a,b)=>(Number(b.ts)||0)-(Number(a.ts)||0));
     if(closeButton)closeButton.style.display=useful.length?'none':'inline-block';
