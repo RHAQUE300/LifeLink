@@ -1533,7 +1533,23 @@ body:not(.rm) :is(details.task-outcomes-disclosure,details.recent-open-disclosur
  body:not(.rm) :is(details.task-outcomes-disclosure,details.recent-open-disclosure)::details-content{transition:none!important}
  body:not(.rm) details.recent-open-disclosure>.recent-open-summary{transition:none!important}
 }
-</style></head><body>
+</style><style id="lifelink-startup-auth-notifications">
+#ll-startup-screen{position:fixed;inset:0;z-index:10000;display:grid;place-items:center;padding:24px;background:radial-gradient(55% 45% at 8% 8%,#bcd7ff,transparent),radial-gradient(45% 45% at 92% 18%,#ffcfe4,transparent),radial-gradient(60% 55% at 55% 100%,#c3f3e0,transparent),#eef3fb;transition:opacity .32s ease,visibility .32s}
+#ll-startup-screen.is-done{opacity:0;visibility:hidden;pointer-events:none}
+.ll-startup-inner{width:min(430px,92vw);display:grid;gap:24px}.ll-startup-brand{display:flex;align-items:center;justify-content:center;gap:15px}
+.ll-startup-brand img{width:62px;height:62px;object-fit:contain;flex:none}.ll-startup-brand strong{font-size:clamp(28px,5vw,38px);font-weight:750;letter-spacing:-.045em;color:#1d2433}
+.ll-startup-status{display:grid;gap:9px}.ll-startup-status span{font-size:12px;color:#59657b;text-align:center}
+.ll-startup-track{height:7px;border-radius:99px;background:rgba(80,105,150,.16);overflow:hidden}.ll-startup-track i{display:block;height:100%;width:8%;border-radius:99px;background:linear-gradient(90deg,#6aa0ff,#7fe6bd);transition:width .32s ease}
+.ll-auth-shell{min-height:75vh;display:grid;place-items:center;padding:18px 0}.ll-auth-card{width:min(440px,94vw);min-height:560px;padding:34px 36px;display:flex;flex-direction:column;text-align:center}
+.ll-auth-logo{width:58px;height:58px;object-fit:contain;display:block;margin:0 auto 15px}.ll-auth-card h1{font-size:26px;margin:0 0 5px}
+.ll-auth-card .ll-auth-sub{font-size:13px;margin:0 0 20px;color:var(--mut)}.ll-auth-form{text-align:left;display:flex;flex-direction:column;flex:1}
+.ll-auth-form label{display:block;font-size:12px;color:var(--mut);margin:8px 0 4px;font-weight:600}.ll-auth-form input{height:46px;border-radius:13px;margin-bottom:7px}
+.ll-auth-actions{display:grid;gap:10px;margin-top:auto;padding-top:17px}.ll-auth-actions .btn{width:100%;min-height:45px;border-radius:999px;padding:10px 14px}
+.ll-auth-links{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:17px;font-size:12px}.ll-auth-links a{color:var(--ac);font-weight:650}
+.ll-notification-island-list{display:grid;gap:10px}.ll-notification-island-list .ll-notif-card{cursor:grab;touch-action:pan-y}
+@media(max-width:520px){.ll-auth-card{min-height:540px;padding:28px 22px}.ll-startup-brand img{width:54px;height:54px}}
+@media(prefers-reduced-motion:reduce){#ll-startup-screen,#ll-startup-track i{transition:none}}
+</style></head><body><div id="ll-startup-screen" role="status" aria-live="polite"><div class="ll-startup-inner"><div class="ll-startup-brand"><img src="./lifelink-logo.webp" alt=""><strong>LifeLink</strong></div><div class="ll-startup-status"><span id="ll-startup-label">Starting LifeLink…</span><div class="ll-startup-track"><i id="ll-startup-progress"></i></div></div></div></div>
 
 <header class="glass" id="app-header" style="display:none">
   <a class="logo" href="#/home" aria-label="LifeLink home" aria-keyshortcuts="Alt+H" title="Home · Alt+H (Option+H on Mac; Ctrl+Alt+H on Chromebook)">
@@ -4756,26 +4772,21 @@ function openTaskBubble(id){location.hash='#/task/'+id;}
  document.addEventListener('click',event=>{if(Date.now()-lastSwipeAt<550&&event.target.closest('.bub-task')){event.preventDefault();event.stopPropagation();}},true);
 })();
 
-/* Login View */
-const V_login=()=>`<div style="display:grid;place-items:center;min-height:75vh"><div class="glass card" style="width:min(440px,94vw);padding:36px;text-align:center">
-  <div style="display:inline-grid;place-items:center;width:56px;height:56px;border-radius:50%;margin-bottom:16px;box-shadow:0 4px 16px rgba(106,160,255,.3);overflow:hidden">
-    <img src="./lifelink-logo.webp" alt="LifeLink" width="56" height="56" style="display:block;object-fit:contain;background:transparent">
-  </div>
-  <h1 style="font-size:26px;margin-bottom:6px">Welcome to LifeLink</h1>
-  <p class="sub" style="margin-bottom:16px">Link your day, your way.</p>
-  <form id="login-form" style="text-align:left">
-    <label>Email address</label>
-    <input id="l-email" type="email" placeholder="e.g. alex@university.edu" required style="margin-bottom:12px">
-    <label>Password</label>
-    <input id="l-pass" type="password" placeholder="••••••••" required style="margin-bottom:16px">
-    <button type="submit" class="btn pri" style="width:100%;padding:10px">Sign In to LifeLink</button>
-    <button type="button" class="btn" onclick="signInWithGoogle()" style="width:100%;padding:10px;margin-top:10px">Continue with Google</button>
-  </form>
-  <div style="margin-top:16px;display:flex;justify-content:space-between;font-size:13px">
-    <a href="#" onclick="openRecoveryModal();return false" style="color:var(--mut)">Forgot password?</a>
-    <a href="#" onclick="loginAsDemo();return false" style="color:var(--ac);font-weight:600">Demo Account</a>
-  </div>
-</div></div>`;
+/* Login and account creation views share one card and the Supabase authentication service. */
+let lifeLinkAuthMode=null;
+function deviceHasRegisteredAccount(){
+ try{return Object.keys(userAccounts||{}).some(email=>String(email).toLowerCase()!=='demo@lifelink.com'&&!!userAccounts[email])}
+ catch{return false}
+}
+const authLogo='<img class="ll-auth-logo" src="./lifelink-logo.webp" alt="LifeLink">';
+const V_login=()=>'<div class="ll-auth-shell"><section class="glass ll-auth-card">'+authLogo+'<h1>Welcome to LifeLink</h1><p class="ll-auth-sub">Link your day, your way.</p><form id="login-form" class="ll-auth-form"><label for="l-email">Email address</label><input id="l-email" type="email" autocomplete="email" placeholder="Email address" required><label for="l-pass">Password</label><input id="l-pass" type="password" autocomplete="current-password" placeholder="Password" required><div class="ll-auth-actions"><button type="submit" class="btn pri">Sign in</button><button type="button" class="btn" onclick="signInWithGoogle()">Continue with Google</button><button type="button" class="btn" onclick="signInWithMicrosoft()">Continue with Microsoft</button></div></form><div class="ll-auth-links"><a href="#" onclick="openRecoveryModal();return false">Forgot password?</a><a href="#" onclick="switchLifeLinkAuthPage(\'signup\');return false">Create an account</a><a href="#" onclick="loginAsDemo();return false">Demo Account</a></div></section></div>';
+const V_signup=()=>'<div class="ll-auth-shell"><section class="glass ll-auth-card">'+authLogo+'<h1>Welcome to LifeLink</h1><p class="ll-auth-sub">Link your day, your way.</p><form id="signup-form" class="ll-auth-form"><label for="s-email">Email address</label><input id="s-email" type="email" autocomplete="email" placeholder="Email address" required><label for="s-pass">Password</label><input id="s-pass" type="password" autocomplete="new-password" minlength="8" placeholder="Password (at least 8 characters)" required><div class="ll-auth-actions"><button type="submit" class="btn pri">Sign up</button><button type="button" class="btn" onclick="signInWithGoogle()">Continue with Google</button><button type="button" class="btn" onclick="signInWithMicrosoft()">Continue with Microsoft</button></div></form><div class="ll-auth-links"><span>Already have an account?</span><a href="#" onclick="switchLifeLinkAuthPage(\'login\');return false">Sign in</a></div></section></div>';
+function switchLifeLinkAuthPage(mode){lifeLinkAuthMode=mode==='signup'?'signup':'login';render();}
+async function signInWithMicrosoft(){
+ if(!await ensureSupabaseClient()){toast('The sign-in service could not be loaded.');return}
+ const {error}=await supabaseClient.auth.signInWithOAuth({provider:'azure',options:{redirectTo:location.origin+location.pathname,scopes:'email'}});
+ if(error)toast('Microsoft sign-in failed: '+error.message);
+}
 
 function syncTimer(){
   if(T.run)return;
