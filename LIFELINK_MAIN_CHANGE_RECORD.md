@@ -44,3 +44,8 @@ This file records user-requested changes merged into `main`. Keep each entry ide
 - These overdue-task, Browser Vault, and Profiles changes apply across the hosted website, installed PWA, and LifeLink Desktop.
 - Kept Apps hidden only on the ordinary hosted website; installed PWA and LifeLink Desktop retain Apps.
 - Merge commit: `b651fef8ab66efc4cdfdd762fa9cff50e87a37c5`.
+
+## 2026-12-20 — PR #43
+- Removed Apps and Recents from the hosted website and installed PWA, including their related feature functionality.
+- Retained Apps and Recents in LifeLink Desktop (Windows WebView2 and native macOS).
+- Merge commit: `55b0c790c2eefe375153620a5f498df8ad5b6e1e`.
