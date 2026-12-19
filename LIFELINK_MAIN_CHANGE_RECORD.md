@@ -32,3 +32,7 @@ This file records user-requested changes merged into `main`. Keep each entry ide
 - Kept Alt+H exclusively for Home and Alt+Shift+H exclusively for native Browser History; the desktop History shortcut now requires exactly Alt+Shift (no Ctrl or Windows modifier).
 - Fixed the Browser Vault passphrase dialog so successful unlock/create operations remain successful even if optional profile refresh or library-view rendering fails afterward.
 - Merge commit: `2f1d7f86994515790e48722b308aaeee98532b2c`.
+
+## 2026-12-20 — PR #40
+- Fixed Recents hover/active/focus styling so the disclosure summary and preview strip stay visually neutral; only the “Recents” heading receives the accent highlight.
+- Merge commit: `fbb38f6b838bb772f01c8e6a93c0c5e6a3eb9ac6`.
