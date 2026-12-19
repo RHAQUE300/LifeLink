@@ -2956,9 +2956,12 @@ async function lifeLinkBrowserVaultUnlockPrompt(){
   const exists=lifeLinkBrowserVaultHasStored();let opened=false;
   await lifeLinkBrowserVaultShowDialog(exists,async phrase=>{
    const n=exists?await lifeLinkBrowserVaultUnlock(phrase):await lifeLinkBrowserVaultCreate(phrase);
-   opened=true;toast((exists?'Browser vault unlocked':'Browser vault protected')+' · '+n+' protected item(s) ready.');
-   lifeLinkBrowserVaultStartAutoRefresh();
-   al();
+   // Unlock/create is the authoritative operation. Follow-up UI refreshes are
+   // best-effort and must never turn a successful unlock into a false failure.
+   opened=true;
+   toast((exists?'Browser vault unlocked':'Browser vault protected')+' · '+n+' protected item(s) ready.');
+   try{lifeLinkBrowserVaultStartAutoRefresh()}catch(error){console.warn('Browser Vault opened, but automatic profile refresh could not start:',error?.message||error)}
+   try{al()}catch(error){console.warn('Browser Vault opened, but the Browser Library view could not refresh:',error?.message||error)}
   });
   return opened&&lifeLinkBrowserVaultIsUnlocked();
  })();
