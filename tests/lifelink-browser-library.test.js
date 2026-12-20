@@ -149,7 +149,7 @@ const pendingHtml=pendingContext.lifeLinkPendingActionsHtml([{op:'delete_event',
 assert.match(pendingHtml,/2 calendar events awaiting your confirmation/,'multiple calendar deletions must be summarized clearly');
 assert.match(pendingHtml,/Nothing has been deleted or changed yet/,'pending actions must explicitly state that nothing has changed');
 assert.match(pendingHtml,/<details><summary>Review 2 pending actions/,'long pending-action lists must be expandable');
-assert.match(pendingHtml,/<li>Delete calendar event evt-1<\\/li>/,'pending action details must be rendered as readable list items');
+assert.ok(pendingHtml.includes('<li>Delete calendar event evt-1</li>'),'pending action details must be rendered as readable list items');
 assert.match(html,/safeClean='I found the requested items\. They have not been changed yet; please review and confirm below\.'/,'misleading AI completion claims must be corrected while destructive actions await confirmation');
 assert.match(html,/html\+=lifeLinkPendingActionsHtml\(pending\)/,'pending destructive actions must use the formatted confirmation component');
 
