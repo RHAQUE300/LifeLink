@@ -7074,7 +7074,9 @@ async function microsoftSyncNow(options={}){
     if(!microsoftConnectionStatus)await refreshMicrosoftConnectionStatus();
     const account=microsoftSyncAccount();
     if(!account){if(!silent)toast("Connect Microsoft 365 in Settings before syncing tasks.");return false}
-    await microsoftSyncTasks(account);
+    const results=await Promise.allSettled([microsoftSyncTasks(account),microsoftSyncCalendar(account)]);
+    const failures=results.filter(result=>result.status==="rejected").map(result=>String(result.reason?.message||result.reason).slice(0,150));
+    if(failures.length)throw new Error(failures.join(" · "));
     state.lastSyncAt=Date.now();state.lastError="";
     save();
     if(!silent)toast("Microsoft To Do synchronised with LifeLink.");
@@ -7096,10 +7098,11 @@ function microsoftSyncQueueExistingTasks(){
 function microsoftSyncMarkup(){
   const state=microsoftSyncState(),account=microsoftSyncAccount();
   const last=state.lastSyncAt?new Date(state.lastSyncAt).toLocaleString():"Not synced yet";
-  return '<div class="row" style="align-items:center;flex-wrap:wrap"><div style="flex:1;min-width:180px"><b>'+(account?"Microsoft To Do sync ready":"Connect Microsoft 365 first")+'</b><p class="sub" style="margin:4px 0 0">New LifeLink tasks and Microsoft To Do changes are synchronised both ways. Existing LifeLink tasks can be uploaded separately.</p></div><button class="btn pri" data-a="microsoftsyncnow" '+(account?"":'disabled')+'>Sync now</button></div>'+
+  return '<div class="row" style="align-items:center;flex-wrap:wrap"><div style="flex:1;min-width:180px"><b>'+(account?"Microsoft 365 sync ready":"Connect Microsoft 365 first")+'</b><p class="sub" style="margin:4px 0 0">LifeLink tasks sync both ways with Microsoft To Do, and LifeLink calendar events sync both ways with Outlook Calendar.</p></div><button class="btn pri" data-a="microsoftsyncnow" '+(account?"":'disabled')+'>Sync now</button></div>'+
     '<div class="row" style="align-items:center"><label for="microsoft-sync-tasks" style="flex:1">Enable two-way Microsoft To Do task sync</label><input id="microsoft-sync-tasks" type="checkbox" data-msync="tasksEnabled" style="width:auto" '+(state.tasksEnabled?'checked':'')+'></div>'+
+    '<div class="row" style="align-items:center"><label for="microsoft-sync-calendar" style="flex:1">Enable two-way Outlook Calendar sync</label><input id="microsoft-sync-calendar" type="checkbox" data-msync="calendarEnabled" style="width:auto" '+(state.calendarEnabled?'checked':'')+'></div>'+
     '<div class="sub" style="font-size:12px">Last sync: '+esc(last)+(state.lastError?' · <span style="color:var(--red)">'+esc(state.lastError)+'</span>':'')+'</div>'+
-    '<div class="row" style="border:0;flex-wrap:wrap"><button class="btn" data-a="microsoftsyncall" '+(account?"":'disabled')+'>Sync existing LifeLink tasks to Microsoft To Do</button></div>';
+    '<div class="row" style="border:0;flex-wrap:wrap"><button class="btn" data-a="microsoftsyncall" '+(account&&state.tasksEnabled?"":'disabled')+'>Sync existing LifeLink tasks to Microsoft To Do</button><button class="btn" data-a="microsoftsyncevents" '+(account&&state.calendarEnabled?"":'disabled')+'>Sync existing LifeLink events to Outlook</button></div>';
 }
 function renderMicrosoftSyncManager(){const el=$("#settings-microsoft-sync");if(el)el.innerHTML=microsoftSyncMarkup()}
 function startMicrosoftSyncLoop(){
