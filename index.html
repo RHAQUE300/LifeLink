@@ -2956,7 +2956,7 @@ function lifeLinkBrowserVaultShowDialog(exists,onSubmit){
   card.innerHTML=
    '<form id="ll-vault-dialog-form" novalidate>'+
     '<h2>'+(exists?'Unlock your library':'Create your library passphrase')+'</h2>'+
-    '<p class="sub" style="margin:8px 0 14px">'+(exists?'':'Protect sensitive browser data with a private passphrase. LifeLink cannot recover a forgotten passphrase.')+'</p>'+
+    (exists?'':'<p class="sub" style="margin:8px 0 14px">Protect sensitive browser data with a private passphrase. LifeLink cannot recover a forgotten passphrase.</p>')+
     (exists?'':'<p class="sub" style="margin:0 0 12px">Use at least 12 characters and keep your passphrase safe.</p>')+
     '<label for="ll-vault-passphrase">Passphrase</label>'+
     '<input id="ll-vault-passphrase" type="password" autocomplete="'+(exists?'current-password':'new-password')+'" minlength="12" required autocapitalize="off" spellcheck="false">'+
