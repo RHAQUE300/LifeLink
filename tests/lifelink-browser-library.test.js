@@ -106,7 +106,8 @@ assert.match(html,/\.ll-browser-profiles-panel\.ll-browser-profiles-entered\{ani
 assert.match(html,/requestAnimationFrame\(\(\)=>\{if\(card\.isConnected\)card\.classList\.add\('ll-browser-profiles-entered'\)\}\)/,'the Profiles entrance animation must be triggered after DOM insertion');
 assert.match(html,/\.ll-browser-source-profile\[open\]>\.ll-browser-profile-content\{[^}]*animation:llBrowserProfileOpen/,'opening a source profile must animate its content when its details element opens');
 assert.match(html,/@media\(prefers-reduced-motion:reduce\)\{\.ll-browser-profiles-panel,\.ll-browser-source-profile\[open\]>\.ll-browser-profile-content\{animation:none!important/,'profile motion must respect reduced-motion preferences');
-assert.ok(html.includes("removeProfile.textContent='Remove profile from LifeLink'"),'each source profile must expose an explicit remove action');
+assert.ok(html.includes("removeProfile.textContent='Delete'"),'each source profile must expose a clearly labelled Delete action');
+assert.match(html,/\.ll-browser-profile-remove\{[^}]*min-width:64px[^}]*border-radius:999px/,'the profile Delete action must use a compact, consistently formatted pill button');
 assert.ok(html.includes('profileHead.appendChild(removeProfile)'),'profile removal must be visible directly in the collapsed profile header');
 assert.match(html,/removeProfile\.addEventListener\('click',event=>\{\s*event\.preventDefault\(\);event\.stopPropagation\(\);/,'the remove control must not toggle the profile disclosure when clicked');
 assert.ok(html.includes('id="island-expand" style="padding:3px 12px;font-size:12px">Show more</button>'),'the account Floating Island must retain its original header Show more button');
@@ -154,11 +155,26 @@ assert.ok(pendingHtml.includes('<li>Delete calendar event evt-1</li>'),'pending 
 assert.match(html,/safeClean='I found the requested items\. They have not been changed yet; please review and confirm below\.'/,'misleading AI completion claims must be corrected while destructive actions await confirmation');
 assert.match(html,/html\+=lifeLinkPendingActionsHtml\(pending\)/,'pending destructive actions must use the formatted confirmation component');
 
-assert.match(html,/\.smart-break-backdrop\{position:fixed;inset:0;z-index:60;background:rgba\(7,10,18,\.58\)/,'Smart Break must dim and blur the background while open');
-assert.match(html,/\.smart-break-panel\{position:fixed;z-index:61;top:50%;left:50%;right:auto;width:min\(620px/,'Smart Break must open as a large, horizontally and vertically centred modal');
-assert.match(html,/\.smart-break-countdown\{font-size:clamp\(76px,12vw,112px\)/,'the Smart Break countdown must be substantially larger and legible');
+assert.match(html,/\.smart-break-backdrop\{position:fixed;inset:0;z-index:9998;background:rgba\(5,8,16,\.76\)/,'Smart Break must use a strong backdrop so the break panel stands out');
+assert.match(html,/\.smart-break-panel\{position:fixed;z-index:9999;top:50%;left:50%;right:auto;width:min\(660px/,'Smart Break must sit above the app with a clear, centred panel');
+assert.match(html,/\[data-theme=dark\] \.smart-break-panel\{background:rgba\(27,32,44,\.985\)/,'Smart Break must keep strong contrast in dark mode');
+assert.match(html,/\.smart-break-panel\{position:fixed;z-index:9999;top:50%;left:50%;right:auto;width:min\(660px/,'Smart Break must open as a high-contrast centred modal');
+assert.match(html,/\.smart-break-countdown\{font-size:clamp\(82px,13vw,120px\)/,'the Smart Break countdown must be substantially larger and legible');
 assert.match(html,/id="smart-break-backdrop" class="smart-break-backdrop" hidden/,'Smart Break must have a dedicated dismissive visual backdrop');
 assert.match(html,/function closeSmartBreakPanel\(\)\{[^}]*backdrop\.hidden=true/,'closing Smart Break must also remove its dimmed backdrop');
 assert.match(html,/const backdrop=\$\('#smart-break-backdrop'\);if\(backdrop\)backdrop\.hidden=false/,'opening and rendering Smart Break must show the backdrop');
+assert.ok(html.includes('const travel=Math.max(-window.innerWidth,Math.min(window.innerWidth,dx))'),'notification cards must track the full horizontal swipe distance');
+assert.ok(html.includes('const threshold=Math.max(88,swipe.card.offsetWidth*.28)'),'notification swipes must require a deliberate horizontal gesture in either direction');
+assert.ok(html.includes("swipe.card.style.opacity='0';swipe.card.style.pointerEvents='none'"),'swiped notifications must animate completely off-screen before their action is applied');
+
+
+assert.match(html,/\.recent-open-strip \.recent-open-item,\.recent-open-grid \.recent-open-item\{[^}]*aspect-ratio:1\.45\/1;min-height:88px/,'Recents tiles must have a consistent rectangular shape and minimum size');
+assert.match(html,/\.recent-open-strip \.recent-open-copy b,\.recent-open-grid \.recent-open-copy b\{[^}]*font-size:12px/,'Recents tile titles must use a consistent readable size');
+assert.match(html,/\.quick-links-grid\{display:grid;grid-template-columns:repeat\(7,minmax\(0,1fr\)\)/,'Quick Links must use a uniform tile grid aligned with Recents');
+assert.match(html,/\.quick-link-item\{position:relative;min-width:0;aspect-ratio:1\.45\/1;min-height:88px\}/,'Quick Links tiles must share the rectangular proportions of Recents');
+assert.match(html,/\.quick-link-tile\{[^}]*align-items:center;justify-content:center;width:100%;height:100%/,'Quick Link titles must be vertically and horizontally centred inside their tiles');
+assert.match(html,/\.quick-link-tile\{[^}]*font-size:12px!important/,'Quick Link title text must match the desktop Recents title size');
+assert.match(html,/\.recent-open-strip \.recent-open-copy b,\.recent-open-grid \.recent-open-copy b,\.quick-link-tile\{font-size:10px!important\}/,'Quick Link and Recents titles must share the same mobile text size');
+assert.ok(html.includes('class="quick-link-delete"'),'Quick Link removal must remain available after the tile redesign');
 
 console.log('LifeLink browser library regression tests passed.');
