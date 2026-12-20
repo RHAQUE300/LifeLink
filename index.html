@@ -685,9 +685,16 @@ select{appearance:auto;-webkit-appearance:menulist;cursor:pointer;position:relat
 }
 /* Connector notification cards */
 .ll-notif-list{display:grid;gap:10px;width:100%;min-width:0}
-.ll-notif-card{box-sizing:border-box;width:100%;min-width:0;display:flex;flex-direction:column;align-items:stretch;gap:5px;padding:15px 16px;border:1px solid var(--gb);border-radius:16px;background:var(--g);box-shadow:0 5px 18px rgba(20,30,60,.045);text-align:left;overflow:hidden}
+.ll-notif-swipe-shell{position:relative;width:100%;min-width:0;overflow:hidden;border-radius:16px;background:rgba(120,130,150,.09);isolation:isolate}
+.ll-notif-card{position:relative;z-index:2;box-sizing:border-box;width:100%;min-width:0;display:flex;flex-direction:column;align-items:stretch;gap:5px;padding:15px 16px;border:1px solid var(--gb);border-radius:16px;background:var(--g);box-shadow:0 5px 18px rgba(20,30,60,.045);text-align:left;overflow:hidden;touch-action:pan-y;transition:transform .24s cubic-bezier(.2,.8,.2,1);will-change:transform;user-select:none;-webkit-user-select:none}
 .ll-notif-card.is-read{opacity:.78}
-.ll-notif-card{touch-action:pan-y;transition:transform .22s cubic-bezier(.2,.8,.2,1),opacity .22s ease;will-change:transform;user-select:none;-webkit-user-select:none}
+.ll-notif-swipe-action{position:absolute;inset:0;display:flex;align-items:center;width:100%;pointer-events:none}
+.ll-notif-swipe-delete{justify-content:flex-start;padding-left:14px;background:linear-gradient(90deg,rgba(210,65,80,.16),rgba(210,65,80,.04))}
+.ll-notif-swipe-read{justify-content:flex-end;padding-right:14px;background:linear-gradient(270deg,rgba(65,130,220,.16),rgba(65,130,220,.04))}
+.ll-notif-action{pointer-events:auto;display:flex;align-items:center;justify-content:center;gap:7px;min-width:104px;min-height:52px;padding:8px 12px;border:0;border-radius:13px;background:rgba(255,255,255,.94);color:#2459ad;font-size:11px;font-weight:750;box-shadow:0 3px 12px rgba(20,35,65,.12);cursor:pointer}
+.ll-notif-action svg{width:21px;height:21px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.ll-notif-action.is-delete{width:52px;min-width:52px;color:#c43f50;background:rgba(255,247,248,.97)}
+.ll-notif-swipe-shell.is-swiped .ll-notif-card{box-shadow:0 3px 12px rgba(20,30,60,.07)}
 .ll-notif-swipe-hint{font-size:11px;color:var(--muted,#858b99);margin:0 0 8px}
 .ll-notif-heading{font-size:17px;font-weight:750;line-height:1.25;color:var(--tx);overflow-wrap:anywhere;text-align:left}
 .ll-notif-type{font-size:11px;font-weight:600;line-height:1.35;color:var(--muted,#858b99);text-align:left}
@@ -697,7 +704,7 @@ select{appearance:auto;-webkit-appearance:menulist;cursor:pointer;position:relat
 .ll-notif-controls .ll-notif-open{min-height:30px;padding:5px 14px;font-size:12px;border-radius:10px}
 .ll-notif-more,.ll-notif-dismiss{border:0;background:transparent;color:var(--ac);font:inherit;font-size:12px;padding:5px 3px;cursor:pointer}
 .ll-notif-dismiss{margin-left:auto;color:var(--muted,#858b99);font-size:19px;line-height:1}
-@media(max-width:560px){.ll-notif-card{padding:13px;border-radius:14px}.ll-notif-heading{font-size:16px}}
+@media(max-width:560px){.ll-notif-card{padding:13px;border-radius:14px}.ll-notif-swipe-shell{border-radius:14px}.ll-notif-heading{font-size:16px}.ll-notif-action{min-width:100px;min-height:48px;padding:7px 9px;font-size:10px}.ll-notif-action.is-delete{width:48px;min-width:48px}}
 
 /* Completely hide scrollbar chrome in every LifeLink scroll container; preserve scrolling. */
 html,body,*{
@@ -950,7 +957,7 @@ header .smart-break-launcher{display:inline-grid;place-items:center;flex:0 0 38p
 <style id="lifelink-smart-break-and-bubble-motion">
 .smart-break-backdrop{position:fixed;inset:0;z-index:9998;background:rgba(5,8,16,.76);backdrop-filter:blur(8px) saturate(.68);-webkit-backdrop-filter:blur(8px) saturate(.68);animation:smartBreakBackdropIn 300ms ease both}
 .smart-break-backdrop[hidden]{display:none!important}
-.smart-break-panel{position:fixed;z-index:9999;top:50%;left:50%;right:auto;width:min(660px,calc(100vw - 36px));max-height:min(86vh,780px);overflow:auto;padding:clamp(28px,4.5vw,46px);border:1px solid rgba(85,105,145,.34);border-radius:28px;background:rgba(250,252,255,.985);color:#172033;backdrop-filter:blur(18px) saturate(1.1);-webkit-backdrop-filter:blur(18px) saturate(1.1);box-shadow:0 34px 110px rgba(0,0,0,.52),0 0 0 1px rgba(255,255,255,.28),inset 0 1px 0 rgba(255,255,255,.95);display:grid;gap:22px;transform:translate(-50%,-50%);animation:smartBreakIn 420ms cubic-bezier(.22,1,.36,1) both}
+.smart-break-panel{position:fixed;z-index:9999;top:50%;left:50%;right:auto;width:min(660px,calc(100vw - 36px));max-height:min(86vh,780px);overflow:auto;padding:clamp(28px,4.5vw,46px);border:1px solid rgba(85,105,145,.28);border-radius:28px;background:#fff!important;color:#172033;backdrop-filter:blur(18px) saturate(1.1);-webkit-backdrop-filter:blur(18px) saturate(1.1);box-shadow:0 34px 110px rgba(0,0,0,.52),0 0 0 1px rgba(255,255,255,.28),inset 0 1px 0 rgba(255,255,255,.95);display:grid;gap:22px;transform:translate(-50%,-50%);animation:smartBreakIn 420ms cubic-bezier(.22,1,.36,1) both}
 .smart-break-panel[hidden]{display:none!important}
 [data-theme=dark] .smart-break-panel{background:rgba(27,32,44,.985);color:#f4f6fb;border-color:rgba(180,195,225,.3);box-shadow:0 34px 110px rgba(0,0,0,.72),0 0 0 1px rgba(255,255,255,.08),inset 0 1px 0 rgba(255,255,255,.12)}
 .smart-break-panel .smart-break-heading b,.smart-break-panel .smart-break-countdown,.smart-break-panel .smart-break-reason{color:inherit}
@@ -1628,13 +1635,13 @@ body:not(.rm) :is(details.task-outcomes-disclosure,details.recent-open-disclosur
 .ll-browser-source-profile[open]>.ll-browser-profile-content{transform-origin:top center;animation:llBrowserProfileOpen .38s cubic-bezier(.16,1,.3,1) both}
 @keyframes llBrowserProfileOpen{from{opacity:0;transform:translateY(9px) scale(.995);filter:blur(1px)}to{opacity:1;transform:translateY(0) scale(1);filter:blur(0)}}
 .ll-browser-source-profile>summary{grid-template-columns:42px minmax(0,1fr) auto auto 18px!important;column-gap:10px!important}
-.ll-browser-profile-remove{display:inline-flex!important;align-items:center;justify-content:center;flex:none;min-width:64px;min-height:32px;padding:5px 12px!important;border:1px solid rgba(190,65,75,.38)!important;border-radius:999px!important;color:var(--danger,#b6424d)!important;background:rgba(190,65,75,.09)!important;font-size:11px!important;font-weight:750!important;letter-spacing:.01em;line-height:1!important;white-space:nowrap;z-index:2;box-shadow:0 1px 2px rgba(90,20,30,.08)}
+.ll-browser-profile-remove{display:inline-grid!important;place-items:center;flex:none;width:36px!important;min-width:36px!important;height:36px!important;min-height:36px!important;padding:0!important;border:1px solid rgba(190,65,75,.38)!important;border-radius:11px!important;color:var(--danger,#b6424d)!important;background:rgba(190,65,75,.09)!important;line-height:1!important;white-space:nowrap;z-index:2;box-shadow:0 1px 2px rgba(90,20,30,.08)}\n.ll-browser-profile-remove svg{display:block;width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .ll-browser-profile-remove:hover{background:rgba(190,65,75,.16)!important;border-color:rgba(190,65,75,.55)!important}
 .ll-account-profile-actions{display:flex!important;align-items:center;justify-content:flex-end;gap:8px;flex-wrap:nowrap;width:100%}
 .ll-account-profile-actions>.btn{display:inline-flex!important;align-items:center;justify-content:center;min-height:34px;white-space:nowrap}
 #av{width:40px!important;height:40px!important;min-width:40px!important;min-height:40px!important;aspect-ratio:1/1!important;flex:0 0 40px!important;padding:0!important;border-radius:50%!important;overflow:hidden!important;clip-path:circle(50%)!important}
 #av>img{display:block;width:100%;height:100%;object-fit:cover;border-radius:50%!important}
-@media(max-width:760px){.ll-browser-source-profile>summary{grid-template-columns:34px minmax(0,1fr) auto auto 16px!important;column-gap:7px!important}.ll-browser-profile-remove{min-width:54px;min-height:30px;padding:4px 9px!important;font-size:10px!important}}
+@media(max-width:760px){.ll-browser-source-profile>summary{grid-template-columns:34px minmax(0,1fr) auto 36px 16px!important;column-gap:7px!important}.ll-browser-profile-remove{width:32px!important;min-width:32px!important;height:32px!important;min-height:32px!important}}
 @media(prefers-reduced-motion:reduce){.ll-browser-profiles-panel,.ll-browser-source-profile[open]>.ll-browser-profile-content{animation:none!important;opacity:1;transform:none;filter:none}}
 .ll-ai-pending-actions{margin-top:12px;padding:12px 14px;border:1px solid var(--line,rgba(120,120,120,.25));border-radius:12px;background:var(--card,rgba(120,120,120,.06));font-size:12px}
 .ll-ai-pending-title{font-weight:700;font-size:13px;line-height:1.45}
@@ -2421,7 +2428,7 @@ function note(type,text,dismissable=true,dedupeKey=''){if(S?.p&&S.p[NP[type]]===
 const expandedNotificationIds=new Set();
 function connectorNote(connector,notificationType,content,options={}){const n={id:uid(),type:options.category||'Messages',connector:String(connector||'Connector'),notificationType:String(notificationType||'Update'),content:String(content||''),text:String(content||''),ts:Date.now(),read:false,dismissable:options.dismissable!==false,url:options.url||'',gmailId:options.gmailId||'',accountId:options.accountId||'',action:options.action||''};const key=options.dedupeKey||(n.gmailId?'gmail:'+n.accountId+':'+n.gmailId:'');const pushed=pushLifeLinkNotification(n,key);return pushed?n:null}
 function notificationDetails(n){return{connector:String(n.connector||n.service||n.provider||(n.action==='gmail'?'Google Gmail':'LifeLink')),kind:String(n.notificationType||n.subtype||n.kind||(n.action==='gmail'?'New email':n.type||'Notification')),content:String(n.content||n.message||n.text||''),url:String(n.url||n.webLink||n.link||'')}}
-function notificationCard(n){const d=notificationDetails(n),expanded=expandedNotificationIds.has(n.id),excerpt=d.content.replace(/\\s+/g,' ').trim();let safeUrl=false;try{safeUrl=['http:','https:'].includes(new URL(d.url).protocol)}catch{}const hasOpen=safeUrl||!!n.gmailId||n.action==='resetpw';let controls='';if(hasOpen)controls+=n.gmailId?'<button class="btn ll-notif-open" data-a="gmailto" data-i="'+esc(n.gmailId)+'">Open</button>':n.action==='resetpw'?'<button class="btn ll-notif-open pri" data-a="resetpw">Reset now</button>':'<button class="btn ll-notif-open" data-a="notifopen" data-i="'+esc(n.id)+'">Open</button>';if(excerpt.length>100)controls+='<button class="ll-notif-more" data-a="notifexpand" data-i="'+esc(n.id)+'">'+(expanded?'Show less':'Show more')+'</button>';if(n.dismissable)controls+='<button class="ll-notif-dismiss" data-a="dismissnotif" data-i="'+esc(n.id)+'" aria-label="Dismiss">×</button>';return '<article class="ll-notif-card'+(n.read?' is-read':'')+'" data-notif-id="'+esc(n.id)+'"><div class="ll-notif-heading">'+esc(d.connector)+'</div><div class="ll-notif-type">'+esc(d.kind)+'</div><div class="ll-notif-content'+(expanded?' expanded':'')+'">'+esc(excerpt||'No additional details.')+'</div><div class="ll-notif-controls">'+controls+'</div></article>'}
+function notificationCard(n){const d=notificationDetails(n),expanded=expandedNotificationIds.has(n.id),excerpt=d.content.replace(/\\s+/g,' ').trim();let safeUrl=false;try{safeUrl=['http:','https:'].includes(new URL(d.url).protocol)}catch{}const hasOpen=safeUrl||!!n.gmailId||n.action==='resetpw';let controls='';if(hasOpen)controls+=n.gmailId?'<button class="btn ll-notif-open" data-a="gmailto" data-i="'+esc(n.gmailId)+'">Open</button>':n.action==='resetpw'?'<button class="btn ll-notif-open pri" data-a="resetpw">Reset now</button>':'<button class="btn ll-notif-open" data-a="notifopen" data-i="'+esc(n.id)+'">Open</button>';if(excerpt.length>100)controls+='<button class="ll-notif-more" data-a="notifexpand" data-i="'+esc(n.id)+'">'+(expanded?'Show less':'Show more')+'</button>';if(n.dismissable)controls+='<button class="ll-notif-dismiss" data-a="dismissnotif" data-i="'+esc(n.id)+'" aria-label="Dismiss">×</button>';const actionLabel=n.read?'Mark as unread':'Mark as read';return '<div class="ll-notif-swipe-shell" data-notif-shell="'+esc(n.id)+'"><div class="ll-notif-swipe-action ll-notif-swipe-delete"><button type="button" class="ll-notif-action is-delete" data-notif-action="delete" data-i="'+esc(n.id)+'" aria-label="Delete notification" title="Delete"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2m-11 0 1 14h12l1-14M10 10v6m4-6v6"/></svg></button></div><div class="ll-notif-swipe-action ll-notif-swipe-read"><button type="button" class="ll-notif-action is-read-toggle" data-notif-action="read" data-i="'+esc(n.id)+'">'+(n.read?'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.34-5.66L4 8.7M4 4v4.7h4.7"/></svg>':'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 12 5 5L20 6"/></svg>')+'<span>'+actionLabel+'</span></button></div><article class="ll-notif-card'+(n.read?' is-read':'')+'" data-notif-id="'+esc(n.id)+'"><div class="ll-notif-heading">'+esc(d.connector)+'</div><div class="ll-notif-type">'+esc(d.kind)+'</div><div class="ll-notif-content'+(expanded?' expanded':'')+'">'+esc(excerpt||'No additional details.')+'</div><div class="ll-notif-controls">'+controls+'</div></article></div>'}
 function notificationIsSystem(n){return String(n.type||'').toLowerCase()==='system'||String(n.notificationType||n.kind||'').toLowerCase().includes('system')||n.system===true}
 function notificationPreferenceKey(n){return [String(n.type||'Other'),String(n.connector||n.service||n.provider||'LifeLink')].join('|').toLowerCase()}
 function recordNotificationFeedback(n,action){if(!S||!n)return;if(!S.aiNotificationPrefs||typeof S.aiNotificationPrefs!=='object')S.aiNotificationPrefs={};const key=notificationPreferenceKey(n),entry=S.aiNotificationPrefs[key]||(S.aiNotificationPrefs[key]={kept:0,dismissed:0,fastDismissed:0,opened:0,lastActionAt:0});const age=Math.max(0,Date.now()-(Number(n.ts)||Date.now()));if(action==='dismiss'){entry.dismissed=(entry.dismissed||0)+1;if(age<30000)entry.fastDismissed=(entry.fastDismissed||0)+1}if(action==='keep')entry.kept=(entry.kept||0)+1;if(action==='open')entry.opened=(entry.opened||0)+1;entry.lastActionAt=Date.now();save()}
@@ -2449,51 +2456,13 @@ function notificationIsUseful(n){if(!n)return false;if(n.isReminder===true||n.pr
 function alertUsefulNotification(n){if(!n||n.alertedAsUseful||n.aiBucket!=='useful')return;n.alertedAsUseful=true;ringBell();playLifeLinkTone('notification');if(islandMode==='notifications')refreshIsland();else openIsland('notifications');}
 function renderNotificationList(){const list=S.notifs.filter(n=>!notificationIsSystem(n)&&(U.nf==='All'||n.type===U.nf)),sorted=list.slice().sort((a,b)=>notificationUsefulScore(b)-notificationUsefulScore(a)||(Number(b.ts)||0)-(Number(a.ts)||0)),useful=sorted.filter(notificationIsUseful),other=sorted.filter(n=>!useful.includes(n)),section=(title,items,open)=>'<section class="ll-notif-section"><details '+(open?'open':'')+'><summary><b>'+title+' · '+items.length+'</b></summary><div class="ll-notif-list">'+(items.length?items.map(notificationCard).join(''):empty('Nothing here yet'))+'</div></details></section>';return section('Useful',useful,true)+section('Other',other,false)}
 let notificationSwipe=null;
-document.addEventListener('pointerdown',event=>{
- const card=event.target instanceof Element?event.target.closest('.ll-notif-card[data-notif-id]'):null;
- if(!card||event.button!==0||event.target.closest('button,a'))return;
- notificationSwipe={id:card.dataset.notifId,x:event.clientX,y:event.clientY,pointerId:event.pointerId,card};
- try{card.setPointerCapture(event.pointerId)}catch{}
-},{passive:true});
-document.addEventListener('pointermove',event=>{
- const swipe=notificationSwipe;if(!swipe||event.pointerId!==swipe.pointerId)return;
- const dx=event.clientX-swipe.x,dy=event.clientY-swipe.y;if(Math.abs(dx)<Math.abs(dy)*1.1)return;
- // Follow the full horizontal gesture instead of stopping at an arbitrary 110px.
- const travel=Math.max(-window.innerWidth,Math.min(window.innerWidth,dx));
- swipe.card.style.transform='translate3d('+travel+'px,0,0)';
- swipe.card.style.opacity=String(Math.max(.08,1-Math.abs(travel)/Math.max(260,swipe.card.offsetWidth*1.15)));
-},{passive:true});
-document.addEventListener('pointerup',event=>{
- const swipe=notificationSwipe;notificationSwipe=null;if(!swipe||event.pointerId!==swipe.pointerId)return;
- const dx=event.clientX-swipe.x,dy=event.clientY-swipe.y;
- const threshold=Math.max(88,swipe.card.offsetWidth*.28);
- if(Math.abs(dx)<threshold||Math.abs(dx)<Math.abs(dy)*1.25){
-  swipe.card.style.transform='';swipe.card.style.opacity='';return;
- }
- const direction=dx>0?1:-1,exitDistance=Math.max(swipe.card.offsetWidth,window.innerWidth)+32;
- swipe.card.style.transition='transform .22s cubic-bezier(.2,.8,.2,1),opacity .22s ease';
- swipe.card.style.transform='translate3d('+(direction*exitDistance)+'px,0,0)';
- swipe.card.style.opacity='0';swipe.card.style.pointerEvents='none';
- // Let the card finish leaving the viewport before applying its swipe action.
- setTimeout(()=>{
-  const n=S?.notifs?.find(item=>String(item.id)===String(swipe.id));if(!n)return;
-  if(direction>0)dismissNotif(n.id);
-  else{
-   n.read=!n.read;if(n.read)recordNotificationFeedback(n,'keep');
-   save();badge();render();
-   if(islandMode==='notifications'){
-    if(S.notifs.some(item=>!notificationIsSystem(item)&&item.aiBucket==='useful'))refreshIsland();
-    else closeIsland(true);
-   }
-   toast(n.read?'Marked as read':'Marked as unread');
-  }
- },230);
-},{passive:true});
-document.addEventListener('pointercancel',()=>{
- if(notificationSwipe?.card){notificationSwipe.card.style.transform='';notificationSwipe.card.style.opacity='';}
- notificationSwipe=null;
-});
-
+function closeNotificationSwipe(except){document.querySelectorAll('.ll-notif-swipe-shell.is-swiped').forEach(shell=>{if(shell!==except){shell.classList.remove('is-swiped');const card=shell.querySelector('.ll-notif-card');if(card)card.style.transform='';}})}
+function applyNotificationSwipeAction(action,id){const n=S?.notifs?.find(item=>String(item.id)===String(id));if(!n)return;if(action==='delete'){dismissNotif(n.id);return;}n.read=!n.read;if(n.read)recordNotificationFeedback(n,'keep');save();badge();render();toast(n.read?'Marked as read':'Marked as unread');}
+document.addEventListener('click',event=>{const button=event.target instanceof Element?event.target.closest('.ll-notif-action[data-notif-action]'):null;if(!button)return;event.preventDefault();event.stopPropagation();applyNotificationSwipeAction(button.dataset.notifAction,button.dataset.i);});
+document.addEventListener('pointerdown',event=>{const card=event.target instanceof Element?event.target.closest('.ll-notif-card[data-notif-id]'):null;if(!card||event.button!==0||event.target.closest('button,a'))return;const shell=card.closest('.ll-notif-swipe-shell');if(!shell)return;closeNotificationSwipe(shell);notificationSwipe={id:card.dataset.notifId,x:event.clientX,y:event.clientY,pointerId:event.pointerId,card,shell};try{card.setPointerCapture(event.pointerId)}catch{}},{passive:true});
+document.addEventListener('pointermove',event=>{const swipe=notificationSwipe;if(!swipe||event.pointerId!==swipe.pointerId)return;const dx=event.clientX-swipe.x,dy=event.clientY-swipe.y;if(Math.abs(dx)<Math.abs(dy)*1.1)return;const travel=Math.max(-148,Math.min(148,dx));swipe.card.style.transition='none';swipe.card.style.transform='translate3d('+travel+'px,0,0)';},{passive:true});
+document.addEventListener('pointerup',event=>{const swipe=notificationSwipe;notificationSwipe=null;if(!swipe||event.pointerId!==swipe.pointerId)return;const dx=event.clientX-swipe.x,dy=event.clientY-swipe.y;if(Math.abs(dx)<48||Math.abs(dx)<Math.abs(dy)*1.25){swipe.card.style.transition='';swipe.card.style.transform='';return;}const reveal=dx<0?-132:132;swipe.card.style.transition='transform .24s cubic-bezier(.2,.8,.2,1)';swipe.card.style.transform='translate3d('+reveal+'px,0,0)';swipe.shell.classList.add('is-swiped');},{passive:true});
+document.addEventListener('pointercancel',()=>{if(notificationSwipe?.card){notificationSwipe.card.style.transition='';notificationSwipe.card.style.transform='';}notificationSwipe=null;});
 let lifeLinkLastOutcomeSoundAt=0;
 function toast(m){
   const t=$('#toast');t.textContent=m;t.classList.add('open');
@@ -6396,7 +6365,7 @@ function lifeLinkBrowserRuntimeCard(){
   profileCount.textContent=source.records.length+' item(s) · 8 categories';
   profileHead.append(profileIcon,profileLabel,profileCount);profileSection.appendChild(profileHead);
   const profileContent=document.createElement('div');profileContent.className='ll-browser-profile-content';
-  const removeProfile=document.createElement('button');removeProfile.type='button';removeProfile.className='btn';removeProfile.textContent='Delete';
+  const removeProfile=document.createElement('button');removeProfile.type='button';removeProfile.className='btn';removeProfile.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2m-11 0 1 14h12l1-14M10 10v6m4-6v6"/></svg>';
   removeProfile.addEventListener('click',event=>{
    event.preventDefault();event.stopPropagation();
    askConfirm('Remove browser profile from LifeLink',
