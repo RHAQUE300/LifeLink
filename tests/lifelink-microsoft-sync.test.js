@@ -66,6 +66,11 @@ assert.match(html, /o\.done!==true&&S\.tasks\.filter\(t=>!t\.done\)\.length>=25/
 assert.match(html, /done&&!local\.historyLogged/);
 assert.match(html, /state\.dismissedTaskIds\.includes\(key\)/);
 assert.match(html, /state\.dismissedTaskIds\.push\(key\)/);
+assert.match(html, /microsoft365AccountId=String\(accountId\|\|"\)/);
+assert.match(html, /task\.microsoft365AccountId!==account\.id/);
+assert.match(html, /event\.microsoft365AccountId!==account\.id/);
+assert.match(html, /pending\.accountId&&pending\.accountId!==account\.id/);
+assert.match(html, /Reconnect the Microsoft account that owns this Outlook event/);
 const calendarSync = html.slice(html.indexOf("async function microsoftSyncCalendar"), html.indexOf("function microsoftSyncQueueExistingEvents"));
 assert.ok(calendarSync.indexOf("if(!seen.has(String(local.microsoft365EventId)))") < calendarSync.indexOf("filter(item=>item.microsoft365PendingPush)"), "Reconcile remote deletions before pushing pending events");
 
