@@ -6971,14 +6971,14 @@ function microsoftSyncQueueEvent(event){
 }
 function microsoftSyncEventPayload(event){
   const date=String(event.date||"").slice(0,10);
-  if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(date))throw new Error("Choose a valid event date before syncing to Outlook.");
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(date))throw new Error("Choose a valid event date before syncing to Outlook.");
   const time=String(event.time||"").trim(),timeZone=Intl.DateTimeFormat().resolvedOptions().timeZone||"UTC";
   const base={subject:String(event.title||"Untitled event").slice(0,255),time_zone:timeZone,location:String(event.location||""),body:String(event.description||"")};
   if(!time){
     const next=new Date(date+"T00:00:00");next.setDate(next.getDate()+1);
     return {...base,start_datetime:date,end_datetime:ymd(next),is_all_day:true};
   }
-  if(!/^([01]\\d|2[0-3]):[0-5]\\d$/.test(time))throw new Error("Choose a valid event time before syncing to Outlook.");
+  if(!/^([01]\d|2[0-3]):[0-5]\d$/.test(time))throw new Error("Choose a valid event time before syncing to Outlook.");
   const start=new Date(date+"T"+time+":00"),end=new Date(start.getTime()+60*60000);
   const stamp=value=>value.getFullYear()+"-"+String(value.getMonth()+1).padStart(2,"0")+"-"+String(value.getDate()).padStart(2,"0")+"T"+String(value.getHours()).padStart(2,"0")+":"+String(value.getMinutes()).padStart(2,"0")+":00";
   return {...base,start_datetime:stamp(start),end_datetime:stamp(end),is_all_day:false};
