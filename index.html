@@ -6365,7 +6365,7 @@ function lifeLinkBrowserRuntimeCard(){
   profileCount.textContent=source.records.length+' item(s) · 8 categories';
   profileHead.append(profileIcon,profileLabel,profileCount);profileSection.appendChild(profileHead);
   const profileContent=document.createElement('div');profileContent.className='ll-browser-profile-content';
-  const removeProfile=document.createElement('button');removeProfile.type='button';removeProfile.className='btn ll-browser-profile-remove';removeProfile.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2m-11 0 1 14h12l1-14M10 10v6m4-6v6"/></svg>';
+  const removeProfile=document.createElement('button');removeProfile.type='button';removeProfile.className='btn ll-browser-profile-remove';removeProfile.setAttribute('aria-label','Delete browser profile');removeProfile.title='Delete browser profile';removeProfile.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2m-11 0 1 14h12l1-14M10 10v6m4-6v6"/></svg>';
   removeProfile.addEventListener('click',event=>{
    event.preventDefault();event.stopPropagation();
    askConfirm('Remove browser profile from LifeLink',
