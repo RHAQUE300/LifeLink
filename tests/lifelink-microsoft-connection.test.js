@@ -27,7 +27,8 @@ for (const slug of [
   "MICROSOFT_365_TEAMS_LIST_CHANNEL_MESSAGES"
 ]) assert.ok(organiser.includes(slug), "Teams collector must use the Microsoft 365 toolkit tool " + slug);
 assert.doesNotMatch(organiser, /MICROSOFT_TEAMS_/);
-assert.match(html, /toolkit==="microsoft_teams"\|\|toolkit==="microsoft_365"/);
+assert.match(html, /if\(toolkit==="microsoft_teams"\)/);
+assert.match(html, /if\(toolkit==="microsoft_365"\)/);
 assert.match(html, /toolkit==="one_drive"\|\|toolkit==="microsoft_365"/);
 assert.match(html, /toolkit==="excel"\|\|toolkit==="microsoft_365"/);
 assert.match(html, /worksheet_id_or_name:sheetName/);
