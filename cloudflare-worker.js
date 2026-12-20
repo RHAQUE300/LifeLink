@@ -852,6 +852,117 @@ async function composioMicrosoftRoute(request, env, url, user) {
   }
 }
 
+
+const COMPOSIO_GOOGLE_TOOLKIT = "googlesuper";
+
+async function composioGoogleAccounts(userId, env) {
+  const params = new URLSearchParams();
+  params.append("toolkit_slugs", COMPOSIO_GOOGLE_TOOLKIT);
+  params.append("user_ids", userId);
+  params.append("limit", "100");
+  const result = await composioRequest("/connected_accounts?" + params.toString(), env);
+  const items = Array.isArray(result?.items) ? result.items : Array.isArray(result?.connected_accounts) ? result.connected_accounts : [];
+  return items.filter(item => item && item.user_id === userId &&
+    String(item.toolkit?.slug || item.toolkit_slug || "").toLowerCase() === COMPOSIO_GOOGLE_TOOLKIT);
+}
+
+async function composioGoogleAuthConfig(env) {
+  const key = composioProjectApiKey(env);
+  if (!env.GOOGLE_TOKENS) throw new Error("Worker KV storage is required to initialise Google Workspace.");
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(key + "\\n" + COMPOSIO_GOOGLE_TOOLKIT));
+  const fingerprint = Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, "0")).join("").slice(0, 24);
+  const cacheKey = "composio:auth-config:" + COMPOSIO_GOOGLE_TOOLKIT + ":" + fingerprint;
+  const cached = await env.GOOGLE_TOKENS.get(cacheKey);
+  if (cached && /^ac_[A-Za-z0-9_-]+$/.test(cached)) return cached;
+  const created = await composioRequest("/auth_configs", env, {
+    method: "POST",
+    body: {
+      toolkit: { slug: COMPOSIO_GOOGLE_TOOLKIT },
+      auth_config: { type: "use_composio_managed_auth", credentials: {}, restrict_to_following_tools: [] }
+    }
+  });
+  const authConfigId = created?.auth_config?.id || created?.auth_config_id || created?.id;
+  if (typeof authConfigId !== "string" || !/^ac_[A-Za-z0-9_-]+$/.test(authConfigId)) {
+    throw new Error("Composio did not return a valid Google Super auth configuration ID.");
+  }
+  await env.GOOGLE_TOKENS.put(cacheKey, authConfigId);
+  return authConfigId;
+}
+
+async function composioGoogleRoute(request, env, url, user) {
+  const path = url.pathname;
+  if (!["/api/google/composio/connect", "/api/google/composio/status", "/api/google/composio/execute", "/api/google/composio/disconnect"].includes(path)) return null;
+  if (!env.COMPOSIO_API_KEY) return json({ error: "Composio is not configured. Add the Platform Project API key to COMPOSIO_API_KEY." }, 503);
+  try { composioProjectApiKey(env); }
+  catch (error) { return json({ error: String(error.message || "Invalid Composio API credential") }, 503); }
+  if (!env.GOOGLE_TOKENS) return json({ error: "Worker KV storage is not configured." }, 503);
+
+  try {
+    if (path === "/api/google/composio/status") {
+      if (request.method !== "GET") return json({ error: "Method not allowed" }, 405);
+      const accounts = await composioGoogleAccounts(user.id, env);
+      return json({
+        connected: accounts.some(account => account.status === "ACTIVE"),
+        accounts: accounts.map(account => ({
+          id: account.id, status: account.status, toolkit: COMPOSIO_GOOGLE_TOOLKIT,
+          alias: account.alias || "Google Workspace",
+          createdAt: account.created_at || null, updatedAt: account.updated_at || null
+        }))
+      });
+    }
+
+    if (request.method !== "POST") return json({ error: "Method not allowed" }, 405);
+    if (request.headers.get("X-Requested-With") !== "XMLHttpRequest") return json({ error: "Invalid request" }, 400);
+    const length = Number(request.headers.get("Content-Length") || 0);
+    if (length > 30000) return json({ error: "Request too large" }, 413);
+    let body;
+    try { body = await request.json(); } catch { return json({ error: "Invalid JSON" }, 400); }
+
+    const accounts = await composioGoogleAccounts(user.id, env);
+    if (path === "/api/google/composio/connect") {
+      const active = accounts.find(account => account.status === "ACTIVE");
+      if (active) return json({ alreadyConnected: true, accountId: active.id });
+      const authConfigId = await composioGoogleAuthConfig(env);
+      const link = await composioRequest("/connected_accounts/link", env, {
+        method: "POST",
+        body: {
+          auth_config_id: authConfigId, user_id: user.id,
+          alias: "LifeLink Google Workspace",
+          callback_url: "https://rhaque300.github.io/LifeLink/?google=connected"
+        }
+      });
+      if (!link?.redirect_url) throw new Error("Composio did not return a Google sign-in link.");
+      return json({ redirectUrl: link.redirect_url, expiresAt: link.expires_at || null });
+    }
+
+    if (path === "/api/google/composio/disconnect") {
+      const accountId = String(body.accountId || "");
+      if (!accounts.some(item => item.id === accountId)) return json({ error: "Google Workspace account not found for this LifeLink user." }, 404);
+      await composioRequest("/connected_accounts/" + encodeURIComponent(accountId), env, { method: "DELETE" });
+      return json({ disconnected: true });
+    }
+
+    if (path === "/api/google/composio/execute") {
+      const toolSlug = String(body.toolSlug || "").trim().toUpperCase();
+      const accountId = String(body.accountId || "");
+      const args = body.arguments && typeof body.arguments === "object" && !Array.isArray(body.arguments) ? body.arguments : null;
+      if (!/^GOOGLESUPER_[A-Z0-9_]{3,130}$/.test(toolSlug)) return json({ error: "Unsupported Google Workspace action." }, 400);
+      if (!args || JSON.stringify(args).length > 24000) return json({ error: "Invalid or oversized tool arguments." }, 400);
+      if (!accounts.some(item => item.id === accountId && item.status === "ACTIVE")) return json({ error: "Connect an active Google Workspace account first." }, 401);
+      const result = await composioRequest("/tools/execute/" + encodeURIComponent(toolSlug), env, {
+        method: "POST",
+        body: { connected_account_id: accountId, user_id: user.id, version: "latest", arguments: args },
+        apiVersion: "v3.1"
+      });
+      return json({ result });
+    }
+    return json({ error: "Not found" }, 404);
+  } catch (error) {
+    console.error("LifeLink Google Workspace integration failed:", error.message);
+    return json({ error: String(error.message || "Google Workspace integration unavailable").slice(0, 220) }, 502);
+  }
+}
+
 export default {
   async fetch(request, env) {
     const origin = request.headers.get("Origin");
@@ -990,6 +1101,15 @@ export default {
         console.error("LifeLink web search endpoint failed:", error.message);
         return json({ error: "Live web search is temporarily unavailable" }, 502);
       }
+    }
+
+    // Unified Google Workspace connection through the Composio Google Super toolkit.
+    if (url.pathname.startsWith("/api/google/composio/")) {
+      if (origin !== ALLOWED_ORIGIN) return json({ error: "Origin not allowed" }, 403);
+      const user = await verifyUser(request, env);
+      if (!user) return json({ error: "Authentication required" }, 401);
+      const response = await composioGoogleRoute(request, env, url, user);
+      if (response) return response;
     }
 
     // Microsoft 365 connections are scoped to the authenticated LifeLink user.
