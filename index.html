@@ -6955,7 +6955,7 @@ async function microsoftSyncTasks(account){
       const localUpdated=Number(local.updatedAt)||Number(local.createdAt)||0,lastLocal=Number(local.microsoft365LastSyncedLocalAt)||0;
       const remoteChanged=remoteUpdated>lastRemote,localChanged=localUpdated>lastLocal;
       if(remoteChanged&&(!localChanged||remoteUpdated>=localUpdated)){
-        microsoftSyncApplyRemoteTask(local,remote,list.id);
+        microsoftSyncApplyRemoteTask(local,remote,list.id,account.id);
       }else if(localChanged||local.microsoft365PendingPush){
         local.microsoft365PendingPush=true;
         await microsoftSyncPushTask(account,local,state.taskListId);
