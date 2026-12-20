@@ -6802,13 +6802,15 @@ async function disconnectMicrosoft(accountId){
 
 let microsoftSyncBusy=false,microsoftSyncTimer=null,microsoftSyncDebounce=null,microsoftSyncApplyingRemote=false;
 function microsoftSyncState(){
-  if(!S.microsoftSync||typeof S.microsoftSync!=="object"||Array.isArray(S.microsoftSync))S.microsoftSync={tasksEnabled:true,taskListId:"",lastSyncAt:0,lastError:"",pendingDeletes:[]};
+  if(!S.microsoftSync||typeof S.microsoftSync!=="object"||Array.isArray(S.microsoftSync))S.microsoftSync={tasksEnabled:true,calendarEnabled:true,taskListId:"",lastSyncAt:0,lastError:"",pendingDeletes:[],pendingEventDeletes:[]};
   const state=S.microsoftSync;
   state.tasksEnabled=state.tasksEnabled!==false;
+  state.calendarEnabled=state.calendarEnabled!==false;
   state.taskListId=String(state.taskListId||"");
   state.lastSyncAt=Number(state.lastSyncAt)||0;
   state.lastError=String(state.lastError||"");
   if(!Array.isArray(state.pendingDeletes))state.pendingDeletes=[];
+  if(!Array.isArray(state.pendingEventDeletes))state.pendingEventDeletes=[];
   return state;
 }
 function microsoftSyncAccount(){
@@ -6960,6 +6962,105 @@ async function microsoftSyncTasks(account){
   for(const task of (S.tasks||[]).filter(item=>item.microsoft365PendingPush)){
     await microsoftSyncPushTask(account,task,state.taskListId);
   }
+}
+function microsoftSyncQueueEvent(event){
+  if(!event||microsoftSyncApplyingRemote||!microsoftSyncState().calendarEnabled)return;
+  event.updatedAt=Date.now();event.microsoft365PendingPush=true;event.microsoft365RemoteDeleted=false;
+  save();clearTimeout(microsoftSyncDebounce);
+  microsoftSyncDebounce=setTimeout(()=>microsoftSyncNow({silent:true}).catch(error=>console.warn("Microsoft calendar sync retry:",error)),1800);
+}
+function microsoftSyncEventPayload(event){
+  const date=String(event.date||"").slice(0,10);
+  if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(date))throw new Error("Choose a valid event date before syncing to Outlook.");
+  const time=String(event.time||"").trim(),timeZone=Intl.DateTimeFormat().resolvedOptions().timeZone||"UTC";
+  const base={subject:String(event.title||"Untitled event").slice(0,255),time_zone:timeZone,location:String(event.location||""),body:String(event.description||"")};
+  if(!time){
+    const next=new Date(date+"T00:00:00");next.setDate(next.getDate()+1);
+    return {...base,start_datetime:date,end_datetime:ymd(next),is_all_day:true};
+  }
+  if(!/^([01]\\d|2[0-3]):[0-5]\\d$/.test(time))throw new Error("Choose a valid event time before syncing to Outlook.");
+  const start=new Date(date+"T"+time+":00"),end=new Date(start.getTime()+60*60000);
+  const stamp=value=>value.getFullYear()+"-"+String(value.getMonth()+1).padStart(2,"0")+"-"+String(value.getDate()).padStart(2,"0")+"T"+String(value.getHours()).padStart(2,"0")+":"+String(value.getMinutes()).padStart(2,"0")+":00";
+  return {...base,start_datetime:stamp(start),end_datetime:stamp(end),is_all_day:false};
+}
+function microsoftSyncApplyRemoteEvent(local,remote){
+  const start=remote.start||{},end=remote.end||{},startValue=String(start.dateTime||start.date||""),allDay=!!remote.isAllDay;
+  const remoteUpdated=Date.parse(remote.lastModifiedDateTime||"")||Number(local.microsoft365LastSyncedRemoteAt)||Date.now(),localSyncTime=Date.now();
+  microsoftSyncApplyingRemote=true;
+  try{
+    local.title=String(remote.subject||local.title||"Untitled event").slice(0,180);
+    local.date=startValue.slice(0,10);
+    local.time=allDay||startValue.length<=10?"":startValue.slice(11,16);
+    local.location=String(remote.location?.displayName||remote.location||"").slice(0,500);
+    local.description=String(remote.body?.content||local.description||"").slice(0,4000);
+    local.microsoft365EventId=String(remote.id||"");local.microsoft365Imported=true;local.microsoft365RemoteDeleted=false;
+    local.microsoft365LastSyncedRemoteAt=remoteUpdated;local.microsoft365LastSyncedLocalAt=localSyncTime;
+    local.microsoft365PendingPush=false;local.microsoft365SyncError="";local.updatedAt=localSyncTime;
+  }finally{microsoftSyncApplyingRemote=false}
+}
+async function microsoftSyncPushEvent(account,event){
+  if(!event?.microsoft365PendingPush)return false;
+  const payload=microsoftSyncEventPayload(event);let result;
+  if(event.microsoft365EventId){
+    result=await microsoftSyncExecute(account,"MICROSOFT_365_UPDATE_CALENDAR_EVENT",{event_id:event.microsoft365EventId,...payload});
+  }else{
+    result=await microsoftSyncExecute(account,"MICROSOFT_365_CALENDAR_CREATE_EVENT",payload);
+    const created=microsoftSyncFindRecord(result,["event","data","result","output"]);
+    const eventId=String(created?.id||created?.eventId||created?.event_id||"");
+    if(!eventId)throw new Error("Outlook Calendar did not return the created event ID.");
+    event.microsoft365EventId=eventId;
+  }
+  event.microsoft365Imported=false;event.microsoft365PendingPush=false;event.microsoft365RemoteDeleted=false;
+  event.microsoft365LastSyncedLocalAt=Date.now();event.microsoft365LastSyncedRemoteAt=Date.now();event.microsoft365SyncError="";
+  return true;
+}
+async function microsoftSyncCalendar(account){
+  const state=microsoftSyncState();if(!state.calendarEnabled)return;
+  for(const pending of [...state.pendingEventDeletes]){
+    try{await microsoftSyncExecute(account,"MICROSOFT_365_DELETE_CALENDAR_EVENT",{event_id:pending.eventId});state.pendingEventDeletes=state.pendingEventDeletes.filter(item=>item.eventId!==pending.eventId)}
+    catch(error){if(/404|not found|does not exist/i.test(String(error?.message||error)))state.pendingEventDeletes=state.pendingEventDeletes.filter(item=>item.eventId!==pending.eventId);else throw error}
+  }
+  for(const event of (S.events||[]).filter(item=>item.microsoft365PendingPush))await microsoftSyncPushEvent(account,event);
+  const now=new Date(),from=new Date(now.getFullYear(),now.getMonth()-2,1),to=new Date(now.getFullYear(),now.getMonth()+13,1);
+  const listed=await aiOrganiserMicrosoftPages(account,"MICROSOFT_365_GET_CALENDAR_VIEW",{
+    start_datetime:from.toISOString(),end_datetime:to.toISOString(),top:250,
+    timezone:Intl.DateTimeFormat().resolvedOptions().timeZone||"UTC",
+    select:["id","subject","start","end","isAllDay","location","body","lastModifiedDateTime","webLink","iCalUId","isCancelled"]
+  },["events","value","items"],20,4000,"page_token");
+  if(listed.hasMore)throw new Error("Outlook returned more than 4,000 calendar events in the sync window; sync stopped to avoid incomplete reconciliation.");
+  const seen=new Set();
+  for(const remote of listed.items){
+    if(!remote?.id||remote.isCancelled)continue;
+    const remoteId=String(remote.id);seen.add(remoteId);
+    let local=(S.events||[]).find(event=>String(event.microsoft365EventId||"")===remoteId);
+    if(!local){
+      const start=remote.start||{},startValue=String(start.dateTime||start.date||"");
+      microsoftSyncApplyingRemote=true;
+      try{local={id:uid(),title:String(remote.subject||"Outlook event").slice(0,180),date:startValue.slice(0,10),time:remote.isAllDay||startValue.length<=10?"":startValue.slice(11,16),createdAt:Date.now(),updatedAt:Date.now(),microsoft365Imported:true};S.events.push(local)}
+      finally{microsoftSyncApplyingRemote=false}
+      microsoftSyncApplyRemoteEvent(local,remote);continue;
+    }
+    const remoteUpdated=Date.parse(remote.lastModifiedDateTime||"")||0,lastRemote=Number(local.microsoft365LastSyncedRemoteAt)||0;
+    const localUpdated=Number(local.updatedAt)||Number(local.createdAt)||0,lastLocal=Number(local.microsoft365LastSyncedLocalAt)||0;
+    const remoteChanged=remoteUpdated>lastRemote,localChanged=localUpdated>lastLocal;
+    if(remoteChanged&&(!localChanged||remoteUpdated>=localUpdated))microsoftSyncApplyRemoteEvent(local,remote);
+    else if(localChanged||local.microsoft365PendingPush){local.microsoft365PendingPush=true;await microsoftSyncPushEvent(account,local)}
+  }
+  for(const local of (S.events||[])){
+    if(!local.microsoft365EventId||local.microsoft365RemoteDeleted)continue;
+    const start=String(local.date||"");
+    if(start<ymd(from)||start>ymd(to))continue;
+    if(!seen.has(String(local.microsoft365EventId))){
+      local.microsoft365RemoteDeleted=true;local.microsoft365EventId="";
+      local.microsoft365SyncError="This event was removed from Outlook. The LifeLink copy was kept.";
+    }
+  }
+}
+function microsoftSyncQueueExistingEvents(){
+  askConfirm("Sync existing LifeLink events","This creates Outlook Calendar copies for existing LifeLink events that are not already linked. Continue?",()=>{
+    (S.events||[]).forEach(event=>{if(!event.microsoft365EventId&&!event.microsoft365Imported){event.microsoft365PendingPush=true;event.microsoft365RemoteDeleted=false}});
+    save();microsoftSyncNow({silent:false});
+  });
 }
 async function microsoftSyncNow(options={}){
   const state=microsoftSyncState();
