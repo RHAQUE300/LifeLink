@@ -6838,6 +6838,7 @@ function microsoftSyncQueueTask(task){
   if(task.microsoft365TaskId||microsoftSyncState().tasksEnabled){
     task.microsoft365PendingPush=true;
     task.microsoft365RemoteDeleted=false;
+    save();
     clearTimeout(microsoftSyncDebounce);
     microsoftSyncDebounce=setTimeout(()=>microsoftSyncNow({silent:true}).catch(error=>console.warn("Microsoft task sync retry:",error)),1800);
   }
@@ -6911,15 +6912,15 @@ async function microsoftSyncTasks(account){
   if(!lists.length)throw new Error("Microsoft To Do returned no task lists.");
   const defaultList=lists.find(list=>list.wellknownListName==="defaultList"||list.wellknown_list_name==="defaultList")||lists[0];
   if(!state.taskListId||!lists.some(list=>String(list.id)===state.taskListId))state.taskListId=String(defaultList.id);
-  const seen=new Set(),remoteById=new Map();
+  const seen=new Set();
   for(const list of lists){
     if(!list?.id)continue;
     const tasks=await microsoftSyncAllTasksInList(account,list);
     for(const remote of tasks){
       if(!remote?.id)continue;
       const remoteId=String(remote.id),key=String(list.id)+":"+remoteId;
-      seen.add(key);remoteById.set(key,{remote,list});
-      let local=(S.tasks||[]).find(task=>String(task.microsoft365TaskId||"")===remoteId&&String(task.microsoft365TaskListId||"")===String(list.id));
+      seen.add(key);
+      let local=(S.tasks||[]).find(task=>String(task.microsoft365TaskId||"")===remoteId);
       if(!local){
         const title=String(remote.title||"Untitled task").slice(0,180),sid="microsoft365:todo:"+key;
         local=(S.tasks||[]).find(task=>String(task.sid||"")===sid);
