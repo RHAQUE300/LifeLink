@@ -106,8 +106,11 @@ assert.match(html,/\.ll-browser-profiles-panel\.ll-browser-profiles-entered\{ani
 assert.match(html,/requestAnimationFrame\(\(\)=>\{if\(card\.isConnected\)card\.classList\.add\('ll-browser-profiles-entered'\)\}\)/,'the Profiles entrance animation must be triggered after DOM insertion');
 assert.match(html,/\.ll-browser-source-profile\[open\]>\.ll-browser-profile-content\{[^}]*animation:llBrowserProfileOpen/,'opening a source profile must animate its content when its details element opens');
 assert.match(html,/@media\(prefers-reduced-motion:reduce\)\{\.ll-browser-profiles-panel,\.ll-browser-source-profile\[open\]>\.ll-browser-profile-content\{animation:none!important/,'profile motion must respect reduced-motion preferences');
-assert.ok(html.includes("removeProfile.textContent='Delete'"),'each source profile must expose a clearly labelled Delete action');
-assert.match(html,/\.ll-browser-profile-remove\{[^}]*min-width:64px[^}]*border-radius:999px/,'the profile Delete action must use a compact, consistently formatted pill button');
+assert.ok(html.includes("removeProfile.innerHTML='<svg viewBox=\"0 0 24 24\""),'each source profile must expose a bin icon Delete action');
+assert.ok(html.includes("removeProfile.className='btn ll-browser-profile-remove'"),'the profile Delete button must receive its dedicated icon-button styling class');
+assert.ok(html.includes("removeProfile.setAttribute('aria-label','Delete browser profile')"),'the icon-only profile Delete button must have an accessible label');
+assert.match(html,/\.ll-browser-profile-remove\{[^}]*width:36px!important[^}]*height:36px!important/,'the profile Delete action must use a compact, consistently sized icon button');
+assert.match(html,/\[data-theme=dark\] \.smart-break-panel\{background:rgba\(27,32,44,\.985\)!important/,'Smart Break must retain its dark appearance in dark mode');
 assert.ok(html.includes('profileHead.appendChild(removeProfile)'),'profile removal must be visible directly in the collapsed profile header');
 assert.match(html,/removeProfile\.addEventListener\('click',event=>\{\s*event\.preventDefault\(\);event\.stopPropagation\(\);/,'the remove control must not toggle the profile disclosure when clicked');
 assert.ok(html.includes('id="island-expand" style="padding:3px 12px;font-size:12px">Show more</button>'),'the account Floating Island must retain its original header Show more button');
@@ -163,9 +166,12 @@ assert.match(html,/\.smart-break-countdown\{font-size:clamp\(82px,13vw,120px\)/,
 assert.match(html,/id="smart-break-backdrop" class="smart-break-backdrop" hidden/,'Smart Break must have a dedicated dismissive visual backdrop');
 assert.match(html,/function closeSmartBreakPanel\(\)\{[^}]*backdrop\.hidden=true/,'closing Smart Break must also remove its dimmed backdrop');
 assert.match(html,/const backdrop=\$\('#smart-break-backdrop'\);if\(backdrop\)backdrop\.hidden=false/,'opening and rendering Smart Break must show the backdrop');
-assert.ok(html.includes('const travel=Math.max(-window.innerWidth,Math.min(window.innerWidth,dx))'),'notification cards must track the full horizontal swipe distance');
-assert.ok(html.includes('const threshold=Math.max(88,swipe.card.offsetWidth*.28)'),'notification swipes must require a deliberate horizontal gesture in either direction');
-assert.ok(html.includes("swipe.card.style.opacity='0';swipe.card.style.pointerEvents='none'"),'swiped notifications must animate completely off-screen before their action is applied');
+assert.ok(html.includes('const reveal=dx<0?-132:132'),'notification swipes must reveal a fully exposed action area in either direction');
+assert.ok(html.includes('ll-notif-swipe-delete'),'swiping right must expose a dedicated delete action area');
+assert.ok(html.includes('ll-notif-swipe-read'),'swiping left must expose a dedicated read/unread action area');
+assert.ok(html.includes("n.read?'Mark as unread':'Mark as read'"),'the swipe action label must reflect the notification current read state');
+assert.ok(html.includes('data-notif-action="delete"'),'the revealed delete action must be interactive');
+assert.ok(html.includes('data-notif-action="read"'),'the revealed read/unread action must be interactive');
 
 
 assert.match(html,/\.recent-open-strip \.recent-open-item,\.recent-open-grid \.recent-open-item\{[^}]*aspect-ratio:1\.45\/1;min-height:88px/,'Recents tiles must have a consistent rectangular shape and minimum size');
