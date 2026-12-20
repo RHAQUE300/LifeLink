@@ -6983,11 +6983,11 @@ function microsoftSyncEventPayload(event){
   const time=String(event.time||"").trim(),timeZone=Intl.DateTimeFormat().resolvedOptions().timeZone||"UTC";
   const base={subject:String(event.title||"Untitled event").slice(0,255),time_zone:timeZone,location:String(event.location||""),body:String(event.description||"")};
   if(!time){
-    const next=new Date(date+"T00:00:00");next.setDate(next.getDate()+1);
+    const next=new Date(date+"T00:00:00");next.setDate(next.getDate()+Math.max(1,Math.min(30,Number(event.microsoft365AllDayDurationDays)||1)));
     return {...base,start_datetime:date,end_datetime:ymd(next),is_all_day:true};
   }
   if(!/^([01]\d|2[0-3]):[0-5]\d$/.test(time))throw new Error("Choose a valid event time before syncing to Outlook.");
-  const start=new Date(date+"T"+time+":00"),duration=Math.max(15,Math.min(1440,Number(event.microsoft365DurationMinutes)||60)),end=new Date(start.getTime()+duration*60000);
+  const start=new Date(date+"T"+time+":00"),duration=Math.max(15,Math.min(10080,Number(event.microsoft365DurationMinutes)||60)),end=new Date(start.getTime()+duration*60000);
   const stamp=value=>value.getFullYear()+"-"+String(value.getMonth()+1).padStart(2,"0")+"-"+String(value.getDate()).padStart(2,"0")+"T"+String(value.getHours()).padStart(2,"0")+":"+String(value.getMinutes()).padStart(2,"0")+":00";
   return {...base,start_datetime:stamp(start),end_datetime:stamp(end),is_all_day:false};
 }
@@ -7002,7 +7002,9 @@ function microsoftSyncApplyRemoteEvent(local,remote){
     local.location=String(remote.location?.displayName||remote.location||"").slice(0,500);
     local.description=String(remote.body?.content||local.description||"").slice(0,4000);
     const remoteStart=Date.parse(start.dateTime||""),remoteEnd=Date.parse(end.dateTime||"");
-    local.microsoft365DurationMinutes=allDay?1440:remoteStart&&remoteEnd>remoteStart?Math.max(15,Math.min(1440,Math.round((remoteEnd-remoteStart)/60000))):60;
+    local.microsoft365DurationMinutes=allDay?1440:remoteStart&&remoteEnd>remoteStart?Math.max(15,Math.min(10080,Math.round((remoteEnd-remoteStart)/60000))):60;
+    const startDay=Date.parse(String(start.date||start.dateTime||"").slice(0,10)+"T00:00:00Z"),endDay=Date.parse(String(end.date||end.dateTime||"").slice(0,10)+"T00:00:00Z");
+    local.microsoft365AllDayDurationDays=allDay&&startDay&&endDay>startDay?Math.max(1,Math.min(30,Math.round((endDay-startDay)/86400000))):1;
     local.microsoft365EventId=String(remote.id||"");local.microsoft365Imported=true;local.microsoft365RemoteDeleted=false;
     local.microsoft365LastSyncedRemoteAt=remoteUpdated;local.microsoft365LastSyncedLocalAt=localSyncTime;
     local.microsoft365PendingPush=false;local.microsoft365SyncError="";local.updatedAt=localSyncTime;
