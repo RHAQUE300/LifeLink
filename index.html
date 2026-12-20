@@ -6272,7 +6272,8 @@ function lifeLinkBrowserRuntimeCard(){
   if(!sourceProfiles.has(key))sourceProfiles.set(key,{key,browser:browserName,profile:profileName,profileId:String(metadata.id||''),account:String(metadata.account||metadata.email||''),records:[],detected:false,personal:false});
   const source=sourceProfiles.get(key);
   if(!source.account)source.account=String(metadata.account||metadata.email||'');
-  if(isDetected){source.detected=true;source.profileId=String(metadata.id||source.profileId||'')}
+  if(isDetected)source.detected=true;
+  if(isDetected)source.profileId=String(metadata.id||source.profileId||'')
   return source;
  };
  visibleProfiles.forEach(profile=>ensureSource(profile.browser,profile.profile,profile,true));
