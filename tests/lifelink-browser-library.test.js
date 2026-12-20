@@ -109,7 +109,8 @@ assert.match(html,/@media\(prefers-reduced-motion:reduce\)\{\.ll-browser-profile
 assert.ok(html.includes("removeProfile.innerHTML='<svg viewBox=\"0 0 24 24\""),'each source profile must expose a bin icon Delete action');
 assert.ok(html.includes("removeProfile.className='btn ll-browser-profile-remove'"),'the profile Delete button must receive its dedicated icon-button styling class');
 assert.ok(html.includes("removeProfile.setAttribute('aria-label','Delete browser profile')"),'the icon-only profile Delete button must have an accessible label');
-assert.match(html,/\.ll-browser-profile-remove\{[^}]*width:36px!important[^}]*height:36px!important/,'the profile Delete action must use a compact, consistently sized icon button');\nassert.match(html,/\[data-theme=dark\] \.smart-break-panel\{background:rgba\(27,32,44,\.985\)!important/,'Smart Break must retain its dark appearance in dark mode');
+assert.match(html,/\.ll-browser-profile-remove\{[^}]*width:36px!important[^}]*height:36px!important/,'the profile Delete action must use a compact, consistently sized icon button');
+assert.match(html,/\[data-theme=dark\] \.smart-break-panel\{background:rgba\(27,32,44,\.985\)!important/,'Smart Break must retain its dark appearance in dark mode');
 assert.ok(html.includes('profileHead.appendChild(removeProfile)'),'profile removal must be visible directly in the collapsed profile header');
 assert.match(html,/removeProfile\.addEventListener\('click',event=>\{\s*event\.preventDefault\(\);event\.stopPropagation\(\);/,'the remove control must not toggle the profile disclosure when clicked');
 assert.ok(html.includes('id="island-expand" style="padding:3px 12px;font-size:12px">Show more</button>'),'the account Floating Island must retain its original header Show more button');
