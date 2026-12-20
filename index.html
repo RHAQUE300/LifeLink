@@ -6828,8 +6828,8 @@ async function microsoftSyncExecute(account,toolSlug,args={}){
 }
 function microsoftSyncFindRecord(value,keys,depth=0){
   if(!value||typeof value!=="object"||Array.isArray(value)||depth>6)return null;
-  if(value.id||value.taskId||value.task_id)return value;
-  for(const key of keys){const nested=value[key];if(nested&&typeof nested==="object"){if(Array.isArray(nested)){const found=nested.find(item=>item&&typeof item==="object"&&(item.id||item.taskId||item.task_id));if(found)return found}else{const found=microsoftSyncFindRecord(nested,keys,depth+1);if(found)return found}}}
+  if(value.id||value.taskId||value.task_id||value.eventId||value.event_id)return value;
+  for(const key of keys){const nested=value[key];if(nested&&typeof nested==="object"){if(Array.isArray(nested)){const found=nested.find(item=>item&&typeof item==="object"&&(item.id||item.taskId||item.task_id||item.eventId||item.event_id));if(found)return found}else{const found=microsoftSyncFindRecord(nested,keys,depth+1);if(found)return found}}}
   return null;
 }
 function microsoftSyncTaskDue(task){
