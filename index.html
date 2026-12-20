@@ -8085,6 +8085,7 @@ async function deleteLocalCalendarEvent(event){
   try{
    if(!microsoftConnectionStatus)await refreshMicrosoftConnectionStatus();
    const account=microsoftSyncAccount();if(!account)throw new Error("Reconnect Microsoft 365 before deleting the Outlook event.");
+   if(event.microsoft365AccountId&&event.microsoft365AccountId!==account.id)throw new Error("Reconnect the Microsoft account that owns this Outlook event before deleting it.");
    await microsoftSyncExecute(account,"MICROSOFT_365_DELETE_CALENDAR_EVENT",{event_id:event.microsoft365EventId});
   }catch(error){toast('Outlook event was not deleted, so the LifeLink event was kept: '+String(error?.message||error).slice(0,160));return}
  }
