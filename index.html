@@ -7000,7 +7000,7 @@ function microsoftSyncEventPayload(event){
   const stamp=value=>value.getFullYear()+"-"+String(value.getMonth()+1).padStart(2,"0")+"-"+String(value.getDate()).padStart(2,"0")+"T"+String(value.getHours()).padStart(2,"0")+":"+String(value.getMinutes()).padStart(2,"0")+":00";
   return {...base,start_datetime:stamp(start),end_datetime:stamp(end),is_all_day:false};
 }
-function microsoftSyncApplyRemoteEvent(local,remote){
+function microsoftSyncApplyRemoteEvent(local,remote,accountId){
   const start=remote.start||{},end=remote.end||{},startValue=String(start.dateTime||start.date||""),allDay=!!remote.isAllDay;
   const remoteUpdated=Date.parse(remote.lastModifiedDateTime||"")||Number(local.microsoft365LastSyncedRemoteAt)||Date.now(),localSyncTime=Date.now();
   microsoftSyncApplyingRemote=true;
@@ -7014,13 +7014,14 @@ function microsoftSyncApplyRemoteEvent(local,remote){
     local.microsoft365DurationMinutes=allDay?1440:remoteStart&&remoteEnd>remoteStart?Math.max(15,Math.min(10080,Math.round((remoteEnd-remoteStart)/60000))):60;
     const startDay=Date.parse(String(start.date||start.dateTime||"").slice(0,10)+"T00:00:00Z"),endDay=Date.parse(String(end.date||end.dateTime||"").slice(0,10)+"T00:00:00Z");
     local.microsoft365AllDayDurationDays=allDay&&startDay&&endDay>startDay?Math.max(1,Math.min(30,Math.round((endDay-startDay)/86400000))):1;
-    local.microsoft365EventId=String(remote.id||"");local.microsoft365RemoteDeleted=false;
+    local.microsoft365EventId=String(remote.id||"");local.microsoft365AccountId=String(accountId||"");local.microsoft365RemoteDeleted=false;
     local.microsoft365LastSyncedRemoteAt=remoteUpdated;local.microsoft365LastSyncedLocalAt=localSyncTime;
     local.microsoft365PendingPush=false;local.microsoft365SyncError="";local.updatedAt=localSyncTime;
   }finally{microsoftSyncApplyingRemote=false}
 }
 async function microsoftSyncPushEvent(account,event){
   if(!event?.microsoft365PendingPush)return false;
+  if(event.microsoft365AccountId&&event.microsoft365AccountId!==account.id){event.microsoft365EventId="";event.microsoft365RemoteDeleted=false}
   const payload=microsoftSyncEventPayload(event);let result;
   if(event.microsoft365EventId){
     const updatePayload={...payload,body:{contentType:"Text",content:payload.body}};
@@ -7032,7 +7033,7 @@ async function microsoftSyncPushEvent(account,event){
     if(!eventId)throw new Error("Outlook Calendar did not return the created event ID.");
     event.microsoft365EventId=eventId;
   }
-  event.microsoft365PendingPush=false;event.microsoft365RemoteDeleted=false;
+  event.microsoft365AccountId=account.id;event.microsoft365PendingPush=false;event.microsoft365RemoteDeleted=false;
   event.microsoft365LastSyncedLocalAt=Date.now();event.microsoft365LastSyncedRemoteAt=Date.now();event.microsoft365SyncError="";
   return true;
 }
@@ -7053,19 +7054,19 @@ async function microsoftSyncCalendar(account){
   for(const remote of listed.items){
     if(!remote?.id||remote.isCancelled)continue;
     const remoteId=String(remote.id);seen.add(remoteId);
-    let local=(S.events||[]).find(event=>String(event.microsoft365EventId||"")===remoteId);
+    let local=(S.events||[]).find(event=>String(event.microsoft365EventId||"")===remoteId&&(!event.microsoft365AccountId||event.microsoft365AccountId===account.id));
     if(!local){
       const start=remote.start||{},startValue=String(start.dateTime||start.date||"");
       microsoftSyncApplyingRemote=true;
       try{local={id:uid(),title:String(remote.subject||"Outlook event").slice(0,180),date:startValue.slice(0,10),time:remote.isAllDay||startValue.length<=10?"":startValue.slice(11,16),createdAt:Date.now(),updatedAt:Date.now(),microsoft365Imported:true};S.events.push(local)}
       finally{microsoftSyncApplyingRemote=false}
-      microsoftSyncApplyRemoteEvent(local,remote);continue;
+      microsoftSyncApplyRemoteEvent(local,remote,account.id);continue;
     }
     const remoteUpdated=Date.parse(remote.lastModifiedDateTime||"")||0,lastRemote=Number(local.microsoft365LastSyncedRemoteAt)||0;
     const localUpdated=Number(local.updatedAt)||Number(local.createdAt)||0,lastLocal=Number(local.microsoft365LastSyncedLocalAt)||0;
     const remoteChanged=remoteUpdated>lastRemote,localChanged=localUpdated>lastLocal;
     if(remoteChanged&&(!localChanged||remoteUpdated>=localUpdated)){
-      microsoftSyncApplyRemoteEvent(local,remote);
+      microsoftSyncApplyRemoteEvent(local,remote,account.id);
       if(local.googleId&&!local.microsoft365Imported){
         if(googleConnectionStatus?.accounts?.length)void syncLocalCalendarEventToGoogle(local);
         else refreshGoogleConnectionStatus().then(()=>{if(googleConnectionStatus?.accounts?.length)syncLocalCalendarEventToGoogle(local)}).catch(error=>console.warn("Google calendar mirror update failed:",error));
@@ -7073,7 +7074,7 @@ async function microsoftSyncCalendar(account){
     }else if(localChanged||local.microsoft365PendingPush){local.microsoft365PendingPush=true;await microsoftSyncPushEvent(account,local)}
   }
   for(const local of (S.events||[])){
-    if(!local.microsoft365EventId||local.microsoft365RemoteDeleted)continue;
+    if(!local.microsoft365EventId||local.microsoft365RemoteDeleted||(local.microsoft365AccountId&&local.microsoft365AccountId!==account.id))continue;
     const start=String(local.date||"");
     if(start<ymd(from)||start>ymd(to))continue;
     if(!seen.has(String(local.microsoft365EventId))){
@@ -7085,7 +7086,7 @@ async function microsoftSyncCalendar(account){
 }
 function microsoftSyncQueueExistingEvents(){
   askConfirm("Sync existing LifeLink events","This creates Outlook Calendar copies for existing LifeLink events that are not already linked. Continue?",()=>{
-    (S.events||[]).forEach(event=>{if(!event.microsoft365EventId&&!event.microsoft365Imported){event.microsoft365PendingPush=true;event.microsoft365RemoteDeleted=false}});
+    (S.events||[]).forEach(event=>{if(!event.microsoft365EventId||event.microsoft365AccountId!==microsoftSyncAccount()?.id){event.microsoft365PendingPush=true;event.microsoft365RemoteDeleted=false}});
     save();microsoftSyncNow({silent:false});
   });
 }
