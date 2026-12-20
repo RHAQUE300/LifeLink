@@ -4269,7 +4269,7 @@ function commitTaskDismissal(task,reason=''){
  task.dismissed_at=Date.now();task.dismissedAt=task.dismissed_at;
  (S.pageProgress||[]).forEach(page=>{if(String(page.taskId)===String(task.id)){page.status='dismissed';page.dismissedAt=task.dismissed_at;page.updatedAt=Date.now()}});
  archiveTaskOutcome(task,'dismissed',reason||'');
- if(task.microsoft365TaskId&&task.microsoft365TaskListId){const state=microsoftSyncState(),key=String(task.microsoft365TaskListId)+":"+String(task.microsoft365TaskId);if(!state.dismissedTaskIds.includes(key))state.dismissedTaskIds.push(key);state.dismissedTaskIds=state.dismissedTaskIds.slice(-1000)}
+ if(task.microsoft365TaskId&&task.microsoft365TaskListId){const state=microsoftSyncState(),key=String(task.microsoft365AccountId||"")+":"+String(task.microsoft365TaskListId)+":"+String(task.microsoft365TaskId);if(!state.dismissedTaskIds.includes(key))state.dismissedTaskIds.push(key);state.dismissedTaskIds=state.dismissedTaskIds.slice(-1000)}
  S.tasks=S.tasks.filter(item=>item.id!==task.id);note('Tasks','Dismissed: '+task.title,true,'task:dismissed:'+task.id);save();render();return true;
 }
 function dismissTask(task,reason){
@@ -6935,9 +6935,9 @@ async function microsoftSyncTasks(account){
     const tasks=await microsoftSyncAllTasksInList(account,list);
     for(const remote of tasks){
       if(!remote?.id)continue;
-      const remoteId=String(remote.id),key=String(list.id)+":"+remoteId;
+      const remoteId=String(remote.id),key=String(list.id)+":"+remoteId,accountKey=String(account.id)+":"+key;
       seen.add(key);
-      if(state.dismissedTaskIds.includes(key))continue;
+      if(state.dismissedTaskIds.includes(accountKey)||state.dismissedTaskIds.includes(key))continue;
       let local=(S.tasks||[]).find(task=>String(task.microsoft365TaskId||"")===remoteId&&(!task.microsoft365AccountId||task.microsoft365AccountId===account.id));
       if(!local){
         const title=String(remote.title||"Untitled task").slice(0,180),sid="microsoft365:todo:"+key;
