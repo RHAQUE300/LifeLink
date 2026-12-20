@@ -116,4 +116,4 @@ assert.match(desktopDocs, /checks the public GitHub release feed every time the 
 assert.doesNotMatch(desktopDocs, /every six hours|six-hour/);
 assert.match(desktopDocs, /C:\\Program Files\\RHAQUE300\\LifeLink/);
 assert.doesNotMatch(html, /Your app shelf contains only apps you have added and accounts you have connected\./);
-console.log('LifeLink Windows ARM64 per-machine GitHub updater regression tests passed.');
+console.log('LifeLink Windows x64, x86 and ARM64 GitHub updater regression tests passed.');
