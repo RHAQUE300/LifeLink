@@ -140,8 +140,12 @@ assert.ok(html.includes("const appsRouteBlocked=r==='apps'&&!lifeLinkAppsAreAvai
   'the Apps route must redirect only where Apps are unavailable');
 assert.ok(/function al\(\)\s*\{\s*if\(!lifeLinkAppsAreAvailable\(\)\)return;/.test(html),
   'the app shelf renderer must be disabled only where Apps are unavailable');
-assert.ok(html.includes("lifeLinkAppsAreAvailable()&&llShortcut('Digit4','4')"),
-  'Alt+4 must remain available only where the native desktop Apps feature is enabled');
+assert.ok(html.includes("llShortcut('Digit4','4')"),
+  'Alt+4 must open Apps on native desktop and Recovery on hosted website and installed PWA');
+assert.ok(html.includes("lifeLinkAppsAreAvailable()&&llShortcut('Digit5','5')"),
+  'Alt+5 must remain a Recovery shortcut only on native desktop where Apps uses Alt+4');
+assert.ok(html.includes("shortcut=lifeLinkAppsAreAvailable()?'Alt+5':'Alt+4'"),
+  'the Recovery dock tooltip and accessibility shortcut must match the active runtime');
 assert.ok(html.includes("!lifeLinkAppsAreAvailable()&&/^(?:apptab|appadd|appremove|appopen|appweb|appcustom|deviceappadd|deviceimportall|devicerescan|desktopopen)$/"),
   'app shelf actions must be rejected outside the native desktop runtime');
 const macShell = fs.readFileSync('macos/LifeLinkMac/LifeLinkMac.swift', 'utf8');
