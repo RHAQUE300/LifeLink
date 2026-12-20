@@ -7056,7 +7056,7 @@ async function aiOrganiserMicrosoft(account,toolSlug,args){
 }
 function aiOrganiserFindPageToken(value,depth=0){
   if(!value||typeof value!=="object"||depth>7)return "";
-  for(const key of ["next_page_token","nextPageToken"]){
+  for(const key of ["next_page_token","nextPageToken","next_cursor","nextCursor"]){
     const token=value[key];
     if(typeof token==="string"&&token.trim())return token;
   }
