@@ -76,7 +76,6 @@ assert.ok(html.includes('"MICROSOFT_365_LIST_CHAT_MESSAGES"'));
 assert.ok(html.includes('"MICROSOFT_365_LIST_USER_JOINED_TEAMS"'));
 assert.ok(html.includes('"MICROSOFT_365_TEAMS_LIST_CHANNELS"'));
 assert.ok(html.includes('"MICROSOFT_365_TEAMS_LIST_CHANNEL_MESSAGES"'));
-assert.ok(html.includes('"MICROSOFT_365_LIST_CHAT_MESSAGES"'));
 assert.ok(html.includes('message.messageType||message.message_type||"message"'));
 assert.ok(html.includes('message.deletedDateTime||message.deleted_date_time'));
 assert.ok(html.includes('expand:"replies"'));
