@@ -102,6 +102,7 @@ assert.match(html,/lifeLinkBrowserImportPasswordCsv\(file,\{browser:source\.brow
 assert.match(html,/lifeLinkBrowserVaultMergeAndSave\(protectedItems,silent\)/,'silent background imports must suppress vault status DOM updates');
 assert.match(html,/\.ll-browser-source-profile\{[^}]*transition:border-color \.16s ease,box-shadow \.16s ease,background \.16s ease/,'browser profile surfaces should use restrained state transitions without sliding');
 assert.ok(html.includes('lifelink-browser-profile-motion-v1'),'Browser profile content must use the dedicated smooth-motion stylesheet');
+assert.match(html,/\.ll-browser-profiles-panel\{animation:llBrowserProfilesPanelEnter/,'the Profiles tile must animate into view when Browser is selected');
 assert.match(html,/\.ll-browser-profile-content\{[^}]*animation:llBrowserProfileOpen/,'opening a source profile must animate its content');
 assert.match(html,/@media\(prefers-reduced-motion:reduce\)\{\.ll-browser-profile-content\{animation:none!important\}\}/,'profile motion must respect reduced-motion preferences');
 assert.ok(html.includes("removeProfile.textContent='Remove profile from LifeLink'"),'each source profile must expose an explicit remove action');
