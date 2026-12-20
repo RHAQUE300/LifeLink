@@ -7105,6 +7105,10 @@ async function aiOrganiserCollectMicrosoft(sources,warnings){
       try{await aiOrganiserCollectTeams(account,sources,warnings,since)}
       catch(error){warnings.push("Microsoft Teams: "+String(error?.message||error).slice(0,160))}
     }
+    if(toolkit==="microsoft_365"){
+      try{await aiOrganiserCollectTeams(account,sources,warnings,since)}
+      catch(error){warnings.push("Microsoft Teams: "+String(error?.message||error).slice(0,160))}
+    }
     const prefix=toolkit==="outlook"?"OUTLOOK_":toolkit==="microsoft_365"?"MICROSOFT_365_":null;
     if(prefix){
       const mailAndCalendar=await Promise.allSettled([
