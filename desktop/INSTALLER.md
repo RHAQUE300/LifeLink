@@ -19,7 +19,7 @@ Use the MSI matching the Windows architecture. On Windows on ARM, prefer the nat
 3. Windows Installer installs LifeLink for the machine and registers a **LifeLink** shortcut in the Windows Start menu.
 4. Launch LifeLink from Start. Microsoft Edge WebView2 Evergreen Runtime is required; .NET is self-contained in the installer.
 
-The installer is a direct MSI; it is no longer hidden inside an installer ZIP or launched through a separate script. The Windows build is not currently signed with a code-signing certificate, so SmartScreen or an unknown-publisher prompt may appear.
+The installer is a direct MSI; it is no longer hidden inside an installer ZIP or launched through a separate script. The default per-machine destination is `C:\Program Files\RHAQUE300\LifeLink`. The Windows build is not currently signed with a code-signing certificate, so SmartScreen or an unknown-publisher prompt may appear.
 
 ## Portable recovery option
 
