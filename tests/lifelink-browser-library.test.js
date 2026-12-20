@@ -153,4 +153,11 @@ assert.ok(pendingHtml.includes('<li>Delete calendar event evt-1</li>'),'pending 
 assert.match(html,/safeClean='I found the requested items\. They have not been changed yet; please review and confirm below\.'/,'misleading AI completion claims must be corrected while destructive actions await confirmation');
 assert.match(html,/html\+=lifeLinkPendingActionsHtml\(pending\)/,'pending destructive actions must use the formatted confirmation component');
 
+assert.match(html,/\.smart-break-backdrop\{position:fixed;inset:0;z-index:60;background:rgba\(7,10,18,\.58\)/,'Smart Break must dim and blur the background while open');
+assert.match(html,/\.smart-break-panel\{position:fixed;z-index:61;top:50%;left:50%;right:auto;width:min\(620px/,'Smart Break must open as a large, horizontally and vertically centred modal');
+assert.match(html,/\.smart-break-countdown\{font-size:clamp\(76px,12vw,112px\)/,'the Smart Break countdown must be substantially larger and legible');
+assert.match(html,/id="smart-break-backdrop" class="smart-break-backdrop" hidden/,'Smart Break must have a dedicated dismissive visual backdrop');
+assert.match(html,/function closeSmartBreakPanel\(\)\{[^}]*backdrop\.hidden=true/,'closing Smart Break must also remove its dimmed backdrop');
+assert.match(html,/const backdrop=\$\('#smart-break-backdrop'\);if\(backdrop\)backdrop\.hidden=false/,'opening and rendering Smart Break must show the backdrop');
+
 console.log('LifeLink browser library regression tests passed.');
