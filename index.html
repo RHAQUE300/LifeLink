@@ -948,23 +948,28 @@ header .smart-break-launcher{display:inline-grid;place-items:center;flex:0 0 38p
 @media(prefers-reduced-motion:reduce){.task-chart-bar,.task-chart-zero-label{animation:none;opacity:1}}
 </style>
 <style id="lifelink-smart-break-and-bubble-motion">
-.smart-break-panel{position:fixed;z-index:61;top:70px;right:max(12px,calc((100vw - 1360px)/2));width:min(350px,calc(100vw - 24px));padding:15px;border:1px solid var(--gb);border-radius:19px;background:var(--g);backdrop-filter:blur(var(--bl,18px)) saturate(1.5);-webkit-backdrop-filter:blur(var(--bl,18px)) saturate(1.5);box-shadow:0 18px 55px rgba(35,48,85,.2),inset 0 1px 0 rgba(255,255,255,.72);display:grid;gap:10px;animation:smartBreakIn 360ms cubic-bezier(.22,1,.36,1) both}
+.smart-break-backdrop{position:fixed;inset:0;z-index:60;background:rgba(7,10,18,.58);backdrop-filter:blur(5px) saturate(.72);-webkit-backdrop-filter:blur(5px) saturate(.72);animation:smartBreakBackdropIn 300ms ease both}
+.smart-break-backdrop[hidden]{display:none!important}
+.smart-break-panel{position:fixed;z-index:61;top:50%;left:50%;right:auto;width:min(620px,calc(100vw - 36px));max-height:min(82vh,760px);overflow:auto;padding:clamp(26px,4vw,42px);border:1px solid var(--gb);border-radius:28px;background:var(--g);backdrop-filter:blur(var(--bl,22px)) saturate(1.45);-webkit-backdrop-filter:blur(var(--bl,22px)) saturate(1.45);box-shadow:0 28px 90px rgba(0,0,0,.32),inset 0 1px 0 rgba(255,255,255,.72);display:grid;gap:20px;transform:translate(-50%,-50%);animation:smartBreakIn 420ms cubic-bezier(.22,1,.36,1) both}
 .smart-break-panel[hidden]{display:none!important}
-.smart-break-head{display:flex;align-items:center;gap:10px;min-width:0}
-.smart-break-icon{width:36px;height:36px;display:grid;place-items:center;flex:none;border-radius:12px;background:rgba(79,124,255,.1);font-size:19px}
-.smart-break-heading{display:grid;gap:2px;min-width:0;flex:1}
-.smart-break-heading b{font-size:13px}.smart-break-heading span{font-size:10px;color:var(--mut)}
-.smart-break-close{width:28px;height:28px;border:0;background:transparent;color:var(--mut);font-size:20px;line-height:1;cursor:pointer;border-radius:8px}
+.smart-break-head{display:flex;align-items:center;gap:15px;min-width:0}
+.smart-break-icon{width:54px;height:54px;display:grid;place-items:center;flex:none;border-radius:17px;background:rgba(79,124,255,.1);font-size:27px}
+.smart-break-heading{display:grid;gap:4px;min-width:0;flex:1}
+.smart-break-heading b{font-size:20px}.smart-break-heading span{font-size:13px;color:var(--mut)}
+.smart-break-close{width:38px;height:38px;border:0;background:transparent;color:var(--mut);font-size:27px;line-height:1;cursor:pointer;border-radius:11px}
 .smart-break-close:hover{background:rgba(120,130,150,.12);color:var(--tx)}
-.smart-break-loading{display:flex;align-items:center;gap:9px;padding:11px;border-radius:11px;background:rgba(120,140,170,.07);font-size:11px;color:var(--mut)}
-.smart-break-loading i{width:14px;height:14px;border:2px solid rgba(79,124,255,.2);border-top-color:var(--ac);border-radius:50%;animation:smartBreakSpin .8s linear infinite}
-.smart-break-countdown{font-size:49px;font-weight:350;letter-spacing:1.4px;text-align:center;line-height:1.15;padding:4px 0;color:var(--tx);font-variant-numeric:tabular-nums}
-.smart-break-reason{font-size:12px;line-height:1.5;margin:0;color:var(--tx)}
-.smart-break-foot{font-size:10px;line-height:1.45;color:var(--mut);margin:0}
-.smart-break-actions{display:flex;justify-content:flex-end;padding-top:2px}
-.smart-break-actions .btn{font-size:11px;padding:7px 12px}
+.smart-break-loading{display:flex;align-items:center;gap:12px;padding:18px;border-radius:16px;background:rgba(120,140,170,.07);font-size:14px;color:var(--mut)}
+.smart-break-loading i{width:18px;height:18px;border:2px solid rgba(79,124,255,.2);border-top-color:var(--ac);border-radius:50%;animation:smartBreakSpin .8s linear infinite}
+.smart-break-countdown{font-size:clamp(76px,12vw,112px);font-weight:350;letter-spacing:2px;text-align:center;line-height:1.12;padding:10px 0;color:var(--tx);font-variant-numeric:tabular-nums}
+.smart-break-reason{font-size:17px;line-height:1.65;margin:0;color:var(--tx);text-align:center;max-width:48ch;justify-self:center}
+.smart-break-foot{font-size:12px;line-height:1.55;color:var(--mut);margin:0;text-align:center}
+.smart-break-actions{display:flex;justify-content:center;padding-top:8px}
+.smart-break-actions .btn{font-size:13px;padding:11px 18px;min-height:44px}
 @keyframes smartBreakSpin{to{transform:rotate(360deg)}}
-@keyframes smartBreakIn{from{opacity:0;transform:translateY(-7px) scale(.985)}to{opacity:1;transform:translateY(0) scale(1)}}
+@keyframes smartBreakBackdropIn{from{opacity:0}to{opacity:1}}
+@keyframes smartBreakIn{from{opacity:0;transform:translate(-50%,calc(-50% + 14px)) scale(.96)}to{opacity:1;transform:translate(-50%,-50%) scale(1)}}
+@media(max-width:520px){.smart-break-panel{width:calc(100vw - 28px);padding:24px 20px;gap:16px;border-radius:23px}.smart-break-heading b{font-size:18px}.smart-break-reason{font-size:15px}}
+@media(prefers-reduced-motion:reduce){.smart-break-backdrop,.smart-break-panel{animation:none}}
 .bub-group-content{display:block!important;grid-template-rows:none!important;height:auto;overflow:hidden;opacity:1;transition:height var(--ll-motion-slow) var(--motion-ease),opacity var(--ll-motion-normal) var(--motion-ease)!important;will-change:height}
 .bub-group.is-collapsed .bub-group-content{height:0;grid-template-rows:none!important;opacity:0}
 .bub-group-content-inner{transform:translateY(0);transition:transform var(--ll-motion-slow) var(--motion-ease)}
@@ -1610,6 +1615,7 @@ body:not(.rm) :is(details.task-outcomes-disclosure,details.recent-open-disclosur
   <button class="ib" id="av" onclick="openIsland('account')" title="Account" aria-label="Account"></button>
 </header>
 <main></main>
+<div id="smart-break-backdrop" class="smart-break-backdrop" hidden aria-hidden="true"></div>
 <section id="smart-break-panel" class="smart-break-panel glass" hidden aria-live="polite" aria-label="Smart break"></section>
 <nav id="dock" class="glass" aria-label="Dock" style="display:none"><button class="ib" id="dt" aria-label="Hide dock" aria-expanded="true"></button><div class="it"><span class="vd"></span><a class="dk" data-r="todo" href="#/todo" aria-label="To Do" aria-keyshortcuts="Alt+1" title="To Do · Alt+1 (Option+1 on Mac; Ctrl+Alt+1 on Chromebook)">☑ <span>To Do</span></a><a class="dk" data-r="calendar" href="#/calendar" aria-label="Calendar" aria-keyshortcuts="Alt+2" title="Calendar · Alt+2 (Option+2 on Mac; Ctrl+Alt+2 on Chromebook)">▦ <span>Calendar</span></a><a class="dk" data-r="notes" href="#/notes" aria-label="Notes" aria-keyshortcuts="Alt+3" title="Notes · Alt+3 (Option+3 on Mac; Ctrl+Alt+3 on Chromebook)">✎ <span>Notes</span></a><a class="dk go" href="#/recovery" aria-label="Recovery" aria-keyshortcuts="Alt+5" title="Recovery · Alt+5 (Option+5 on Mac; Ctrl+Alt+5 on Chromebook)">↺ <span>Recovery</span><b class="recovery-count" aria-hidden="true"></b></a></div></nav>
 
@@ -4657,6 +4663,7 @@ function recordLifeLinkActivity(){
 function renderSmartBreakPanel(mode){
  const panel=$('#smart-break-panel');if(!panel)return;
  const w=workTrackingState(),stats=smartBreakSnapshot();
+ const backdrop=$('#smart-break-backdrop');if(backdrop)backdrop.hidden=false;
  panel.hidden=false;
  if(mode==='planning'){
   panel.innerHTML='<div class="smart-break-head"><div class="smart-break-icon">☕</div><div class="smart-break-heading"><b>Smart break</b><span>Checking your active LifeLink work…</span></div><button type="button" class="smart-break-close" data-a="smartbreakclose" aria-label="Close">×</button></div><div class="smart-break-loading"><i></i><span>Asking LifeLink AI to choose a suitable pause</span></div><p class="smart-break-foot">Only foreground LifeLink time with recent activity is counted; other apps aren’t tracked.</p>';
@@ -4666,7 +4673,7 @@ function renderSmartBreakPanel(mode){
   panel.innerHTML='<div class="smart-break-head"><div class="smart-break-icon">☕</div><div class="smart-break-heading"><b>Break complete</b><span>Your recommended pause is finished.</span></div><button type="button" class="smart-break-close" data-a="smartbreakclose" aria-label="Close">×</button></div><p class="smart-break-reason">Take a breath, then return when you’re ready.</p><div class="smart-break-actions"><button type="button" class="btn pri" data-a="smartbreakclose">Back to work</button></div>';
   return;
  }
- if(!w||w.breakUntil<=Date.now()){panel.hidden=true;return}
+ if(!w||w.breakUntil<=Date.now()){panel.hidden=true;const backdrop=$('#smart-break-backdrop');if(backdrop)backdrop.hidden=true;return}
  const remaining=Math.max(0,Math.ceil((w.breakUntil-Date.now())/1000));
  const source=w.breakSource==='AI'?'LifeLink AI recommendation':'LifeLink estimate';
  panel.innerHTML='<div class="smart-break-head"><div class="smart-break-icon">☕</div><div class="smart-break-heading"><b>Time for a break</b><span>'+esc(source)+' · '+w.breakMinutes+' min</span></div><button type="button" class="smart-break-close" data-a="smartbreakclose" aria-label="Close">×</button></div><div class="smart-break-countdown" id="smart-break-countdown">'+fmt(remaining)+'</div><p class="smart-break-reason">'+esc(w.breakReason||'Step away for a moment and recharge.')+'</p><p class="smart-break-foot">You’ve actively worked '+stats.todayMinutes+' min in LifeLink today · '+stats.continuousMinutes+' min since your last break.</p><div class="smart-break-actions"><button type="button" class="btn" data-a="smartbreakend">End break early</button></div>';
@@ -4735,11 +4742,12 @@ function endSmartBreakEarly(){
  w.breakUntil=0;w.breakStartedAt=0;w.lastBreakAt=Date.now();w.workBlockMs=0;w.lastActivityAt=0;w.lastTickAt=Date.now();
  saveSmartWorkTrackingLocal();renderSmartBreakPanel('complete');updateSmartBreakLauncher();toast('Break ended · welcome back');
 }
-function closeSmartBreakPanel(){const panel=$('#smart-break-panel');if(panel)panel.hidden=true}
+function closeSmartBreakPanel(){const panel=$('#smart-break-panel'),backdrop=$('#smart-break-backdrop');if(panel)panel.hidden=true;if(backdrop)backdrop.hidden=true}
 async function openSmartBreak(){
  if(!S||!S.loggedIn)return;
  const panel=$('#smart-break-panel');if(!panel)return;
- if(!panel.hidden){panel.hidden=true;return}
+ if(!panel.hidden){closeSmartBreakPanel();return}
+ const backdrop=$('#smart-break-backdrop');if(backdrop)backdrop.hidden=false;
  panel.hidden=false;
  if(smartBreakIsActive()){renderSmartBreakPanel('active');return}
  if(smartBreakPlanning)return;
