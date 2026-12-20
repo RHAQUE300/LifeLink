@@ -6979,8 +6979,6 @@ async function aiOrganiserCollectTeams(account,sources,warnings,since){
     },["value","chats","items"],3,120),
     aiOrganiserMicrosoftPages(account,"MICROSOFT_365_LIST_USER_JOINED_TEAMS",{user_id:"me"},["value","teams","items"],3,40)
   ]);
-  // Composio delegated Microsoft 365 tools accept "me" for the signed-in account.
-  const userId="me";
   const items=[];
   if(chatsResult.status==="fulfilled"){
     const chats=chatsResult.value.items||[];
@@ -7105,10 +7103,7 @@ async function aiOrganiserCollectMicrosoft(sources,warnings){
       try{await aiOrganiserCollectTeams(account,sources,warnings,since)}
       catch(error){warnings.push("Microsoft Teams: "+String(error?.message||error).slice(0,160))}
     }
-    if(toolkit==="microsoft_365"){
-      try{await aiOrganiserCollectTeams(account,sources,warnings,since)}
-      catch(error){warnings.push("Microsoft Teams: "+String(error?.message||error).slice(0,160))}
-    }
+
     const prefix=toolkit==="outlook"?"OUTLOOK_":toolkit==="microsoft_365"?"MICROSOFT_365_":null;
     if(prefix){
       const mailAndCalendar=await Promise.allSettled([
