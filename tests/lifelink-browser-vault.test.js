@@ -5,8 +5,8 @@ const { TextEncoder, TextDecoder } = require('node:util');
 const html = require('node:fs').readFileSync('index.html', 'utf8');
 
 const vaultDialogSource = html.slice(html.indexOf('function lifeLinkBrowserVaultShowDialog('), html.indexOf('async function lifeLinkBrowserVaultUnlockPrompt('));
-assert.ok(vaultDialogSource.includes('Open your existing encrypted Browser Data Library.'),
-  'the existing-library unlock prompt should retain its concise purpose text.');
+assert.ok(!vaultDialogSource.includes('Open your existing encrypted Browser Data Library.'),
+  'the existing-library unlock prompt should not show the removed purpose line.');
 assert.ok(!vaultDialogSource.includes('An existing encrypted library was found.'),
   'the existing-library reassurance paragraph should be removed.');
 assert.ok(!vaultDialogSource.includes('Your saved records will be kept.'),

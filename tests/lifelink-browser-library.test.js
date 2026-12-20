@@ -101,7 +101,14 @@ assert.match(html,/profileId:primaryProfile\?\.id\|\|''/,'manual passwords must 
 assert.match(html,/lifeLinkBrowserImportPasswordCsv\(file,\{browser:source\.browser,profile:source\.profile/,'manual password CSV imports must target the selected browser profile');
 assert.match(html,/lifeLinkBrowserVaultMergeAndSave\(protectedItems,silent\)/,'silent background imports must suppress vault status DOM updates');
 assert.match(html,/\.ll-browser-source-profile\{[^}]*transition:border-color \.16s ease,box-shadow \.16s ease,background \.16s ease/,'browser profile surfaces should use restrained state transitions without sliding');
-assert.doesNotMatch(html,/ll-browser-profile-enter|ll-browser-category-enter/,'browser profile and category content must not use entrance animations');
+assert.ok(html.includes('lifelink-browser-profile-motion-v1'),'Browser profile content must use the dedicated smooth-motion stylesheet');
+assert.match(html,/\.ll-browser-profiles-panel\{animation:llBrowserProfilesPanelEnter/,'the Profiles tile must animate into view when Browser is selected');
+assert.match(html,/\.ll-browser-profile-content\{[^}]*animation:llBrowserProfileOpen/,'opening a source profile must animate its content');
+assert.match(html,/@media\(prefers-reduced-motion:reduce\)\{\.ll-browser-profiles-panel,\.ll-browser-profile-content\{animation:none!important\}\}/,'profile motion must respect reduced-motion preferences');
+assert.ok(html.includes("removeProfile.textContent='Remove profile from LifeLink'"),'each source profile must expose an explicit remove action');
+assert.ok(html.includes('lifeLinkBrowserProfileDismissedIds'),'removed source profiles must stay hidden after a Browser page rerender');
+assert.ok(html.includes('lifeLinkBrowserVaultSave(false,true)'),'profile removal must replace the encrypted snapshot so deleted records are not merged back from cloud');
+assert.ok(html.includes('original browser profile and its data in '),'profile removal confirmation must clarify that source browser data is untouched');
 
 
 const browserRenderer=extractFunction('lifeLinkBrowserRuntimeCard','lifeLinkUnaddedDeviceApps');
