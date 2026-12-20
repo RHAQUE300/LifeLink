@@ -112,7 +112,21 @@ jobs:
             Compress-Archive -Path "$output/*" -DestinationPath $portableZip -Force
             if (-not (Test-Path $portableZip)) { throw "Portable fallback ZIP was not produced for $rid." }
 
-            vpk pack --packId RHAQUE300.LifeLink --packTitle LifeLink --packAuthors RHAQUE300 --packVersion $env:LIFELINK_VERSION --msiVersion "$($env:LIFELINK_VERSION).0" --packDir $output --mainExe LifeLink.exe --icon desktop/LifeLink.Desktop/Assets/lifelink.ico --runtime $rid --channel $rid --noPortable --shortcuts StartMenuRoot --msi --instLocation PerMachine --outputDir $packageDir
+            $architectureCode = switch ($rid) {
+              "win-x64" { 1 }
+              "win-x86" { 2 }
+              "win-arm64" { 3 }
+              default { throw "Unsupported Windows release architecture: $rid" }
+            }
+            # Unique package versions prevent identically named NuGet assets across
+            # architecture channels when all channels share one GitHub release tag.
+            $packVersion = "$($env:LIFELINK_VERSION)-$rid"
+            # MSI's fourth version component is not used for Windows Installer
+            # upgrade ordering, so encode the architecture in the third component.
+            $msiBuild = ([long]$env:GITHUB_RUN_NUMBER * 10) + $architectureCode
+            $msiVersion = "1.0.$msiBuild.0"
+
+            vpk pack --packId RHAQUE300.LifeLink --packTitle LifeLink --packAuthors RHAQUE300 --packVersion $packVersion --msiVersion $msiVersion --packDir $output --mainExe LifeLink.exe --icon desktop/LifeLink.Desktop/Assets/lifelink.ico --runtime $rid --channel $rid --noPortable --shortcuts StartMenuRoot --msi --instLocation PerMachine --outputDir $packageDir
             if ($LASTEXITCODE -ne 0) { throw "Per-machine MSI packaging failed for $rid." }
 
             $msi = @(Get-ChildItem $packageDir -Filter "*.msi" -File)
