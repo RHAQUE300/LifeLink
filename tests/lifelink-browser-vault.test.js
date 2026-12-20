@@ -3,6 +3,16 @@ const vm = require('node:vm');
 const { webcrypto } = require('node:crypto');
 const { TextEncoder, TextDecoder } = require('node:util');
 const html = require('node:fs').readFileSync('index.html', 'utf8');
+
+const vaultDialogSource = html.slice(html.indexOf('function lifeLinkBrowserVaultShowDialog('), html.indexOf('async function lifeLinkBrowserVaultUnlockPrompt('));
+assert.ok(vaultDialogSource.includes('Open your existing encrypted Browser Data Library.'),
+  'the existing-library unlock prompt should retain its concise purpose text.');
+assert.ok(!vaultDialogSource.includes('An existing encrypted library was found.'),
+  'the existing-library reassurance paragraph should be removed.');
+assert.ok(!vaultDialogSource.includes('Your saved records will be kept.'),
+  'the existing-library reassurance copy should not be shown.');
+assert.ok(!vaultDialogSource.includes('data-ll-reveal'),
+  'the Browser Vault prompt should not show a passphrase reveal/hide control.');
 (async () => {
   const scope = { crypto:webcrypto, TextEncoder, TextDecoder, URL, btoa, atob, Date, String, Number, Map, Math, Object, Array, JSON };
   scope.window = scope; scope.globalThis = scope;
