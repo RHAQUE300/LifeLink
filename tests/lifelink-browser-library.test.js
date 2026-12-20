@@ -109,7 +109,8 @@ assert.match(html,/@media\(prefers-reduced-motion:reduce\)\{\.ll-browser-profile
 assert.ok(html.includes("removeProfile.textContent='Remove profile from LifeLink'"),'each source profile must expose an explicit remove action');
 assert.ok(html.includes('profileHead.appendChild(removeProfile)'),'profile removal must be visible directly in the collapsed profile header');
 assert.match(html,/removeProfile\.addEventListener\('click',event=>\{\s*event\.preventDefault\(\);event\.stopPropagation\(\);/,'the remove control must not toggle the profile disclosure when clicked');
-assert.ok(html.includes('id="island-profile-more"'),'the account Floating Island must show a dedicated Show more button beside Save Profile');
+assert.ok(html.includes('id="island-expand" style="padding:3px 12px;font-size:12px">Show more</button>'),'the account Floating Island must retain its original header Show more button');
+assert.equal(html.includes('id="island-profile-more"'),false,'the duplicate Show more button beside Save Profile must be removed');
 assert.ok(html.includes('id="island-profile-save"'),'the account Floating Island must retain its Save Profile action');
 assert.match(html,/#av\{[^}]*border-radius:50%!important[^}]*overflow:hidden!important/,'the top-bar profile avatar must be forced into a circular clipping frame');
 assert.ok(html.includes('lifeLinkBrowserProfileDismissedIds'),'removed source profiles must stay hidden after a Browser page rerender');
