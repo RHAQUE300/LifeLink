@@ -54,5 +54,12 @@ assert.match(html, /remoteChanged=remoteUpdated>lastRemote/);
 assert.match(html, /localChanged=localUpdated>lastLocal/);
 assert.match(html, /Promise\.allSettled\(\[microsoftSyncTasks\(account\),microsoftSyncCalendar\(account\)\]\)/);
 assert.match(html, /data-a="microsoftsyncevents"/);
+assert.match(html, /microsoft365DurationMinutes/);
+assert.match(html, /microsoftSyncQueueEvent\(e\)/);
+assert.match(html, /microsoftSyncExecute\(account,"MICROSOFT_365_DELETE_CALENDAR_EVENT"/);
+assert.match(html, /if\(!e\.microsoft365Imported\)/);
+assert.match(html, /state\.lastWarning=skippedRemoteTasks/);
+const calendarSync = html.slice(html.indexOf("async function microsoftSyncCalendar"), html.indexOf("function microsoftSyncQueueExistingEvents"));
+assert.ok(calendarSync.indexOf("if(!seen.has(String(local.microsoft365EventId)))") < calendarSync.indexOf("filter(item=>item.microsoft365PendingPush)"), "Reconcile remote deletions before pushing pending events");
 
 console.log("Microsoft To Do and Outlook Calendar bidirectional sync regression tests passed.");
