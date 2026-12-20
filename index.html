@@ -687,7 +687,7 @@ select{appearance:auto;-webkit-appearance:menulist;cursor:pointer;position:relat
 .ll-notif-list{display:grid;gap:10px;width:100%;min-width:0}
 .ll-notif-card{box-sizing:border-box;width:100%;min-width:0;display:flex;flex-direction:column;align-items:stretch;gap:5px;padding:15px 16px;border:1px solid var(--gb);border-radius:16px;background:var(--g);box-shadow:0 5px 18px rgba(20,30,60,.045);text-align:left;overflow:hidden}
 .ll-notif-card.is-read{opacity:.78}
-.ll-notif-card{touch-action:pan-y;transition:transform .18s ease,opacity .18s ease;will-change:transform}
+.ll-notif-card{touch-action:pan-y;transition:transform .22s cubic-bezier(.2,.8,.2,1),opacity .22s ease;will-change:transform;user-select:none;-webkit-user-select:none}
 .ll-notif-swipe-hint{font-size:11px;color:var(--muted,#858b99);margin:0 0 8px}
 .ll-notif-heading{font-size:17px;font-weight:750;line-height:1.25;color:var(--tx);overflow-wrap:anywhere;text-align:left}
 .ll-notif-type{font-size:11px;font-weight:600;line-height:1.35;color:var(--muted,#858b99);text-align:left}
@@ -948,10 +948,15 @@ header .smart-break-launcher{display:inline-grid;place-items:center;flex:0 0 38p
 @media(prefers-reduced-motion:reduce){.task-chart-bar,.task-chart-zero-label{animation:none;opacity:1}}
 </style>
 <style id="lifelink-smart-break-and-bubble-motion">
-.smart-break-backdrop{position:fixed;inset:0;z-index:60;background:rgba(7,10,18,.58);backdrop-filter:blur(5px) saturate(.72);-webkit-backdrop-filter:blur(5px) saturate(.72);animation:smartBreakBackdropIn 300ms ease both}
+.smart-break-backdrop{position:fixed;inset:0;z-index:9998;background:rgba(5,8,16,.76);backdrop-filter:blur(8px) saturate(.68);-webkit-backdrop-filter:blur(8px) saturate(.68);animation:smartBreakBackdropIn 300ms ease both}
 .smart-break-backdrop[hidden]{display:none!important}
-.smart-break-panel{position:fixed;z-index:61;top:50%;left:50%;right:auto;width:min(620px,calc(100vw - 36px));max-height:min(82vh,760px);overflow:auto;padding:clamp(26px,4vw,42px);border:1px solid var(--gb);border-radius:28px;background:var(--g);backdrop-filter:blur(var(--bl,22px)) saturate(1.45);-webkit-backdrop-filter:blur(var(--bl,22px)) saturate(1.45);box-shadow:0 28px 90px rgba(0,0,0,.32),inset 0 1px 0 rgba(255,255,255,.72);display:grid;gap:20px;transform:translate(-50%,-50%);animation:smartBreakIn 420ms cubic-bezier(.22,1,.36,1) both}
+.smart-break-panel{position:fixed;z-index:9999;top:50%;left:50%;right:auto;width:min(660px,calc(100vw - 36px));max-height:min(86vh,780px);overflow:auto;padding:clamp(28px,4.5vw,46px);border:1px solid rgba(85,105,145,.34);border-radius:28px;background:rgba(250,252,255,.985);color:#172033;backdrop-filter:blur(18px) saturate(1.1);-webkit-backdrop-filter:blur(18px) saturate(1.1);box-shadow:0 34px 110px rgba(0,0,0,.52),0 0 0 1px rgba(255,255,255,.28),inset 0 1px 0 rgba(255,255,255,.95);display:grid;gap:22px;transform:translate(-50%,-50%);animation:smartBreakIn 420ms cubic-bezier(.22,1,.36,1) both}
 .smart-break-panel[hidden]{display:none!important}
+[data-theme=dark] .smart-break-panel{background:rgba(27,32,44,.985);color:#f4f6fb;border-color:rgba(180,195,225,.3);box-shadow:0 34px 110px rgba(0,0,0,.72),0 0 0 1px rgba(255,255,255,.08),inset 0 1px 0 rgba(255,255,255,.12)}
+.smart-break-panel .smart-break-heading b,.smart-break-panel .smart-break-countdown,.smart-break-panel .smart-break-reason{color:inherit}
+.smart-break-panel .smart-break-heading span,.smart-break-panel .smart-break-foot{color:var(--mut)}
+.smart-break-panel .smart-break-icon{background:rgba(79,124,255,.18);border:1px solid rgba(79,124,255,.24)}
+.smart-break-panel .smart-break-actions .btn{min-width:156px;min-height:48px;font-weight:700}
 .smart-break-head{display:flex;align-items:center;gap:15px;min-width:0}
 .smart-break-icon{width:54px;height:54px;display:grid;place-items:center;flex:none;border-radius:17px;background:rgba(79,124,255,.1);font-size:27px}
 .smart-break-heading{display:grid;gap:4px;min-width:0;flex:1}
@@ -960,9 +965,9 @@ header .smart-break-launcher{display:inline-grid;place-items:center;flex:0 0 38p
 .smart-break-close:hover{background:rgba(120,130,150,.12);color:var(--tx)}
 .smart-break-loading{display:flex;align-items:center;gap:12px;padding:18px;border-radius:16px;background:rgba(120,140,170,.07);font-size:14px;color:var(--mut)}
 .smart-break-loading i{width:18px;height:18px;border:2px solid rgba(79,124,255,.2);border-top-color:var(--ac);border-radius:50%;animation:smartBreakSpin .8s linear infinite}
-.smart-break-countdown{font-size:clamp(76px,12vw,112px);font-weight:350;letter-spacing:2px;text-align:center;line-height:1.12;padding:10px 0;color:var(--tx);font-variant-numeric:tabular-nums}
-.smart-break-reason{font-size:17px;line-height:1.65;margin:0;color:var(--tx);text-align:center;max-width:48ch;justify-self:center}
-.smart-break-foot{font-size:12px;line-height:1.55;color:var(--mut);margin:0;text-align:center}
+.smart-break-countdown{font-size:clamp(82px,13vw,120px);font-weight:400;letter-spacing:2px;text-align:center;line-height:1.12;padding:12px 0;color:inherit;font-variant-numeric:tabular-nums;text-shadow:0 1px 0 rgba(255,255,255,.16)}
+.smart-break-reason{font-size:18px;font-weight:550;line-height:1.6;margin:0;color:inherit;text-align:center;max-width:48ch;justify-self:center}
+.smart-break-foot{font-size:13px;line-height:1.6;color:var(--mut);margin:0;text-align:center}
 .smart-break-actions{display:flex;justify-content:center;padding-top:8px}
 .smart-break-actions .btn{font-size:13px;padding:11px 18px;min-height:44px}
 @keyframes smartBreakSpin{to{transform:rotate(360deg)}}
@@ -979,7 +984,7 @@ header .smart-break-launcher{display:inline-grid;place-items:center;flex:0 0 38p
 .bub-group:not(.is-collapsed) .bub-group-chevron:after{transform:rotate(0);opacity:0}
 .bub-group.is-collapsed .bub-group-chevron:after{transform:rotate(90deg);opacity:1}
 .bub-group-toggle:hover .bub-group-chevron{background:none!important;border-color:transparent!important;transform:none!important}
-@media(max-width:620px){.smart-break-panel{top:68px;right:10px;width:calc(100vw - 20px);padding:13px}}
+@media(max-width:620px){.smart-break-panel{top:50%;left:50%;right:auto;width:calc(100vw - 24px);max-height:calc(100dvh - 24px);padding:22px 18px;gap:16px;border-radius:22px;transform:translate(-50%,-50%)}}
 @media(prefers-reduced-motion:reduce){.smart-break-panel{animation:none}.smart-break-loading i{animation:none}.bub-group-content,.bub-group-content-inner,.bub-group-chevron:before,.bub-group-chevron:after{transition:none!important}}
 </style>
 
@@ -1578,16 +1583,14 @@ body:not(.rm) :is(details.task-outcomes-disclosure,details.recent-open-disclosur
 @keyframes llBrowserProfilesPanelEnter{from{opacity:0;transform:translateY(12px) scale(.99);filter:blur(1.5px)}to{opacity:1;transform:translateY(0) scale(1);filter:blur(0)}}
 .ll-browser-source-profile[open]>.ll-browser-profile-content{transform-origin:top center;animation:llBrowserProfileOpen .38s cubic-bezier(.16,1,.3,1) both}
 @keyframes llBrowserProfileOpen{from{opacity:0;transform:translateY(9px) scale(.995);filter:blur(1px)}to{opacity:1;transform:translateY(0) scale(1);filter:blur(0)}}
-.ll-browser-profile-remove-row{display:flex;justify-content:flex-end;padding:8px 10px 2px}
- .ll-browser-profile-remove-row .btn{min-height:32px;font-size:10.5px}
-.ll-browser-source-profile>summary{grid-template-columns:42px minmax(0,1fr) auto auto 18px!important}
-.ll-browser-profile-remove{display:inline-flex!important;align-items:center;justify-content:center;min-height:30px;padding:5px 9px!important;border:1px solid rgba(190,65,75,.28)!important;border-radius:9px!important;color:var(--danger,#b6424d)!important;background:rgba(190,65,75,.06)!important;font-size:10px!important;white-space:nowrap;z-index:1}
-.ll-browser-profile-remove:hover{background:rgba(190,65,75,.12)!important}
+.ll-browser-source-profile>summary{grid-template-columns:42px minmax(0,1fr) auto auto 18px!important;column-gap:10px!important}
+.ll-browser-profile-remove{display:inline-flex!important;align-items:center;justify-content:center;flex:none;min-width:64px;min-height:32px;padding:5px 12px!important;border:1px solid rgba(190,65,75,.38)!important;border-radius:999px!important;color:var(--danger,#b6424d)!important;background:rgba(190,65,75,.09)!important;font-size:11px!important;font-weight:750!important;letter-spacing:.01em;line-height:1!important;white-space:nowrap;z-index:2;box-shadow:0 1px 2px rgba(90,20,30,.08)}
+.ll-browser-profile-remove:hover{background:rgba(190,65,75,.16)!important;border-color:rgba(190,65,75,.55)!important}
 .ll-account-profile-actions{display:flex!important;align-items:center;justify-content:flex-end;gap:8px;flex-wrap:nowrap;width:100%}
 .ll-account-profile-actions>.btn{display:inline-flex!important;align-items:center;justify-content:center;min-height:34px;white-space:nowrap}
 #av{width:40px!important;height:40px!important;min-width:40px!important;min-height:40px!important;aspect-ratio:1/1!important;flex:0 0 40px!important;padding:0!important;border-radius:50%!important;overflow:hidden!important;clip-path:circle(50%)!important}
 #av>img{display:block;width:100%;height:100%;object-fit:cover;border-radius:50%!important}
-@media(max-width:760px){.ll-browser-source-profile>summary{grid-template-columns:34px minmax(0,1fr) auto auto 16px!important}.ll-browser-profile-remove{padding:4px 7px!important;font-size:9px!important}}
+@media(max-width:760px){.ll-browser-source-profile>summary{grid-template-columns:34px minmax(0,1fr) auto auto 16px!important;column-gap:7px!important}.ll-browser-profile-remove{min-width:54px;min-height:30px;padding:4px 9px!important;font-size:10px!important}}
 @media(prefers-reduced-motion:reduce){.ll-browser-profiles-panel,.ll-browser-source-profile[open]>.ll-browser-profile-content{animation:none!important;opacity:1;transform:none;filter:none}}
 .ll-ai-pending-actions{margin-top:12px;padding:12px 14px;border:1px solid var(--line,rgba(120,120,120,.25));border-radius:12px;background:var(--card,rgba(120,120,120,.06));font-size:12px}
 .ll-ai-pending-title{font-weight:700;font-size:13px;line-height:1.45}
@@ -2406,28 +2409,41 @@ document.addEventListener('pointerdown',event=>{
  const card=event.target instanceof Element?event.target.closest('.ll-notif-card[data-notif-id]'):null;
  if(!card||event.button!==0||event.target.closest('button,a'))return;
  notificationSwipe={id:card.dataset.notifId,x:event.clientX,y:event.clientY,pointerId:event.pointerId,card};
+ try{card.setPointerCapture(event.pointerId)}catch{}
 },{passive:true});
 document.addEventListener('pointermove',event=>{
  const swipe=notificationSwipe;if(!swipe||event.pointerId!==swipe.pointerId)return;
  const dx=event.clientX-swipe.x,dy=event.clientY-swipe.y;if(Math.abs(dx)<Math.abs(dy)*1.1)return;
- swipe.card.style.transform='translateX('+Math.max(-110,Math.min(110,dx))+'px)';
- swipe.card.style.opacity=String(Math.max(.55,1-Math.abs(dx)/260));
+ // Follow the full horizontal gesture instead of stopping at an arbitrary 110px.
+ const travel=Math.max(-window.innerWidth,Math.min(window.innerWidth,dx));
+ swipe.card.style.transform='translate3d('+travel+'px,0,0)';
+ swipe.card.style.opacity=String(Math.max(.08,1-Math.abs(travel)/Math.max(260,swipe.card.offsetWidth*1.15)));
 },{passive:true});
 document.addEventListener('pointerup',event=>{
  const swipe=notificationSwipe;notificationSwipe=null;if(!swipe||event.pointerId!==swipe.pointerId)return;
- swipe.card.style.transform='';swipe.card.style.opacity='';
- const dx=event.clientX-swipe.x,dy=event.clientY-swipe.y;if(Math.abs(dx)<68||Math.abs(dx)<Math.abs(dy)*1.25)return;
- const n=S?.notifs?.find(item=>String(item.id)===String(swipe.id));if(!n)return;
- if(dx>0)dismissNotif(n.id);
- else{
-  n.read=!n.read;if(n.read)recordNotificationFeedback(n,'keep');
-  save();badge();render();
-  if(islandMode==='notifications'){
-   if(S.notifs.some(item=>!notificationIsSystem(item)&&item.aiBucket==='useful'))refreshIsland();
-   else closeIsland(true);
-  }
-  toast(n.read?'Marked as read':'Marked as unread');
+ const dx=event.clientX-swipe.x,dy=event.clientY-swipe.y;
+ const threshold=Math.max(88,swipe.card.offsetWidth*.28);
+ if(Math.abs(dx)<threshold||Math.abs(dx)<Math.abs(dy)*1.25){
+  swipe.card.style.transform='';swipe.card.style.opacity='';return;
  }
+ const direction=dx>0?1:-1,exitDistance=Math.max(swipe.card.offsetWidth,window.innerWidth)+32;
+ swipe.card.style.transition='transform .22s cubic-bezier(.2,.8,.2,1),opacity .22s ease';
+ swipe.card.style.transform='translate3d('+(direction*exitDistance)+'px,0,0)';
+ swipe.card.style.opacity='0';swipe.card.style.pointerEvents='none';
+ // Let the card finish leaving the viewport before applying its swipe action.
+ setTimeout(()=>{
+  const n=S?.notifs?.find(item=>String(item.id)===String(swipe.id));if(!n)return;
+  if(direction>0)dismissNotif(n.id);
+  else{
+   n.read=!n.read;if(n.read)recordNotificationFeedback(n,'keep');
+   save();badge();render();
+   if(islandMode==='notifications'){
+    if(S.notifs.some(item=>!notificationIsSystem(item)&&item.aiBucket==='useful'))refreshIsland();
+    else closeIsland(true);
+   }
+   toast(n.read?'Marked as read':'Marked as unread');
+  }
+ },230);
 },{passive:true});
 document.addEventListener('pointercancel',()=>{
  if(notificationSwipe?.card){notificationSwipe.card.style.transform='';notificationSwipe.card.style.opacity='';}
@@ -6336,8 +6352,7 @@ function lifeLinkBrowserRuntimeCard(){
   profileCount.textContent=source.records.length+' item(s) · 8 categories';
   profileHead.append(profileIcon,profileLabel,profileCount);profileSection.appendChild(profileHead);
   const profileContent=document.createElement('div');profileContent.className='ll-browser-profile-content';
-  const removeRow=document.createElement('div');removeRow.className='ll-browser-profile-remove-row';
-  const removeProfile=document.createElement('button');removeProfile.type='button';removeProfile.className='btn';removeProfile.textContent='Remove profile from LifeLink';
+  const removeProfile=document.createElement('button');removeProfile.type='button';removeProfile.className='btn';removeProfile.textContent='Delete';
   removeProfile.addEventListener('click',event=>{
    event.preventDefault();event.stopPropagation();
    askConfirm('Remove browser profile from LifeLink',
@@ -6363,8 +6378,8 @@ function lifeLinkBrowserRuntimeCard(){
     })().catch(error=>toast(String(error?.message||error)))}
    );
   });
-  removeProfile.classList.add('ll-browser-profile-remove');removeProfile.title='Remove this imported profile from LifeLink';
-  removeProfile.setAttribute('aria-label','Remove '+source.browser+' '+source.profile+' from LifeLink');
+  removeProfile.classList.add('ll-browser-profile-remove');removeProfile.title='Delete this imported profile and its imported LifeLink records';
+  removeProfile.setAttribute('aria-label','Delete '+source.browser+' '+source.profile+' from LifeLink');
   profileHead.appendChild(removeProfile);
 
   categories.forEach(category=>{
