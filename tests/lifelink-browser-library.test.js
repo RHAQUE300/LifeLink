@@ -104,7 +104,7 @@ assert.match(html,/\.ll-browser-source-profile\{[^}]*transition:border-color \.1
 assert.ok(html.includes('lifelink-browser-profile-motion-v1'),'Browser profile content must use the dedicated smooth-motion stylesheet');
 assert.match(html,/\.ll-browser-profiles-panel\{animation:llBrowserProfilesPanelEnter/,'the Profiles tile must animate into view when Browser is selected');
 assert.match(html,/\.ll-browser-profile-content\{[^}]*animation:llBrowserProfileOpen/,'opening a source profile must animate its content');
-assert.match(html,/@media\(prefers-reduced-motion:reduce\)\{\.ll-browser-profile-content\{animation:none!important\}\}/,'profile motion must respect reduced-motion preferences');
+assert.match(html,/@media\(prefers-reduced-motion:reduce\)\{\.ll-browser-profiles-panel,\.ll-browser-profile-content\{animation:none!important\}\}/,'profile motion must respect reduced-motion preferences');
 assert.ok(html.includes("removeProfile.textContent='Remove profile from LifeLink'"),'each source profile must expose an explicit remove action');
 assert.ok(html.includes('lifeLinkBrowserProfileDismissedIds'),'removed source profiles must stay hidden after a Browser page rerender');
 assert.ok(html.includes('lifeLinkBrowserVaultSave(false,true)'),'profile removal must replace the encrypted snapshot so deleted records are not merged back from cloud');
