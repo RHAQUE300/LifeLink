@@ -7007,7 +7007,7 @@ function microsoftSyncApplyRemoteEvent(local,remote){
     local.microsoft365DurationMinutes=allDay?1440:remoteStart&&remoteEnd>remoteStart?Math.max(15,Math.min(10080,Math.round((remoteEnd-remoteStart)/60000))):60;
     const startDay=Date.parse(String(start.date||start.dateTime||"").slice(0,10)+"T00:00:00Z"),endDay=Date.parse(String(end.date||end.dateTime||"").slice(0,10)+"T00:00:00Z");
     local.microsoft365AllDayDurationDays=allDay&&startDay&&endDay>startDay?Math.max(1,Math.min(30,Math.round((endDay-startDay)/86400000))):1;
-    local.microsoft365EventId=String(remote.id||"");local.microsoft365Imported=true;local.microsoft365RemoteDeleted=false;
+    local.microsoft365EventId=String(remote.id||"");local.microsoft365RemoteDeleted=false;
     local.microsoft365LastSyncedRemoteAt=remoteUpdated;local.microsoft365LastSyncedLocalAt=localSyncTime;
     local.microsoft365PendingPush=false;local.microsoft365SyncError="";local.updatedAt=localSyncTime;
   }finally{microsoftSyncApplyingRemote=false}
