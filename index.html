@@ -6864,16 +6864,16 @@ async function microsoftSyncAllTasksInList(account,list){
   return listed.items;
 }
 function microsoftSyncApplyRemoteTask(local,remote,listId){
-  const due=microsoftSyncTaskDue(remote),done=microsoftSyncTaskStatus(remote),remoteUpdated=microsoftSyncTaskUpdated(remote)||Number(local.microsoft365LastSyncedRemoteAt)||Date.now(),localSyncTime=Date.now();
+  const due=microsoftSyncTaskDue(remote),done=microsoftSyncTaskStatus(remote),remoteUpdated=microsoftSyncTaskUpdated(remote)||Number(local.microsoft365LastSyncedRemoteAt)||Date.now(),completedAt=done?(Date.parse(remote.completedDateTime?.dateTime||"")||remoteUpdated):0,localSyncTime=Date.now();
   microsoftSyncApplyingRemote=true;
   try{
     const wasDone=!!local.done;
-    if(done&&!local.historyLogged)archiveTaskOutcome(local,"completed");
+    if(done&&!local.historyLogged){local.completed_at=completedAt;local.completedAt=completedAt;archiveTaskOutcome(local,"completed")}
     if(!done&&wasDone){S.taskHistory=(S.taskHistory||[]).filter(item=>String(item.taskId||item.id)!==String(local.id));local.historyLogged=false;}
     local.title=String(remote.title||local.title||"Untitled task").slice(0,180);
     local.due=due;local.due_at=due;local.pri=microsoftSyncTaskImportance(remote);
     local.done=done;local.prog=done?100:Math.min(99,Number(local.prog)||0);
-    local.completed_at=done?(Date.parse(remote.completedDateTime?.dateTime||"")||remoteUpdated):0;
+    local.completed_at=completedAt;
     local.completedAt=local.completed_at;
     local.notes=String(remote.body?.content||local.notes||"").slice(0,8000);
     local.microsoft365TaskId=String(remote.id||"");
