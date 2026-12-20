@@ -644,7 +644,8 @@ const PROVIDERS = {
 };
 
 
-const COMPOSIO_API_BASE = "https://backend.composio.dev/api/v3.1";
+const COMPOSIO_API_BASE_V3 = "https://backend.composio.dev/api/v3";
+const COMPOSIO_API_BASE_V31 = "https://backend.composio.dev/api/v3.1";
 const COMPOSIO_MICROSOFT_TOOLKIT = "microsoft_365";
 const COMPOSIO_MICROSOFT_TOOLKITS = ["microsoft_365", "outlook", "one_drive", "excel", "microsoft_teams"];
 
@@ -679,7 +680,8 @@ function composioProjectApiKey(env) {
 
 async function composioRequest(path, env, options = {}) {
   const key = composioProjectApiKey(env);
-  const response = await fetch(COMPOSIO_API_BASE + path, {
+  const apiBase = options.apiVersion === "v3.1" ? COMPOSIO_API_BASE_V31 : COMPOSIO_API_BASE_V3;
+  const response = await fetch(apiBase + path, {
     method: options.method || "GET",
     headers: {
       "x-api-key": key,
@@ -788,8 +790,14 @@ async function composioMicrosoftRoute(request, env, url, user) {
     try { body = await request.json(); } catch { return json({ error: "Invalid JSON" }, 400); }
 
     if (path === "/api/microsoft/connect") {
-      const selection = COMPOSIO_MICROSOFT_CONNECT_OPTIONS[String(body.accountType || "work")];
-      if (!selection) return json({ error: "Choose a supported Microsoft account type." }, 400);
+      const requestedType = String(body.accountType || "microsoft_365");
+      if (!["microsoft_365", "work"].includes(requestedType)) {
+        return json({ error: "LifeLink now uses one unified Microsoft 365 connection for Outlook, OneDrive, Excel, Teams, SharePoint and To Do." }, 400);
+      }
+      const existing = await composioMicrosoftAccounts(user.id, env);
+      const existingUnified = existing.find(account => account.toolkit_slug === "microsoft_365" && account.status === "ACTIVE");
+      if (existingUnified) return json({ alreadyConnected: true, accountId: existingUnified.id });
+      const selection = { toolkit: COMPOSIO_MICROSOFT_TOOLKIT, alias: "LifeLink Microsoft 365" };
       const authConfigId = await composioMicrosoftAuthConfig(selection.toolkit, env);
       const link = await composioRequest("/connected_accounts/link", env, {
         method: "POST",
@@ -831,7 +839,8 @@ async function composioMicrosoftRoute(request, env, url, user) {
       if (!account) return json({ error: "Connect an active " + requiredToolkit.replace(/_/g, " ") + " account first." }, 401);
       const result = await composioRequest("/tools/execute/" + encodeURIComponent(toolSlug), env, {
         method: "POST",
-        body: { connected_account_id: accountId, user_id: user.id, version: "latest", arguments: args }
+        body: { connected_account_id: accountId, user_id: user.id, version: "latest", arguments: args },
+        apiVersion: "v3.1"
       });
       return json({ result });
     }
