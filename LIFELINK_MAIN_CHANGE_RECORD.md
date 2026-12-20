@@ -98,3 +98,14 @@ This file records user-requested changes merged into `main`. Keep each entry ide
 - **Ongoing release requirement:** every new LifeLink release/change that updates distributable desktop builds must publish both the recommended installers and their matching portable ZIP alternatives for every supported platform/architecture. Do not remove either format.
 - All required checks passed: Windows x64/x86/ARM64 packaging, JavaScript regression tests, and universal macOS DMG/portable ZIP build.
 - Merge commit: `15380168999d8b63ca7dfa26e77e314f7796f088`.
+
+
+## 2026-12-21 — PR #54: Unified Microsoft 365 connection
+- Replaced five separate new Microsoft connector choices with one Composio-managed Microsoft 365 authorisation; Outlook, Calendar, To Do, OneDrive, Excel, Teams and SharePoint access now use the unified toolkit where the signed-in account and granted Microsoft permissions support them.
+- Kept pre-existing legacy Outlook, OneDrive, Excel and Teams connections visible and individually disconnectable; new connections use only the unified `microsoft_365` toolkit and avoid creating another active unified connection.
+- Updated Composio auth-config and connected-account lifecycle calls to API v3, while tool execution uses API v3.1.
+- Updated the AI organiser to collect Outlook mail/calendar, Microsoft To Do tasks, OneDrive files, Excel workbook data, Teams chats and Teams channel messages through Microsoft 365 toolkit actions.
+- Added regression tests for the unified connection, tool mappings, provider-specific pagination, and CI execution.
+- All required checks passed: JavaScript regression/syntax tests, Windows x64/x86/ARM64 package builds and artifact uploads, and universal macOS DMG/portable ZIP build.
+- Merge commit: `e5ae6f7bb7e1c6567beb316583242402dda61d02`.
+- **Remaining integration work:** this PR establishes the single Microsoft connection and LifeLink's Microsoft data-collection path. Continuous bidirectional synchronisation and conflict-safe write-back for LifeLink records are not yet implemented; they remain a separate sync-engine phase. The existing Supabase Microsoft identity sign-in flow is also unchanged. Google AI and Google OAuth credentials were not modified.
