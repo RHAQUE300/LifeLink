@@ -158,7 +158,7 @@ assert.match(html,/html\+=lifeLinkPendingActionsHtml\(pending\)/,'pending destru
 assert.match(html,/\.smart-break-backdrop\{position:fixed;inset:0;z-index:9998;background:rgba\(5,8,16,\.76\)/,'Smart Break must use a strong backdrop so the break panel stands out');
 assert.match(html,/\.smart-break-panel\{position:fixed;z-index:9999;top:50%;left:50%;right:auto;width:min\(660px/,'Smart Break must sit above the app with a clear, centred panel');
 assert.match(html,/\[data-theme=dark\] \.smart-break-panel\{background:rgba\(27,32,44,\.985\)/,'Smart Break must keep strong contrast in dark mode');
-assert.match(html,/\.smart-break-panel\{position:fixed;z-index:61;top:50%;left:50%;right:auto;width:min\(620px/,'Smart Break must open as a large, horizontally and vertically centred modal');
+assert.match(html,/\.smart-break-panel\{position:fixed;z-index:9999;top:50%;left:50%;right:auto;width:min\(660px/,'Smart Break must open as a high-contrast centred modal');
 assert.match(html,/\.smart-break-countdown\{font-size:clamp\(82px,13vw,120px\)/,'the Smart Break countdown must be substantially larger and legible');
 assert.match(html,/id="smart-break-backdrop" class="smart-break-backdrop" hidden/,'Smart Break must have a dedicated dismissive visual backdrop');
 assert.match(html,/function closeSmartBreakPanel\(\)\{[^}]*backdrop\.hidden=true/,'closing Smart Break must also remove its dimmed backdrop');
