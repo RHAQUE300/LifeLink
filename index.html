@@ -6783,9 +6783,10 @@ async function refreshMicrosoftConnectionStatus(){
   catch(error){microsoftConnectionError=String(error?.message||error);microsoftConnectionStatus={accounts:[]}}
   finally{microsoftConnectionLoading=false;renderMicrosoftManager()}
 }
-async function startMicrosoftConnect(accountType="work"){
+async function startMicrosoftConnect(accountType="microsoft_365"){
   try{
     const result=await microsoftApi("/api/microsoft/connect","POST",{accountType});
+    if(result.alreadyConnected){await refreshMicrosoftConnectionStatus();toast("Microsoft 365 is already connected.");return}
     if(!result.redirectUrl)throw new Error("Composio did not return a sign-in link.");
     window.location.assign(result.redirectUrl);
   }catch(error){toast("Microsoft connection failed: "+String(error?.message||error).slice(0,180))}
@@ -6993,8 +6994,8 @@ async function aiOrganiserCollectTeams(account,sources,warnings,since){
       const chat=item.chat;if(!chat.id)return [];
       try{
         const response=await aiOrganiserMicrosoftPages(account,"MICROSOFT_365_LIST_CHAT_MESSAGES",{
-          user_id:userId,chat_id:chat.id,top:50
-        },["value","messages","items"],2,100);
+          chat_id:chat.id,top:50
+        },["value","messages","items"],2,100,"skiptoken");
         return response.items.map(message=>({message,chat,channel:null,team:null}));
       }catch(error){
         warnings.push("Teams chat "+String(chat.topic||chat.chatType||"conversation").slice(0,70)+": "+String(error?.message||error).slice(0,120));
@@ -7100,6 +7101,10 @@ async function aiOrganiserCollectMicrosoft(sources,warnings){
       catch(error){warnings.push("Microsoft Teams: "+String(error?.message||error).slice(0,160))}
       continue;
     }
+    if(toolkit==="microsoft_365"){
+      try{await aiOrganiserCollectTeams(account,sources,warnings,since)}
+      catch(error){warnings.push("Microsoft Teams: "+String(error?.message||error).slice(0,160))}
+    }
     const prefix=toolkit==="outlook"?"OUTLOOK_":toolkit==="microsoft_365"?"MICROSOFT_365_":null;
     if(prefix){
       const mailAndCalendar=await Promise.allSettled([
@@ -7189,7 +7194,7 @@ async function aiOrganiserCollectMicrosoft(sources,warnings){
     if(toolkit==="one_drive"||toolkit==="microsoft_365"){
       for(const query of ["invoice","assignment","schedule"]){
         try{
-          const result=await aiOrganiserMicrosoft(account,"ONE_DRIVE_SEARCH_ITEMS",{
+          const result=await aiOrganiserMicrosoft(account,"MICROSOFT_365_SEARCH_ITEMS",{
             q:query,top:8,search_scope:"drive",select:"id,name,webUrl,lastModifiedDateTime,file,parentReference,description,size"
           });
           aiOrganiserFindArray(result,["items","value","files","results"]).forEach(file=>aiOrganiserAddSource(sources,{
@@ -7206,7 +7211,7 @@ async function aiOrganiserCollectMicrosoft(sources,warnings){
       const workbooks=new Map();
       for(const query of ["assignment","schedule","budget"]){
         try{
-          const result=await aiOrganiserMicrosoft(account,"EXCEL_SEARCH_FILES",{
+          const result=await aiOrganiserMicrosoft(account,"MICROSOFT_365_EXCEL_SEARCH_FILES",{
             query:query,top:6,scope:"drive",drive_id:"me",file_extensions:[".xlsx",".xlsm"]
           });
           aiOrganiserFindArray(result,["files","items","value","results"]).forEach(file=>{
@@ -7216,12 +7221,12 @@ async function aiOrganiserCollectMicrosoft(sources,warnings){
       }
       for(const file of Array.from(workbooks.values()).slice(0,3)){
         try{
-          const worksheetsResult=await aiOrganiserMicrosoft(account,"EXCEL_LIST_WORKSHEETS",{item_id:file.id,drive_id:"me"});
+          const worksheetsResult=await aiOrganiserMicrosoft(account,"MICROSOFT_365_LIST_WORKSHEETS",{item_id:file.id,drive_id:"me"});
           const worksheets=aiOrganiserFindArray(worksheetsResult,["worksheets","items","value"]).slice(0,2);
           for(const sheet of worksheets){
             const sheetName=sheet.name||sheet.id;if(!sheetName)continue;
             try{
-              const range=await aiOrganiserMicrosoft(account,"EXCEL_GET_WORKSHEET_USED_RANGE",{
+              const range=await aiOrganiserMicrosoft(account,"MICROSOFT_365_GET_WORKBOOK_USED_RANGE",{
                 item_id:file.id,drive_id:"me",worksheet_id_or_name:sheetName,values_only:true
               });
               const payload=range&&range.data?range.data:(range&&range.result?range.result:range);
