@@ -6805,13 +6805,14 @@ async function disconnectMicrosoft(accountId){
 
 let microsoftSyncBusy=false,microsoftSyncTimer=null,microsoftSyncDebounce=null,microsoftSyncApplyingRemote=false;
 function microsoftSyncState(){
-  if(!S.microsoftSync||typeof S.microsoftSync!=="object"||Array.isArray(S.microsoftSync))S.microsoftSync={tasksEnabled:true,calendarEnabled:true,taskListId:"",lastSyncAt:0,lastError:"",pendingDeletes:[],pendingEventDeletes:[]};
+  if(!S.microsoftSync||typeof S.microsoftSync!=="object"||Array.isArray(S.microsoftSync))S.microsoftSync={tasksEnabled:true,calendarEnabled:true,taskListId:"",lastSyncAt:0,lastError:"",lastWarning:"",pendingDeletes:[],pendingEventDeletes:[]};
   const state=S.microsoftSync;
   state.tasksEnabled=state.tasksEnabled!==false;
   state.calendarEnabled=state.calendarEnabled!==false;
   state.taskListId=String(state.taskListId||"");
   state.lastSyncAt=Number(state.lastSyncAt)||0;
   state.lastError=String(state.lastError||"");
+  state.lastWarning=String(state.lastWarning||"");
   if(!Array.isArray(state.pendingDeletes))state.pendingDeletes=[];
   if(!Array.isArray(state.pendingEventDeletes))state.pendingEventDeletes=[];
   return state;
@@ -6919,7 +6920,7 @@ async function microsoftSyncTasks(account){
   if(!lists.length)throw new Error("Microsoft To Do returned no task lists.");
   const defaultList=lists.find(list=>list.wellknownListName==="defaultList"||list.wellknown_list_name==="defaultList")||lists[0];
   if(!state.taskListId||!lists.some(list=>String(list.id)===state.taskListId))state.taskListId=String(defaultList.id);
-  const seen=new Set();
+  const seen=new Set();let skippedRemoteTasks=0;
   for(const list of lists){
     if(!list?.id)continue;
     const tasks=await microsoftSyncAllTasksInList(account,list);
@@ -6935,7 +6936,7 @@ async function microsoftSyncTasks(account){
           microsoftSyncApplyingRemote=true;
           try{local=addTask({title,src:"Microsoft To Do",due:microsoftSyncTaskDue(remote),pri:microsoftSyncTaskImportance(remote),sid,notify:false})}
           finally{microsoftSyncApplyingRemote=false}
-          if(!local)continue;
+          if(!local){skippedRemoteTasks++;continue}
         }
         microsoftSyncApplyRemoteTask(local,remote,list.id);
         continue;
@@ -6962,6 +6963,7 @@ async function microsoftSyncTasks(account){
       }
     }
   }
+  state.lastWarning=skippedRemoteTasks?skippedRemoteTasks+" Microsoft To Do task(s) could not be imported because LifeLink's 25-active-task limit was reached. They remain safe in Microsoft To Do.": "";
   for(const task of (S.tasks||[]).filter(item=>item.microsoft365PendingPush)){
     await microsoftSyncPushTask(account,task,state.taskListId);
   }
@@ -7079,6 +7081,7 @@ async function microsoftSyncNow(options={}){
     if(!microsoftConnectionStatus)await refreshMicrosoftConnectionStatus();
     const account=microsoftSyncAccount();
     if(!account){if(!silent)toast("Connect Microsoft 365 in Settings before syncing tasks.");return false}
+    state.lastWarning="";
     const results=await Promise.allSettled([microsoftSyncTasks(account),microsoftSyncCalendar(account)]);
     const failures=results.filter(result=>result.status==="rejected").map(result=>String(result.reason?.message||result.reason).slice(0,150));
     if(failures.length)throw new Error(failures.join(" · "));
@@ -7106,7 +7109,7 @@ function microsoftSyncMarkup(){
   return '<div class="row" style="align-items:center;flex-wrap:wrap"><div style="flex:1;min-width:180px"><b>'+(account?"Microsoft 365 sync ready":"Connect Microsoft 365 first")+'</b><p class="sub" style="margin:4px 0 0">LifeLink tasks sync both ways with Microsoft To Do, and LifeLink calendar events sync both ways with Outlook Calendar.</p></div><button class="btn pri" data-a="microsoftsyncnow" '+(account?"":'disabled')+'>Sync now</button></div>'+
     '<div class="row" style="align-items:center"><label for="microsoft-sync-tasks" style="flex:1">Enable two-way Microsoft To Do task sync</label><input id="microsoft-sync-tasks" type="checkbox" data-msync="tasksEnabled" style="width:auto" '+(state.tasksEnabled?'checked':'')+'></div>'+
     '<div class="row" style="align-items:center"><label for="microsoft-sync-calendar" style="flex:1">Enable two-way Outlook Calendar sync</label><input id="microsoft-sync-calendar" type="checkbox" data-msync="calendarEnabled" style="width:auto" '+(state.calendarEnabled?'checked':'')+'></div>'+
-    '<div class="sub" style="font-size:12px">Last sync: '+esc(last)+(state.lastError?' · <span style="color:var(--red)">'+esc(state.lastError)+'</span>':'')+'</div>'+
+    '<div class="sub" style="font-size:12px">Last sync: '+esc(last)+(state.lastError?' · <span style="color:var(--red)">'+esc(state.lastError)+'</span>':'')+(state.lastWarning?' · '+esc(state.lastWarning):'')+'</div>'+
     '<div class="row" style="border:0;flex-wrap:wrap"><button class="btn" data-a="microsoftsyncall" '+(account&&state.tasksEnabled?"":'disabled')+'>Sync existing LifeLink tasks to Microsoft To Do</button><button class="btn" data-a="microsoftsyncevents" '+(account&&state.calendarEnabled?"":'disabled')+'>Sync existing LifeLink events to Outlook</button></div>';
 }
 function renderMicrosoftSyncManager(){const el=$("#settings-microsoft-sync");if(el)el.innerHTML=microsoftSyncMarkup()}
