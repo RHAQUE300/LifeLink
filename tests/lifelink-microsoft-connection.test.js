@@ -32,5 +32,11 @@ assert.match(html, /toolkit==="one_drive"\|\|toolkit==="microsoft_365"/);
 assert.match(html, /toolkit==="excel"\|\|toolkit==="microsoft_365"/);
 assert.match(html, /worksheet_id_or_name:sheetName/);
 assert.match(html, /search_scope:"drive"/);
+assert.match(organiser, /MICROSOFT_365_SEARCH_ITEMS/);
+assert.match(organiser, /MICROSOFT_365_EXCEL_SEARCH_FILES/);
+assert.match(organiser, /MICROSOFT_365_LIST_WORKSHEETS/);
+assert.match(organiser, /MICROSOFT_365_GET_WORKBOOK_USED_RANGE/);
+assert.match(organiser, /2,100,"skiptoken"/);
+assert.match(html, /if\(toolkit==="microsoft_365"\)\{\s*try\{await aiOrganiserCollectTeams/);
 
 console.log("Microsoft 365 single-connection regression tests passed.");
