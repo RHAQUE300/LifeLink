@@ -6868,14 +6868,14 @@ function aiOrganiserFindPageToken(value,depth=0){
   }
   return "";
 }
-async function aiOrganiserMicrosoftPages(account,toolSlug,args,arrayKeys,maxPages=2,maxItems=100){
+async function aiOrganiserMicrosoftPages(account,toolSlug,args,arrayKeys,maxPages=2,maxItems=100,tokenField="page_token"){
   const items=[];
   let response=await aiOrganiserMicrosoft(account,toolSlug,args||{}),token="";
   for(let page=0;page<maxPages;page++){
     items.push(...aiOrganiserFindArray(response,arrayKeys));
     token=aiOrganiserFindPageToken(response);
     if(!token||page+1>=maxPages||items.length>=maxItems)break;
-    response=await aiOrganiserMicrosoft(account,toolSlug,{...(args||{}),page_token:token});
+    response=await aiOrganiserMicrosoft(account,toolSlug,{...(args||{}),[tokenField]:token});
   }
   return {items:items.slice(0,maxItems),hasMore:!!token};
 }
