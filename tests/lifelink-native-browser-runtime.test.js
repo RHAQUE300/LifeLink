@@ -227,6 +227,14 @@ assert.ok(desktop.includes('private async Task FillWebsiteAutofillAsync'));
 assert.ok(desktop.includes("lifeLinkBrowserVaultFillWebsiteLogin(null,"), 'native Fill must invoke the vault fill workflow with the active WebView2 URL');
 assert.ok(desktop.includes('EnsureBrowserVaultUnlockedForToolbarAsync'), 'the native toolbar Fill button must prompt visibly before invoking a locked vault');
 assert.ok(desktop.includes('ShowBrowserVaultPassphraseDialog'), 'the native website viewer needs an on-top vault passphrase dialog');
+const previewKeyStart=desktop.indexOf('private void Window_PreviewKeyDown(');
+const previewKeyEnd=desktop.indexOf('private void AnimateAppPaneIn()',previewKeyStart);
+assert.ok(previewKeyStart>=0&&previewKeyEnd>previewKeyStart,'the native desktop keyboard handler must exist');
+const previewKeySource=desktop.slice(previewKeyStart,previewKeyEnd);
+assert.ok(previewKeySource.includes('lifeLinkBrowserVaultUnlockPrompt'),'Alt+Shift+H must invoke the LifeLink-owned Browser Vault prompt');
+assert.equal(previewKeySource.includes('_ = OpenBrowserHistoryAsync();'),false,'Alt+Shift+H must not open native WebView2 Browser History');
+assert.ok(html.includes('const llVaultShortcut=e.altKey&&e.shiftKey'),'the LifeLink web app must also route Alt+Shift+H to its built-in Vault prompt');
+
 assert.ok(desktop.includes('lifeLinkBrowserVaultCreate') && desktop.includes('lifeLinkBrowserVaultUnlock'), 'native toolbar gate must support initial setup and existing-vault unlock');
 assert.ok(html.includes("currentWebsiteUrl||lifeLinkDesktopWebsiteUrl"), 'login fill must not depend only on a delayed navigation cache');
 assert.ok(desktop.includes('given-name') && desktop.includes('address-line1'));
