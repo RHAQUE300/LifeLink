@@ -42,14 +42,17 @@ assert.ok(agentProgram.includes('Per-user browser and Downloads monitoring start
 assert.ok(startupDiagnostics.includes('"LifeLink", "Logs", "startup.log"'));
 assert.ok(app.includes('StartupDiagnostics.Write("Velopack startup hooks completed.")'));
 assert.ok(window.includes('StartupDiagnostics.Write("Main window initialization failed.", ex)'));
-assert.ok(release.includes('LifeLink-BackgroundAgent-win-arm64'));
+assert.ok(release.includes('LifeLink-BackgroundAgent-$rid'));
+assert.ok(release.includes('LifeLink-BackgroundAgent-win-x64') || release.includes('$rid'));
 assert.ok(release.includes('Join-Path $output "BackgroundAgent"'));
 assert.ok(release.includes('LifeLink.BackgroundAgent.runtimeconfig.json'));
 assert.ok(desktopBuild.includes('LifeLink-BackgroundAgent-$rid'));
 assert.ok(desktopBuild.includes('Join-Path $desktopOutput "BackgroundAgent"'));
 assert.ok(desktopBuild.includes('LifeLink.BackgroundAgent.runtimeconfig.json'));
-assert.ok(window.includes('RuntimeInformation.ProcessArchitecture != Architecture.Arm64'),
-  'the first updater must be restricted to native Windows ARM64');
+assert.ok(window.includes('if (!OperatingSystem.IsWindows())'),
+  'the updater must remain Windows-only without excluding x64, x86 or ARM64');
+assert.doesNotMatch(window, /Architecture\.Arm64|ARM64 only/,
+  'the updater must not be hard-coded to one Windows architecture');
 assert.ok(window.includes('manager.IsInstalled'),
   'updates must only run from a managed Velopack installation');
 assert.ok(window.includes('manager.IsPortable'),
@@ -73,9 +76,9 @@ assert.ok(window.includes('Closing += MainWindow_Closing'));
 assert.match(release, /branches:\s*\n\s*- main/);
 assert.match(release, /contents:\s*write/);
 assert.match(release, /dotnet publish desktop\/LifeLink\.Desktop\/LifeLink\.Desktop\.csproj/);
-assert.match(release, /--runtime win-arm64/);
+assert.match(release, /\$rids = @\("win-x64", "win-x86", "win-arm64"\)/);
 assert.match(release, /--self-contained true/);
-assert.match(release, /--channel win-arm64/);
+assert.match(release, /--channel", \$rid/);
 assert.match(release, /--noPortable/);
 assert.match(release, /--msi/);
 assert.match(release, /--instLocation PerMachine/);
@@ -84,24 +87,31 @@ assert.ok(release.includes('--icon desktop/LifeLink.Desktop/Assets/lifelink.ico'
 assert.ok(project.includes('<ApplicationIcon>Assets\\lifelink.ico</ApplicationIcon>'));
 assert.ok(app.includes('SetCurrentProcessExplicitAppUserModelID'));
 assert.match(installDocs, /Windows Start menu/);
-assert.match(release, /LifeLink-Installer-win-arm64\.zip/);
-assert.match(release, /releases\.win-arm64\.json/);
+assert.match(release, /LifeLink-Installer-\$rid\.msi/);
+assert.match(release, /LifeLink-Portable-\$rid\.zip/);
+assert.match(release, /releases\.\$rid\.json/);
 assert.match(release, /vpk upload github/);
 assert.match(release, /--publish/);
 assert.doesNotMatch(release, /--framework webview2|--noInst/);
 assert.match(release, /gh release upload/);
-assert.match(release, /LifeLink-Windows-ARM64-Installer/);
+assert.match(release, /LifeLink-Windows-Installers-and-Portable-Fallbacks/);
+assert.match(release, /--merge/);
 assert.match(desktopBuild, /--msi/);
 assert.match(desktopBuild, /--instLocation PerMachine/);
 assert.match(desktopBuild, /--noPortable/);
-assert.match(desktopBuild, /LifeLink-Installer-win-arm64\.zip/);
-assert.match(desktopBuild, /LifeLink-Windows-ARM64-Installer-Preview/);
+assert.match(desktopBuild, /LifeLink-Portable-\$rid\.zip/);
+assert.match(desktopBuild, /LifeLink-Windows-\$\{\{ matrix\.rid \}\}-Packages/);
+assert.match(desktopBuild, /rid: \[win-arm64, win-x64, win-x86\]/);
 assert.doesNotMatch(desktopBuild, /--framework webview2|Setup\.exe/);
-assert.match(installDocs, /LifeLink-Installer-win-arm64\.zip/);
+assert.match(installDocs, /LifeLink-Installer-win-x64\.msi/);
+assert.match(installDocs, /LifeLink-Installer-win-x86\.msi/);
+assert.match(installDocs, /LifeLink-Installer-win-arm64\.msi/);
 assert.match(installDocs, /C:\\Program Files\\RHAQUE300\\LifeLink/);
 assert.doesNotMatch(installDocs, /No Desktop or Start menu shortcut/);
-assert.match(installDocs, /removes the downloaded ZIP/);
-assert.match(desktopDocs, /LifeLink-Installer-win-arm64\.zip/);
+assert.match(installDocs, /portable ZIP/i);
+assert.match(installDocs, /does not self-update/i);
+assert.match(desktopDocs, /LifeLink-Installer-win-arm64\.msi/);
+assert.match(desktopDocs, /LifeLink-Portable-win-arm64\.zip/);
 assert.match(desktopDocs, /checks the public GitHub release feed every time the desktop app opens/);
 assert.doesNotMatch(desktopDocs, /every six hours|six-hour/);
 assert.match(desktopDocs, /C:\\Program Files\\RHAQUE300\\LifeLink/);
