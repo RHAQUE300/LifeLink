@@ -87,3 +87,4 @@ This file records user-requested changes merged into `main`. Keep each entry ide
 - Renamed the Browser Profiles action to **Delete** and restyled it as a compact, consistently aligned destructive-action pill.
 - Updated notification gestures so cards track the full horizontal swipe and animate completely off-screen in either direction before dismissing or toggling read/unread.
 - Added regression assertions for Smart Break contrast, the Delete action, and full-distance bidirectional notification swipes.
+- Restyled Recents and Quick Links as matching rectangular tile grids, with centred titles, balanced vertical padding, consistent title sizing, and responsive sizing; retained Quick Link removal controls.
