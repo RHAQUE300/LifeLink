@@ -2048,6 +2048,7 @@ public partial class MainWindow : Window
         if (AppPane.Visibility != Visibility.Visible) return;
         var control = (Keyboard.Modifiers & ModifierKeys.Control) != 0;
         var alt = (Keyboard.Modifiers & ModifierKeys.Alt) != 0;
+        var shift = (Keyboard.Modifiers & ModifierKeys.Shift) != 0;
         if (e.Key == Key.Escape)
         {
             ReturnToLifeLink();
