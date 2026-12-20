@@ -89,7 +89,7 @@ assert.ok(app.includes('SetCurrentProcessExplicitAppUserModelID'));
 assert.match(installDocs, /Windows Start menu/);
 assert.match(release, /LifeLink-Installer-\$rid\.msi/);
 assert.match(release, /LifeLink-Portable-\$rid\.zip/);
-assert.match(release, /\$packVersion = "\$\(\$env\.LIFELINK_VERSION\)-\$rid"/);
+assert.match(release, /\$packVersion = "\$\(\$env\:LIFELINK_VERSION\)-\$rid"/);
 assert.match(release, /\$msiBuild = \(\[long\]\$env\.GITHUB_RUN_NUMBER \* 10\) \+ \$architectureCode/);
 assert.match(release, /releases\.\$rid\.json/);
 assert.match(release, /vpk upload github/);
