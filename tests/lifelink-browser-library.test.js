@@ -76,7 +76,7 @@ assert.equal(html.includes('lifeLinkBrowserSetRuntimeAssignment'),false);
 assert.match(html,/function lifeLinkBrowserRuntimeCard\(/);
 assert.match(html,/function lifeLinkBrowserSiteCard\(/);
 assert.match(html,/\.ll-vault-dialog-form\{display:grid/);
-assert.match(html,/data-ll-reveal/);
+assert.doesNotMatch(html,/data-ll-reveal/,'the Browser Vault prompt must not include passphrase Show/Hide controls');
 assert.doesNotMatch(html,/Your app shelf contains only apps you have added and accounts you have connected\./,'the obsolete Apps page introduction must be removed');
 assert.ok(html.includes('id="apps-page-description" class="sub" hidden'), 'the empty description slot must stay hidden and leave no gap');
 assert.ok(html.includes('grid-template-columns:repeat(auto-fill,minmax(min(100%,280px),1fr))!important'), 'My apps cards must use a readable minimum width');
