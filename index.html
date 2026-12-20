@@ -4244,7 +4244,7 @@ function completeTask(task){
  task.done=true;task.prog=100;task.completed_at=Date.now();task.completedAt=task.completed_at;
  note('Tasks','Completed: '+task.title,true,'task:completed:'+task.id);
  (S.pageProgress||[]).forEach(page=>{if(String(page.taskId)===String(task.id)){page.status='completed';page.completedAt=task.completed_at;page.dismissedAt=0;page.updatedAt=Date.now()}});
- archiveTaskOutcome(task,'completed');return true;
+ archiveTaskOutcome(task,'completed');microsoftSyncQueueTask(task);return true;
 }
 function reopenTask(task){
  if(!task)return false;
@@ -4252,7 +4252,7 @@ function reopenTask(task){
  task.completed_at=0;task.completedAt=0;task.historyLogged=false;
  (S.pageProgress||[]).forEach(page=>{if(String(page.taskId)===String(task.id)){page.status='open';page.completedAt=0;page.dismissedAt=0;page.updatedAt=Date.now()}});
  S.taskHistory=(S.taskHistory||[]).filter(item=>String(item.taskId||item.id)!==String(task.id));
- return true;
+ microsoftSyncQueueTask(task);return true;
 }
 function removeTask(task,reason='Deleted'){
  if(!task)return false;
@@ -4261,6 +4261,7 @@ function removeTask(task,reason='Deleted'){
   task.dismissed_at=Date.now();task.dismissedAt=task.dismissed_at;
   archiveTaskOutcome(task,'dismissed',reason||'Deleted');
  }
+ if(task.microsoft365TaskId&&task.microsoft365TaskListId){const state=microsoftSyncState();if(!state.pendingDeletes.some(item=>item.taskId===task.microsoft365TaskId&&item.listId===task.microsoft365TaskListId))state.pendingDeletes.push({taskId:String(task.microsoft365TaskId),listId:String(task.microsoft365TaskListId)});clearTimeout(microsoftSyncDebounce);microsoftSyncDebounce=setTimeout(()=>microsoftSyncNow({silent:true}),1000)}
  S.tasks=S.tasks.filter(item=>item.id!==task.id);return true;
 }
 function commitTaskDismissal(task,reason=''){
@@ -4637,7 +4638,8 @@ document.addEventListener('toggle',event=>{
 
 function addTask(o){
  if(S.tasks.filter(t=>!t.done).length>=25){toast('Task limit reached');return null}
- const t={id:uid(),n:S.next++,title:o.title,createdAt:Date.now(),src:o.src||'Manual',pri:o.pri||'Medium',due:o.due||'',due_at:o.due||'',completed_at:0,dismissed_at:0,prog:0,done:false,notes:'',links:[],sid:o.sid||''};
+ const t={id:uid(),n:S.next++,title:o.title,createdAt:Date.now(),updatedAt:Date.now(),src:o.src||'Manual',pri:o.pri||'Medium',due:o.due||'',due_at:o.due||'',completed_at:0,dismissed_at:0,prog:0,done:false,notes:'',links:[],sid:o.sid||''};
+ if(!microsoftSyncApplyingRemote&&microsoftSyncState().tasksEnabled)t.microsoft365PendingPush=true;
  S.tasks.push(t);if(o.notify!==false)note('Tasks','New task: '+t.title,true,'task:created:'+t.id);save();return t;
 }
 
@@ -6849,7 +6851,7 @@ async function microsoftSyncAllTasksInList(account,list){
   return listed.items;
 }
 function microsoftSyncApplyRemoteTask(local,remote,listId){
-  const due=microsoftSyncTaskDue(remote),done=microsoftSyncTaskStatus(remote),remoteUpdated=microsoftSyncTaskUpdated(remote)||Date.now();
+  const due=microsoftSyncTaskDue(remote),done=microsoftSyncTaskStatus(remote),remoteUpdated=microsoftSyncTaskUpdated(remote)||Number(local.microsoft365LastSyncedRemoteAt)||Date.now();
   microsoftSyncApplyingRemote=true;
   try{
     local.title=String(remote.title||local.title||"Untitled task").slice(0,180);
@@ -6898,6 +6900,10 @@ async function microsoftSyncPushTask(account,task,defaultListId){
 async function microsoftSyncTasks(account){
   const state=microsoftSyncState();
   if(!state.tasksEnabled)return;
+  for(const pending of [...state.pendingDeletes]){
+    try{await microsoftSyncExecute(account,"MICROSOFT_365_DELETE_TODO_TASK",{todo_task_list_id:pending.listId,task_id:pending.taskId});state.pendingDeletes=state.pendingDeletes.filter(item=>item.taskId!==pending.taskId||item.listId!==pending.listId)}
+    catch(error){if(/404|not found|does not exist/i.test(String(error?.message||error)))state.pendingDeletes=state.pendingDeletes.filter(item=>item.taskId!==pending.taskId||item.listId!==pending.listId);else throw error}
+  }
   const lists=await microsoftSyncTaskLists(account);
   if(!lists.length)throw new Error("Microsoft To Do returned no task lists.");
   const defaultList=lists.find(list=>list.wellknownListName==="defaultList"||list.wellknown_list_name==="defaultList")||lists[0];
