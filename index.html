@@ -1584,6 +1584,16 @@ body:not(.rm) :is(details.task-outcomes-disclosure,details.recent-open-disclosur
 #av>img{display:block;width:100%;height:100%;object-fit:cover;border-radius:50%!important}
 @media(max-width:760px){.ll-browser-source-profile>summary{grid-template-columns:34px minmax(0,1fr) auto auto 16px!important}.ll-browser-profile-remove{padding:4px 7px!important;font-size:9px!important}}
 @media(prefers-reduced-motion:reduce){.ll-browser-profiles-panel,.ll-browser-source-profile[open]>.ll-browser-profile-content{animation:none!important;opacity:1;transform:none;filter:none}}
+.ll-ai-pending-actions{margin-top:12px;padding:12px 14px;border:1px solid var(--line,rgba(120,120,120,.25));border-radius:12px;background:var(--card,rgba(120,120,120,.06));font-size:12px}
+.ll-ai-pending-title{font-weight:700;font-size:13px;line-height:1.45}
+.ll-ai-pending-actions>p{margin:5px 0 9px;color:var(--muted);font-size:11px}
+.ll-ai-pending-actions details{border-top:1px solid var(--line,rgba(120,120,120,.2));padding-top:8px}
+.ll-ai-pending-actions summary{cursor:pointer;font-weight:650;user-select:none}
+.ll-ai-pending-group{margin-top:9px}
+.ll-ai-pending-group h4{margin:0 0 5px;font-size:11px;text-transform:capitalize}
+.ll-ai-pending-group h4 span{color:var(--muted);font-weight:500}
+.ll-ai-pending-group ul{margin:0;padding-left:20px;display:grid;gap:4px}
+.ll-ai-pending-group li{overflow-wrap:anywhere;line-height:1.4}
 </style>
 </head><body><div id="ll-startup-screen" role="status" aria-live="polite"><div class="ll-startup-inner"><div class="ll-startup-brand"><img src="./lifelink-logo.webp" alt=""><strong>LifeLink</strong></div><div class="ll-startup-status"><span id="ll-startup-label">Starting LifeLink…</span><div class="ll-startup-track"><i id="ll-startup-progress"></i></div></div></div></div>
 
@@ -8754,6 +8764,16 @@ function aiActionPreview(a){
   if(op==='clear_notifications')return 'Clear all notifications';
   return 'Destructive action';
 }
+function lifeLinkPendingActionsHtml(pending){
+ const groups=new Map();
+ const labels={delete_event:'calendar event',delete_task:'task',delete_note:'note',delete_link:'quick link',remove_app:'app tile',clear_notifications:'notification'};
+ (pending||[]).forEach(action=>{const label=labels[String(action&&action.op||'')]||'action';if(!groups.has(label))groups.set(label,[]);groups.get(label).push(action)});
+ const total=(pending||[]).length;
+ const noun=label=>label+'s';
+ const summary=[...groups.entries()].map(([label,items])=>items.length+' '+noun(label)).join(' and ');
+ const sections=[...groups.entries()].map(([label,items])=>'<section class="ll-ai-pending-group"><h4>'+esc(noun(label))+' <span>('+items.length+')</span></h4><ul>'+items.map(action=>'<li>'+esc(aiActionPreview(action))+'</li>').join('')+'</ul></section>').join('');
+ return '<section class="ll-ai-pending-actions" role="status"><div class="ll-ai-pending-title">⏳ '+esc(summary)+' awaiting your confirmation</div><p>Nothing has been deleted or changed yet.</p><details><summary>Review '+total+' pending '+(total===1?'action':'actions')+'</summary>'+sections+'</details></section>';
+}
 function applyAIActions(text){
   const re=new RegExp(FENCE+'lifelink\\s*([\\s\\S]*?)'+FENCE,'ig');
   const done=[],pending=[],snap=aiSnap();
@@ -8794,9 +8814,13 @@ function applyAIActions(text){
 
   const changed=done.length&&aiSnap()!==snap;
   if(done.length)render();
-  let html=clean?formatMarkdownBasic(clean):'';
+  let safeClean=clean;
+  if(pending.length&&/\b(?:i(?:'ve| have)\s+(?:deleted|removed|cleared)|successfully\s+(?:deleted|removed|cleared)|(?:deleted|removed|cleared)\s+\d+\s+(?:events?|items?))\b/i.test(safeClean)){
+    safeClean='I found the requested items. They have not been changed yet; please review and confirm below.';
+  }
+  let html=safeClean?formatMarkdownBasic(safeClean):'';
   if(done.length)html+=(html?'<div style="margin-top:8px;padding-top:6px;border-top:1px dashed rgba(120,120,120,.35)">':'<div>')+done.map(d=>'✅ '+esc(d)).join('<br>')+(changed?stashUndo(snap):'')+'</div>';
-  if(pending.length)html+=(html?'<div style="margin-top:8px">':'<div>')+'⏳ Waiting for your confirmation before: '+pending.map(aiActionPreview).map(esc).join('; ')+'.</div>';
+  if(pending.length)html+=lifeLinkPendingActionsHtml(pending);
   if(!html)html=pending.length?'Please review the confirmation dialog.':'Done.';
   return{html,text:(clean+(done.length?'\n[Actions performed: '+done.join('; ')+']':'')+(pending.length?'\n[Awaiting confirmation for: '+pending.map(aiActionPreview).join('; ')+']':'')).trim()};
 }
