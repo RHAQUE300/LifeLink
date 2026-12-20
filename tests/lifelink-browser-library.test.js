@@ -102,10 +102,16 @@ assert.match(html,/lifeLinkBrowserImportPasswordCsv\(file,\{browser:source\.brow
 assert.match(html,/lifeLinkBrowserVaultMergeAndSave\(protectedItems,silent\)/,'silent background imports must suppress vault status DOM updates');
 assert.match(html,/\.ll-browser-source-profile\{[^}]*transition:border-color \.16s ease,box-shadow \.16s ease,background \.16s ease/,'browser profile surfaces should use restrained state transitions without sliding');
 assert.ok(html.includes('lifelink-browser-profile-motion-v1'),'Browser profile content must use the dedicated smooth-motion stylesheet');
-assert.match(html,/\.ll-browser-profiles-panel\{animation:llBrowserProfilesPanelEnter/,'the Profiles tile must animate into view when Browser is selected');
-assert.match(html,/\.ll-browser-profile-content\{[^}]*animation:llBrowserProfileOpen/,'opening a source profile must animate its content');
-assert.match(html,/@media\(prefers-reduced-motion:reduce\)\{\.ll-browser-profiles-panel,\.ll-browser-profile-content\{animation:none!important\}\}/,'profile motion must respect reduced-motion preferences');
+assert.match(html,/\.ll-browser-profiles-panel\.ll-browser-profiles-entered\{animation:llBrowserProfilesPanelEnter/,'the Profiles tile must animate after it is mounted in the visible Browser view');
+assert.match(html,/requestAnimationFrame\(\(\)=>\{if\(card\.isConnected\)card\.classList\.add\('ll-browser-profiles-entered'\)\}\)/,'the Profiles entrance animation must be triggered after DOM insertion');
+assert.match(html,/\.ll-browser-source-profile\[open\]>\.ll-browser-profile-content\{[^}]*animation:llBrowserProfileOpen/,'opening a source profile must animate its content when its details element opens');
+assert.match(html,/@media\(prefers-reduced-motion:reduce\)\{\.ll-browser-profiles-panel,\.ll-browser-source-profile\[open\]>\.ll-browser-profile-content\{animation:none!important/,'profile motion must respect reduced-motion preferences');
 assert.ok(html.includes("removeProfile.textContent='Remove profile from LifeLink'"),'each source profile must expose an explicit remove action');
+assert.ok(html.includes('profileHead.appendChild(removeProfile)'),'profile removal must be visible directly in the collapsed profile header');
+assert.match(html,/removeProfile\.addEventListener\('click',event=>\{\s*event\.preventDefault\(\);event\.stopPropagation\(\);/,'the remove control must not toggle the profile disclosure when clicked');
+assert.ok(html.includes('id="island-profile-more"'),'the account Floating Island must show a dedicated Show more button beside Save Profile');
+assert.ok(html.includes('id="island-profile-save"'),'the account Floating Island must retain its Save Profile action');
+assert.match(html,/#av\{[^}]*border-radius:50%!important[^}]*overflow:hidden!important/,'the top-bar profile avatar must be forced into a circular clipping frame');
 assert.ok(html.includes('lifeLinkBrowserProfileDismissedIds'),'removed source profiles must stay hidden after a Browser page rerender');
 assert.ok(html.includes('lifeLinkBrowserVaultSave(false,true)'),'profile removal must replace the encrypted snapshot so deleted records are not merged back from cloud');
 assert.ok(html.includes('original browser profile and its data in '),'profile removal confirmation must clarify that source browser data is untouched');
@@ -132,5 +138,26 @@ assert.match(browserLayoutCss,/\.ll-browser-profiles-heading\{[^}]*padding:18px/
   'the Profiles heading must use the same inset as the panel body');
 assert.match(browserLayoutCss,/\.ll-browser-runtime-body\{display:grid;gap:14px;padding:18px\}/,
   'the Profiles body must use the same card inset as its heading');
+
+const pendingStart=html.indexOf('function lifeLinkPendingActionsHtml(');
+const pendingEnd=html.indexOf('function applyAIActions(',pendingStart);
+assert.ok(pendingStart>=0&&pendingEnd>pendingStart,'AI pending-action formatter must exist');
+const pendingFormatter=html.slice(pendingStart,pendingEnd);
+const pendingContext=vm.createContext({Map,esc:value=>String(value).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'),aiActionPreview:action=>'Delete calendar event '+action.id});
+vm.runInContext(pendingFormatter,pendingContext);
+const pendingHtml=pendingContext.lifeLinkPendingActionsHtml([{op:'delete_event',id:'evt-1'},{op:'delete_event',id:'evt-2'}]);
+assert.match(pendingHtml,/2 calendar events awaiting your confirmation/,'multiple calendar deletions must be summarized clearly');
+assert.match(pendingHtml,/Nothing has been deleted or changed yet/,'pending actions must explicitly state that nothing has changed');
+assert.match(pendingHtml,/<details><summary>Review 2 pending actions/,'long pending-action lists must be expandable');
+assert.ok(pendingHtml.includes('<li>Delete calendar event evt-1</li>'),'pending action details must be rendered as readable list items');
+assert.match(html,/safeClean='I found the requested items\. They have not been changed yet; please review and confirm below\.'/,'misleading AI completion claims must be corrected while destructive actions await confirmation');
+assert.match(html,/html\+=lifeLinkPendingActionsHtml\(pending\)/,'pending destructive actions must use the formatted confirmation component');
+
+assert.match(html,/\.smart-break-backdrop\{position:fixed;inset:0;z-index:60;background:rgba\(7,10,18,\.58\)/,'Smart Break must dim and blur the background while open');
+assert.match(html,/\.smart-break-panel\{position:fixed;z-index:61;top:50%;left:50%;right:auto;width:min\(620px/,'Smart Break must open as a large, horizontally and vertically centred modal');
+assert.match(html,/\.smart-break-countdown\{font-size:clamp\(76px,12vw,112px\)/,'the Smart Break countdown must be substantially larger and legible');
+assert.match(html,/id="smart-break-backdrop" class="smart-break-backdrop" hidden/,'Smart Break must have a dedicated dismissive visual backdrop');
+assert.match(html,/function closeSmartBreakPanel\(\)\{[^}]*backdrop\.hidden=true/,'closing Smart Break must also remove its dimmed backdrop');
+assert.match(html,/const backdrop=\$\('#smart-break-backdrop'\);if\(backdrop\)backdrop\.hidden=false/,'opening and rendering Smart Break must show the backdrop');
 
 console.log('LifeLink browser library regression tests passed.');
