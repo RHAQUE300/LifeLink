@@ -5628,6 +5628,8 @@ function render(){
 function nav(k){const c=U.cm;U.cm=U.cv=='Week'?new Date(c.getFullYear(),c.getMonth(),c.getDate()+7*k):new Date(c.getFullYear(),c.getMonth()+k,1)}
 function saveEv(e,o){
  const isNew=!S.events.includes(e),now=Date.now();
+ if(o.time&&!e.time)e.microsoft365DurationMinutes=60;
+ if(!o.time&&e.time)e.microsoft365AllDayDurationDays=1;
  Object.assign(e,{title:o.title,date:o.date,time:o.time||'',updatedAt:now});
  if(isNew){e.createdAt=now;S.events.push(e);if(!microsoftSyncApplyingRemote&&microsoftSyncState().calendarEnabled)e.microsoft365PendingPush=true}
  else if(!microsoftSyncApplyingRemote&&microsoftSyncState().calendarEnabled&&!e.microsoft365EventId&&(!e.microsoft365Imported||e.microsoft365RemoteDeleted))e.microsoft365PendingPush=true;
