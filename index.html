@@ -6844,15 +6844,17 @@ function microsoftSyncQueueTask(task){
   }
 }
 async function microsoftSyncTaskLists(account){
-  const listed=await aiOrganiserMicrosoftPages(account,"MICROSOFT_365_LIST_TASK_LISTS",{top:100},["taskLists","lists","value","items"],10,500,"cursor");
+  const listed=await aiOrganiserMicrosoftPages(account,"MICROSOFT_365_LIST_TASK_LISTS",{top:100},["taskLists","lists","value","items"],50,5000,"cursor");
+  if(listed.hasMore)throw new Error("Microsoft To Do has more than 5,000 task lists; sync stopped to avoid an incomplete import.");
   return listed.items;
 }
 async function microsoftSyncAllTasksInList(account,list){
-  const listed=await aiOrganiserMicrosoftPages(account,"MICROSOFT_365_LIST_TASKS",{list_id:list.id,top:100},["tasks","value","items"],20,2000,"cursor");
+  const listed=await aiOrganiserMicrosoftPages(account,"MICROSOFT_365_LIST_TASKS",{list_id:list.id,top:100},["tasks","value","items"],50,5000,"cursor");
+  if(listed.hasMore)throw new Error("A Microsoft To Do list has more than 5,000 tasks; sync stopped to avoid an incomplete import.");
   return listed.items;
 }
 function microsoftSyncApplyRemoteTask(local,remote,listId){
-  const due=microsoftSyncTaskDue(remote),done=microsoftSyncTaskStatus(remote),remoteUpdated=microsoftSyncTaskUpdated(remote)||Number(local.microsoft365LastSyncedRemoteAt)||Date.now();
+  const due=microsoftSyncTaskDue(remote),done=microsoftSyncTaskStatus(remote),remoteUpdated=microsoftSyncTaskUpdated(remote)||Number(local.microsoft365LastSyncedRemoteAt)||Date.now(),localSyncTime=Date.now();
   microsoftSyncApplyingRemote=true;
   try{
     const wasDone=!!local.done;
@@ -6868,9 +6870,9 @@ function microsoftSyncApplyRemoteTask(local,remote,listId){
     local.microsoft365TaskListId=String(listId||"");
     local.microsoft365Imported=true;local.microsoft365RemoteDeleted=false;
     local.microsoft365LastSyncedRemoteAt=remoteUpdated;
-    local.microsoft365LastSyncedLocalAt=Date.now();
+    local.microsoft365LastSyncedLocalAt=localSyncTime;
     local.microsoft365PendingPush=false;local.microsoft365SyncError="";
-    local.updatedAt=Date.now();
+    local.updatedAt=localSyncTime;
   }finally{microsoftSyncApplyingRemote=false}
 }
 async function microsoftSyncPushTask(account,task,defaultListId){
