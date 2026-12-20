@@ -73,3 +73,10 @@ This file records user-requested changes merged into `main`. Keep each entry ide
 - Added regression coverage for the profile, Floating Island, AI confirmation, and Smart Break UI changes.
 - All required checks passed: JavaScript regression workflow, Windows Desktop builds, and universal macOS DMG build.
 - Merge commit: `3a52265988cda214b7d63bdebdb3f74c3bcf2bf3`.
+
+## 2026-12-21 — PR #47
+- Removed the duplicate Show more button beside Save Profile in the Account & Profile Floating Island action row.
+- Retained the original header Show more control and the Save Profile action.
+- Updated regression coverage to assert the original header control remains and the duplicate is absent.
+- All required checks passed: JavaScript syntax/regression tests, Windows x64/x86/ARM64 builds, and universal macOS app/DMG build.
+- Merge commit: `0c36999953f58f8b58ee3d791726d31dd7dfe068`.
