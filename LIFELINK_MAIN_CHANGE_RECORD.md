@@ -80,3 +80,10 @@ This file records user-requested changes merged into `main`. Keep each entry ide
 - Updated regression coverage to assert the original header control remains and the duplicate is absent.
 - All required checks passed: JavaScript syntax/regression tests, Windows x64/x86/ARM64 builds, and universal macOS app/DMG build.
 - Merge commit: `0c36999953f58f8b58ee3d791726d31dd7dfe068`.
+
+
+## 2026-12-21 — Smart Break, Browser Profile Delete and notification swipe polish
+- Increased Smart Break contrast and prominence with a stronger dimmed backdrop, an opaque light/dark panel, higher stacking order, clearer typography, and a larger countdown; retained responsive centring on phones.
+- Renamed the Browser Profiles action to **Delete** and restyled it as a compact, consistently aligned destructive-action pill.
+- Updated notification gestures so cards track the full horizontal swipe and animate completely off-screen in either direction before dismissing or toggling read/unread.
+- Added regression assertions for Smart Break contrast, the Delete action, and full-distance bidirectional notification swipes.
