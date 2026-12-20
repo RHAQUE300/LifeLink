@@ -7056,7 +7056,6 @@ async function microsoftSyncCalendar(account){
     if(remoteChanged&&(!localChanged||remoteUpdated>=localUpdated))microsoftSyncApplyRemoteEvent(local,remote);
     else if(localChanged||local.microsoft365PendingPush){local.microsoft365PendingPush=true;await microsoftSyncPushEvent(account,local)}
   }
-  for(const event of (S.events||[]).filter(item=>item.microsoft365PendingPush))await microsoftSyncPushEvent(account,event);
   for(const local of (S.events||[])){
     if(!local.microsoft365EventId||local.microsoft365RemoteDeleted)continue;
     const start=String(local.date||"");
@@ -7066,6 +7065,7 @@ async function microsoftSyncCalendar(account){
       local.microsoft365SyncError="This event was removed from Outlook. The LifeLink copy was kept.";
     }
   }
+  for(const event of (S.events||[]).filter(item=>item.microsoft365PendingPush))await microsoftSyncPushEvent(account,event);
 }
 function microsoftSyncQueueExistingEvents(){
   askConfirm("Sync existing LifeLink events","This creates Outlook Calendar copies for existing LifeLink events that are not already linked. Continue?",()=>{
