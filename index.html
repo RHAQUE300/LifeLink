@@ -6971,18 +6971,15 @@ async function aiOrganiserCollectGoogle(sources,warnings){
 
 async function aiOrganiserCollectTeams(account,sources,warnings,since){
   const sinceMs=Date.parse(since)||Date.now()-14*86400000;
-  const [profileResult,chatsResult,teamsResult]=await Promise.allSettled([
-    aiOrganiserMicrosoft(account,"MICROSOFT_TEAMS_GET_MY_PROFILE",{user_id:"me",select:"id,userPrincipalName,displayName"}),
-    aiOrganiserMicrosoftPages(account,"MICROSOFT_TEAMS_CHATS_GET_ALL_CHATS",{
+  const [chatsResult,teamsResult]=await Promise.allSettled([
+    aiOrganiserMicrosoftPages(account,"MICROSOFT_365_CHATS_GET_ALL_CHATS",{
       user_id:"me",top:50,
       select:["id","topic","chatType","createdDateTime","lastUpdatedDateTime","lastMessagePreview","webUrl"]
     },["value","chats","items"],3,120),
-    aiOrganiserMicrosoftPages(account,"MICROSOFT_TEAMS_LIST_USER_JOINED_TEAMS",{user_id:"me"},["value","teams","items"],3,40)
+    aiOrganiserMicrosoftPages(account,"MICROSOFT_365_LIST_USER_JOINED_TEAMS",{user_id:"me"},["value","teams","items"],3,40)
   ]);
-  const profile=profileResult.status==="fulfilled"?(profileResult.value?.data||profileResult.value?.user||profileResult.value||{}):{};
-  const resolvedUserId=String(profile.id||profile.user?.id||"");
-  // Delegated Graph tools accept "me"; profile lookup is optional, not a blocker for collection.
-  const userId=/^[0-9a-f-]{32,36}$/i.test(resolvedUserId)?resolvedUserId:"me";
+  // Composio delegated Microsoft 365 tools accept "me" for the signed-in account.
+  const userId="me";
   const items=[];
   if(chatsResult.status==="fulfilled"){
     const chats=chatsResult.value.items||[];
@@ -6995,7 +6992,7 @@ async function aiOrganiserCollectTeams(account,sources,warnings,since){
     const batches=await Promise.all(recentChats.map(async item=>{
       const chat=item.chat;if(!chat.id)return [];
       try{
-        const response=await aiOrganiserMicrosoftPages(account,"MICROSOFT_TEAMS_LIST_USER_CHAT_MESSAGES",{
+        const response=await aiOrganiserMicrosoftPages(account,"MICROSOFT_365_LIST_CHAT_MESSAGES",{
           user_id:userId,chat_id:chat.id,top:50
         },["value","messages","items"],2,100);
         return response.items.map(message=>({message,chat,channel:null,team:null}));
@@ -7012,7 +7009,7 @@ async function aiOrganiserCollectTeams(account,sources,warnings,since){
     const teamChannels=await Promise.all(teams.map(async team=>{
       if(!team.id)return [];
       try{
-        const channelResponse=await aiOrganiserMicrosoftPages(account,"MICROSOFT_TEAMS_TEAMS_LIST_CHANNELS",{
+        const channelResponse=await aiOrganiserMicrosoftPages(account,"MICROSOFT_365_TEAMS_LIST_CHANNELS",{
           team_id:team.id,select:"id,displayName,description,webUrl,membershipType"
         },["value","channels","items"],2,30);
         return channelResponse.items.slice(0,8).map(channel=>({team,channel}));
@@ -7025,7 +7022,7 @@ async function aiOrganiserCollectTeams(account,sources,warnings,since){
     const messageBatches=await Promise.all(channels.map(async pair=>{
       const {team,channel}=pair;
       try{
-        const response=await aiOrganiserMicrosoftPages(account,"MICROSOFT_TEAMS_TEAMS_LIST_CHANNEL_MESSAGES",{
+        const response=await aiOrganiserMicrosoftPages(account,"MICROSOFT_365_TEAMS_LIST_CHANNEL_MESSAGES",{
           team_id:team.id,channel_id:channel.id,top:50,expand:"replies"
         },["value","messages","items"],2,100);
         return response.items.flatMap(message=>[
@@ -7193,7 +7190,7 @@ async function aiOrganiserCollectMicrosoft(sources,warnings){
       for(const query of ["invoice","assignment","schedule"]){
         try{
           const result=await aiOrganiserMicrosoft(account,"ONE_DRIVE_SEARCH_ITEMS",{
-            q:query,top:8,select:"id,name,webUrl,lastModifiedDateTime,file,parentReference,description,size"
+            q:query,top:8,search_scope:"drive",select:"id,name,webUrl,lastModifiedDateTime,file,parentReference,description,size"
           });
           aiOrganiserFindArray(result,["items","value","files","results"]).forEach(file=>aiOrganiserAddSource(sources,{
             id:"microsoft:"+account.id+":file:"+file.id,service:"Microsoft OneDrive",kind:"file",
@@ -7225,7 +7222,7 @@ async function aiOrganiserCollectMicrosoft(sources,warnings){
             const sheetName=sheet.name||sheet.id;if(!sheetName)continue;
             try{
               const range=await aiOrganiserMicrosoft(account,"EXCEL_GET_WORKSHEET_USED_RANGE",{
-                item_id:file.id,drive_id:"me",worksheet_id:sheetName,values_only:true
+                item_id:file.id,drive_id:"me",worksheet_id_or_name:sheetName,values_only:true
               });
               const payload=range&&range.data?range.data:(range&&range.result?range.result:range);
               const values=payload&&payload.values?payload.values:(payload&&payload.range&&payload.range.values?payload.range.values:[]);
