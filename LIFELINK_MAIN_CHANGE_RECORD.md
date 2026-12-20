@@ -64,3 +64,12 @@ This file records user-requested changes merged into `main`. Keep each entry ide
 - Fixed the Windows Desktop shortcut handler's missing Shift modifier declaration.
 - All required checks passed: JavaScript syntax/regression tests, Windows x64/x86/ARM64 builds, and universal macOS app/DMG build.
 - Merge commit: `c1a94ae3a866e594b200572b150bf0a75596fd35`.
+
+## 2026-12-21 — PR #49
+- Made Browser Profiles panel entry and individual profile expansion animations trigger reliably after mounting; profile removal remains visible while collapsed and requires confirmation without modifying source browser profile data.
+- Added stable, side-by-side Show More and Save Profile actions to the Floating Island, and fixed circular clipping of the top-bar profile picture.
+- Reformatted pending AI destructive actions into a readable expandable list with an action count/type and an explicit notice that nothing has been deleted or changed yet; corrected misleading AI completion claims.
+- Redesigned Smart Break as a substantially larger, centred modal with improved spacing and countdown readability, a dark blurred backdrop, responsive sizing, and reduced-motion support.
+- Added regression coverage for the profile, Floating Island, AI confirmation, and Smart Break UI changes.
+- All required checks passed: JavaScript regression workflow, Windows Desktop builds, and universal macOS DMG build.
+- Merge commit: `3a52265988cda214b7d63bdebdb3f74c3bcf2bf3`.
