@@ -70,9 +70,9 @@ The GitHub Actions packaging workflows build native Windows x64, x86 and ARM64 v
 - `LifeLink-Installer-win-x86.msi` / `LifeLink-Portable-win-x86.zip`
 - `LifeLink-Installer-win-arm64.msi` / `LifeLink-Portable-win-arm64.zip`
 
-The MSI is a real Windows Installer package that creates the LifeLink Start menu shortcut. The portable ZIP contains the self-contained published app directory and its BackgroundAgent subfolder; it is not an installer ZIP. Extract it and run `LifeLink.exe`. Portable copies do not self-update; replace the extracted files with a newer ZIP when updating.
+The MSI is a real Windows Installer package that creates the LifeLink Start menu shortcut and installs to `C:\Program Files\RHAQUE300\LifeLink` by default. The portable ZIP contains the self-contained published app directory and its BackgroundAgent subfolder; it is not an installer ZIP. Extract it and run `LifeLink.exe`. Portable copies do not self-update; replace the extracted files with a newer ZIP when updating.
 
-MSI installations use the architecture-specific Velopack channel and check GitHub for updates on launch or when **Check for updates** is selected in Settings. Updates are applied after LifeLink closes, with elevation when required for Program Files. The Windows packages require Microsoft Edge WebView2 Evergreen Runtime and do not currently include a publisher code-signing certificate.
+MSI installations use the architecture-specific Velopack channel. LifeLink checks the public GitHub release feed every time the desktop app opens, and **Check for updates** in Settings starts an additional manual check. Updates are applied after LifeLink closes, with elevation when required for Program Files. The Windows packages require Microsoft Edge WebView2 Evergreen Runtime and do not currently include a publisher code-signing certificate.
 
 See [INSTALLER.md](INSTALLER.md) for architecture selection, installation and recovery instructions.
 
