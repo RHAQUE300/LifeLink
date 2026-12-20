@@ -6869,7 +6869,7 @@ function microsoftSyncApplyRemoteTask(local,remote,listId){
   try{
     const wasDone=!!local.done;
     if(done&&!local.historyLogged)archiveTaskOutcome(local,"completed");
-    if(!done&&wasDone)S.taskHistory=(S.taskHistory||[]).filter(item=>String(item.taskId||item.id)!==String(local.id));
+    if(!done&&wasDone){S.taskHistory=(S.taskHistory||[]).filter(item=>String(item.taskId||item.id)!==String(local.id));local.historyLogged=false;}
     local.title=String(remote.title||local.title||"Untitled task").slice(0,180);
     local.due=due;local.due_at=due;local.pri=microsoftSyncTaskImportance(remote);
     local.done=done;local.prog=done?100:Math.min(99,Number(local.prog)||0);
