@@ -11,7 +11,7 @@ LifeLink for macOS is a universal AppKit/WebKit desktop application for Apple si
 - Explicit handoff of supported external URL schemes to their registered macOS applications.
 - Native file chooser and save panels for website file uploads and downloads.
 - WebKit JavaScript alert, confirm and prompt dialogs.
-- Universal ARM64 + x86_64 executable, packaged as a DMG.
+- Universal ARM64 + x86_64 executable, packaged as an installable DMG with a separate portable app ZIP fallback.
 
 ## Browser data and account security
 
@@ -27,7 +27,11 @@ The web workspace, account-backed features, chart controls and browser-extension
 
 ## Build and distribution
 
-The **Build LifeLink macOS DMG** GitHub Actions workflow compiles separate `arm64-apple-macos13.0` and `x86_64-apple-macos13.0` slices, combines them into one universal executable, validates both architectures, signs the app bundle ad hoc, and creates an installable DMG.
+The GitHub Actions workflows compile separate `arm64-apple-macos13.0` and `x86_64-apple-macos13.0` slices, combine them into one universal executable, validate both architectures, sign the app bundle ad hoc, and create both an installable DMG and a portable ZIP containing `LifeLink.app`.
+
+- Recommended: download `LifeLink-macOS-Universal.dmg`, open it, and drag `LifeLink.app` into Applications.
+- Recovery option: download `LifeLink-macOS-Universal-Portable.zip`, extract it, and run the enclosed `LifeLink.app`. Keep the app in a writable folder.
+- Both packages support Apple silicon and Intel Macs. The portable ZIP is the app bundle itself, not a copy of the DMG.
 
 The CI DMG is ad-hoc signed and **not notarised**. It is suitable for build validation and preview distribution, not frictionless public distribution. A public release requires an Apple Developer ID certificate, hardened runtime, secure timestamp, notarisation and stapling. Those credentials must be supplied as repository secrets by the project owner; no signing credentials are embedded in source.
 

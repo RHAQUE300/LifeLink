@@ -1,4 +1,4 @@
-name: Build LifeLink macOS DMG
+name: Build LifeLink macOS DMG and portable ZIP
 
 on:
   pull_request:
@@ -12,7 +12,7 @@ permissions:
 
 jobs:
   build:
-    name: Build universal macOS app and DMG
+    name: Build universal macOS app, DMG and portable ZIP
     runs-on: macos-15-intel
     steps:
       - name: Check out repository
@@ -20,9 +20,9 @@ jobs:
 
       - name: Validate app metadata
         run: plutil -lint macos/LifeLinkMac/Info.plist
+
       - name: Run macOS shell and packaging regression tests
         run: node tests/lifelink-macos-shell.test.js
-
 
       - name: Compile Apple silicon slice
         run: |
@@ -82,26 +82,32 @@ jobs:
           codesign --force --deep --sign - "$RUNNER_TEMP/LifeLink.app"
           codesign --verify --deep --strict --verbose=2 "$RUNNER_TEMP/LifeLink.app"
 
-      - name: Create DMG
+      - name: Create installable DMG and portable app ZIP
         run: |
+          APP="$RUNNER_TEMP/LifeLink.app"
           STAGE="$RUNNER_TEMP/LifeLink-DMG"
-          mkdir -p "$STAGE"
-          cp -R "$RUNNER_TEMP/LifeLink.app" "$STAGE/LifeLink.app"
+          mkdir -p "$STAGE" artifacts
+          cp -R "$APP" "$STAGE/LifeLink.app"
           ln -s /Applications "$STAGE/Applications"
           cp macos/README.md "$STAGE/Read Me - macOS Preview.txt"
-          mkdir -p artifacts
+
           hdiutil create \
             -volname "LifeLink" \
             -srcfolder "$STAGE" \
             -ov \
             -format UDZO \
-            "artifacts/LifeLink-macOS-Universal-WebShell.dmg"
-          hdiutil imageinfo "artifacts/LifeLink-macOS-Universal-WebShell.dmg"
+            "artifacts/LifeLink-macOS-Universal.dmg"
+          hdiutil imageinfo "artifacts/LifeLink-macOS-Universal.dmg"
 
-      - name: Upload universal DMG
+          ditto -c -k --sequesterRsrc --keepParent "$APP" "artifacts/LifeLink-macOS-Universal-Portable.zip"
+          test -s "artifacts/LifeLink-macOS-Universal-Portable.zip"
+
+      - name: Upload macOS installer and portable fallback
         uses: actions/upload-artifact@v4
         with:
-          name: LifeLink-macOS-Universal-DMG
-          path: artifacts/LifeLink-macOS-Universal-WebShell.dmg
+          name: LifeLink-macOS-Universal-Packages
+          path: |
+            artifacts/LifeLink-macOS-Universal.dmg
+            artifacts/LifeLink-macOS-Universal-Portable.zip
           if-no-files-found: error
           retention-days: 30

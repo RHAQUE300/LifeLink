@@ -260,7 +260,7 @@ assert.ok(macBuildWorkflow.includes('  pull_request:') && !macBuildWorkflow.incl
 assert.ok(macBuildWorkflow.includes('runs-on: macos-15-intel'), 'macOS package must use a macOS runner');
 assert.ok(macBuildWorkflow.includes('arm64-apple-macos13.0') && macBuildWorkflow.includes('x86_64-apple-macos13.0'), 'DMG must contain Apple silicon and Intel slices');
 assert.ok(macBuildWorkflow.includes('lipo -create') && macBuildWorkflow.includes('hdiutil create'), 'macOS workflow must assemble a universal app and package a DMG');
-assert.ok(macBuildWorkflow.includes('LifeLink-macOS-Universal-WebShell.dmg'), 'macOS DMG artifact name must be stable');
+assert.ok(macBuildWorkflow.includes('LifeLink-macOS-Universal.dmg'), 'macOS DMG artifact name must be stable');
 
 assert.ok(html.includes("ll-browser-runtime-card ll-browser-profiles-panel"), 'browser profiles must live in one full-width outer panel');
 assert.ok(html.includes("className='ll-browser-vault-toolbar'"), 'universal vault actions must sit above the profile list');

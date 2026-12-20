@@ -20,20 +20,25 @@ jobs:
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
+
       - name: Set up .NET 10
         uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '10.0.x'
+
       - name: Publish desktop host and dedicated background agent
         shell: pwsh
         run: |
           $rid = "${{ matrix.rid }}"
           $agentOutput = "artifacts/LifeLink-BackgroundAgent-$rid"
           $desktopOutput = "artifacts/LifeLink-Desktop-$rid"
+
           dotnet publish desktop/LifeLink.BackgroundAgent/LifeLink.BackgroundAgent.csproj --configuration Release --runtime $rid --self-contained true --output $agentOutput
           if ($LASTEXITCODE -ne 0) { throw "Background agent publish failed for $rid." }
+
           dotnet publish desktop/LifeLink.Desktop/LifeLink.Desktop.csproj --configuration Release --runtime $rid --self-contained true --output $desktopOutput
           if ($LASTEXITCODE -ne 0) { throw "Desktop publish failed for $rid." }
+
           $agentPackageDir = Join-Path $desktopOutput "BackgroundAgent"
           New-Item -ItemType Directory -Force -Path $agentPackageDir | Out-Null
           Copy-Item "$agentOutput/*" $agentPackageDir -Recurse -Force
@@ -42,43 +47,43 @@ jobs:
           }
           if (-not (Test-Path "$desktopOutput/LifeLink.exe")) { throw "LifeLink.exe was not produced for $rid." }
 
-      - name: Build and validate Windows ARM64 machine installer preview
-        if: matrix.rid == 'win-arm64'
+      - name: Build a per-machine MSI and a separate portable ZIP
         shell: pwsh
         run: |
+          $rid = "${{ matrix.rid }}"
+          $desktopOutput = "artifacts/LifeLink-Desktop-$rid"
+          $packageOutput = "artifacts/LifeLink-Velopack-$rid"
+          $version = "1.0.0-pr.$env:GITHUB_RUN_NUMBER"
+
           dotnet tool install --global vpk --version 1.2.161
           if ($LASTEXITCODE -ne 0) { throw "Velopack CLI installation failed." }
           $env:PATH = "$env:PATH;$env:USERPROFILE\.dotnet\tools"
-          $version = "1.0.0-pr.$env:GITHUB_RUN_NUMBER"
-          vpk pack --packId RHAQUE300.LifeLink --packTitle LifeLink --packAuthors RHAQUE300 --packVersion $version --msiVersion 1.0.0.0 --packDir artifacts/LifeLink-Desktop-win-arm64 --mainExe LifeLink.exe --icon desktop/LifeLink.Desktop/Assets/lifelink.ico --runtime win-arm64 --channel win-arm64 --noPortable --shortcuts StartMenuRoot --msi --instLocation PerMachine --outputDir artifacts/LifeLink-Velopack
-          if ($LASTEXITCODE -ne 0) { throw "Velopack ARM64 MSI packaging failed." }
 
-          $msi = @(Get-ChildItem "artifacts/LifeLink-Velopack" -Filter "*.msi" -File)
-          if ($msi.Count -ne 1) { throw "Expected exactly one per-machine MSI, found $($msi.Count)." }
-          $stage = "artifacts/LifeLink-Installer-win-arm64"
-          New-Item -ItemType Directory -Force -Path $stage | Out-Null
-          Copy-Item $msi[0].FullName $stage
-          Copy-Item desktop/installer/Install-LifeLink.ps1 $stage
-          Copy-Item desktop/installer/Install-LifeLink.cmd $stage
-          Copy-Item desktop/installer/README.txt $stage
-          Compress-Archive -Path "$stage/*" -DestinationPath artifacts/LifeLink-Installer-win-arm64.zip -Force
+          vpk pack --packId RHAQUE300.LifeLink --packTitle LifeLink --packAuthors RHAQUE300 --packVersion $version --msiVersion 1.0.0.0 --packDir $desktopOutput --mainExe LifeLink.exe --icon desktop/LifeLink.Desktop/Assets/lifelink.ico --runtime $rid --channel $rid --noPortable --shortcuts StartMenuRoot --msi --instLocation PerMachine --outputDir $packageOutput
+          if ($LASTEXITCODE -ne 0) { throw "Per-machine MSI packaging failed for $rid." }
 
-          if (-not (Test-Path "artifacts/LifeLink-Installer-win-arm64.zip")) { throw "Installer ZIP was not produced." }
-          if (-not (Test-Path "artifacts/LifeLink-Velopack/releases.win-arm64.json")) { throw "ARM64 update feed was not produced." }
+          $msi = @(Get-ChildItem $packageOutput -Filter "*.msi" -File)
+          if ($msi.Count -ne 1) { throw "Expected exactly one per-machine MSI for $rid; found $($msi.Count)." }
+          if (-not (Test-Path (Join-Path $packageOutput "releases.$rid.json"))) { throw "The $rid Velopack update feed was not produced." }
+
+          $portableZip = "artifacts/LifeLink-Portable-$rid.zip"
+          Compress-Archive -Path "$desktopOutput/*" -DestinationPath $portableZip -Force
+          if (-not (Test-Path $portableZip)) { throw "The $rid portable ZIP was not produced." }
+
           pwsh -NoProfile -File tests/lifelink-windows-installer.test.ps1
 
-      - name: Upload Windows ARM64 installer preview
-        if: matrix.rid == 'win-arm64'
+      - name: Upload Windows installer and portable fallback
         uses: actions/upload-artifact@v4
         with:
-          name: LifeLink-Windows-ARM64-Installer-Preview
+          name: LifeLink-Windows-${{ matrix.rid }}-Packages
           path: |
-            artifacts/LifeLink-Installer-win-arm64.zip
-            artifacts/LifeLink-Velopack/releases.win-arm64.json
+            artifacts/LifeLink-Velopack-${{ matrix.rid }}/*.msi
+            artifacts/LifeLink-Portable-${{ matrix.rid }}.zip
+            artifacts/LifeLink-Velopack-${{ matrix.rid }}/releases.${{ matrix.rid }}.json
           if-no-files-found: error
           retention-days: 30
 
-      - name: Upload desktop runtime
+      - name: Upload Windows desktop runtime
         uses: actions/upload-artifact@v4
         with:
           name: LifeLink-Desktop-${{ matrix.rid }}

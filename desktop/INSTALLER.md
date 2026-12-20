@@ -1,41 +1,40 @@
-# LifeLink Desktop Windows ARM64 installer
+# LifeLink Desktop Windows installers
 
-## One-time installation
+## Choose the matching Windows package
 
-The supported native Windows ARM64 download is LifeLink-Installer-win-arm64.zip from the public LifeLink GitHub Releases page.
+The latest LifeLink GitHub Release provides a direct per-machine MSI installer and a separate portable ZIP fallback for each supported Windows architecture:
 
-1. Download LifeLink-Installer-win-arm64.zip.
-2. In File Explorer, choose **Extract All** and keep the default extracted folder name, LifeLink-Installer-win-arm64.
-3. Open that folder and double-click Install-LifeLink.cmd.
-4. Approve the Windows administrator prompt. The installer uses a per-machine Velopack MSI and installs LifeLink to C:\Program Files\RHAQUE300\LifeLink.
-5. After Windows Installer succeeds and the installed application files are verified, the launcher removes the downloaded ZIP and its default extracted installer folder. If installation is cancelled or fails, the downloaded ZIP and extracted files are deliberately kept.
+| Windows architecture | Installer (recommended) | Portable fallback |
+| --- | --- | --- |
+| x64 (most Intel/AMD PCs) | `LifeLink-Installer-win-x64.msi` | `LifeLink-Portable-win-x64.zip` |
+| x86 (32-bit Windows) | `LifeLink-Installer-win-x86.msi` | `LifeLink-Portable-win-x86.zip` |
+| ARM64 (Snapdragon/Windows on ARM) | `LifeLink-Installer-win-arm64.msi` | `LifeLink-Portable-win-arm64.zip` |
 
-The installer registers a **LifeLink** shortcut in the Windows Start menu using the embedded LifeLink icon. No Desktop shortcut is created. LifeLink is launched at the end of a successful installation. Its icon is also used by the native window, taskbar and Alt+Tab switcher. Microsoft Edge WebView2 Evergreen Runtime is required; .NET is self-contained in the package.
+Use the MSI matching the Windows architecture. On Windows on ARM, prefer the native ARM64 installer.
 
-## GitHub update behaviour
+## Recommended installation
 
-LifeLink uses Velopack's GithubSource to read the public Windows ARM64 release feed from this repository. The same update feed and release packages are used by both the initial per-machine MSI installation and any existing managed portable copy.
+1. Download the matching `LifeLink-Installer-<architecture>.msi` file.
+2. Double-click the MSI and approve the Windows administrator prompt.
+3. Windows Installer installs LifeLink for the machine and registers a **LifeLink** shortcut in the Windows Start menu.
+4. Launch LifeLink from Start. Microsoft Edge WebView2 Evergreen Runtime is required; .NET is self-contained in the installer.
 
-- LifeLink checks GitHub on every successful desktop launch. It does not run a six-hour timer or an independent background service.
-- The Settings page includes **Check for updates** to trigger an additional manual check.
-- Updates download silently while LifeLink is open.
-- On normal application close, Velopack applies the verified update. The next launch starts the new version.
-- When an update needs to replace files under Program Files, Velopack's Windows updater requests administrator approval. The app folder is not made writable to ordinary users.
+The installer is a direct MSI; it is no longer hidden inside an installer ZIP or launched through a separate script. The default per-machine destination is `C:\Program Files\RHAQUE300\LifeLink`. The Windows build is not currently signed with a code-signing certificate, so SmartScreen or an unknown-publisher prompt may appear.
 
-The updater stores staged packages in the current user's AppData when the application root is not writable. Velopack's updater can then elevate only the apply operation to replace the protected application files. The downloaded package is not installed by copying files into Program Files from the LifeLink process itself.
+## Portable recovery option
 
-## User data and existing installations
+The portable ZIP is deliberately kept as a separate fallback in case an MSI cannot be installed on a particular PC.
 
-LifeLink's browser profile, settings, and local application data remain under %LOCALAPPDATA%\LifeLink, separate from the application package. Installing or updating LifeLink does not move, replace, or delete this directory.
+1. Download the matching `LifeLink-Portable-<architecture>.zip`.
+2. Extract the ZIP to a folder you can write to.
+3. Run `LifeLink.exe` from that extracted folder.
 
-The installer recognises earlier LifeLink portable/Velopack folders and previous per-user MSI installs. It verifies the new Program Files installation first, then removes only recognised old application folders and obsolete shortcuts. Existing per-machine MSI installs are upgraded in place by Windows Installer. If a previous LifeLink process is still running, close it before installing; the installer will stop rather than risk leaving a duplicate or deleting files in use. The separate %LOCALAPPDATA%\LifeLink user-data and WebView2 profile directory is explicitly excluded from cleanup.
+The portable ZIP contains the self-contained Windows app and its dedicated background agent; it is not an MSI wrapped in a ZIP. It does not register a Start menu entry and does not self-update. To update a portable copy, download the newer portable ZIP for the same architecture and extract it over a closed copy of the existing folder.
 
-After the one-time MSI installation, future versions are checked and downloaded by LifeLink itself; there is no need to manually download another installer ZIP.
+## Updates and user data
 
-## Release and security
+MSI-installed copies use their architecture-specific Velopack update channel (`win-x64`, `win-x86` or `win-arm64`). LifeLink checks GitHub when the desktop app starts; the Settings page also includes **Check for updates**. Updates download silently and are applied after LifeLink closes. When replacing files under Program Files, Velopack can request administrator approval.
 
-The Windows ARM64 release pipeline publishes the MSI inside LifeLink-Installer-win-arm64.zip, together with the launch script, and publishes the Velopack full update package and releases.win-arm64.json feed used for automatic updates.
+Your LifeLink account, browser profile, settings and local data remain under `%LOCALAPPDATA%\LifeLink`, separate from the application folder. Installing or updating LifeLink does not move or delete this data.
 
-The repository does not currently configure a Windows code-signing certificate. Windows may therefore display an unknown-publisher or SmartScreen warning. Velopack validates update package checksums against its release feed, but checksums do not replace publisher code signing.
-
-Only the native Windows ARM64 update channel is currently enabled. The x64, x86, and macOS CI builds do not use this Windows ARM64 updater channel.
+The installer continues to use the same LifeLink application identity across supported architectures. Use only one architecture's installed copy on a given Windows installation.
