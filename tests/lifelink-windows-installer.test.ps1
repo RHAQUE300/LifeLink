@@ -31,6 +31,8 @@ Assert-NotContains $build 'LifeLink-Installer-win-arm64\.zip' "Do not wrap the M
 Assert-Contains $release '\$rids = @\("win-x64", "win-x86", "win-arm64"\)' "Release must build every Windows architecture."
 Assert-Contains $release 'LifeLink-Installer-\$rid\.msi' "Release must publish a direct MSI for each architecture."
 Assert-Contains $release 'LifeLink-Portable-\$rid\.zip' "Release must publish a separate portable ZIP for each architecture."
+Assert-Contains $release '\$packVersion = "\$\(\$env:LIFELINK_VERSION\)-\$rid"' "Update package versions must be unique by architecture."
+Assert-Contains $release '\$msiBuild = \(\[long\]\$env:GITHUB_RUN_NUMBER \* 10\) \+ \$architectureCode' "MSI product versions must be unique and increase across releases."
 Assert-Contains $release '--channel", \$rid' "Each architecture must use its own Velopack update channel."
 Assert-Contains $release '--noPortable' "The MSI packaging step must not produce a second Velopack portable installer."
 Assert-Contains $release '--msi' "Release must create Windows Installer packages."
