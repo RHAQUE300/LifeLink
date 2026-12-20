@@ -88,3 +88,13 @@ This file records user-requested changes merged into `main`. Keep each entry ide
 - Updated notification gestures so cards track the full horizontal swipe and animate completely off-screen in either direction before dismissing or toggling read/unread.
 - Added regression assertions for Smart Break contrast, the Delete action, and full-distance bidirectional notification swipes.
 - Restyled Recents and Quick Links as matching rectangular tile grids, with centred titles, balanced vertical padding, consistent title sizing, and responsive sizing; retained Quick Link removal controls.
+
+## 2026-12-21 — PR #52: Windows installers and portable fallbacks
+- Added direct per-machine MSI installers for Windows x64, x86, and ARM64.
+- Retained separate architecture-specific portable ZIP packages as recovery/alternative downloads; these contain portable application builds, not installer bundles.
+- Added a universal macOS DMG installer and a separate ZIP containing the portable `LifeLink.app` bundle.
+- Kept architecture-specific Velopack update channels and unique package versions so Windows architecture assets do not collide in a shared release.
+- Added CI artifact publishing and regression coverage for all installer and portable package variants.
+- **Ongoing release requirement:** every new LifeLink release/change that updates distributable desktop builds must publish both the recommended installers and their matching portable ZIP alternatives for every supported platform/architecture. Do not remove either format.
+- All required checks passed: Windows x64/x86/ARM64 packaging, JavaScript regression tests, and universal macOS DMG/portable ZIP build.
+- Merge commit: `15380168999d8b63ca7dfa26e77e314f7796f088`.
