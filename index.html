@@ -6967,10 +6967,12 @@ async function microsoftSyncTasks(account){
   }
 }
 function microsoftSyncQueueEvent(event){
-  if(!event||microsoftSyncApplyingRemote||!microsoftSyncState().calendarEnabled)return;
+  if(!event||microsoftSyncApplyingRemote)return;
+  const state=microsoftSyncState();
+  if(!state.calendarEnabled&&!event.microsoft365EventId)return;
   event.updatedAt=Date.now();event.microsoft365PendingPush=true;event.microsoft365RemoteDeleted=false;
   save();clearTimeout(microsoftSyncDebounce);
-  microsoftSyncDebounce=setTimeout(()=>microsoftSyncNow({silent:true}).catch(error=>console.warn("Microsoft calendar sync retry:",error)),1800);
+  if(state.calendarEnabled)microsoftSyncDebounce=setTimeout(()=>microsoftSyncNow({silent:true}).catch(error=>console.warn("Microsoft calendar sync retry:",error)),1800);
 }
 function microsoftSyncEventPayload(event){
   const date=String(event.date||"").slice(0,10);
@@ -7016,7 +7018,7 @@ async function microsoftSyncPushEvent(account,event){
     if(!eventId)throw new Error("Outlook Calendar did not return the created event ID.");
     event.microsoft365EventId=eventId;
   }
-  event.microsoft365Imported=false;event.microsoft365PendingPush=false;event.microsoft365RemoteDeleted=false;
+  event.microsoft365PendingPush=false;event.microsoft365RemoteDeleted=false;
   event.microsoft365LastSyncedLocalAt=Date.now();event.microsoft365LastSyncedRemoteAt=Date.now();event.microsoft365SyncError="";
   return true;
 }
@@ -7026,7 +7028,6 @@ async function microsoftSyncCalendar(account){
     try{await microsoftSyncExecute(account,"MICROSOFT_365_DELETE_CALENDAR_EVENT",{event_id:pending.eventId});state.pendingEventDeletes=state.pendingEventDeletes.filter(item=>item.eventId!==pending.eventId)}
     catch(error){if(/404|not found|does not exist/i.test(String(error?.message||error)))state.pendingEventDeletes=state.pendingEventDeletes.filter(item=>item.eventId!==pending.eventId);else throw error}
   }
-  for(const event of (S.events||[]).filter(item=>item.microsoft365PendingPush))await microsoftSyncPushEvent(account,event);
   const now=new Date(),from=new Date(now.getFullYear(),now.getMonth()-2,1),to=new Date(now.getFullYear(),now.getMonth()+13,1);
   const listed=await aiOrganiserMicrosoftPages(account,"MICROSOFT_365_GET_CALENDAR_VIEW",{
     start_datetime:from.toISOString(),end_datetime:to.toISOString(),top:250,
@@ -7052,6 +7053,7 @@ async function microsoftSyncCalendar(account){
     if(remoteChanged&&(!localChanged||remoteUpdated>=localUpdated))microsoftSyncApplyRemoteEvent(local,remote);
     else if(localChanged||local.microsoft365PendingPush){local.microsoft365PendingPush=true;await microsoftSyncPushEvent(account,local)}
   }
+  for(const event of (S.events||[]).filter(item=>item.microsoft365PendingPush))await microsoftSyncPushEvent(account,event);
   for(const local of (S.events||[])){
     if(!local.microsoft365EventId||local.microsoft365RemoteDeleted)continue;
     const start=String(local.date||"");
