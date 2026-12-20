@@ -31,6 +31,14 @@ assert.ok(!workflow.includes('lipo -verify_arch arm64 "$APP/Contents/MacOS/LifeL
 assert.ok(workflow.includes('lipo -archs "$APP/Contents/MacOS/LifeLink"'),
   'the workflow must report the universal binary architecture set');
 assert.ok(workflow.includes('hdiutil create'), 'the workflow must package the app as a DMG');
+assert.ok(workflow.includes('LifeLink-macOS-Universal-Portable.zip'),
+  'the workflow must keep a portable app ZIP as a fallback');
+assert.ok(workflow.includes('ditto -c -k --sequesterRsrc --keepParent'),
+  'the portable ZIP must preserve macOS app-bundle metadata');
+assert.ok(readme.includes('LifeLink-macOS-Universal.dmg'),
+  'the README must identify the primary DMG installer');
+assert.ok(readme.includes('LifeLink-macOS-Universal-Portable.zip'),
+  'the README must identify the portable recovery archive');
 assert.ok(readme.includes('notarised'), 'distribution signing limitations must be documented');
 
 console.log('LifeLink macOS shell and universal packaging regression tests passed.');
