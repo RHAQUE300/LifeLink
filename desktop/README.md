@@ -60,34 +60,22 @@ The existing LifeLink workspace save path remains separate from browser-library 
 - The destructive one-time global activity cleanup migration has been removed; the browser/runtime update does not clear notifications or recent activity.
 - Browser bookmarks are saved to the normal library and signed-in account data. Protected records remain in the encrypted library.
 
-## Build
+## Build and distribution
 
 Requirements: Windows 11, .NET 10 SDK, and Microsoft Edge WebView2 Evergreen Runtime.
 
-From the repository root:
+The GitHub Actions packaging workflows build native Windows x64, x86 and ARM64 variants. Each architecture has a direct per-machine MSI installer as the recommended install route and a separate portable ZIP as a recovery option:
 
-```powershell
-dotnet restore .\desktop\LifeLink.Desktop\LifeLink.Desktop.csproj
-dotnet publish .\desktop\LifeLink.Desktop\LifeLink.Desktop.csproj -c Release -r win-arm64 --self-contained true
-```
+- `LifeLink-Installer-win-x64.msi` / `LifeLink-Portable-win-x64.zip`
+- `LifeLink-Installer-win-x86.msi` / `LifeLink-Portable-win-x86.zip`
+- `LifeLink-Installer-win-arm64.msi` / `LifeLink-Portable-win-arm64.zip`
 
-For a conventional x64 Windows system, replace `win-arm64` with `win-x64`.
+The MSI is a real Windows Installer package that creates the LifeLink Start menu shortcut. The portable ZIP contains the self-contained published app directory and its BackgroundAgent subfolder; it is not an installer ZIP. Extract it and run `LifeLink.exe`. Portable copies do not self-update; replace the extracted files with a newer ZIP when updating.
 
-The GitHub Actions workflow `.github/workflows/build-desktop.yml` publishes Windows ARM64, x64 and x86 builds. The Windows ARM64 validation artifact is a Velopack portable ZIP, not a raw publish folder or Setup.exe. The portable archive includes the update metadata required for direct GitHub Releases updates.
+MSI installations use the architecture-specific Velopack channel and check GitHub for updates on launch or when **Check for updates** is selected in Settings. Updates are applied after LifeLink closes, with elevation when required for Program Files. The Windows packages require Microsoft Edge WebView2 Evergreen Runtime and do not currently include a publisher code-signing certificate.
 
-## Install once, then update from GitHub
+See [INSTALLER.md](INSTALLER.md) for architecture selection, installation and recovery instructions.
 
-1. Download LifeLink-Installer-win-arm64.zip from the latest stable release at the LifeLink Releases page.
-2. In File Explorer, choose **Extract All** and keep the default folder name.
-3. Double-click Install-LifeLink.cmd and approve the Windows administrator prompt.
-4. LifeLink installs to C:\Program Files\RHAQUE300\LifeLink. After successful installation, the installer deletes the downloaded ZIP and the default extracted installer folder automatically.
-5. Sign in to LifeLink. Existing website sessions and local application data remain under %LOCALAPPDATA%\LifeLink, outside Program Files.
-
-The MSI is per-machine and therefore requires administrator approval. It creates a **LifeLink** shortcut in the Windows Start menu with the LifeLink icon; it does not create a Desktop shortcut. The same icon is embedded in the application for its title bar, taskbar and Alt+Tab entry. If installation is cancelled or fails, the installer ZIP is retained. Microsoft Edge WebView2 Evergreen Runtime must already be present on Windows.
-
-LifeLink checks the public GitHub release feed every time the desktop app opens. The Settings page also has a **Check for updates** button. Updates download silently and are applied after LifeLink closes normally. When replacing Program Files files, Velopack requests administrator approval for the update operation.
-
-The installer detects recognised earlier portable/Velopack folders and per-user MSI installs. After verifying the new Program Files installation, it removes only those old application copies and their obsolete shortcuts. Existing per-machine MSI installations are upgraded in place. The separate %LOCALAPPDATA%\LifeLink data and WebView2 profile are preserved.
 ## Local apps
 
 Local Windows and Waydroid app launchers can be configured in `%LOCALAPPDATA%\LifeLink\local-apps.json`. The starter file includes the existing Waydroid package examples. The file supports:
