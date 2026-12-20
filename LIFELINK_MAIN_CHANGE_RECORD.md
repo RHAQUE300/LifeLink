@@ -55,3 +55,12 @@ This file records user-requested changes merged into `main`. Keep each entry ide
 - Removed passphrase Show/Hide controls from the Browser Vault prompt; passphrase fields remain masked in both unlock and create flows.
 - Kept passphrase validation, confirmation, cancel, and unlock/create actions intact.
 - Merge commit: `03de941a84e86889f0d13412fab82ca54add1d89`.
+
+## 2026-12-20 — PR #48
+- Removed the remaining existing-library purpose line and empty spacer from the Browser Vault unlock prompt; passphrase fields remain masked without Show/Hide controls.
+- Routed Alt+Shift+H to LifeLink's built-in Browser Vault unlock prompt in the web app and native Desktop shell, replacing the native WebView2 Browser History shortcut.
+- Added animated entry for the Browser Profiles panel and animated profile expansion, respecting reduced-motion preferences.
+- Added confirmed per-profile removal from LifeLink's Profiles list and Browser Data Library (public and encrypted); original Edge/Chrome/Firefox browser profiles and source data are not deleted or modified.
+- Fixed the Windows Desktop shortcut handler's missing Shift modifier declaration.
+- All required checks passed: JavaScript syntax/regression tests, Windows x64/x86/ARM64 builds, and universal macOS app/DMG build.
+- Merge commit: `c1a94ae3a866e594b200572b150bf0a75596fd35`.
