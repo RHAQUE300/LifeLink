@@ -1583,7 +1583,7 @@ body:not(.rm) :is(details.task-outcomes-disclosure,details.recent-open-disclosur
 </header>
 <main></main>
 <section id="smart-break-panel" class="smart-break-panel glass" hidden aria-live="polite" aria-label="Smart break"></section>
-<nav id="dock" class="glass" aria-label="Dock" style="display:none"><button class="ib" id="dt" aria-label="Hide dock" aria-expanded="true"></button><div class="it"><span class="vd"></span><a class="dk" data-r="todo" href="#/todo" aria-label="To Do" aria-keyshortcuts="Alt+1" title="To Do · Alt+1 (Option+1 on Mac; Ctrl+Alt+1 on Chromebook)">☑ <span>To Do</span></a><a class="dk" data-r="calendar" href="#/calendar" aria-label="Calendar" aria-keyshortcuts="Alt+2" title="Calendar · Alt+2 (Option+2 on Mac; Ctrl+Alt+2 on Chromebook)">▦ <span>Calendar</span></a><a class="dk" data-r="notes" href="#/notes" aria-label="Notes" aria-keyshortcuts="Alt+3" title="Notes · Alt+3 (Option+3 on Mac; Ctrl+Alt+3 on Chromebook)">✎ <span>Notes</span></a><a class="dk go" href="#/recovery" aria-label="Recovery" aria-keyshortcuts="Alt+5" title="Recovery · Alt+5 (Option+5 on Mac; Ctrl+Alt+5 on Chromebook)">↺ <span>Recovery</span><b class="recovery-count" aria-hidden="true"></b></a></div></nav>
+<nav id="dock" class="glass" aria-label="Dock" style="display:none"><button class="ib" id="dt" aria-label="Hide dock" aria-expanded="true"></button><div class="it"><span class="vd"></span><a class="dk" data-r="todo" href="#/todo" aria-label="To Do" aria-keyshortcuts="Alt+1" title="To Do · Alt+1 (Option+1 on Mac; Ctrl+Alt+1 on Chromebook)">☑ <span>To Do</span></a><a class="dk" data-r="calendar" href="#/calendar" aria-label="Calendar" aria-keyshortcuts="Alt+2" title="Calendar · Alt+2 (Option+2 on Mac; Ctrl+Alt+2 on Chromebook)">▦ <span>Calendar</span></a><a class="dk" data-r="notes" href="#/notes" aria-label="Notes" aria-keyshortcuts="Alt+3" title="Notes · Alt+3 (Option+3 on Mac; Ctrl+Alt+3 on Chromebook)">✎ <span>Notes</span></a><a class="dk go" href="#/recovery" aria-label="Recovery" aria-keyshortcuts="Alt+4" title="Recovery · Alt+4 (Option+4 on Mac; Ctrl+Alt+4 on Chromebook)">↺ <span>Recovery</span><b class="recovery-count" aria-hidden="true"></b></a></div></nav>
 
 <div id="modal-backdrop" onclick="if(event.target===this)closeModal()">
   <div id="modal-card" role="dialog" aria-modal="true"></div>
@@ -2320,7 +2320,7 @@ function pushLifeLinkNotification(notification,dedupeKey){
  return true;
 }
 function recoveryOverdueTasks(){if(!S||!S.loggedIn||!Array.isArray(S.tasks))return [];const today=ymd(new Date());return S.tasks.filter(t=>t&&!t.done&&t.due&&isDate(t.due)&&t.due<today).sort((a,b)=>a.due.localeCompare(b.due))}
-function updateRecoveryButtonBadge(){const a=document.querySelector('.dk.go[href="#/recovery"]'),b=a&&a.querySelector('.recovery-count'),count=recoveryOverdueTasks().length;if(b){b.textContent=count>99?'99+':String(count);b.style.display=count?'flex':'none'}if(a){a.title=count?'Recovery · '+count+' overdue task'+(count===1?'':'s')+' to review':'Recovery · Alt+5 (Option+5 on Mac; Ctrl+Alt+5 on Chromebook)';a.setAttribute('aria-label',count?'Recovery, '+count+' overdue task'+(count===1?'':'s'):'Recovery')}updateSmartBreakLauncher()}
+function updateRecoveryButtonBadge(){const a=document.querySelector('.dk.go[href="#/recovery"]'),b=a&&a.querySelector('.recovery-count'),count=recoveryOverdueTasks().length,shortcut=lifeLinkAppsAreAvailable()?'Alt+5':'Alt+4',optionShortcut=lifeLinkAppsAreAvailable()?'Option+5':'Option+4',chromeShortcut=lifeLinkAppsAreAvailable()?'Ctrl+Alt+5':'Ctrl+Alt+4';if(b){b.textContent=count>99?'99+':String(count);b.style.display=count?'flex':'none'}if(a){a.title=count?'Recovery · '+count+' overdue task'+(count===1?'':'s')+' to review':'Recovery · '+shortcut+' ('+optionShortcut+' on Mac; '+chromeShortcut+' on Chromebook)';a.setAttribute('aria-keyshortcuts',shortcut);a.setAttribute('aria-label',count?'Recovery, '+count+' overdue task'+(count===1?'':'s'):'Recovery')}updateSmartBreakLauncher()}
 function checkRecoveryAlerts(){
  if(!S||!S.loggedIn)return;
  const before=(S.notifs||[]).length;
@@ -9459,8 +9459,8 @@ addEventListener('keydown',e=>{
   else if(llShortcut('Digit1','1')){e.preventDefault();location.hash='#/todo'}
   else if(llShortcut('Digit2','2')){e.preventDefault();location.hash='#/calendar'}
   else if(llShortcut('Digit3','3')){e.preventDefault();location.hash='#/notes'}
-  else if(lifeLinkAppsAreAvailable()&&llShortcut('Digit4','4')){e.preventDefault();location.hash='#/apps'}
-  else if(llShortcut('Digit5','5')){e.preventDefault();location.hash='#/recovery'}
+  else if(llShortcut('Digit4','4')){e.preventDefault();location.hash=lifeLinkAppsAreAvailable()?'#/apps':'#/recovery'}
+  else if(lifeLinkAppsAreAvailable()&&llShortcut('Digit5','5')){e.preventDefault();location.hash='#/recovery'}
   else if(llShortcut('KeyN','n')){e.preventDefault();openIsland('notifications')}
   else if(llShortcut('KeyA','a')){e.preventDefault();openIsland('ai')}
 });
