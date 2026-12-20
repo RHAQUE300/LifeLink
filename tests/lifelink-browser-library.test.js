@@ -139,4 +139,18 @@ assert.match(browserLayoutCss,/\.ll-browser-profiles-heading\{[^}]*padding:18px/
 assert.match(browserLayoutCss,/\.ll-browser-runtime-body\{display:grid;gap:14px;padding:18px\}/,
   'the Profiles body must use the same card inset as its heading');
 
+const pendingStart=html.indexOf('function lifeLinkPendingActionsHtml(');
+const pendingEnd=html.indexOf('function applyAIActions(',pendingStart);
+assert.ok(pendingStart>=0&&pendingEnd>pendingStart,'AI pending-action formatter must exist');
+const pendingFormatter=html.slice(pendingStart,pendingEnd);
+const pendingContext=vm.createContext({Map,esc:value=>String(value).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'),aiActionPreview:action=>'Delete calendar event '+action.id});
+vm.runInContext(pendingFormatter,pendingContext);
+const pendingHtml=pendingContext.lifeLinkPendingActionsHtml([{op:'delete_event',id:'evt-1'},{op:'delete_event',id:'evt-2'}]);
+assert.match(pendingHtml,/2 calendar events awaiting your confirmation/,'multiple calendar deletions must be summarized clearly');
+assert.match(pendingHtml,/Nothing has been deleted or changed yet/,'pending actions must explicitly state that nothing has changed');
+assert.match(pendingHtml,/<details><summary>Review 2 pending actions/,'long pending-action lists must be expandable');
+assert.match(pendingHtml,/<li>Delete calendar event evt-1<\\/li>/,'pending action details must be rendered as readable list items');
+assert.match(html,/safeClean='I found the requested items\. They have not been changed yet; please review and confirm below\.'/,'misleading AI completion claims must be corrected while destructive actions await confirmation');
+assert.match(html,/html\+=lifeLinkPendingActionsHtml\(pending\)/,'pending destructive actions must use the formatted confirmation component');
+
 console.log('LifeLink browser library regression tests passed.');
