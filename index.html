@@ -4269,6 +4269,7 @@ function commitTaskDismissal(task,reason=''){
  task.dismissed_at=Date.now();task.dismissedAt=task.dismissed_at;
  (S.pageProgress||[]).forEach(page=>{if(String(page.taskId)===String(task.id)){page.status='dismissed';page.dismissedAt=task.dismissed_at;page.updatedAt=Date.now()}});
  archiveTaskOutcome(task,'dismissed',reason||'');
+ if(task.microsoft365TaskId&&task.microsoft365TaskListId){const state=microsoftSyncState(),key=String(task.microsoft365TaskListId)+":"+String(task.microsoft365TaskId);if(!state.dismissedTaskIds.includes(key))state.dismissedTaskIds.push(key);state.dismissedTaskIds=state.dismissedTaskIds.slice(-1000)}
  S.tasks=S.tasks.filter(item=>item.id!==task.id);note('Tasks','Dismissed: '+task.title,true,'task:dismissed:'+task.id);save();render();return true;
 }
 function dismissTask(task,reason){
@@ -6809,7 +6810,7 @@ async function disconnectMicrosoft(accountId){
 
 let microsoftSyncBusy=false,microsoftSyncTimer=null,microsoftSyncDebounce=null,microsoftSyncApplyingRemote=false;
 function microsoftSyncState(){
-  if(!S.microsoftSync||typeof S.microsoftSync!=="object"||Array.isArray(S.microsoftSync))S.microsoftSync={tasksEnabled:true,calendarEnabled:true,taskListId:"",lastSyncAt:0,lastError:"",lastWarning:"",pendingDeletes:[],pendingEventDeletes:[]};
+  if(!S.microsoftSync||typeof S.microsoftSync!=="object"||Array.isArray(S.microsoftSync))S.microsoftSync={tasksEnabled:true,calendarEnabled:true,taskListId:"",lastSyncAt:0,lastError:"",lastWarning:"",pendingDeletes:[],pendingEventDeletes:[],dismissedTaskIds:[]};
   const state=S.microsoftSync;
   state.tasksEnabled=state.tasksEnabled!==false;
   state.calendarEnabled=state.calendarEnabled!==false;
@@ -6819,6 +6820,7 @@ function microsoftSyncState(){
   state.lastWarning=String(state.lastWarning||"");
   if(!Array.isArray(state.pendingDeletes))state.pendingDeletes=[];
   if(!Array.isArray(state.pendingEventDeletes))state.pendingEventDeletes=[];
+  if(!Array.isArray(state.dismissedTaskIds))state.dismissedTaskIds=[];
   return state;
 }
 function microsoftSyncAccount(){
@@ -6932,6 +6934,7 @@ async function microsoftSyncTasks(account){
       if(!remote?.id)continue;
       const remoteId=String(remote.id),key=String(list.id)+":"+remoteId;
       seen.add(key);
+      if(state.dismissedTaskIds.includes(key))continue;
       let local=(S.tasks||[]).find(task=>String(task.microsoft365TaskId||"")===remoteId);
       if(!local){
         const title=String(remote.title||"Untitled task").slice(0,180),sid="microsoft365:todo:"+key;
