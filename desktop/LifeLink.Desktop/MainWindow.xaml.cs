@@ -2031,10 +2031,23 @@ public partial class MainWindow : Window
 
     private void Window_PreviewKeyDown(object sender, KeyEventArgs e)
     {
+        if ((Keyboard.Modifiers & (ModifierKeys.Control | ModifierKeys.Alt | ModifierKeys.Shift | ModifierKeys.Windows)) == (ModifierKeys.Alt | ModifierKeys.Shift) && e.Key == Key.H)
+        {
+            // Alt+Shift+H belongs to LifeLink's built-in Browser Vault prompt,
+            // not the native WebView2 Browser History/passphrase dialog.
+            if (_shellReady && LifeLinkView.CoreWebView2 is { } lifeLinkShell)
+            {
+                _ = lifeLinkShell.ExecuteScriptAsync(
+                    "if(typeof lifeLinkBrowserVaultUnlockPrompt==='function')" +
+                    "lifeLinkBrowserVaultUnlockPrompt().catch(error=>console.warn('Browser Vault shortcut failed:',error));");
+            }
+            e.Handled = true;
+            return;
+        }
+
         if (AppPane.Visibility != Visibility.Visible) return;
         var control = (Keyboard.Modifiers & ModifierKeys.Control) != 0;
         var alt = (Keyboard.Modifiers & ModifierKeys.Alt) != 0;
-        var shift = (Keyboard.Modifiers & ModifierKeys.Shift) != 0;
         if (e.Key == Key.Escape)
         {
             ReturnToLifeLink();
@@ -2045,11 +2058,6 @@ public partial class MainWindow : Window
             SetToolbarVisible(true);
             AddressBox.Focus();
             AddressBox.SelectAll();
-            e.Handled = true;
-        }
-        else if ((Keyboard.Modifiers & (ModifierKeys.Control | ModifierKeys.Alt | ModifierKeys.Shift | ModifierKeys.Windows)) == (ModifierKeys.Alt | ModifierKeys.Shift) && e.Key == Key.H)
-        {
-            _ = OpenBrowserHistoryAsync();
             e.Handled = true;
         }
         else if (alt && e.Key == Key.F)
