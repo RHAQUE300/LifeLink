@@ -1561,6 +1561,50 @@ body:not(.rm) :is(details.task-outcomes-disclosure,details.recent-open-disclosur
  body:not(.rm) :is(details.task-outcomes-disclosure,details.recent-open-disclosure)::details-content{transition:none!important}
  body:not(.rm) details.recent-open-disclosure>.recent-open-summary{transition:none!important}
 }
+</style><style id="lifelink-home-uniform-recents-quicklinks">
+/* Recents and Quick Links use the same rectangular tile rhythm and title treatment. */
+.recent-open-strip .recent-open-item,.recent-open-grid .recent-open-item{
+ box-sizing:border-box;aspect-ratio:1.45/1;min-height:88px;padding:7px;border-radius:13px;
+ display:flex;flex-direction:column;justify-content:space-between;gap:5px;
+}
+.recent-open-strip .recent-open-preview,.recent-open-grid .recent-open-preview{
+ flex:1 1 auto;min-height:0;max-height:none;width:100%;aspect-ratio:auto;border-radius:8px;
+}
+.recent-open-strip .recent-open-copy,.recent-open-grid .recent-open-copy{
+ display:flex;align-items:center;justify-content:center;box-sizing:border-box;width:100%;
+ min-height:25px;padding:6px 7px;gap:0;text-align:center;
+}
+.recent-open-strip .recent-open-copy b,.recent-open-grid .recent-open-copy b{
+ display:block;width:100%;font-size:12px;line-height:1.25;text-align:center;
+}
+.recent-open-strip .recent-open-copy small{display:none}
+.quick-links-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px;margin-top:10px}
+.quick-link-item{position:relative;min-width:0;aspect-ratio:1.45/1;min-height:88px}
+.quick-link-tile{
+ box-sizing:border-box;display:flex!important;align-items:center;justify-content:center;width:100%;height:100%;
+ min-width:0;padding:10px 9px!important;border:1px solid var(--gb)!important;border-radius:13px!important;
+ background:rgba(120,130,150,.045)!important;color:var(--tx)!important;text-align:center;
+ font-size:12px!important;font-weight:650!important;line-height:1.25;white-space:normal;
+ overflow-wrap:anywhere;text-decoration:none;box-shadow:none;
+}
+.quick-link-tile:hover{background:rgba(120,130,150,.1)!important;transform:translateY(-2px)}
+.quick-link-delete{
+ position:absolute;top:5px;right:5px;z-index:2;width:19px;height:19px;min-height:19px;padding:0!important;
+ display:grid;place-items:center;border:1px solid var(--gb)!important;border-radius:50%!important;
+ background:var(--g)!important;color:var(--mut)!important;font-size:12px!important;line-height:1;
+}
+.quick-link-delete:hover{color:#d34b5a!important;border-color:rgba(211,75,90,.4)!important}
+[data-theme=dark] .recent-open-item,[data-theme=dark] .quick-link-tile{background:rgba(255,255,255,.035)!important}
+@media(max-width:760px){
+ .recent-open-strip,.recent-open-grid,.quick-links-grid{grid-template-columns:repeat(7,minmax(0,1fr));gap:5px}
+ .recent-open-strip .recent-open-item,.recent-open-grid .recent-open-item,.quick-link-item{min-height:66px;padding:4px;border-radius:9px}
+ .recent-open-strip .recent-open-preview,.recent-open-grid .recent-open-preview{border-radius:6px}
+ .recent-open-strip .recent-open-copy,.recent-open-grid .recent-open-copy{min-height:19px;padding:4px 2px}
+ .recent-open-strip .recent-open-copy b,.recent-open-grid .recent-open-copy b,.quick-link-tile{font-size:10px!important}
+ .quick-link-tile{padding:7px 5px!important;border-radius:9px!important}
+ .quick-link-delete{top:2px;right:2px;width:15px;height:15px;min-height:15px;font-size:10px!important}
+}
+@media(prefers-reduced-motion:reduce){.quick-link-tile{transition:none!important}}
 </style><style id="lifelink-startup-auth-notifications">
 #ll-startup-screen{position:fixed;inset:0;z-index:10000;display:grid;place-items:center;padding:24px;background:radial-gradient(55% 45% at 8% 8%,#bcd7ff,transparent),radial-gradient(45% 45% at 92% 18%,#ffcfe4,transparent),radial-gradient(60% 55% at 55% 100%,#c3f3e0,transparent),#eef3fb;transition:opacity .32s ease,visibility .32s}
 #ll-startup-screen.is-done{opacity:0;visibility:hidden;pointer-events:none}
@@ -4994,7 +5038,7 @@ const V={
 home:()=>{refreshRecentlyOpenedDaily();const h=new Date().getHours();
  return `<h1>${h<12?'Good morning':h<18?'Good afternoon':'Good evening'}, ${esc(S.name)}</h1>
 <div class="grid" style="grid-template-columns:1fr"><div class="col">${taskStatsHtml()}${recentlyOpenedHtml()}
-<div class="glass card"><div style="display:flex;align-items:center;justify-content:space-between"><h2>Quick Links</h2><button class="btn" data-a="addlinkhome" style="font-size:12px;padding:2px 10px">+ Add Link</button></div><div class="row" style="flex-wrap:wrap;border:0">${S.links.map((l,idx)=>`<span style="display:inline-flex;align-items:center;gap:6px"><a class="btn" href="#" data-a="openlink" data-k="home" data-i="${idx}">${esc(l.t)} ↗</a><button class="btn" onclick="S.links.splice(${idx},1);save();render()" style="padding:2px 6px;font-size:10px" title="Remove">×</button></span>`).join('')}</div></div>
+<div class="glass card quick-links-card"><div style="display:flex;align-items:center;justify-content:space-between"><h2>Quick Links</h2><button class="btn" data-a="addlinkhome" style="font-size:12px;padding:2px 10px">+ Add Link</button></div><div class="quick-links-grid">${S.links.map((l,idx)=>`<div class="quick-link-item"><a class="quick-link-tile" href="#" data-a="openlink" data-k="home" data-i="${idx}" title="${esc(l.t)}">${esc(l.t)}</a><button type="button" class="quick-link-delete" onclick="S.links.splice(${idx},1);save();render()" aria-label="Remove ${esc(l.t)}" title="Remove">×</button></div>`).join('')}</div></div>
 </div>
 </div>`},
 todo:()=>`<h1>To Do</h1><div class="glass card todo-hub"><div class="todo-controls"><input id="q" type="search" placeholder="Search tasks and events…" value="${esc(U.q)}" aria-label="Search tasks and events"><div class="todo-control-actions"><select id="todo-range" aria-label="Date range" style="width:auto"><option value="upcoming"${U.todoRange==='upcoming'?' selected':''}>Upcoming</option><option value="today"${U.todoRange==='today'?' selected':''}>Today</option><option value="all"${U.todoRange==='all'?' selected':''}>All dates</option></select><select id="f" aria-label="Task status" style="width:auto">${['All','Open','Done'].map(x=>`<option${U.f==x?' selected':''}>${x}</option>`).join('')}</select><button class="btn pri" data-a="newtask">＋ Add task</button><button class="btn" data-a="evnew" data-i="${ymd(new Date())}">＋ Add event</button></div></div><div class="todo-progress"><div class="todo-progress-copy"><b>Overall progress</b><span id="pg" class="sub"></span></div><div class="bar"><i id="pb"></i></div></div><div id="tl" class="todo-sections"></div></div>`,
