@@ -181,11 +181,10 @@ public partial class MainWindow : Window
             return;
         }
 
-        if (!OperatingSystem.IsWindows() ||
-            RuntimeInformation.ProcessArchitecture != Architecture.Arm64)
+        if (!OperatingSystem.IsWindows())
         {
             if (manual)
-                SendDesktopUpdateStatus("unavailable", "In-app updates are currently published for Windows ARM64 only.");
+                SendDesktopUpdateStatus("unavailable", "In-app updates are available for Windows Desktop installations only.");
             return;
         }
 
@@ -2307,8 +2306,7 @@ public partial class MainWindow : Window
             return;
         }
 
-        if (!OperatingSystem.IsWindows() ||
-            RuntimeInformation.ProcessArchitecture != Architecture.Arm64)
+        if (!OperatingSystem.IsWindows())
             return;
 
         try
