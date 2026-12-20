@@ -7951,7 +7951,7 @@ function openIsland(mode){
        <div style="font-weight:650;font-size:12px;margin-bottom:6px">Quick settings</div>
        ${SET[0][1].map(([k,l,t,o])=>`<div class="row" style="font-size:13px"><label style="flex:1">${l}</label>${ctl(k,t,o)}</div>`).join('')}
       </div>
-      <div class="row ll-account-profile-actions" style="border:0;margin-top:10px;padding:0"><button id="island-profile-more" class="btn" type="button" onclick="closeIsland();location.hash='#/settings'">Show more</button><button id="island-profile-save" class="btn pri" type="button" onclick="closeIsland();toast('Profile saved')">Save Profile</button></div>
+      <div class="row ll-account-profile-actions" style="border:0;margin-top:10px;padding:0"><button id="island-profile-save" class="btn pri" type="button" onclick="closeIsland();toast('Profile saved')">Save Profile</button></div>
     </div>`;
   }
 }
