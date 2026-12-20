@@ -6798,6 +6798,200 @@ async function disconnectMicrosoft(accountId){
   });
 }
 
+let microsoftSyncBusy=false,microsoftSyncTimer=null,microsoftSyncDebounce=null,microsoftSyncApplyingRemote=false;
+function microsoftSyncState(){
+  if(!S.microsoftSync||typeof S.microsoftSync!=="object"||Array.isArray(S.microsoftSync))S.microsoftSync={tasksEnabled:true,taskListId:"",lastSyncAt:0,lastError:"",pendingDeletes:[]};
+  const state=S.microsoftSync;
+  state.tasksEnabled=state.tasksEnabled!==false;
+  state.taskListId=String(state.taskListId||"");
+  state.lastSyncAt=Number(state.lastSyncAt)||0;
+  state.lastError=String(state.lastError||"");
+  if(!Array.isArray(state.pendingDeletes))state.pendingDeletes=[];
+  return state;
+}
+function microsoftSyncAccount(){
+  const accounts=Array.isArray(microsoftConnectionStatus?.accounts)?microsoftConnectionStatus.accounts:[];
+  return accounts.find(account=>account.toolkit==="microsoft_365"&&account.status==="ACTIVE")||null;
+}
+async function microsoftSyncExecute(account,toolSlug,args={}){
+  const result=await microsoftApi("/api/microsoft/execute","POST",{accountId:account.id,toolSlug,arguments:args});
+  return result&&result.result?result.result:result;
+}
+function microsoftSyncFindRecord(value,keys,depth=0){
+  if(!value||typeof value!=="object"||Array.isArray(value)||depth>6)return null;
+  if(value.id||value.taskId||value.task_id)return value;
+  for(const key of keys){const nested=value[key];if(nested&&typeof nested==="object"){if(Array.isArray(nested)){const found=nested.find(item=>item&&typeof item==="object"&&(item.id||item.taskId||item.task_id));if(found)return found}else{const found=microsoftSyncFindRecord(nested,keys,depth+1);if(found)return found}}}
+  return null;
+}
+function microsoftSyncTaskDue(task){
+  const raw=task?.dueDateTime?.dateTime||task?.due_date_time?.dateTime||task?.due_date_time||"";
+  return String(raw||"").slice(0,10);
+}
+function microsoftSyncTaskStatus(task){return String(task?.status||"").toLowerCase()==="completed"}
+function microsoftSyncTaskImportance(task){const value=String(task?.importance||"normal").toLowerCase();return value==="high"?"High":value==="low"?"Low":"Medium"}
+function microsoftSyncTaskUpdated(task){return Date.parse(task?.lastModifiedDateTime||task?.last_modified_date_time||"")||0}
+function microsoftSyncQueueTask(task){
+  if(!task||microsoftSyncApplyingRemote)return;
+  task.updatedAt=Date.now();
+  if(task.microsoft365TaskId||microsoftSyncState().tasksEnabled){
+    task.microsoft365PendingPush=true;
+    task.microsoft365RemoteDeleted=false;
+    clearTimeout(microsoftSyncDebounce);
+    microsoftSyncDebounce=setTimeout(()=>microsoftSyncNow({silent:true}).catch(error=>console.warn("Microsoft task sync retry:",error)),1800);
+  }
+}
+async function microsoftSyncTaskLists(account){
+  const listed=await aiOrganiserMicrosoftPages(account,"MICROSOFT_365_LIST_TASK_LISTS",{top:100},["taskLists","lists","value","items"],10,500,"cursor");
+  return listed.items;
+}
+async function microsoftSyncAllTasksInList(account,list){
+  const listed=await aiOrganiserMicrosoftPages(account,"MICROSOFT_365_LIST_TASKS",{list_id:list.id,top:100},["tasks","value","items"],20,2000,"cursor");
+  return listed.items;
+}
+function microsoftSyncApplyRemoteTask(local,remote,listId){
+  const due=microsoftSyncTaskDue(remote),done=microsoftSyncTaskStatus(remote),remoteUpdated=microsoftSyncTaskUpdated(remote)||Date.now();
+  microsoftSyncApplyingRemote=true;
+  try{
+    local.title=String(remote.title||local.title||"Untitled task").slice(0,180);
+    local.due=due;local.due_at=due;local.pri=microsoftSyncTaskImportance(remote);
+    local.done=done;local.prog=done?100:Math.min(99,Number(local.prog)||0);
+    local.completed_at=done?(Date.parse(remote.completedDateTime?.dateTime||"")||remoteUpdated):0;
+    local.completedAt=local.completed_at;
+    local.notes=String(remote.body?.content||local.notes||"").slice(0,8000);
+    local.microsoft365TaskId=String(remote.id||"");
+    local.microsoft365TaskListId=String(listId||"");
+    local.microsoft365Imported=true;local.microsoft365RemoteDeleted=false;
+    local.microsoft365LastSyncedRemoteAt=remoteUpdated;
+    local.microsoft365LastSyncedLocalAt=Date.now();
+    local.microsoft365PendingPush=false;local.microsoft365SyncError="";
+    local.updatedAt=Date.now();
+  }finally{microsoftSyncApplyingRemote=false}
+}
+async function microsoftSyncPushTask(account,task,defaultListId){
+  const state=microsoftSyncState();
+  if(!task||!task.microsoft365PendingPush)return false;
+  const listId=String(task.microsoft365TaskListId||state.taskListId||defaultListId||"");
+  if(!listId)throw new Error("No Microsoft To Do task list is available.");
+  const importance=String(task.pri||"Medium").toLowerCase()==="high"?"high":String(task.pri||"").toLowerCase()==="low"?"low":"normal";
+  const status=task.done?"completed":"notStarted";
+  const due=String(task.due||"").slice(0,10);
+  const tz=Intl.DateTimeFormat().resolvedOptions().timeZone||"UTC";
+  let result;
+  if(task.microsoft365TaskId){
+    const args={todo_task_list_id:listId,task_id:task.microsoft365TaskId,title:String(task.title||"Untitled task").slice(0,255),status,importance,body:{content:String(task.notes||""),contentType:"text"}};
+    if(due)args.dueDateTime={dateTime:due+"T00:00:00",timeZone:tz};
+    result=await microsoftSyncExecute(account,"MICROSOFT_365_UPDATE_TODO_TASK",args);
+  }else{
+    const args={list_id:listId,title:String(task.title||"Untitled task").slice(0,255),status,importance,body_content:String(task.notes||""),body_content_type:"text",time_zone:tz};
+    if(due)args.due_date_time=due+"T00:00:00";
+    result=await microsoftSyncExecute(account,"MICROSOFT_365_MICROSOFT_TODO_CREATE_TASK",args);
+    const created=microsoftSyncFindRecord(result,["task","data","result","output"]);
+    const taskId=String(created?.id||created?.taskId||created?.task_id||"");
+    if(!taskId)throw new Error("Microsoft To Do did not return the created task ID.");
+    task.microsoft365TaskId=taskId;
+  }
+  task.microsoft365TaskListId=listId;task.microsoft365Imported=false;
+  task.microsoft365PendingPush=false;task.microsoft365RemoteDeleted=false;task.microsoft365SyncError="";
+  task.microsoft365LastSyncedLocalAt=Date.now();task.microsoft365LastSyncedRemoteAt=Date.now();
+  return true;
+}
+async function microsoftSyncTasks(account){
+  const state=microsoftSyncState();
+  if(!state.tasksEnabled)return;
+  const lists=await microsoftSyncTaskLists(account);
+  if(!lists.length)throw new Error("Microsoft To Do returned no task lists.");
+  const defaultList=lists.find(list=>list.wellknownListName==="defaultList"||list.wellknown_list_name==="defaultList")||lists[0];
+  if(!state.taskListId||!lists.some(list=>String(list.id)===state.taskListId))state.taskListId=String(defaultList.id);
+  const seen=new Set(),remoteById=new Map();
+  for(const list of lists){
+    if(!list?.id)continue;
+    const tasks=await microsoftSyncAllTasksInList(account,list);
+    for(const remote of tasks){
+      if(!remote?.id)continue;
+      const remoteId=String(remote.id),key=String(list.id)+":"+remoteId;
+      seen.add(key);remoteById.set(key,{remote,list});
+      let local=(S.tasks||[]).find(task=>String(task.microsoft365TaskId||"")===remoteId&&String(task.microsoft365TaskListId||"")===String(list.id));
+      if(!local){
+        const title=String(remote.title||"Untitled task").slice(0,180),sid="microsoft365:todo:"+key;
+        local=(S.tasks||[]).find(task=>String(task.sid||"")===sid);
+        if(!local){
+          microsoftSyncApplyingRemote=true;
+          try{local=addTask({title,src:"Microsoft To Do",due:microsoftSyncTaskDue(remote),pri:microsoftSyncTaskImportance(remote),sid,notify:false})}
+          finally{microsoftSyncApplyingRemote=false}
+          if(!local)continue;
+        }
+        microsoftSyncApplyRemoteTask(local,remote,list.id);
+        continue;
+      }
+      const remoteUpdated=microsoftSyncTaskUpdated(remote),lastRemote=Number(local.microsoft365LastSyncedRemoteAt)||0;
+      const localUpdated=Number(local.updatedAt)||Number(local.createdAt)||0,lastLocal=Number(local.microsoft365LastSyncedLocalAt)||0;
+      const remoteChanged=remoteUpdated>lastRemote,localChanged=localUpdated>lastLocal;
+      if(remoteChanged&&(!localChanged||remoteUpdated>=localUpdated)){
+        microsoftSyncApplyRemoteTask(local,remote,list.id);
+      }else if(localChanged||local.microsoft365PendingPush){
+        local.microsoft365PendingPush=true;
+        await microsoftSyncPushTask(account,local,state.taskListId);
+      }else{
+        local.microsoft365LastSyncedRemoteAt=remoteUpdated||lastRemote;
+        local.microsoft365LastSyncedLocalAt=localUpdated||lastLocal;
+      }
+    }
+  }
+  for(const task of (S.tasks||[])){
+    if(task.microsoft365TaskId&&task.microsoft365TaskListId){
+      const key=String(task.microsoft365TaskListId)+":"+String(task.microsoft365TaskId);
+      if(!seen.has(key)&&!task.microsoft365RemoteDeleted){
+        task.microsoft365RemoteDeleted=true;task.microsoft365TaskId="";task.microsoft365SyncError="This task was removed from Microsoft To Do. The LifeLink copy was kept.";
+      }
+    }
+  }
+  for(const task of (S.tasks||[]).filter(item=>item.microsoft365PendingPush)){
+    await microsoftSyncPushTask(account,task,state.taskListId);
+  }
+}
+async function microsoftSyncNow(options={}){
+  const state=microsoftSyncState();
+  if(microsoftSyncBusy||!S?.loggedIn)return false;
+  microsoftSyncBusy=true;
+  const silent=options.silent===true;
+  try{
+    if(!microsoftConnectionStatus)await refreshMicrosoftConnectionStatus();
+    const account=microsoftSyncAccount();
+    if(!account){if(!silent)toast("Connect Microsoft 365 in Settings before syncing tasks.");return false}
+    await microsoftSyncTasks(account);
+    state.lastSyncAt=Date.now();state.lastError="";
+    save();
+    if(!silent)toast("Microsoft To Do synchronised with LifeLink.");
+    renderMicrosoftSyncManager();
+    return true;
+  }catch(error){
+    state.lastError=String(error?.message||error).slice(0,240);
+    save();renderMicrosoftSyncManager();
+    if(!silent)toast("Microsoft sync failed: "+state.lastError.slice(0,160));
+    return false;
+  }finally{microsoftSyncBusy=false}
+}
+function microsoftSyncQueueExistingTasks(){
+  askConfirm("Sync existing LifeLink tasks","This will create a Microsoft To Do copy of every LifeLink task that is not already linked. Existing Microsoft tasks are matched by their saved connection ID, not by title. Continue?",()=>{
+    (S.tasks||[]).forEach(task=>{if(!task.microsoft365TaskId){task.microsoft365PendingPush=true;task.microsoft365RemoteDeleted=false}});
+    save();microsoftSyncNow({silent:false});
+  });
+}
+function microsoftSyncMarkup(){
+  const state=microsoftSyncState(),account=microsoftSyncAccount();
+  const last=state.lastSyncAt?new Date(state.lastSyncAt).toLocaleString():"Not synced yet";
+  return '<div class="row" style="align-items:center;flex-wrap:wrap"><div style="flex:1;min-width:180px"><b>'+(account?"Microsoft To Do sync ready":"Connect Microsoft 365 first")+'</b><p class="sub" style="margin:4px 0 0">New LifeLink tasks and Microsoft To Do changes are synchronised both ways. Existing LifeLink tasks can be uploaded separately.</p></div><button class="btn pri" data-a="microsoftsyncnow" '+(account?"":'disabled')+'>Sync now</button></div>'+
+    '<div class="row" style="align-items:center"><label for="microsoft-sync-tasks" style="flex:1">Enable two-way Microsoft To Do task sync</label><input id="microsoft-sync-tasks" type="checkbox" data-msync="tasksEnabled" style="width:auto" '+(state.tasksEnabled?'checked':'')+'></div>'+
+    '<div class="sub" style="font-size:12px">Last sync: '+esc(last)+(state.lastError?' · <span style="color:var(--red)">'+esc(state.lastError)+'</span>':'')+'</div>'+
+    '<div class="row" style="border:0;flex-wrap:wrap"><button class="btn" data-a="microsoftsyncall" '+(account?"":'disabled')+'>Sync existing LifeLink tasks to Microsoft To Do</button></div>';
+}
+function renderMicrosoftSyncManager(){const el=$("#settings-microsoft-sync");if(el)el.innerHTML=microsoftSyncMarkup()}
+function startMicrosoftSyncLoop(){
+  clearInterval(microsoftSyncTimer);
+  if(!S?.loggedIn)return;
+  microsoftSyncTimer=setInterval(()=>microsoftSyncNow({silent:true}),5*60*1000);
+}
+
 
 /* ---------- AI connector organiser helpers ---------- */
 let aiOrganiserBusy=false;
