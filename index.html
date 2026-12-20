@@ -4637,8 +4637,9 @@ document.addEventListener('toggle',event=>{
 },true);
 
 function addTask(o){
- if(S.tasks.filter(t=>!t.done).length>=25){toast('Task limit reached');return null}
- const t={id:uid(),n:S.next++,title:o.title,createdAt:Date.now(),updatedAt:Date.now(),src:o.src||'Manual',pri:o.pri||'Medium',due:o.due||'',due_at:o.due||'',completed_at:0,dismissed_at:0,prog:0,done:false,notes:'',links:[],sid:o.sid||''};
+ if(o.done!==true&&S.tasks.filter(t=>!t.done).length>=25){toast('Task limit reached');return null}
+ const completedAt=o.done===true?(Number(o.completedAt)||Date.now()):0;
+ const t={id:uid(),n:S.next++,title:o.title,createdAt:Date.now(),updatedAt:Date.now(),src:o.src||'Manual',pri:o.pri||'Medium',due:o.due||'',due_at:o.due||'',completed_at:completedAt,completedAt,dismissed_at:0,prog:o.done===true?100:0,done:o.done===true,notes:'',links:[],sid:o.sid||''};
  if(!microsoftSyncApplyingRemote&&microsoftSyncState().tasksEnabled)t.microsoft365PendingPush=true;
  S.tasks.push(t);if(o.notify!==false)note('Tasks','New task: '+t.title,true,'task:created:'+t.id);save();if(t.microsoft365PendingPush)microsoftSyncQueueTask(t);return t;
 }
@@ -6867,7 +6868,7 @@ function microsoftSyncApplyRemoteTask(local,remote,listId){
   microsoftSyncApplyingRemote=true;
   try{
     const wasDone=!!local.done;
-    if(done&&!wasDone)archiveTaskOutcome(local,"completed");
+    if(done&&!local.historyLogged)archiveTaskOutcome(local,"completed");
     if(!done&&wasDone)S.taskHistory=(S.taskHistory||[]).filter(item=>String(item.taskId||item.id)!==String(local.id));
     local.title=String(remote.title||local.title||"Untitled task").slice(0,180);
     local.due=due;local.due_at=due;local.pri=microsoftSyncTaskImportance(remote);
@@ -6937,7 +6938,7 @@ async function microsoftSyncTasks(account){
         local=(S.tasks||[]).find(task=>String(task.sid||"")===sid);
         if(!local){
           microsoftSyncApplyingRemote=true;
-          try{local=addTask({title,src:"Microsoft To Do",due:microsoftSyncTaskDue(remote),pri:microsoftSyncTaskImportance(remote),sid,notify:false})}
+          try{local=addTask({title,src:"Microsoft To Do",due:microsoftSyncTaskDue(remote),pri:microsoftSyncTaskImportance(remote),sid,notify:false,done:microsoftSyncTaskStatus(remote),completedAt:Date.parse(remote.completedDateTime?.dateTime||"")||0})}
           finally{microsoftSyncApplyingRemote=false}
           if(!local){skippedRemoteTasks++;continue}
         }
