@@ -4261,7 +4261,7 @@ function removeTask(task,reason='Deleted'){
   task.dismissed_at=Date.now();task.dismissedAt=task.dismissed_at;
   archiveTaskOutcome(task,'dismissed',reason||'Deleted');
  }
- if(task.microsoft365TaskId&&task.microsoft365TaskListId){const state=microsoftSyncState();if(!state.pendingDeletes.some(item=>item.taskId===task.microsoft365TaskId&&item.listId===task.microsoft365TaskListId))state.pendingDeletes.push({taskId:String(task.microsoft365TaskId),listId:String(task.microsoft365TaskListId)});clearTimeout(microsoftSyncDebounce);microsoftSyncDebounce=setTimeout(()=>microsoftSyncNow({silent:true}),1000)}
+ if(task.microsoft365TaskId&&task.microsoft365TaskListId){const state=microsoftSyncState(),accountId=String(task.microsoft365AccountId||"");if(!state.pendingDeletes.some(item=>item.taskId===task.microsoft365TaskId&&item.listId===task.microsoft365TaskListId&&item.accountId===accountId))state.pendingDeletes.push({taskId:String(task.microsoft365TaskId),listId:String(task.microsoft365TaskListId),accountId});clearTimeout(microsoftSyncDebounce);microsoftSyncDebounce=setTimeout(()=>microsoftSyncNow({silent:true}),1000)}
  S.tasks=S.tasks.filter(item=>item.id!==task.id);return true;
 }
 function commitTaskDismissal(task,reason=''){
@@ -6865,7 +6865,7 @@ async function microsoftSyncAllTasksInList(account,list){
   if(listed.hasMore)throw new Error("A Microsoft To Do list has more than 5,000 tasks; sync stopped to avoid an incomplete import.");
   return listed.items;
 }
-function microsoftSyncApplyRemoteTask(local,remote,listId){
+function microsoftSyncApplyRemoteTask(local,remote,listId,accountId){
   const due=microsoftSyncTaskDue(remote),done=microsoftSyncTaskStatus(remote),remoteUpdated=microsoftSyncTaskUpdated(remote)||Number(local.microsoft365LastSyncedRemoteAt)||Date.now(),completedAt=done?(Date.parse(remote.completedDateTime?.dateTime||"")||remoteUpdated):0,localSyncTime=Date.now();
   microsoftSyncApplyingRemote=true;
   try{
@@ -6880,6 +6880,7 @@ function microsoftSyncApplyRemoteTask(local,remote,listId){
     local.notes=String(remote.body?.content||local.notes||"").slice(0,8000);
     local.microsoft365TaskId=String(remote.id||"");
     local.microsoft365TaskListId=String(listId||"");
+    local.microsoft365AccountId=String(accountId||"");
     local.microsoft365Imported=true;local.microsoft365RemoteDeleted=false;
     local.microsoft365LastSyncedRemoteAt=remoteUpdated;
     local.microsoft365LastSyncedLocalAt=localSyncTime;
@@ -6890,6 +6891,7 @@ function microsoftSyncApplyRemoteTask(local,remote,listId){
 async function microsoftSyncPushTask(account,task,defaultListId){
   const state=microsoftSyncState();
   if(!task||!task.microsoft365PendingPush)return false;
+  if(task.microsoft365AccountId&&task.microsoft365AccountId!==account.id){task.microsoft365TaskId="";task.microsoft365TaskListId="";task.microsoft365RemoteDeleted=false}
   const listId=String(task.microsoft365TaskListId||state.taskListId||defaultListId||"");
   if(!listId)throw new Error("No Microsoft To Do task list is available.");
   const importance=String(task.pri||"Medium").toLowerCase()==="high"?"high":String(task.pri||"").toLowerCase()==="low"?"low":"normal";
@@ -6910,7 +6912,7 @@ async function microsoftSyncPushTask(account,task,defaultListId){
     if(!taskId)throw new Error("Microsoft To Do did not return the created task ID.");
     task.microsoft365TaskId=taskId;
   }
-  task.microsoft365TaskListId=listId;task.microsoft365Imported=false;
+  task.microsoft365TaskListId=listId;task.microsoft365AccountId=account.id;task.microsoft365Imported=false;
   task.microsoft365PendingPush=false;task.microsoft365RemoteDeleted=false;task.microsoft365SyncError="";
   task.microsoft365LastSyncedLocalAt=Date.now();task.microsoft365LastSyncedRemoteAt=Date.now();
   return true;
@@ -6919,8 +6921,9 @@ async function microsoftSyncTasks(account){
   const state=microsoftSyncState();
   if(!state.tasksEnabled)return;
   for(const pending of [...state.pendingDeletes]){
-    try{await microsoftSyncExecute(account,"MICROSOFT_365_DELETE_TODO_TASK",{todo_task_list_id:pending.listId,task_id:pending.taskId});state.pendingDeletes=state.pendingDeletes.filter(item=>item.taskId!==pending.taskId||item.listId!==pending.listId)}
-    catch(error){if(/404|not found|does not exist/i.test(String(error?.message||error)))state.pendingDeletes=state.pendingDeletes.filter(item=>item.taskId!==pending.taskId||item.listId!==pending.listId);else throw error}
+    if(pending.accountId&&pending.accountId!==account.id)continue;
+    try{await microsoftSyncExecute(account,"MICROSOFT_365_DELETE_TODO_TASK",{todo_task_list_id:pending.listId,task_id:pending.taskId});state.pendingDeletes=state.pendingDeletes.filter(item=>item.taskId!==pending.taskId||item.listId!==pending.listId||item.accountId!==pending.accountId)}
+    catch(error){if(/404|not found|does not exist/i.test(String(error?.message||error)))state.pendingDeletes=state.pendingDeletes.filter(item=>item.taskId!==pending.taskId||item.listId!==pending.listId||item.accountId!==pending.accountId);else throw error}
   }
   const lists=await microsoftSyncTaskLists(account);
   if(!lists.length)throw new Error("Microsoft To Do returned no task lists.");
@@ -6935,7 +6938,7 @@ async function microsoftSyncTasks(account){
       const remoteId=String(remote.id),key=String(list.id)+":"+remoteId;
       seen.add(key);
       if(state.dismissedTaskIds.includes(key))continue;
-      let local=(S.tasks||[]).find(task=>String(task.microsoft365TaskId||"")===remoteId);
+      let local=(S.tasks||[]).find(task=>String(task.microsoft365TaskId||"")===remoteId&&(!task.microsoft365AccountId||task.microsoft365AccountId===account.id));
       if(!local){
         const title=String(remote.title||"Untitled task").slice(0,180),sid="microsoft365:todo:"+key;
         local=(S.tasks||[]).find(task=>String(task.sid||"")===sid);
@@ -6945,7 +6948,7 @@ async function microsoftSyncTasks(account){
           finally{microsoftSyncApplyingRemote=false}
           if(!local){skippedRemoteTasks++;continue}
         }
-        microsoftSyncApplyRemoteTask(local,remote,list.id);
+        microsoftSyncApplyRemoteTask(local,remote,list.id,account.id);
         continue;
       }
       const remoteUpdated=microsoftSyncTaskUpdated(remote),lastRemote=Number(local.microsoft365LastSyncedRemoteAt)||0;
@@ -6965,7 +6968,7 @@ async function microsoftSyncTasks(account){
   for(const task of (S.tasks||[])){
     if(task.microsoft365TaskId&&task.microsoft365TaskListId){
       const key=String(task.microsoft365TaskListId)+":"+String(task.microsoft365TaskId);
-      if(!seen.has(key)&&!task.microsoft365RemoteDeleted){
+      if((!task.microsoft365AccountId||task.microsoft365AccountId===account.id)&&!seen.has(key)&&!task.microsoft365RemoteDeleted){
         task.microsoft365RemoteDeleted=true;task.microsoft365TaskId="";task.microsoft365SyncError="This task was removed from Microsoft To Do. The LifeLink copy was kept.";
       }
     }
@@ -7113,7 +7116,7 @@ async function microsoftSyncNow(options={}){
 }
 function microsoftSyncQueueExistingTasks(){
   askConfirm("Sync existing LifeLink tasks","This will create a Microsoft To Do copy of every LifeLink task that is not already linked. Existing Microsoft tasks are matched by their saved connection ID, not by title. Continue?",()=>{
-    (S.tasks||[]).forEach(task=>{if(!task.microsoft365TaskId){task.microsoft365PendingPush=true;task.microsoft365RemoteDeleted=false}});
+    (S.tasks||[]).forEach(task=>{if(!task.microsoft365TaskId||task.microsoft365AccountId!==microsoftSyncAccount()?.id){task.microsoft365PendingPush=true;task.microsoft365RemoteDeleted=false}});
     save();microsoftSyncNow({silent:false});
   });
 }
