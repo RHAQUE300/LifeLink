@@ -167,4 +167,14 @@ assert.ok(html.includes('const travel=Math.max(-window.innerWidth,Math.min(windo
 assert.ok(html.includes('const threshold=Math.max(88,swipe.card.offsetWidth*.28)'),'notification swipes must require a deliberate horizontal gesture in either direction');
 assert.ok(html.includes("swipe.card.style.opacity='0';swipe.card.style.pointerEvents='none'"),'swiped notifications must animate completely off-screen before their action is applied');
 
+
+assert.match(html,/\.recent-open-strip \.recent-open-item,\.recent-open-grid \.recent-open-item\{[^}]*aspect-ratio:1\.45\/1;min-height:88px/,'Recents tiles must have a consistent rectangular shape and minimum size');
+assert.match(html,/\.recent-open-strip \.recent-open-copy b,\.recent-open-grid \.recent-open-copy b\{[^}]*font-size:12px/,'Recents tile titles must use a consistent readable size');
+assert.match(html,/\.quick-links-grid\{display:grid;grid-template-columns:repeat\(7,minmax\(0,1fr\)\)/,'Quick Links must use a uniform tile grid aligned with Recents');
+assert.match(html,/\.quick-link-item\{position:relative;min-width:0;aspect-ratio:1\.45\/1;min-height:88px\}/,'Quick Links tiles must share the rectangular proportions of Recents');
+assert.match(html,/\.quick-link-tile\{[^}]*align-items:center;justify-content:center;width:100%;height:100%/,'Quick Link titles must be vertically and horizontally centred inside their tiles');
+assert.match(html,/\.quick-link-tile\{[^}]*font-size:12px!important/,'Quick Link title text must match the desktop Recents title size');
+assert.match(html,/\.recent-open-strip \.recent-open-copy b,\.recent-open-grid \.recent-open-copy b,\.quick-link-tile\{font-size:10px!important\}/,'Quick Link and Recents titles must share the same mobile text size');
+assert.ok(html.includes('class="quick-link-delete"'),'Quick Link removal must remain available after the tile redesign');
+
 console.log('LifeLink browser library regression tests passed.');
