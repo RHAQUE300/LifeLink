@@ -82,3 +82,11 @@ jobs:
             artifacts/LifeLink-Velopack-${{ matrix.rid }}/releases.${{ matrix.rid }}.json
           if-no-files-found: error
           retention-days: 30
+
+      - name: Upload Windows desktop runtime
+        uses: actions/upload-artifact@v4
+        with:
+          name: LifeLink-Desktop-${{ matrix.rid }}
+          path: artifacts/LifeLink-Desktop-${{ matrix.rid }}/
+          if-no-files-found: error
+          retention-days: 30
