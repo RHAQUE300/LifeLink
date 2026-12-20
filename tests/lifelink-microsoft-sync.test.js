@@ -8,7 +8,12 @@ for (const name of [
   "microsoftSyncApplyRemoteTask",
   "microsoftSyncQueueTask",
   "microsoftSyncNow",
-  "microsoftSyncQueueExistingTasks"
+  "microsoftSyncQueueExistingTasks",
+  "microsoftSyncCalendar",
+  "microsoftSyncPushEvent",
+  "microsoftSyncApplyRemoteEvent",
+  "microsoftSyncQueueEvent",
+  "microsoftSyncQueueExistingEvents"
 ]) assert.match(html, new RegExp("function " + name + "\\("), name + " must exist");
 
 for (const slug of [
@@ -36,4 +41,18 @@ assert.match(html, /microsoftSyncQueueTask\(t\);save\(\);render\(\)/);
 assert.match(html, /microsoftSyncQueueTask\(t\);save\(\)\}/);
 assert.match(html, /microsoftSyncNow\(\{silent:true\}\)/);
 
-console.log("Microsoft To Do bidirectional sync regression tests passed.");
+for (const slug of [
+  "MICROSOFT_365_GET_CALENDAR_VIEW",
+  "MICROSOFT_365_CALENDAR_CREATE_EVENT",
+  "MICROSOFT_365_UPDATE_CALENDAR_EVENT",
+  "MICROSOFT_365_DELETE_CALENDAR_EVENT"
+]) assert.ok(html.includes(slug), "Missing Outlook Calendar action: " + slug);
+assert.match(html, /calendarEnabled:true/);
+assert.match(html, /data-msync="calendarEnabled"/);
+assert.match(html, /microsoft365EventId=eventId/);
+assert.match(html, /remoteChanged=remoteUpdated>lastRemote/);
+assert.match(html, /localChanged=localUpdated>lastLocal/);
+assert.match(html, /Promise\.allSettled\(\[microsoftSyncTasks\(account\),microsoftSyncCalendar\(account\)\]\)/);
+assert.match(html, /data-a="microsoftsyncevents"/);
+
+console.log("Microsoft To Do and Outlook Calendar bidirectional sync regression tests passed.");
