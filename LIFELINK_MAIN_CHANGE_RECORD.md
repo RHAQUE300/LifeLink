@@ -49,3 +49,9 @@ This file records user-requested changes merged into `main`. Keep each entry ide
 - Removed Apps and Recents from the hosted website and installed PWA, including their related feature functionality.
 - Retained Apps and Recents in LifeLink Desktop (Windows WebView2 and native macOS).
 - Merge commit: `55b0c790c2eefe375153620a5f498df8ad5b6e1e`.
+
+## 2026-12-20 — PR #45
+- Removed the “An existing encrypted library was found. Your saved records will be kept.” reassurance paragraph from the Browser Data Library unlock prompt.
+- Removed passphrase Show/Hide controls from the Browser Vault prompt; passphrase fields remain masked in both unlock and create flows.
+- Kept passphrase validation, confirmation, cancel, and unlock/create actions intact.
+- Merge commit: `03de941a84e86889f0d13412fab82ca54add1d89`.
