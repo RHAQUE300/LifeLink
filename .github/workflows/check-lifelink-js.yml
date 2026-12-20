@@ -87,6 +87,8 @@ jobs:
         run: node --check lifelink-integrations.js
       - name: Run deferred-feature regression tests
         run: node tests/lifelink-deferred-features.test.js
+      - name: Run Microsoft 365 single-connection regression tests
+        run: node tests/lifelink-microsoft-connection.test.js
       - name: Run desktop installer and updater regression tests
         run: node tests/lifelink-desktop-updater.test.js
       - name: Check Cloudflare Worker JavaScript

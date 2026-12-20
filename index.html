@@ -6768,11 +6768,12 @@ function microsoftManagerMarkup(){
   const accounts=Array.isArray(microsoftConnectionStatus?.accounts)?microsoftConnectionStatus.accounts:[];
   const active=accounts.filter(a=>a.status==="ACTIVE");
   if(microsoftConnectionLoading&&!microsoftConnectionStatus)return '<p class="sub">Checking Microsoft connection…</p>';
-  const toolkitNames={microsoft_365:"Work/school Microsoft 365",microsoft_teams:"Work/school Microsoft Teams",outlook:"Personal Outlook",one_drive:"Personal OneDrive",excel:"Personal Excel"};
+  const toolkitNames={microsoft_365:"Unified Microsoft 365 account",microsoft_teams:"Legacy Teams connection",outlook:"Legacy Outlook connection",one_drive:"Legacy OneDrive connection",excel:"Legacy Excel connection"};
   const rows=accounts.map(a=>'<div class="google-manager-account"><div style="display:flex;align-items:center;justify-content:space-between;gap:10px"><div><b>'+esc(a.alias||"Microsoft account")+'</b><div class="sub">'+esc(toolkitNames[a.toolkit]||"Microsoft service")+' · '+esc(a.status||"Unknown status")+'</div></div><button class="btn" data-a="microsoftdisconnect" data-i="'+esc(a.id)+'">Disconnect</button></div></div>').join("");
+  const unified=accounts.find(a=>a.toolkit==="microsoft_365"&&a.status==="ACTIVE");
   return (microsoftConnectionError?'<div class="google-manager-error"><span>'+esc(microsoftConnectionError)+'</span><button class="btn" data-a="microsoftrefresh">Retry</button></div>':"")+
-    '<div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap"><div><b>'+(active.length?active.length+" connected service"+(active.length===1?"":"s"):"Not connected")+'</b><p class="sub" style="margin:4px 0 0">Your Microsoft tokens are stored and refreshed by Composio, not in the browser.</p></div><button class="btn" data-a="microsoftrefresh">Refresh</button></div>'+
-    '<details class="microsoft-connectors-disclosure"><summary><span><b style="font-size:18px">Microsoft connectors</b><span class="sub microsoft-connectors-hint">Show available Microsoft connector tiles</span></span><span class="tag">5 connectors</span></summary><div class="microsoft-connectors-content"><div class="microsoft-connectors-inner"><div class="google-services-grid microsoft-connectors-grid"><div class="glass card google-service-card"><b>Outlook</b><div class="sub">Connect personal email, calendar and contacts</div><span class="tag">Personal Microsoft account</span><button class="btn pri" data-a="microsoftconnect" data-k="personal_outlook">＋ Connect Outlook</button></div><div class="glass card google-service-card"><b>OneDrive</b><div class="sub">Connect personal cloud files and documents</div><span class="tag">Personal Microsoft account</span><button class="btn" data-a="microsoftconnect" data-k="personal_onedrive">＋ Connect OneDrive</button></div><div class="glass card google-service-card"><b>Excel</b><div class="sub">Connect workbooks stored in OneDrive</div><span class="tag">Personal Microsoft account</span><button class="btn" data-a="microsoftconnect" data-k="personal_excel">＋ Connect Excel</button></div><div class="glass card google-service-card"><b>Microsoft Teams</b><div class="sub">Read recent chats, mentions and channel posts to identify actionable work. Your organisation may require admin approval for channel messages.</div><span class="tag">Work or school account</span><button class="btn pri" data-a="microsoftconnect" data-k="teams">＋ Connect Teams</button></div><div class="glass card google-service-card"><b>Microsoft 365</b><div class="sub">Connect work or school services, including Outlook, calendar and To Do</div><span class="tag">Work or school account</span><button class="btn" data-a="microsoftconnect" data-k="work">＋ Connect Microsoft 365</button></div></div></div></div></details>'+rows;
+    '<div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap"><div><b>'+(unified?"Microsoft 365 connected": "Microsoft 365 not connected")+'</b><p class="sub" style="margin:4px 0 0">One Composio-managed authorisation covers Outlook, OneDrive, Excel, Teams, SharePoint and To Do where your account and granted permissions support them. Tokens are refreshed by Composio.</p></div><div style="display:flex;gap:8px"><button class="btn" data-a="microsoftrefresh">Refresh</button>'+(unified?'':'<button class="btn pri" data-a="microsoftconnect" data-k="microsoft_365">＋ Connect Microsoft</button>')+'</div></div>'+
+    '<div class="sub" style="margin-top:12px">Service availability depends on account type and Microsoft organisation policies. Teams may require an eligible work or school account and administrator consent.</div>'+rows;
 }
 function renderMicrosoftManager(){const el=$("#settings-microsoft-manager");if(el)el.innerHTML=microsoftManagerMarkup()}
 async function refreshMicrosoftConnectionStatus(){
@@ -6782,9 +6783,10 @@ async function refreshMicrosoftConnectionStatus(){
   catch(error){microsoftConnectionError=String(error?.message||error);microsoftConnectionStatus={accounts:[]}}
   finally{microsoftConnectionLoading=false;renderMicrosoftManager()}
 }
-async function startMicrosoftConnect(accountType="work"){
+async function startMicrosoftConnect(accountType="microsoft_365"){
   try{
     const result=await microsoftApi("/api/microsoft/connect","POST",{accountType});
+    if(result.alreadyConnected){await refreshMicrosoftConnectionStatus();toast("Microsoft 365 is already connected.");return}
     if(!result.redirectUrl)throw new Error("Composio did not return a sign-in link.");
     window.location.assign(result.redirectUrl);
   }catch(error){toast("Microsoft connection failed: "+String(error?.message||error).slice(0,180))}
@@ -6867,14 +6869,14 @@ function aiOrganiserFindPageToken(value,depth=0){
   }
   return "";
 }
-async function aiOrganiserMicrosoftPages(account,toolSlug,args,arrayKeys,maxPages=2,maxItems=100){
+async function aiOrganiserMicrosoftPages(account,toolSlug,args,arrayKeys,maxPages=2,maxItems=100,tokenField="page_token"){
   const items=[];
   let response=await aiOrganiserMicrosoft(account,toolSlug,args||{}),token="";
   for(let page=0;page<maxPages;page++){
     items.push(...aiOrganiserFindArray(response,arrayKeys));
     token=aiOrganiserFindPageToken(response);
     if(!token||page+1>=maxPages||items.length>=maxItems)break;
-    response=await aiOrganiserMicrosoft(account,toolSlug,{...(args||{}),page_token:token});
+    response=await aiOrganiserMicrosoft(account,toolSlug,{...(args||{}),[tokenField]:token});
   }
   return {items:items.slice(0,maxItems),hasMore:!!token};
 }
@@ -6970,18 +6972,13 @@ async function aiOrganiserCollectGoogle(sources,warnings){
 
 async function aiOrganiserCollectTeams(account,sources,warnings,since){
   const sinceMs=Date.parse(since)||Date.now()-14*86400000;
-  const [profileResult,chatsResult,teamsResult]=await Promise.allSettled([
-    aiOrganiserMicrosoft(account,"MICROSOFT_TEAMS_GET_MY_PROFILE",{user_id:"me",select:"id,userPrincipalName,displayName"}),
-    aiOrganiserMicrosoftPages(account,"MICROSOFT_TEAMS_CHATS_GET_ALL_CHATS",{
+  const [chatsResult,teamsResult]=await Promise.allSettled([
+    aiOrganiserMicrosoftPages(account,"MICROSOFT_365_CHATS_GET_ALL_CHATS",{
       user_id:"me",top:50,
       select:["id","topic","chatType","createdDateTime","lastUpdatedDateTime","lastMessagePreview","webUrl"]
     },["value","chats","items"],3,120),
-    aiOrganiserMicrosoftPages(account,"MICROSOFT_TEAMS_LIST_USER_JOINED_TEAMS",{user_id:"me"},["value","teams","items"],3,40)
+    aiOrganiserMicrosoftPages(account,"MICROSOFT_365_LIST_USER_JOINED_TEAMS",{user_id:"me"},["value","teams","items"],3,40)
   ]);
-  const profile=profileResult.status==="fulfilled"?(profileResult.value?.data||profileResult.value?.user||profileResult.value||{}):{};
-  const resolvedUserId=String(profile.id||profile.user?.id||"");
-  // Delegated Graph tools accept "me"; profile lookup is optional, not a blocker for collection.
-  const userId=/^[0-9a-f-]{32,36}$/i.test(resolvedUserId)?resolvedUserId:"me";
   const items=[];
   if(chatsResult.status==="fulfilled"){
     const chats=chatsResult.value.items||[];
@@ -6994,9 +6991,9 @@ async function aiOrganiserCollectTeams(account,sources,warnings,since){
     const batches=await Promise.all(recentChats.map(async item=>{
       const chat=item.chat;if(!chat.id)return [];
       try{
-        const response=await aiOrganiserMicrosoftPages(account,"MICROSOFT_TEAMS_LIST_USER_CHAT_MESSAGES",{
-          user_id:userId,chat_id:chat.id,top:50
-        },["value","messages","items"],2,100);
+        const response=await aiOrganiserMicrosoftPages(account,"MICROSOFT_365_LIST_CHAT_MESSAGES",{
+          chat_id:chat.id,top:50
+        },["value","messages","items"],2,100,"skiptoken");
         return response.items.map(message=>({message,chat,channel:null,team:null}));
       }catch(error){
         warnings.push("Teams chat "+String(chat.topic||chat.chatType||"conversation").slice(0,70)+": "+String(error?.message||error).slice(0,120));
@@ -7011,7 +7008,7 @@ async function aiOrganiserCollectTeams(account,sources,warnings,since){
     const teamChannels=await Promise.all(teams.map(async team=>{
       if(!team.id)return [];
       try{
-        const channelResponse=await aiOrganiserMicrosoftPages(account,"MICROSOFT_TEAMS_TEAMS_LIST_CHANNELS",{
+        const channelResponse=await aiOrganiserMicrosoftPages(account,"MICROSOFT_365_TEAMS_LIST_CHANNELS",{
           team_id:team.id,select:"id,displayName,description,webUrl,membershipType"
         },["value","channels","items"],2,30);
         return channelResponse.items.slice(0,8).map(channel=>({team,channel}));
@@ -7024,7 +7021,7 @@ async function aiOrganiserCollectTeams(account,sources,warnings,since){
     const messageBatches=await Promise.all(channels.map(async pair=>{
       const {team,channel}=pair;
       try{
-        const response=await aiOrganiserMicrosoftPages(account,"MICROSOFT_TEAMS_TEAMS_LIST_CHANNEL_MESSAGES",{
+        const response=await aiOrganiserMicrosoftPages(account,"MICROSOFT_365_TEAMS_LIST_CHANNEL_MESSAGES",{
           team_id:team.id,channel_id:channel.id,top:50,expand:"replies"
         },["value","messages","items"],2,100);
         return response.items.flatMap(message=>[
@@ -7102,6 +7099,11 @@ async function aiOrganiserCollectMicrosoft(sources,warnings){
       catch(error){warnings.push("Microsoft Teams: "+String(error?.message||error).slice(0,160))}
       continue;
     }
+    if(toolkit==="microsoft_365"){
+      try{await aiOrganiserCollectTeams(account,sources,warnings,since)}
+      catch(error){warnings.push("Microsoft Teams: "+String(error?.message||error).slice(0,160))}
+    }
+
     const prefix=toolkit==="outlook"?"OUTLOOK_":toolkit==="microsoft_365"?"MICROSOFT_365_":null;
     if(prefix){
       const mailAndCalendar=await Promise.allSettled([
@@ -7188,11 +7190,11 @@ async function aiOrganiserCollectMicrosoft(sources,warnings){
         });
       }catch(error){warnings.push("Microsoft To Do: "+String(error&&error.message||error).slice(0,150))}
     }
-    if(toolkit==="one_drive"){
+    if(toolkit==="one_drive"||toolkit==="microsoft_365"){
       for(const query of ["invoice","assignment","schedule"]){
         try{
-          const result=await aiOrganiserMicrosoft(account,"ONE_DRIVE_SEARCH_ITEMS",{
-            q:query,top:8,select:"id,name,webUrl,lastModifiedDateTime,file,parentReference,description,size"
+          const result=await aiOrganiserMicrosoft(account,"MICROSOFT_365_SEARCH_ITEMS",{
+            q:query,top:8,search_scope:"drive",select:"id,name,webUrl,lastModifiedDateTime,file,parentReference,description,size"
           });
           aiOrganiserFindArray(result,["items","value","files","results"]).forEach(file=>aiOrganiserAddSource(sources,{
             id:"microsoft:"+account.id+":file:"+file.id,service:"Microsoft OneDrive",kind:"file",
@@ -7204,11 +7206,11 @@ async function aiOrganiserCollectMicrosoft(sources,warnings){
         }catch(error){warnings.push("OneDrive search ("+query+"): "+String(error&&error.message||error).slice(0,120))}
       }
     }
-    if(toolkit==="excel"){
+    if(toolkit==="excel"||toolkit==="microsoft_365"){
       const workbooks=new Map();
       for(const query of ["assignment","schedule","budget"]){
         try{
-          const result=await aiOrganiserMicrosoft(account,"EXCEL_SEARCH_FILES",{
+          const result=await aiOrganiserMicrosoft(account,"MICROSOFT_365_EXCEL_SEARCH_FILES",{
             query:query,top:6,scope:"drive",drive_id:"me",file_extensions:[".xlsx",".xlsm"]
           });
           aiOrganiserFindArray(result,["files","items","value","results"]).forEach(file=>{
@@ -7218,13 +7220,13 @@ async function aiOrganiserCollectMicrosoft(sources,warnings){
       }
       for(const file of Array.from(workbooks.values()).slice(0,3)){
         try{
-          const worksheetsResult=await aiOrganiserMicrosoft(account,"EXCEL_LIST_WORKSHEETS",{item_id:file.id,drive_id:"me"});
+          const worksheetsResult=await aiOrganiserMicrosoft(account,"MICROSOFT_365_LIST_WORKSHEETS",{item_id:file.id,drive_id:"me"});
           const worksheets=aiOrganiserFindArray(worksheetsResult,["worksheets","items","value"]).slice(0,2);
           for(const sheet of worksheets){
             const sheetName=sheet.name||sheet.id;if(!sheetName)continue;
             try{
-              const range=await aiOrganiserMicrosoft(account,"EXCEL_GET_WORKSHEET_USED_RANGE",{
-                item_id:file.id,drive_id:"me",worksheet_id:sheetName,values_only:true
+              const range=await aiOrganiserMicrosoft(account,"MICROSOFT_365_GET_WORKBOOK_USED_RANGE",{
+                item_id:file.id,drive_id:"me",worksheet_id_or_name:sheetName,values_only:true
               });
               const payload=range&&range.data?range.data:(range&&range.result?range.result:range);
               const values=payload&&payload.values?payload.values:(payload&&payload.range&&payload.range.values?payload.range.values:[]);
