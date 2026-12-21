@@ -66,7 +66,7 @@ assert.match(html, /o\.done!==true&&S\.tasks\.filter\(t=>!t\.done\)\.length>=25/
 assert.match(html, /done&&!local\.historyLogged/);
 assert.match(html, /state\.dismissedTaskIds\.includes\(key\)/);
 assert.match(html, /state\.dismissedTaskIds\.push\(key\)/);
-assert.match(html, /microsoft365AccountId=String\(accountId\|\|"\)/);
+assert.match(html, /microsoft365AccountId=String\(accountId\|\|""\)/);
 assert.match(html, /task\.microsoft365AccountId!==account\.id/);
 assert.match(html, /event\.microsoft365AccountId!==account\.id/);
 assert.match(html, /pending\.accountId&&pending\.accountId!==account\.id/);
