@@ -103,4 +103,20 @@ assert.equal(linkContext.syncItemLink(localEvent,accountA,"event").eventId,"even
 assert.equal(linkContext.syncItemLink(localEvent,accountB,"event").eventId,"event-b","the second Microsoft account must retain its own Outlook event ID");
 assert.equal(localEvent.microsoft365EventLinks.length,2,"one local event must be able to retain both account links");
 
+
+const queueContext=require("node:vm").createContext({String,Array,Number});
+require("node:vm").runInContext(html.slice(microsoftLinkHelpersStart,microsoftLinkHelpersEnd)+
+  "\nthis.queueAccountIds=microsoftSyncQueueAccountIds;this.completeAccountPush=microsoftSyncCompleteAccountPush;",queueContext);
+const queuedTask={microsoft365PendingPush:true};
+queueContext.queueAccountIds(queuedTask,"task",["ms-account-a","ms-account-b"]);
+queueContext.completeAccountPush(queuedTask,accountA);
+assert.deepEqual(Array.from(queuedTask.microsoft365PendingAccountIds),["ms-account-b"],"a successful account push must leave other accounts queued");
+assert.equal(queuedTask.microsoft365PendingPush,true,"the local item must remain queued until every target account is updated");
+queueContext.completeAccountPush(queuedTask,accountB);
+assert.deepEqual(Array.from(queuedTask.microsoft365PendingAccountIds),[],"all account pushes must clear the per-item queue");
+assert.equal(queuedTask.microsoft365PendingPush,false,"the pending flag must clear only after all accounts succeed");
+const legacyTask={microsoft365TaskId:"legacy-a",microsoft365TaskListId:"legacy-list",microsoft365AccountId:"ms-account-a"};
+assert.equal(linkContext.syncItemLink(legacyTask,accountA,"task").taskId,"legacy-a","legacy single-account records must migrate to their owning account");
+assert.equal(linkContext.syncItemLink(legacyTask,accountB,"task"),null,"a legacy remote ID must never be reused for a different Microsoft account");
+
 console.log("Microsoft To Do and Outlook Calendar multi-account bidirectional sync regression tests passed.");
