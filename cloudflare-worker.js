@@ -854,6 +854,15 @@ async function composioMicrosoftRoute(request, env, url, user) {
 
 
 const COMPOSIO_GOOGLE_TOOLKIT = "googlesuper";
+const COMPOSIO_GOOGLE_ALLOWED_TOOLS = new Set([
+  "GOOGLESUPER_FETCH_EMAILS", "GOOGLESUPER_FETCH_MESSAGE_BY_MESSAGE_ID",
+  "GOOGLESUPER_SEND_EMAIL", "GOOGLESUPER_ADD_LABEL_TO_EMAIL", "GOOGLESUPER_MOVE_TO_TRASH",
+  "GOOGLESUPER_EVENTS_LIST", "GOOGLESUPER_CREATE_EVENT", "GOOGLESUPER_PATCH_EVENT", "GOOGLESUPER_DELETE_EVENT",
+  "GOOGLESUPER_FIND_FILE", "GOOGLESUPER_CREATE_FOLDER", "GOOGLESUPER_UPDATE_FILE_METADATA_PATCH", "GOOGLESUPER_TRASH_FILE",
+  "GOOGLESUPER_LIST_TASK_LISTS", "GOOGLESUPER_CREATE_TASK_LIST", "GOOGLESUPER_LIST_TASKS",
+  "GOOGLESUPER_INSERT_TASK", "GOOGLESUPER_PATCH_TASK", "GOOGLESUPER_DELETE_TASK",
+  "GOOGLESUPER_GET_CONTACTS", "GOOGLESUPER_SEARCH_PEOPLE"
+]);
 
 async function composioGoogleAccounts(userId, env) {
   const params = new URLSearchParams();
@@ -960,7 +969,7 @@ async function composioGoogleMapOperation(operation, params, env) {
       else args.start_datetime = id(event.start?.dateTime || event.start).slice(0, 40);
       if (event.end?.date) args.end_date = event.end.date;
       else args.end_datetime = id(event.end?.dateTime || event.end).slice(0, 40);
-      if (event.start?.timeZone) args.timezone = id(event.start.timeZone).slice(0, 80);
+      if (event.start?.timeZone || event.timezone || p.timezone) args.timezone = id(event.start?.timeZone || event.timezone || p.timezone).slice(0, 80);
       if (event.location) args.location = id(event.location).slice(0, 500);
       if (event.description) args.description = id(event.description).slice(0, 4000);
       if (!args.summary || (!args.start_date && !args.start_datetime) || (!args.end_date && !args.end_datetime)) throw new Error("Event title, start and end are required.");
@@ -974,7 +983,7 @@ async function composioGoogleMapOperation(operation, params, env) {
       if (event.summary !== undefined) args.summary = id(event.summary).slice(0, 300);
       if (event.start?.date || event.start?.dateTime || event.start) args.start_time = id(event.start?.dateTime || event.start?.date || event.start).slice(0, 40);
       if (event.end?.date || event.end?.dateTime || event.end) args.end_time = id(event.end?.dateTime || event.end?.date || event.end).slice(0, 40);
-      if (event.start?.timeZone) args.timezone = id(event.start.timeZone).slice(0, 80);
+      if (event.start?.timeZone || event.timezone || p.timezone) args.timezone = id(event.start?.timeZone || event.timezone || p.timezone).slice(0, 80);
       if (event.location !== undefined) args.location = id(event.location).slice(0, 500);
       if (event.description !== undefined) args.description = id(event.description).slice(0, 4000);
       return { toolSlug: "GOOGLESUPER_PATCH_EVENT", arguments: args };
@@ -996,7 +1005,9 @@ async function composioGoogleMapOperation(operation, params, env) {
       }
       return { toolSlug: "GOOGLESUPER_FIND_FILE", arguments: {
         q, fields: "files(id,name,mimeType,size,modifiedTime,createdTime,webViewLink,starred,trashed,parents,owners(displayName,emailAddress),description),nextPageToken",
-        pageSize: capped(p.pageSize, 250, 100), orderBy: "modifiedTime desc", corpora: "user"
+        pageSize: capped(p.pageSize, 250, 100),
+        ...(!p.query ? { orderBy: view === "recent" ? "recency desc" : "modifiedTime desc" } : {}),
+        corpora: "user"
       }};
     }
     case "drive.createFolder":
@@ -1087,23 +1098,26 @@ async function composioGoogleRoute(request, env, url, user) {
         const listed = await env.GOOGLE_TOKENS.list(cursor ? { prefix: legacyPrefix, cursor } : { prefix: legacyPrefix });
         for (const item of listed.keys || []) {
           const saved = await env.GOOGLE_TOKENS.get(item.name, "json");
-          if (!saved || typeof saved !== "object" || !(saved.refresh_token || saved.access_token)) continue;
+          if (!saved || typeof saved !== "object") continue;
+          const tokenData = saved.tokens || saved.data || saved;
+          if (!(tokenData.refresh_token || tokenData.refreshToken || tokenData.access_token || tokenData.accessToken)) continue;
           const accountId = item.name.slice(legacyPrefix.length);
           if (accounts.some(account => account.id === accountId)) continue;
+          const email = tokenData.email || saved.email || "Existing Google account";
           accounts.push({
             id: accountId, status: "ACTIVE", toolkit: "google", provider: "legacy",
-            alias: saved.email || "Existing Google account", email: saved.email || "Existing Google account",
-            scopes: String(saved.scope || "")
+            alias: email, email, scopes: String(tokenData.scope || saved.scope || "")
           });
         }
         cursor = listed.list_complete ? undefined : listed.cursor;
       } while (cursor);
       const legacyKey = "google:" + user.id;
       const legacy = await env.GOOGLE_TOKENS.get(legacyKey, "json");
-      if (legacy && typeof legacy === "object" && (legacy.refresh_token || legacy.access_token) && !accounts.some(account => account.id === "legacy")) {
+      const legacyData = legacy && typeof legacy === "object" ? (legacy.tokens || legacy.data || legacy) : null;
+      if (legacyData && (legacyData.refresh_token || legacyData.refreshToken || legacyData.access_token || legacyData.accessToken) && !accounts.some(account => account.id === "legacy")) {
+        const email = legacyData.email || legacy.email || "Existing Google account";
         accounts.push({ id: "legacy", status: "ACTIVE", toolkit: "google", provider: "legacy",
-          alias: legacy.email || "Existing Google account", email: legacy.email || "Existing Google account",
-          scopes: String(legacy.scope || ""), legacy: true });
+          alias: email, email, scopes: String(legacyData.scope || legacy.scope || ""), legacy: true });
       }
       return json({ connected: accounts.some(account => account.status === "ACTIVE"), accounts });
     }
@@ -1151,7 +1165,7 @@ async function composioGoogleRoute(request, env, url, user) {
           toolSlug = mapped.toolSlug; args = mapped.arguments;
           if (mapped.directResult !== undefined) return json(mapped.directResult);
         }
-        if (!/^GOOGLESUPER_[A-Z0-9_]{3,130}$/.test(toolSlug)) return json({ error: "Unsupported Google Workspace action." }, 400);
+        if (!COMPOSIO_GOOGLE_ALLOWED_TOOLS.has(toolSlug)) return json({ error: "Unsupported Google Workspace action." }, 400);
         if (!args || JSON.stringify(args).length > 24000) return json({ error: "Invalid or oversized tool arguments." }, 400);
         const result = await composioGoogleExecute(user.id, accountId, toolSlug, args, env);
         const data = composioGoogleResponseData(result);
