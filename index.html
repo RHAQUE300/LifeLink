@@ -8337,7 +8337,7 @@ async function refreshGoogleCalendar(){
     local.time=start.length>10?(()=>{const d=new Date(start);return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')})():'';
     local.googleUpdatedAt=remote.updated||local.googleUpdatedAt;
     local.updatedAt=Date.now();
-    if(local.microsoft365EventId)microsoftSyncQueueEvent(local);
+    if(microsoftSyncItemLinks(local,"event").some(link=>link.eventId))microsoftSyncQueueEvent(local);
    }
   }
   save();checkTaskCalendarReminders();
