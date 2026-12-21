@@ -4250,23 +4250,37 @@ function reopenTask(task){
  microsoftSyncQueueTask(task);return true;
 }
 function removeTask(task,reason='Deleted'){
- if(!task)return false;
- if(task.done)archiveTaskOutcome(task,'completed',reason);
- else{
-  task.dismissed_at=Date.now();task.dismissedAt=task.dismissed_at;
-  archiveTaskOutcome(task,'dismissed',reason||'Deleted');
- }
- if(task.microsoft365TaskId&&task.microsoft365TaskListId){const state=microsoftSyncState(),accountId=String(task.microsoft365AccountId||"");if(!state.pendingDeletes.some(item=>item.taskId===task.microsoft365TaskId&&item.listId===task.microsoft365TaskListId&&item.accountId===accountId))state.pendingDeletes.push({taskId:String(task.microsoft365TaskId),listId:String(task.microsoft365TaskListId),accountId});clearTimeout(microsoftSyncDebounce);microsoftSyncDebounce=setTimeout(()=>microsoftSyncNow({silent:true}),1000)}
- S.tasks=S.tasks.filter(item=>item.id!==task.id);return true;
+  if(!task)return false;
+  if(task.done)archiveTaskOutcome(task,'completed',reason);
+  else{
+    task.dismissed_at=Date.now();task.dismissedAt=task.dismissed_at;
+    archiveTaskOutcome(task,'dismissed',reason||'Deleted');
+  }
+  const state=microsoftSyncState();
+  for(const link of microsoftSyncItemLinks(task,"task")){
+    if(!link.taskId||!link.listId)continue;
+    const exists=state.pendingDeletes.some(item=>item.taskId===String(link.taskId)&&item.listId===String(link.listId)&&item.accountId===String(link.accountId||""));
+    if(!exists)state.pendingDeletes.push({taskId:String(link.taskId),listId:String(link.listId),accountId:String(link.accountId||"")});
+  }
+  if(state.pendingDeletes.length){clearTimeout(microsoftSyncDebounce);microsoftSyncDebounce=setTimeout(()=>microsoftSyncNow({silent:true}),1000)}
+  S.tasks=S.tasks.filter(item=>item.id!==task.id);return true;
 }
+
 function commitTaskDismissal(task,reason=''){
- if(!task||task.done)return false;
- task.dismissed_at=Date.now();task.dismissedAt=task.dismissed_at;
- (S.pageProgress||[]).forEach(page=>{if(String(page.taskId)===String(task.id)){page.status='dismissed';page.dismissedAt=task.dismissed_at;page.updatedAt=Date.now()}});
- archiveTaskOutcome(task,'dismissed',reason||'');
- if(task.microsoft365TaskId&&task.microsoft365TaskListId){const state=microsoftSyncState(),key=String(task.microsoft365AccountId||"")+":"+String(task.microsoft365TaskListId)+":"+String(task.microsoft365TaskId);if(!state.dismissedTaskIds.includes(key))state.dismissedTaskIds.push(key);state.dismissedTaskIds=state.dismissedTaskIds.slice(-1000)}
- S.tasks=S.tasks.filter(item=>item.id!==task.id);note('Tasks','Dismissed: '+task.title,true,'task:dismissed:'+task.id);save();render();return true;
+  if(!task||task.done)return false;
+  task.dismissed_at=Date.now();task.dismissedAt=task.dismissed_at;
+  (S.pageProgress||[]).forEach(page=>{if(String(page.taskId)===String(task.id)){page.status='dismissed';page.dismissedAt=task.dismissed_at;page.updatedAt=Date.now()}});
+  archiveTaskOutcome(task,'dismissed',reason||'');
+  const state=microsoftSyncState();
+  for(const link of microsoftSyncItemLinks(task,"task")){
+    if(!link.taskId||!link.listId)continue;
+    const key=String(link.accountId||"")+":"+String(link.listId)+":"+String(link.taskId);
+    if(!state.dismissedTaskIds.includes(key))state.dismissedTaskIds.push(key);
+  }
+  state.dismissedTaskIds=state.dismissedTaskIds.slice(-1000);
+  S.tasks=S.tasks.filter(item=>item.id!==task.id);note('Tasks','Dismissed: '+task.title,true,'task:dismissed:'+task.id);save();render();return true;
 }
+
 function dismissTask(task,reason){
  if(!task||task.done)return false;
  if(typeof reason==='string'&&reason.trim())return commitTaskDismissal(task,reason.trim());
@@ -5631,17 +5645,24 @@ function saveEv(e,o){
  if(o.time&&!e.time)e.microsoft365DurationMinutes=60;
  if(!o.time&&e.time)e.microsoft365AllDayDurationDays=1;
  Object.assign(e,{title:o.title,date:o.date,time:o.time||'',updatedAt:now});
- if(isNew){e.createdAt=now;S.events.push(e);if(!microsoftSyncApplyingRemote&&microsoftSyncState().calendarEnabled)e.microsoft365PendingPush=true}
- else if(!microsoftSyncApplyingRemote&&microsoftSyncState().calendarEnabled&&!e.microsoft365EventId&&(!e.microsoft365Imported||e.microsoft365RemoteDeleted))e.microsoft365PendingPush=true;
+ if(isNew){e.createdAt=now;S.events.push(e)}
  if(o.task&&isNew)addTask({title:e.title,src:'Calendar',due:e.date,sid:'cal:'+e.id});
+ if(!microsoftSyncApplyingRemote&&microsoftSyncState().calendarEnabled){
+  const linked=microsoftSyncItemLinks(e,"event").some(link=>link.eventId);
+  if(isNew||linked||(!e.microsoft365Imported||e.microsoft365RemoteDeleted)){
+   e.microsoft365PendingPush=true;
+   microsoftSyncQueueAccountIds(e,"event");
+  }
+ }
  note('Calendar','Event saved: '+e.title,true,'event:saved:'+e.id+':'+e.date+':'+e.time);
  save();render();
  if(!e.microsoft365Imported){
   if(googleConnectionStatus?.accounts?.length||e.googleId)void syncLocalCalendarEventToGoogle(e);
   else refreshGoogleConnectionStatus().then(()=>{if(googleConnectionStatus?.accounts?.length)syncLocalCalendarEventToGoogle(e)});
  }
- if(e.microsoft365PendingPush||e.microsoft365EventId)microsoftSyncQueueEvent(e);
+ if(e.microsoft365PendingPush)microsoftSyncQueueEvent(e);
 }
+
 function tick(){T.left=Math.max(0,Math.round((T.end-Date.now())/1000));const e=$('#tm');if(e)e.textContent=fmt(T.left);document.title=T.run?fmt(T.left)+' · LifeLink':'LifeLink';
  if(T.left<=0){clearInterval(iv);T.run=false;if(T.brk){toast('Break over');T.brk=false;T.left=T.len*60}else{(S.sessions=S.sessions||[]).push({ts:Date.now(),min:T.len});note('System','Focus session complete: '+T.len+' min',true,'session:complete:'+((S.sessions||[]).at(-1)?.ts||Date.now()));toast('Session complete.');T.brk=true;T.left=S.p.bLen*60;if(S.p.autoB){T.run=true;T.end=Date.now()+T.left*1000;iv=setInterval(tick,500)}}save();document.title=T.run?fmt(T.left)+' · LifeLink':'LifeLink';if(location.hash=='#/recovery')render()}}
 
@@ -6817,11 +6838,12 @@ async function disconnectMicrosoft(accountId){
 
 let microsoftSyncBusy=false,microsoftSyncTimer=null,microsoftSyncDebounce=null,microsoftSyncApplyingRemote=false;
 function microsoftSyncState(){
-  if(!S.microsoftSync||typeof S.microsoftSync!=="object"||Array.isArray(S.microsoftSync))S.microsoftSync={tasksEnabled:true,calendarEnabled:true,taskListId:"",lastSyncAt:0,lastError:"",lastWarning:"",pendingDeletes:[],pendingEventDeletes:[],dismissedTaskIds:[]};
+  if(!S.microsoftSync||typeof S.microsoftSync!=="object"||Array.isArray(S.microsoftSync))S.microsoftSync={tasksEnabled:true,calendarEnabled:true,taskListId:"",taskListIds:{},lastSyncAt:0,lastError:"",lastWarning:"",pendingDeletes:[],pendingEventDeletes:[],dismissedTaskIds:[]};
   const state=S.microsoftSync;
   state.tasksEnabled=state.tasksEnabled!==false;
   state.calendarEnabled=state.calendarEnabled!==false;
   state.taskListId=String(state.taskListId||"");
+  if(!state.taskListIds||typeof state.taskListIds!=="object"||Array.isArray(state.taskListIds))state.taskListIds={};
   state.lastSyncAt=Number(state.lastSyncAt)||0;
   state.lastError=String(state.lastError||"");
   state.lastWarning=String(state.lastWarning||"");
@@ -6829,6 +6851,73 @@ function microsoftSyncState(){
   if(!Array.isArray(state.pendingEventDeletes))state.pendingEventDeletes=[];
   if(!Array.isArray(state.dismissedTaskIds))state.dismissedTaskIds=[];
   return state;
+}
+function microsoftSyncItemLinks(item,kind){
+  if(!item||typeof item!=="object")return [];
+  const task=kind==="task",property=task?"microsoft365TaskLinks":"microsoft365EventLinks";
+  if(!Array.isArray(item[property]))item[property]=[];
+  const links=item[property];
+  const legacyId=String(task?item.microsoft365TaskId||"":item.microsoft365EventId||"");
+  if(legacyId){
+    const accountId=String(item.microsoft365AccountId||"");
+    const exists=links.some(link=>String(link.accountId||"")===accountId&&String(task?link.taskId||"":link.eventId||"")===legacyId);
+    if(!exists)links.push(task?{
+      accountId,taskId:legacyId,listId:String(item.microsoft365TaskListId||""),
+      lastSyncedRemoteAt:Number(item.microsoft365LastSyncedRemoteAt)||0,
+      lastSyncedLocalAt:Number(item.microsoft365LastSyncedLocalAt)||0,
+      imported:item.microsoft365Imported===true,remoteDeleted:item.microsoft365RemoteDeleted===true
+    }:{
+      accountId,eventId:legacyId,
+      lastSyncedRemoteAt:Number(item.microsoft365LastSyncedRemoteAt)||0,
+      lastSyncedLocalAt:Number(item.microsoft365LastSyncedLocalAt)||0,
+      imported:item.microsoft365Imported===true,remoteDeleted:item.microsoft365RemoteDeleted===true
+    });
+  }
+  return links;
+}
+function microsoftSyncItemLink(item,account,kind){
+  const links=microsoftSyncItemLinks(item,kind),accountId=String(account&&account.id||"");
+  let link=links.find(entry=>String(entry.accountId||"")===accountId)||null;
+  if(!link){
+    link=links.find(entry=>!entry.accountId)||null;
+    if(link)link.accountId=accountId;
+  }
+  return link;
+}
+function microsoftSyncSaveItemLink(item,account,kind,values){
+  const task=kind==="task",links=microsoftSyncItemLinks(item,kind),accountId=String(account&&account.id||"");
+  let link=links.find(entry=>String(entry.accountId||"")===accountId)||null;
+  if(!link){link={accountId};links.push(link)}
+  Object.assign(link,values||{},{accountId});
+  const primary=links[0]||link;
+  item.microsoft365AccountId=String(primary.accountId||"");
+  item.microsoft365Imported=links.some(entry=>entry.imported===true);
+  item.microsoft365RemoteDeleted=primary.remoteDeleted===true;
+  item.microsoft365LastSyncedRemoteAt=Number(primary.lastSyncedRemoteAt)||0;
+  item.microsoft365LastSyncedLocalAt=Number(primary.lastSyncedLocalAt)||0;
+  if(task){
+    item.microsoft365TaskId=String(primary.taskId||"");
+    item.microsoft365TaskListId=String(primary.listId||"");
+    item.microsoft365SyncError=String(primary.syncError||"");
+  }else{
+    item.microsoft365EventId=String(primary.eventId||"");
+    item.microsoft365SyncError=String(primary.syncError||"");
+  }
+  return link;
+}
+function microsoftSyncQueueAccountIds(item,kind,accountIds){
+  const property=kind==="task"?"microsoft365PendingAccountIds":"microsoft365PendingAccountIds";
+  const current=Array.isArray(item[property])?item[property].map(String):[];
+  const next=new Set(current);
+  (accountIds||microsoftSyncAccounts().map(account=>account.id)).forEach(id=>{if(id)next.add(String(id))});
+  item[property]=Array.from(next);
+  item.microsoft365PendingPush=item[property].length>0||item.microsoft365PendingPush===true;
+  return item[property];
+}
+function microsoftSyncCompleteAccountPush(item,account){
+  const pending=Array.isArray(item.microsoft365PendingAccountIds)?item.microsoft365PendingAccountIds.map(String):[];
+  item.microsoft365PendingAccountIds=pending.filter(id=>id!==String(account.id));
+  item.microsoft365PendingPush=item.microsoft365PendingAccountIds.length>0;
 }
 function microsoftSyncAccounts(){
   const accounts=Array.isArray(microsoftConnectionStatus?.accounts)?microsoftConnectionStatus.accounts:[];
@@ -6841,6 +6930,7 @@ async function microsoftSyncExecute(account,toolSlug,args={}){
   const result=await microsoftApi("/api/microsoft/execute","POST",{accountId:account.id,toolSlug,arguments:args});
   return result&&result.result?result.result:result;
 }
+
 function microsoftSyncFindRecord(value,keys,depth=0){
   if(!value||typeof value!=="object"||Array.isArray(value)||depth>6)return null;
   if(value.id||value.taskId||value.task_id||value.eventId||value.event_id)return value;
@@ -6860,11 +6950,13 @@ function microsoftSyncQueueTask(task){
   if(task.microsoft365TaskId||microsoftSyncState().tasksEnabled){
     task.microsoft365PendingPush=true;
     task.microsoft365RemoteDeleted=false;
+    microsoftSyncQueueAccountIds(task,"task");
     save();
     clearTimeout(microsoftSyncDebounce);
     microsoftSyncDebounce=setTimeout(()=>microsoftSyncNow({silent:true}).catch(error=>console.warn("Microsoft task sync retry:",error)),1800);
   }
 }
+
 async function microsoftSyncTaskLists(account){
   const listed=await aiOrganiserMicrosoftPages(account,"MICROSOFT_365_LIST_TASK_LISTS",{top:100},["taskLists","lists","value","items"],50,5000,"cursor");
   if(listed.hasMore)throw new Error("Microsoft To Do has more than 5,000 task lists; sync stopped to avoid an incomplete import.");
@@ -6875,8 +6967,9 @@ async function microsoftSyncAllTasksInList(account,list){
   if(listed.hasMore)throw new Error("A Microsoft To Do list has more than 5,000 tasks; sync stopped to avoid an incomplete import.");
   return listed.items;
 }
-function microsoftSyncApplyRemoteTask(local,remote,listId,accountId){
-  const due=microsoftSyncTaskDue(remote),done=microsoftSyncTaskStatus(remote),remoteUpdated=microsoftSyncTaskUpdated(remote)||Number(local.microsoft365LastSyncedRemoteAt)||Date.now(),completedAt=done?(Date.parse(remote.completedDateTime?.dateTime||"")||remoteUpdated):0,localSyncTime=Date.now();
+function microsoftSyncApplyRemoteTask(local,remote,listId,account){
+  const due=microsoftSyncTaskDue(remote),done=microsoftSyncTaskStatus(remote),remoteUpdated=microsoftSyncTaskUpdated(remote)||Date.now(),localSyncTime=Date.now();
+  const completedAt=done?(Date.parse(remote.completedDateTime?.dateTime||"")||remoteUpdated):0;
   microsoftSyncApplyingRemote=true;
   try{
     const wasDone=!!local.done;
@@ -6885,32 +6978,27 @@ function microsoftSyncApplyRemoteTask(local,remote,listId,accountId){
     local.title=String(remote.title||local.title||"Untitled task").slice(0,180);
     local.due=due;local.due_at=due;local.pri=microsoftSyncTaskImportance(remote);
     local.done=done;local.prog=done?100:Math.min(99,Number(local.prog)||0);
-    local.completed_at=completedAt;
-    local.completedAt=local.completed_at;
+    local.completed_at=completedAt;local.completedAt=completedAt;
     local.notes=String(remote.body?.content||local.notes||"").slice(0,8000);
-    local.microsoft365TaskId=String(remote.id||"");
-    local.microsoft365TaskListId=String(listId||"");
-    local.microsoft365AccountId=String(accountId||"");
-    local.microsoft365Imported=true;local.microsoft365RemoteDeleted=false;
-    local.microsoft365LastSyncedRemoteAt=remoteUpdated;
-    local.microsoft365LastSyncedLocalAt=localSyncTime;
-    local.microsoft365PendingPush=false;local.microsoft365SyncError="";
     local.updatedAt=localSyncTime;
+    microsoftSyncSaveItemLink(local,account,"task",{
+      taskId:String(remote.id||""),listId:String(listId||""),imported:true,remoteDeleted:false,
+      lastSyncedRemoteAt:remoteUpdated,lastSyncedLocalAt:localSyncTime,syncError:""
+    });
   }finally{microsoftSyncApplyingRemote=false}
 }
+
 async function microsoftSyncPushTask(account,task,defaultListId){
-  const state=microsoftSyncState();
-  if(!task||!task.microsoft365PendingPush)return false;
-  if(task.microsoft365AccountId&&task.microsoft365AccountId!==account.id){task.microsoft365TaskId="";task.microsoft365TaskListId="";task.microsoft365RemoteDeleted=false}
-  const listId=String(task.microsoft365TaskListId||state.taskListId||defaultListId||"");
-  if(!listId)throw new Error("No Microsoft To Do task list is available.");
+  if(!task)return false;
+  const link=microsoftSyncItemLink(task,account,"task");
+  const listId=String(link?.listId||defaultListId||"");
+  if(!listId)throw new Error("No Microsoft To Do task list is available for "+(account.alias||"this account")+".");
   const importance=String(task.pri||"Medium").toLowerCase()==="high"?"high":String(task.pri||"").toLowerCase()==="low"?"low":"normal";
-  const status=task.done?"completed":"notStarted";
-  const due=String(task.due||"").slice(0,10);
+  const status=task.done?"completed":"notStarted",due=String(task.due||"").slice(0,10);
   const tz=Intl.DateTimeFormat().resolvedOptions().timeZone||"UTC";
-  let result;
-  if(task.microsoft365TaskId){
-    const args={todo_task_list_id:listId,task_id:task.microsoft365TaskId,title:String(task.title||"Untitled task").slice(0,255),status,importance,body:{content:String(task.notes||""),contentType:"text"}};
+  let taskId=String(link?.taskId||""),result;
+  if(taskId){
+    const args={todo_task_list_id:listId,task_id:taskId,title:String(task.title||"Untitled task").slice(0,255),status,importance,body:{content:String(task.notes||""),contentType:"text"}};
     if(due)args.dueDateTime={dateTime:due+"T00:00:00",timeZone:tz};
     result=await microsoftSyncExecute(account,"MICROSOFT_365_UPDATE_TODO_TASK",args);
   }else{
@@ -6918,84 +7006,107 @@ async function microsoftSyncPushTask(account,task,defaultListId){
     if(due)args.due_date_time=due+"T00:00:00";
     result=await microsoftSyncExecute(account,"MICROSOFT_365_MICROSOFT_TODO_CREATE_TASK",args);
     const created=microsoftSyncFindRecord(result,["task","data","result","output"]);
-    const taskId=String(created?.id||created?.taskId||created?.task_id||"");
+    taskId=String(created?.id||created?.taskId||created?.task_id||"");
     if(!taskId)throw new Error("Microsoft To Do did not return the created task ID.");
-    task.microsoft365TaskId=taskId;
   }
-  task.microsoft365TaskListId=listId;task.microsoft365AccountId=account.id;task.microsoft365Imported=false;
-  task.microsoft365PendingPush=false;task.microsoft365RemoteDeleted=false;task.microsoft365SyncError="";
-  task.microsoft365LastSyncedLocalAt=Date.now();task.microsoft365LastSyncedRemoteAt=Date.now();
+  const syncedAt=Date.now();
+  microsoftSyncSaveItemLink(task,account,"task",{
+    taskId,listId,imported:false,remoteDeleted:false,
+    lastSyncedLocalAt:syncedAt,lastSyncedRemoteAt:syncedAt,syncError:""
+  });
+  microsoftSyncCompleteAccountPush(task,account);
   return true;
 }
+
 async function microsoftSyncTasks(account){
-  const state=microsoftSyncState();
+  const state=microsoftSyncState(),accountId=String(account.id);
   if(!state.tasksEnabled)return;
   for(const pending of [...state.pendingDeletes]){
-    if(pending.accountId&&pending.accountId!==account.id)continue;
-    try{await microsoftSyncExecute(account,"MICROSOFT_365_DELETE_TODO_TASK",{todo_task_list_id:pending.listId,task_id:pending.taskId});state.pendingDeletes=state.pendingDeletes.filter(item=>item.taskId!==pending.taskId||item.listId!==pending.listId||item.accountId!==pending.accountId)}
-    catch(error){if(/404|not found|does not exist/i.test(String(error?.message||error)))state.pendingDeletes=state.pendingDeletes.filter(item=>item.taskId!==pending.taskId||item.listId!==pending.listId||item.accountId!==pending.accountId);else throw error}
+    if(pending.accountId&&pending.accountId!==accountId)continue;
+    try{
+      await microsoftSyncExecute(account,"MICROSOFT_365_DELETE_TODO_TASK",{todo_task_list_id:pending.listId,task_id:pending.taskId});
+      state.pendingDeletes=state.pendingDeletes.filter(item=>item.taskId!==pending.taskId||item.listId!==pending.listId||item.accountId!==pending.accountId);
+    }catch(error){
+      if(/404|not found|does not exist/i.test(String(error?.message||error)))state.pendingDeletes=state.pendingDeletes.filter(item=>item.taskId!==pending.taskId||item.listId!==pending.listId||item.accountId!==pending.accountId);
+      else throw error;
+    }
   }
   const lists=await microsoftSyncTaskLists(account);
-  if(!lists.length)throw new Error("Microsoft To Do returned no task lists.");
-  const defaultList=lists.find(list=>list.wellknownListName==="defaultList"||list.wellknown_list_name==="defaultList")||lists[0];
-  if(!state.taskListId||!lists.some(list=>String(list.id)===state.taskListId))state.taskListId=String(defaultList.id);
+  if(!lists.length)throw new Error("Microsoft To Do returned no task lists for "+(account.alias||"this account")+".");
+  const configured=String(state.taskListIds[accountId]||"");
+  const defaultList=lists.find(list=>String(list.id)===configured)||lists.find(list=>list.wellknownListName==="defaultList"||list.wellknown_list_name==="defaultList")||lists[0];
+  state.taskListIds[accountId]=String(defaultList.id);
+  state.taskListId=String(defaultList.id);
   const seen=new Set();let skippedRemoteTasks=0;
   for(const list of lists){
     if(!list?.id)continue;
     const tasks=await microsoftSyncAllTasksInList(account,list);
     for(const remote of tasks){
       if(!remote?.id)continue;
-      const remoteId=String(remote.id),key=String(list.id)+":"+remoteId,accountKey=String(account.id)+":"+key;
+      const remoteId=String(remote.id),listId=String(list.id),key=listId+":"+remoteId;
+      const dismissedKey=accountId+":"+key;
       seen.add(key);
-      if(state.dismissedTaskIds.includes(accountKey)||state.dismissedTaskIds.includes(key))continue;
-      let local=(S.tasks||[]).find(task=>String(task.microsoft365TaskId||"")===remoteId&&(!task.microsoft365AccountId||task.microsoft365AccountId===account.id));
+      if(state.dismissedTaskIds.includes(dismissedKey)||state.dismissedTaskIds.includes(key))continue;
+      let local=(S.tasks||[]).find(task=>{
+        const link=microsoftSyncItemLink(task,account,"task");
+        return String(link?.taskId||"")===remoteId&&String(link?.listId||"")===listId;
+      });
       if(!local){
-        const title=String(remote.title||"Untitled task").slice(0,180),sid="microsoft365:todo:"+key;
+        const sid="microsoft365:todo:"+accountId+":"+key;
         local=(S.tasks||[]).find(task=>String(task.sid||"")===sid);
         if(!local){
           microsoftSyncApplyingRemote=true;
-          try{local=addTask({title,src:"Microsoft To Do",due:microsoftSyncTaskDue(remote),pri:microsoftSyncTaskImportance(remote),sid,notify:false,done:microsoftSyncTaskStatus(remote),completedAt:Date.parse(remote.completedDateTime?.dateTime||"")||0})}
+          try{local=addTask({title:String(remote.title||"Untitled task").slice(0,180),src:"Microsoft To Do",due:microsoftSyncTaskDue(remote),pri:microsoftSyncTaskImportance(remote),sid,notify:false,done:microsoftSyncTaskStatus(remote),completedAt:Date.parse(remote.completedDateTime?.dateTime||"")||0})}
           finally{microsoftSyncApplyingRemote=false}
           if(!local){skippedRemoteTasks++;continue}
         }
-        microsoftSyncApplyRemoteTask(local,remote,list.id,account.id);
+        microsoftSyncApplyRemoteTask(local,remote,listId,account);
         continue;
       }
-      const remoteUpdated=microsoftSyncTaskUpdated(remote),lastRemote=Number(local.microsoft365LastSyncedRemoteAt)||0;
-      const localUpdated=Number(local.updatedAt)||Number(local.createdAt)||0,lastLocal=Number(local.microsoft365LastSyncedLocalAt)||0;
+      const link=microsoftSyncItemLink(local,account,"task")||{};
+      const remoteUpdated=microsoftSyncTaskUpdated(remote),lastRemote=Number(link.lastSyncedRemoteAt)||0;
+      const localUpdated=Number(local.updatedAt)||Number(local.createdAt)||0,lastLocal=Number(link.lastSyncedLocalAt)||0;
       const remoteChanged=remoteUpdated>lastRemote,localChanged=localUpdated>lastLocal;
       if(remoteChanged&&(!localChanged||remoteUpdated>=localUpdated)){
-        microsoftSyncApplyRemoteTask(local,remote,list.id,account.id);
-      }else if(localChanged||local.microsoft365PendingPush){
-        local.microsoft365PendingPush=true;
-        await microsoftSyncPushTask(account,local,state.taskListId);
+        microsoftSyncApplyRemoteTask(local,remote,listId,account);
+      }else if(localChanged){
+        await microsoftSyncPushTask(account,local,listId);
       }else{
-        local.microsoft365LastSyncedRemoteAt=remoteUpdated||lastRemote;
-        local.microsoft365LastSyncedLocalAt=localUpdated||lastLocal;
+        microsoftSyncSaveItemLink(local,account,"task",{
+          taskId:remoteId,listId,imported:link.imported===true,remoteDeleted:false,
+          lastSyncedRemoteAt:remoteUpdated||lastRemote,lastSyncedLocalAt:localUpdated||lastLocal,
+          syncError:""
+        });
       }
     }
   }
   for(const task of (S.tasks||[])){
-    if(task.microsoft365TaskId&&task.microsoft365TaskListId){
-      const key=String(task.microsoft365TaskListId)+":"+String(task.microsoft365TaskId);
-      if((!task.microsoft365AccountId||task.microsoft365AccountId===account.id)&&!seen.has(key)&&!task.microsoft365RemoteDeleted){
-        task.microsoft365RemoteDeleted=true;task.microsoft365TaskId="";task.microsoft365SyncError="This task was removed from Microsoft To Do. The LifeLink copy was kept.";
-      }
+    const link=microsoftSyncItemLink(task,account,"task");
+    if(!link?.taskId||!link.listId)continue;
+    const key=String(link.listId)+":"+String(link.taskId);
+    if(!seen.has(key)&&!link.remoteDeleted){
+      microsoftSyncSaveItemLink(task,account,"task",{...link,taskId:"",remoteDeleted:true,syncError:"This task was removed from Microsoft To Do. The LifeLink copy was kept."});
     }
   }
-  state.lastWarning=skippedRemoteTasks?skippedRemoteTasks+" Microsoft To Do task(s) could not be imported because LifeLink's 25-active-task limit was reached. They remain safe in Microsoft To Do.": "";
-  for(const task of (S.tasks||[]).filter(item=>item.microsoft365PendingPush)){
-    await microsoftSyncPushTask(account,task,state.taskListId);
+  state.lastWarning=skippedRemoteTasks?skippedRemoteTasks+" Microsoft To Do task(s) could not be imported because LifeLink's 25-active-task limit was reached. They remain safe in Microsoft To Do.":"";
+  for(const task of (S.tasks||[])){
+    if(task.microsoft365PendingPush===true){
+      if(!Array.isArray(task.microsoft365PendingAccountIds))task.microsoft365PendingAccountIds=microsoftSyncAccounts().map(item=>String(item.id));
+      if(task.microsoft365PendingAccountIds.map(String).includes(accountId))await microsoftSyncPushTask(account,task,state.taskListIds[accountId]);
+    }
   }
 }
+
 function microsoftSyncQueueEvent(event){
   if(!event||microsoftSyncApplyingRemote)return;
   const state=microsoftSyncState();
-  if(!state.calendarEnabled&&!event.microsoft365EventId)return;
+  if(!state.calendarEnabled&&!microsoftSyncItemLinks(event,"event").length)return;
   event.updatedAt=Date.now();event.microsoft365PendingPush=true;event.microsoft365RemoteDeleted=false;
+  microsoftSyncQueueAccountIds(event,"event");
   save();clearTimeout(microsoftSyncDebounce);
   if(state.calendarEnabled)microsoftSyncDebounce=setTimeout(()=>microsoftSyncNow({silent:true}).catch(error=>console.warn("Microsoft calendar sync retry:",error)),1800);
 }
+
 function microsoftSyncEventPayload(event){
   const date=String(event.date||"").slice(0,10);
   if(!/^\d{4}-\d{2}-\d{2}$/.test(date))throw new Error("Choose a valid event date before syncing to Outlook.");
@@ -7010,9 +7121,9 @@ function microsoftSyncEventPayload(event){
   const stamp=value=>value.getFullYear()+"-"+String(value.getMonth()+1).padStart(2,"0")+"-"+String(value.getDate()).padStart(2,"0")+"T"+String(value.getHours()).padStart(2,"0")+":"+String(value.getMinutes()).padStart(2,"0")+":00";
   return {...base,start_datetime:stamp(start),end_datetime:stamp(end),is_all_day:false};
 }
-function microsoftSyncApplyRemoteEvent(local,remote,accountId){
+function microsoftSyncApplyRemoteEvent(local,remote,account){
   const start=remote.start||{},end=remote.end||{},startValue=String(start.dateTime||start.date||""),allDay=!!remote.isAllDay;
-  const remoteUpdated=Date.parse(remote.lastModifiedDateTime||"")||Number(local.microsoft365LastSyncedRemoteAt)||Date.now(),localSyncTime=Date.now();
+  const remoteUpdated=Date.parse(remote.lastModifiedDateTime||"")||Date.now(),localSyncTime=Date.now();
   microsoftSyncApplyingRemote=true;
   try{
     local.title=String(remote.subject||local.title||"Untitled event").slice(0,180);
@@ -7024,34 +7135,47 @@ function microsoftSyncApplyRemoteEvent(local,remote,accountId){
     local.microsoft365DurationMinutes=allDay?1440:remoteStart&&remoteEnd>remoteStart?Math.max(15,Math.min(10080,Math.round((remoteEnd-remoteStart)/60000))):60;
     const startDay=Date.parse(String(start.date||start.dateTime||"").slice(0,10)+"T00:00:00Z"),endDay=Date.parse(String(end.date||end.dateTime||"").slice(0,10)+"T00:00:00Z");
     local.microsoft365AllDayDurationDays=allDay&&startDay&&endDay>startDay?Math.max(1,Math.min(30,Math.round((endDay-startDay)/86400000))):1;
-    local.microsoft365EventId=String(remote.id||"");local.microsoft365AccountId=String(accountId||"");local.microsoft365RemoteDeleted=false;
-    local.microsoft365LastSyncedRemoteAt=remoteUpdated;local.microsoft365LastSyncedLocalAt=localSyncTime;
-    local.microsoft365PendingPush=false;local.microsoft365SyncError="";local.updatedAt=localSyncTime;
+    local.updatedAt=localSyncTime;
+    microsoftSyncSaveItemLink(local,account,"event",{
+      eventId:String(remote.id||""),imported:true,remoteDeleted:false,
+      lastSyncedRemoteAt:remoteUpdated,lastSyncedLocalAt:localSyncTime,syncError:""
+    });
   }finally{microsoftSyncApplyingRemote=false}
 }
+
 async function microsoftSyncPushEvent(account,event){
-  if(!event?.microsoft365PendingPush)return false;
-  if(event.microsoft365AccountId&&event.microsoft365AccountId!==account.id){event.microsoft365EventId="";event.microsoft365RemoteDeleted=false}
-  const payload=microsoftSyncEventPayload(event);let result;
-  if(event.microsoft365EventId){
+  if(!event)return false;
+  const link=microsoftSyncItemLink(event,account,"event");
+  const payload=microsoftSyncEventPayload(event);let eventId=String(link?.eventId||""),result;
+  if(eventId){
     const updatePayload={...payload,body:{contentType:"Text",content:payload.body}};
-    result=await microsoftSyncExecute(account,"MICROSOFT_365_UPDATE_CALENDAR_EVENT",{event_id:event.microsoft365EventId,...updatePayload});
+    result=await microsoftSyncExecute(account,"MICROSOFT_365_UPDATE_CALENDAR_EVENT",{event_id:eventId,...updatePayload});
   }else{
     result=await microsoftSyncExecute(account,"MICROSOFT_365_CALENDAR_CREATE_EVENT",payload);
     const created=microsoftSyncFindRecord(result,["event","data","result","output"]);
-    const eventId=String(created?.id||created?.eventId||created?.event_id||"");
+    eventId=String(created?.id||created?.eventId||created?.event_id||"");
     if(!eventId)throw new Error("Outlook Calendar did not return the created event ID.");
-    event.microsoft365EventId=eventId;
   }
-  event.microsoft365AccountId=account.id;event.microsoft365PendingPush=false;event.microsoft365RemoteDeleted=false;
-  event.microsoft365LastSyncedLocalAt=Date.now();event.microsoft365LastSyncedRemoteAt=Date.now();event.microsoft365SyncError="";
+  const syncedAt=Date.now();
+  microsoftSyncSaveItemLink(event,account,"event",{
+    eventId,imported:false,remoteDeleted:false,
+    lastSyncedLocalAt:syncedAt,lastSyncedRemoteAt:syncedAt,syncError:""
+  });
+  microsoftSyncCompleteAccountPush(event,account);
   return true;
 }
+
 async function microsoftSyncCalendar(account){
-  const state=microsoftSyncState();if(!state.calendarEnabled)return;
+  const state=microsoftSyncState(),accountId=String(account.id);if(!state.calendarEnabled)return;
   for(const pending of [...state.pendingEventDeletes]){
-    try{await microsoftSyncExecute(account,"MICROSOFT_365_DELETE_CALENDAR_EVENT",{event_id:pending.eventId});state.pendingEventDeletes=state.pendingEventDeletes.filter(item=>item.eventId!==pending.eventId)}
-    catch(error){if(/404|not found|does not exist/i.test(String(error?.message||error)))state.pendingEventDeletes=state.pendingEventDeletes.filter(item=>item.eventId!==pending.eventId);else throw error}
+    if(pending.accountId&&pending.accountId!==accountId)continue;
+    try{
+      await microsoftSyncExecute(account,"MICROSOFT_365_DELETE_CALENDAR_EVENT",{event_id:pending.eventId});
+      state.pendingEventDeletes=state.pendingEventDeletes.filter(item=>item.eventId!==pending.eventId||item.accountId!==pending.accountId);
+    }catch(error){
+      if(/404|not found|does not exist/i.test(String(error?.message||error)))state.pendingEventDeletes=state.pendingEventDeletes.filter(item=>item.eventId!==pending.eventId||item.accountId!==pending.accountId);
+      else throw error;
+    }
   }
   const now=new Date(),from=new Date(now.getFullYear(),now.getMonth()-2,1),to=new Date(now.getFullYear(),now.getMonth()+13,1);
   const listed=await aiOrganiserMicrosoftPages(account,"MICROSOFT_365_GET_CALENDAR_VIEW",{
@@ -7064,42 +7188,63 @@ async function microsoftSyncCalendar(account){
   for(const remote of listed.items){
     if(!remote?.id||remote.isCancelled)continue;
     const remoteId=String(remote.id);seen.add(remoteId);
-    let local=(S.events||[]).find(event=>String(event.microsoft365EventId||"")===remoteId&&(!event.microsoft365AccountId||event.microsoft365AccountId===account.id));
+    let local=(S.events||[]).find(event=>String(microsoftSyncItemLink(event,account,"event")?.eventId||"")===remoteId);
     if(!local){
       const start=remote.start||{},startValue=String(start.dateTime||start.date||"");
       microsoftSyncApplyingRemote=true;
-      try{local={id:uid(),title:String(remote.subject||"Outlook event").slice(0,180),date:startValue.slice(0,10),time:remote.isAllDay||startValue.length<=10?"":startValue.slice(11,16),createdAt:Date.now(),updatedAt:Date.now(),microsoft365Imported:true};S.events.push(local)}
-      finally{microsoftSyncApplyingRemote=false}
-      microsoftSyncApplyRemoteEvent(local,remote,account.id);continue;
+      try{
+        local={id:uid(),title:String(remote.subject||"Outlook event").slice(0,180),date:startValue.slice(0,10),time:remote.isAllDay||startValue.length<=10?"":startValue.slice(11,16),createdAt:Date.now(),updatedAt:Date.now(),microsoft365Imported:true};
+        S.events.push(local);
+      }finally{microsoftSyncApplyingRemote=false}
+      microsoftSyncApplyRemoteEvent(local,remote,account);continue;
     }
-    const remoteUpdated=Date.parse(remote.lastModifiedDateTime||"")||0,lastRemote=Number(local.microsoft365LastSyncedRemoteAt)||0;
-    const localUpdated=Number(local.updatedAt)||Number(local.createdAt)||0,lastLocal=Number(local.microsoft365LastSyncedLocalAt)||0;
+    const link=microsoftSyncItemLink(local,account,"event")||{};
+    const remoteUpdated=Date.parse(remote.lastModifiedDateTime||"")||0,lastRemote=Number(link.lastSyncedRemoteAt)||0;
+    const localUpdated=Number(local.updatedAt)||Number(local.createdAt)||0,lastLocal=Number(link.lastSyncedLocalAt)||0;
     const remoteChanged=remoteUpdated>lastRemote,localChanged=localUpdated>lastLocal;
     if(remoteChanged&&(!localChanged||remoteUpdated>=localUpdated)){
-      microsoftSyncApplyRemoteEvent(local,remote,account.id);
+      microsoftSyncApplyRemoteEvent(local,remote,account);
       if(local.googleId&&!local.microsoft365Imported){
         if(googleConnectionStatus?.accounts?.length)void syncLocalCalendarEventToGoogle(local);
         else refreshGoogleConnectionStatus().then(()=>{if(googleConnectionStatus?.accounts?.length)syncLocalCalendarEventToGoogle(local)}).catch(error=>console.warn("Google calendar mirror update failed:",error));
       }
-    }else if(localChanged||local.microsoft365PendingPush){local.microsoft365PendingPush=true;await microsoftSyncPushEvent(account,local)}
-  }
-  for(const local of (S.events||[])){
-    if(!local.microsoft365EventId||local.microsoft365RemoteDeleted||(local.microsoft365AccountId&&local.microsoft365AccountId!==account.id))continue;
-    const start=String(local.date||"");
-    if(start<ymd(from)||start>ymd(to))continue;
-    if(!seen.has(String(local.microsoft365EventId))){
-      local.microsoft365RemoteDeleted=true;local.microsoft365EventId="";
-      local.microsoft365SyncError="This event was removed from Outlook. The LifeLink copy was kept.";
+    }else if(localChanged){
+      await microsoftSyncPushEvent(account,local);
+    }else{
+      microsoftSyncSaveItemLink(local,account,"event",{
+        eventId:remoteId,imported:link.imported===true,remoteDeleted:false,
+        lastSyncedRemoteAt:remoteUpdated||lastRemote,lastSyncedLocalAt:localUpdated||lastLocal,syncError:""
+      });
     }
   }
-  for(const event of (S.events||[]).filter(item=>item.microsoft365PendingPush))await microsoftSyncPushEvent(account,event);
+  for(const local of (S.events||[])){
+    const link=microsoftSyncItemLink(local,account,"event");
+    if(!link?.eventId||link.remoteDeleted)continue;
+    const start=String(local.date||"");
+    if(start<ymd(from)||start>ymd(to))continue;
+    if(!seen.has(String(link.eventId))){
+      microsoftSyncSaveItemLink(local,account,"event",{...link,eventId:"",remoteDeleted:true,syncError:"This event was removed from Outlook. The LifeLink copy was kept."});
+    }
+  }
+  for(const event of (S.events||[])){
+    if(event.microsoft365PendingPush===true){
+      if(!Array.isArray(event.microsoft365PendingAccountIds))event.microsoft365PendingAccountIds=microsoftSyncAccounts().map(item=>String(item.id));
+      if(event.microsoft365PendingAccountIds.map(String).includes(accountId))await microsoftSyncPushEvent(account,event);
+    }
+  }
 }
+
 function microsoftSyncQueueExistingEvents(){
-  askConfirm("Sync existing LifeLink events","This creates Outlook Calendar copies for existing LifeLink events that are not already linked. Continue?",()=>{
-    (S.events||[]).forEach(event=>{if(!event.microsoft365EventId||event.microsoft365AccountId!==microsoftSyncAccount()?.id){event.microsoft365PendingPush=true;event.microsoft365RemoteDeleted=false}});
+  askConfirm("Sync existing LifeLink events","This creates Outlook Calendar copies in every connected Microsoft account where each event is not already linked. Continue?",()=>{
+    const accounts=microsoftSyncAccounts();
+    (S.events||[]).forEach(event=>{
+      const missing=accounts.filter(account=>!microsoftSyncItemLink(event,account,"event")?.eventId).map(account=>String(account.id));
+      if(missing.length){event.microsoft365PendingPush=true;microsoftSyncQueueAccountIds(event,"event",missing)}
+    });
     save();microsoftSyncNow({silent:false});
   });
 }
+
 async function microsoftSyncNow(options={}){
   const state=microsoftSyncState();
   if(microsoftSyncBusy||!S?.loggedIn)return false;
@@ -7110,17 +7255,28 @@ async function microsoftSyncNow(options={}){
     const accounts=microsoftSyncAccounts();
     if(!accounts.length){if(!silent)toast("Connect at least one Microsoft 365 account in Settings before syncing.");return false}
     state.lastWarning="";
-    const accountResults=await Promise.allSettled(accounts.map(async account=>{
-      const results=await Promise.allSettled([microsoftSyncTasks(account),microsoftSyncCalendar(account)]);
-      const failures=results.filter(result=>result.status==="rejected").map(result=>String(result.reason?.message||result.reason).slice(0,150));
-      if(failures.length)throw new Error(failures.join(" · "));
-      return account;
-    }));
-    const failures=accountResults.map((result,index)=>result.status==="rejected"?((accounts[index].alias||"Microsoft account")+" ("+accounts[index].id+"): "+String(result.reason?.message||result.reason).slice(0,130)):null).filter(Boolean);
+    for(const task of (S.tasks||[])){
+      if(task.microsoft365PendingPush===true&&!Array.isArray(task.microsoft365PendingAccountIds))task.microsoft365PendingAccountIds=accounts.map(account=>String(account.id));
+    }
+    for(const event of (S.events||[])){
+      if(event.microsoft365PendingPush===true&&!Array.isArray(event.microsoft365PendingAccountIds))event.microsoft365PendingAccountIds=accounts.map(account=>String(account.id));
+    }
+    const failures=[];
+    // Process accounts in sequence: each account owns independent remote IDs and
+    // per-account link records, so concurrent mutation of shared local items is unsafe.
+    for(const account of accounts){
+      try{
+        const results=await Promise.allSettled([microsoftSyncTasks(account),microsoftSyncCalendar(account)]);
+        const errors=results.filter(result=>result.status==="rejected").map(result=>String(result.reason?.message||result.reason).slice(0,150));
+        if(errors.length)throw new Error(errors.join(" · "));
+      }catch(error){
+        failures.push((account.alias||"Microsoft account")+" ("+account.id+"): "+String(error?.message||error).slice(0,130));
+      }
+    }
     state.lastSyncAt=Date.now();
     state.lastError=failures.join(" · ").slice(0,240);
     save();renderMicrosoftSyncManager();
-    if(!silent)toast(failures.length?("Microsoft sync completed with "+failures.length+" account failure(s). Other accounts were synchronised."):(accounts.length+" Microsoft account(s) synchronised with LifeLink."));
+    if(!silent)toast(failures.length?("Microsoft sync completed with "+failures.length+" account failure(s). Successful accounts were synchronised."):(accounts.length+" Microsoft account(s) synchronised with LifeLink."));
     return failures.length===0;
   }catch(error){
     state.lastError=String(error?.message||error).slice(0,240);
@@ -7129,12 +7285,18 @@ async function microsoftSyncNow(options={}){
     return false;
   }finally{microsoftSyncBusy=false}
 }
+
 function microsoftSyncQueueExistingTasks(){
-  askConfirm("Sync existing LifeLink tasks","This will create a Microsoft To Do copy of every LifeLink task that is not already linked. Existing Microsoft tasks are matched by their saved connection ID, not by title. Continue?",()=>{
-    (S.tasks||[]).forEach(task=>{if(!task.microsoft365TaskId||task.microsoft365AccountId!==microsoftSyncAccount()?.id){task.microsoft365PendingPush=true;task.microsoft365RemoteDeleted=false}});
+  askConfirm("Sync existing LifeLink tasks","This creates Microsoft To Do copies in every connected Microsoft account where each task is not already linked. Continue?",()=>{
+    const accounts=microsoftSyncAccounts();
+    (S.tasks||[]).forEach(task=>{
+      const missing=accounts.filter(account=>!microsoftSyncItemLink(task,account,"task")?.taskId).map(account=>String(account.id));
+      if(missing.length){task.microsoft365PendingPush=true;microsoftSyncQueueAccountIds(task,"task",missing)}
+    });
     save();microsoftSyncNow({silent:false});
   });
 }
+
 function microsoftSyncMarkup(){
   const state=microsoftSyncState(),account=microsoftSyncAccount();
   const last=state.lastSyncAt?new Date(state.lastSyncAt).toLocaleString():"Not synced yet";
@@ -8094,21 +8256,26 @@ async function syncLocalCalendarEventToGoogle(event){
  }catch(error){event.googleSyncError=String(error?.message||error);save();toast('Google Calendar sync failed: '+event.googleSyncError.slice(0,180));return false}
 }
 async function deleteLocalCalendarEvent(event){
- if(!event)return;
- if(event.microsoft365EventId){
-  try{
-   if(!microsoftConnectionStatus)await refreshMicrosoftConnectionStatus();
-   const account=microsoftSyncAccount();if(!account)throw new Error("Reconnect Microsoft 365 before deleting the Outlook event.");
-   if(event.microsoft365AccountId&&event.microsoft365AccountId!==account.id)throw new Error("Reconnect the Microsoft account that owns this Outlook event before deleting it.");
-   await microsoftSyncExecute(account,"MICROSOFT_365_DELETE_CALENDAR_EVENT",{event_id:event.microsoft365EventId});
-  }catch(error){toast('Outlook event was not deleted, so the LifeLink event was kept: '+String(error?.message||error).slice(0,160));return}
- }
- if(event.googleId){
-  try{await ensureGoogleCalendarAccount();await requestGoogleService('calendar.delete',{eventId:event.googleId})}
-  catch(error){toast('Google event was not deleted, so the LifeLink event was kept: '+String(error?.message||error).slice(0,160));return}
- }
- S.events=S.events.filter(item=>item.id!==event.id);save();render();toast('Event deleted');
+  if(!event)return;
+  const links=microsoftSyncItemLinks(event,"event").filter(link=>link.eventId);
+  if(links.length){
+    try{
+      if(!microsoftConnectionStatus)await refreshMicrosoftConnectionStatus();
+      const accounts=microsoftSyncAccounts();
+      for(const link of links){
+        const account=accounts.find(item=>String(item.id)===String(link.accountId||""));
+        if(!account)throw new Error("Reconnect the Microsoft account that owns this Outlook event before deleting it.");
+        await microsoftSyncExecute(account,"MICROSOFT_365_DELETE_CALENDAR_EVENT",{event_id:String(link.eventId)});
+      }
+    }catch(error){toast('Outlook event was not deleted, so the LifeLink event was kept: '+String(error?.message||error).slice(0,160));return}
+  }
+  if(event.googleId){
+   try{await ensureGoogleCalendarAccount();await requestGoogleService('calendar.delete',{eventId:event.googleId})}
+   catch(error){toast('Google event was not deleted, so the LifeLink event was kept: '+String(error?.message||error).slice(0,160));return}
+  }
+  S.events=S.events.filter(item=>item.id!==event.id);save();render();toast('Event deleted');
 }
+
 async function editGoogleCalendarEvent(id){
  const event=(googleCalendarEvents||[]).find(item=>String(item.id)===String(id));if(!event)return;
  const start=String(event.start?.dateTime||event.start||''),time=start.length>10?(()=>{const d=new Date(start);return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')})():'';
