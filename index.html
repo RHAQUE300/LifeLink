@@ -4099,6 +4099,11 @@ async function googleDrivePreviewFile(file){
   const accounts=Array.isArray(googleConnectionStatus?.accounts)?googleConnectionStatus.accounts:[];
   const account=accounts.find(item=>item.id===S.googleActiveAccountId)||accounts[0];
   if(!account){toast('Connect a Google account first.');return}
+  if(account.provider==='composio'){
+    const url=file.webViewLink||'https://drive.google.com/open?id='+encodeURIComponent(file.id);
+    openBrowser(url,{id:'google-drive:'+file.id,name:file.name||'Drive file',url,kind:'google-service'});
+    return;
+  }
   prepareDrivePreview(file);
   try{
     if(!await ensureSupabaseClient())throw new Error('LifeLink sign-in is unavailable');
@@ -4165,6 +4170,11 @@ async function uploadGoogleDriveFiles(files){
   const accounts=Array.isArray(googleConnectionStatus?.accounts)?googleConnectionStatus.accounts:[];
   const account=accounts.find(item=>item.id===S.googleActiveAccountId)||accounts[0];
   if(!account){toast('Connect a Google account first.');return}
+  if(account.provider==='composio'){
+    toast('Opening Google Drive. Upload files there with your connected Google account.');
+    openBrowser('https://drive.google.com/drive/u/0',{id:'google:drive',name:'Google Drive',url:'https://drive.google.com/drive/u/0',kind:'google-service'});
+    return;
+  }
   try{
     if(!await ensureSupabaseClient())throw new Error('LifeLink sign-in is unavailable');
     const {data,error}=await supabaseClient.auth.getSession();
@@ -6651,7 +6661,7 @@ function googleServiceScopeState(serviceId){
   const required=GOOGLE_API_SERVICE_SCOPES[serviceId];
   const scopes=Array.isArray(required)?required:[];
   if(account?.provider==='composio')return {account,required:scopes,missing:[]};
-  const granted=new Set(String(account?.scopes||'').split(/\\s+/).filter(Boolean));
+  const granted=new Set(String(account?.scopes||'').split(/\s+/).filter(Boolean));
   return {account,required:scopes,missing:scopes.filter(scope=>!granted.has(scope))};
 }
 async function requestGoogleServiceAccess(serviceId){
@@ -6720,7 +6730,7 @@ function googleCalendarCreate(existing){
     ['location','Location','text'],['description','Description','text']
   ],initial,async data=>{
     try{
-      await googleWrite(existing?'calendar.update':'calendar.create',{...data,eventId:existing?.id});
+      await googleWrite(existing?'calendar.update':'calendar.create',{...data,eventId:existing?.id,timezone:Intl.DateTimeFormat().resolvedOptions().timeZone||'UTC'});
     }catch(error){toast('Calendar event could not be saved: '+error.message)}
   },existing?()=>askConfirm('Delete event','Permanently delete this event from Google Calendar?',()=>googleWrite('calendar.delete',{eventId:existing.id}).catch(error=>toast(error.message))):null);
 }
