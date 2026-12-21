@@ -890,17 +890,33 @@ const COMPOSIO_GOOGLE_ALLOWED_TOOLS = new Set([
 ]);
 
 async function composioGoogleAccounts(userId, env) {
-  const params = new URLSearchParams();
-  params.append("toolkit_slugs", COMPOSIO_GOOGLE_TOOLKIT);
-  params.append("user_ids", userId);
-  params.append("limit", "100");
-  const result = await composioRequest("/connected_accounts?" + params.toString(), env);
-  const items = Array.isArray(result?.items) ? result.items : Array.isArray(result?.connected_accounts) ? result.connected_accounts : [];
-  return items.filter(item => item && item.user_id === userId &&
-    String(item.toolkit?.slug || item.toolkit_slug || "").toLowerCase() === COMPOSIO_GOOGLE_TOOLKIT)
-    .map(item => ({ ...item, toolkit_slug: COMPOSIO_GOOGLE_TOOLKIT }));
+  const accounts = [];
+  let cursor = "", pages = 0;
+  do {
+    const params = new URLSearchParams();
+    params.append("toolkit_slugs", COMPOSIO_GOOGLE_TOOLKIT);
+    params.append("user_ids", userId);
+    params.append("limit", "100");
+    if (cursor) params.append("cursor", cursor);
+    const result = await composioRequest("/connected_accounts?" + params.toString(), env);
+    const items = Array.isArray(result?.items) ? result.items :
+      Array.isArray(result?.connected_accounts) ? result.connected_accounts :
+      Array.isArray(result?.data?.items) ? result.data.items : [];
+    for (const item of items) {
+      if (!item || typeof item !== "object") continue;
+      const ownerId = item.user_id ?? item.user?.id ?? item.userId ?? null;
+      if (ownerId !== null && String(ownerId) !== String(userId)) continue;
+      const toolkit = String(item.toolkit?.slug || item.toolkit_slug || item.toolkitSlug || COMPOSIO_GOOGLE_TOOLKIT).toLowerCase();
+      if (toolkit !== COMPOSIO_GOOGLE_TOOLKIT) continue;
+      const id = item.id || item.connected_account_id || item.connectedAccountId;
+      if (id) accounts.push({ ...item, id: String(id), toolkit_slug: COMPOSIO_GOOGLE_TOOLKIT });
+    }
+    cursor = String(result?.next_cursor || result?.nextCursor || result?.pagination?.next_cursor || "");
+    pages++;
+  } while (cursor && pages < 10);
+  if (cursor) throw new Error("Google connection list exceeded 1,000 accounts.");
+  return Array.from(new Map(accounts.map(account => [String(account.id), account])).values());
 }
-
 async function composioGoogleAuthConfig(env) {
   const key = composioProjectApiKey(env);
   if (!env.GOOGLE_TOKENS) throw new Error("Worker KV storage is required to initialise Google Workspace.");
