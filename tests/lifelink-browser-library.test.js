@@ -190,7 +190,7 @@ async function runGoogleComposioBridgeTests(){
   const microsoftAliasStart=worker.indexOf('function composioMicrosoftAccountAlias()');
   const microsoftAliasEnd=worker.indexOf('async function composioMicrosoftAuthConfig(',microsoftAliasStart);
   assert.ok(microsoftAliasStart>=0&&microsoftAliasEnd>microsoftAliasStart,'Microsoft account alias generator must exist');
-  const microsoftAliasContext=vm.createContext({Date,crypto:{randomUUID:(()=>{let id=0;return ()=>'test-uuid-'+(++id)})()}});
+  const microsoftAliasContext=vm.createContext({Date,crypto:{randomUUID:(()=>{let id=0;return ()=>String(++id).padStart(8,'0')+'-test-uuid'})()}});
   vm.runInContext(worker.slice(microsoftAliasStart,microsoftAliasEnd)+'\nthis.createMicrosoftAlias=composioMicrosoftAccountAlias;',microsoftAliasContext);
   const microsoftAliases=[microsoftAliasContext.createMicrosoftAlias(),microsoftAliasContext.createMicrosoftAlias()];
   assert.notEqual(microsoftAliases[0],microsoftAliases[1],'each Microsoft connection must receive a unique Composio alias');
