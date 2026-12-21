@@ -11,8 +11,14 @@ assert.match(worker, /auth_config_id: authConfigId,[\s\S]{0,180}user_id: user\.i
 assert.match(worker, /const selection = \{ toolkit: COMPOSIO_MICROSOFT_TOOLKIT, alias: composioMicrosoftAccountAlias\(\) \}/);
 assert.match(worker,/function composioMicrosoftAccountAlias\(\)/);
 assert.match(worker, /async function composioMicrosoftAccounts\(userId, env\)/);
-assert.match(worker, /items\.filter\(item => item && item\.user_id === userId/);
-assert.match(worker, /item\.toolkit_slug === requiredToolkit \|\| item\.toolkit_slug === "microsoft_365"/);
+assert.match(worker, /const ownerId = item\.user_id \?\? item\.user\?\.id \?\? item\.userId \?\? null/);
+assert.match(worker, /if \(ownerId !== null && String\(ownerId\) !== String\(userId\)\) continue/);
+assert.match(worker, /Array\.isArray\(result\?\.data\?\.items\)/);
+assert.match(worker, /returnedToolkit !== toolkitSlug/);
+assert.match(worker, /const unique = new Map\(\)/);
+assert.match(worker, /String\(item\.status \|\| ""\)\.toUpperCase\(\) === "ACTIVE"/);
+assert.match(worker, /String\(item\.toolkit_slug \|\| item\.toolkit\?\.slug \|\| ""\)\.toLowerCase\(\) === requiredToolkit/);
+assert.match(worker, /String\(item\.toolkit_slug \|\| item\.toolkit\?\.slug \|\| ""\)\.toLowerCase\(\) === "microsoft_365"/);
 assert.match(worker, /apiVersion: "v3\.1"/);
 
 const manager = html.slice(html.indexOf("function microsoftManagerMarkup"), html.indexOf("function renderMicrosoftManager"));
@@ -48,6 +54,6 @@ assert.match(worker,/params\.append\("cursor", cursor\)/,'Microsoft connected ac
 assert.match(worker,/result\?\.next_cursor \|\| result\?\.nextCursor/,'Microsoft connected account listing must detect another page');
 assert.match(worker,/displayName: account\.state\?\.val\?\.displayName/,'Microsoft status must expose the provider-side account identity');
 assert.match(manager,/a\.displayName\|\|a\.alias/,'Settings must identify each connected Microsoft account');
-assert.match(manager,/a\.toolkit==="microsoft_365"&&a\.status==="ACTIVE"/,'the Microsoft 365 count must exclude legacy service-only connections');
+assert.match(manager,/String\(a\.toolkit\|\|a\.toolkit_slug\|\|""\)\.toLowerCase\(\)==="microsoft_365"&&String\(a\.status\|\|""\)\.toUpperCase\(\)==="ACTIVE"/,'the Microsoft 365 count must include only active unified accounts');
 
 console.log("Microsoft 365 multi-account regression tests passed.");

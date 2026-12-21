@@ -86,7 +86,7 @@ assert.ok(calendarSync.indexOf("if(!seen.has(String(link.eventId)))") < calendar
 const microsoftLinkHelpersStart=html.indexOf("function microsoftSyncItemLinks(");
 const microsoftLinkHelpersEnd=html.indexOf("async function microsoftSyncExecute(",microsoftLinkHelpersStart);
 assert.ok(microsoftLinkHelpersStart>=0&&microsoftLinkHelpersEnd>microsoftLinkHelpersStart,"Account-scoped Microsoft link helpers must be defined");
-const linkContext=require("node:vm").createContext({String,Array,Number});
+const linkContext=require("node:vm").createContext({String,Array,Number,microsoftConnectionStatus:null});
 require("node:vm").runInContext(html.slice(microsoftLinkHelpersStart,microsoftLinkHelpersEnd)+
   "\nthis.syncItemLink=microsoftSyncItemLink;this.saveItemLink=microsoftSyncSaveItemLink;",linkContext);
 const accountA={id:"ms-account-a"},accountB={id:"ms-account-b"};
@@ -104,7 +104,7 @@ assert.equal(linkContext.syncItemLink(localEvent,accountB,"event").eventId,"even
 assert.equal(localEvent.microsoft365EventLinks.length,2,"one local event must be able to retain both account links");
 
 
-const queueContext=require("node:vm").createContext({String,Array,Number});
+const queueContext=require("node:vm").createContext({String,Array,Number,microsoftConnectionStatus:null});
 require("node:vm").runInContext(html.slice(microsoftLinkHelpersStart,microsoftLinkHelpersEnd)+
   "\nthis.queueAccountIds=microsoftSyncQueueAccountIds;this.completeAccountPush=microsoftSyncCompleteAccountPush;",queueContext);
 const queuedTask={microsoft365PendingPush:true};
