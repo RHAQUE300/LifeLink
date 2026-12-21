@@ -5570,7 +5570,10 @@ function render(){
   if(!S || !S.loggedIn){
     lifeLinkBrowserVaultStopCloudPoll();
     $('#app-header').style.display='none';$('#dock').style.display='none';
-    if(!lifeLinkAuthMode)lifeLinkAuthMode=deviceHasRegisteredAccount()?'login':'signup';
+    if(!lifeLinkAuthMode){
+      const requestedAuth=location.hash.slice(2).split('/')[0].toLowerCase();
+      lifeLinkAuthMode=requestedAuth==='signup'||requestedAuth==='login'?requestedAuth:(deviceHasRegisteredAccount()?'login':'signup');
+    }
     const signingUp=lifeLinkAuthMode==='signup';
     $('main').innerHTML=signingUp?V_signup():V_login();
     const form=$(signingUp?'#signup-form':'#login-form');
