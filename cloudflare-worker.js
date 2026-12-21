@@ -861,8 +861,10 @@ async function composioMicrosoftRoute(request, env, url, user) {
       const requiredToolkit = toolkitByPrefix.find(([prefix]) => toolSlug.startsWith(prefix))?.[1];
       if (!requiredToolkit || !/^[A-Z0-9_]{8,140}$/.test(toolSlug)) return json({ error: "Unsupported Microsoft action." }, 400);
       if (!args || JSON.stringify(args).length > 24000) return json({ error: "Invalid or oversized tool arguments." }, 400);
-      const account = accounts.find(item => item.id === accountId && item.status === "ACTIVE" &&
-        (item.toolkit_slug === requiredToolkit || item.toolkit_slug === "microsoft_365"));
+      const account = accounts.find(item => String(item.id) === accountId &&
+        String(item.status || "").toUpperCase() === "ACTIVE" &&
+        (String(item.toolkit_slug || item.toolkit?.slug || "").toLowerCase() === requiredToolkit ||
+         String(item.toolkit_slug || item.toolkit?.slug || "").toLowerCase() === "microsoft_365"));
       if (!account) return json({ error: "Connect an active Microsoft 365 account first." }, 401);
       const result = await composioRequest("/tools/execute/" + encodeURIComponent(toolSlug), env, {
         method: "POST",
