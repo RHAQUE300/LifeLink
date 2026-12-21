@@ -933,7 +933,7 @@ async function composioGoogleMapOperation(operation, params, env) {
       if (!/^[0-9a-fA-F]{1,200}$/.test(id(p.messageId))) throw new Error("Invalid Gmail message identifier.");
       return { toolSlug: "GOOGLESUPER_FETCH_MESSAGE_BY_MESSAGE_ID", arguments: { message_id: id(p.messageId), format: "full" }};
     case "gmail.send":
-      if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(id(p.to)) || !id(p.message)) throw new Error("A valid recipient and message are required.");
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(id(p.to)) || !id(p.message)) throw new Error("A valid recipient and message are required.");
       return { toolSlug: "GOOGLESUPER_SEND_EMAIL", arguments: {
         recipient_email: id(p.to).slice(0, 254), subject: id(p.subject).slice(0, 998), body: id(p.message).slice(0, 20000), include_signature: false
       }};
@@ -1018,8 +1018,8 @@ async function composioGoogleMapOperation(operation, params, env) {
       const data = p.data && typeof p.data === "object" && !Array.isArray(p.data) ? p.data : {};
       const query = p.query && typeof p.query === "object" && !Array.isArray(p.query) ? p.query : {};
       if (serviceId === "tasks") {
-        const listMatch = resourcePath.match(/^\\/tasks\\/v1\\/users\\/@me\\/lists$/);
-        const taskMatch = resourcePath.match(/^\\/tasks\\/v1\\/lists\\/([^/]+)\\/tasks(?:\\/([^/]+))?$/);
+        const listMatch = resourcePath.match(/^\/tasks\/v1\/users\/@me\/lists$/);
+        const taskMatch = resourcePath.match(/^\/tasks\/v1\/lists\/([^/]+)\/tasks(?:\/([^/]+))?$/);
         if (listMatch && method === "GET") return { toolSlug: "GOOGLESUPER_LIST_TASK_LISTS", arguments: { maxResults: capped(query.maxResults, 100, 100) }};
         if (listMatch && method === "POST") return { toolSlug: "GOOGLESUPER_CREATE_TASK_LIST", arguments: { tasklist_title: id(data.title).slice(0, 1024) }};
         if (taskMatch) {
@@ -1198,13 +1198,13 @@ async function composioGoogleRoute(request, env, url, user) {
         if (body.operation === "drive.createFolder") return json({ created: true, file: data });
         if (["drive.rename", "drive.trash", "drive.star"].includes(body.operation)) return json({ updated: true, file: data });
         if (body.operation === "google.api") {
-          if (toolSlug === "GOOGLESUPER_LIST_TASK_LISTS") return json({ items: data.items || [], nextPageToken: data.nextPageToken || null });
-          if (toolSlug === "GOOGLESUPER_LIST_TASKS") return json({ items: data.tasks || [], nextPageToken: data.nextPageToken || null });
-          if (toolSlug === "GOOGLESUPER_CREATE_TASK_LIST") return json(data);
-          if (toolSlug === "GOOGLESUPER_INSERT_TASK" || toolSlug === "GOOGLESUPER_PATCH_TASK") return json(data.task || data);
-          if (toolSlug === "GOOGLESUPER_DELETE_TASK") return json({ deleted: true });
-          if (toolSlug === "GOOGLESUPER_GET_CONTACTS") return json({ connections: data.connections || data.people || [] });
-          if (toolSlug === "GOOGLESUPER_SEARCH_PEOPLE") return json({ results: (data.results || []).map(item => item.person ? item : { person: item }) });
+          if (toolSlug === "GOOGLESUPER_LIST_TASK_LISTS") return json({ data: { items: data.items || [], nextPageToken: data.nextPageToken || null } });
+          if (toolSlug === "GOOGLESUPER_LIST_TASKS") return json({ data: { items: data.tasks || [], nextPageToken: data.nextPageToken || null } });
+          if (toolSlug === "GOOGLESUPER_CREATE_TASK_LIST") return json({ data });
+          if (toolSlug === "GOOGLESUPER_INSERT_TASK" || toolSlug === "GOOGLESUPER_PATCH_TASK") return json({ data: data.task || data });
+          if (toolSlug === "GOOGLESUPER_DELETE_TASK") return json({ data: { deleted: true } });
+          if (toolSlug === "GOOGLESUPER_GET_CONTACTS") return json({ data: { connections: data.connections || data.people || [] } });
+          if (toolSlug === "GOOGLESUPER_SEARCH_PEOPLE") return json({ data: { results: (data.results || []).map(item => item.person ? item : { person: item }) } });
         }
         return json({ result: data });
       }
