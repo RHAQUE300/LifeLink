@@ -6780,10 +6780,10 @@ function microsoftManagerMarkup(){
   if(microsoftConnectionLoading&&!microsoftConnectionStatus)return '<p class="sub">Checking Microsoft connection…</p>';
   const toolkitNames={microsoft_365:"Unified Microsoft 365 account",microsoft_teams:"Legacy Teams connection",outlook:"Legacy Outlook connection",one_drive:"Legacy OneDrive connection",excel:"Legacy Excel connection"};
   const rows=accounts.map(a=>'<div class="google-manager-account"><div style="display:flex;align-items:center;justify-content:space-between;gap:10px"><div><b>'+esc(a.alias||"Microsoft account")+'</b><div class="sub">'+esc(toolkitNames[a.toolkit]||"Microsoft service")+' · '+esc(a.status||"Unknown status")+'</div></div><button class="btn" data-a="microsoftdisconnect" data-i="'+esc(a.id)+'">Disconnect</button></div></div>').join("");
-  const unified=accounts.find(a=>a.toolkit==="microsoft_365"&&a.status==="ACTIVE");
+  const unified=active.length;
   return (microsoftConnectionError?'<div class="google-manager-error"><span>'+esc(microsoftConnectionError)+'</span><button class="btn" data-a="microsoftrefresh">Retry</button></div>':"")+
-    '<div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap"><div><b>'+(unified?"Microsoft 365 connected": "Microsoft 365 not connected")+'</b><p class="sub" style="margin:4px 0 0">One Composio-managed authorisation covers Outlook, OneDrive, Excel, Teams, SharePoint and To Do where your account and granted permissions support them. Tokens are refreshed by Composio.</p></div><div style="display:flex;gap:8px"><button class="btn" data-a="microsoftrefresh">Refresh</button>'+(unified?'':'<button class="btn pri" data-a="microsoftconnect" data-k="microsoft_365">＋ Connect Microsoft</button>')+'</div></div>'+
-    '<div class="sub" style="margin-top:12px">Service availability depends on account type and Microsoft organisation policies. Teams may require an eligible work or school account and administrator consent.</div>'+rows;
+    '<div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap"><div><b>'+unified+' Microsoft 365 account'+(unified===1?'':'s')+' connected</b><p class="sub" style="margin:4px 0 0">Connect multiple personal or work Microsoft accounts. Each account is authorised and managed independently; supported services depend on account type and permissions.</p></div><div style="display:flex;gap:8px"><button class="btn" data-a="microsoftrefresh">Refresh</button><button class="btn pri" data-a="microsoftconnect" data-k="microsoft_365">＋ Add Microsoft account</button></div></div>'+
+    '<div class="sub" style="margin-top:12px">Teams may require an eligible work or school account and administrator consent.</div>'+rows;
 }
 function renderMicrosoftManager(){const el=$("#settings-microsoft-manager");if(el)el.innerHTML=microsoftManagerMarkup()}
 async function refreshMicrosoftConnectionStatus(){
@@ -6823,9 +6823,12 @@ function microsoftSyncState(){
   if(!Array.isArray(state.dismissedTaskIds))state.dismissedTaskIds=[];
   return state;
 }
-function microsoftSyncAccount(){
+function microsoftSyncAccounts(){
   const accounts=Array.isArray(microsoftConnectionStatus?.accounts)?microsoftConnectionStatus.accounts:[];
-  return accounts.find(account=>account.toolkit==="microsoft_365"&&account.status==="ACTIVE")||null;
+  return accounts.filter(account=>account.toolkit==="microsoft_365"&&account.status==="ACTIVE");
+}
+function microsoftSyncAccount(){
+  return microsoftSyncAccounts()[0]||null;
 }
 async function microsoftSyncExecute(account,toolSlug,args={}){
   const result=await microsoftApi("/api/microsoft/execute","POST",{accountId:account.id,toolSlug,arguments:args});
@@ -7097,17 +7100,21 @@ async function microsoftSyncNow(options={}){
   const silent=options.silent===true;
   try{
     if(!microsoftConnectionStatus)await refreshMicrosoftConnectionStatus();
-    const account=microsoftSyncAccount();
-    if(!account){if(!silent)toast("Connect Microsoft 365 in Settings before syncing tasks.");return false}
+    const accounts=microsoftSyncAccounts();
+    if(!accounts.length){if(!silent)toast("Connect at least one Microsoft 365 account in Settings before syncing.");return false}
     state.lastWarning="";
-    const results=await Promise.allSettled([microsoftSyncTasks(account),microsoftSyncCalendar(account)]);
-    const failures=results.filter(result=>result.status==="rejected").map(result=>String(result.reason?.message||result.reason).slice(0,150));
-    if(failures.length)throw new Error(failures.join(" · "));
-    state.lastSyncAt=Date.now();state.lastError="";
-    save();
-    if(!silent)toast("Microsoft To Do synchronised with LifeLink.");
-    renderMicrosoftSyncManager();
-    return true;
+    const accountResults=await Promise.allSettled(accounts.map(async account=>{
+      const results=await Promise.allSettled([microsoftSyncTasks(account),microsoftSyncCalendar(account)]);
+      const failures=results.filter(result=>result.status==="rejected").map(result=>String(result.reason?.message||result.reason).slice(0,150));
+      if(failures.length)throw new Error(failures.join(" · "));
+      return account;
+    }));
+    const failures=accountResults.map((result,index)=>result.status==="rejected"?((accounts[index].alias||"Microsoft account")+" ("+accounts[index].id+"): "+String(result.reason?.message||result.reason).slice(0,130)):null).filter(Boolean);
+    state.lastSyncAt=Date.now();
+    state.lastError=failures.join(" · ").slice(0,240);
+    save();renderMicrosoftSyncManager();
+    if(!silent)toast(failures.length?("Microsoft sync completed with "+failures.length+" account failure(s). Other accounts were synchronised."):(accounts.length+" Microsoft account(s) synchronised with LifeLink."));
+    return failures.length===0;
   }catch(error){
     state.lastError=String(error?.message||error).slice(0,240);
     save();renderMicrosoftSyncManager();
@@ -7124,7 +7131,7 @@ function microsoftSyncQueueExistingTasks(){
 function microsoftSyncMarkup(){
   const state=microsoftSyncState(),account=microsoftSyncAccount();
   const last=state.lastSyncAt?new Date(state.lastSyncAt).toLocaleString():"Not synced yet";
-  return '<div class="row" style="align-items:center;flex-wrap:wrap"><div style="flex:1;min-width:180px"><b>'+(account?"Microsoft 365 sync ready":"Connect Microsoft 365 first")+'</b><p class="sub" style="margin:4px 0 0">LifeLink tasks sync both ways with Microsoft To Do, and LifeLink calendar events sync both ways with Outlook Calendar.</p></div><button class="btn pri" data-a="microsoftsyncnow" '+(account?"":'disabled')+'>Sync now</button></div>'+
+  return '<div class="row" style="align-items:center;flex-wrap:wrap"><div style="flex:1;min-width:180px"><b>'+(account?"Microsoft 365 sync ready":"Connect Microsoft 365 first")+'</b><p class="sub" style="margin:4px 0 0">LifeLink tasks sync both ways with Microsoft To Do, and LifeLink calendar events sync both ways with Outlook Calendar.</p></div><button class="btn pri" data-a="microsoftsyncnow" '+(account?"":'disabled')+'>Sync all Microsoft accounts</button></div>'+
     '<div class="row" style="align-items:center"><label for="microsoft-sync-tasks" style="flex:1">Enable two-way Microsoft To Do task sync</label><input id="microsoft-sync-tasks" type="checkbox" data-msync="tasksEnabled" style="width:auto" '+(state.tasksEnabled?'checked':'')+'></div>'+
     '<div class="row" style="align-items:center"><label for="microsoft-sync-calendar" style="flex:1">Enable two-way Outlook Calendar sync</label><input id="microsoft-sync-calendar" type="checkbox" data-msync="calendarEnabled" style="width:auto" '+(state.calendarEnabled?'checked':'')+'></div>'+
     '<div class="sub" style="font-size:12px">Last sync: '+esc(last)+(state.lastError?' · <span style="color:var(--red)">'+esc(state.lastError)+'</span>':'')+(state.lastWarning?' · '+esc(state.lastWarning):'')+'</div>'+
