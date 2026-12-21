@@ -1819,15 +1819,17 @@ async function refreshGoogleConnectionStatus(){
     googleConnectionError='';
     renderGoogleManager();
     try{
-      const result=await googleApi('/api/google/status');
-      let accounts=Array.isArray(result.accounts)?result.accounts:[];
-      // Older deployed Workers returned only {connected:true}. Keep that legacy connection visible.
-      if(!accounts.length&&result.connected===true){
-        accounts=[{id:result.accountId||'legacy',email:result.email||'Connected Google account',scopes:result.scope||'',legacy:true}];
-      }
+      const result=await googleApi('/api/google/composio/status');
+      const accounts=Array.isArray(result.accounts)?result.accounts:[];
       googleConnectionStatus={...result,accounts};
       const ids=accounts.map(a=>a.id);
-      if(S.googleActiveAccountId&&!ids.includes(S.googleActiveAccountId)){S.googleActiveAccountId=ids[0]||null;save()}
+      if(new URLSearchParams(location.search).get('google')==='connected'){
+        const newlyConnected=accounts.find(a=>a.provider==='composio'&&a.status==='ACTIVE');
+        if(newlyConnected)S.googleActiveAccountId=newlyConnected.id;
+      }
+      if(!S.googleActiveAccountId||!ids.includes(S.googleActiveAccountId)){
+        S.googleActiveAccountId=accounts.find(a=>a.provider==='composio'&&a.status==='ACTIVE')?.id||ids[0]||null;
+      }
       if(S.oauth){S.oauth.connected=S.oauth.connected||{};S.oauth.connected.google=ids.length>0;save()}
     }catch(error){
       googleConnectionError=String(error?.message||error||'Could not load Google accounts');
@@ -1841,52 +1843,35 @@ async function refreshGoogleConnectionStatus(){
   try{await request}finally{if(googleStatusPromise===request)googleStatusPromise=null}
 }
 async function startGoogleConnect(forceNewAccount=false,additionalScopes=[],loginHint=''){
-  const selectedAccountId=S?.googleActiveAccountId;
-  const accountId=!forceNewAccount&&selectedAccountId&&selectedAccountId!=='legacy'&&/^[0-9a-f-]{36}$/i.test(selectedAccountId)?selectedAccountId:crypto.randomUUID();
   if(googleConnectionBusy)return;
   if(!S?.loggedIn){toast('Sign in to LifeLink first.');return}
-  if(!LL_CONFIG.googleClientId){toast('Google connection is not configured.');return}
   googleConnectionBusy=true;
   try{
-    if(!await loadGoogleGIS())throw new Error('Google authorization could not be loaded. Check your connection and try again.');
-    const client=google.accounts.oauth2.initCodeClient({
-      client_id:LL_CONFIG.googleClientId,
-      scope:[...new Set(['openid','email','profile','https://www.googleapis.com/auth/gmail.modify','https://www.googleapis.com/auth/gmail.send','https://www.googleapis.com/auth/drive','https://www.googleapis.com/auth/calendar.events',...(Array.isArray(additionalScopes)?additionalScopes:[])])].join(' '),
-      ux_mode:'popup',
-      ...(loginHint?{login_hint:loginHint}:{}),
-      select_account:!loginHint,
-      prompt:'consent',
-      include_granted_scopes:true,
-      callback:async response=>{
-        if(response.error){toast('Google connection cancelled: '+(response.error_description||response.error));googleConnectionBusy=false;return}
-        try{
-          const connected=await googleApi('/api/google/connect','POST',{code:response.code,accountId});
-          await refreshGoogleConnectionStatus();
-          S.googleActiveAccountId=connected.accountId||accountId;save();
-          if(connected?.email&&googleConnectionStatus){
-            const list=googleConnectionStatus.accounts||[];
-            const found=list.find(a=>a.id===accountId)||list.find(a=>a.id==='legacy');
-            if(found)found.email=connected.email;
-            else list.unshift({id:connected.accountId||accountId,email:connected.email});
-            googleConnectionStatus.accounts=list;
-            renderGoogleManager();
-          }
-          toast('Google account connected to LifeLink.');
-        }catch(error){toast('Google connection failed: '+error.message)}
-        finally{googleConnectionBusy=false;if(location.hash.includes('/apps'))al();if(islandMode==='google')renderGoogleManager()}
-      },
-      error_callback:error=>{
-        googleConnectionBusy=false;
-        if(error?.type!=='popup_closed')toast('Google sign-in popup could not be opened. Allow popups and try again.');
-      }
-    });
-    client.requestCode();
-  }catch(error){googleConnectionBusy=false;toast(error.message)}
+    const connected=await googleApi('/api/google/composio/connect','POST',{forceNewAccount:!!forceNewAccount});
+    if(connected.alreadyConnected){
+      S.googleActiveAccountId=connected.accountId||S.googleActiveAccountId;save();
+      googleConnectionBusy=false;
+      await refreshGoogleConnectionStatus();toast('Google Workspace is already connected.');return;
+    }
+    if(!connected.redirectUrl)throw new Error('Composio did not return a Google sign-in link.');
+    googleConnectionBusy=false;
+    window.location.assign(connected.redirectUrl);
+  }catch(error){
+    googleConnectionBusy=false;
+    toast('Google connection failed: '+String(error?.message||error).slice(0,180));
+  }
 }
 async function disconnectGoogleAccount(accountId){
+  const account=(googleConnectionStatus?.accounts||[]).find(item=>item.id===accountId);
+  if(!account)return;
   askConfirm('Disconnect Google account','Disconnect this Google account from LifeLink? Other connected accounts will remain connected.',async()=>{
-    try{await googleApi('/api/google/disconnect','POST',{accountId});googleConnectionStatus=null;await refreshGoogleConnectionStatus();toast('Google account disconnected.');render()}
-    catch(error){toast('Could not disconnect Google: '+error.message)}
+    try{
+      const endpoint=account.provider==='legacy'?'/api/google/disconnect':'/api/google/composio/disconnect';
+      await googleApi(endpoint,'POST',{accountId});
+      if(S.googleActiveAccountId===accountId)S.googleActiveAccountId=null;
+      save();googleConnectionStatus=null;await refreshGoogleConnectionStatus();
+      toast('Google account disconnected.');render();
+    }catch(error){toast('Could not disconnect Google: '+error.message)}
   });
 }
 function loadSupabaseLibrary(){
@@ -4116,6 +4101,11 @@ async function googleDrivePreviewFile(file){
   const accounts=Array.isArray(googleConnectionStatus?.accounts)?googleConnectionStatus.accounts:[];
   const account=accounts.find(item=>item.id===S.googleActiveAccountId)||accounts[0];
   if(!account){toast('Connect a Google account first.');return}
+  if(account.provider==='composio'){
+    const url=file.webViewLink||'https://drive.google.com/open?id='+encodeURIComponent(file.id);
+    openBrowser(url,{id:'google-drive:'+file.id,name:file.name||'Drive file',url,kind:'google-service'});
+    return;
+  }
   prepareDrivePreview(file);
   try{
     if(!await ensureSupabaseClient())throw new Error('LifeLink sign-in is unavailable');
@@ -4182,6 +4172,11 @@ async function uploadGoogleDriveFiles(files){
   const accounts=Array.isArray(googleConnectionStatus?.accounts)?googleConnectionStatus.accounts:[];
   const account=accounts.find(item=>item.id===S.googleActiveAccountId)||accounts[0];
   if(!account){toast('Connect a Google account first.');return}
+  if(account.provider==='composio'){
+    toast('Opening Google Drive. Upload files there with your connected Google account.');
+    openBrowser('https://drive.google.com/drive/u/0',{id:'google:drive',name:'Google Drive',url:'https://drive.google.com/drive/u/0',kind:'google-service'});
+    return;
+  }
   try{
     if(!await ensureSupabaseClient())throw new Error('LifeLink sign-in is unavailable');
     const {data,error}=await supabaseClient.auth.getSession();
@@ -6663,29 +6658,38 @@ function googleManagerMarkup(){
 }
 function renderGoogleManager(){const markup=googleManagerMarkup();const settings=$('#settings-google-manager');if(settings)settings.innerHTML=markup;if(islandMode==='google')$('#island-body').innerHTML=markup}
 async function requestGoogleService(operation,params={}){
+  if(googleConnectionStatus===null)await refreshGoogleConnectionStatus();
   const accounts=Array.isArray(googleConnectionStatus?.accounts)?googleConnectionStatus.accounts:[];
-  const accountId=accounts.some(account=>account.id===S.googleActiveAccountId)?S.googleActiveAccountId:(accounts[0]?.id||null);
-  if(!accountId)throw new Error('Connect a Google account in Settings first.');
-  return googleApi('/api/google/data','POST',{accountId,operation,...params});
+  const account=accounts.find(item=>item.id===S.googleActiveAccountId&&item.status==='ACTIVE')||accounts.find(item=>item.status==='ACTIVE');
+  if(!account)throw new Error('Connect a Google account in Settings first.');
+  if(account.provider==='legacy'){
+    return googleApi('/api/google/data','POST',{accountId:account.id,operation,...params});
+  }
+  return googleApi('/api/google/composio/execute','POST',{accountId:account.id,operation,params});
 }
 function googleServiceScopeState(serviceId){
   const accounts=Array.isArray(googleConnectionStatus?.accounts)?googleConnectionStatus.accounts:[];
   const account=accounts.find(item=>item.id===S.googleActiveAccountId)||accounts[0]||null;
   const required=GOOGLE_API_SERVICE_SCOPES[serviceId];
-  const granted=new Set(String(account?.scopes||'').split(/\s+/).filter(Boolean));
   const scopes=Array.isArray(required)?required:[];
+  if(account?.provider==='composio')return {account,required:scopes,missing:[]};
+  const granted=new Set(String(account?.scopes||'').split(/\s+/).filter(Boolean));
   return {account,required:scopes,missing:scopes.filter(scope=>!granted.has(scope))};
 }
 async function requestGoogleServiceAccess(serviceId){
   const service=GOOGLE_SERVICE_CATALOG.find(item=>item.id===serviceId);
   const required=GOOGLE_API_SERVICE_SCOPES[serviceId];
-  if(!service||!Array.isArray(required)){toast('This Google product does not have a supported LifeLink API connector yet.');return}
+  if(!service||!Array.isArray(required)){toast('This Google product opens in its official Google app.');return}
   if(googleConnectionStatus===null)await refreshGoogleConnectionStatus();
   const state=googleServiceScopeState(serviceId);
   if(!state.account){startGoogleConnect(false,required);return}
+  if(state.account.provider==='composio'){
+    if(!['gmail','calendar','drive','tasks','contacts'].includes(serviceId)){toast(service.name+' opens in its official Google app; this managed connection does not expose its API yet.');openGoogleOfficialApp();return}
+    toast(service.name+' is covered by the connected Google Workspace account.');return
+  }
   if(!state.missing.length){toast(service.name+' API permissions are already connected.');return}
   S.googleActiveAccountId=state.account.id;save();
-  askConfirm('Connect '+service.name+' to LifeLink','Google will ask you to approve the additional permissions required for '+service.name+' on '+(state.account.email||'the selected account')+'.',()=>startGoogleConnect(false,state.missing,state.account.email||''));
+  askConfirm('Connect '+service.name+' to LifeLink','Google will ask you to approve additional permissions for '+(state.account.email||'the selected account')+'.',()=>startGoogleConnect(false,state.missing,state.account.email||''));
 }
 async function googleServiceApiCall(serviceId,path,method='GET',query={},data){
   const result=await requestGoogleService('google.api',{serviceId,path,method,query,data});
