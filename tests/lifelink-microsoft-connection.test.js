@@ -43,4 +43,11 @@ assert.match(organiser, /MICROSOFT_365_GET_WORKBOOK_USED_RANGE/);
 assert.match(organiser, /2,100,"skiptoken"/);
 assert.match(html, /if\(toolkit==="microsoft_365"\)\{\s*try\{await aiOrganiserCollectTeams/);
 
+
+assert.match(worker,/params\.append\("cursor", cursor\)/,'Microsoft connected account listing must follow Composio cursors');
+assert.match(worker,/result\?\.next_cursor \|\| result\?\.nextCursor/,'Microsoft connected account listing must detect another page');
+assert.match(worker,/displayName: account\.state\?\.val\?\.displayName/,'Microsoft status must expose the provider-side account identity');
+assert.match(manager,/a\.displayName\|\|a\.alias/,'Settings must identify each connected Microsoft account');
+assert.match(manager,/a\.toolkit==="microsoft_365"&&a\.status==="ACTIVE"/,'the Microsoft 365 count must exclude legacy service-only connections');
+
 console.log("Microsoft 365 multi-account regression tests passed.");
