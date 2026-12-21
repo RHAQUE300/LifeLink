@@ -249,7 +249,7 @@ async function runGoogleComposioBridgeTests(){
   assert.ok(html.includes("googleApi('/api/google/composio/status')"),'the UI must load Composio account status');
   assert.ok(html.includes("googleApi('/api/google/composio/connect'"),'the UI must start Composio-managed OAuth');
   assert.ok(html.includes("googleApi('/api/google/composio/execute'"),'native Google screens must call the Composio action bridge');
-  assert.ok(html.includes("googleApi('/api/google/composio/disconnect'"),'the UI must disconnect Composio accounts through the Worker');
+  assert.ok(html.includes("'/api/google/composio/disconnect'"),'the UI must select the Composio disconnect route for new accounts');
   assert.ok(html.includes("account.provider==='legacy'"),'existing direct-Google accounts must keep their compatibility path');
   assert.ok(html.includes("account.provider==='composio'"),'Google Drive actions must recognize Composio-backed accounts');
   assert.ok(html.includes("timezone:Intl.DateTimeFormat().resolvedOptions().timeZone"),'Calendar UI writes must pass the browser local timezone');
