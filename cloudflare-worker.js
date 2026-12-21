@@ -872,7 +872,8 @@ async function composioGoogleAccounts(userId, env) {
   const result = await composioRequest("/connected_accounts?" + params.toString(), env);
   const items = Array.isArray(result?.items) ? result.items : Array.isArray(result?.connected_accounts) ? result.connected_accounts : [];
   return items.filter(item => item && item.user_id === userId &&
-    String(item.toolkit?.slug || item.toolkit_slug || "").toLowerCase() === COMPOSIO_GOOGLE_TOOLKIT);
+    String(item.toolkit?.slug || item.toolkit_slug || "").toLowerCase() === COMPOSIO_GOOGLE_TOOLKIT)
+    .map(item => ({ ...item, toolkit_slug: COMPOSIO_GOOGLE_TOOLKIT }));
 }
 
 async function composioGoogleAuthConfig(env) {
