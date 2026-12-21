@@ -759,17 +759,31 @@ async function composioMicrosoftAccounts(userId, env) {
       params.append("limit", "100");
       if (cursor) params.append("cursor", cursor);
       const result = await composioRequest("/connected_accounts?" + params.toString(), env);
-      const items = Array.isArray(result?.items) ? result.items : Array.isArray(result?.connected_accounts) ? result.connected_accounts : [];
-      accounts.push(...items.filter(item => item && item.user_id === userId &&
-        String(item.toolkit?.slug || item.toolkit_slug || toolkitSlug).toLowerCase() === toolkitSlug)
-        .map(item => ({ ...item, toolkit_slug: toolkitSlug })));
-      cursor = String(result?.next_cursor || result?.nextCursor || "");
+      const items = Array.isArray(result?.items) ? result.items :
+        Array.isArray(result?.connected_accounts) ? result.connected_accounts :
+        Array.isArray(result?.data?.items) ? result.data.items : [];
+      for (const item of items) {
+        if (!item || typeof item !== "object") continue;
+        // The API query is already scoped to user_ids. Some Composio response
+        // versions omit user_id from each item; accept those scoped rows, but
+        // reject an explicitly different owner.
+        const ownerId = item.user_id ?? item.user?.id ?? item.userId ?? null;
+        if (ownerId !== null && String(ownerId) !== String(userId)) continue;
+        const returnedToolkit = String(item.toolkit?.slug || item.toolkit_slug || item.toolkitSlug || toolkitSlug).toLowerCase();
+        if (returnedToolkit !== toolkitSlug) continue;
+        const id = item.id || item.connected_account_id || item.connectedAccountId;
+        if (!id) continue;
+        accounts.push({ ...item, id: String(id), toolkit_slug: toolkitSlug });
+      }
+      cursor = String(result?.next_cursor || result?.nextCursor || result?.pagination?.next_cursor || "");
       pages++;
     } while (cursor && pages < 10);
     if (cursor) throw new Error("Microsoft connection list exceeded 1,000 accounts for " + toolkitSlug + ".");
     return accounts;
   }));
-  return groups.flat();
+  const unique = new Map();
+  for (const account of groups.flat()) unique.set(String(account.id), account);
+  return Array.from(unique.values());
 }
 async function composioMicrosoftRoute(request, env, url, user) {
   const path = url.pathname;
@@ -784,10 +798,10 @@ async function composioMicrosoftRoute(request, env, url, user) {
       if (request.method !== "GET") return json({ error: "Method not allowed" }, 405);
       const accounts = await composioMicrosoftAccounts(user.id, env);
       return json({
-        connected: accounts.some(account => account.status === "ACTIVE"),
+        connected: accounts.some(account => String(account.status || "").toUpperCase() === "ACTIVE"),
         accounts: accounts.map(account => ({
           id: account.id,
-          status: account.status,
+          status: account.status || "UNKNOWN",
           toolkit: account.toolkit_slug,
           alias: account.alias || "Microsoft account",
           displayName: account.state?.val?.displayName || account.data?.email || account.data?.userPrincipalName || null,
