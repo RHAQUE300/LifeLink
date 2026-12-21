@@ -183,4 +183,79 @@ assert.match(html,/\.quick-link-tile\{[^}]*font-size:12px!important/,'Quick Link
 assert.match(html,/\.recent-open-strip \.recent-open-copy b,\.recent-open-grid \.recent-open-copy b,\.quick-link-tile\{font-size:10px!important\}/,'Quick Link and Recents titles must share the same mobile text size');
 assert.ok(html.includes('class="quick-link-delete"'),'Quick Link removal must remain available after the tile redesign');
 
-console.log('LifeLink browser library regression tests passed.');
+
+async function runGoogleComposioBridgeTests(){
+  const worker=fs.readFileSync('cloudflare-worker.js','utf8');
+  assert.ok(worker.includes('const COMPOSIO_GOOGLE_TOOLKIT = "googlesuper"'),'Google must use the unified Google Super toolkit');
+  assert.ok(worker.includes('async function composioGoogleAuthConfig('),'Google OAuth config must use Composio managed auth');
+  assert.ok(worker.includes('async function composioGoogleRoute('),'Google Composio API routes must exist');
+  assert.ok(worker.includes('"/api/google/composio/connect"'),'the Worker must expose the Google Composio connect route');
+  assert.ok(worker.includes('"/api/google/composio/status"'),'the Worker must expose the Google Composio status route');
+  assert.ok(worker.includes('"/api/google/composio/execute"'),'the Worker must expose the Google Composio execution route');
+  assert.ok(worker.includes('"/api/google/composio/disconnect"'),'the Worker must expose the Google Composio disconnect route');
+  assert.ok(worker.includes('saved.tokens || saved.data || saved'),'legacy Google token wrappers must remain readable');
+  assert.ok(worker.includes('COMPOSIO_GOOGLE_ALLOWED_TOOLS.has(toolSlug)'),'Google execution must use an explicit tool allow-list');
+  assert.ok(worker.includes('env.GEMINI_API_KEY'),'the existing Gemini provider key path must remain available');
+
+  const mapStart=worker.indexOf('async function composioGoogleMapOperation(');
+  const mapEnd=worker.indexOf('\\nasync function composioGoogleRoute(',mapStart);
+  assert.ok(mapStart>=0&&mapEnd>mapStart,'Google operation mapping must be extractable for regression tests');
+  const mapSource=worker.slice(mapStart,mapEnd);
+  const mapContext=vm.createContext({decodeURIComponent});
+  vm.runInContext(mapSource+'\\nthis.googleMap=composioGoogleMapOperation;',mapContext);
+  const map=mapContext.googleMap;
+  const cases=[
+    ['gmail.list',{query:'in:inbox',maxResults:20},'GOOGLESUPER_FETCH_EMAILS'],
+    ['gmail.get',{messageId:'19b11732c1b578fd'},'GOOGLESUPER_FETCH_MESSAGE_BY_MESSAGE_ID'],
+    ['gmail.send',{to:'test@example.com',subject:'Hello',message:'Hi'},'GOOGLESUPER_SEND_EMAIL'],
+    ['gmail.modify',{messageId:'19b11732c1b578fd',addLabelIds:['STARRED'],removeLabelIds:['UNREAD']},'GOOGLESUPER_ADD_LABEL_TO_EMAIL'],
+    ['gmail.trash',{messageId:'19b11732c1b578fd'},'GOOGLESUPER_MOVE_TO_TRASH'],
+    ['calendar.list',{timeMin:'2026-12-01T00:00:00+11:00',timeMax:'2027-01-01T00:00:00+11:00',maxResults:50},'GOOGLESUPER_EVENTS_LIST'],
+    ['calendar.create',{summary:'Test',start:'2026-12-22T10:00:00',end:'2026-12-22T11:00:00',timezone:'Australia/Sydney'},'GOOGLESUPER_CREATE_EVENT'],
+    ['calendar.update',{eventId:'event123',summary:'Updated',start:'2026-12-22T10:00:00',end:'2026-12-22T11:00:00',timezone:'Australia/Sydney'},'GOOGLESUPER_PATCH_EVENT'],
+    ['calendar.delete',{eventId:'event123'},'GOOGLESUPER_DELETE_EVENT'],
+    ['drive.list',{view:'recent',pageSize:30},'GOOGLESUPER_FIND_FILE'],
+    ['drive.createFolder',{name:'LifeLink test',parentId:'root'},'GOOGLESUPER_CREATE_FOLDER'],
+    ['drive.rename',{fileId:'abc_123',name:'Renamed'},'GOOGLESUPER_UPDATE_FILE_METADATA_PATCH'],
+    ['drive.trash',{fileId:'abc_123'},'GOOGLESUPER_TRASH_FILE'],
+    ['drive.star',{fileId:'abc_123',starred:true},'GOOGLESUPER_UPDATE_FILE_METADATA_PATCH'],
+    ['google.api',{serviceId:'tasks',path:'/tasks/v1/users/@me/lists',method:'GET'},'GOOGLESUPER_LIST_TASK_LISTS'],
+    ['google.api',{serviceId:'tasks',path:'/tasks/v1/lists/list123/tasks',method:'GET'},'GOOGLESUPER_LIST_TASKS'],
+    ['google.api',{serviceId:'tasks',path:'/tasks/v1/lists/list123/tasks',method:'POST',data:{title:'Task'}},'GOOGLESUPER_INSERT_TASK'],
+    ['google.api',{serviceId:'tasks',path:'/tasks/v1/lists/list123/tasks/task123',method:'PATCH',data:{status:'completed'}},'GOOGLESUPER_PATCH_TASK'],
+    ['google.api',{serviceId:'tasks',path:'/tasks/v1/lists/list123/tasks/task123',method:'DELETE'},'GOOGLESUPER_DELETE_TASK'],
+    ['google.api',{serviceId:'contacts',path:'/v1/people/me/connections',method:'GET'},'GOOGLESUPER_GET_CONTACTS'],
+    ['google.api',{serviceId:'contacts',path:'/v1/people:searchContacts',method:'GET',query:{query:'Jane'}},'GOOGLESUPER_SEARCH_PEOPLE']
+  ];
+  const allowMatch=worker.match(/const COMPOSIO_GOOGLE_ALLOWED_TOOLS = new Set\\(\\[([\\s\\S]*?)\\]\\);/);
+  assert.ok(allowMatch,'Google tool allow-list must exist');
+  const allowed=new Set([...allowMatch[1].matchAll(/"([^"]+)"/g)].map(match=>match[1]));
+  for(const [operation,params,expectedTool] of cases){
+    const result=await map(operation,params);
+    assert.equal(result.toolSlug,expectedTool,operation+' must map to the correct Google Super action');
+    assert.ok(allowed.has(result.toolSlug),operation+' must map only to an allowed Google Super action');
+    assert.ok(result.arguments&&typeof result.arguments==='object',operation+' must produce structured action arguments');
+  }
+  const event=await map('calendar.create',{summary:'Test',start:'2026-12-22T10:00:00',end:'2026-12-22T11:00:00',timezone:'Australia/Sydney'});
+  assert.equal(event.arguments.timezone,'Australia/Sydney','Calendar event creation must preserve the selected local timezone');
+  const task=await map('google.api',{serviceId:'tasks',path:'/tasks/v1/lists/list123/tasks/task123',method:'PATCH',data:{status:'completed'}});
+  assert.equal(task.arguments.tasklist_id,'list123');
+  assert.equal(task.arguments.task_id,'task123');
+  await assert.rejects(
+    ()=>map('google.api',{serviceId:'contacts',path:'/v1/people:createContact',method:'POST',data:{}}),
+    /separate Google Contacts write permission/
+  );
+
+  assert.ok(html.includes("googleApi('/api/google/composio/status')"),'the UI must load Composio account status');
+  assert.ok(html.includes("googleApi('/api/google/composio/connect'"),'the UI must start Composio-managed OAuth');
+  assert.ok(html.includes("googleApi('/api/google/composio/execute'"),'native Google screens must call the Composio action bridge');
+  assert.ok(html.includes("googleApi('/api/google/composio/disconnect'"),'the UI must disconnect Composio accounts through the Worker');
+  assert.ok(html.includes("account.provider==='legacy'"),'existing direct-Google accounts must keep their compatibility path');
+  assert.ok(html.includes("account.provider==='composio'"),'Google Drive actions must recognize Composio-backed accounts');
+  assert.ok(html.includes("timezone:Intl.DateTimeFormat().resolvedOptions().timeZone"),'Calendar UI writes must pass the browser local timezone');
+  assert.ok(html.includes("split(/\\\\s+/)"),'legacy Google scope parsing must split on whitespace');
+
+  console.log('LifeLink browser library and Google Composio regression tests passed.');
+}
+runGoogleComposioBridgeTests().catch(error=>{console.error(error);process.exitCode=1;});
+
