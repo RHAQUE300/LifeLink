@@ -4244,7 +4244,7 @@ function completeTask(task){
  task.done=true;task.prog=100;task.completed_at=Date.now();task.completedAt=task.completed_at;
  note('Tasks','Completed: '+task.title,true,'task:completed:'+task.id);
  (S.pageProgress||[]).forEach(page=>{if(String(page.taskId)===String(task.id)){page.status='completed';page.completedAt=task.completed_at;page.dismissedAt=0;page.updatedAt=Date.now()}});
- archiveTaskOutcome(task,'completed');return true;
+ archiveTaskOutcome(task,'completed');microsoftSyncQueueTask(task);return true;
 }
 function reopenTask(task){
  if(!task)return false;
@@ -4252,7 +4252,7 @@ function reopenTask(task){
  task.completed_at=0;task.completedAt=0;task.historyLogged=false;
  (S.pageProgress||[]).forEach(page=>{if(String(page.taskId)===String(task.id)){page.status='open';page.completedAt=0;page.dismissedAt=0;page.updatedAt=Date.now()}});
  S.taskHistory=(S.taskHistory||[]).filter(item=>String(item.taskId||item.id)!==String(task.id));
- return true;
+ microsoftSyncQueueTask(task);return true;
 }
 function removeTask(task,reason='Deleted'){
  if(!task)return false;
@@ -4261,6 +4261,7 @@ function removeTask(task,reason='Deleted'){
   task.dismissed_at=Date.now();task.dismissedAt=task.dismissed_at;
   archiveTaskOutcome(task,'dismissed',reason||'Deleted');
  }
+ if(task.microsoft365TaskId&&task.microsoft365TaskListId){const state=microsoftSyncState(),accountId=String(task.microsoft365AccountId||"");if(!state.pendingDeletes.some(item=>item.taskId===task.microsoft365TaskId&&item.listId===task.microsoft365TaskListId&&item.accountId===accountId))state.pendingDeletes.push({taskId:String(task.microsoft365TaskId),listId:String(task.microsoft365TaskListId),accountId});clearTimeout(microsoftSyncDebounce);microsoftSyncDebounce=setTimeout(()=>microsoftSyncNow({silent:true}),1000)}
  S.tasks=S.tasks.filter(item=>item.id!==task.id);return true;
 }
 function commitTaskDismissal(task,reason=''){
@@ -4268,6 +4269,7 @@ function commitTaskDismissal(task,reason=''){
  task.dismissed_at=Date.now();task.dismissedAt=task.dismissed_at;
  (S.pageProgress||[]).forEach(page=>{if(String(page.taskId)===String(task.id)){page.status='dismissed';page.dismissedAt=task.dismissed_at;page.updatedAt=Date.now()}});
  archiveTaskOutcome(task,'dismissed',reason||'');
+ if(task.microsoft365TaskId&&task.microsoft365TaskListId){const state=microsoftSyncState(),key=String(task.microsoft365AccountId||"")+":"+String(task.microsoft365TaskListId)+":"+String(task.microsoft365TaskId);if(!state.dismissedTaskIds.includes(key))state.dismissedTaskIds.push(key);state.dismissedTaskIds=state.dismissedTaskIds.slice(-1000)}
  S.tasks=S.tasks.filter(item=>item.id!==task.id);note('Tasks','Dismissed: '+task.title,true,'task:dismissed:'+task.id);save();render();return true;
 }
 function dismissTask(task,reason){
@@ -4636,9 +4638,11 @@ document.addEventListener('toggle',event=>{
 },true);
 
 function addTask(o){
- if(S.tasks.filter(t=>!t.done).length>=25){toast('Task limit reached');return null}
- const t={id:uid(),n:S.next++,title:o.title,createdAt:Date.now(),src:o.src||'Manual',pri:o.pri||'Medium',due:o.due||'',due_at:o.due||'',completed_at:0,dismissed_at:0,prog:0,done:false,notes:'',links:[],sid:o.sid||''};
- S.tasks.push(t);if(o.notify!==false)note('Tasks','New task: '+t.title,true,'task:created:'+t.id);save();return t;
+ if(o.done!==true&&S.tasks.filter(t=>!t.done).length>=25){toast('Task limit reached');return null}
+ const completedAt=o.done===true?(Number(o.completedAt)||Date.now()):0;
+ const t={id:uid(),n:S.next++,title:o.title,createdAt:Date.now(),updatedAt:Date.now(),src:o.src||'Manual',pri:o.pri||'Medium',due:o.due||'',due_at:o.due||'',completed_at:completedAt,completedAt,dismissed_at:0,prog:o.done===true?100:0,done:o.done===true,notes:'',links:[],sid:o.sid||''};
+ if(!microsoftSyncApplyingRemote&&microsoftSyncState().tasksEnabled)t.microsoft365PendingPush=true;
+ S.tasks.push(t);if(o.notify!==false)note('Tasks','New task: '+t.title,true,'task:created:'+t.id);save();if(t.microsoft365PendingPush)microsoftSyncQueueTask(t);return t;
 }
 
 const fld=([k,l,t,o],v)=>`<label>${l.replace('*','')}</label>`+(t=='select'?`<select name="${k}">${o.map(x=>`<option${v[k]==x?' selected':''}>${x}</option>`).join('')}</select>`:t=='checkbox'?`<input type="checkbox" name="${k}" style="width:auto">`:`<input name="${k}" type="${t}" value="${esc(v[k]||'')}"${l.endsWith('*')?' required':''}>`);
@@ -5043,7 +5047,7 @@ apps:()=>`<h1 id="apps-page-title">Apps</h1><p id="apps-page-description" class=
  activity:()=>{const normal=S.notifs.filter(n=>!notificationIsSystem(n)),unread=normal.filter(n=>!n.read).length,allRead=unread===0;return `<h1>Notifications</h1><p class="sub">${unread} unread · ${normal.length} regular notifications · system notices are in the corner bubble</p><div class="row" style="border:0;flex-wrap:wrap">${['All','Tasks','Messages','Education','Files','Calendar'].map(f=>`<button class="btn${U.nf==f?' pri':''}" data-a="nf" data-i="${f}">${f}</button>`).join('')}<button class="btn" data-a="readall" style="margin-left:auto">${allRead?'Mark all as unread':'Mark all as read'}</button><button class="btn" data-a="dismissall">Dismiss all</button></div>${renderNotificationList()}`},
 recovery:()=>{const today=ymd(new Date()),allLate=S.tasks.filter(t=>!t.done&&t.due&&t.due<today).sort((a,b)=>a.due.localeCompare(b.due)),late=recoveryModeIsActive()?allLate.filter(task=>recoveryModeTaskIds().includes(String(task.id))):allLate,full=T.brk?S.p.bLen*60:T.len*60,tot=(S.sessions||[]).reduce((a,x)=>a+x.min,0),td=(S.sessions||[]).filter(x=>new Date(x.ts).toDateString()==new Date().toDateString()).reduce((a,x)=>a+x.min,0);
  return `<h1>Task Recovery</h1>${recoveryModeIsActive()?'<div class="recovery-mode-banner"><span>Recovery Mode active · '+Math.max(0,Math.ceil((S.recoveryMode.until-Date.now())/3600000))+'h remaining</span><b>Penalties paused · '+late.length+' essential tasks selected</b></div>':''}<div class="glass card" style="margin-bottom:14px"><div class="row" style="align-items:center;border:0;flex-wrap:wrap"><div style="flex:1;min-width:180px"><h2 style="margin:0">Overdue tasks</h2>${late.length?'<p class="sub" style="margin:4px 0 0">'+late.length+' unfinished task'+(late.length===1?'':'s')+' past their due date</p>':''}</div><span class="tag">${late.length?'Needs attention':'All caught up'}</span></div>${late.length?late.map((t,i)=>`<div class="row" style="align-items:center;gap:10px"><span class="tag">${esc(t.due)}</span><a href="#/task/${t.id}" style="flex:1;min-width:0">${esc(t.title)}</a><span class="sub" style="margin:0">${t.pri?esc(t.pri):''}</span><button class="btn" data-a="recoverytask" data-i="${t.id}">Get help</button></div>`).join(''):'<p class="sub">There are no overdue unfinished tasks. Recovery will become available when a task passes its due date.</p>'}<div class="row" style="border:0;margin-top:12px"><button class="btn pri" data-a="recoveryplan" ${late.length?'':'disabled'}>✦ ${S.recoveryPlan&&S.recoveryPlan.steps&&S.recoveryPlan.steps.length?'Rebuild recovery sequence':'Build my recovery sequence'}</button><a class="btn" href="#/todo">View all tasks</a></div></div>${recoveryChecklistHtml()}<div class="glass card focus-timer-card"><h2>Focus timer</h2><p class="sub">Use a focused session while working through your recovery sequence.</p><div id="tm" style="font-size:64px;font-weight:300;letter-spacing:2px;text-align:center;margin:8px 0">${fmt(T.left)}</div><div class="row" style="justify-content:center;border:0">${[25,45,60].map(m=>`<button class="btn${T.len==m?' pri':''}" data-a="tset" data-i="${m}">${m} min</button>`).join('')}<button class="btn" data-a="tcus">Custom</button><button class="btn pri" data-a="tgo">${T.run?'Pause':T.left<full?'Resume':'Start focus'}</button><button class="btn" data-a="trs">Reset</button></div></div>`},
-settings:()=>`<h1>Settings</h1><p class="sub">Account: <b>${esc(currentEmail)}</b></p><div class="col"><div class="glass card"><h2>LifeLink updates</h2><p class="sub" style="font-size:13px">Check GitHub Releases for the latest LifeLink Desktop version. Updates download in the background and are applied after you close LifeLink.</p><div class="row" style="border:0;flex-wrap:wrap"><button class="btn pri" type="button" onclick="lifeLinkRequestDesktopUpdate()">↻ Check for updates</button><span id="lifelink-desktop-update-status" class="sub" style="margin:0">Checks the official LifeLink GitHub release feed.</span></div></div><div id="lifelink-recents-settings-card" class="glass card" style="${lifeLinkRecentsAreAvailable()?'':'display:none'}"><h2>Recents</h2><p class="sub" style="font-size:13px">Keep a small, device-local screenshot preview for recently opened webpages. Turn this off to show links only and remove saved screenshots from this device.</p><div class="row"><label for="lifelink-recent-snapshots" style="flex:1">Show webpage snapshots in Recents</label><input id="lifelink-recent-snapshots" type="checkbox" ${S.p?.recentSnapshotsEnabled!==false?'checked':''} style="width:auto"></div></div><div class="glass card"><h2>Language</h2><p class="sub" style="font-size:13px">Choose the language used across the LifeLink interface. Your choice is saved to this account.</p><select id="lifelink-language" aria-label="Interface language" style="max-width:320px"><option value="en" ${((S.p||{}).language||"en")==="en"?"selected":""}>English</option><option value="es" ${S.p.language==="es"?"selected":""}>Español</option><option value="fr" ${S.p.language==="fr"?"selected":""}>Français</option><option value="de" ${S.p.language==="de"?"selected":""}>Deutsch</option><option value="ar" ${S.p.language==="ar"?"selected":""}>العربية</option><option value="hi" ${S.p.language==="hi"?"selected":""}>हिन्दी</option></select></div><div class="glass card"><h2>Developer Mode</h2><p class="sub" style="font-size:13px">Enable the in-app coding workspace and its toolbar button. When disabled, the launcher is hidden and the Alt+D shortcut is inactive.</p><div class="row"><label for="lifelink-dev-mode" style="flex:1">Enable Developer Mode</label><input id="lifelink-dev-mode" type="checkbox" ${S.p?.developerModeEnabled===true?'checked':''} style="width:auto"></div><p class="sub" style="font-size:12px;margin-top:5px">Developer Mode loads only when opened. Your workspace files remain stored locally in this browser.</p></div><div class="glass card"><h2>Profile</h2><input id="settings-profile-name" value="${esc(S.name)}" aria-label="Display name"><p class="sub" style="margin:10px 0 0">Data synced exclusively to account: <code>${esc(currentEmail)}</code></p><button class="btn" data-a="logout" style="margin-top:12px;color:#d6335c">Sign Out</button></div><div class="glass card"><h2>Uninstall LifeLink</h2><p class="sub" style="font-size:13px">Remove the installed app from this device. Your LifeLink account and cloud-synced workspace are not deleted.</p><button class="btn" data-a="uninstallHelp">Show uninstall steps</button></div><div class="glass card"><h2>Backup &amp; restore</h2><p class="sub" style="font-size:13px">Export this browser’s LifeLink workspace to a JSON file, or restore a previous LifeLink backup. The file stays on your device unless you choose to share it.</p><div class="row" style="border:0;flex-wrap:wrap;gap:8px"><button class="btn pri" data-a="exportbackup">↓ Export JSON</button><button class="btn" data-a="importbackup">↑ Import JSON</button><input id="lifelink-backup-file" type="file" accept="application/json,.json" hidden></div><p class="sub" style="font-size:11px;margin-top:7px">Includes tasks, history, calendar items, notes, preferences, Page Engine checklists and local links. Does not include external account passwords or OAuth tokens.</p></div><div class="glass card"><h2>Local bookmarks &amp; tab groups</h2><p class="sub" style="font-size:13px">Import a browser bookmarks HTML export or a tab-group JSON file. These links are stored only in this browser and can seed your Focus Bubbles.</p><button class="btn" data-a="importbookmarks">＋ Import bookmarks / tab groups</button><p class="sub" style="font-size:11px;margin-top:7px">No upload, server sync or AI processing. You can remove imported links from the local Focus Bubbles.</p></div><div class="glass card"><h2>AI Organiser</h2><p class="sub" style="font-size:13px">Automatically checks connected Google and Microsoft sources while LifeLink is open. It learns from your priorities and rewrites AI-managed task briefs when related information changes.</p><div class="row"><label for="ai-org-enabled" style="flex:1">Automatic organisation</label><input id="ai-org-enabled" type="checkbox" ${S.aiOrganizer?.enabled!==false?'checked':''} style="width:auto"></div><div class="row"><label for="ai-org-interval" style="flex:1">Check interval</label><select id="ai-org-interval" style="width:auto">${[10,15,20,30,45,60].map(seconds=>'<option value="'+seconds+'"'+(Number(S.aiOrganizer?.intervalSeconds||30)===seconds?' selected':'')+'>'+seconds+' seconds</option>').join('')}</select></div><label for="ai-org-priorities">Your priorities and rules</label><textarea id="ai-org-priorities" rows="4" placeholder="Example: Work deadlines come first. University assignments are important. Messages from my manager should be treated as urgent. Keep personal errands below work commitments.">${esc(S.aiOrganizer?.preferences||'')}</textarea><p class="sub" style="font-size:12px;margin:6px 0 0">Your instructions guide the AI. It may adapt priorities from context, but it will not silently override a priority you set manually.</p><p class="sub" style="font-size:12px;margin:6px 0 0">Last check: ${S.aiOrganizer?.lastChecked?ago(S.aiOrganizer.lastChecked):'Waiting for first check'} · AI analyses only new or changed source records.</p></div><div class="glass card"><h2>Security</h2><p class="sub" style="font-size:13px;margin-bottom:10px">Want a new password? We’ll email your current one to <b>${esc(currentEmail)}</b>. Enter it to continue, then you can choose a new one.</p><button class="btn" data-a="pwreset">Reset password</button></div><details class="glass card settings-google-card settings-collapsible" open><summary onclick="event.preventDefault();const panel=this.parentElement;panel.open=!panel.open" aria-label="Toggle Google account manager"><span>Google account manager</span><span class="settings-collapse-hint">Click to expand</span></summary><div id="settings-google-manager">${googleManagerMarkup()}</div></details><div class="glass card settings-google-card"><h2>Microsoft accounts</h2><p class="sub" style="font-size:13px">Personal accounts connect through Outlook, OneDrive and Excel. Work or school accounts use Microsoft 365, including eligible Teams and SharePoint features. </p><div id="settings-microsoft-manager"><p class="sub">Checking Microsoft connection…</p></div></div>`
+settings:()=>`<h1>Settings</h1><p class="sub">Account: <b>${esc(currentEmail)}</b></p><div class="col"><div class="glass card"><h2>LifeLink updates</h2><p class="sub" style="font-size:13px">Check GitHub Releases for the latest LifeLink Desktop version. Updates download in the background and are applied after you close LifeLink.</p><div class="row" style="border:0;flex-wrap:wrap"><button class="btn pri" type="button" onclick="lifeLinkRequestDesktopUpdate()">↻ Check for updates</button><span id="lifelink-desktop-update-status" class="sub" style="margin:0">Checks the official LifeLink GitHub release feed.</span></div></div><div id="lifelink-recents-settings-card" class="glass card" style="${lifeLinkRecentsAreAvailable()?'':'display:none'}"><h2>Recents</h2><p class="sub" style="font-size:13px">Keep a small, device-local screenshot preview for recently opened webpages. Turn this off to show links only and remove saved screenshots from this device.</p><div class="row"><label for="lifelink-recent-snapshots" style="flex:1">Show webpage snapshots in Recents</label><input id="lifelink-recent-snapshots" type="checkbox" ${S.p?.recentSnapshotsEnabled!==false?'checked':''} style="width:auto"></div></div><div class="glass card"><h2>Language</h2><p class="sub" style="font-size:13px">Choose the language used across the LifeLink interface. Your choice is saved to this account.</p><select id="lifelink-language" aria-label="Interface language" style="max-width:320px"><option value="en" ${((S.p||{}).language||"en")==="en"?"selected":""}>English</option><option value="es" ${S.p.language==="es"?"selected":""}>Español</option><option value="fr" ${S.p.language==="fr"?"selected":""}>Français</option><option value="de" ${S.p.language==="de"?"selected":""}>Deutsch</option><option value="ar" ${S.p.language==="ar"?"selected":""}>العربية</option><option value="hi" ${S.p.language==="hi"?"selected":""}>हिन्दी</option></select></div><div class="glass card"><h2>Developer Mode</h2><p class="sub" style="font-size:13px">Enable the in-app coding workspace and its toolbar button. When disabled, the launcher is hidden and the Alt+D shortcut is inactive.</p><div class="row"><label for="lifelink-dev-mode" style="flex:1">Enable Developer Mode</label><input id="lifelink-dev-mode" type="checkbox" ${S.p?.developerModeEnabled===true?'checked':''} style="width:auto"></div><p class="sub" style="font-size:12px;margin-top:5px">Developer Mode loads only when opened. Your workspace files remain stored locally in this browser.</p></div><div class="glass card"><h2>Profile</h2><input id="settings-profile-name" value="${esc(S.name)}" aria-label="Display name"><p class="sub" style="margin:10px 0 0">Data synced exclusively to account: <code>${esc(currentEmail)}</code></p><button class="btn" data-a="logout" style="margin-top:12px;color:#d6335c">Sign Out</button></div><div class="glass card"><h2>Uninstall LifeLink</h2><p class="sub" style="font-size:13px">Remove the installed app from this device. Your LifeLink account and cloud-synced workspace are not deleted.</p><button class="btn" data-a="uninstallHelp">Show uninstall steps</button></div><div class="glass card"><h2>Backup &amp; restore</h2><p class="sub" style="font-size:13px">Export this browser’s LifeLink workspace to a JSON file, or restore a previous LifeLink backup. The file stays on your device unless you choose to share it.</p><div class="row" style="border:0;flex-wrap:wrap;gap:8px"><button class="btn pri" data-a="exportbackup">↓ Export JSON</button><button class="btn" data-a="importbackup">↑ Import JSON</button><input id="lifelink-backup-file" type="file" accept="application/json,.json" hidden></div><p class="sub" style="font-size:11px;margin-top:7px">Includes tasks, history, calendar items, notes, preferences, Page Engine checklists and local links. Does not include external account passwords or OAuth tokens.</p></div><div class="glass card"><h2>Local bookmarks &amp; tab groups</h2><p class="sub" style="font-size:13px">Import a browser bookmarks HTML export or a tab-group JSON file. These links are stored only in this browser and can seed your Focus Bubbles.</p><button class="btn" data-a="importbookmarks">＋ Import bookmarks / tab groups</button><p class="sub" style="font-size:11px;margin-top:7px">No upload, server sync or AI processing. You can remove imported links from the local Focus Bubbles.</p></div><div class="glass card"><h2>AI Organiser</h2><p class="sub" style="font-size:13px">Automatically checks connected Google and Microsoft sources while LifeLink is open. It learns from your priorities and rewrites AI-managed task briefs when related information changes.</p><div class="row"><label for="ai-org-enabled" style="flex:1">Automatic organisation</label><input id="ai-org-enabled" type="checkbox" ${S.aiOrganizer?.enabled!==false?'checked':''} style="width:auto"></div><div class="row"><label for="ai-org-interval" style="flex:1">Check interval</label><select id="ai-org-interval" style="width:auto">${[10,15,20,30,45,60].map(seconds=>'<option value="'+seconds+'"'+(Number(S.aiOrganizer?.intervalSeconds||30)===seconds?' selected':'')+'>'+seconds+' seconds</option>').join('')}</select></div><label for="ai-org-priorities">Your priorities and rules</label><textarea id="ai-org-priorities" rows="4" placeholder="Example: Work deadlines come first. University assignments are important. Messages from my manager should be treated as urgent. Keep personal errands below work commitments.">${esc(S.aiOrganizer?.preferences||'')}</textarea><p class="sub" style="font-size:12px;margin:6px 0 0">Your instructions guide the AI. It may adapt priorities from context, but it will not silently override a priority you set manually.</p><p class="sub" style="font-size:12px;margin:6px 0 0">Last check: ${S.aiOrganizer?.lastChecked?ago(S.aiOrganizer.lastChecked):'Waiting for first check'} · AI analyses only new or changed source records.</p></div><div class="glass card"><h2>Security</h2><p class="sub" style="font-size:13px;margin-bottom:10px">Want a new password? We’ll email your current one to <b>${esc(currentEmail)}</b>. Enter it to continue, then you can choose a new one.</p><button class="btn" data-a="pwreset">Reset password</button></div><details class="glass card settings-google-card settings-collapsible" open><summary onclick="event.preventDefault();const panel=this.parentElement;panel.open=!panel.open" aria-label="Toggle Google account manager"><span>Google account manager</span><span class="settings-collapse-hint">Click to expand</span></summary><div id="settings-google-manager">${googleManagerMarkup()}</div></details><div class="glass card settings-google-card"><h2>Microsoft accounts</h2><p class="sub" style="font-size:13px">Connect one Microsoft 365 account for Outlook, OneDrive, Excel, Teams and Microsoft To Do, subject to account and permission support.</p><div id="settings-microsoft-manager"><p class="sub">Checking Microsoft connection…</p></div></div><div class="glass card settings-google-card"><h2>Microsoft synchronisation</h2><div id="settings-microsoft-sync"></div></div>`
  +SET.map(([h,f])=>`<div class="glass card"><h2>${h}</h2>${f.map(([k,l,t,o])=>`<div class="row"><label for="s_${k}" style="flex:1">${l}</label>${ctl(k,t,o)}</div>`).join('')}${h=='Appearance'?'<div class="row"><span style="flex:1">Profile icon / Custom picture (supports large MB images)</span><label class="btn">Upload<input id="settings-profile-image" type="file" accept="image/*" hidden></label><button class="btn" data-a="nologo">Reset</button></div>':''}${h=='Notifications & sounds'?'<p class="sub" style="font-size:12px;margin-bottom:12px">Calm, understated interaction sounds designed to stay out of the way while you work.</p><div class="row" style="flex-wrap:wrap"><label for="s_soundVolume" style="flex:1;min-width:145px">LifeLink sound volume</label><input id="s_soundVolume" data-s="soundVolume" type="range" min="0" max="100" step="1" value="'+Math.round(Number(S.p.soundVolume??72))+'" style="width:min(260px,48%)"><span id="s_soundVolume_value" class="tag">'+Math.round(Number(S.p.soundVolume??72))+'%</span></div><p class="sub" style="font-size:12px;margin:0 0 10px">This slider controls LifeLink interaction sounds and ambience only. Windows/device volume remains separate and is controlled by your device’s hardware buttons.</p><div class="glass card" style="padding:12px;margin:0 0 12px"><div style="font-weight:600;margin-bottom:4px">Focus ambience</div><p class="sub" style="font-size:12px;margin-bottom:9px">Optional background soundscapes. They never start automatically and use the LifeLink volume slider above.</p><div class="row" style="border:0;padding:0;flex-wrap:wrap"><label for="s_ambientSound" style="flex:1;min-width:130px">Soundscape</label><select id="s_ambientSound" data-s="ambientSound" style="width:auto;min-width:150px"><option value="brown"'+((S.p.ambientSound||'brown')==='brown'?' selected':'')+'>Brown noise</option><option value="white"'+(S.p.ambientSound==='white'?' selected':'')+'>White noise</option><option value="rain"'+(S.p.ambientSound==='rain'?' selected':'')+'>Gentle rain</option><option value="forest"'+(S.p.ambientSound==='forest'?' selected':'')+'>Forest breeze</option><option value="stream"'+(S.p.ambientSound==='stream'?' selected':'')+'>Flowing stream</option></select><button class="btn" id="toggle-lifelink-ambience" type="button" onclick="toggleLifeLinkAmbience()">Start ambience</button></div><p id="lifelink-ambience-status" class="sub" style="font-size:11px;margin:7px 0 0">Stopped · starts only when you choose</p></div><div class="row" style="border:0;flex-wrap:wrap"><span id="desktop-notification-status" class="sub" style="flex:1;min-width:180px">'+desktopNotificationStatus()+'</span><button class="btn" id="test-lifelink-sounds" type="button" onclick="previewLifeLinkSounds()">Test sounds</button><button class="btn pri" id="request-desktop-notifications" type="button" onclick="enableDesktopNotifications()">Enable desktop alerts</button></div>':''}</div>`).join('')
 +`<div class="glass card">
   <h2>AI model</h2>
@@ -5625,14 +5629,20 @@ function render(){
 }
 function nav(k){const c=U.cm;U.cm=U.cv=='Week'?new Date(c.getFullYear(),c.getMonth(),c.getDate()+7*k):new Date(c.getFullYear(),c.getMonth()+k,1)}
 function saveEv(e,o){
- const isNew=!S.events.includes(e);
- Object.assign(e,{title:o.title,date:o.date,time:o.time||''});
- if(isNew)S.events.push(e);
+ const isNew=!S.events.includes(e),now=Date.now();
+ if(o.time&&!e.time)e.microsoft365DurationMinutes=60;
+ if(!o.time&&e.time)e.microsoft365AllDayDurationDays=1;
+ Object.assign(e,{title:o.title,date:o.date,time:o.time||'',updatedAt:now});
+ if(isNew){e.createdAt=now;S.events.push(e);if(!microsoftSyncApplyingRemote&&microsoftSyncState().calendarEnabled)e.microsoft365PendingPush=true}
+ else if(!microsoftSyncApplyingRemote&&microsoftSyncState().calendarEnabled&&!e.microsoft365EventId&&(!e.microsoft365Imported||e.microsoft365RemoteDeleted))e.microsoft365PendingPush=true;
  if(o.task&&isNew)addTask({title:e.title,src:'Calendar',due:e.date,sid:'cal:'+e.id});
  note('Calendar','Event saved: '+e.title,true,'event:saved:'+e.id+':'+e.date+':'+e.time);
  save();render();
- if(googleConnectionStatus?.accounts?.length||e.googleId)void syncLocalCalendarEventToGoogle(e);
- else refreshGoogleConnectionStatus().then(()=>{if(googleConnectionStatus?.accounts?.length)syncLocalCalendarEventToGoogle(e)});
+ if(!e.microsoft365Imported){
+  if(googleConnectionStatus?.accounts?.length||e.googleId)void syncLocalCalendarEventToGoogle(e);
+  else refreshGoogleConnectionStatus().then(()=>{if(googleConnectionStatus?.accounts?.length)syncLocalCalendarEventToGoogle(e)});
+ }
+ if(e.microsoft365PendingPush||e.microsoft365EventId)microsoftSyncQueueEvent(e);
 }
 function tick(){T.left=Math.max(0,Math.round((T.end-Date.now())/1000));const e=$('#tm');if(e)e.textContent=fmt(T.left);document.title=T.run?fmt(T.left)+' · LifeLink':'LifeLink';
  if(T.left<=0){clearInterval(iv);T.run=false;if(T.brk){toast('Break over');T.brk=false;T.left=T.len*60}else{(S.sessions=S.sessions||[]).push({ts:Date.now(),min:T.len});note('System','Focus session complete: '+T.len+' min',true,'session:complete:'+((S.sessions||[]).at(-1)?.ts||Date.now()));toast('Session complete.');T.brk=true;T.left=S.p.bLen*60;if(S.p.autoB){T.run=true;T.end=Date.now()+T.left*1000;iv=setInterval(tick,500)}}save();document.title=T.run?fmt(T.left)+' · LifeLink':'LifeLink';if(location.hash=='#/recovery')render()}}
@@ -6781,7 +6791,7 @@ async function refreshMicrosoftConnectionStatus(){
   microsoftConnectionLoading=true;microsoftConnectionError="";renderMicrosoftManager();
   try{microsoftConnectionStatus=await microsoftApi("/api/microsoft/status")}
   catch(error){microsoftConnectionError=String(error?.message||error);microsoftConnectionStatus={accounts:[]}}
-  finally{microsoftConnectionLoading=false;renderMicrosoftManager()}
+  finally{microsoftConnectionLoading=false;renderMicrosoftManager();renderMicrosoftSyncManager()}
 }
 async function startMicrosoftConnect(accountType="microsoft_365"){
   try{
@@ -6796,6 +6806,335 @@ async function disconnectMicrosoft(accountId){
     try{await microsoftApi("/api/microsoft/disconnect","POST",{accountId});await refreshMicrosoftConnectionStatus();toast("Microsoft account disconnected")}
     catch(error){toast("Could not disconnect Microsoft: "+error.message)}
   });
+}
+
+let microsoftSyncBusy=false,microsoftSyncTimer=null,microsoftSyncDebounce=null,microsoftSyncApplyingRemote=false;
+function microsoftSyncState(){
+  if(!S.microsoftSync||typeof S.microsoftSync!=="object"||Array.isArray(S.microsoftSync))S.microsoftSync={tasksEnabled:true,calendarEnabled:true,taskListId:"",lastSyncAt:0,lastError:"",lastWarning:"",pendingDeletes:[],pendingEventDeletes:[],dismissedTaskIds:[]};
+  const state=S.microsoftSync;
+  state.tasksEnabled=state.tasksEnabled!==false;
+  state.calendarEnabled=state.calendarEnabled!==false;
+  state.taskListId=String(state.taskListId||"");
+  state.lastSyncAt=Number(state.lastSyncAt)||0;
+  state.lastError=String(state.lastError||"");
+  state.lastWarning=String(state.lastWarning||"");
+  if(!Array.isArray(state.pendingDeletes))state.pendingDeletes=[];
+  if(!Array.isArray(state.pendingEventDeletes))state.pendingEventDeletes=[];
+  if(!Array.isArray(state.dismissedTaskIds))state.dismissedTaskIds=[];
+  return state;
+}
+function microsoftSyncAccount(){
+  const accounts=Array.isArray(microsoftConnectionStatus?.accounts)?microsoftConnectionStatus.accounts:[];
+  return accounts.find(account=>account.toolkit==="microsoft_365"&&account.status==="ACTIVE")||null;
+}
+async function microsoftSyncExecute(account,toolSlug,args={}){
+  const result=await microsoftApi("/api/microsoft/execute","POST",{accountId:account.id,toolSlug,arguments:args});
+  return result&&result.result?result.result:result;
+}
+function microsoftSyncFindRecord(value,keys,depth=0){
+  if(!value||typeof value!=="object"||Array.isArray(value)||depth>6)return null;
+  if(value.id||value.taskId||value.task_id||value.eventId||value.event_id)return value;
+  for(const key of keys){const nested=value[key];if(nested&&typeof nested==="object"){if(Array.isArray(nested)){const found=nested.find(item=>item&&typeof item==="object"&&(item.id||item.taskId||item.task_id||item.eventId||item.event_id));if(found)return found}else{const found=microsoftSyncFindRecord(nested,keys,depth+1);if(found)return found}}}
+  return null;
+}
+function microsoftSyncTaskDue(task){
+  const raw=task?.dueDateTime?.dateTime||task?.due_date_time?.dateTime||task?.due_date_time||"";
+  return String(raw||"").slice(0,10);
+}
+function microsoftSyncTaskStatus(task){return String(task?.status||"").toLowerCase()==="completed"}
+function microsoftSyncTaskImportance(task){const value=String(task?.importance||"normal").toLowerCase();return value==="high"?"High":value==="low"?"Low":"Medium"}
+function microsoftSyncTaskUpdated(task){return Date.parse(task?.lastModifiedDateTime||task?.last_modified_date_time||"")||0}
+function microsoftSyncQueueTask(task){
+  if(!task||microsoftSyncApplyingRemote)return;
+  task.updatedAt=Date.now();
+  if(task.microsoft365TaskId||microsoftSyncState().tasksEnabled){
+    task.microsoft365PendingPush=true;
+    task.microsoft365RemoteDeleted=false;
+    save();
+    clearTimeout(microsoftSyncDebounce);
+    microsoftSyncDebounce=setTimeout(()=>microsoftSyncNow({silent:true}).catch(error=>console.warn("Microsoft task sync retry:",error)),1800);
+  }
+}
+async function microsoftSyncTaskLists(account){
+  const listed=await aiOrganiserMicrosoftPages(account,"MICROSOFT_365_LIST_TASK_LISTS",{top:100},["taskLists","lists","value","items"],50,5000,"cursor");
+  if(listed.hasMore)throw new Error("Microsoft To Do has more than 5,000 task lists; sync stopped to avoid an incomplete import.");
+  return listed.items;
+}
+async function microsoftSyncAllTasksInList(account,list){
+  const listed=await aiOrganiserMicrosoftPages(account,"MICROSOFT_365_LIST_TASKS",{list_id:list.id,top:100},["tasks","value","items"],50,5000,"cursor");
+  if(listed.hasMore)throw new Error("A Microsoft To Do list has more than 5,000 tasks; sync stopped to avoid an incomplete import.");
+  return listed.items;
+}
+function microsoftSyncApplyRemoteTask(local,remote,listId,accountId){
+  const due=microsoftSyncTaskDue(remote),done=microsoftSyncTaskStatus(remote),remoteUpdated=microsoftSyncTaskUpdated(remote)||Number(local.microsoft365LastSyncedRemoteAt)||Date.now(),completedAt=done?(Date.parse(remote.completedDateTime?.dateTime||"")||remoteUpdated):0,localSyncTime=Date.now();
+  microsoftSyncApplyingRemote=true;
+  try{
+    const wasDone=!!local.done;
+    if(done&&!local.historyLogged){local.completed_at=completedAt;local.completedAt=completedAt;archiveTaskOutcome(local,"completed")}
+    if(!done&&wasDone){S.taskHistory=(S.taskHistory||[]).filter(item=>String(item.taskId||item.id)!==String(local.id));local.historyLogged=false;}
+    local.title=String(remote.title||local.title||"Untitled task").slice(0,180);
+    local.due=due;local.due_at=due;local.pri=microsoftSyncTaskImportance(remote);
+    local.done=done;local.prog=done?100:Math.min(99,Number(local.prog)||0);
+    local.completed_at=completedAt;
+    local.completedAt=local.completed_at;
+    local.notes=String(remote.body?.content||local.notes||"").slice(0,8000);
+    local.microsoft365TaskId=String(remote.id||"");
+    local.microsoft365TaskListId=String(listId||"");
+    local.microsoft365AccountId=String(accountId||"");
+    local.microsoft365Imported=true;local.microsoft365RemoteDeleted=false;
+    local.microsoft365LastSyncedRemoteAt=remoteUpdated;
+    local.microsoft365LastSyncedLocalAt=localSyncTime;
+    local.microsoft365PendingPush=false;local.microsoft365SyncError="";
+    local.updatedAt=localSyncTime;
+  }finally{microsoftSyncApplyingRemote=false}
+}
+async function microsoftSyncPushTask(account,task,defaultListId){
+  const state=microsoftSyncState();
+  if(!task||!task.microsoft365PendingPush)return false;
+  if(task.microsoft365AccountId&&task.microsoft365AccountId!==account.id){task.microsoft365TaskId="";task.microsoft365TaskListId="";task.microsoft365RemoteDeleted=false}
+  const listId=String(task.microsoft365TaskListId||state.taskListId||defaultListId||"");
+  if(!listId)throw new Error("No Microsoft To Do task list is available.");
+  const importance=String(task.pri||"Medium").toLowerCase()==="high"?"high":String(task.pri||"").toLowerCase()==="low"?"low":"normal";
+  const status=task.done?"completed":"notStarted";
+  const due=String(task.due||"").slice(0,10);
+  const tz=Intl.DateTimeFormat().resolvedOptions().timeZone||"UTC";
+  let result;
+  if(task.microsoft365TaskId){
+    const args={todo_task_list_id:listId,task_id:task.microsoft365TaskId,title:String(task.title||"Untitled task").slice(0,255),status,importance,body:{content:String(task.notes||""),contentType:"text"}};
+    if(due)args.dueDateTime={dateTime:due+"T00:00:00",timeZone:tz};
+    result=await microsoftSyncExecute(account,"MICROSOFT_365_UPDATE_TODO_TASK",args);
+  }else{
+    const args={list_id:listId,title:String(task.title||"Untitled task").slice(0,255),status,importance,body_content:String(task.notes||""),body_content_type:"text",time_zone:tz};
+    if(due)args.due_date_time=due+"T00:00:00";
+    result=await microsoftSyncExecute(account,"MICROSOFT_365_MICROSOFT_TODO_CREATE_TASK",args);
+    const created=microsoftSyncFindRecord(result,["task","data","result","output"]);
+    const taskId=String(created?.id||created?.taskId||created?.task_id||"");
+    if(!taskId)throw new Error("Microsoft To Do did not return the created task ID.");
+    task.microsoft365TaskId=taskId;
+  }
+  task.microsoft365TaskListId=listId;task.microsoft365AccountId=account.id;task.microsoft365Imported=false;
+  task.microsoft365PendingPush=false;task.microsoft365RemoteDeleted=false;task.microsoft365SyncError="";
+  task.microsoft365LastSyncedLocalAt=Date.now();task.microsoft365LastSyncedRemoteAt=Date.now();
+  return true;
+}
+async function microsoftSyncTasks(account){
+  const state=microsoftSyncState();
+  if(!state.tasksEnabled)return;
+  for(const pending of [...state.pendingDeletes]){
+    if(pending.accountId&&pending.accountId!==account.id)continue;
+    try{await microsoftSyncExecute(account,"MICROSOFT_365_DELETE_TODO_TASK",{todo_task_list_id:pending.listId,task_id:pending.taskId});state.pendingDeletes=state.pendingDeletes.filter(item=>item.taskId!==pending.taskId||item.listId!==pending.listId||item.accountId!==pending.accountId)}
+    catch(error){if(/404|not found|does not exist/i.test(String(error?.message||error)))state.pendingDeletes=state.pendingDeletes.filter(item=>item.taskId!==pending.taskId||item.listId!==pending.listId||item.accountId!==pending.accountId);else throw error}
+  }
+  const lists=await microsoftSyncTaskLists(account);
+  if(!lists.length)throw new Error("Microsoft To Do returned no task lists.");
+  const defaultList=lists.find(list=>list.wellknownListName==="defaultList"||list.wellknown_list_name==="defaultList")||lists[0];
+  if(!state.taskListId||!lists.some(list=>String(list.id)===state.taskListId))state.taskListId=String(defaultList.id);
+  const seen=new Set();let skippedRemoteTasks=0;
+  for(const list of lists){
+    if(!list?.id)continue;
+    const tasks=await microsoftSyncAllTasksInList(account,list);
+    for(const remote of tasks){
+      if(!remote?.id)continue;
+      const remoteId=String(remote.id),key=String(list.id)+":"+remoteId,accountKey=String(account.id)+":"+key;
+      seen.add(key);
+      if(state.dismissedTaskIds.includes(accountKey)||state.dismissedTaskIds.includes(key))continue;
+      let local=(S.tasks||[]).find(task=>String(task.microsoft365TaskId||"")===remoteId&&(!task.microsoft365AccountId||task.microsoft365AccountId===account.id));
+      if(!local){
+        const title=String(remote.title||"Untitled task").slice(0,180),sid="microsoft365:todo:"+key;
+        local=(S.tasks||[]).find(task=>String(task.sid||"")===sid);
+        if(!local){
+          microsoftSyncApplyingRemote=true;
+          try{local=addTask({title,src:"Microsoft To Do",due:microsoftSyncTaskDue(remote),pri:microsoftSyncTaskImportance(remote),sid,notify:false,done:microsoftSyncTaskStatus(remote),completedAt:Date.parse(remote.completedDateTime?.dateTime||"")||0})}
+          finally{microsoftSyncApplyingRemote=false}
+          if(!local){skippedRemoteTasks++;continue}
+        }
+        microsoftSyncApplyRemoteTask(local,remote,list.id,account.id);
+        continue;
+      }
+      const remoteUpdated=microsoftSyncTaskUpdated(remote),lastRemote=Number(local.microsoft365LastSyncedRemoteAt)||0;
+      const localUpdated=Number(local.updatedAt)||Number(local.createdAt)||0,lastLocal=Number(local.microsoft365LastSyncedLocalAt)||0;
+      const remoteChanged=remoteUpdated>lastRemote,localChanged=localUpdated>lastLocal;
+      if(remoteChanged&&(!localChanged||remoteUpdated>=localUpdated)){
+        microsoftSyncApplyRemoteTask(local,remote,list.id,account.id);
+      }else if(localChanged||local.microsoft365PendingPush){
+        local.microsoft365PendingPush=true;
+        await microsoftSyncPushTask(account,local,state.taskListId);
+      }else{
+        local.microsoft365LastSyncedRemoteAt=remoteUpdated||lastRemote;
+        local.microsoft365LastSyncedLocalAt=localUpdated||lastLocal;
+      }
+    }
+  }
+  for(const task of (S.tasks||[])){
+    if(task.microsoft365TaskId&&task.microsoft365TaskListId){
+      const key=String(task.microsoft365TaskListId)+":"+String(task.microsoft365TaskId);
+      if((!task.microsoft365AccountId||task.microsoft365AccountId===account.id)&&!seen.has(key)&&!task.microsoft365RemoteDeleted){
+        task.microsoft365RemoteDeleted=true;task.microsoft365TaskId="";task.microsoft365SyncError="This task was removed from Microsoft To Do. The LifeLink copy was kept.";
+      }
+    }
+  }
+  state.lastWarning=skippedRemoteTasks?skippedRemoteTasks+" Microsoft To Do task(s) could not be imported because LifeLink's 25-active-task limit was reached. They remain safe in Microsoft To Do.": "";
+  for(const task of (S.tasks||[]).filter(item=>item.microsoft365PendingPush)){
+    await microsoftSyncPushTask(account,task,state.taskListId);
+  }
+}
+function microsoftSyncQueueEvent(event){
+  if(!event||microsoftSyncApplyingRemote)return;
+  const state=microsoftSyncState();
+  if(!state.calendarEnabled&&!event.microsoft365EventId)return;
+  event.updatedAt=Date.now();event.microsoft365PendingPush=true;event.microsoft365RemoteDeleted=false;
+  save();clearTimeout(microsoftSyncDebounce);
+  if(state.calendarEnabled)microsoftSyncDebounce=setTimeout(()=>microsoftSyncNow({silent:true}).catch(error=>console.warn("Microsoft calendar sync retry:",error)),1800);
+}
+function microsoftSyncEventPayload(event){
+  const date=String(event.date||"").slice(0,10);
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(date))throw new Error("Choose a valid event date before syncing to Outlook.");
+  const time=String(event.time||"").trim(),timeZone=Intl.DateTimeFormat().resolvedOptions().timeZone||"UTC";
+  const base={subject:String(event.title||"Untitled event").slice(0,255),time_zone:timeZone,location:String(event.location||""),body:String(event.description||"")};
+  if(!time){
+    const next=new Date(date+"T00:00:00");next.setDate(next.getDate()+Math.max(1,Math.min(30,Number(event.microsoft365AllDayDurationDays)||1)));
+    return {...base,start_datetime:date,end_datetime:ymd(next),is_all_day:true};
+  }
+  if(!/^([01]\d|2[0-3]):[0-5]\d$/.test(time))throw new Error("Choose a valid event time before syncing to Outlook.");
+  const start=new Date(date+"T"+time+":00"),duration=Math.max(15,Math.min(10080,Number(event.microsoft365DurationMinutes)||60)),end=new Date(start.getTime()+duration*60000);
+  const stamp=value=>value.getFullYear()+"-"+String(value.getMonth()+1).padStart(2,"0")+"-"+String(value.getDate()).padStart(2,"0")+"T"+String(value.getHours()).padStart(2,"0")+":"+String(value.getMinutes()).padStart(2,"0")+":00";
+  return {...base,start_datetime:stamp(start),end_datetime:stamp(end),is_all_day:false};
+}
+function microsoftSyncApplyRemoteEvent(local,remote,accountId){
+  const start=remote.start||{},end=remote.end||{},startValue=String(start.dateTime||start.date||""),allDay=!!remote.isAllDay;
+  const remoteUpdated=Date.parse(remote.lastModifiedDateTime||"")||Number(local.microsoft365LastSyncedRemoteAt)||Date.now(),localSyncTime=Date.now();
+  microsoftSyncApplyingRemote=true;
+  try{
+    local.title=String(remote.subject||local.title||"Untitled event").slice(0,180);
+    local.date=startValue.slice(0,10);
+    local.time=allDay||startValue.length<=10?"":startValue.slice(11,16);
+    local.location=String(remote.location?.displayName||remote.location||"").slice(0,500);
+    local.description=String(remote.body?.content||local.description||"").slice(0,4000);
+    const remoteStart=Date.parse(start.dateTime||""),remoteEnd=Date.parse(end.dateTime||"");
+    local.microsoft365DurationMinutes=allDay?1440:remoteStart&&remoteEnd>remoteStart?Math.max(15,Math.min(10080,Math.round((remoteEnd-remoteStart)/60000))):60;
+    const startDay=Date.parse(String(start.date||start.dateTime||"").slice(0,10)+"T00:00:00Z"),endDay=Date.parse(String(end.date||end.dateTime||"").slice(0,10)+"T00:00:00Z");
+    local.microsoft365AllDayDurationDays=allDay&&startDay&&endDay>startDay?Math.max(1,Math.min(30,Math.round((endDay-startDay)/86400000))):1;
+    local.microsoft365EventId=String(remote.id||"");local.microsoft365AccountId=String(accountId||"");local.microsoft365RemoteDeleted=false;
+    local.microsoft365LastSyncedRemoteAt=remoteUpdated;local.microsoft365LastSyncedLocalAt=localSyncTime;
+    local.microsoft365PendingPush=false;local.microsoft365SyncError="";local.updatedAt=localSyncTime;
+  }finally{microsoftSyncApplyingRemote=false}
+}
+async function microsoftSyncPushEvent(account,event){
+  if(!event?.microsoft365PendingPush)return false;
+  if(event.microsoft365AccountId&&event.microsoft365AccountId!==account.id){event.microsoft365EventId="";event.microsoft365RemoteDeleted=false}
+  const payload=microsoftSyncEventPayload(event);let result;
+  if(event.microsoft365EventId){
+    const updatePayload={...payload,body:{contentType:"Text",content:payload.body}};
+    result=await microsoftSyncExecute(account,"MICROSOFT_365_UPDATE_CALENDAR_EVENT",{event_id:event.microsoft365EventId,...updatePayload});
+  }else{
+    result=await microsoftSyncExecute(account,"MICROSOFT_365_CALENDAR_CREATE_EVENT",payload);
+    const created=microsoftSyncFindRecord(result,["event","data","result","output"]);
+    const eventId=String(created?.id||created?.eventId||created?.event_id||"");
+    if(!eventId)throw new Error("Outlook Calendar did not return the created event ID.");
+    event.microsoft365EventId=eventId;
+  }
+  event.microsoft365AccountId=account.id;event.microsoft365PendingPush=false;event.microsoft365RemoteDeleted=false;
+  event.microsoft365LastSyncedLocalAt=Date.now();event.microsoft365LastSyncedRemoteAt=Date.now();event.microsoft365SyncError="";
+  return true;
+}
+async function microsoftSyncCalendar(account){
+  const state=microsoftSyncState();if(!state.calendarEnabled)return;
+  for(const pending of [...state.pendingEventDeletes]){
+    try{await microsoftSyncExecute(account,"MICROSOFT_365_DELETE_CALENDAR_EVENT",{event_id:pending.eventId});state.pendingEventDeletes=state.pendingEventDeletes.filter(item=>item.eventId!==pending.eventId)}
+    catch(error){if(/404|not found|does not exist/i.test(String(error?.message||error)))state.pendingEventDeletes=state.pendingEventDeletes.filter(item=>item.eventId!==pending.eventId);else throw error}
+  }
+  const now=new Date(),from=new Date(now.getFullYear(),now.getMonth()-2,1),to=new Date(now.getFullYear(),now.getMonth()+13,1);
+  const listed=await aiOrganiserMicrosoftPages(account,"MICROSOFT_365_GET_CALENDAR_VIEW",{
+    start_datetime:from.toISOString(),end_datetime:to.toISOString(),top:250,
+    timezone:Intl.DateTimeFormat().resolvedOptions().timeZone||"UTC",
+    select:["id","subject","start","end","isAllDay","location","body","lastModifiedDateTime","webLink","iCalUId","isCancelled"]
+  },["events","value","items"],20,4000,"page_token");
+  if(listed.hasMore)throw new Error("Outlook returned more than 4,000 calendar events in the sync window; sync stopped to avoid incomplete reconciliation.");
+  const seen=new Set();
+  for(const remote of listed.items){
+    if(!remote?.id||remote.isCancelled)continue;
+    const remoteId=String(remote.id);seen.add(remoteId);
+    let local=(S.events||[]).find(event=>String(event.microsoft365EventId||"")===remoteId&&(!event.microsoft365AccountId||event.microsoft365AccountId===account.id));
+    if(!local){
+      const start=remote.start||{},startValue=String(start.dateTime||start.date||"");
+      microsoftSyncApplyingRemote=true;
+      try{local={id:uid(),title:String(remote.subject||"Outlook event").slice(0,180),date:startValue.slice(0,10),time:remote.isAllDay||startValue.length<=10?"":startValue.slice(11,16),createdAt:Date.now(),updatedAt:Date.now(),microsoft365Imported:true};S.events.push(local)}
+      finally{microsoftSyncApplyingRemote=false}
+      microsoftSyncApplyRemoteEvent(local,remote,account.id);continue;
+    }
+    const remoteUpdated=Date.parse(remote.lastModifiedDateTime||"")||0,lastRemote=Number(local.microsoft365LastSyncedRemoteAt)||0;
+    const localUpdated=Number(local.updatedAt)||Number(local.createdAt)||0,lastLocal=Number(local.microsoft365LastSyncedLocalAt)||0;
+    const remoteChanged=remoteUpdated>lastRemote,localChanged=localUpdated>lastLocal;
+    if(remoteChanged&&(!localChanged||remoteUpdated>=localUpdated)){
+      microsoftSyncApplyRemoteEvent(local,remote,account.id);
+      if(local.googleId&&!local.microsoft365Imported){
+        if(googleConnectionStatus?.accounts?.length)void syncLocalCalendarEventToGoogle(local);
+        else refreshGoogleConnectionStatus().then(()=>{if(googleConnectionStatus?.accounts?.length)syncLocalCalendarEventToGoogle(local)}).catch(error=>console.warn("Google calendar mirror update failed:",error));
+      }
+    }else if(localChanged||local.microsoft365PendingPush){local.microsoft365PendingPush=true;await microsoftSyncPushEvent(account,local)}
+  }
+  for(const local of (S.events||[])){
+    if(!local.microsoft365EventId||local.microsoft365RemoteDeleted||(local.microsoft365AccountId&&local.microsoft365AccountId!==account.id))continue;
+    const start=String(local.date||"");
+    if(start<ymd(from)||start>ymd(to))continue;
+    if(!seen.has(String(local.microsoft365EventId))){
+      local.microsoft365RemoteDeleted=true;local.microsoft365EventId="";
+      local.microsoft365SyncError="This event was removed from Outlook. The LifeLink copy was kept.";
+    }
+  }
+  for(const event of (S.events||[]).filter(item=>item.microsoft365PendingPush))await microsoftSyncPushEvent(account,event);
+}
+function microsoftSyncQueueExistingEvents(){
+  askConfirm("Sync existing LifeLink events","This creates Outlook Calendar copies for existing LifeLink events that are not already linked. Continue?",()=>{
+    (S.events||[]).forEach(event=>{if(!event.microsoft365EventId||event.microsoft365AccountId!==microsoftSyncAccount()?.id){event.microsoft365PendingPush=true;event.microsoft365RemoteDeleted=false}});
+    save();microsoftSyncNow({silent:false});
+  });
+}
+async function microsoftSyncNow(options={}){
+  const state=microsoftSyncState();
+  if(microsoftSyncBusy||!S?.loggedIn)return false;
+  microsoftSyncBusy=true;
+  const silent=options.silent===true;
+  try{
+    if(!microsoftConnectionStatus)await refreshMicrosoftConnectionStatus();
+    const account=microsoftSyncAccount();
+    if(!account){if(!silent)toast("Connect Microsoft 365 in Settings before syncing tasks.");return false}
+    state.lastWarning="";
+    const results=await Promise.allSettled([microsoftSyncTasks(account),microsoftSyncCalendar(account)]);
+    const failures=results.filter(result=>result.status==="rejected").map(result=>String(result.reason?.message||result.reason).slice(0,150));
+    if(failures.length)throw new Error(failures.join(" · "));
+    state.lastSyncAt=Date.now();state.lastError="";
+    save();
+    if(!silent)toast("Microsoft To Do synchronised with LifeLink.");
+    renderMicrosoftSyncManager();
+    return true;
+  }catch(error){
+    state.lastError=String(error?.message||error).slice(0,240);
+    save();renderMicrosoftSyncManager();
+    if(!silent)toast("Microsoft sync failed: "+state.lastError.slice(0,160));
+    return false;
+  }finally{microsoftSyncBusy=false}
+}
+function microsoftSyncQueueExistingTasks(){
+  askConfirm("Sync existing LifeLink tasks","This will create a Microsoft To Do copy of every LifeLink task that is not already linked. Existing Microsoft tasks are matched by their saved connection ID, not by title. Continue?",()=>{
+    (S.tasks||[]).forEach(task=>{if(!task.microsoft365TaskId||task.microsoft365AccountId!==microsoftSyncAccount()?.id){task.microsoft365PendingPush=true;task.microsoft365RemoteDeleted=false}});
+    save();microsoftSyncNow({silent:false});
+  });
+}
+function microsoftSyncMarkup(){
+  const state=microsoftSyncState(),account=microsoftSyncAccount();
+  const last=state.lastSyncAt?new Date(state.lastSyncAt).toLocaleString():"Not synced yet";
+  return '<div class="row" style="align-items:center;flex-wrap:wrap"><div style="flex:1;min-width:180px"><b>'+(account?"Microsoft 365 sync ready":"Connect Microsoft 365 first")+'</b><p class="sub" style="margin:4px 0 0">LifeLink tasks sync both ways with Microsoft To Do, and LifeLink calendar events sync both ways with Outlook Calendar.</p></div><button class="btn pri" data-a="microsoftsyncnow" '+(account?"":'disabled')+'>Sync now</button></div>'+
+    '<div class="row" style="align-items:center"><label for="microsoft-sync-tasks" style="flex:1">Enable two-way Microsoft To Do task sync</label><input id="microsoft-sync-tasks" type="checkbox" data-msync="tasksEnabled" style="width:auto" '+(state.tasksEnabled?'checked':'')+'></div>'+
+    '<div class="row" style="align-items:center"><label for="microsoft-sync-calendar" style="flex:1">Enable two-way Outlook Calendar sync</label><input id="microsoft-sync-calendar" type="checkbox" data-msync="calendarEnabled" style="width:auto" '+(state.calendarEnabled?'checked':'')+'></div>'+
+    '<div class="sub" style="font-size:12px">Last sync: '+esc(last)+(state.lastError?' · <span style="color:var(--red)">'+esc(state.lastError)+'</span>':'')+(state.lastWarning?' · '+esc(state.lastWarning):'')+'</div>'+
+    '<div class="row" style="border:0;flex-wrap:wrap"><button class="btn" data-a="microsoftsyncall" '+(account&&state.tasksEnabled?"":'disabled')+'>Sync existing LifeLink tasks to Microsoft To Do</button><button class="btn" data-a="microsoftsyncevents" '+(account&&state.calendarEnabled?"":'disabled')+'>Sync existing LifeLink events to Outlook</button></div>';
+}
+function renderMicrosoftSyncManager(){const el=$("#settings-microsoft-sync");if(el)el.innerHTML=microsoftSyncMarkup()}
+function startMicrosoftSyncLoop(){
+  clearInterval(microsoftSyncTimer);
+  if(!S?.loggedIn)return;
+  microsoftSyncTimer=setInterval(()=>microsoftSyncNow({silent:true}),5*60*1000);
 }
 
 
@@ -6856,7 +7195,7 @@ async function aiOrganiserMicrosoft(account,toolSlug,args){
 }
 function aiOrganiserFindPageToken(value,depth=0){
   if(!value||typeof value!=="object"||depth>7)return "";
-  for(const key of ["next_page_token","nextPageToken"]){
+  for(const key of ["next_page_token","nextPageToken","next_cursor","nextCursor"]){
     const token=value[key];
     if(typeof token==="string"&&token.trim())return token;
   }
@@ -7742,6 +8081,14 @@ async function syncLocalCalendarEventToGoogle(event){
 }
 async function deleteLocalCalendarEvent(event){
  if(!event)return;
+ if(event.microsoft365EventId){
+  try{
+   if(!microsoftConnectionStatus)await refreshMicrosoftConnectionStatus();
+   const account=microsoftSyncAccount();if(!account)throw new Error("Reconnect Microsoft 365 before deleting the Outlook event.");
+   if(event.microsoft365AccountId&&event.microsoft365AccountId!==account.id)throw new Error("Reconnect the Microsoft account that owns this Outlook event before deleting it.");
+   await microsoftSyncExecute(account,"MICROSOFT_365_DELETE_CALENDAR_EVENT",{event_id:event.microsoft365EventId});
+  }catch(error){toast('Outlook event was not deleted, so the LifeLink event was kept: '+String(error?.message||error).slice(0,160));return}
+ }
  if(event.googleId){
   try{await ensureGoogleCalendarAccount();await requestGoogleService('calendar.delete',{eventId:event.googleId})}
   catch(error){toast('Google event was not deleted, so the LifeLink event was kept: '+String(error?.message||error).slice(0,160));return}
@@ -7778,7 +8125,7 @@ async function refreshGoogleCalendar(){
   // Push locally saved or previously failed writes first. This is deliberately
   // implemented inline so the manual Sync action cannot recurse through
   // syncLocalCalendarEventToGoogle -> refreshGoogleCalendar.
-  const pendingLocal=(S.events||[]).filter(event=>event&&!event.googleId||event&&event.googleSyncError);
+  const pendingLocal=(S.events||[]).filter(event=>event&&!event.microsoft365Imported&&(!event.googleId||event.googleSyncError));
   for(const local of pendingLocal){
    try{
     const payload=localGoogleEventPayload(local);
@@ -7808,6 +8155,8 @@ async function refreshGoogleCalendar(){
     const start=String(remote.start||'');
     local.time=start.length>10?(()=>{const d=new Date(start);return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')})():'';
     local.googleUpdatedAt=remote.updated||local.googleUpdatedAt;
+    local.updatedAt=Date.now();
+    if(local.microsoft365EventId)microsoftSyncQueueEvent(local);
    }
   }
   save();checkTaskCalendarReminders();
@@ -9408,7 +9757,7 @@ const X=(i,b)=>{const t=S.tasks.find(x=>x.id==i),delT=()=>{removeTask(t,'Deleted
 
  newtask:()=>ask('New task',F,{pri:S.p.dPri},o=>{addTask(o);render()}),
 
- edit:()=>ask('Edit task',F,t,o=>{if(t.aiManaged&&o.pri!==t.pri)t.priorityManual=true;if(t.aiManaged&&o.due!==t.due)t.dueManual=true;const previousDue=String(t.due||''),nextDue=String(o.due||'');if(previousDue!==nextDue){if(previousDue&&isDate(previousDue)&&previousDue<ymd(new Date()))t.missed_due_at=t.missed_due_at||t.due_at||previousDue;else if(!t.missed_due_at)t.due_at=nextDue}Object.assign(t,o);save();render()},delT),
+ edit:()=>ask('Edit task',F,t,o=>{if(t.aiManaged&&o.pri!==t.pri)t.priorityManual=true;if(t.aiManaged&&o.due!==t.due)t.dueManual=true;const previousDue=String(t.due||''),nextDue=String(o.due||'');if(previousDue!==nextDue){if(previousDue&&isDate(previousDue)&&previousDue<ymd(new Date()))t.missed_due_at=t.missed_due_at||t.due_at||previousDue;else if(!t.missed_due_at)t.due_at=nextDue}Object.assign(t,o);microsoftSyncQueueTask(t);save();render()},delT),
  del:()=>{if(S.p.confirmDel)askConfirm('Delete task',`Remove "${t.title}" permanently?`,delT);else delT()},
  addlink:()=>ask('Add link',[['t','Label*','text'],['u','URL*','text']],{},o=>{t.links.push({t:o.t,u:/^https?:\/\//i.test(o.u)?o.u:'https://'+o.u});save();render()}),
  addlinkhome:()=>ask('Add Quick Link',[['t','Label*','text'],['u','URL*','text']],{},o=>{S.links.push({t:o.t,u:/^https?:\/\//i.test(o.u)?o.u:'https://'+o.u});save();render()}),
@@ -9451,7 +9800,7 @@ const X=(i,b)=>{const t=S.tasks.find(x=>x.id==i),delT=()=>{removeTask(t,'Deleted
  aiundo:()=>{const sn=aiUndo[i];if(!sn){toast('Undo is no longer available for this change.');return}delete aiUndo[i];aiRestore(sn);toast('Undone ✓')},
  openlink:()=>{const arr=b.dataset.k==='home'?S.links:((S.tasks.find(x=>x.id==U.tid)||{}).links||[]);const l=arr[+i];if(l)openBrowser(l.u)},
  nologo:()=>{S.logo='';save();applyPrefs();updateAvatar();if(islandMode=='account')refreshIsland();toast('Profile picture reset')},
- microsoftconnect:()=>startMicrosoftConnect(b.dataset.k||"work"),microsoftrefresh:()=>refreshMicrosoftConnectionStatus(),microsoftdisconnect:()=>disconnectMicrosoft(i),ghconn:()=>startGitHubConnect(),ghdisc:()=>disconnectGitHub(),googlepopup:()=>{closeIsland();location.hash='#/settings'},googleconn:()=>startGoogleConnect(),googleswitch:()=>showGoogleAccountSwitcher(),googleaccountselect:()=>{S.googleActiveAccountId=i;save();closeModal();googleServiceData=null;refreshGoogleService();},googleaccountadd:()=>{closeModal();startGoogleConnect(true)},gmailcompose:()=>googleCompose(),gmailtrash:()=>googleMessageAction(i,'trash'),gmailarchive:()=>googleMessageAction(i,'archive'),gmailread:()=>googleMessageAction(i,b.dataset.k||'unread'),gmailstar:()=>googleMessageAction(i,b.dataset.k||'star'),gmailreply:()=>{const m=googleServiceData?.message;if(m)ask('Reply to email',[['to','To','email'],['subject','Subject','text'],['message','Message*','text']],{to:m.from,subject:'Re: '+(m.subject||''),message:''},d=>googleWrite('gmail.send',d).catch(e=>toast(e.message)))},gcalcreate:()=>googleCalendarCreate(null),gcaledit:()=>{const ev=(googleServiceData?.events||[]).find(x=>x.id===i);if(ev)googleCalendarCreate(ev)},drivecreatefolder:()=>googleDriveCreateFolder(),drivepreview:()=>{const f=(googleServiceData?.files||[]).find(x=>x.id===i);if(f)googleDrivePreviewFile(f)},driverename:()=>{const f=(googleServiceData?.files||[]).find(x=>x.id===i);if(f)googleDriveRename(f)},drivestar:()=>{const f=(googleServiceData?.files||[]).find(x=>x.id===i);if(f)googleDriveAction(f,b.dataset.k==='star'?'star':'unstar')},drivetrash:()=>{const f=(googleServiceData?.files||[]).find(x=>x.id===i);if(f)googleDriveAction(f,'trash')},googleopen:()=>openGoogleService(i),googlehome:()=>openIsland('google'),googleexternal:()=>openGoogleOfficialApp(),googleauthservice:()=>requestGoogleServiceAccess(activeGoogleService),googletasknewlist:()=>googleTaskCreateList(),googletaskcreate:()=>googleTaskCreate(),googletasklist:()=>{googleSelectedTaskListId=i;refreshGoogleService()},googletasktoggle:()=>{const task=(googleServiceData?.tasks||[]).find(item=>item.id===i);if(task)googleTaskToggle(task)},googletaskdelete:()=>{const task=(googleServiceData?.tasks||[]).find(item=>item.id===i);if(task)googleTaskDelete(task)},googlecontactcreate:()=>googleContactCreate(),googlecontactdelete:()=>{const person=(googleServiceData?.people||[]).find(item=>item.resourceName===i);if(person)googleContactDelete(person)},googlerefreshapp:()=>refreshGoogleService(),googlesearch:()=>{googleServiceQuery=$('#google-app-search')?.value?.trim()||'';refreshGoogleService(googleServiceQuery)},googlemsg:()=>openGoogleMessage(i),gmailto:()=>{activeGoogleService='gmail';googleMailFolder='in:inbox';googleMailFolderName='Inbox';googleServiceQuery='';googleMessageOpen=i;openIsland('google-service');openGoogleMessage(i)},gmailfolder:()=>{googleMailFolder=i;googleMailFolderName=b.dataset.k||'Inbox';googleServiceQuery='';googleMessageOpen=null;refreshGoogleService('')},driveview:()=>{googleDriveView=i;googleDriveFolderId='';googleDriveFolderName='';googleServiceQuery='';refreshGoogleService('')},drivefolder:()=>{googleDriveFolderId=i;googleDriveFolderName=b.dataset.k||'Folder';googleServiceQuery='';refreshGoogleService('')},gcalprev:()=>{googleCalendarViewDate=new Date(googleCalendarViewDate.getFullYear(),googleCalendarViewDate.getMonth()-1,1);googleCalendarSelectedEventId='';refreshGoogleService()},gcalnext:()=>{googleCalendarViewDate=new Date(googleCalendarViewDate.getFullYear(),googleCalendarViewDate.getMonth()+1,1);googleCalendarSelectedEventId='';refreshGoogleService()},gcalnow:()=>{googleCalendarViewDate=new Date();googleCalendarSelectedEventId='';refreshGoogleService()},gcalview:()=>{googleCalendarView=i;renderGoogleService()},gcalevent:()=>{googleCalendarSelectedEventId=i;renderGoogleService()},gcaleventclose:()=>{googleCalendarSelectedEventId='';renderGoogleService()},gcalrefresh:()=>refreshGoogleCalendar(),gcaleventedit:()=>editGoogleCalendarEvent(i),gcaleventdelete:()=>deleteGoogleCalendarEvent(i),gcalopen:()=>{const ev=googleCalendarEvents.find(e=>e.id===i);if(ev?.htmlLink)openBrowser(ev.htmlLink,{name:ev.summary||'Google Calendar event',url:ev.htmlLink,kind:'google-calendar-event'});else openGoogleService('calendar')},googleback:()=>{googleMessageOpen=null;refreshGoogleService('')},googleservice:()=>setGoogleService(i,b.dataset.k==='add'),googleserviceremove:()=>setGoogleService(i,false),googlerefresh:()=>{googleConnectionStatus=null;googleConnectionError='';refreshGoogleConnectionStatus()},googleuse:()=>{S.googleActiveAccountId=i;save();renderGoogleManager();if(location.hash.includes('/apps'))al()},googledisc:()=>disconnectGoogleAccount(i),
+ microsoftconnect:()=>startMicrosoftConnect(b.dataset.k||"microsoft_365"),microsoftrefresh:()=>refreshMicrosoftConnectionStatus(),microsoftdisconnect:()=>disconnectMicrosoft(i),microsoftsyncnow:()=>microsoftSyncNow({silent:false}),microsoftsyncall:()=>microsoftSyncQueueExistingTasks(),microsoftsyncevents:()=>microsoftSyncQueueExistingEvents(),ghconn:()=>startGitHubConnect(),ghdisc:()=>disconnectGitHub(),googlepopup:()=>{closeIsland();location.hash='#/settings'},googleconn:()=>startGoogleConnect(),googleswitch:()=>showGoogleAccountSwitcher(),googleaccountselect:()=>{S.googleActiveAccountId=i;save();closeModal();googleServiceData=null;refreshGoogleService();},googleaccountadd:()=>{closeModal();startGoogleConnect(true)},gmailcompose:()=>googleCompose(),gmailtrash:()=>googleMessageAction(i,'trash'),gmailarchive:()=>googleMessageAction(i,'archive'),gmailread:()=>googleMessageAction(i,b.dataset.k||'unread'),gmailstar:()=>googleMessageAction(i,b.dataset.k||'star'),gmailreply:()=>{const m=googleServiceData?.message;if(m)ask('Reply to email',[['to','To','email'],['subject','Subject','text'],['message','Message*','text']],{to:m.from,subject:'Re: '+(m.subject||''),message:''},d=>googleWrite('gmail.send',d).catch(e=>toast(e.message)))},gcalcreate:()=>googleCalendarCreate(null),gcaledit:()=>{const ev=(googleServiceData?.events||[]).find(x=>x.id===i);if(ev)googleCalendarCreate(ev)},drivecreatefolder:()=>googleDriveCreateFolder(),drivepreview:()=>{const f=(googleServiceData?.files||[]).find(x=>x.id===i);if(f)googleDrivePreviewFile(f)},driverename:()=>{const f=(googleServiceData?.files||[]).find(x=>x.id===i);if(f)googleDriveRename(f)},drivestar:()=>{const f=(googleServiceData?.files||[]).find(x=>x.id===i);if(f)googleDriveAction(f,b.dataset.k==='star'?'star':'unstar')},drivetrash:()=>{const f=(googleServiceData?.files||[]).find(x=>x.id===i);if(f)googleDriveAction(f,'trash')},googleopen:()=>openGoogleService(i),googlehome:()=>openIsland('google'),googleexternal:()=>openGoogleOfficialApp(),googleauthservice:()=>requestGoogleServiceAccess(activeGoogleService),googletasknewlist:()=>googleTaskCreateList(),googletaskcreate:()=>googleTaskCreate(),googletasklist:()=>{googleSelectedTaskListId=i;refreshGoogleService()},googletasktoggle:()=>{const task=(googleServiceData?.tasks||[]).find(item=>item.id===i);if(task)googleTaskToggle(task)},googletaskdelete:()=>{const task=(googleServiceData?.tasks||[]).find(item=>item.id===i);if(task)googleTaskDelete(task)},googlecontactcreate:()=>googleContactCreate(),googlecontactdelete:()=>{const person=(googleServiceData?.people||[]).find(item=>item.resourceName===i);if(person)googleContactDelete(person)},googlerefreshapp:()=>refreshGoogleService(),googlesearch:()=>{googleServiceQuery=$('#google-app-search')?.value?.trim()||'';refreshGoogleService(googleServiceQuery)},googlemsg:()=>openGoogleMessage(i),gmailto:()=>{activeGoogleService='gmail';googleMailFolder='in:inbox';googleMailFolderName='Inbox';googleServiceQuery='';googleMessageOpen=i;openIsland('google-service');openGoogleMessage(i)},gmailfolder:()=>{googleMailFolder=i;googleMailFolderName=b.dataset.k||'Inbox';googleServiceQuery='';googleMessageOpen=null;refreshGoogleService('')},driveview:()=>{googleDriveView=i;googleDriveFolderId='';googleDriveFolderName='';googleServiceQuery='';refreshGoogleService('')},drivefolder:()=>{googleDriveFolderId=i;googleDriveFolderName=b.dataset.k||'Folder';googleServiceQuery='';refreshGoogleService('')},gcalprev:()=>{googleCalendarViewDate=new Date(googleCalendarViewDate.getFullYear(),googleCalendarViewDate.getMonth()-1,1);googleCalendarSelectedEventId='';refreshGoogleService()},gcalnext:()=>{googleCalendarViewDate=new Date(googleCalendarViewDate.getFullYear(),googleCalendarViewDate.getMonth()+1,1);googleCalendarSelectedEventId='';refreshGoogleService()},gcalnow:()=>{googleCalendarViewDate=new Date();googleCalendarSelectedEventId='';refreshGoogleService()},gcalview:()=>{googleCalendarView=i;renderGoogleService()},gcalevent:()=>{googleCalendarSelectedEventId=i;renderGoogleService()},gcaleventclose:()=>{googleCalendarSelectedEventId='';renderGoogleService()},gcalrefresh:()=>refreshGoogleCalendar(),gcaleventedit:()=>editGoogleCalendarEvent(i),gcaleventdelete:()=>deleteGoogleCalendarEvent(i),gcalopen:()=>{const ev=googleCalendarEvents.find(e=>e.id===i);if(ev?.htmlLink)openBrowser(ev.htmlLink,{name:ev.summary||'Google Calendar event',url:ev.htmlLink,kind:'google-calendar-event'});else openGoogleService('calendar')},googleback:()=>{googleMessageOpen=null;refreshGoogleService('')},googleservice:()=>setGoogleService(i,b.dataset.k==='add'),googleserviceremove:()=>setGoogleService(i,false),googlerefresh:()=>{googleConnectionStatus=null;googleConnectionError='';refreshGoogleConnectionStatus()},googleuse:()=>{S.googleActiveAccountId=i;save();renderGoogleManager();if(location.hash.includes('/apps'))al()},googledisc:()=>disconnectGoogleAccount(i),
  apptab:()=>{U.appTab=['discover','browser','device','connectors'].includes(i)?i:'mine';if(U.appTab==='mine')U.aq='';al()},
   deviceimportall:()=>lifeLinkRequestBrowserImport(),
   devicerescan:()=>{if(!lifeLinkDesktopSend({type:'lifelink.refreshDeviceInventory'}))toast('The desktop companion is not connected')},
@@ -9542,6 +9891,8 @@ document.addEventListener('change',e=>{
   if(mode){if(!lifeLinkAppsAreAvailable())return;setAppLaunchPreference(mode,{mode:e.target.value});al();return}
   const target=e.target?.dataset?.appLaunchTarget;
   if(target){if(!lifeLinkAppsAreAvailable())return;setAppLaunchPreference(target,{desktopAppId:e.target.value});al();return}
+  const microsoftSyncField=e.target?.dataset?.msync;
+  if(microsoftSyncField){const state=microsoftSyncState();state[microsoftSyncField]=!!e.target.checked;save();renderMicrosoftSyncManager();if(state[microsoftSyncField])microsoftSyncNow({silent:true});return}
   if(e.target&&e.target.id==='google-drive-upload'){
     const files=Array.from(e.target.files||[]);
     e.target.value='';
@@ -9570,7 +9921,7 @@ document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target?.id==='goog
 document.addEventListener('input',e=>{if(!S.loggedIn)return;const el=e.target;if(el instanceof HTMLSelectElement)return;const id=el.id,v=el.value,t=S.tasks.find(x=>x.id==U.tid),n=S.notes.find(x=>x.id==U.nid);
  if(id==='google-service-search'){filterGoogleServices(v)}else if(id==='google-app-search'){googleServiceQuery=v}else if(id=='q'){U.q=v;tl()}else if(id=='f'){U.f=v;tl()}else if(id==='todo-range'){U.todoRange=v;tl()}else if(id=='aq'){U.aq=v;al()}else if(id=='nq'){U.nq=v;nl()}else if(id=='cv'){U.cv=v;render()}
  else if((id=='nt'||id=='nb')&&n){n[id=='nt'?'title':'body']=v;n.ts=Date.now();save();$('#sv').textContent='Saved '+new Date().toLocaleTimeString();nl()}
- else if(id=='wn'&&t){t.notes=v;save()}else if(id=='wp'&&t){t.prog=+v;$('#wpv').textContent=v+'%';save()}else if(id==='settings-profile-name'||id==='island-profile-name'){S.name=v.trim()||'User';save();updateAvatar()}else if(id==='ai-learn-enabled'){S.aiLearning.enabled=el.checked;save();toast(el.checked?'Adaptive learning enabled':'Adaptive learning paused')}});
+ else if(id=='wn'&&t){t.notes=v;microsoftSyncQueueTask(t);save()}else if(id=='wp'&&t){t.prog=+v;$('#wpv').textContent=v+'%';save()}else if(id==='settings-profile-name'||id==='island-profile-name'){S.name=v.trim()||'User';save();updateAvatar()}else if(id==='ai-learn-enabled'){S.aiLearning.enabled=el.checked;save();toast(el.checked?'Adaptive learning enabled':'Adaptive learning paused')}});
 
 const llPlatformText=[navigator.platform,navigator.userAgent,(navigator.userAgentData&&navigator.userAgentData.platform)||''].join(' ');const llKeyboardPlatform=/CrOS|Chrome OS/i.test(llPlatformText)?'chromeos':/Mac|iPhone|iPad|iPod/i.test(llPlatformText)?'mac':'other';
 addEventListener('keydown',e=>{
@@ -10372,7 +10723,7 @@ function finishLifeLinkStartup(){
     showStartupError(error);
   }
   try{startGoogleBackgroundSync();}catch(error){console.warn('Google background sync could not start.',error);}
-  if(S?.loggedIn)refreshMicrosoftConnectionStatus().catch(error=>console.warn('Microsoft connection status refresh failed.',error));
+  if(S?.loggedIn){refreshMicrosoftConnectionStatus().then(()=>{startMicrosoftSyncLoop();return microsoftSyncNow({silent:true})}).catch(error=>console.warn('Microsoft connection status refresh failed.',error));}
   finishLifeLinkStartup();
 })();
 </script><script>
