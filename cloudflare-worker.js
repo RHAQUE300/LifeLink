@@ -711,6 +711,12 @@ async function composioRequest(path, env, options = {}) {
   return data?.data && typeof data.data === "object" ? data.data : data;
 }
 
+function composioMicrosoftAccountAlias() {
+  // Composio requires aliases to be unique for a user/toolkit pair.
+  // A fresh alias is required for every additional Microsoft 365 account.
+  return "LifeLink Microsoft 365 " + Date.now().toString(36) + "-" + crypto.randomUUID().slice(0, 8);
+}
+
 async function composioMicrosoftAuthConfig(toolkitSlug, env) {
   if (!COMPOSIO_MICROSOFT_TOOLKITS.includes(toolkitSlug)) throw new Error("Unsupported Microsoft toolkit.");
   const key = composioProjectApiKey(env);
@@ -794,7 +800,7 @@ async function composioMicrosoftRoute(request, env, url, user) {
       if (!["microsoft_365", "work"].includes(requestedType)) {
         return json({ error: "LifeLink now uses one unified Microsoft 365 connection for Outlook, OneDrive, Excel, Teams, SharePoint and To Do." }, 400);
       }
-      const selection = { toolkit: COMPOSIO_MICROSOFT_TOOLKIT, alias: "LifeLink Microsoft 365 account" };
+      const selection = { toolkit: COMPOSIO_MICROSOFT_TOOLKIT, alias: composioMicrosoftAccountAlias() };
       const authConfigId = await composioMicrosoftAuthConfig(selection.toolkit, env);
       const link = await composioRequest("/connected_accounts/link", env, {
         method: "POST",
