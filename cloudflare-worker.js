@@ -750,19 +750,27 @@ async function composioMicrosoftAuthConfig(toolkitSlug, env) {
 
 async function composioMicrosoftAccounts(userId, env) {
   const groups = await Promise.all(COMPOSIO_MICROSOFT_TOOLKITS.map(async toolkitSlug => {
-    const params = new URLSearchParams();
-    params.append("toolkit_slugs", toolkitSlug);
-    params.append("user_ids", userId);
-    params.append("limit", "100");
-    const result = await composioRequest("/connected_accounts?" + params.toString(), env);
-    const items = Array.isArray(result?.items) ? result.items : Array.isArray(result?.connected_accounts) ? result.connected_accounts : [];
-    return items.filter(item => item && item.user_id === userId &&
-      String(item.toolkit?.slug || item.toolkit_slug || toolkitSlug).toLowerCase() === toolkitSlug)
-      .map(item => ({ ...item, toolkit_slug: toolkitSlug }));
+    const accounts = [];
+    let cursor = "", pages = 0;
+    do {
+      const params = new URLSearchParams();
+      params.append("toolkit_slugs", toolkitSlug);
+      params.append("user_ids", userId);
+      params.append("limit", "100");
+      if (cursor) params.append("cursor", cursor);
+      const result = await composioRequest("/connected_accounts?" + params.toString(), env);
+      const items = Array.isArray(result?.items) ? result.items : Array.isArray(result?.connected_accounts) ? result.connected_accounts : [];
+      accounts.push(...items.filter(item => item && item.user_id === userId &&
+        String(item.toolkit?.slug || item.toolkit_slug || toolkitSlug).toLowerCase() === toolkitSlug)
+        .map(item => ({ ...item, toolkit_slug: toolkitSlug })));
+      cursor = String(result?.next_cursor || result?.nextCursor || "");
+      pages++;
+    } while (cursor && pages < 10);
+    if (cursor) throw new Error("Microsoft connection list exceeded 1,000 accounts for " + toolkitSlug + ".");
+    return accounts;
   }));
   return groups.flat();
 }
-
 async function composioMicrosoftRoute(request, env, url, user) {
   const path = url.pathname;
   if (!["/api/microsoft/connect", "/api/microsoft/status", "/api/microsoft/execute", "/api/microsoft/disconnect"].includes(path)) return null;
@@ -782,6 +790,7 @@ async function composioMicrosoftRoute(request, env, url, user) {
           status: account.status,
           toolkit: account.toolkit_slug,
           alias: account.alias || "Microsoft account",
+          displayName: account.state?.val?.displayName || account.data?.email || account.data?.userPrincipalName || null,
           createdAt: account.created_at || null,
           updatedAt: account.updated_at || null
         }))
