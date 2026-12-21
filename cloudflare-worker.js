@@ -794,10 +794,7 @@ async function composioMicrosoftRoute(request, env, url, user) {
       if (!["microsoft_365", "work"].includes(requestedType)) {
         return json({ error: "LifeLink now uses one unified Microsoft 365 connection for Outlook, OneDrive, Excel, Teams, SharePoint and To Do." }, 400);
       }
-      const existing = await composioMicrosoftAccounts(user.id, env);
-      const existingUnified = existing.find(account => account.toolkit_slug === "microsoft_365" && account.status === "ACTIVE");
-      if (existingUnified) return json({ alreadyConnected: true, accountId: existingUnified.id });
-      const selection = { toolkit: COMPOSIO_MICROSOFT_TOOLKIT, alias: "LifeLink Microsoft 365" };
+      const selection = { toolkit: COMPOSIO_MICROSOFT_TOOLKIT, alias: "LifeLink Microsoft 365 account" };
       const authConfigId = await composioMicrosoftAuthConfig(selection.toolkit, env);
       const link = await composioRequest("/connected_accounts/link", env, {
         method: "POST",
