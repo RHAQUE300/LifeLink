@@ -889,6 +889,133 @@ async function composioGoogleAuthConfig(env) {
   return authConfigId;
 }
 
+ 
+async function composioGoogleExecute(userId, accountId, toolSlug, args, env) {
+  const result = await composioRequest("/tools/execute/" + encodeURIComponent(toolSlug), env, {
+    method: "POST",
+    body: { connected_account_id: accountId, user_id: userId, version: "latest", arguments: args },
+    apiVersion: "v3.1"
+  });
+  if (result?.successful === false || result?.error) {
+    const detail = typeof result.error === "string" ? result.error : "Google service action failed.";
+    throw new Error(detail.slice(0, 240));
+  }
+  return result?.data && typeof result.data === "object" ? result.data : result;
+}
+
+function composioGoogleResponseData(result) {
+  if (!result || typeof result !== "object") return {};
+  return result.response_data && typeof result.response_data === "object" ? result.response_data : result;
+}
+
+function composioGoogleEvent(event) {
+  const start = event?.start?.dateTime || event?.start?.date || event?.start || "";
+  const end = event?.end?.dateTime || event?.end?.date || event?.end || "";
+  return {
+    ...event, start, end,
+    htmlLink: event?.htmlLink || event?.display_url || "",
+    status: event?.status || "confirmed"
+  };
+}
+
+async function composioGoogleMapOperation(operation, params, env) {
+  const p = params && typeof params === "object" && !Array.isArray(params) ? params : {};
+  const id = value => String(value || "");
+  const capped = (value, max, fallback) => Math.min(max, Math.max(1, Number(value) || fallback));
+  const validDriveId = value => /^[A-Za-z0-9_-]{1,200}$/.test(id(value));
+  switch (operation) {
+    case "gmail.list":
+      return { toolSlug: "GOOGLESUPER_FETCH_EMAILS", arguments: {
+        query: id(p.query || "in:inbox").slice(0, 500),
+        max_results: capped(p.maxResults, 100, 25), verbose: true, include_payload: true
+      }};
+    case "gmail.get":
+      if (!/^[0-9a-fA-F]{1,200}$/.test(id(p.messageId))) throw new Error("Invalid Gmail message identifier.");
+      return { toolSlug: "GOOGLESUPER_FETCH_MESSAGE_BY_MESSAGE_ID", arguments: { message_id: id(p.messageId), format: "full" }};
+    case "gmail.send":
+      if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(id(p.to)) || !id(p.message)) throw new Error("A valid recipient and message are required.");
+      return { toolSlug: "GOOGLESUPER_SEND_EMAIL", arguments: {
+        recipient_email: id(p.to).slice(0, 254), subject: id(p.subject).slice(0, 998), body: id(p.message).slice(0, 20000), include_signature: false
+      }};
+    case "gmail.modify":
+      if (!/^[0-9a-fA-F]{1,200}$/.test(id(p.messageId))) throw new Error("Invalid Gmail message identifier.");
+      return { toolSlug: "GOOGLESUPER_ADD_LABEL_TO_EMAIL", arguments: {
+        message_id: id(p.messageId),
+        add_label_ids: Array.isArray(p.addLabelIds) ? p.addLabelIds.filter(x => ["UNREAD","STARRED","IMPORTANT"].includes(x)).slice(0, 3) : [],
+        remove_label_ids: Array.isArray(p.removeLabelIds) ? p.removeLabelIds.filter(x => ["UNREAD","STARRED","IMPORTANT","INBOX"].includes(x)).slice(0, 4) : []
+      }};
+    case "gmail.trash":
+      if (!/^[0-9a-fA-F]{1,200}$/.test(id(p.messageId))) throw new Error("Invalid Gmail message identifier.");
+      return { toolSlug: "GOOGLESUPER_MOVE_TO_TRASH", arguments: { message_id: id(p.messageId) }};
+    case "calendar.list":
+      return { toolSlug: "GOOGLESUPER_EVENTS_LIST", arguments: {
+        calendarId: "primary", timeMin: p.timeMin, timeMax: p.timeMax,
+        maxResults: capped(p.maxResults, 250, 100), singleEvents: true, orderBy: "startTime",
+        ...(p.pageToken ? { pageToken: id(p.pageToken) } : {})
+      }};
+    case "calendar.create": {
+      const event = p.event && typeof p.event === "object" ? p.event : p;
+      const args = { summary: id(event.summary).slice(0, 300), calendar_id: "primary", send_updates: "none", create_meeting_room: false };
+      if (event.start?.date) args.start_date = event.start.date;
+      else args.start_datetime = id(event.start?.dateTime || event.start).slice(0, 40);
+      if (event.end?.date) args.end_date = event.end.date;
+      else args.end_datetime = id(event.end?.dateTime || event.end).slice(0, 40);
+      if (event.start?.timeZone) args.timezone = id(event.start.timeZone).slice(0, 80);
+      if (event.location) args.location = id(event.location).slice(0, 500);
+      if (event.description) args.description = id(event.description).slice(0, 4000);
+      if (!args.summary || (!args.start_date && !args.start_datetime) || (!args.end_date && !args.end_datetime)) throw new Error("Event title, start and end are required.");
+      return { toolSlug: "GOOGLESUPER_CREATE_EVENT", arguments: args };
+    }
+    case "calendar.update": {
+      const event = p.event && typeof p.event === "object" ? p.event : p;
+      const eventId = id(p.eventId);
+      if (!eventId) throw new Error("Calendar event ID is required.");
+      const args = { event_id: eventId, calendar_id: "primary" };
+      if (event.summary !== undefined) args.summary = id(event.summary).slice(0, 300);
+      if (event.start?.date || event.start?.dateTime || event.start) args.start_time = id(event.start?.dateTime || event.start?.date || event.start).slice(0, 40);
+      if (event.end?.date || event.end?.dateTime || event.end) args.end_time = id(event.end?.dateTime || event.end?.date || event.end).slice(0, 40);
+      if (event.start?.timeZone) args.timezone = id(event.start.timeZone).slice(0, 80);
+      if (event.location !== undefined) args.location = id(event.location).slice(0, 500);
+      if (event.description !== undefined) args.description = id(event.description).slice(0, 4000);
+      return { toolSlug: "GOOGLESUPER_PATCH_EVENT", arguments: args };
+    }
+    case "calendar.delete":
+      if (!id(p.eventId)) throw new Error("Calendar event ID is required.");
+      return { toolSlug: "GOOGLESUPER_DELETE_EVENT", arguments: { event_id: id(p.eventId), calendar_id: "primary", send_updates: "none" }};
+    case "drive.list": {
+      const view = id(p.view || "mydrive");
+      let q = "trashed = false";
+      if (view === "shared") q = "sharedWithMe = true and trashed = false";
+      else if (view === "starred") q = "starred = true and trashed = false";
+      else if (view === "trash") q = "trashed = true";
+      if (p.folderId && validDriveId(p.folderId)) q += " and '" + id(p.folderId) + "' in parents";
+      else if (view === "mydrive" && !p.query) q = "'root' in parents and trashed = false";
+      if (p.query) {
+        const term = id(p.query).slice(0, 120).replace(/\\/g, "\\\\").replace(/'/g, "\\'");
+        q += " and (name contains '" + term + "' or fullText contains '" + term + "')";
+      }
+      return { toolSlug: "GOOGLESUPER_FIND_FILE", arguments: {
+        q, fields: "files(id,name,mimeType,size,modifiedTime,createdTime,webViewLink,starred,trashed,parents,owners(displayName,emailAddress),description),nextPageToken",
+        pageSize: capped(p.pageSize, 250, 100), orderBy: "modifiedTime desc", corpora: "user"
+      }};
+    }
+    case "drive.createFolder":
+      if (!id(p.name).trim()) throw new Error("Folder name is required.");
+      return { toolSlug: "GOOGLESUPER_CREATE_FOLDER", arguments: { name: id(p.name).trim().slice(0, 200), ...(validDriveId(p.parentId) ? { parent_id: id(p.parentId) } : {}) }};
+    case "drive.rename":
+      if (!validDriveId(p.fileId) || !id(p.name).trim()) throw new Error("A valid Drive file and new name are required.");
+      return { toolSlug: "GOOGLESUPER_UPDATE_FILE_METADATA_PATCH", arguments: { fileId: id(p.fileId), title: id(p.name).trim().slice(0, 200) }};
+    case "drive.trash":
+      if (!validDriveId(p.fileId)) throw new Error("Invalid Drive file identifier.");
+      return { toolSlug: "GOOGLESUPER_TRASH_FILE", arguments: { file_id: id(p.fileId) }};
+    case "drive.star":
+      if (!validDriveId(p.fileId)) throw new Error("Invalid Drive file identifier.");
+      return { toolSlug: "GOOGLESUPER_UPDATE_FILE_METADATA_PATCH", arguments: { fileId: id(p.fileId), labels: { starred: p.starred === true }}};
+    default:
+      throw new Error("This Google operation is not supported through the new Google Workspace connection yet.");
+  }
+}
+
 async function composioGoogleRoute(request, env, url, user) {
   const path = url.pathname;
   if (!["/api/google/composio/connect", "/api/google/composio/status", "/api/google/composio/execute", "/api/google/composio/disconnect"].includes(path)) return null;
@@ -900,15 +1027,38 @@ async function composioGoogleRoute(request, env, url, user) {
   try {
     if (path === "/api/google/composio/status") {
       if (request.method !== "GET") return json({ error: "Method not allowed" }, 405);
-      const accounts = await composioGoogleAccounts(user.id, env);
-      return json({
-        connected: accounts.some(account => account.status === "ACTIVE"),
-        accounts: accounts.map(account => ({
-          id: account.id, status: account.status, toolkit: COMPOSIO_GOOGLE_TOOLKIT,
-          alias: account.alias || "Google Workspace",
-          createdAt: account.created_at || null, updatedAt: account.updated_at || null
-        }))
-      });
+      const composioAccounts = await composioGoogleAccounts(user.id, env);
+      const accounts = composioAccounts.map(account => ({
+        id: account.id, status: account.status, toolkit: COMPOSIO_GOOGLE_TOOLKIT,
+        alias: account.alias || "Google Workspace", email: account.email || account.alias || "Google Workspace",
+        provider: "composio", createdAt: account.created_at || null, updatedAt: account.updated_at || null
+      }));
+      // Keep previously connected direct-Google accounts usable during migration.
+      const legacyPrefix = "google:" + user.id + ":";
+      let cursor;
+      do {
+        const listed = await env.GOOGLE_TOKENS.list(cursor ? { prefix: legacyPrefix, cursor } : { prefix: legacyPrefix });
+        for (const item of listed.keys || []) {
+          const saved = await env.GOOGLE_TOKENS.get(item.name, "json");
+          if (!saved || typeof saved !== "object" || !(saved.refresh_token || saved.access_token)) continue;
+          const accountId = item.name.slice(legacyPrefix.length);
+          if (accounts.some(account => account.id === accountId)) continue;
+          accounts.push({
+            id: accountId, status: "ACTIVE", toolkit: "google", provider: "legacy",
+            alias: saved.email || "Existing Google account", email: saved.email || "Existing Google account",
+            scopes: String(saved.scope || "")
+          });
+        }
+        cursor = listed.list_complete ? undefined : listed.cursor;
+      } while (cursor);
+      const legacyKey = "google:" + user.id;
+      const legacy = await env.GOOGLE_TOKENS.get(legacyKey, "json");
+      if (legacy && typeof legacy === "object" && (legacy.refresh_token || legacy.access_token) && !accounts.some(account => account.id === "legacy")) {
+        accounts.push({ id: "legacy", status: "ACTIVE", toolkit: "google", provider: "legacy",
+          alias: legacy.email || "Existing Google account", email: legacy.email || "Existing Google account",
+          scopes: String(legacy.scope || ""), legacy: true });
+      }
+      return json({ connected: accounts.some(account => account.status === "ACTIVE"), accounts });
     }
 
     if (request.method !== "POST") return json({ error: "Method not allowed" }, 405);
@@ -943,18 +1093,23 @@ async function composioGoogleRoute(request, env, url, user) {
     }
 
     if (path === "/api/google/composio/execute") {
-      const toolSlug = String(body.toolSlug || "").trim().toUpperCase();
       const accountId = String(body.accountId || "");
-      const args = body.arguments && typeof body.arguments === "object" && !Array.isArray(body.arguments) ? body.arguments : null;
-      if (!/^GOOGLESUPER_[A-Z0-9_]{3,130}$/.test(toolSlug)) return json({ error: "Unsupported Google Workspace action." }, 400);
-      if (!args || JSON.stringify(args).length > 24000) return json({ error: "Invalid or oversized tool arguments." }, 400);
-      if (!accounts.some(item => item.id === accountId && item.status === "ACTIVE")) return json({ error: "Connect an active Google Workspace account first." }, 401);
-      const result = await composioRequest("/tools/execute/" + encodeURIComponent(toolSlug), env, {
-        method: "POST",
-        body: { connected_account_id: accountId, user_id: user.id, version: "latest", arguments: args },
-        apiVersion: "v3.1"
-      });
-      return json({ result });
+      const account = accounts.find(item => item.id === accountId && item.status === "ACTIVE");
+      if (!account) return json({ error: "Connect an active Google Workspace account first." }, 401);
+      if (account.toolkit_slug === COMPOSIO_GOOGLE_TOOLKIT) {
+        let toolSlug = String(body.toolSlug || "").trim().toUpperCase();
+        let args = body.arguments && typeof body.arguments === "object" && !Array.isArray(body.arguments) ? body.arguments : null;
+        if (!toolSlug && typeof body.operation === "string") {
+          const mapped = await composioGoogleMapOperation(body.operation, body.params || {}, env);
+          toolSlug = mapped.toolSlug; args = mapped.arguments;
+          if (mapped.directResult !== undefined) return json(mapped.directResult);
+        }
+        if (!/^GOOGLESUPER_[A-Z0-9_]{3,130}$/.test(toolSlug)) return json({ error: "Unsupported Google Workspace action." }, 400);
+        if (!args || JSON.stringify(args).length > 24000) return json({ error: "Invalid or oversized tool arguments." }, 400);
+        const result = await composioGoogleExecute(user.id, accountId, toolSlug, args, env);
+        return json({ result });
+      }
+      return json({ error: "This account uses the previous Google connection. Use the existing Google API route for this account." }, 409);
     }
     return json({ error: "Not found" }, 404);
   } catch (error) {
