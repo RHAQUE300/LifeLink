@@ -7256,10 +7256,10 @@ async function microsoftSyncNow(options={}){
     if(!accounts.length){if(!silent)toast("Connect at least one Microsoft 365 account in Settings before syncing.");return false}
     state.lastWarning="";
     for(const task of (S.tasks||[])){
-      if(task.microsoft365PendingPush===true&&!Array.isArray(task.microsoft365PendingAccountIds))task.microsoft365PendingAccountIds=accounts.map(account=>String(account.id));
+      if(task.microsoft365PendingPush===true&&(!Array.isArray(task.microsoft365PendingAccountIds)||!task.microsoft365PendingAccountIds.length))task.microsoft365PendingAccountIds=accounts.map(account=>String(account.id));
     }
     for(const event of (S.events||[])){
-      if(event.microsoft365PendingPush===true&&!Array.isArray(event.microsoft365PendingAccountIds))event.microsoft365PendingAccountIds=accounts.map(account=>String(account.id));
+      if(event.microsoft365PendingPush===true&&(!Array.isArray(event.microsoft365PendingAccountIds)||!event.microsoft365PendingAccountIds.length))event.microsoft365PendingAccountIds=accounts.map(account=>String(account.id));
     }
     const failures=[];
     // Process accounts in sequence: each account owns independent remote IDs and
