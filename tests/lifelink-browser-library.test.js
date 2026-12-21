@@ -198,11 +198,11 @@ async function runGoogleComposioBridgeTests(){
   assert.ok(worker.includes('env.GEMINI_API_KEY'),'the existing Gemini provider key path must remain available');
 
   const mapStart=worker.indexOf('async function composioGoogleMapOperation(');
-  const mapEnd=worker.indexOf('\\nasync function composioGoogleRoute(',mapStart);
+  const mapEnd=worker.indexOf('\nasync function composioGoogleRoute(',mapStart);
   assert.ok(mapStart>=0&&mapEnd>mapStart,'Google operation mapping must be extractable for regression tests');
   const mapSource=worker.slice(mapStart,mapEnd);
   const mapContext=vm.createContext({decodeURIComponent});
-  vm.runInContext(mapSource+'\\nthis.googleMap=composioGoogleMapOperation;',mapContext);
+  vm.runInContext(mapSource+'\nthis.googleMap=composioGoogleMapOperation;',mapContext);
   const map=mapContext.googleMap;
   const cases=[
     ['gmail.list',{query:'in:inbox',maxResults:20},'GOOGLESUPER_FETCH_EMAILS'],
@@ -227,7 +227,7 @@ async function runGoogleComposioBridgeTests(){
     ['google.api',{serviceId:'contacts',path:'/v1/people/me/connections',method:'GET'},'GOOGLESUPER_GET_CONTACTS'],
     ['google.api',{serviceId:'contacts',path:'/v1/people:searchContacts',method:'GET',query:{query:'Jane'}},'GOOGLESUPER_SEARCH_PEOPLE']
   ];
-  const allowMatch=worker.match(/const COMPOSIO_GOOGLE_ALLOWED_TOOLS = new Set\\(\\[([\\s\\S]*?)\\]\\);/);
+  const allowMatch=worker.match(/const COMPOSIO_GOOGLE_ALLOWED_TOOLS = new Set\(\[([\s\S]*?)\]\);/);
   assert.ok(allowMatch,'Google tool allow-list must exist');
   const allowed=new Set([...allowMatch[1].matchAll(/"([^"]+)"/g)].map(match=>match[1]));
   for(const [operation,params,expectedTool] of cases){
@@ -253,7 +253,7 @@ async function runGoogleComposioBridgeTests(){
   assert.ok(html.includes("account.provider==='legacy'"),'existing direct-Google accounts must keep their compatibility path');
   assert.ok(html.includes("account.provider==='composio'"),'Google Drive actions must recognize Composio-backed accounts');
   assert.ok(html.includes("timezone:Intl.DateTimeFormat().resolvedOptions().timeZone"),'Calendar UI writes must pass the browser local timezone');
-  assert.ok(html.includes("split(/\\\\s+/)"),'legacy Google scope parsing must split on whitespace');
+  assert.ok(html.includes("split(/\\s+/)"),'legacy Google scope parsing must split on whitespace');
 
   console.log('LifeLink browser library and Google Composio regression tests passed.');
 }
