@@ -1011,6 +1011,53 @@ async function composioGoogleMapOperation(operation, params, env) {
     case "drive.star":
       if (!validDriveId(p.fileId)) throw new Error("Invalid Drive file identifier.");
       return { toolSlug: "GOOGLESUPER_UPDATE_FILE_METADATA_PATCH", arguments: { fileId: id(p.fileId), labels: { starred: p.starred === true }}};
+    case "google.api": {
+      const serviceId = id(p.serviceId);
+      const resourcePath = id(p.path);
+      const method = id(p.method || "GET").toUpperCase();
+      const data = p.data && typeof p.data === "object" && !Array.isArray(p.data) ? p.data : {};
+      const query = p.query && typeof p.query === "object" && !Array.isArray(p.query) ? p.query : {};
+      if (serviceId === "tasks") {
+        const listMatch = resourcePath.match(/^\\/tasks\\/v1\\/users\\/@me\\/lists$/);
+        const taskMatch = resourcePath.match(/^\\/tasks\\/v1\\/lists\\/([^/]+)\\/tasks(?:\\/([^/]+))?$/);
+        if (listMatch && method === "GET") return { toolSlug: "GOOGLESUPER_LIST_TASK_LISTS", arguments: { maxResults: capped(query.maxResults, 100, 100) }};
+        if (listMatch && method === "POST") return { toolSlug: "GOOGLESUPER_CREATE_TASK_LIST", arguments: { tasklist_title: id(data.title).slice(0, 1024) }};
+        if (taskMatch) {
+          const listId = decodeURIComponent(taskMatch[1]), taskId = taskMatch[2] ? decodeURIComponent(taskMatch[2]) : "";
+          if (method === "GET" && !taskId) return { toolSlug: "GOOGLESUPER_LIST_TASKS", arguments: {
+            tasklist_id: listId, maxResults: capped(query.maxResults, 100, 100),
+            showCompleted: query.showCompleted !== false, showHidden: query.showHidden === true
+          }};
+          if (method === "POST" && !taskId) return { toolSlug: "GOOGLESUPER_INSERT_TASK", arguments: {
+            tasklist_id: listId, title: id(data.title).slice(0, 1024), ...(data.notes ? { notes: id(data.notes).slice(0, 8192) } : {})
+          }};
+          if (method === "PATCH" && taskId) return { toolSlug: "GOOGLESUPER_PATCH_TASK", arguments: {
+            tasklist_id: listId, task_id: taskId,
+            ...(data.title !== undefined ? { title: id(data.title).slice(0, 1024) } : {}),
+            ...(data.notes !== undefined ? { notes: id(data.notes).slice(0, 8192) } : {}),
+            ...(data.status !== undefined ? { status: data.status === "completed" ? "completed" : "needsAction" } : {})
+          }};
+          if (method === "DELETE" && taskId) return { toolSlug: "GOOGLESUPER_DELETE_TASK", arguments: { tasklist_id: listId, task_id: taskId }};
+        }
+        throw new Error("Unsupported Google Tasks request.");
+      }
+      if (serviceId === "contacts") {
+        if (method === "GET" && resourcePath === "/v1/people:searchContacts") {
+          return { toolSlug: "GOOGLESUPER_SEARCH_PEOPLE", arguments: {
+            query: id(query.query).slice(0, 500), page_size: 30,
+            person_fields: id(query.readMask || "names,emailAddresses,phoneNumbers"), other_contacts: false
+          }};
+        }
+        if (method === "GET" && resourcePath === "/v1/people/me/connections") {
+          return { toolSlug: "GOOGLESUPER_GET_CONTACTS", arguments: {
+            resource_name: "people/me", person_fields: id(query.personFields || "names,emailAddresses,phoneNumbers,organizations"),
+            include_other_contacts: false
+          }};
+        }
+        throw new Error("Google Contacts creation and deletion need the separate Google Contacts write permission. Contact reading is available through this Google connection.");
+      }
+      throw new Error("This Google API service is not mapped to a supported Google Super action.");
+    }
     default:
       throw new Error("This Google operation is not supported through the new Google Workspace connection yet.");
   }
@@ -1107,7 +1154,59 @@ async function composioGoogleRoute(request, env, url, user) {
         if (!/^GOOGLESUPER_[A-Z0-9_]{3,130}$/.test(toolSlug)) return json({ error: "Unsupported Google Workspace action." }, 400);
         if (!args || JSON.stringify(args).length > 24000) return json({ error: "Invalid or oversized tool arguments." }, 400);
         const result = await composioGoogleExecute(user.id, accountId, toolSlug, args, env);
-        return json({ result });
+        const data = composioGoogleResponseData(result);
+        if (body.operation === "gmail.list") {
+          const messages = (Array.isArray(data.messages) ? data.messages : []).map(message => ({
+            id: message.id || message.messageId || "", threadId: message.threadId || "",
+            subject: message.subject || "", from: message.from || message.sender || "",
+            to: message.to || "", date: message.date || message.messageTimestamp || "",
+            internalDate: message.internalDate || "", labelIds: Array.isArray(message.labelIds) ? message.labelIds : [],
+            snippet: typeof message.snippet === "string" ? message.snippet : (typeof message.preview === "string" ? message.preview : message.messageText || "")
+          })).filter(message => message.id);
+          return json({ messages, resultSizeEstimate: data.resultSizeEstimate || messages.length, nextPageToken: data.nextPageToken || null });
+        }
+        if (body.operation === "gmail.get") {
+          return json({ message: {
+            id: data.id || data.messageId || "", threadId: data.threadId || "",
+            labelIds: Array.isArray(data.labelIds) ? data.labelIds : [],
+            subject: data.subject || "", from: data.from || data.sender || "", to: data.to || "",
+            cc: data.cc || "", date: data.date || data.messageTimestamp || "",
+            snippet: data.snippet || (typeof data.preview === "string" ? data.preview : ""),
+            body: data.body || data.messageText || ""
+          }});
+        }
+        if (body.operation === "gmail.send") return json({ sent: true, id: data.id || data.messageId || "", threadId: data.threadId || "" });
+        if (["gmail.modify", "gmail.trash"].includes(body.operation)) return json({ updated: true, labelIds: data.labelIds || [] });
+        if (body.operation === "calendar.list") {
+          const events = (Array.isArray(data.items) ? data.items : Array.isArray(data.events) ? data.events : []).map(composioGoogleEvent);
+          return json({ events, nextPageToken: data.nextPageToken || null });
+        }
+        if (body.operation === "calendar.create" || body.operation === "calendar.update") {
+          const event = composioGoogleEvent(data);
+          return json({ event });
+        }
+        if (body.operation === "calendar.delete") return json({ deleted: true });
+        if (body.operation === "drive.list") {
+          const files = (Array.isArray(data.files) ? data.files : []).map(file => ({
+            ...file, name: file.name || file.title || "",
+            modifiedTime: file.modifiedTime || file.modifiedDate || "",
+            owners: Array.isArray(file.owners) ? file.owners : [],
+            owner: Array.isArray(file.owners) ? (file.owners[0]?.displayName || file.owners[0]?.emailAddress || "") : ""
+          }));
+          return json({ files, nextPageToken: data.nextPageToken || null });
+        }
+        if (body.operation === "drive.createFolder") return json({ created: true, file: data });
+        if (["drive.rename", "drive.trash", "drive.star"].includes(body.operation)) return json({ updated: true, file: data });
+        if (body.operation === "google.api") {
+          if (toolSlug === "GOOGLESUPER_LIST_TASK_LISTS") return json({ items: data.items || [], nextPageToken: data.nextPageToken || null });
+          if (toolSlug === "GOOGLESUPER_LIST_TASKS") return json({ items: data.tasks || [], nextPageToken: data.nextPageToken || null });
+          if (toolSlug === "GOOGLESUPER_CREATE_TASK_LIST") return json(data);
+          if (toolSlug === "GOOGLESUPER_INSERT_TASK" || toolSlug === "GOOGLESUPER_PATCH_TASK") return json(data.task || data);
+          if (toolSlug === "GOOGLESUPER_DELETE_TASK") return json({ deleted: true });
+          if (toolSlug === "GOOGLESUPER_GET_CONTACTS") return json({ connections: data.connections || data.people || [] });
+          if (toolSlug === "GOOGLESUPER_SEARCH_PEOPLE") return json({ results: (data.results || []).map(item => item.person ? item : { person: item }) });
+        }
+        return json({ result: data });
       }
       return json({ error: "This account uses the previous Google connection. Use the existing Google API route for this account." }, 409);
     }
