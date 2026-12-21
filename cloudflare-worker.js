@@ -1131,7 +1131,8 @@ async function composioGoogleRoute(request, env, url, user) {
 
     const accounts = await composioGoogleAccounts(user.id, env);
     if (path === "/api/google/composio/connect") {
-      const active = accounts.find(account => account.status === "ACTIVE");
+      const forceNewAccount = body.forceNewAccount === true;
+      const active = forceNewAccount ? null : accounts.find(account => account.status === "ACTIVE");
       if (active) return json({ alreadyConnected: true, accountId: active.id });
       const authConfigId = await composioGoogleAuthConfig(env);
       const link = await composioRequest("/connected_accounts/link", env, {
