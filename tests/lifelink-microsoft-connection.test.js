@@ -8,7 +8,8 @@ assert.match(worker, /COMPOSIO_API_BASE_V3\s*=\s*"https:\/\/backend\.composio\.d
 assert.match(worker, /COMPOSIO_API_BASE_V31\s*=\s*"https:\/\/backend\.composio\.dev\/api\/v3\.1"/);
 assert.match(worker, /apiVersion === "v3\.1" \? COMPOSIO_API_BASE_V31 : COMPOSIO_API_BASE_V3/);
 assert.match(worker, /auth_config_id: authConfigId,[\s\S]{0,180}user_id: user\.id/);
-assert.match(worker, /const selection = \{ toolkit: COMPOSIO_MICROSOFT_TOOLKIT, alias: composioMicrosoftAccountAlias\(\) \}/);\nassert.match(worker,/function composioMicrosoftAccountAlias\(\)/);
+assert.match(worker, /const selection = \{ toolkit: COMPOSIO_MICROSOFT_TOOLKIT, alias: composioMicrosoftAccountAlias\(\) \}/);
+assert.match(worker,/function composioMicrosoftAccountAlias\(\)/);
 assert.match(worker, /async function composioMicrosoftAccounts\(userId, env\)/);
 assert.match(worker, /items\.filter\(item => item && item\.user_id === userId/);
 assert.match(worker, /item\.toolkit_slug === requiredToolkit \|\| item\.toolkit_slug === "microsoft_365"/);
