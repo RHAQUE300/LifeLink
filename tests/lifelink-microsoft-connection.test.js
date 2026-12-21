@@ -15,7 +15,7 @@ assert.match(worker, /apiVersion: "v3\.1"/);
 
 const manager = html.slice(html.indexOf("function microsoftManagerMarkup"), html.indexOf("function renderMicrosoftManager"));
 assert.match(manager, /data-k="microsoft_365"/);
-assert.match(manager, /One Composio-managed authorisation/);
+assert.match(manager, /Connect multiple personal or work Microsoft accounts/);\nassert.match(manager, /Add Microsoft account/);
 assert.doesNotMatch(manager, /data-k="personal_outlook"|data-k="personal_onedrive"|data-k="personal_excel"|data-k="teams"|data-k="work"/);
 
 const organiser = html.slice(html.indexOf("async function aiOrganiserCollectTeams"), html.indexOf("function aiOrganiserNormaliseTitle"));
