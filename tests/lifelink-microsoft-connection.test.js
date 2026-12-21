@@ -8,14 +8,16 @@ assert.match(worker, /COMPOSIO_API_BASE_V3\s*=\s*"https:\/\/backend\.composio\.d
 assert.match(worker, /COMPOSIO_API_BASE_V31\s*=\s*"https:\/\/backend\.composio\.dev\/api\/v3\.1"/);
 assert.match(worker, /apiVersion === "v3\.1" \? COMPOSIO_API_BASE_V31 : COMPOSIO_API_BASE_V3/);
 assert.match(worker, /auth_config_id: authConfigId,[\s\S]{0,180}user_id: user\.id/);
-assert.match(worker, /const selection = \{ toolkit: COMPOSIO_MICROSOFT_TOOLKIT, alias: "LifeLink Microsoft 365" \}/);
-assert.match(worker, /existingUnified = existing\.find\(account => account\.toolkit_slug === "microsoft_365" && account\.status === "ACTIVE"\)/);
+assert.match(worker, /const selection = \{ toolkit: COMPOSIO_MICROSOFT_TOOLKIT, alias: "LifeLink Microsoft 365 account" \}/);
+assert.match(worker, /async function composioMicrosoftAccounts\(userId, env\)/);
+assert.match(worker, /items\.filter\(item => item && item\.user_id === userId/);
 assert.match(worker, /item\.toolkit_slug === requiredToolkit \|\| item\.toolkit_slug === "microsoft_365"/);
 assert.match(worker, /apiVersion: "v3\.1"/);
 
 const manager = html.slice(html.indexOf("function microsoftManagerMarkup"), html.indexOf("function renderMicrosoftManager"));
 assert.match(manager, /data-k="microsoft_365"/);
-assert.match(manager, /Connect multiple personal or work Microsoft accounts/);\nassert.match(manager, /Add Microsoft account/);
+assert.match(manager, /Connect multiple personal or work Microsoft accounts/);
+assert.match(manager, /Add Microsoft account/);
 assert.doesNotMatch(manager, /data-k="personal_outlook"|data-k="personal_onedrive"|data-k="personal_excel"|data-k="teams"|data-k="work"/);
 
 const organiser = html.slice(html.indexOf("async function aiOrganiserCollectTeams"), html.indexOf("function aiOrganiserNormaliseTitle"));
@@ -40,4 +42,4 @@ assert.match(organiser, /MICROSOFT_365_GET_WORKBOOK_USED_RANGE/);
 assert.match(organiser, /2,100,"skiptoken"/);
 assert.match(html, /if\(toolkit==="microsoft_365"\)\{\s*try\{await aiOrganiserCollectTeams/);
 
-console.log("Microsoft 365 single-connection regression tests passed.");
+console.log("Microsoft 365 multi-account regression tests passed.");
