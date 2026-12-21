@@ -109,3 +109,12 @@ This file records user-requested changes merged into `main`. Keep each entry ide
 - All required checks passed: JavaScript regression/syntax tests, Windows x64/x86/ARM64 package builds and artifact uploads, and universal macOS DMG/portable ZIP build.
 - Merge commit: `e5ae6f7bb7e1c6567beb316583242402dda61d02`.
 - **Remaining integration work:** this PR establishes the single Microsoft connection and LifeLink's Microsoft data-collection path. Continuous bidirectional synchronisation and conflict-safe write-back for LifeLink records are not yet implemented; they remain a separate sync-engine phase. The existing Supabase Microsoft identity sign-in flow is also unchanged. Google AI and Google OAuth credentials were not modified.
+
+
+## 2026-12-21 — PR #55: Bidirectional Microsoft To Do and Outlook Calendar sync
+- Added two-way Microsoft To Do task synchronisation with LifeLink tasks, including imports, creates, updates, completion, deletion queues, account-scoped IDs, conflict handling, and suppression of dismissed remote tasks.
+- Added two-way Outlook Calendar event synchronisation, preserving all-day and multi-day event details and duration, resolving concurrent edits, and retaining local copies when remote records are deleted.
+- Added periodic background sync, Settings controls, explicit confirmation before bulk-uploading existing LifeLink tasks or events, and regression tests.
+- Respects LifeLink's 25-active-task limit; overflow remains in Microsoft To Do.
+- All required PR checks passed: JavaScript regression workflow, Windows Desktop build, and macOS DMG/portable ZIP build.
+- Merge commit: `53b37c7a0451bf10ce205ee6e4ef7db59628b683`.
