@@ -7033,7 +7033,7 @@ async function microsoftSyncTasks(account){
   }
   const lists=await microsoftSyncTaskLists(account);
   if(!lists.length)throw new Error("Microsoft To Do returned no task lists for "+(account.alias||"this account")+".");
-  const configured=String(state.taskListIds[accountId]||"");
+  const configured=String(state.taskListIds[accountId]||(String(microsoftSyncAccounts()[0]?.id||"")===accountId?state.taskListId:""));
   const defaultList=lists.find(list=>String(list.id)===configured)||lists.find(list=>list.wellknownListName==="defaultList"||list.wellknown_list_name==="defaultList")||lists[0];
   state.taskListIds[accountId]=String(defaultList.id);
   state.taskListId=String(defaultList.id);
@@ -8259,15 +8259,25 @@ async function deleteLocalCalendarEvent(event){
   if(!event)return;
   const links=microsoftSyncItemLinks(event,"event").filter(link=>link.eventId);
   if(links.length){
-    try{
-      if(!microsoftConnectionStatus)await refreshMicrosoftConnectionStatus();
-      const accounts=microsoftSyncAccounts();
-      for(const link of links){
-        const account=accounts.find(item=>String(item.id)===String(link.accountId||""));
-        if(!account)throw new Error("Reconnect the Microsoft account that owns this Outlook event before deleting it.");
+    if(!microsoftConnectionStatus)await refreshMicrosoftConnectionStatus();
+    const accounts=microsoftSyncAccounts(),failures=[];
+    for(const link of links){
+      const account=accounts.find(item=>String(item.id)===String(link.accountId||""));
+      if(!account){failures.push("Reconnect the Microsoft account that owns this Outlook event.");continue}
+      try{
         await microsoftSyncExecute(account,"MICROSOFT_365_DELETE_CALENDAR_EVENT",{event_id:String(link.eventId)});
+        microsoftSyncSaveItemLink(event,account,"event",{...link,eventId:"",remoteDeleted:true,syncError:""});
+      }catch(error){
+        if(/404|not found|does not exist/i.test(String(error?.message||error))){
+          microsoftSyncSaveItemLink(event,account,"event",{...link,eventId:"",remoteDeleted:true,syncError:""});
+        }else failures.push((account.alias||"Microsoft account")+": "+String(error?.message||error).slice(0,140));
       }
-    }catch(error){toast('Outlook event was not deleted, so the LifeLink event was kept: '+String(error?.message||error).slice(0,160));return}
+    }
+    if(failures.length){
+      save();
+      toast('Outlook event was not fully deleted, so the LifeLink event was kept: '+failures.join(" · ").slice(0,160));
+      return;
+    }
   }
   if(event.googleId){
    try{await ensureGoogleCalendarAccount();await requestGoogleService('calendar.delete',{eventId:event.googleId})}
@@ -8275,7 +8285,6 @@ async function deleteLocalCalendarEvent(event){
   }
   S.events=S.events.filter(item=>item.id!==event.id);save();render();toast('Event deleted');
 }
-
 async function editGoogleCalendarEvent(id){
  const event=(googleCalendarEvents||[]).find(item=>String(item.id)===String(id));if(!event)return;
  const start=String(event.start?.dateTime||event.start||''),time=start.length>10?(()=>{const d=new Date(start);return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')})():'';
