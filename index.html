@@ -6804,10 +6804,10 @@ async function microsoftApi(path,method="GET",body){
 }
 function microsoftManagerMarkup(){
   const accounts=Array.isArray(microsoftConnectionStatus?.accounts)?microsoftConnectionStatus.accounts:[];
-  const active=accounts.filter(a=>a.status==="ACTIVE");
+  const active=accounts.filter(a=>a.toolkit==="microsoft_365"&&a.status==="ACTIVE");
   if(microsoftConnectionLoading&&!microsoftConnectionStatus)return '<p class="sub">Checking Microsoft connection…</p>';
   const toolkitNames={microsoft_365:"Unified Microsoft 365 account",microsoft_teams:"Legacy Teams connection",outlook:"Legacy Outlook connection",one_drive:"Legacy OneDrive connection",excel:"Legacy Excel connection"};
-  const rows=accounts.map(a=>'<div class="google-manager-account"><div style="display:flex;align-items:center;justify-content:space-between;gap:10px"><div><b>'+esc(a.alias||"Microsoft account")+'</b><div class="sub">'+esc(toolkitNames[a.toolkit]||"Microsoft service")+' · '+esc(a.status||"Unknown status")+'</div></div><button class="btn" data-a="microsoftdisconnect" data-i="'+esc(a.id)+'">Disconnect</button></div></div>').join("");
+  const rows=accounts.map(a=>'<div class="google-manager-account"><div style="display:flex;align-items:center;justify-content:space-between;gap:10px"><div><b>'+esc(a.displayName||a.alias||"Microsoft account")+'</b><div class="sub">'+esc(a.alias||toolkitNames[a.toolkit]||"Microsoft service")+' · '+esc(toolkitNames[a.toolkit]||"Microsoft service")+' · '+esc(a.status||"Unknown status")+'</div></div><button class="btn" data-a="microsoftdisconnect" data-i="'+esc(a.id)+'">Disconnect</button></div></div>').join("");
   const unified=active.length;
   return (microsoftConnectionError?'<div class="google-manager-error"><span>'+esc(microsoftConnectionError)+'</span><button class="btn" data-a="microsoftrefresh">Retry</button></div>':"")+
     '<div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap"><div><b>'+unified+' Microsoft 365 account'+(unified===1?'':'s')+' connected</b><p class="sub" style="margin:4px 0 0">Connect multiple personal or work Microsoft accounts. Each account is authorised and managed independently; supported services depend on account type and permissions.</p></div><div style="display:flex;gap:8px"><button class="btn" data-a="microsoftrefresh">Refresh</button><button class="btn pri" data-a="microsoftconnect" data-k="microsoft_365">＋ Add Microsoft account</button></div></div>'+
