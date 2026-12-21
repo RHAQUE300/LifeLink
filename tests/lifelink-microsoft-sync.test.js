@@ -30,8 +30,8 @@ assert.match(html, /localChanged=localUpdated>lastLocal/);
 assert.match(html, /remoteUpdated>=localUpdated/);
 assert.match(html, /state\.pendingDeletes\.push/);
 assert.match(html, /microsoft365PendingPush=true/);
-assert.match(html, /microsoft365RemoteDeleted=true/);
-assert.match(html, /microsoft365TaskId=taskId/);
+assert.match(html, /remoteDeleted:true/);
+assert.match(html, /item\.microsoft365TaskId=String\(primary\.taskId\|\|""\)/);
 assert.match(html, /microsoftSyncTimer=setInterval\(\(\)=>microsoftSyncNow\(\{silent:true\}\),5\*60\*1000\)/);
 assert.match(html, /data-msync="tasksEnabled"/);
 assert.match(html, /data-a="microsoftsyncnow"/);
@@ -49,13 +49,21 @@ for (const slug of [
 ]) assert.ok(html.includes(slug), "Missing Outlook Calendar action: " + slug);
 assert.match(html, /calendarEnabled:true/);
 assert.match(html, /data-msync="calendarEnabled"/);
-assert.match(html, /microsoft365EventId=eventId/);
+assert.match(html, /item\.microsoft365EventId=String\(primary\.eventId\|\|""\)/);
 assert.match(html, /remoteChanged=remoteUpdated>lastRemote/);
 assert.match(html, /localChanged=localUpdated>lastLocal/);
 assert.match(html, /Promise\.allSettled\(\[microsoftSyncTasks\(account\),microsoftSyncCalendar\(account\)\]\)/);
+assert.match(html,/microsoft365TaskLinks/);
+assert.match(html,/microsoft365EventLinks/);
+assert.match(html,/microsoftSyncSaveItemLink/);
+assert.match(html,/for\(const account of accounts\)/);
+assert.match(html,/microsoft365PendingAccountIds/);
+assert.match(html,/microsoftSyncItemLink\(task,account,"task"\)/);
+assert.match(html,/microsoftSyncItemLink\(event,account,"event"\)/);
+assert.doesNotMatch(html,/const accountResults=await Promise\.allSettled\(accounts\.map/);
 assert.match(html, /data-a="microsoftsyncevents"/);
 assert.match(html, /if\(local\.googleId&&!local\.microsoft365Imported\)/);
-assert.match(html, /if\(local\.microsoft365EventId\)microsoftSyncQueueEvent\(local\)/);
+assert.match(html, /if\(e\.microsoft365PendingPush\)microsoftSyncQueueEvent\(e\)/);
 assert.doesNotMatch(html.slice(html.indexOf("function microsoftSyncApplyRemoteEvent"), html.indexOf("async function microsoftSyncPushEvent")), /microsoft365Imported=true/);
 assert.match(html, /microsoft365DurationMinutes/);
 assert.match(html, /microsoftSyncQueueEvent\(e\)/);
@@ -66,12 +74,49 @@ assert.match(html, /o\.done!==true&&S\.tasks\.filter\(t=>!t\.done\)\.length>=25/
 assert.match(html, /done&&!local\.historyLogged/);
 assert.match(html, /state\.dismissedTaskIds\.includes\(key\)/);
 assert.match(html, /state\.dismissedTaskIds\.push\(key\)/);
-assert.match(html, /microsoft365AccountId=String\(accountId\|\|""\)/);
-assert.match(html, /task\.microsoft365AccountId!==account\.id/);
-assert.match(html, /event\.microsoft365AccountId!==account\.id/);
-assert.match(html, /pending\.accountId&&pending\.accountId!==account\.id/);
+assert.match(html, /item\.microsoft365AccountId=String\(primary\.accountId\|\|""\)/);
+assert.match(html,/"microsoft365TaskLinks"/);
+assert.match(html,/"microsoft365EventLinks"/);
+assert.match(html, /pending\.accountId&&pending\.accountId!==accountId/);
 assert.match(html, /Reconnect the Microsoft account that owns this Outlook event/);
 const calendarSync = html.slice(html.indexOf("async function microsoftSyncCalendar"), html.indexOf("function microsoftSyncQueueExistingEvents"));
-assert.ok(calendarSync.indexOf("if(!seen.has(String(local.microsoft365EventId)))") < calendarSync.indexOf("filter(item=>item.microsoft365PendingPush)"), "Reconcile remote deletions before pushing pending events");
+assert.ok(calendarSync.indexOf("if(!seen.has(String(link.eventId)))") < calendarSync.indexOf("event.microsoft365PendingAccountIds.map(String).includes(accountId)"), "Reconcile remote deletions before pushing pending events");
 
-console.log("Microsoft To Do and Outlook Calendar bidirectional sync regression tests passed.");
+
+const microsoftLinkHelpersStart=html.indexOf("function microsoftSyncItemLinks(");
+const microsoftLinkHelpersEnd=html.indexOf("async function microsoftSyncExecute(",microsoftLinkHelpersStart);
+assert.ok(microsoftLinkHelpersStart>=0&&microsoftLinkHelpersEnd>microsoftLinkHelpersStart,"Account-scoped Microsoft link helpers must be defined");
+const linkContext=require("node:vm").createContext({String,Array,Number});
+require("node:vm").runInContext(html.slice(microsoftLinkHelpersStart,microsoftLinkHelpersEnd)+
+  "\nthis.syncItemLink=microsoftSyncItemLink;this.saveItemLink=microsoftSyncSaveItemLink;",linkContext);
+const accountA={id:"ms-account-a"},accountB={id:"ms-account-b"};
+const localTask={id:"task-local",microsoft365TaskLinks:[]};
+linkContext.saveItemLink(localTask,accountA,"task",{taskId:"todo-a",listId:"list-a"});
+linkContext.saveItemLink(localTask,accountB,"task",{taskId:"todo-b",listId:"list-b"});
+assert.equal(linkContext.syncItemLink(localTask,accountA,"task").taskId,"todo-a","the first Microsoft account must retain its own To Do ID");
+assert.equal(linkContext.syncItemLink(localTask,accountB,"task").taskId,"todo-b","the second Microsoft account must retain its own To Do ID");
+assert.equal(localTask.microsoft365TaskLinks.length,2,"one local task must be able to retain both account links");
+const localEvent={id:"event-local",microsoft365EventLinks:[]};
+linkContext.saveItemLink(localEvent,accountA,"event",{eventId:"event-a"});
+linkContext.saveItemLink(localEvent,accountB,"event",{eventId:"event-b"});
+assert.equal(linkContext.syncItemLink(localEvent,accountA,"event").eventId,"event-a","the first Microsoft account must retain its own Outlook event ID");
+assert.equal(linkContext.syncItemLink(localEvent,accountB,"event").eventId,"event-b","the second Microsoft account must retain its own Outlook event ID");
+assert.equal(localEvent.microsoft365EventLinks.length,2,"one local event must be able to retain both account links");
+
+
+const queueContext=require("node:vm").createContext({String,Array,Number});
+require("node:vm").runInContext(html.slice(microsoftLinkHelpersStart,microsoftLinkHelpersEnd)+
+  "\nthis.queueAccountIds=microsoftSyncQueueAccountIds;this.completeAccountPush=microsoftSyncCompleteAccountPush;",queueContext);
+const queuedTask={microsoft365PendingPush:true};
+queueContext.queueAccountIds(queuedTask,"task",["ms-account-a","ms-account-b"]);
+queueContext.completeAccountPush(queuedTask,accountA);
+assert.deepEqual(Array.from(queuedTask.microsoft365PendingAccountIds),["ms-account-b"],"a successful account push must leave other accounts queued");
+assert.equal(queuedTask.microsoft365PendingPush,true,"the local item must remain queued until every target account is updated");
+queueContext.completeAccountPush(queuedTask,accountB);
+assert.deepEqual(Array.from(queuedTask.microsoft365PendingAccountIds),[],"all account pushes must clear the per-item queue");
+assert.equal(queuedTask.microsoft365PendingPush,false,"the pending flag must clear only after all accounts succeed");
+const legacyTask={microsoft365TaskId:"legacy-a",microsoft365TaskListId:"legacy-list",microsoft365AccountId:"ms-account-a"};
+assert.equal(linkContext.syncItemLink(legacyTask,accountA,"task").taskId,"legacy-a","legacy single-account records must migrate to their owning account");
+assert.equal(linkContext.syncItemLink(legacyTask,accountB,"task"),null,"a legacy remote ID must never be reused for a different Microsoft account");
+
+console.log("Microsoft To Do and Outlook Calendar multi-account bidirectional sync regression tests passed.");
