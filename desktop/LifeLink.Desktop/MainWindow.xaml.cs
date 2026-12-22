@@ -1555,20 +1555,15 @@ public partial class MainWindow : Window
 
         try
         {
-            if (!await EnsureBrowserVaultUnlockedForToolbarAsync(shell))
-            {
-                StatusText.Text = "Login fill cancelled · the Browser Vault remains locked.";
-                return;
-            }
-
-            // Invoke the shared Vault login-fill workflow with the actual active
-            // WebView2 URL. This uses the same secure profile selection and
-            // website matching as the in-app Browser Vault, without submitting.
+            // Start LifeLink's own fill workflow in the workspace WebView. It
+            // opens the same in-app Browser Vault prompt used everywhere else;
+            // never show the separate native WebView2 passphrase dialog here.
             var url = JsonSerializer.Serialize(current.AbsoluteUri);
-            await shell.ExecuteScriptAsync(
+            var script =
                 "if(typeof lifeLinkBrowserVaultFillWebsiteLogin==='function')" +
                 "lifeLinkBrowserVaultFillWebsiteLogin(null," + url + ");" +
-                "else console.warn('LifeLink login-fill handler is unavailable');");
+                "else console.warn('LifeLink login-fill handler is unavailable');";
+            await shell.ExecuteScriptAsync(script);
         }
         catch (Exception ex)
         {
