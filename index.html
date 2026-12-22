@@ -4283,7 +4283,7 @@ function completeTask(task){
  task.done=true;task.prog=100;task.completed_at=Date.now();task.completedAt=task.completed_at;
  note('Tasks','Completed: '+task.title,true,'task:completed:'+task.id);
  (S.pageProgress||[]).forEach(page=>{if(String(page.taskId)===String(task.id)){page.status='completed';page.completedAt=task.completed_at;page.dismissedAt=0;page.updatedAt=Date.now()}});
- archiveTaskOutcome(task,'completed');microsoftSyncQueueTask(task);return true;
+ archiveTaskOutcome(task,'completed');microsoftSyncQueueTask(task);googleSyncQueueTask(task);return true;
 }
 function reopenTask(task){
  if(!task)return false;
@@ -4291,7 +4291,7 @@ function reopenTask(task){
  task.completed_at=0;task.completedAt=0;task.historyLogged=false;
  (S.pageProgress||[]).forEach(page=>{if(String(page.taskId)===String(task.id)){page.status='open';page.completedAt=0;page.dismissedAt=0;page.updatedAt=Date.now()}});
  S.taskHistory=(S.taskHistory||[]).filter(item=>String(item.taskId||item.id)!==String(task.id));
- microsoftSyncQueueTask(task);return true;
+ microsoftSyncQueueTask(task);googleSyncQueueTask(task);return true;
 }
 function removeTask(task,reason='Deleted'){
   if(!task)return false;
@@ -4300,6 +4300,7 @@ function removeTask(task,reason='Deleted'){
     task.dismissed_at=Date.now();task.dismissedAt=task.dismissed_at;
     archiveTaskOutcome(task,'dismissed',reason||'Deleted');
   }
+  googleTaskQueueDelete(task);
   const state=microsoftSyncState();
   for(const link of microsoftSyncItemLinks(task,"task")){
     if(!link.taskId||!link.listId)continue;
@@ -4695,7 +4696,7 @@ function addTask(o){
  const completedAt=o.done===true?(Number(o.completedAt)||Date.now()):0;
  const t={id:uid(),n:S.next++,title:o.title,createdAt:Date.now(),updatedAt:Date.now(),src:o.src||'Manual',pri:o.pri||'Medium',due:o.due||'',due_at:o.due||'',completed_at:completedAt,completedAt,dismissed_at:0,prog:o.done===true?100:0,done:o.done===true,notes:'',links:[],sid:o.sid||''};
  if(!microsoftSyncApplyingRemote&&microsoftSyncState().tasksEnabled)t.microsoft365PendingPush=true;
- S.tasks.push(t);if(o.notify!==false)note('Tasks','New task: '+t.title,true,'task:created:'+t.id);save();if(t.microsoft365PendingPush)microsoftSyncQueueTask(t);return t;
+ S.tasks.push(t);if(o.notify!==false)note('Tasks','New task: '+t.title,true,'task:created:'+t.id);save();if(t.microsoft365PendingPush)microsoftSyncQueueTask(t);if(!googleSyncApplyingRemote&&googleConnectionStatus?.accounts?.some(account=>String(account.status||'').toUpperCase()==='ACTIVE'))googleSyncQueueTask(t);return t;
 }
 
 const fld=([k,l,t,o],v)=>`<label>${l.replace('*','')}</label>`+(t=='select'?`<select name="${k}">${o.map(x=>`<option${v[k]==x?' selected':''}>${x}</option>`).join('')}</select>`:t=='checkbox'?`<input type="checkbox" name="${k}" style="width:auto">`:`<input name="${k}" type="${t}" value="${esc(v[k]||'')}"${l.endsWith('*')?' required':''}>`);
@@ -8719,8 +8720,8 @@ function startGoogleBackgroundSync(){
  if(!S?.loggedIn)return;
  clearInterval(googleMailPollTimer);clearInterval(googleCalendarPollTimer);
  googleMailPollTimer=setInterval(pollGoogleMail,120000);
- googleCalendarPollTimer=setInterval(()=>{if(Date.now()-googleCalendarLastSync>600000)refreshGoogleCalendar()},600000);
- refreshGoogleConnectionStatus().then(()=>{pollGoogleMail();if(location.hash==='#/calendar')refreshGoogleCalendar()});
+ googleCalendarPollTimer=setInterval(()=>{if(Date.now()-googleCalendarLastSync>600000)refreshGoogleCalendar();if(Date.now()-googleTaskSyncLastAt>300000)googleTaskSyncNow({silent:true})},300000);
+ refreshGoogleConnectionStatus().then(()=>{pollGoogleMail();googleTaskSyncNow({silent:true});if(location.hash==='#/calendar')refreshGoogleCalendar()});
 }
 async function refreshGoogleService(query,options={}){
   if(!activeGoogleService)return;
@@ -10282,7 +10283,7 @@ const X=(i,b)=>{const t=S.tasks.find(x=>x.id==i),delT=()=>{removeTask(t,'Deleted
 
  newtask:()=>ask('New task',F,{pri:S.p.dPri},o=>{addTask(o);render()}),
 
- edit:()=>ask('Edit task',F,t,o=>{if(t.aiManaged&&o.pri!==t.pri)t.priorityManual=true;if(t.aiManaged&&o.due!==t.due)t.dueManual=true;const previousDue=String(t.due||''),nextDue=String(o.due||'');if(previousDue!==nextDue){if(previousDue&&isDate(previousDue)&&previousDue<ymd(new Date()))t.missed_due_at=t.missed_due_at||t.due_at||previousDue;else if(!t.missed_due_at)t.due_at=nextDue}Object.assign(t,o);microsoftSyncQueueTask(t);save();render()},delT),
+ edit:()=>ask('Edit task',F,t,o=>{if(t.aiManaged&&o.pri!==t.pri)t.priorityManual=true;if(t.aiManaged&&o.due!==t.due)t.dueManual=true;const previousDue=String(t.due||''),nextDue=String(o.due||'');if(previousDue!==nextDue){if(previousDue&&isDate(previousDue)&&previousDue<ymd(new Date()))t.missed_due_at=t.missed_due_at||t.due_at||previousDue;else if(!t.missed_due_at)t.due_at=nextDue}Object.assign(t,o);microsoftSyncQueueTask(t);googleSyncQueueTask(t);save();render()},delT),
  del:()=>{if(S.p.confirmDel)askConfirm('Delete task',`Remove "${t.title}" permanently?`,delT);else delT()},
  addlink:()=>ask('Add link',[['t','Label*','text'],['u','URL*','text']],{},o=>{t.links.push({t:o.t,u:/^https?:\/\//i.test(o.u)?o.u:'https://'+o.u});save();render()}),
  addlinkhome:()=>ask('Add Quick Link',[['t','Label*','text'],['u','URL*','text']],{},o=>{S.links.push({t:o.t,u:/^https?:\/\//i.test(o.u)?o.u:'https://'+o.u});save();render()}),
@@ -10446,7 +10447,7 @@ document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target?.id==='goog
 document.addEventListener('input',e=>{if(!S.loggedIn)return;const el=e.target;if(el instanceof HTMLSelectElement)return;const id=el.id,v=el.value,t=S.tasks.find(x=>x.id==U.tid),n=S.notes.find(x=>x.id==U.nid);
  if(id==='google-service-search'){filterGoogleServices(v)}else if(id==='google-app-search'){googleServiceQuery=v}else if(id=='q'){U.q=v;tl()}else if(id=='f'){U.f=v;tl()}else if(id==='todo-range'){U.todoRange=v;tl()}else if(id=='aq'){U.aq=v;al()}else if(id=='nq'){U.nq=v;nl()}else if(id=='cv'){U.cv=v;render()}
  else if((id=='nt'||id=='nb')&&n){n[id=='nt'?'title':'body']=v;n.ts=Date.now();save();$('#sv').textContent='Saved '+new Date().toLocaleTimeString();nl()}
- else if(id=='wn'&&t){t.notes=v;microsoftSyncQueueTask(t);save()}else if(id=='wp'&&t){t.prog=+v;$('#wpv').textContent=v+'%';save()}else if(id==='settings-profile-name'||id==='island-profile-name'){S.name=v.trim()||'User';save();updateAvatar()}else if(id==='ai-learn-enabled'){S.aiLearning.enabled=el.checked;save();toast(el.checked?'Adaptive learning enabled':'Adaptive learning paused')}});
+ else if(id=='wn'&&t){t.notes=v;microsoftSyncQueueTask(t);googleSyncQueueTask(t);save()}else if(id=='wp'&&t){t.prog=+v;$('#wpv').textContent=v+'%';save()}else if(id==='settings-profile-name'||id==='island-profile-name'){S.name=v.trim()||'User';save();updateAvatar()}else if(id==='ai-learn-enabled'){S.aiLearning.enabled=el.checked;save();toast(el.checked?'Adaptive learning enabled':'Adaptive learning paused')}});
 
 const llPlatformText=[navigator.platform,navigator.userAgent,(navigator.userAgentData&&navigator.userAgentData.platform)||''].join(' ');const llKeyboardPlatform=/CrOS|Chrome OS/i.test(llPlatformText)?'chromeos':/Mac|iPhone|iPad|iPod/i.test(llPlatformText)?'mac':'other';
 addEventListener('keydown',e=>{
