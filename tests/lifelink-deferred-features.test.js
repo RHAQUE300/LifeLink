@@ -228,7 +228,15 @@ assert.ok(connectorsStart >= 0 && connectorsEnd > connectorsStart, 'Connectors t
 const connectorsMarkup = appSource.slice(connectorsStart, connectorsEnd);
 assert.equal((connectorsMarkup.match(/class="glass card ll-connector-panel"/g)||[]).length, 2, 'Connectors must show exactly two provider tiles.');
 assert.ok(connectorsMarkup.includes('app-google-manager') && connectorsMarkup.includes('app-microsoft-manager'), 'Both provider tiles must show their account managers.');
-assert.doesNotMatch(connectorsMarkup, /ll-connector-sync|renderMicrosoftSyncManager/, 'The Connectors page must be account-connection-only.');
+assert.match(connectorsMarkup, /<details class="glass card ll-connector-panel"><summary class="ll-connector-collapsed-title">Google<\/summary>/, 'Google must be a collapsed name-only bar by default.');
+assert.match(connectorsMarkup, /<details class="glass card ll-connector-panel"><summary class="ll-connector-collapsed-title">Microsoft<\/summary>/, 'Microsoft must be a collapsed name-only bar by default.');
+assert.match(appSource, /ll-connector-manager-heading'><b>Accounts<\/b><button class="btn pri" data-a="googleconn"/, 'Google expanded view must have the shared Accounts heading and Add control.');
+assert.match(appSource, /ll-connector-manager-heading'><b>Accounts<\/b><button class="btn pri" data-a="microsoftconnect"/, 'Microsoft expanded view must use the same Accounts heading and Add control.');
+assert.match(appSource, /Scanning connected Google accounts/);
+assert.match(appSource, /Scanning connected Microsoft accounts/);
+assert.match(appSource, /data-a="connectoraccounttoggle"/, 'Both providers must support per-account activation and deactivation.');
+assert.match(appSource, /data-a="connectoraccountrefresh"/, 'Both providers must support per-account refresh.');
+assert.doesNotMatch(connectorsMarkup, /google-services-collapsible|Add Google services/, 'The Connectors page must not show an Add services feature.');
 
 const googleManagerStart = appSource.indexOf('function googleManagerMarkup(){');
 const googleManagerEnd = appSource.indexOf('\nfunction renderGoogleManager()', googleManagerStart);
