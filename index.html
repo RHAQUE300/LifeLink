@@ -8473,12 +8473,16 @@ async function googleSyncTasks(accountId){
     try{local=addTask({title:String(remote.title||'Untitled task').slice(0,180),src:'Google Tasks',due:googleTaskDue(remote),sid,done:googleTaskRemoteDone(remote),notify:false});if(local)local.notes=String(remote.notes||'').slice(0,8000)}
     finally{googleSyncApplyingRemote=false}
    }
-   if(local)googleSaveTaskLink(local,accountId,{taskId:remoteId,listId:remoteListId,lastSyncedLocalAt:Number(local.updatedAt)||Date.now(),lastSyncedRemoteAt:remoteUpdated||Date.now(),remoteDeleted:false,syncError:''});
+   if(local){
+    googleSaveTaskLink(local,accountId,{taskId:remoteId,listId:remoteListId,lastSyncedLocalAt:Number(local.updatedAt)||Date.now(),lastSyncedRemoteAt:remoteUpdated||Date.now(),remoteDeleted:false,syncError:''});
+    if(local.src==='Google Tasks')pushLifeLinkNotification({id:uid(),type:'Tasks',text:'New Google task: '+String(remote.title||'Untitled task'),ts:Date.now(),read:false,dismissable:true,action:'task',taskId:local.id,googleTaskId:remoteId,accountId},'google:tasks:new:'+accountId+':'+remoteListId+':'+remoteId);
+   }
    continue;
   }
   const link=googleTaskLink(local,accountId),localUpdated=Number(local.updatedAt)||0;
-  if(remoteUpdated>Number(link?.lastSyncedRemoteAt||0)&&remoteUpdated>localUpdated){
+  if(remoteUpdated>Number(link?.lastSyncedRemoteAt||0)&&localUpdated<=Number(link?.lastSyncedLocalAt||0)){
    googleTaskApplyRemote(local,remote,accountId,remoteListId);
+   pushLifeLinkNotification({id:uid(),type:'Tasks',text:'Google Tasks updated: '+String(remote.title||local.title||'Task'),ts:Date.now(),read:false,dismissable:true,action:'task',taskId:local.id,googleTaskId:remoteId,accountId},'google:tasks:updated:'+accountId+':'+remoteListId+':'+remoteId+':'+remoteUpdated);
   }else if(localUpdated>Number(link?.lastSyncedLocalAt||0)){
    await googleTaskPush(accountId,local,remoteListId);
   }else{
@@ -8687,6 +8691,7 @@ async function refreshGoogleCalendar(){
    const time=start.length>10?(()=>{const d=new Date(start);return Number.isNaN(d.getTime())?'':String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')})():'';
    const imported={id:uid(),title:String(remote.summary||'Untitled event').slice(0,180),date,time,location:String(remote.location||''),description:String(remote.description||''),googleId:String(remote.id),googleUpdatedAt:remote.updated||new Date().toISOString(),googleSyncedLocalAt:Date.now(),googleImported:true,src:'Google Calendar',createdAt:Date.now(),updatedAt:Date.now()};
    S.events.push(imported);
+   pushLifeLinkNotification({id:uid(),type:'Calendar',text:'New Google Calendar event: '+imported.title+' · '+imported.date,ts:Date.now(),read:false,dismissable:true,action:'calendar',googleEventId:String(remote.id),accountId:S.googleActiveAccountId||''},'google:calendar:new:'+String(remote.id)+':'+String(remote.updated||''));
    if(microsoftSyncState().calendarEnabled)microsoftSyncQueueEvent(imported);
   }
   for(const local of (S.events||[]).filter(event=>event.googleId)){
@@ -8732,12 +8737,36 @@ async function pollGoogleMail(){
   if(fresh.length){save();badge();if(addedNotifications){if(islandMode==='notifications')refreshIsland();if(location.hash==='#/activity')render();toast(addedNotifications===1?'New Gmail message':'New Gmail messages')}}
  }catch(e){console.warn('LifeLink Gmail notification sync:',e?.message||e)}finally{googleMailPolling=false}
 }
+let googleDriveActivityBaselineDone=false,googleDriveActivityBusy=false;
+async function pollGoogleDriveActivity(){
+ if(!S?.loggedIn||googleDriveActivityBusy)return;
+ googleDriveActivityBusy=true;
+ try{
+  if(googleConnectionStatus===null)await refreshGoogleConnectionStatus();
+  const accounts=(googleConnectionStatus?.accounts||[]).filter(account=>String(account.status||'').toUpperCase()==='ACTIVE');
+  for(const account of accounts){
+   const data=await requestGoogleService('drive.list',{view:'recent',pageSize:50},account.id);
+   const files=Array.isArray(data.files)?data.files:[];
+   const key='lifelink.google.drive.seen.'+currentEmail+'.'+account.id;
+   let seen=[];try{seen=JSON.parse(localStorage.getItem(key)||'[]')}catch{}
+   const ids=files.map(file=>String(file.id||'')).filter(Boolean);
+   if(!googleDriveActivityBaselineDone&&!localStorage.getItem(key)){localStorage.setItem(key,JSON.stringify(ids.slice(0,500)));continue}
+   const fresh=files.filter(file=>file.id&&!seen.includes(String(file.id)));
+   for(const file of fresh){
+    pushLifeLinkNotification({id:uid(),type:'Files',text:'Google Drive: '+String(file.name||'A file')+' was added or changed',ts:Date.now(),read:false,dismissable:true,action:'drive',driveFileId:String(file.id),accountId:account.id},'google:drive:'+account.id+':'+String(file.id)+':'+String(file.modifiedTime||''));
+   }
+   localStorage.setItem(key,JSON.stringify([...ids,...seen.filter(id=>!ids.includes(id))].slice(0,500)));
+  }
+  googleDriveActivityBaselineDone=true;
+ }catch(error){console.warn('LifeLink Google Drive activity sync:',error?.message||error)}
+ finally{googleDriveActivityBusy=false}
+}
 function startGoogleBackgroundSync(){
  if(!S?.loggedIn)return;
  clearInterval(googleMailPollTimer);clearInterval(googleCalendarPollTimer);
- googleMailPollTimer=setInterval(pollGoogleMail,120000);
+ googleMailPollTimer=setInterval(()=>{pollGoogleMail();pollGoogleDriveActivity()},120000);
  googleCalendarPollTimer=setInterval(()=>{if(Date.now()-googleCalendarLastSync>600000)refreshGoogleCalendar();if(Date.now()-googleTaskSyncLastAt>300000)googleTaskSyncNow({silent:true})},300000);
- refreshGoogleConnectionStatus().then(()=>{pollGoogleMail();googleTaskSyncNow({silent:true});if(location.hash==='#/calendar')refreshGoogleCalendar()});
+ refreshGoogleConnectionStatus().then(()=>{pollGoogleMail();pollGoogleDriveActivity();googleTaskSyncNow({silent:true});refreshGoogleCalendar()});
 }
 async function refreshGoogleService(query,options={}){
   if(!activeGoogleService)return;
