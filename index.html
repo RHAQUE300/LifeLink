@@ -1779,6 +1779,7 @@ body:not(.rm) #al .ll-browser-profiles-panel.ll-browser-profiles-entered .ll-bro
   <button class="ib" onclick="openIsland('ai')" title="AI assistant · Alt+A (Option+A on Mac; Ctrl+Alt+A on Chromebook)" aria-label="AI assistant" aria-keyshortcuts="Alt+A">✦</button>
   <button class="ib smart-break-launcher" id="smart-break-launcher" onclick="openSmartBreak()" title="Smart break · calculated from your active LifeLink work" aria-label="Take an AI-calculated break"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h13v8a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4V8Z"/><path d="M17 10h1.5a2.5 2.5 0 0 1 0 5H17M8 3c0 1 1 1 1 2M12 3c0 1 1 1 1 2"/></svg></button>
   <button class="ib" id="dev-mode-launcher" hidden onclick="loadDeveloperMode(this)" title="Developer Mode · open coding workspace" aria-label="Developer Mode" aria-keyshortcuts="Alt+D"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m8 8-4 4 4 4M16 8l4 4-4 4M14 4l-4 16"/></svg></button>
+  <button class="ib" id="collaboration-mode-launcher" hidden onclick="loadCollaborationMode(this)" title="Collaboration Mode · host a shared workspace or join an invite" aria-label="Collaboration Mode"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3"/><path d="M3 20v-1a6 6 0 0 1 12 0v1M16 5.5a3 3 0 0 1 0 5.8M18 14a5 5 0 0 1 3 4.6V20"/></svg></button>
   <button class="ib" id="bell" onclick="openIsland('notifications')" title="Notifications · Alt+N (Option+N on Mac; Ctrl+Alt+N on Chromebook)" aria-label="Notifications" aria-keyshortcuts="Alt+N"><span class="bell-icon" aria-hidden="true">🔔</span><b></b></button>
   <button class="ib" id="av" onclick="openIsland('account')" title="Account" aria-label="Account"></button>
 </header>
@@ -5650,7 +5651,7 @@ const ctl=(k,t,o)=>{const v=S.p[k],a=`id="s_${k}" data-s="${k}"`;return t=='sele
 
 const defaultLogoSVG = `<img src="./lifelink-logo.webp" alt="" width="28" height="28" style="display:block;width:100%;height:100%;object-fit:contain">`;
 
-function applyPrefs(){if(!S || !S.p){document.body.classList.add('chroma-cursor');return;} const p=S.p,d=document.documentElement,b=document.body,dk=p.theme=='dark',devLauncher=$('#dev-mode-launcher');if(devLauncher)devLauncher.hidden=p.developerModeEnabled!==true;const B={pastel:['#bcd7ff','#ffcfe4','#c3f3e0','#eef3fb'],sunset:['#ffd3b6','#ffb3d1','#cdb8ff','#fdf1ea'],mint:['#b8f0dc','#bfe3ff','#f3fbc4','#eefaf5'],slate:['#c9d3ea','#d9cfee','#bfe0ea','#eceff6']}[p.bg]||['#bcd7ff','#ffcfe4','#c3f3e0','#eef3fb'];
+function applyPrefs(){if(!S || !S.p){document.body.classList.add('chroma-cursor');return;} const p=S.p,d=document.documentElement,b=document.body,dk=p.theme=='dark',devLauncher=$('#dev-mode-launcher');if(devLauncher)devLauncher.hidden=p.developerModeEnabled!==true;const collabLauncher=$('#collaboration-mode-launcher');if(collabLauncher)collabLauncher.hidden=!S.loggedIn;const B={pastel:['#bcd7ff','#ffcfe4','#c3f3e0','#eef3fb'],sunset:['#ffd3b6','#ffb3d1','#cdb8ff','#fdf1ea'],mint:['#b8f0dc','#bfe3ff','#f3fbc4','#eefaf5'],slate:['#c9d3ea','#d9cfee','#bfe0ea','#eceff6']}[p.bg]||['#bcd7ff','#ffcfe4','#c3f3e0','#eef3fb'];
  d.dataset.theme=p.theme;d.style.setProperty('--bl',p.blur+'px');d.style.setProperty('--g',dk?`rgba(22,22,24,${Math.min(.82,Math.max(.22,p.op/100))})`:`rgba(255,255,255,${p.op/100})`);
  b.style.fontSize=p.fs+'px';b.style.backgroundColor=dk?'#000000':B[3];b.style.backgroundImage=dk?'none':`radial-gradient(55% 45% at 8% 8%,${B[0]},transparent),radial-gradient(45% 45% at 92% 18%,${B[1]},transparent),radial-gradient(60% 55% at 55% 100%,${B[2]},transparent)`;
  b.classList.toggle('cp',p.density=='compact');b.classList.toggle('rm',p.motion=='reduced');
@@ -11413,6 +11414,42 @@ window.loadDeveloperMode = async function(button) {
     if (button) button.disabled = false;
   }
 };
+</script><script>
+/* Collaboration Mode is loaded only when the user opens the feature. */
+
+window.loadCollaborationMode = async function(button) {
+  if (typeof S==='undefined' || !S?.loggedIn) { if(typeof window.toast==='function')window.toast('Sign in to LifeLink before opening Collaboration Mode.'); return; }
+  if (window.LifeLinkCollaboration) { window.LifeLinkCollaboration.open(); return; }
+  if (window.__lifeLinkCollabLoading) return;
+  window.__lifeLinkCollabLoading = true;
+  if (button) button.disabled = true;
+  const loadStyle = new Promise((resolve, reject) => {
+    if (document.querySelector('link[data-lifelink-collab-css]')) { resolve(); return; }
+    const link = document.createElement('link');
+    link.rel = 'stylesheet'; link.href = 'lifelink-collaboration.css?v=1.0.0';
+    link.dataset.lifelinkCollabCss = 'true'; link.onload = resolve;
+    link.onerror = () => reject(new Error('Collaboration Mode styles could not be loaded.'));
+    document.head.appendChild(link);
+  });
+  const loadScript = new Promise((resolve, reject) => {
+    const script = document.createElement('script');
+    script.src = 'lifelink-collaboration.js?v=1.0.0'; script.async = true;
+    script.onload = resolve; script.onerror = () => reject(new Error('Collaboration Mode could not be loaded.'));
+    document.body.appendChild(script);
+  });
+  try {
+    await Promise.all([loadStyle, loadScript]);
+    if (!window.LifeLinkCollaboration) throw new Error('Collaboration Mode did not initialise correctly.');
+    window.LifeLinkCollaboration.open();
+  } catch (error) {
+    if (typeof window.toast === 'function') window.toast(error.message || 'Collaboration Mode could not be opened.');
+    else console.error(error);
+  } finally {
+    window.__lifeLinkCollabLoading = false;
+    if (button) button.disabled = false;
+  }
+};
+
 </script><script>
 /* LifeLink Progressive Web App: one-time install notification + offline app-shell registration. */
 (function(){
