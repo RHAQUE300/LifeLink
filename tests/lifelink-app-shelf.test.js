@@ -151,3 +151,15 @@ assert.ok(html.includes("!lifeLinkAppsAreAvailable()&&/^(?:apptab|appadd|appremo
 const macShell = fs.readFileSync('macos/LifeLinkMac/LifeLinkMac.swift', 'utf8');
 assert.ok(macShell.includes('window.__LIFELINK_NATIVE_MAC__ = true;'),
   'the native macOS shell must identify itself to the shared UI');
+
+
+// Browser shelf entry motion must remain scoped to its rendered sections and
+// preserve the user's reduced-motion preference.
+assert.ok(html.includes('id="lifelink-smooth-disclosure-motion-v2"'),
+  'the shared smooth disclosure motion stylesheet must be present.');
+assert.ok(html.includes('.ll-browser-profiles-panel.ll-browser-profiles-entered .ll-browser-profiles-heading') &&
+  html.includes('.ll-browser-profiles-panel.ll-browser-profiles-entered .ll-browser-profile-stack'),
+  'the Browser tab heading and profile/library tile must enter smoothly.');
+assert.ok(html.includes('prefers-reduced-motion:reduce') &&
+  html.includes('ll-browser-profiles-panel.ll-browser-profiles-entered .ll-browser-profile-stack'),
+  'the Browser shelf animation must respect reduced motion.');

@@ -36,3 +36,10 @@ assert.match(html, /activities\.length\+' open/,
   'the calendar dropdown must display the current open-activity count.');
 
 console.log('LifeLink graph-removal and Task Outcomes summary tests passed.');
+
+
+// The Home task dropdowns should use the same smooth, reversible native disclosure motion.
+assert.ok(html.includes('details.task-bubbles-disclosure,details.task-calendar-disclosure'),
+  'active task bubbles and calendar activities must both receive disclosure animation.');
+assert.ok(html.includes('block-size:auto!important') && html.includes('var(--ll-disclosure-duration)'),
+  'task dropdowns must animate both opening and closing without a fixed-height clamp.');
