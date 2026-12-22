@@ -7351,7 +7351,7 @@ function aiOrganiserGetText(value){
   return "";
 }
 function aiOrganiserAddSource(sources,source){
-  if(sources.length>=110||!source||!source.id)return;
+  if(sources.length>=400||!source||!source.id)return;
   if(sources.some(item=>item.id===String(source.id)))return;
   const url=String(source.url||"");
   sources.push({
@@ -7673,6 +7673,8 @@ async function aiOrganiserCollectMicrosoft(sources,warnings,fullScan=false){
           details.forEach(({item,message})=>{
             const id=String(message.id||message.message_id||item.id);if(!id)return;
             previewHashes[item.key]=item.previewHash;
+            const previewKeys=Object.keys(previewHashes);
+            if(previewKeys.length>1500)previewKeys.slice(0,previewKeys.length-1500).forEach(key=>delete previewHashes[key]);
             const sender=message.from&&message.from.emailAddress?
               (message.from.emailAddress.address||message.from.emailAddress.name):message.from||"";
             const body=message.body&&message.body.content?message.body.content:
