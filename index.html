@@ -8882,12 +8882,13 @@ async function refreshGoogleCalendar(){
   if(googleConnectionStatus===null)await refreshGoogleConnectionStatus();
   const accounts=(googleConnectionStatus?.accounts||[]).filter(account=>String(account.status||'').toUpperCase()==='ACTIVE');
   if(!accounts.length)throw new Error('Connect at least one Google account to sync calendars.');
-  for(const event of (S.events||[]))if(event?.googleId&&!event.googleAccountId)event.googleAccountId=S.googleActiveAccountId||accounts[0]?.id||'';
   const now=new Date(),from=new Date(now.getFullYear(),now.getMonth()-2,1),to=new Date(now.getFullYear(),now.getMonth()+13,1);
   const all=[];
   for(const account of accounts){
    const accountId=String(account.id);
-   const pendingLocal=(S.events||[]).filter(event=>event&&!event.microsoft365Imported&&(!event.googleAccountId||String(event.googleAccountId)===accountId)&&(!event.googleId||event.googleSyncError||(Number(event.updatedAt)||0)>(Number(event.googleSyncedLocalAt)||Date.parse(event.googleUpdatedAt||'')||0)));
+   const pendingLocal=(S.events||[]).filter(event=>event&&!event.microsoft365Imported&&
+    (!event.googleId?(!event.googleAccountId||String(event.googleAccountId)===accountId):String(event.googleAccountId||'')===accountId)&&
+    (!event.googleId||event.googleSyncError||(Number(event.updatedAt)||0)>(Number(event.googleSyncedLocalAt)||Date.parse(event.googleUpdatedAt||'')||0)));
    for(const local of pendingLocal){
     try{
      const payload=localGoogleEventPayload(local);
@@ -8904,6 +8905,13 @@ async function refreshGoogleCalendar(){
     all.push(...(Array.isArray(data.events)?data.events.map(event=>({...event,_lifeLinkGoogleAccountId:accountId})):[]));
     pageToken=data.nextPageToken||null;pages++;
    }while(pageToken&&pages<8);
+  }
+  // Older imported events may predate per-account identity. Resolve only when
+  // exactly one connected account returns that event ID; never guess the active
+  // account or push an unassigned remote ID into every connected calendar.
+  for(const local of (S.events||[]).filter(event=>event?.googleId&&!event.googleAccountId)){
+   const matches=all.filter(remote=>String(remote.id)===String(local.googleId));
+   if(matches.length===1)local.googleAccountId=String(matches[0]._lifeLinkGoogleAccountId||'');
   }
   googleCalendarEvents=all;googleCalendarLastSync=Date.now();googleCalendarLoaded=true;
   const byId=new Map(all.map(event=>[String(event._lifeLinkGoogleAccountId)+':'+String(event.id),event]));
