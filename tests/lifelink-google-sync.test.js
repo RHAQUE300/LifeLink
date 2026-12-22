@@ -55,7 +55,7 @@ assert.ok(html.includes("pollGoogleMail();pollGoogleDriveActivity()"),
 
 const taskMap = worker.slice(worker.indexOf('if (serviceId === "tasks")'), worker.indexOf('if (serviceId === "contacts")'));
 assert.ok(taskMap.includes("showDeleted: query.showDeleted === true"));
-assert.ok(taskMap.includes("pageToken: id(query.pageToken)"));
+assert.ok(taskMap.includes("query.pageToken") && taskMap.includes("id(query.pageToken).slice(0, 2048)"));
 assert.ok(taskMap.includes("due: id(data.due)"));
 assert.ok(worker.includes("Array.isArray(data.tasks) ? data.tasks : (Array.isArray(data.items)"),
   "Google Tasks list responses must normalize both supported result shapes.");
