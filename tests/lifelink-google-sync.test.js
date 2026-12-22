@@ -138,3 +138,14 @@ assert.ok(html.includes("googleconn:()=>startGoogleConnect(true)"),
 assert.ok(html.includes("googleaccountadd:()=>{closeModal();startGoogleConnect(true)}"),
   "The account switcher's Add another account action must force a new OAuth connection.");
 console.log("Google bidirectional task/calendar sync and unified activity notification regression checks passed.");
+
+
+// Task bubbles must expose deletion, and AI must be able to identify every surfaced task.
+assert.ok(html.includes('class="bub-task-row"') && html.includes('title="Delete task"'),
+  "task bubble rows must expose a delete action");
+assert.ok(html.includes('data-a="del" data-i="${t.id}">Delete task</button>'),
+  "the task detail view must expose a delete action");
+assert.ok(html.includes("open.slice(0,200)"),
+  "AI workspace context must include more than the previous 80-task window");
+assert.ok(html.includes("const target=a.n!=null?a.n:(a.match||title)") && html.includes("resolveTask(target,false)"),
+  "AI deletion must resolve tasks by number or title and report ambiguous matches");
