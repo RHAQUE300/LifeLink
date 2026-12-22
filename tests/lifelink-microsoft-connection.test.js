@@ -22,13 +22,21 @@ assert.match(worker, /String\(item\.toolkit_slug \|\| item\.toolkit\?\.slug \|\|
 assert.match(worker, /apiVersion: "v3\.1"/);
 
 const manager = html.slice(html.indexOf("function microsoftManagerMarkup"), html.indexOf("function renderMicrosoftManager"));
-assert.match(manager, /data-k="microsoft_365"/);
-assert.match(manager, /ll-connector-manager-heading.*Accounts/);
-assert.match(manager, /data-a="microsoftconnect" data-k="microsoft_365"/);
+assert.match(manager, /data-k="personal"/);
+assert.match(manager, /data-k="work"/);
+assert.match(manager, /aria-label="Choose Microsoft account type"/);
+assert.match(manager, /data-a="microsoftconnect" data-k="personal"/);
+assert.match(manager, /data-a="microsoftconnect" data-k="work"/);
+assert.doesNotMatch(manager, />＋ Add<\/button>/, "Microsoft must not show a generic Add account button.");
+assert.match(html, /\.ll-connectors-layout\{grid-column:1\/-1;width:100%;min-width:0/);
+assert.match(worker, /personal: \{ toolkit: "outlook", alias: "LifeLink Personal Outlook" \}/);
+assert.match(worker, /work: \{ toolkit: "microsoft_365", alias: "LifeLink Microsoft 365" \}/);
+assert.match(worker, /const connectType = requestedType === "microsoft_365" \? "work" : requestedType/);
+assert.match(worker, /composioMicrosoftAuthConfig\(selection\.toolkit, env\)/);
+assert.match(worker, /COMPOSIO_PERSONAL_SCOPES/);
+assert.match(worker, /Choose either a personal Microsoft account or a work or school account/);
 assert.match(manager, /data-a="connectoraccounttoggle"/);
 assert.match(manager, /data-a="connectoraccountrefresh"/);
-assert.match(manager, /data-a="microsoftconnect" data-k="microsoft_365">＋ Add/);
-assert.doesNotMatch(manager, /data-k="personal_outlook"|data-k="personal_onedrive"|data-k="personal_excel"|data-k="teams"|data-k="work"/);
 
 const organiser = html.slice(html.indexOf("async function aiOrganiserCollectTeams"), html.indexOf("function aiOrganiserNormaliseTitle"));
 for (const slug of [
