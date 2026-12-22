@@ -43,7 +43,7 @@ assert.equal((workerSource.match(/if \(\["calendar\.create", "calendar\.update"\
 assert.ok(workerSource.includes('Event end must be after its start'), 'Google Calendar writes must validate event end/start ordering.');
 assert.ok(workerSource.includes('const localId = typeof body.localId === "string"') && workerSource.includes('calendarEvent.id = "ll" + hex.slice(0, 40)'), 'Google Calendar event creation must use a stable user-scoped ID for safe retries.');
 assert.ok(workerSource.includes('error.status = response.status') && workerSource.includes('error.status !== 409'), 'Google Calendar create retries must detect an existing event instead of creating duplicates.');
-assert.equal((appSource.match(/requestGoogleService\('calendar\.create',\{localId:String\((?:event|local)\.id\),event:payload\}\)/g)||[]).length,2, 'Both normal save and manual Sync must use the same stable local event ID.');
+assert.equal((appSource.match(/requestGoogleService\('calendar\.create',\{localId:String\((?:event|local)\.id\),event:payload\}(?:,accountId)?\)/g)||[]).length,2, 'Both normal save and multi-account Sync must use the same stable local event ID.');
 assert.ok(workerSource.includes('new Date(Date.UTC(year, month - 1, day))'), 'Date-only Google Calendar dates must reject impossible days such as February 30.');
 assert.ok(workerSource.includes('async function askMuse(messages, env)') && workerSource.includes('env.META_MODEL_API_KEY') && workerSource.includes('muse: askMuse'), 'Meta Muse must be supported as an optional API provider.');
 assert.ok(workerSource.includes('model: env.META_MODEL_NAME || "muse-spark-1.3"'), 'Muse requests must use the current Spark model or a Worker override.');
