@@ -1009,7 +1009,7 @@ async function composioGoogleMapOperation(operation, params, env) {
     case "calendar.list":
       return { toolSlug: "GOOGLESUPER_EVENTS_LIST", arguments: {
         calendarId: "primary", timeMin: p.timeMin, timeMax: p.timeMax,
-        maxResults: capped(p.maxResults, 250, 100), singleEvents: true, orderBy: "startTime",
+        maxResults: capped(p.maxResults, 250, 100), singleEvents: true, orderBy: "startTime", showDeleted: true,
         ...(p.pageToken ? { pageToken: id(p.pageToken) } : {})
       }};
     case "calendar.create": {
@@ -1095,13 +1095,16 @@ async function composioGoogleMapOperation(operation, params, env) {
             ...(typeof query.pageToken === "string" && query.pageToken ? { pageToken: id(query.pageToken).slice(0, 2048) } : {})
           }};
           if (method === "POST" && !taskId) return { toolSlug: "GOOGLESUPER_INSERT_TASK", arguments: {
-            tasklist_id: listId, title: id(data.title).slice(0, 1024), ...(data.notes ? { notes: id(data.notes).slice(0, 8192) } : {})
+            tasklist_id: listId, title: id(data.title).slice(0, 1024),
+            ...(data.notes !== undefined ? { notes: id(data.notes).slice(0, 8192) } : {}),
+            ...(data.due ? { due: id(data.due).slice(0, 40) } : {})
           }};
           if (method === "PATCH" && taskId) return { toolSlug: "GOOGLESUPER_PATCH_TASK", arguments: {
             tasklist_id: listId, task_id: taskId,
             ...(data.title !== undefined ? { title: id(data.title).slice(0, 1024) } : {}),
             ...(data.notes !== undefined ? { notes: id(data.notes).slice(0, 8192) } : {}),
-            ...(data.status !== undefined ? { status: data.status === "completed" ? "completed" : "needsAction" } : {})
+            ...(data.status !== undefined ? { status: data.status === "completed" ? "completed" : "needsAction" } : {}),
+            ...(data.due !== undefined ? { due: id(data.due).slice(0, 40) } : {})
           }};
           if (method === "DELETE" && taskId) return { toolSlug: "GOOGLESUPER_DELETE_TASK", arguments: { tasklist_id: listId, task_id: taskId }};
         }
@@ -1269,7 +1272,7 @@ async function composioGoogleRoute(request, env, url, user) {
         if (["drive.rename", "drive.trash", "drive.star"].includes(body.operation)) return json({ updated: true, file: data });
         if (body.operation === "google.api") {
           if (toolSlug === "GOOGLESUPER_LIST_TASK_LISTS") return json({ data: { items: data.items || [], nextPageToken: data.nextPageToken || null } });
-          if (toolSlug === "GOOGLESUPER_LIST_TASKS") return json({ data: { items: data.tasks || [], nextPageToken: data.nextPageToken || null } });
+          if (toolSlug === "GOOGLESUPER_LIST_TASKS") return json({ data: { items: Array.isArray(data.tasks) ? data.tasks : (Array.isArray(data.items) ? data.items : []), nextPageToken: data.nextPageToken || data.next_page_token || null } });
           if (toolSlug === "GOOGLESUPER_CREATE_TASK_LIST") return json({ data });
           if (toolSlug === "GOOGLESUPER_INSERT_TASK" || toolSlug === "GOOGLESUPER_PATCH_TASK") return json({ data: data.task || data });
           if (toolSlug === "GOOGLESUPER_DELETE_TASK") return json({ data: { deleted: true } });
