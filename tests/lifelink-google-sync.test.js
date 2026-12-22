@@ -107,9 +107,9 @@ assert.ok(swipeDismissStart>=0&&swipeDismissEnd>swipeDismissStart);
 assert.ok(!html.slice(swipeDismissStart,swipeDismissEnd).includes("recordNotificationFeedback"),
   "A single swipe-to-clear must not train the future filter.");
 assert.ok(html.includes("async function refreshGoogleCalendar(){"));
-const calendarStart=html.indexOf("async function refreshGoogleCalendar(){");
-const calendarEnd=html.indexOf("\nasync function pollGoogleMail(){",calendarStart);
-const calendarSync=html.slice(calendarStart,calendarEnd);
+const calendarSyncStart=html.indexOf("async function refreshGoogleCalendar(){");
+const calendarSyncEnd=html.indexOf("\nasync function pollGoogleMail(){",calendarSyncStart);
+const calendarSync=html.slice(calendarSyncStart,calendarSyncEnd);
 assert.ok(calendarSync.includes("for(const account of accounts)"),
   "Calendar sync must iterate every connected Google account.");
 assert.ok(calendarSync.includes("googleAccountId:accountId"),
