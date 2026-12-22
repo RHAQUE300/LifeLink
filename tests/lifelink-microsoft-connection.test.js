@@ -8,8 +8,10 @@ assert.match(worker, /COMPOSIO_API_BASE_V3\s*=\s*"https:\/\/backend\.composio\.d
 assert.match(worker, /COMPOSIO_API_BASE_V31\s*=\s*"https:\/\/backend\.composio\.dev\/api\/v3\.1"/);
 assert.match(worker, /apiVersion === "v3\.1" \? COMPOSIO_API_BASE_V31 : COMPOSIO_API_BASE_V3/);
 assert.match(worker, /auth_config_id: authConfigId,[\s\S]{0,180}user_id: user\.id/);
-assert.match(worker, /const selection = \{ toolkit: COMPOSIO_MICROSOFT_TOOLKIT, alias: composioMicrosoftAccountAlias\(\) \}/);
-assert.match(worker,/function composioMicrosoftAccountAlias\(\)/);
+assert.match(worker, /const selection = COMPOSIO_MICROSOFT_CONNECT_OPTIONS\[connectType\]/, "The selected account type must choose its own Composio toolkit.");
+assert.match(worker, /const alias = composioMicrosoftAccountAlias\(connectType\)/, "Aliases must be generated for the selected account type.");
+assert.match(worker, /const selectedConnection = \{ toolkit: selection\.toolkit, alias \}/);
+assert.match(worker,/function composioMicrosoftAccountAlias\(accountType = "work"\)/);
 assert.match(worker, /async function composioMicrosoftAccounts\(userId, env\)/);
 assert.match(worker, /const ownerId = item\.user_id \?\? item\.user\?\.id \?\? item\.userId \?\? null/);
 assert.match(worker, /if \(ownerId !== null && String\(ownerId\) !== String\(userId\)\) continue/);
