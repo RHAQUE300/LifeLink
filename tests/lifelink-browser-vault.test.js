@@ -119,3 +119,10 @@ assert.ok(stableImportIdSource.includes('Math.imul(hash,16777619)'), 'import ide
 assert.ok(html.includes("id:'credential-import-'+lifeLinkBrowserStableImportId('credential',url,username)"), 'password imports must reuse a stable identity');
 assert.ok(html.includes("id:'cookie-import-'+lifeLinkBrowserStableImportId('cookie',domain,rawPath||'/',name,flag)"), 'cookie imports must reuse a stable identity');
 assert.ok(!html.includes("id:'credential-import-'+Date.now()")&&!html.includes("id:'cookie-import-'+Date.now()"), 're-imports must not create new IDs each run');
+
+// WebView2's Fill button must call the LifeLink-owned unlock/fill prompt, not
+// the separate native WebView2 passphrase dialog.
+const desktopShell = require('node:fs').readFileSync('desktop/LifeLink.Desktop/MainWindow.xaml.cs', 'utf8');
+const fillHandler = desktopShell.slice(desktopShell.indexOf('private async void FillLogin_Click'), desktopShell.indexOf('private async Task OpenBrowserHistoryAsync'));
+assert.ok(fillHandler.includes('lifeLinkBrowserVaultFillWebsiteLogin'), 'WebView2 Fill must invoke LifeLink\'s built-in Vault login-fill workflow.');
+assert.ok(!fillHandler.includes('EnsureBrowserVaultUnlockedForToolbarAsync'), 'WebView2 Fill must not show the separate native passphrase dialog.');
