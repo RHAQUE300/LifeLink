@@ -2484,8 +2484,8 @@ function markNotificationNotUseful(id){
  n.userMarkedNotUseful=true;n.userMarkedUseful=false;n.priority='';n.aiBucket='other';n.aiReason='Marked not useful by the user';
  recordNotificationFeedback(n,'notUseful');save();badge();if(location.hash==='#/activity')render();if(islandMode==='notifications')refreshIsland();toast('Marked not useful · LifeLink will filter matching notifications');
 }
-function recordNotificationFeedback(n,action){if(!S||!n)return;if(!S.aiNotificationPrefs||typeof S.aiNotificationPrefs!=='object')S.aiNotificationPrefs={};const key=notificationPreferenceKey(n),entry=S.aiNotificationPrefs[key]||(S.aiNotificationPrefs[key]={kept:0,dismissed:0,fastDismissed:0,opened:0,useful:0,lastActionAt:0});const age=Math.max(0,Date.now()-(Number(n.ts)||Date.now()));if(action==='dismiss'){entry.dismissed=(entry.dismissed||0)+1;if(age<30000)entry.fastDismissed=(entry.fastDismissed||0)+1}if(action==='keep')entry.kept=(entry.kept||0)+1;if(action==='open')entry.opened=(entry.opened||0)+1;if(action==='useful')entry.useful=(entry.useful||0)+1;entry.lastActionAt=Date.now();save()}
-function markNotificationUseful(id){const n=S?.notifs?.find(item=>String(item.id)===String(id));if(!n||n.userMarkedUseful)return;n.userMarkedUseful=true;n.priority='useful';n.aiBucket='useful';n.aiReason='Marked useful by the user';recordNotificationFeedback(n,'useful');save();badge();if(location.hash==='#/activity')render();if(islandMode==='notifications')refreshIsland();toast('Marked useful · LifeLink will prioritise notifications like this')}
+
+
 let notificationAIReviewBusy=false;
 async function classifyNotificationsWithAI(){
  if(notificationAIReviewBusy||!S?.loggedIn)return;
@@ -7306,7 +7306,6 @@ async function microsoftSyncCalendar(account){
       else throw error;
     }
   }
-  for(const event of (S.events||[]))if(event?.googleId&&!event.googleAccountId)event.googleAccountId=S.googleActiveAccountId||accounts[0]?.id||'';
   const now=new Date(),from=new Date(now.getFullYear(),now.getMonth()-2,1),to=new Date(now.getFullYear(),now.getMonth()+13,1);
   const listed=await aiOrganiserMicrosoftPages(account,"MICROSOFT_365_GET_CALENDAR_VIEW",{
     start_datetime:from.toISOString(),end_datetime:to.toISOString(),top:250,
@@ -8834,6 +8833,7 @@ async function refreshGoogleCalendar(){
   if(googleConnectionStatus===null)await refreshGoogleConnectionStatus();
   const accounts=(googleConnectionStatus?.accounts||[]).filter(account=>String(account.status||'').toUpperCase()==='ACTIVE');
   if(!accounts.length)throw new Error('Connect at least one Google account to sync calendars.');
+  for(const event of (S.events||[]))if(event?.googleId&&!event.googleAccountId)event.googleAccountId=S.googleActiveAccountId||accounts[0]?.id||'';
   const now=new Date(),from=new Date(now.getFullYear(),now.getMonth()-2,1),to=new Date(now.getFullYear(),now.getMonth()+13,1);
   const all=[];
   for(const account of accounts){
