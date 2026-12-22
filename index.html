@@ -8318,19 +8318,22 @@ function startAIOrganiserLoop(){
   stopAIOrganiserLoop();
   if(!S?.loggedIn||!supabaseSession?.access_token||S.aiOrganizer?.enabled===false)return;
   aiOrganiserLastFullScanAt=0;
-  const poll=()=>{
+  const poll=async()=>{
     if(!S?.loggedIn||!supabaseSession?.access_token||S.aiOrganizer?.enabled===false)return;
+    // Do not analyse a stale snapshot while a previous connector pass is still
+    // running. Queue a requested deep scan and run the organiser exactly once
+    // after the current all-account ingestion has settled.
+    if(aiOrganiserIngestionBusy){aiOrganiserPendingDeepScan=true;return}
     const now=Date.now();
     const fullScan=!aiOrganiserLastFullScanAt||now-aiOrganiserLastFullScanAt>=5*60*1000;
     if(fullScan)aiOrganiserLastFullScanAt=now;
-    const ingestion=refreshConnectedAccountSources(fullScan);
-    if(!aiOrganiserBusy)runAIOrganiser().catch(error=>console.warn("LifeLink AI organiser analysis failed:",error));
-    ingestion.then(()=>{
-      if(!aiOrganiserBusy)runAIOrganiser().catch(error=>console.warn("LifeLink AI organiser analysis failed:",error));
-    }).catch(error=>console.warn("LifeLink connector refresh failed:",error));
+    try{
+      await refreshConnectedAccountSources(fullScan);
+      if(!aiOrganiserBusy)await runAIOrganiser();
+    }catch(error){console.warn("LifeLink connector/organiser cycle failed:",error)}
   };
-  aiOrganiserTimer=setInterval(poll,10000);
-  setTimeout(poll,1200);
+  aiOrganiserTimer=setInterval(()=>{poll().catch(error=>console.warn("LifeLink AI organiser loop failed:",error))},10000);
+  setTimeout(()=>{poll().catch(error=>console.warn("LifeLink AI organiser loop failed:",error))},1200);
 }
 
 function googleServiceMarkup(){
