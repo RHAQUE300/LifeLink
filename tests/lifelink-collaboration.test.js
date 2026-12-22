@@ -3,6 +3,7 @@ const vm = require('node:vm');
 const assert = require('node:assert/strict');
 
 const source = fs.readFileSync('lifelink-collaboration.js', 'utf8');
+const appSource = fs.readFileSync('index.html', 'utf8');
 const window = { crypto: { randomUUID: () => 'test-id', getRandomValues: bytes => bytes.fill(7) }, location: { href: 'https://example.test/LifeLink/' }, document: { body: { appendChild() {}, classList: { add() {}, remove() {} } }, createElement() { return { addEventListener() {}, setAttribute() {}, appendChild() {}, classList: { add() {}, remove() {} } }; } }, navigator: {}, addEventListener() {}, removeEventListener() {} };
 vm.runInNewContext(source, { window, URL, URLSearchParams, Map, Set, Date, Math, JSON, String, Number, Array, Object, Promise, console, CSS: { escape: value => value }, RTCPeerConnection: function () {} });
 
@@ -29,5 +30,7 @@ assert.ok(source.includes('syncWorkspaceIntoAccount'), 'Shared data must sync in
 assert.ok(source.includes('Browser Vault passwords, cookies, autofill and payment details are never shared'), 'Sensitive Vault data must be excluded from collaboration');
 assert.ok(source.includes('setRemoteDescription(message.payload.description)'), 'WebRTC renegotiation must retain the existing connection');
 assert.ok(source.includes('room.invitedEmails'), 'Host invitations must be checked against selected participant accounts');
+assert.match(appSource, /await refreshConnectedAccountSources\(fullScan\);[\s\S]{0,180}await runAIOrganiser\(\)/, 'Task discovery must analyse only after the all-account ingestion pass completes');
+assert.doesNotMatch(appSource.slice(appSource.indexOf('function startAIOrganiserLoop(){'), appSource.indexOf('function googleServiceMarkup(){')), /const ingestion=refreshConnectedAccountSources\(fullScan\);[\s\S]{0,300}runAIOrganiser\(\)[\s\S]{0,180}ingestion\.then/, 'Task discovery must not launch duplicate parallel analyses against stale connector data');
 
 console.log('LifeLink Collaboration Mode tests passed.');
