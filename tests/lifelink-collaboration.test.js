@@ -26,6 +26,9 @@ assert.equal(deduped[0].title, 'one', 'Older updates must not overwrite newer sh
 
 assert.ok(source.includes('getDisplayMedia'), 'Screen sharing must use the browser-native screen picker');
 assert.ok(source.includes('RTCPeerConnection'), 'Live sharing must use WebRTC peer connections');
+assert.ok(source.includes('The host relays participant screen streams to the rest of the room') &&
+  source.includes('record.pc.addTrack(track, stream)'),
+  'participant screen shares must be relayed to the rest of the room through the host.');
 assert.ok(source.includes('syncWorkspaceIntoAccount'), 'Shared data must sync into each signed-in participant account');
 assert.ok(source.includes('Browser Vault passwords, cookies, autofill and payment details are never shared'), 'Sensitive Vault data must be excluded from collaboration');
 assert.ok(source.includes('setRemoteDescription(message.payload.description)'), 'WebRTC renegotiation must retain the existing connection');
