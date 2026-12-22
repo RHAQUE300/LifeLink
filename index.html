@@ -7125,6 +7125,7 @@ async function microsoftSyncTasks(account){
           if(!local){skippedRemoteTasks++;continue}
         }
         microsoftSyncApplyRemoteTask(local,remote,listId,account);
+        if(local.src==="Microsoft To Do")pushLifeLinkNotification({id:uid(),type:"Tasks",text:"Microsoft To Do: "+String(remote.title||"New task"),ts:Date.now(),read:false,dismissable:true,action:"task",taskId:local.id,accountId}, "microsoft:todo:new:"+accountId+":"+listId+":"+remoteId);
         continue;
       }
       const link=microsoftSyncItemLink(local,account,"task")||{};
@@ -7260,7 +7261,9 @@ async function microsoftSyncCalendar(account){
         local={id:uid(),title:String(remote.subject||"Outlook event").slice(0,180),date:startValue.slice(0,10),time:remote.isAllDay||startValue.length<=10?"":startValue.slice(11,16),createdAt:Date.now(),updatedAt:Date.now(),microsoft365Imported:true};
         S.events.push(local);
       }finally{microsoftSyncApplyingRemote=false}
-      microsoftSyncApplyRemoteEvent(local,remote,account);continue;
+      microsoftSyncApplyRemoteEvent(local,remote,account);
+      pushLifeLinkNotification({id:uid(),type:"Calendar",text:"Outlook Calendar: "+String(local.title||"New event")+" · "+String(local.date||""),ts:Date.now(),read:false,dismissable:true,action:"calendar",eventId:local.id,accountId}, "microsoft:calendar:new:"+accountId+":"+String(remote.id));
+      continue;
     }
     const link=microsoftSyncItemLink(local,account,"event")||{};
     const remoteUpdated=Date.parse(remote.lastModifiedDateTime||"")||0,lastRemote=Number(link.lastSyncedRemoteAt)||0;
@@ -7268,6 +7271,7 @@ async function microsoftSyncCalendar(account){
     const remoteChanged=remoteUpdated>lastRemote,localChanged=localUpdated>lastLocal;
     if(remoteChanged&&(!localChanged||remoteUpdated>=localUpdated)){
       microsoftSyncApplyRemoteEvent(local,remote,account);
+      pushLifeLinkNotification({id:uid(),type:"Calendar",text:"Outlook Calendar event updated: "+String(local.title||"Event")+" · "+String(local.date||""),ts:Date.now(),read:false,dismissable:true,action:"calendar",eventId:local.id,accountId}, "microsoft:calendar:updated:"+accountId+":"+remoteId+":"+String(remote.lastModifiedDateTime||""));
       if(local.googleId&&!local.microsoft365Imported){
         if(googleConnectionStatus?.accounts?.length)void syncLocalCalendarEventToGoogle(local);
         else refreshGoogleConnectionStatus().then(()=>{if(googleConnectionStatus?.accounts?.length)syncLocalCalendarEventToGoogle(local)}).catch(error=>console.warn("Google calendar mirror update failed:",error));
