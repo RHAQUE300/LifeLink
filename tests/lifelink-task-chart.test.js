@@ -16,6 +16,13 @@ const homeStatsStart=html.indexOf('function taskStatsHtml(){');
 const homeStatsEnd=html.indexOf("document.addEventListener('toggle'",homeStatsStart);
 assert.ok(homeStatsStart>=0&&homeStatsEnd>homeStatsStart,'Home Task Outcomes renderer must be present.');
 assert.doesNotMatch(html.slice(homeStatsStart,homeStatsEnd),/taskOutcomeChart\('(daily|weekly)'\)|Daily task outcomes|Weekly task outcomes|task-outcomes-chart-section/,'The Home UI must no longer render either graph.');
+assert.match(html,/class="task-bubbles-disclosure"/,'Active task bubbles must be presented in their own dropdown disclosure.');
+assert.match(html,/class="task-calendar-disclosure"/,'Calendar activities must be presented in their own dropdown disclosure.');
+assert.match(html,/const activeBubbleCount=openT\(\)\.length/,'The active task dropdown must display the live active-bubble count.');
+assert.match(html,/activities\.length\+' open/,'The calendar dropdown must display its live open-activity count.');
+assert.match(html,/task-bubbles-disclosure\[open\]>summary:before/,'The active task dropdown must expose a visible expanded state.');
+assert.match(html,/task-calendar-disclosure\[open\]>summary:before/,'The calendar dropdown must expose a visible expanded state.');
+
 
 const datasetStart = html.indexOf('function taskOutcomeDataset(){');
 const seriesStart = html.indexOf('const TASK_CHART_SERIES=', datasetStart);
