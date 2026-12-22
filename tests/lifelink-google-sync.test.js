@@ -62,4 +62,18 @@ assert.ok(worker.includes("Array.isArray(data.tasks) ? data.tasks : (Array.isArr
 assert.ok(worker.includes("showDeleted: true"),
   "Google Calendar listing must surface cancellation records.");
 
+
+assert.ok(html.includes("function pollMicrosoftNotifications("));
+for (const tool of [
+  "OUTLOOK_LIST_MESSAGES", "ONE_DRIVE_LIST_ACTIVITIES",
+  "MICROSOFT_TEAMS_CHATS_GET_ALL_CHATS", "MICROSOFT_TEAMS_LIST_USER_CHAT_MESSAGES",
+  "MICROSOFT_TEAMS_LIST_USER_JOINED_TEAMS", "MICROSOFT_TEAMS_TEAMS_LIST_CHANNELS",
+  "MICROSOFT_TEAMS_TEAMS_LIST_CHANNEL_MESSAGES"
+]) assert.ok(html.includes("'" + tool + "'"), "Missing Microsoft activity adapter: " + tool);
+assert.ok(html.includes("text:'Outlook: '"));
+assert.ok(html.includes("text:'OneDrive: '"));
+assert.ok(html.includes("action:message.channelId?'teams-channel':'teams'"));
+assert.ok(html.includes("pollMicrosoftNotifications()},5*60*1000"),
+  "Outlook, OneDrive and Teams activity must be polled in the background.");
+
 console.log("Google bidirectional task/calendar sync and unified activity notification regression checks passed.");
