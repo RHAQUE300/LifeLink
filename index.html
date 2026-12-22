@@ -1849,11 +1849,11 @@ async function refreshGoogleConnectionStatus(){
       googleConnectionStatus={...result,accounts};
       const ids=accounts.map(a=>a.id);
       if(new URLSearchParams(location.search).get('google')==='connected'){
-        const newlyConnected=accounts.find(a=>a.provider==='composio'&&a.status==='ACTIVE');
+        const newlyConnected=accounts.filter(a=>a.provider==='composio'&&a.status==='ACTIVE').sort((a,b)=>(Date.parse(b.createdAt||'')||0)-(Date.parse(a.createdAt||'')||0))[0];
         if(newlyConnected)S.googleActiveAccountId=newlyConnected.id;
       }
       if(!S.googleActiveAccountId||!ids.includes(S.googleActiveAccountId)){
-        S.googleActiveAccountId=accounts.find(a=>a.provider==='composio'&&a.status==='ACTIVE')?.id||ids[0]||null;
+        S.googleActiveAccountId=accounts.filter(a=>String(a.status||'').toUpperCase()==='ACTIVE').sort((a,b)=>(Date.parse(b.createdAt||'')||0)-(Date.parse(a.createdAt||'')||0))[0]?.id||ids[0]||null;
       }
       if(S.oauth){S.oauth.connected=S.oauth.connected||{};S.oauth.connected.google=ids.length>0;save()}
     }catch(error){
@@ -2448,7 +2448,7 @@ function notificationIsSystem(n){return String(n.type||'').toLowerCase()==='syst
 function notificationSender(n){
  const d=notificationDetails(n),raw=String(n.sender||n.from||n.organizer||n.email||'');
  const match=raw.match(/(?:^|<)([^<>\s]+@[^<>\s]+)(?:>|$)/);
- return (match?match[1]:raw||'unknown').trim().toLowerCase().slice(0,180);
+ return (raw||'unknown').replace(/\\s+/g,' ').trim().toLowerCase().slice(0,180);
 }
 function notificationEventType(n){
  const d=notificationDetails(n),kind=String(d.kind||'').toLowerCase();
@@ -7306,6 +7306,7 @@ async function microsoftSyncCalendar(account){
       else throw error;
     }
   }
+  for(const event of (S.events||[]))if(event?.googleId&&!event.googleAccountId)event.googleAccountId=S.googleActiveAccountId||accounts[0]?.id||'';
   const now=new Date(),from=new Date(now.getFullYear(),now.getMonth()-2,1),to=new Date(now.getFullYear(),now.getMonth()+13,1);
   const listed=await aiOrganiserMicrosoftPages(account,"MICROSOFT_365_GET_CALENDAR_VIEW",{
     start_datetime:from.toISOString(),end_datetime:to.toISOString(),top:250,
