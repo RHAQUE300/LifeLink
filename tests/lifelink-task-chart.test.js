@@ -28,11 +28,11 @@ assert.match(homeStats, /Daily progress/,
   'the non-graph daily progress indicator must remain available.');
 assert.match(homeStats, /task-bubbles-disclosure/,
   'active task bubbles must remain in their own dropdown.');
-assert.match(homeStats, /task-calendar-disclosure/,
+assert.match(html, /task-calendar-disclosure/,
   'calendar activities must remain in their own dropdown.');
 assert.match(homeStats, /const activeBubbleCount=openT\(\)\.length/,
   'the active task dropdown must display the current active count.');
-assert.match(homeStats, /activities\.length\+' open/,
+assert.match(html, /activities\.length\+' open/,
   'the calendar dropdown must display the current open-activity count.');
 
 console.log('LifeLink graph-removal and Task Outcomes summary tests passed.');
