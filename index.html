@@ -3896,6 +3896,25 @@ async function lpeLoadPage(target){
  }catch(error){if(token===lpeFetchToken)activeLPEModel=null;return false}
  finally{if(timeoutId!==null)clearTimeout(timeoutId);if(token===lpeFetchToken&&!activeLPEModel){const mode=$('#browser-mode-label');if(mode)mode.textContent='Original · live browser fallback'}}
 }
+async function lifeLinkBrowserVaultStorePageSnapshot(model){
+ if(!model||!lifeLinkBrowserVaultIsUnlocked())return false;
+ const url=String(model.finalUrl||model.url||"");
+ if(!lifeLinkBrowserCanonicalSite(url))return false;
+ const metadata=model.metadata&&typeof model.metadata==="object"?model.metadata:{};
+ const record={
+  id:"webview-page-"+aiOrganiserHash(url),kind:"page",title:String(model.title||new URL(url).hostname).slice(0,220),url,
+  folder:"Pages read in LifeLink · WebView2",sourceBrowser:"LifeLink",sourceProfile:"WebView2",
+  updatedAt:Date.now(),capturedAt:Number(metadata.capturedAt)||Date.now(),sourceKind:String(model.sourceKind||"desktop-webview2").slice(0,40),
+  pageText:String(model.text||"").slice(0,12000),
+  metadata:{siteName:String(metadata.siteName||"").slice(0,180),description:String(metadata.description||"").slice(0,500),
+   author:String(metadata.author||"").slice(0,160),publishedAt:String(metadata.publishedAt||"").slice(0,80),
+   headings:Array.isArray(metadata.headings)?metadata.headings.slice(0,40).map(value=>String(value).slice(0,120)):[],
+   structuredTypes:Array.isArray(metadata.structuredTypes)?metadata.structuredTypes.slice(0,20).map(value=>String(value).slice(0,80)):[]}
+ };
+ try{return (await lifeLinkBrowserVaultQueueMergeAndSave([record],true))>0}
+ catch(error){console.warn("LifeLink could not retain the encrypted WebView2 page snapshot:",error?.message||error);return false}
+}
+
 async function lpeAcceptDesktopSnapshot(message){
  try{
   const url=lpeSafePageUrl(message?.url,location.href);if(!url)return false;
@@ -3909,13 +3928,17 @@ async function lpeAcceptDesktopSnapshot(message){
   if(source.length>6000000)throw new Error('The page snapshot exceeds LifeLink’s reader limit.');
   const model=lpeBuildPageModel(source,url,'desktop-webview2',{title:String(message.title||''),finalUrl:url,unavailableFrames:Number(message.unavailableFrames)||0,capturedAt:Number(message.capturedAt)||Date.now(),truncated:!!message.truncated});
   if(!model)throw new Error('LifeLink could not find enough readable content in this page snapshot.');
-  activeLPEModel=model;$('#browser-modal').classList.add('open');
+  activeLPEModel=model;
+  const retainedForAnalysis=await lifeLinkBrowserVaultStorePageSnapshot(model);
+  $('#browser-modal').classList.add('open');
   lpeAutoTrackReadPage(model);
   const actionbar=$('#lpe-actionbar');if(actionbar)actionbar.style.display='flex';
   const fallback=$('#browser-fallback');if(fallback)fallback.style.display='none';
-  lpeRenderNativeView();const status=$('#browser-status');if(status)status.textContent='Rendered website content read into LifeLink';
+  lpeRenderNativeView();const status=$('#browser-status');if(status)status.textContent=retainedForAnalysis?'Page stored in the encrypted Browser Data Library':'Page read · unlock the Browser Vault to retain it for AI analysis';
   const mode=$('#browser-mode-label');if(mode)mode.textContent='Native · desktop DOM snapshot';
-  toast('Page read into LifeLink · '+model.metadata.wordCount.toLocaleString()+' words');return true;
+  toast('Page read into LifeLink · '+model.metadata.wordCount.toLocaleString()+' words'+(retainedForAnalysis?' · saved for AI analysis':' · unlock Browser Vault to retain'));
+  if(retainedForAnalysis&&S?.aiOrganizer?.enabled!==false&&S?.aiOrganizer?.browserSourcesEnabled!==false)void runAIOrganiser();
+  return true;
  }catch(error){toast('LifeLink could not read this page: '+String(error?.message||error).slice(0,180));return false}
 }
 
@@ -8110,13 +8133,13 @@ function aiOrganiserTokenSimilarity(left,right){
   return overlap/Math.max(1,Math.min(a.size,b.size));
 }
 function aiOrganiserCollectBrowser(sources){
-  const allowed=new Set(["bookmark","history","tab","download"]);
+  const allowed=new Set(["bookmark","history","tab","download","page"]);
   const publicRecords=typeof lifeLinkBrowserPublicRead==="function"?lifeLinkBrowserPublicRead():[];
   const protectedRecords=typeof lifeLinkBrowserVaultIsUnlocked==="function"&&lifeLinkBrowserVaultIsUnlocked()&&Array.isArray(lifeLinkBrowserVaultRecords)?lifeLinkBrowserVaultRecords:[];
   const records=[...(Array.isArray(publicRecords)?publicRecords:[]),...protectedRecords]
     .filter(item=>item&&allowed.has(String(item.kind||"")));
-  const limits={history:18,bookmark:8,tab:6,download:5};
-  const groups={history:[],bookmark:[],tab:[],download:[]};
+  const limits={history:18,bookmark:8,tab:6,download:5,page:5};
+  const groups={history:[],bookmark:[],tab:[],download:[],page:[]};
   const cutoff=Date.now()-14*86400000;
   records.forEach(item=>{
     const kind=String(item.kind||"");
@@ -8134,17 +8157,24 @@ function aiOrganiserCollectBrowser(sources){
       const sourceBrowser=String(item.sourceBrowser||item.browser||"Browser").slice(0,60);
       const sourceProfile=String(item.sourceProfile||item.profile||"").slice(0,80);
       const date=stamp>0?new Date(stamp).toISOString():"";
-      const kindLabel={history:"browser-visit",bookmark:"browser-bookmark",tab:"browser-tab",download:"browser-download"}[kind];
+      const kindLabel={history:"browser-visit",bookmark:"browser-bookmark",tab:"browser-tab",download:"browser-download",page:"browser-page"}[kind];
       const safeId=String(item.id||aiOrganiserHash(kind+"|"+url+"|"+sourceBrowser+"|"+sourceProfile));
+      const metadata=item.metadata&&typeof item.metadata==="object"?item.metadata:{};
+      const pageText=kind==="page"?String(item.pageText||"").slice(0,4200):"";
       aiOrganiserAddSource(sources,{
         id:"browser:"+kind+":"+safeId,
         service:"Browser · "+sourceBrowser,
         kind:kindLabel,
         title,
         when:date,
-        text:"Passive browser metadata only. Type: "+kind+". Site: "+host+". URL path: "+new URL(url).pathname+
-          ". Browser: "+sourceBrowser+". Profile: "+sourceProfile+". Folder: "+String(item.folder||"").slice(0,100)+
-          (date?". Visited or updated: "+date:""),
+        text:kind==="page"
+          ? "Page deliberately read inside LifeLink. Site: "+host+". Browser: "+sourceBrowser+". Profile: "+sourceProfile+
+            ". Site name: "+String(metadata.siteName||"").slice(0,180)+". Description: "+String(metadata.description||"").slice(0,500)+
+            ". Headings: "+JSON.stringify(Array.isArray(metadata.headings)?metadata.headings.slice(0,20):[])+
+            ". Readable page text:\n"+pageText
+          : "Passive browser metadata only. Type: "+kind+". Site: "+host+". URL path: "+new URL(url).pathname+
+            ". Browser: "+sourceBrowser+". Profile: "+sourceProfile+". Folder: "+String(item.folder||"").slice(0,100)+
+            (date?". Visited or updated: "+date:""),
         url
       });
     });
