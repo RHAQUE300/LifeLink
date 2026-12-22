@@ -32,7 +32,7 @@ assert.match(html, /state\.pendingDeletes\.push/);
 assert.match(html, /microsoft365PendingPush=true/);
 assert.match(html, /remoteDeleted:true/);
 assert.match(html, /item\.microsoft365TaskId=String\(primary\.taskId\|\|""\)/);
-assert.match(html, /microsoftSyncTimer=setInterval\(\(\)=>microsoftSyncNow\(\{silent:true\}\),5\*60\*1000\)/);
+assert.match(html, /microsoftSyncTimer=setInterval\(\(\)=>\{microsoftSyncNow\(\{silent:true\}\);pollMicrosoftNotifications\(\)\},5\*60\*1000\)/);
 assert.match(html, /data-msync="tasksEnabled"/);
 assert.match(html, /data-a="microsoftsyncnow"/);
 assert.match(html, /data-a="microsoftsyncall"/);
