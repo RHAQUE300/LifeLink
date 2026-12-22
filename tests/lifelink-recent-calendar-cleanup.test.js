@@ -50,6 +50,8 @@ assert.match(html, /void lifeLinkBrowserFlushPendingHistory\(\)\.catch/, 'Vault 
 assert.match(html, /lifeLinkBrowserPendingHistory\.length>500/, 'The in-memory pending history queue must be bounded.');
 assert.doesNotMatch(html, /localStorage\.setItem\([^\n]*lifeLinkBrowserPendingHistory/, 'Locked-session history must not be persisted as plaintext.');
 assert.match(html, /recent-open-preview[^}]*border-radius:/, 'Recents previews must use rounded thumbnail shapes.');
+assert.match(html, /details\.recent-open-disclosure[^]*recent-open-item:is\(:hover,:active,:focus,:focus-visible\)[^]*\.recent-open-copy b[^]*color:var\(--tx\)!important/, 'First-row snapshot labels must stay neutral while their nested buttons are hovered, active, or focused.');
+assert.match(html, /recent-open-item:is\(:hover,:active,:focus,:focus-visible\)[^]*-webkit-text-fill-color:var\(--tx\)!important[^]*text-shadow:none!important/, 'First-row snapshot text must override inherited button text-fill, filters, and text-shadow effects.');
 assert.match(html, /filter\(item=>item&&item\.trackable===true&&item\.status==='open'\)/, 'Completed and dismissed calendar activities must be hidden from the active list.');
 assert.doesNotMatch(html, /Monthly task outcomes|Chart display controls|task-period-selector|taskchartseries|taskchartanimation|taskchartcollision/, 'Monthly outcomes and graph controls must be removed.');
 const taskStatsStart = html.indexOf('function taskStatsHtml(){');
