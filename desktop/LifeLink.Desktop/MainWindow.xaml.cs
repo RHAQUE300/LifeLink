@@ -570,6 +570,10 @@ public partial class MainWindow : Window
                     _ = FillWebsiteCredentialAsync(root.Clone());
                     break;
 
+                case "lifelink.browserVaultFillPromptCompleted":
+                    if (AppView.CoreWebView2 is not null) AnimateAppPaneIn();
+                    break;
+
                 case "lifelink.fillWebsiteAutofill":
                     _ = FillWebsiteAutofillAsync(root.Clone());
                     break;
@@ -1555,23 +1559,30 @@ public partial class MainWindow : Window
 
         try
         {
-            if (!await EnsureBrowserVaultUnlockedForToolbarAsync(shell))
-            {
-                StatusText.Text = "Login fill cancelled · the Browser Vault remains locked.";
-                return;
-            }
+            // The native website pane covers LifeLinkView. Temporarily reveal
+            // the workspace so its own Browser Vault prompt is visible, while
+            // keeping the active AppView document alive behind it.
+            CollapseAppPaneImmediately();
+            LifeLinkView.Visibility = Visibility.Visible;
 
-            // Invoke the shared Vault login-fill workflow with the actual active
-            // WebView2 URL. This uses the same secure profile selection and
-            // website matching as the in-app Browser Vault, without submitting.
             var url = JsonSerializer.Serialize(current.AbsoluteUri);
-            await shell.ExecuteScriptAsync(
-                "if(typeof lifeLinkBrowserVaultFillWebsiteLogin==='function')" +
-                "lifeLinkBrowserVaultFillWebsiteLogin(null," + url + ");" +
-                "else console.warn('LifeLink login-fill handler is unavailable');");
+            var script =
+                "(async()=>{" +
+                "try{" +
+                "if(typeof lifeLinkBrowserVaultFillWebsiteLogin!=='function')throw new Error('LifeLink Browser Vault login-fill is unavailable.');" +
+                "await lifeLinkBrowserVaultFillWebsiteLogin(null," + url + ");" +
+                "}catch(error){" +
+                "console.error('LifeLink Browser Vault fill failed:',error);" +
+                "if(typeof toast==='function')toast(String(error?.message||error));" +
+                "}finally{" +
+                "window.chrome.webview.postMessage({type:'lifelink.browserVaultFillPromptCompleted'});" +
+                "}" +
+                "})();";
+            await shell.ExecuteScriptAsync(script);
         }
         catch (Exception ex)
         {
+            if (AppView.CoreWebView2 is not null) AnimateAppPaneIn();
             StatusText.Text = "Could not start login autofill: " + ex.Message;
         }
     }

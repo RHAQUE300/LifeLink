@@ -231,7 +231,14 @@ assert.ok(connectorsMarkup.includes('app-google-manager') && connectorsMarkup.in
 assert.match(connectorsMarkup, /<details class="glass card ll-connector-panel"><summary class="ll-connector-collapsed-title">Google<\/summary>/, 'Google must be a collapsed name-only bar by default.');
 assert.match(connectorsMarkup, /<details class="glass card ll-connector-panel"><summary class="ll-connector-collapsed-title">Microsoft<\/summary>/, 'Microsoft must be a collapsed name-only bar by default.');
 assert.match(appSource, /ll-connector-manager-heading"><b>Accounts<\/b><button class="btn pri" data-a="googleconn"/, 'Google expanded view must have the shared Accounts heading and Add control.');
-assert.match(appSource, /ll-connector-manager-heading"><b>Accounts<\/b><button class="btn pri" data-a="microsoftconnect"/, 'Microsoft expanded view must use the same Accounts heading and Add control.');
+const microsoftManagerStart = appSource.indexOf('function microsoftManagerMarkup(){');
+const microsoftManagerEnd = appSource.indexOf('function renderMicrosoftManager()', microsoftManagerStart);
+assert.ok(microsoftManagerStart >= 0 && microsoftManagerEnd > microsoftManagerStart, 'Microsoft account manager renderer must remain discoverable.');
+const microsoftManagerSource = appSource.slice(microsoftManagerStart, microsoftManagerEnd);
+assert.ok(microsoftManagerSource.includes('<b>Accounts</b>'), 'Microsoft expanded view must retain the shared Accounts heading.');
+assert.ok(microsoftManagerSource.includes('data-a="microsoftconnect" data-k="personal"'), 'Microsoft expanded view must offer a Personal account choice.');
+assert.ok(microsoftManagerSource.includes('data-a="microsoftconnect" data-k="work"'), 'Microsoft expanded view must offer a Work or school account choice.');
+assert.ok(microsoftManagerSource.includes('aria-label="Choose Microsoft account type"'), 'Microsoft account type must be selected before the sign-in redirect.');
 assert.match(appSource, /Scanning connected Google accounts/);
 assert.match(appSource, /Scanning connected Microsoft accounts/);
 assert.match(appSource, /data-a="connectoraccounttoggle"/, 'Both providers must support per-account activation and deactivation.');

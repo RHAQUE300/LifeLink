@@ -658,6 +658,7 @@ const COMPOSIO_PERSONAL_SCOPES = Object.freeze({
 });
 const COMPOSIO_MICROSOFT_CONNECT_OPTIONS = Object.freeze({
   work: { toolkit: "microsoft_365", alias: "LifeLink Microsoft 365" },
+  personal: { toolkit: "outlook", alias: "LifeLink Personal Outlook" },
   personal_outlook: { toolkit: "outlook", alias: "LifeLink Personal Outlook" },
   personal_onedrive: { toolkit: "one_drive", alias: "LifeLink Personal OneDrive" },
   personal_excel: { toolkit: "excel", alias: "LifeLink Personal Excel" },
@@ -711,10 +712,11 @@ async function composioRequest(path, env, options = {}) {
   return data?.data && typeof data.data === "object" ? data.data : data;
 }
 
-function composioMicrosoftAccountAlias() {
+function composioMicrosoftAccountAlias(accountType = "work") {
   // Composio requires aliases to be unique for a user/toolkit pair.
-  // A fresh alias is required for every additional Microsoft 365 account.
-  return "LifeLink Microsoft 365 " + Date.now().toString(36) + "-" + crypto.randomUUID().slice(0, 8);
+  // Keep personal Outlook and work/school Microsoft 365 accounts distinct.
+  const label = accountType === "personal" ? "LifeLink Personal Outlook " : "LifeLink Microsoft 365 ";
+  return label + Date.now().toString(36) + "-" + crypto.randomUUID().slice(0, 8);
 }
 
 async function composioMicrosoftAuthConfig(toolkitSlug, env) {
@@ -819,18 +821,22 @@ async function composioMicrosoftRoute(request, env, url, user) {
     try { body = await request.json(); } catch { return json({ error: "Invalid JSON" }, 400); }
 
     if (path === "/api/microsoft/connect") {
-      const requestedType = String(body.accountType || "microsoft_365");
-      if (!["microsoft_365", "work"].includes(requestedType)) {
-        return json({ error: "LifeLink now uses one unified Microsoft 365 connection for Outlook, OneDrive, Excel, Teams, SharePoint and To Do." }, 400);
+      const requestedType = String(body.accountType || "work").trim().toLowerCase();
+      // "microsoft_365" remains accepted for older LifeLink clients.
+      const connectType = requestedType === "microsoft_365" ? "work" : requestedType;
+      const selection = COMPOSIO_MICROSOFT_CONNECT_OPTIONS[connectType];
+      if (!selection || !["personal", "work"].includes(connectType)) {
+        return json({ error: "Choose either a personal Microsoft account or a work or school account." }, 400);
       }
-      const selection = { toolkit: COMPOSIO_MICROSOFT_TOOLKIT, alias: composioMicrosoftAccountAlias() };
+      const alias = composioMicrosoftAccountAlias(connectType);
       const authConfigId = await composioMicrosoftAuthConfig(selection.toolkit, env);
+      const selectedConnection = { toolkit: selection.toolkit, alias };
       const link = await composioRequest("/connected_accounts/link", env, {
         method: "POST",
         body: {
           auth_config_id: authConfigId,
           user_id: user.id,
-          alias: selection.alias,
+          alias: selectedConnection.alias,
           callback_url: "https://rhaque300.github.io/LifeLink/?microsoft=connected"
         }
       });
