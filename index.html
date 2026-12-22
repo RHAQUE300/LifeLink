@@ -2443,15 +2443,53 @@ function note(type,text,dismissable=true,dedupeKey=''){if(S?.p&&S.p[NP[type]]===
 const expandedNotificationIds=new Set();
 function connectorNote(connector,notificationType,content,options={}){const n={id:uid(),type:options.category||'Messages',connector:String(connector||'Connector'),notificationType:String(notificationType||'Update'),content:String(content||''),text:String(content||''),ts:Date.now(),read:false,dismissable:options.dismissable!==false,url:options.url||'',gmailId:options.gmailId||'',accountId:options.accountId||'',action:options.action||''};const key=options.dedupeKey||(n.gmailId?'gmail:'+n.accountId+':'+n.gmailId:'');const pushed=pushLifeLinkNotification(n,key);return pushed?n:null}
 function notificationDetails(n){return{connector:String(n.connector||n.service||n.provider||(n.action==='gmail'?'Google Gmail':'LifeLink')),kind:String(n.notificationType||n.subtype||n.kind||(n.action==='gmail'?'New email':n.type||'Notification')),content:String(n.content||n.message||n.text||''),url:String(n.url||n.webLink||n.link||'')}}
-function notificationCard(n){const d=notificationDetails(n),expanded=expandedNotificationIds.has(n.id),excerpt=d.content.replace(/\\s+/g,' ').trim();let safeUrl=false;try{safeUrl=['http:','https:'].includes(new URL(d.url).protocol)}catch{}const hasOpen=safeUrl||!!n.gmailId||n.action==='resetpw';let controls='';if(hasOpen)controls+=n.gmailId?'<button class="btn ll-notif-open" data-a="gmailto" data-i="'+esc(n.gmailId)+'">Open</button>':n.action==='resetpw'?'<button class="btn ll-notif-open pri" data-a="resetpw">Reset now</button>':'<button class="btn ll-notif-open" data-a="notifopen" data-i="'+esc(n.id)+'">Open</button>';if(excerpt.length>100)controls+='<button class="ll-notif-more" data-a="notifexpand" data-i="'+esc(n.id)+'">'+(expanded?'Show less':'Show more')+'</button>';if(!n.userMarkedUseful)controls+='<button class="ll-notif-useful" data-a="notifuseful" data-i="'+esc(n.id)+'" aria-pressed="false" title="Teach LifeLink that notifications like this are useful"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10v11H4a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2h3Zm0 0 5-7a3 3 0 0 1 2 3l-1 4h5a3 3 0 0 1 3 3l-1.5 7a3 3 0 0 1-3 2H7"/></svg><span>Mark as useful</span></button>';const actionLabel=n.read?'Mark as unread':'Mark as read';return '<div class="ll-notif-swipe-shell" data-notif-shell="'+esc(n.id)+'"><div class="ll-notif-swipe-action ll-notif-swipe-delete"><button type="button" class="ll-notif-action is-delete" data-notif-action="delete" data-i="'+esc(n.id)+'" aria-label="Delete notification" title="Delete"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2m-11 0 1 14h12l1-14M10 10v6m4-6v6"/></svg></button></div><div class="ll-notif-swipe-action ll-notif-swipe-read"><button type="button" class="ll-notif-action is-read-toggle" data-notif-action="read" data-i="'+esc(n.id)+'">'+'<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="12" r="3"/><circle cx="18" cy="12" r="3"/><path d="M9 12h6M3 12H1m22 0h-2"/></svg>'+'<span>'+actionLabel+'</span></button></div><article class="ll-notif-card'+(n.read?' is-read':'')+'" data-notif-id="'+esc(n.id)+'"><div class="ll-notif-heading">'+esc(d.connector)+'</div><div class="ll-notif-type">'+esc(d.kind)+'</div><div class="ll-notif-content'+(expanded?' expanded':'')+'">'+esc(excerpt||'No additional details.')+'</div><div class="ll-notif-controls">'+controls+'</div></article></div>'}
+function notificationCard(n){const d=notificationDetails(n),expanded=expandedNotificationIds.has(n.id),excerpt=d.content.replace(/\\s+/g,' ').trim();let safeUrl=false;try{safeUrl=['http:','https:'].includes(new URL(d.url).protocol)}catch{}const hasOpen=safeUrl||!!n.gmailId||n.action==='resetpw';let controls='';if(hasOpen)controls+=n.gmailId?'<button class="btn ll-notif-open" data-a="gmailto" data-i="'+esc(n.gmailId)+'">Open</button>':n.action==='resetpw'?'<button class="btn ll-notif-open pri" data-a="resetpw">Reset now</button>':'<button class="btn ll-notif-open" data-a="notifopen" data-i="'+esc(n.id)+'">Open</button>';if(excerpt.length>100)controls+='<button class="ll-notif-more" data-a="notifexpand" data-i="'+esc(n.id)+'">'+(expanded?'Show less':'Show more')+'</button>';if(n.userMarkedUseful)controls+='<button class="ll-notif-useful" data-a="notifnotuseful" data-i="'+esc(n.id)+'" aria-pressed="true" title="Teach LifeLink not to prioritise notifications like this"><span>Mark as not useful</span></button>';else if(!n.userMarkedNotUseful)controls+='<button class="ll-notif-useful" data-a="notifuseful" data-i="'+esc(n.id)+'" aria-pressed="false" title="Teach LifeLink that notifications like this are useful"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10v11H4a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2h3Zm0 0 5-7a3 3 0 0 1 2 3l-1 4h5a3 3 0 0 1 3 3l-1.5 7a3 3 0 0 1-3 2H7"/></svg><span>Mark as useful</span></button>';const actionLabel=n.read?'Mark as unread':'Mark as read';return '<div class="ll-notif-swipe-shell" data-notif-shell="'+esc(n.id)+'"><div class="ll-notif-swipe-action ll-notif-swipe-delete"><button type="button" class="ll-notif-action is-delete" data-notif-action="delete" data-i="'+esc(n.id)+'" aria-label="Delete notification" title="Delete"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2m-11 0 1 14h12l1-14M10 10v6m4-6v6"/></svg></button></div><div class="ll-notif-swipe-action ll-notif-swipe-read"><button type="button" class="ll-notif-action is-read-toggle" data-notif-action="read" data-i="'+esc(n.id)+'">'+'<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="12" r="3"/><circle cx="18" cy="12" r="3"/><path d="M9 12h6M3 12H1m22 0h-2"/></svg>'+'<span>'+actionLabel+'</span></button></div><article class="ll-notif-card'+(n.read?' is-read':'')+'" data-notif-id="'+esc(n.id)+'"><div class="ll-notif-heading">'+esc(d.connector)+'</div><div class="ll-notif-type">'+esc(d.kind)+'</div><div class="ll-notif-content'+(expanded?' expanded':'')+'">'+esc(excerpt||'No additional details.')+'</div><div class="ll-notif-controls">'+controls+'</div></article></div>'}
 function notificationIsSystem(n){return String(n.type||'').toLowerCase()==='system'||String(n.notificationType||n.kind||'').toLowerCase().includes('system')||n.system===true}
-function notificationPreferenceKey(n){return [String(n.type||'Other'),String(n.connector||n.service||n.provider||'LifeLink')].join('|').toLowerCase()}
+function notificationSender(n){
+ const d=notificationDetails(n),raw=String(n.sender||n.from||n.organizer||n.email||'');
+ const match=raw.match(/(?:^|<)([^<>\s]+@[^<>\s]+)(?:>|$)/);
+ return (match?match[1]:raw||'unknown').trim().toLowerCase().slice(0,180);
+}
+function notificationEventType(n){
+ const d=notificationDetails(n),kind=String(d.kind||'').toLowerCase();
+ if(n.googleEventId||/calendar|event|meeting|appointment/.test(kind+' '+String(n.type||'')))return (String(n.eventType||n.calendarType||kind||'event')).toLowerCase().slice(0,100);
+ return kind.replace(/\b(new|updated|changed|notification|alert)\b/g,'').trim().slice(0,100)||'general';
+}
+function notificationPreferenceKey(n){
+ const d=notificationDetails(n);
+ return [String(n.type||'Other'),String(d.connector||'LifeLink'),notificationSender(n),notificationEventType(n)].join('|').toLowerCase();
+}
+function notificationRuleKey(n){return 'rule:'+notificationPreferenceKey(n)}
+function recordNotificationFeedback(n,action){
+ if(!S||!n)return;
+ if(!S.aiNotificationPrefs||typeof S.aiNotificationPrefs!=='object')S.aiNotificationPrefs={};
+ const key=notificationPreferenceKey(n),entry=S.aiNotificationPrefs[key]||(S.aiNotificationPrefs[key]={kept:0,dismissed:0,fastDismissed:0,opened:0,useful:0,notUseful:0,lastActionAt:0});
+ const age=Math.max(0,Date.now()-(Number(n.ts)||Date.now()));
+ if(action==='dismiss'||action==='notUseful'){entry.dismissed=(entry.dismissed||0)+1;entry.notUseful=(entry.notUseful||0)+1;if(age<30000)entry.fastDismissed=(entry.fastDismissed||0)+1}
+ if(action==='keep')entry.kept=(entry.kept||0)+1;
+ if(action==='open')entry.opened=(entry.opened||0)+1;
+ if(action==='useful')entry.useful=(entry.useful||0)+1;
+ entry.lastActionAt=Date.now();
+ if(action==='notUseful'||action==='dismiss')S.aiNotificationPrefs[notificationRuleKey(n)]={bucket:'other',sender:notificationSender(n),eventType:notificationEventType(n),updatedAt:Date.now()};
+ if(action==='useful')S.aiNotificationPrefs[notificationRuleKey(n)]={bucket:'useful',sender:notificationSender(n),eventType:notificationEventType(n),updatedAt:Date.now()};
+ save();
+}
+function markNotificationUseful(id){
+ const n=S?.notifs?.find(item=>String(item.id)===String(id));if(!n)return;
+ n.userMarkedUseful=true;n.userMarkedNotUseful=false;n.priority='useful';n.aiBucket='useful';n.aiReason='Marked useful by the user';
+ recordNotificationFeedback(n,'useful');save();badge();if(location.hash==='#/activity')render();if(islandMode==='notifications')refreshIsland();toast('Marked useful · LifeLink will retain this preference');
+}
+function markNotificationNotUseful(id){
+ const n=S?.notifs?.find(item=>String(item.id)===String(id));if(!n)return;
+ n.userMarkedNotUseful=true;n.userMarkedUseful=false;n.priority='';n.aiBucket='other';n.aiReason='Marked not useful by the user';
+ recordNotificationFeedback(n,'notUseful');save();badge();if(location.hash==='#/activity')render();if(islandMode==='notifications')refreshIsland();toast('Marked not useful · LifeLink will filter matching notifications');
+}
 function recordNotificationFeedback(n,action){if(!S||!n)return;if(!S.aiNotificationPrefs||typeof S.aiNotificationPrefs!=='object')S.aiNotificationPrefs={};const key=notificationPreferenceKey(n),entry=S.aiNotificationPrefs[key]||(S.aiNotificationPrefs[key]={kept:0,dismissed:0,fastDismissed:0,opened:0,useful:0,lastActionAt:0});const age=Math.max(0,Date.now()-(Number(n.ts)||Date.now()));if(action==='dismiss'){entry.dismissed=(entry.dismissed||0)+1;if(age<30000)entry.fastDismissed=(entry.fastDismissed||0)+1}if(action==='keep')entry.kept=(entry.kept||0)+1;if(action==='open')entry.opened=(entry.opened||0)+1;if(action==='useful')entry.useful=(entry.useful||0)+1;entry.lastActionAt=Date.now();save()}
 function markNotificationUseful(id){const n=S?.notifs?.find(item=>String(item.id)===String(id));if(!n||n.userMarkedUseful)return;n.userMarkedUseful=true;n.priority='useful';n.aiBucket='useful';n.aiReason='Marked useful by the user';recordNotificationFeedback(n,'useful');save();badge();if(location.hash==='#/activity')render();if(islandMode==='notifications')refreshIsland();toast('Marked useful · LifeLink will prioritise notifications like this')}
 let notificationAIReviewBusy=false;
 async function classifyNotificationsWithAI(){
  if(notificationAIReviewBusy||!S?.loggedIn)return;
- const pending=S.notifs.filter(n=>!notificationIsSystem(n)&&!n.aiBucket&&!n.userMarkedUseful).slice(0,50);if(!pending.length)return;
+ const pending=S.notifs.filter(n=>!notificationIsSystem(n)&&!n.aiBucket&&!n.userMarkedUseful&&!n.userMarkedNotUseful&&!S.aiNotificationPrefs?.[notificationRuleKey(n)]).slice(0,50);if(!pending.length)return;
  notificationAIReviewBusy=true;
  try{
   const rows=pending.map(n=>({id:String(n.id),category:String(n.type||''),source:String(n.connector||n.service||n.provider||''),kind:notificationDetails(n).kind,summary:notificationDetails(n).content.slice(0,180)}));
@@ -2459,7 +2497,7 @@ async function classifyNotificationsWithAI(){
   const match=String(raw||'').match(/\{[\s\S]*\}/);if(!match)return;
   const parsed=JSON.parse(match[0]),byId=new Map(pending.map(n=>[String(n.id),n]));
   (Array.isArray(parsed.items)?parsed.items:[]).forEach(row=>{
-   const n=byId.get(String(row?.id||''));if(!n||n.userMarkedUseful||!['useful','other'].includes(row.bucket))return;
+   const n=byId.get(String(row?.id||''));if(!n||n.userMarkedUseful||n.userMarkedNotUseful||S.aiNotificationPrefs?.[notificationRuleKey(n)]||!['useful','other'].includes(row.bucket))return;
    n.aiBucket=row.bucket;n.aiReason=String(row.reason||'').slice(0,160);
    if(row.bucket==='useful'&&!n.read&&!n.alertedAsUseful&&Date.now()-(Number(n.ts)||0)<120000)alertUsefulNotification(n);
   });
@@ -2467,8 +2505,8 @@ async function classifyNotificationsWithAI(){
  }catch(error){console.warn('LifeLink notification AI sorting unavailable:',error?.message||error)}
  finally{notificationAIReviewBusy=false}
 }
-function notificationUsefulScore(n){const p=(S.aiNotificationPrefs||{})[notificationPreferenceKey(n)]||{},learned=Number(p.kept||0)*1.5+Number(p.opened||0)*2+Number(p.useful||0)*4-Number(p.dismissed||0)-Number(p.fastDismissed||0)*2,text=(notificationDetails(n).kind+' '+notificationDetails(n).content).toLowerCase(),urgency=/due|overdue|deadline|urgent|failed|security|password|invitation|mention|reply|exam|class|meeting|payment|action required|starting soon/.test(text)?2:0,lowValue=/weekly summary|daily summary|tip of the day|recommendation|promotion|newsletter/.test(text)?-1:0;return learned+urgency+lowValue}
-function notificationIsUseful(n){if(!n)return false;if(n.isReminder===true||n.priority==='useful')return true;if(n.aiBucket==='useful')return true;if(n.aiBucket==='other')return false;return notificationUsefulScore(n)>=2}
+function notificationUsefulScore(n){const rule=S.aiNotificationPrefs?.[notificationRuleKey(n)],p=(S.aiNotificationPrefs||{})[notificationPreferenceKey(n)]||{};if(rule?.bucket==='other')return -100;if(rule?.bucket==='useful')return 100;const learned=Number(p.kept||0)*1.5+Number(p.opened||0)*2+Number(p.useful||0)*4-Number(p.dismissed||0)-Number(p.fastDismissed||0)*2,text=(notificationDetails(n).kind+' '+notificationDetails(n).content).toLowerCase(),urgency=/due|overdue|deadline|urgent|failed|security|password|invitation|mention|reply|exam|class|meeting|payment|action required|starting soon/.test(text)?2:0,lowValue=/weekly summary|daily summary|tip of the day|recommendation|promotion|newsletter/.test(text)?-1:0;return learned+urgency+lowValue}
+function notificationIsUseful(n){if(!n)return false;if(n.userMarkedNotUseful||S.aiNotificationPrefs?.[notificationRuleKey(n)]?.bucket==='other')return false;if(n.userMarkedUseful||n.isReminder===true||n.priority==='useful')return true;if(n.aiBucket==='useful')return true;if(n.aiBucket==='other')return false;return notificationUsefulScore(n)>=2}
 function alertUsefulNotification(n){if(!n||n.alertedAsUseful||n.aiBucket!=='useful')return;n.alertedAsUseful=true;ringBell();playLifeLinkTone('notification');if(islandMode==='notifications')refreshIsland();else openIsland('notifications');}
 function renderNotificationList(){const list=S.notifs.filter(n=>!notificationIsSystem(n)&&(U.nf==='All'||n.type===U.nf)),sorted=list.slice().sort((a,b)=>notificationUsefulScore(b)-notificationUsefulScore(a)||(Number(b.ts)||0)-(Number(a.ts)||0)),useful=sorted.filter(notificationIsUseful),other=sorted.filter(n=>!useful.includes(n)),section=(title,items,open)=>'<section class="ll-notif-section"><details '+(open?'open':'')+'><summary><b>'+title+' · '+items.length+'</b></summary><div class="ll-notif-list">'+(items.length?items.map(notificationCard).join(''):empty('Nothing here yet'))+'</div></details></section>';return section('Useful',useful,true)+section('Other',other,false)}
 let notificationSwipe=null;
@@ -9085,7 +9123,7 @@ function closeIsland(force=false){
 }
 
 function dismissNotif(id){
-  const dismissed=S.notifs.find(n=>n.id===id);recordNotificationFeedback(dismissed,'dismiss');
+  const dismissed=S.notifs.find(n=>n.id===id);
   clearResetFlag(dismissed);
   S.notifs = S.notifs.filter(n => n.id !== id);
   save();
@@ -10510,10 +10548,10 @@ const X=(i,b)=>{const t=S.tasks.find(x=>x.id==i),delT=()=>{removeTask(t,'Deleted
  evnew:()=>ask('New event',EF,{date:i},o=>saveEv({id:uid()},o)),
  evedit:()=>{const e=S.events.find(x=>x.id==i);if(!e)return;ask('Edit event',EF.slice(0,3),e,o=>saveEv(e,o),()=>deleteLocalCalendarEvent(e))},
  nf:()=>{U.nf=i;render()},readall:()=>{const markRead=S.notifs.some(n=>!n.read);S.notifs.forEach(n=>{n.read=!markRead;if(markRead)recordNotificationFeedback(n,'keep')});save();badge();render()},
- dismissall:()=>{if(!S.notifs.length)return;askConfirm('Dismiss all notifications','Remove all notifications from your notification list?',()=>{S.notifs.forEach(clearResetFlag);S.notifs=[];save();badge();if(islandMode==='notifications')refreshIsland();render();toast('All notifications dismissed')})},
+ dismissall:()=>{if(!S.notifs.length)return;askConfirm('Dismiss all notifications','Clear all notifications and teach LifeLink to filter matching senders and event types in future?',()=>{const cleared=S.notifs.filter(n=>!notificationIsSystem(n));cleared.forEach(n=>{recordNotificationFeedback(n,'notUseful');clearResetFlag(n)});S.notifs=[];save();badge();if(islandMode==='notifications')refreshIsland();render();toast('All notifications cleared · LifeLink learned what to filter')})},
  nread:()=>{const n=S.notifs.find(x=>x.id==i);if(n){n.read=!n.read;if(n.read)recordNotificationFeedback(n,'keep')}save();badge();render()},
  dismissnotif:()=>dismissNotif(i),
- notifuseful:()=>markNotificationUseful(i),
+ notifuseful:()=>markNotificationUseful(i),notifnotuseful:()=>markNotificationNotUseful(i),
  notifexpand:()=>{if(expandedNotificationIds.has(i))expandedNotificationIds.delete(i);else expandedNotificationIds.add(i);render();if(islandMode==='notifications')refreshIsland()},
  notifopen:()=>{const n=S.notifs.find(x=>x.id==i),url=n&&notificationDetails(n).url;if(n)recordNotificationFeedback(n,'open');if(url)openBrowser(url)},
  pwreset:()=>startPasswordReset(),resetpw:()=>toast('Use the password-reset link sent by Supabase.'),
