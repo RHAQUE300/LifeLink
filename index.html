@@ -6374,7 +6374,6 @@ async function lifeLinkBrowserImportBookmarksHtml(file,targetProfile={}){
 }
 async function lifeLinkBrowserImportProfileCsv(file,targetProfile={},kind='tab'){
  if(!file)return false;
- if(kind==='history'&&!lifeLinkBrowserVaultIsUnlocked())return lifeLinkBrowserVaultWithAccess('Import browsing history',()=>lifeLinkBrowserImportProfileCsv(file,targetProfile,kind));
  const rows=lifeLinkBrowserParseCsv(await file.text());if(rows.length<2)throw new Error('The selected CSV contains no data rows.');
  const headers=rows[0].map(value=>String(value).trim().toLowerCase().replace(/[^a-z0-9]/g,'')),index=(...names)=>headers.findIndex(value=>names.includes(value));
  const urlIndex=index('url','website','address','taburl','uri','downloadurl','sourceurl','origin');
