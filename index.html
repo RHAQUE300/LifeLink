@@ -1669,7 +1669,7 @@ body:not(.rm) :is(details.task-outcomes-disclosure,details.recent-open-disclosur
 /* Neutral action wells stay behind the card; their icons appear only while a card is being swiped or left open. */
 .ll-notif-swipe-delete,.ll-notif-swipe-read{background:rgba(120,130,150,.13)!important}
 .ll-notif-action{opacity:0!important;pointer-events:none!important;background:transparent!important;color:var(--tx)!important;border:0!important;box-shadow:none!important;text-shadow:none!important;transition:opacity .12s ease}
-.ll-notif-swipe-shell.is-revealing .ll-notif-action,.ll-notif-swipe-shell.is-swiped .ll-notif-action{opacity:1!important;pointer-events:auto!important}
+.ll-notif-swipe-shell.is-revealing .ll-notif-action{opacity:1!important;pointer-events:none!important}
 .ll-notif-action.is-delete{color:#cf3f52!important}
 .ll-notif-action.is-read-toggle{color:var(--tx)!important}
 .ll-notif-action svg{stroke:currentColor!important}
@@ -2466,7 +2466,7 @@ function notificationIsUseful(n){if(!n)return false;if(n.isReminder===true||n.pr
 function alertUsefulNotification(n){if(!n||n.alertedAsUseful||n.aiBucket!=='useful')return;n.alertedAsUseful=true;ringBell();playLifeLinkTone('notification');if(islandMode==='notifications')refreshIsland();else openIsland('notifications');}
 function renderNotificationList(){const list=S.notifs.filter(n=>!notificationIsSystem(n)&&(U.nf==='All'||n.type===U.nf)),sorted=list.slice().sort((a,b)=>notificationUsefulScore(b)-notificationUsefulScore(a)||(Number(b.ts)||0)-(Number(a.ts)||0)),useful=sorted.filter(notificationIsUseful),other=sorted.filter(n=>!useful.includes(n)),section=(title,items,open)=>'<section class="ll-notif-section"><details '+(open?'open':'')+'><summary><b>'+title+' · '+items.length+'</b></summary><div class="ll-notif-list">'+(items.length?items.map(notificationCard).join(''):empty('Nothing here yet'))+'</div></details></section>';return section('Useful',useful,true)+section('Other',other,false)}
 let notificationSwipe=null;
-function closeNotificationSwipe(except){document.querySelectorAll('.ll-notif-swipe-shell.is-swiped').forEach(shell=>{if(shell!==except){shell.classList.remove('is-swiped','is-revealing');delete shell.dataset.swipeAction;const card=shell.querySelector('.ll-notif-card');if(card){card.classList.remove('is-dragging');card.style.transition='';card.style.transform='';}}})}
+function closeNotificationSwipe(except){document.querySelectorAll('.ll-notif-swipe-shell.is-swiped,.ll-notif-swipe-shell.is-revealing').forEach(shell=>{if(shell!==except){shell.classList.remove('is-swiped','is-revealing');delete shell.dataset.swipeAction;const card=shell.querySelector('.ll-notif-card');if(card){card.classList.remove('is-dragging');card.style.transition='';card.style.transform='';}}})}
 function applyNotificationSwipeAction(action,id){const n=S?.notifs?.find(item=>String(item.id)===String(id));if(!n)return;if(action==='delete'){dismissNotif(n.id);return;}n.read=!n.read;if(n.read)recordNotificationFeedback(n,'keep');save();badge();render();if(islandMode==='notifications'){if(S.notifs.some(item=>!notificationIsSystem(item)&&item.aiBucket==='useful'))refreshIsland();else closeIsland(true);}toast(n.read?'Marked as read':'Marked as unread');}
 document.addEventListener('click',event=>{const button=event.target instanceof Element?event.target.closest('.ll-notif-action[data-notif-action]'):null;if(!button)return;event.preventDefault();event.stopPropagation();applyNotificationSwipeAction(button.dataset.notifAction,button.dataset.i);});
 document.addEventListener('pointerdown',event=>{
@@ -2497,11 +2497,11 @@ document.addEventListener('pointerup',event=>{
   swipe.card.style.transition='';swipe.card.style.transform='';return;
  }
  const deleteSwipe=dx>0;
- const reveal=dx<0?-132:132;
- swipe.card.style.transition='transform .24s cubic-bezier(.2,.8,.2,1)';
- swipe.card.style.transform='translate3d('+reveal+'px,0,0)';
- swipe.shell.classList.add('is-swiped');
- swipe.shell.dataset.swipeAction=deleteSwipe?'delete':'read';
+ swipe.card.style.transition='transform .18s ease';
+ swipe.card.style.transform='translate3d(0,0,0)';
+ swipe.shell.classList.remove('is-swiped','is-revealing');
+ delete swipe.shell.dataset.swipeAction;
+ applyNotificationSwipeAction(deleteSwipe?'delete':'read',swipe.id);
 },{passive:true});
 document.addEventListener('pointercancel',event=>{const swipe=notificationSwipe;if(!swipe||event.pointerId!==swipe.pointerId)return;notificationSwipe=null;swipe.card.classList.remove('is-dragging');swipe.shell.classList.remove('is-revealing');swipe.card.style.transition='';swipe.card.style.transform='';});
 let lifeLinkLastOutcomeSoundAt=0;
@@ -6025,6 +6025,26 @@ const APP_DISCOVERY_CATALOG=(()=>{
  const unique=new Map();all.forEach(app=>{if(!unique.has(app.id))unique.set(app.id,app)});
  return [...unique.values()].sort((a,b)=>a.name.localeCompare(b.name));
 })();
+function openGmailNotificationInMyApps(messageId){
+ const app=appShelfRecords().find(item=>String(item.id).toLowerCase()==='google:gmail'||String(item.name||'').toLowerCase()==='gmail');
+ if(!app){toast('Add Gmail to My Apps to open Gmail notifications.');return}
+ const preference=appLaunchPreference(app);
+ if(preference.mode==='desktop'){
+  const target=preference.desktopAppId||app.localAppId||'';
+  if(!target||!lifeLinkDesktopApps.some(item=>item.id===target)){toast('The Gmail desktop app is not currently available.');return}
+  recordRecentlyOpened({type:'desktop',id:target,appId:target,name:app.name,launchMode:'shelf'});
+  if(!lifeLinkDesktopSend({type:'lifelink.launchApp',mode:'desktop',appId:target,name:app.name}))toast('Desktop launching is available in LifeLink Desktop.');
+  return;
+ }
+ const targetUrl=preference.url||app.url||app.startUrl||'https://mail.google.com/';
+ let url=targetUrl;
+ try{
+  const parsed=new URL(targetUrl,location.href);
+  if(parsed.hostname==='mail.google.com'&&messageId)parsed.hash='all/'+encodeURIComponent(messageId);
+  url=parsed.href;
+ }catch{}
+ openBrowser(url,{...app,url});
+}
 function appShelfRecords(){
  const selected=Array.isArray(S.apps)?S.apps:[];
  return selected.map(id=>{
@@ -9810,6 +9830,7 @@ function runAIAction(a){
         if(!lifeLinkDesktopSend({type:'lifelink.launchApp',mode:'desktop',appId:target,name:app.name}))return 'Desktop launching is only available in LifeLink Desktop.';
         return `Opened ${app.name} in Desktop mode`;
       }
+      if(String(app.id)==='google:gmail'){openGmailNotificationInMyApps();return `Opened ${app.name}`}
       if(app.url){openBrowser(app.url,app);return `Opened ${app.name} in WebView`}
       if(String(app.id).startsWith('google:')){openGoogleService(String(app.id).slice(7));return `Opened ${app.name}`}
       return 'This app tile has no launch destination yet.';
@@ -10494,7 +10515,7 @@ const X=(i,b)=>{const t=S.tasks.find(x=>x.id==i),delT=()=>{removeTask(t,'Deleted
  aiundo:()=>{const sn=aiUndo[i];if(!sn){toast('Undo is no longer available for this change.');return}delete aiUndo[i];aiRestore(sn);toast('Undone ✓')},
  openlink:()=>{const arr=b.dataset.k==='home'?S.links:((S.tasks.find(x=>x.id==U.tid)||{}).links||[]);const l=arr[+i];if(l)openBrowser(l.u)},
  nologo:()=>{S.logo='';save();applyPrefs();updateAvatar();if(islandMode=='account')refreshIsland();toast('Profile picture reset')},
- connectoraccounttoggle:()=>setConnectorAccountEnabled(b.dataset.k,i,!connectorAccountIsEnabled(b.dataset.k,i)),connectoraccountrefresh:()=>b.dataset.k==="google"?refreshGoogleConnectionStatus():refreshMicrosoftConnectionStatus(),microsoftconnect:()=>startMicrosoftConnect(b.dataset.k||"work"),microsoftrefresh:()=>refreshMicrosoftConnectionStatus(),microsoftdisconnect:()=>disconnectMicrosoft(i),microsoftsyncnow:()=>microsoftSyncNow({silent:false}),microsoftsyncall:()=>microsoftSyncQueueExistingTasks(),microsoftsyncevents:()=>microsoftSyncQueueExistingEvents(),ghconn:()=>startGitHubConnect(),ghdisc:()=>disconnectGitHub(),googlepopup:()=>{closeIsland();location.hash='#/settings'},googleconn:()=>startGoogleConnect(),googleswitch:()=>showGoogleAccountSwitcher(),googleaccountselect:()=>{S.googleActiveAccountId=i;save();closeModal();googleServiceData=null;refreshGoogleService();},googleaccountadd:()=>{closeModal();startGoogleConnect(true)},gmailcompose:()=>googleCompose(),gmailtrash:()=>googleMessageAction(i,'trash'),gmailarchive:()=>googleMessageAction(i,'archive'),gmailread:()=>googleMessageAction(i,b.dataset.k||'unread'),gmailstar:()=>googleMessageAction(i,b.dataset.k||'star'),gmailreply:()=>{const m=googleServiceData?.message;if(m)ask('Reply to email',[['to','To','email'],['subject','Subject','text'],['message','Message*','text']],{to:m.from,subject:'Re: '+(m.subject||''),message:''},d=>googleWrite('gmail.send',d).catch(e=>toast(e.message)))},gcalcreate:()=>googleCalendarCreate(null),gcaledit:()=>{const ev=(googleServiceData?.events||[]).find(x=>x.id===i);if(ev)googleCalendarCreate(ev)},drivecreatefolder:()=>googleDriveCreateFolder(),drivepreview:()=>{const f=(googleServiceData?.files||[]).find(x=>x.id===i);if(f)googleDrivePreviewFile(f)},driverename:()=>{const f=(googleServiceData?.files||[]).find(x=>x.id===i);if(f)googleDriveRename(f)},drivestar:()=>{const f=(googleServiceData?.files||[]).find(x=>x.id===i);if(f)googleDriveAction(f,b.dataset.k==='star'?'star':'unstar')},drivetrash:()=>{const f=(googleServiceData?.files||[]).find(x=>x.id===i);if(f)googleDriveAction(f,'trash')},googleopen:()=>openGoogleService(i),googlehome:()=>openIsland('google'),googleexternal:()=>openGoogleOfficialApp(),googleauthservice:()=>requestGoogleServiceAccess(activeGoogleService),googletasknewlist:()=>googleTaskCreateList(),googletaskcreate:()=>googleTaskCreate(),googletasklist:()=>{googleSelectedTaskListId=i;refreshGoogleService()},googletasktoggle:()=>{const task=(googleServiceData?.tasks||[]).find(item=>item.id===i);if(task)googleTaskToggle(task)},googletaskdelete:()=>{const task=(googleServiceData?.tasks||[]).find(item=>item.id===i);if(task)googleTaskDelete(task)},googlecontactcreate:()=>googleContactCreate(),googlecontactdelete:()=>{const person=(googleServiceData?.people||[]).find(item=>item.resourceName===i);if(person)googleContactDelete(person)},googlerefreshapp:()=>refreshGoogleService(),googlesearch:()=>{googleServiceQuery=$('#google-app-search')?.value?.trim()||'';refreshGoogleService(googleServiceQuery)},googlemsg:()=>openGoogleMessage(i),gmailto:()=>{activeGoogleService='gmail';googleMailFolder='in:inbox';googleMailFolderName='Inbox';googleServiceQuery='';googleMessageOpen=i;openIsland('google-service');openGoogleMessage(i)},gmailfolder:()=>{googleMailFolder=i;googleMailFolderName=b.dataset.k||'Inbox';googleServiceQuery='';googleMessageOpen=null;refreshGoogleService('')},driveview:()=>{googleDriveView=i;googleDriveFolderId='';googleDriveFolderName='';googleServiceQuery='';refreshGoogleService('')},drivefolder:()=>{googleDriveFolderId=i;googleDriveFolderName=b.dataset.k||'Folder';googleServiceQuery='';refreshGoogleService('')},gcalprev:()=>{googleCalendarViewDate=new Date(googleCalendarViewDate.getFullYear(),googleCalendarViewDate.getMonth()-1,1);googleCalendarSelectedEventId='';refreshGoogleService()},gcalnext:()=>{googleCalendarViewDate=new Date(googleCalendarViewDate.getFullYear(),googleCalendarViewDate.getMonth()+1,1);googleCalendarSelectedEventId='';refreshGoogleService()},gcalnow:()=>{googleCalendarViewDate=new Date();googleCalendarSelectedEventId='';refreshGoogleService()},gcalview:()=>{googleCalendarView=i;renderGoogleService()},gcalevent:()=>{googleCalendarSelectedEventId=i;renderGoogleService()},gcaleventclose:()=>{googleCalendarSelectedEventId='';renderGoogleService()},gcalrefresh:()=>refreshGoogleCalendar(),gcaleventedit:()=>editGoogleCalendarEvent(i),gcaleventdelete:()=>deleteGoogleCalendarEvent(i),gcalopen:()=>{const ev=googleCalendarEvents.find(e=>e.id===i);if(ev?.htmlLink)openBrowser(ev.htmlLink,{name:ev.summary||'Google Calendar event',url:ev.htmlLink,kind:'google-calendar-event'});else openGoogleService('calendar')},googleback:()=>{googleMessageOpen=null;refreshGoogleService('')},googleservice:()=>setGoogleService(i,b.dataset.k==='add'),googleserviceremove:()=>setGoogleService(i,false),googlerefresh:()=>{googleConnectionStatus=null;googleConnectionError='';refreshGoogleConnectionStatus()},googleuse:()=>{S.googleActiveAccountId=i;save();renderGoogleManager();if(location.hash.includes('/apps'))al()},googledisc:()=>disconnectGoogleAccount(i),
+ connectoraccounttoggle:()=>setConnectorAccountEnabled(b.dataset.k,i,!connectorAccountIsEnabled(b.dataset.k,i)),connectoraccountrefresh:()=>b.dataset.k==="google"?refreshGoogleConnectionStatus():refreshMicrosoftConnectionStatus(),microsoftconnect:()=>startMicrosoftConnect(b.dataset.k||"work"),microsoftrefresh:()=>refreshMicrosoftConnectionStatus(),microsoftdisconnect:()=>disconnectMicrosoft(i),microsoftsyncnow:()=>microsoftSyncNow({silent:false}),microsoftsyncall:()=>microsoftSyncQueueExistingTasks(),microsoftsyncevents:()=>microsoftSyncQueueExistingEvents(),ghconn:()=>startGitHubConnect(),ghdisc:()=>disconnectGitHub(),googlepopup:()=>{closeIsland();location.hash='#/settings'},googleconn:()=>startGoogleConnect(),googleswitch:()=>showGoogleAccountSwitcher(),googleaccountselect:()=>{S.googleActiveAccountId=i;save();closeModal();googleServiceData=null;refreshGoogleService();},googleaccountadd:()=>{closeModal();startGoogleConnect(true)},gmailcompose:()=>googleCompose(),gmailtrash:()=>googleMessageAction(i,'trash'),gmailarchive:()=>googleMessageAction(i,'archive'),gmailread:()=>googleMessageAction(i,b.dataset.k||'unread'),gmailstar:()=>googleMessageAction(i,b.dataset.k||'star'),gmailreply:()=>{const m=googleServiceData?.message;if(m)ask('Reply to email',[['to','To','email'],['subject','Subject','text'],['message','Message*','text']],{to:m.from,subject:'Re: '+(m.subject||''),message:''},d=>googleWrite('gmail.send',d).catch(e=>toast(e.message)))},gcalcreate:()=>googleCalendarCreate(null),gcaledit:()=>{const ev=(googleServiceData?.events||[]).find(x=>x.id===i);if(ev)googleCalendarCreate(ev)},drivecreatefolder:()=>googleDriveCreateFolder(),drivepreview:()=>{const f=(googleServiceData?.files||[]).find(x=>x.id===i);if(f)googleDrivePreviewFile(f)},driverename:()=>{const f=(googleServiceData?.files||[]).find(x=>x.id===i);if(f)googleDriveRename(f)},drivestar:()=>{const f=(googleServiceData?.files||[]).find(x=>x.id===i);if(f)googleDriveAction(f,b.dataset.k==='star'?'star':'unstar')},drivetrash:()=>{const f=(googleServiceData?.files||[]).find(x=>x.id===i);if(f)googleDriveAction(f,'trash')},googleopen:()=>openGoogleService(i),googlehome:()=>openIsland('google'),googleexternal:()=>openGoogleOfficialApp(),googleauthservice:()=>requestGoogleServiceAccess(activeGoogleService),googletasknewlist:()=>googleTaskCreateList(),googletaskcreate:()=>googleTaskCreate(),googletasklist:()=>{googleSelectedTaskListId=i;refreshGoogleService()},googletasktoggle:()=>{const task=(googleServiceData?.tasks||[]).find(item=>item.id===i);if(task)googleTaskToggle(task)},googletaskdelete:()=>{const task=(googleServiceData?.tasks||[]).find(item=>item.id===i);if(task)googleTaskDelete(task)},googlecontactcreate:()=>googleContactCreate(),googlecontactdelete:()=>{const person=(googleServiceData?.people||[]).find(item=>item.resourceName===i);if(person)googleContactDelete(person)},googlerefreshapp:()=>refreshGoogleService(),googlesearch:()=>{googleServiceQuery=$('#google-app-search')?.value?.trim()||'';refreshGoogleService(googleServiceQuery)},googlemsg:()=>openGoogleMessage(i),gmailto:()=>openGmailNotificationInMyApps(i),gmailfolder:()=>{googleMailFolder=i;googleMailFolderName=b.dataset.k||'Inbox';googleServiceQuery='';googleMessageOpen=null;refreshGoogleService('')},driveview:()=>{googleDriveView=i;googleDriveFolderId='';googleDriveFolderName='';googleServiceQuery='';refreshGoogleService('')},drivefolder:()=>{googleDriveFolderId=i;googleDriveFolderName=b.dataset.k||'Folder';googleServiceQuery='';refreshGoogleService('')},gcalprev:()=>{googleCalendarViewDate=new Date(googleCalendarViewDate.getFullYear(),googleCalendarViewDate.getMonth()-1,1);googleCalendarSelectedEventId='';refreshGoogleService()},gcalnext:()=>{googleCalendarViewDate=new Date(googleCalendarViewDate.getFullYear(),googleCalendarViewDate.getMonth()+1,1);googleCalendarSelectedEventId='';refreshGoogleService()},gcalnow:()=>{googleCalendarViewDate=new Date();googleCalendarSelectedEventId='';refreshGoogleService()},gcalview:()=>{googleCalendarView=i;renderGoogleService()},gcalevent:()=>{googleCalendarSelectedEventId=i;renderGoogleService()},gcaleventclose:()=>{googleCalendarSelectedEventId='';renderGoogleService()},gcalrefresh:()=>refreshGoogleCalendar(),gcaleventedit:()=>editGoogleCalendarEvent(i),gcaleventdelete:()=>deleteGoogleCalendarEvent(i),gcalopen:()=>{const ev=googleCalendarEvents.find(e=>e.id===i);if(ev?.htmlLink)openBrowser(ev.htmlLink,{name:ev.summary||'Google Calendar event',url:ev.htmlLink,kind:'google-calendar-event'});else openGoogleService('calendar')},googleback:()=>{googleMessageOpen=null;refreshGoogleService('')},googleservice:()=>setGoogleService(i,b.dataset.k==='add'),googleserviceremove:()=>setGoogleService(i,false),googlerefresh:()=>{googleConnectionStatus=null;googleConnectionError='';refreshGoogleConnectionStatus()},googleuse:()=>{S.googleActiveAccountId=i;save();renderGoogleManager();if(location.hash.includes('/apps'))al()},googledisc:()=>disconnectGoogleAccount(i),
  apptab:()=>{U.appTab=['discover','browser','device','connectors'].includes(i)?i:'mine';if(U.appTab==='mine')U.aq='';al()},
   deviceimportall:()=>lifeLinkRequestBrowserImport(),
   devicerescan:()=>{if(!lifeLinkDesktopSend({type:'lifelink.refreshDeviceInventory'}))toast('The desktop companion is not connected')},
@@ -10513,7 +10534,8 @@ const X=(i,b)=>{const t=S.tasks.find(x=>x.id==i),delT=()=>{removeTask(t,'Deleted
      recordRecentlyOpened({type:'desktop',id:target,appId:target,name:app.name,launchMode:'shelf'});if(!lifeLinkDesktopSend({type:'lifelink.launchApp',mode:'desktop',appId:target,name:app.name})){toast('Desktop launch is available in LifeLink Desktop.');return}
      return;
    }
-   if(app.url)openBrowser(app.url,app);
+   if(String(i)==='google:gmail')openGmailNotificationInMyApps();
+   else if(app.url)openBrowser(app.url,app);
    else if(String(i).startsWith('google:'))openGoogleService(String(i).slice(7));
    else toast('This tile has no web destination yet.');
  },
@@ -10521,6 +10543,7 @@ const X=(i,b)=>{const t=S.tasks.find(x=>x.id==i),delT=()=>{removeTask(t,'Deleted
    const app=i==='connected:github'
      ?{id:'connected:github',name:'GitHub',category:'Connected account',url:'https://github.com/'}
      :appShelfRecords().find(item=>item.id===i);
+   if(String(i)==='google:gmail'){openGmailNotificationInMyApps();return}
    if(app?.url){openBrowser(app.url,app);return}
    if(String(i).startsWith('google:')){openGoogleService(String(i).slice(7));return}
    toast('This tile has no web destination yet.');
