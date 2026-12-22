@@ -64,6 +64,10 @@ assert.ok(worker.includes("showDeleted: true"),
 
 
 assert.ok(html.includes("function pollMicrosoftNotifications("));
+assert.ok(html.includes('microsoft:todo:new:'));
+assert.ok(html.includes('microsoft:calendar:new:'));
+assert.ok(html.includes('microsoft:calendar:updated:'));
+
 for (const tool of [
   "OUTLOOK_LIST_MESSAGES", "ONE_DRIVE_LIST_ACTIVITIES",
   "MICROSOFT_TEAMS_CHATS_GET_ALL_CHATS", "MICROSOFT_TEAMS_LIST_USER_CHAT_MESSAGES",
