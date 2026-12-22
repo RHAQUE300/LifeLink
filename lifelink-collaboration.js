@@ -91,9 +91,47 @@
       updatedAt: Math.max(Number(a.updatedAt || 0), Number(b.updatedAt || 0), Date.now())
     };
   }
+  function syncWorkspaceIntoAccount() {
+    if (!room || typeof S === 'undefined' || !S || !S.loggedIn) return;
+    const now = Date.now(), workspace = room.workspace || {};
+    if (!Array.isArray(S.tasks)) S.tasks = [];
+    if (!Array.isArray(S.events)) S.events = [];
+    if (!Array.isArray(S.notes)) S.notes = [];
+    if (!S.collaboration || typeof S.collaboration !== 'object') S.collaboration = {};
+    if (!S.collaboration.sharedWorkspaces || typeof S.collaboration.sharedWorkspaces !== 'object') S.collaboration.sharedWorkspaces = {};
+    const roomCode = code();
+    (workspace.tasks || []).forEach(shared => {
+      const localId = 'collab:' + roomCode + ':' + shared.id;
+      let local = S.tasks.find(item => item && item.collaborationRoomCode === roomCode && item.collaborationItemId === shared.id);
+      if (!local) {
+        local = { id: localId, n: Number(S.next || 1), title: shared.title, createdAt: now, updatedAt: Number(shared.updatedAt || now), src: 'Collaboration', pri: shared.priority || 'Medium', due: shared.due || '', due_at: shared.due || '', completed_at: shared.done ? Number(shared.updatedAt || now) : 0, completedAt: shared.done ? Number(shared.updatedAt || now) : 0, dismissed_at: 0, prog: shared.done ? 100 : 0, done: !!shared.done, notes: '', links: [], sid: '', collaborationRoomCode: roomCode, collaborationItemId: shared.id };
+        S.next = Math.max(Number(S.next || 1), local.n + 1);
+        S.tasks.push(local);
+      } else if (Number(shared.updatedAt || 0) >= Number(local.updatedAt || 0)) {
+        Object.assign(local, { title: shared.title, pri: shared.priority || 'Medium', due: shared.due || '', due_at: shared.due || '', done: !!shared.done, prog: shared.done ? 100 : 0, completed_at: shared.done ? Number(shared.updatedAt || now) : 0, completedAt: shared.done ? Number(shared.updatedAt || now) : 0, updatedAt: Number(shared.updatedAt || now) });
+      }
+    });
+    (workspace.events || []).forEach(shared => {
+      let local = S.events.find(item => item && item.collaborationRoomCode === roomCode && item.collaborationItemId === shared.id);
+      if (!local) {
+        local = { id: 'collab:' + roomCode + ':' + shared.id, title: shared.title, date: shared.date || '', time: shared.time || '', location: shared.location || '', createdAt: now, updatedAt: Number(shared.updatedAt || now), collaborationRoomCode: roomCode, collaborationItemId: shared.id };
+        S.events.push(local);
+      } else if (Number(shared.updatedAt || 0) >= Number(local.updatedAt || 0)) Object.assign(local, { title: shared.title, date: shared.date || '', time: shared.time || '', location: shared.location || '', updatedAt: Number(shared.updatedAt || now) });
+    });
+    (workspace.notes || []).forEach(shared => {
+      let local = S.notes.find(item => item && item.collaborationRoomCode === roomCode && item.collaborationItemId === shared.id);
+      if (!local) {
+        local = { id: 'collab:' + roomCode + ':' + shared.id, title: shared.title, body: shared.body || '', ts: now, updatedAt: Number(shared.updatedAt || now), collaborationRoomCode: roomCode, collaborationItemId: shared.id };
+        S.notes.push(local);
+      } else if (Number(shared.updatedAt || 0) >= Number(local.updatedAt || 0)) Object.assign(local, { title: shared.title, body: shared.body || '', updatedAt: Number(shared.updatedAt || now) });
+    });
+    S.collaboration.sharedWorkspaces[roomCode] = clone(room);
+    if (typeof save === 'function') save();
+  }
   function persistSharedWorkspace() {
     if (!room) return;
     saveRoom();
+    syncWorkspaceIntoAccount();
     renderWorkspace();
   }
   function channelName(roomCode) { return 'lifelink-collaboration-' + roomCode; }
