@@ -14,8 +14,8 @@ assert.match(styles, /\.ll-notif-swipe-delete,\.ll-notif-swipe-read\{background:
   "both swipe action wells must use a neutral, non-blue background.");
 assert.match(styles, /\.ll-notif-action\{opacity:0!important;pointer-events:none!important/,
   "swipe action icons must be completely hidden before a swipe.");
-assert.match(styles, /\.ll-notif-swipe-shell\.is-revealing \.ll-notif-action,\.ll-notif-swipe-shell\.is-swiped \.ll-notif-action\{opacity:1!important;pointer-events:auto!important\}/,
-  "swipe action icons must appear only during or after an active swipe.");
+assert.match(styles, /\.ll-notif-swipe-shell\.is-revealing \.ll-notif-action\{opacity:1!important;pointer-events:none!important\}/,
+  "swipe action icons must be visible only while actively swiping and must not require a second click.");
 assert.match(styles, /\.ll-notification-island-list \.ll-notif-type\{display:inline-flex/,
   "notification island cards must use the compact pill-style category label.");
 assert.doesNotMatch(styles, /background:#fff!important/,
@@ -62,17 +62,35 @@ assert.match(swipe, /const deleteSwipe=dx>0/,
   "a swipe to the right must reveal the delete action.");
 assert.match(swipe, /swipe\.shell\.classList\.add\('is-revealing'\)/,
   "action icons must appear as the card is actively swiped.");
-assert.match(swipe, /const reveal=dx<0\?-132:132/,
-  "swipes must expose the full action area rather than leaving the icon clipped.");
-assert.match(swipe, /swipe\.shell\.dataset\.swipeAction=deleteSwipe\?'delete':'read'/,
-  "a swipe to the left must reveal the glasses read/unread action.");
+assert.match(swipe, /applyNotificationSwipeAction\(deleteSwipe\?'delete':'read',swipe\.id\)/,
+  "releasing a completed swipe must immediately perform delete or read/unread without a second click.");
+assert.doesNotMatch(swipe, /swipe\.shell\.classList\.add\('is-swiped'\)/,
+  "completed swipes must not leave action buttons visible or overlapping the next card.");
+assert.match(swipe, /swipe\.shell\.classList\.remove\('is-swiped','is-revealing'\)/,
+  "the swipe action wells must be hidden immediately after the gesture ends.");
 assert.match(swipe, /event\.preventDefault\(\)/,
   "horizontal swipes must cancel browser gesture handling once the gesture is recognised.");
 assert.doesNotMatch(swipe, /setPointerCapture/,
   "swiping must not capture the pointer on the card, which can steal clicks from the revealed action buttons.");
-assert.match(swipe, /data-notif-action/,
-  "the revealed actions must still use the delegated action handler.");
-assert.match(swipe, /delete shell\.dataset\.swipeAction/,
+assert.match(swipe, /applyNotificationSwipeAction/,
+  "the swipe gesture must dispatch its action directly.");
+assert.match(swipe, /delete swipe\.shell\.dataset\.swipeAction/,
   "closing another card must clear stale swipe state.");
 
-console.log("Notification panel close, translucency, icon and swipe regression tests passed.");
+
+const gmailOpenStart = html.indexOf("function openGmailNotificationInMyApps(messageId)");
+const gmailOpenEnd = html.indexOf("function appShelfRecords()", gmailOpenStart);
+assert.ok(gmailOpenStart >= 0 && gmailOpenEnd > gmailOpenStart,
+  "Gmail notifications must resolve the Gmail tile from My Apps.");
+const gmailOpen = html.slice(gmailOpenStart, gmailOpenEnd);
+assert.match(gmailOpen, /appShelfRecords\(\)\.find\(item=>String\(item\.id\)\.toLowerCase\(\)==='google:gmail'/,
+  "Gmail notifications must target the configured Gmail My Apps tile.");
+assert.match(gmailOpen, /openBrowser\(url,\{\.\.\.app,url\}\)/,
+  "Gmail notifications must open through the My Apps tile destination.");
+assert.doesNotMatch(gmailOpen, /openGoogleService/,
+  "Gmail notifications must not open the rebuilt Gmail interface.");
+assert.match(html, /gmailto:\(\)=>openGmailNotificationInMyApps\(i\)/,
+  "the notification Open action must route Gmail messages through My Apps.");
+assert.match(html, /if\(String\(i\)==='google:gmail'\)openGmailNotificationInMyApps\(\)/,
+  "the Gmail My Apps tile must use its real website destination rather than the rebuilt interface.");
+\nconsole.log("Notification panel close, Gmail My Apps routing, translucency, icon and automatic swipe-action regression tests passed.");
