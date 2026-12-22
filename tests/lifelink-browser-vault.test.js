@@ -125,4 +125,7 @@ assert.ok(!html.includes("id:'credential-import-'+Date.now()")&&!html.includes("
 const desktopShell = require('node:fs').readFileSync('desktop/LifeLink.Desktop/MainWindow.xaml.cs', 'utf8');
 const fillHandler = desktopShell.slice(desktopShell.indexOf('private async void FillLogin_Click'), desktopShell.indexOf('private async Task OpenBrowserHistoryAsync'));
 assert.ok(fillHandler.includes('lifeLinkBrowserVaultFillWebsiteLogin'), 'WebView2 Fill must invoke LifeLink\'s built-in Vault login-fill workflow.');
+assert.ok(fillHandler.includes('CollapseAppPaneImmediately()') && fillHandler.includes('LifeLinkView.Visibility = Visibility.Visible'), 'the built-in LifeLink prompt must be brought into view while preserving the website WebView.');
+assert.ok(fillHandler.includes('lifelink.browserVaultFillPromptCompleted'), 'the website pane must be restored after LifeLink\'s prompt closes.');
 assert.ok(!fillHandler.includes('EnsureBrowserVaultUnlockedForToolbarAsync'), 'WebView2 Fill must not show the separate native passphrase dialog.');
+assert.ok(desktopShell.includes('case "lifelink.browserVaultFillPromptCompleted":') && desktopShell.includes('AnimateAppPaneIn();'), 'the native host must restore the active website pane after the LifeLink prompt.');
