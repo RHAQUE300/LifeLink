@@ -286,4 +286,22 @@ assert.ok(appSource.includes('now-aiOrganiserLastFullScanAt>=5*60*1000'), 'Broad
 assert.doesNotMatch(appSource, /id="ai-org-interval"/, 'The fixed refresh cadence must not remain user-selectable.');
 assert.ok(appSource.includes('addTask({title,src:"AI · "+services.join(" + "),pri:priority'), 'Connector findings must continue to enter LifeLink’s native task-creation pipeline.');
 
+
+assert.doesNotMatch(appSource, /taskChart|task-chart-(?:wrap|svg|line|legend)/,
+  'Task outcome graphs and their rendering code must be removed; the compact numerical summary remains.');
+assert.ok(appSource.includes('id="af-model"') && appSource.includes('id="ai-full"'),
+  'LifeLink AI must remain inside its native chat interface with the native model selector.');
+assert.ok(appSource.includes("LL_CONFIG.apiUrl+'/api/chat'") && appSource.includes("model:($('#af-model')&&$('#af-model').value)||'auto'"),
+  'Native AI chat requests must use the selected LifeLink model through the existing authenticated chat endpoint.');
+assert.ok(appSource.includes('passiveTaskFeedback') && appSource.includes('ignored_after_repeated_exposure'),
+  'Task bubble learning must account for cautious repeated non-engagement, not just explicit dismissals.');
+assert.ok(appSource.includes('explicitTaskFeedback') && appSource.includes('Deleted') && appSource.includes('Too Tired') && appSource.includes('Blocked'),
+  'Task feedback must distinguish deletion/irrelevance from fatigue or blockers.');
+assert.ok(appSource.includes('When the pass is driven only by task feedback') && appSource.includes('update learnedPreferences only'),
+  'A feedback-only learning pass must not create, update or dismiss tasks.');
+assert.ok(appSource.includes("description.length>52") && appSource.includes("description.length>76"),
+  'Discover app descriptions must be concise in both tile previews and expanded details.');
+assert.ok(appSource.includes("if(mode==='discover'") && appSource.includes("else copy.append(title)"),
+  'My Apps tiles must not display descriptions; Discover tiles may show brief descriptions.');
+
 console.log('LifeLink deferred-feature tests passed.');
