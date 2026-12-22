@@ -125,7 +125,15 @@ assert.ok(!html.includes("id:'credential-import-'+Date.now()")&&!html.includes("
 const desktopShell = require('node:fs').readFileSync('desktop/LifeLink.Desktop/MainWindow.xaml.cs', 'utf8');
 const fillHandler = desktopShell.slice(desktopShell.indexOf('private async void FillLogin_Click'), desktopShell.indexOf('private async Task OpenBrowserHistoryAsync'));
 assert.ok(fillHandler.includes('lifeLinkBrowserVaultFillWebsiteLogin'), 'WebView2 Fill must invoke LifeLink\'s built-in Vault login-fill workflow.');
-assert.ok(fillHandler.includes('CollapseAppPaneImmediately()') && fillHandler.includes('LifeLinkView.Visibility = Visibility.Visible'), 'the built-in LifeLink prompt must be brought into view while preserving the website WebView.');
+assert.ok(fillHandler.includes('AppView.Visibility = Visibility.Collapsed') && fillHandler.includes('CollapseAppPaneImmediately()') && fillHandler.includes('LifeLinkView.Visibility = Visibility.Visible'), 'the website composition surface must be hidden before the built-in LifeLink prompt is brought into view.');
+assert.ok(fillHandler.includes('Activate()') && fillHandler.includes('LifeLinkView.Focus()'), 'the LifeLink shell must be brought to the foreground and focused before displaying the Vault prompt.');
+assert.ok(fillHandler.indexOf('AppView.Visibility = Visibility.Collapsed') < fillHandler.indexOf('LifeLinkView.Visibility = Visibility.Visible'), 'the website WebView2 surface must be removed before showing the LifeLink prompt.');
 assert.ok(fillHandler.includes('lifelink.browserVaultFillPromptCompleted'), 'the website pane must be restored after LifeLink\'s prompt closes.');
+const vaultDialogStart = html.indexOf('function lifeLinkBrowserVaultShowDialog(');
+const vaultDialogEnd = html.indexOf('async function lifeLinkBrowserVaultUnlockPrompt()', vaultDialogStart);
+assert.ok(vaultDialogStart >= 0 && vaultDialogEnd > vaultDialogStart, 'the LifeLink-owned Vault prompt must exist.');
+const vaultDialog = html.slice(vaultDialogStart, vaultDialogEnd);
+assert.ok(vaultDialog.includes("$('#modal-backdrop')") && vaultDialog.includes("$('#modal-card')"), 'Fill must use LifeLink\'s native in-page modal surface.');
+assert.ok(!vaultDialog.includes('iframe') && !vaultDialog.includes('createElement'), 'the Vault prompt must not create an iframe or embedded browsing surface.');
 assert.ok(!fillHandler.includes('EnsureBrowserVaultUnlockedForToolbarAsync'), 'WebView2 Fill must not show the separate native passphrase dialog.');
 assert.ok(desktopShell.includes('case "lifelink.browserVaultFillPromptCompleted":') && desktopShell.includes('AnimateAppPaneIn();'), 'the native host must restore the active website pane after the LifeLink prompt.');
