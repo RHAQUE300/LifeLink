@@ -23,7 +23,10 @@ assert.match(worker, /apiVersion: "v3\.1"/);
 
 const manager = html.slice(html.indexOf("function microsoftManagerMarkup"), html.indexOf("function renderMicrosoftManager"));
 assert.match(manager, /data-k="microsoft_365"/);
-assert.match(manager, /Connect multiple personal or work Microsoft accounts/);
+assert.match(manager, /ll-connector-manager-heading.*Accounts/);
+assert.match(manager, /data-a="microsoftconnect" data-k="microsoft_365"/);
+assert.match(manager, /data-a="connectoraccounttoggle"/);
+assert.match(manager, /data-a="connectoraccountrefresh"/);
 assert.match(manager, /Add Microsoft account/);
 assert.doesNotMatch(manager, /data-k="personal_outlook"|data-k="personal_onedrive"|data-k="personal_excel"|data-k="teams"|data-k="work"/);
 
