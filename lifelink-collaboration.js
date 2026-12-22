@@ -65,9 +65,9 @@
       date: String(item.date || '').slice(0, 20), time: String(item.time || '').slice(0, 10),
       location: String(item.location || '').slice(0, 180), updatedAt: Number(item.updatedAt || item.createdAt || now)
     })) : [];
-    const notes = Array.isArray(S && S.notes) ? S.notes.slice(0, 60).map(item => ({
+    const notes = Array.isArray(S && S.notes) ? S.notes.slice(0, 20).map(item => ({
       id: String(item.id || uid()), title: String(item.title || 'Untitled note').slice(0, 180),
-      body: String(item.body || item.text || '').slice(0, 12000), updatedAt: Number(item.updatedAt || item.createdAt || now)
+      body: String(item.body || item.text || '').slice(0, 2500), updatedAt: Number(item.updatedAt || item.createdAt || now)
     })) : [];
     return { tasks, events, notes, updatedAt: now };
   }
@@ -248,6 +248,7 @@
     const peer = participantList().find(item => item.userId === message.from) || { userId: message.from, email: '', name: 'Participant' };
     if (message.type === 'rejected') { notify(message.payload?.reason || 'The host declined this invitation.'); return; }
     if (message.type === 'offer') {
+      if (!host && room.hostId && message.from !== room.hostId) return;
       if (host && !allowed(peer.email)) { signal('rejected', peer.userId, { reason: 'The host has not invited this account.' }); return; }
       // Reuse an existing connection for screen-share renegotiation; replacing it
       // would tear down the workspace data channel during an active session.
@@ -402,6 +403,10 @@
     channel = supabaseClient.channel(channelName(roomCode), { config: { broadcast: { self: false }, presence: { key: user.id } } });
     channel.on('broadcast', { event: 'signal' }, event => receiveSignal(event.payload));
     channel.on('presence', { event: 'sync' }, () => {
+      if (!host) {
+        const hostPresence = participantList().find(person => person.host);
+        if (hostPresence) room.hostId = hostPresence.userId;
+      }
       broadcastPresence();
       if (host) participantList().filter(person => !person.host && !peers.has(person.userId)).forEach(person => makeOffer(person));
     });
