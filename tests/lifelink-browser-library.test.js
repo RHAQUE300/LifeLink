@@ -187,15 +187,22 @@ console.log('LifeLink browser library regression tests passed.');
 
 async function runGoogleComposioBridgeTests(){
   const worker=fs.readFileSync('cloudflare-worker.js','utf8');
-  const microsoftAliasStart=worker.indexOf('function composioMicrosoftAccountAlias()');
+  const microsoftAliasStart=worker.indexOf('function composioMicrosoftAccountAlias(');
   const microsoftAliasEnd=worker.indexOf('async function composioMicrosoftAuthConfig(',microsoftAliasStart);
   assert.ok(microsoftAliasStart>=0&&microsoftAliasEnd>microsoftAliasStart,'Microsoft account alias generator must exist');
   const microsoftAliasContext=vm.createContext({Date,crypto:{randomUUID:(()=>{let id=0;return ()=>String(++id).padStart(8,'0')+'-test-uuid'})()}});
   vm.runInContext(worker.slice(microsoftAliasStart,microsoftAliasEnd)+'\nthis.createMicrosoftAlias=composioMicrosoftAccountAlias;',microsoftAliasContext);
-  const microsoftAliases=[microsoftAliasContext.createMicrosoftAlias(),microsoftAliasContext.createMicrosoftAlias()];
-  assert.notEqual(microsoftAliases[0],microsoftAliases[1],'each Microsoft connection must receive a unique Composio alias');
-  assert.ok(microsoftAliases.every(alias=>alias.startsWith('LifeLink Microsoft 365 ')),'Microsoft aliases must remain recognisable in the account manager');
-  assert.match(worker,/alias:\s*composioMicrosoftAccountAlias\(\)/,'the Microsoft connect route must send a fresh alias for each linked account');
+  const microsoftAliases=[
+    microsoftAliasContext.createMicrosoftAlias('work'),
+    microsoftAliasContext.createMicrosoftAlias('work'),
+    microsoftAliasContext.createMicrosoftAlias('personal'),
+    microsoftAliasContext.createMicrosoftAlias('personal')
+  ];
+  assert.equal(new Set(microsoftAliases).size,4,'each Microsoft connection must receive a unique Composio alias');
+  assert.ok(microsoftAliases.slice(0,2).every(alias=>alias.startsWith('LifeLink Microsoft 365 ')),'work/school aliases must remain recognisable in the account manager');
+  assert.ok(microsoftAliases.slice(2).every(alias=>alias.startsWith('LifeLink Personal Outlook ')),'personal Outlook aliases must remain recognisable in the account manager');
+  assert.match(worker,/const alias = composioMicrosoftAccountAlias\(connectType\)/,'the selected Microsoft account type must determine its connection alias');
+  assert.match(worker,/alias: selectedConnection\.alias/,'the Microsoft connect route must send the generated alias for each linked account');
   assert.ok(worker.includes('const COMPOSIO_GOOGLE_TOOLKIT = "googlesuper"'),'Google must use the unified Google Super toolkit');
   assert.ok(worker.includes('async function composioGoogleAuthConfig('),'Google OAuth config must use Composio managed auth');
   assert.ok(worker.includes('async function composioGoogleRoute('),'Google Composio API routes must exist');
