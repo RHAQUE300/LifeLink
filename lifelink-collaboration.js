@@ -45,13 +45,15 @@
     if (typeof root.toast === 'function') root.toast(message);
     else console.info('[LifeLink Collaboration] ' + message);
   }
-  function sessionUser() {
-    if (typeof supabaseClient === 'undefined' || !supabaseClient) throw new Error('Sign in to LifeLink before starting a collaboration session.');
-    return supabaseClient.auth.getUser().then(result => {
-      if (result.error) throw result.error;
-      if (!result.data || !result.data.user) throw new Error('Your LifeLink session has expired. Sign in again.');
-      return result.data.user;
-    });
+  async function sessionUser() {
+    if (typeof supabaseClient === 'undefined' || !supabaseClient) {
+      if (typeof ensureSupabaseClient !== 'function' || !await ensureSupabaseClient())
+        throw new Error('Sign in to LifeLink before starting a collaboration session.');
+    }
+    const result = await supabaseClient.auth.getUser();
+    if (result.error) throw result.error;
+    if (!result.data || !result.data.user) throw new Error('Your LifeLink session has expired. Sign in again.');
+    return result.data.user;
   }
   function makeWorkspace() {
     const now = Date.now();
@@ -407,7 +409,7 @@
         const hostPresence = participantList().find(person => person.host);
         if (hostPresence) room.hostId = hostPresence.userId;
       }
-      broadcastPresence();
+      updateStatus();
       if (host) participantList().filter(person => !person.host && !peers.has(person.userId)).forEach(person => makeOffer(person));
     });
     channel.on('presence', { event: 'join' }, event => {
@@ -468,7 +470,7 @@
     closed = true;
     if (heartbeat) clearInterval(heartbeat); heartbeat = null;
     if (localStream) localStream.getTracks().forEach(track => track.stop()); localStream = null;
-    for (const peerId of peers.keys()) { signal('bye', peerId, {}); removePeer(peerId); }
+    for (const peerId of peers.keys()) { if (channel) { const message = { type: 'bye', room: code(), from: user && user.id, to: peerId, payload: {}, at: Date.now() }; try { channel.send({ type: 'broadcast', event: 'signal', payload: message }); } catch (_) {} } removePeer(peerId); }
     if (channel) { try { await channel.untrack(); await supabaseClient.removeChannel(channel); } catch (_) {} }
     channel = null; root.removeEventListener('beforeunload', onUnload);
     if (rootEl) rootEl.remove();
