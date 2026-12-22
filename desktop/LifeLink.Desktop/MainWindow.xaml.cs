@@ -1559,11 +1559,20 @@ public partial class MainWindow : Window
 
         try
         {
-            // The native website pane covers LifeLinkView. Temporarily reveal
-            // the workspace so its own Browser Vault prompt is visible, while
-            // keeping the active AppView document alive behind it.
+            // Remove the website WebView2 composition surface from the visual
+            // tree before revealing the LifeLink shell. Hiding only its parent
+            // Canvas can leave the composition surface visually above the
+            // shell on some WebView2/WPF transitions, obscuring the Vault modal.
+            // Collapsing the control does not dispose its CoreWebView2 or unload
+            // the active website; AnimateAppPaneIn restores it after the prompt.
+            AppView.Visibility = Visibility.Collapsed;
             CollapseAppPaneImmediately();
             LifeLinkView.Visibility = Visibility.Visible;
+
+            // The Fill click already activates this window, but explicitly
+            // reclaim foreground/focus before asking the shell to show its modal.
+            Activate();
+            LifeLinkView.Focus();
 
             var url = JsonSerializer.Serialize(current.AbsoluteUri);
             var script =
