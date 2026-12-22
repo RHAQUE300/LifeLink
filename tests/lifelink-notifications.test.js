@@ -93,4 +93,4 @@ assert.match(html, /gmailto:\(\)=>openGmailNotificationInMyApps\(i\)/,
   "the notification Open action must route Gmail messages through My Apps.");
 assert.match(html, /if\(String\(i\)==='google:gmail'\)openGmailNotificationInMyApps\(\)/,
   "the Gmail My Apps tile must use its real website destination rather than the rebuilt interface.");
-\nconsole.log("Notification panel close, Gmail My Apps routing, translucency, icon and automatic swipe-action regression tests passed.");
+console.log("Notification panel close, Gmail My Apps routing, translucency, icon and automatic swipe-action regression tests passed.");
