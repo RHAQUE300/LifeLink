@@ -658,6 +658,7 @@ const COMPOSIO_PERSONAL_SCOPES = Object.freeze({
 });
 const COMPOSIO_MICROSOFT_CONNECT_OPTIONS = Object.freeze({
   work: { toolkit: "microsoft_365", alias: "LifeLink Microsoft 365" },
+  family: { toolkit: "outlook", alias: "LifeLink Family Microsoft" },
   personal: { toolkit: "outlook", alias: "LifeLink Personal Outlook" },
   personal_outlook: { toolkit: "outlook", alias: "LifeLink Personal Outlook" },
   personal_onedrive: { toolkit: "one_drive", alias: "LifeLink Personal OneDrive" },
@@ -714,9 +715,14 @@ async function composioRequest(path, env, options = {}) {
 
 function composioMicrosoftAccountAlias(accountType = "work") {
   // Composio requires aliases to be unique for a user/toolkit pair.
-  // Keep personal Outlook and work/school Microsoft 365 accounts distinct.
-  const label = accountType === "personal" ? "LifeLink Personal Outlook " : "LifeLink Microsoft 365 ";
-  return label + Date.now().toString(36) + "-" + crypto.randomUUID().slice(0, 8);
+  // Family-managed child accounts use the consumer Outlook flow, separately labelled
+  // from ordinary personal accounts; organisational accounts use Microsoft 365.
+  const labels = {
+    personal: "LifeLink Personal Outlook ",
+    family: "LifeLink Family Microsoft ",
+    work: "LifeLink Microsoft 365 "
+  };
+  return (labels[accountType] || labels.work) + Date.now().toString(36) + "-" + crypto.randomUUID().slice(0, 8);
 }
 
 async function composioMicrosoftAuthConfig(toolkitSlug, env) {
@@ -825,8 +831,8 @@ async function composioMicrosoftRoute(request, env, url, user) {
       // "microsoft_365" remains accepted for older LifeLink clients.
       const connectType = requestedType === "microsoft_365" ? "work" : requestedType;
       const selection = COMPOSIO_MICROSOFT_CONNECT_OPTIONS[connectType];
-      if (!selection || !["personal", "work"].includes(connectType)) {
-        return json({ error: "Choose either a personal Microsoft account or a work or school account." }, 400);
+      if (!selection || !["personal", "family", "work"].includes(connectType)) {
+        return json({ error: "Choose a personal Microsoft account, a family-managed child account, or a work or school account." }, 400);
       }
       const alias = composioMicrosoftAccountAlias(connectType);
       const authConfigId = await composioMicrosoftAuthConfig(selection.toolkit, env);
@@ -838,10 +844,12 @@ async function composioMicrosoftRoute(request, env, url, user) {
           user_id: user.id,
           alias: selectedConnection.alias,
           callback_url: "https://rhaque300.github.io/LifeLink/?microsoft=connected",
-          // Personal Microsoft accounts must use the consumer identity authority;
-          // the default "common" authority can otherwise route an account through
-          // an organisation-first sign-in path in some browser sessions.
-          ...(connectType === "personal" ? { connection_data: { issuer: "consumers" } } : {})
+          // Explicitly route consumer identities (including Family Safety child
+          // accounts) and organisational Entra identities to their correct authority.
+          // This avoids the default "common" authority selecting the wrong account path.
+          ...(connectType === "personal" || connectType === "family"
+            ? { connection_data: { issuer: "consumers" } }
+            : { connection_data: { issuer: "organizations" } })
         }
       });
       if (!link?.redirect_url) throw new Error("Composio did not return a Microsoft sign-in link.");
@@ -1197,10 +1205,24 @@ async function composioGoogleRoute(request, env, url, user) {
 
     const accounts = await composioGoogleAccounts(user.id, env);
     if (path === "/api/google/composio/connect") {
+      const accountType = String(body.accountType || "personal").trim().toLowerCase();
+      if (!["personal", "workspace"].includes(accountType)) return json({ error: "Choose a personal Google account or a Google Workspace work or school account." }, 400);
       const forceNewAccount = body.forceNewAccount === true;
       const active = forceNewAccount ? null : accounts.find(account => account.status === "ACTIVE");
       if (active) return json({ alreadyConnected: true, accountId: active.id });
-      const authConfigId = await composioGoogleAuthConfig(env);
+      let authConfigId;
+      if (accountType === "workspace") {
+        // Workspace tenants can block Composio's shared OAuth application. Use a
+        // customer-owned, Workspace-approved Google Super OAuth config for this path.
+        authConfigId = String(env.COMPOSIO_GOOGLE_WORKSPACE_AUTH_CONFIG_ID || "").trim();
+        if (!/^ac_[A-Za-z0-9_-]+$/.test(authConfigId)) {
+          return json({
+            error: "Google Workspace sign-in needs an approved custom Google Super OAuth config. Create one in Composio using your Google OAuth app, then set the Worker secret COMPOSIO_GOOGLE_WORKSPACE_AUTH_CONFIG_ID. Personal Google connections remain unchanged."
+          }, 503);
+        }
+      } else {
+        authConfigId = await composioGoogleAuthConfig(env);
+      }
       const link = await composioRequest("/connected_accounts/link", env, {
         method: "POST",
         body: {
@@ -1208,7 +1230,7 @@ async function composioGoogleRoute(request, env, url, user) {
           // Composio blocks a second active connection on the same auth config unless explicitly enabled.
           allow_multiple: true,
           // Aliases must be unique for this user/toolkit pair; the provider identity is shown in the account list.
-          alias: "lifelink-google-" + crypto.randomUUID(),
+          alias: "lifelink-google-" + accountType + "-" + crypto.randomUUID(),
           callback_url: "https://rhaque300.github.io/LifeLink/?google=connected"
         }
       });

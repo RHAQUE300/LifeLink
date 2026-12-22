@@ -36,15 +36,32 @@ assert.match(worker, /work: \{ toolkit: "microsoft_365", alias: "LifeLink Micros
 assert.match(worker, /const connectType = requestedType === "microsoft_365" \? "work" : requestedType/);
 assert.match(worker, /composioMicrosoftAuthConfig\(selection\.toolkit, env\)/);
 assert.match(worker, /COMPOSIO_PERSONAL_SCOPES/);
-assert.match(worker, /connectType === "personal" \? \{ connection_data: \{ issuer: "consumers" \} \} : \{\}/,
-  "Personal Microsoft sign-in must explicitly use Microsoft's consumer identity authority.");
+assert.match(worker, /connectType === "personal" \|\| connectType === "family"[\s\S]{0,150}issuer: "consumers"/,
+  "Personal and family-managed Microsoft accounts must use the consumer identity authority.");
+assert.match(worker, /issuer: "organizations"/,
+  "Work and school Microsoft accounts must use the organisational Entra authority.");
+assert.match(worker, /family: \{ toolkit: "outlook"/,
+  "Family-managed Microsoft accounts must use the consumer Outlook toolkit.");
+assert.match(manager, /data-k="family"/,
+  "Microsoft manager must expose a family-managed account path.");
+assert.match(worker, /LifeLink Family Microsoft/,
+  "Family-managed Microsoft accounts must have a distinct alias.");
 assert.match(worker, /outlook: "Calendars\.Read,Calendars\.ReadWrite,Contacts\.ReadWrite,Mail\.Read,Mail\.ReadWrite,Mail\.Send,offline_access,User\.Read"/,
   "Personal Outlook must request only delegated scopes supported by personal accounts.");
 assert.doesNotMatch(worker.slice(worker.indexOf('outlook: "Calendars.'), worker.indexOf('one_drive:')),
   /Chat\.ReadWrite|ChannelMessage\.Read\.All|Team\.ReadBasic\.All/,
   "Personal Outlook auth must not request organisation-only Teams permissions.");
 
-assert.match(worker, /Choose either a personal Microsoft account or a work or school account/);
+assert.match(worker, /family-managed child account/);
+assert.match(worker, /COMPOSIO_GOOGLE_WORKSPACE_AUTH_CONFIG_ID/,
+  "Google Workspace must support a separately approved custom OAuth config.");
+assert.match(worker, /accountType === "workspace"/,
+  "Google Workspace sign-in must use the dedicated account path.");
+assert.match(html, /googleworkspaceconn:.*'workspace'/,
+  "Google manager must expose a dedicated Workspace connection path.");
+assert.match(html, /＋ Work or school/);
+assert.match(worker, /authConfigId = await composioGoogleAuthConfig\(env\)/,
+  "Personal Google connections must continue using the existing managed auth config.");
 assert.match(manager, /data-a="connectoraccounttoggle"/);
 assert.match(manager, /data-a="connectoraccountrefresh"/);
 

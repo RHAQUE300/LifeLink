@@ -129,8 +129,8 @@ assert.ok(html.includes("accounts.filter(a=>a.provider==='composio'&&a.status===
   "After OAuth, select the newly linked account rather than the first account.");
 assert.ok(worker.includes("allow_multiple: true"),
   "Google OAuth must explicitly allow multiple active connections for the same user/auth config.");
-assert.ok(worker.includes('"lifelink-google-" + crypto.randomUUID()'),
-  "Each Google connection must receive a unique Composio alias.");
+assert.match(worker, /alias: "lifelink-google-" \+ accountType \+ "-" \+ crypto\.randomUUID\(\)/,
+  "Each personal or Workspace Google connection must receive a unique, account-type-specific Composio alias.");
 assert.ok(worker.includes("account.state?.val?.displayName"),
   "Google account labels should use the provider identity when Composio supplies it.");
 assert.ok(html.includes("googleconn:()=>startGoogleConnect(true)"),

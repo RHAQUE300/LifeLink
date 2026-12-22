@@ -188,7 +188,13 @@ assert.equal((connectorsMarkup.match(/class="glass card ll-connector-panel"/g)||
 assert.ok(connectorsMarkup.includes('app-google-manager') && connectorsMarkup.includes('app-microsoft-manager'), 'Both provider tiles must show their account managers.');
 assert.match(connectorsMarkup, /<details class="glass card ll-connector-panel"><summary class="ll-connector-collapsed-title">Google<\/summary>/, 'Google must be a collapsed name-only bar by default.');
 assert.match(connectorsMarkup, /<details class="glass card ll-connector-panel"><summary class="ll-connector-collapsed-title">Microsoft<\/summary>/, 'Microsoft must be a collapsed name-only bar by default.');
-assert.match(appSource, /ll-connector-manager-heading"><b>Accounts<\/b><button class="btn pri" data-a="googleconn"/, 'Google expanded view must have the shared Accounts heading and Add control.');
+const workspaceGoogleManagerStart = appSource.indexOf('function googleManagerMarkup(){');
+const workspaceGoogleManagerEnd = appSource.indexOf('function renderGoogleManager()', workspaceGoogleManagerStart);
+assert.ok(workspaceGoogleManagerStart >= 0 && workspaceGoogleManagerEnd > workspaceGoogleManagerStart, 'Google account manager renderer must remain discoverable.');
+const workspaceGoogleManagerSource = appSource.slice(workspaceGoogleManagerStart, workspaceGoogleManagerEnd);
+assert.ok(workspaceGoogleManagerSource.includes('<b>Accounts</b>'), 'Google expanded view must retain the shared Accounts heading.');
+assert.ok(workspaceGoogleManagerSource.includes('data-a="googleconn"'), 'Google expanded view must offer a Personal Google connection.');
+assert.ok(workspaceGoogleManagerSource.includes('data-a="googleworkspaceconn"'), 'Google expanded view must offer a Work or school Google Workspace connection.');
 const microsoftManagerStart = appSource.indexOf('function microsoftManagerMarkup(){');
 const microsoftManagerEnd = appSource.indexOf('function renderMicrosoftManager()', microsoftManagerStart);
 assert.ok(microsoftManagerStart >= 0 && microsoftManagerEnd > microsoftManagerStart, 'Microsoft account manager renderer must remain discoverable.');
