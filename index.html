@@ -2488,7 +2488,7 @@ document.addEventListener('pointerup',event=>{
  if(!swipe.moved||Math.abs(dx)<52||Math.abs(dx)<Math.abs(dy)*1.2){
   swipe.card.style.transition='';swipe.card.style.transform='';return;
  }
- const deleteSwipe=dx>0,reveal=deleteSwipe?140:-140;
+ const deleteSwipe=dx>0,reveal=dx<0?-132:132;
  swipe.card.style.transition='transform .24s cubic-bezier(.2,.8,.2,1)';
  swipe.card.style.transform='translate3d('+reveal+'px,0,0)';
  swipe.shell.classList.add('is-swiped');
