@@ -6351,6 +6351,7 @@ async function lifeLinkBrowserImportBookmarksHtml(file,targetProfile={}){
 }
 async function lifeLinkBrowserImportProfileCsv(file,targetProfile={},kind='tab'){
  if(!file)return false;
+ if(kind==='history'&&!lifeLinkBrowserVaultIsUnlocked())return lifeLinkBrowserVaultWithAccess('Import browsing history',()=>lifeLinkBrowserImportProfileCsv(file,targetProfile,kind));
  const rows=lifeLinkBrowserParseCsv(await file.text());if(rows.length<2)throw new Error('The selected CSV contains no data rows.');
  const headers=rows[0].map(value=>String(value).trim().toLowerCase().replace(/[^a-z0-9]/g,'')),index=(...names)=>headers.findIndex(value=>names.includes(value));
  const urlIndex=index('url','website','address','taburl','uri','downloadurl','sourceurl','origin');
@@ -6385,7 +6386,8 @@ async function lifeLinkBrowserImportProfileAutofillCsv(file,targetProfile={}){
   const fieldIndex=index('field','key','name','type','label','attribute'),valueIndex=index('value','data','content','text');
   if(fieldIndex<0||valueIndex<0)throw new Error('Autofill CSV needs field/name and value columns.');
   const group='autofill-import-'+Date.now(),profileName=String(file.name||'Imported autofill').replace(/\.csv$/i,'').slice(0,120);
-  const records=rows.slice(1).filter(row=>String(row[fieldIndex]||'').trim()&&String(row[valueIndex]||'').trim()).map((row,i)=>({
+  const allowedFields=new Set(['name','given-name','additional-name','family-name','email','tel','organization','address-line1','address-line2','address-level2','address-level1','postal-code','country-name']);
+  const records=rows.slice(1).filter(row=>allowedFields.has(String(row[fieldIndex]||'').trim().toLowerCase())&&String(row[valueIndex]||'').trim()).map((row,i)=>({
    id:group+'-'+i,kind:'autofill',profileId:group,profileName,title:profileName,label:String(row[fieldIndex]).slice(0,120),
    field:String(row[fieldIndex]).trim().toLowerCase(),value:String(row[valueIndex]).slice(0,4000),url:'https://profile.lifelink.invalid/',
    folder:'Autofill · '+targetProfile.browser+' · '+targetProfile.profile,sourceBrowser:targetProfile.browser,sourceProfile:targetProfile.profile,
