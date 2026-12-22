@@ -54,6 +54,8 @@ for (const eventName of ["pointerdown", "pointermove", "pointerup", "pointercanc
 }
 assert.match(swipe, /const deleteSwipe=dx>0/,
   "a swipe to the right must reveal the red delete action.");
+assert.match(swipe, /const reveal=dx<0\?-132:132/,
+  "swipes must expose the full action area rather than leaving the icon clipped.");
 assert.match(swipe, /swipe\.shell\.dataset\.swipeAction=deleteSwipe\?'delete':'read'/,
   "a swipe to the left must reveal the blue read/unread action.");
 assert.match(swipe, /event\.preventDefault\(\)/,
