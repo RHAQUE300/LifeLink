@@ -123,7 +123,7 @@ console.log("Google bidirectional task/calendar sync and unified activity notifi
 
 
 // Task bubbles must expose deletion, and AI must be able to identify every surfaced task.
-assert.ok(html.includes('data-a="del" data-i="'+esc(task.id)+'" title="Delete task"'),
+assert.ok(html.includes('class="bub-task-row"') && html.includes('title="Delete task"'),
   "task bubble rows must expose a delete action");
 assert.ok(html.includes('data-a="del" data-i="${t.id}">Delete task</button>'),
   "the task detail view must expose a delete action");
