@@ -249,14 +249,15 @@
     if (message.type === 'rejected') { notify(message.payload?.reason || 'The host declined this invitation.'); return; }
     if (message.type === 'offer') {
       if (host && !allowed(peer.email)) { signal('rejected', peer.userId, { reason: 'The host has not invited this account.' }); return; }
-      if (peers.has(peer.userId)) removePeer(peer.userId);
-      const record = createPeer(peer, false); if (!record) return;
+      // Reuse an existing connection for screen-share renegotiation; replacing it
+      // would tear down the workspace data channel during an active session.
+      const record = peers.get(peer.userId) || createPeer(peer, false); if (!record) return;
       try {
         await record.pc.setRemoteDescription(message.payload.description);
         const answer = await record.pc.createAnswer();
         await record.pc.setLocalDescription(answer);
         signal('answer', peer.userId, { description: record.pc.localDescription });
-      } catch (error) { console.warn('Collaboration answer failed', error); removePeer(peer.userId); }
+      } catch (error) { console.warn('Collaboration answer failed', error); }
     } else if (message.type === 'answer') {
       const record = peers.get(message.from);
       if (record) try { await record.pc.setRemoteDescription(message.payload.description); } catch (error) { console.warn('Collaboration answer could not be applied', error); }
@@ -422,7 +423,8 @@
       if (snapshot !== lastSent) broadcastWorkspace();
     }, HEARTBEAT_MS);
     renderWorkspace();
-    if (!host) signal('request-workspace', room.hostId, {});
+    if (host) { syncWorkspaceIntoAccount(); }
+    else signal('request-workspace', room.hostId, {});
   }
   function onUnload() { if (channel) channel.untrack(); }
   async function start() {
@@ -436,7 +438,8 @@
       if (invite === null) return;
       const invitedEmails = [...new Set(invite.split(/[,\n;]/).map(cleanEmail).filter(validEmail))].slice(0, 30);
       const roomCode = randomCode();
-      const roomData = { code: roomCode, name: 'Shared LifeLink workspace', hostId: user.id, hostEmail: cleanEmail(user.email), invitedEmails, workspace: makeWorkspace(), chat: [], createdAt: Date.now(), updatedAt: Date.now() };
+      const includeCurrent = root.confirm('Include your current LifeLink tasks, calendar events and notes in this shared workspace? Only those three categories are copied. Browser Vault passwords, cookies, autofill and payment details are never shared.');
+      const roomData = { code: roomCode, name: 'Shared LifeLink workspace', hostId: user.id, hostEmail: cleanEmail(user.email), invitedEmails, workspace: includeCurrent ? makeWorkspace() : { tasks: [], events: [], notes: [], updatedAt: Date.now() }, chat: [], createdAt: Date.now(), updatedAt: Date.now() };
       await connect(roomCode, true, roomData);
       const url = inviteUrl(roomCode);
       try { await root.navigator.clipboard.writeText(url); notify('Collaboration space created. Invite link copied.'); }
