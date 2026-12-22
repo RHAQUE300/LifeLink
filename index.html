@@ -1800,6 +1800,7 @@ let googleDriveView='mydrive',googleDriveFolderId='',googleDriveFolderName='';
 let googleCalendarViewDate=new Date(),googleCalendarView='month',googleCalendarSelectedEventId='';
 let googleCalendarEvents=[],googleCalendarSyncing=false,googleCalendarError='',googleCalendarLastSync=0,googleCalendarLastAttempt=0,googleCalendarLoaded=false,googleMailPollTimer=null,googleCalendarPollTimer=null,googleMailBaselineDone=false,googleMailPolling=false;
 let googleTaskLists=[],googleSelectedTaskListId='',googleServicePollTimer=null,googleServiceLastSync=0,googleServiceSyncing=false;
+let googleTaskSyncBusy=false,googleTaskSyncTimer=null,googleSyncApplyingRemote=false,googleTaskSyncLastAt=0,googleTaskSyncError='';
 function loadGoogleGIS(){
   if(window.google?.accounts?.oauth2)return Promise.resolve(true);
   if(googleGISPromise)return googleGISPromise;
@@ -8331,6 +8332,188 @@ function googleServiceMarkup(){
     const detail=selected?`<div class="google-calendar-detail"><button class="btn" data-a="gcaleventclose">×</button><button class="btn" data-a="gcaledit" data-i="${esc(selected.id)}">Edit</button><h3>${esc(selected.summary||'(Untitled event)')}</h3><p>${esc(googleFormatDate(selected.start,{weekday:'long',month:'long',day:'numeric',year:'numeric'}))} · ${esc(googleCalendarTime(selected.start))}</p>${selected.location?'<p>'+esc(selected.location)+'</p>':''}${selected.description?'<p>'+esc(selected.description)+'</p>':''}${selected.htmlLink?'<a class="btn" href="'+esc(selected.htmlLink)+'" target="_blank" rel="noopener noreferrer">Open in Google Calendar ↗</a>':''}</div>`:'';
     return `<div class="google-workspace calendar-workspace">${header}<div class="google-app-content google-calendar-content">${toolbar}<div style="display:flex;justify-content:flex-end;margin:8px 0"><button class="btn pri" data-a="gcalcreate">＋ Create event</button></div>${content}${detail}<p class="google-sync-footnote">Events sync directly with your primary Google Calendar.</p></div></div>`;
   }
+function googleTaskSyncState(){
+ if(!S.googleSync||typeof S.googleSync!=='object')S.googleSync={tasksEnabled:true,pendingDeletes:[],taskListIds:{},lastSyncAt:0,lastError:''};
+ const state=S.googleSync;
+ if(!Array.isArray(state.pendingDeletes))state.pendingDeletes=[];
+ if(!state.taskListIds||typeof state.taskListIds!=='object')state.taskListIds={};
+ state.tasksEnabled=true;
+ return state;
+}
+function googleTaskLinks(task){
+ if(!task)return [];
+ if(!Array.isArray(task.googleTaskLinks))task.googleTaskLinks=[];
+ return task.googleTaskLinks;
+}
+function googleTaskLink(task,accountId){
+ return googleTaskLinks(task).find(link=>String(link.accountId||'')===String(accountId))||null;
+}
+function googleSaveTaskLink(task,accountId,link){
+ const links=googleTaskLinks(task),index=links.findIndex(item=>String(item.accountId||'')===String(accountId));
+ const next={accountId:String(accountId),...link};
+ if(index>=0)links[index]=next;else links.push(next);
+}
+function googleTaskRemoteUpdated(task){return Date.parse(task?.updated||task?.lastUpdated||'')||0}
+function googleTaskDue(task){return String(task?.due||'').slice(0,10)}
+function googleTaskRemoteDone(task){return String(task?.status||'').toLowerCase()==='completed'}
+function googleTaskPayload(task){
+ const payload={title:String(task.title||'Untitled task').slice(0,1024),notes:String(task.notes||'').slice(0,8192),status:task.done?'completed':'needsAction'};
+ const due=String(task.due||'').slice(0,10);
+ if(/^\\d{4}-\\d{2}-\\d{2}$/.test(due))payload.due=due+'T00:00:00.000Z';
+ return payload;
+}
+function googleTaskQueueDelete(task){
+ if(googleSyncApplyingRemote||!task)return;
+ const state=googleTaskSyncState();
+ for(const link of googleTaskLinks(task)){
+  if(!link.taskId||!link.listId)continue;
+  if(!state.pendingDeletes.some(item=>String(item.accountId)===String(link.accountId)&&String(item.listId)===String(link.listId)&&String(item.taskId)===String(link.taskId))){
+   state.pendingDeletes.push({accountId:String(link.accountId),listId:String(link.listId),taskId:String(link.taskId)});
+  }
+ }
+ if(state.pendingDeletes.length){save();clearTimeout(googleTaskSyncTimer);googleTaskSyncTimer=setTimeout(()=>googleTaskSyncNow({silent:true}),1200)}
+}
+function googleSyncQueueTask(task){
+ if(!task||googleSyncApplyingRemote)return;
+ task.updatedAt=Date.now();
+ task.googleSyncPending=true;
+ save();
+ clearTimeout(googleTaskSyncTimer);
+ googleTaskSyncTimer=setTimeout(()=>googleTaskSyncNow({silent:true}).catch(error=>console.warn('Google task sync retry:',error)),1600);
+}
+async function googleTaskListPages(accountId){
+ const all=[];let pageToken=null,pages=0;
+ do{
+  const data=await googleServiceApiCall('tasks','/tasks/v1/users/@me/lists','GET',{maxResults:100,...(pageToken?{pageToken}:{})},undefined,accountId);
+  all.push(...(Array.isArray(data.items)?data.items:[]));pageToken=data.nextPageToken||null;pages++;
+ }while(pageToken&&pages<50);
+ if(pageToken)throw new Error('Google Tasks returned more than 5,000 task lists; sync stopped to avoid a partial import.');
+ return all;
+}
+async function googleTaskPages(accountId,listId){
+ const all=[];let pageToken=null,pages=0;
+ do{
+  const data=await googleServiceApiCall('tasks','/tasks/v1/lists/'+encodeURIComponent(listId)+'/tasks','GET',{maxResults:100,showCompleted:true,showHidden:true,showDeleted:true,...(pageToken?{pageToken}:{})},undefined,accountId);
+  all.push(...(Array.isArray(data.items)?data.items:[]));pageToken=data.nextPageToken||null;pages++;
+ }while(pageToken&&pages<50);
+ if(pageToken)throw new Error('A Google Tasks list has more than 5,000 tasks; sync stopped to avoid a partial import.');
+ return all;
+}
+async function googleTaskPush(accountId,task,listId){
+ const link=googleTaskLink(task,accountId),targetList=String(link?.listId||listId||'');
+ if(!targetList)throw new Error('No Google Tasks list is available.');
+ const payload=googleTaskPayload(task),path='/tasks/v1/lists/'+encodeURIComponent(targetList)+'/tasks';
+ const result=link?.taskId
+  ?await googleServiceApiCall('tasks',path+'/'+encodeURIComponent(link.taskId),'PATCH',{},payload,accountId)
+  :await googleServiceApiCall('tasks',path,'POST',{},payload,accountId);
+ const remote=result.task||result;
+ const taskId=String(remote?.id||link?.taskId||'');
+ if(!taskId)throw new Error('Google Tasks did not return the saved task ID.');
+ const syncedAt=Date.now();
+ googleSaveTaskLink(task,accountId,{taskId,listId:targetList,lastSyncedLocalAt:syncedAt,lastSyncedRemoteAt:googleTaskRemoteUpdated(remote)||syncedAt,remoteDeleted:false,syncError:''});
+ task.googleSyncPending=false;task.googleSyncError='';
+ return true;
+}
+function googleTaskApplyRemote(local,remote,accountId,listId){
+ const updated=googleTaskRemoteUpdated(remote)||Date.now(),now=Date.now(),done=googleTaskRemoteDone(remote);
+ googleSyncApplyingRemote=true;
+ try{
+  if(done&&!local.done&&!local.historyLogged){local.completed_at=updated;local.completedAt=updated;archiveTaskOutcome(local,'completed')}
+  if(!done&&local.done){S.taskHistory=(S.taskHistory||[]).filter(item=>String(item.taskId||item.id)!==String(local.id));local.historyLogged=false;local.completed_at=0;local.completedAt=0}
+  local.title=String(remote.title||local.title||'Untitled task').slice(0,180);
+  local.notes=String(remote.notes||'').slice(0,8000);
+  local.due=googleTaskDue(remote);local.due_at=local.due;
+  local.done=done;local.prog=done?100:Math.min(99,Number(local.prog)||0);
+  local.updatedAt=now;local.googleSyncPending=false;local.googleSyncError='';
+  googleSaveTaskLink(local,accountId,{taskId:String(remote.id),listId:String(listId),lastSyncedLocalAt:now,lastSyncedRemoteAt:updated,remoteDeleted:false,syncError:''});
+ }finally{googleSyncApplyingRemote=false}
+}
+async function googleSyncTasks(accountId){
+ const state=googleTaskSyncState();
+ for(const pending of [...state.pendingDeletes]){
+  if(String(pending.accountId)!==String(accountId))continue;
+  try{
+   await googleServiceApiCall('tasks','/tasks/v1/lists/'+encodeURIComponent(pending.listId)+'/tasks/'+encodeURIComponent(pending.taskId),'DELETE',{},undefined,accountId);
+   state.pendingDeletes=state.pendingDeletes.filter(item=>!(String(item.accountId)===String(pending.accountId)&&String(item.listId)===String(pending.listId)&&String(item.taskId)===String(pending.taskId)));
+  }catch(error){
+   if(/404|not found|does not exist/i.test(String(error?.message||error)))state.pendingDeletes=state.pendingDeletes.filter(item=>!(String(item.accountId)===String(pending.accountId)&&String(item.listId)===String(pending.listId)&&String(item.taskId)===String(pending.taskId)));
+   else throw error;
+  }
+ }
+ const lists=await googleTaskListPages(accountId);
+ if(!lists.length)throw new Error('Google Tasks returned no task lists.');
+ const listId=String(state.taskListIds[accountId]||lists[0].id||'');
+ if(!listId)throw new Error('Google Tasks did not provide a usable task list ID.');
+ state.taskListIds[accountId]=listId;
+ const seen=new Set(),remoteTasks=[];
+ for(const list of lists){
+  if(!list?.id)continue;
+  const tasks=await googleTaskPages(accountId,String(list.id));
+  for(const remote of tasks){
+   if(!remote?.id)continue;
+   const key=String(list.id)+':'+String(remote.id);seen.add(key);
+   if(remote.deleted===true){
+    const local=(S.tasks||[]).find(task=>googleTaskLink(task,accountId)?.taskId===String(remote.id)&&googleTaskLink(task,accountId)?.listId===String(list.id));
+    if(local){googleSyncApplyingRemote=true;try{removeTask(local,'Deleted in Google Tasks')}finally{googleSyncApplyingRemote=false}}
+    continue;
+   }
+   remoteTasks.push({remote,listId:String(list.id)});
+  }
+ }
+ for(const entry of remoteTasks){
+  const {remote,listId:remoteListId}=entry,remoteId=String(remote.id),remoteUpdated=googleTaskRemoteUpdated(remote);
+  let local=(S.tasks||[]).find(task=>{const link=googleTaskLink(task,accountId);return link&&String(link.taskId)===remoteId&&String(link.listId)===remoteListId});
+  if(!local){
+   const sid='google:tasks:'+accountId+':'+remoteListId+':'+remoteId;
+   local=(S.tasks||[]).find(task=>String(task.sid||'')===sid);
+   if(!local&&String(remote.status||'').toLowerCase()!=='completed'&&S.tasks.filter(task=>!task.done).length>=25)continue;
+   if(!local){
+    googleSyncApplyingRemote=true;
+    try{local=addTask({title:String(remote.title||'Untitled task').slice(0,180),src:'Google Tasks',due:googleTaskDue(remote),sid,done:googleTaskRemoteDone(remote),notify:false});if(local)local.notes=String(remote.notes||'').slice(0,8000)}
+    finally{googleSyncApplyingRemote=false}
+   }
+   if(local)googleSaveTaskLink(local,accountId,{taskId:remoteId,listId:remoteListId,lastSyncedLocalAt:Number(local.updatedAt)||Date.now(),lastSyncedRemoteAt:remoteUpdated||Date.now(),remoteDeleted:false,syncError:''});
+   continue;
+  }
+  const link=googleTaskLink(local,accountId),localUpdated=Number(local.updatedAt)||0;
+  if(remoteUpdated>Number(link?.lastSyncedRemoteAt||0)&&remoteUpdated>localUpdated){
+   googleTaskApplyRemote(local,remote,accountId,remoteListId);
+  }else if(localUpdated>Number(link?.lastSyncedLocalAt||0)){
+   await googleTaskPush(accountId,local,remoteListId);
+  }else{
+   googleSaveTaskLink(local,accountId,{...link,lastSyncedRemoteAt:Math.max(Number(link?.lastSyncedRemoteAt)||0,remoteUpdated),lastSyncedLocalAt:Math.max(Number(link?.lastSyncedLocalAt)||0,localUpdated)});
+  }
+ }
+ for(const local of [...(S.tasks||[])]){
+  if(local.dismissed_at||local.dismissedAt)continue;
+  const link=googleTaskLink(local,accountId);
+  if(!link?.taskId){await googleTaskPush(accountId,local,listId);continue}
+  if(local.googleSyncPending||Number(local.updatedAt)>Number(link.lastSyncedLocalAt||0))await googleTaskPush(accountId,local,listId);
+ }
+}
+async function googleTaskSyncNow(options={}){
+ if(googleTaskSyncBusy||!S?.loggedIn)return false;
+ googleTaskSyncBusy=true;const silent=options.silent===true,state=googleTaskSyncState();
+ try{
+  if(googleConnectionStatus===null)await refreshGoogleConnectionStatus();
+  const accounts=(googleConnectionStatus?.accounts||[]).filter(account=>String(account.status||'').toUpperCase()==='ACTIVE');
+  if(!accounts.length)return false;
+  const failures=[];
+  for(const account of accounts){
+   try{await googleSyncTasks(String(account.id))}
+   catch(error){failures.push((account.alias||account.email||'Google account')+': '+String(error?.message||error).slice(0,140))}
+  }
+  state.lastSyncAt=Date.now();state.lastError=failures.join(' · ').slice(0,400);googleTaskSyncLastAt=state.lastSyncAt;googleTaskSyncError=state.lastError;
+  save();
+  if(!silent)toast(failures.length?'Google task sync completed with errors: '+state.lastError:'Google Tasks synchronised with LifeLink.');
+  return failures.length===0;
+ }catch(error){
+  state.lastError=String(error?.message||error).slice(0,400);googleTaskSyncError=state.lastError;save();
+  if(!silent)toast('Google task sync failed: '+state.lastError.slice(0,180));
+  return false;
+ }finally{googleTaskSyncBusy=false}
+}
+
 function googleTaskCreate(){
   if(!googleSelectedTaskListId){toast('Create or select a task list first.');return}
   ask('Create Google task',[['title','Task title*','text'],['notes','Notes','text']],{},async data=>{
