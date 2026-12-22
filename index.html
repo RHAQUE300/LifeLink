@@ -235,9 +235,9 @@ input,select,textarea{border:1px solid rgba(0,0,0,.1);background:rgba(255,255,25
 .task-outcomes-tabs .btn:active{transform:scale(.96)}
 .task-period-view{padding-top:16px;animation:taskPeriodEnter .46s cubic-bezier(.16,1,.3,1) both;transform-origin:top center}
 @keyframes taskPeriodEnter{from{opacity:0;transform:translateY(13px) scale(.99);filter:blur(2px)}to{opacity:1;transform:translateY(0) scale(1);filter:blur(0)}}
-.task-daily-heading,.task-chart-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:10px}
-.task-daily-heading h3,.task-chart-heading h3{font-size:14px;font-weight:650;margin:0}
-.task-daily-heading .sub,.task-chart-heading .sub{font-size:11px;margin:2px 0 0}
+.task-daily-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:10px}
+.task-daily-heading h3{font-size:14px;font-weight:650;margin:0}
+.task-daily-heading .sub{font-size:11px;margin:2px 0 0}
 .task-daily-view>.bub-group:last-of-type{margin-bottom:12px}.task-daily-progress{height:10px;border-radius:99px;background:rgba(105,120,150,.18);overflow:hidden;margin:0 0 18px}.task-daily-progress i{display:block;height:100%;width:0;border-radius:inherit;background:linear-gradient(90deg,#6aa0ff,#7fe6bd);transition:width .7s cubic-bezier(.22,1,.36,1)}[data-theme=dark] .task-daily-progress{background:rgba(255,255,255,.12)}[data-theme=dark] .task-daily-progress i{background:#f5f5f7}
 @media(max-width:900px){.grid{grid-template-columns:1fr!important}body{padding:84px 12px 130px}.dk span{display:none}.cd{min-height:64px}#island{width:calc(100vw - 24px);right:12px}}
 main.in{animation:pg .45s cubic-bezier(.22,1,.36,1)}@keyframes pg{from{opacity:0;transform:translateY(10px)}}.dk{transition:background .25s}
@@ -532,8 +532,6 @@ body:not(.rm) details>summary{transition:color var(--ll-motion-normal) var(--mot
 body:not(.rm) details>summary:hover{color:var(--ac)}
 body:not(.rm) .bub-group-content{transition:grid-template-rows var(--ll-motion-slow) var(--motion-ease),opacity var(--ll-motion-normal) var(--motion-ease)}
 body:not(.rm) .task-period-view{animation:taskPeriodEnter var(--ll-motion-slow) var(--motion-ease) both}
-body:not(.rm) .task-chart-line{animation-timing-function:var(--motion-ease)}
-body:not(.rm) .task-chart-point{animation-timing-function:var(--motion-ease)}
 @supports selector(details::details-content){
  body:not(.rm) details{interpolate-size:allow-keywords}
  body:not(.rm) details::details-content{block-size:0;opacity:0;overflow:clip;transition:block-size var(--ll-motion-slow) var(--motion-ease),opacity var(--ll-motion-normal) var(--motion-ease),content-visibility var(--ll-motion-slow) allow-discrete}
@@ -929,13 +927,6 @@ header .smart-break-launcher{display:inline-grid;place-items:center;flex:0 0 38p
 .focus-bubble-launch{flex:none;min-height:44px;padding:7px 11px;font-size:11px;white-space:nowrap}
 .focus-workspace-overlay{animation:llCardArrive .32s var(--motion-ease,cubic-bezier(.22,1,.36,1))}
 @media(max-width:480px){.bub-group-head-row{align-items:stretch;flex-wrap:wrap}.bub-group-head-row>.bub-group-toggle{flex-basis:100%}.focus-bubble-launch{margin-left:auto}}
-</style><style id="lifelink-outcome-bars">
-.task-chart-bar{opacity:0;transform-box:fill-box;transform-origin:center bottom;animation:taskBarRise .68s var(--motion-ease,cubic-bezier(.22,1,.36,1)) both;animation-delay:calc(var(--bar-index,0)*24ms)}
-.task-chart-bar.is-zero{opacity:.42}
-.task-chart-zero-label{fill:var(--mut);font-size:9px;font-weight:700;opacity:0;animation:taskZeroIn .36s .32s both}
-@keyframes taskBarRise{from{opacity:0;transform:scaleY(.03)}to{opacity:.94;transform:scaleY(1)}}
-@keyframes taskZeroIn{to{opacity:.85}}
-@media(prefers-reduced-motion:reduce){.task-chart-bar,.task-chart-zero-label{animation:none;opacity:1}}
 </style>
 <style id="lifelink-smart-break-and-bubble-motion">
 .smart-break-backdrop{position:fixed;inset:0;z-index:9998;background:rgba(5,8,16,.76);backdrop-filter:blur(8px) saturate(.68);-webkit-backdrop-filter:blur(8px) saturate(.68);animation:smartBreakBackdropIn 300ms ease both}
