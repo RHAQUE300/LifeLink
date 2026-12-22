@@ -2254,7 +2254,9 @@ export default {
       }
       let webSearchResult = null;
       const wantsWebSearch = body.webSearch === true || shouldSearchWeb(messages);
-      if (wantsWebSearch && available.gemini) {
+      // Free Auto/OpenRouter mode must not invoke Gemini behind the scenes for web search.
+      // Gemini may be a metered project even when an OpenRouter free key is configured.
+      if (wantsWebSearch && available.gemini && requested !== "auto" && requested !== "openrouter") {
         try {
           webSearchResult = await searchWithGemini(messages, env);
           const citationsText = webSearchResult.citations.length
