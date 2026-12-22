@@ -1660,6 +1660,26 @@ body:not(.rm) :is(details.task-outcomes-disclosure,details.recent-open-disclosur
 .ll-ai-pending-group ul{margin:0;padding-left:20px;display:grid;gap:4px}
 .ll-ai-pending-group li{overflow-wrap:anywhere;line-height:1.4}
 </style>
+<style id="lifelink-notification-opaque-swipe-fix">
+/* Notification cards must be solid, not inherit the app-wide translucent glass surface. */
+.ll-notif-swipe-shell{background:#e9edf4!important}
+.ll-notif-card,
+.ll-notif-card.is-read{background:#fff!important;opacity:1!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+.ll-notif-card{border-color:rgba(35,48,70,.16)!important;box-shadow:0 4px 16px rgba(25,38,60,.10)!important}
+.ll-notif-swipe-delete{background:#c83f50!important}
+.ll-notif-swipe-read{background:#2866bd!important}
+.ll-notif-action,
+.ll-notif-action.is-delete{background:#fff!important;box-shadow:0 2px 10px rgba(0,0,0,.2)!important}
+.ll-notif-action.is-delete{color:#b42336!important}
+.ll-notif-action.is-read-toggle{color:#2459ad!important}
+[data-theme=dark] .ll-notif-swipe-shell{background:#11151d!important}
+[data-theme=dark] .ll-notif-card,
+[data-theme=dark] .ll-notif-card.is-read{background:#252b36!important;color:#f4f6fb!important;border-color:rgba(255,255,255,.15)!important;box-shadow:0 4px 18px rgba(0,0,0,.38)!important}
+[data-theme=dark] .ll-notif-heading,[data-theme=dark] .ll-notif-content{color:#f4f6fb!important}
+[data-theme=dark] .ll-notif-type{color:#b5bfce!important}
+[data-theme=dark] .ll-notif-action,
+[data-theme=dark] .ll-notif-action.is-delete{background:#f7f8fb!important}
+</style>
 </head><body><div id="ll-startup-screen" role="status" aria-live="polite"><div class="ll-startup-inner"><div class="ll-startup-brand"><img src="./lifelink-logo.webp" alt=""><strong>LifeLink</strong></div><div class="ll-startup-status"><span id="ll-startup-label">Starting LifeLink…</span><div class="ll-startup-track"><i id="ll-startup-progress"></i></div></div></div></div>
 
 <header class="glass" id="app-header" style="display:none">
