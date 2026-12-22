@@ -23,7 +23,9 @@ assert.ok(inventory.includes('ReadPasswordCsvExports(warnings, detectedProfiles)
 assert.ok(desktop.includes('message.TryGetProperty("includeProtectedData"'));
 assert.ok(!/if \(includeHistory\)[\s\S]{0,1000}ReadChromiumPasswords/.test(inventory));
 const browserCollector = html.slice(html.indexOf('function aiOrganiserCollectBrowser('), html.indexOf('\nasync function runAIOrganiser('));
-assert.ok(browserCollector.includes('new Set(["bookmark","history","tab","download"])'));
+assert.ok(browserCollector.includes('new Set(["bookmark","history","tab","download","page"])'));
+assert.ok(browserCollector.includes('Page deliberately read inside LifeLink'));
+assert.ok(browserCollector.includes('String(item.pageText||"").slice(0,4200)'));
 const pageCollector = html.slice(html.indexOf('function aiOrganiserCollectPageIntelligence('), html.indexOf('\nasync function runAIOrganiser('));
 assert.ok(pageCollector.includes('LifeLink Page Engine'));
 assert.ok(pageCollector.includes('Page type:'));
