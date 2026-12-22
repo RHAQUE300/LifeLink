@@ -1666,11 +1666,17 @@ body:not(.rm) :is(details.task-outcomes-disclosure,details.recent-open-disclosur
 .ll-notif-swipe-shell{background:transparent!important}
 .ll-notif-card,.ll-notif-card.is-read{background:var(--g)!important;opacity:1!important;backdrop-filter:blur(var(--bl,18px)) saturate(1.5)!important;-webkit-backdrop-filter:blur(var(--bl,18px)) saturate(1.5)!important}
 .ll-notif-card.is-dragging{transition:none!important;cursor:grabbing}
-.ll-notif-swipe-delete{background:#cf3f52!important}
-.ll-notif-swipe-read{background:#2e6fd0!important}
-.ll-notif-action,.ll-notif-action.is-delete,.ll-notif-action.is-read-toggle{background:transparent!important;color:#fff!important;box-shadow:none!important}
-.ll-notif-action{border:1px solid rgba(255,255,255,.45)!important;text-shadow:0 1px 2px rgba(0,0,0,.22)}
-.ll-notif-action svg{stroke:#fff!important}
+/* Neutral action wells stay behind the card; their icons appear only while a card is being swiped or left open. */
+.ll-notif-swipe-delete,.ll-notif-swipe-read{background:rgba(120,130,150,.13)!important}
+.ll-notif-action{opacity:0!important;pointer-events:none!important;background:transparent!important;color:var(--tx)!important;border:0!important;box-shadow:none!important;text-shadow:none!important;transition:opacity .12s ease}
+.ll-notif-swipe-shell.is-revealing .ll-notif-action,.ll-notif-swipe-shell.is-swiped .ll-notif-action{opacity:1!important;pointer-events:auto!important}
+.ll-notif-action.is-delete{color:#cf3f52!important}
+.ll-notif-action.is-read-toggle{color:var(--tx)!important}
+.ll-notif-action svg{stroke:currentColor!important}
+.ll-notification-island-list .ll-notif-card{padding:14px 16px;border-radius:17px;gap:6px}
+.ll-notification-island-list .ll-notif-type{display:inline-flex;align-self:flex-start;padding:3px 9px;border:1px solid var(--gb);border-radius:999px;background:color-mix(in srgb,var(--g) 82%,var(--tx) 4%);font-size:10px;font-weight:700;letter-spacing:.01em}
+.ll-notification-island-list .ll-notif-content{-webkit-line-clamp:2;line-clamp:2}
+.ll-notification-island-list .ll-notif-controls{margin-top:3px}
 </style>
 </head><body><div id="ll-startup-screen" role="status" aria-live="polite"><div class="ll-startup-inner"><div class="ll-startup-brand"><img src="./lifelink-logo.webp" alt=""><strong>LifeLink</strong></div><div class="ll-startup-status"><span id="ll-startup-label">Starting LifeLink…</span><div class="ll-startup-track"><i id="ll-startup-progress"></i></div></div></div></div>
 
@@ -2432,7 +2438,7 @@ function note(type,text,dismissable=true,dedupeKey=''){if(S?.p&&S.p[NP[type]]===
 const expandedNotificationIds=new Set();
 function connectorNote(connector,notificationType,content,options={}){const n={id:uid(),type:options.category||'Messages',connector:String(connector||'Connector'),notificationType:String(notificationType||'Update'),content:String(content||''),text:String(content||''),ts:Date.now(),read:false,dismissable:options.dismissable!==false,url:options.url||'',gmailId:options.gmailId||'',accountId:options.accountId||'',action:options.action||''};const key=options.dedupeKey||(n.gmailId?'gmail:'+n.accountId+':'+n.gmailId:'');const pushed=pushLifeLinkNotification(n,key);return pushed?n:null}
 function notificationDetails(n){return{connector:String(n.connector||n.service||n.provider||(n.action==='gmail'?'Google Gmail':'LifeLink')),kind:String(n.notificationType||n.subtype||n.kind||(n.action==='gmail'?'New email':n.type||'Notification')),content:String(n.content||n.message||n.text||''),url:String(n.url||n.webLink||n.link||'')}}
-function notificationCard(n){const d=notificationDetails(n),expanded=expandedNotificationIds.has(n.id),excerpt=d.content.replace(/\\s+/g,' ').trim();let safeUrl=false;try{safeUrl=['http:','https:'].includes(new URL(d.url).protocol)}catch{}const hasOpen=safeUrl||!!n.gmailId||n.action==='resetpw';let controls='';if(hasOpen)controls+=n.gmailId?'<button class="btn ll-notif-open" data-a="gmailto" data-i="'+esc(n.gmailId)+'">Open</button>':n.action==='resetpw'?'<button class="btn ll-notif-open pri" data-a="resetpw">Reset now</button>':'<button class="btn ll-notif-open" data-a="notifopen" data-i="'+esc(n.id)+'">Open</button>';if(excerpt.length>100)controls+='<button class="ll-notif-more" data-a="notifexpand" data-i="'+esc(n.id)+'">'+(expanded?'Show less':'Show more')+'</button>';if(n.dismissable)controls+='<button class="ll-notif-dismiss" data-a="dismissnotif" data-i="'+esc(n.id)+'" aria-label="Dismiss">×</button>';const actionLabel=n.read?'Mark as unread':'Mark as read';return '<div class="ll-notif-swipe-shell" data-notif-shell="'+esc(n.id)+'"><div class="ll-notif-swipe-action ll-notif-swipe-delete"><button type="button" class="ll-notif-action is-delete" data-notif-action="delete" data-i="'+esc(n.id)+'" aria-label="Delete notification" title="Delete"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2m-11 0 1 14h12l1-14M10 10v6m4-6v6"/></svg></button></div><div class="ll-notif-swipe-action ll-notif-swipe-read"><button type="button" class="ll-notif-action is-read-toggle" data-notif-action="read" data-i="'+esc(n.id)+'">'+(n.read?'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.34-5.66L4 8.7M4 4v4.7h4.7"/></svg>':'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 12 5 5L20 6"/></svg>')+'<span>'+actionLabel+'</span></button></div><article class="ll-notif-card'+(n.read?' is-read':'')+'" data-notif-id="'+esc(n.id)+'"><div class="ll-notif-heading">'+esc(d.connector)+'</div><div class="ll-notif-type">'+esc(d.kind)+'</div><div class="ll-notif-content'+(expanded?' expanded':'')+'">'+esc(excerpt||'No additional details.')+'</div><div class="ll-notif-controls">'+controls+'</div></article></div>'}
+function notificationCard(n){const d=notificationDetails(n),expanded=expandedNotificationIds.has(n.id),excerpt=d.content.replace(/\\s+/g,' ').trim();let safeUrl=false;try{safeUrl=['http:','https:'].includes(new URL(d.url).protocol)}catch{}const hasOpen=safeUrl||!!n.gmailId||n.action==='resetpw';let controls='';if(hasOpen)controls+=n.gmailId?'<button class="btn ll-notif-open" data-a="gmailto" data-i="'+esc(n.gmailId)+'">Open</button>':n.action==='resetpw'?'<button class="btn ll-notif-open pri" data-a="resetpw">Reset now</button>':'<button class="btn ll-notif-open" data-a="notifopen" data-i="'+esc(n.id)+'">Open</button>';if(excerpt.length>100)controls+='<button class="ll-notif-more" data-a="notifexpand" data-i="'+esc(n.id)+'">'+(expanded?'Show less':'Show more')+'</button>';if(n.dismissable)controls+='<button class="ll-notif-dismiss" data-a="dismissnotif" data-i="'+esc(n.id)+'" aria-label="Dismiss">×</button>';const actionLabel=n.read?'Mark as unread':'Mark as read';return '<div class="ll-notif-swipe-shell" data-notif-shell="'+esc(n.id)+'"><div class="ll-notif-swipe-action ll-notif-swipe-delete"><button type="button" class="ll-notif-action is-delete" data-notif-action="delete" data-i="'+esc(n.id)+'" aria-label="Delete notification" title="Delete"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2m-11 0 1 14h12l1-14M10 10v6m4-6v6"/></svg></button></div><div class="ll-notif-swipe-action ll-notif-swipe-read"><button type="button" class="ll-notif-action is-read-toggle" data-notif-action="read" data-i="'+esc(n.id)+'">'+'<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="12" r="3"/><circle cx="18" cy="12" r="3"/><path d="M9 12h6M3 12H1m22 0h-2"/></svg>'+'<span>'+actionLabel+'</span></button></div><article class="ll-notif-card'+(n.read?' is-read':'')+'" data-notif-id="'+esc(n.id)+'"><div class="ll-notif-heading">'+esc(d.connector)+'</div><div class="ll-notif-type">'+esc(d.kind)+'</div><div class="ll-notif-content'+(expanded?' expanded':'')+'">'+esc(excerpt||'No additional details.')+'</div><div class="ll-notif-controls">'+controls+'</div></article></div>'}
 function notificationIsSystem(n){return String(n.type||'').toLowerCase()==='system'||String(n.notificationType||n.kind||'').toLowerCase().includes('system')||n.system===true}
 function notificationPreferenceKey(n){return [String(n.type||'Other'),String(n.connector||n.service||n.provider||'LifeLink')].join('|').toLowerCase()}
 function recordNotificationFeedback(n,action){if(!S||!n)return;if(!S.aiNotificationPrefs||typeof S.aiNotificationPrefs!=='object')S.aiNotificationPrefs={};const key=notificationPreferenceKey(n),entry=S.aiNotificationPrefs[key]||(S.aiNotificationPrefs[key]={kept:0,dismissed:0,fastDismissed:0,opened:0,lastActionAt:0});const age=Math.max(0,Date.now()-(Number(n.ts)||Date.now()));if(action==='dismiss'){entry.dismissed=(entry.dismissed||0)+1;if(age<30000)entry.fastDismissed=(entry.fastDismissed||0)+1}if(action==='keep')entry.kept=(entry.kept||0)+1;if(action==='open')entry.opened=(entry.opened||0)+1;entry.lastActionAt=Date.now();save()}
@@ -2460,7 +2466,7 @@ function notificationIsUseful(n){if(!n)return false;if(n.isReminder===true||n.pr
 function alertUsefulNotification(n){if(!n||n.alertedAsUseful||n.aiBucket!=='useful')return;n.alertedAsUseful=true;ringBell();playLifeLinkTone('notification');if(islandMode==='notifications')refreshIsland();else openIsland('notifications');}
 function renderNotificationList(){const list=S.notifs.filter(n=>!notificationIsSystem(n)&&(U.nf==='All'||n.type===U.nf)),sorted=list.slice().sort((a,b)=>notificationUsefulScore(b)-notificationUsefulScore(a)||(Number(b.ts)||0)-(Number(a.ts)||0)),useful=sorted.filter(notificationIsUseful),other=sorted.filter(n=>!useful.includes(n)),section=(title,items,open)=>'<section class="ll-notif-section"><details '+(open?'open':'')+'><summary><b>'+title+' · '+items.length+'</b></summary><div class="ll-notif-list">'+(items.length?items.map(notificationCard).join(''):empty('Nothing here yet'))+'</div></details></section>';return section('Useful',useful,true)+section('Other',other,false)}
 let notificationSwipe=null;
-function closeNotificationSwipe(except){document.querySelectorAll('.ll-notif-swipe-shell.is-swiped').forEach(shell=>{if(shell!==except){shell.classList.remove('is-swiped');delete shell.dataset.swipeAction;const card=shell.querySelector('.ll-notif-card');if(card){card.classList.remove('is-dragging');card.style.transition='';card.style.transform='';}}})}
+function closeNotificationSwipe(except){document.querySelectorAll('.ll-notif-swipe-shell.is-swiped').forEach(shell=>{if(shell!==except){shell.classList.remove('is-swiped','is-revealing');delete shell.dataset.swipeAction;const card=shell.querySelector('.ll-notif-card');if(card){card.classList.remove('is-dragging');card.style.transition='';card.style.transform='';}}})}
 function applyNotificationSwipeAction(action,id){const n=S?.notifs?.find(item=>String(item.id)===String(id));if(!n)return;if(action==='delete'){dismissNotif(n.id);return;}n.read=!n.read;if(n.read)recordNotificationFeedback(n,'keep');save();badge();render();if(islandMode==='notifications'){if(S.notifs.some(item=>!notificationIsSystem(item)&&item.aiBucket==='useful'))refreshIsland();else closeIsland(true);}toast(n.read?'Marked as read':'Marked as unread');}
 document.addEventListener('click',event=>{const button=event.target instanceof Element?event.target.closest('.ll-notif-action[data-notif-action]'):null;if(!button)return;event.preventDefault();event.stopPropagation();applyNotificationSwipeAction(button.dataset.notifAction,button.dataset.i);});
 document.addEventListener('pointerdown',event=>{
@@ -2477,6 +2483,7 @@ document.addEventListener('pointermove',event=>{
  const dx=event.clientX-swipe.x,dy=event.clientY-swipe.y;
  if(!swipe.axis&&Math.max(Math.abs(dx),Math.abs(dy))>=8)swipe.axis=Math.abs(dx)>Math.abs(dy)*1.15?'horizontal':'vertical';
  if(swipe.axis!=='horizontal')return;
+ swipe.shell.classList.add('is-revealing');
  event.preventDefault();
  const travel=Math.max(-148,Math.min(148,dx));
  swipe.card.style.transform='translate3d('+travel+'px,0,0)';
@@ -2484,7 +2491,7 @@ document.addEventListener('pointermove',event=>{
 },{passive:false});
 document.addEventListener('pointerup',event=>{
  const swipe=notificationSwipe;if(!swipe||event.pointerId!==swipe.pointerId)return;
- notificationSwipe=null;swipe.card.classList.remove('is-dragging');
+ notificationSwipe=null;swipe.card.classList.remove('is-dragging');swipe.shell.classList.remove('is-revealing');
  const dx=event.clientX-swipe.x,dy=event.clientY-swipe.y;
  if(!swipe.moved||Math.abs(dx)<52||Math.abs(dx)<Math.abs(dy)*1.2){
   swipe.card.style.transition='';swipe.card.style.transform='';return;
@@ -2496,7 +2503,7 @@ document.addEventListener('pointerup',event=>{
  swipe.shell.classList.add('is-swiped');
  swipe.shell.dataset.swipeAction=deleteSwipe?'delete':'read';
 },{passive:true});
-document.addEventListener('pointercancel',event=>{const swipe=notificationSwipe;if(!swipe||event.pointerId!==swipe.pointerId)return;notificationSwipe=null;swipe.card.classList.remove('is-dragging');swipe.card.style.transition='';swipe.card.style.transform='';});
+document.addEventListener('pointercancel',event=>{const swipe=notificationSwipe;if(!swipe||event.pointerId!==swipe.pointerId)return;notificationSwipe=null;swipe.card.classList.remove('is-dragging');swipe.shell.classList.remove('is-revealing');swipe.card.style.transition='';swipe.card.style.transform='';});
 let lifeLinkLastOutcomeSoundAt=0;
 function toast(m){
   const t=$('#toast');t.textContent=m;t.classList.add('open');
