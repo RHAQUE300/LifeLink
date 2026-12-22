@@ -119,4 +119,14 @@ assert.ok(html.includes("sender:String(message?.from||'')"),
   "Gmail notifications must retain sender identity for detailed learning.");
 assert.ok(html.includes("accounts.filter(a=>a.provider==='composio'&&a.status==='ACTIVE').sort"),
   "After OAuth, select the newly linked account rather than the first account.");
+assert.ok(worker.includes("allow_multiple: true"),
+  "Google OAuth must explicitly allow multiple active connections for the same user/auth config.");
+assert.ok(worker.includes('"lifelink-google-" + crypto.randomUUID()'),
+  "Each Google connection must receive a unique Composio alias.");
+assert.ok(worker.includes("account.state?.val?.displayName"),
+  "Google account labels should use the provider identity when Composio supplies it.");
+assert.ok(html.includes("googleconn:()=>startGoogleConnect(true)"),
+  "The Google Accounts Add button must force a new OAuth connection instead of reusing the existing account.");
+assert.ok(html.includes("googleaccountadd:()=>{closeModal();startGoogleConnect(true)}"),
+  "The account switcher's Add another account action must force a new OAuth connection.");
 console.log("Google bidirectional task/calendar sync and unified activity notification regression checks passed.");
