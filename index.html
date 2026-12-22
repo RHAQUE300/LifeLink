@@ -8858,7 +8858,9 @@ async function editGoogleCalendarEvent(id){
  ask('Edit Google Calendar event',EF.slice(0,3),values,async data=>{
   try{
    const payload=localGoogleEventPayload(data);
-   await requestGoogleService('calendar.update',{eventId:event.id,event:payload});
+   const accountId=String(event._lifeLinkGoogleAccountId||'');
+   if(!accountId)throw new Error('This calendar event has no verified Google account association.');
+   await requestGoogleService('calendar.update',{eventId:event.id,event:payload},accountId);
    await refreshGoogleCalendar();toast('Google Calendar event updated');
   }catch(error){toast('Google Calendar update failed: '+String(error?.message||error).slice(0,180))}
  });
@@ -8866,7 +8868,12 @@ async function editGoogleCalendarEvent(id){
 async function deleteGoogleCalendarEvent(id){
  const event=(googleCalendarEvents||[]).find(item=>String(item.id)===String(id));if(!event)return;
  askConfirm('Delete Google Calendar event','Delete “'+String(event.summary||'this event')+'” from Google Calendar?',async()=>{
-  try{await ensureGoogleCalendarAccount();await requestGoogleService('calendar.delete',{eventId:event.id});await refreshGoogleCalendar();toast('Google Calendar event deleted')}
+  try{
+   const accountId=String(event._lifeLinkGoogleAccountId||'');
+   if(!accountId)throw new Error('This calendar event has no verified Google account association.');
+   await requestGoogleService('calendar.delete',{eventId:event.id},accountId);
+   await refreshGoogleCalendar();toast('Google Calendar event deleted')
+  }
   catch(error){toast('Google event could not be deleted: '+String(error?.message||error).slice(0,180))}
  });
 }
