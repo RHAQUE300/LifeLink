@@ -81,24 +81,42 @@ assert.ok(html.includes("pollMicrosoftNotifications()},5*60*1000"),
   "Outlook, OneDrive and Teams activity must be polled in the background.");
 
 
-// Notification usefulness feedback replaces the old per-card dismiss cross.
-// Dismissal remains available through the existing swipe-to-delete action.
+// Notification learning is sender- and event-type-specific. Bulk clear teaches
+// negative preferences; an individual swipe only removes the current item.
 const notificationCardStart = html.indexOf("function notificationCard(n){");
 const notificationCardEnd = html.indexOf("\nfunction notificationIsSystem", notificationCardStart);
 assert.ok(notificationCardStart >= 0 && notificationCardEnd > notificationCardStart);
 const notificationCard = html.slice(notificationCardStart, notificationCardEnd);
-assert.ok(notificationCard.includes('class="ll-notif-useful" data-a="notifuseful"'));
+assert.ok(notificationCard.includes('data-a="notifuseful"'));
+assert.ok(notificationCard.includes('data-a="notifnotuseful"'));
 assert.ok(notificationCard.includes("Mark as useful"));
+assert.ok(notificationCard.includes("Mark as not useful"));
 assert.ok(!notificationCard.includes("ll-notif-dismiss"));
-assert.ok(notificationCard.includes('data-notif-action="delete"'),
-  "Swipe-to-delete must remain available.");
-assert.ok(html.includes("function markNotificationUseful(id){"));
-assert.ok(html.includes("n.userMarkedUseful=true;n.priority='useful';n.aiBucket='useful'"));
-assert.ok(html.includes("if(action==='useful')entry.useful=(entry.useful||0)+1"));
-assert.ok(html.includes("Number(p.useful||0)*4"),
-  "Useful feedback must influence future notification ranking.");
-assert.ok(html.includes("!n.userMarkedUseful"),
-  "AI triage must not overwrite a user's explicit useful rating.");
-assert.ok(html.includes("notifuseful:()=>markNotificationUseful(i)"));
-
+assert.ok(notificationCard.includes('data-notif-action="delete"'));
+assert.ok(html.includes("function notificationSender(n){"));
+assert.ok(html.includes("function notificationEventType(n){"));
+assert.ok(html.includes("function notificationRuleKey(n){"));
+assert.ok(html.includes("S.aiNotificationPrefs[notificationRuleKey(n)]={bucket:'other'"));
+assert.ok(html.includes("S.aiNotificationPrefs[notificationRuleKey(n)]={bucket:'useful'"));
+assert.ok(html.includes("function markNotificationNotUseful(id){"));
+assert.ok(html.includes("notifnotuseful:()=>markNotificationNotUseful(i)"));
+assert.ok(html.includes("cleared.forEach(n=>{recordNotificationFeedback(n,'notUseful')"));
+const swipeDismissStart=html.indexOf("function dismissNotif(id){");
+const swipeDismissEnd=html.indexOf("\nfunction leaveAICfg",swipeDismissStart);
+assert.ok(swipeDismissStart>=0&&swipeDismissEnd>swipeDismissStart);
+assert.ok(!html.slice(swipeDismissStart,swipeDismissEnd).includes("recordNotificationFeedback"),
+  "A single swipe-to-clear must not train the future filter.");
+assert.ok(html.includes("async function refreshGoogleCalendar(){"));
+const calendarSyncStart=html.indexOf("async function refreshGoogleCalendar(){");
+const calendarSyncEnd=html.indexOf("\nasync function pollGoogleMail(){",calendarSyncStart);
+const calendarSync=html.slice(calendarSyncStart,calendarSyncEnd);
+assert.ok(calendarSync.includes("for(const account of accounts)"),
+  "Calendar sync must iterate every connected Google account.");
+assert.ok(calendarSync.includes("googleAccountId:accountId"),
+  "Imported calendar events must retain their source account.");
+assert.ok(calendarSync.includes("requestGoogleService('calendar.list'")&&calendarSync.includes("},accountId)"));
+assert.ok(html.includes("sender:String(message?.from||'')"),
+  "Gmail notifications must retain sender identity for detailed learning.");
+assert.ok(html.includes("accounts.filter(a=>a.provider==='composio'&&a.status==='ACTIVE').sort"),
+  "After OAuth, select the newly linked account rather than the first account.");
 console.log("Google bidirectional task/calendar sync and unified activity notification regression checks passed.");
