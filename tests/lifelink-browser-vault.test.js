@@ -111,7 +111,30 @@ assert.ok(!vaultDialogSource.includes('data-ll-reveal'),
   assert.equal(autofillOpened.records.find(item => item.field === 'email').value, 'ray@example.test');
   assert.ok(!autofillVault.vault.ciphertext.includes('ray@example.test'), 'personal autofill values must remain encrypted');
 
-  console.log('LifeLink encrypted browser vault tests passed.');
+  
+const browserImportStart = html.indexOf('async function lifeLinkBrowserVaultImportFiles(files){');
+const browserImportEnd = html.indexOf('function lifeLinkEnableDeviceAutoImport(', browserImportStart);
+assert.ok(browserImportStart >= 0 && browserImportEnd > browserImportStart, 'the Browser Vault file-import workflow must exist.');
+const browserImportSource = html.slice(browserImportStart, browserImportEnd);
+assert.ok(browserImportSource.includes("name.endsWith('.json')") && browserImportSource.includes('lifeLinkBrowserVaultImportSnapshotFile(file)'),
+  'encrypted Browser Vault JSON snapshots must be importable.');
+assert.ok(browserImportSource.includes("name.endsWith('.csv')") && browserImportSource.includes('lifeLinkBrowserImportPasswordCsv(file)'),
+  'browser password CSV exports must use the dedicated parser.');
+assert.ok(browserImportSource.includes("name.endsWith('.txt')") && browserImportSource.includes('lifeLinkBrowserImportCookiesFile(file)'),
+  'Netscape cookie text exports must use the dedicated parser.');
+assert.ok(browserImportSource.includes("lifeLinkBrowserVaultWithAccess('Import browser data files'") &&
+  browserImportSource.includes('accepted') && browserImportSource.includes('skipped') && browserImportSource.includes('failed'),
+  'file imports must require the unlocked Vault and report saved, skipped and failed files separately.');
+assert.ok(browserImportSource.includes('unsupported browser import file') && browserImportSource.includes('continue'),
+  'unsupported file types must be skipped safely rather than interpreted as browser data.');
+const autoImportStart = html.indexOf('function lifeLinkMaybeAutoImportBrowserData(){');
+const autoImportEnd = html.indexOf('\n}', autoImportStart);
+assert.ok(autoImportStart >= 0 && autoImportEnd > autoImportStart, 'automatic browser import gate must exist.');
+const autoImportSource = html.slice(autoImportStart, autoImportEnd);
+assert.ok(autoImportSource.includes('lifeLinkDesktopHostReady') && autoImportSource.includes('S?.loggedIn') && autoImportSource.includes('lifeLinkBrowserVaultIsUnlocked()'),
+  'automatic profile imports must require Desktop, a signed-in account and an unlocked Browser Vault.');
+
+console.log('LifeLink encrypted browser vault tests passed.');
 })().catch(error => { console.error(error); process.exitCode = 1; });
 
 const stableImportIdSource = html.slice(html.indexOf('function lifeLinkBrowserStableImportId('), html.indexOf('async function lifeLinkBrowserImportPasswordCsv('));
