@@ -6367,10 +6367,10 @@ async function lifeLinkBrowserImportBookmarksHtml(file,targetProfile={}){
    sourceBrowser:targetProfile.browser,sourceProfile:targetProfile.profile,profileId:targetProfile.profileId||'',updatedAt:added>0?added*1000:Date.now()});
  }
  if(!records.length)throw new Error('No valid HTTP/HTTPS bookmarks were found in this HTML export.');
- const accepted=await lifeLinkBrowserVaultAskConfirmWithLease('Import bookmarks for '+targetProfile.browser+' · '+targetProfile.profile,
+ askConfirm('Import bookmarks for '+targetProfile.browser+' · '+targetProfile.profile,
   'Import '+records.length+' bookmarks into this exact browser profile in LifeLink? The source browser is not changed.',
-  async()=>{const count=lifeLinkBrowserPublicMerge(records);toast('Imported '+count+' bookmark(s) for '+targetProfile.browser+' · '+targetProfile.profile+'.');lifeLinkBrowserRuntimePatchVisibleCard();return false});
- return accepted===false?records.length:accepted;
+  ()=>{const count=lifeLinkBrowserPublicMerge(records);toast('Imported '+count+' bookmark(s) for '+targetProfile.browser+' · '+targetProfile.profile+'.');lifeLinkBrowserRuntimePatchVisibleCard()});
+ return records.length;
 }
 async function lifeLinkBrowserImportProfileCsv(file,targetProfile={},kind='tab'){
  if(!file)return false;
@@ -6396,10 +6396,10 @@ async function lifeLinkBrowserImportProfileCsv(file,targetProfile={},kind='tab')
  }
  if(!records.length)throw new Error('No valid HTTP/HTTPS records were found in the CSV.');
  const label=kind==='history'?'history':kind==='downloads'?'download references':'tab references';
- const accepted=await lifeLinkBrowserVaultAskConfirmWithLease('Import '+label+' for '+targetProfile.browser+' · '+targetProfile.profile,
+ askConfirm('Import '+label+' for '+targetProfile.browser+' · '+targetProfile.profile,
   'Import '+records.length+' '+label+' into the exact selected profile? Download contents are not copied and tabs are not reopened.',
-  async()=>{if(kind==='history'){await lifeLinkBrowserVaultMergeAndSave(records)}else lifeLinkBrowserPublicMerge(records);toast('Imported '+records.length+' '+label+'.');lifeLinkBrowserRuntimePatchVisibleCard();return false});
- return accepted===false?records.length:accepted;
+  ()=>{const persist=async()=>{if(kind==='history')await lifeLinkBrowserVaultWithAccess('Import browsing history',()=>lifeLinkBrowserVaultMergeAndSave(records));else lifeLinkBrowserPublicMerge(records);toast('Imported '+records.length+' '+label+'.');lifeLinkBrowserRuntimePatchVisibleCard()};persist().catch(error=>toast(String(error?.message||error)))});
+ return records.length;
 }
 async function lifeLinkBrowserImportProfileAutofillCsv(file,targetProfile={}){
  if(!file)return false;
