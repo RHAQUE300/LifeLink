@@ -133,6 +133,15 @@ assert.ok(browserImportSource.includes("lifeLinkBrowserVaultWithAccess('Import b
   'file imports must require the unlocked Vault and report saved, skipped and failed files separately.');
 assert.ok(browserImportSource.includes('unsupported browser import file') && browserImportSource.includes('continue'),
   'unsupported file types must be skipped safely rather than interpreted as browser data.');
+assert.ok(html.includes('function lifeLinkBrowserRequestSingleProfileImport(profile)') && html.includes('profileIds:[profile.profileId]'),
+  'native browser imports must be restricted to the exact selected profile.');
+assert.ok(html.includes("lifeLinkBrowserAddProfileImportButton(tools,'Bookmarks HTML'") &&
+  html.includes("lifeLinkBrowserAddProfileImportButton(tools,'History CSV'") &&
+  html.includes("lifeLinkBrowserAddProfileImportButton(tools,'Payment CSV'"),
+  'each detected browser profile must expose its profile-scoped import actions.');
+assert.ok(html.includes('async function lifeLinkBrowserVaultStorePageSnapshot(model)') &&
+  html.includes('Page deliberately read inside LifeLink'),
+  'explicitly read WebView2 pages must be retained in the encrypted Vault and identified as page content.');
 const autoImportStart = html.indexOf('function lifeLinkMaybeAutoImportBrowserData(){');
 const autoImportEnd = html.indexOf('\n}', autoImportStart);
 assert.ok(autoImportStart >= 0 && autoImportEnd > autoImportStart, 'automatic browser import gate must exist.');
