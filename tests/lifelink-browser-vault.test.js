@@ -28,7 +28,7 @@ assert.ok(!vaultDialogSource.includes('data-ll-reveal'),
   const created = await vault.create('correct horse battery staple', records);
   assert.equal(created.vault.recordCount, 3, 'only safe HTTP(S) records and supported page captures should be encrypted');
   const unlocked = await vault.unlock(created.vault, 'correct horse battery staple');
-  assert.equal(unlocked.records.length, 2);
+  assert.equal(unlocked.records.length, 3);
   assert.equal(unlocked.records[0].url, 'https://school.example/portal');
   const pageRecord = unlocked.records.find(item => item.kind === 'page');
   assert.ok(pageRecord, 'explicitly read page content must be supported by the encrypted vault');
@@ -40,7 +40,7 @@ assert.ok(!vaultDialogSource.includes('data-ll-reveal'),
     { id:'new', title:'School portal updated', url:'https://school.example/portal', folder:'School', kind:'bookmark', lastVisitedAt:1000 },
     { id:'c', title:'Calendar', url:'https://school.example/calendar', folder:'School', kind:'bookmark' }
   ]);
-  assert.equal(merged.length, 3);
+  assert.equal(merged.length, 4);
   assert.equal(merged.find(item => item.kind === 'bookmark' && item.folder === 'School').lastVisitedAt, 1000);
   const remoteUpdate = await vault.seal([
     { id:'remote', title:'Remote bookmark', url:'https://remote.example/', folder:'Remote', kind:'bookmark' }
@@ -51,10 +51,10 @@ assert.ok(!vaultDialogSource.includes('data-ll-reveal'),
   await assert.rejects(() => vault.open(remoteUpdate, otherDevice.key), /did not unlock/,
     'a device with the wrong vault key must not read or replace the encrypted cloud snapshot');
   const multiDeviceMerge = vault.mergeRecords(merged, openedWithExistingKey);
-  assert.equal(multiDeviceMerge.length, 4, 'two devices should be able to merge independent additions before re-encrypting');
+  assert.equal(multiDeviceMerge.length, 5, 'two devices should be able to merge independent additions before re-encrypting');
   const updated = await vault.seal(multiDeviceMerge, unlocked.key, created.vault);
   const roundTrip = await vault.unlock(updated, 'correct horse battery staple');
-  assert.equal(roundTrip.records.length, 4);
+  assert.equal(roundTrip.records.length, 5);
   const secrets = [
     {id:'login-1',kind:'credential',title:'Example login',url:'https://accounts.example/login',username:'ray@example.com',password:'vault-secret'},
     {id:'cookie-1',kind:'cookie',title:'Session cookie',url:'https://accounts.example/',name:'sid',value:'session-secret',domain:'accounts.example',path:'/',secure:true,httpOnly:true,sameSite:'lax'}
