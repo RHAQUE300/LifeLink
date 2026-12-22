@@ -47,7 +47,7 @@ assert.match(organiser, /MICROSOFT_365_EXCEL_SEARCH_FILES/);
 assert.match(organiser, /MICROSOFT_365_LIST_WORKSHEETS/);
 assert.match(organiser, /MICROSOFT_365_GET_WORKBOOK_USED_RANGE/);
 assert.match(organiser, /2,100,"skiptoken"/);
-assert.match(html, /if\(toolkit==="microsoft_365"\)\{\s*try\{await aiOrganiserCollectTeams/);
+assert.match(html, /if\(toolkit==="microsoft_365"&&fullScan\)\{\s*try\{await aiOrganiserCollectTeams/);
 
 
 assert.match(worker,/params\.append\("cursor", cursor\)/,'Microsoft connected account listing must follow Composio cursors');
