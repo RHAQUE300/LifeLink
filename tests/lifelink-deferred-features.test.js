@@ -242,7 +242,7 @@ const googleManagerStart = appSource.indexOf('function googleManagerMarkup(){');
 const googleManagerEnd = appSource.indexOf('\nfunction renderGoogleManager()', googleManagerStart);
 assert.ok(googleManagerStart >= 0 && googleManagerEnd > googleManagerStart, 'Google account manager renderer must remain testable.');
 const googleManagerSource = appSource.slice(googleManagerStart, googleManagerEnd);
-assert.ok(googleManagerSource.includes('Add account') && googleManagerSource.includes('googledisc'), 'Google account connect and disconnect actions must remain available.');
+assert.ok(googleManagerSource.includes('data-a="googleconn"') && googleManagerSource.includes('googledisc'), 'Google account connect and disconnect actions must remain available.');
 assert.doesNotMatch(googleManagerSource, /Google services|google-services-collapsible|google-service-card|Add to Apps|<details/, 'Google connection UI must not render an add-services dropdown.');
 
 assert.ok(appSource.includes('async function requestGoogleService(operation,params={},accountIdOverride=null)'), 'Google reads must support an explicit connected-account ID.');
