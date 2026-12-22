@@ -149,3 +149,24 @@ assert.ok(html.includes("open.slice(0,200)"),
   "AI workspace context must include more than the previous 80-task window");
 assert.ok(html.includes("const target=a.n!=null?a.n:(a.match||title)") && html.includes("resolveTask(target,false)"),
   "AI deletion must resolve tasks by number or title and report ambiguous matches");
+
+
+// Task deletion must commit locally before optional provider sync work can fail.
+const removeTaskStart=html.indexOf("function removeTask(task,reason='Deleted'){");
+const removeTaskEnd=html.indexOf("\nfunction commitTaskDismissal",removeTaskStart);
+assert.ok(removeTaskStart>=0&&removeTaskEnd>removeTaskStart);
+const removeTaskSource=html.slice(removeTaskStart,removeTaskEnd);
+assert.ok(removeTaskSource.indexOf("S.tasks=S.tasks.filter")<removeTaskSource.indexOf("googleTaskQueueDelete(task)"),
+  "local task deletion must happen before Google sync is queued");
+assert.ok(removeTaskSource.includes("try{googleTaskQueueDelete(task)}catch(error)"),
+  "Google sync errors must not cancel local task deletion");
+assert.ok(removeTaskSource.includes("try{")&&removeTaskSource.includes("Microsoft task deletion could not be queued"),
+  "Microsoft sync errors must not cancel local task deletion");
+assert.ok(html.includes("const taskId=String(i??'')")&&html.includes("const current=S.tasks.find(x=>String(x.id)===taskId)"),
+  "the bubble delete confirmation must resolve the current task by stable ID when confirmed");
+assert.ok(html.includes("[taskId:${String(t.id)}] #${t.n} ${t.title}"),
+  "AI workspace context must expose the stable ID for each task bubble");
+assert.ok(html.includes("const direct=a.id!=null?S.tasks.find(task=>String(task.id)===String(a.id)):null"),
+  "AI task deletion must resolve the exact stable task ID before falling back to title/number matching");
+assert.ok(html.includes("delete_task{id or n or match}"),
+  "the AI action contract must teach the model to use stable task IDs");
