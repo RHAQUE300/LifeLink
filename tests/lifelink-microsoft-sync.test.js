@@ -36,9 +36,9 @@ assert.match(html, /microsoftSyncTimer=setInterval\(\(\)=>microsoftSyncNow\(\{si
 assert.match(html, /data-msync="tasksEnabled"/);
 assert.match(html, /data-a="microsoftsyncnow"/);
 assert.match(html, /data-a="microsoftsyncall"/);
-assert.match(html, /microsoftSyncQueueTask\(task\);return true/);
-assert.match(html, /microsoftSyncQueueTask\(t\);save\(\);render\(\)/);
-assert.match(html, /microsoftSyncQueueTask\(t\);save\(\)\}/);
+assert.match(html, /microsoftSyncQueueTask\(task\);googleSyncQueueTask\(task\);return true/);
+assert.match(html, /microsoftSyncQueueTask\(t\);googleSyncQueueTask\(t\);save\(\);render\(\)/);
+assert.match(html, /microsoftSyncQueueTask\(t\);googleSyncQueueTask\(t\);save\(\)\}/);
 assert.match(html, /microsoftSyncNow\(\{silent:true\}\)/);
 
 for (const slug of [
