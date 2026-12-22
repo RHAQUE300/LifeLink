@@ -91,7 +91,7 @@ jobs:
         run: node tests/lifelink-microsoft-connection.test.js
       - name: Run Microsoft To Do bidirectional sync regression tests
         run: node tests/lifelink-microsoft-sync.test.js
-      - name: Run Google bidirectional sync and activity notification regressions
+      - name: Run Google sync and connected-service notification regressions
         run: node tests/lifelink-google-sync.test.js
       - name: Run notification panel and swipe regression tests
         run: node tests/lifelink-notifications.test.js
