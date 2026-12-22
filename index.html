@@ -1511,7 +1511,9 @@ body:not(.rm) details.task-outcomes-disclosure>.task-outcomes-summary:focus-visi
 .recent-open-strip .recent-open-copy{gap:0;padding:0 2px 1px}
 .recent-open-strip .recent-open-copy b{font-size:10px}
 .recent-open-strip .recent-open-copy small{display:none}
-.recent-open-content{padding-top:12px;max-height:58vh;overflow-y:auto;overscroll-behavior:contain}
+.recent-open-content{padding-top:12px;max-height:none;overflow:visible;overscroll-behavior:contain}
+/* In the expanded state, scroll the disclosure as one surface so the pinned preview row moves with the remaining snapshots. */
+.recent-open-disclosure[open]{max-height:58vh;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}
 .recent-open-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:10px;margin-top:0}
 body:not(.rm) :is(details.task-outcomes-disclosure,details.recent-open-disclosure)>.task-outcomes-summary,
 body:not(.rm) details.recent-open-disclosure>.recent-open-summary{transition:color var(--ll-motion-normal,300ms) var(--motion-ease,cubic-bezier(.22,1,.36,1))}
