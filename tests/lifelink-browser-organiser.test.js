@@ -26,6 +26,8 @@ const browserCollector = html.slice(html.indexOf('function aiOrganiserCollectBro
 assert.ok(browserCollector.includes('new Set(["bookmark","history","tab","download","page"])'));
 assert.ok(browserCollector.includes('Page deliberately read inside LifeLink'));
 assert.ok(browserCollector.includes('String(item.pageText||"").slice(0,4200)'));
+assert.ok(html.includes('"browser-page":5') && html.includes('source.kind==="browser-page"'),
+  'deliberately read pages may support tasks only when they contain concrete actionable evidence.');
 const pageCollector = html.slice(html.indexOf('function aiOrganiserCollectPageIntelligence('), html.indexOf('\nasync function runAIOrganiser('));
 assert.ok(pageCollector.includes('LifeLink Page Engine'));
 assert.ok(pageCollector.includes('Page type:'));
