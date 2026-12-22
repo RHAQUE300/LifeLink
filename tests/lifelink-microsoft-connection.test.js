@@ -23,8 +23,11 @@ assert.match(worker, /apiVersion: "v3\.1"/);
 
 const manager = html.slice(html.indexOf("function microsoftManagerMarkup"), html.indexOf("function renderMicrosoftManager"));
 assert.match(manager, /data-k="microsoft_365"/);
-assert.match(manager, /Connect multiple personal or work Microsoft accounts/);
-assert.match(manager, /Add Microsoft account/);
+assert.match(manager, /ll-connector-manager-heading.*Accounts/);
+assert.match(manager, /data-a="microsoftconnect" data-k="microsoft_365"/);
+assert.match(manager, /data-a="connectoraccounttoggle"/);
+assert.match(manager, /data-a="connectoraccountrefresh"/);
+assert.match(manager, /data-a="microsoftconnect" data-k="microsoft_365">＋ Add/);
 assert.doesNotMatch(manager, /data-k="personal_outlook"|data-k="personal_onedrive"|data-k="personal_excel"|data-k="teams"|data-k="work"/);
 
 const organiser = html.slice(html.indexOf("async function aiOrganiserCollectTeams"), html.indexOf("function aiOrganiserNormaliseTitle"));
@@ -54,6 +57,6 @@ assert.match(worker,/params\.append\("cursor", cursor\)/,'Microsoft connected ac
 assert.match(worker,/result\?\.next_cursor \|\| result\?\.nextCursor/,'Microsoft connected account listing must detect another page');
 assert.match(worker,/displayName: account\.state\?\.val\?\.displayName/,'Microsoft status must expose the provider-side account identity');
 assert.match(manager,/a\.displayName\|\|a\.alias/,'Settings must identify each connected Microsoft account');
-assert.match(manager,/String\(a\.toolkit\|\|a\.toolkit_slug\|\|""\)\.toLowerCase\(\)==="microsoft_365"&&String\(a\.status\|\|""\)\.toUpperCase\(\)==="ACTIVE"/,'the Microsoft 365 count must include only active unified accounts');
+assert.match(manager,/const rows=accounts\.map\(a=>/,"Microsoft manager must list every connected account row.");
 
 console.log("Microsoft 365 multi-account regression tests passed.");

@@ -228,13 +228,21 @@ assert.ok(connectorsStart >= 0 && connectorsEnd > connectorsStart, 'Connectors t
 const connectorsMarkup = appSource.slice(connectorsStart, connectorsEnd);
 assert.equal((connectorsMarkup.match(/class="glass card ll-connector-panel"/g)||[]).length, 2, 'Connectors must show exactly two provider tiles.');
 assert.ok(connectorsMarkup.includes('app-google-manager') && connectorsMarkup.includes('app-microsoft-manager'), 'Both provider tiles must show their account managers.');
-assert.doesNotMatch(connectorsMarkup, /ll-connector-sync|renderMicrosoftSyncManager/, 'The Connectors page must be account-connection-only.');
+assert.match(connectorsMarkup, /<details class="glass card ll-connector-panel"><summary class="ll-connector-collapsed-title">Google<\/summary>/, 'Google must be a collapsed name-only bar by default.');
+assert.match(connectorsMarkup, /<details class="glass card ll-connector-panel"><summary class="ll-connector-collapsed-title">Microsoft<\/summary>/, 'Microsoft must be a collapsed name-only bar by default.');
+assert.match(appSource, /ll-connector-manager-heading"><b>Accounts<\/b><button class="btn pri" data-a="googleconn"/, 'Google expanded view must have the shared Accounts heading and Add control.');
+assert.match(appSource, /ll-connector-manager-heading"><b>Accounts<\/b><button class="btn pri" data-a="microsoftconnect"/, 'Microsoft expanded view must use the same Accounts heading and Add control.');
+assert.match(appSource, /Scanning connected Google accounts/);
+assert.match(appSource, /Scanning connected Microsoft accounts/);
+assert.match(appSource, /data-a="connectoraccounttoggle"/, 'Both providers must support per-account activation and deactivation.');
+assert.match(appSource, /data-a="connectoraccountrefresh"/, 'Both providers must support per-account refresh.');
+assert.doesNotMatch(connectorsMarkup, /google-services-collapsible|Add Google services/, 'The Connectors page must not show an Add services feature.');
 
 const googleManagerStart = appSource.indexOf('function googleManagerMarkup(){');
 const googleManagerEnd = appSource.indexOf('\nfunction renderGoogleManager()', googleManagerStart);
 assert.ok(googleManagerStart >= 0 && googleManagerEnd > googleManagerStart, 'Google account manager renderer must remain testable.');
 const googleManagerSource = appSource.slice(googleManagerStart, googleManagerEnd);
-assert.ok(googleManagerSource.includes('Add account') && googleManagerSource.includes('googledisc'), 'Google account connect and disconnect actions must remain available.');
+assert.ok(googleManagerSource.includes('data-a="googleconn"') && googleManagerSource.includes('googledisc'), 'Google account connect and disconnect actions must remain available.');
 assert.doesNotMatch(googleManagerSource, /Google services|google-services-collapsible|google-service-card|Add to Apps|<details/, 'Google connection UI must not render an add-services dropdown.');
 
 assert.ok(appSource.includes('async function requestGoogleService(operation,params={},accountIdOverride=null)'), 'Google reads must support an explicit connected-account ID.');
@@ -243,7 +251,7 @@ const googleCollectorStart = appSource.indexOf('async function aiOrganiserCollec
 const googleCollectorEnd = appSource.indexOf('\n\n\nasync function aiOrganiserCollectTeams', googleCollectorStart);
 assert.ok(googleCollectorStart >= 0 && googleCollectorEnd > googleCollectorStart, 'Google Composio collector must remain testable.');
 const googleCollector = appSource.slice(googleCollectorStart, googleCollectorEnd);
-assert.ok(googleCollector.includes('.filter(account=>String(account.status||"").toUpperCase()==="ACTIVE")') && googleCollector.includes('for(const account of accounts)'), 'Google ingestion must visit every active connected account, not only the selected account.');
+assert.ok(googleCollector.includes('.filter(account=>String(account.status||"").toUpperCase()==="ACTIVE"&&connectorAccountIsEnabled("google",account.id))') && googleCollector.includes('for(const account of accounts)'), 'Google ingestion must visit every active, enabled connected account, not only the selected account.');
 assert.ok(googleCollector.includes('requestGoogleService("gmail.list"') && googleCollector.includes('requestGoogleService("gmail.get"'), 'Gmail must be read through Composio for each Google account.');
 assert.ok(googleCollector.includes('googleServiceApiCall("tasks"') && googleCollector.includes('kind:"existing-task"'), 'Google Tasks must be read through the account-scoped Composio path.');
 assert.ok(googleCollector.includes('if(fullScan)') && googleCollector.includes('calendar.list') && googleCollector.includes('drive.list'), 'Calendar and Drive context must be confined to the slower deep scan.');
