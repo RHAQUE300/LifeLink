@@ -264,6 +264,7 @@ assert.ok(appSource.includes('aiOrganiserTimer=setInterval(poll,10000)'), 'the c
 assert.ok(appSource.includes('async function refreshConnectedAccountSources(fullScan=false)'), 'Composio ingestion must run independently of AI analysis.');
 assert.ok(appSource.includes('const ingestion=refreshConnectedAccountSources(fullScan)'), 'each scheduler tick must start a provider data refresh.');
 assert.ok(appSource.includes('pendingConnectorSources'), 'fresh account data must be queued until the AI analysis pass can process it.');
+assert.ok(appSource.includes('if(sources.length>=400||!source||!source.id)return;'), 'the collector capacity must match the 400-record pending queue so connected providers are not silently starved.');
 assert.ok(appSource.includes('if(aiOrganiserIngestionBusy){'), 'provider polls must avoid overlapping one another without being blocked by AI analysis.');
 assert.ok(appSource.includes('state.pendingConnectorSources=next'), 'new connector snapshots must be retained for subsequent AI analysis.');
 assert.ok(appSource.includes('now-aiOrganiserLastFullScanAt>=5*60*1000'), 'Broad contextual sources must be scanned at a separate five-minute cadence.');
