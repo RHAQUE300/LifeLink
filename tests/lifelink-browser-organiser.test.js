@@ -40,7 +40,7 @@ assert.ok(html.includes('lpeSavePageProgress(String(model.title||activeBrowserAp
 assert.ok(browserCollector.includes('lifeLinkBrowserVaultIsUnlocked()'));
 assert.equal(/kind:\s*["'](?:credential|cookie|autofill|payment)["']/.test(browserCollector), false);
 assert.ok(html.includes('aiOrganiserCollectBrowser(sources);'));
-assert.ok(html.includes('Never create a task from browser-only evidence'));
+assert.ok(html.includes('Browser visits, tabs, bookmarks and download references are passive metadata only and must never create tasks.'));
 assert.ok(html.includes('browser-visit'), 'browser visit sources must be in the browser-only evidence class');
 const removeTask = html.slice(html.indexOf('function removeTask('), html.indexOf('\nfunction commitTaskDismissal('));
 assert.ok(removeTask.includes("archiveTaskOutcome(task,'dismissed'"));
