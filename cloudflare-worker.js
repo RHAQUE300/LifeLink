@@ -1081,13 +1081,18 @@ async function composioGoogleMapOperation(operation, params, env) {
       if (serviceId === "tasks") {
         const listMatch = resourcePath.match(/^\/tasks\/v1\/users\/@me\/lists$/);
         const taskMatch = resourcePath.match(/^\/tasks\/v1\/lists\/([^/]+)\/tasks(?:\/([^/]+))?$/);
-        if (listMatch && method === "GET") return { toolSlug: "GOOGLESUPER_LIST_TASK_LISTS", arguments: { maxResults: capped(query.maxResults, 100, 100) }};
+        if (listMatch && method === "GET") return { toolSlug: "GOOGLESUPER_LIST_TASK_LISTS", arguments: {
+          maxResults: capped(query.maxResults, 100, 100),
+          ...(typeof query.pageToken === "string" && query.pageToken ? { pageToken: id(query.pageToken).slice(0, 2048) } : {})
+        }};
         if (listMatch && method === "POST") return { toolSlug: "GOOGLESUPER_CREATE_TASK_LIST", arguments: { tasklist_title: id(data.title).slice(0, 1024) }};
         if (taskMatch) {
           const listId = decodeURIComponent(taskMatch[1]), taskId = taskMatch[2] ? decodeURIComponent(taskMatch[2]) : "";
           if (method === "GET" && !taskId) return { toolSlug: "GOOGLESUPER_LIST_TASKS", arguments: {
             tasklist_id: listId, maxResults: capped(query.maxResults, 100, 100),
-            showCompleted: query.showCompleted !== false, showHidden: query.showHidden === true
+            showCompleted: query.showCompleted !== false, showHidden: query.showHidden === true,
+            showDeleted: query.showDeleted === true,
+            ...(typeof query.pageToken === "string" && query.pageToken ? { pageToken: id(query.pageToken).slice(0, 2048) } : {})
           }};
           if (method === "POST" && !taskId) return { toolSlug: "GOOGLESUPER_INSERT_TASK", arguments: {
             tasklist_id: listId, title: id(data.title).slice(0, 1024), ...(data.notes ? { notes: id(data.notes).slice(0, 8192) } : {})
