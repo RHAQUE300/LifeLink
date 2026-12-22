@@ -84,7 +84,7 @@ assert.ok(html.includes("pollMicrosoftNotifications()},5*60*1000"),
 // Notification learning is sender- and event-type-specific. Bulk clear teaches
 // negative preferences; an individual swipe only removes the current item.
 const notificationCardStart = html.indexOf("function notificationCard(n){");
-const notificationCardEnd = html.indexOf("\\nfunction notificationIsSystem", notificationCardStart);
+const notificationCardEnd = html.indexOf("\nfunction notificationIsSystem", notificationCardStart);
 assert.ok(notificationCardStart >= 0 && notificationCardEnd > notificationCardStart);
 const notificationCard = html.slice(notificationCardStart, notificationCardEnd);
 assert.ok(notificationCard.includes('data-a="notifuseful"'));
@@ -102,13 +102,13 @@ assert.ok(html.includes("function markNotificationNotUseful(id){"));
 assert.ok(html.includes("notifnotuseful:()=>markNotificationNotUseful(i)"));
 assert.ok(html.includes("cleared.forEach(n=>{recordNotificationFeedback(n,'notUseful')"));
 const swipeDismissStart=html.indexOf("function dismissNotif(id){");
-const swipeDismissEnd=html.indexOf("\\nfunction leaveAICfg",swipeDismissStart);
+const swipeDismissEnd=html.indexOf("\nfunction leaveAICfg",swipeDismissStart);
 assert.ok(swipeDismissStart>=0&&swipeDismissEnd>swipeDismissStart);
 assert.ok(!html.slice(swipeDismissStart,swipeDismissEnd).includes("recordNotificationFeedback"),
   "A single swipe-to-clear must not train the future filter.");
 assert.ok(html.includes("async function refreshGoogleCalendar(){"));
 const calendarStart=html.indexOf("async function refreshGoogleCalendar(){");
-const calendarEnd=html.indexOf("\\nasync function pollGoogleMail(){",calendarStart);
+const calendarEnd=html.indexOf("\nasync function pollGoogleMail(){",calendarStart);
 const calendarSync=html.slice(calendarStart,calendarEnd);
 assert.ok(calendarSync.includes("for(const account of accounts)"),
   "Calendar sync must iterate every connected Google account.");
