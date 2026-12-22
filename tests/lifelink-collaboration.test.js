@@ -30,6 +30,14 @@ assert.ok(source.includes('The host relays participant screen streams to the res
   source.includes('record.pc.addTrack(track, stream)'),
   'participant screen shares must be relayed to the rest of the room through the host.');
 assert.ok(source.includes('syncWorkspaceIntoAccount'), 'Shared data must sync into each signed-in participant account');
+const accountSyncStart = source.indexOf('function syncWorkspaceIntoAccount()');
+const accountSyncEnd = source.indexOf('function persistSharedWorkspace()', accountSyncStart);
+assert.ok(accountSyncStart >= 0 && accountSyncEnd > accountSyncStart);
+const accountSync = source.slice(accountSyncStart, accountSyncEnd);
+assert.ok(accountSync.includes('S.tasks') && accountSync.includes('S.events') && accountSync.includes('S.notes'),
+  'shared tasks, calendar events and notes must be mirrored into the participant account.');
+assert.ok(accountSync.includes('collaborationRoomCode') && accountSync.includes('collaborationItemId') && accountSync.includes('save()'),
+  'account mirrors must use stable room/item identities and persist through LifeLink cloud sync.');
 assert.ok(source.includes('Browser Vault passwords, cookies, autofill and payment details are never shared'), 'Sensitive Vault data must be excluded from collaboration');
 assert.ok(source.includes('setRemoteDescription(message.payload.description)'), 'WebRTC renegotiation must retain the existing connection');
 assert.ok(source.includes('room.invitedEmails'), 'Host invitations must be checked against selected participant accounts');
