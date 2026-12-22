@@ -837,7 +837,11 @@ async function composioMicrosoftRoute(request, env, url, user) {
           auth_config_id: authConfigId,
           user_id: user.id,
           alias: selectedConnection.alias,
-          callback_url: "https://rhaque300.github.io/LifeLink/?microsoft=connected"
+          callback_url: "https://rhaque300.github.io/LifeLink/?microsoft=connected",
+          // Personal Microsoft accounts must use the consumer identity authority;
+          // the default "common" authority can otherwise route an account through
+          // an organisation-first sign-in path in some browser sessions.
+          ...(connectType === "personal" ? { connection_data: { issuer: "consumers" } } : {})
         }
       });
       if (!link?.redirect_url) throw new Error("Composio did not return a Microsoft sign-in link.");
