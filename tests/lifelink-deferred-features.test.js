@@ -233,7 +233,7 @@ assert.ok(microsoftCollector.includes('if(!fullScan)continue;'), 'Microsoft Team
 assert.ok(microsoftCollector.includes('microsoftMessagePreviewHashes'), 'Repeated Outlook scans must avoid re-fetching unchanged full message bodies.');
 
 assert.ok(appSource.includes('intervalSeconds:10') && appSource.includes('S.aiOrganizer.intervalSeconds=10;'), 'Existing accounts must be migrated to a fixed ten-second organiser cadence.');
-assert.ok(appSource.includes('aiOrganiserTimer=setInterval(poll,10000)'), 'the connector refresh scheduler must poll every ten seconds.');
+assert.ok(appSource.includes('aiOrganiserTimer=setInterval(()=>poll().catch(error=>console.warn("LifeLink AI organiser loop failed:",error)),10000)'), 'the connector refresh scheduler must poll every ten seconds and isolate rejected poll errors.');
 assert.ok(appSource.includes('async function refreshConnectedAccountSources(fullScan=false)'), 'Composio ingestion must run independently of AI analysis.');
 assert.ok(appSource.includes('const ingestion=refreshConnectedAccountSources(fullScan)'), 'each scheduler tick must start a provider data refresh.');
 assert.ok(appSource.includes('pendingConnectorSources'), 'fresh account data must be queued until the AI analysis pass can process it.');
