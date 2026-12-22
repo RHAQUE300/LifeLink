@@ -81,8 +81,8 @@ assert.ok(html.includes("pollMicrosoftNotifications()},5*60*1000"),
   "Outlook, OneDrive and Teams activity must be polled in the background.");
 
 
-// Notification learning is sender- and event-type-specific. Bulk clear teaches
-// negative preferences; an individual swipe only removes the current item.
+// Notification learning is explicit only. Dismiss All and individual swipe
+// clear notifications without recording feedback or changing future filtering.
 const notificationCardStart = html.indexOf("function notificationCard(n){");
 const notificationCardEnd = html.indexOf("\nfunction notificationIsSystem", notificationCardStart);
 assert.ok(notificationCardStart >= 0 && notificationCardEnd > notificationCardStart);
@@ -100,7 +100,15 @@ assert.ok(html.includes("S.aiNotificationPrefs[notificationRuleKey(n)]={bucket:'
 assert.ok(html.includes("S.aiNotificationPrefs[notificationRuleKey(n)]={bucket:'useful'"));
 assert.ok(html.includes("function markNotificationNotUseful(id){"));
 assert.ok(html.includes("notifnotuseful:()=>markNotificationNotUseful(i)"));
-assert.ok(html.includes("cleared.forEach(n=>{recordNotificationFeedback(n,'notUseful')"));
+const dismissAllStart=html.indexOf("dismissall:()=>{");
+const dismissAllEnd=html.indexOf("\n nread:()=>",dismissAllStart);
+assert.ok(dismissAllStart>=0&&dismissAllEnd>dismissAllStart);
+const dismissAll=html.slice(dismissAllStart,dismissAllEnd);
+assert.ok(dismissAll.includes("S.notifs.forEach(clearResetFlag)"));
+assert.ok(!dismissAll.includes("recordNotificationFeedback"),
+  "Dismiss All must only clear notifications and must not train future filtering.");
+assert.ok(!dismissAll.includes("aiNotificationPrefs"),
+  "Dismiss All must not write learned notification preferences.");
 const swipeDismissStart=html.indexOf("function dismissNotif(id){");
 const swipeDismissEnd=html.indexOf("\nfunction leaveAICfg",swipeDismissStart);
 assert.ok(swipeDismissStart>=0&&swipeDismissEnd>swipeDismissStart);

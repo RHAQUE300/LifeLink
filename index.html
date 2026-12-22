@@ -10554,7 +10554,7 @@ const X=(i,b)=>{const t=S.tasks.find(x=>x.id==i),delT=()=>{removeTask(t,'Deleted
  evnew:()=>ask('New event',EF,{date:i},o=>saveEv({id:uid()},o)),
  evedit:()=>{const e=S.events.find(x=>x.id==i);if(!e)return;ask('Edit event',EF.slice(0,3),e,o=>saveEv(e,o),()=>deleteLocalCalendarEvent(e))},
  nf:()=>{U.nf=i;render()},readall:()=>{const markRead=S.notifs.some(n=>!n.read);S.notifs.forEach(n=>{n.read=!markRead;if(markRead)recordNotificationFeedback(n,'keep')});save();badge();render()},
- dismissall:()=>{if(!S.notifs.length)return;askConfirm('Dismiss all notifications','Clear all notifications and teach LifeLink to filter matching senders and event types in future?',()=>{const cleared=S.notifs.filter(n=>!notificationIsSystem(n));cleared.forEach(n=>{recordNotificationFeedback(n,'notUseful');clearResetFlag(n)});S.notifs=[];save();badge();if(islandMode==='notifications')refreshIsland();render();toast('All notifications cleared · LifeLink learned what to filter')})},
+ dismissall:()=>{if(!S.notifs.length)return;askConfirm('Dismiss all notifications','Clear all notifications from your notification list?',()=>{S.notifs.forEach(clearResetFlag);S.notifs=[];save();badge();if(islandMode==='notifications')refreshIsland();render();toast('All notifications cleared')})},
  nread:()=>{const n=S.notifs.find(x=>x.id==i);if(n){n.read=!n.read;if(n.read)recordNotificationFeedback(n,'keep')}save();badge();render()},
  dismissnotif:()=>dismissNotif(i),
  notifuseful:()=>markNotificationUseful(i),notifnotuseful:()=>markNotificationNotUseful(i),
