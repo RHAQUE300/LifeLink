@@ -1681,6 +1681,93 @@ body:not(.rm) :is(details.task-outcomes-disclosure,details.recent-open-disclosur
 .ll-notif-useful svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
 .ll-notif-useful:hover{background:color-mix(in srgb,var(--g) 72%,var(--ac) 18%)}
 </style>
+
+<style id="lifelink-smooth-disclosure-motion-v2">
+/* Calm, consistent disclosure motion for Home task lists and the Apps/Browser shelf. */
+:root{
+  --ll-disclosure-duration:460ms;
+  --ll-disclosure-ease:cubic-bezier(.22,1,.36,1);
+}
+body:not(.rm) :is(.task-bubbles-disclosure,.task-calendar-disclosure)>summary{
+  transition:background-color 240ms ease,border-color 240ms ease,color 240ms ease!important;
+}
+body:not(.rm) :is(.task-bubbles-disclosure,.task-calendar-disclosure)>summary::before{
+  transform-origin:center;
+  transition:transform 320ms var(--ll-disclosure-ease),opacity 220ms ease,color 220ms ease!important;
+}
+body:not(.rm) :is(.task-bubbles-disclosure,.task-calendar-disclosure)[open]>summary::before{
+  transform:rotate(90deg) scale(.94);
+}
+@supports selector(details::details-content){
+  body:not(.rm) :is(details.task-bubbles-disclosure,details.task-calendar-disclosure)::details-content{
+    display:block!important;
+    block-size:0!important;
+    opacity:0;
+    translate:0 -5px;
+    overflow:clip;
+    transition:
+      block-size var(--ll-disclosure-duration) var(--ll-disclosure-ease),
+      opacity 300ms ease,
+      translate 360ms var(--ll-disclosure-ease)!important;
+  }
+  body:not(.rm) :is(details.task-bubbles-disclosure,details.task-calendar-disclosure)[open]::details-content{
+    block-size:auto!important;
+    opacity:1;
+    translate:0 0;
+  }
+  @starting-style{
+    body:not(.rm) :is(details.task-bubbles-disclosure,details.task-calendar-disclosure)[open]::details-content{
+      block-size:0!important;
+      opacity:0;
+      translate:0 -5px;
+    }
+  }
+  body:not(.rm) #al :is(details.ll-app-tile,details.ll-browser-site-tile,details.ll-browser-runtime-card){
+    interpolate-size:allow-keywords!important;
+  }
+  body:not(.rm) #al :is(details.ll-app-tile,details.ll-browser-site-tile,details.ll-browser-runtime-card)::details-content{
+    transition:
+      block-size var(--ll-disclosure-duration) var(--ll-disclosure-ease),
+      opacity 300ms ease,
+      translate 360ms var(--ll-disclosure-ease)!important;
+  }
+}
+body:not(.rm) #al .ll-app-tile>summary::after,
+body:not(.rm) #al .ll-browser-site-tile>summary::after,
+body:not(.rm) #al .ll-browser-runtime-card>summary::after{
+  transition:transform 320ms var(--ll-disclosure-ease),color 220ms ease!important;
+}
+body:not(.rm) #al .ll-browser-profiles-panel.ll-browser-profiles-entered{
+  animation-duration:520ms!important;
+  animation-timing-function:var(--ll-disclosure-ease)!important;
+}
+body:not(.rm) #al .ll-browser-profiles-panel.ll-browser-profiles-entered .ll-browser-profiles-heading,
+body:not(.rm) #al .ll-browser-profiles-panel.ll-browser-profiles-entered .ll-browser-profile-stack{
+  animation:llBrowserShelfSectionEnter 420ms var(--ll-disclosure-ease) both;
+}
+body:not(.rm) #al .ll-browser-profiles-panel.ll-browser-profiles-entered .ll-browser-profiles-heading{animation-delay:60ms}
+body:not(.rm) #al .ll-browser-profiles-panel.ll-browser-profiles-entered .ll-browser-profile-stack{animation-delay:130ms}
+@keyframes llBrowserShelfSectionEnter{
+  from{opacity:0;transform:translateY(7px)}
+  to{opacity:1;transform:translateY(0)}
+}
+@media(prefers-reduced-motion:reduce){
+  :root{--ll-disclosure-duration:0ms}
+  :is(.task-bubbles-disclosure,.task-calendar-disclosure)>summary,
+  :is(.task-bubbles-disclosure,.task-calendar-disclosure)>summary::before,
+  #al .ll-app-tile>summary::after,
+  #al .ll-browser-site-tile>summary::after,
+  #al .ll-browser-runtime-card>summary::after{
+    transition:none!important;animation:none!important;transform:none!important;translate:none!important;
+  }
+  #al .ll-browser-profiles-panel,
+  #al .ll-browser-profiles-panel.ll-browser-profiles-entered,
+  #al .ll-browser-profiles-panel.ll-browser-profiles-entered .ll-browser-profiles-heading,
+  #al .ll-browser-profiles-panel.ll-browser-profiles-entered .ll-browser-profile-stack{
+    animation:none!important;opacity:1!important;transform:none!important;filter:none!important;
+  }
+}
+</style>
 </head><body><div id="ll-startup-screen" role="status" aria-live="polite"><div class="ll-startup-inner"><div class="ll-startup-brand"><img src="./lifelink-logo.webp" alt=""><strong>LifeLink</strong></div><div class="ll-startup-status"><span id="ll-startup-label">Starting LifeLink…</span><div class="ll-startup-track"><i id="ll-startup-progress"></i></div></div></div></div>
 
 <header class="glass" id="app-header" style="display:none">
