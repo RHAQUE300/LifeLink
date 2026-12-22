@@ -212,6 +212,12 @@
     const record = { pc, dataChannel: null, email: peer.email, name: peer.name, video: null };
     peers.set(peer.userId, record);
     if (localStream) localStream.getTracks().forEach(track => pc.addTrack(track, localStream));
+    // The host relays participant screen streams to the rest of the room.
+    if (host) for (const [sourceId, stream] of remoteStreams) {
+      if (sourceId !== peer.userId) stream.getTracks().forEach(track => {
+        if (!pc.getSenders().some(sender => sender.track && sender.track.id === track.id)) pc.addTrack(track, stream);
+      });
+    }
     pc.onicecandidate = event => { if (event.candidate) signal('ice', peer.userId, { candidate: event.candidate }); };
     pc.ontrack = event => {
       const stream = event.streams && event.streams[0];
@@ -289,6 +295,21 @@
     }
     const video = $('video', tile); video.srcObject = stream;
     $('span', tile).textContent = name || 'Participant';
+    // Participants can share too: the host forwards their opt-in stream to the
+    // other connected participants. The media remains peer-to-peer and is not stored.
+    if (host) for (const [targetId, record] of peers) {
+      if (targetId === peerId) continue;
+      let changed = false;
+      stream.getTracks().forEach(track => {
+        if (record.pc.getSenders().some(sender => sender.track && sender.track.id === track.id)) return;
+        const sender = record.pc.addTrack(track, stream);
+        changed = true;
+        track.addEventListener('ended', () => {
+          try { record.pc.removeTrack(sender); renegotiate(targetId, record); } catch (_) {}
+        }, { once: true });
+      });
+      if (changed) renegotiate(targetId, record);
+    }
   }
   function appendChat(message, send) {
     if (!room) return;
