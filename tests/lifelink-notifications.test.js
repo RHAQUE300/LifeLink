@@ -58,6 +58,8 @@ assert.match(swipe, /swipe\.shell\.dataset\.swipeAction=deleteSwipe\?'delete':'r
   "a swipe to the left must reveal the blue read/unread action.");
 assert.match(swipe, /event\.preventDefault\(\)/,
   "horizontal swipes must cancel browser gesture handling once the gesture is recognised.");
+assert.doesNotMatch(swipe, /setPointerCapture/,
+  "swiping must not capture the pointer on the card, which can steal clicks from the revealed action buttons.");
 assert.match(swipe, /data-notif-action/,
   "the revealed actions must still use the delegated action handler.");
 assert.match(swipe, /delete shell\.dataset\.swipeAction/,
