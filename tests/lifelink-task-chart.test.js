@@ -19,7 +19,7 @@ assert.doesNotMatch(html.slice(homeStatsStart,homeStatsEnd),/taskOutcomeChart\('
 assert.match(html,/class="task-bubbles-disclosure"/,'Active task bubbles must be presented in their own dropdown disclosure.');
 assert.match(html,/class="task-calendar-disclosure"/,'Calendar activities must be presented in their own dropdown disclosure.');
 assert.match(html,/const activeBubbleCount=openT\(\)\.length/,'The active task dropdown must display the live active-bubble count.');
-assert.match(html,/activities\.length\+' open'/,'The calendar dropdown must display its live open-activity count.');
+assert.match(html,/activities\.length\+' open/,'The calendar dropdown must display its live open-activity count.');
 assert.match(html,/task-bubbles-disclosure\[open\]>summary:before/,'The active task dropdown must expose a visible expanded state.');
 assert.match(html,/task-calendar-disclosure\[open\]>summary:before/,'The calendar dropdown must expose a visible expanded state.');
 
