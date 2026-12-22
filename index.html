@@ -1768,6 +1768,15 @@ body:not(.rm) #al .ll-browser-profiles-panel.ll-browser-profiles-entered .ll-bro
   }
 }
 </style>
+
+<style id="lifelink-plus-minus-optical-alignment-v1">
+/* Optical correction: text glyphs sit low in their line boxes in the app's current font stack. */
+details>summary::before{position:relative!important;top:-1px!important}
+#al .ll-app-tile>summary::before,#al .ll-browser-site-tile>summary::before,
+.ll-browser-source-profile>summary::before,.ll-browser-library-category>summary::before{position:relative!important;top:-1px!important}
+/* The task and calendar controls are drawn from strokes; lift the whole mark as one unit. */
+.bub-group-chevron,.todo-section-chevron,.todo-event-group-chevron{position:relative!important;top:-1px!important}
+</style>
 </head><body><div id="ll-startup-screen" role="status" aria-live="polite"><div class="ll-startup-inner"><div class="ll-startup-brand"><img src="./lifelink-logo.webp" alt=""><strong>LifeLink</strong></div><div class="ll-startup-status"><span id="ll-startup-label">Starting LifeLink…</span><div class="ll-startup-track"><i id="ll-startup-progress"></i></div></div></div></div>
 
 <header class="glass" id="app-header" style="display:none">
