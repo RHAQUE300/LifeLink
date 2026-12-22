@@ -237,7 +237,7 @@ assert.ok(desktop.includes('Dispatcher.BeginInvoke(() => AppView.CoreWebView2?.N
 assert.ok(desktop.includes('ReturnToLifeLink()'));
 assert.ok(desktop.includes('private void Bookmark_Click'));
 assert.ok(inventory.includes('bool includeDownloadedExports = true'));
-assert.ok(inventory.includes('includeHistory && includeDownloadedExports'));
+assert.ok(inventory.includes('includeProtectedData && includeDownloadedExports'));
 assert.ok(desktop.includes('includeDownloadedExports = !message.TryGetProperty'),
   'native host must honour selected-profile export scope');
 assert.equal(xamlText.includes('x:Name="RefreshButton"'), false,
