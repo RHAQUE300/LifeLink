@@ -166,12 +166,14 @@ assert.match(html,/\.smart-break-countdown\{font-size:clamp\(82px,13vw,120px\)/,
 assert.match(html,/id="smart-break-backdrop" class="smart-break-backdrop" hidden/,'Smart Break must have a dedicated dismissive visual backdrop');
 assert.match(html,/function closeSmartBreakPanel\(\)\{[^}]*backdrop\.hidden=true/,'closing Smart Break must also remove its dimmed backdrop');
 assert.match(html,/const backdrop=\$\('#smart-break-backdrop'\);if\(backdrop\)backdrop\.hidden=false/,'opening and rendering Smart Break must show the backdrop');
-assert.ok(html.includes('const reveal=dx<0?-132:132'),'notification swipes must reveal a fully exposed action area in either direction');
-assert.ok(html.includes('ll-notif-swipe-delete'),'swiping right must expose a dedicated delete action area');
-assert.ok(html.includes('ll-notif-swipe-read'),'swiping left must expose a dedicated read/unread action area');
+assert.ok(html.includes("swipe.shell.classList.add('is-revealing')"),'notification action icons must appear during the active swipe gesture');
+assert.ok(html.includes("applyNotificationSwipeAction(deleteSwipe?'delete':'read',swipe.id)"),'releasing a swipe must immediately perform its action without another click');
+assert.ok(!html.includes("swipe.shell.classList.add('is-swiped')"),'completed swipes must not leave action buttons exposed over neighbouring cards');
+assert.ok(html.includes('ll-notif-swipe-delete'),'swiping right must show the dedicated delete action cue');
+assert.ok(html.includes('ll-notif-swipe-read'),'swiping left must show the dedicated read/unread action cue');
 assert.ok(html.includes("n.read?'Mark as unread':'Mark as read'"),'the swipe action label must reflect the notification current read state');
-assert.ok(html.includes('data-notif-action="delete"'),'the revealed delete action must be interactive');
-assert.ok(html.includes('data-notif-action="read"'),'the revealed read/unread action must be interactive');
+assert.ok(html.includes('data-notif-action="delete"'),'the delete action cue must retain its accessible action identity');
+assert.ok(html.includes('data-notif-action="read"'),'the read/unread action cue must retain its accessible action identity');
 
 
 assert.match(html,/\.recent-open-strip \.recent-open-item,\.recent-open-grid \.recent-open-item\{[^}]*aspect-ratio:1\.45\/1;min-height:88px/,'Recents tiles must have a consistent rectangular shape and minimum size');
