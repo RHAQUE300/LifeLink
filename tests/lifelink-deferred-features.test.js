@@ -54,7 +54,7 @@ assert.ok(workerSource.includes('const requested = ["auto", "openrouter"].includ
 assert.ok(appSource.includes('Auto · free models only') && !appSource.includes('<option value="openai">') && !appSource.includes('<option value="anthropic">') && !appSource.includes('<option value="muse"'), 'The native AI selector must expose only free cloud model routes.');
 assert.ok(appSource.includes('<option value="openrouter" data-label="OpenRouter · Free models">'), 'OpenRouter free models must be selectable in the native LifeLink AI panel.');
 assert.ok(workerSource.includes('model: env.OPENAI_MODEL || "gpt-6.3-astra"') && workerSource.includes('https://api.openai.com/v1/responses') && workerSource.includes('max_output_tokens: 2048') && workerSource.includes('model: env.ANTHROPIC_MODEL || "claude-sonnet-5-5"'), 'OpenAI and Claude model choices must be current and configurable by Worker secret.');
-assert.ok(appSource.includes('<option value="muse" data-label="Meta Muse Spark">'), 'Muse must be selectable in the LifeLink AI panel.');
+// Meta Muse was retired from the free-only selector; OpenRouter is asserted above.
 assert.ok(appSource.includes('.psm1,.psd1,.ps1xml,.bat,.cmd,.reg,.ahk,.vbs,.wsf') && appSource.includes('.csproj,.sln,.props,.targets'), 'The upload picker must accept PowerShell and project formats.');
 assert.ok(appSource.includes('lpeSemanticStepToggle:()=>'), 'Native Page Engine must provide a working handler for semantic checklist checkboxes.');
 assert.ok(pageSource.includes('lpe-intelligence-checklist-item'), 'Semantic suggestions must render as persisted checklist items once saved.');
