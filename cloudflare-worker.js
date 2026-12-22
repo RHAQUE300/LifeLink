@@ -231,6 +231,7 @@ async function googleApiFetch(path, accessToken, method = "GET", body, hostOverr
 
 function availableModels(env) {
   return {
+    openrouter: !!env.OPENROUTER_API_KEY,
     groq: !!env.GROQ_API_KEY,
     gemini: !!env.GEMINI_API_KEY,
     openai: !!env.OPENAI_API_KEY,
@@ -240,7 +241,7 @@ function availableModels(env) {
 }
 
 function providerLabel(provider) {
-  return ({ groq: "Groq · auto-selected model", gemini: "Gemini 3.1 Flash-Lite", openai: "OpenAI · GPT-6.3 Astra", anthropic: "Anthropic · Claude Sonnet 5.5", muse: "Meta Muse Spark 1.3 · paid use" })[provider] || provider;
+  return ({ openrouter: "OpenRouter · free model router", groq: "Groq · auto-selected model", gemini: "Gemini 3.1 Flash-Lite", openai: "OpenAI · GPT-6.3 Astra", anthropic: "Anthropic · Claude Sonnet 5.5", muse: "Meta Muse Spark 1.3 · paid use" })[provider] || provider;
 }
 
 function extractGeminiText(data) {
@@ -270,6 +271,34 @@ async function readProviderResponse(response, provider) {
     throw new Error(provider + " request failed (" + response.status + ")");
   }
   return data;
+}
+
+async function askOpenRouter(messages, env) {
+  const response = await fetch("https://openrouter.ai/api/v1/chat/completions", {
+    method: "POST",
+    headers: {
+      "Authorization": "Bearer " + env.OPENROUTER_API_KEY,
+      "Content-Type": "application/json",
+      "HTTP-Referer": "https://lifelink.app",
+      "X-Title": "LifeLink"
+    },
+    // The dedicated free router only selects zero-priced model variants.
+    // Do not add paid fallback models to this request.
+    body: JSON.stringify({
+      model: "openrouter/free",
+      messages,
+      max_tokens: 2048,
+      temperature: 0.35
+    }),
+    signal: AbortSignal.timeout(45000)
+  });
+  const data = await readProviderResponse(response, "OpenRouter free models");
+  const content = data.choices?.[0]?.message?.content;
+  const reply = Array.isArray(content)
+    ? content.map(part => part.text || "").join("").trim()
+    : String(content || "").trim();
+  if (!reply) throw new Error("OpenRouter returned no text");
+  return reply;
 }
 
 async function askGroq(messages, env) {
@@ -636,6 +665,7 @@ async function askMuse(messages, env) {
 }
 
 const PROVIDERS = {
+  openrouter: askOpenRouter,
   groq: askGroq,
   gemini: askGemini,
   openai: askOpenAI,
@@ -2236,14 +2266,20 @@ export default {
 
       // Model selection is explicit in the chat; Auto tries connected providers in priority order.
       const requestedRaw = typeof body.model === "string" ? body.model.toLowerCase() : "auto";
-      const requested = ["auto", "groq", "gemini", "openai", "anthropic", "muse"].includes(requestedRaw) ? requestedRaw : "auto";
+      // LifeLink free mode accepts only OpenRouter free routing; legacy/paid provider values are forced to Auto.
+      const requested = ["auto", "openrouter"].includes(requestedRaw) ? requestedRaw : "auto";
       const available = availableModels(env);
       if (!Object.values(available).some(Boolean)) {
         return json({ error: "No AI provider is connected. Add a provider API key to the Worker first." }, 503);
       }
+      if (requested === "auto" && !available.openrouter) {
+        return json({ error: "Connect OpenRouter to use free Auto mode. Auto will not silently switch to a potentially paid provider." }, 503);
+      }
       let webSearchResult = null;
       const wantsWebSearch = body.webSearch === true || shouldSearchWeb(messages);
-      if (wantsWebSearch && available.gemini) {
+      // Free Auto/OpenRouter mode must not invoke Gemini behind the scenes for web search.
+      // Gemini may be a metered project even when an OpenRouter free key is configured.
+      if (wantsWebSearch && available.gemini && requested !== "auto" && requested !== "openrouter") {
         try {
           webSearchResult = await searchWithGemini(messages, env);
           const citationsText = webSearchResult.citations.length
@@ -2261,12 +2297,17 @@ export default {
       }
 
       const order = requested === "auto"
-        ? ["groq", "gemini", "openai", "anthropic"]
-        : [requested, ...["groq", "gemini", "openai", "anthropic", "muse"].filter(name => name !== requested)];
+        ? (available.openrouter ? ["openrouter"] : ["groq", "gemini"])
+        : requested === "openrouter"
+          ? ["openrouter"]
+          : [requested, ...["groq", "gemini", "openai", "anthropic", "muse"].filter(name => name !== requested)];
       const failures = [];
       let draft = "";
       let draftProvider = "";
       const mediaMode = attachments.length > 0;
+      if (mediaMode && (requested === "openrouter" || (requested === "auto" && available.openrouter))) {
+        return json({ error: "The current OpenRouter free integration is text-only in LifeLink. No alternate provider was called, so this request cannot incur a fallback charge. Remove the attachment or select a provider that supports media.", code: "OPENROUTER_MEDIA_UNSUPPORTED" }, 415);
+      }
       if (mediaMode && available.gemini) {
         try {
           draft = await askGeminiMultimodal(messages, attachments, env);
