@@ -8751,11 +8751,14 @@ async function pollGoogleDriveActivity(){
    let seen=[];try{seen=JSON.parse(localStorage.getItem(key)||'[]')}catch{}
    const ids=files.map(file=>String(file.id||'')).filter(Boolean);
    if(!googleDriveActivityBaselineDone&&!localStorage.getItem(key)){localStorage.setItem(key,JSON.stringify(ids.slice(0,500)));continue}
-   const fresh=files.filter(file=>file.id&&!seen.includes(String(file.id)));
+   const seenMap=Array.isArray(seen)?Object.fromEntries(seen.map(id=>[String(id),''])):(seen&&typeof seen==='object'?seen:{});
+   const fresh=files.filter(file=>file.id&&(!Object.prototype.hasOwnProperty.call(seenMap,String(file.id))||String(seenMap[String(file.id)]||'')!==String(file.modifiedTime||'')));
    for(const file of fresh){
-    pushLifeLinkNotification({id:uid(),type:'Files',text:'Google Drive: '+String(file.name||'A file')+' was added or changed',ts:Date.now(),read:false,dismissable:true,action:'drive',driveFileId:String(file.id),accountId:account.id},'google:drive:'+account.id+':'+String(file.id)+':'+String(file.modifiedTime||''));
+    const previous=Object.prototype.hasOwnProperty.call(seenMap,String(file.id));
+    if(previous)pushLifeLinkNotification({id:uid(),type:'Files',text:'Google Drive: '+String(file.name||'A file')+' was changed',ts:Date.now(),read:false,dismissable:true,action:'drive',driveFileId:String(file.id),accountId:account.id},'google:drive:changed:'+account.id+':'+String(file.id)+':'+String(file.modifiedTime||''));
+    else if(localStorage.getItem(key))pushLifeLinkNotification({id:uid(),type:'Files',text:'Google Drive: '+String(file.name||'A file')+' was added',ts:Date.now(),read:false,dismissable:true,action:'drive',driveFileId:String(file.id),accountId:account.id},'google:drive:new:'+account.id+':'+String(file.id)+':'+String(file.modifiedTime||''));
    }
-   localStorage.setItem(key,JSON.stringify([...ids,...seen.filter(id=>!ids.includes(id))].slice(0,500)));
+   localStorage.setItem(key,JSON.stringify(Object.fromEntries(files.filter(file=>file.id).map(file=>[String(file.id),String(file.modifiedTime||'')]))));
   }
   googleDriveActivityBaselineDone=true;
  }catch(error){console.warn('LifeLink Google Drive activity sync:',error?.message||error)}
