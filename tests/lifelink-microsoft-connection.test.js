@@ -36,6 +36,14 @@ assert.match(worker, /work: \{ toolkit: "microsoft_365", alias: "LifeLink Micros
 assert.match(worker, /const connectType = requestedType === "microsoft_365" \? "work" : requestedType/);
 assert.match(worker, /composioMicrosoftAuthConfig\(selection\.toolkit, env\)/);
 assert.match(worker, /COMPOSIO_PERSONAL_SCOPES/);
+assert.match(worker, /connectType === "personal" \? \{ connection_data: \{ issuer: "consumers" \} \} : \{\}/,
+  "Personal Microsoft sign-in must explicitly use Microsoft's consumer identity authority.");
+assert.match(worker, /outlook: "Calendars\.Read,Calendars\.ReadWrite,Contacts\.ReadWrite,Mail\.Read,Mail\.ReadWrite,Mail\.Send,offline_access,User\.Read"/,
+  "Personal Outlook must request only delegated scopes supported by personal accounts.");
+assert.doesNotMatch(worker.slice(worker.indexOf('outlook: "Calendars.'), worker.indexOf('one_drive:')),
+  /Chat\.ReadWrite|ChannelMessage\.Read\.All|Team\.ReadBasic\.All/,
+  "Personal Outlook auth must not request organisation-only Teams permissions.");
+
 assert.match(worker, /Choose either a personal Microsoft account or a work or school account/);
 assert.match(manager, /data-a="connectoraccounttoggle"/);
 assert.match(manager, /data-a="connectoraccountrefresh"/);
