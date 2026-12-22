@@ -2244,7 +2244,8 @@ export default {
 
       // Model selection is explicit in the chat; Auto tries connected providers in priority order.
       const requestedRaw = typeof body.model === "string" ? body.model.toLowerCase() : "auto";
-      const requested = ["auto", "openrouter", "groq", "gemini", "openai", "anthropic", "muse"].includes(requestedRaw) ? requestedRaw : "auto";
+      // LifeLink free mode accepts only OpenRouter free routing; legacy/paid provider values are forced to Auto.
+      const requested = ["auto", "openrouter"].includes(requestedRaw) ? requestedRaw : "auto";
       const available = availableModels(env);
       if (!Object.values(available).some(Boolean)) {
         return json({ error: "No AI provider is connected. Add a provider API key to the Worker first." }, 503);
