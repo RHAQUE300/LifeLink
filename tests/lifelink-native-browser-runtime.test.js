@@ -268,11 +268,11 @@ assert.ok(html.includes('profileSection.open=false'), 'all browser profiles shou
 assert.ok(html.includes('lifelink-browser-page-profiles-redesign-v1'), 'Browser page must load the full-width Profiles accordion layout styles');
 assert.ok(
   html.includes('.ll-app-drawer-nav{display:flex;align-items:center;justify-content:flex-start') &&
-  html.includes('.ll-app-drawer-tabs{display:grid;grid-template-columns:repeat(4,66px)') &&
+  html.includes('.ll-app-drawer-tabs{display:grid;grid-template-columns:repeat(5,66px)') &&
   html.includes('.ll-app-drawer-nav.is-browser .ll-app-drawer-tools{display:none!important}') &&
   html.includes('<div class="ll-app-drawer-tabs">') &&
   html.includes('<div class="ll-app-drawer-tools">'),
-  'Browser must hide its separate tools container without changing the fixed four-tab group'
+  'Browser must hide its separate tools container without changing the fixed five-tab group'
 );
 
 assert.ok(html.includes("Fill login on current website"), 'each saved password must expose an explicit fill action');
