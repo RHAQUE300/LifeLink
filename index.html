@@ -8332,8 +8332,8 @@ function startAIOrganiserLoop(){
       if(!aiOrganiserBusy)await runAIOrganiser();
     }catch(error){console.warn("LifeLink connector/organiser cycle failed:",error)}
   };
-  aiOrganiserTimer=setInterval(()=>{poll().catch(error=>console.warn("LifeLink AI organiser loop failed:",error))},10000);
-  setTimeout(()=>{poll().catch(error=>console.warn("LifeLink AI organiser loop failed:",error))},1200);
+  aiOrganiserTimer=setInterval(poll,10000);
+  setTimeout(poll,1200);
 }
 
 function googleServiceMarkup(){
