@@ -7422,7 +7422,7 @@ async function pollMicrosoftNotifications(){
      const key='lifelink.microsoft.teams.seen.'+currentEmail+'.'+accountId,seen=microsoftNotificationSeen(key);
      const discovered=[];
      const chatResult=await microsoftSyncExecute(account,'MICROSOFT_TEAMS_CHATS_GET_ALL_CHATS',{user_id:'me',top:30,select:['id','topic','chatType','lastUpdatedDateTime']});
-     const chats=aiOrganiserFindArray(chatResult,['value','chats','items']).filter(chat=>chat?.id).slice(0,12);
+     const chats=aiOrganiserFindArray(chatResult,['value','chats','items']).filter(chat=>chat?.id).slice(0,8);
      for(const chat of chats){
       const data=await microsoftSyncExecute(account,'MICROSOFT_TEAMS_LIST_USER_CHAT_MESSAGES',{user_id:'me',chat_id:String(chat.id),top:20,orderby:'createdDateTime desc'});
       const messages=aiOrganiserFindArray(data,['value','messages','items']);
@@ -7434,12 +7434,12 @@ async function pollMicrosoftNotifications(){
       }
      }
      const teamResult=await microsoftSyncExecute(account,'MICROSOFT_TEAMS_LIST_USER_JOINED_TEAMS',{user_id:'me'});
-     const teams=aiOrganiserFindArray(teamResult,['value','teams','items']).filter(team=>team?.id).slice(0,8);
+     const teams=aiOrganiserFindArray(teamResult,['value','teams','items']).filter(team=>team?.id).slice(0,5);
      for(const team of teams){
       const channelResult=await microsoftSyncExecute(account,'MICROSOFT_TEAMS_TEAMS_LIST_CHANNELS',{team_id:String(team.id),select:'id,displayName'});
-      const channels=aiOrganiserFindArray(channelResult,['value','channels','items']).filter(channel=>channel?.id).slice(0,8);
+      const channels=aiOrganiserFindArray(channelResult,['value','channels','items']).filter(channel=>channel?.id).slice(0,5);
       for(const channel of channels){
-       const data=await microsoftSyncExecute(account,'MICROSOFT_TEAMS_TEAMS_LIST_CHANNEL_MESSAGES',{team_id:String(team.id),channel_id:String(channel.id),top:15});
+       const data=await microsoftSyncExecute(account,'MICROSOFT_TEAMS_TEAMS_LIST_CHANNEL_MESSAGES',{team_id:String(team.id),channel_id:String(channel.id),top:10});
        const messages=aiOrganiserFindArray(data,['value','messages','items']);
        for(const message of messages){
         const id=String(message.id||'');if(!id)continue;
@@ -7466,7 +7466,7 @@ async function pollMicrosoftNotifications(){
 function startMicrosoftSyncLoop(){
   clearInterval(microsoftSyncTimer);
   if(!S?.loggedIn)return;
-  microsoftSyncTimer=setInterval(()=>{microsoftSyncNow({silent:true});pollMicrosoftNotifications()},2*60*1000);
+  microsoftSyncTimer=setInterval(()=>{microsoftSyncNow({silent:true});pollMicrosoftNotifications()},5*60*1000);
   pollMicrosoftNotifications();
 }
 
