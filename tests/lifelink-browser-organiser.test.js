@@ -69,7 +69,7 @@ assert.ok(worker.includes('"microsoft_teams"'));
 assert.ok(worker.includes('Chat.Read,ChannelMessage.Read.All,Channel.ReadBasic.All,Team.ReadBasic.All,offline_access,User.Read'));
 assert.ok(worker.includes('teams: { toolkit: "microsoft_teams", alias: "LifeLink Microsoft Teams" }'));
 assert.ok(worker.includes('["MICROSOFT_TEAMS_", "microsoft_teams"]'));
-assert.ok(html.includes('＋ Add Microsoft account'), 'Microsoft manager supports adding independently authorised accounts.');
+assert.ok(html.includes('data-a="microsoftconnect" data-k="microsoft_365">＋ Add'), 'Microsoft manager supports adding independently authorised accounts.');
 assert.ok(html.includes('function microsoftSyncAccounts(){'));
 assert.ok(html.includes('async function microsoftSyncNow(options={})'));
 assert.ok(html.includes('Sync all Microsoft accounts'));
