@@ -1148,11 +1148,15 @@ async function composioGoogleRoute(request, env, url, user) {
     if (path === "/api/google/composio/status") {
       if (request.method !== "GET") return json({ error: "Method not allowed" }, 405);
       const composioAccounts = await composioGoogleAccounts(user.id, env);
-      const accounts = composioAccounts.map(account => ({
-        id: account.id, status: account.status, toolkit: COMPOSIO_GOOGLE_TOOLKIT,
-        alias: account.alias || "Google Workspace", email: account.email || account.alias || "Google Workspace",
-        provider: "composio", createdAt: account.created_at || null, updatedAt: account.updated_at || null
-      }));
+      const accounts = composioAccounts.map(account => {
+        const identity = account.state?.val?.displayName || account.state?.val?.email ||
+          account.email || account.email_address || account.alias || "Google Workspace";
+        return {
+          id: account.id, status: account.status, toolkit: COMPOSIO_GOOGLE_TOOLKIT,
+          alias: account.alias || identity, email: identity,
+          provider: "composio", createdAt: account.created_at || null, updatedAt: account.updated_at || null
+        };
+      });
       // Keep previously connected direct-Google accounts usable during migration.
       const legacyPrefix = "google:" + user.id + ":";
       let cursor;
@@ -1201,7 +1205,10 @@ async function composioGoogleRoute(request, env, url, user) {
         method: "POST",
         body: {
           auth_config_id: authConfigId, user_id: user.id,
-          alias: "LifeLink Google Workspace",
+          // Composio blocks a second active connection on the same auth config unless explicitly enabled.
+          allow_multiple: true,
+          // Aliases must be unique for this user/toolkit pair; the provider identity is shown in the account list.
+          alias: "lifelink-google-" + crypto.randomUUID(),
           callback_url: "https://rhaque300.github.io/LifeLink/?google=connected"
         }
       });
