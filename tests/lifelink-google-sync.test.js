@@ -80,4 +80,25 @@ assert.ok(html.includes("action:message.channelId?'teams-channel':'teams'"));
 assert.ok(html.includes("pollMicrosoftNotifications()},5*60*1000"),
   "Outlook, OneDrive and Teams activity must be polled in the background.");
 
+
+// Notification usefulness feedback replaces the old per-card dismiss cross.
+// Dismissal remains available through the existing swipe-to-delete action.
+const notificationCardStart = html.indexOf("function notificationCard(n){");
+const notificationCardEnd = html.indexOf("\nfunction notificationIsSystem", notificationCardStart);
+assert.ok(notificationCardStart >= 0 && notificationCardEnd > notificationCardStart);
+const notificationCard = html.slice(notificationCardStart, notificationCardEnd);
+assert.ok(notificationCard.includes('class="ll-notif-useful" data-a="notifuseful"'));
+assert.ok(notificationCard.includes("Mark as useful"));
+assert.ok(!notificationCard.includes("ll-notif-dismiss"));
+assert.ok(notificationCard.includes('data-notif-action="delete"'),
+  "Swipe-to-delete must remain available.");
+assert.ok(html.includes("function markNotificationUseful(id){"));
+assert.ok(html.includes("n.userMarkedUseful=true;n.priority='useful';n.aiBucket='useful'"));
+assert.ok(html.includes("if(action==='useful')entry.useful=(entry.useful||0)+1"));
+assert.ok(html.includes("Number(p.useful||0)*4"),
+  "Useful feedback must influence future notification ranking.");
+assert.ok(html.includes("!n.userMarkedUseful"),
+  "AI triage must not overwrite a user's explicit useful rating.");
+assert.ok(html.includes("notifuseful:()=>markNotificationUseful(i)"));
+
 console.log("Google bidirectional task/calendar sync and unified activity notification regression checks passed.");
