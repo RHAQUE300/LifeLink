@@ -2470,7 +2470,6 @@ document.addEventListener('pointerdown',event=>{
  closeNotificationSwipe(shell);
  notificationSwipe={id:card.dataset.notifId,x:event.clientX,y:event.clientY,pointerId:event.pointerId,card,shell,axis:null,moved:false};
  card.classList.add('is-dragging');
- try{card.setPointerCapture(event.pointerId)}catch{}
 },{passive:true});
 document.addEventListener('pointermove',event=>{
  const swipe=notificationSwipe;if(!swipe||event.pointerId!==swipe.pointerId)return;
