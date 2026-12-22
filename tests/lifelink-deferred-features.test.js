@@ -231,7 +231,7 @@ assert.ok(connectorsMarkup.includes('app-google-manager') && connectorsMarkup.in
 assert.match(connectorsMarkup, /<details class="glass card ll-connector-panel"><summary class="ll-connector-collapsed-title">Google<\/summary>/, 'Google must be a collapsed name-only bar by default.');
 assert.match(connectorsMarkup, /<details class="glass card ll-connector-panel"><summary class="ll-connector-collapsed-title">Microsoft<\/summary>/, 'Microsoft must be a collapsed name-only bar by default.');
 assert.match(appSource, /ll-connector-manager-heading"><b>Accounts<\/b><button class="btn pri" data-a="googleconn"/, 'Google expanded view must have the shared Accounts heading and Add control.');
-assert.match(appSource, /ll-connector-manager-heading"><b>Accounts<\/b><button class="btn pri" data-a="microsoftconnect"/, 'Microsoft expanded view must use the same Accounts heading and Add control.');
+assert.match(appSource, /ll-connector-manager-heading"><b>Accounts<\/b><\/div><div class="ll-microsoft-account-choices" role="group" aria-label="Choose Microsoft account type"><button class="btn" data-a="microsoftconnect" data-k="personal">[\\s\\S]*?<button class="btn pri" data-a="microsoftconnect" data-k="work">/s, 'Microsoft expanded view must present the Personal and Work or school account choices beneath the shared Accounts heading.');
 assert.match(appSource, /Scanning connected Google accounts/);
 assert.match(appSource, /Scanning connected Microsoft accounts/);
 assert.match(appSource, /data-a="connectoraccounttoggle"/, 'Both providers must support per-account activation and deactivation.');
