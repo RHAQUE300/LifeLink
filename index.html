@@ -8589,7 +8589,7 @@ async function syncLocalCalendarEventToGoogle(event){
    ?await requestGoogleService('calendar.update',{eventId:event.googleId,event:payload})
    :await requestGoogleService('calendar.create',{localId:String(event.id),event:payload});
   if(!result?.event?.id)throw new Error('Google Calendar did not return the saved event ID.');
-  event.googleId=result.event.id;event.googleUpdatedAt=result.event.updated||new Date().toISOString();event.googleSyncError='';
+  event.googleId=result.event.id;event.googleUpdatedAt=result.event.updated||new Date().toISOString();event.googleSyncedLocalAt=Number(event.updatedAt)||Date.now();event.googleSyncError='';
   save();await refreshGoogleCalendar();return true;
  }catch(error){event.googleSyncError=String(error?.message||error);save();toast('Google Calendar sync failed: '+event.googleSyncError.slice(0,180));return false}
 }
@@ -8653,7 +8653,7 @@ async function refreshGoogleCalendar(){
   // Push locally saved or previously failed writes first. This is deliberately
   // implemented inline so the manual Sync action cannot recurse through
   // syncLocalCalendarEventToGoogle -> refreshGoogleCalendar.
-  const pendingLocal=(S.events||[]).filter(event=>event&&!event.microsoft365Imported&&(!event.googleId||event.googleSyncError));
+  const pendingLocal=(S.events||[]).filter(event=>event&&!event.microsoft365Imported&&(!event.googleId||event.googleSyncError||(Number(event.updatedAt)||0)>(Number(event.googleSyncedLocalAt)||Date.parse(event.googleUpdatedAt||'')||0)));
   for(const local of pendingLocal){
    try{
     const payload=localGoogleEventPayload(local);
@@ -8661,7 +8661,7 @@ async function refreshGoogleCalendar(){
      ?await requestGoogleService('calendar.update',{eventId:local.googleId,event:payload})
      :await requestGoogleService('calendar.create',{localId:String(local.id),event:payload});
     if(!result?.event?.id)throw new Error('Google Calendar did not return the saved event ID.');
-    local.googleId=result.event.id;local.googleUpdatedAt=result.event.updated||new Date().toISOString();local.googleSyncError='';
+    local.googleId=result.event.id;local.googleUpdatedAt=result.event.updated||new Date().toISOString();local.googleSyncedLocalAt=Number(local.updatedAt)||Date.now();local.googleSyncError='';
    }catch(error){
     local.googleSyncError=String(error?.message||error).slice(0,240);
    }
@@ -8674,16 +8674,32 @@ async function refreshGoogleCalendar(){
   }while(pageToken&&pages<8);
   googleCalendarEvents=all;googleCalendarLastSync=Date.now();googleCalendarLoaded=true;
   const byId=new Map(all.map(event=>[String(event.id),event]));
+  for(const remote of all){
+   if(!remote?.id)continue;
+   const linked=(S.events||[]).find(event=>String(event.googleId||'')===String(remote.id));
+   if(remote.status==='cancelled'){
+    if(linked){S.events=S.events.filter(event=>event.id!==linked.id);if(microsoftSyncState().calendarEnabled)microsoftSyncQueueEvent(linked)}
+    continue;
+   }
+   if(linked)continue;
+   const start=String(remote.start||''),date=start.slice(0,10);
+   if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(date))continue;
+   const time=start.length>10?(()=>{const d=new Date(start);return Number.isNaN(d.getTime())?'':String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')})():'';
+   const imported={id:uid(),title:String(remote.summary||'Untitled event').slice(0,180),date,time,location:String(remote.location||''),description:String(remote.description||''),googleId:String(remote.id),googleUpdatedAt:remote.updated||new Date().toISOString(),googleSyncedLocalAt:Date.now(),googleImported:true,src:'Google Calendar',createdAt:Date.now(),updatedAt:Date.now()};
+   S.events.push(imported);
+   if(microsoftSyncState().calendarEnabled)microsoftSyncQueueEvent(imported);
+  }
   for(const local of (S.events||[]).filter(event=>event.googleId)){
    const remote=byId.get(String(local.googleId));
-   if(!remote){S.events=S.events.filter(item=>item.id!==local.id);continue}
+   if(!remote)continue;
    const remoteUpdated=Date.parse(remote.updated||'')||0,localUpdated=Date.parse(local.googleUpdatedAt||'')||0;
    if(remoteUpdated>localUpdated){
     local.title=remote.summary||local.title;local.date=googleEventDay(remote);
     const start=String(remote.start||'');
     local.time=start.length>10?(()=>{const d=new Date(start);return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')})():'';
     local.googleUpdatedAt=remote.updated||local.googleUpdatedAt;
-    local.updatedAt=Date.now();
+    local.updatedAt=Date.now();local.googleSyncedLocalAt=local.updatedAt;
+    local.location=String(remote.location||local.location||'');local.description=String(remote.description||local.description||'');
     if(microsoftSyncItemLinks(local,"event").some(link=>link.eventId))microsoftSyncQueueEvent(local);
    }
   }
