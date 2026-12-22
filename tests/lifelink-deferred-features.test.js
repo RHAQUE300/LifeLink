@@ -251,7 +251,7 @@ const googleCollectorStart = appSource.indexOf('async function aiOrganiserCollec
 const googleCollectorEnd = appSource.indexOf('\n\n\nasync function aiOrganiserCollectTeams', googleCollectorStart);
 assert.ok(googleCollectorStart >= 0 && googleCollectorEnd > googleCollectorStart, 'Google Composio collector must remain testable.');
 const googleCollector = appSource.slice(googleCollectorStart, googleCollectorEnd);
-assert.ok(googleCollector.includes('.filter(account=>String(account.status||"").toUpperCase()==="ACTIVE")') && googleCollector.includes('for(const account of accounts)'), 'Google ingestion must visit every active connected account, not only the selected account.');
+assert.ok(googleCollector.includes('.filter(account=>String(account.status||"").toUpperCase()==="ACTIVE"&&connectorAccountIsEnabled("google",account.id))') && googleCollector.includes('for(const account of accounts)'), 'Google ingestion must visit every active, enabled connected account, not only the selected account.');
 assert.ok(googleCollector.includes('requestGoogleService("gmail.list"') && googleCollector.includes('requestGoogleService("gmail.get"'), 'Gmail must be read through Composio for each Google account.');
 assert.ok(googleCollector.includes('googleServiceApiCall("tasks"') && googleCollector.includes('kind:"existing-task"'), 'Google Tasks must be read through the account-scoped Composio path.');
 assert.ok(googleCollector.includes('if(fullScan)') && googleCollector.includes('calendar.list') && googleCollector.includes('drive.list'), 'Calendar and Drive context must be confined to the slower deep scan.');
