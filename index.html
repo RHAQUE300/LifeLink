@@ -8855,6 +8855,35 @@ async function pollGoogleMail(){
  }catch(error){console.warn('LifeLink Gmail notification sync:',error?.message||error)}
  finally{googleMailPolling=false}
 }
+let googleDriveActivityBaselineDone=false,googleDriveActivityBusy=false;
+async function pollGoogleDriveActivity(){
+ if(!S?.loggedIn||googleDriveActivityBusy)return;
+ googleDriveActivityBusy=true;
+ try{
+  if(googleConnectionStatus===null)await refreshGoogleConnectionStatus();
+  const accounts=(googleConnectionStatus?.accounts||[]).filter(account=>String(account.status||'').toUpperCase()==='ACTIVE');
+  for(const account of accounts){
+   const data=await requestGoogleService('drive.list',{view:'recent',pageSize:50},account.id);
+   const files=Array.isArray(data.files)?data.files:[];
+   const key='lifelink.google.drive.seen.'+currentEmail+'.'+account.id;
+   let seen=[];try{seen=JSON.parse(localStorage.getItem(key)||'[]')}catch{}
+   const seenMap=Array.isArray(seen)?Object.fromEntries(seen.map(id=>[String(id),''])):(seen&&typeof seen==='object'?seen:{});
+   if(!localStorage.getItem(key)){
+    localStorage.setItem(key,JSON.stringify(Object.fromEntries(files.filter(file=>file.id).map(file=>[String(file.id),String(file.modifiedTime||'')]))));
+    continue;
+   }
+   const fresh=files.filter(file=>file.id&&(!Object.prototype.hasOwnProperty.call(seenMap,String(file.id))||String(seenMap[String(file.id)]||'')!==String(file.modifiedTime||'')));
+   for(const file of fresh){
+    const previous=Object.prototype.hasOwnProperty.call(seenMap,String(file.id));
+    const notification={id:uid(),type:'Files',text:'Google Drive: '+String(file.name||'A file')+(previous?' was changed':' was added'),ts:Date.now(),read:false,dismissable:true,action:'drive',driveFileId:String(file.id),accountId:account.id};
+    pushLifeLinkNotification(notification,'google:drive:'+account.id+':'+String(file.id)+':'+String(file.modifiedTime||''));
+   }
+   localStorage.setItem(key,JSON.stringify(Object.fromEntries(files.filter(file=>file.id).map(file=>[String(file.id),String(file.modifiedTime||'')]))));
+  }
+  googleDriveActivityBaselineDone=true;
+ }catch(error){console.warn('LifeLink Google Drive activity sync:',error?.message||error)}
+ finally{googleDriveActivityBusy=false}
+}
 function startGoogleBackgroundSync(){
  if(!S?.loggedIn)return;
  clearInterval(googleMailPollTimer);clearInterval(googleCalendarPollTimer);
