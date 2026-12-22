@@ -49,7 +49,7 @@ assert.ok(html.includes("pushLifeLinkNotification({id:uid(),type:'Tasks',text:'N
 assert.ok(html.includes("text:'New Google Calendar event:"),
   "new Google Calendar events must enter LifeLink notifications.");
 assert.ok(html.includes("function pollGoogleDriveActivity("));
-assert.ok(html.includes("Google Drive: '+String(file.name||'A file')+' was changed"));
+assert.ok(html.includes("Google Drive: '+String(file.name||'A file')+(previous?' was changed':' was added')"));
 assert.ok(html.includes("pollGoogleMail();pollGoogleDriveActivity()"),
   "Gmail and Drive activity must be polled in the background.");
 
