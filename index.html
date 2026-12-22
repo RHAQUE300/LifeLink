@@ -7811,6 +7811,7 @@ async function refreshConnectedAccountSources(fullScan=false){
   aiOrganiserIngestionBusy=true;
   const freshSources=[],warnings=[];
   try{
+    if(!await ensureSupabaseClient())throw new Error("LifeLink connector sign-in is unavailable. Sign in again.");
     const deepScan=fullScan||aiOrganiserPendingDeepScan;
     aiOrganiserPendingDeepScan=false;
     await Promise.all([
