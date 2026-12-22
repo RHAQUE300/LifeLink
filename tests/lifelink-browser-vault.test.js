@@ -22,13 +22,19 @@ assert.ok(!vaultDialogSource.includes('data-ll-reveal'),
     { id:'a', title:'School portal', url:'https://school.example/portal', folder:'School', kind:'bookmark' },
     { id:'b', title:'History entry', url:'https://school.example/portal', folder:'History · Edge', kind:'history', lastVisitedAt:500 },
     { id:'bad', title:'Unsafe', url:'javascript:alert(1)', folder:'Bad', kind:'bookmark' },
-    { id:'creds', title:'Embedded credentials', url:'https://user:pass@example.com/', kind:'bookmark' }
+    { id:'creds', title:'Embedded credentials', url:'https://user:pass@example.com/', kind:'bookmark' },
+    { id:'page-1', kind:'page', title:'LifeLink docs', url:'https://docs.example/guide#section', pageText:'A deliberately read page.', metadata:{siteName:'Docs',headings:['Guide']} }
   ];
   const created = await vault.create('correct horse battery staple', records);
-  assert.equal(created.vault.recordCount, 2, 'only safe HTTP(S) records should be encrypted');
+  assert.equal(created.vault.recordCount, 3, 'only safe HTTP(S) records and supported page captures should be encrypted');
   const unlocked = await vault.unlock(created.vault, 'correct horse battery staple');
   assert.equal(unlocked.records.length, 2);
   assert.equal(unlocked.records[0].url, 'https://school.example/portal');
+  const pageRecord = unlocked.records.find(item => item.kind === 'page');
+  assert.ok(pageRecord, 'explicitly read page content must be supported by the encrypted vault');
+  assert.equal(pageRecord.url, 'https://docs.example/guide#section', 'page captures must preserve their in-page fragment');
+  assert.equal(pageRecord.pageText, 'A deliberately read page.');
+  assert.equal(pageRecord.metadata.siteName, 'Docs');
   await assert.rejects(() => vault.unlock(created.vault, 'incorrect passphrase'), /did not unlock/);
   const merged = vault.mergeRecords(unlocked.records, [
     { id:'new', title:'School portal updated', url:'https://school.example/portal', folder:'School', kind:'bookmark', lastVisitedAt:1000 },
