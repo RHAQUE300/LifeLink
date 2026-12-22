@@ -7364,10 +7364,71 @@ function microsoftSyncMarkup(){
     '<div class="row" style="border:0;flex-wrap:wrap"><button class="btn" data-a="microsoftsyncall" '+(account&&state.tasksEnabled?"":'disabled')+'>Sync existing LifeLink tasks to Microsoft To Do</button><button class="btn" data-a="microsoftsyncevents" '+(account&&state.calendarEnabled?"":'disabled')+'>Sync existing LifeLink events to Outlook</button></div>';
 }
 function renderMicrosoftSyncManager(){const markup=microsoftSyncMarkup(),settings=$("#settings-microsoft-sync"),apps=$("#app-microsoft-sync");if(settings)settings.innerHTML=markup;if(apps)apps.innerHTML=markup}
+let microsoftNotificationBusy=false;
+function microsoftNotificationSeen(key){
+ try{const raw=localStorage.getItem(key);return raw?JSON.parse(raw):null}catch{return null}
+}
+function microsoftNotificationSave(key,ids){try{localStorage.setItem(key,JSON.stringify([...new Set(ids)].slice(-800)))}catch{}}
+async function pollMicrosoftNotifications(){
+ if(!S?.loggedIn||microsoftNotificationBusy)return;
+ microsoftNotificationBusy=true;
+ try{
+  if(!microsoftConnectionStatus)await refreshMicrosoftConnectionStatus();
+  const accounts=(microsoftConnectionStatus?.accounts||[]).filter(account=>String(account.status||'').toUpperCase()==='ACTIVE');
+  let added=0;
+  for(const account of accounts){
+   const toolkit=String(account.toolkit||account.toolkit_slug||account.toolkitSlug||'').toLowerCase(),accountId=String(account.id);
+   if(toolkit==='outlook'||toolkit==='microsoft_365'){
+    try{
+     const result=await microsoftSyncExecute(account,'OUTLOOK_LIST_MESSAGES',{top:50,folder:'inbox',select:['id','subject','from','receivedDateTime','bodyPreview','isRead','importance','webLink'],orderby:['receivedDateTime desc']});
+     const messages=aiOrganiserFindArray(result,['value','messages','items']);
+     const key='lifelink.microsoft.outlook.seen.'+currentEmail+'.'+accountId,seen=microsoftNotificationSeen(key);
+     const ids=messages.map(message=>String(message.id||'')).filter(Boolean);
+     if(seen===null){microsoftNotificationSave(key,ids);continue}
+     for(const message of messages){
+      const id=String(message.id||'');if(!id||seen.includes(id))continue;
+      const sender=message.from?.emailAddress?.name||message.from?.emailAddress?.address||message.sender?.emailAddress?.name||'Unknown sender';
+      const notification={id:uid(),type:'Messages',text:'Outlook: '+String(message.subject||'(no subject)')+' — '+String(sender),ts:Date.parse(message.receivedDateTime||'')||Date.now(),read:false,dismissable:true,action:'outlook',outlookMessageId:id,accountId};
+      if(S.p.nMsgs!==false&&pushLifeLinkNotification(notification,'outlook:'+accountId+':'+id))added++;
+     }
+     microsoftNotificationSave(key,[...ids,...seen.filter(id=>!ids.includes(id))]);
+    }catch(error){console.warn('LifeLink Outlook notification sync:',error?.message||error)}
+   }
+   if(toolkit==='microsoft_teams'){
+    try{
+     const result=await microsoftSyncExecute(account,'MICROSOFT_TEAMS_CHATS_GET_ALL_CHATS',{user_id:'me',top:30,select:['id','topic','chatType','lastUpdatedDateTime']});
+     const chats=aiOrganiserFindArray(result,['value','chats','items']).filter(chat=>chat?.id).slice(0,12);
+     const key='lifelink.microsoft.teams.seen.'+currentEmail+'.'+accountId,seen=microsoftNotificationSeen(key);
+     const discovered=[];
+     for(const chat of chats){
+      const data=await microsoftSyncExecute(account,'MICROSOFT_TEAMS_LIST_USER_CHAT_MESSAGES',{user_id:'me',chat_id:String(chat.id),top:20,orderby:'createdDateTime desc'});
+      const messages=aiOrganiserFindArray(data,['value','messages','items']);
+      for(const message of messages){
+       const id=String(message.id||'');if(!id)continue;
+       const sender=message.from?.user?.displayName||message.from?.application?.displayName||'Teams chat';
+       const content=aiOrganiserClean(message.body?.content||message.body?.contentType||message.messageType||'',180);
+       discovered.push({id,chatId:String(chat.id),sender,content,createdAt:message.createdDateTime||message.lastModifiedDateTime||'',topic:chat.topic||''});
+      }
+     }
+     const ids=discovered.map(message=>message.id);
+     if(seen===null){microsoftNotificationSave(key,ids);continue}
+     for(const message of discovered){
+      if(seen.includes(message.id))continue;
+      const notification={id:uid(),type:'Teams',text:'Teams · '+String(message.topic||message.sender)+' — '+String(message.content||'New message'),ts:Date.parse(message.createdAt)||Date.now(),read:false,dismissable:true,action:'teams',teamsChatId:message.chatId,teamsMessageId:message.id,accountId};
+      if(S.p.nMsgs!==false&&pushLifeLinkNotification(notification,'teams:'+accountId+':'+message.id))added++;
+     }
+     microsoftNotificationSave(key,[...ids,...seen.filter(id=>!ids.includes(id))]);
+    }catch(error){console.warn('LifeLink Teams notification sync:',error?.message||error)}
+   }
+  }
+  if(added){save();badge();if(islandMode==='notifications')refreshIsland();if(location.hash==='#/activity')render();toast(added===1?'New Microsoft activity':added+' new Microsoft activities')}
+ }finally{microsoftNotificationBusy=false}
+}
 function startMicrosoftSyncLoop(){
   clearInterval(microsoftSyncTimer);
   if(!S?.loggedIn)return;
-  microsoftSyncTimer=setInterval(()=>microsoftSyncNow({silent:true}),5*60*1000);
+  microsoftSyncTimer=setInterval(()=>{microsoftSyncNow({silent:true});pollMicrosoftNotifications()},2*60*1000);
+  pollMicrosoftNotifications();
 }
 
 
