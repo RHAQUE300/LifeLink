@@ -53,6 +53,12 @@ main{max-width:1360px;margin:0 auto}h1{font-size:30px;font-weight:700;letter-spa
 .task-ai-log-entry ul{margin:3px 0 6px;padding-left:18px}
 .task-ai-log-entry li{margin:2px 0;overflow-wrap:anywhere}
 .task-calendar-card{margin-top:14px}
+.task-bubbles-disclosure,.task-calendar-disclosure{border:1px solid var(--gb);border-radius:13px;overflow:hidden}
+.task-bubbles-disclosure>summary,.task-calendar-disclosure>summary{list-style:none;cursor:pointer;padding:11px 14px;display:flex;align-items:center;justify-content:space-between;gap:9px;font-weight:650;font-size:13px}
+.task-bubbles-disclosure>summary::-webkit-details-marker,.task-calendar-disclosure>summary::-webkit-details-marker{display:none}
+.task-bubbles-disclosure>summary:before,.task-calendar-disclosure>summary:before{content:'+';font-size:17px;line-height:1;color:var(--mut);font-weight:500}
+.task-bubbles-disclosure[open]>summary:before,.task-calendar-disclosure[open]>summary:before{content:'−'}
+.task-bubbles-content{padding:0 12px 12px;display:grid;gap:10px}
 .task-calendar-list{padding:0 12px 10px;display:grid;gap:0}
 .task-calendar-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 2px;border-top:1px solid var(--gb)}
 .task-calendar-info{flex:1;min-width:150px}
@@ -4705,7 +4711,7 @@ function taskCalendarActivitiesHtml(){
   const actions='<button class="btn pri" data-a="calendarActivityComplete" data-i="'+esc(item.sourceId)+'">Complete</button><button class="btn" data-a="calendarActivityDismiss" data-i="'+esc(item.sourceId)+'">Dismiss</button>';
   return '<div class="task-calendar-row"><div class="task-calendar-info"><div class="task-calendar-title">'+esc(item.title)+'</div><div class="task-calendar-meta">'+esc(item.date||'Date not set')+' · '+esc(item.service||'Calendar')+' · '+esc(status)+'</div></div><div class="task-calendar-actions">'+actions+'</div></div>';
  }).join('');
- return '<section class="task-calendar-card"><h3 class="task-calendar-heading">Calendar activities</h3><div class="task-calendar-list">'+rows+'</div></section>';
+ return '<section class="task-calendar-card"><details class="task-calendar-disclosure"><summary><span>Calendar activities</span><span class="tag">'+activities.length+' open</span></summary><div class="task-calendar-list">'+rows+'</div></details></section>';
 }
 function taskStatsHtml(){
  const records=taskOutcomeDataset(),today=ymd(new Date()),total=records.length;
@@ -4731,7 +4737,9 @@ function taskStatsHtml(){
  const dailyAverage=completedLast30/30;
  const capacityWarning=plannedToday>Math.max(1,dailyAverage)&&plannedToday>=3?'<div class="capacity-nudge"><b>Today may be over capacity</b><span>'+plannedToday+' tasks are planned for today; your 30-day average is '+dailyAverage.toFixed(1)+' completions per day. Consider moving or dropping one.</span></div>':'';
  const recoveryNudge=recoveryActive?'<div class="recovery-mode-banner"><span>▶ Recovery Mode · penalties paused for '+Math.max(0,Math.ceil((S.recoveryMode.until-Date.now())/3600000))+'h</span><b>Focusing on '+(recoveryModeTaskIds().length||'0')+' essential tasks</b></div>':'';
- const daily='<section class="task-period-view task-daily-view">'+recoveryNudge+capacityWarning+'<div class="task-daily-heading"><div><h3>Daily progress</h3></div><strong>'+progress+'%</strong></div><div class="task-daily-progress" role="progressbar" aria-label="Daily progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+progress+'"><i style="width:'+progress+'%"></i></div><div class="task-daily-heading" style="margin-top:18px"><div><h3>Active task bubbles</h3><p class="sub">Your open tasks, grouped by source</p></div><span class="tag">'+openT().length+' active</span></div>'+(groups||smartNudgeHtml('tasks'))+'<div id="task-bubble-suggestions">'+(U.taskStatsExpanded&&window.LifeLinkBubbleEngine?window.LifeLinkBubbleEngine.suggestionsHtml():'')+'</div>'+localBookmarkBubblesHtml()+'<button class="btn pri" data-a="newtask">New task</button>'+taskCalendarActivitiesHtml()+'</section>';
+ const activeBubbleCount=openT().length;
+ const bubbleDisclosure='<details class="task-bubbles-disclosure"><summary><span>Active task bubbles</span><span class="tag">'+activeBubbleCount+' active</span></summary><div class="task-bubbles-content">'+(groups||smartNudgeHtml('tasks'))+'<div id="task-bubble-suggestions">'+(U.taskStatsExpanded&&window.LifeLinkBubbleEngine?window.LifeLinkBubbleEngine.suggestionsHtml():'')+'</div>'+localBookmarkBubblesHtml()+'<button class="btn pri" data-a="newtask">New task</button></div></details>';
+ const daily='<section class="task-period-view task-daily-view">'+recoveryNudge+capacityWarning+'<div class="task-daily-heading"><div><h3>Daily progress</h3></div><strong>'+progress+'%</strong></div><div class="task-daily-progress" role="progressbar" aria-label="Daily progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+progress+'"><i style="width:'+progress+'%"></i></div>'+bubbleDisclosure+taskCalendarActivitiesHtml()+'</section>';
  const summary='<summary class="task-outcomes-summary"><div class="task-outcomes-summary-heading"><h2 style="margin:0">Task Outcomes</h2></div>'+overview+'</summary>';
  return '<section class="glass card task-outcomes-card"><details class="task-outcomes-disclosure"'+(U.taskStatsExpanded?' open':'')+'>'+summary+'<div class="task-outcomes-expanded">'+daily+'</div></details></section>';
 }
