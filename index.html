@@ -1827,7 +1827,7 @@ body:not(.rm) #al .ll-browser-profiles-panel.ll-browser-profiles-entered .ll-bro
     <div id="af-head">
       <button class="ib" id="af-toggle" onclick="toggleAISide()" aria-label="Show or hide chat history" aria-expanded="true">☰</button>
       <b style="font-size:17px">✦ LifeLink AI</b><span class="tag" id="af-prov" title="Selected AI provider">Auto</span>
-      <label for="af-model" class="lbl" style="font-size:12px;color:var(--mut)">Model</label><select id="af-model" aria-label="AI model" style="width:auto;max-width:190px;padding:6px 10px;border-radius:10px;font-size:12px"><option value="auto">Auto · best available</option><option value="groq">Groq</option><option value="gemini">Google Gemini</option><option value="openai">OpenAI</option><option value="anthropic">Anthropic</option><option value="muse" data-label="Meta Muse Spark">Meta Muse Spark</option></select>
+      <label for="af-model" class="lbl" style="font-size:12px;color:var(--mut)">Model</label><select id="af-model" aria-label="AI model" style="width:auto;max-width:190px;padding:6px 10px;border-radius:10px;font-size:12px"><option value="auto">Auto · best available</option><option value="openrouter" data-label="OpenRouter · Free models">OpenRouter · Free models</option><option value="groq">Groq</option><option value="gemini">Google Gemini</option><option value="openai">OpenAI</option><option value="anthropic">Anthropic</option><option value="muse" data-label="Meta Muse Spark">Meta Muse Spark</option></select>
       <span class="sp"></span>
       <button class="btn" id="af-new" onclick="clearAI()" aria-label="New chat">＋<span class="lbl"> New chat</span></button>
       
@@ -9012,7 +9012,7 @@ function dismissNotif(id){
 
 function leaveAICfg(){closeModal()}
 function openAIModelConnect(model){
-  const names={groq:'Groq · GPT-OSS 120B',gemini:'Google · Gemini 3.1 Flash-Lite',openai:'OpenAI · GPT-6.3 Astra',anthropic:'Anthropic · Claude Sonnet 5.5',muse:'Meta Muse Spark 1.3 · paid use'};
+  const names={openrouter:'OpenRouter · Free models',groq:'Groq · GPT-OSS 120B',gemini:'Google · Gemini 3.1 Flash-Lite',openai:'OpenAI · GPT-6.3 Astra',anthropic:'Anthropic · Claude Sonnet 5.5',muse:'Meta Muse Spark 1.3 · paid use'};
   const name=names[model]||'this model';
   alert(name+' is not connected to LifeLink yet. To connect it securely, add the provider API key as a Cloudflare Worker secret, then redeploy the LifeLink API. Never paste provider API keys into this page.');
 }
@@ -9039,10 +9039,10 @@ async function refreshAIModelStatus(){
       if(chosen!=='auto'&&!window.aiModelAvailability[chosen]){S.aiModel='auto';save();sel.value='auto';}
       else sel.value=chosen;
     }
-    if(p)p.textContent=(S.aiModel&&S.aiModel!=='auto'?({groq:'Groq',gemini:'Gemini',openai:'OpenAI',anthropic:'Anthropic'}[S.aiModel]||'Auto'):'Auto');
+    if(p)p.textContent=(S.aiModel&&S.aiModel!=='auto'?({openrouter:'OpenRouter · Free',groq:'Groq',gemini:'Gemini',openai:'OpenAI',anthropic:'Anthropic'}[S.aiModel]||'Auto'):'Auto');
   }catch(e){
     window.aiModelAvailability={};
-    if(p)p.textContent=(S.aiModel&&S.aiModel!=='auto'?({groq:'Groq',gemini:'Gemini',openai:'OpenAI',anthropic:'Anthropic'}[S.aiModel]||'Auto'):'Auto');
+    if(p)p.textContent=(S.aiModel&&S.aiModel!=='auto'?({openrouter:'OpenRouter · Free',groq:'Groq',gemini:'Gemini',openai:'OpenAI',anthropic:'Anthropic'}[S.aiModel]||'Auto'):'Auto');
     if(sel)sel.value=S.aiModel||'auto';
   }
 }
@@ -9055,8 +9055,8 @@ function selectAIModel(model){
   }
   S.aiModel=model||'auto';S.aiLastProvider='';save();
   const sel=$('#af-model');if(sel)sel.value=S.aiModel;
-  const p=$('#af-prov');if(p)p.textContent=S.aiModel==='auto'?'Auto':({groq:'Groq',gemini:'Gemini',openai:'OpenAI',anthropic:'Anthropic'}[S.aiModel]||'Auto');
-  const labels={auto:'Automatic model selection',groq:'GPT-OSS 120B',gemini:'Gemini 3.1 Flash-Lite',openai:'GPT-4o mini',anthropic:'Claude'};
+  const p=$('#af-prov');if(p)p.textContent=S.aiModel==='auto'?'Auto':({openrouter:'OpenRouter · Free',groq:'Groq',gemini:'Gemini',openai:'OpenAI',anthropic:'Anthropic'}[S.aiModel]||'Auto');
+  const labels={auto:'Automatic model selection',openrouter:'Free model router',groq:'GPT-OSS 120B',gemini:'Gemini 3.1 Flash-Lite',openai:'GPT-4o mini',anthropic:'Claude'};
   toast('Model set to '+(labels[S.aiModel]||'Auto'));
 }
 /* ===================== LifeLink AI ===================== */
@@ -9247,7 +9247,7 @@ function renderAIChatList(){
   f.classList.toggle('nohist',!hist);
   f.classList.toggle('collapsed',hist&&S.p.aiSidebar===false);
   const t=$('#af-toggle');if(t)t.setAttribute('aria-expanded',String(hist&&S.p.aiSidebar!==false));
-  const p=$('#af-prov');if(p)p.textContent=(S.aiModel&&S.aiModel!=='auto'?({groq:'Groq',gemini:'Gemini',openai:'OpenAI',anthropic:'Anthropic'}[S.aiModel]||'Auto'):'Auto');
+  const p=$('#af-prov');if(p)p.textContent=(S.aiModel&&S.aiModel!=='auto'?({openrouter:'OpenRouter · Free',groq:'Groq',gemini:'Gemini',openai:'OpenAI',anthropic:'Anthropic'}[S.aiModel]||'Auto'):'Auto');
   const sel=$('#af-model');if(sel)sel.value=S.aiModel||'auto';
   renderAI();renderAIChatList();
 }
