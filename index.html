@@ -8955,6 +8955,7 @@ function startGoogleServiceBackgroundSync(){
   },30000);
 }
 async function openGoogleService(serviceId){
+  if(serviceId==='gmail'){openGmailNotificationInMyApps();return}
   const service=GOOGLE_SERVICE_CATALOG.find(item=>item.id===serviceId);
   if(!service)return;
   // In LifeLink Desktop, Google apps are real websites in the native WebView2
