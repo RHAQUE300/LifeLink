@@ -213,4 +213,56 @@ assert.ok(idxContent.includes('Launch web version ↗'),'desktop tiles must expo
 assert.ok(idxContent.includes('lifeLinkDesktopHostReady&&hasExactDesktop'),'a matching installed app should default to Desktop in the desktop runtime');
 assert.ok(idxContent.includes('bubbleSuggestionAccept'),'Bubble resource suggestions must be reviewable from the UI');
 
+// Connectors layout, multi-account Composio ingestion and guaranteed refresh cadence.
+const drawerCssStart = appSource.indexOf('<style id="lifelink-app-drawer-browser-layout-v1">');
+const drawerCssEnd = appSource.indexOf('</style>', drawerCssStart);
+assert.ok(drawerCssStart >= 0 && drawerCssEnd > drawerCssStart, 'Five-tab drawer layout must remain testable.');
+const drawerCss = appSource.slice(drawerCssStart, drawerCssEnd);
+assert.ok(drawerCss.includes('grid-template-columns:repeat(5,66px)'), 'Desktop App navigation must keep all five circular selectors on one row.');
+assert.ok(drawerCss.includes('grid-template-columns:repeat(5,minmax(0,1fr))'), 'Responsive App navigation must keep all five circular selectors on one row.');
+assert.doesNotMatch(drawerCss, /grid-template-columns:repeat\(4,/, 'No breakpoint may wrap the fifth circular selector onto a second row.');
+
+const connectorsStart = appSource.indexOf("if(U.appTab==='connectors'){");
+const connectorsEnd = appSource.indexOf("if(U.appTab==='device'){", connectorsStart);
+assert.ok(connectorsStart >= 0 && connectorsEnd > connectorsStart, 'Connectors tab renderer must remain discoverable.');
+const connectorsMarkup = appSource.slice(connectorsStart, connectorsEnd);
+assert.equal((connectorsMarkup.match(/class="glass card ll-connector-panel"/g)||[]).length, 2, 'Connectors must show exactly two provider tiles.');
+assert.ok(connectorsMarkup.includes('app-google-manager') && connectorsMarkup.includes('app-microsoft-manager'), 'Both provider tiles must show their account managers.');
+assert.doesNotMatch(connectorsMarkup, /ll-connector-sync|renderMicrosoftSyncManager/, 'The Connectors page must be account-connection-only.');
+
+const googleManagerStart = appSource.indexOf('function googleManagerMarkup(){');
+const googleManagerEnd = appSource.indexOf('\nfunction renderGoogleManager()', googleManagerStart);
+assert.ok(googleManagerStart >= 0 && googleManagerEnd > googleManagerStart, 'Google account manager renderer must remain testable.');
+const googleManagerSource = appSource.slice(googleManagerStart, googleManagerEnd);
+assert.ok(googleManagerSource.includes('Add account') && googleManagerSource.includes('googledisc'), 'Google account connect and disconnect actions must remain available.');
+assert.doesNotMatch(googleManagerSource, /Google services|google-services-collapsible|google-service-card|Add to Apps|<details/, 'Google connection UI must not render an add-services dropdown.');
+
+assert.ok(appSource.includes('async function requestGoogleService(operation,params={},accountIdOverride=null)'), 'Google reads must support an explicit connected-account ID.');
+assert.ok(appSource.includes('async function googleServiceApiCall(serviceId,path,method=\'GET\',query={},data,accountIdOverride=null)'), 'Google Tasks requests must pass through the selected account ID.');
+const googleCollectorStart = appSource.indexOf('async function aiOrganiserCollectGoogle(sources,warnings,fullScan=false){');
+const googleCollectorEnd = appSource.indexOf('\n\n\nasync function aiOrganiserCollectTeams', googleCollectorStart);
+assert.ok(googleCollectorStart >= 0 && googleCollectorEnd > googleCollectorStart, 'Google Composio collector must remain testable.');
+const googleCollector = appSource.slice(googleCollectorStart, googleCollectorEnd);
+assert.ok(googleCollector.includes('.filter(account=>String(account.status||"").toUpperCase()==="ACTIVE")') && googleCollector.includes('for(const account of accounts)'), 'Google ingestion must visit every active connected account, not only the selected account.');
+assert.ok(googleCollector.includes('requestGoogleService("gmail.list"') && googleCollector.includes('requestGoogleService("gmail.get"'), 'Gmail must be read through Composio for each Google account.');
+assert.ok(googleCollector.includes('googleServiceApiCall("tasks"') && googleCollector.includes('kind:"existing-task"'), 'Google Tasks must be read through the account-scoped Composio path.');
+assert.ok(googleCollector.includes('if(fullScan)') && googleCollector.includes('calendar.list') && googleCollector.includes('drive.list'), 'Calendar and Drive context must be confined to the slower deep scan.');
+assert.ok(googleCollector.includes('google:"+account.id+":gmail:') && googleCollector.includes('google:"+account.id+":task:'), 'Google source identifiers must be account-scoped to prevent cross-account collisions.');
+assert.ok(googleCollector.includes('googleMessagePreviewHashes'), 'Repeated Gmail scans must avoid re-fetching unchanged full message bodies.');
+
+const microsoftCollectorStart = appSource.indexOf('async function aiOrganiserCollectMicrosoft(sources,warnings,fullScan=false){');
+const microsoftCollectorEnd = appSource.indexOf('\n\n\nfunction aiOrganiserNormaliseTitle', microsoftCollectorStart);
+assert.ok(microsoftCollectorStart >= 0 && microsoftCollectorEnd > microsoftCollectorStart, 'Microsoft Composio collector must remain testable.');
+const microsoftCollector = appSource.slice(microsoftCollectorStart, microsoftCollectorEnd);
+assert.ok(microsoftCollector.includes('const mailAndCalendar=[') && microsoftCollector.includes('if(fullScan)mailAndCalendar.push('), 'Outlook email must run on each fast scan while calendar waits for the deep scan.');
+assert.ok(microsoftCollector.includes('MICROSOFT_365_LIST_TASK_LISTS') && microsoftCollector.includes('MICROSOFT_365_LIST_TASKS'), 'Microsoft To Do task lists must be polled during every fast scan.');
+assert.ok(microsoftCollector.includes('if(!fullScan)continue;'), 'Microsoft Teams, OneDrive and Excel scans must be held to the deep scan.');
+assert.ok(microsoftCollector.includes('microsoftMessagePreviewHashes'), 'Repeated Outlook scans must avoid re-fetching unchanged full message bodies.');
+
+assert.ok(appSource.includes('intervalSeconds:10') && appSource.includes('S.aiOrganizer.intervalSeconds=10;'), 'Existing accounts must be migrated to a fixed ten-second organiser cadence.');
+assert.ok(appSource.includes('setInterval(()=>{poll().catch(error=>console.warn("LifeLink connector refresh failed:",error))},10000)'), 'The connector refresh scheduler must poll every ten seconds.');
+assert.ok(appSource.includes('now-aiOrganiserLastFullScanAt>=5*60*1000'), 'Broad contextual sources must be scanned at a separate five-minute cadence.');
+assert.doesNotMatch(appSource, /id="ai-org-interval"/, 'The fixed refresh cadence must not remain user-selectable.');
+assert.ok(appSource.includes('addTask({title,src:"AI · "+services.join(" + "),pri:priority'), 'Connector findings must continue to enter LifeLink’s native task-creation pipeline.');
+
 console.log('LifeLink deferred-feature tests passed.');
