@@ -2249,6 +2249,9 @@ export default {
       if (!Object.values(available).some(Boolean)) {
         return json({ error: "No AI provider is connected. Add a provider API key to the Worker first." }, 503);
       }
+      if (requested === "auto" && !available.openrouter) {
+        return json({ error: "Connect OpenRouter to use free Auto mode. Auto will not silently switch to a potentially paid provider." }, 503);
+      }
       let webSearchResult = null;
       const wantsWebSearch = body.webSearch === true || shouldSearchWeb(messages);
       if (wantsWebSearch && available.gemini) {
@@ -2277,6 +2280,9 @@ export default {
       let draft = "";
       let draftProvider = "";
       const mediaMode = attachments.length > 0;
+      if (mediaMode && (requested === "openrouter" || (requested === "auto" && available.openrouter))) {
+        return json({ error: "The current OpenRouter free integration is text-only in LifeLink. No alternate provider was called, so this request cannot incur a fallback charge. Remove the attachment or select a provider that supports media.", code: "OPENROUTER_MEDIA_UNSUPPORTED" }, 415);
+      }
       if (mediaMode && available.gemini) {
         try {
           draft = await askGeminiMultimodal(messages, attachments, env);
