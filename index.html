@@ -4314,6 +4314,7 @@ function removeTask(task,reason='Deleted'){
 function commitTaskDismissal(task,reason=''){
   if(!task||task.done)return false;
   task.dismissed_at=Date.now();task.dismissedAt=task.dismissed_at;
+  googleTaskQueueDelete(task);
   (S.pageProgress||[]).forEach(page=>{if(String(page.taskId)===String(task.id)){page.status='dismissed';page.dismissedAt=task.dismissed_at;page.updatedAt=Date.now()}});
   archiveTaskOutcome(task,'dismissed',reason||'');
   const state=microsoftSyncState();
@@ -8360,7 +8361,7 @@ function googleTaskRemoteDone(task){return String(task?.status||'').toLowerCase(
 function googleTaskPayload(task){
  const payload={title:String(task.title||'Untitled task').slice(0,1024),notes:String(task.notes||'').slice(0,8192),status:task.done?'completed':'needsAction'};
  const due=String(task.due||'').slice(0,10);
- if(/^\\d{4}-\\d{2}-\\d{2}$/.test(due))payload.due=due+'T00:00:00.000Z';
+ payload.due=/^\\d{4}-\\d{2}-\\d{2}$/.test(due)?due+'T00:00:00.000Z':'';
  return payload;
 }
 function googleTaskQueueDelete(task){
@@ -8705,6 +8706,7 @@ async function refreshGoogleCalendar(){
     local.googleUpdatedAt=remote.updated||local.googleUpdatedAt;
     local.updatedAt=Date.now();local.googleSyncedLocalAt=local.updatedAt;
     local.location=String(remote.location||local.location||'');local.description=String(remote.description||local.description||'');
+    pushLifeLinkNotification({id:uid(),type:'Calendar',text:'Google Calendar event updated: '+String(local.title||'Event')+' · '+local.date,ts:Date.now(),read:false,dismissable:true,action:'calendar',googleEventId:String(remote.id),accountId:S.googleActiveAccountId||''},'google:calendar:updated:'+String(remote.id)+':'+String(remote.updated||''));
     if(microsoftSyncItemLinks(local,"event").some(link=>link.eventId))microsoftSyncQueueEvent(local);
    }
   }
