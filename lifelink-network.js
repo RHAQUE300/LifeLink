@@ -1,0 +1,191 @@
+(function (root) {
+  'use strict';
+
+  const API_URL = 'https://www.vpngate.net/api/iphone/';
+  const REQUEST_TIMEOUT_MS = 15000;
+  const MAX_RESPONSE_BYTES = 8 * 1024 * 1024;
+
+  function parseCsvLine(line) {
+    const fields = [];
+    let value = '';
+    let quoted = false;
+    for (let i = 0; i < line.length; i += 1) {
+      const char = line[i];
+      if (char === '"') {
+        if (quoted && line[i + 1] === '"') {
+          value += '"';
+          i += 1;
+        } else {
+          quoted = !quoted;
+        }
+      } else if (char === ',' && !quoted) {
+        fields.push(value);
+        value = '';
+      } else {
+        value += char;
+      }
+    }
+    fields.push(value);
+    return fields;
+  }
+
+  function parseServerDirectory(csv) {
+    const lines = String(csv || '').replace(/^\uFEFF/, '').split(/\r?\n/);
+    const headerLine = lines.findIndex(line => line.trim().startsWith('#HostName,'));
+    if (headerLine < 0) throw new Error('The free-server directory returned an unrecognised format.');
+    const headers = parseCsvLine(lines[headerLine].trim().slice(1));
+    const rows = [];
+    for (const line of lines.slice(headerLine + 1)) {
+      if (!line.trim() || line.trim().startsWith('*')) continue;
+      const values = parseCsvLine(line);
+      if (values.length !== headers.length) continue;
+      const record = Object.fromEntries(headers.map((header, index) => [header, values[index]]));
+      const ip = String(record.IP || '');
+      const config = String(record.OpenVPN_ConfigData_Base64 || '').trim();
+      if (!/^(?:\d{1,3}\.){3}\d{1,3}$/.test(ip) || !config || !/^[A-Za-z0-9+/]+={0,2}$/.test(config)) continue;
+      const octets = ip.split('.').map(Number);
+      if (octets.some(part => part > 255)) continue;
+      rows.push({
+        id: ip,
+        ip,
+        hostName: String(record.HostName || ip),
+        country: String(record.CountryLong || 'Unknown'),
+        countryCode: String(record.CountryShort || '').toUpperCase(),
+        pingMs: Number(record.Ping) > 0 ? Number(record.Ping) : null,
+        speedMbps: Number(record.Speed) > 0 ? Number(record.Speed) / 1000000 : null,
+        sessions: Number(record.NumVpnSessions) || 0,
+        score: Number(record.Score) || 0,
+        openVpnConfigBase64: config,
+        source: 'VPN Gate public volunteer relay',
+        free: true
+      });
+    }
+    return rows;
+  }
+
+  function rankServers(servers) {
+    return [...servers].sort((a, b) => {
+      const pingA = a.pingMs == null ? Number.MAX_SAFE_INTEGER : a.pingMs;
+      const pingB = b.pingMs == null ? Number.MAX_SAFE_INTEGER : b.pingMs;
+      const speedA = a.speedMbps == null ? 0 : a.speedMbps;
+      const speedB = b.speedMbps == null ? 0 : b.speedMbps;
+      return pingA - pingB || speedB - speedA || b.score - a.score;
+    });
+  }
+
+  async function loadServers(fetchImpl) {
+    const fetcher = fetchImpl || (root && root.fetch);
+    if (typeof fetcher !== 'function') throw new Error('Network requests are unavailable in this environment.');
+    const controller = typeof AbortController === 'function' ? new AbortController() : null;
+    const timer = controller ? setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS) : null;
+    try {
+      const response = await fetcher(API_URL, {
+        method: 'GET',
+        mode: 'cors',
+        credentials: 'omit',
+        cache: 'no-store',
+        signal: controller ? controller.signal : undefined
+      });
+      if (!response || !response.ok) throw new Error('The free-server directory is temporarily unavailable.');
+      const csv = await response.text();
+      if (csv.length > MAX_RESPONSE_BYTES) throw new Error('The free-server directory response was unexpectedly large.');
+      return rankServers(parseServerDirectory(csv));
+    } finally {
+      if (timer !== null) clearTimeout(timer);
+    }
+  }
+
+  function escapeHtml(value) {
+    return String(value == null ? '' : value).replace(/[&<>"']/g, char => ({
+      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    })[char]);
+  }
+
+  function render(panel, state) {
+    const servers = state.servers;
+    const countries = [...new Set(servers.map(server => server.country))].sort((a, b) => a.localeCompare(b));
+    const selectedCountry = state.country;
+    const visible = selectedCountry === 'all' ? servers : servers.filter(server => server.country === selectedCountry);
+    const selected = servers.find(server => server.id === state.selectedId) || null;
+    panel.innerHTML = [
+      '<section class="glass card" style="grid-column:1/-1;padding:20px">',
+      '<div class="row" style="justify-content:space-between;gap:12px;flex-wrap:wrap;border:0;padding-top:0">',
+      '<div><h2 style="margin:0">LifeLink VPN</h2><p class="sub" style="margin:4px 0 0">Free public VPN directory · app-wide VPN routing is not active yet</p></div>',
+      '<span class="tag low">Free servers only</span></div>',
+      '<div class="row" style="gap:8px;flex-wrap:wrap"><button type="button" class="btn pri" data-vpn-action="automatic" aria-pressed="' + String(state.mode === 'automatic') + '">⚡ Automatic</button><button type="button" class="btn" data-vpn-action="manual" aria-pressed="' + String(state.mode === 'manual') + '">🌐 Manual selection</button><button type="button" class="btn" data-vpn-action="refresh">↻ Refresh free servers</button></div>',
+      '<p class="sub" style="margin:8px 0 12px">' + escapeHtml(state.status) + '</p>',
+      '<div class="row" style="gap:10px;flex-wrap:wrap"><label for="lifelink-vpn-country" style="font-size:12px;font-weight:600">Free country</label><select id="lifelink-vpn-country" data-vpn-action="country" style="max-width:260px"><option value="all">All free locations</option>' + countries.map(country => '<option value="' + escapeHtml(country) + '"' + (country === selectedCountry ? ' selected' : '') + '>' + escapeHtml(country) + '</option>').join('') + '</select><span class="tag">' + visible.length + ' available</span></div>',
+      '<div style="display:grid;gap:8px;margin-top:14px">',
+      visible.slice(0, 40).map(server => '<button type="button" class="glass" data-vpn-server="' + escapeHtml(server.id) + '" aria-pressed="' + String(state.selectedId === server.id) + '" style="display:flex;align-items:center;gap:12px;text-align:left;padding:12px;border-radius:14px;cursor:pointer;border:1px solid ' + (state.selectedId === server.id ? 'var(--ac)' : 'var(--gb)') + ';background:rgba(255,255,255,.42)"><span style="font-size:20px">🌐</span><span style="flex:1;min-width:0"><b>' + escapeHtml(server.country) + '</b><small style="display:block;color:var(--mut)">' + escapeHtml(server.hostName) + ' · ' + escapeHtml(server.ip) + '</small></span><span style="text-align:right;font-size:11px;color:var(--mut)">' + (server.pingMs == null ? 'Ping n/a' : server.pingMs + ' ms') + '<br>' + (server.speedMbps == null ? 'Speed n/a' : server.speedMbps.toFixed(1) + ' Mbps') + '</span></button>').join(''),
+      '</div>',
+      servers.length ? '' : '<p class="sub">No free VPN servers were returned. Refresh to try again.</p>',
+      '<div class="row" style="border-top:1px solid var(--gb);margin-top:14px;padding-top:14px;gap:8px;flex-wrap:wrap"><button type="button" class="btn pri" data-vpn-action="connect" disabled title="Native VPN tunnel support is not yet available">Connect' + (selected ? ' to ' + escapeHtml(selected.country) : '') + '</button><span class="sub" style="margin:0">Connection engine is not yet installed. No traffic is being routed through a VPN.</span></div>',
+      '<p class="sub" style="font-size:11px;margin:12px 0 0">These are volunteer-operated public relays, not audited commercial VPN servers. Availability and privacy practices vary. Do not use unknown relays for sensitive accounts. LifeLink never substitutes paid servers or paid trials.</p>',
+      '</section>'
+    ].join('');
+  }
+
+  function mount(panel) {
+    const state = { mode: 'automatic', country: 'all', servers: [], selectedId: '', status: 'Searching the free VPN directory…', loading: false };
+    const update = () => render(panel, state);
+    async function refresh() {
+      if (state.loading) return;
+      state.loading = true;
+      state.status = 'Searching VPN Gate for free public relays…';
+      update();
+      try {
+        state.servers = await loadServers();
+        if (!state.servers.some(server => server.id === state.selectedId)) state.selectedId = state.servers[0] ? state.servers[0].id : '';
+        if (state.mode === 'automatic' && state.servers.length) state.selectedId = state.servers[0].id;
+        state.status = state.servers.length
+          ? 'Found ' + state.servers.length + ' free OpenVPN relay(s). Best available candidate is highlighted; no connection has been made.'
+          : 'No eligible free OpenVPN relays are currently listed.';
+      } catch (error) {
+        state.status = String(error && error.message || error);
+      } finally {
+        state.loading = false;
+        update();
+      }
+    }
+    panel.addEventListener('click', event => {
+      const serverButton = event.target.closest('[data-vpn-server]');
+      if (serverButton) {
+        state.mode = 'manual';
+        state.selectedId = serverButton.dataset.vpnServer;
+        update();
+        return;
+      }
+      const button = event.target.closest('[data-vpn-action]');
+      if (!button) return;
+      const action = button.dataset.vpnAction;
+      if (action === 'automatic') {
+        state.mode = 'automatic';
+        state.country = 'all';
+        if (state.servers.length) state.selectedId = rankServers(state.servers)[0].id;
+        state.status = state.selectedId ? 'Automatic mode selected the highest-ranked available free relay.' : 'Refresh the directory to find free relays.';
+        update();
+      } else if (action === 'manual') {
+        state.mode = 'manual';
+        state.status = 'Manual mode: choose any listed free server or country.';
+        update();
+      } else if (action === 'refresh') {
+        void refresh();
+      }
+    });
+    panel.addEventListener('change', event => {
+      if (event.target.matches('[data-vpn-action="country"]')) {
+        state.country = event.target.value;
+        const first = state.servers.find(server => state.country === 'all' || server.country === state.country);
+        if (first) state.selectedId = first.id;
+        update();
+      }
+    });
+    update();
+    void refresh();
+    return { refresh, state };
+  }
+
+  const api = { parseCsvLine, parseServerDirectory, rankServers, loadServers, mount };
+  if (root) root.LifeLinkNetwork = api;
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+})(typeof window !== 'undefined' ? window : globalThis);
