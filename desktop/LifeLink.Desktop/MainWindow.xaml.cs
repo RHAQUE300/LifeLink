@@ -1981,7 +1981,7 @@ public partial class MainWindow : Window
 
                 // Keep metadata links, noscript text and canvas placeholders.
                 // LifeLink renders embeds as safe links/cards rather than executing them.
-                clone.querySelectorAll('script:not([type=""application/ld+json""]),style,template,object,embed,svg')
+                clone.querySelectorAll('script:not([type=""application/ld+json""]),style,template,object,embed,svg,iframe')
                     .forEach(node => node.remove());
                 clone.querySelectorAll('[hidden],[aria-hidden=""true""]').forEach(node => node.remove());
                 clone.querySelectorAll('input,textarea,select').forEach(node => {
