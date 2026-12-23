@@ -233,16 +233,30 @@
               <Image.Effect><BlurEffect Radius="14" /></Image.Effect>
             </Image>
             <Border Background="#C8F5F7FA" IsHitTestVisible="False" />
-            <DockPanel Margin="13,0">
-              <TextBlock Text="LifeLink" VerticalAlignment="Center" FontSize="13" FontWeight="SemiBold" Foreground="#202938" />
-              <Button x:Name="ToggleBottomBarButton" DockPanel.Dock="Right" Content="▂" Width="36" Height="32"
-                      Margin="10,0,0,0" Padding="0" FontSize="16" FontWeight="SemiBold"
-                      ToolTip="Show or hide the LifeLink bottom bar" Click="ToggleBottomBar_Click"
+            <Grid Margin="13,0">
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+              </Grid.ColumnDefinitions>
+              <TextBlock Grid.Column="0" Text="LifeLink" VerticalAlignment="Center"
+                         HorizontalAlignment="Left" FontSize="13" FontWeight="SemiBold" Foreground="#202938" />
+              <Button x:Name="ToggleBottomBarButton" Grid.Column="1" Width="36" Height="32"
+                      Padding="0" ToolTip="Show or hide the LifeLink bottom bar"
+                      Click="ToggleBottomBar_Click" Style="{StaticResource ViewerRoundButton}">
+                <Viewbox Width="19" Height="19">
+                  <Canvas Width="24" Height="24">
+                    <Path Data="M1,12 C4,6.7 7.7,4 12,4 C16.3,4 20,6.7 23,12 C20,17.3 16.3,20 12,20 C7.7,20 4,17.3 1,12 Z"
+                          Stroke="#202938" StrokeThickness="1.8" Fill="Transparent" />
+                    <Ellipse Canvas.Left="9" Canvas.Top="9" Width="6" Height="6"
+                             Stroke="#202938" StrokeThickness="1.8" Fill="Transparent" />
+                  </Canvas>
+                </Viewbox>
+              </Button>
+              <Button Grid.Column="2" Content="⌂" Width="36" Height="32" Padding="0" FontSize="19"
+                      HorizontalAlignment="Right" ToolTip="Return to LifeLink home" Click="Return_Click"
                       Style="{StaticResource ViewerRoundButton}" />
-              <Button DockPanel.Dock="Right" Content="⌂" Width="36" Height="32" Padding="0" FontSize="19"
-                      ToolTip="Return to LifeLink home" Click="Return_Click"
-                      Style="{StaticResource ViewerRoundButton}" />
-            </DockPanel>
+            </Grid>
           </Grid>
         </Border>
 
