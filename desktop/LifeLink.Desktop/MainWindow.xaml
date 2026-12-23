@@ -246,10 +246,14 @@
                       Click="ToggleBottomBar_Click" Style="{StaticResource ViewerRoundButton}">
                 <Viewbox Width="19" Height="19">
                   <Canvas Width="24" Height="24">
-                    <Path Data="M1,12 C4,6.7 7.7,4 12,4 C16.3,4 20,6.7 23,12 C20,17.3 16.3,20 12,20 C7.7,20 4,17.3 1,12 Z"
+                    <Path x:Name="ToggleBottomBarEyeIcon"
+                          Data="M1,12 C4,6.7 7.7,4 12,4 C16.3,4 20,6.7 23,12 C20,17.3 16.3,20 12,20 C7.7,20 4,17.3 1,12 Z"
                           Stroke="#202938" StrokeThickness="1.8" Fill="Transparent" />
                     <Ellipse Canvas.Left="9" Canvas.Top="9" Width="6" Height="6"
                              Stroke="#202938" StrokeThickness="1.8" Fill="Transparent" />
+                    <Line x:Name="ToggleBottomBarEyeSlash" X1="3" Y1="3" X2="21" Y2="21"
+                          Stroke="#202938" StrokeThickness="1.8" StrokeStartLineCap="Round"
+                          StrokeEndLineCap="Round" Visibility="Visible" />
                   </Canvas>
                 </Viewbox>
               </Button>
