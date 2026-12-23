@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 
 const worker = fs.readFileSync('cloudflare-worker.js', 'utf8');
 const routeStart = worker.indexOf('const requestedRaw = typeof body.model');
-const routeEnd = worker.indexOf('let generatedTitle =', routeStart);
+const routeEnd = worker.indexOf('const latestUserMessage =', routeStart);
 assert.ok(routeStart >= 0 && routeEnd > routeStart, 'AI request route must be present');
 const route = worker.slice(routeStart, routeEnd);
 
