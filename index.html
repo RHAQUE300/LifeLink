@@ -3512,6 +3512,21 @@ function lifeLinkDesktopMessage(event){
   lifeLinkDesktopApps=Array.isArray(message.localApps)?message.localApps.filter(app=>app&&typeof app.id==='string'&&typeof app.name==='string').map(app=>({id:app.id,name:app.name,category:String(app.category||'Local app'),detail:String(app.detail||''),kind:String(app.kind||'windows'),iconDataUri:typeof app.iconDataUri==='string'?app.iconDataUri:'',isPwa:app.isPwa===true||String(app.kind||'').toLowerCase()==='pwa'})):[];
   lifeLinkDesktopBrowserProfiles=Array.isArray(message.browserProfiles)?message.browserProfiles.filter(profile=>profile&&typeof profile.id==='string').map(profile=>({id:profile.id,browser:String(profile.browser||'Browser'),profile:String(profile.profile||'Profile'),account:String(profile.account||''),email:String(profile.email||''),bookmarks:Number(profile.bookmarkCount),historyAvailable:!!profile.hasHistory,nativeLaunchable:profile.canLaunch===true,adapter:String(profile.adapter||'discovery-only')})):[];
   if(location.hash.startsWith('#/apps')&&S?.loggedIn)al();
+  if(lifeLinkDesktopNativeWebsiteViewer){
+   const recentApps=(Array.isArray(S?.recentlyOpened)?S.recentlyOpened:[])
+    .filter(item=>item?.type==='web'&&recentSafeUrl(item.url))
+    .slice(0,120)
+    .map(item=>({id:String(item.appId||item.id||item.url),name:String(item.name||'Website'),url:recentSafeUrl(item.url),lastUsedAt:Number(item.ts)||0,openCount:1}));
+   const shelfApps=appShelfRecords().map(app=>{
+    const preference=appLaunchPreference(app);
+    if(preference.mode!=='web'||!preference.url)return null;
+    const url=recentSafeUrl(preference.url);
+    return url?{id:String(app.id||url),name:String(app.name||new URL(url).hostname),url,lastUsedAt:0,openCount:0}:null;
+   }).filter(Boolean);
+   const catalog=new Map();
+   [...shelfApps,...recentApps].forEach(app=>catalog.set(app.id,app));
+   lifeLinkDesktopSend({type:'lifelink.webAppCatalog',apps:[...catalog.values()].slice(0,160)});
+  }
   if(S?.loggedIn)lifeLinkDesktopSend({type:'lifelink.recentSnapshotsPreference',enabled:S.p?.recentSnapshotsEnabled!==false});
   if(S?.loggedIn)lifeLinkMaybeAutoImportBrowserData();
   if(lifeLinkBrowserVaultIsUnlocked())lifeLinkBrowserVaultStartAutoRefresh();
@@ -5184,6 +5199,12 @@ function localBookmarkBubblesHtml(){
 function renderFocusWorkspace(titleText,items){
  const valid=(Array.isArray(items)?items:[]).filter(item=>item&&/^https?:\/\//i.test(String(item.url||""))).slice(0,4);
  if(!valid.length){toast("No linked pages are available in this Focus Bubble yet.");return}
+ // Desktop WebView2 workspaces host each page in a separate native browser control.
+ // Keep the existing preview grid for ordinary browser/PWA sessions.
+ if(lifeLinkDesktopHostReady&&lifeLinkDesktopNativeWebsiteViewer){
+  const pages=valid.map(item=>({title:String(item.title||item.name||"Website").slice(0,120),url:lpeSafePageUrl(item.url)})).filter(item=>item.url);
+  if(pages.length&&lifeLinkDesktopSend({type:"lifelink.openWebWorkspace",title:String(titleText||"Focus").slice(0,120),returnUrl:location.href,pages}))return;
+ }
  const previous=$("lifelink-focus-workspace");if(previous)previous.remove();
  const overlay=document.createElement("div");overlay.className="focus-workspace-overlay";overlay.id="lifelink-focus-workspace";
  const head=document.createElement("div");head.className="focus-workspace-head";
