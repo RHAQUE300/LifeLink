@@ -2296,29 +2296,21 @@ export default {
         }
       }
 
-      const order = requested === "auto"
-        ? (available.openrouter ? ["openrouter"] : ["groq", "gemini"])
-        : requested === "openrouter"
-          ? ["openrouter"]
-          : [requested, ...["groq", "gemini", "openai", "anthropic", "muse"].filter(name => name !== requested)];
+      // LifeLink's hosted AI is strictly zero-priced: no paid provider fallback.
+      // Auto and OpenRouter both use only the OpenRouter free-model router.
+      const order = ["openrouter"];
       const failures = [];
       let draft = "";
       let draftProvider = "";
       const mediaMode = attachments.length > 0;
-      if (mediaMode && (requested === "openrouter" || (requested === "auto" && available.openrouter))) {
-        return json({ error: "The current OpenRouter free integration is text-only in LifeLink. No alternate provider was called, so this request cannot incur a fallback charge. Remove the attachment or select a provider that supports media.", code: "OPENROUTER_MEDIA_UNSUPPORTED" }, 415);
-      }
-      if (mediaMode && available.gemini) {
-        try {
-          draft = await askGeminiMultimodal(messages, attachments, env);
-          draftProvider = "gemini";
-        } catch (error) {
-          failures.push("gemini-multimodal");
-          console.error("Gemini multimodal unavailable:", error.message);
-        }
-      }
-      if (mediaMode && !draft) {
-        return json({ error: "Attachment analysis could not run. Check that GEMINI_API_KEY is configured and that the file type and size are supported.", code: "MULTIMODAL_ANALYSIS_FAILED", attempted: failures }, 503);
+      // Attachments are deliberately rejected in free-only mode until a
+      // zero-cost multimodal model is integrated. Never fall back to Gemini or
+      // another metered provider behind the user's back.
+      if (mediaMode) {
+        return json({
+          error: "Free AI mode currently supports text only. No paid model was called. Remove the attachment to continue, or use a local model in a future supported integration.",
+          code: "FREE_MODE_MEDIA_UNSUPPORTED"
+        }, 415);
       }
       if (!draft) {
         for (const provider of order) {
