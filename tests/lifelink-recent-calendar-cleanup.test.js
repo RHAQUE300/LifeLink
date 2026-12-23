@@ -123,6 +123,7 @@ const context = vm.createContext({
   googleEventDay(event) { return String(event.start?.dateTime || event.start?.date || '').slice(0,10); },
   googleEventTime(event) { return String(event.start?.dateTime || '').slice(11,16); },
   googleEventStart(event) { return String(event.start?.dateTime || ''); },
+  googleCalendarEventKey(event) { return String(event?._lifeLinkGoogleAccountId || '') + ':' + String(event?.id || ''); },
   ymd(date) { return dayKey(date); },
   isDate(value) { return /^\d{4}-\d{2}-\d{2}$/.test(String(value)); },
   uid() { return 'notification-' + (pushed.length + 1); },
