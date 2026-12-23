@@ -174,4 +174,4 @@ assert.ok(historyHandler.includes('Topmost = true') && historyHandler.includes('
 const shortcutHandler = desktopShell.slice(desktopShell.indexOf('private void Window_PreviewKeyDown('), desktopShell.indexOf('private void AnimateAppPaneIn()'));
 assert.ok(shortcutHandler.includes('_ = OpenBrowserHistoryAsync();'), 'Alt+Shift+H must open the actual browsing-history window.');
 assert.equal(shortcutHandler.includes('lifeLinkBrowserVaultUnlockPrompt'), false, 'Alt+Shift+H must not open only the Vault prompt.');
-assert.ok(desktopShell.includes('case "lifelink.browserVaultFillPromptCompleted":') && desktopShell.includes('AnimateAppPaneIn();'), 'the native host must restore the active website pane after the LifeLink prompt.');
+assert.ok(desktopShell.includes('EnsureBrowserVaultUnlockedForToolbarAsync(shell)'), 'the native host must unlock the Vault without hiding the active website pane.');
