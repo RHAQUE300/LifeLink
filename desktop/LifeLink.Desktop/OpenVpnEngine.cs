@@ -23,7 +23,6 @@ internal sealed class OpenVpnEngine : IDisposable
     public OpenVpnEngine(string appDataDirectory)
     {
         _session = Path.Combine(appDataDirectory, "Vpn", "Session");
-        Directory.CreateDirectory(_session);
     }
 
     public (string Status, string Message, bool Connected) Snapshot()
