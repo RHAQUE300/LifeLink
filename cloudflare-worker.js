@@ -2296,29 +2296,21 @@ export default {
         }
       }
 
-      const order = requested === "auto"
-        ? (available.openrouter ? ["openrouter"] : ["groq", "gemini"])
-        : requested === "openrouter"
-          ? ["openrouter"]
-          : [requested, ...["groq", "gemini", "openai", "anthropic", "muse"].filter(name => name !== requested)];
+      // LifeLink's hosted AI is strictly zero-priced: no paid provider fallback.
+      // Auto and OpenRouter both use only the OpenRouter free-model router.
+      const order = ["openrouter"];
       const failures = [];
       let draft = "";
       let draftProvider = "";
       const mediaMode = attachments.length > 0;
-      if (mediaMode && (requested === "openrouter" || (requested === "auto" && available.openrouter))) {
-        return json({ error: "The current OpenRouter free integration is text-only in LifeLink. No alternate provider was called, so this request cannot incur a fallback charge. Remove the attachment or select a provider that supports media.", code: "OPENROUTER_MEDIA_UNSUPPORTED" }, 415);
-      }
-      if (mediaMode && available.gemini) {
-        try {
-          draft = await askGeminiMultimodal(messages, attachments, env);
-          draftProvider = "gemini";
-        } catch (error) {
-          failures.push("gemini-multimodal");
-          console.error("Gemini multimodal unavailable:", error.message);
-        }
-      }
-      if (mediaMode && !draft) {
-        return json({ error: "Attachment analysis could not run. Check that GEMINI_API_KEY is configured and that the file type and size are supported.", code: "MULTIMODAL_ANALYSIS_FAILED", attempted: failures }, 503);
+      // Attachments are deliberately rejected in free-only mode until a
+      // zero-cost multimodal model is integrated. Never fall back to Gemini or
+      // another metered provider behind the user's back.
+      if (mediaMode) {
+        return json({
+          error: "Free AI mode currently supports text only. No paid model was called. Remove the attachment to continue, or use a local model in a future supported integration.",
+          code: "FREE_MODE_MEDIA_UNSUPPORTED"
+        }, 415);
       }
       if (!draft) {
         for (const provider of order) {
@@ -2337,23 +2329,18 @@ export default {
         return json({ error: "All connected AI models are temporarily unavailable.", code: "AI_MODELS_UNAVAILABLE", attempted: failures }, 503);
       }
 
-      let generatedTitle = "";
-      try {
-        const titleContext = messages.filter(message => message.role !== "system").slice(-12)
-          .map(message => (message.role === "assistant" ? "Assistant: " : "User: ") + message.content.slice(0, 1800))
-          .join("\n\n").slice(-14000);
-        const titleReply = await PROVIDERS[draftProvider]([
-          { role: "system", content: "Create a concise chat title based on the MAIN subject and purpose of the entire conversation, not merely its latest message. Return only a natural title of 2–7 words, maximum 60 characters. No quotes, punctuation at the end, or explanation." },
-          { role: "user", content: titleContext + (attachments.length ? "\n\nAttached files: " + attachments.map(file => file.name).join(", ") : "") }
-        ], env);
-        generatedTitle = String(titleReply || "").replace(/[\r\n"“”]/g, " ").replace(/\s+/g, " ").trim().replace(/[.!?]+$/, "").slice(0, 60);
-      } catch (error) {
-        console.error("AI chat title generation unavailable:", error.message);
-      }
+      // Titles are generated locally from the user's latest prompt. Do not
+      // spend a second free-model request per chat turn just to name a thread.
+      const latestUserMessage = [...messages].reverse().find(message => message.role === "user");
+      const titleText = String(latestUserMessage?.content || "")
+        .replace(/https?:\/\/\S+/g, "")
+        .replace(/[^\p{L}\p{N}\s'-]/gu, " ")
+        .replace(/\s+/g, " ").trim();
+      const generatedTitle = titleText.split(" ").filter(Boolean).slice(0, 7).join(" ").slice(0, 60) || "New LifeLink chat";
 
       const process = [
         { name: "Model selection", model: requested === "auto" ? "Auto" : providerLabel(requested), status: "complete", detail: "Selected " + providerLabel(draftProvider) },
-        { name: mediaMode ? "File analysis" : "Response generation", model: providerLabel(draftProvider), status: "complete", detail: mediaMode ? "Processed the attached media with a multimodal model" : "Generated a response" }
+        { name: mediaMode ? "File analysis" : "Response generation", model: providerLabel(draftProvider), status: "complete", detail: "Generated a response" }
       ];
       return json({
         reply: draft,

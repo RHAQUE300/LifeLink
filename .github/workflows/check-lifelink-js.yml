@@ -100,6 +100,8 @@ jobs:
         run: node tests/lifelink-notifications.test.js
       - name: Run desktop installer and updater regression tests
         run: node tests/lifelink-desktop-updater.test.js
+      - name: Run zero-cost AI routing regression tests
+        run: node tests/lifelink-free-tier.test.js
       - name: Check Cloudflare Worker JavaScript
         run: node --check cloudflare-worker.js
       - name: Check LifeLink Developer Mode JavaScript
