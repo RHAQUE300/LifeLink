@@ -12,14 +12,28 @@ assert.match(xaml, /x:Name="AppView"/, 'the primary website WebView2 must remain
 assert.match(xaml, /x:Name="BrowserWorkspaceGrid"[^>]*AllowDrop="True"[^>]*DragOver="WorkspaceGrid_DragOver"[^>]*Drop="WorkspaceGrid_Drop"/,
   'the native workspace must accept app and pane drops');
 assert.match(xaml, /x:Name="AppRailPanel"/, 'the scrollable app rail must exist');
+assert.match(xaml, /CornerRadius="28" ClipToBounds="True"/, 'the WebView2 pane must have visibly rounded outer corners');
+assert.match(xaml, /x:Name="AppDockLauncherButton"[^>]*Click="ToggleAppDock_Click"/, 'the Read button position must be replaced by the custom app dock launcher');
+assert.match(xaml, /x:Name="AppDockPanel"/, 'the native app dock panel must exist');
+assert.match(xaml, /x:Name="AppDockItems"/, 'the app dock must have a dedicated My Apps list');
+assert.doesNotMatch(xaml, /x:Name="ReadPageButton"/, 'the Read button must be removed from the WebView2 toolbar');
+
 assert.match(xaml, /x:Name="AppHomeBar"[^>]*Visibility="Collapsed"/, 'the duplicate native home strip must stay hidden so the real homepage header remains the only header');
 assert.match(xaml, /x:Name="BrowserWorkspaceGrid" Margin="0"/, 'WebView2 content must begin directly beneath the visible homepage header without a fake titlebar gap');
 assert.match(xaml, /x:Key="OpenWindowCardButton"/, 'Open Windows cards must use the rounded card template');
 assert.match(xaml, /CornerRadius="28" Background="#DDF2F5FA"/, 'the Open Windows rail must use softer outer corners');
 assert.match(xaml, /x:Name="AppHomeBar"/, 'the revealable LifeLink top bar must exist');
-assert.match(xaml, /Click="ToggleBottomBar_Click"/, 'the top bar must expose the bottom-bar toggle');
+assert.match(app, /id="native-bottom-dock-toggle"/, 'the real LifeLink homepage header must expose the bottom-dock toggle');
+assert.match(host, /case "lifelink\.toggleBottomBar":/, 'the homepage dock toggle must reach the native overlay through the desktop bridge');
 assert.match(xaml, /x:Name="AppBottomBar"[^>]*IsHitTestVisible="False"[^>]*Visibility="Collapsed"/,
-  'the bottom bar overlay must allow interaction with the real LifeLink bar underneath');
+  'the bottom bar overlay must start hidden and become interactive only when revealed');
+assert.match(xaml, /Content="☑  To Do"/, 'the native bottom overlay must provide LifeLink task navigation');
+assert.match(xaml, /Content="▦  Calendar"/, 'the native bottom overlay must provide calendar navigation');
+assert.match(xaml, /Content="✎  Notes"/, 'the native bottom overlay must provide notes navigation');
+assert.match(xaml, /Content="⊞  Apps"/, 'the native bottom overlay must provide app navigation');
+assert.match(host, /private void SetBottomBarVisible\(bool visible\)/, 'the bottom dock must animate into and out of view');
+assert.match(host, /TimeSpan.FromMilliseconds\(SystemParameters.ClientAreaAnimation \? 320 : 0\)/, 'the bottom dock must use a smooth native transition');
+assert.match(host, /AppBottomBar.IsHitTestVisible = true/, 'the revealed bottom dock must be interactive above WebView2');
 assert.match(xaml, /x:Name="AppBottomBarBlurImage"/, 'the bottom overlay must use its own localized blur crop');
 assert.match(xaml, /x:Name="AppRailBlurImage"/, 'the rail must use its own localized blur crop');
 assert.match(xaml, /x:Name="AppToolbarBlurImage"/, 'the toolbar must use a localized blur crop');
@@ -45,6 +59,21 @@ assert.match(host, /ActiveAppCore\.GoForward\(\)/, 'Forward must target the acti
 assert.match(host, /ActiveAppCore\?\.Reload\(\)/, 'Refresh must target the active pane');
 assert.match(host, /private void ImportWorkspaceAppCatalog\(JsonElement message\)/,
   'the app rail must load the LifeLink app catalog');
+assert.match(host, /existing\.IsMyApp = false/, 'the native dock must remove apps no longer in My Apps');
+assert.match(host, /entry\.IsMyApp = isMyApp/, 'the native dock must distinguish My Apps from recent websites');
+assert.match(host, /Where\(app => app\.IsMyApp/, 'the dock must list My Apps only');
+assert.match(host, /createNewPane: true/, 'dock launches must create independent WebView2 windows');
+assert.match(host, /frame\.Clip = new RectangleGeometry\(frameRect, 24, 24\)/, 'each website window must clip its content to curved corners');
+assert.match(host, /view\.Clip = new RectangleGeometry\(viewRect, 24, 24\)/, 'the WebView2 surface itself must be clipped to the rounded pane shape');
+assert.match(host, /AppRailPanel\.Clip = new RectangleGeometry/, 'the Open Windows rail must be clipped to its rounded outer corners');
+assert.match(host, /AppBottomBar\.Clip = new RectangleGeometry/, 'the bottom navigation overlay must be clipped to its rounded shape');
+assert.match(host, /AppDockPanel\.Clip = new RectangleGeometry/, 'the My Apps dock must be clipped to its rounded shape');
+
+assert.match(host, /private void BottomBarNavigation_Click/, 'native bottom navigation must return to the selected LifeLink section');
+assert.match(app, /source:'my-apps'/, 'the LifeLink app shelf must explicitly identify My Apps entries');
+assert.match(app, /lifeLinkPublishDesktopAppCatalog\(\)/, 'My Apps changes must refresh the native app dock');
+assert.match(app, /Native WebView2 is the only desktop website surface/, 'the legacy reader overlay must not appear behind native WebView2');
+
 assert.match(host, /private double GetWorkspaceAppPriority\(WorkspaceAppEntry app\)/,
   'app ordering must use observed usage and active context');
 assert.match(host, /_workspaceSplitHorizontally = side is "left" or "right"/,

@@ -30,6 +30,7 @@ public partial class MainWindow : Window
         public required string Name { get; set; }
         public required string Url { get; set; }
         public int OpenCount { get; set; }
+        public bool IsMyApp { get; set; }
         public DateTime LastUsedUtc { get; set; } = DateTime.UtcNow;
     }
 
@@ -123,6 +124,14 @@ public partial class MainWindow : Window
         InitializeComponent();
         StartupDiagnostics.Write("MainWindow XAML initialized.");
         AppPane.RenderTransform = _appPaneMotion;
+        AppRailPanel.SizeChanged += (_, _) =>
+            AppRailPanel.Clip = new RectangleGeometry(new Rect(0, 0, AppRailPanel.ActualWidth, AppRailPanel.ActualHeight), 28, 28);
+        AppBottomBar.SizeChanged += (_, _) =>
+            AppBottomBar.Clip = new RectangleGeometry(new Rect(0, 0, AppBottomBar.ActualWidth, AppBottomBar.ActualHeight), 24, 24);
+        AppToolbar.SizeChanged += (_, _) =>
+            AppToolbar.Clip = new RectangleGeometry(new Rect(0, 0, AppToolbar.ActualWidth, AppToolbar.ActualHeight), 15, 15);
+        AppDockPanel.SizeChanged += (_, _) =>
+            AppDockPanel.Clip = new RectangleGeometry(new Rect(0, 0, AppDockPanel.ActualWidth, AppDockPanel.ActualHeight), 24, 24);
         Title = "LifeLink";
         _profileDirectory = Path.Combine(_appDataDirectory, "WebView2");
         _recoveryProfileDirectory = Path.Combine(_appDataDirectory, "WebView2-Recovery");
@@ -252,7 +261,7 @@ public partial class MainWindow : Window
         }
 
         _updateCheckInProgress = true;
-        SendDesktopUpdateStatus("checking", "Checking the official LifeLink update feed…");
+        SendDesktopUpdateStatus("checking", "Checking GitHub once for the latest compatible LifeLink release…");
 
         try
         {
@@ -270,6 +279,8 @@ public partial class MainWindow : Window
                 return;
             }
 
+            // One feed check resolves the newest compatible release for this architecture channel.
+            // Download that single target once; never walk through each skipped historical version.
             var update = await manager.CheckForUpdatesAsync();
             if (update is null)
             {
@@ -282,6 +293,7 @@ public partial class MainWindow : Window
             SendDesktopUpdateStatus("downloading", $"Downloading LifeLink {targetVersion}…", 0, targetVersion);
 
             var lastReportedProgress = -5;
+            // Velopack stages the newest target release in one verified update session.
             await manager.DownloadUpdatesAsync(update, progress =>
             {
                 var value = Math.Clamp(progress, 0, 100);
@@ -520,6 +532,18 @@ public partial class MainWindow : Window
         };
 
         content.Children.Add(view);
+        void ApplyRoundedPaneClip()
+        {
+            var frameRect = new Rect(0, 0, Math.Max(0, frame.ActualWidth), Math.Max(0, frame.ActualHeight));
+            var contentRect = new Rect(0, 0, Math.Max(0, content.ActualWidth), Math.Max(0, content.ActualHeight));
+            var viewRect = new Rect(0, 0, Math.Max(0, view.ActualWidth), Math.Max(0, view.ActualHeight));
+            frame.Clip = new RectangleGeometry(frameRect, 24, 24);
+            content.Clip = new RectangleGeometry(contentRect, 24, 24);
+            view.Clip = new RectangleGeometry(viewRect, 24, 24);
+        }
+        frame.SizeChanged += (_, _) => ApplyRoundedPaneClip();
+        content.SizeChanged += (_, _) => ApplyRoundedPaneClip();
+        view.SizeChanged += (_, _) => ApplyRoundedPaneClip();
         frame.Tag = pane.Id;
         frame.PreviewMouseDown += (_, _) => ActivateWorkspacePane(pane);
         view.PreviewMouseDown += (_, _) => ActivateWorkspacePane(pane);
@@ -639,6 +663,11 @@ public partial class MainWindow : Window
         if (!message.TryGetProperty("apps", out var apps) || apps.ValueKind != JsonValueKind.Array)
             return;
 
+        // Reconcile the current My Apps shelf rather than retaining apps that
+        // the user has since removed from LifeLink.
+        foreach (var existing in _workspaceApps.Values)
+            existing.IsMyApp = false;
+
         foreach (var item in apps.EnumerateArray().Take(160))
         {
             var rawUrl = GetString(item, "url");
@@ -655,6 +684,7 @@ public partial class MainWindow : Window
             if (name.Length == 0) name = target.Host;
             if (name.Length > 80) name = name[..80];
 
+            var isMyApp = string.Equals(GetString(item, "source"), "my-apps", StringComparison.OrdinalIgnoreCase);
             if (!_workspaceApps.TryGetValue(appId, out var entry))
             {
                 entry = new WorkspaceAppEntry
@@ -662,13 +692,15 @@ public partial class MainWindow : Window
                     Id = appId,
                     Name = name,
                     Url = target.AbsoluteUri,
-                    LastUsedUtc = DateTime.UtcNow.AddHours(-3)
+                    LastUsedUtc = DateTime.UtcNow.AddHours(-3),
+                    IsMyApp = isMyApp
                 };
                 _workspaceApps[appId] = entry;
             }
 
             entry.Name = name;
             entry.Url = target.AbsoluteUri;
+            entry.IsMyApp = isMyApp;
             if (item.TryGetProperty("lastUsedAt", out var lastUsed) &&
                 lastUsed.TryGetInt64(out var timestamp) &&
                 timestamp > 0 && timestamp <= DateTimeOffset.MaxValue.ToUnixTimeMilliseconds())
@@ -683,6 +715,7 @@ public partial class MainWindow : Window
         }
 
         RefreshAppRail();
+        RefreshAppDock();
     }
 
     private string RegisterWorkspaceApp(string appId, string name, string url)
@@ -852,6 +885,85 @@ public partial class MainWindow : Window
             StartupDiagnostics.Write("Could not capture a WebView2 window snapshot for Open Windows.", ex);
         }
     }
+
+    private void RefreshAppDock()
+    {
+        if (AppDockItems is null) return;
+        AppDockItems.Children.Clear();
+        var apps = _workspaceApps.Values
+            .Where(app => app.IsMyApp && TryGetSafeWebUri(app.Url, out _))
+            .OrderByDescending(GetWorkspaceAppPriority)
+            .ThenBy(app => app.Name, StringComparer.OrdinalIgnoreCase)
+            .Take(100)
+            .ToArray();
+
+        foreach (var app in apps)
+        {
+            var content = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+            content.Children.Add(new Border
+            {
+                Width = 34, Height = 34, CornerRadius = new CornerRadius(12),
+                Background = new SolidColorBrush(Color.FromRgb(235, 241, 250)),
+                Child = new TextBlock
+                {
+                    Text = "⊞", FontSize = 19, Foreground = new SolidColorBrush(Color.FromRgb(55, 94, 151)),
+                    HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center
+                }
+            });
+            var labels = new StackPanel { Margin = new Thickness(10, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
+            labels.Children.Add(new TextBlock { Text = app.Name, FontSize = 12, FontWeight = FontWeights.SemiBold, Foreground = new SolidColorBrush(Color.FromRgb(32, 41, 56)) });
+            labels.Children.Add(new TextBlock
+            {
+                Text = Uri.TryCreate(app.Url, UriKind.Absolute, out var uri) ? uri.Host : app.Url,
+                FontSize = 10, Foreground = new SolidColorBrush(Color.FromRgb(101, 116, 139)),
+                TextTrimming = TextTrimming.CharacterEllipsis
+            });
+            content.Children.Add(labels);
+
+            var button = new Button
+            {
+                Content = content,
+                Style = (Style)FindResource("OpenWindowCardButton"),
+                Padding = new Thickness(9, 7, 9, 7),
+                Margin = new Thickness(0, 0, 0, 7),
+                ToolTip = "Open " + app.Name + " in a new WebView2 window"
+            };
+            button.Click += async (_, _) =>
+            {
+                AppDockPanel.Visibility = Visibility.Collapsed;
+                await OpenWebAppAsync(app.Url, app.Name, _returnUrl, app.Id, createNewPane: true);
+            };
+            AppDockItems.Children.Add(button);
+        }
+
+        if (apps.Length == 0)
+            AppDockItems.Children.Add(new TextBlock
+            {
+                Text = "Your web apps from My Apps will appear here.",
+                TextWrapping = TextWrapping.Wrap,
+                FontSize = 11,
+                Foreground = new SolidColorBrush(Color.FromRgb(100, 116, 139)),
+                Margin = new Thickness(6, 8, 6, 8)
+            });
+    }
+
+    private void ToggleAppDock_Click(object sender, RoutedEventArgs e)
+    {
+        var open = AppDockPanel.Visibility != Visibility.Visible;
+        if (open)
+        {
+            RefreshAppDock();
+            AppDockPanel.Visibility = Visibility.Visible;
+            SetToolbarVisible(true);
+        }
+        else
+        {
+            AppDockPanel.Visibility = Visibility.Collapsed;
+        }
+    }
+
+    private void CloseAppDock_Click(object sender, RoutedEventArgs e) =>
+        AppDockPanel.Visibility = Visibility.Collapsed;
 
     private async Task OpenWorkspaceAppFromRailAsync(string appId)
     {
@@ -1146,15 +1258,61 @@ public partial class MainWindow : Window
         }
     }
 
-    private void ToggleBottomBar_Click(object sender, RoutedEventArgs e)
+    private void ToggleBottomBar_Click(object sender, RoutedEventArgs e) =>
+        SetBottomBarVisible(!_bottomBarVisible);
+
+    private void ToggleBottomBarFromHost() =>
+        SetBottomBarVisible(!_bottomBarVisible);
+
+    private void SetBottomBarVisible(bool visible)
     {
-        _bottomBarVisible = !_bottomBarVisible;
-        ToggleBottomBarButton.Content = _bottomBarVisible ? "▁" : "▂";
-        ToggleBottomBarButton.ToolTip = _bottomBarVisible ? "Hide the LifeLink bottom bar" : "Show the LifeLink bottom bar";
-        AppBottomBar.Visibility = _bottomBarVisible ? Visibility.Visible : Visibility.Collapsed;
+        if (_bottomBarVisible == visible) return;
+        _bottomBarVisible = visible;
         PositionAppPane(center: false);
-        if (_bottomBarVisible)
+        var motion = AppBottomBar.RenderTransform as TranslateTransform;
+        if (motion is null)
+        {
+            motion = new TranslateTransform(0, 76);
+            AppBottomBar.RenderTransform = motion;
+        }
+
+        if (visible)
+        {
+            AppBottomBar.Visibility = Visibility.Visible;
+            AppBottomBar.IsHitTestVisible = true;
             _ = RefreshLocalizedBackdropAsync();
+        }
+
+        var duration = TimeSpan.FromMilliseconds(SystemParameters.ClientAreaAnimation ? 320 : 0);
+        var slide = new DoubleAnimation
+        {
+            To = visible ? 0 : 76,
+            Duration = duration,
+            EasingFunction = new CubicEase { EasingMode = visible ? EasingMode.EaseOut : EasingMode.EaseIn }
+        };
+        if (!visible)
+            slide.Completed += (_, _) =>
+            {
+                if (_bottomBarVisible) return;
+                AppBottomBar.Visibility = Visibility.Collapsed;
+                AppBottomBar.IsHitTestVisible = false;
+            };
+        motion.BeginAnimation(TranslateTransform.YProperty, slide);
+        AppBottomBar.BeginAnimation(UIElement.OpacityProperty, new DoubleAnimation
+        {
+            To = visible ? 1 : 0,
+            Duration = duration,
+            EasingFunction = new CubicEase { EasingMode = visible ? EasingMode.EaseOut : EasingMode.EaseIn }
+        });
+    }
+
+    private void BottomBarNavigation_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button { Tag: string route } || !route.StartsWith("#/", StringComparison.Ordinal))
+            return;
+        SetBottomBarVisible(false);
+        AppDockPanel.Visibility = Visibility.Collapsed;
+        ReturnToLifeLink(LifeLinkUrl + route);
     }
 
     private async Task RefreshLocalizedBackdropAsync()
@@ -1525,6 +1683,10 @@ public partial class MainWindow : Window
 
                 case "lifelink.webAppCatalog":
                     ImportWorkspaceAppCatalog(root);
+                    break;
+
+                case "lifelink.toggleBottomBar":
+                    ToggleBottomBarFromHost();
                     break;
 
                 case "lifelink.openSystemBrowser":
@@ -2950,7 +3112,6 @@ public partial class MainWindow : Window
             return;
         }
 
-        ReadPageButton.IsEnabled = false;
         StatusText.Text = "Reading the rendered website into LifeLink…";
 
         try
@@ -3070,7 +3231,6 @@ public partial class MainWindow : Window
         }
         finally
         {
-            ReadPageButton.IsEnabled = true;
         }
     }
 
@@ -3268,8 +3428,15 @@ public partial class MainWindow : Window
         _appRailVisible = false;
         _homeBarVisible = false;
         _bottomBarVisible = false;
-        ToggleBottomBarButton.Content = "▂";
-        ToggleBottomBarButton.ToolTip = "Show the LifeLink bottom bar";
+        AppDockPanel.Visibility = Visibility.Collapsed;
+        AppBottomBar.BeginAnimation(UIElement.OpacityProperty, null);
+        if (AppBottomBar.RenderTransform is TranslateTransform bottomTransform)
+        {
+            bottomTransform.BeginAnimation(TranslateTransform.YProperty, null);
+            bottomTransform.Y = 76;
+        }
+        AppBottomBar.Opacity = 0;
+        AppBottomBar.IsHitTestVisible = false;
         AppBottomBar.Visibility = Visibility.Collapsed;
         _appPaneMotion.Y = 0;
         AppOverlayScrim.BeginAnimation(UIElement.OpacityProperty, null);
@@ -3299,10 +3466,10 @@ public partial class MainWindow : Window
         const double left = 18;
         const double right = 18;
         const double top = 76;
-        var bottom = _bottomBarVisible ? 76d : 18d;
+        const double bottom = 18d;
         AppPane.Width = Math.Max(520, width - left - right);
         AppPane.Height = Math.Max(360, height - top - bottom);
-        AppPane.Clip = new RectangleGeometry(new Rect(0, 0, AppPane.Width, AppPane.Height), 20, 20);
+        AppPane.Clip = new RectangleGeometry(new Rect(0, 0, AppPane.Width, AppPane.Height), 28, 28);
         Canvas.SetLeft(AppPane, left);
         Canvas.SetTop(AppPane, top);
         Canvas.SetLeft(AppHomeBar, 12);
@@ -3312,10 +3479,9 @@ public partial class MainWindow : Window
         Canvas.SetTop(AppRailEdgeZone, top);
         Canvas.SetLeft(AppRailEdgeZone, 0);
         AppBottomBar.Width = Math.Max(320, width - 24);
-        AppBottomBar.Height = 64;
+        AppBottomBar.Height = 68;
         Canvas.SetLeft(AppBottomBar, 12);
-        Canvas.SetTop(AppBottomBar, Math.Max(0, height - 76));
-        AppBottomBar.Visibility = _bottomBarVisible ? Visibility.Visible : Visibility.Collapsed;
+        Canvas.SetTop(AppBottomBar, Math.Max(0, height - 82));
         UpdateLocalizedBlurImages();
     }
 

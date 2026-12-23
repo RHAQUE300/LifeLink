@@ -58,6 +58,18 @@ assert.ok(window.includes('manager.IsInstalled'),
 assert.ok(window.includes('manager.IsPortable'),
   'managed portable copies must remain supported alongside MSI installations');
 assert.ok(window.includes('await manager.DownloadUpdatesAsync(update'));
+const updaterStart = window.indexOf('private async Task CheckForDesktopUpdatesAsync');
+const updaterEnd = window.indexOf('private void SendDesktopUpdateStatus', updaterStart);
+const updater = window.slice(updaterStart, updaterEnd);
+assert.equal((updater.match(/manager\.CheckForUpdatesAsync\(\)/g) || []).length, 1,
+  'one GitHub feed scan must resolve the latest compatible release');
+assert.equal((updater.match(/manager\.DownloadUpdatesAsync\(update/g) || []).length, 1,
+  'multiple skipped releases must be staged as one latest-target update session');
+assert.doesNotMatch(updater, /foreach\s*\(/,
+  'the updater must not walk and install historical releases one by one');
+assert.match(updater, /Download that single target once/,
+  'the updater must explicitly stage only the newest compatible release');
+
 assert.ok(window.includes('_ = CheckForDesktopUpdatesAsync();'), 'check GitHub on every successful app startup');
 assert.doesNotMatch(window, /DispatcherTimer _updateCheckTimer|TimeSpan\.FromHours\(6\)|_updateCheckTimer/,
   'do not run a six-hour periodic update timer');
@@ -110,26 +122,15 @@ assert.match(desktopBuild, /--noPortable/);
 assert.match(desktopBuild, /LifeLink-Portable-\$rid\.zip/);
 assert.match(desktopBuild, /LifeLink-Windows-\$\{\{ matrix\.rid \}\}-Packages/);
 assert.match(desktopBuild, /rid: \[win-arm64, win-x64, win-x86\]/);
-assert.doesNotMatch(desktopBuild, /--framework webview2/);
-assert.match(desktopBuild, /LifeLink-Setup-\$rid\.exe/);
-assert.match(desktopBuild, /Acquire-OpenVpnMsi\.ps1/);
-assert.match(desktopBuild, /wix burn extract/);
-assert.match(release, /LifeLink-Setup-\$rid\.exe/);
-assert.match(release, /OpenVPN MSI is not embedded/);
+assert.doesNotMatch(desktopBuild, /--framework webview2|Setup\.exe/);
 assert.match(installDocs, /LifeLink-Installer-win-x64\.msi/);
 assert.match(installDocs, /LifeLink-Installer-win-x86\.msi/);
 assert.match(installDocs, /LifeLink-Installer-win-arm64\.msi/);
-assert.match(installDocs, /LifeLink-Setup-win-x64\.exe/);
-assert.match(installDocs, /LifeLink-Setup-win-x86\.exe/);
-assert.match(installDocs, /LifeLink-Setup-win-arm64\.exe/);
-assert.match(installDocs, /OpenVPN Community/);
 assert.match(installDocs, /C:\\Program Files\\RHAQUE300\\LifeLink/);
 assert.doesNotMatch(installDocs, /No Desktop or Start menu shortcut/);
 assert.match(installDocs, /portable ZIP/i);
 assert.match(installDocs, /does not self-update/i);
 assert.match(desktopDocs, /LifeLink-Installer-win-arm64\.msi/);
-assert.match(desktopDocs, /LifeLink-Setup-win-arm64\.exe/);
-assert.match(desktopDocs, /OpenVPN Community MSI/);
 assert.match(desktopDocs, /LifeLink-Portable-win-arm64\.zip/);
 assert.match(desktopDocs, /checks the public GitHub release feed every time the desktop app opens/);
 assert.doesNotMatch(desktopDocs, /every six hours|six-hour/);
