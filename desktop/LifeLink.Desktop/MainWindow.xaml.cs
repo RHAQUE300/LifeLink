@@ -445,7 +445,7 @@ public partial class MainWindow : Window
             if (Uri.TryCreate(core.Source, UriKind.Absolute, out var current))
             {
                 AddressBox.Text = current.AbsoluteUri;
-if (!args.IsSuccess && current.Scheme is "http" or "https")
+                if (!args.IsSuccess && current.Scheme is "http" or "https")
                     _failedWebsiteUrl = current.AbsoluteUri;
                 if (!string.IsNullOrWhiteSpace(_pendingAuthCallbackUrl) &&
                     string.Equals(current.AbsoluteUri, _pendingAuthCallbackUrl, StringComparison.OrdinalIgnoreCase))
@@ -1571,7 +1571,6 @@ if (!args.IsSuccess && current.Scheme is "http" or "https")
 
         if (string.IsNullOrWhiteSpace(websiteUrl))
         {
-
             StatusText.Text = "There is no website address available to send to CroxyProxy.";
             return;
         }
