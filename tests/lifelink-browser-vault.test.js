@@ -168,6 +168,8 @@ assert.ok(fillHandler.includes('Activate()') && fillHandler.includes('Topmost = 
 assert.equal(fillHandler.includes('AppView.Visibility = Visibility.Collapsed'), false, 'Fill must not hide or close the active website WebView2 surface.');
 assert.equal(fillHandler.includes('CollapseAppPaneImmediately()'), false, 'Fill must not switch away from the website composition surface.');
 assert.equal(fillHandler.includes('iframe'), false, 'Fill must not use an iframe fallback.');
+assert.ok(desktopShell.includes('private async Task<bool> AwaitBrowserVaultUnlockAsync(CoreWebView2 shell)'), 'history must await the Vault prompt result through the WebView2 message bridge, not the Promise return value.');
+assert.ok(desktopShell.includes('lifelink.browserHistoryUnlockResult'), 'the Vault prompt must explicitly report unlock/cancel to the native history launcher.');
 assert.ok(desktopShell.includes('private async Task OpenBrowserHistoryAsync()'), 'the native browsing-history window must exist.');
 const historyHandler = desktopShell.slice(desktopShell.indexOf('private async Task OpenBrowserHistoryAsync()'), desktopShell.indexOf('private async Task<bool> EnsureBrowserVaultUnlockedForToolbarAsync'));
 assert.ok(historyHandler.includes('Topmost = true') && historyHandler.includes('ShowDialog()'), 'History must open as a foreground owned window.');
