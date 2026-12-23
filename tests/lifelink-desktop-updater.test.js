@@ -75,8 +75,8 @@ assert.doesNotMatch(release, /workflow_run:/,
 assert.ok(window.includes('Closing += MainWindow_Closing'));
 assert.match(release, /branches:\s*\n\s*- main/);
 assert.match(release, /Calculate the next three-part LifeLink release version/);
-assert.match(release, /\\$patch -ge 100/);
-assert.match(release, /\\$minor -ge 100/);
+assert.match(release, /\$patch -ge 100/);
+assert.match(release, /\$minor -ge 100/);
 assert.match(release, /needs\.windows-release\.outputs\.version/);
 assert.doesNotMatch(release, /LIFELINK_VERSION: 1\.0\.\$\{\{ github\.run_number \}\}/);
 assert.match(release, /contents:\s*write/);
