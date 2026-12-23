@@ -1,7 +1,10 @@
 (function (root) {
   'use strict';
 
-  const API_URL = 'https://www.vpngate.net/api/iphone/';
+  const DIRECTORY_URLS = [
+    'https://cdn.jsdelivr.net/gh/GeorgeXie2333/vpngate-list-mirror@latest/data/vpngate.csv',
+    'https://raw.githubusercontent.com/GeorgeXie2333/vpngate-list-mirror/main/data/vpngate.csv'
+  ];
   const REQUEST_TIMEOUT_MS = 15000;
   const MAX_RESPONSE_BYTES = 8 * 1024 * 1024;
 
@@ -79,17 +82,23 @@
     const controller = typeof AbortController === 'function' ? new AbortController() : null;
     const timer = controller ? setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS) : null;
     try {
-      const response = await fetcher(API_URL, {
-        method: 'GET',
-        mode: 'cors',
-        credentials: 'omit',
-        cache: 'no-store',
-        signal: controller ? controller.signal : undefined
-      });
-      if (!response || !response.ok) throw new Error('The free-server directory is temporarily unavailable.');
-      const csv = await response.text();
-      if (csv.length > MAX_RESPONSE_BYTES) throw new Error('The free-server directory response was unexpectedly large.');
-      return rankServers(parseServerDirectory(csv));
+      let lastError = null;
+      for (const url of DIRECTORY_URLS) {
+        try {
+          const response = await fetcher(url, {
+            method: 'GET', mode: 'cors', credentials: 'omit', cache: 'no-store',
+            signal: controller ? controller.signal : undefined
+          });
+          if (!response || !response.ok) throw new Error('HTTP ' + (response ? response.status : 'unavailable'));
+          const csv = await response.text();
+          if (csv.length > MAX_RESPONSE_BYTES) throw new Error('The free-server directory response was unexpectedly large.');
+          return rankServers(parseServerDirectory(csv));
+        } catch (error) {
+          lastError = error;
+          if (controller && controller.signal.aborted) throw error;
+        }
+      }
+      throw new Error('The free VPN directory could not be reached. ' + String(lastError && lastError.message || ''));
     } finally {
       if (timer !== null) clearTimeout(timer);
     }
