@@ -53,6 +53,7 @@ public partial class MainWindow : Window
     private bool _recentSnapshotsEnabled = true;
     private int _recentSnapshotCaptureSequence;
     private bool _toolbarVisible;
+    private string? _failedWebsiteUrl;
     private readonly TranslateTransform _appPaneMotion = new(0, 0);
     private int _overlayTransitionVersion;
     private bool? _lastViewerThemeDark;
@@ -424,11 +425,38 @@ public partial class MainWindow : Window
         var core = AppView.CoreWebView2;
         ConfigureCommonSettings(core, enableBridge: false);
         core.NavigationStarting += App_NavigationStarting;
+        core.WebResourceResponseReceived += (_, responseArgs) =>
+        {
+            if (responseArgs.ResourceContext != CoreWebView2WebResourceContext.Document ||
+                responseArgs.Response is null || responseArgs.Response.StatusCode < 400)
+                return;
+
+            var failedUrl = responseArgs.Request.Uri;
+            if (Uri.TryCreate(failedUrl, UriKind.Absolute, out var failedUri) &&
+                failedUri.Scheme is "http" or "https")
+            {
+                _failedWebsiteUrl = failedUri.AbsoluteUri;
+                Dispatcher.BeginInvoke(() =>
+                {
+                    if (Uri.TryCreate(AppView.CoreWebView2?.Source, UriKind.Absolute, out var active) &&
+                        string.Equals(active.AbsoluteUri, _failedWebsiteUrl, StringComparison.OrdinalIgnoreCase))
+                        CroxyFallbackButton.Visibility = Visibility.Visible;
+                }, DispatcherPriority.Normal);
+            }
+        };
         core.NavigationCompleted += async (_, args) =>
         {
             if (Uri.TryCreate(core.Source, UriKind.Absolute, out var current))
             {
                 AddressBox.Text = current.AbsoluteUri;
+                var documentReturnedError = string.Equals(
+                    current.AbsoluteUri, _failedWebsiteUrl, StringComparison.OrdinalIgnoreCase);
+                CroxyFallbackButton.Visibility = (!args.IsSuccess || documentReturnedError) &&
+                    current.Scheme is "http" or "https"
+                    ? Visibility.Visible
+                    : Visibility.Collapsed;
+                if (!args.IsSuccess && current.Scheme is "http" or "https")
+                    _failedWebsiteUrl = current.AbsoluteUri;
                 if (!string.IsNullOrWhiteSpace(_pendingAuthCallbackUrl) &&
                     string.Equals(current.AbsoluteUri, _pendingAuthCallbackUrl, StringComparison.OrdinalIgnoreCase))
                 {
@@ -724,6 +752,8 @@ public partial class MainWindow : Window
 
     private void App_NavigationStarting(object? sender, CoreWebView2NavigationStartingEventArgs e)
     {
+        _failedWebsiteUrl = null;
+        CroxyFallbackButton.Visibility = Visibility.Collapsed;
         if (DesktopProtocolRouter.IsSupportedLaunchUri(e.Uri))
         {
             e.Cancel = true;
@@ -1540,6 +1570,34 @@ public partial class MainWindow : Window
     }
 
     private void Refresh_Click(object sender, RoutedEventArgs e) => AppView.CoreWebView2?.Reload();
+
+    private void CroxyFallback_Click(object sender, RoutedEventArgs e)
+    {
+        var websiteUrl = _failedWebsiteUrl;
+        if (string.IsNullOrWhiteSpace(websiteUrl) &&
+            Uri.TryCreate(AppView.CoreWebView2?.Source, UriKind.Absolute, out var current) &&
+            current.Scheme is "http" or "https")
+            websiteUrl = current.AbsoluteUri;
+
+        if (string.IsNullOrWhiteSpace(websiteUrl))
+        {
+            CroxyFallbackButton.Visibility = Visibility.Collapsed;
+            StatusText.Text = "There is no failed website address to send to CroxyProxy.";
+            return;
+        }
+
+        try
+        {
+            Clipboard.SetText(websiteUrl);
+            AppView.CoreWebView2?.Navigate("https://www.croxyproxy.com/");
+            CroxyFallbackButton.Visibility = Visibility.Collapsed;
+            StatusText.Text = "Website address copied. CroxyProxy opened — paste the address into its input.";
+        }
+        catch (Exception ex)
+        {
+            StatusText.Text = "Could not copy the website address: " + ex.Message;
+        }
+    }
 
     private async void FillLogin_Click(object sender, RoutedEventArgs e)
     {
