@@ -2233,7 +2233,7 @@ function loadUserSession(){
   if(!S.recoveryPlan||typeof S.recoveryPlan!=='object'||Array.isArray(S.recoveryPlan)||!Array.isArray(S.recoveryPlan.steps)){S.recoveryPlan=null;}else{S.recoveryPlan.steps=S.recoveryPlan.steps.filter(x=>x&&typeof x==='object'&&!Array.isArray(x)).slice(0,80).map((x,i)=>({id:String(x.id||('recovery-'+i+'-'+Date.now())).slice(0,100),taskId:String(x.taskId||'').slice(0,100),title:String(x.title||'Recovery step').slice(0,180),detail:String(x.detail||'').slice(0,1200),estimate:String(x.estimate||'').slice(0,80),status:['pending','in_progress','blocked','done'].includes(x.status)?x.status:'pending',blocker:String(x.blocker||'').slice(0,800),blockedFrom:x.blockedFrom==='in_progress'?'in_progress':'pending',createdAt:Number(x.createdAt)||Date.now(),startedAt:Number(x.startedAt)||0,completedAt:Number(x.completedAt)||0}));if(!S.recoveryPlan.steps.length)S.recoveryPlan=null;else{S.recoveryPlan.id=String(S.recoveryPlan.id||uid()).slice(0,100);S.recoveryPlan.title=String(S.recoveryPlan.title||'Overdue task recovery').slice(0,120);S.recoveryPlan.rationale=String(S.recoveryPlan.rationale||'').slice(0,1800);S.recoveryPlan.createdAt=Number(S.recoveryPlan.createdAt)||Date.now();S.recoveryPlan.updatedAt=Number(S.recoveryPlan.updatedAt)||S.recoveryPlan.createdAt;}}
   if(!S.recoveryAlert||typeof S.recoveryAlert!=='object'||Array.isArray(S.recoveryAlert))S.recoveryAlert={seenTaskIds:[]};if(!Array.isArray(S.recoveryAlert.seenTaskIds))S.recoveryAlert.seenTaskIds=[];S.recoveryAlert.seenTaskIds=S.recoveryAlert.seenTaskIds.map(String).slice(-500);
   if(!S.recoveryMode||typeof S.recoveryMode!=='object'||Array.isArray(S.recoveryMode))S.recoveryMode={startedAt:0,until:0,date:'',essentialTaskIds:[]};
-  S.recoveryMode.startedAt=Number(S.recoveryMode.startedAt)||0;S.recoveryMode.until=Number(S.recoveryMode.until)||0;S.recoveryMode.date=/^\d{4}-\d{2}-\d{2}$/.test(String(S.recoveryMode.date||''))?S.recoveryMode.date:'';S.recoveryMode.essentialTaskIds=Array.isArray(S.recoveryMode.essentialTaskIds)?S.recoveryMode.essentialTaskIds.map(String).slice(0,2):[];
+  S.recoveryMode.startedAt=Number(S.recoveryMode.startedAt)||0;S.recoveryMode.until=Number(S.recoveryMode.until)||0;S.recoveryMode.date=/^\\d{4}-\\d{2}-\\d{2}$/.test(String(S.recoveryMode.date||''))?S.recoveryMode.date:'';S.recoveryMode.essentialTaskIds=Array.isArray(S.recoveryMode.essentialTaskIds)?S.recoveryMode.essentialTaskIds.map(String).slice(0,2):[];
   if(!S.oauth || typeof S.oauth!=='object') S.oauth = base.oauth;
   if(!S.oauth.connected || typeof S.oauth.connected!=='object') S.oauth.connected = {};
   if(!Array.isArray(S.googleServices))S.googleServices=[];
@@ -2535,13 +2535,13 @@ function notificationWasDismissed(n){
  return !!(key&&ledger&&Number(ledger[key])>Date.now());
 }
 function deduplicateStoredNotifications(items){
- const kept=[],byIdentity=new Map(),stable=new Set(),recent=new Map();
+ const kept=[],byIdentity=new Map(),recent=new Map();
  for(const item of Array.isArray(items)?items:[]){
   if(!item||notificationWasDismissed(item))continue;
   const identity=notificationCompilationKey(item)||notificationStableKey(item);
   if(identity){
    if(byIdentity.has(identity)){const index=byIdentity.get(identity);kept[index]=mergeCompiledNotification(kept[index],item,item.dedupeKey);continue}
-   byIdentity.set(identity,kept.length);kept.push({...item,sources:Array.isArray(item.sources)?item.sources:[notificationSourceRecord(item,item.dedupeKey)]});stable.add(identity);continue;
+   byIdentity.set(identity,kept.length);kept.push({...item,sources:Array.isArray(item.sources)?item.sources:[notificationSourceRecord(item,item.dedupeKey)]});continue;
   }
   const fingerprint='text:'+notificationTextFingerprint(item),ts=Number(item.ts)||0,prior=recent.get(fingerprint);
   if(prior&&ts&&Math.abs(prior-ts)<=120000)continue;
@@ -2598,7 +2598,7 @@ function updateRecoveryButtonBadge(){const a=document.querySelector('.dk.go[href
 function checkRecoveryAlerts(){
  if(!S||!S.loggedIn)return;
  const before=(S.notifs||[]).length;
- const aiTaskIds=new Set([...(S.tasks||[]),...(S.taskHistory||[])].filter(task=>/^AI\s*·/i.test(String(task.src||task.source||''))).map(task=>String(task.taskId||task.id||'')));
+ const aiTaskIds=new Set([...(S.tasks||[]),...(S.taskHistory||[])].filter(task=>/^AI\\s*·/i.test(String(task.src||task.source||''))).map(task=>String(task.taskId||task.id||'')));
  S.notifs=(S.notifs||[]).filter(item=>{
   if(item.recoveryAlert||item.notificationType==='Recovery required')return false;
   const match=String(item.dedupeKey||'').match(/^task:created:(.+)$/);
@@ -2614,12 +2614,12 @@ function note(type,text,dismissable=true,dedupeKey=''){if(S?.p&&S.p[NP[type]]===
 const expandedNotificationIds=new Set();
 function connectorNote(connector,notificationType,content,options={}){const n={id:uid(),type:options.category||'Messages',connector:String(connector||'Connector'),notificationType:String(notificationType||'Update'),content:String(content||''),text:String(content||''),ts:Date.now(),read:false,dismissable:options.dismissable!==false,url:options.url||'',gmailId:options.gmailId||'',accountId:options.accountId||'',action:options.action||''};const key=options.dedupeKey||(n.gmailId?'gmail:'+n.accountId+':'+n.gmailId:'');const pushed=pushLifeLinkNotification(n,key);return pushed?n:null}
 function notificationDetails(n){const sources=Array.isArray(n.sources)?n.sources:[];const labels=sources.map(source=>source.provider==='lifelink'?'LifeLink':source.provider==='google'?'Google':source.provider==='microsoft'?'Microsoft':source.provider).filter((value,index,array)=>array.indexOf(value)===index);return{connector:labels.length?labels.join(' + '):String(n.connector||n.service||n.provider||(n.action==='gmail'?'Google Gmail':'LifeLink')),kind:String(n.notificationType||n.subtype||n.kind||(n.action==='gmail'?'New email':n.type||'Notification')),content:String(n.content||n.message||n.text||''),url:String(n.url||n.webLink||n.link||'')}}
-function notificationCard(n){const d=notificationDetails(n),expanded=expandedNotificationIds.has(n.id),excerpt=d.content.replace(/\s+/g,' ').trim();let safeUrl=false;try{safeUrl=['http:','https:'].includes(new URL(d.url).protocol)}catch{}const hasOpen=safeUrl||!!n.gmailId||n.action==='resetpw';let controls='';if(hasOpen)controls+=n.gmailId?'<button class="btn ll-notif-open" data-a="gmailto" data-i="'+esc(n.gmailId)+'">Open</button>':n.action==='resetpw'?'<button class="btn ll-notif-open pri" data-a="resetpw">Reset now</button>':'<button class="btn ll-notif-open" data-a="notifopen" data-i="'+esc(n.id)+'">Open</button>';if(excerpt.length>100)controls+='<button class="ll-notif-more" data-a="notifexpand" data-i="'+esc(n.id)+'">'+(expanded?'Show less':'Show more')+'</button>';if(n.userMarkedUseful)controls+='<button class="ll-notif-useful" data-a="notifnotuseful" data-i="'+esc(n.id)+'" aria-pressed="true" title="Teach LifeLink not to prioritise notifications like this"><span>Mark as not useful</span></button>';else if(!n.userMarkedNotUseful)controls+='<button class="ll-notif-useful" data-a="notifuseful" data-i="'+esc(n.id)+'" aria-pressed="false" title="Teach LifeLink that notifications like this are useful"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10v11H4a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2h3Zm0 0 5-7a3 3 0 0 1 2 3l-1 4h5a3 3 0 0 1 3 3l-1.5 7a3 3 0 0 1-3 2H7"/></svg><span>Mark as useful</span></button>';const actionLabel=n.read?'Mark as unread':'Mark as read';return '<div class="ll-notif-swipe-shell" data-notif-shell="'+esc(n.id)+'"><div class="ll-notif-swipe-action ll-notif-swipe-delete"><button type="button" class="ll-notif-action is-delete" data-notif-action="delete" data-i="'+esc(n.id)+'" aria-label="Delete notification" title="Delete"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2m-11 0 1 14h12l1-14M10 10v6m4-6v6"/></svg></button></div><div class="ll-notif-swipe-action ll-notif-swipe-read"><button type="button" class="ll-notif-action is-read-toggle" data-notif-action="read" data-i="'+esc(n.id)+'">'+'<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="12" r="3"/><circle cx="18" cy="12" r="3"/><path d="M9 12h6M3 12H1m22 0h-2"/></svg>'+'<span>'+actionLabel+'</span></button></div><article class="ll-notif-card'+(n.read?' is-read':'')+'" data-notif-id="'+esc(n.id)+'"><div class="ll-notif-heading">'+esc(d.connector)+'</div><div class="ll-notif-type">'+esc(d.kind)+'</div><div class="ll-notif-content'+(expanded?' expanded':'')+'">'+esc(excerpt||'No additional details.')+'</div><div class="ll-notif-controls">'+controls+'</div></article></div>'}
+function notificationCard(n){const d=notificationDetails(n),expanded=expandedNotificationIds.has(n.id),excerpt=d.content.replace(/\\s+/g,' ').trim();let safeUrl=false;try{safeUrl=['http:','https:'].includes(new URL(d.url).protocol)}catch{}const hasOpen=safeUrl||!!n.gmailId||n.action==='resetpw';let controls='';if(hasOpen)controls+=n.gmailId?'<button class="btn ll-notif-open" data-a="gmailto" data-i="'+esc(n.gmailId)+'">Open</button>':n.action==='resetpw'?'<button class="btn ll-notif-open pri" data-a="resetpw">Reset now</button>':'<button class="btn ll-notif-open" data-a="notifopen" data-i="'+esc(n.id)+'">Open</button>';if(excerpt.length>100)controls+='<button class="ll-notif-more" data-a="notifexpand" data-i="'+esc(n.id)+'">'+(expanded?'Show less':'Show more')+'</button>';if(n.userMarkedUseful)controls+='<button class="ll-notif-useful" data-a="notifnotuseful" data-i="'+esc(n.id)+'" aria-pressed="true" title="Teach LifeLink not to prioritise notifications like this"><span>Mark as not useful</span></button>';else if(!n.userMarkedNotUseful)controls+='<button class="ll-notif-useful" data-a="notifuseful" data-i="'+esc(n.id)+'" aria-pressed="false" title="Teach LifeLink that notifications like this are useful"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10v11H4a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2h3Zm0 0 5-7a3 3 0 0 1 2 3l-1 4h5a3 3 0 0 1 3 3l-1.5 7a3 3 0 0 1-3 2H7"/></svg><span>Mark as useful</span></button>';const actionLabel=n.read?'Mark as unread':'Mark as read';return '<div class="ll-notif-swipe-shell" data-notif-shell="'+esc(n.id)+'"><div class="ll-notif-swipe-action ll-notif-swipe-delete"><button type="button" class="ll-notif-action is-delete" data-notif-action="delete" data-i="'+esc(n.id)+'" aria-label="Delete notification" title="Delete"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2m-11 0 1 14h12l1-14M10 10v6m4-6v6"/></svg></button></div><div class="ll-notif-swipe-action ll-notif-swipe-read"><button type="button" class="ll-notif-action is-read-toggle" data-notif-action="read" data-i="'+esc(n.id)+'">'+'<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="12" r="3"/><circle cx="18" cy="12" r="3"/><path d="M9 12h6M3 12H1m22 0h-2"/></svg>'+'<span>'+actionLabel+'</span></button></div><article class="ll-notif-card'+(n.read?' is-read':'')+'" data-notif-id="'+esc(n.id)+'"><div class="ll-notif-heading">'+esc(d.connector)+'</div><div class="ll-notif-type">'+esc(d.kind)+'</div><div class="ll-notif-content'+(expanded?' expanded':'')+'">'+esc(excerpt||'No additional details.')+'</div><div class="ll-notif-controls">'+controls+'</div></article></div>'}
 function notificationIsSystem(n){return String(n.type||'').toLowerCase()==='system'||String(n.notificationType||n.kind||'').toLowerCase().includes('system')||n.system===true}
 function notificationSender(n){
  const d=notificationDetails(n),raw=String(n.sender||n.from||n.organizer||n.email||'');
  const match=raw.match(/(?:^|<)([^<>\s]+@[^<>\s]+)(?:>|$)/);
- return (raw||'unknown').replace(/\s+/g,' ').trim().toLowerCase().slice(0,180);
+ return (raw||'unknown').replace(/\\s+/g,' ').trim().toLowerCase().slice(0,180);
 }
 function notificationEventType(n){
  const d=notificationDetails(n),kind=String(d.kind||'').toLowerCase();
@@ -2779,21 +2779,16 @@ let recoveryAlertTimer=setInterval(()=>{if(S?.loggedIn){checkRecoveryAlerts();ch
 function runNotificationIntegrityCheck(){
  if(!S?.loggedIn)return null;
  const now=Date.now(),notifs=Array.isArray(S.notifs)?S.notifs:[];
- const canonical=new Set(notifs.map(notificationCompilationKey).filter(Boolean));
  const sourceRecords=notifs.reduce((sum,item)=>sum+(Array.isArray(item.sources)?item.sources.length:1),0);
  const duplicateKeys=new Map();let duplicateCount=0;
  for(const item of notifs){const key=notificationCompilationKey(item);if(!key)continue;const count=(duplicateKeys.get(key)||0)+1;duplicateKeys.set(key,count);if(count>1)duplicateCount++}
  const accountStates=[];
- if(typeof googleConnectionStatus!=='undefined'&&googleConnectionStatus){
-  for(const account of googleConnectionStatus.accounts||[])accountStates.push({provider:'google',accountId:String(account.id||''),state:String(account.status||'unknown')});
- }
- if(typeof microsoftConnectionStatus!=='undefined'&&microsoftConnectionStatus){
-  for(const account of microsoftConnectionStatus.accounts||[])accountStates.push({provider:'microsoft',accountId:String(account.id||''),state:String(account.status||'unknown')});
- }
+ if(typeof googleConnectionStatus!=='undefined'&&googleConnectionStatus)for(const account of googleConnectionStatus.accounts||[])accountStates.push({provider:'google',accountId:String(account.id||''),state:String(account.status||'unknown')});
+ if(typeof microsoftConnectionStatus!=='undefined'&&microsoftConnectionStatus)for(const account of microsoftConnectionStatus.accounts||[])accountStates.push({provider:'microsoft',accountId:String(account.id||''),state:String(account.status||'unknown')});
  const errors=[];
  if(typeof googleCalendarError!=='undefined'&&googleCalendarError)errors.push({provider:'google-calendar',message:String(googleCalendarError).slice(0,180)});
  const inaccessible=accountStates.filter(item=>!['active','connected'].includes(item.state.toLowerCase()));
- const report={checkedAt:now,notificationCount:notifs.length,sourceRecordCount:sourceRecords,duplicateCount,unverifiedAccounts:inaccessible,sourceErrors:errors,integrity:'verified'};
+ const report={checkedAt:now,notificationCount:notifs.length,sourceRecordCount:sourceRecords,duplicateCount,unverifiedAccounts:inaccessible,sourceErrors:errors,integrity:'partial',coverage:'incomplete',limitations:['Current connectors expose bounded polling windows and do not yet provide complete source-wide notification cursors; a clean local ledger cannot prove that no upstream notification was missed.']};
  if(duplicateCount||inaccessible.length||errors.length)report.integrity='attention';
  S.notificationIntegrity=report;
  const tombstones=S.notificationTombstones||{};
@@ -8509,7 +8504,7 @@ async function runAIOrganiser(){
     const reply=await callLLM([{role:"user",text:prompt}],{sys:"You are a strict JSON extraction engine for LifeLink. Do not browse. Output valid JSON only.",webSearch:false,timeout:120000});
     let parsed;
     try{
-      const fence=String.fromCharCode(96).repeat(3),clean=String(reply).trim().replace(new RegExp("^"+fence+"(?:json)?\s*","i"),"").replace(new RegExp("\s*"+fence+"$"),"");
+      const fence=String.fromCharCode(96).repeat(3),clean=String(reply).trim().replace(new RegExp("^"+fence+"(?:json)?\\s*","i"),"").replace(new RegExp("\\s*"+fence+"$"),"");
       const first=clean.indexOf("{"),last=clean.lastIndexOf("}");
       if(first<0||last<=first)throw new Error("No JSON object");
       parsed=JSON.parse(clean.slice(first,last+1));
@@ -8727,7 +8722,7 @@ function googleTaskRemoteDone(task){return String(task?.status||'').toLowerCase(
 function googleTaskPayload(task){
  const payload={title:String(task.title||'Untitled task').slice(0,1024),notes:String(task.notes||'').slice(0,8192),status:task.done?'completed':'needsAction'};
  const due=String(task.due||'').slice(0,10);
- payload.due=/^\d{4}-\d{2}-\d{2}$/.test(due)?due+'T00:00:00.000Z':'';
+ payload.due=/^\\d{4}-\\d{2}-\\d{2}$/.test(due)?due+'T00:00:00.000Z':'';
  return payload;
 }
 function googleTaskQueueDelete(task){
@@ -9076,7 +9071,7 @@ async function refreshGoogleCalendar(){
    }
    if(linked)continue;
    const start=String(remote.start||''),date=start.slice(0,10);
-   if(!/^\d{4}-\d{2}-\d{2}$/.test(date))continue;
+   if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(date))continue;
    const time=start.length>10?(()=>{const d=new Date(start);return Number.isNaN(d.getTime())?'':String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')})():'';
    const imported={id:uid(),title:String(remote.summary||'Untitled event').slice(0,180),date,time,location:String(remote.location||''),description:String(remote.description||''),googleId:String(remote.id),googleAccountId:accountId,googleUpdatedAt:remote.updated||new Date().toISOString(),googleSyncedLocalAt:Date.now(),googleImported:true,src:'Google Calendar',createdAt:Date.now(),updatedAt:Date.now()};
    S.events.push(imported);
@@ -9821,8 +9816,8 @@ function parseWhen(s){
   const mk=(mi,d)=>{if(d<1||d>31)return '';const n=new Date(),y=n.getFullYear();let dt=new Date(y,mi,d);if(dt.getMonth()!==mi)return '';
     if(dt<new Date(y,n.getMonth(),n.getDate()))dt=new Date(y+1,mi,d);return ymd(dt)};
   if(m=t.match(/\b(\d{4})-(\d{2})-(\d{2})\b/)){date=m[0];cut(m[0])}
-  else if(m=t.match(new RegExp('\\b(?:on\s+|by\s+|due\s+)?'+MONRE+'\\.?\s+(\d{1,2})(?:st|nd|rd|th)?\\b','i'))){const d=mk(MON3.indexOf(m[1].slice(0,3).toLowerCase()),+m[2]);if(d){date=d;cut(m[0])}}
-  if(!date&&(m=t.match(new RegExp('\\b(?:on\s+|by\s+|due\s+)?(\d{1,2})(?:st|nd|rd|th)?\s+(?:of\s+)?'+MONRE+'\\b','i')))){const d=mk(MON3.indexOf(m[2].slice(0,3).toLowerCase()),+m[1]);if(d){date=d;cut(m[0])}}
+  else if(m=t.match(new RegExp('\\b(?:on\\s+|by\\s+|due\\s+)?'+MONRE+'\\.?\\s+(\\d{1,2})(?:st|nd|rd|th)?\\b','i'))){const d=mk(MON3.indexOf(m[1].slice(0,3).toLowerCase()),+m[2]);if(d){date=d;cut(m[0])}}
+  if(!date&&(m=t.match(new RegExp('\\b(?:on\\s+|by\\s+|due\\s+)?(\\d{1,2})(?:st|nd|rd|th)?\\s+(?:of\\s+)?'+MONRE+'\\b','i')))){const d=mk(MON3.indexOf(m[2].slice(0,3).toLowerCase()),+m[1]);if(d){date=d;cut(m[0])}}
   if(!date){
     if(m=t.match(/\bday after tomorrow\b/i)){date=add(2);cut(m[0])}
     else if(m=t.match(/\bin\s+(\d{1,3})\s+days?\b/i)){date=add(+m[1]);cut(m[0])}
@@ -10149,7 +10144,7 @@ function lifeLinkPendingActionsHtml(pending){
  return '<section class="ll-ai-pending-actions" role="status"><div class="ll-ai-pending-title">⏳ '+esc(summary)+' awaiting your confirmation</div><p>Nothing has been deleted or changed yet.</p><details><summary>Review '+total+' pending '+(total===1?'action':'actions')+'</summary>'+sections+'</details></section>';
 }
 function applyAIActions(text){
-  const re=new RegExp(FENCE+'lifelink\s*([\s\\S]*?)'+FENCE,'ig');
+  const re=new RegExp(FENCE+'lifelink\\s*([\\s\\S]*?)'+FENCE,'ig');
   const done=[],pending=[],snap=aiSnap();
   const clean=text.replace(re,(all,json)=>{
     try{
@@ -10162,7 +10157,7 @@ function applyAIActions(text){
       });
     }catch(e){console.error('Invalid LifeLink AI action block:',e);}
     return '';
-  }).replace(new RegExp(FENCE+'lifelink[\\\s\\\\S]*$','i'),'').trim();
+  }).replace(new RegExp(FENCE+'lifelink[\\\\s\\\\S]*$','i'),'').trim();
 
   if(pending.length){
     const preview=pending.map(aiActionPreview).join('\n');
@@ -11535,12 +11530,12 @@ async function aiExportMessage(index,format){
     if(format==="txt")file=blob(text,"text/plain;charset=utf-8");
     else if(format==="md")file=blob(text,"text/markdown;charset=utf-8");
     else if(format==="html")file=blob('<!doctype html><meta charset="utf-8"><title>LifeLink AI</title><article style="max-width:850px;margin:40px auto;font:16px/1.65 system-ui;white-space:pre-wrap">'+aiEscapeXml(text)+'</article>',"text/html;charset=utf-8");
-    else if(format==="rtf")file=blob("{\\rtf1\\ansi\deff0 "+text.replace(/[\\{}]/g,ch=>"\\"+ch).replace(/\n/g,"\par ")+"}","application/rtf");
+    else if(format==="rtf")file=blob("{\\rtf1\\ansi\\deff0 "+text.replace(/[\\{}]/g,ch=>"\\"+ch).replace(/\n/g,"\\par ")+"}","application/rtf");
     else if(format==="json")file=blob(JSON.stringify({application:"LifeLink",createdAt:new Date().toISOString(),content:text,verification:m.process||[]},null,2),"application/json");
     else if(format==="csv")file=blob("Line\r\n"+text.split(/\r?\n/).map(x=>'"'+x.replace(/"/g,'""')+'"').join("\r\n"),"text/csv;charset=utf-8");
     else if(format==="tsv")file=blob("Line\r\n"+text.split(/\r?\n/).map(x=>'"'+x.replace(/"/g,'""')+'"').join("\r\n"),"text/tab-separated-values;charset=utf-8");
     else if(format==="xml")file=blob('<?xml version="1.0" encoding="UTF-8"?><answer xmlns="https://lifelink.app/schema/answer"><content>'+aiEscapeXml(text)+'</content></answer>',"application/xml");
-    else if(format==="tex")file=blob("\documentclass{article}\n\\usepackage[utf8]{inputenc}\n\\begin{document}\n"+text.replace(/([#$%&_{}])/g,"\\$1").replace(/\n/g,"\n\par\n")+"\n\\end{document}","application/x-tex");
+    else if(format==="tex")file=blob("\\documentclass{article}\n\\usepackage[utf8]{inputenc}\n\\begin{document}\n"+text.replace(/([#$%&_{}])/g,"\\$1").replace(/\n/g,"\n\\par\n")+"\n\\end{document}","application/x-tex");
     else if(["svg","png","jpg","webp"].includes(format)){
       const svg=aiTextPoster(text);
       file=format==="svg"?blob(svg,"image/svg+xml"):await aiSvgToRaster(svg,format==="jpg"?"image/jpeg":format==="webp"?"image/webp":"image/png");
