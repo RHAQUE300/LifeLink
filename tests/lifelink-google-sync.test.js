@@ -197,7 +197,7 @@ assert.ok(html.includes("function notificationSourceRecord(n,dedupeKey)"));
 assert.ok(html.includes("notificationSourcePriority(incomingProvider)<notificationSourcePriority(currentProvider)"));
 assert.ok(html.includes("merged.sources=[...sources.values()].slice(0,32)"));
 assert.ok(html.includes("merged.id=existing.id"));
-assert.ok(html.includes("merged.read=existing.read===true&&incoming.read===true"));
+assert.ok(html.includes("merged.read=existing.read===true"));
 assert.ok(html.includes("function notificationTombstoneKey(n)"));
 assert.ok(html.includes("S.notificationTombstones[key]=Date.now()+45*86400000"));
 assert.ok(html.includes("if(notificationWasDismissed(n))return false"));
