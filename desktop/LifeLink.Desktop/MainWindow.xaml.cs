@@ -438,12 +438,6 @@ public partial class MainWindow : Window
                 failedUri.Scheme is "http" or "https")
             {
                 _failedWebsiteUrl = failedUri.AbsoluteUri;
-                Dispatcher.BeginInvoke(() =>
-                {
-                    if (Uri.TryCreate(AppView.CoreWebView2?.Source, UriKind.Absolute, out var active) &&
-                        string.Equals(active.AbsoluteUri, _failedWebsiteUrl, StringComparison.OrdinalIgnoreCase))
-                        CroxyFallbackButton.Visibility = Visibility.Visible;
-                }, DispatcherPriority.Normal);
             }
         };
         core.NavigationCompleted += async (_, args) =>
@@ -451,13 +445,7 @@ public partial class MainWindow : Window
             if (Uri.TryCreate(core.Source, UriKind.Absolute, out var current))
             {
                 AddressBox.Text = current.AbsoluteUri;
-                var documentReturnedError = string.Equals(
-                    current.AbsoluteUri, _failedWebsiteUrl, StringComparison.OrdinalIgnoreCase);
-                CroxyFallbackButton.Visibility = (!args.IsSuccess || documentReturnedError) &&
-                    current.Scheme is "http" or "https"
-                    ? Visibility.Visible
-                    : Visibility.Collapsed;
-                if (!args.IsSuccess && current.Scheme is "http" or "https")
+if (!args.IsSuccess && current.Scheme is "http" or "https")
                     _failedWebsiteUrl = current.AbsoluteUri;
                 if (!string.IsNullOrWhiteSpace(_pendingAuthCallbackUrl) &&
                     string.Equals(current.AbsoluteUri, _pendingAuthCallbackUrl, StringComparison.OrdinalIgnoreCase))
@@ -755,7 +743,7 @@ public partial class MainWindow : Window
     private void App_NavigationStarting(object? sender, CoreWebView2NavigationStartingEventArgs e)
     {
         _failedWebsiteUrl = null;
-        CroxyFallbackButton.Visibility = Visibility.Collapsed;
+
         if (DesktopProtocolRouter.IsSupportedLaunchUri(e.Uri))
         {
             e.Cancel = true;
@@ -1573,7 +1561,7 @@ public partial class MainWindow : Window
 
     private void Refresh_Click(object sender, RoutedEventArgs e) => AppView.CoreWebView2?.Reload();
 
-    private void CroxyFallback_Click(object sender, RoutedEventArgs e)
+    private void Proxy_Click(object sender, RoutedEventArgs e)
     {
         var websiteUrl = _failedWebsiteUrl;
         if (string.IsNullOrWhiteSpace(websiteUrl) &&
@@ -1583,8 +1571,8 @@ public partial class MainWindow : Window
 
         if (string.IsNullOrWhiteSpace(websiteUrl))
         {
-            CroxyFallbackButton.Visibility = Visibility.Collapsed;
-            StatusText.Text = "There is no failed website address to send to CroxyProxy.";
+
+            StatusText.Text = "There is no website address available to send to CroxyProxy.";
             return;
         }
 
@@ -1592,7 +1580,7 @@ public partial class MainWindow : Window
         {
             Clipboard.SetText(websiteUrl);
             AppView.CoreWebView2?.Navigate("https://www.croxyproxy.com/");
-            CroxyFallbackButton.Visibility = Visibility.Collapsed;
+
             StatusText.Text = "Website address copied. CroxyProxy opened — paste the address into its input.";
         }
         catch (Exception ex)
