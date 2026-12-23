@@ -233,7 +233,13 @@ const previewKeyEnd=desktop.indexOf('private void AnimateAppPaneIn()',previewKey
 assert.ok(previewKeyStart>=0&&previewKeyEnd>previewKeyStart,'the native desktop keyboard handler must exist');
 const previewKeySource=desktop.slice(previewKeyStart,previewKeyEnd);
 assert.ok(previewKeySource.includes('_ = OpenBrowserHistoryAsync();'),'Alt+Shift+H must open the actual native browsing-history window');
-assert.equal(previewKeySource.includes('lifeLinkBrowserVaultUnlockPrompt'),false,'Alt+Shift+H must not stop at the Vault unlock prompt');
+assert.equal(previewKeySource.includes('lifeLinkBrowserVaultUnlockPrompt'),false,'Alt+Shift+H is routed through the native history handler');
+const historyStart=desktop.indexOf('private async Task OpenBrowserHistoryAsync()');
+const historyEnd=desktop.indexOf('private async Task<bool> EnsureBrowserVaultUnlockedForToolbarAsync',historyStart);
+assert.ok(historyStart>=0&&historyEnd>historyStart,'the native history workflow must exist');
+const historySource=desktop.slice(historyStart,historyEnd);
+assert.ok(historySource.includes('lifeLinkBrowserVaultUnlockPrompt()'),'Alt+Shift+H must use LifeLink’s own Browser Vault unlock dialog');
+assert.equal(historySource.includes('EnsureBrowserVaultUnlockedForToolbarAsync'),false,'history must not show the separate native WebView2 passphrase prompt');
 assert.ok(html.includes('const llVaultShortcut=e.altKey&&e.shiftKey'),'the LifeLink web app must also route Alt+Shift+H to its built-in Vault prompt');
 assert.ok(desktop.includes('Topmost = true'),'native Vault and history dialogs must remain above the active WebView2 window');
 
