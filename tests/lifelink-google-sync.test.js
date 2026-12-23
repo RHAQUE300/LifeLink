@@ -188,3 +188,25 @@ assert.ok(html.includes("const direct=a.id!=null?S.tasks.find(task=>String(task.
   "AI task deletion must resolve the exact stable task ID before falling back to title/number matching");
 assert.ok(html.includes("delete_task{id or n or match}"),
   "the AI action contract must teach the model to use stable task IDs");
+
+// Unified notification compilation: source records merge into one canonical
+// event, source priority is deterministic, and dismissed events stay suppressed.
+assert.ok(html.includes("function calendarNotificationCompilationKey(title,date,time)"));
+assert.ok(html.includes("function mergeCompiledNotification(existing,incoming,dedupeKey)"));
+assert.ok(html.includes("function notificationSourceRecord(n,dedupeKey)"));
+assert.ok(html.includes("notificationSourcePriority(incomingProvider)<notificationSourcePriority(currentProvider)"));
+assert.ok(html.includes("sources:[...sources.values()].slice(0,32)"),
+  "Merged source provenance must remain bounded.");
+assert.ok(html.includes("merged.id=existing.id"));
+assert.ok(html.includes("merged.read=existing.read===true"));
+assert.ok(html.includes("function notificationTombstoneKey(n)"));
+assert.ok(html.includes("S.notificationTombstones[key]=Date.now()+45*86400000"));
+assert.ok(html.includes("if(notificationWasDismissed(n))return false"));
+assert.ok(html.includes("calendarNotificationCompilationKey(imported.title,imported.date,imported.time)"),
+  "Google Calendar event notifications must share a canonical cross-provider event identity.");
+assert.ok(html.includes("calendarNotificationCompilationKey(local.title,local.date,local.time)"),
+  "Outlook Calendar event notifications must share a canonical cross-provider event identity.");
+assert.ok(html.includes("integrity:'partial',coverage:'incomplete'"),
+  "Integrity must never claim full verification while connectors only expose bounded polling windows.");
+assert.ok(html.includes("sourceRecordCount:sourceRecords") && html.includes("unverifiedAccounts:inaccessible"));
+console.log("Unified notification compilation and honest integrity-state regression checks passed.");
