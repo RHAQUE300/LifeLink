@@ -999,7 +999,7 @@ public partial class MainWindow : Window
         SetToolbarVisible(false);
     }
 
-    private void CloseWorkspacePane(WorkspacePane pane)
+    private void CloseWorkspacePane(WorkspacePane pane, bool returnToHomeWhenEmpty = true)
     {
         if (!_workspacePanes.Remove(pane)) return;
         if (pane.View.Parent is Panel parent)
@@ -1015,12 +1015,18 @@ public partial class MainWindow : Window
         if (_workspacePanes.Count == 0)
         {
             _activeWorkspacePane = null;
+            // The primary WebView2 control is reused. Clear its old page so a
+            // later independent browser launch cannot resurrect a closed pane.
+            AppView.CoreWebView2?.Navigate("about:blank");
             RebuildWorkspaceLayout();
-            ReturnToLifeLink();
+            RefreshAppRail();
+            if (returnToHomeWhenEmpty)
+                ReturnToLifeLink();
             return;
         }
 
         RebuildWorkspaceLayout();
+        RefreshAppRail();
         if (_activeWorkspacePane is not null)
             ActivateWorkspacePane(_activeWorkspacePane);
         else
@@ -1305,6 +1311,16 @@ public partial class MainWindow : Window
             EasingFunction = new CubicEase { EasingMode = visible ? EasingMode.EaseOut : EasingMode.EaseIn }
         });
     }
+
+    private void BottomBarApps_Click(object sender, RoutedEventArgs e)
+    {
+        RefreshAppDock();
+        AppDockPanel.Visibility = Visibility.Visible;
+        SetToolbarVisible(true);
+    }
+
+    private void BottomBarHide_Click(object sender, RoutedEventArgs e) =>
+        SetBottomBarVisible(false);
 
     private void BottomBarNavigation_Click(object sender, RoutedEventArgs e)
     {
@@ -3321,6 +3337,24 @@ public partial class MainWindow : Window
         var control = (Keyboard.Modifiers & ModifierKeys.Control) != 0;
         var alt = (Keyboard.Modifiers & ModifierKeys.Alt) != 0;
         var shift = (Keyboard.Modifiers & ModifierKeys.Shift) != 0;
+        if (control && e.Key == Key.W)
+        {
+            if (shift)
+            {
+                foreach (var pane in _workspacePanes.ToArray())
+                    CloseWorkspacePane(pane, returnToHomeWhenEmpty: false);
+                AppView.CoreWebView2?.Navigate("about:blank");
+                _activeWorkspacePane = null;
+                RefreshAppRail();
+                ReturnToLifeLink();
+            }
+            else if (_activeWorkspacePane is not null)
+            {
+                CloseWorkspacePane(_activeWorkspacePane);
+            }
+            e.Handled = true;
+            return;
+        }
         if (e.Key == Key.Escape)
         {
             ReturnToLifeLink();
