@@ -239,8 +239,13 @@ const nativeHistoryStart=desktop.indexOf('private async Task OpenBrowserHistoryA
 const nativeHistoryEnd=desktop.indexOf('private async Task<bool> EnsureBrowserVaultUnlockedForToolbarAsync',nativeHistoryStart);
 assert.ok(nativeHistoryStart>=0&&nativeHistoryEnd>nativeHistoryStart,'the native history workflow must exist');
 const nativeHistorySource=desktop.slice(nativeHistoryStart,nativeHistoryEnd);
-assert.ok(nativeHistorySource.includes('lifeLinkBrowserVaultUnlockPrompt()'),'Alt+Shift+H must use LifeLink’s own Browser Vault unlock dialog');
+assert.ok(nativeHistorySource.includes('AwaitBrowserVaultUnlockAsync(shell)'),'native history must await the Vault unlock result before reading history records');
 assert.equal(nativeHistorySource.includes('EnsureBrowserVaultUnlockedForToolbarAsync'),false,'history must not show the separate native WebView2 passphrase prompt');
+const historyUnlockStart=desktop.indexOf('private async Task<bool> AwaitBrowserVaultUnlockAsync(');
+const historyUnlockEnd=desktop.indexOf('private async Task OpenBrowserHistoryAsync()',historyUnlockStart);
+assert.ok(historyUnlockStart>=0&&historyUnlockEnd>historyUnlockStart,'the asynchronous Vault unlock bridge must exist before the history workflow');
+const historyUnlockSource=desktop.slice(historyUnlockStart,historyUnlockEnd);
+assert.ok(historyUnlockSource.includes('lifeLinkBrowserVaultUnlockPrompt')&&historyUnlockSource.includes('lifelink.browserHistoryUnlockResult'),'history must use the LifeLink Vault prompt and await its explicit WebView2 message result');
 assert.ok(html.includes('const llVaultShortcut=e.altKey&&e.shiftKey'),'the LifeLink web app must also route Alt+Shift+H to its built-in Vault prompt');
 assert.ok(desktop.includes('Topmost = true'),'native Vault and history dialogs must remain above the active WebView2 window');
 
