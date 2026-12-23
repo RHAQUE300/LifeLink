@@ -80,6 +80,8 @@ jobs:
         run: node tests/lifelink-browser-library.test.js
       - name: Run native browser runtime and library regression tests
         run: node tests/lifelink-native-browser-runtime.test.js
+      - name: Run native WebView2 workspace regression tests
+        run: node tests/lifelink-webview2-workspace.test.js
       - name: Run browser companion and native profile adapter tests
         run: node tests/lifelink-browser-companion.test.js
       - name: Run browser vault reset and interface regression tests
