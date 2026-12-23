@@ -221,11 +221,10 @@
             </Image>
             <Border Background="#E8F5F7FA" IsHitTestVisible="False" />
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
-              <Button Tag="#/todo" Content="☑  To Do" Click="BottomBarNavigation_Click" Style="{StaticResource ViewerRoundButton}" Width="104" Height="42" FontSize="12" />
-              <Button Tag="#/calendar" Content="▦  Calendar" Click="BottomBarNavigation_Click" Style="{StaticResource ViewerRoundButton}" Width="112" Height="42" FontSize="12" />
-              <Button Tag="#/notes" Content="✎  Notes" Click="BottomBarNavigation_Click" Style="{StaticResource ViewerRoundButton}" Width="104" Height="42" FontSize="12" />
-              <Button Tag="#/recovery" Content="↺  Recovery" Click="BottomBarNavigation_Click" Style="{StaticResource ViewerRoundButton}" Width="112" Height="42" FontSize="12" />
-              <Button Tag="#/apps" Content="⊞  Apps" Click="BottomBarNavigation_Click" Style="{StaticResource ViewerRoundButton}" Width="104" Height="42" FontSize="12" />
+              <Button Content="⊞  Apps" Click="BottomBarApps_Click" Style="{StaticResource ViewerRoundButton}" Width="112" Height="42" FontSize="12"
+                      ToolTip="Open the My Apps dock" />
+              <Button Content="⌄" Click="BottomBarHide_Click" Style="{StaticResource ViewerRoundButton}" Width="42" Height="42" FontSize="19"
+                      ToolTip="Hide the bottom bar" />
             </StackPanel>
           </Grid>
         </Border>
