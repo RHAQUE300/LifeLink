@@ -207,6 +207,8 @@ jobs:
     needs: windows-release
     if: ${{ github.ref == 'refs/heads/main' }}
     runs-on: macos-15-intel
+    env:
+      LIFELINK_VERSION: ${{ needs.windows-release.outputs.version }}
     steps:
       - name: Check out the exact pushed main-branch commit
         uses: actions/checkout@v4
