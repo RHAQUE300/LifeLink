@@ -113,6 +113,7 @@ public partial class MainWindow : Window
     private bool _systemSoundsEnabled = true;
     private bool _startupSoundPlayed;
     private bool _shutdownSoundStarted;
+    private OpenVpnEngine? _openVpnEngine;
 
     public MainWindow()
     {
@@ -124,6 +125,8 @@ public partial class MainWindow : Window
         _profileDirectory = Path.Combine(_appDataDirectory, "WebView2");
         _recoveryProfileDirectory = Path.Combine(_appDataDirectory, "WebView2-Recovery");
         _profileRecoveryMarker = Path.Combine(_appDataDirectory, "use-recovery-profile");
+        _openVpnEngine = new OpenVpnEngine(_appDataDirectory);
+        _openVpnEngine.StatusChanged += OpenVpnEngine_StatusChanged;
         _backgroundAgentBridge = new BackgroundAgentBridge(_appDataDirectory, AppContext.BaseDirectory);
         _backgroundAgentBridge.BrowserProfilesChanged += BackgroundAgent_BrowserProfilesChanged;
         _backgroundAgentBridge.DownloadedExportsChanged += BackgroundAgent_DownloadedExportsChanged;
@@ -1568,6 +1571,18 @@ public partial class MainWindow : Window
                     _ = HandleConnectorApiRequestAsync(root.Clone());
                     break;
 
+                case "lifelink.vpn.connect":
+                    _ = ConnectVpnAsync(root.Clone());
+                    break;
+
+                case "lifelink.vpn.disconnect":
+                    _ = DisconnectVpnAsync();
+                    break;
+
+                case "lifelink.vpn.getStatus":
+                    PublishVpnStatus();
+                    break;
+
                 case "lifelink.launchLocalApp":
                     LaunchLocalApp(GetString(root, "appId"));
                     break;
@@ -2318,6 +2333,63 @@ public partial class MainWindow : Window
             ? CoreWebView2PermissionState.Allow
             : CoreWebView2PermissionState.Deny;
         e.Handled = true;
+    }
+
+    private async Task ConnectVpnAsync(JsonElement message)
+    {
+        try
+        {
+            if (_openVpnEngine is null) throw new InvalidOperationException("VPN engine is unavailable.");
+            await _openVpnEngine.ConnectAsync(
+                GetString(message, "ip"),
+                GetString(message, "configBase64"),
+                GetString(message, "country"));
+        }
+        catch (FileNotFoundException ex)
+        {
+            StartupDiagnostics.Write("OpenVPN runtime is missing.", ex);
+            SendVpnStatus("missing-runtime", ex.Message, false);
+        }
+        catch (Exception ex)
+        {
+            StartupDiagnostics.Write("LifeLink VPN connection request failed.", ex);
+            SendVpnStatus("error", ex.Message, false);
+        }
+    }
+
+    private async Task DisconnectVpnAsync()
+    {
+        try
+        {
+            if (_openVpnEngine is null) throw new InvalidOperationException("VPN engine is unavailable.");
+            await _openVpnEngine.DisconnectAsync();
+        }
+        catch (Exception ex)
+        {
+            StartupDiagnostics.Write("LifeLink VPN disconnect request failed.", ex);
+            SendVpnStatus("error", ex.Message, false);
+        }
+    }
+
+    private void OpenVpnEngine_StatusChanged(string status, string message, bool connected) =>
+        SendVpnStatus(status, message, connected);
+
+    private void PublishVpnStatus()
+    {
+        var snapshot = _openVpnEngine?.Snapshot() ?? ("unavailable", "Native VPN engine is unavailable.", false);
+        SendVpnStatus(snapshot.Item1, snapshot.Item2, snapshot.Item3);
+    }
+
+    private void SendVpnStatus(string status, string message, bool connected)
+    {
+        var payload = JsonSerializer.Serialize(new { type = "lifelink.vpnStatus", status, message, connected });
+        void Publish()
+        {
+            try { LifeLinkView.CoreWebView2?.PostWebMessageAsJson(payload); }
+            catch (Exception ex) { StartupDiagnostics.Write("Could not publish VPN status to LifeLink.", ex); }
+        }
+        if (Dispatcher.CheckAccess()) Publish();
+        else Dispatcher.BeginInvoke(new Action(Publish));
     }
 
     private void OpenDesktopProgramFolder()
@@ -3290,6 +3362,15 @@ public partial class MainWindow : Window
 
     private void MainWindow_Closing(object? sender, System.ComponentModel.CancelEventArgs e)
     {
+        var vpnState = _openVpnEngine?.Snapshot().Status;
+        if (vpnState is "connecting" or "connected" or "error")
+        {
+            e.Cancel = true;
+            IsEnabled = false;
+            _ = CloseAfterVpnDisconnectAsync();
+            return;
+        }
+
         if (!_shutdownSoundStarted && _systemSoundsEnabled && _soundVolume > 0)
         {
             e.Cancel = true;
@@ -3325,6 +3406,30 @@ public partial class MainWindow : Window
         }
     }
 
+    private async Task CloseAfterVpnDisconnectAsync()
+    {
+        try
+        {
+            SendVpnStatus("disconnecting", "LifeLink is closing and safely disconnecting the VPN tunnel…", false);
+            if (_openVpnEngine is not null)
+                await _openVpnEngine.DisconnectAsync();
+            _openVpnEngine?.Dispose();
+            Dispatcher.BeginInvoke(new Action(Close));
+        }
+        catch (Exception ex)
+        {
+            Dispatcher.BeginInvoke(new Action(() =>
+            {
+                IsEnabled = true;
+                MessageBox.Show(
+                    "LifeLink did not close because it could not confirm VPN shutdown. The tunnel may still be active. Disconnect it from the Network tab before exiting.\n\n" + ex.Message,
+                    "VPN still active",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Warning);
+            }));
+        }
+    }
+
     private void MainWindow_Closed(object? sender, EventArgs e)
     {
         try
@@ -3333,6 +3438,7 @@ public partial class MainWindow : Window
             _appRailHideTimer.Stop();
             _homeBarHideTimer.Stop();
             _appRailClickSuppressionTimer.Stop();
+            _openVpnEngine?.Dispose();
             _backgroundAgentBridge?.Dispose();
             foreach (var pane in _workspacePanes)
                 if (pane.View != AppView)
