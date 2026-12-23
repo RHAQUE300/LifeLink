@@ -50,8 +50,12 @@ assert.ok(calendar.includes("const matches=all.filter(remote=>String(remote.id)=
   "Legacy Calendar event ownership must be resolved only when exactly one connected account returns that event ID.");
 assert.ok(calendar.includes("!event.googleId?(!event.googleAccountId||String(event.googleAccountId)===accountId):String(event.googleAccountId||'')===accountId"),
   "An event with an unassigned existing Google ID must not be pushed into every connected account.");
-assert.ok(calendar.includes("await requestGoogleService('calendar.update',{eventId:event.id,event:payload},accountId)") &&
-  calendar.includes("await requestGoogleService('calendar.delete',{eventId:event.id},accountId)"),
+const calendarEditStart=html.indexOf("async function editGoogleCalendarEvent(");
+const calendarDeleteStart=html.indexOf("async function deleteGoogleCalendarEvent(");
+const calendarEditSource=html.slice(calendarEditStart,calendarDeleteStart);
+const calendarDeleteSource=html.slice(calendarDeleteStart,html.indexOf("\nfunction googleCalendarEventKey(",calendarDeleteStart));
+assert.ok(calendarEditSource.includes("await requestGoogleService('calendar.update',{eventId:event.id,event:payload},accountId)") &&
+  calendarDeleteSource.includes("await requestGoogleService('calendar.delete',{eventId:event.id},accountId)"),
   "Calendar edits and deletes must be sent to the event's owning Google account, not whichever account is currently selected.");
 assert.ok(html.includes('function googleCalendarEventKey(event)') && html.includes('function googleCalendarFindEvent(key)'),
   "The LifeLink Calendar must distinguish identical remote event IDs from different Google accounts.");
