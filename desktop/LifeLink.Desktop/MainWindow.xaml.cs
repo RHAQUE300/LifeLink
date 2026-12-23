@@ -124,6 +124,14 @@ public partial class MainWindow : Window
         InitializeComponent();
         StartupDiagnostics.Write("MainWindow XAML initialized.");
         AppPane.RenderTransform = _appPaneMotion;
+        AppRailPanel.SizeChanged += (_, _) =>
+            AppRailPanel.Clip = new RectangleGeometry(new Rect(0, 0, AppRailPanel.ActualWidth, AppRailPanel.ActualHeight), 28, 28);
+        AppBottomBar.SizeChanged += (_, _) =>
+            AppBottomBar.Clip = new RectangleGeometry(new Rect(0, 0, AppBottomBar.ActualWidth, AppBottomBar.ActualHeight), 24, 24);
+        AppToolbar.SizeChanged += (_, _) =>
+            AppToolbar.Clip = new RectangleGeometry(new Rect(0, 0, AppToolbar.ActualWidth, AppToolbar.ActualHeight), 15, 15);
+        AppDockPanel.SizeChanged += (_, _) =>
+            AppDockPanel.Clip = new RectangleGeometry(new Rect(0, 0, AppDockPanel.ActualWidth, AppDockPanel.ActualHeight), 24, 24);
         Title = "LifeLink";
         _profileDirectory = Path.Combine(_appDataDirectory, "WebView2");
         _recoveryProfileDirectory = Path.Combine(_appDataDirectory, "WebView2-Recovery");
