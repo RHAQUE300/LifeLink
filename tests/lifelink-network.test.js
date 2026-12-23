@@ -1,6 +1,6 @@
 'use strict';
 const assert = require('node:assert/strict');
-const { parseServerDirectory, rankServers } = require('../lifelink-network.js');
+const { parseServerDirectory, rankServers, isVpnSessionActive } = require('../lifelink-network.js');
 
 const csv = [
   '*vpn_servers',
@@ -19,6 +19,11 @@ assert.equal(servers[0].source, 'VPN Gate public volunteer relay');
 assert.equal(servers[0].speedMbps, 973.331924);
 assert.equal(servers[0].openVpnConfigBase64, 'YWJjZA==');
 assert.equal(rankServers(servers)[0].country, 'Japan', 'automatic ranking prioritises lower latency');
+assert.equal(isVpnSessionActive('connected'), true);
+assert.equal(isVpnSessionActive('connecting'), true);
+assert.equal(isVpnSessionActive('disconnecting'), true);
+assert.equal(isVpnSessionActive('disconnected'), false);
+assert.equal(isVpnSessionActive('error'), false);
 assert.throws(() => parseServerDirectory('*vpn_servers\n#Wrong,Header\nx,y'), /unrecognised format/);
 assert.equal(parseServerDirectory('*vpn_servers\n#HostName,IP,Score,Ping,Speed,CountryLong,CountryShort,NumVpnSessions,Uptime,TotalUsers,TotalTraffic,LogType,Operator,Message,OpenVPN_ConfigData_Base64\n').length, 0);
 console.log('LifeLink free VPN directory tests passed.');
