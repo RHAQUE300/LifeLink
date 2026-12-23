@@ -17,4 +17,9 @@ assert.ok(!route.includes('askGeminiMultimodal') && !route.includes('askGemini('
   "The free AI route must not invoke Gemini or Groq behind the user's back.");
 assert.ok(worker.includes('model: "openrouter/free"'),
   'OpenRouter requests must use the zero-priced free model router.');
+const titleStart = worker.indexOf('const latestUserMessage =', routeEnd);
+const titleEnd = worker.indexOf('const process = [', titleStart);
+assert.ok(titleStart > 0 && titleEnd > titleStart);
+assert.ok(!worker.slice(titleStart, titleEnd).includes('PROVIDERS['),
+  'Chat titles must be generated locally, not consume a second free-model request.');
 console.log('LifeLink zero-cost AI routing tests passed.');
