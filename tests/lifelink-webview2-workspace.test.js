@@ -65,6 +65,10 @@ assert.match(host, /Where\(app => app\.IsMyApp/, 'the dock must list My Apps onl
 assert.match(host, /createNewPane: true/, 'dock launches must create independent WebView2 windows');
 assert.match(host, /frame\.Clip = new RectangleGeometry\(frameRect, 24, 24\)/, 'each website window must clip its content to curved corners');
 assert.match(host, /view\.Clip = new RectangleGeometry\(viewRect, 24, 24\)/, 'the WebView2 surface itself must be clipped to the rounded pane shape');
+assert.match(host, /AppRailPanel\.Clip = new RectangleGeometry/, 'the Open Windows rail must be clipped to its rounded outer corners');
+assert.match(host, /AppBottomBar\.Clip = new RectangleGeometry/, 'the bottom navigation overlay must be clipped to its rounded shape');
+assert.match(host, /AppDockPanel\.Clip = new RectangleGeometry/, 'the My Apps dock must be clipped to its rounded shape');
+
 assert.match(host, /private void BottomBarNavigation_Click/, 'native bottom navigation must return to the selected LifeLink section');
 assert.match(app, /source:'my-apps'/, 'the LifeLink app shelf must explicitly identify My Apps entries');
 assert.match(app, /lifeLinkPublishDesktopAppCatalog\(\)/, 'My Apps changes must refresh the native app dock');
