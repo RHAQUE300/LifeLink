@@ -2645,10 +2645,19 @@ public partial class MainWindow : Window
 
         try
         {
-            if (!await EnsureBrowserVaultUnlockedForToolbarAsync(shell))
+            // Use the same LifeLink-owned Browser Vault dialog as the web app.
+            // The native WebView2 host must not show a second, separate passphrase prompt.
+            const string unlockScript =
+                "(async()=>typeof lifeLinkBrowserVaultUnlockPrompt==='function'" +
+                "?await lifeLinkBrowserVaultUnlockPrompt():false)()";
+            var unlockResult = await shell.ExecuteScriptAsync(unlockScript);
+            using (var unlock = JsonDocument.Parse(unlockResult))
             {
-                StatusText.Text = "History cancelled · the Browser Vault remains locked.";
-                return;
+                if (unlock.RootElement.ValueKind != JsonValueKind.True)
+                {
+                    StatusText.Text = "History cancelled · the Browser Vault remains locked.";
+                    return;
+                }
             }
 
             const string historyScript =
