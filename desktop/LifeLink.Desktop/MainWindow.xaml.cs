@@ -487,65 +487,23 @@ public partial class MainWindow : Window
         if (view.Parent is Panel oldPanel)
             oldPanel.Children.Remove(view);
 
-        var layout = new Grid { ClipToBounds = true };
-        layout.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        layout.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
-
-        var header = new Grid
-        {
-            Height = 34,
-            Background = new SolidColorBrush(Color.FromArgb(246, 246, 249, 253)),
-            AllowDrop = true,
-            Cursor = Cursors.SizeAll
-        };
-        header.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(34) });
-        header.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-
-        var close = new Button
-        {
-            Content = "×",
-            Width = 26,
-            Height = 26,
-            Margin = new Thickness(4, 3, 2, 3),
-            Padding = new Thickness(0),
-            FontSize = 18,
-            FontWeight = FontWeights.Light,
-            Foreground = new SolidColorBrush(Color.FromRgb(65, 75, 92)),
-            Background = new SolidColorBrush(Color.FromArgb(220, 255, 255, 255)),
-            BorderBrush = new SolidColorBrush(Color.FromRgb(224, 230, 239)),
-            BorderThickness = new Thickness(1),
-            Cursor = Cursors.Hand,
-            ToolTip = "Close this website window",
-            FocusVisualStyle = null
-        };
+        // A website pane is content, not another desktop window. Keep the
+        // LifeLink homepage header as the single persistent header above it.
+        var content = new Grid { ClipToBounds = true };
         var title = new TextBlock
         {
-            Text = string.IsNullOrWhiteSpace(name) ? "Website" : name,
-            Margin = new Thickness(5, 0, 10, 0),
-            VerticalAlignment = VerticalAlignment.Center,
-            FontSize = 11,
-            FontWeight = FontWeights.SemiBold,
-            Foreground = new SolidColorBrush(Color.FromRgb(44, 55, 72)),
-            TextTrimming = TextTrimming.CharacterEllipsis
+            Text = string.IsNullOrWhiteSpace(name) ? "Website" : name
         };
-        Grid.SetColumn(title, 1);
-        header.Children.Add(close);
-        header.Children.Add(title);
-
-        var content = new Grid { ClipToBounds = true };
-        Grid.SetRow(content, 1);
-        layout.Children.Add(header);
-        layout.Children.Add(content);
 
         var frame = new Border
         {
-            Margin = new Thickness(4),
-            CornerRadius = new CornerRadius(11),
+            Margin = new Thickness(0),
+            CornerRadius = new CornerRadius(18),
             Background = Brushes.White,
-            BorderBrush = new SolidColorBrush(Color.FromRgb(224, 230, 239)),
-            BorderThickness = new Thickness(1),
+            BorderBrush = Brushes.Transparent,
+            BorderThickness = new Thickness(0),
             ClipToBounds = true,
-            Child = layout,
+            Child = content,
             AllowDrop = true
         };
 
@@ -560,28 +518,22 @@ public partial class MainWindow : Window
             Name = string.IsNullOrWhiteSpace(name) ? "Website" : name,
             Url = url
         };
+
         content.Children.Add(view);
-        header.Tag = pane.Id;
         frame.Tag = pane.Id;
-        title.Tag = pane.Id;
-        header.PreviewMouseDown += (_, _) => ActivateWorkspacePane(pane);
         frame.PreviewMouseDown += (_, _) => ActivateWorkspacePane(pane);
         view.PreviewMouseDown += (_, _) => ActivateWorkspacePane(pane);
-        title.PreviewMouseLeftButtonDown += (_, e) =>
+        frame.PreviewMouseLeftButtonDown += (_, e) =>
         {
             _paneDragStartId = pane.Id;
-            _paneDragStartPoint = e.GetPosition(title);
+            _paneDragStartPoint = e.GetPosition(frame);
         };
-        title.PreviewMouseLeftButtonUp += (_, _) =>
+        frame.PreviewMouseLeftButtonUp += (_, _) =>
         {
             if (_paneDragStartId == pane.Id)
                 _paneDragStartId = null;
         };
-
-        close.Click += (_, _) => CloseWorkspacePane(pane);
-        title.MouseMove += WorkspacePaneHeader_MouseMove;
-        header.DragOver += WorkspacePane_DragOver;
-        header.Drop += WorkspacePane_Drop;
+        frame.MouseMove += WorkspacePaneHeader_MouseMove;
         frame.DragOver += WorkspacePane_DragOver;
         frame.Drop += WorkspacePane_Drop;
         return pane;
@@ -793,7 +745,7 @@ public partial class MainWindow : Window
             var preview = new Border
             {
                 Height = 86,
-                CornerRadius = new CornerRadius(9),
+                CornerRadius = new CornerRadius(13),
                 Background = new SolidColorBrush(Color.FromRgb(225, 232, 241)),
                 ClipToBounds = true,
                 Child = new Image
@@ -826,15 +778,12 @@ public partial class MainWindow : Window
             {
                 Tag = pane.Id,
                 Content = card,
-                Padding = new Thickness(8),
-                Margin = new Thickness(0, 0, 0, 9),
-                HorizontalContentAlignment = HorizontalAlignment.Stretch,
+                Style = (Style)FindResource("OpenWindowCardButton"),
                 Background = new SolidColorBrush(Color.FromArgb(226, 255, 255, 255)),
                 BorderBrush = new SolidColorBrush(isActive
                     ? Color.FromRgb(55, 112, 190)
                     : Color.FromRgb(225, 231, 239)),
                 BorderThickness = new Thickness(isActive ? 2 : 1),
-                Cursor = Cursors.Hand,
                 ToolTip = pane.Name + Environment.NewLine + pane.Url
             };
             button.Click += (_, _) =>
@@ -1187,13 +1136,8 @@ public partial class MainWindow : Window
     {
         if (AppOverlayCanvas.Visibility != Visibility.Visible) return;
         var point = e.GetPosition(this);
-        if (point.Y <= 18)
-            SetHomeBarVisible(true);
-        else if (!AppHomeBar.IsMouseOver && !_homeBarHideTimer.IsEnabled)
-        {
-            _homeBarHideTimer.Start();
-        }
-
+        // The real LifeLink header remains visible above the WebView2 pane;
+        // do not reveal a second, synthetic title bar over it.
         if (point.X <= 10 && point.Y >= 52)
             SetAppRailVisible(true);
         else if (!AppRailPanel.IsMouseOver && !_appRailHideTimer.IsEnabled)
@@ -3354,7 +3298,7 @@ public partial class MainWindow : Window
 
         const double left = 18;
         const double right = 18;
-        const double top = 64;
+        const double top = 76;
         var bottom = _bottomBarVisible ? 76d : 18d;
         AppPane.Width = Math.Max(520, width - left - right);
         AppPane.Height = Math.Max(360, height - top - bottom);

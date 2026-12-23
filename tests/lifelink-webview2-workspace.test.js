@@ -12,6 +12,10 @@ assert.match(xaml, /x:Name="AppView"/, 'the primary website WebView2 must remain
 assert.match(xaml, /x:Name="BrowserWorkspaceGrid"[^>]*AllowDrop="True"[^>]*DragOver="WorkspaceGrid_DragOver"[^>]*Drop="WorkspaceGrid_Drop"/,
   'the native workspace must accept app and pane drops');
 assert.match(xaml, /x:Name="AppRailPanel"/, 'the scrollable app rail must exist');
+assert.match(xaml, /x:Name="AppHomeBar"[^>]*Visibility="Collapsed"/, 'the duplicate native home strip must stay hidden so the real homepage header remains the only header');
+assert.match(xaml, /x:Name="BrowserWorkspaceGrid" Margin="0"/, 'WebView2 content must begin directly beneath the visible homepage header without a fake titlebar gap');
+assert.match(xaml, /x:Key="OpenWindowCardButton"/, 'Open Windows cards must use the rounded card template');
+assert.match(xaml, /CornerRadius="28" Background="#DDF2F5FA"/, 'the Open Windows rail must use softer outer corners');
 assert.match(xaml, /x:Name="AppHomeBar"/, 'the revealable LifeLink top bar must exist');
 assert.match(xaml, /Click="ToggleBottomBar_Click"/, 'the top bar must expose the bottom-bar toggle');
 assert.match(xaml, /x:Name="AppBottomBar"[^>]*IsHitTestVisible="False"[^>]*Visibility="Collapsed"/,
@@ -25,6 +29,12 @@ assert.match(xaml, /<Grid\.ColumnDefinitions>[\s\S]*?<Image x:Name="AppToolbarBl
 assert.match(host, /private const int MaxWorkspacePanes = 4;/, 'the native workspace pane cap must be explicit');
 assert.match(host, /new WebView2CompositionControl\s*\{/, 'split panes must create independent WebView2 controls');
 assert.match(host, /private async Task<WorkspacePane> CreateWorkspacePaneAsync/, 'pane creation must initialize independent controls');
+assert.match(host, /private WorkspacePane CreateWorkspacePaneShell/, 'native workspace panes must have a dedicated content shell');
+const paneShell = host.slice(host.indexOf('private WorkspacePane CreateWorkspacePaneShell'), host.indexOf('private async Task<WorkspacePane> CreateWorkspacePaneAsync'));
+assert.doesNotMatch(paneShell, /Close this website window|close\.Click|header\.Children\.Add/, 'each website pane must not create a second window titlebar or close strip');
+assert.match(paneShell, /CornerRadius = new CornerRadius\(18\)/, 'website pane clipping must remain softly rounded');
+assert.match(host, /const double top = 76;/, 'the WebView2 pane must sit below the actual LifeLink homepage header');
+assert.match(host, /frame\.MouseMove \+= WorkspacePaneHeader_MouseMove/, 'pane drag-to-arrange must remain available without a separate titlebar');
 assert.match(host, /private void CloseWorkspacePane\(WorkspacePane pane\)/, 'each pane must have an independent close path');
 assert.match(host, /private void ConfigureAppView\(WorkspacePane pane\)/, 'navigation must be configured per pane');
 assert.match(host, /private void App_NavigationStarting\(WorkspacePane pane, CoreWebView2NavigationStartingEventArgs e\)/,
