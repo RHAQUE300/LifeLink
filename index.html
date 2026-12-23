@@ -5408,15 +5408,17 @@ function al(){
   '<button class="ll-app-drawer-tab" data-a="apptab" data-i="discover" id="app-tab-discover" aria-label="Discover" title="Discover"><span aria-hidden="true">⌕</span><small>Discover</small></button>'+
   '<button class="ll-app-drawer-tab" data-a="apptab" data-i="connectors" id="app-tab-connectors" aria-label="Connectors" title="Connectors"><span aria-hidden="true">⛓</span><small>Connectors</small></button>'+
   '<button class="ll-app-drawer-tab" data-a="apptab" data-i="browser" id="app-tab-browser" aria-label="Browser" title="Browser"><span aria-hidden="true">◉</span><small>Browser</small></button>'+
+  '<button class="ll-app-drawer-tab" data-a="apptab" data-i="network" id="app-tab-network" aria-label="Network" title="Network"><span aria-hidden="true">🛡</span><small>Network</small></button>'+
   '<button class="ll-app-drawer-tab" data-a="apptab" data-i="device" id="app-tab-device" aria-label="On device" title="On device"><span aria-hidden="true">▣</span><small>On device</small></button>'+
   '</div><div class="ll-app-drawer-tools"><span class="tag" id="app-count"></span></div></nav>';
- const mine=$('#app-tab-mine'),discover=$('#app-tab-discover'),connectors=$('#app-tab-connectors'),browser=$('#app-tab-browser'),device=$('#app-tab-device'),count=$('#app-count');
+ const mine=$('#app-tab-mine'),discover=$('#app-tab-discover'),connectors=$('#app-tab-connectors'),browser=$('#app-tab-browser'),network=$('#app-tab-network'),device=$('#app-tab-device'),count=$('#app-count');
  const drawerNav=tabs.querySelector('.ll-app-drawer-nav');
  if(drawerNav)drawerNav.classList.toggle('is-browser',U.appTab==='browser');
  if(mine){mine.classList.toggle('is-active',U.appTab==='mine');mine.setAttribute('aria-pressed',String(U.appTab==='mine'))}
  if(discover){discover.classList.toggle('is-active',U.appTab==='discover');discover.setAttribute('aria-pressed',String(U.appTab==='discover'))}
  if(connectors){connectors.classList.toggle('is-active',U.appTab==='connectors');connectors.setAttribute('aria-pressed',String(U.appTab==='connectors'))}
  if(browser){browser.classList.toggle('is-active',U.appTab==='browser');browser.setAttribute('aria-pressed',String(U.appTab==='browser'))}
+ if(network){network.classList.toggle('is-active',U.appTab==='network');network.setAttribute('aria-pressed',String(U.appTab==='network'))}
  if(device){device.classList.toggle('is-active',U.appTab==='device');device.setAttribute('aria-pressed',String(U.appTab==='device'))}
  if(count)count.textContent=appShelfRecords().length+' in My apps';
  grid.replaceChildren();
@@ -5429,6 +5431,13 @@ function al(){
    '</section>';
   renderGoogleManager();renderMicrosoftManager();
   if(S?.loggedIn&&microsoftConnectionStatus===null)refreshMicrosoftConnectionStatus();
+  return;
+ }
+ if(U.appTab==='network'){
+  tools.replaceChildren();grid.classList.remove('ll-browser-tab-grid');
+  const panel=document.createElement('div');panel.style.gridColumn='1/-1';grid.appendChild(panel);
+  if(window.LifeLinkNetwork)window.LifeLinkNetwork.mount(panel);
+  else panel.textContent='LifeLink Network module is unavailable. Reload LifeLink to try again.';
   return;
  }
  if(U.appTab==='device'){
@@ -10647,7 +10656,7 @@ const X=(i,b)=>{const taskId=String(i??''),t=S.tasks.find(x=>String(x.id)===task
  openlink:()=>{const arr=b.dataset.k==='home'?S.links:((S.tasks.find(x=>x.id==U.tid)||{}).links||[]);const l=arr[+i];if(l)openBrowser(l.u)},
  nologo:()=>{S.logo='';save();applyPrefs();updateAvatar();if(islandMode=='account')refreshIsland();toast('Profile picture reset')},
  connectoraccounttoggle:()=>setConnectorAccountEnabled(b.dataset.k,i,!connectorAccountIsEnabled(b.dataset.k,i)),connectoraccountrefresh:()=>b.dataset.k==="google"?refreshGoogleConnectionStatus():refreshMicrosoftConnectionStatus(),microsoftconnect:()=>startMicrosoftConnect(b.dataset.k||"work"),microsoftrefresh:()=>refreshMicrosoftConnectionStatus(),microsoftdisconnect:()=>disconnectMicrosoft(i),microsoftsyncnow:()=>microsoftSyncNow({silent:false}),microsoftsyncall:()=>microsoftSyncQueueExistingTasks(),microsoftsyncevents:()=>microsoftSyncQueueExistingEvents(),ghconn:()=>startGitHubConnect(),ghdisc:()=>disconnectGitHub(),googlepopup:()=>{closeIsland();location.hash='#/settings'},googleconn:()=>startGoogleConnect(true),googleworkspaceconn:()=>startGoogleConnect(true,[], '', 'workspace'),googleswitch:()=>showGoogleAccountSwitcher(),googleaccountselect:()=>{S.googleActiveAccountId=i;save();closeModal();googleServiceData=null;refreshGoogleService();},googleaccountadd:()=>{closeModal();startGoogleConnect(true)},gmailcompose:()=>googleCompose(),gmailtrash:()=>googleMessageAction(i,'trash'),gmailarchive:()=>googleMessageAction(i,'archive'),gmailread:()=>googleMessageAction(i,b.dataset.k||'unread'),gmailstar:()=>googleMessageAction(i,b.dataset.k||'star'),gmailreply:()=>{const m=googleServiceData?.message;if(m)ask('Reply to email',[['to','To','email'],['subject','Subject','text'],['message','Message*','text']],{to:m.from,subject:'Re: '+(m.subject||''),message:''},d=>googleWrite('gmail.send',d).catch(e=>toast(e.message)))},gcalcreate:()=>googleCalendarCreate(null),gcaledit:()=>{const ev=(googleServiceData?.events||[]).find(x=>x.id===i);if(ev)googleCalendarCreate(ev)},drivecreatefolder:()=>googleDriveCreateFolder(),drivepreview:()=>{const f=(googleServiceData?.files||[]).find(x=>x.id===i);if(f)googleDrivePreviewFile(f)},driverename:()=>{const f=(googleServiceData?.files||[]).find(x=>x.id===i);if(f)googleDriveRename(f)},drivestar:()=>{const f=(googleServiceData?.files||[]).find(x=>x.id===i);if(f)googleDriveAction(f,b.dataset.k==='star'?'star':'unstar')},drivetrash:()=>{const f=(googleServiceData?.files||[]).find(x=>x.id===i);if(f)googleDriveAction(f,'trash')},googleopen:()=>openGoogleService(i),googlehome:()=>openIsland('google'),googleexternal:()=>openGoogleOfficialApp(),googleauthservice:()=>requestGoogleServiceAccess(activeGoogleService),googletasknewlist:()=>googleTaskCreateList(),googletaskcreate:()=>googleTaskCreate(),googletasklist:()=>{googleSelectedTaskListId=i;refreshGoogleService()},googletasktoggle:()=>{const task=(googleServiceData?.tasks||[]).find(item=>item.id===i);if(task)googleTaskToggle(task)},googletaskdelete:()=>{const task=(googleServiceData?.tasks||[]).find(item=>item.id===i);if(task)googleTaskDelete(task)},googlecontactcreate:()=>googleContactCreate(),googlecontactdelete:()=>{const person=(googleServiceData?.people||[]).find(item=>item.resourceName===i);if(person)googleContactDelete(person)},googlerefreshapp:()=>refreshGoogleService(),googlesearch:()=>{googleServiceQuery=$('#google-app-search')?.value?.trim()||'';refreshGoogleService(googleServiceQuery)},googlemsg:()=>openGoogleMessage(i),gmailto:()=>openGmailNotificationInMyApps(i),gmailfolder:()=>{googleMailFolder=i;googleMailFolderName=b.dataset.k||'Inbox';googleServiceQuery='';googleMessageOpen=null;refreshGoogleService('')},driveview:()=>{googleDriveView=i;googleDriveFolderId='';googleDriveFolderName='';googleServiceQuery='';refreshGoogleService('')},drivefolder:()=>{googleDriveFolderId=i;googleDriveFolderName=b.dataset.k||'Folder';googleServiceQuery='';refreshGoogleService('')},gcalprev:()=>{googleCalendarViewDate=new Date(googleCalendarViewDate.getFullYear(),googleCalendarViewDate.getMonth()-1,1);googleCalendarSelectedEventId='';refreshGoogleService()},gcalnext:()=>{googleCalendarViewDate=new Date(googleCalendarViewDate.getFullYear(),googleCalendarViewDate.getMonth()+1,1);googleCalendarSelectedEventId='';refreshGoogleService()},gcalnow:()=>{googleCalendarViewDate=new Date();googleCalendarSelectedEventId='';refreshGoogleService()},gcalview:()=>{googleCalendarView=i;renderGoogleService()},gcalevent:()=>{googleCalendarSelectedEventId=i;renderGoogleService()},gcaleventclose:()=>{googleCalendarSelectedEventId='';renderGoogleService()},gcalrefresh:()=>refreshGoogleCalendar(),gcaleventedit:()=>editGoogleCalendarEvent(i),gcaleventdelete:()=>deleteGoogleCalendarEvent(i),gcalopen:()=>{const ev=googleCalendarEvents.find(e=>e.id===i);if(ev?.htmlLink)openBrowser(ev.htmlLink,{name:ev.summary||'Google Calendar event',url:ev.htmlLink,kind:'google-calendar-event'});else openGoogleService('calendar')},googleback:()=>{googleMessageOpen=null;refreshGoogleService('')},googleservice:()=>setGoogleService(i,b.dataset.k==='add'),googleserviceremove:()=>setGoogleService(i,false),googlerefresh:()=>{googleConnectionStatus=null;googleConnectionError='';refreshGoogleConnectionStatus()},googleuse:()=>{S.googleActiveAccountId=i;save();renderGoogleManager();if(location.hash.includes('/apps'))al()},googledisc:()=>disconnectGoogleAccount(i),
- apptab:()=>{U.appTab=['discover','browser','device','connectors'].includes(i)?i:'mine';if(U.appTab==='mine')U.aq='';al()},
+ apptab:()=>{U.appTab=['discover','browser','network','device','connectors'].includes(i)?i:'mine';if(U.appTab==='mine')U.aq='';al()},
   deviceimportall:()=>lifeLinkRequestBrowserImport(),
   devicerescan:()=>{if(!lifeLinkDesktopSend({type:'lifelink.refreshDeviceInventory'}))toast('The desktop companion is not connected')},
  appadd:()=>addAppToShelf(i),
@@ -11731,6 +11740,7 @@ window.loadCollaborationMode = async function(button) {
   window.addEventListener('offline',()=>notify('You are offline. LifeLink can load its saved app shell, but sign-in, syncing, AI and connected services need internet.'));
   window.addEventListener('online',()=>notify('Connection restored.'));
 })();</script>
+<script src="./lifelink-network.js"></script>
 <script src="./lifelink-browser-vault.js"></script>
 <script src="./lifelink-bubble-engine.js"></script>
 <script src="./lifelink-page-intelligence.js"></script>
