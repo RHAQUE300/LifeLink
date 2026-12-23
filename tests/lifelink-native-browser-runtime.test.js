@@ -307,4 +307,13 @@ assert.ok(html.includes('Imported \'+received.length+\' browser records'), 'brow
 
 
 
+
+assert.ok(desktop.includes('foreach (var pane in _workspacePanes'), 'Open Windows must be populated from live WebView2 panes');
+assert.ok(desktop.includes('CaptureWorkspacePaneSnapshotAsync(pane)'), 'Open Windows entries must use real WebView2 snapshots');
+assert.ok(desktop.includes('ActivateWorkspacePane(pane)'), 'selecting an Open Windows snapshot must switch to that live pane');
+assert.ok(desktop.includes('new DataObject(WorkspacePaneDragFormat, paneId)'), 'dragging an Open Windows snapshot must move/arrange an existing pane');
+assert.equal(desktop.includes('foreach (var app in _workspaceApps.Values.OrderByDescending(GetWorkspaceAppPriority)'), false, 'the Open Windows rail must not display the Apps launcher catalogue');
+assert.ok(xaml.includes('Text="Open Windows"'), 'the side rail must be labelled Open Windows');
+assert.ok(xaml.includes('Recent snapshots'), 'the side rail must describe its Recents-style snapshot content');
+
 console.log('LifeLink native browser runtime and data library regression tests passed.');
