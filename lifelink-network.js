@@ -130,7 +130,12 @@
     })[char]);
   }
 
+  function isVpnSessionActive(status) {
+    return ['connected', 'connecting', 'disconnecting'].includes(String(status || ''));
+  }
+
   function render(panel, state) {
+    const sessionActive = isVpnSessionActive(state.connectionStatus);
     const servers = state.servers;
     const countries = [...new Set(servers.map(server => server.country))].sort((a, b) => a.localeCompare(b));
     const selectedCountry = state.country;
@@ -141,9 +146,9 @@
       '<div class="row" style="justify-content:space-between;gap:12px;flex-wrap:wrap;border:0;padding-top:0">',
       '<div><h2 style="margin:0">LifeLink VPN</h2><p class="sub" style="margin:4px 0 0">Free public relays · device-wide Windows VPN tunnel</p></div>',
       '<span class="tag low">Free servers only</span></div>',
-      '<div class="row" style="gap:8px;flex-wrap:wrap"><button type="button" class="btn pri" data-vpn-action="automatic" aria-pressed="' + String(state.mode === 'automatic') + '">⚡ Automatic</button><button type="button" class="btn" data-vpn-action="manual" aria-pressed="' + String(state.mode === 'manual') + '">🌐 Manual selection</button><button type="button" class="btn" data-vpn-action="refresh">↻ Refresh free servers</button></div>',
+      '<div class="row" style="gap:8px;flex-wrap:wrap"><button type="button" class="btn pri" data-vpn-action="automatic" ' + (sessionActive ? 'disabled ' : '') + 'aria-pressed="' + String(state.mode === 'automatic') + '">⚡ Automatic</button><button type="button" class="btn" data-vpn-action="manual" ' + (sessionActive ? 'disabled ' : '') + 'aria-pressed="' + String(state.mode === 'manual') + '">🌐 Manual selection</button><button type="button" class="btn" data-vpn-action="refresh">↻ Refresh free servers</button></div>',
       '<p class="sub" style="margin:8px 0 12px">' + escapeHtml(state.status) + '</p>',
-      '<div class="row" style="gap:10px;flex-wrap:wrap"><label for="lifelink-vpn-country" style="font-size:12px;font-weight:600">Free country</label><select id="lifelink-vpn-country" data-vpn-action="country" style="max-width:260px"><option value="all">All free locations</option>' + countries.map(country => '<option value="' + escapeHtml(country) + '"' + (country === selectedCountry ? ' selected' : '') + '>' + escapeHtml(country) + '</option>').join('') + '</select><span class="tag">' + visible.length + ' available</span></div>',
+      '<div class="row" style="gap:10px;flex-wrap:wrap"><label for="lifelink-vpn-country" style="font-size:12px;font-weight:600">Free country</label><select id="lifelink-vpn-country" data-vpn-action="country" ' + (sessionActive ? 'disabled ' : '') + 'style="max-width:260px"><option value="all">All free locations</option>' + countries.map(country => '<option value="' + escapeHtml(country) + '"' + (country === selectedCountry ? ' selected' : '') + '>' + escapeHtml(country) + '</option>').join('') + '</select><span class="tag">' + visible.length + ' available</span></div>',
       '<div style="display:grid;gap:8px;margin-top:14px">',
       visible.slice(0, 40).map(server => '<button type="button" ' + (['connected','connecting','disconnecting'].includes(state.connectionStatus) ? 'disabled ' : '') + 'class="glass" data-vpn-server="' + escapeHtml(server.id) + '" aria-pressed="' + String(state.selectedId === server.id) + '" style="display:flex;align-items:center;gap:12px;text-align:left;padding:12px;border-radius:14px;cursor:pointer;border:1px solid ' + (state.selectedId === server.id ? 'var(--ac)' : 'var(--gb)') + ';background:rgba(255,255,255,.42)"><span style="font-size:20px">🌐</span><span style="flex:1;min-width:0"><b>' + escapeHtml(server.country) + '</b><small style="display:block;color:var(--mut)">' + escapeHtml(server.hostName) + ' · ' + escapeHtml(server.ip) + '</small></span><span style="text-align:right;font-size:11px;color:var(--mut)">' + (server.pingMs == null ? 'Ping n/a' : server.pingMs + ' ms') + '<br>' + (server.speedMbps == null ? 'Speed n/a' : server.speedMbps.toFixed(1) + ' Mbps') + '</span></button>').join(''),
       '</div>',
@@ -200,10 +205,14 @@
       update();
       try {
         state.servers = await loadServers();
-        if (!state.servers.some(server => server.id === state.selectedId)) state.selectedId = state.servers[0] ? state.servers[0].id : '';
-        if (state.mode === 'automatic' && state.servers.length) state.selectedId = state.servers[0].id;
+        // Directory scans are read-only while a tunnel is active: never replace the
+        // selected relay or change connection state as a side effect of refreshing.
+        if (!isVpnSessionActive(state.connectionStatus)) {
+          if (!state.servers.some(server => server.id === state.selectedId)) state.selectedId = state.servers[0] ? state.servers[0].id : '';
+          if (state.mode === 'automatic' && state.servers.length) state.selectedId = rankServers(state.servers)[0].id;
+        }
         state.status = state.servers.length
-          ? 'Found ' + state.servers.length + ' free OpenVPN relay(s). Best available candidate is highlighted.'
+          ? 'Found ' + state.servers.length + ' free OpenVPN relay(s).' + (isVpnSessionActive(state.connectionStatus) ? ' Current VPN session was left untouched.' : ' Best available candidate is highlighted.')
           : 'No eligible free OpenVPN relays are currently listed.';
       } catch (error) {
         state.status = String(error && error.message || error);
@@ -224,12 +233,14 @@
       if (!button) return;
       const action = button.dataset.vpnAction;
       if (action === 'automatic') {
+        if (isVpnSessionActive(state.connectionStatus)) return;
         state.mode = 'automatic';
         state.country = 'all';
         if (state.servers.length) state.selectedId = rankServers(state.servers)[0].id;
         state.status = state.selectedId ? 'Automatic mode selected the highest-ranked available free relay.' : 'Refresh the directory to find free relays.';
         update();
       } else if (action === 'manual') {
+        if (isVpnSessionActive(state.connectionStatus)) return;
         state.mode = 'manual';
         state.status = 'Manual mode: choose any listed free server or country.';
         update();
@@ -261,6 +272,7 @@
     });
     panel.addEventListener('change', event => {
       if (event.target.matches('[data-vpn-action="country"]')) {
+        if (isVpnSessionActive(state.connectionStatus)) return;
         state.country = event.target.value;
         const first = state.servers.find(server => state.country === 'all' || server.country === state.country);
         if (first) state.selectedId = first.id;
@@ -272,7 +284,7 @@
     return { refresh, state };
   }
 
-  const api = { parseCsvLine, parseServerDirectory, rankServers, loadServers, mount };
+  const api = { parseCsvLine, parseServerDirectory, rankServers, loadServers, isVpnSessionActive, mount };
   if (root) root.LifeLinkNetwork = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);
