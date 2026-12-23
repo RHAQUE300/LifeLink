@@ -14,7 +14,7 @@ assert.ok(route.includes('const order = ["openrouter"]'),
 assert.ok(route.includes('if (mediaMode)') && route.includes('FREE_MODE_MEDIA_UNSUPPORTED'),
   'Unsupported attachments must fail closed in free mode instead of calling a paid multimodal provider.');
 assert.ok(!route.includes('askGeminiMultimodal') && !route.includes('askGemini(') && !route.includes('askGroq('),
-  'The free AI route must not invoke Gemini or Groq behind the user's back.');
+  "The free AI route must not invoke Gemini or Groq behind the user's back.");
 assert.ok(worker.includes('model: "openrouter/free"'),
   'OpenRouter requests must use the zero-priced free model router.');
 console.log('LifeLink zero-cost AI routing tests passed.');
