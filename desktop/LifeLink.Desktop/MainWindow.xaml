@@ -69,7 +69,7 @@
       <!-- Composition controls avoid WPF HwndHost airspace, so the app pane can render above the LifeLink view. -->
       <wv2:WebView2CompositionControl x:Name="LifeLinkView" Visibility="Visible" />
 
-      <Border x:Name="AppOverlayScrim" Background="#660B1428"
+      <Border x:Name="AppOverlayScrim" Background="#660B1428" Margin="0,76,0,0"
               Visibility="Collapsed" Panel.ZIndex="10" />
 
       <Canvas x:Name="AppOverlayCanvas" Visibility="Collapsed"
@@ -77,8 +77,8 @@
         <Border x:Name="AppPane" Width="1080" Height="760"
                 MinWidth="520" MinHeight="360"
                 Background="#FFFFFF" BorderBrush="Transparent" BorderThickness="0"
-                CornerRadius="20" ClipToBounds="True"
-                Canvas.Left="18" Canvas.Top="64" Visibility="Visible"
+                CornerRadius="28" ClipToBounds="True"
+                Canvas.Left="18" Canvas.Top="76" Visibility="Visible"
                 PreviewMouseMove="AppPane_PreviewMouseMove">
           <Grid ClipToBounds="True">
             <Grid x:Name="BrowserWorkspaceGrid" Margin="0" ClipToBounds="True"
@@ -94,7 +94,7 @@
               <Grid Margin="8,0" ClipToBounds="True">
                 <Grid.ColumnDefinitions>
                   <ColumnDefinition Width="40" /><ColumnDefinition Width="40" /><ColumnDefinition Width="40" />
-                  <ColumnDefinition Width="10" /><ColumnDefinition Width="58" /><ColumnDefinition Width="58" /><ColumnDefinition Width="52" /><ColumnDefinition Width="42" /><ColumnDefinition Width="*" /><ColumnDefinition Width="42" />
+                  <ColumnDefinition Width="10" /><ColumnDefinition Width="42" /><ColumnDefinition Width="58" /><ColumnDefinition Width="52" /><ColumnDefinition Width="42" /><ColumnDefinition Width="*" /><ColumnDefinition Width="42" />
                 </Grid.ColumnDefinitions>
                 <Image x:Name="AppToolbarBlurImage" Stretch="Fill" Opacity="0.9" IsHitTestVisible="False">
                   <Image.Effect><BlurEffect Radius="13" /></Image.Effect>
@@ -103,8 +103,9 @@
                 <Button x:Name="BackButton" Grid.Column="0" Content="‹" Click="Back_Click" ToolTip="Back (Alt+Left)" Style="{StaticResource ViewerRoundButton}" />
                 <Button x:Name="ForwardButton" Grid.Column="1" Content="›" Click="Forward_Click" ToolTip="Forward (Alt+Right)" Style="{StaticResource ViewerRoundButton}" />
                 <Button x:Name="RefreshButton" Grid.Column="2" Content="↻" Click="Refresh_Click" ToolTip="Refresh (F5 or Ctrl+R)" Style="{StaticResource ViewerRoundButton}" />
-                <Button x:Name="ReadPageButton" Grid.Column="4" Width="52" Height="34" Content="Read" FontSize="11" FontWeight="SemiBold"
-                        ToolTip="Read the rendered website into LifeLink (Ctrl+Shift+R)" Style="{StaticResource ViewerRoundButton}" Click="ReadPage_Click" />
+                <Button x:Name="AppDockLauncherButton" Grid.Column="4" Width="38" Height="36" Content="▦" FontSize="19"
+                        ToolTip="My Apps · open an app in a new WebView2 window"
+                        Style="{StaticResource ViewerRoundButton}" Click="ToggleAppDock_Click" />
                 <Button x:Name="FillLoginButton" Grid.Column="5" Width="54" Height="34" Content="Fill" FontSize="11" FontWeight="SemiBold"
                         ToolTip="Fill matching saved login (Alt+F) · never submits" Style="{StaticResource ViewerRoundButton}" Click="FillLogin_Click" />
                 <Button x:Name="ProxyButton" Grid.Column="6" Width="48" Height="34" Content="Proxy" FontSize="10" FontWeight="SemiBold"
@@ -138,6 +139,28 @@
                   </Button.Template>
                 </Button>
               </Grid>
+            </Border>
+            <Border x:Name="AppDockPanel" Width="310" MaxHeight="440"
+                    HorizontalAlignment="Left" VerticalAlignment="Top" Margin="12,70,0,0"
+                    CornerRadius="24" Background="#F4FFFFFF" BorderBrush="#E6FFFFFF"
+                    BorderThickness="1" Padding="14" Panel.ZIndex="24"
+                    Visibility="Collapsed" ClipToBounds="True">
+              <Border.Effect><DropShadowEffect BlurRadius="24" ShadowDepth="8" Opacity="0.16" Color="#17243B" /></Border.Effect>
+              <DockPanel>
+                <Grid DockPanel.Dock="Top" Margin="2,0,2,12">
+                  <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                  <StackPanel>
+                    <TextBlock Text="My Apps" FontSize="16" FontWeight="SemiBold" Foreground="#202938" />
+                    <TextBlock Text="Open an app in a new window" FontSize="10" Foreground="#64748B" Margin="0,3,0,0" />
+                  </StackPanel>
+                  <Button Grid.Column="1" Content="×" Width="30" Height="30" FontSize="18"
+                          Style="{StaticResource ViewerRoundButton}" Click="CloseAppDock_Click" />
+                </Grid>
+                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
+                              MaxHeight="360">
+                  <StackPanel x:Name="AppDockItems" />
+                </ScrollViewer>
+              </DockPanel>
             </Border>
           </Grid>
         </Border>
@@ -188,14 +211,22 @@
         <Border x:Name="AppRailEdgeZone" Width="14" Height="760" Canvas.Left="0" Canvas.Top="64"
                 Background="#01000000" Panel.ZIndex="29" IsHitTestVisible="True" />
 
-        <Border x:Name="AppBottomBar" Width="1200" Height="64" Canvas.Left="12" Canvas.Top="840"
-                CornerRadius="18" Background="Transparent" BorderBrush="#FFFFFF" BorderThickness="1"
-                Panel.ZIndex="50" ClipToBounds="True" IsHitTestVisible="False" Visibility="Collapsed">
+        <Border x:Name="AppBottomBar" Width="1200" Height="68" Canvas.Left="12" Canvas.Top="840"
+                CornerRadius="24" Background="Transparent" BorderBrush="#FFFFFF" BorderThickness="1"
+                Panel.ZIndex="50" ClipToBounds="True" IsHitTestVisible="False" Visibility="Collapsed" Opacity="0">
+          <Border.RenderTransform><TranslateTransform Y="76" /></Border.RenderTransform>
           <Grid ClipToBounds="True">
             <Image x:Name="AppBottomBarBlurImage" Stretch="Fill" Opacity="0.95" IsHitTestVisible="False">
               <Image.Effect><BlurEffect Radius="15" /></Image.Effect>
             </Image>
-            <Border Background="#C8F5F7FA" IsHitTestVisible="False" />
+            <Border Background="#E8F5F7FA" IsHitTestVisible="False" />
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
+              <Button Tag="#/todo" Content="☑  To Do" Click="BottomBarNavigation_Click" Style="{StaticResource ViewerRoundButton}" Width="104" Height="42" FontSize="12" />
+              <Button Tag="#/calendar" Content="▦  Calendar" Click="BottomBarNavigation_Click" Style="{StaticResource ViewerRoundButton}" Width="112" Height="42" FontSize="12" />
+              <Button Tag="#/notes" Content="✎  Notes" Click="BottomBarNavigation_Click" Style="{StaticResource ViewerRoundButton}" Width="104" Height="42" FontSize="12" />
+              <Button Tag="#/recovery" Content="↺  Recovery" Click="BottomBarNavigation_Click" Style="{StaticResource ViewerRoundButton}" Width="112" Height="42" FontSize="12" />
+              <Button Tag="#/apps" Content="⊞  Apps" Click="BottomBarNavigation_Click" Style="{StaticResource ViewerRoundButton}" Width="104" Height="42" FontSize="12" />
+            </StackPanel>
           </Grid>
         </Border>
       </Canvas>

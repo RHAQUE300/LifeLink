@@ -1787,6 +1787,7 @@ details>summary::before{position:relative!important;top:-1px!important}
   <span class="sp"></span>
   <button class="ib" onclick="openIsland('ai')" title="AI assistant · Alt+A (Option+A on Mac; Ctrl+Alt+A on Chromebook)" aria-label="AI assistant" aria-keyshortcuts="Alt+A">✦</button>
   <button class="ib" id="network-header-launcher" onclick="U.appTab='network';if(location.hash==='#/apps')al();else location.hash='#/apps'" title="Network · free VPN servers and connection settings" aria-label="Network">🛡</button>
+  <button class="ib" id="native-bottom-dock-toggle" type="button" style="display:none" onclick="lifeLinkDesktopSend({type:'lifelink.toggleBottomBar'})" title="Show LifeLink navigation over the open website" aria-label="Show LifeLink navigation">⌄</button>
   <button class="ib smart-break-launcher" id="smart-break-launcher" onclick="openSmartBreak()" title="Smart break · calculated from your active LifeLink work" aria-label="Take an AI-calculated break"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h13v8a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4V8Z"/><path d="M17 10h1.5a2.5 2.5 0 0 1 0 5H17M8 3c0 1 1 1 1 2M12 3c0 1 1 1 1 2"/></svg></button>
   <button class="ib" id="dev-mode-launcher" hidden onclick="loadDeveloperMode(this)" title="Developer Mode · open coding workspace" aria-label="Developer Mode" aria-keyshortcuts="Alt+D"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m8 8-4 4 4 4M16 8l4 4-4 4M14 4l-4 16"/></svg></button>
   <button class="ib" id="collaboration-mode-launcher" hidden onclick="loadCollaborationMode(this)" title="Collaboration Mode · host a shared workspace or join an invite" aria-label="Collaboration Mode"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3"/><path d="M3 20v-1a6 6 0 0 1 12 0v1M16 5.5a3 3 0 0 1 0 5.8M18 14a5 5 0 0 1 3 4.6V20"/></svg></button>
@@ -3600,6 +3601,23 @@ function lifeLinkDesktopSend(message){
  if(!lifeLinkDesktopHostReady||!bridge||typeof bridge.postMessage!=='function')return false;
  try{bridge.postMessage(message);return true}catch(error){console.warn('LifeLink desktop bridge unavailable:',error?.message||error);return false}
 }
+function lifeLinkPublishDesktopAppCatalog(){
+ if(!lifeLinkDesktopHostReady||!lifeLinkDesktopNativeWebsiteViewer||!S?.loggedIn)return;
+ const recentApps=(Array.isArray(S?.recentlyOpened)?S.recentlyOpened:[])
+  .filter(item=>item?.type==='web'&&recentSafeUrl(item.url))
+  .slice(0,120)
+  .map(item=>({id:String(item.appId||item.id||item.url),name:String(item.name||'Website'),url:recentSafeUrl(item.url),lastUsedAt:Number(item.ts)||0,openCount:1,source:'recent'}));
+ const shelfApps=appShelfRecords().map(app=>{
+  const preference=appLaunchPreference(app);
+  if(preference.mode!=='web'||!preference.url)return null;
+  const url=recentSafeUrl(preference.url);
+  return url?{id:String(app.id||url),name:String(app.name||new URL(url).hostname),url,lastUsedAt:0,openCount:0,source:'my-apps'}:null;
+ }).filter(Boolean);
+ const catalog=new Map();
+ shelfApps.forEach(app=>catalog.set(app.id,app));
+ recentApps.forEach(app=>{if(!catalog.has(app.id))catalog.set(app.id,app)});
+ lifeLinkDesktopSend({type:'lifelink.webAppCatalog',apps:[...catalog.values()].slice(0,160)});
+}
 function lifeLinkDesktopMessage(event){
  let message=event&&event.data;
  if(typeof message==='string'){try{message=JSON.parse(message)}catch(error){return}}
@@ -3607,25 +3625,13 @@ function lifeLinkDesktopMessage(event){
  if(message.type==='lifelink.hostReady'){
   lifeLinkDesktopHostReady=true;lifeLinkUpdateAppsNavigation();
   lifeLinkDesktopNativeWebsiteViewer=message.nativeWebsiteViewer===true;
+  const nativeDockToggle=$('#native-bottom-dock-toggle');
+  if(nativeDockToggle)nativeDockToggle.style.display=lifeLinkDesktopNativeWebsiteViewer?'grid':'none';
   try{window.chrome?.webview?.postMessage({type:'lifelink.soundPreferences',volume:lifeLinkSoundLevel(),systemEnabled:S?.p?.systemSounds!==false})}catch{}
   lifeLinkDesktopApps=Array.isArray(message.localApps)?message.localApps.filter(app=>app&&typeof app.id==='string'&&typeof app.name==='string').map(app=>({id:app.id,name:app.name,category:String(app.category||'Local app'),detail:String(app.detail||''),kind:String(app.kind||'windows'),iconDataUri:typeof app.iconDataUri==='string'?app.iconDataUri:'',isPwa:app.isPwa===true||String(app.kind||'').toLowerCase()==='pwa'})):[];
   lifeLinkDesktopBrowserProfiles=Array.isArray(message.browserProfiles)?message.browserProfiles.filter(profile=>profile&&typeof profile.id==='string').map(profile=>({id:profile.id,browser:String(profile.browser||'Browser'),profile:String(profile.profile||'Profile'),account:String(profile.account||''),email:String(profile.email||''),bookmarks:Number(profile.bookmarkCount),historyAvailable:!!profile.hasHistory,nativeLaunchable:profile.canLaunch===true,adapter:String(profile.adapter||'discovery-only')})):[];
   if(location.hash.startsWith('#/apps')&&S?.loggedIn)al();
-  if(lifeLinkDesktopNativeWebsiteViewer){
-   const recentApps=(Array.isArray(S?.recentlyOpened)?S.recentlyOpened:[])
-    .filter(item=>item?.type==='web'&&recentSafeUrl(item.url))
-    .slice(0,120)
-    .map(item=>({id:String(item.appId||item.id||item.url),name:String(item.name||'Website'),url:recentSafeUrl(item.url),lastUsedAt:Number(item.ts)||0,openCount:1}));
-   const shelfApps=appShelfRecords().map(app=>{
-    const preference=appLaunchPreference(app);
-    if(preference.mode!=='web'||!preference.url)return null;
-    const url=recentSafeUrl(preference.url);
-    return url?{id:String(app.id||url),name:String(app.name||new URL(url).hostname),url,lastUsedAt:0,openCount:0}:null;
-   }).filter(Boolean);
-   const catalog=new Map();
-   [...shelfApps,...recentApps].forEach(app=>catalog.set(app.id,app));
-   lifeLinkDesktopSend({type:'lifelink.webAppCatalog',apps:[...catalog.values()].slice(0,160)});
-  }
+  lifeLinkPublishDesktopAppCatalog();
   if(S?.loggedIn)lifeLinkDesktopSend({type:'lifelink.recentSnapshotsPreference',enabled:S.p?.recentSnapshotsEnabled!==false});
   if(S?.loggedIn)lifeLinkMaybeAutoImportBrowserData();
   if(lifeLinkBrowserVaultIsUnlocked())lifeLinkBrowserVaultStartAutoRefresh();
@@ -4347,16 +4353,14 @@ async function openBrowser(u,app=null){
  catch(error){toast('Enter a valid website URL');return}
  const selectedApp={...(app&&typeof app==='object'?app:{}),name:String(app?.name||new URL(target).hostname.replace(/^www\./,'')),url:target,kind:app?.kind||'web'};
  activeBrowserApp=selectedApp;recordRecentlyOpened({type:'web',id:selectedApp.id||target,name:selectedApp.name,url:target});$('#browser-url').value=target;
- // The live desktop site stays isolated in WebView2. Keep the LifeLink reader
- // open underneath it so the host can hand a compressed DOM snapshot back here.
+ // Native WebView2 is the only desktop website surface. Do not create the
+ // legacy Page Engine reader/modal behind it; that produced a second overlapping window.
  if(lifeLinkDesktopHostReady&&lifeLinkDesktopNativeWebsiteViewer){
-  const panel=$('#lpe-native-view');
-  if(panel){panel.style.display='block';panel.innerHTML='<article class="lpe-native-article"><div class="sub" style="font-size:11px;margin-bottom:10px">LifeLink · Page Engine</div><h1>'+esc(selectedApp.name)+'</h1><p class="sub">The live website is open in LifeLink’s native browser surface. Use <b>Read</b> in the auto-hiding top toolbar to bring its rendered content into this native reader.</p></article>'}
-  const actionbar=$('#lpe-actionbar');if(actionbar)actionbar.style.display='flex';
-  $('#browser-modal').classList.add('open');hideBrowserDiagnostics();lpeHideProgress();lpeRefreshToolbar();
-  const status=$('#browser-status');if(status)status.textContent='Live website open · ready to read into LifeLink';
-  const mode=$('#browser-mode-label');if(mode)mode.textContent='Original · WebView2';
-  if(lifeLinkDesktopSend({type:'lifelink.openWebApp',url:target,name:selectedApp.name,appId:String(selectedApp.id||''),returnUrl:location.href}))return;
+  const panel=$('#lpe-native-view');if(panel)panel.style.display='none';
+  $('#browser-modal')?.classList.remove('open');
+  if(!lifeLinkDesktopSend({type:'lifelink.openWebApp',url:target,name:selectedApp.name,appId:String(selectedApp.id||''),returnUrl:location.href}))
+   toast('The native LifeLink browser is not responding. Reopen the website from My Apps.');
+  return;
  }
  clearTimeout(browserCloseTimer);clearTimeout(browserStatusTimer);
  const panel=$('#lpe-native-view'),fallback=$('#browser-fallback');
@@ -5596,6 +5600,7 @@ function al(){
  }
  tools.replaceChildren();
  const entries=appShelfRecords();
+ lifeLinkPublishDesktopAppCatalog();
  entries.forEach(app=>grid.appendChild(appCardNode(app,'mine','Added to My apps','Open app ↗','appopen',app.id,{name:'appremove',id:app.id,label:'Remove from My apps'})));
  if(!entries.length){const empty=document.createElement('div');empty.className='glass card smart-nudge';empty.style.padding='20px';empty.style.gridColumn='1/-1';const title=document.createElement('b');title.textContent='Your app shelf is empty';empty.appendChild(title);const text=document.createElement('p');text.className='sub';text.textContent='Add a desktop app from On device, a website from Discover, or a discovered site/PWA from Browser.';empty.appendChild(text);const button=document.createElement('button');button.className='btn pri';button.textContent='Explore apps';button.dataset.a='apptab';button.dataset.i='discover';empty.appendChild(button);grid.appendChild(empty)}
 }
