@@ -1608,7 +1608,7 @@ public partial class MainWindow : Window
         {
             // Keep the live website WebView2 visible and alive. The passphrase
             // prompt is a native owned dialog placed above this window; no
-            // switching surfaces, iframe, or WebView2 teardown is involved.
+            // switching surfaces or WebView2 teardown is involved.
             Activate();
             Topmost = true;
             Topmost = false;
