@@ -3556,10 +3556,12 @@ public partial class MainWindow : Window
         Canvas.SetLeft(AppRailPanel, 18);
         Canvas.SetTop(AppRailEdgeZone, top);
         Canvas.SetLeft(AppRailEdgeZone, 0);
-        AppBottomBar.Width = Math.Max(320, width - 24);
-        AppBottomBar.Height = 68;
-        Canvas.SetLeft(AppBottomBar, 12);
-        Canvas.SetTop(AppBottomBar, Math.Max(0, height - 82));
+        // Match the original LifeLink #dock: a compact, horizontally centred
+        // glass capsule sitting 18px above the bottom edge.
+        AppBottomBar.Width = 260;
+        AppBottomBar.Height = 56;
+        Canvas.SetLeft(AppBottomBar, Math.Max(8, (width - AppBottomBar.Width) / 2));
+        Canvas.SetTop(AppBottomBar, Math.Max(0, height - 74));
         UpdateLocalizedBlurImages();
     }
 
