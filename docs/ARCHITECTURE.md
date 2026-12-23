@@ -187,7 +187,7 @@ Extraction must be conservative: prefer semantic lists, checklists, recipe/proce
 
 The LifeLink viewer owns its navigation chrome and state: back, forward, refresh, URL/title, loading state, rendering strategy, compatibility status, and permission prompts. Hybrid Mode also displays the three action triggers. The user stays in one LifeLink navigation environment wherever the platform permits.
 
-The existing iframe-based modal is a transitional implementation only. It should be replaced progressively, not removed before a working local BrowserRuntime and fallback path exist.
+The viewer uses native LifeLink surfaces and top-level WebView2 navigation; embedded iframe modals are not part of the browser experience.
 
 ## 6. Zero-cost Smart Setup and sign-in continuity
 
