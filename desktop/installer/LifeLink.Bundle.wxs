@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs" xmlns:bal="http://wixtoolset.org/schemas/v4/wxs/bal">
+  <Bundle Name="LifeLink Setup" Manufacturer="RHAQUE300" Version="$(var.LifeLinkVersion)" UpgradeCode="{5D8174A2-6339-4D79-B606-893E0B500B88}" Compressed="yes" IconSourceFile="desktop/LifeLink.Desktop/Assets/lifelink.ico" AboutUrl="https://github.com/RHAQUE300/LifeLink">
+    <BootstrapperApplication>
+      <bal:WixStandardBootstrapperApplication Theme="hyperlinkLargeLicense" LicenseUrl="https://github.com/RHAQUE300/LifeLink/blob/main/desktop/installer/THIRD_PARTY_NOTICES.md" ShowVersion="yes" />
+    </BootstrapperApplication>
+    <Chain>
+      <MsiPackage Id="OpenVPNCommunity" SourceFile="$(var.OpenVPNMsi)" DisplayName="OpenVPN Community 2.7.10" Vital="yes" Permanent="yes" Visible="yes" ForcePerMachine="yes">
+      </MsiPackage>
+      <MsiPackage Id="LifeLink" SourceFile="$(var.LifeLinkMsi)" DisplayName="LifeLink" Vital="yes" ForcePerMachine="yes" />
+    </Chain>
+  </Bundle>
+</Wix>
