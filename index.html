@@ -5023,7 +5023,7 @@ todo:()=>`<h1>To Do</h1><div class="glass card todo-hub"><div class="todo-contro
 calendar:()=>{const c=U.cm,y=c.getFullYear(),m=c.getMonth(),wk=U.cv=='Week',W=S.p.wk=='Mon'?1:0,st=wk?new Date(y,m,c.getDate()-(c.getDay()-W+7)%7):new Date(y,m,1-(new Date(y,m,1).getDay()-W+7)%7),td=ymd(new Date()),calendarOutcomes=taskOutcomeDataset();let cells='';
  for(let i=0;i<(wk?7:42);i++){const d=new Date(st);d.setDate(st.getDate()+i);const k=ymd(d);
   const local=S.events.filter(e=>e.date==k).sort((a,b)=>(a.time||'').localeCompare(b.time||'')).map(e=>`<span class="ev" data-a="evedit" data-i="${e.id}">${e.time||''} ${esc(e.title)}</span>`).join('');
-  const mappedGoogleIds=new Set((S.events||[]).map(event=>String(event.googleId||'')).filter(Boolean));const remote=googleCalendarEvents.filter(e=>googleEventDay(e)==k&&!mappedGoogleIds.has(String(e.id))).sort((a,b)=>(googleEventTime(a)||'').localeCompare(googleEventTime(b)||'')).map(e=>`<span class="google-calendar-event-row"><button type="button" class="ev gcal" data-a="gcaleventedit" data-i="${esc(e.id)}" title="Edit Google Calendar event">${googleEventTime(e)||''} ▣ ${esc(e.summary||'Untitled event')}</button><button type="button" class="google-calendar-event-delete" data-a="gcaleventdelete" data-i="${esc(e.id)}" aria-label="Delete Google Calendar event" title="Delete event">×</button></span>`).join('');
+  const mappedGoogleIds=new Set((S.events||[]).filter(event=>event.googleId&&event.googleAccountId).map(event=>String(event.googleAccountId)+':'+String(event.googleId)));const remote=googleCalendarEvents.filter(e=>googleEventDay(e)==k&&!mappedGoogleIds.has(googleCalendarEventKey(e))).sort((a,b)=>(googleEventTime(a)||'').localeCompare(googleEventTime(b)||'')).map(e=>`<span class="google-calendar-event-row"><button type="button" class="ev gcal" data-a="gcaleventedit" data-i="${esc(googleCalendarEventKey(e))}" title="Edit Google Calendar event">${googleEventTime(e)||''} ▣ ${esc(e.summary||'Untitled event')}</button><button type="button" class="google-calendar-event-delete" data-a="gcaleventdelete" data-i="${esc(googleCalendarEventKey(e))}" aria-label="Delete Google Calendar event" title="Delete event">×</button></span>`).join('');
   const completed=calendarOutcomes.filter(item=>item.completedAt&&ymd(new Date(item.completedAt))===k).map(item=>'<span class="ev done" title="Completed on '+k+'">✓ '+esc(item.title)+'</span>').join('');
   const dismissed=calendarOutcomes.filter(item=>item.dismissedAt&&ymd(new Date(item.dismissedAt))===k).map(item=>'<span class="ev dismissed" title="Dismissed on '+k+'">× '+esc(item.title)+'</span>').join('');
   const overdue=calendarOutcomes.filter(item=>item.missedDeadline&&item.dueAt===k).map(item=>{
@@ -5088,7 +5088,7 @@ function tl(){
  const tasks=(S.tasks||[]).filter(taskMatches).sort((a,b)=>(a.due||'9999-12-31').localeCompare(b.due||'9999-12-31')||String(a.title||'').localeCompare(String(b.title||'')));
  const local=(S.events||[]).filter(event=>!dismissedCalendarSources.has('lifelink:calendar:'+String(event.id))&&dateAllowed(String(event.date||''))&&(String(event.title||'')+' '+String(event.date||'')+' '+String(event.time||'')).toLowerCase().includes(q))
   .map(event=>({kind:'local',id:event.id,title:event.title||'Untitled event',date:event.date||'',time:event.time||'',source:'LifeLink calendar',event}));
- const remote=(googleCalendarEvents||[]).filter(event=>event.status!=='cancelled'&&!dismissedCalendarSources.has('google:calendar:'+String(event.id))&&dateAllowed(googleEventDay(event))&&
+ const remote=(googleCalendarEvents||[]).filter(event=>event.status!=='cancelled'&&!dismissedCalendarSources.has('google:calendar:'+googleCalendarEventKey(event))&&!dismissedCalendarSources.has('google:calendar:'+String(event.id))&&dateAllowed(googleEventDay(event))&&
   (String(event.summary||'')+' '+googleEventDay(event)+' '+(googleEventTime(event)||'')+' '+(event.location||'')).toLowerCase().includes(q))
   .map(event=>({kind:'google',id:event.id,title:event.summary||'Untitled event',date:googleEventDay(event),time:googleEventTime(event),source:'Google Calendar',event}));
  const eventItems=[...local,...remote].sort((a,b)=>(a.date+'T'+(a.time||'00:00')).localeCompare(b.date+'T'+(b.time||'00:00')));
@@ -5106,7 +5106,7 @@ function tl(){
  const pageSteps=activePages.flatMap(page=>Array.isArray(page.steps)?page.steps:[]);
  const monthStart=new Date(new Date().getFullYear(),new Date().getMonth(),1),monthEnd=new Date(new Date().getFullYear(),new Date().getMonth()+1,1),monthKey=ymd(monthStart),inThisMonth=value=>{if(!value)return false;const d=typeof value==='number'?new Date(value):new Date(value);return !Number.isNaN(d.getTime())&&d>=monthStart&&d<monthEnd;};
  const monthTasks=(S.tasks||[]).filter(task=>inThisMonth(task.due||task.createdAt||task.created_at));
- const monthEvents=[...(S.events||[]).filter(event=>String(event.date||'').startsWith(monthKey.slice(0,7))).map(event=>({kind:'local',id:event.id})),...(googleCalendarEvents||[]).filter(event=>event.status!=='cancelled'&&String(googleEventDay(event)||'').startsWith(monthKey.slice(0,7))).map(event=>({kind:'google',id:event.id}))];
+ const monthEvents=[...(S.events||[]).filter(event=>String(event.date||'').startsWith(monthKey.slice(0,7))).map(event=>({kind:'local',id:event.id})),...(googleCalendarEvents||[]).filter(event=>event.status!=='cancelled'&&String(googleEventDay(event)||'').startsWith(monthKey.slice(0,7))).map(event=>({kind:'google',id:googleCalendarEventKey(event)}))];
  const monthTracked=monthTasks.length+monthEvents.length,monthCompleted=monthTasks.filter(task=>task.done).length+monthEvents.filter(event=>S.todoEventDone?.[event.kind+':'+event.id]).length,monthPct=monthTracked?Math.round(monthCompleted/monthTracked*100):0;
  const pb=$('#pb');if(pb)pb.style.width=monthPct+'%';
  const pg=$('#pg');if(pg)pg.textContent=monthCompleted+' of '+monthTracked+' items · '+monthPct+'% this month';
@@ -8852,7 +8852,7 @@ async function deleteLocalCalendarEvent(event){
   S.events=S.events.filter(item=>item.id!==event.id);save();render();toast('Event deleted');
 }
 async function editGoogleCalendarEvent(id){
- const event=(googleCalendarEvents||[]).find(item=>String(item.id)===String(id));if(!event)return;
+ const event=googleCalendarFindEvent(id);if(!event)return;
  const start=String(event.start?.dateTime||event.start||''),time=start.length>10?(()=>{const d=new Date(start);return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')})():'';
  const values={title:event.summary||'',date:googleEventDay(event),time};
  ask('Edit Google Calendar event',EF.slice(0,3),values,async data=>{
@@ -8877,6 +8877,8 @@ async function deleteGoogleCalendarEvent(id){
   catch(error){toast('Google event could not be deleted: '+String(error?.message||error).slice(0,180))}
  });
 }
+function googleCalendarEventKey(event){return String(event?._lifeLinkGoogleAccountId||'')+':'+String(event?.id||'')}
+function googleCalendarFindEvent(key){const value=String(key||'');return (googleCalendarEvents||[]).find(event=>value===googleCalendarEventKey(event)||value===String(event.id||''))}
 function googleEventStart(e){const start=e?.start;return typeof start==='string'?start:String(start?.dateTime||start?.date||'')}
 function googleEventDay(e){return googleEventStart(e).slice(0,10)}
 function googleEventTime(e){const v=googleEventStart(e);if(v.length<=10)return '';try{return new Date(v).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'})}catch{return ''}}
@@ -9542,7 +9544,7 @@ function quickCommandSearchCorpus(){
  (S.tasks||[]).slice(-180).forEach(task=>add("task:"+task.id,"Task",task.title||"Untitled task",[task.due,task.priority,task.status].filter(Boolean).join(" · "),[task.title,task.notes,task.description,task.due].join(" ")));
  (S.notes||[]).slice(-40).forEach(note=>add("note:"+note.id,"Note",note.title||"Untitled note","",[note.title,note.body].join(" ")));
  (S.events||[]).slice(-35).forEach(event=>add("event:"+event.id,"Calendar",event.title||"Untitled event",String(event.date||"")+(event.time?" · "+event.time:""),[event.title,event.date,event.time,event.description,event.notes].join(" ")));
- (typeof googleCalendarEvents!=="undefined"&&Array.isArray(googleCalendarEvents)?googleCalendarEvents:[]).slice(-25).forEach(event=>{const date=googleEventDay(event)||"",time=googleEventTime(event)||"";if(event.status!=="cancelled")add("google-event:"+event.id,"Google Calendar",event.summary||"Untitled event",date+(time?" · "+time:""),[event.summary,date,time,event.location,event.description].join(" "))});
+ (typeof googleCalendarEvents!=="undefined"&&Array.isArray(googleCalendarEvents)?googleCalendarEvents:[]).slice(-25).forEach(event=>{const date=googleEventDay(event)||"",time=googleEventTime(event)||"";if(event.status!=="cancelled")add("google-event:"+googleCalendarEventKey(event),"Google Calendar",event.summary||"Untitled event",date+(time?" · "+time:""),[event.summary,date,time,event.location,event.description].join(" "))});
  return items;
 }
 function quickCommandLocalSearch(query,candidates){
