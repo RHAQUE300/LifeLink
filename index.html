@@ -2516,7 +2516,7 @@ function mergeCompiledNotification(existing,incoming,dedupeKey){
  const merged={...existing,...(preferIncoming?incoming:{}),sources:[...sources.values()].slice(0,32)};
  merged.id=existing.id;
  merged.ts=Math.min(Number(existing.ts)||Date.now(),Number(incoming.ts)||Date.now());
- merged.read=existing.read===true&&incoming.read===true;
+ merged.read=existing.read===true;
  merged.dismissable=existing.dismissable!==false||incoming.dismissable!==false;
  merged.compilationKey=notificationCompilationKey(existing)||notificationCompilationKey(incoming);
  merged.dedupeKey=existing.dedupeKey||String(dedupeKey||incoming.dedupeKey||'');
