@@ -1279,6 +1279,7 @@ public partial class MainWindow : Window
     {
         if (_bottomBarVisible == visible) return;
         _bottomBarVisible = visible;
+        ToggleBottomBarEyeSlash.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
         PositionAppPane(center: false);
         var motion = AppBottomBar.RenderTransform as TranslateTransform;
         if (motion is null)
