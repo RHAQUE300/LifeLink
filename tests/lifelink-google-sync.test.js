@@ -53,6 +53,10 @@ assert.ok(calendar.includes("!event.googleId?(!event.googleAccountId||String(eve
 assert.ok(calendar.includes("await requestGoogleService('calendar.update',{eventId:event.id,event:payload},accountId)") &&
   calendar.includes("await requestGoogleService('calendar.delete',{eventId:event.id},accountId)"),
   "Calendar edits and deletes must be sent to the event's owning Google account, not whichever account is currently selected.");
+assert.ok(html.includes('function googleCalendarEventKey(event)') && html.includes('function googleCalendarFindEvent(key)'),
+  "The LifeLink Calendar must distinguish identical remote event IDs from different Google accounts.");
+assert.ok(html.includes("String(event.googleAccountId)+':'+String(event.googleId)"),
+  "Calendar deduplication must match a remote event to its owning account, not just the event ID.");
 
 assert.ok(html.includes("pushLifeLinkNotification({id:uid(),type:'Tasks',text:'New Google task:"),
   "new Google tasks must enter LifeLink notifications.");
