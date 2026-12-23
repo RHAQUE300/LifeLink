@@ -7,6 +7,26 @@
   ];
   const REQUEST_TIMEOUT_MS = 15000;
   const MAX_RESPONSE_BYTES = 8 * 1024 * 1024;
+  let activeVpnState = null;
+  let activeVpnUpdate = null;
+  let activeVpnFailover = null;
+  if (root && root.addEventListener && !root.__lifeLinkVpnStatusListener) {
+    root.__lifeLinkVpnStatusListener = event => {
+      if (!activeVpnState || !event.detail) return;
+      const previous = activeVpnState.connectionStatus;
+      const next = String(event.detail.status || 'disconnected');
+      activeVpnState.connectionStatus = next;
+      activeVpnState.connectionMessage = String(event.detail.message || 'VPN status unavailable.');
+      if (next === 'connected') {
+        activeVpnState.failedServerIds = [];
+        activeVpnState.retryCount = 0;
+      } else if (next === 'disconnected' && ['connecting', 'connected'].includes(previous) && activeVpnState.mode === 'automatic' && activeVpnFailover) {
+        activeVpnFailover();
+      }
+      if (activeVpnUpdate) activeVpnUpdate();
+    };
+    root.addEventListener('lifelink.vpnStatus', root.__lifeLinkVpnStatusListener);
+  }
 
   function parseCsvLine(line) {
     const fields = [];
@@ -119,24 +139,60 @@
     panel.innerHTML = [
       '<section class="glass card" style="grid-column:1/-1;padding:20px">',
       '<div class="row" style="justify-content:space-between;gap:12px;flex-wrap:wrap;border:0;padding-top:0">',
-      '<div><h2 style="margin:0">LifeLink VPN</h2><p class="sub" style="margin:4px 0 0">Free public VPN directory · app-wide VPN routing is not active yet</p></div>',
+      '<div><h2 style="margin:0">LifeLink VPN</h2><p class="sub" style="margin:4px 0 0">Free public relays · device-wide Windows VPN tunnel</p></div>',
       '<span class="tag low">Free servers only</span></div>',
       '<div class="row" style="gap:8px;flex-wrap:wrap"><button type="button" class="btn pri" data-vpn-action="automatic" aria-pressed="' + String(state.mode === 'automatic') + '">⚡ Automatic</button><button type="button" class="btn" data-vpn-action="manual" aria-pressed="' + String(state.mode === 'manual') + '">🌐 Manual selection</button><button type="button" class="btn" data-vpn-action="refresh">↻ Refresh free servers</button></div>',
       '<p class="sub" style="margin:8px 0 12px">' + escapeHtml(state.status) + '</p>',
       '<div class="row" style="gap:10px;flex-wrap:wrap"><label for="lifelink-vpn-country" style="font-size:12px;font-weight:600">Free country</label><select id="lifelink-vpn-country" data-vpn-action="country" style="max-width:260px"><option value="all">All free locations</option>' + countries.map(country => '<option value="' + escapeHtml(country) + '"' + (country === selectedCountry ? ' selected' : '') + '>' + escapeHtml(country) + '</option>').join('') + '</select><span class="tag">' + visible.length + ' available</span></div>',
       '<div style="display:grid;gap:8px;margin-top:14px">',
-      visible.slice(0, 40).map(server => '<button type="button" class="glass" data-vpn-server="' + escapeHtml(server.id) + '" aria-pressed="' + String(state.selectedId === server.id) + '" style="display:flex;align-items:center;gap:12px;text-align:left;padding:12px;border-radius:14px;cursor:pointer;border:1px solid ' + (state.selectedId === server.id ? 'var(--ac)' : 'var(--gb)') + ';background:rgba(255,255,255,.42)"><span style="font-size:20px">🌐</span><span style="flex:1;min-width:0"><b>' + escapeHtml(server.country) + '</b><small style="display:block;color:var(--mut)">' + escapeHtml(server.hostName) + ' · ' + escapeHtml(server.ip) + '</small></span><span style="text-align:right;font-size:11px;color:var(--mut)">' + (server.pingMs == null ? 'Ping n/a' : server.pingMs + ' ms') + '<br>' + (server.speedMbps == null ? 'Speed n/a' : server.speedMbps.toFixed(1) + ' Mbps') + '</span></button>').join(''),
+      visible.slice(0, 40).map(server => '<button type="button" ' + (['connected','connecting','disconnecting'].includes(state.connectionStatus) ? 'disabled ' : '') + 'class="glass" data-vpn-server="' + escapeHtml(server.id) + '" aria-pressed="' + String(state.selectedId === server.id) + '" style="display:flex;align-items:center;gap:12px;text-align:left;padding:12px;border-radius:14px;cursor:pointer;border:1px solid ' + (state.selectedId === server.id ? 'var(--ac)' : 'var(--gb)') + ';background:rgba(255,255,255,.42)"><span style="font-size:20px">🌐</span><span style="flex:1;min-width:0"><b>' + escapeHtml(server.country) + '</b><small style="display:block;color:var(--mut)">' + escapeHtml(server.hostName) + ' · ' + escapeHtml(server.ip) + '</small></span><span style="text-align:right;font-size:11px;color:var(--mut)">' + (server.pingMs == null ? 'Ping n/a' : server.pingMs + ' ms') + '<br>' + (server.speedMbps == null ? 'Speed n/a' : server.speedMbps.toFixed(1) + ' Mbps') + '</span></button>').join(''),
       '</div>',
       servers.length ? '' : '<p class="sub">No free VPN servers were returned. Refresh to try again.</p>',
-      '<div class="row" style="border-top:1px solid var(--gb);margin-top:14px;padding-top:14px;gap:8px;flex-wrap:wrap"><button type="button" class="btn pri" data-vpn-action="connect" disabled title="Native VPN tunnel support is not yet available">Connect' + (selected ? ' to ' + escapeHtml(selected.country) : '') + '</button><span class="sub" style="margin:0">Connection engine is not yet installed. No traffic is being routed through a VPN.</span></div>',
+      '<div class="row" style="border-top:1px solid var(--gb);margin-top:14px;padding-top:14px;gap:8px;flex-wrap:wrap"><button type="button" class="btn pri" data-vpn-action="connect" ' + ((!root || !root.chrome || !root.chrome.webview || !selected || ['disconnecting'].includes(state.connectionStatus)) ? 'disabled' : '') + '>' + (state.connectionStatus === 'connected' || state.connectionStatus === 'connecting' || state.connectionStatus === 'error' ? 'Disconnect VPN' : state.connectionStatus === 'disconnecting' ? 'Disconnecting…' : 'Connect' + (selected ? ' to ' + escapeHtml(selected.country) : '')) + '</button><span class="sub" style="margin:0">' + escapeHtml(state.connectionMessage) + (state.connectionStatus === 'missing-runtime' ? ' <a href="https://openvpn.net/community-downloads/" target="_blank" rel="noopener noreferrer">Install OpenVPN Community</a>' : '') + '</span></div>',
       '<p class="sub" style="font-size:11px;margin:12px 0 0">These are volunteer-operated public relays, not audited commercial VPN servers. Availability and privacy practices vary. Do not use unknown relays for sensitive accounts. LifeLink never substitutes paid servers or paid trials.</p>',
       '</section>'
     ].join('');
   }
 
   function mount(panel) {
-    const state = { mode: 'automatic', country: 'all', servers: [], selectedId: '', status: 'Searching the free VPN directory…', loading: false };
+    const state = { mode: 'automatic', country: 'all', servers: [], selectedId: '', status: 'Searching the free VPN directory…', loading: false, connectionStatus: 'disconnected', connectionMessage: 'Checking native VPN engine…', failedServerIds: [], retryCount: 0 };
     const update = () => render(panel, state);
+    activeVpnState = state;
+    activeVpnUpdate = update;
+    const nativeBridge = root && root.chrome && root.chrome.webview;
+    const startServer = chosen => {
+      if (!chosen || !nativeBridge || typeof nativeBridge.postMessage !== 'function') return;
+      state.selectedId = chosen.id;
+      state.connectionStatus = 'connecting';
+      state.connectionMessage = 'Requesting Windows approval and connecting to the free ' + chosen.country + ' relay…';
+      update();
+      nativeBridge.postMessage({ type: 'lifelink.vpn.connect', ip: chosen.ip, configBase64: chosen.openVpnConfigBase64, country: chosen.country });
+    };
+    activeVpnFailover = () => {
+      if (state.mode !== 'automatic' || state.retryCount >= 3) {
+        state.connectionStatus = 'error';
+        state.connectionMessage = 'The free relay disconnected and automatic retry limit was reached. No paid server will be used.';
+        update();
+        return;
+      }
+      if (state.selectedId && !state.failedServerIds.includes(state.selectedId)) state.failedServerIds.push(state.selectedId);
+      const next = rankServers(state.servers).find(server => !state.failedServerIds.includes(server.id));
+      if (!next) {
+        state.connectionStatus = 'error';
+        state.connectionMessage = 'No additional free relay is available for automatic failover.';
+        update();
+        return;
+      }
+      state.retryCount += 1;
+      state.connectionMessage = 'Free relay failed; trying another available free server (' + state.retryCount + '/3)…';
+      update();
+      setTimeout(() => startServer(next), 900);
+    };
+    if (nativeBridge && typeof nativeBridge.postMessage === 'function') {
+      try { nativeBridge.postMessage({ type: 'lifelink.vpn.getStatus' }); } catch { }
+    } else {
+      state.connectionMessage = 'Open LifeLink Desktop to use the device-wide VPN engine.';
+    }
     async function refresh() {
       if (state.loading) return;
       state.loading = true;
@@ -147,7 +203,7 @@
         if (!state.servers.some(server => server.id === state.selectedId)) state.selectedId = state.servers[0] ? state.servers[0].id : '';
         if (state.mode === 'automatic' && state.servers.length) state.selectedId = state.servers[0].id;
         state.status = state.servers.length
-          ? 'Found ' + state.servers.length + ' free OpenVPN relay(s). Best available candidate is highlighted; no connection has been made.'
+          ? 'Found ' + state.servers.length + ' free OpenVPN relay(s). Best available candidate is highlighted.'
           : 'No eligible free OpenVPN relays are currently listed.';
       } catch (error) {
         state.status = String(error && error.message || error);
@@ -179,6 +235,28 @@
         update();
       } else if (action === 'refresh') {
         void refresh();
+      } else if (action === 'connect') {
+        if (!nativeBridge || typeof nativeBridge.postMessage !== 'function') {
+          state.connectionMessage = 'The native VPN engine is available in the installed LifeLink Desktop app.';
+          update();
+          return;
+        }
+        if (['connected','connecting','error'].includes(state.connectionStatus)) {
+          state.connectionStatus = 'disconnecting';
+          state.connectionMessage = 'Requesting tunnel shutdown…';
+          update();
+          nativeBridge.postMessage({ type: 'lifelink.vpn.disconnect' });
+          return;
+        }
+        const chosen = state.servers.find(server => server.id === state.selectedId);
+        if (!chosen) {
+          state.connectionMessage = 'Select a free VPN relay first.';
+          update();
+          return;
+        }
+        state.failedServerIds = [];
+        state.retryCount = 0;
+        startServer(chosen);
       }
     });
     panel.addEventListener('change', event => {
