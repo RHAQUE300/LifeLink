@@ -3550,7 +3550,7 @@ public partial class MainWindow : Window
         AppPane.Clip = new RectangleGeometry(new Rect(0, 0, AppPane.Width, AppPane.Height), 28, 28);
         Canvas.SetLeft(AppPane, left);
         Canvas.SetTop(AppPane, top);
-        Canvas.SetLeft(AppHomeBar, 12);
+        Canvas.SetLeft(AppHomeBar, Math.Max(8, (width - AppHomeBar.Width) / 2));
         Canvas.SetTop(AppHomeBar, 8);
         Canvas.SetTop(AppRailPanel, top);
         Canvas.SetLeft(AppRailPanel, 18);
