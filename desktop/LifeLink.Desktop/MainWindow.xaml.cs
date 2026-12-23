@@ -2799,6 +2799,56 @@ public partial class MainWindow : Window
         }
     }
 
+    private async Task<bool> AwaitBrowserVaultUnlockAsync(CoreWebView2 shell)
+    {
+        var completion = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        void OnUnlockMessage(object? sender, CoreWebView2WebMessageReceivedEventArgs args)
+        {
+            if (!IsLifeLinkShellUri(args.Source)) return;
+            try
+            {
+                using var message = JsonDocument.Parse(args.WebMessageAsJson);
+                var root = message.RootElement;
+                if (!string.Equals(GetString(root, "type"), "lifelink.browserHistoryUnlockResult", StringComparison.Ordinal))
+                    return;
+                var unlocked = root.TryGetProperty("unlocked", out var value) &&
+                               value.ValueKind == JsonValueKind.True;
+                completion.TrySetResult(unlocked);
+            }
+            catch (JsonException)
+            {
+                // Ignore unrelated or malformed page messages.
+            }
+        }
+
+        shell.WebMessageReceived += OnUnlockMessage;
+        try
+        {
+            await shell.ExecuteScriptAsync(@"
+                (async()=>{
+                    let unlocked=false;
+                    try {
+                        unlocked=typeof lifeLinkBrowserVaultUnlockPrompt==='function'
+                            ? await lifeLinkBrowserVaultUnlockPrompt()
+                            : false;
+                    } catch(error) {
+                        console.error('LifeLink Browser History unlock failed:',error);
+                    }
+                    window.chrome.webview.postMessage({
+                        type:'lifelink.browserHistoryUnlockResult',
+                        unlocked:!!unlocked
+                    });
+                })();
+            ");
+            return await completion.Task;
+        }
+        finally
+        {
+            shell.WebMessageReceived -= OnUnlockMessage;
+        }
+    }
+
     private async Task OpenBrowserHistoryAsync()
     {
         var shell = LifeLinkView.CoreWebView2;
@@ -2810,19 +2860,13 @@ public partial class MainWindow : Window
 
         try
         {
-            // Use the same LifeLink-owned Browser Vault dialog as the web app.
-            // The native WebView2 host must not show a second, separate passphrase prompt.
-            const string unlockScript =
-                "(async()=>typeof lifeLinkBrowserVaultUnlockPrompt==='function'" +
-                "?await lifeLinkBrowserVaultUnlockPrompt():false)()";
-            var unlockResult = await shell.ExecuteScriptAsync(unlockScript);
-            using (var unlock = JsonDocument.Parse(unlockResult))
+            // WebView2 ExecuteScriptAsync does not await JavaScript Promises.
+            // Start the page-owned prompt and wait for its explicit postMessage
+            // result; otherwise the prompt appears but this method returns early.
+            if (!await AwaitBrowserVaultUnlockAsync(shell))
             {
-                if (unlock.RootElement.ValueKind != JsonValueKind.True)
-                {
-                    StatusText.Text = "History cancelled · the Browser Vault remains locked.";
-                    return;
-                }
+                StatusText.Text = "History cancelled · the Browser Vault remains locked.";
+                return;
             }
 
             const string historyScript =
