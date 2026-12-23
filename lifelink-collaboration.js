@@ -8,7 +8,7 @@
   const cleanEmail = value => String(value || '').trim().toLowerCase().slice(0, 254);
   const validEmail = value => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
   const clone = value => JSON.parse(JSON.stringify(value));
-  const MAX_PEERS = 8, MAX_MESSAGE = 180000, HEARTBEAT_MS = 5000;
+  const MAX_PEERS = 8, MAX_MESSAGE = 180000, HEARTBEAT_MS = 30000;
   let rootEl = null, channel = null, room = null, user = null, host = false;
   let peers = new Map(), localStream = null, remoteStreams = new Map(), heartbeat = null, closed = true;
   let lastSent = '', pendingOffer = new Set(), uiBusy = false;
@@ -445,8 +445,10 @@
       });
     });
     root.addEventListener('beforeunload', onUnload);
+    // Supabase Realtime maintains its own transport heartbeat. Do not re-track
+    // presence every few seconds: that creates unnecessary billable messages.
+    // This low-frequency check is only a recovery path for missed workspace sends.
     heartbeat = setInterval(() => {
-      broadcastPresence();
       const snapshot = JSON.stringify(room.workspace || {});
       if (snapshot !== lastSent) broadcastWorkspace();
     }, HEARTBEAT_MS);
