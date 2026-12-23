@@ -2476,10 +2476,11 @@ function notificationStableKey(n){
  return '';
 }
 function notificationProvider(n){
- const value=String(n?.connector||n?.service||n?.provider||n?.action||'LifeLink').toLowerCase();
- if(/lifelink/.test(value)||value==='calendar')return 'lifelink';
+ const value=String(n?.connector||n?.service||n?.provider||'').toLowerCase();
+ if(/lifelink/.test(value))return 'lifelink';
  if(/google|gmail|drive/.test(value)||n?.googleEventId||n?.gmailId)return 'google';
- if(/outlook|microsoft|onedrive|teams/.test(value)||n?.outlookMessageId)return 'microsoft';
+ if(/outlook|microsoft|onedrive|teams/.test(value)||n?.outlookMessageId||n?.outlookEventId)return 'microsoft';
+ if(String(n?.action||'').toLowerCase()==='calendar'&&!value)return 'other';
  return value.replace(/[^a-z0-9_-]/g,'').slice(0,40)||'other';
 }
 function notificationSourceRecord(n,dedupeKey){
@@ -7500,7 +7501,7 @@ async function microsoftSyncCalendar(account){
         S.events.push(local);
       }finally{microsoftSyncApplyingRemote=false}
       microsoftSyncApplyRemoteEvent(local,remote,account);
-      pushLifeLinkNotification({id:uid(),type:"Calendar",text:"Outlook Calendar: "+String(local.title||"New event")+" · "+String(local.date||""),ts:Date.now(),read:false,dismissable:true,action:"calendar",eventId:local.id,accountId,calendarTitle:local.title,calendarDate:local.date,calendarTime:local.time,compilationKey:calendarNotificationCompilationKey(local.title,local.date,local.time)}, "microsoft:calendar:new:"+accountId+":"+String(remote.id));
+      pushLifeLinkNotification({id:uid(),type:"Calendar",connector:"Outlook Calendar",text:"Outlook Calendar: "+String(local.title||"New event")+" · "+String(local.date||""),ts:Date.now(),read:false,dismissable:true,action:"calendar",eventId:local.id,accountId,calendarTitle:local.title,calendarDate:local.date,calendarTime:local.time,compilationKey:calendarNotificationCompilationKey(local.title,local.date,local.time)}, "microsoft:calendar:new:"+accountId+":"+String(remote.id));
       continue;
     }
     const link=microsoftSyncItemLink(local,account,"event")||{};
@@ -7509,7 +7510,7 @@ async function microsoftSyncCalendar(account){
     const remoteChanged=remoteUpdated>lastRemote,localChanged=localUpdated>lastLocal;
     if(remoteChanged&&(!localChanged||remoteUpdated>=localUpdated)){
       microsoftSyncApplyRemoteEvent(local,remote,account);
-      pushLifeLinkNotification({id:uid(),type:"Calendar",text:"Outlook Calendar event updated: "+String(local.title||"Event")+" · "+String(local.date||""),ts:Date.now(),read:false,dismissable:true,action:"calendar",eventId:local.id,accountId,calendarTitle:local.title,calendarDate:local.date,calendarTime:local.time,compilationKey:calendarNotificationCompilationKey(local.title,local.date,local.time)}, "microsoft:calendar:updated:"+accountId+":"+remoteId+":"+String(remote.lastModifiedDateTime||""));
+      pushLifeLinkNotification({id:uid(),type:"Calendar",connector:"Outlook Calendar",text:"Outlook Calendar event updated: "+String(local.title||"Event")+" · "+String(local.date||""),ts:Date.now(),read:false,dismissable:true,action:"calendar",eventId:local.id,accountId,calendarTitle:local.title,calendarDate:local.date,calendarTime:local.time,compilationKey:calendarNotificationCompilationKey(local.title,local.date,local.time)}, "microsoft:calendar:updated:"+accountId+":"+remoteId+":"+String(remote.lastModifiedDateTime||""));
       if(local.googleId&&!local.microsoft365Imported){
         if(googleConnectionStatus?.accounts?.length)void syncLocalCalendarEventToGoogle(local);
         else refreshGoogleConnectionStatus().then(()=>{if(googleConnectionStatus?.accounts?.length)syncLocalCalendarEventToGoogle(local)}).catch(error=>console.warn("Google calendar mirror update failed:",error));
@@ -9076,7 +9077,7 @@ async function refreshGoogleCalendar(){
    const imported={id:uid(),title:String(remote.summary||'Untitled event').slice(0,180),date,time,location:String(remote.location||''),description:String(remote.description||''),googleId:String(remote.id),googleAccountId:accountId,googleUpdatedAt:remote.updated||new Date().toISOString(),googleSyncedLocalAt:Date.now(),googleImported:true,src:'Google Calendar',createdAt:Date.now(),updatedAt:Date.now()};
    S.events.push(imported);
    const eventKind=String(remote.eventType||remote.eventTypeId||'default');
-   pushLifeLinkNotification({id:uid(),type:'Calendar',notificationType:'Google Calendar '+eventKind,text:'New Google Calendar event: '+imported.title+' · '+imported.date,organizer:remote.organizer?.email||remote.organizer?.displayName||'',eventType:eventKind,ts:Date.now(),read:false,dismissable:true,action:'calendar',googleEventId:String(remote.id),accountId,calendarTitle:imported.title,calendarDate:imported.date,calendarTime:imported.time,compilationKey:calendarNotificationCompilationKey(imported.title,imported.date,imported.time)},'google:calendar:new:'+accountId+':'+String(remote.id)+':'+String(remote.updated||''));
+   pushLifeLinkNotification({id:uid(),type:'Calendar',connector:'Google Calendar',notificationType:'Google Calendar '+eventKind,text:'New Google Calendar event: '+imported.title+' · '+imported.date,organizer:remote.organizer?.email||remote.organizer?.displayName||'',eventType:eventKind,ts:Date.now(),read:false,dismissable:true,action:'calendar',googleEventId:String(remote.id),accountId,calendarTitle:imported.title,calendarDate:imported.date,calendarTime:imported.time,compilationKey:calendarNotificationCompilationKey(imported.title,imported.date,imported.time)},'google:calendar:new:'+accountId+':'+String(remote.id)+':'+String(remote.updated||''));
    if(microsoftSyncState().calendarEnabled)microsoftSyncQueueEvent(imported);
   }
   for(const local of (S.events||[]).filter(event=>event.googleId&&event.googleAccountId)){
