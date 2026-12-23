@@ -50,10 +50,20 @@
       if (typeof ensureSupabaseClient !== 'function' || !await ensureSupabaseClient())
         throw new Error('Sign in to LifeLink before starting a collaboration session.');
     }
-    const result = await supabaseClient.auth.getUser();
+
+    // Collaboration uses Supabase Realtime for presence and signalling. Read
+    // the persisted auth session first, then explicitly provide its JWT to
+    // Realtime before creating/subscribing to any collaboration channel.
+    const result = await supabaseClient.auth.getSession();
     if (result.error) throw result.error;
-    if (!result.data || !result.data.user) throw new Error('Your LifeLink session has expired. Sign in again.');
-    return result.data.user;
+    const session = result.data && result.data.session;
+    if (!session || !session.access_token || !session.user)
+      throw new Error('Your LifeLink sign-in session is missing or expired. Sign out and sign back in before using Collaboration Mode.');
+
+    if (supabaseClient.realtime && typeof supabaseClient.realtime.setAuth === 'function') {
+      await supabaseClient.realtime.setAuth(session.access_token);
+    }
+    return session.user;
   }
   function makeWorkspace() {
     const now = Date.now();
