@@ -4,6 +4,7 @@ const vm = require('node:vm');
 
 const html = fs.readFileSync('index.html', 'utf8');
 const desktop = fs.readFileSync('desktop/LifeLink.Desktop/MainWindow.xaml.cs', 'utf8');
+const desktopXaml = fs.readFileSync('desktop/LifeLink.Desktop/MainWindow.xaml', 'utf8');
 const inventory = fs.readFileSync('desktop/LifeLink.Desktop/DeviceInventory.cs', 'utf8');
 const protocol = fs.readFileSync('desktop/LifeLink.Desktop/DesktopProtocolRouter.cs', 'utf8');
 const vault = fs.readFileSync('lifelink-browser-vault.js', 'utf8');
@@ -313,7 +314,7 @@ assert.ok(desktop.includes('CaptureWorkspacePaneSnapshotAsync(pane)'), 'Open Win
 assert.ok(desktop.includes('ActivateWorkspacePane(pane)'), 'selecting an Open Windows snapshot must switch to that live pane');
 assert.ok(desktop.includes('new DataObject(WorkspacePaneDragFormat, paneId)'), 'dragging an Open Windows snapshot must move/arrange an existing pane');
 assert.equal(desktop.includes('foreach (var app in _workspaceApps.Values.OrderByDescending(GetWorkspaceAppPriority)'), false, 'the Open Windows rail must not display the Apps launcher catalogue');
-assert.ok(xaml.includes('Text="Open Windows"'), 'the side rail must be labelled Open Windows');
-assert.ok(xaml.includes('Recent snapshots'), 'the side rail must describe its Recents-style snapshot content');
+assert.ok(desktopXaml.includes('Text="Open Windows"'), 'the side rail must be labelled Open Windows');
+assert.ok(desktopXaml.includes('Recent snapshots'), 'the side rail must describe its Recents-style snapshot content');
 
 console.log('LifeLink native browser runtime and data library regression tests passed.');
