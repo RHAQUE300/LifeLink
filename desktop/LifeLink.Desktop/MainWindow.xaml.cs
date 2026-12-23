@@ -588,10 +588,6 @@ public partial class MainWindow : Window
                     _ = FillWebsiteCredentialAsync(root.Clone());
                     break;
 
-                case "lifelink.browserVaultFillPromptCompleted":
-                    if (AppView.CoreWebView2 is not null) AnimateAppPaneIn();
-                    break;
-
                 case "lifelink.fillWebsiteAutofill":
                     _ = FillWebsiteAutofillAsync(root.Clone());
                     break;
