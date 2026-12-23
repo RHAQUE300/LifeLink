@@ -427,11 +427,13 @@ public partial class MainWindow : Window
         core.NavigationStarting += App_NavigationStarting;
         core.WebResourceResponseReceived += (_, responseArgs) =>
         {
-            if (responseArgs.ResourceContext != CoreWebView2WebResourceContext.Document ||
-                responseArgs.Response is null || responseArgs.Response.StatusCode < 400)
+            if (responseArgs.Response is null || responseArgs.Response.StatusCode < 400)
                 return;
 
             var failedUrl = responseArgs.Request.Uri;
+            if (!Uri.TryCreate(core.Source, UriKind.Absolute, out var activeDocument) ||
+                !string.Equals(activeDocument.AbsoluteUri, failedUrl, StringComparison.OrdinalIgnoreCase))
+                return;
             if (Uri.TryCreate(failedUrl, UriKind.Absolute, out var failedUri) &&
                 failedUri.Scheme is "http" or "https")
             {
