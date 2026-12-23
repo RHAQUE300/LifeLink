@@ -62,17 +62,26 @@ The existing LifeLink workspace save path remains separate from browser-library 
 
 ## Build and distribution
 
-Requirements: Windows 11, .NET 10 SDK, and Microsoft Edge WebView2 Evergreen Runtime.
+Requirements: Windows 10 or later, .NET 10 SDK for source builds, and Microsoft Edge WebView2 Evergreen Runtime.
 
-The GitHub Actions packaging workflows build native Windows x64, x86 and ARM64 variants. Each architecture has a direct per-machine MSI installer as the recommended install route and a separate portable ZIP as a recovery option:
+The GitHub Actions packaging workflows build native Windows x64, x86 and ARM64 variants. The recommended Windows download is a **single offline setup EXE** for each architecture. Each bundle contains the matching official OpenVPN Community MSI and the LifeLink MSI:
 
-- `LifeLink-Installer-win-x64.msi` / `LifeLink-Portable-win-x64.zip`
-- `LifeLink-Installer-win-x86.msi` / `LifeLink-Portable-win-x86.zip`
-- `LifeLink-Installer-win-arm64.msi` / `LifeLink-Portable-win-arm64.zip`
+- `LifeLink-Setup-win-x64.exe`
+- `LifeLink-Setup-win-x86.exe`
+- `LifeLink-Setup-win-arm64.exe`
 
-The MSI is a real Windows Installer package that creates the LifeLink Start menu shortcut and installs to `C:\Program Files\RHAQUE300\LifeLink` by default. The portable ZIP contains the self-contained published app directory and its BackgroundAgent subfolder; it is not an installer ZIP. Extract it and run `LifeLink.exe`. Portable copies do not self-update; replace the extracted files with a newer ZIP when updating.
+The WiX Burn setup installs OpenVPN Community first, then LifeLink. The OpenVPN MSI is fetched directly from the upstream OpenVPN release host during CI and its detached GnuPG signature is verified against OpenVPN's published security-key fingerprint before it is embedded. CI extracts every generated setup EXE and fails unless **both** the OpenVPN MSI and LifeLink MSI payloads are physically present. The setup EXE is therefore usable offline and does not depend on WinGet or a separate OpenVPN download.
 
-MSI installations use the architecture-specific Velopack channel. LifeLink checks the public GitHub release feed every time the desktop app opens, and **Check for updates** in Settings starts an additional manual check. Updates are applied after LifeLink closes, with elevation when required for Program Files. The Windows packages require Microsoft Edge WebView2 Evergreen Runtime and do not currently include a publisher code-signing certificate.
+OpenVPN Community is installed as its own Windows Installer product and remains installed if LifeLink is removed, because it is a shared system VPN dependency. The LifeLink MSI creates the Start menu shortcut and installs to `C:\Program Files\RHAQUE300\LifeLink` by default. OpenVPN is pinned to version 2.7.10-I001 for reproducible builds; changes require an explicit upstream-version and signing-key review. See [third-party notices](installer/THIRD_PARTY_NOTICES.md).
+
+Advanced app-only formats are retained:
+
+- `LifeLink-Installer-win-x64.msi`, `LifeLink-Installer-win-x86.msi`, and `LifeLink-Installer-win-arm64.msi` install LifeLink only. They do not bundle OpenVPN.
+- `LifeLink-Portable-win-x64.zip`, `LifeLink-Portable-win-x86.zip`, and `LifeLink-Portable-win-arm64.zip` contain the self-contained published app directory and BackgroundAgent subfolder. They do not install OpenVPN or register a Start menu entry, and they do not self-update.
+
+Use an app-only MSI or portable ZIP only when OpenVPN Community is already installed or native VPN is not needed.
+
+MSI installations use the architecture-specific Velopack channel. LifeLink checks the public GitHub release feed every time the desktop app opens, and **Check for updates** in Settings starts an additional manual check. Updates are applied after LifeLink closes, with elevation when required for Program Files. Windows packages require Microsoft Edge WebView2 Evergreen Runtime and do not currently include a LifeLink publisher code-signing certificate.
 
 See [INSTALLER.md](INSTALLER.md) for architecture selection, installation and recovery instructions.
 

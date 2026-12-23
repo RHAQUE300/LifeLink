@@ -1,6 +1,9 @@
 $ErrorActionPreference = "Stop"
 $root = Split-Path -Parent $PSScriptRoot
 $release = Get-Content (Join-Path $root ".github/workflows/release-windows-arm64.yml") -Raw
+$bundle = Get-Content (Join-Path $root "desktop/installer/LifeLink.Bundle.wxs") -Raw
+$openVpnAcquire = Get-Content (Join-Path $root "desktop/installer/Acquire-OpenVpnMsi.ps1") -Raw
+$thirdParty = Get-Content (Join-Path $root "desktop/installer/THIRD_PARTY_NOTICES.md") -Raw
 $build = Get-Content (Join-Path $root ".github/workflows/build-desktop.yml") -Raw
 $macBuild = Get-Content (Join-Path $root ".github/workflows/build-macos.yml") -Raw
 $docs = Get-Content (Join-Path $root "desktop/INSTALLER.md") -Raw
@@ -27,9 +30,40 @@ Assert-Contains $build '--instLocation PerMachine' "Windows MSIs must install pe
 Assert-Contains $build '--shortcuts StartMenuRoot' "Windows MSIs must create a Start menu shortcut."
 Assert-Contains $build 'LifeLink-Portable-\$rid\.zip' "Each Windows build must create a separate portable ZIP."
 Assert-NotContains $build 'LifeLink-Installer-win-arm64\.zip' "Do not wrap the MSI in an installer ZIP."
+Assert-Contains $build 'LifeLink-Setup-\$rid\.exe' "Every Windows architecture must build a bundled setup EXE."
+Assert-Contains $build 'Acquire-OpenVpnMsi\.ps1' "The Windows build must acquire the official OpenVPN MSI through the verification script."
+Assert-Contains $build '\$openVpnMsi = Join-Path \$openVpnDirectory' "The build must derive the OpenVPN MSI path deterministically, not capture installer console output."
+Assert-NotContains $build '\$openVpnMsi = & pwsh' "Do not capture OpenVPN acquisition console output as an MSI path."
+Assert-Contains $release '\$openVpnMsi = Join-Path \$openVpnDirectory' "The release must derive the OpenVPN MSI path deterministically."
+Assert-NotContains $release '\$openVpnMsi = & pwsh' "The release must not capture OpenVPN acquisition console output as an MSI path."
+Assert-Contains $build 'wix burn extract' "The Windows build must inspect the generated Burn bundle."
+Assert-Contains $build 'OpenVPN MSI is not embedded' "Build validation must fail if the OpenVPN payload is absent."
+Assert-Contains $build 'LifeLink MSI is not embedded' "Build validation must fail if the LifeLink payload is absent."
+Assert-Contains $build 'LifeLink-Setup-\$\{\{ matrix\.rid \}\}\.exe' "The build artifacts must include the bundled setup EXE."
+Assert-Contains $bundle 'Compressed="yes"' "Both MSI payloads must be embedded in the setup executable."
+Assert-Contains $bundle 'Permanent="yes"' "OpenVPN must remain installed if LifeLink is removed."
+Assert-Contains $bundle 'Visible="yes"' "OpenVPN Community must be visible as a separate installed Windows component."
+Assert-Contains $bundle 'ForcePerMachine="yes"' "The bundled dependencies must install machine-wide."
+Assert-Contains $bundle 'OpenVPNMsi' "The bundle must include OpenVPN Community."
+Assert-Contains $bundle 'LifeLinkMsi' "The bundle must include LifeLink."
+$openVpnPackageOrder = $bundle.IndexOf('Id="OpenVPNCommunity"')
+$lifeLinkPackageOrder = $bundle.IndexOf('Id="LifeLink"')
+if ($openVpnPackageOrder -lt 0 -or $lifeLinkPackageOrder -lt 0 -or $openVpnPackageOrder -ge $lifeLinkPackageOrder) { throw "OpenVPN must be installed before LifeLink in the Burn package chain." }
+Assert-Contains $openVpnAcquire '2\.7\.10-I001' "The OpenVPN package version must be deliberately pinned."
+Assert-Contains $openVpnAcquire 'swupdate\.openvpn\.org/community/releases' "OpenVPN payloads must come directly from the official release host."
+Assert-Contains $openVpnAcquire 'F554A3687412CFFEBDEFE0A312F5F7B42F2B01E7' "The OpenVPN signing key fingerprint must be pinned."
+Assert-Contains $openVpnAcquire 'VALIDSIG' "The downloaded OpenVPN MSI detached signature must be cryptographically verified."
+Assert-Contains $openVpnAcquire '"win-x64"\s+\{\s+"amd64"' "The x64 OpenVPN payload must match the Windows architecture."
+Assert-Contains $openVpnAcquire '"win-x86"\s+\{\s+"x86"' "The x86 OpenVPN payload must match the Windows architecture."
+Assert-Contains $openVpnAcquire '"win-arm64"\s+\{\s+"arm64"' "The ARM64 OpenVPN payload must match the Windows architecture."
+Assert-Contains $thirdParty 'OpenVPN Community 2\.7\.10' "Bundled OpenVPN third-party notices must identify the upstream component version."
+Assert-Contains $thirdParty 'openvpn-2\.7\.10\.tar\.gz' "Bundled OpenVPN notices must link to the corresponding upstream source archive."
 
 Assert-Contains $release '\$rids = @\("win-x64", "win-x86", "win-arm64"\)' "Release must build every Windows architecture."
 Assert-Contains $release 'LifeLink-Installer-\$rid\.msi' "Release must publish a direct MSI for each architecture."
+Assert-Contains $release 'LifeLink-Setup-\$rid\.exe' "Release must publish a bundled setup EXE for each architecture."
+Assert-Contains $release 'wix burn extract' "Release must inspect bundled installer payloads before publication."
+Assert-Contains $release 'OpenVPN MSI is not embedded' "Release must fail if OpenVPN was not embedded."
 Assert-Contains $release 'LifeLink-Portable-\$rid\.zip' "Release must publish a separate portable ZIP for each architecture."
 Assert-Contains $release '\$packVersion = "\$\(\$env:LIFELINK_VERSION\)-\$rid"' "Update package versions must be unique by architecture."
 Assert-Contains $release '\$msiBuild = \(\[long\]\$env:GITHUB_RUN_NUMBER \* 10\) \+ \$architectureCode' "MSI product versions must be unique and increase across releases."
@@ -45,6 +79,7 @@ Assert-Contains $release 'RelativeFileName -match' "Only updater packages should
 Assert-Contains $release 'gh release upload' "MSIs and portable ZIPs must be uploaded as visible release assets."
 Assert-Contains $release 'LifeLink-Installer-\*\.msi' "All Windows MSI files must be retained as build artifacts."
 Assert-Contains $release 'LifeLink-Portable-\*\.zip' "All Windows portable ZIP files must be retained as build artifacts."
+Assert-Contains $release 'LifeLink-Setup-\*\.exe' "Bundled setup EXEs must be retained as release artifacts."
 Assert-NotContains $release 'LifeLink-Installer-win-arm64\.zip' "The new release must not disguise an MSI as a ZIP."
 
 Assert-Contains $macBuild 'LifeLink-macOS-Universal\.dmg' "macOS must build an installable DMG."
@@ -56,10 +91,21 @@ Assert-Contains $release 'gh release upload' "macOS packages must be published t
 Assert-Contains $docs 'LifeLink-Installer-win-x64\.msi' "Windows install instructions must identify x64 MSI."
 Assert-Contains $docs 'LifeLink-Installer-win-x86\.msi' "Windows install instructions must identify x86 MSI."
 Assert-Contains $docs 'LifeLink-Installer-win-arm64\.msi' "Windows install instructions must identify ARM64 MSI."
+Assert-Contains $docs 'LifeLink-Setup-win-x64\.exe' "Windows install instructions must recommend the x64 bundled setup."
+Assert-Contains $docs 'LifeLink-Setup-win-x86\.exe' "Windows install instructions must recommend the x86 bundled setup."
+Assert-Contains $docs 'LifeLink-Setup-win-arm64\.exe' "Windows install instructions must recommend the ARM64 bundled setup."
+Assert-Contains $docs 'offline setup EXE' "Windows docs must state that the recommended bundle works offline."
+Assert-Contains $docs 'does not bundle OpenVPN' "Windows docs must disclose that the app-only MSI does not include OpenVPN."
+Assert-Contains $docs 'remains installed' "Windows docs must explain OpenVPN remains after LifeLink removal."
+Assert-Contains $docs 'run the new bundled Setup EXE once' "Existing app-only installations must have a documented one-time bundled-installer migration."
+Assert-Contains $docs 'in-app updater updates the app payload only' "Windows docs must distinguish app updates from prerequisite installation."
 Assert-Contains $docs 'portable ZIP' "Windows docs must retain the portable fallback."
 Assert-Contains $docs 'does not self-update' "Windows docs must state the portable fallback update limitation."
+Assert-Contains $desktopDocs 'LifeLink-Setup-win-arm64\.exe' "Desktop README must recommend the bundled ARM64 setup EXE."
+Assert-Contains $desktopDocs 'LifeLink-Setup-win-x64\.exe' "Desktop README must document the x64 bundled setup EXE."
+Assert-Contains $desktopDocs 'OpenVPN Community MSI' "Desktop README must explain the bundled OpenVPN component."
 Assert-Contains $desktopDocs 'LifeLink-Portable-win-arm64\.zip' "Desktop README must document portable ZIP fallback."
-Assert-Contains $desktopDocs 'LifeLink-Installer-win-arm64\.msi' "Desktop README must document direct MSI installation."
+Assert-Contains $desktopDocs 'app-only' "Desktop README must distinguish the app-only MSI fallback."
 Assert-Contains $macDocs 'LifeLink-macOS-Universal\.dmg' "macOS docs must document the DMG installer."
 Assert-Contains $macDocs 'LifeLink-macOS-Universal-Portable\.zip' "macOS docs must document the portable ZIP."
 

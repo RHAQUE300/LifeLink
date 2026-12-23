@@ -95,13 +95,18 @@ jobs:
         with:
           dotnet-version: '10.0.x'
 
-      - name: Install the pinned Velopack packager
+      - name: Install pinned Velopack and WiX packagers
         shell: pwsh
         run: |
           dotnet tool install --global vpk --version 1.2.161
           if ($LASTEXITCODE -ne 0) { throw "Velopack CLI installation failed." }
+          dotnet tool install --global wix --version 6.0.2
+          if ($LASTEXITCODE -ne 0) { throw "WiX Toolset installation failed." }
           $toolPath = Join-Path $env:USERPROFILE ".dotnet/tools"
           $toolPath | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding utf8
+          $env:PATH = "$env:PATH;$toolPath"
+          wix extension add -g WixToolset.BootstrapperApplications.wixext/6.0.2
+          if ($LASTEXITCODE -ne 0) { throw "WiX Bootstrapper Applications extension installation failed." }
 
       - name: Build all Windows architectures, publish update feeds and upload installers
         shell: pwsh
@@ -159,6 +164,49 @@ jobs:
             if ($msi.Count -ne 1) { throw "Expected exactly one per-machine MSI for $rid; found $($msi.Count)." }
             $installerPath = "artifacts/LifeLink-Installer-$rid.msi"
             Copy-Item $msi[0].FullName $installerPath -Force
+
+            # The standard download is one offline Burn EXE containing both the
+            # official signed OpenVPN MSI and the LifeLink MSI for this architecture.
+            $openVpnDirectory = "artifacts/OpenVPN-$rid"
+            $openVpnArchitecture = switch ($rid) {
+              "win-x64" { "amd64" }
+              "win-x86" { "x86" }
+              "win-arm64" { "arm64" }
+              default { throw "Unsupported OpenVPN architecture: $rid" }
+            }
+            $openVpnMsi = Join-Path $openVpnDirectory "OpenVPN-2.7.10-I001-$openVpnArchitecture.msi"
+            & pwsh -NoProfile -File desktop/installer/Acquire-OpenVpnMsi.ps1 -Rid $rid -DestinationDirectory $openVpnDirectory
+            if ($LASTEXITCODE -ne 0) { throw "Verified OpenVPN Community payload acquisition failed for $rid." }
+            if (-not (Test-Path -LiteralPath $openVpnMsi -PathType Leaf)) { throw "Verified OpenVPN MSI was not created at $openVpnMsi." }
+
+            $bundleArch = switch ($rid) {
+              "win-x64" { "x64" }
+              "win-x86" { "x86" }
+              "win-arm64" { "arm64" }
+              default { throw "Unsupported bundle architecture: $rid" }
+            }
+            $bundleVersion = "$($env:LIFELINK_VERSION).0"
+            $setupPath = "artifacts/LifeLink-Setup-$rid.exe"
+            $bundleArgs = @(
+              "build", "desktop/installer/LifeLink.Bundle.wxs",
+              "-ext", "WixToolset.BootstrapperApplications.wixext/6.0.2",
+              "-arch", $bundleArch,
+              "-d", "LifeLinkVersion=$bundleVersion",
+              "-d", "OpenVPNMsi=$openVpnMsi",
+              "-d", "LifeLinkMsi=$($msi[0].FullName)",
+              "-o", $setupPath,
+              "-pdbtype", "none"
+            )
+            & wix @bundleArgs
+            if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath $setupPath -PathType Leaf)) { throw "Bundled LifeLink Setup EXE build failed for $rid." }
+
+            $verifyDirectory = "artifacts/Verify-Setup-$rid"
+            $verifyBaDirectory = "$verifyDirectory-BA"
+            & wix burn extract $setupPath -o $verifyDirectory -oba $verifyBaDirectory
+            if ($LASTEXITCODE -ne 0) { throw "Could not inspect the generated Setup bundle for $rid." }
+            $embeddedPayloadNames = @(Get-ChildItem -Path $verifyDirectory -Recurse -File | ForEach-Object { $_.Name })
+            if ($embeddedPayloadNames -notcontains (Split-Path -Leaf $openVpnMsi)) { throw "OpenVPN MSI is not embedded in the $rid Setup EXE." }
+            if ($embeddedPayloadNames -notcontains $msi[0].Name) { throw "LifeLink MSI is not embedded in the $rid Setup EXE." }
             if (-not (Test-Path "$packageDir/releases.$rid.json")) { throw "The $rid update feed was not produced." }
 
             # Publish the package files needed by the in-app updater. The public
@@ -187,15 +235,19 @@ jobs:
             if ($LASTEXITCODE -ne 0) { throw "Publishing the $rid Velopack update feed failed." }
             $firstChannel = $false
 
-            gh release upload "v$env:LIFELINK_VERSION" $installerPath $portableZip --repo RHAQUE300/LifeLink --clobber
-            if ($LASTEXITCODE -ne 0) { throw "Uploading the $rid MSI and portable ZIP failed." }
+            gh release upload "v$env:LIFELINK_VERSION" $setupPath $installerPath $portableZip --repo RHAQUE300/LifeLink --clobber
+            if ($LASTEXITCODE -ne 0) { throw "Uploading the $rid bundled Setup EXE, MSI fallback and portable ZIP failed." }
           }
+
+          gh release upload "v$env:LIFELINK_VERSION" desktop/installer/THIRD_PARTY_NOTICES.md --repo RHAQUE300/LifeLink --clobber
+          if ($LASTEXITCODE -ne 0) { throw "Uploading third-party notices failed." }
 
       - name: Retain all Windows packages and update feeds as build artifacts
         uses: actions/upload-artifact@v4
         with:
           name: LifeLink-Windows-Installers-and-Portable-Fallbacks
           path: |
+            artifacts/LifeLink-Setup-*.exe
             artifacts/LifeLink-Installer-*.msi
             artifacts/LifeLink-Portable-*.zip
             artifacts/LifeLink-Velopack-*/releases.*.json
