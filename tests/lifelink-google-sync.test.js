@@ -195,7 +195,8 @@ assert.ok(html.includes("function calendarNotificationCompilationKey(title,date,
 assert.ok(html.includes("function mergeCompiledNotification(existing,incoming,dedupeKey)"));
 assert.ok(html.includes("function notificationSourceRecord(n,dedupeKey)"));
 assert.ok(html.includes("notificationSourcePriority(incomingProvider)<notificationSourcePriority(currentProvider)"));
-assert.ok(html.includes("merged.sources=[...sources.values()].slice(0,32)"));
+assert.ok(html.includes("sources:[...sources.values()].slice(0,32)"),
+  "Merged source provenance must remain bounded.");
 assert.ok(html.includes("merged.id=existing.id"));
 assert.ok(html.includes("merged.read=existing.read===true"));
 assert.ok(html.includes("function notificationTombstoneKey(n)"));
