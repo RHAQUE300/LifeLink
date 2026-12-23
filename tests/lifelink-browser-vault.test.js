@@ -158,20 +158,20 @@ assert.ok(html.includes("id:'credential-import-'+lifeLinkBrowserStableImportId('
 assert.ok(html.includes("id:'cookie-import-'+lifeLinkBrowserStableImportId('cookie',domain,rawPath||'/',name,flag)"), 'cookie imports must reuse a stable identity');
 assert.ok(!html.includes("id:'credential-import-'+Date.now()")&&!html.includes("id:'cookie-import-'+Date.now()"), 're-imports must not create new IDs each run');
 
-// WebView2's Fill button must call the LifeLink-owned unlock/fill prompt, not
-// the separate native WebView2 passphrase dialog.
+// WebView2 Fill must keep the live website surface open and use a native,
+// foreground passphrase dialog rather than switching to an iframe or shell modal.
 const desktopShell = require('node:fs').readFileSync('desktop/LifeLink.Desktop/MainWindow.xaml.cs', 'utf8');
 const fillHandler = desktopShell.slice(desktopShell.indexOf('private async void FillLogin_Click'), desktopShell.indexOf('private async Task OpenBrowserHistoryAsync'));
 assert.ok(fillHandler.includes('lifeLinkBrowserVaultFillWebsiteLogin'), 'WebView2 Fill must invoke LifeLink\'s built-in Vault login-fill workflow.');
-assert.ok(fillHandler.includes('AppView.Visibility = Visibility.Collapsed') && fillHandler.includes('CollapseAppPaneImmediately()') && fillHandler.includes('LifeLinkView.Visibility = Visibility.Visible'), 'the website composition surface must be hidden before the built-in LifeLink prompt is brought into view.');
-assert.ok(fillHandler.includes('Activate()') && fillHandler.includes('LifeLinkView.Focus()'), 'the LifeLink shell must be brought to the foreground and focused before displaying the Vault prompt.');
-assert.ok(fillHandler.indexOf('AppView.Visibility = Visibility.Collapsed') < fillHandler.indexOf('LifeLinkView.Visibility = Visibility.Visible'), 'the website WebView2 surface must be removed before showing the LifeLink prompt.');
-assert.ok(fillHandler.includes('lifelink.browserVaultFillPromptCompleted'), 'the website pane must be restored after LifeLink\'s prompt closes.');
-const vaultDialogStart = html.indexOf('function lifeLinkBrowserVaultShowDialog(');
-const vaultDialogEnd = html.indexOf('async function lifeLinkBrowserVaultUnlockPrompt()', vaultDialogStart);
-assert.ok(vaultDialogStart >= 0 && vaultDialogEnd > vaultDialogStart, 'the LifeLink-owned Vault prompt must exist.');
-const vaultDialog = html.slice(vaultDialogStart, vaultDialogEnd);
-assert.ok(vaultDialog.includes("$('#modal-backdrop')") && vaultDialog.includes("$('#modal-card')"), 'Fill must use LifeLink\'s native in-page modal surface.');
-assert.ok(!vaultDialog.includes('iframe') && !vaultDialog.includes('createElement'), 'the Vault prompt must not create an iframe or embedded browsing surface.');
-assert.ok(!fillHandler.includes('EnsureBrowserVaultUnlockedForToolbarAsync'), 'WebView2 Fill must not show the separate native passphrase dialog.');
-assert.ok(desktopShell.includes('case "lifelink.browserVaultFillPromptCompleted":') && desktopShell.includes('AnimateAppPaneIn();'), 'the native host must restore the active website pane after the LifeLink prompt.');
+assert.ok(fillHandler.includes('EnsureBrowserVaultUnlockedForToolbarAsync'), 'Fill must unlock through the native Vault passphrase dialog.');
+assert.ok(fillHandler.includes('Activate()') && fillHandler.includes('Topmost = true'), 'Fill must foreground the LifeLink window before prompting.');
+assert.equal(fillHandler.includes('AppView.Visibility = Visibility.Collapsed'), false, 'Fill must not hide or close the active website WebView2 surface.');
+assert.equal(fillHandler.includes('CollapseAppPaneImmediately()'), false, 'Fill must not switch away from the website composition surface.');
+assert.equal(fillHandler.includes('iframe'), false, 'Fill must not use an iframe fallback.');
+assert.ok(desktopShell.includes('private async Task OpenBrowserHistoryAsync()'), 'the native browsing-history window must exist.');
+const historyHandler = desktopShell.slice(desktopShell.indexOf('private async Task OpenBrowserHistoryAsync()'), desktopShell.indexOf('private async Task<bool> EnsureBrowserVaultUnlockedForToolbarAsync'));
+assert.ok(historyHandler.includes('Topmost = true') && historyHandler.includes('ShowDialog()'), 'History must open as a foreground owned window.');
+const shortcutHandler = desktopShell.slice(desktopShell.indexOf('private void Window_PreviewKeyDown('), desktopShell.indexOf('private void AnimateAppPaneIn()'));
+assert.ok(shortcutHandler.includes('_ = OpenBrowserHistoryAsync();'), 'Alt+Shift+H must open the actual browsing-history window.');
+assert.equal(shortcutHandler.includes('lifeLinkBrowserVaultUnlockPrompt'), false, 'Alt+Shift+H must not open only the Vault prompt.');
+assert.ok(desktopShell.includes('EnsureBrowserVaultUnlockedForToolbarAsync(shell)'), 'the native host must unlock the Vault without hiding the active website pane.');

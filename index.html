@@ -3785,7 +3785,7 @@ function lpeNativeHtml(root,baseUrl){
    const src=lpeSafePageUrl(raw,baseUrl),poster=lpeSafePageUrl(node.getAttribute('poster'),baseUrl),label=tag==='video'?'Video':'Audio';
    return '<div class="lpe-native-media">'+(poster?'<img loading="lazy" src="'+esc(poster)+'" alt="'+label+' preview">':'')+(src?'<a href="'+esc(src)+'" data-a="lpeNavigate" data-i="'+esc(encodeURIComponent(src))+'">Open '+label.toLowerCase()+'</a>':'<span>'+label+' content · original player required</span>')+'</div>';
   }
-  if(tag==='iframe')return '';
+
   if(tag==='canvas')return '<div class="lpe-native-embed">Interactive canvas graphic · original website required</div>';
   if(tag==='button'){
    const label=stepText(node)||String(node.getAttribute('aria-label')||node.getAttribute('title')||'Button').slice(0,160);
@@ -3868,7 +3868,7 @@ function lpeBuildPageModel(source,target,sourceKind='browser-fetch',captureInfo=
  const extracted=lpeNativeHtml(root,finalUrl);if(!String(extracted.html||'').replace(/<[^>]+>/g,'').trim())return null;
  const metadata=lpeExtractPageMetadata(doc,finalUrl,captureInfo);
  const title=String(captureInfo.title||doc.querySelector('meta[property="og:title"]')?.content||doc.title||activeBrowserApp?.name||new URL(finalUrl).hostname).trim().slice(0,180);
- const complex=!!root.querySelector('form,input,textarea,select,button,video,audio,canvas,object,embed,[contenteditable="true"],[role="application"],iframe');
+ const complex=!!root.querySelector('form,input,textarea,select,button,video,audio,canvas,object,embed,[contenteditable="true"],[role="application"]');
  return {url:target,finalUrl,title,html:extracted.html,steps:extracted.steps,strategy:'native',requiresLive:complex,sourceLength:source.length,text:readable.slice(0,20000),metadata:{...metadata,truncated:metadata.truncated||extracted.truncated},sourceKind,createdAt:Date.now(),nodeCount:extracted.nodeCount};
 }
 function lpeAutoTrackReadPage(model){
