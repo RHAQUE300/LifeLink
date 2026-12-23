@@ -1954,7 +1954,6 @@ public partial class MainWindow : Window
                 const source = document.documentElement;
                 if (!source) return { error: 'The page has no document root.' };
                 const clone = source.cloneNode(true);
-                const originalFrames = document.querySelectorAll('iframe').length;
 
                 const copyOpenShadowRoots = (from, to) => {
                     const sourceChildren = Array.from(from.children || []);
@@ -1980,7 +1979,7 @@ public partial class MainWindow : Window
                     if (current && !/^data:/i.test(current)) clonedImages[i].setAttribute('src', current);
                 }
 
-                // Keep metadata links, noscript text, iframes and canvas placeholders.
+                // Keep metadata links, noscript text and canvas placeholders.
                 // LifeLink renders embeds as safe links/cards rather than executing them.
                 clone.querySelectorAll('script:not([type=""application/ld+json""]),style,template,object,embed,svg')
                     .forEach(node => node.remove());
@@ -2009,7 +2008,7 @@ public partial class MainWindow : Window
                     url: location.href
                 };
                 return { url: location.href, title: document.title || '', html,
-                    unavailableFrames: originalFrames, capturedAt: Date.now(), truncated: false };
+                    capturedAt: Date.now(), truncated: false };
             })()");
 
             using var snapshot = JsonDocument.Parse(raw);
@@ -2049,7 +2048,6 @@ public partial class MainWindow : Window
                 url = safeUrl.AbsoluteUri,
                 title = pageTitle,
                 htmlGzipBase64 = Convert.ToBase64String(compressed.ToArray()),
-                unavailableFrames = root.TryGetProperty("unavailableFrames", out var frames) ? frames.GetInt32() : 0,
                 capturedAt = root.TryGetProperty("capturedAt", out var captured) ? captured.GetInt64() : DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
                 truncated = false
             });
