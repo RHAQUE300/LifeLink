@@ -87,6 +87,11 @@ const reminderStart = html.indexOf('function checkTaskCalendarReminders(){');
 const reminderEnd = html.indexOf('\nlet recoveryAlertTimer=', reminderStart);
 assert.ok(reminderStart >= 0 && reminderEnd > reminderStart, 'Calendar reminder function must remain testable.');
 const reminderSource = html.slice(reminderStart, reminderEnd);
+const compilationKeyStart = html.indexOf('function calendarNotificationCompilationKey(');
+const compilationKeyEnd = html.indexOf('\nfunction notificationCompilationKey', compilationKeyStart);
+assert.ok(compilationKeyStart >= 0 && compilationKeyEnd > compilationKeyStart,
+  'Calendar reminder compilation helper must remain independently testable.');
+const compilationKeySource = html.slice(compilationKeyStart, compilationKeyEnd);
 
 const nowMs = new Date(2026, 11, 19, 12, 30, 30).getTime();
 class FixedDate extends Date {
@@ -130,7 +135,7 @@ const context = vm.createContext({
   pushLifeLinkNotification(notification) { pushed.push(notification); },
   console
 });
-vm.runInContext(reminderSource + '\ncheckTaskCalendarReminders(); checkTaskCalendarReminders();', context);
+vm.runInContext(compilationKeySource + '\n' + reminderSource + '\ncheckTaskCalendarReminders(); checkTaskCalendarReminders();', context);
 assert.equal(pushed.length, 2, 'A reminder must fire for a local and Google event which has reached its scheduled time.');
 assert.ok(pushed.some(item => item.content.includes('Local event just started')));
 assert.ok(pushed.some(item => item.content.includes('Google event just started')));
