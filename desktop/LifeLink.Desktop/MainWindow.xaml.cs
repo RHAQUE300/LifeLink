@@ -1606,20 +1606,18 @@ public partial class MainWindow : Window
 
         try
         {
-            // Remove the website WebView2 composition surface from the visual
-            // tree before revealing the LifeLink shell. Hiding only its parent
-            // Canvas can leave the composition surface visually above the
-            // shell on some WebView2/WPF transitions, obscuring the Vault modal.
-            // Collapsing the control does not dispose its CoreWebView2 or unload
-            // the active website; AnimateAppPaneIn restores it after the prompt.
-            AppView.Visibility = Visibility.Collapsed;
-            CollapseAppPaneImmediately();
-            LifeLinkView.Visibility = Visibility.Visible;
-
-            // The Fill click already activates this window, but explicitly
-            // reclaim foreground/focus before asking the shell to show its modal.
+            // Keep the live website WebView2 visible and alive. The passphrase
+            // prompt is a native owned dialog placed above this window; no
+            // switching surfaces, iframe, or WebView2 teardown is involved.
             Activate();
-            LifeLinkView.Focus();
+            Topmost = true;
+            Topmost = false;
+
+            if (!await EnsureBrowserVaultUnlockedForToolbarAsync(shell))
+            {
+                StatusText.Text = "Login fill cancelled · the website remains open.";
+                return;
+            }
 
             var url = JsonSerializer.Serialize(current.AbsoluteUri);
             var script =
@@ -1630,15 +1628,13 @@ public partial class MainWindow : Window
                 "}catch(error){" +
                 "console.error('LifeLink Browser Vault fill failed:',error);" +
                 "if(typeof toast==='function')toast(String(error?.message||error));" +
-                "}finally{" +
-                "window.chrome.webview.postMessage({type:'lifelink.browserVaultFillPromptCompleted'});" +
                 "}" +
                 "})();";
             await shell.ExecuteScriptAsync(script);
+            AppView.Focus();
         }
         catch (Exception ex)
         {
-            if (AppView.CoreWebView2 is not null) AnimateAppPaneIn();
             StatusText.Text = "Could not start login autofill: " + ex.Message;
         }
     }
@@ -1677,6 +1673,9 @@ public partial class MainWindow : Window
             }).Where(item => Uri.TryCreate(item.Url, UriKind.Absolute, out var parsed) &&
                 parsed.Scheme is "http" or "https").ToArray();
 
+            Activate();
+            Topmost = true;
+            Topmost = false;
             var window = new Window
             {
                 Title = "LifeLink · Browsing history",
@@ -1689,7 +1688,8 @@ public partial class MainWindow : Window
                 Background = new SolidColorBrush(Color.FromRgb(15, 23, 42)),
                 Foreground = Brushes.White,
                 FontFamily = new System.Windows.Media.FontFamily("Segoe UI"),
-                ShowInTaskbar = false
+                ShowInTaskbar = false,
+                Topmost = true
             };
             var root = new DockPanel { Margin = new Thickness(22) };
             var heading = new StackPanel { Margin = new Thickness(0, 0, 0, 16) };
@@ -1742,6 +1742,7 @@ public partial class MainWindow : Window
             list.Content = items;
             root.Children.Add(list);
             window.Content = root;
+            window.Loaded += (_, _) => { window.Activate(); window.Focus(); };
             window.ShowDialog();
         }
         catch (Exception ex)
@@ -1823,6 +1824,7 @@ public partial class MainWindow : Window
         {
             Title = exists ? "Unlock Browser Vault" : "Create Browser Vault",
             Owner = this,
+            Topmost = true,
             Width = 420,
             SizeToContent = SizeToContent.Height,
             WindowStartupLocation = WindowStartupLocation.CenterOwner,
@@ -1923,7 +1925,7 @@ public partial class MainWindow : Window
         actions.Children.Add(submit);
         panel.Children.Add(actions);
         dialog.Content = panel;
-        dialog.Loaded += (_, _) => password.Focus();
+        dialog.Loaded += (_, _) => { dialog.Activate(); dialog.Focus(); password.Focus(); };
         return dialog.ShowDialog() == true ? result : null;
     }
 
@@ -2099,14 +2101,9 @@ public partial class MainWindow : Window
     {
         if ((Keyboard.Modifiers & (ModifierKeys.Control | ModifierKeys.Alt | ModifierKeys.Shift | ModifierKeys.Windows)) == (ModifierKeys.Alt | ModifierKeys.Shift) && e.Key == Key.H)
         {
-            // Alt+Shift+H belongs to LifeLink's built-in Browser Vault prompt,
-            // not the native WebView2 Browser History/passphrase dialog.
-            if (_shellReady && LifeLinkView.CoreWebView2 is { } lifeLinkShell)
-            {
-                _ = lifeLinkShell.ExecuteScriptAsync(
-                    "if(typeof lifeLinkBrowserVaultUnlockPrompt==='function')" +
-                    "lifeLinkBrowserVaultUnlockPrompt().catch(error=>console.warn('Browser Vault shortcut failed:',error));");
-            }
+            // Open native browsing history above the active WebView2 surface.
+            if (_shellReady && LifeLinkView.CoreWebView2 is not null)
+                _ = OpenBrowserHistoryAsync();
             e.Handled = true;
             return;
         }
