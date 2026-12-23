@@ -9041,7 +9041,7 @@ async function refreshGoogleService(query,options={}){
       const gridStart=new Date(first.getFullYear(),first.getMonth(),1-first.getDay());
       const gridEnd=new Date(gridStart);gridEnd.setDate(gridEnd.getDate()+42);
       googleServiceData=await requestGoogleService('calendar.list',{maxResults:250,timeMin:gridStart.toISOString(),timeMax:gridEnd.toISOString()});
-      googleCalendarEvents=Array.isArray(googleServiceData.events)?googleServiceData.events:[];
+      googleCalendarEvents=Array.isArray(googleServiceData.events)?googleServiceData.events.map(event=>({...event,_lifeLinkGoogleAccountId:String(S.googleActiveAccountId||'')})):[];
     }else if(id==='drive'){
       const q=typeof query==='string'?query:googleServiceQuery;
       googleServiceData=await requestGoogleService('drive.list',{query:q||'',view:googleDriveView,folderId:googleDriveFolderId||undefined,pageSize:100});
