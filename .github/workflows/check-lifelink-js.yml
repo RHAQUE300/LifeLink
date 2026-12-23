@@ -60,6 +60,10 @@ jobs:
           node-version: 22
       - name: Check encrypted browser vault module
         run: node --check lifelink-browser-vault.js
+      - name: Check LifeLink free VPN directory module
+        run: node --check lifelink-network.js
+      - name: Run free VPN directory parsing and ranking tests
+        run: node tests/lifelink-network.test.js
       - name: Run encrypted browser vault regression tests
         run: node tests/lifelink-browser-vault.test.js
       - name: Run Vault and browser-intelligence learning regressions
