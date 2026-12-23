@@ -3868,7 +3868,7 @@ function lpeBuildPageModel(source,target,sourceKind='browser-fetch',captureInfo=
  const extracted=lpeNativeHtml(root,finalUrl);if(!String(extracted.html||'').replace(/<[^>]+>/g,'').trim())return null;
  const metadata=lpeExtractPageMetadata(doc,finalUrl,captureInfo);
  const title=String(captureInfo.title||doc.querySelector('meta[property="og:title"]')?.content||doc.title||activeBrowserApp?.name||new URL(finalUrl).hostname).trim().slice(0,180);
- const complex=!!root.querySelector('form,input,textarea,select,button,video,audio,canvas,object,embed,[contenteditable="true"],[role="application"]);
+ const complex=!!root.querySelector('form,input,textarea,select,button,video,audio,canvas,object,embed,[contenteditable="true"],[role="application"]');
  return {url:target,finalUrl,title,html:extracted.html,steps:extracted.steps,strategy:'native',requiresLive:complex,sourceLength:source.length,text:readable.slice(0,20000),metadata:{...metadata,truncated:metadata.truncated||extracted.truncated},sourceKind,createdAt:Date.now(),nodeCount:extracted.nodeCount};
 }
 function lpeAutoTrackReadPage(model){
