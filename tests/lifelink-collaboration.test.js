@@ -32,6 +32,9 @@ assert.ok(source.includes('The host relays participant screen streams to the res
 assert.ok(source.includes('HEARTBEAT_MS = 30000'), 'Collaboration must use a low-frequency recovery heartbeat on free Realtime quotas.');
 assert.ok(!source.slice(source.indexOf('heartbeat = setInterval'), source.indexOf('renderWorkspace();', source.indexOf('heartbeat = setInterval'))).includes('broadcastPresence()'),
   'Collaboration must not rebroadcast presence every heartbeat.');
+assert.ok(source.includes('supabaseClient.auth.getSession()'), 'Collaboration must read the persisted LifeLink auth session before connecting.');
+assert.ok(source.includes('supabaseClient.realtime.setAuth(session.access_token)'), 'Collaboration must explicitly provide the signed-in JWT to Supabase Realtime before channel subscription.');
+assert.ok(source.includes('Your LifeLink sign-in session is missing or expired.'), 'Missing auth must produce a clear LifeLink sign-in recovery message.');
 assert.ok(source.includes('syncWorkspaceIntoAccount'), 'Shared data must sync into each signed-in participant account');
 const accountSyncStart = source.indexOf('function syncWorkspaceIntoAccount()');
 const accountSyncEnd = source.indexOf('function persistSharedWorkspace()', accountSyncStart);
