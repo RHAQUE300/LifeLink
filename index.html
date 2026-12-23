@@ -2661,7 +2661,7 @@ function checkTaskCalendarReminders(){
  }
  if(S.p?.nCal!==false){
   const local=(S.events||[]).map(event=>({id:'local:'+event.id,title:event.title,date:event.date,time:event.time,connector:'LifeLink Calendar'}));
-  const remote=(googleCalendarEvents||[]).map(event=>({id:'google:'+event.id,title:event.summary,date:googleEventDay(event),time:googleEventTime(event),startAt:googleEventStart(event),connector:'Google Calendar',url:event.htmlLink}));
+  const remote=(googleCalendarEvents||[]).map(event=>({id:'google:'+googleCalendarEventKey(event),title:event.summary,date:googleEventDay(event),time:googleEventTime(event),startAt:googleEventStart(event),connector:'Google Calendar',url:event.htmlLink}));
   for(const event of [...local,...remote]){
    if(!event.id||!event.date||!isDate(String(event.date).slice(0,10)))continue;
    const date=String(event.date).slice(0,10);let start=null;
