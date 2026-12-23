@@ -47,6 +47,8 @@ public partial class MainWindow : Window
         public bool IsConfigured { get; set; }
         public int ActivationCount { get; set; }
         public DateTime LastActivatedUtc { get; set; } = DateTime.UtcNow;
+        public BitmapSource? Snapshot { get; set; }
+        public DateTime SnapshotCapturedUtc { get; set; } = DateTime.MinValue;
     }
 
     private const int MaxWorkspacePanes = 4;
@@ -780,38 +782,60 @@ public partial class MainWindow : Window
     {
         if (AppRailItems is null) return;
         AppRailItems.Children.Clear();
-        foreach (var app in _workspaceApps.Values.OrderByDescending(GetWorkspaceAppPriority).Take(80))
+
+        // Open Windows is a live-window switcher, not an app catalogue or browser history.
+        foreach (var pane in _workspacePanes
+            .OrderByDescending(item => item.LastActivatedUtc)
+            .Take(40))
         {
-            var host = Uri.TryCreate(app.Url, UriKind.Absolute, out var uri) ? uri.Host : app.Url;
-            var content = new StackPanel { Margin = new Thickness(1) };
-            content.Children.Add(new TextBlock
+            var host = Uri.TryCreate(pane.Url, UriKind.Absolute, out var uri) ? uri.Host : pane.Url;
+            var card = new StackPanel { Margin = new Thickness(0) };
+            var preview = new Border
             {
-                Text = app.Name,
+                Height = 86,
+                CornerRadius = new CornerRadius(9),
+                Background = new SolidColorBrush(Color.FromRgb(225, 232, 241)),
+                ClipToBounds = true,
+                Child = new Image
+                {
+                    Source = pane.Snapshot,
+                    Stretch = Stretch.UniformToFill
+                }
+            };
+            card.Children.Add(preview);
+            card.Children.Add(new TextBlock
+            {
+                Text = pane.Name,
                 FontSize = 12,
                 FontWeight = FontWeights.SemiBold,
                 Foreground = new SolidColorBrush(Color.FromRgb(32, 41, 56)),
+                Margin = new Thickness(1, 7, 1, 0),
                 TextTrimming = TextTrimming.CharacterEllipsis
             });
-            content.Children.Add(new TextBlock
+            card.Children.Add(new TextBlock
             {
                 Text = host,
                 FontSize = 10,
-                Margin = new Thickness(0, 3, 0, 0),
+                Margin = new Thickness(1, 2, 1, 0),
                 Foreground = new SolidColorBrush(Color.FromRgb(101, 116, 139)),
                 TextTrimming = TextTrimming.CharacterEllipsis
             });
+
+            var isActive = ReferenceEquals(pane, _activeWorkspacePane);
             var button = new Button
             {
-                Tag = app.Id,
-                Content = content,
-                Padding = new Thickness(11, 9, 10, 9),
-                Margin = new Thickness(0, 0, 0, 7),
+                Tag = pane.Id,
+                Content = card,
+                Padding = new Thickness(8),
+                Margin = new Thickness(0, 0, 0, 9),
                 HorizontalContentAlignment = HorizontalAlignment.Stretch,
-                Background = new SolidColorBrush(Color.FromArgb(220, 255, 255, 255)),
-                BorderBrush = new SolidColorBrush(Color.FromRgb(225, 231, 239)),
-                BorderThickness = new Thickness(1),
+                Background = new SolidColorBrush(Color.FromArgb(226, 255, 255, 255)),
+                BorderBrush = new SolidColorBrush(isActive
+                    ? Color.FromRgb(55, 112, 190)
+                    : Color.FromRgb(225, 231, 239)),
+                BorderThickness = new Thickness(isActive ? 2 : 1),
                 Cursor = Cursors.Hand,
-                ToolTip = app.Url
+                ToolTip = pane.Name + Environment.NewLine + pane.Url
             };
             button.Click += (_, _) =>
             {
@@ -820,31 +844,64 @@ public partial class MainWindow : Window
                     _suppressNextAppRailClick = false;
                     return;
                 }
-                _ = OpenWorkspaceAppFromRailAsync(app.Id);
+                ActivateWorkspacePane(pane);
             };
             button.PreviewMouseLeftButtonDown += (_, e) =>
             {
-                _appRailDragStartId = app.Id;
+                _appRailDragStartId = pane.Id;
                 _appRailDragStartPoint = e.GetPosition(button);
             };
             button.PreviewMouseLeftButtonUp += (_, _) =>
             {
-                if (_appRailDragStartId == app.Id)
+                if (_appRailDragStartId == pane.Id)
                     _appRailDragStartId = null;
             };
             button.PreviewMouseMove += AppRailItem_PreviewMouseMove;
             AppRailItems.Children.Add(button);
+
+            if (pane.Snapshot is null)
+                _ = CaptureWorkspacePaneSnapshotAsync(pane);
         }
 
-        if (_workspaceApps.Count == 0)
+        if (_workspacePanes.Count == 0)
             AppRailItems.Children.Add(new TextBlock
             {
-                Text = "Apps you open in LifeLink will appear here.",
+                Text = "Windows you open from the Apps launcher will appear here as snapshots.",
                 TextWrapping = TextWrapping.Wrap,
                 Margin = new Thickness(5, 8, 5, 8),
                 FontSize = 11,
                 Foreground = new SolidColorBrush(Color.FromRgb(100, 116, 139))
             });
+    }
+
+    private async Task CaptureWorkspacePaneSnapshotAsync(WorkspacePane pane)
+    {
+        var core = pane.View.CoreWebView2;
+        if (core is null || !_workspacePanes.Contains(pane) ||
+            DateTime.UtcNow - pane.SnapshotCapturedUtc < TimeSpan.FromSeconds(2))
+            return;
+
+        pane.SnapshotCapturedUtc = DateTime.UtcNow;
+        try
+        {
+            using var stream = new MemoryStream();
+            await core.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png, stream);
+            if (stream.Length == 0 || !_workspacePanes.Contains(pane)) return;
+            stream.Position = 0;
+            var bitmap = new BitmapImage();
+            bitmap.BeginInit();
+            bitmap.CacheOption = BitmapCacheOption.OnLoad;
+            bitmap.StreamSource = stream;
+            bitmap.DecodePixelWidth = 420;
+            bitmap.EndInit();
+            bitmap.Freeze();
+            pane.Snapshot = bitmap;
+            RefreshAppRail();
+        }
+        catch (Exception ex)
+        {
+            StartupDiagnostics.Write("Could not capture a WebView2 window snapshot for Open Windows.", ex);
+        }
     }
 
     private async Task OpenWorkspaceAppFromRailAsync(string appId)
@@ -931,8 +988,9 @@ public partial class MainWindow : Window
     private void AppRailItem_PreviewMouseMove(object sender, MouseEventArgs e)
     {
         if (e.LeftButton != MouseButtonState.Pressed || sender is not Button button ||
-            button.Tag is not string appId || !_workspaceApps.ContainsKey(appId) ||
-            !string.Equals(_appRailDragStartId, appId, StringComparison.Ordinal))
+            button.Tag is not string paneId ||
+            !_workspacePanes.Any(pane => pane.Id == paneId) ||
+            !string.Equals(_appRailDragStartId, paneId, StringComparison.Ordinal))
             return;
 
         var current = e.GetPosition(button);
@@ -942,8 +1000,8 @@ public partial class MainWindow : Window
         if (!movedEnough) return;
 
         _appRailDragStartId = null;
-        var data = new DataObject(WorkspaceAppDragFormat, appId);
-        DragDrop.DoDragDrop(button, data, DragDropEffects.Copy);
+        var data = new DataObject(WorkspacePaneDragFormat, paneId);
+        DragDrop.DoDragDrop(button, data, DragDropEffects.Move);
     }
 
     private void SuppressAppRailClickAfterDrop()
@@ -1399,6 +1457,7 @@ public partial class MainWindow : Window
             {
                 pane.Url = current.AbsoluteUri;
                 TouchWorkspaceApp(pane, current);
+                _ = CaptureWorkspacePaneSnapshotAsync(pane);
                 if (ReferenceEquals(pane, _activeWorkspacePane))
                 {
                     AddressBox.Text = current.AbsoluteUri;
