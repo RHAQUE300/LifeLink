@@ -210,7 +210,8 @@ assert.ok(desktop.includes('private async void SendBrowserProfilesRefreshed()'))
 assert.ok(desktop.includes('type = "lifelink.browserProfilesRefreshed"'));
 assert.ok(desktop.includes('var requestId = GetString(message, "requestId");'));
 assert.ok(desktop.includes('type = "lifelink.browserImportResult", requestId'));
-assert.ok(desktop.includes('Dispatcher.BeginInvoke(() => AppView.CoreWebView2?.Navigate(target.AbsoluteUri)'));
+assert.ok(desktop.includes('private void HandlePopupRequest(WorkspacePane pane'));
+assert.ok(desktop.includes('Dispatcher.BeginInvoke(() => pane.View.CoreWebView2?.Navigate(target.AbsoluteUri)'));
 assert.ok(desktop.includes('ReturnToLifeLink()'));
 assert.ok(desktop.includes('private void Bookmark_Click'));
 assert.ok(desktop.includes('DesktopProtocolRouter.IsSupportedLaunchUri'));
