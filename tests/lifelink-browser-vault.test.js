@@ -22,19 +22,25 @@ assert.ok(!vaultDialogSource.includes('data-ll-reveal'),
     { id:'a', title:'School portal', url:'https://school.example/portal', folder:'School', kind:'bookmark' },
     { id:'b', title:'History entry', url:'https://school.example/portal', folder:'History · Edge', kind:'history', lastVisitedAt:500 },
     { id:'bad', title:'Unsafe', url:'javascript:alert(1)', folder:'Bad', kind:'bookmark' },
-    { id:'creds', title:'Embedded credentials', url:'https://user:pass@example.com/', kind:'bookmark' }
+    { id:'creds', title:'Embedded credentials', url:'https://user:pass@example.com/', kind:'bookmark' },
+    { id:'page-1', kind:'page', title:'LifeLink docs', url:'https://docs.example/guide#section', pageText:'A deliberately read page.', metadata:{siteName:'Docs',headings:['Guide']} }
   ];
   const created = await vault.create('correct horse battery staple', records);
-  assert.equal(created.vault.recordCount, 2, 'only safe HTTP(S) records should be encrypted');
+  assert.equal(created.vault.recordCount, 3, 'only safe HTTP(S) records and supported page captures should be encrypted');
   const unlocked = await vault.unlock(created.vault, 'correct horse battery staple');
-  assert.equal(unlocked.records.length, 2);
+  assert.equal(unlocked.records.length, 3);
   assert.equal(unlocked.records[0].url, 'https://school.example/portal');
+  const pageRecord = unlocked.records.find(item => item.kind === 'page');
+  assert.ok(pageRecord, 'explicitly read page content must be supported by the encrypted vault');
+  assert.equal(pageRecord.url, 'https://docs.example/guide#section', 'page captures must preserve their in-page fragment');
+  assert.equal(pageRecord.pageText, 'A deliberately read page.');
+  assert.equal(pageRecord.metadata.siteName, 'Docs');
   await assert.rejects(() => vault.unlock(created.vault, 'incorrect passphrase'), /did not unlock/);
   const merged = vault.mergeRecords(unlocked.records, [
     { id:'new', title:'School portal updated', url:'https://school.example/portal', folder:'School', kind:'bookmark', lastVisitedAt:1000 },
     { id:'c', title:'Calendar', url:'https://school.example/calendar', folder:'School', kind:'bookmark' }
   ]);
-  assert.equal(merged.length, 3);
+  assert.equal(merged.length, 4);
   assert.equal(merged.find(item => item.kind === 'bookmark' && item.folder === 'School').lastVisitedAt, 1000);
   const remoteUpdate = await vault.seal([
     { id:'remote', title:'Remote bookmark', url:'https://remote.example/', folder:'Remote', kind:'bookmark' }
@@ -45,10 +51,10 @@ assert.ok(!vaultDialogSource.includes('data-ll-reveal'),
   await assert.rejects(() => vault.open(remoteUpdate, otherDevice.key), /did not unlock/,
     'a device with the wrong vault key must not read or replace the encrypted cloud snapshot');
   const multiDeviceMerge = vault.mergeRecords(merged, openedWithExistingKey);
-  assert.equal(multiDeviceMerge.length, 4, 'two devices should be able to merge independent additions before re-encrypting');
+  assert.equal(multiDeviceMerge.length, 5, 'two devices should be able to merge independent additions before re-encrypting');
   const updated = await vault.seal(multiDeviceMerge, unlocked.key, created.vault);
   const roundTrip = await vault.unlock(updated, 'correct horse battery staple');
-  assert.equal(roundTrip.records.length, 4);
+  assert.equal(roundTrip.records.length, 5);
   const secrets = [
     {id:'login-1',kind:'credential',title:'Example login',url:'https://accounts.example/login',username:'ray@example.com',password:'vault-secret'},
     {id:'cookie-1',kind:'cookie',title:'Session cookie',url:'https://accounts.example/',name:'sid',value:'session-secret',domain:'accounts.example',path:'/',secure:true,httpOnly:true,sameSite:'lax'}
@@ -127,6 +133,15 @@ assert.ok(browserImportSource.includes("lifeLinkBrowserVaultWithAccess('Import b
   'file imports must require the unlocked Vault and report saved, skipped and failed files separately.');
 assert.ok(browserImportSource.includes('unsupported browser import file') && browserImportSource.includes('continue'),
   'unsupported file types must be skipped safely rather than interpreted as browser data.');
+assert.ok(html.includes('function lifeLinkBrowserRequestSingleProfileImport(profile)') && html.includes('profileIds:[profile.profileId]'),
+  'native browser imports must be restricted to the exact selected profile.');
+assert.ok(html.includes("lifeLinkBrowserAddProfileImportButton(tools,'Bookmarks HTML'") &&
+  html.includes("lifeLinkBrowserAddProfileImportButton(tools,'History CSV'") &&
+  html.includes("lifeLinkBrowserAddProfileImportButton(tools,'Payment CSV'"),
+  'each detected browser profile must expose its profile-scoped import actions.');
+assert.ok(html.includes('async function lifeLinkBrowserVaultStorePageSnapshot(model)') &&
+  html.includes('Page deliberately read inside LifeLink'),
+  'explicitly read WebView2 pages must be retained in the encrypted Vault and identified as page content.');
 const autoImportStart = html.indexOf('function lifeLinkMaybeAutoImportBrowserData(){');
 const autoImportEnd = html.indexOf('\n}', autoImportStart);
 assert.ok(autoImportStart >= 0 && autoImportEnd > autoImportStart, 'automatic browser import gate must exist.');

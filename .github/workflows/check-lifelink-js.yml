@@ -13,6 +13,9 @@ on:
       - '.github/workflows/release-windows-arm64.yml'
       - 'dev-mode.js'
       - 'dev-mode.css'
+      - 'lifelink-collaboration.js'
+      - 'lifelink-collaboration.css'
+      - 'lifelink-bubble-engine.js'
       - 'cloudflare-worker.js'
       - 'service-worker.js'
       - 'browser-extension/**'
@@ -101,6 +104,14 @@ jobs:
         run: node --check cloudflare-worker.js
       - name: Check LifeLink Developer Mode JavaScript
         run: node --check dev-mode.js
+      - name: Check LifeLink Task Bubble Engine JavaScript
+        run: node --check lifelink-bubble-engine.js
+      - name: Run Task Bubble Engine regression tests
+        run: node tests/lifelink-bubble-engine.test.js
+      - name: Check LifeLink Collaboration Mode JavaScript
+        run: node --check lifelink-collaboration.js
+      - name: Run Collaboration Mode regression tests
+        run: node tests/lifelink-collaboration.test.js
       - name: Check PWA service worker JavaScript
         run: node --check service-worker.js
       - name: Check browser extension JavaScript

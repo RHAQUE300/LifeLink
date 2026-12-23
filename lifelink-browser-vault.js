@@ -2,7 +2,7 @@
   'use strict';
   const VERSION = 1, ITERATIONS = 310000, MAX_RECORDS = 20000, MAX_BYTES = 25 * 1024 * 1024;
   const encoder = new TextEncoder(), decoder = new TextDecoder();
-  const allowedKinds = new Set(['bookmark','history','credential','cookie','tab','download','autofill','payment']);
+  const allowedKinds = new Set(['bookmark','history','credential','cookie','tab','download','autofill','payment','page']);
   const allowedAutofillFields = new Set(['name','given-name','additional-name','family-name','email','tel','organization','address-line1','address-line2','address-level2','address-level1','postal-code','country-name']);
 
   function bytesToBase64(bytes) {
@@ -42,7 +42,7 @@
   function cleanRecord(item, index) {
     if (!item || typeof item !== 'object') return null;
     const kind = allowedKinds.has(item.kind) ? item.kind : 'bookmark';
-    let parsed = safeUrl(item.url || item.origin, kind === 'tab');
+    let parsed = safeUrl(item.url || item.origin, kind === 'tab' || kind === 'page');
     if (!parsed && kind === 'cookie' && item.domain) {
       const host = String(item.domain).replace(/^\./, '');
       parsed = safeUrl((item.secure ? 'https://' : 'http://') + host + (item.path || '/'));
@@ -83,6 +83,23 @@
       const cardNumber = String(item.cardNumber || '').replace(/[^0-9]/g, '').slice(0, 19);
       return { ...base, holder: String(item.holder || '').slice(0, 220), brand: String(item.brand || '').slice(0, 80), lastFour: String(item.lastFour || '').replace(/[^0-9]/g, '').slice(-4), expiryMonth: String(item.expiryMonth || '').slice(0, 2), expiryYear: String(item.expiryYear || '').slice(0, 4), ...(cardNumber ? { cardNumber } : {}) };
     }
+    if (kind === 'page') {
+      const metadata = item.metadata && typeof item.metadata === 'object' ? item.metadata : {};
+      return {
+        ...base,
+        pageText: String(item.pageText || '').slice(0, 12000),
+        capturedAt: Math.max(0, Number(item.capturedAt) || base.updatedAt),
+        sourceKind: String(item.sourceKind || 'desktop-webview2').slice(0, 40),
+        metadata: {
+          siteName: String(metadata.siteName || '').slice(0, 180),
+          description: String(metadata.description || '').slice(0, 500),
+          author: String(metadata.author || '').slice(0, 160),
+          publishedAt: String(metadata.publishedAt || '').slice(0, 80),
+          headings: Array.isArray(metadata.headings) ? metadata.headings.slice(0, 40).map(value => String(value).slice(0, 120)) : [],
+          structuredTypes: Array.isArray(metadata.structuredTypes) ? metadata.structuredTypes.slice(0, 20).map(value => String(value).slice(0, 80)) : []
+        }
+      };
+    }
     if (kind === 'cookie') {
       const domain = String(item.domain || parsed.hostname).replace(/^\./, '').toLowerCase().slice(0, 255);
       if (!domain || !/^[a-z0-9.-]+$/i.test(domain)) return null;
@@ -113,6 +130,11 @@
     for (let i = 0; i < input.length && out.length < MAX_RECORDS; i++) {
       const item = cleanRecord(input[i], i); if (item) out.push(item);
     }
+    const pages = out.filter(item => item.kind === 'page').sort((a, b) => b.updatedAt - a.updatedAt);
+    if (pages.length > 80) {
+      const retained = new Set(pages.slice(0, 80).map(item => item.id));
+      return out.filter(item => item.kind !== 'page' || retained.has(item.id));
+    }
     return out;
   }
   function recordKey(item) {
@@ -127,6 +149,7 @@
       return [item.kind, ...source, item.url, item.folder.toLowerCase()].join('|');
     if (item.kind === 'tab' || item.kind === 'download')
       return [item.kind, ...source, item.url, item.folder.toLowerCase(), item.title].join('|');
+    if (item.kind === 'page') return ['page', ...source, item.url].join('|');
     return [item.kind, item.id].join('|');
   }
   function comparableRecord(item) {

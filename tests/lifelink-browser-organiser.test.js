@@ -23,7 +23,11 @@ assert.ok(inventory.includes('ReadPasswordCsvExports(warnings, detectedProfiles)
 assert.ok(desktop.includes('message.TryGetProperty("includeProtectedData"'));
 assert.ok(!/if \(includeHistory\)[\s\S]{0,1000}ReadChromiumPasswords/.test(inventory));
 const browserCollector = html.slice(html.indexOf('function aiOrganiserCollectBrowser('), html.indexOf('\nasync function runAIOrganiser('));
-assert.ok(browserCollector.includes('new Set(["bookmark","history","tab","download"])'));
+assert.ok(browserCollector.includes('new Set(["bookmark","history","tab","download","page"])'));
+assert.ok(browserCollector.includes('Page deliberately read inside LifeLink'));
+assert.ok(browserCollector.includes('String(item.pageText||"").slice(0,4200)'));
+assert.ok(html.includes('"browser-page":5') && html.includes('source.kind==="browser-page"'),
+  'deliberately read pages may support tasks only when they contain concrete actionable evidence.');
 const pageCollector = html.slice(html.indexOf('function aiOrganiserCollectPageIntelligence('), html.indexOf('\nasync function runAIOrganiser('));
 assert.ok(pageCollector.includes('LifeLink Page Engine'));
 assert.ok(pageCollector.includes('Page type:'));
@@ -36,7 +40,7 @@ assert.ok(html.includes('lpeSavePageProgress(String(model.title||activeBrowserAp
 assert.ok(browserCollector.includes('lifeLinkBrowserVaultIsUnlocked()'));
 assert.equal(/kind:\s*["'](?:credential|cookie|autofill|payment)["']/.test(browserCollector), false);
 assert.ok(html.includes('aiOrganiserCollectBrowser(sources);'));
-assert.ok(html.includes('Never create a task from browser-only evidence'));
+assert.ok(html.includes('Browser visits, tabs, bookmarks and download references are passive metadata only and must never create tasks.'));
 assert.ok(html.includes('browser-visit'), 'browser visit sources must be in the browser-only evidence class');
 const removeTask = html.slice(html.indexOf('function removeTask('), html.indexOf('\nfunction commitTaskDismissal('));
 assert.ok(removeTask.includes("archiveTaskOutcome(task,'dismissed'"));
