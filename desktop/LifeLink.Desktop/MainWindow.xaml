@@ -254,12 +254,18 @@
                 Panel.ZIndex="50" ClipToBounds="True" IsHitTestVisible="False" Visibility="Collapsed" Opacity="0">
           <Border.RenderTransform><TranslateTransform Y="76" /></Border.RenderTransform>
           <Border.Effect><DropShadowEffect BlurRadius="24" ShadowDepth="6" Opacity="0.14" Color="#3C508C" /></Border.Effect>
-          <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
+          <Grid ClipToBounds="True">
+            <Image x:Name="AppBottomBarBlurImage" Stretch="Fill" Opacity="0.95" IsHitTestVisible="False">
+              <Image.Effect><BlurEffect Radius="15" /></Image.Effect>
+            </Image>
+            <Border Background="#E8F5F7FA" IsHitTestVisible="False" />
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
             <Button Content="⊞  Apps" Click="BottomBarApps_Click" Style="{StaticResource LifeLinkDockActionButton}"
                     ToolTip="Open the My Apps dock" />
             <Button Content="⌄" Click="BottomBarHide_Click" Style="{StaticResource LifeLinkDockActionButton}"
                     Padding="10,8" FontSize="18" ToolTip="Hide the bottom bar" />
-          </StackPanel>
+            </StackPanel>
+          </Grid>
         </Border>
       </Canvas>
     </Grid>
