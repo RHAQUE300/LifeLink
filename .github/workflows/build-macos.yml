@@ -13,7 +13,7 @@ permissions:
 jobs:
   build:
     name: Build universal macOS app, DMG and portable ZIP
-    runs-on: macos-15-intel
+    runs-on: macos-15
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
