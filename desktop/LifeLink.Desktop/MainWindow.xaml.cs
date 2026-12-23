@@ -11,9 +11,11 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Media.Imaging;
 using System.Windows.Media.Animation;
 using System.Windows.Threading;
 using Microsoft.Web.WebView2.Core;
+using Microsoft.Web.WebView2.Wpf;
 using System.Runtime.InteropServices;
 using Velopack;
 using Velopack.Sources;
@@ -22,6 +24,34 @@ namespace LifeLink.Desktop;
 
 public partial class MainWindow : Window
 {
+    private sealed class WorkspaceAppEntry
+    {
+        public required string Id { get; init; }
+        public required string Name { get; set; }
+        public required string Url { get; set; }
+        public int OpenCount { get; set; }
+        public DateTime LastUsedUtc { get; set; } = DateTime.UtcNow;
+    }
+
+    private sealed class WorkspacePane
+    {
+        public required string Id { get; init; }
+        public required WebView2CompositionControl View { get; init; }
+        public required Border Frame { get; init; }
+        public required Grid ContentHost { get; init; }
+        public required TextBlock TitleText { get; init; }
+        public string AppId { get; set; } = "";
+        public string Name { get; set; } = "Website";
+        public string Url { get; set; } = "";
+        public string? FailedUrl { get; set; }
+        public bool IsConfigured { get; set; }
+        public int ActivationCount { get; set; }
+        public DateTime LastActivatedUtc { get; set; } = DateTime.UtcNow;
+    }
+
+    private const int MaxWorkspacePanes = 4;
+    private const string WorkspaceAppDragFormat = "LifeLink.WebWorkspaceApp";
+    private const string WorkspacePaneDragFormat = "LifeLink.WebWorkspacePane";
     private const string LifeLinkUrl = "https://rhaque300.github.io/LifeLink/";
     private static readonly Uri LifeLinkRoot = new(LifeLinkUrl);
     private static readonly HttpClient ConnectorHttpClient = new(new HttpClientHandler
@@ -40,13 +70,33 @@ public partial class MainWindow : Window
     private bool _usingRecoveryProfile;
     private CoreWebView2Environment? _environment;
     private IReadOnlyList<LocalAppCard> _localApps = Array.Empty<LocalAppCard>();
+    private readonly List<WorkspacePane> _workspacePanes = new();
+    private readonly Dictionary<string, WorkspaceAppEntry> _workspaceApps = new(StringComparer.OrdinalIgnoreCase);
+    private WorkspacePane? _activeWorkspacePane;
+    private WorkspacePane? _primaryWorkspacePane;
+    private readonly DispatcherTimer _appRailHideTimer = new() { Interval = TimeSpan.FromMilliseconds(520) };
+    private readonly DispatcherTimer _homeBarHideTimer = new() { Interval = TimeSpan.FromMilliseconds(1350) };
+    private readonly DispatcherTimer _appRailClickSuppressionTimer = new() { Interval = TimeSpan.FromMilliseconds(500) };
+    private BitmapSource? _lifeLinkBackdrop;
+    private DateTime _lastBackdropCaptureUtc = DateTime.MinValue;
+    private bool _capturingBackdrop;
+    private bool _appRailVisible;
+    private bool _homeBarVisible;
+    private bool _bottomBarVisible;
+    private bool _suppressNextAppRailClick;
+    private bool _workspaceSplitHorizontally = true;
+    private string? _paneDragStartId;
+    private Point _paneDragStartPoint;
+    private string? _appRailDragStartId;
+    private Point _appRailDragStartPoint;
+    private WebView2CompositionControl ActiveAppView => _activeWorkspacePane?.View ?? AppView;
+    private CoreWebView2? ActiveAppCore => ActiveAppView.CoreWebView2;
     private string _returnUrl = LifeLinkUrl;
     private string? _pendingAuthCallbackUrl;
     private string _activeWebsiteOrigin = "";
     private string _activeAppName = "App";
     private bool _shellReady;
     private bool _initializing;
-    private bool _appViewConfigured;
     private string? _pendingDesktopDestination;
     private readonly DispatcherTimer _toolbarHideTimer = new() { Interval = TimeSpan.FromMilliseconds(1500) };
     private bool _updateCheckInProgress;
@@ -81,6 +131,13 @@ public partial class MainWindow : Window
         Closing += MainWindow_Closing;
         Closed += MainWindow_Closed;
         _toolbarHideTimer.Tick += (_, _) => { _toolbarHideTimer.Stop(); if (!AppToolbar.IsMouseOver) SetToolbarVisible(false); };
+        _appRailHideTimer.Tick += (_, _) => { _appRailHideTimer.Stop(); if (!AppRailPanel.IsMouseOver) SetAppRailVisible(false); };
+        _homeBarHideTimer.Tick += (_, _) => { _homeBarHideTimer.Stop(); if (!AppHomeBar.IsMouseOver) SetHomeBarVisible(false); };
+        _appRailClickSuppressionTimer.Tick += (_, _) =>
+        {
+            _appRailClickSuppressionTimer.Stop();
+            _suppressNextAppRailClick = false;
+        };
     }
 
 
@@ -420,11 +477,902 @@ public partial class MainWindow : Window
         };
     }
 
-    private void ConfigureAppView()
+    private WorkspacePane CreateWorkspacePaneShell(WebView2CompositionControl view, string appId, string name, string url)
     {
-        var core = AppView.CoreWebView2;
+        if (view.Parent is Panel oldPanel)
+            oldPanel.Children.Remove(view);
+
+        var layout = new Grid { ClipToBounds = true };
+        layout.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        layout.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+
+        var header = new Grid
+        {
+            Height = 34,
+            Background = new SolidColorBrush(Color.FromArgb(246, 246, 249, 253)),
+            AllowDrop = true,
+            Cursor = Cursors.SizeAll
+        };
+        header.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(34) });
+        header.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+
+        var close = new Button
+        {
+            Content = "×",
+            Width = 26,
+            Height = 26,
+            Margin = new Thickness(4, 3, 2, 3),
+            Padding = new Thickness(0),
+            FontSize = 18,
+            FontWeight = FontWeights.Light,
+            Foreground = new SolidColorBrush(Color.FromRgb(65, 75, 92)),
+            Background = new SolidColorBrush(Color.FromArgb(220, 255, 255, 255)),
+            BorderBrush = new SolidColorBrush(Color.FromRgb(224, 230, 239)),
+            BorderThickness = new Thickness(1),
+            Cursor = Cursors.Hand,
+            ToolTip = "Close this website window",
+            FocusVisualStyle = null
+        };
+        var title = new TextBlock
+        {
+            Text = string.IsNullOrWhiteSpace(name) ? "Website" : name,
+            Margin = new Thickness(5, 0, 10, 0),
+            VerticalAlignment = VerticalAlignment.Center,
+            FontSize = 11,
+            FontWeight = FontWeights.SemiBold,
+            Foreground = new SolidColorBrush(Color.FromRgb(44, 55, 72)),
+            TextTrimming = TextTrimming.CharacterEllipsis
+        };
+        Grid.SetColumn(title, 1);
+        header.Children.Add(close);
+        header.Children.Add(title);
+
+        var content = new Grid { ClipToBounds = true };
+        Grid.SetRow(content, 1);
+        layout.Children.Add(header);
+        layout.Children.Add(content);
+
+        var frame = new Border
+        {
+            Margin = new Thickness(4),
+            CornerRadius = new CornerRadius(11),
+            Background = Brushes.White,
+            BorderBrush = new SolidColorBrush(Color.FromRgb(224, 230, 239)),
+            BorderThickness = new Thickness(1),
+            ClipToBounds = true,
+            Child = layout,
+            AllowDrop = true
+        };
+
+        var pane = new WorkspacePane
+        {
+            Id = Guid.NewGuid().ToString("N"),
+            View = view,
+            Frame = frame,
+            ContentHost = content,
+            TitleText = title,
+            AppId = appId,
+            Name = string.IsNullOrWhiteSpace(name) ? "Website" : name,
+            Url = url
+        };
+        content.Children.Add(view);
+        header.Tag = pane.Id;
+        frame.Tag = pane.Id;
+        title.Tag = pane.Id;
+        header.PreviewMouseDown += (_, _) => ActivateWorkspacePane(pane);
+        frame.PreviewMouseDown += (_, _) => ActivateWorkspacePane(pane);
+        view.PreviewMouseDown += (_, _) => ActivateWorkspacePane(pane);
+        title.PreviewMouseLeftButtonDown += (_, e) =>
+        {
+            _paneDragStartId = pane.Id;
+            _paneDragStartPoint = e.GetPosition(title);
+        };
+        title.PreviewMouseLeftButtonUp += (_, _) =>
+        {
+            if (_paneDragStartId == pane.Id)
+                _paneDragStartId = null;
+        };
+
+        close.Click += (_, _) => CloseWorkspacePane(pane);
+        title.MouseMove += WorkspacePaneHeader_MouseMove;
+        header.DragOver += WorkspacePane_DragOver;
+        header.Drop += WorkspacePane_Drop;
+        frame.DragOver += WorkspacePane_DragOver;
+        frame.Drop += WorkspacePane_Drop;
+        return pane;
+    }
+
+    private async Task<WorkspacePane> CreateWorkspacePaneAsync(
+        string appId,
+        string name,
+        string url,
+        int insertIndex,
+        bool usePrimaryView)
+    {
+        if (_environment is null)
+            throw new InvalidOperationException("The LifeLink browser environment is not ready.");
+
+        var view = usePrimaryView
+            ? AppView
+            : new WebView2CompositionControl
+            {
+                HorizontalAlignment = HorizontalAlignment.Stretch,
+                VerticalAlignment = VerticalAlignment.Stretch,
+                Visibility = Visibility.Visible
+            };
+
+        WorkspacePane pane;
+        if (usePrimaryView && _primaryWorkspacePane is not null)
+        {
+            pane = _primaryWorkspacePane;
+            pane.AppId = appId;
+            pane.Name = name;
+            pane.Url = url;
+            pane.TitleText.Text = name;
+            if (view.Parent is Panel currentParent)
+                currentParent.Children.Remove(view);
+            pane.ContentHost.Children.Add(view);
+        }
+        else
+        {
+            pane = CreateWorkspacePaneShell(view, appId, name, url);
+            if (usePrimaryView)
+                _primaryWorkspacePane = pane;
+        }
+
+        _workspacePanes.Insert(Math.Clamp(insertIndex, 0, _workspacePanes.Count), pane);
+        RebuildWorkspaceLayout();
+        try
+        {
+            await view.EnsureCoreWebView2Async(_environment)
+                .WaitAsync(TimeSpan.FromSeconds(BrowserInitializationTimeoutSeconds));
+            ConfigureAppView(pane);
+            return pane;
+        }
+        catch
+        {
+            _workspacePanes.Remove(pane);
+            if (view.Parent is Panel viewParent)
+                viewParent.Children.Remove(view);
+            if (view != AppView)
+                view.Dispose();
+            RebuildWorkspaceLayout();
+            throw;
+        }
+    }
+
+    private void RebuildWorkspaceLayout()
+    {
+        BrowserWorkspaceGrid.Children.Clear();
+        BrowserWorkspaceGrid.RowDefinitions.Clear();
+        BrowserWorkspaceGrid.ColumnDefinitions.Clear();
+
+        if (_workspacePanes.Count == 0)
+        {
+            if (AppView.Parent is Panel parent)
+                parent.Children.Remove(AppView);
+            AppView.Visibility = Visibility.Visible;
+            BrowserWorkspaceGrid.Children.Add(AppView);
+            return;
+        }
+
+        var columns = _workspacePanes.Count == 1 ? 1 :
+            _workspacePanes.Count == 2 && !_workspaceSplitHorizontally ? 1 : 2;
+        var rows = _workspacePanes.Count <= 1 ? 1 :
+            _workspacePanes.Count == 2 && _workspaceSplitHorizontally ? 1 : 2;
+        for (var column = 0; column < columns; column++)
+            BrowserWorkspaceGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        for (var row = 0; row < rows; row++)
+            BrowserWorkspaceGrid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+
+        for (var index = 0; index < _workspacePanes.Count; index++)
+        {
+            var pane = _workspacePanes[index];
+            pane.View.Visibility = Visibility.Visible;
+            var row = rows == 1 ? 0 : index / 2;
+            var column = columns == 1 ? 0 : index % 2;
+            Grid.SetRow(pane.Frame, row);
+            Grid.SetColumn(pane.Frame, column);
+            BrowserWorkspaceGrid.Children.Add(pane.Frame);
+        }
+    }
+
+    private void ImportWorkspaceAppCatalog(JsonElement message)
+    {
+        if (!message.TryGetProperty("apps", out var apps) || apps.ValueKind != JsonValueKind.Array)
+            return;
+
+        foreach (var item in apps.EnumerateArray().Take(160))
+        {
+            var rawUrl = GetString(item, "url");
+            if (!TryGetSafeWebUri(rawUrl, out var target) || IsLifeLinkShellUri(target))
+                continue;
+
+            var appId = GetString(item, "id").Trim();
+            if (appId.Length == 0)
+                appId = "web:" + target.Host.ToLowerInvariant();
+            if (appId.Length > 220)
+                appId = appId[..220];
+
+            var name = GetString(item, "name").Trim();
+            if (name.Length == 0) name = target.Host;
+            if (name.Length > 80) name = name[..80];
+
+            if (!_workspaceApps.TryGetValue(appId, out var entry))
+            {
+                entry = new WorkspaceAppEntry
+                {
+                    Id = appId,
+                    Name = name,
+                    Url = target.AbsoluteUri,
+                    LastUsedUtc = DateTime.UtcNow.AddHours(-3)
+                };
+                _workspaceApps[appId] = entry;
+            }
+
+            entry.Name = name;
+            entry.Url = target.AbsoluteUri;
+            if (item.TryGetProperty("lastUsedAt", out var lastUsed) &&
+                lastUsed.TryGetInt64(out var timestamp) &&
+                timestamp > 0 && timestamp <= DateTimeOffset.MaxValue.ToUnixTimeMilliseconds())
+            {
+                var lastUsedUtc = DateTimeOffset.FromUnixTimeMilliseconds(timestamp).UtcDateTime;
+                if (lastUsedUtc > entry.LastUsedUtc)
+                    entry.LastUsedUtc = lastUsedUtc;
+            }
+            if (item.TryGetProperty("openCount", out var count) &&
+                count.TryGetInt32(out var parsedCount))
+                entry.OpenCount = Math.Max(entry.OpenCount, Math.Clamp(parsedCount, 0, 1000));
+        }
+
+        RefreshAppRail();
+    }
+
+    private string RegisterWorkspaceApp(string appId, string name, string url)
+    {
+        var key = string.IsNullOrWhiteSpace(appId)
+            ? "web:" + (Uri.TryCreate(url, UriKind.Absolute, out var parsed) ? parsed.Host.ToLowerInvariant() : Guid.NewGuid().ToString("N"))
+            : appId.Trim();
+        if (!_workspaceApps.TryGetValue(key, out var entry))
+        {
+            entry = new WorkspaceAppEntry { Id = key, Name = name, Url = url };
+            _workspaceApps[key] = entry;
+        }
+        entry.Name = string.IsNullOrWhiteSpace(name) ? entry.Name : name.Trim();
+        entry.Url = url;
+        entry.OpenCount++;
+        entry.LastUsedUtc = DateTime.UtcNow;
+        RefreshAppRail();
+        return key;
+    }
+
+    private void TouchWorkspaceApp(WorkspacePane pane, Uri current)
+    {
+        if (!ReferenceEquals(pane, _activeWorkspacePane) ||
+            !_workspaceApps.TryGetValue(pane.AppId, out var entry))
+            return;
+        entry.Url = current.AbsoluteUri;
+        entry.LastUsedUtc = DateTime.UtcNow;
+        RefreshAppRail();
+    }
+
+    private double GetWorkspaceAppPriority(WorkspaceAppEntry app)
+    {
+        var ageMinutes = Math.Max(0, (DateTime.UtcNow - app.LastUsedUtc).TotalMinutes);
+        var recency = 100d / (1d + ageMinutes / 3d);
+        var paneActivations = _workspacePanes
+            .Where(pane => string.Equals(pane.AppId, app.Id, StringComparison.OrdinalIgnoreCase))
+            .Sum(pane => pane.ActivationCount);
+        var frequency = Math.Min(60, (app.OpenCount + Math.Min(12, paneActivations)) * 5d);
+        var activeHost = Uri.TryCreate(_activeWorkspacePane?.Url, UriKind.Absolute, out var activeUri) ? activeUri.Host : "";
+        var appHost = Uri.TryCreate(app.Url, UriKind.Absolute, out var appUri) ? appUri.Host : "";
+        var context = !string.IsNullOrEmpty(activeHost) &&
+                      string.Equals(activeHost, appHost, StringComparison.OrdinalIgnoreCase) ? 28d : 0d;
+        var active = _activeWorkspacePane is not null &&
+                     string.Equals(_activeWorkspacePane.AppId, app.Id, StringComparison.OrdinalIgnoreCase) ? 80d : 0d;
+        return recency + frequency + context + active;
+    }
+
+    private void RefreshAppRail()
+    {
+        if (AppRailItems is null) return;
+        AppRailItems.Children.Clear();
+        foreach (var app in _workspaceApps.Values.OrderByDescending(GetWorkspaceAppPriority).Take(80))
+        {
+            var host = Uri.TryCreate(app.Url, UriKind.Absolute, out var uri) ? uri.Host : app.Url;
+            var content = new StackPanel { Margin = new Thickness(1) };
+            content.Children.Add(new TextBlock
+            {
+                Text = app.Name,
+                FontSize = 12,
+                FontWeight = FontWeights.SemiBold,
+                Foreground = new SolidColorBrush(Color.FromRgb(32, 41, 56)),
+                TextTrimming = TextTrimming.CharacterEllipsis
+            });
+            content.Children.Add(new TextBlock
+            {
+                Text = host,
+                FontSize = 10,
+                Margin = new Thickness(0, 3, 0, 0),
+                Foreground = new SolidColorBrush(Color.FromRgb(101, 116, 139)),
+                TextTrimming = TextTrimming.CharacterEllipsis
+            });
+            var button = new Button
+            {
+                Tag = app.Id,
+                Content = content,
+                Padding = new Thickness(11, 9, 10, 9),
+                Margin = new Thickness(0, 0, 0, 7),
+                HorizontalContentAlignment = HorizontalAlignment.Stretch,
+                Background = new SolidColorBrush(Color.FromArgb(220, 255, 255, 255)),
+                BorderBrush = new SolidColorBrush(Color.FromRgb(225, 231, 239)),
+                BorderThickness = new Thickness(1),
+                Cursor = Cursors.Hand,
+                ToolTip = app.Url
+            };
+            button.Click += (_, _) =>
+            {
+                if (_suppressNextAppRailClick)
+                {
+                    _suppressNextAppRailClick = false;
+                    return;
+                }
+                _ = OpenWorkspaceAppFromRailAsync(app.Id);
+            };
+            button.PreviewMouseLeftButtonDown += (_, e) =>
+            {
+                _appRailDragStartId = app.Id;
+                _appRailDragStartPoint = e.GetPosition(button);
+            };
+            button.PreviewMouseLeftButtonUp += (_, _) =>
+            {
+                if (_appRailDragStartId == app.Id)
+                    _appRailDragStartId = null;
+            };
+            button.PreviewMouseMove += AppRailItem_PreviewMouseMove;
+            AppRailItems.Children.Add(button);
+        }
+
+        if (_workspaceApps.Count == 0)
+            AppRailItems.Children.Add(new TextBlock
+            {
+                Text = "Apps you open in LifeLink will appear here.",
+                TextWrapping = TextWrapping.Wrap,
+                Margin = new Thickness(5, 8, 5, 8),
+                FontSize = 11,
+                Foreground = new SolidColorBrush(Color.FromRgb(100, 116, 139))
+            });
+    }
+
+    private async Task OpenWorkspaceAppFromRailAsync(string appId)
+    {
+        if (!_workspaceApps.TryGetValue(appId, out var app)) return;
+        var openPane = _workspacePanes.FirstOrDefault(pane =>
+            string.Equals(pane.AppId, appId, StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(pane.Url, app.Url, StringComparison.OrdinalIgnoreCase));
+        if (openPane is not null)
+        {
+            ActivateWorkspacePane(openPane);
+            return;
+        }
+
+        await OpenWebAppAsync(app.Url, app.Name, _returnUrl, app.Id, createNewPane: false);
+    }
+
+    private void ActivateWorkspacePane(WorkspacePane pane)
+    {
+        if (!_workspacePanes.Contains(pane)) return;
+        _activeWorkspacePane = pane;
+        pane.ActivationCount++;
+        pane.LastActivatedUtc = DateTime.UtcNow;
+        if (_workspaceApps.TryGetValue(pane.AppId, out var appEntry))
+            appEntry.LastUsedUtc = pane.LastActivatedUtc;
+        _failedWebsiteUrl = pane.FailedUrl;
+        if (Uri.TryCreate(pane.View.CoreWebView2?.Source, UriKind.Absolute, out var current))
+            AddressBox.Text = current.AbsoluteUri;
+        else
+            AddressBox.Text = pane.Url;
+        UpdateNavigationButtons();
+        RefreshAppRail();
+        pane.View.Focus();
+        SetToolbarVisible(false);
+    }
+
+    private void CloseWorkspacePane(WorkspacePane pane)
+    {
+        if (!_workspacePanes.Remove(pane)) return;
+        if (pane.View.Parent is Panel parent)
+            parent.Children.Remove(pane.View);
+        if (pane.View != AppView)
+            pane.View.Dispose();
+
+        if (ReferenceEquals(_activeWorkspacePane, pane))
+            _activeWorkspacePane = _workspacePanes
+                .OrderByDescending(candidate => candidate.LastActivatedUtc)
+                .FirstOrDefault();
+
+        if (_workspacePanes.Count == 0)
+        {
+            _activeWorkspacePane = null;
+            RebuildWorkspaceLayout();
+            ReturnToLifeLink();
+            return;
+        }
+
+        RebuildWorkspaceLayout();
+        if (_activeWorkspacePane is not null)
+            ActivateWorkspacePane(_activeWorkspacePane);
+        else
+            UpdateNavigationButtons();
+    }
+
+    private void WorkspacePaneHeader_MouseMove(object sender, MouseEventArgs e)
+    {
+        if (e.LeftButton != MouseButtonState.Pressed ||
+            sender is not FrameworkElement element ||
+            element.Tag is not string paneId ||
+            !string.Equals(_paneDragStartId, paneId, StringComparison.Ordinal))
+            return;
+
+        var current = e.GetPosition(element);
+        var movedEnough =
+            Math.Abs(current.X - _paneDragStartPoint.X) >= SystemParameters.MinimumHorizontalDragDistance ||
+            Math.Abs(current.Y - _paneDragStartPoint.Y) >= SystemParameters.MinimumVerticalDragDistance;
+        if (!movedEnough) return;
+
+        _paneDragStartId = null;
+        var data = new DataObject(WorkspacePaneDragFormat, paneId);
+        DragDrop.DoDragDrop(element, data, DragDropEffects.Move);
+    }
+
+    private void AppRailItem_PreviewMouseMove(object sender, MouseEventArgs e)
+    {
+        if (e.LeftButton != MouseButtonState.Pressed || sender is not Button button ||
+            button.Tag is not string appId || !_workspaceApps.ContainsKey(appId) ||
+            !string.Equals(_appRailDragStartId, appId, StringComparison.Ordinal))
+            return;
+
+        var current = e.GetPosition(button);
+        var movedEnough =
+            Math.Abs(current.X - _appRailDragStartPoint.X) >= SystemParameters.MinimumHorizontalDragDistance ||
+            Math.Abs(current.Y - _appRailDragStartPoint.Y) >= SystemParameters.MinimumVerticalDragDistance;
+        if (!movedEnough) return;
+
+        _appRailDragStartId = null;
+        var data = new DataObject(WorkspaceAppDragFormat, appId);
+        DragDrop.DoDragDrop(button, data, DragDropEffects.Copy);
+    }
+
+    private void SuppressAppRailClickAfterDrop()
+    {
+        _suppressNextAppRailClick = true;
+        _appRailClickSuppressionTimer.Stop();
+        _appRailClickSuppressionTimer.Start();
+    }
+
+    private void WorkspaceGrid_DragOver(object sender, DragEventArgs e)
+    {
+        if (e.Data.GetDataPresent(WorkspaceAppDragFormat))
+            e.Effects = DragDropEffects.Copy;
+        else if (e.Data.GetDataPresent(WorkspacePaneDragFormat))
+            e.Effects = DragDropEffects.Move;
+        else
+            e.Effects = DragDropEffects.None;
+        e.Handled = true;
+    }
+
+    private void WorkspaceGrid_Drop(object sender, DragEventArgs e)
+    {
+        if (e.Data.GetDataPresent(WorkspaceAppDragFormat) &&
+            e.Data.GetData(WorkspaceAppDragFormat) is string appId &&
+            _workspaceApps.TryGetValue(appId, out var app))
+        {
+            var point = e.GetPosition(BrowserWorkspaceGrid);
+            var side = point.X < BrowserWorkspaceGrid.ActualWidth * 0.25 ? "left" :
+                       point.X > BrowserWorkspaceGrid.ActualWidth * 0.75 ? "right" :
+                       point.Y < BrowserWorkspaceGrid.ActualHeight * 0.35 ? "top" : "bottom";
+            _workspaceSplitHorizontally = side is "left" or "right";
+            var insertAt = side is "left" or "top" ? 0 : _workspacePanes.Count;
+            SuppressAppRailClickAfterDrop();
+            _ = OpenWorkspaceAppInSideAsync(app, insertAt);
+        }
+        else if (e.Data.GetDataPresent(WorkspacePaneDragFormat) &&
+                 e.Data.GetData(WorkspacePaneDragFormat) is string paneId)
+        {
+            var point = e.GetPosition(BrowserWorkspaceGrid);
+            var insertAt = point.X < BrowserWorkspaceGrid.ActualWidth / 2 ? 0 : _workspacePanes.Count;
+            MoveWorkspacePane(paneId, insertAt);
+        }
+        e.Handled = true;
+    }
+
+    private void WorkspacePane_DragOver(object sender, DragEventArgs e)
+    {
+        e.Effects = e.Data.GetDataPresent(WorkspaceAppDragFormat)
+            ? DragDropEffects.Copy
+            : e.Data.GetDataPresent(WorkspacePaneDragFormat) ? DragDropEffects.Move : DragDropEffects.None;
+        e.Handled = true;
+    }
+
+    private void WorkspacePane_Drop(object sender, DragEventArgs e)
+    {
+        if (sender is not FrameworkElement element || element.Tag is not string targetPaneId)
+            return;
+        var targetIndex = _workspacePanes.FindIndex(pane => pane.Id == targetPaneId);
+        if (targetIndex < 0 && element is Border border)
+            targetIndex = _workspacePanes.FindIndex(pane => ReferenceEquals(pane.Frame, border));
+        if (targetIndex < 0) return;
+
+        if (e.Data.GetDataPresent(WorkspaceAppDragFormat) &&
+            e.Data.GetData(WorkspaceAppDragFormat) is string appId &&
+            _workspaceApps.TryGetValue(appId, out var app))
+        {
+            var point = e.GetPosition(element);
+            var horizontalEdgeDistance = Math.Min(point.X, element.ActualWidth - point.X) /
+                                         Math.Max(1, element.ActualWidth);
+            var verticalEdgeDistance = Math.Min(point.Y, element.ActualHeight - point.Y) /
+                                       Math.Max(1, element.ActualHeight);
+            _workspaceSplitHorizontally = horizontalEdgeDistance < verticalEdgeDistance;
+            var beforeTarget = _workspaceSplitHorizontally
+                ? point.X < element.ActualWidth / 2
+                : point.Y < element.ActualHeight / 2;
+            var insertAt = beforeTarget ? targetIndex : targetIndex + 1;
+            SuppressAppRailClickAfterDrop();
+            _ = OpenWorkspaceAppInSideAsync(app, insertAt);
+        }
+        else if (e.Data.GetDataPresent(WorkspacePaneDragFormat) &&
+                 e.Data.GetData(WorkspacePaneDragFormat) is string sourcePaneId)
+        {
+            var point = e.GetPosition(element);
+            var beforeTarget = _workspaceSplitHorizontally
+                ? point.X < element.ActualWidth / 2
+                : point.Y < element.ActualHeight / 2;
+            MoveWorkspacePane(sourcePaneId, beforeTarget ? targetIndex : targetIndex + 1);
+        }
+        e.Handled = true;
+    }
+
+    private void MoveWorkspacePane(string paneId, int targetIndex)
+    {
+        var sourceIndex = _workspacePanes.FindIndex(pane => pane.Id == paneId);
+        if (sourceIndex < 0 || _workspacePanes.Count < 2) return;
+        var pane = _workspacePanes[sourceIndex];
+        targetIndex = Math.Clamp(targetIndex, 0, _workspacePanes.Count);
+        _workspacePanes.RemoveAt(sourceIndex);
+        if (sourceIndex < targetIndex)
+            targetIndex--;
+        targetIndex = Math.Clamp(targetIndex, 0, _workspacePanes.Count);
+        _workspacePanes.Insert(targetIndex, pane);
+        RebuildWorkspaceLayout();
+        ActivateWorkspacePane(pane);
+    }
+
+    private async Task OpenWorkspaceAppInSideAsync(WorkspaceAppEntry app, int insertIndex)
+    {
+        if (_workspacePanes.Count >= MaxWorkspacePanes)
+        {
+            StatusText.Text = "This workspace already has four independent windows. Close one before adding another.";
+            return;
+        }
+
+        await OpenWebAppAsync(app.Url, app.Name, _returnUrl, app.Id, createNewPane: true, insertIndex);
+    }
+
+    private void SetAppRailVisible(bool visible)
+    {
+        if (_appRailVisible == visible) return;
+        _appRailVisible = visible;
+        if (visible)
+        {
+            _appRailHideTimer.Stop();
+            _ = RefreshLocalizedBackdropAsync();
+        }
+        var transform = AppRailPanel.RenderTransform as TranslateTransform;
+        if (transform is null)
+        {
+            transform = new TranslateTransform(-290, 0);
+            AppRailPanel.RenderTransform = transform;
+        }
+        transform.BeginAnimation(TranslateTransform.XProperty, new DoubleAnimation
+        {
+            To = visible ? 0 : -290,
+            Duration = TimeSpan.FromMilliseconds(SystemParameters.ClientAreaAnimation ? 190 : 0),
+            EasingFunction = new CubicEase { EasingMode = visible ? EasingMode.EaseOut : EasingMode.EaseIn }
+        });
+        if (!visible) _appRailHideTimer.Stop();
+    }
+
+    private void SetHomeBarVisible(bool visible)
+    {
+        if (_homeBarVisible == visible) return;
+        _homeBarVisible = visible;
+        if (visible)
+        {
+            _homeBarHideTimer.Stop();
+            _ = RefreshLocalizedBackdropAsync();
+        }
+        var transform = AppHomeBar.RenderTransform as TranslateTransform;
+        if (transform is null)
+        {
+            transform = new TranslateTransform(0, -58);
+            AppHomeBar.RenderTransform = transform;
+        }
+        transform.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation
+        {
+            To = visible ? 0 : -58,
+            Duration = TimeSpan.FromMilliseconds(SystemParameters.ClientAreaAnimation ? 190 : 0),
+            EasingFunction = new CubicEase { EasingMode = visible ? EasingMode.EaseOut : EasingMode.EaseIn }
+        });
+        if (!visible) _homeBarHideTimer.Stop();
+    }
+
+    private void AppRail_MouseEnter(object sender, MouseEventArgs e) => _appRailHideTimer.Stop();
+
+    private void AppRail_MouseLeave(object sender, MouseEventArgs e)
+    {
+        _appRailHideTimer.Stop();
+        _appRailHideTimer.Start();
+    }
+
+    private void AppHomeBar_MouseEnter(object sender, MouseEventArgs e) => _homeBarHideTimer.Stop();
+
+    private void AppHomeBar_MouseLeave(object sender, MouseEventArgs e)
+    {
+        _homeBarHideTimer.Stop();
+        _homeBarHideTimer.Start();
+    }
+
+    private void Window_PreviewMouseMove(object sender, MouseEventArgs e)
+    {
+        if (AppOverlayCanvas.Visibility != Visibility.Visible) return;
+        var point = e.GetPosition(this);
+        if (point.Y <= 18)
+            SetHomeBarVisible(true);
+        else if (!AppHomeBar.IsMouseOver && !_homeBarHideTimer.IsEnabled)
+        {
+            _homeBarHideTimer.Start();
+        }
+
+        if (point.X <= 10 && point.Y >= 52)
+            SetAppRailVisible(true);
+        else if (!AppRailPanel.IsMouseOver && !_appRailHideTimer.IsEnabled)
+        {
+            _appRailHideTimer.Start();
+        }
+    }
+
+    private void ToggleBottomBar_Click(object sender, RoutedEventArgs e)
+    {
+        _bottomBarVisible = !_bottomBarVisible;
+        ToggleBottomBarButton.Content = _bottomBarVisible ? "▁" : "▂";
+        ToggleBottomBarButton.ToolTip = _bottomBarVisible ? "Hide the LifeLink bottom bar" : "Show the LifeLink bottom bar";
+        AppBottomBar.Visibility = _bottomBarVisible ? Visibility.Visible : Visibility.Collapsed;
+        PositionAppPane(center: false);
+        if (_bottomBarVisible)
+            _ = RefreshLocalizedBackdropAsync();
+    }
+
+    private async Task RefreshLocalizedBackdropAsync()
+    {
+        if (_capturingBackdrop || LifeLinkView.CoreWebView2 is not { } core ||
+            DateTime.UtcNow - _lastBackdropCaptureUtc < TimeSpan.FromMilliseconds(900))
+        {
+            UpdateLocalizedBlurImages();
+            return;
+        }
+
+        _capturingBackdrop = true;
+        try
+        {
+            using var stream = new MemoryStream();
+            await core.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png, stream);
+            if (stream.Length == 0) return;
+            stream.Position = 0;
+            var bitmap = new BitmapImage();
+            bitmap.BeginInit();
+            bitmap.CacheOption = BitmapCacheOption.OnLoad;
+            bitmap.StreamSource = stream;
+            bitmap.EndInit();
+            bitmap.Freeze();
+            _lifeLinkBackdrop = bitmap;
+            _lastBackdropCaptureUtc = DateTime.UtcNow;
+            UpdateLocalizedBlurImages();
+        }
+        catch (Exception ex)
+        {
+            StartupDiagnostics.Write("Could not capture the local LifeLink backdrop for workspace glass surfaces.", ex);
+        }
+        finally
+        {
+            _capturingBackdrop = false;
+        }
+    }
+
+    private void SetLocalizedBlurCrop(Image image, double left, double top, double width, double height)
+    {
+        if (_lifeLinkBackdrop is null || ActualWidth <= 0 || ActualHeight <= 0 || width <= 0 || height <= 0)
+        {
+            image.Source = null;
+            return;
+        }
+
+        var scaleX = _lifeLinkBackdrop.PixelWidth / ActualWidth;
+        var scaleY = _lifeLinkBackdrop.PixelHeight / ActualHeight;
+        var x = Math.Clamp((int)Math.Round(left * scaleX), 0, _lifeLinkBackdrop.PixelWidth - 1);
+        var y = Math.Clamp((int)Math.Round(top * scaleY), 0, _lifeLinkBackdrop.PixelHeight - 1);
+        var cropWidth = Math.Clamp((int)Math.Round(width * scaleX), 1, _lifeLinkBackdrop.PixelWidth - x);
+        var cropHeight = Math.Clamp((int)Math.Round(height * scaleY), 1, _lifeLinkBackdrop.PixelHeight - y);
+        var crop = new CroppedBitmap(_lifeLinkBackdrop, new Int32Rect(x, y, cropWidth, cropHeight));
+        crop.Freeze();
+        image.Source = crop;
+    }
+
+    private void UpdateLocalizedBlurImages()
+    {
+        if (_lifeLinkBackdrop is null) return;
+        var paneLeft = Canvas.GetLeft(AppPane);
+        var paneTop = Canvas.GetTop(AppPane);
+        SetLocalizedBlurCrop(AppRailBlurImage, Canvas.GetLeft(AppRailPanel), Canvas.GetTop(AppRailPanel),
+            AppRailPanel.Width, AppRailPanel.Height);
+        SetLocalizedBlurCrop(AppHomeBarBlurImage, Canvas.GetLeft(AppHomeBar), Canvas.GetTop(AppHomeBar),
+            AppHomeBar.Width, AppHomeBar.Height);
+        if (_bottomBarVisible)
+            SetLocalizedBlurCrop(AppBottomBarBlurImage, Canvas.GetLeft(AppBottomBar), Canvas.GetTop(AppBottomBar),
+                AppBottomBar.Width, AppBottomBar.Height);
+        SetLocalizedBlurCrop(AppToolbarBlurImage, paneLeft + AppToolbar.Margin.Left, paneTop + AppToolbar.Margin.Top,
+            Math.Max(1, AppPane.ActualWidth - AppToolbar.Margin.Left - AppToolbar.Margin.Right),
+            AppToolbar.ActualHeight);
+    }
+
+    private async Task<bool> OpenWebAppAsync(
+        string rawUrl,
+        string name,
+        string returnUrl,
+        string appId = "",
+        bool createNewPane = false,
+        int? insertIndex = null)
+    {
+        if (!TryGetSafeWebUri(rawUrl, out var target))
+        {
+            SendLaunchResult(false, "LifeLink rejected that URL. Only normal HTTP and HTTPS websites can open here.");
+            return false;
+        }
+
+        if (IsLifeLinkShellUri(target))
+        {
+            ReturnToLifeLink(target.AbsoluteUri);
+            return true;
+        }
+
+        _returnUrl = IsLifeLinkShellUri(returnUrl) ? returnUrl : LifeLinkUrl;
+        _activeWebsiteOrigin = target.Host;
+        _pendingAuthCallbackUrl = null;
+        var displayName = string.IsNullOrWhiteSpace(name)
+            ? target.Host
+            : name.Trim()[..Math.Min(name.Trim().Length, 80)];
+        _activeAppName = displayName;
+
+        try
+        {
+            if (_environment is null)
+                throw new InvalidOperationException("The LifeLink browser environment is not ready.");
+
+            AnimateAppPaneIn();
+            WorkspacePane pane;
+            if (createNewPane || _workspacePanes.Count == 0)
+            {
+                if (_workspacePanes.Count >= MaxWorkspacePanes)
+                {
+                    StatusText.Text = "This workspace already has four independent windows. Close one before adding another.";
+                    return false;
+                }
+
+                pane = await CreateWorkspacePaneAsync(
+                    appId, displayName, target.AbsoluteUri,
+                    insertIndex ?? _workspacePanes.Count,
+                    usePrimaryView: _workspacePanes.Count == 0);
+            }
+            else
+            {
+                pane = _activeWorkspacePane ?? _workspacePanes[0];
+            }
+
+            pane.AppId = appId;
+            pane.Name = displayName;
+            pane.Url = target.AbsoluteUri;
+            pane.TitleText.Text = displayName;
+            pane.AppId = RegisterWorkspaceApp(appId, displayName, target.AbsoluteUri);
+            ActivateWorkspacePane(pane);
+            AddressBox.Text = target.AbsoluteUri;
+            UpdateNavigationButtons();
+            SetToolbarVisible(false);
+            pane.View.CoreWebView2?.Navigate(target.AbsoluteUri);
+            StatusText.Text = "Running " + displayName + " in an independent LifeLink WebView2 window…";
+            return true;
+        }
+        catch (Exception ex)
+        {
+            StatusText.Text = "The native website surface could not open " + displayName + ": " + ex.Message;
+            if (_workspacePanes.Count == 0)
+                CollapseAppPaneImmediately();
+            return false;
+        }
+    }
+
+    private async void OpenWebApp(string rawUrl, string name, string returnUrl, string appId = "")
+    {
+        await OpenWebAppAsync(rawUrl, name, returnUrl, appId);
+    }
+
+    private async Task OpenWebWorkspaceAsync(JsonElement message)
+    {
+        try
+        {
+            if (!message.TryGetProperty("pages", out var pages) || pages.ValueKind != JsonValueKind.Array)
+            {
+                StatusText.Text = "The Focus workspace did not contain a valid page list.";
+                return;
+            }
+
+            var validPages = new List<(string Name, string Url)>();
+            foreach (var item in pages.EnumerateArray())
+            {
+                if (validPages.Count >= MaxWorkspacePanes) break;
+                var url = GetString(item, "url");
+                if (!TryGetSafeWebUri(url, out var safe)) continue;
+                var pageName = GetString(item, "title");
+                if (string.IsNullOrWhiteSpace(pageName)) pageName = safe.Host;
+                validPages.Add((pageName[..Math.Min(pageName.Length, 80)], safe.AbsoluteUri));
+            }
+            if (validPages.Count == 0)
+            {
+                StatusText.Text = "No safe website links were available in this Focus workspace.";
+                return;
+            }
+
+            var active = _activeWorkspacePane ?? _workspacePanes.FirstOrDefault();
+            foreach (var oldPane in _workspacePanes.ToArray())
+            {
+                if (ReferenceEquals(oldPane, active)) continue;
+                _workspacePanes.Remove(oldPane);
+                if (oldPane.View.Parent is Panel oldParent)
+                    oldParent.Children.Remove(oldPane.View);
+                if (oldPane.View != AppView)
+                    oldPane.View.Dispose();
+            }
+            _activeWorkspacePane = active;
+            RebuildWorkspaceLayout();
+
+            var returnUrl = GetString(message, "returnUrl");
+            if (!IsLifeLinkShellUri(returnUrl)) returnUrl = LifeLinkUrl;
+            var openedCount = 0;
+            for (var index = 0; index < validPages.Count; index++)
+            {
+                var page = validPages[index];
+                var appId = "task-page:" + new Uri(page.Url).Host.ToLowerInvariant();
+                if (await OpenWebAppAsync(
+                    page.Url, page.Name, returnUrl, appId,
+                    createNewPane: index > 0,
+                    insertIndex: _workspacePanes.Count))
+                    openedCount++;
+            }
+            StatusText.Text = openedCount == validPages.Count
+                ? "Focus workspace opened with " + openedCount + " independent WebView2 windows."
+                : "Focus workspace opened " + openedCount + " of " + validPages.Count + " requested windows.";
+            RefreshAppRail();
+        }
+        catch (Exception ex)
+        {
+            StatusText.Text = "Could not open the Focus workspace: " + ex.Message;
+            StartupDiagnostics.Write("Focus workspace WebView2 launch failed.", ex);
+        }
+    }
+
+    private void ConfigureAppView(WorkspacePane pane)
+    {
+        if (pane.IsConfigured || pane.View.CoreWebView2 is not { } core) return;
         ConfigureCommonSettings(core, enableBridge: false);
-        core.NavigationStarting += App_NavigationStarting;
+        core.NavigationStarting += (_, args) => App_NavigationStarting(pane, args);
         core.WebResourceResponseReceived += (_, responseArgs) =>
         {
             if (responseArgs.Response is null || responseArgs.Response.StatusCode < 400)
@@ -437,40 +1385,54 @@ public partial class MainWindow : Window
             if (Uri.TryCreate(failedUrl, UriKind.Absolute, out var failedUri) &&
                 failedUri.Scheme is "http" or "https")
             {
-                _failedWebsiteUrl = failedUri.AbsoluteUri;
+                pane.FailedUrl = failedUri.AbsoluteUri;
+                if (ReferenceEquals(pane, _activeWorkspacePane))
+                    _failedWebsiteUrl = pane.FailedUrl;
             }
         };
         core.NavigationCompleted += async (_, args) =>
         {
             if (Uri.TryCreate(core.Source, UriKind.Absolute, out var current))
             {
-                AddressBox.Text = current.AbsoluteUri;
-                if (!args.IsSuccess && current.Scheme is "http" or "https")
-                    _failedWebsiteUrl = current.AbsoluteUri;
+                pane.Url = current.AbsoluteUri;
+                TouchWorkspaceApp(pane, current);
+                if (ReferenceEquals(pane, _activeWorkspacePane))
+                {
+                    AddressBox.Text = current.AbsoluteUri;
+                    pane.FailedUrl = !args.IsSuccess && current.Scheme is "http" or "https"
+                        ? current.AbsoluteUri
+                        : null;
+                    _failedWebsiteUrl = pane.FailedUrl;
+                    StatusText.Text = args.IsSuccess ? "Website ready · " + pane.Name : "Website navigation error: " + args.WebErrorStatus;
+                    UpdateNavigationButtons();
+                }
+
                 if (!string.IsNullOrWhiteSpace(_pendingAuthCallbackUrl) &&
                     string.Equals(current.AbsoluteUri, _pendingAuthCallbackUrl, StringComparison.OrdinalIgnoreCase))
                 {
                     _pendingAuthCallbackUrl = null;
                     SendWebsiteNavigation(current.AbsoluteUri, args.IsSuccess, core.DocumentTitle);
-                    UpdateNavigationButtons();
-                    StatusText.Text = args.IsSuccess ? "Sign-in callback returned to LifeLink" : "Sign-in callback navigation failed";
                     return;
                 }
-                SendWebsiteNavigation(current.AbsoluteUri, args.IsSuccess, core.DocumentTitle);
+
+                // Only the active pane may update LifeLink's shared browser toolbar
+                // and current-page state. Inactive panes still contribute their
+                // independent history/preview snapshots.
+                if (ReferenceEquals(pane, _activeWorkspacePane))
+                    SendWebsiteNavigation(current.AbsoluteUri, args.IsSuccess, core.DocumentTitle);
                 if (args.IsSuccess)
                     _ = SendRecentWebsiteSnapshotAsync(core, current.AbsoluteUri, core.DocumentTitle);
             }
-            UpdateNavigationButtons();
-            StatusText.Text = args.IsSuccess ? "Website ready" : "Website navigation error: " + args.WebErrorStatus;
         };
-        core.NewWindowRequested += (_, args) => HandlePopupRequest(args);
+        core.NewWindowRequested += (_, args) => HandlePopupRequest(pane, args);
         core.PermissionRequested += App_PermissionRequested;
         core.DownloadStarting += (_, args) =>
         {
             var operation = args.DownloadOperation;
             var sourceUrl = operation?.Uri ?? "";
             var fileName = Path.GetFileName(args.ResultFilePath);
-            StatusText.Text = "Download requested · " + (string.IsNullOrWhiteSpace(fileName) ? "WebView2 download" : fileName);
+            if (ReferenceEquals(pane, _activeWorkspacePane))
+                StatusText.Text = "Download requested · " + (string.IsNullOrWhiteSpace(fileName) ? "WebView2 download" : fileName);
             if (LifeLinkView.CoreWebView2 is not null)
                 LifeLinkView.CoreWebView2.PostWebMessageAsJson(JsonSerializer.Serialize(new
                 {
@@ -481,6 +1443,7 @@ public partial class MainWindow : Window
                     totalBytes = operation?.TotalBytesToReceive ?? 0
                 }));
         };
+        pane.IsConfigured = true;
     }
 
     private static void ConfigureCommonSettings(CoreWebView2 core, bool enableBridge)
@@ -546,7 +1509,16 @@ public partial class MainWindow : Window
                     OpenWebApp(
                         GetString(root, "url"),
                         GetString(root, "name"),
-                        GetString(root, "returnUrl"));
+                        GetString(root, "returnUrl"),
+                        GetString(root, "appId"));
+                    break;
+
+                case "lifelink.openWebWorkspace":
+                    _ = OpenWebWorkspaceAsync(root.Clone());
+                    break;
+
+                case "lifelink.webAppCatalog":
+                    ImportWorkspaceAppCatalog(root);
                     break;
 
                 case "lifelink.openSystemBrowser":
@@ -736,9 +1708,11 @@ public partial class MainWindow : Window
             DispatcherPriority.Normal);
     }
 
-    private void App_NavigationStarting(object? sender, CoreWebView2NavigationStartingEventArgs e)
+    private void App_NavigationStarting(WorkspacePane pane, CoreWebView2NavigationStartingEventArgs e)
     {
-        _failedWebsiteUrl = null;
+        pane.FailedUrl = null;
+        if (ReferenceEquals(pane, _activeWorkspacePane))
+            _failedWebsiteUrl = null;
 
         if (DesktopProtocolRouter.IsSupportedLaunchUri(e.Uri))
         {
@@ -762,11 +1736,13 @@ public partial class MainWindow : Window
         if (!string.IsNullOrWhiteSpace(_pendingAuthCallbackUrl) &&
             string.Equals(target.AbsoluteUri, _pendingAuthCallbackUrl, StringComparison.OrdinalIgnoreCase))
         {
-            AddressBox.Text = target.AbsoluteUri;
+            if (ReferenceEquals(pane, _activeWorkspacePane))
+                AddressBox.Text = target.AbsoluteUri;
             return;
         }
 
-        AddressBox.Text = target.AbsoluteUri;
+        if (ReferenceEquals(pane, _activeWorkspacePane))
+            AddressBox.Text = target.AbsoluteUri;
 
         // about:blank is the safe empty document used to clear the previous
         // app view and is also a normal primitive for JavaScript-created tabs.
@@ -778,59 +1754,6 @@ public partial class MainWindow : Window
         e.Cancel = true;
         if (target.Scheme is "mailto" or "tel")
             TryOpenSystemBrowser(target.AbsoluteUri);
-    }
-
-    private async void OpenWebApp(string rawUrl, string name, string returnUrl)
-    {
-        if (!TryGetSafeWebUri(rawUrl, out var target))
-        {
-            SendLaunchResult(false, "LifeLink rejected that URL. Only normal HTTP and HTTPS websites can open here.");
-            return;
-        }
-
-        if (IsLifeLinkShellUri(target))
-        {
-            ReturnToLifeLink(target.AbsoluteUri);
-            return;
-        }
-
-        _returnUrl = IsLifeLinkShellUri(returnUrl) ? returnUrl : LifeLinkUrl;
-        _activeWebsiteOrigin = target.Host;
-        _pendingAuthCallbackUrl = null;
-        _activeAppName = string.IsNullOrWhiteSpace(name)
-            ? target.Host
-            : name.Trim()[..Math.Min(name.Trim().Length, 80)];
-
-        try
-        {
-            if (_environment is null)
-                throw new InvalidOperationException("The LifeLink browser environment is not ready.");
-
-            // Reveal the visual host before initialising WebView2. The viewer
-            // canvas starts Collapsed, and the composition control must enter
-            // the loaded visual tree before its first EnsureCoreWebView2Async call.
-            AnimateAppPaneIn();
-
-            await AppView.EnsureCoreWebView2Async(_environment)
-                .WaitAsync(TimeSpan.FromSeconds(BrowserInitializationTimeoutSeconds));
-
-            if (!_appViewConfigured)
-            {
-                ConfigureAppView();
-                _appViewConfigured = true;
-            }
-            PositionAppPane(center: true);
-            AddressBox.Text = target.AbsoluteUri;
-            UpdateNavigationButtons();
-            SetToolbarVisible(false);
-            AppView.CoreWebView2.Navigate(target.AbsoluteUri);
-            StatusText.Text = "Running " + _activeAppName + " in LifeLink's native website surface…";
-        }
-        catch (Exception ex)
-        {
-            CollapseAppPaneImmediately();
-            StatusText.Text = "The native website surface could not open " + _activeAppName + ": " + ex.Message;
-        }
     }
 
     private void ReturnToLifeLink(string? destination = null, bool preservePageReader = false)
@@ -872,7 +1795,8 @@ public partial class MainWindow : Window
             OpenWebApp(
                 GetString(message, "url"),
                 GetString(message, "name"),
-                GetString(message, "returnUrl"));
+                GetString(message, "returnUrl"),
+                GetString(message, "appId"));
             return;
         }
 
@@ -883,7 +1807,7 @@ public partial class MainWindow : Window
     {
         try
         {
-            var core = AppView.CoreWebView2 ?? throw new InvalidOperationException(
+            var core = ActiveAppCore ?? throw new InvalidOperationException(
                 "Open a website in the LifeLink browser before filling a login.");
             if (!Uri.TryCreate(core.Source, UriKind.Absolute, out var current) ||
                 current.Scheme is not ("http" or "https"))
@@ -965,7 +1889,7 @@ public partial class MainWindow : Window
     {
         try
         {
-            var core = AppView.CoreWebView2 ?? throw new InvalidOperationException(
+            var core = ActiveAppCore ?? throw new InvalidOperationException(
                 "Open a website in the LifeLink browser before using personal autofill.");
             if (!Uri.TryCreate(core.Source, UriKind.Absolute, out var current) ||
                 current.Scheme is not ("http" or "https"))
@@ -1356,26 +2280,29 @@ public partial class MainWindow : Window
         LifeLinkView.CoreWebView2.PostWebMessageAsJson(payload);
     }
 
-    private void HandlePopupRequest(CoreWebView2NewWindowRequestedEventArgs args)
+    private void HandlePopupRequest(WorkspacePane pane, CoreWebView2NewWindowRequestedEventArgs args)
     {
-        // LifeLink deliberately has one browsing surface. A target=_blank link or
-        // window.open URL becomes navigation in that same WebView2, so Back returns
-        // to the page that initiated it. An about:blank script-created popup cannot
-        // be faithfully merged into the current document; keep the current page and
-        // explain the limitation rather than creating a stray window.
+        // Each workspace pane owns its own WebView2. A target=_blank link or
+        // window.open URL stays in the pane that initiated it, so its Back history
+        // remains independent. An about:blank script-created popup cannot be
+        // faithfully merged into the current document; keep the current page and
+        // explain the limitation rather than creating an untracked native window.
         args.Handled = true;
         if (string.Equals(args.Uri, "about:blank", StringComparison.OrdinalIgnoreCase))
         {
-            StatusText.Text = "This site requested a script-created blank popup. Its content was kept in the current LifeLink window for safety.";
+            if (ReferenceEquals(pane, _activeWorkspacePane))
+                StatusText.Text = "This site requested a script-created blank popup. Its content was kept in the current LifeLink window for safety.";
             return;
         }
 
         if (TryGetSafeWebUri(args.Uri, out var target))
         {
-            AddressBox.Text = target.AbsoluteUri;
-            Dispatcher.BeginInvoke(() => AppView.CoreWebView2?.Navigate(target.AbsoluteUri),
+            if (ReferenceEquals(pane, _activeWorkspacePane))
+                AddressBox.Text = target.AbsoluteUri;
+            Dispatcher.BeginInvoke(() => pane.View.CoreWebView2?.Navigate(target.AbsoluteUri),
                 DispatcherPriority.Normal);
-            StatusText.Text = "Opened link in the current LifeLink browser";
+            if (ReferenceEquals(pane, _activeWorkspacePane))
+                StatusText.Text = "Opened link in the current LifeLink browser";
         }
     }
 
@@ -1441,7 +2368,7 @@ public partial class MainWindow : Window
 
     private void UpdateNavigationButtons()
     {
-        if (AppView.CoreWebView2 is not { } core) return;
+        if (ActiveAppCore is not { } core) return;
         BackButton.IsEnabled = core.CanGoBack ||
             AppOverlayCanvas.Visibility == Visibility.Visible;
         ForwardButton.IsEnabled = core.CanGoForward;
@@ -1524,7 +2451,7 @@ public partial class MainWindow : Window
 
     private void Bookmark_Click(object sender, RoutedEventArgs e)
     {
-        var core = AppView.CoreWebView2;
+        var core = ActiveAppCore;
         if (core is null || !TryGetSafeWebUri(core.Source, out var current))
         {
             StatusText.Text = "Open a website before saving a bookmark.";
@@ -1535,9 +2462,9 @@ public partial class MainWindow : Window
 
     private void Back_Click(object sender, RoutedEventArgs e)
     {
-        if (AppView.CoreWebView2?.CanGoBack == true)
+        if (ActiveAppCore?.CanGoBack == true)
         {
-            AppView.CoreWebView2.GoBack();
+            ActiveAppCore!.GoBack();
             return;
         }
 
@@ -1551,17 +2478,17 @@ public partial class MainWindow : Window
 
     private void Forward_Click(object sender, RoutedEventArgs e)
     {
-        if (AppView.CoreWebView2?.CanGoForward == true) AppView.CoreWebView2.GoForward();
+        if (ActiveAppCore?.CanGoForward == true) ActiveAppCore.GoForward();
         UpdateNavigationButtons();
     }
 
-    private void Refresh_Click(object sender, RoutedEventArgs e) => AppView.CoreWebView2?.Reload();
+    private void Refresh_Click(object sender, RoutedEventArgs e) => ActiveAppCore?.Reload();
 
     private void Proxy_Click(object sender, RoutedEventArgs e)
     {
-        var websiteUrl = _failedWebsiteUrl;
+        var websiteUrl = _activeWorkspacePane?.FailedUrl ?? _failedWebsiteUrl;
         if (string.IsNullOrWhiteSpace(websiteUrl) &&
-            Uri.TryCreate(AppView.CoreWebView2?.Source, UriKind.Absolute, out var current) &&
+            Uri.TryCreate(ActiveAppCore?.Source, UriKind.Absolute, out var current) &&
             current.Scheme is "http" or "https")
             websiteUrl = current.AbsoluteUri;
 
@@ -1574,7 +2501,7 @@ public partial class MainWindow : Window
         try
         {
             Clipboard.SetText(websiteUrl);
-            AppView.CoreWebView2?.Navigate("https://www.croxyproxy.com/");
+            ActiveAppCore?.Navigate("https://www.croxyproxy.com/");
 
             StatusText.Text = "Website address copied. CroxyProxy opened — paste the address into its input.";
         }
@@ -1587,7 +2514,7 @@ public partial class MainWindow : Window
     private async void FillLogin_Click(object sender, RoutedEventArgs e)
     {
         var shell = LifeLinkView.CoreWebView2;
-        var website = AppView.CoreWebView2;
+        var website = ActiveAppCore;
         if (!_shellReady || shell is null)
         {
             StatusText.Text = "LifeLink workspace is not ready for vault autofill";
@@ -1728,9 +2655,9 @@ public partial class MainWindow : Window
                 {
                     if (TryGetSafeWebUri(entry.Url, out var target))
                     {
-                        AppView.CoreWebView2?.Navigate(target.AbsoluteUri);
+                        ActiveAppCore?.Navigate(target.AbsoluteUri);
                         window.Close();
-                        AppView.Focus();
+                        ActiveAppView.Focus();
                     }
                 };
                 items.Children.Add(card);
@@ -1932,7 +2859,7 @@ public partial class MainWindow : Window
 
     private async Task ReadCurrentWebsiteIntoLifeLinkAsync()
     {
-        var core = AppView.CoreWebView2;
+        var core = ActiveAppCore;
         if (core is null || LifeLinkView.CoreWebView2 is null)
         {
             StatusText.Text = "The website reader is not ready yet.";
@@ -2087,8 +3014,8 @@ public partial class MainWindow : Window
             StatusText.Text = "Enter a valid HTTP or HTTPS address";
             return;
         }
-        AppView.CoreWebView2?.Navigate(target.AbsoluteUri);
-        AppView.Focus();
+        ActiveAppCore?.Navigate(target.AbsoluteUri);
+        ActiveAppView.Focus();
     }
 
     private void Window_PreviewKeyDown(object sender, KeyEventArgs e)
@@ -2151,28 +3078,32 @@ public partial class MainWindow : Window
         var wasVisible = AppPane.Visibility == Visibility.Visible &&
                          AppOverlayCanvas.Visibility == Visibility.Visible;
         var currentY = wasVisible ? _appPaneMotion.Y : 12d;
-        var currentScrimOpacity = wasVisible ? AppOverlayScrim.Opacity : 0d;
         var transition = ++_overlayTransitionVersion;
 
         StopOverlayAnimations();
         _appPaneMotion.Y = currentY;
-        AppOverlayScrim.Opacity = currentScrimOpacity;
         _toolbarHideTimer.Stop();
         ResetToolbarPosition();
 
         AppOverlayCanvas.Visibility = Visibility.Visible;
-        AppOverlayScrim.Visibility = Visibility.Visible;
+        AppOverlayScrim.BeginAnimation(UIElement.OpacityProperty, null);
+        AppOverlayScrim.Opacity = 0;
+        AppOverlayScrim.Visibility = Visibility.Collapsed;
         AppPane.Visibility = Visibility.Visible;
         AppPane.Opacity = 1;
-        AppView.Visibility = Visibility.Visible;
-        LifeLinkView.Visibility = Visibility.Hidden;
+        LifeLinkView.Visibility = Visibility.Visible;
+        foreach (var pane in _workspacePanes)
+            pane.View.Visibility = Visibility.Visible;
+        if (_workspacePanes.Count == 0)
+            AppView.Visibility = Visibility.Visible;
 
-        // Only translate the already-composited WebView by a few pixels. No
-        // scale, blur, shadow, or opacity animation is applied to the web surface.
+        PositionAppPane(center: false);
+        _ = RefreshLocalizedBackdropAsync();
+
         var slide = new DoubleAnimation
         {
             To = 0,
-            Duration = TimeSpan.FromMilliseconds(SystemParameters.ClientAreaAnimation ? 230 : 0),
+            Duration = TimeSpan.FromMilliseconds(SystemParameters.ClientAreaAnimation ? 210 : 0),
             EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
         };
         slide.Completed += (_, _) =>
@@ -2182,20 +3113,6 @@ public partial class MainWindow : Window
             _appPaneMotion.Y = 0;
         };
         _appPaneMotion.BeginAnimation(TranslateTransform.YProperty, slide);
-
-        var dim = new DoubleAnimation
-        {
-            To = 1,
-            Duration = TimeSpan.FromMilliseconds(SystemParameters.ClientAreaAnimation ? 210 : 0),
-            EasingFunction = new QuadraticEase { EasingMode = EasingMode.EaseOut }
-        };
-        dim.Completed += (_, _) =>
-        {
-            if (transition != _overlayTransitionVersion) return;
-            AppOverlayScrim.BeginAnimation(UIElement.OpacityProperty, null);
-            AppOverlayScrim.Opacity = 1;
-        };
-        AppOverlayScrim.BeginAnimation(UIElement.OpacityProperty, dim);
     }
 
     private void AnimateAppPaneOut()
@@ -2207,20 +3124,17 @@ public partial class MainWindow : Window
         }
 
         var currentY = _appPaneMotion.Y;
-        var currentScrimOpacity = AppOverlayScrim.Opacity;
         var transition = ++_overlayTransitionVersion;
-
         StopOverlayAnimations();
         _appPaneMotion.Y = currentY;
-        AppOverlayScrim.Opacity = currentScrimOpacity;
         _toolbarHideTimer.Stop();
+        _appRailHideTimer.Stop();
+        _homeBarHideTimer.Stop();
 
-        // Esc/Close reverses the same short slide and fades the dimmer. The
-        // website stays at native size and full opacity for the entire motion.
         var slide = new DoubleAnimation
         {
             To = 12,
-            Duration = TimeSpan.FromMilliseconds(SystemParameters.ClientAreaAnimation ? 190 : 0),
+            Duration = TimeSpan.FromMilliseconds(SystemParameters.ClientAreaAnimation ? 175 : 0),
             EasingFunction = new CubicEase { EasingMode = EasingMode.EaseIn }
         };
         slide.Completed += (_, _) =>
@@ -2229,20 +3143,6 @@ public partial class MainWindow : Window
             CollapseAppPaneImmediately();
         };
         _appPaneMotion.BeginAnimation(TranslateTransform.YProperty, slide);
-
-        var dim = new DoubleAnimation
-        {
-            To = 0,
-            Duration = TimeSpan.FromMilliseconds(SystemParameters.ClientAreaAnimation ? 180 : 0),
-            EasingFunction = new QuadraticEase { EasingMode = EasingMode.EaseIn }
-        };
-        dim.Completed += (_, _) =>
-        {
-            if (transition != _overlayTransitionVersion) return;
-            AppOverlayScrim.BeginAnimation(UIElement.OpacityProperty, null);
-            AppOverlayScrim.Opacity = 0;
-        };
-        AppOverlayScrim.BeginAnimation(UIElement.OpacityProperty, dim);
     }
 
     private void StopOverlayAnimations()
@@ -2267,32 +3167,72 @@ public partial class MainWindow : Window
         ++_overlayTransitionVersion;
         StopOverlayAnimations();
         _toolbarHideTimer.Stop();
+        _appRailHideTimer.Stop();
+        _homeBarHideTimer.Stop();
         ResetToolbarPosition();
+
+        if (AppRailPanel.RenderTransform is TranslateTransform railTransform)
+        {
+            railTransform.BeginAnimation(TranslateTransform.XProperty, null);
+            railTransform.X = -290;
+        }
+        if (AppHomeBar.RenderTransform is TranslateTransform homeTransform)
+        {
+            homeTransform.BeginAnimation(TranslateTransform.YProperty, null);
+            homeTransform.Y = -58;
+        }
+        _appRailVisible = false;
+        _homeBarVisible = false;
+        _bottomBarVisible = false;
+        ToggleBottomBarButton.Content = "▂";
+        ToggleBottomBarButton.ToolTip = "Show the LifeLink bottom bar";
+        AppBottomBar.Visibility = Visibility.Collapsed;
         _appPaneMotion.Y = 0;
         AppOverlayScrim.BeginAnimation(UIElement.OpacityProperty, null);
-        AppOverlayScrim.Opacity = 1;
+        AppOverlayScrim.Opacity = 0;
+        AppOverlayScrim.Visibility = Visibility.Collapsed;
         AppPane.Opacity = 1;
         AppPane.Visibility = Visibility.Collapsed;
         AppOverlayCanvas.Visibility = Visibility.Collapsed;
-        AppOverlayScrim.Visibility = Visibility.Collapsed;
+        LifeLinkView.Visibility = Visibility.Visible;
     }
 
     private void AppOverlayCanvas_SizeChanged(object sender, SizeChangedEventArgs e)
     {
-        PositionAppPane(center: true);
+        var height = Math.Max(300, AppOverlayCanvas.ActualHeight - 80);
+        AppRailPanel.Height = height;
+        AppRailEdgeZone.Height = height;
+        PositionAppPane(center: false);
+        UpdateLocalizedBlurImages();
     }
 
     private void PositionAppPane(bool center)
     {
-        const double inset = 18;
         var width = AppOverlayCanvas.ActualWidth;
         var height = AppOverlayCanvas.ActualHeight;
         if (width <= 0 || height <= 0) return;
-        AppPane.Width = Math.Max(520, width - inset * 2);
-        AppPane.Height = Math.Max(360, height - inset * 2);
+
+        const double left = 18;
+        const double right = 18;
+        const double top = 64;
+        var bottom = _bottomBarVisible ? 76d : 18d;
+        AppPane.Width = Math.Max(520, width - left - right);
+        AppPane.Height = Math.Max(360, height - top - bottom);
         AppPane.Clip = new RectangleGeometry(new Rect(0, 0, AppPane.Width, AppPane.Height), 20, 20);
-        Canvas.SetLeft(AppPane, Math.Max(0, (width - AppPane.Width) / 2));
-        Canvas.SetTop(AppPane, Math.Max(0, (height - AppPane.Height) / 2));
+        Canvas.SetLeft(AppPane, left);
+        Canvas.SetTop(AppPane, top);
+        Canvas.SetLeft(AppHomeBar, 12);
+        Canvas.SetTop(AppHomeBar, 8);
+        Canvas.SetTop(AppRailPanel, top);
+        Canvas.SetLeft(AppRailPanel, 18);
+        Canvas.SetTop(AppRailEdgeZone, top);
+        Canvas.SetLeft(AppRailEdgeZone, 0);
+        AppBottomBar.Width = Math.Max(320, width - 24);
+        AppBottomBar.Height = 64;
+        Canvas.SetLeft(AppBottomBar, 12);
+        Canvas.SetTop(AppBottomBar, Math.Max(0, height - 76));
+        AppBottomBar.Visibility = _bottomBarVisible ? Visibility.Visible : Visibility.Collapsed;
+        UpdateLocalizedBlurImages();
     }
 
     private void Return_Click(object sender, RoutedEventArgs e) => ReturnToLifeLink();
@@ -2390,10 +3330,20 @@ public partial class MainWindow : Window
         try
         {
             _toolbarHideTimer.Stop();
+            _appRailHideTimer.Stop();
+            _homeBarHideTimer.Stop();
+            _appRailClickSuppressionTimer.Stop();
             _backgroundAgentBridge?.Dispose();
+            foreach (var pane in _workspacePanes)
+                if (pane.View != AppView)
+                    pane.View.Dispose();
+            _workspacePanes.Clear();
             LifeLinkView.Dispose();
             AppView.Dispose();
         }
-        catch { }
+        catch (Exception ex)
+        {
+            StartupDiagnostics.Write("Could not fully dispose the LifeLink WebView2 workspace.", ex);
+        }
     }
 }
