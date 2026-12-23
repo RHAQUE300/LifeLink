@@ -999,7 +999,12 @@ public partial class MainWindow : Window
         SetToolbarVisible(false);
     }
 
-    private void CloseWorkspacePane(WorkspacePane pane, bool returnToHomeWhenEmpty = true)
+    private void CloseWorkspacePane(WorkspacePane pane)
+    {
+        CloseWorkspacePane(pane, returnToHomeWhenEmpty: true);
+    }
+
+    private void CloseWorkspacePane(WorkspacePane pane, bool returnToHomeWhenEmpty)
     {
         if (!_workspacePanes.Remove(pane)) return;
         if (pane.View.Parent is Panel parent)
@@ -1274,7 +1279,6 @@ public partial class MainWindow : Window
     {
         if (_bottomBarVisible == visible) return;
         _bottomBarVisible = visible;
-        ToggleBottomBarEyeSlash.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
         PositionAppPane(center: false);
         var motion = AppBottomBar.RenderTransform as TranslateTransform;
         if (motion is null)
