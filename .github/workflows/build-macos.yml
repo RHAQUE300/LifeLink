@@ -7,6 +7,12 @@ on:
       - main
   workflow_dispatch:
 
+# macOS hosted runners are a scarce queue. Keep only the newest build for
+# each PR or branch so rapid commits do not leave a backlog of stale jobs.
+concurrency:
+  group: macos-build-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
