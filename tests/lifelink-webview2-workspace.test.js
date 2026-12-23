@@ -23,7 +23,13 @@ assert.match(xaml, /x:Name="BrowserWorkspaceGrid" Margin="0"/, 'WebView2 content
 assert.match(xaml, /x:Key="OpenWindowCardButton"/, 'Open Windows cards must use the rounded card template');
 assert.match(xaml, /CornerRadius="28" Background="#DDF2F5FA"/, 'the Open Windows rail must use softer outer corners');
 assert.match(xaml, /x:Name="AppHomeBar"/, 'the revealable LifeLink top bar must exist');
-assert.match(app, /id="native-bottom-dock-toggle"/, 'the real LifeLink homepage header must expose the bottom-dock toggle');
+assert.doesNotMatch(app, /native-bottom-dock-toggle/, 'the redundant arrow toggle must be removed from the LifeLink header');
+assert.match(xaml, /x:Name="ToggleBottomBarButton" Grid.Column="1"/, 'the WebView2 header eye control must be centred');
+assert.match(xaml, /x:Name="ToggleBottomBarEyeSlash"/, 'the centred eye control must reflect dock visibility');
+assert.match(host, /ToggleBottomBarEyeSlash\.Visibility = visible \? Visibility\.Visible : Visibility\.Collapsed/,
+  'the eye glyph must track the compact bottom dock state');
+assert.match(host, /Canvas\.SetLeft\(AppHomeBar, Math\.Max\(8, \(width - AppHomeBar\.Width\) \/ 2\)\)/,
+  'the WebView2 header capsule must be horizontally centred');
 assert.match(host, /case "lifelink\.toggleBottomBar":/, 'the homepage dock toggle must reach the native overlay through the desktop bridge');
 assert.match(xaml, /x:Name="AppBottomBar"[^>]*IsHitTestVisible="False"[^>]*Visibility="Collapsed"/,
   'the bottom bar overlay must start hidden and become interactive only when revealed');
