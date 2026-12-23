@@ -2475,13 +2475,67 @@ function notificationStableKey(n){
  if(n?.recoveryAlert&&Array.isArray(n.recoveryTaskIds))return 'recovery:'+n.recoveryTaskIds.map(String).sort().join('|');
  return '';
 }
+function notificationProvider(n){
+ const value=String(n?.connector||n?.service||n?.provider||n?.action||'LifeLink').toLowerCase();
+ if(/lifelink/.test(value)||value==='calendar')return 'lifelink';
+ if(/google|gmail|drive/.test(value)||n?.googleEventId||n?.gmailId)return 'google';
+ if(/outlook|microsoft|onedrive|teams/.test(value)||n?.outlookMessageId)return 'microsoft';
+ return value.replace(/[^a-z0-9_-]/g,'').slice(0,40)||'other';
+}
+function notificationSourceRecord(n,dedupeKey){
+ const provider=notificationProvider(n),accountId=String(n?.accountId||n?.googleAccountId||n?.microsoftAccountId||'');
+ const sourceId=String(n?.googleEventId||n?.gmailId||n?.outlookMessageId||n?.driveFileId||n?.driveItemId||n?.sourceId||'');
+ const sourceKey=String(dedupeKey||n?.dedupeKey||[provider,accountId,sourceId].filter(Boolean).join(':')||notificationTextFingerprint(n)).slice(0,500);
+ return {provider,accountId,sourceId,sourceKey,receivedAt:Number(n?.ts)||Date.now()};
+}
+function notificationCompilationKey(n){
+ if(n?.compilationKey)return String(n.compilationKey);
+ if(n?.canonicalEventId)return 'event:'+String(n.canonicalEventId);
+ if(n?.googleEventId)return 'calendar:google:'+String(n.accountId||n.googleAccountId||'')+':'+String(n.googleEventId);
+ if(n?.outlookEventId)return 'calendar:microsoft:'+String(n.accountId||'')+':'+String(n.outlookEventId);
+ return '';
+}
+function notificationSourcePriority(source){
+ return source==='lifelink'?0:source==='google'?1:source==='microsoft'?2:3;
+}
+function mergeCompiledNotification(existing,incoming,dedupeKey){
+ const priorSources=Array.isArray(existing.sources)?existing.sources:[notificationSourceRecord(existing,existing.dedupeKey)];
+ const nextSource=notificationSourceRecord(incoming,dedupeKey);
+ const sources=new Map(priorSources.map(source=>[String(source.sourceKey),source]));
+ if(!sources.has(nextSource.sourceKey))sources.set(nextSource.sourceKey,nextSource);
+ const currentProvider=notificationProvider(existing),incomingProvider=nextSource.provider;
+ const preferIncoming=notificationSourcePriority(incomingProvider)<notificationSourcePriority(currentProvider);
+ const merged={...existing,...(preferIncoming?incoming:{}),sources:[...sources.values()].slice(0,32)};
+ merged.id=existing.id;
+ merged.ts=Math.min(Number(existing.ts)||Date.now(),Number(incoming.ts)||Date.now());
+ merged.read=existing.read===true&&incoming.read===true;
+ merged.dismissable=existing.dismissable!==false||incoming.dismissable!==false;
+ merged.compilationKey=notificationCompilationKey(existing)||notificationCompilationKey(incoming);
+ merged.dedupeKey=existing.dedupeKey||String(dedupeKey||incoming.dedupeKey||'');
+ merged.sourceCount=merged.sources.length;
+ merged.connector=merged.sources.map(source=>source.provider==='lifelink'?'LifeLink':source.provider==='google'?'Google':source.provider==='microsoft'?'Microsoft':source.provider).filter((value,index,array)=>array.indexOf(value)===index).join(' + ');
+ if(existing.userMarkedUseful||incoming.userMarkedUseful){merged.userMarkedUseful=true;merged.userMarkedNotUseful=false}
+ if(existing.userMarkedNotUseful||incoming.userMarkedNotUseful){merged.userMarkedNotUseful=true;merged.userMarkedUseful=false}
+ return merged;
+}
+function notificationTombstoneKey(n){
+ return notificationCompilationKey(n)||notificationStableKey(n)||'';
+}
+function notificationWasDismissed(n){
+ const key=notificationTombstoneKey(n),ledger=S?.notificationTombstones;
+ return !!(key&&ledger&&Number(ledger[key])>Date.now());
+}
 function deduplicateStoredNotifications(items){
- const kept=[],stable=new Set(),recent=new Map();
+ const kept=[],byIdentity=new Map(),stable=new Set(),recent=new Map();
  for(const item of Array.isArray(items)?items:[]){
-  const key=notificationStableKey(item),fingerprint=key||'text:'+notificationTextFingerprint(item),ts=Number(item.ts)||0;
-  if(key){if(stable.has(fingerprint))continue;stable.add(fingerprint);kept.push(item);continue}
-  const prior=recent.get(fingerprint);
-  if(prior&&ts&&prior&&Math.abs(prior-ts)<=120000)continue;
+  if(!item||notificationWasDismissed(item))continue;
+  const identity=notificationCompilationKey(item)||notificationStableKey(item);
+  if(identity){
+   if(byIdentity.has(identity)){const index=byIdentity.get(identity);kept[index]=mergeCompiledNotification(kept[index],item,item.dedupeKey);continue}
+   byIdentity.set(identity,kept.length);kept.push({...item,sources:Array.isArray(item.sources)?item.sources:[notificationSourceRecord(item,item.dedupeKey)]});stable.add(identity);continue;
+  }
+  const fingerprint='text:'+notificationTextFingerprint(item),ts=Number(item.ts)||0,prior=recent.get(fingerprint);
+  if(prior&&ts&&Math.abs(prior-ts)<=120000)continue;
   if(ts)recent.set(fingerprint,ts);
   kept.push(item);
  }
@@ -2503,15 +2557,27 @@ function claimNotificationKey(key,ttl){
 }
 function pushLifeLinkNotification(notification,dedupeKey){
  if(!S?.notifs)S.notifs=[];
+ if(!S.notificationTombstones||typeof S.notificationTombstones!=='object')S.notificationTombstones={};
  const n=notification,key=dedupeKey?'key:'+String(dedupeKey):notificationStableKey(n);
- const fingerprint=key||'text:'+notificationTextFingerprint(n),ttl=key?7*86400000:120000;
- const duplicate=S.notifs.some(existing=>{
-  const existingKey=notificationStableKey(existing);
-  if(key)return existingKey===fingerprint;
-  return !existingKey&&notificationTextFingerprint(existing)===notificationTextFingerprint(n)&&Math.abs((Number(existing.ts)||0)-(Number(n.ts)||Date.now()))<=ttl;
+ const canonicalKey=notificationCompilationKey(n),sourceKey=key||'text:'+notificationTextFingerprint(n),ttl=key?7*86400000:120000;
+ if(notificationWasDismissed(n))return false;
+ const existing=S.notifs.find(item=>{
+  const existingStable=notificationStableKey(item);
+  if(key&&existingStable===key)return true;
+  const existingCanonical=notificationCompilationKey(item);
+  return !!(canonicalKey&&existingCanonical===canonicalKey);
  });
- if(duplicate||!claimNotificationKey(fingerprint,ttl))return false;
+ if(existing){
+  const before=JSON.stringify(existing.sources||[]);
+  Object.assign(existing,mergeCompiledNotification(existing,n,dedupeKey));
+  if(JSON.stringify(existing.sources||[])!==before){save();badge();if(islandMode==='notifications')refreshIsland();if(location.hash==='#/activity')render()}
+  return false;
+ }
+ if(!claimNotificationKey(sourceKey,ttl))return false;
  n.dedupeKey=key?String(dedupeKey):'';
+ n.sources=[notificationSourceRecord(n,dedupeKey)];
+ n.sourceCount=1;
+ if(canonicalKey)n.compilationKey=canonicalKey;
  S.notifs.unshift(n);if(S.notifs.length>200)S.notifs.length=200;
  save();badge();
  if(n.aiBucket==='useful')alertUsefulNotification(n);
@@ -2538,7 +2604,7 @@ const NP={Tasks:'nTasks',Messages:'nMsgs',Education:'nEdu',Files:'nFiles',Calend
 function note(type,text,dismissable=true,dedupeKey=''){if(S?.p&&S.p[NP[type]]===false)return false;return pushLifeLinkNotification({id:uid(),type,text,ts:Date.now(),read:false,dismissable},dedupeKey||'');}
 const expandedNotificationIds=new Set();
 function connectorNote(connector,notificationType,content,options={}){const n={id:uid(),type:options.category||'Messages',connector:String(connector||'Connector'),notificationType:String(notificationType||'Update'),content:String(content||''),text:String(content||''),ts:Date.now(),read:false,dismissable:options.dismissable!==false,url:options.url||'',gmailId:options.gmailId||'',accountId:options.accountId||'',action:options.action||''};const key=options.dedupeKey||(n.gmailId?'gmail:'+n.accountId+':'+n.gmailId:'');const pushed=pushLifeLinkNotification(n,key);return pushed?n:null}
-function notificationDetails(n){return{connector:String(n.connector||n.service||n.provider||(n.action==='gmail'?'Google Gmail':'LifeLink')),kind:String(n.notificationType||n.subtype||n.kind||(n.action==='gmail'?'New email':n.type||'Notification')),content:String(n.content||n.message||n.text||''),url:String(n.url||n.webLink||n.link||'')}}
+function notificationDetails(n){const sources=Array.isArray(n.sources)?n.sources:[];const labels=sources.map(source=>source.provider==='lifelink'?'LifeLink':source.provider==='google'?'Google':source.provider==='microsoft'?'Microsoft':source.provider).filter((value,index,array)=>array.indexOf(value)===index);return{connector:labels.length?labels.join(' + '):String(n.connector||n.service||n.provider||(n.action==='gmail'?'Google Gmail':'LifeLink')),kind:String(n.notificationType||n.subtype||n.kind||(n.action==='gmail'?'New email':n.type||'Notification')),content:String(n.content||n.message||n.text||''),url:String(n.url||n.webLink||n.link||'')}}
 function notificationCard(n){const d=notificationDetails(n),expanded=expandedNotificationIds.has(n.id),excerpt=d.content.replace(/\\s+/g,' ').trim();let safeUrl=false;try{safeUrl=['http:','https:'].includes(new URL(d.url).protocol)}catch{}const hasOpen=safeUrl||!!n.gmailId||n.action==='resetpw';let controls='';if(hasOpen)controls+=n.gmailId?'<button class="btn ll-notif-open" data-a="gmailto" data-i="'+esc(n.gmailId)+'">Open</button>':n.action==='resetpw'?'<button class="btn ll-notif-open pri" data-a="resetpw">Reset now</button>':'<button class="btn ll-notif-open" data-a="notifopen" data-i="'+esc(n.id)+'">Open</button>';if(excerpt.length>100)controls+='<button class="ll-notif-more" data-a="notifexpand" data-i="'+esc(n.id)+'">'+(expanded?'Show less':'Show more')+'</button>';if(n.userMarkedUseful)controls+='<button class="ll-notif-useful" data-a="notifnotuseful" data-i="'+esc(n.id)+'" aria-pressed="true" title="Teach LifeLink not to prioritise notifications like this"><span>Mark as not useful</span></button>';else if(!n.userMarkedNotUseful)controls+='<button class="ll-notif-useful" data-a="notifuseful" data-i="'+esc(n.id)+'" aria-pressed="false" title="Teach LifeLink that notifications like this are useful"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10v11H4a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2h3Zm0 0 5-7a3 3 0 0 1 2 3l-1 4h5a3 3 0 0 1 3 3l-1.5 7a3 3 0 0 1-3 2H7"/></svg><span>Mark as useful</span></button>';const actionLabel=n.read?'Mark as unread':'Mark as read';return '<div class="ll-notif-swipe-shell" data-notif-shell="'+esc(n.id)+'"><div class="ll-notif-swipe-action ll-notif-swipe-delete"><button type="button" class="ll-notif-action is-delete" data-notif-action="delete" data-i="'+esc(n.id)+'" aria-label="Delete notification" title="Delete"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2m-11 0 1 14h12l1-14M10 10v6m4-6v6"/></svg></button></div><div class="ll-notif-swipe-action ll-notif-swipe-read"><button type="button" class="ll-notif-action is-read-toggle" data-notif-action="read" data-i="'+esc(n.id)+'">'+'<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="12" r="3"/><circle cx="18" cy="12" r="3"/><path d="M9 12h6M3 12H1m22 0h-2"/></svg>'+'<span>'+actionLabel+'</span></button></div><article class="ll-notif-card'+(n.read?' is-read':'')+'" data-notif-id="'+esc(n.id)+'"><div class="ll-notif-heading">'+esc(d.connector)+'</div><div class="ll-notif-type">'+esc(d.kind)+'</div><div class="ll-notif-content'+(expanded?' expanded':'')+'">'+esc(excerpt||'No additional details.')+'</div><div class="ll-notif-controls">'+controls+'</div></article></div>'}
 function notificationIsSystem(n){return String(n.type||'').toLowerCase()==='system'||String(n.notificationType||n.kind||'').toLowerCase().includes('system')||n.system===true}
 function notificationSender(n){
@@ -2670,8 +2736,8 @@ function checkTaskCalendarReminders(){
   }
  }
  if(S.p?.nCal!==false){
-  const local=(S.events||[]).map(event=>({id:'local:'+event.id,title:event.title,date:event.date,time:event.time,connector:'LifeLink Calendar'}));
-  const remote=(googleCalendarEvents||[]).map(event=>({id:'google:'+googleCalendarEventKey(event),title:event.summary,date:googleEventDay(event),time:googleEventTime(event),startAt:googleEventStart(event),connector:'Google Calendar',url:event.htmlLink}));
+  const local=(S.events||[]).map(event=>({id:'local:'+event.id,title:event.title,date:event.date,time:event.time,googleId:event.googleId,googleAccountId:event.googleAccountId,connector:'LifeLink Calendar'}));
+  const remote=(googleCalendarEvents||[]).map(event=>({id:'google:'+googleCalendarEventKey(event),title:event.summary,date:googleEventDay(event),time:googleEventTime(event),startAt:googleEventStart(event),googleId:event.id,googleAccountId:event._lifeLinkGoogleAccountId||'',connector:'Google Calendar',url:event.htmlLink}));
   for(const event of [...local,...remote]){
    if(!event.id||!event.date||!isDate(String(event.date).slice(0,10)))continue;
    const date=String(event.date).slice(0,10);let start=null;
@@ -2693,14 +2759,41 @@ function checkTaskCalendarReminders(){
    // Deliver at the scheduled time or on the first app open within 24 hours.
    if(delta>=0&&delta<=24*60*60000){
     const scheduledKey=event.startAt||event.time||'09:00';
-    sendOnce('calendar:event:'+event.id+':'+date+':'+scheduledKey,{type:'Calendar',connector:event.connector,kind:'Calendar event reminder',content:String(event.title||'Calendar event')+' · scheduled '+start.toLocaleTimeString([], {hour:'numeric',minute:'2-digit'}),url:event.url});
+    const compilationKey=event.googleId?'calendar:google:'+String(event.googleAccountId||'')+':'+String(event.googleId):'calendar:semantic:'+String(event.title||'').trim().toLowerCase().replace(/\\s+/g,' ')+'|'+date+'|'+String(start.getHours()).padStart(2,'0')+':'+String(start.getMinutes()).padStart(2,'0');
+    sendOnce('calendar:event:'+event.id+':'+date+':'+scheduledKey,{type:'Calendar',connector:event.connector,kind:'Calendar event reminder',content:String(event.title||'Calendar event')+' · scheduled '+start.toLocaleTimeString([], {hour:'numeric',minute:'2-digit'}),url:event.url,compilationKey});
    }
   }
  }
  const cutoff=Date.now()-45*86400000;for(const [key,stamp] of Object.entries(log))if(Number(stamp)<cutoff)delete log[key];
 }
 let recoveryAlertTimer=setInterval(()=>{if(S?.loggedIn){checkRecoveryAlerts();checkTaskCalendarReminders()}},60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden&&S?.loggedIn){checkRecoveryAlerts();checkTaskCalendarReminders()}});
-const runInitialCalendarReminders=()=>{if(S?.loggedIn){checkRecoveryAlerts();checkTaskCalendarReminders()}};
+function runNotificationIntegrityCheck(){
+ if(!S?.loggedIn)return null;
+ const now=Date.now(),notifs=Array.isArray(S.notifs)?S.notifs:[];
+ const canonical=new Set(notifs.map(notificationCompilationKey).filter(Boolean));
+ const sourceRecords=notifs.reduce((sum,item)=>sum+(Array.isArray(item.sources)?item.sources.length:1),0);
+ const duplicateKeys=new Map();let duplicateCount=0;
+ for(const item of notifs){const key=notificationCompilationKey(item);if(!key)continue;const count=(duplicateKeys.get(key)||0)+1;duplicateKeys.set(key,count);if(count>1)duplicateCount++}
+ const accountStates=[];
+ if(typeof googleConnectionStatus!=='undefined'&&googleConnectionStatus){
+  for(const account of googleConnectionStatus.accounts||[])accountStates.push({provider:'google',accountId:String(account.id||''),state:String(account.status||'unknown')});
+ }
+ if(typeof microsoftConnectionStatus!=='undefined'&&microsoftConnectionStatus){
+  for(const account of microsoftConnectionStatus.accounts||[])accountStates.push({provider:'microsoft',accountId:String(account.id||''),state:String(account.status||'unknown')});
+ }
+ const errors=[];
+ if(typeof googleCalendarError!=='undefined'&&googleCalendarError)errors.push({provider:'google-calendar',message:String(googleCalendarError).slice(0,180)});
+ const inaccessible=accountStates.filter(item=>!['active','connected'].includes(item.state.toLowerCase()));
+ const report={checkedAt:now,notificationCount:notifs.length,sourceRecordCount:sourceRecords,duplicateCount,unverifiedAccounts:inaccessible,sourceErrors:errors,integrity:'verified'};
+ if(duplicateCount||inaccessible.length||errors.length)report.integrity='attention';
+ S.notificationIntegrity=report;
+ const tombstones=S.notificationTombstones||{};
+ for(const [key,expires] of Object.entries(tombstones))if(Number(expires)<=now)delete tombstones[key];
+ S.notificationTombstones=tombstones;
+ return report;
+}
+const notificationIntegrityTimer=setInterval(()=>{if(S?.loggedIn){checkTaskCalendarReminders();runNotificationIntegrityCheck();save()}},5*60*1000);
+const runInitialCalendarReminders=()=>{if(S?.loggedIn){checkRecoveryAlerts();checkTaskCalendarReminders();runNotificationIntegrityCheck()}};
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',runInitialCalendarReminders,{once:true});
 else runInitialCalendarReminders();
 const NATIVE_COMPAT_KEY='lifelink.native.viewer.compat.v1',LPE_NUDGE_KEY='lifelink.page-engine.nudges.v1';
@@ -9236,6 +9329,10 @@ function closeIsland(force=false){
 
 function dismissNotif(id){
   const dismissed=S.notifs.find(n=>n.id===id);
+  if(dismissed){
+   const key=notificationTombstoneKey(dismissed);
+   if(key){if(!S.notificationTombstones||typeof S.notificationTombstones!=='object')S.notificationTombstones={};S.notificationTombstones[key]=Date.now()+45*86400000}
+  }
   clearResetFlag(dismissed);
   S.notifs = S.notifs.filter(n => n.id !== id);
   save();
