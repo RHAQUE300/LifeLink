@@ -144,6 +144,10 @@ assert.match(xaml, /VerticalScrollBarVisibility="Hidden"/,
   'native dock and rail scrolling must not show visible scrollbars');
 assert.match(app, /lifelink-global-scrollbar-suppression/,
   'the LifeLink interface must hide scrollbar chrome globally while retaining scroll behavior');
+assert.match(host, /AddScriptToExecuteOnDocumentCreatedAsync/,
+  'external WebView2 websites must also hide scrollbar chrome without disabling scrolling');
+assert.match(host, /pane\.Frame\.Margin = visiblePanes\.Count > 1/,
+  'split panes must have a consistent gutter instead of touching edge-to-edge');
 assert.match(host, /FromSeconds\(3\)/,
   'localized backdrop screenshots must be throttled to reduce workspace interaction lag');
 
