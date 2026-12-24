@@ -32,6 +32,29 @@
     root.addEventListener('lifelink.vpnStatus', root.__lifeLinkVpnStatusListener);
   }
 
+  // Windows WebView2 sends native-to-page messages through chrome.webview,
+  // whereas the VPN UI consumes the cross-platform lifelink.vpnStatus event.
+  // Forward only the native VPN status message into that shared event channel.
+  if (root && root.chrome && root.chrome.webview &&
+      typeof root.chrome.webview.addEventListener === 'function' &&
+      !root.__lifeLinkNativeVpnMessageListener) {
+    root.__lifeLinkNativeVpnMessageListener = event => {
+      let message = event && event.data;
+      if (typeof message === 'string') {
+        try { message = JSON.parse(message); } catch { return; }
+      }
+      if (!message || message.type !== 'lifelink.vpnStatus') return;
+      root.dispatchEvent(new root.CustomEvent('lifelink.vpnStatus', {
+        detail: {
+          status: String(message.status || 'disconnected'),
+          message: String(message.message || 'VPN status unavailable.'),
+          connected: message.connected === true
+        }
+      }));
+    };
+    root.chrome.webview.addEventListener('message', root.__lifeLinkNativeVpnMessageListener);
+  }
+
   function parseCsvLine(line) {
     const fields = [];
     let value = '';
