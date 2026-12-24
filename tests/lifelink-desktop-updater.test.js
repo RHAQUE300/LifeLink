@@ -105,6 +105,7 @@ assert.match(release, /--channel", \$rid/);
 assert.match(release, /--noPortable/);
 assert.match(release, /--msi/);
 assert.ok(release.includes('Copy-Item -LiteralPath $openVpnMsi -Destination $openVpnPayloadDirectory'));
+assert.ok(release.includes('OpenVPN MSI is missing from the full Velopack update package'), 'release CI must inspect the actual .nupkg and fail if the dependency is absent');
 assert.ok(release.indexOf('Copy-Item -LiteralPath $openVpnMsi -Destination $openVpnPayloadDirectory') < release.indexOf('vpk pack --packId'), 'the OpenVPN MSI must be copied into the app payload before Velopack packages it');
 assert.ok(release.indexOf('Compress-Archive -Path "$output/*"') < release.indexOf('Copy-Item -LiteralPath $openVpnMsi -Destination $openVpnPayloadDirectory'), 'the portable ZIP must remain app-only');
 assert.match(release, /--instLocation PerMachine/);
