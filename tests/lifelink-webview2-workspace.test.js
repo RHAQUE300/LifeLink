@@ -14,10 +14,16 @@ assert.match(xaml, /x:Name="BrowserWorkspaceGrid"[^>]*AllowDrop="True"[^>]*DragO
 assert.match(xaml, /x:Name="AppRailPanel"/, 'the scrollable app rail must exist');
 assert.match(xaml, /CornerRadius="28" ClipToBounds="True"/, 'the WebView2 pane must have visibly rounded outer corners');
 assert.match(xaml, /x:Name="AppDockLauncherButton"[^>]*Click="ToggleAppDock_Click"/, 'the Read button position must be replaced by the custom app dock launcher');
-assert.match(xaml, /x:Name="AppDockPanel" Width="640" MaxHeight="560"/, 'the app dock must be a substantial floating launcher surface');
+assert.match(xaml, /x:Name="AppDockPanel" Width="640" Height="560"/, 'the app dock must size dynamically as a tall half-window launcher');
+assert.match(xaml, /x:Name="AppDockBlurImage"/, 'the app dock must use a subtle localized glass blur');
+assert.match(xaml, /Background="#BFEAF0F8"/, 'the app dock must retain a translucent glass tint');
 assert.match(xaml, /x:Name="AppDockItems" ItemWidth="140" ItemHeight="144"/, 'the app launcher must use a visual tile grid');
 assert.match(xaml, /TranslateTransform Y="-22"/, 'the app launcher must have an upward-origin entrance animation');
 assert.match(host, /private void AppDockItem_PreviewMouseMove/, 'app tiles must support drag gestures');
+assert.match(host, /_suppressNextAppDockClick = true/, 'a completed drag must suppress the synthetic button click');
+assert.match(host, /showAsSingleWindow: true/, 'a normal app click must open one full-size independent window');
+assert.match(host, /_workspaceShowOnlyActivePane = false/, 'a deliberate app drop must switch into split-screen layout');
+assert.match(host, /visiblePanes =\s*_workspaceShowOnlyActivePane/, 'single-window launches must display only the active pane');
 assert.match(host, /new DataObject\(WorkspaceAppDragFormat, appId\)/, 'dragging an app tile must create a split-screen drop payload');
 assert.match(host, /private void SetAppDockVisible\(bool visible\)/, 'the app launcher must animate open and closed');
 assert.match(host, /https:\/\/www\.google\.com\/s2\/favicons\?domain_url=/, 'app tiles must show app imagery via site icons');
@@ -75,6 +81,9 @@ assert.match(host, /view\.Clip = new RectangleGeometry\(viewRect, 24, 24\)/, 'th
 assert.match(host, /AppRailPanel\.Clip = new RectangleGeometry/, 'the Open Windows rail must be clipped to its rounded outer corners');
 assert.match(host, /AppBottomBar\.Clip = new RectangleGeometry/, 'the bottom navigation overlay must be clipped to its rounded shape');
 assert.match(host, /AppDockPanel\.Clip = new RectangleGeometry/, 'the My Apps dock must be clipped to its rounded shape');
+assert.match(host, /AppDockPanel.Width = Math.Max\(360, \(AppPane.Width - 36\) \/ 2\)/, 'the app dock must occupy the left half of the WebView2 workspace');
+assert.match(host, /AppDockPanel.Height = Math.Max\(300, AppPane.Height - 94\)/, 'the app dock must extend through the available workspace height');
+assert.match(host, /SetLocalizedBlurCrop\(AppDockBlurImage/, 'the glass app dock must use a localized backdrop crop');
 
 assert.match(xaml, /Content="⊞  Apps" Click="BottomBarApps_Click"/, 'the compact bottom dock must expose only the Apps launcher');
 assert.match(xaml, /Content="⌄" Click="BottomBarHide_Click"/, 'the compact bottom dock must expose its Hide control');
