@@ -77,7 +77,7 @@ Assert-NotContains $release 'gh release upload "v\$env:LIFELINK_VERSION" \$setup
 Assert-Contains $release 'LifeLink-Setup-\$rid\.exe' "Release must publish a bundled setup EXE for each architecture."
 Assert-Contains $release 'wix burn extract' "Release must inspect bundled installer payloads before publication."
 Assert-Contains $release 'OpenVPN MSI is not embedded' "Release must fail if OpenVPN was not embedded."
-Assert-Contains $release 'Copy-Item -LiteralPath \\$openVpnMsi -Destination \\$openVpnPayloadDirectory' "The verified OpenVPN MSI must be copied into the Velopack app payload."
+Assert-Contains $release 'Copy-Item -LiteralPath \$openVpnMsi -Destination \$openVpnPayloadDirectory' "The verified OpenVPN MSI must be copied into the Velopack app payload."
 Assert-Contains $release 'OpenVPN MSI is missing from the full Velopack update package' "Release CI must inspect the actual update archive for the OpenVPN MSI."
 Assert-Contains $release 'LifeLink-Portable-\$rid\.zip' "Release must publish a separate portable ZIP for each architecture."
 Assert-Contains $release '\$packVersion = "\$\(\$env:LIFELINK_VERSION\)-\$rid"' "Update package versions must be unique by architecture."
