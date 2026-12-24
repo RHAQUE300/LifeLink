@@ -124,4 +124,27 @@ assert.match(host, /case "lifelink\.webAppCatalog":/, 'the native app-rail catal
 assert.match(app, /type:"lifelink\.openWebWorkspace"/, 'Task Bubble Focus workspace must launch native WebView2 panes');
 assert.match(app, /type:'lifelink\.webAppCatalog'/, 'My Apps and Recents must populate the native rail');
 
+// Single-click launches must select the single-pane presentation before the
+// workspace grid is rebuilt; otherwise an existing pane flashes into split mode.
+const openAppStart = host.indexOf('private async Task<bool> OpenWebAppAsync(');
+const openAppEnd = host.indexOf('private async void OpenWebApp(', openAppStart);
+const openAppSource = host.slice(openAppStart, openAppEnd);
+assert.ok(openAppSource.indexOf('_workspaceShowOnlyActivePane = showAsSingleWindow') <
+  openAppSource.indexOf('CreateWorkspacePaneAsync('),
+  'single-click mode must be applied before a new pane triggers its first layout');
+assert.match(host, /UnlockBrowserVaultAboveWorkspaceAsync\(shell\)/,
+  'Fill must invoke the existing LifeLink vault modal above the open website');
+assert.match(host, /private async Task<bool> UnlockBrowserVaultAboveWorkspaceAsync/,
+  'the native host must temporarily layer only the built-in vault modal over the workspace');
+assert.match(host, /LifeLinkView\.Clip = new RectangleGeometry/,
+  'the LifeLink shell must be clipped so its unlock dialog, not its whole page, overlays WebView2');
+assert.match(host, /return await AwaitBrowserVaultUnlockAsync\(shell\)/,
+  'vault unlock must await the actual in-page modal result instead of interpreting an unawaited script Promise');
+assert.match(xaml, /VerticalScrollBarVisibility="Hidden"/,
+  'native dock and rail scrolling must not show visible scrollbars');
+assert.match(app, /lifelink-global-scrollbar-suppression/,
+  'the LifeLink interface must hide scrollbar chrome globally while retaining scroll behavior');
+assert.match(host, /FromSeconds\(3\)/,
+  'localized backdrop screenshots must be throttled to reduce workspace interaction lag');
+
 console.log('WebView2 workspace structure and bridge regression checks passed.');
