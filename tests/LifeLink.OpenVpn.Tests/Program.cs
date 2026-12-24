@@ -4,6 +4,8 @@ var desktopAssembly = Assembly.Load("LifeLink");
 var engineType = desktopAssembly.GetType("LifeLink.Desktop.OpenVpnEngine", throwOnError: true)!;
 var prepare = engineType.GetMethod("PrepareProfile", BindingFlags.NonPublic | BindingFlags.Static)
     ?? throw new InvalidOperationException("OpenVPN profile preparation method was not found.");
+var routeCheck = engineType.GetMethod("HasSplitDefaultRoutes", BindingFlags.NonPublic | BindingFlags.Static)
+    ?? throw new InvalidOperationException("OpenVPN route verification method was not found.");
 
 static void Check(bool condition, string message)
 {
@@ -95,5 +97,22 @@ ExpectRejected(prepare, "client\nremote " + ip + " 1194\nca ca.crt", ip, "extern
 ExpectRejected(prepare, "client\nremote 198.51.100.9 1194", ip, "does not match");
 ExpectRejected(prepare, "client\nproto udp", ip, "did not contain");
 ExpectRejected(prepare, "client\nremote " + ip + " 1194\ncipher BF-CBC", ip, "unsupported or insecure");
+
+static bool CheckRoutes(MethodInfo method, string output) =>
+    (bool)method.Invoke(null, new object[] { output })!;
+
+var validRouteTable = string.Join("\\n", new[]
+{
+    "IPv4 Route Table",
+    "Network Destination        Netmask          Gateway       Interface  Metric",
+    "0.0.0.0                    128.0.0.0        10.8.0.1      10.8.0.6  25",
+    "128.0.0.0                  128.0.0.0        10.8.0.1      10.8.0.6  25"
+});
+Check(CheckRoutes(routeCheck, validRouteTable),
+    "both split default routes must be present on the same VPN gateway and interface");
+Check(!CheckRoutes(routeCheck, validRouteTable.Replace("10.8.0.6  25", "192.168.1.10  25", StringComparison.Ordinal)),
+    "routes on different interfaces must not be treated as an established tunnel");
+Check(!CheckRoutes(routeCheck, validRouteTable.Split('\\n')[0] + "\\n" + validRouteTable.Split('\\n')[1] + "\\n" + validRouteTable.Split('\\n')[2]),
+    "a single split default route must not be treated as an established tunnel");
 
 Console.WriteLine("LifeLink OpenVPN profile parser regression tests passed.");
