@@ -1568,6 +1568,12 @@ public partial class MainWindow : Window
             if (_environment is null)
                 throw new InvalidOperationException("The LifeLink browser environment is not ready.");
 
+            // Set the requested presentation mode before rebuilding the grid.
+            // Otherwise the newly created pane is first laid out alongside every
+            // existing pane and briefly flashes in a split workspace on a normal click.
+            if (createNewPane)
+                _workspaceShowOnlyActivePane = showAsSingleWindow;
+
             AnimateAppPaneIn();
             WorkspacePane pane;
             if (createNewPane || _workspacePanes.Count == 0)
@@ -1587,9 +1593,6 @@ public partial class MainWindow : Window
             {
                 pane = _activeWorkspacePane ?? _workspacePanes[0];
             }
-
-            if (createNewPane)
-                _workspaceShowOnlyActivePane = showAsSingleWindow;
 
             pane.AppId = appId;
             pane.Name = displayName;
@@ -2942,7 +2945,7 @@ public partial class MainWindow : Window
                 "}" +
                 "})();";
             await shell.ExecuteScriptAsync(script);
-            AppView.Focus();
+            ActiveAppView.Focus();
         }
         catch (Exception ex)
         {
@@ -3067,7 +3070,7 @@ public partial class MainWindow : Window
             DockPanel.SetDock(close, Dock.Bottom);
             root.Children.Add(close);
 
-            var list = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
+            var list = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Hidden, HorizontalScrollBarVisibility = ScrollBarVisibility.Hidden };
             var items = new StackPanel();
             if (entries.Length == 0)
                 items.Children.Add(new TextBlock { Text = "No saved browsing history yet.", Foreground = new SolidColorBrush(Color.FromRgb(185, 198, 216)), Margin = new Thickness(4, 18, 4, 4) });
