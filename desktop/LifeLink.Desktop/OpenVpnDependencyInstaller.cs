@@ -98,17 +98,24 @@ internal static class OpenVpnDependencyInstaller
 
     private static string? FindOpenVpnExecutable()
     {
-        var candidates = new List<string>
-        {
-            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "OpenVPN", "bin", "openvpn.exe"),
-            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86), "OpenVPN", "bin", "openvpn.exe")
-        };
+        var programFiles = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles);
+        var programFilesX86 = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86);
+        var candidates = RuntimeInformation.ProcessArchitecture == Architecture.X86
+            ? new List<string>
+            {
+                Path.Combine(programFilesX86, "OpenVPN", "bin", "openvpn.exe"),
+                Path.Combine(programFiles, "OpenVPN", "bin", "openvpn.exe")
+            }
+            : new List<string>
+            {
+                Path.Combine(programFiles, "OpenVPN", "bin", "openvpn.exe"),
+                Path.Combine(programFilesX86, "OpenVPN", "bin", "openvpn.exe")
+            };
 
-        foreach (var keyPath in new[]
-        {
-            @"SOFTWARE\OpenVPN",
-            @"SOFTWARE\WOW6432Node\OpenVPN"
-        })
+        var registryKeys = RuntimeInformation.ProcessArchitecture == Architecture.X86
+            ? new[] { @"SOFTWARE\WOW6432Node\OpenVPN", @"SOFTWARE\OpenVPN" }
+            : new[] { @"SOFTWARE\OpenVPN", @"SOFTWARE\WOW6432Node\OpenVPN" };
+        foreach (var keyPath in registryKeys)
         {
             try
             {
