@@ -152,6 +152,9 @@ final class LifeLinkAppDelegate: NSObject, NSApplicationDelegate, WKNavigationDe
 
     func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
         guard message.name == "lifelinkNative",
+              message.frameInfo.isMainFrame,
+              message.frameInfo.securityOrigin.protocol == "https",
+              message.frameInfo.securityOrigin.host == "rhaque300.github.io",
               let body = message.body as? [String: Any],
               let type = body["type"] as? String else { return }
 
