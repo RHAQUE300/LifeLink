@@ -13,6 +13,7 @@ internal sealed class OpenVpnEngine : IDisposable
 {
     private readonly string _session;
     private readonly object _gate = new();
+    private readonly SemaphoreSlim _lifecycleGate = new(1, 1);
     private Process? _process;
     private string? _managementPassword;
     private int _managementPort;
@@ -34,6 +35,9 @@ internal sealed class OpenVpnEngine : IDisposable
 
     public async Task ConnectAsync(string ip, string configBase64, string country)
     {
+        await _lifecycleGate.WaitAsync();
+        try
+        {
         if (!OperatingSystem.IsWindows()) throw new PlatformNotSupportedException("The native VPN engine currently supports Windows Desktop only.");
         if (!IPAddress.TryParse(ip, out var selected) || selected.AddressFamily != AddressFamily.InterNetwork ||
             !string.Equals(selected.ToString(), ip, StringComparison.Ordinal))
@@ -125,10 +129,15 @@ internal sealed class OpenVpnEngine : IDisposable
             Cleanup();
             throw;
         }
+        }
+        finally { _lifecycleGate.Release(); }
     }
 
     public async Task DisconnectAsync()
     {
+        await _lifecycleGate.WaitAsync();
+        try
+        {
         Process? child;
         string? password;
         int port;
@@ -207,6 +216,8 @@ internal sealed class OpenVpnEngine : IDisposable
         Set("disconnected", controlError is null
             ? "VPN disconnected; OpenVPN confirmed that the tunnel process stopped."
             : "The OpenVPN control channel failed, so LifeLink force-stopped the process and confirmed that it exited.");
+        }
+        finally { _lifecycleGate.Release(); }
     }
 
     private async Task WatchAsync(Process child, string logPath, string country, CancellationToken token)
@@ -228,6 +239,7 @@ internal sealed class OpenVpnEngine : IDisposable
                         if (!ReferenceEquals(_process, child)) return;
                         _process = null;
                         _managementPassword = null;
+                        _managementPort = 0;
                     }
                     Cleanup();
                     Set(confirmed ? "disconnected" : "error",
@@ -256,6 +268,7 @@ internal sealed class OpenVpnEngine : IDisposable
                         {
                             _process = null;
                             _managementPassword = null;
+                            _managementPort = 0;
                         }
                     }
                     Cleanup();
@@ -296,7 +309,12 @@ internal sealed class OpenVpnEngine : IDisposable
             // OpenVPN before publishing an error so the user is not left routed
             // through an unobserved background process.
             try { await StopFailedProcessAsync(child); }
-            catch (Exception stopError) { StartupDiagnostics.Write("Could not stop OpenVPN after a monitor failure.", stopError); }
+            catch (Exception stopError)
+            {
+                StartupDiagnostics.Write("Could not stop OpenVPN after a monitor failure.", stopError);
+                Set("error", "VPN monitoring failed and LifeLink could not confirm that OpenVPN stopped. The process may still be active; use Disconnect before trying another relay. " + stopError.Message);
+                return;
+            }
             lock (_gate)
             {
                 if (ReferenceEquals(_process, child))
@@ -313,21 +331,43 @@ internal sealed class OpenVpnEngine : IDisposable
 
     private async Task StopFailedProcessAsync(Process child)
     {
+        Exception? controlError = null;
         try
         {
             string? password;
             int port;
             lock (_gate) { password = _managementPassword; port = _managementPort; }
-            if (!string.IsNullOrEmpty(password))
-                await ManagementCommandAsync(port, password, "signal SIGTERM");
-            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
-            await child.WaitForExitAsync(timeout.Token);
+            if (string.IsNullOrEmpty(password))
+                throw new IOException("OpenVPN control-channel credentials are unavailable.");
+            await ManagementCommandAsync(port, password, "signal SIGTERM");
         }
-        catch
+        catch (Exception ex) { controlError = ex; }
+
+        if (!child.HasExited)
         {
-            try { if (!child.HasExited) child.Kill(entireProcessTree: true); } catch { }
-            try { await child.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(5)); } catch { }
+            try { await child.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(10)); }
+            catch
+            {
+                try { if (!child.HasExited) child.Kill(entireProcessTree: true); }
+                catch (Exception killError)
+                {
+                    throw new InvalidOperationException(
+                        "LifeLink could not signal or force-stop OpenVPN. The VPN process may still be active.",
+                        new AggregateException(controlError ?? new IOException("OpenVPN did not exit after SIGTERM."), killError));
+                }
+
+                try { await child.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(5)); }
+                catch (Exception waitError)
+                {
+                    throw new TimeoutException(
+                        "LifeLink could not confirm that OpenVPN stopped. The VPN process may still be active.",
+                        new AggregateException(controlError ?? new IOException("OpenVPN did not exit after SIGTERM."), waitError));
+                }
+            }
         }
+
+        if (!child.HasExited)
+            throw new TimeoutException("LifeLink could not confirm that OpenVPN stopped. The VPN process may still be active.");
     }
 
     private static string PrepareProfile(string profile, string selectedIp)
@@ -581,12 +621,14 @@ internal sealed class OpenVpnEngine : IDisposable
                 child.Kill(entireProcessTree: true);
                 child.WaitForExit(5000);
             }
+            if (child is null || child.HasExited) Cleanup();
+            else StartupDiagnostics.Write("OpenVPN remained active after emergency cleanup; preserving its session files.");
         }
         catch (Exception ex) { StartupDiagnostics.Write("OpenVPN emergency cleanup failed.", ex); }
         finally
         {
             try { child?.Dispose(); } catch { }
-            Cleanup();
+            try { _lifecycleGate.Dispose(); } catch { }
         }
     }
 }
