@@ -261,7 +261,7 @@ jobs:
     name: Build and release universal macOS DMG and portable ZIP
     needs: windows-release
     if: ${{ github.ref == 'refs/heads/main' }}
-    runs-on: macos-14
+    runs-on: macos-15
     env:
       LIFELINK_VERSION: ${{ needs.windows-release.outputs.version }}
     steps:
