@@ -137,6 +137,11 @@
     return ['connected', 'connecting', 'disconnecting'].includes(String(status || ''));
   }
 
+  function hasMacTunnelblickBridge(target) {
+    const handler = target && target.webkit && target.webkit.messageHandlers && target.webkit.messageHandlers.lifelinkNative;
+    return !!(target && target.__LIFELINK_NATIVE_MAC__ && handler && typeof handler.postMessage === 'function');
+  }
+
   function render(panel, state) {
     const sessionActive = isVpnSessionActive(state.connectionStatus);
     const servers = state.servers;
@@ -144,10 +149,19 @@
     const selectedCountry = state.country;
     const visible = selectedCountry === 'all' ? servers : servers.filter(server => server.country === selectedCountry);
     const selected = servers.find(server => server.id === state.selectedId) || null;
+    const macTunnelblick = hasMacTunnelblickBridge(root);
+    const nativeBridge = root && root.chrome && root.chrome.webview || (macTunnelblick ? {
+      postMessage: payload => root.webkit.messageHandlers.lifelinkNative.postMessage(payload)
+    } : null);
+    const connectDisabled = !nativeBridge || !selected || state.connectionStatus === 'disconnecting' || (macTunnelblick && state.connectionStatus === 'connecting');
+    const connectLabel = macTunnelblick ? 'Import to Tunnelblick' :
+      (state.connectionStatus === 'connected' || state.connectionStatus === 'connecting' || state.connectionStatus === 'error' ? 'Disconnect VPN' : state.connectionStatus === 'disconnecting' ? 'Disconnecting…' : 'Connect' + (selected ? ' to ' + escapeHtml(selected.country) : ''));
+    const runtimeLink = state.connectionStatus === 'missing-runtime'
+      ? (macTunnelblick ? ' <a href="https://www.tunnelblick.net/downloads.html" target="_blank" rel="noopener noreferrer">Install free Tunnelblick</a>' : ' <a href="https://openvpn.net/community-downloads/" target="_blank" rel="noopener noreferrer">Install OpenVPN Community</a>') : '';
     panel.innerHTML = [
       '<section class="glass card" style="grid-column:1/-1;padding:20px">',
       '<div class="row" style="justify-content:space-between;gap:12px;flex-wrap:wrap;border:0;padding-top:0">',
-      '<div><h2 style="margin:0">LifeLink VPN</h2><p class="sub" style="margin:4px 0 0">Free public relays · device-wide Windows VPN tunnel</p></div>',
+      '<div><h2 style="margin:0">LifeLink VPN</h2><p class="sub" style="margin:4px 0 0">' + (macTunnelblick ? 'Free public relays · Tunnelblick hand-off for macOS' : 'Free public relays · device-wide Windows VPN tunnel') + '</p></div>',
       '<span class="tag low">Free servers only</span></div>',
       '<div class="row" style="gap:8px;flex-wrap:wrap"><button type="button" class="btn pri" data-vpn-action="automatic" ' + (sessionActive ? 'disabled ' : '') + 'aria-pressed="' + String(state.mode === 'automatic') + '">⚡ Automatic</button><button type="button" class="btn" data-vpn-action="manual" ' + (sessionActive ? 'disabled ' : '') + 'aria-pressed="' + String(state.mode === 'manual') + '">🌐 Manual selection</button><button type="button" class="btn" data-vpn-action="refresh">↻ Refresh free servers</button></div>',
       '<p class="sub" style="margin:8px 0 12px">' + escapeHtml(state.status) + '</p>',
@@ -156,7 +170,7 @@
       visible.slice(0, 40).map(server => '<button type="button" ' + (['connected','connecting','disconnecting'].includes(state.connectionStatus) ? 'disabled ' : '') + 'class="glass" data-vpn-server="' + escapeHtml(server.id) + '" aria-pressed="' + String(state.selectedId === server.id) + '" style="display:flex;align-items:center;gap:12px;text-align:left;padding:12px;border-radius:14px;cursor:pointer;border:1px solid ' + (state.selectedId === server.id ? 'var(--ac)' : 'var(--gb)') + ';background:rgba(255,255,255,.42)"><span style="font-size:20px">🌐</span><span style="flex:1;min-width:0"><b>' + escapeHtml(server.country) + '</b><small style="display:block;color:var(--mut)">' + escapeHtml(server.hostName) + ' · ' + escapeHtml(server.ip) + '</small></span><span style="text-align:right;font-size:11px;color:var(--mut)">' + (server.pingMs == null ? 'Ping n/a' : server.pingMs + ' ms') + '<br>' + (server.speedMbps == null ? 'Speed n/a' : server.speedMbps.toFixed(1) + ' Mbps') + '</span></button>').join(''),
       '</div>',
       servers.length ? '' : '<p class="sub">No free VPN servers were returned. Refresh to try again.</p>',
-      '<div class="row" style="border-top:1px solid var(--gb);margin-top:14px;padding-top:14px;gap:8px;flex-wrap:wrap"><button type="button" class="btn pri" data-vpn-action="connect" ' + ((!root || !root.chrome || !root.chrome.webview || !selected || ['disconnecting'].includes(state.connectionStatus)) ? 'disabled' : '') + '>' + (state.connectionStatus === 'connected' || state.connectionStatus === 'connecting' || state.connectionStatus === 'error' ? 'Disconnect VPN' : state.connectionStatus === 'disconnecting' ? 'Disconnecting…' : 'Connect' + (selected ? ' to ' + escapeHtml(selected.country) : '')) + '</button><span class="sub" style="margin:0">' + escapeHtml(state.connectionMessage) + (state.connectionStatus === 'missing-runtime' ? ' <a href="https://openvpn.net/community-downloads/" target="_blank" rel="noopener noreferrer">Install OpenVPN Community</a>' : '') + '</span></div>',
+      '<div class="row" style="border-top:1px solid var(--gb);margin-top:14px;padding-top:14px;gap:8px;flex-wrap:wrap"><button type="button" class="btn pri" data-vpn-action="connect" ' + (connectDisabled ? 'disabled' : '') + '>' + connectLabel + '</button><span class="sub" style="margin:0">' + escapeHtml(state.connectionMessage) + runtimeLink + '</span></div>',
       '<p class="sub" style="font-size:11px;margin:12px 0 0">These are volunteer-operated public relays, not audited commercial VPN servers. Availability and privacy practices vary. Do not use unknown relays for sensitive accounts. LifeLink never substitutes paid servers or paid trials.</p>',
       '</section>'
     ].join('');
@@ -167,12 +181,17 @@
     const update = () => render(panel, state);
     activeVpnState = state;
     activeVpnUpdate = update;
-    const nativeBridge = root && root.chrome && root.chrome.webview;
+    const macTunnelblick = hasMacTunnelblickBridge(root);
+    const nativeBridge = root && root.chrome && root.chrome.webview || (macTunnelblick ? {
+      postMessage: payload => root.webkit.messageHandlers.lifelinkNative.postMessage(payload)
+    } : null);
     const startServer = chosen => {
       if (!chosen || !nativeBridge || typeof nativeBridge.postMessage !== 'function') return;
       state.selectedId = chosen.id;
       state.connectionStatus = 'connecting';
-      state.connectionMessage = 'Requesting Windows approval and connecting to the free ' + chosen.country + ' relay…';
+      state.connectionMessage = macTunnelblick
+        ? 'Preparing the free ' + chosen.country + ' OpenVPN profile for Tunnelblick…'
+        : 'Requesting Windows approval and connecting to the free ' + chosen.country + ' relay…';
       update();
       nativeBridge.postMessage({ type: 'lifelink.vpn.connect', ip: chosen.ip, configBase64: chosen.openVpnConfigBase64, country: chosen.country });
     };
@@ -251,8 +270,21 @@
         void refresh();
       } else if (action === 'connect') {
         if (!nativeBridge || typeof nativeBridge.postMessage !== 'function') {
-          state.connectionMessage = 'The native VPN engine is available in the installed LifeLink Desktop app.';
+          state.connectionMessage = 'The native VPN hand-off is available in the installed LifeLink Desktop app.';
           update();
+          return;
+        }
+        if (macTunnelblick) {
+          if (state.connectionStatus === 'connecting') return;
+          const chosen = state.servers.find(server => server.id === state.selectedId);
+          if (!chosen) {
+            state.connectionMessage = 'Select a free VPN relay first.';
+            update();
+            return;
+          }
+          state.failedServerIds = [];
+          state.retryCount = 0;
+          startServer(chosen);
           return;
         }
         if (['connected','connecting','error'].includes(state.connectionStatus)) {
@@ -287,7 +319,7 @@
     return { refresh, state };
   }
 
-  const api = { parseCsvLine, parseServerDirectory, rankServers, loadServers, isVpnSessionActive, mount };
+  const api = { parseCsvLine, parseServerDirectory, rankServers, loadServers, isVpnSessionActive, hasMacTunnelblickBridge, mount };
   if (root) root.LifeLinkNetwork = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);
