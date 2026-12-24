@@ -105,6 +105,12 @@ jobs:
         with:
           dotnet-version: '10.0.x'
 
+      - name: Run native OpenVPN profile regression tests
+        shell: pwsh
+        run: |
+          dotnet run --project tests/LifeLink.OpenVpn.Tests/LifeLink.OpenVpn.Tests.csproj --configuration Release
+          if ($LASTEXITCODE -ne 0) { throw "OpenVPN profile regression tests failed." }
+
       - name: Install pinned Velopack and WiX packagers
         shell: pwsh
         run: |
