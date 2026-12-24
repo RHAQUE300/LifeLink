@@ -66,7 +66,7 @@ Assert-Contains $thirdParty 'OpenVPN Community 2\.7\.10' "Bundled OpenVPN third-
 Assert-Contains $thirdParty 'openvpn-2\.7\.10\.tar\.gz' "Bundled OpenVPN notices must link to the corresponding upstream source archive."
 
 Assert-Contains $release '\$rids = @\("win-x64", "win-x86", "win-arm64"\)' "Release must build every Windows architecture."
-Assert-Contains $release 'LifeLink-Installer-\$rid\.msi' "Release must publish a direct MSI for each architecture."
+Assert-NotContains $release 'gh release upload "v\$env:LIFELINK_VERSION" \$setupPath \$installerPath' "The public release must not advertise the app-only MSI as the complete installer."
 Assert-Contains $release 'LifeLink-Setup-\$rid\.exe' "Release must publish a bundled setup EXE for each architecture."
 Assert-Contains $release 'wix burn extract' "Release must inspect bundled installer payloads before publication."
 Assert-Contains $release 'OpenVPN MSI is not embedded' "Release must fail if OpenVPN was not embedded."
