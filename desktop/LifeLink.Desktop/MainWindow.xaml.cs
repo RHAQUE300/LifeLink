@@ -691,6 +691,7 @@ public partial class MainWindow : Window
             var column = columns == 1 ? 0 : index % 2;
             Grid.SetRow(pane.Frame, row);
             Grid.SetColumn(pane.Frame, column);
+            pane.Frame.Margin = visiblePanes.Count > 1 ? new Thickness(6) : new Thickness(0);
             BrowserWorkspaceGrid.Children.Add(pane.Frame);
         }
     }
@@ -1801,6 +1802,17 @@ public partial class MainWindow : Window
         core.Settings.IsZoomControlEnabled = true;
         core.Settings.AreDefaultContextMenusEnabled = true;
         core.Settings.AreDefaultScriptDialogsEnabled = true;
+        // Suppress scrollbar chrome in both LifeLink and third-party pages hosted
+        // in WebView2. Native wheel, touchpad and keyboard scrolling stay enabled.
+        _ = core.AddScriptToExecuteOnDocumentCreatedAsync(@"
+            (() => {
+                const id = 'lifelink-hidden-scrollbars';
+                if (document.getElementById(id)) return;
+                const style = document.createElement('style');
+                style.id = id;
+                style.textContent = '*{scrollbar-width:none!important;scrollbar-color:transparent transparent!important}*::-webkit-scrollbar{display:none!important;width:0!important;height:0!important}*::-webkit-scrollbar-thumb,*::-webkit-scrollbar-track{background:transparent!important;border:0!important}';
+                (document.head || document.documentElement).appendChild(style);
+            })();");
     }
 
     private void LifeLink_WebMessageReceived(object? sender, CoreWebView2WebMessageReceivedEventArgs e)
