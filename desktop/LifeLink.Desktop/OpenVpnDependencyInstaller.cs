@@ -58,7 +58,7 @@ internal static class OpenVpnDependencyInstaller
         Directory.CreateDirectory(logDirectory);
         var logPath = Path.Combine(logDirectory, "openvpn-dependency-install.log");
         var msiexec = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System), "msiexec.exe");
-        var arguments = $"/i "{msiPath}" /passive /norestart /L*v "{logPath}"";
+        var arguments = $"/i \"{msiPath}\" /passive /norestart /L*v \"{logPath}\"";
 
         StartupDiagnostics.Write(
             $"OpenVPN Community update required. Installed={installedVersion?.ToString() ?? "not detected"}; required={RequiredOpenVpnVersion}; architecture={architecture}. Requesting Windows administrator approval.");
