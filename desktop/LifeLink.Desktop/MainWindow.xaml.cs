@@ -3976,7 +3976,7 @@ public partial class MainWindow : Window
     private void MainWindow_Closing(object? sender, System.ComponentModel.CancelEventArgs e)
     {
         var vpnState = _openVpnEngine?.Snapshot().Status;
-        if (vpnState is "connecting" or "connected" or "error")
+        if (vpnState is "connecting" or "connected" or "disconnecting" or "error")
         {
             e.Cancel = true;
             IsEnabled = false;
