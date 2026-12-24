@@ -156,6 +156,8 @@ assert.match(host, /MinHeight = isSplitter \? 8 : 150/,
   'stacked panes must retain a useful minimum height while resizing');
 assert.match(host, /pane\.Frame\.Margin = visiblePanes\.Count > 1/,
   'split panes must have a consistent gutter instead of touching edge-to-edge');
+assert.match(host, /FromSeconds\(5\)/, 'open-window snapshots must be throttled to avoid repeated full WebView2 captures');
+assert.match(host, /DecodePixelWidth = 320/, 'open-window snapshots must be downsampled before display');
 assert.match(host, /FromSeconds\(3\)/,
   'localized backdrop screenshots must be throttled to reduce workspace interaction lag');
 
