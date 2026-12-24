@@ -24,7 +24,7 @@
           ['connecting', 'connected'].includes(previous) &&
           activeVpnState.mode === 'automatic' &&
           activeVpnFailover &&
-          !/administrator approval|not installed|invalid vpn|vpn profile|profile rejected|unsupported|platform only|could not send|process may still be active|could not confirm shutdown|control channel/i.test(activeVpnState.connectionMessage)) {
+          !/administrator approval|not installed|invalid vpn|vpn profile|profile rejected|unsupported|platform only|could not send|process may still be active|could not confirm shutdown|control channel|session is already running/i.test(activeVpnState.connectionMessage)) {
         activeVpnFailover();
       }
       if (activeVpnUpdate) activeVpnUpdate();
