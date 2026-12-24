@@ -1462,7 +1462,7 @@ public partial class MainWindow : Window
     private async Task RefreshLocalizedBackdropAsync()
     {
         if (_capturingBackdrop || LifeLinkView.CoreWebView2 is not { } core ||
-            DateTime.UtcNow - _lastBackdropCaptureUtc < TimeSpan.FromMilliseconds(900))
+            DateTime.UtcNow - _lastBackdropCaptureUtc < TimeSpan.FromSeconds(3))
         {
             UpdateLocalizedBlurImages();
             return;
@@ -2927,7 +2927,7 @@ public partial class MainWindow : Window
             Topmost = true;
             Topmost = false;
 
-            if (!await EnsureBrowserVaultUnlockedForToolbarAsync(shell))
+            if (!await UnlockBrowserVaultAboveWorkspaceAsync(shell))
             {
                 StatusText.Text = "Login fill cancelled · the website remains open.";
                 return;
@@ -3115,6 +3115,34 @@ public partial class MainWindow : Window
         catch (Exception ex)
         {
             StatusText.Text = "Could not open browser history: " + ex.Message;
+        }
+    }
+
+    private async Task<bool> UnlockBrowserVaultAboveWorkspaceAsync(CoreWebView2 shell)
+    {
+        // The passphrase dialog is LifeLink's existing in-page modal. Temporarily
+        // bring only its central dialog region above the native WebView2 workspace;
+        // clipping prevents the full LifeLink homepage from covering the website.
+        var width = Math.Max(1, LifeLinkView.ActualWidth);
+        var height = Math.Max(1, LifeLinkView.ActualHeight);
+        var overlayWidth = Math.Min(560, width);
+        var overlayHeight = Math.Min(500, height);
+        var left = Math.Max(0, (width - overlayWidth) / 2);
+        var top = Math.Max(0, (height - overlayHeight) / 2);
+        var previousClip = LifeLinkView.Clip;
+        var previousZIndex = Panel.GetZIndex(LifeLinkView);
+        try
+        {
+            LifeLinkView.Clip = new RectangleGeometry(
+                new Rect(left, top, overlayWidth, overlayHeight), 20, 20);
+            Panel.SetZIndex(LifeLinkView, 100);
+            LifeLinkView.UpdateLayout();
+            return await AwaitBrowserVaultUnlockAsync(shell);
+        }
+        finally
+        {
+            LifeLinkView.Clip = previousClip;
+            Panel.SetZIndex(LifeLinkView, previousZIndex);
         }
     }
 
