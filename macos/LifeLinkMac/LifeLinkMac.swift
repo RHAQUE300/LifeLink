@@ -261,6 +261,8 @@ final class LifeLinkAppDelegate: NSObject, NSApplicationDelegate, WKNavigationDe
         var discardInlineBlock = false
         var foundRemote = false
         var legacyCipher: String?
+        var compressionCompatibilityRequired = false
+        var allowCompressionSpecified = false
 
         for raw in profile.replacingOccurrences(of: "\\r\\n", with: "\\n")
             .replacingOccurrences(of: "\\r", with: "\\n").components(separatedBy: "\\n") {
@@ -312,6 +314,12 @@ final class LifeLinkAppDelegate: NSObject, NSApplicationDelegate, WKNavigationDe
                     throw NSError(domain: "LifeLinkVPN", code: 13, userInfo: [NSLocalizedDescriptionKey: "The OpenVPN profile contains a cipher directive without an algorithm."])
                 }
                 legacyCipher = String(fields[1]).trimmingCharacters(in: CharacterSet(charactersIn: "\"'")).uppercased()
+            }
+            if directive == "comp-lzo" || directive == "compress" {
+                compressionCompatibilityRequired = true
+            }
+            if directive == "allow-compression" {
+                allowCompressionSpecified = true
             }
             if blocked.contains(directive) {
                 throw NSError(domain: "LifeLinkVPN", code: 3, userInfo: [NSLocalizedDescriptionKey: "The OpenVPN profile contains a blocked command: " + directive])
@@ -387,6 +395,10 @@ final class LifeLinkAppDelegate: NSObject, NSApplicationDelegate, WKNavigationDe
         }
         if !output.contains(where: { $0.trimmingCharacters(in: .whitespaces).lowercased() == "block-ipv6" }) {
             output.append("block-ipv6")
+        }
+        if compressionCompatibilityRequired && !allowCompressionSpecified {
+            // Accept compressed packets from legacy public relays, but never compress client traffic.
+            output.append("allow-compression asym")
         }
         let escapedAuthPath = authURL.path.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "\"", with: "\\\"")
         output.append("auth-user-pass \"\(escapedAuthPath)\"")
