@@ -91,8 +91,8 @@ Assert-NotContains $release 'LifeLink-Installer-win-arm64\.zip' "The new release
 Assert-Contains $macBuild 'LifeLink-macOS-Universal\.dmg' "macOS must build an installable DMG."
 Assert-Contains $macBuild 'LifeLink-macOS-Universal-Portable\.zip' "macOS must create a portable app ZIP fallback."
 Assert-Contains $macBuild 'ditto -c -k --sequesterRsrc --keepParent' "macOS portable ZIP must preserve app-bundle metadata."
-Assert-Contains $release 'macos-release:' "The desktop release must include the macOS packages."
-Assert-Contains $release 'gh release upload' "macOS packages must be published to the same release."
+Assert-Contains $macBuild 'workflow_dispatch:' "macOS packages must remain manually buildable without blocking Windows releases."
+Assert-Contains $macBuild 'inputs.release_tag' "Manual macOS packaging must support publishing to an existing release."
 
 Assert-Contains $docs 'LifeLink-Installer-win-x64\.msi' "Windows install instructions must identify x64 MSI."
 Assert-Contains $docs 'LifeLink-Installer-win-x86\.msi' "Windows install instructions must identify x86 MSI."
