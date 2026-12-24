@@ -15,7 +15,7 @@ const csv = [
   'us-relay,198.51.100.10,100,90,100000000,United States,US,2,1000,100,2000,2weeks,Operator,US relay,YWJjZA==',
   'bad-row,999.1.1.1,100,10,1000,Nowhere,XX,1,100,1,1,2weeks,Operator,Invalid IP,YWJjZA==',
   'no-config,203.0.113.5,100,10,1000,Nowhere,XX,1,100,1,1,2weeks,Operator,Missing config,'
-].join('\\n');
+].join('\n');
 
 const servers = parseServerDirectory(csv);
 assert.equal(servers.length, 2, 'only valid public relay rows with OpenVPN configurations are retained');
