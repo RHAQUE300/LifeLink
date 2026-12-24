@@ -137,7 +137,7 @@ internal sealed class OpenVpnEngine : IDisposable
 
                 var current = Read(logPath);
                 var initialized = current.Contains("Initialization Sequence Completed", StringComparison.OrdinalIgnoreCase);
-                var routesPresent = HasTunnelDefaultRoutes();
+                var routesPresent = (initialized || confirmed) && HasTunnelDefaultRoutes();
                 if (!confirmed && initialized && routesPresent)
                 {
                     confirmed = true;
@@ -147,7 +147,6 @@ internal sealed class OpenVpnEngine : IDisposable
                 else if (!confirmed && DateTime.UtcNow - startedUtc > TimeSpan.FromSeconds(connectTimeoutSeconds))
                 {
                     var detail = LastError(current, null);
-                    Set("error", "OpenVPN did not establish the tunnel within " + connectTimeoutSeconds + " seconds. " + detail);
                     await StopFailedProcessAsync(child);
                     lock (_gate)
                     {
@@ -158,6 +157,7 @@ internal sealed class OpenVpnEngine : IDisposable
                         }
                     }
                     Cleanup();
+                    Set("error", "OpenVPN did not establish the tunnel within " + connectTimeoutSeconds + " seconds. " + detail);
                     return;
                 }
                 else if (confirmed && !routesPresent)
@@ -165,7 +165,6 @@ internal sealed class OpenVpnEngine : IDisposable
                     if (routeLossStartedUtc == DateTime.MinValue) routeLossStartedUtc = DateTime.UtcNow;
                     else if (DateTime.UtcNow - routeLossStartedUtc > TimeSpan.FromSeconds(15))
                     {
-                        Set("error", "The OpenVPN process is still running, but Windows no longer reports both VPN default routes. The tunnel is no longer considered safe.");
                         await StopFailedProcessAsync(child);
                         lock (_gate)
                         {
@@ -176,6 +175,7 @@ internal sealed class OpenVpnEngine : IDisposable
                             }
                         }
                         Cleanup();
+                        Set("error", "The OpenVPN process is still running, but Windows no longer reports both VPN default routes. The tunnel is no longer considered safe.");
                         return;
                     }
                 }
