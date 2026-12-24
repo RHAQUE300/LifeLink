@@ -420,6 +420,8 @@ internal sealed class OpenVpnEngine : IDisposable
         var output = new List<string>();
         var remoteSeen = false;
         string? legacyCipher = null;
+        var compressionCompatibilityRequired = false;
+        var allowCompressionSpecified = false;
         string? activeInlineBlock = null;
         var discardInlineBlock = false;
 
@@ -482,6 +484,11 @@ internal sealed class OpenVpnEngine : IDisposable
                     throw new InvalidOperationException("The VPN profile contains a cipher directive without an algorithm.");
                 legacyCipher = parts[1].Trim('"').ToUpperInvariant();
             }
+            if (directive.Equals("comp-lzo", StringComparison.OrdinalIgnoreCase) ||
+                directive.Equals("compress", StringComparison.OrdinalIgnoreCase))
+                compressionCompatibilityRequired = true;
+            if (directive.Equals("allow-compression", StringComparison.OrdinalIgnoreCase))
+                allowCompressionSpecified = true;
 
             if (blocked.Contains(directive))
                 throw new InvalidOperationException("VPN profile rejected unsafe directive: " + directive);
@@ -550,6 +557,12 @@ internal sealed class OpenVpnEngine : IDisposable
             output.Add("block-outside-dns");
         if (!output.Any(x => x.Trim().Equals("auth-nocache", StringComparison.OrdinalIgnoreCase)))
             output.Add("auth-nocache");
+        if (compressionCompatibilityRequired && !allowCompressionSpecified)
+        {
+            // Permit decompression from older VPN Gate relays, but never send
+            // compressed traffic from the client (VORACLE mitigation).
+            output.Add("allow-compression asym");
+        }
 
         return string.Join(Environment.NewLine, output) + Environment.NewLine;
     }
