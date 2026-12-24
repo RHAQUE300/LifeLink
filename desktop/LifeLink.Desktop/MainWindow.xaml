@@ -200,7 +200,7 @@
                     <Button Grid.Column="1" Content="×" Width="30" Height="30" FontSize="18"
                             Style="{StaticResource ViewerRoundButton}" Click="CloseAppDock_Click" />
                   </Grid>
-                  <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                  <ScrollViewer VerticalScrollBarVisibility="Hidden" HorizontalScrollBarVisibility="Disabled">
                     <WrapPanel x:Name="AppDockItems" ItemWidth="140" ItemHeight="144" />
                   </ScrollViewer>
                 </DockPanel>
@@ -223,7 +223,7 @@
                 <TextBlock Text="Open Windows" FontSize="17" FontWeight="SemiBold" Foreground="#202938" />
                 <TextBlock Text="Recent snapshots · select to switch · drag to arrange" Margin="0,4,0,0" FontSize="10" Foreground="#64748B" />
               </StackPanel>
-              <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+              <ScrollViewer VerticalScrollBarVisibility="Hidden" HorizontalScrollBarVisibility="Disabled">
                 <StackPanel x:Name="AppRailItems" />
               </ScrollViewer>
             </DockPanel>

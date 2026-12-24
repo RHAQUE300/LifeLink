@@ -124,4 +124,49 @@ assert.match(host, /case "lifelink\.webAppCatalog":/, 'the native app-rail catal
 assert.match(app, /type:"lifelink\.openWebWorkspace"/, 'Task Bubble Focus workspace must launch native WebView2 panes');
 assert.match(app, /type:'lifelink\.webAppCatalog'/, 'My Apps and Recents must populate the native rail');
 
+// Single-click launches must select the single-pane presentation before the
+// workspace grid is rebuilt; otherwise an existing pane flashes into split mode.
+const openAppStart = host.indexOf('private async Task<bool> OpenWebAppAsync(');
+const openAppEnd = host.indexOf('private async void OpenWebApp(', openAppStart);
+const openAppSource = host.slice(openAppStart, openAppEnd);
+assert.ok(openAppSource.indexOf('_workspaceShowOnlyActivePane = showAsSingleWindow') <
+  openAppSource.indexOf('CreateWorkspacePaneAsync('),
+  'single-click mode must be applied before a new pane triggers its first layout');
+assert.match(host, /UnlockBrowserVaultAboveWorkspaceAsync\(shell\)/,
+  'Fill must invoke the existing LifeLink vault modal above the open website');
+assert.match(host, /private async Task<bool> UnlockBrowserVaultAboveWorkspaceAsync/,
+  'the native host must temporarily layer only the built-in vault modal over the workspace');
+assert.match(host, /LifeLinkView\.Clip = new RectangleGeometry/,
+  'the LifeLink shell must be clipped so its unlock dialog, not its whole page, overlays WebView2');
+assert.match(host, /return await AwaitBrowserVaultUnlockAsync\(shell\)/,
+  'vault unlock must await the actual in-page modal result instead of interpreting an unawaited script Promise');
+assert.match(xaml, /VerticalScrollBarVisibility="Hidden"/,
+  'native dock and rail scrolling must not show visible scrollbars');
+assert.match(app, /lifelink-global-scrollbar-suppression/,
+  'the LifeLink interface must hide scrollbar chrome globally while retaining scroll behavior');
+assert.match(host, /AddScriptToExecuteOnDocumentCreatedAsync/,
+  'external WebView2 websites must also hide scrollbar chrome without disabling scrolling');
+assert.match(host, /new GridSplitter/,
+  'split layouts must expose draggable native splitters so users can resize panes');
+assert.match(host, /GridResizeBehavior\.PreviousAndNext/,
+  'splitters must resize the adjacent panes together rather than distort the whole workspace');
+assert.match(host, /MinWidth = isSplitter \? 8 : 180/,
+  'side-by-side panes must retain a useful minimum width while resizing');
+assert.match(host, /MinHeight = isSplitter \? 8 : 150/,
+  'stacked panes must retain a useful minimum height while resizing');
+assert.match(host, /pane\.Frame\.Margin = visiblePanes\.Count > 1/,
+  'split panes must have a consistent gutter instead of touching edge-to-edge');
+assert.match(host, /FromSeconds\(5\)/, 'open-window snapshots must be throttled to avoid repeated full WebView2 captures');
+assert.match(host, /DecodePixelWidth = 320/, 'open-window snapshots must be downsampled before display');
+assert.match(host, /FromSeconds\(3\)/,
+  'localized backdrop screenshots must be throttled to reduce workspace interaction lag');
+
+assert.match(host, /lifelink\.islandOverlayBounds/,
+  'AI, Notifications and Settings must publish their LifeLink island bounds to the native host');
+assert.match(host, /ApplyLifeLinkIslandOverlayBounds\(root\)/,
+  'the native host must receive and layer LifeLink islands above WebView2 panes');
+assert.match(host, /LifeLinkView\.Clip = new RectangleGeometry\(new Rect\(left, top, panelWidth, panelHeight\)/,
+  'only the visible island panel may be raised above the browser workspace');
+assert.match(host, /RefreshLifeLinkIslandOverlayBounds\(\)/,
+  'an already-open island must be restored above WebView2 when the workspace opens');
 console.log('WebView2 workspace structure and bridge regression checks passed.');

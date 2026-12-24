@@ -483,6 +483,35 @@ public partial class MainWindow : Window
                                 attributes: true, attributeFilter: ['data-theme']
                             });
                         }
+                        const island = document.getElementById('island');
+                        const publishIsland = () => {
+                            if (!island) return;
+                            const open = island.classList.contains('open') &&
+                                !island.classList.contains('closing');
+                            const rect = island.getBoundingClientRect();
+                            window.chrome.webview.postMessage({
+                                type: 'lifelink.islandOverlayBounds',
+                                open,
+                                left: rect.left / Math.max(1, window.innerWidth),
+                                top: rect.top / Math.max(1, window.innerHeight),
+                                width: rect.width / Math.max(1, window.innerWidth),
+                                height: rect.height / Math.max(1, window.innerHeight)
+                            });
+                        };
+                        if (island && !window.__lifelinkIslandOverlayObserver) {
+                            window.__lifelinkIslandOverlayObserver = new MutationObserver(publishIsland);
+                            window.__lifelinkIslandOverlayObserver.observe(island, {
+                                attributes: true, attributeFilter: ['class', 'style'],
+                                childList: true, subtree: true
+                            });
+                            window.addEventListener('resize', publishIsland, {passive:true});
+                            window.addEventListener('scroll', publishIsland, {passive:true});
+                            if (window.ResizeObserver) {
+                                window.__lifelinkIslandResizeObserver = new ResizeObserver(publishIsland);
+                                window.__lifelinkIslandResizeObserver.observe(island);
+                            }
+                            publishIsland();
+                        }
                     })();");
                 }
                 catch { }
@@ -645,24 +674,82 @@ public partial class MainWindow : Window
             _workspaceShowOnlyActivePane && _activeWorkspacePane is { } focusedPane
                 ? new[] { focusedPane }
                 : _workspacePanes;
-        var columns = visiblePanes.Count == 1 ? 1 :
+        var paneColumns = visiblePanes.Count == 1 ? 1 :
             visiblePanes.Count == 2 && !_workspaceSplitHorizontally ? 1 : 2;
-        var rows = visiblePanes.Count <= 1 ? 1 :
+        var paneRows = visiblePanes.Count <= 1 ? 1 :
             visiblePanes.Count == 2 && _workspaceSplitHorizontally ? 1 : 2;
+        var columns = paneColumns == 2 ? 3 : 1;
+        var rows = paneRows == 2 ? 3 : 1;
+
         for (var column = 0; column < columns; column++)
-            BrowserWorkspaceGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        {
+            var isSplitter = paneColumns == 2 && column == 1;
+            BrowserWorkspaceGrid.ColumnDefinitions.Add(new ColumnDefinition
+            {
+                Width = isSplitter ? new GridLength(8) : new GridLength(1, GridUnitType.Star),
+                MinWidth = isSplitter ? 8 : 180
+            });
+        }
         for (var row = 0; row < rows; row++)
-            BrowserWorkspaceGrid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+        {
+            var isSplitter = paneRows == 2 && row == 1;
+            BrowserWorkspaceGrid.RowDefinitions.Add(new RowDefinition
+            {
+                Height = isSplitter ? new GridLength(8) : new GridLength(1, GridUnitType.Star),
+                MinHeight = isSplitter ? 8 : 150
+            });
+        }
 
         for (var index = 0; index < visiblePanes.Count; index++)
         {
             var pane = visiblePanes[index];
             pane.View.Visibility = Visibility.Visible;
-            var row = rows == 1 ? 0 : index / 2;
-            var column = columns == 1 ? 0 : index % 2;
+            var row = paneRows == 1 ? 0 : (index / 2) * 2;
+            var column = paneColumns == 1 ? 0 : (index % 2) * 2;
             Grid.SetRow(pane.Frame, row);
             Grid.SetColumn(pane.Frame, column);
+            pane.Frame.Margin = visiblePanes.Count > 1 ? new Thickness(4) : new Thickness(0);
             BrowserWorkspaceGrid.Children.Add(pane.Frame);
+        }
+
+        if (paneColumns == 2)
+        {
+            var verticalSplitter = new GridSplitter
+            {
+                Width = 8,
+                HorizontalAlignment = HorizontalAlignment.Stretch,
+                VerticalAlignment = VerticalAlignment.Stretch,
+                ResizeDirection = GridResizeDirection.Columns,
+                ResizeBehavior = GridResizeBehavior.PreviousAndNext,
+                ShowsPreview = true,
+                Background = new SolidColorBrush(Color.FromRgb(205, 216, 232)),
+                Cursor = Cursors.SizeWE,
+                Focusable = false,
+                IsTabStop = false
+            };
+            Grid.SetColumn(verticalSplitter, 1);
+            Grid.SetRowSpan(verticalSplitter, rows);
+            BrowserWorkspaceGrid.Children.Add(verticalSplitter);
+        }
+
+        if (paneRows == 2)
+        {
+            var horizontalSplitter = new GridSplitter
+            {
+                Height = 8,
+                HorizontalAlignment = HorizontalAlignment.Stretch,
+                VerticalAlignment = VerticalAlignment.Stretch,
+                ResizeDirection = GridResizeDirection.Rows,
+                ResizeBehavior = GridResizeBehavior.PreviousAndNext,
+                ShowsPreview = true,
+                Background = new SolidColorBrush(Color.FromRgb(205, 216, 232)),
+                Cursor = Cursors.SizeNS,
+                Focusable = false,
+                IsTabStop = false
+            };
+            Grid.SetRow(horizontalSplitter, 1);
+            Grid.SetColumnSpan(horizontalSplitter, columns);
+            BrowserWorkspaceGrid.Children.Add(horizontalSplitter);
         }
     }
 
@@ -868,7 +955,7 @@ public partial class MainWindow : Window
     {
         var core = pane.View.CoreWebView2;
         if (core is null || !_workspacePanes.Contains(pane) ||
-            DateTime.UtcNow - pane.SnapshotCapturedUtc < TimeSpan.FromSeconds(2))
+            DateTime.UtcNow - pane.SnapshotCapturedUtc < TimeSpan.FromSeconds(5))
             return;
 
         pane.SnapshotCapturedUtc = DateTime.UtcNow;
@@ -882,7 +969,7 @@ public partial class MainWindow : Window
             bitmap.BeginInit();
             bitmap.CacheOption = BitmapCacheOption.OnLoad;
             bitmap.StreamSource = stream;
-            bitmap.DecodePixelWidth = 420;
+            bitmap.DecodePixelWidth = 320;
             bitmap.EndInit();
             bitmap.Freeze();
             pane.Snapshot = bitmap;
@@ -1462,7 +1549,7 @@ public partial class MainWindow : Window
     private async Task RefreshLocalizedBackdropAsync()
     {
         if (_capturingBackdrop || LifeLinkView.CoreWebView2 is not { } core ||
-            DateTime.UtcNow - _lastBackdropCaptureUtc < TimeSpan.FromMilliseconds(900))
+            DateTime.UtcNow - _lastBackdropCaptureUtc < TimeSpan.FromSeconds(3))
         {
             UpdateLocalizedBlurImages();
             return;
@@ -1568,6 +1655,12 @@ public partial class MainWindow : Window
             if (_environment is null)
                 throw new InvalidOperationException("The LifeLink browser environment is not ready.");
 
+            // Set the requested presentation mode before rebuilding the grid.
+            // Otherwise the newly created pane is first laid out alongside every
+            // existing pane and briefly flashes in a split workspace on a normal click.
+            if (createNewPane)
+                _workspaceShowOnlyActivePane = showAsSingleWindow;
+
             AnimateAppPaneIn();
             WorkspacePane pane;
             if (createNewPane || _workspacePanes.Count == 0)
@@ -1587,9 +1680,6 @@ public partial class MainWindow : Window
             {
                 pane = _activeWorkspacePane ?? _workspacePanes[0];
             }
-
-            if (createNewPane)
-                _workspaceShowOnlyActivePane = showAsSingleWindow;
 
             pane.AppId = appId;
             pane.Name = displayName;
@@ -1769,6 +1859,17 @@ public partial class MainWindow : Window
         core.Settings.IsZoomControlEnabled = true;
         core.Settings.AreDefaultContextMenusEnabled = true;
         core.Settings.AreDefaultScriptDialogsEnabled = true;
+        // Suppress scrollbar chrome in both LifeLink and third-party pages hosted
+        // in WebView2. Native wheel, touchpad and keyboard scrolling stay enabled.
+        _ = core.AddScriptToExecuteOnDocumentCreatedAsync(@"
+            (() => {
+                const id = 'lifelink-hidden-scrollbars';
+                if (document.getElementById(id)) return;
+                const style = document.createElement('style');
+                style.id = id;
+                style.textContent = '*{scrollbar-width:none!important;scrollbar-color:transparent transparent!important}*::-webkit-scrollbar{display:none!important;width:0!important;height:0!important}*::-webkit-scrollbar-thumb,*::-webkit-scrollbar-track{background:transparent!important;border:0!important}';
+                (document.head || document.documentElement).appendChild(style);
+            })();");
     }
 
     private void LifeLink_WebMessageReceived(object? sender, CoreWebView2WebMessageReceivedEventArgs e)
@@ -1808,6 +1909,10 @@ public partial class MainWindow : Window
 
                 case "lifelink.theme":
                     ApplyViewerTheme(string.Equals(GetString(root, "theme"), "dark", StringComparison.OrdinalIgnoreCase));
+                    break;
+
+                case "lifelink.islandOverlayBounds":
+                    ApplyLifeLinkIslandOverlayBounds(root);
                     break;
 
                 case "lifelink.recentSnapshotsPreference":
@@ -2924,7 +3029,7 @@ public partial class MainWindow : Window
             Topmost = true;
             Topmost = false;
 
-            if (!await EnsureBrowserVaultUnlockedForToolbarAsync(shell))
+            if (!await UnlockBrowserVaultAboveWorkspaceAsync(shell))
             {
                 StatusText.Text = "Login fill cancelled · the website remains open.";
                 return;
@@ -2942,7 +3047,7 @@ public partial class MainWindow : Window
                 "}" +
                 "})();";
             await shell.ExecuteScriptAsync(script);
-            AppView.Focus();
+            ActiveAppView.Focus();
         }
         catch (Exception ex)
         {
@@ -3067,7 +3172,7 @@ public partial class MainWindow : Window
             DockPanel.SetDock(close, Dock.Bottom);
             root.Children.Add(close);
 
-            var list = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
+            var list = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Hidden, HorizontalScrollBarVisibility = ScrollBarVisibility.Hidden };
             var items = new StackPanel();
             if (entries.Length == 0)
                 items.Children.Add(new TextBlock { Text = "No saved browsing history yet.", Foreground = new SolidColorBrush(Color.FromRgb(185, 198, 216)), Margin = new Thickness(4, 18, 4, 4) });
@@ -3112,6 +3217,34 @@ public partial class MainWindow : Window
         catch (Exception ex)
         {
             StatusText.Text = "Could not open browser history: " + ex.Message;
+        }
+    }
+
+    private async Task<bool> UnlockBrowserVaultAboveWorkspaceAsync(CoreWebView2 shell)
+    {
+        // The passphrase dialog is LifeLink's existing in-page modal. Temporarily
+        // bring only its central dialog region above the native WebView2 workspace;
+        // clipping prevents the full LifeLink homepage from covering the website.
+        var width = Math.Max(1, LifeLinkView.ActualWidth);
+        var height = Math.Max(1, LifeLinkView.ActualHeight);
+        var overlayWidth = Math.Min(560, width);
+        var overlayHeight = Math.Min(500, height);
+        var left = Math.Max(0, (width - overlayWidth) / 2);
+        var top = Math.Max(0, (height - overlayHeight) / 2);
+        var previousClip = LifeLinkView.Clip;
+        var previousZIndex = Panel.GetZIndex(LifeLinkView);
+        try
+        {
+            LifeLinkView.Clip = new RectangleGeometry(
+                new Rect(left, top, overlayWidth, overlayHeight), 20, 20);
+            Panel.SetZIndex(LifeLinkView, 100);
+            LifeLinkView.UpdateLayout();
+            return await AwaitBrowserVaultUnlockAsync(shell);
+        }
+        finally
+        {
+            LifeLinkView.Clip = previousClip;
+            Panel.SetZIndex(LifeLinkView, previousZIndex);
         }
     }
 
@@ -3543,6 +3676,7 @@ public partial class MainWindow : Window
         ResetToolbarPosition();
 
         AppOverlayCanvas.Visibility = Visibility.Visible;
+        RefreshLifeLinkIslandOverlayBounds();
         AppOverlayScrim.BeginAnimation(UIElement.OpacityProperty, null);
         AppOverlayScrim.Opacity = 0;
         AppOverlayScrim.Visibility = Visibility.Collapsed;
@@ -3658,7 +3792,62 @@ public partial class MainWindow : Window
         AppPane.Opacity = 1;
         AppPane.Visibility = Visibility.Collapsed;
         AppOverlayCanvas.Visibility = Visibility.Collapsed;
+        LifeLinkView.Clip = null;
+        Panel.SetZIndex(LifeLinkView, 0);
         LifeLinkView.Visibility = Visibility.Visible;
+    }
+
+    private void RefreshLifeLinkIslandOverlayBounds()
+    {
+        if (LifeLinkView.CoreWebView2 is not { } core) return;
+        _ = core.ExecuteScriptAsync(@"
+            (() => {
+                const island = document.getElementById('island');
+                if (!island) return;
+                const open = island.classList.contains('open') && !island.classList.contains('closing');
+                const rect = island.getBoundingClientRect();
+                window.chrome.webview.postMessage({
+                    type: 'lifelink.islandOverlayBounds',
+                    open,
+                    left: rect.left / Math.max(1, window.innerWidth),
+                    top: rect.top / Math.max(1, window.innerHeight),
+                    width: rect.width / Math.max(1, window.innerWidth),
+                    height: rect.height / Math.max(1, window.innerHeight)
+                });
+            })();");
+    }
+
+    private void ApplyLifeLinkIslandOverlayBounds(JsonElement message)
+    {
+        if (AppOverlayCanvas.Visibility != Visibility.Visible ||
+            !message.TryGetProperty("open", out var openValue) ||
+            openValue.ValueKind != JsonValueKind.True)
+        {
+            LifeLinkView.Clip = null;
+            Panel.SetZIndex(LifeLinkView, 0);
+            return;
+        }
+
+        static double ReadFraction(JsonElement value, string name)
+        {
+            return value.TryGetProperty(name, out var field) && field.TryGetDouble(out var number)
+                ? Math.Clamp(number, 0d, 1d)
+                : 0d;
+        }
+
+        var width = LifeLinkView.ActualWidth;
+        var height = LifeLinkView.ActualHeight;
+        if (width <= 0 || height <= 0) return;
+        var left = ReadFraction(message, "left") * width;
+        var top = ReadFraction(message, "top") * height;
+        var panelWidth = Math.Min(width - left, ReadFraction(message, "width") * width);
+        var panelHeight = Math.Min(height - top, ReadFraction(message, "height") * height);
+        if (panelWidth < 1 || panelHeight < 1) return;
+
+        // Only the actual LifeLink island is lifted above the browser workspace.
+        // The rest of the homepage remains underneath the native WebView2 panes.
+        LifeLinkView.Clip = new RectangleGeometry(new Rect(left, top, panelWidth, panelHeight), 18, 18);
+        Panel.SetZIndex(LifeLinkView, 100);
     }
 
     private void AppOverlayCanvas_SizeChanged(object sender, SizeChangedEventArgs e)
