@@ -153,6 +153,27 @@ jobs:
             Compress-Archive -Path "$output/*" -DestinationPath $portableZip -Force
             if (-not (Test-Path $portableZip)) { throw "Portable fallback ZIP was not produced for $rid." }
 
+            # Acquire the upstream MSI once per architecture and place it in the
+            # Velopack app payload. The portable ZIP above intentionally remains
+            # app-only; every in-app full update now carries its own VPN dependency.
+            $openVpnDirectory = "artifacts/OpenVPN-$rid"
+            $openVpnArchitecture = switch ($rid) {
+              "win-x64" { "amd64" }
+              "win-x86" { "x86" }
+              "win-arm64" { "arm64" }
+              default { throw "Unsupported OpenVPN architecture: $rid" }
+            }
+            $openVpnMsi = Join-Path $openVpnDirectory "OpenVPN-2.7.10-I001-$openVpnArchitecture.msi"
+            & pwsh -NoProfile -File desktop/installer/Acquire-OpenVpnMsi.ps1 -Rid $rid -DestinationDirectory $openVpnDirectory
+            if ($LASTEXITCODE -ne 0) { throw "Verified OpenVPN Community payload acquisition failed for $rid." }
+            if (-not (Test-Path -LiteralPath $openVpnMsi -PathType Leaf)) { throw "Verified OpenVPN MSI was not created at $openVpnMsi." }
+            $openVpnPayloadDirectory = Join-Path $output "OpenVPN"
+            New-Item -ItemType Directory -Force -Path $openVpnPayloadDirectory | Out-Null
+            Copy-Item -LiteralPath $openVpnMsi -Destination $openVpnPayloadDirectory -Force
+            if (-not (Test-Path -LiteralPath (Join-Path $openVpnPayloadDirectory (Split-Path -Leaf $openVpnMsi)) -PathType Leaf)) {
+              throw "The verified OpenVPN MSI was not copied into the $rid Velopack update payload."
+            }
+
             $architectureCode = switch ($rid) {
               "win-x64" { 1 }
               "win-x86" { 2 }
@@ -177,18 +198,6 @@ jobs:
 
             # The standard download is one offline Burn EXE containing both the
             # official signed OpenVPN MSI and the LifeLink MSI for this architecture.
-            $openVpnDirectory = "artifacts/OpenVPN-$rid"
-            $openVpnArchitecture = switch ($rid) {
-              "win-x64" { "amd64" }
-              "win-x86" { "x86" }
-              "win-arm64" { "arm64" }
-              default { throw "Unsupported OpenVPN architecture: $rid" }
-            }
-            $openVpnMsi = Join-Path $openVpnDirectory "OpenVPN-2.7.10-I001-$openVpnArchitecture.msi"
-            & pwsh -NoProfile -File desktop/installer/Acquire-OpenVpnMsi.ps1 -Rid $rid -DestinationDirectory $openVpnDirectory
-            if ($LASTEXITCODE -ne 0) { throw "Verified OpenVPN Community payload acquisition failed for $rid." }
-            if (-not (Test-Path -LiteralPath $openVpnMsi -PathType Leaf)) { throw "Verified OpenVPN MSI was not created at $openVpnMsi." }
-
             $bundleArch = switch ($rid) {
               "win-x64" { "x64" }
               "win-x86" { "x86" }
