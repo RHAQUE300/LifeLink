@@ -21,7 +21,7 @@ The following changes have been committed to `index.html`:
 | External link routing | Implemented | Desktop-hosted LifeLink opens web apps as top-level WebView2 pages; a normal PWA opens the original site in a separate browser tab instead of pretending every site works in an iframe |
 | Smart Nudge | Partially implemented | Blank/login/actionable-content heuristics, a one-click quick setup, a Not now control, and per-origin 12-hour cooldown |
 | Browser sign-in continuity | Platform-dependent | Desktop WebView2 has a persistent local profile separate from normal Edge; provider OAuth policies and site cookie/session rules still apply; no passwords are stored by LifeLink |
-| Desktop Original runtime | Floating WebView2 island integrated; device validation pending | WPF/WebView2 host runs the original site in an isolated floating surface; persistent profile, LifeLink-only native bridge, browser controls, URL navigation hand-back, and Windows/Waydroid launch adapter; ARM64 and x64 artifacts publish in CI |
+| Desktop Original runtime | Split-workspace WebView2 integration implemented; physical-device validation pending | WPF/WebView2 host keeps the LifeLink PWA live in one control and opens original websites in independent, resizable workspace panes with a persistent isolated profile, LifeLink-only native bridge, browser controls, URL navigation hand-back, and Windows/Waydroid launch adapter; CI builds Windows ARM64, x64 and x86 packages |
 | Universal Native/Hybrid compositor | Not yet complete | The web build cannot bypass browser security; page reading/checklists remain separate from original application execution, and arbitrary Android/Windows windows are not composited into the LifeLink surface |
 
 ### Validation performed
