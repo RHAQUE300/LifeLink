@@ -1,7 +1,7 @@
 # LifeLink Architecture
 
 **Status:** Approved product and technical direction  
-**Updated:** 4 December 2026  
+**Updated:** 25 December 2026  
 **Scope:** Core task outcomes, calendar and analytics, LifeLink Page Engine (LPE), page-bound actions, and zero-cost local session setup.
 
 This document extends the established LifeLink design. It does not replace the existing application, task system, calendar, analytics, navigation, or Page Engine direction. Existing functionality remains in place while the implementation is migrated in controlled steps.
@@ -228,7 +228,7 @@ The current single-page implementation already contains useful foundations:
 - `S.taskHistory` stores archived task outcomes. Current legacy records use `closedAt`, `completedAt`, `due`, and statuses such as `completed_ontime`, `completed_late`, and `dismissed`.
 - The Overview chart already has Completed, Not completed, Overdue, and Dismissed series, and weekly/monthly tabs.
 - The calendar already renders green completed markers, purple dismissed markers, red overdue markers, and upcoming due tasks.
-- Important gaps to close: dismissal currently relies on `closedAt`; red overdue markers are currently rendered from active tasks only and disappear after closure; some chart buckets are represented as `null` and omitted from line geometry; early monthly buckets are suppressed.
+- Historical implementation note: the gap list from the original task-outcome rollout has been superseded by the implementation state in §8.1. Do not treat those earlier defects as current without reproducing them against `main`.
 - The current `openBrowser()` flow is platform-aware. In the regular PWA it opens the original website in a normal browser tab (with an explicit popup-blocked recovery), because a PWA cannot create an unrestricted browser runtime. In LifeLink Desktop it sends a narrow message to the local Windows host, which keeps the LifeLink PWA alive in one WebView2 control and opens the website as a top-level page in a second WebView2 control. The old iframe/Page Engine viewer remains for supported reading/preview workflows and compatibility paths; it is not treated as the universal app runtime.
 
 ### 8.1 Implementation state

@@ -11,7 +11,10 @@ on:
 # each PR or branch so rapid commits do not leave a backlog of stale jobs.
 concurrency:
   group: macos-build-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
+  # Never cancel an active universal macOS package build: doing so can leave a
+  # release without its macOS assets. A newer pending run may supersede an older
+  # pending run, but an in-flight build is allowed to finish.
+  cancel-in-progress: false
 
 permissions:
   contents: read
