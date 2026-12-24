@@ -62,19 +62,12 @@ Check(crlfPrepared.Contains("TEST-CERTIFICATE-DATA", StringComparison.Ordinal),
 
 static void ExpectRejected(MethodInfo method, string profile, string ip, string description)
 {
-    try
-    {
-        _ = Prepare(method, profile, ip);
-        throw new InvalidOperationException("OpenVPN profile regression failed: " + description + " was accepted.");
-    }
-    catch (InvalidOperationException ex) when (ex.Message.Contains(description, StringComparison.OrdinalIgnoreCase))
-    {
-        throw;
-    }
-    catch (Exception)
-    {
-        // Expected: the parser rejected the malformed or unsafe profile.
-    }
+    Exception? failure = null;
+    try { _ = Prepare(method, profile, ip); }
+    catch (Exception ex) { failure = ex; }
+    Check(failure is InvalidOperationException &&
+          failure.Message.Contains(description, StringComparison.OrdinalIgnoreCase),
+        "the parser must reject " + description + " profiles");
 }
 
 ExpectRejected(prepare, "client\nremote " + ip + " 1194\n<ca>\nbody\n</cert>", ip, "mismatched");
