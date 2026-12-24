@@ -146,6 +146,14 @@ assert.match(app, /lifelink-global-scrollbar-suppression/,
   'the LifeLink interface must hide scrollbar chrome globally while retaining scroll behavior');
 assert.match(host, /AddScriptToExecuteOnDocumentCreatedAsync/,
   'external WebView2 websites must also hide scrollbar chrome without disabling scrolling');
+assert.match(host, /new GridSplitter/,
+  'split layouts must expose draggable native splitters so users can resize panes');
+assert.match(host, /GridResizeBehavior\.PreviousAndNext/,
+  'splitters must resize the adjacent panes together rather than distort the whole workspace');
+assert.match(host, /MinWidth = isSplitter \? 8 : 180/,
+  'side-by-side panes must retain a useful minimum width while resizing');
+assert.match(host, /MinHeight = isSplitter \? 8 : 150/,
+  'stacked panes must retain a useful minimum height while resizing');
 assert.match(host, /pane\.Frame\.Margin = visiblePanes\.Count > 1/,
   'split panes must have a consistent gutter instead of touching edge-to-edge');
 assert.match(host, /FromSeconds\(3\)/,
