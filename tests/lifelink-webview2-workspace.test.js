@@ -147,4 +147,12 @@ assert.match(app, /lifelink-global-scrollbar-suppression/,
 assert.match(host, /FromSeconds\(3\)/,
   'localized backdrop screenshots must be throttled to reduce workspace interaction lag');
 
+assert.match(host, /lifelink\.islandOverlayBounds/,
+  'AI, Notifications and Settings must publish their LifeLink island bounds to the native host');
+assert.match(host, /ApplyLifeLinkIslandOverlayBounds\(root\)/,
+  'the native host must receive and layer LifeLink islands above WebView2 panes');
+assert.match(host, /LifeLinkView\.Clip = new RectangleGeometry\(new Rect\(left, top, panelWidth, panelHeight\)/,
+  'only the visible island panel may be raised above the browser workspace');
+assert.match(host, /RefreshLifeLinkIslandOverlayBounds\(\)/,
+  'an already-open island must be restored above WebView2 when the workspace opens');
 console.log('WebView2 workspace structure and bridge regression checks passed.');
