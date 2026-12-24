@@ -126,8 +126,10 @@ internal sealed class OpenVpnEngine : IDisposable
                     _status = "connecting";
                     _message = "Starting the system VPN tunnel to the free " + country + " relay…";
                 }
-                Publish();
+                // Start monitoring before publishing UI state so a WebView
+                // notification failure can never leave an unobserved OpenVPN process.
                 _ = WatchAsync(launchedChild, logPath, country, token);
+                Publish();
             }
             catch
             {
