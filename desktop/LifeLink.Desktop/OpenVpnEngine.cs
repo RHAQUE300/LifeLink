@@ -721,12 +721,14 @@ internal sealed class OpenVpnEngine : IDisposable
                 child.Kill(entireProcessTree: true);
                 child.WaitForExit(5000);
             }
-            if (child is null || child.HasExited) Cleanup();
-            else StartupDiagnostics.Write("OpenVPN remained active after emergency cleanup; preserving its session files.");
         }
         catch (Exception ex) { StartupDiagnostics.Write("OpenVPN emergency cleanup failed.", ex); }
         finally
         {
+            var stopped = child is null;
+            try { stopped = stopped || child!.HasExited; } catch { }
+            if (stopped) Cleanup();
+            else StartupDiagnostics.Write("OpenVPN remained active after emergency cleanup; preserving its session files.");
             try { child?.Dispose(); } catch { }
         }
     }
