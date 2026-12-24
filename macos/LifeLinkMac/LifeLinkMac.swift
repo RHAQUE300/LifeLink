@@ -2,7 +2,7 @@ import AppKit
 import WebKit
 
 @MainActor
-final class LifeLinkAppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUIDelegate, WKDownloadDelegate {
+final class LifeLinkAppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUIDelegate, WKDownloadDelegate, WKScriptMessageHandler {
     private let startURL = URL(string: "https://rhaque300.github.io/LifeLink/")!
     private let externalSchemes: Set<String> = [
         "mailto", "tel", "sms", "facetime", "maps",
@@ -25,11 +25,12 @@ final class LifeLinkAppDelegate: NSObject, NSApplicationDelegate, WKNavigationDe
 
         let configuration = WKWebViewConfiguration()
         let nativeRuntimeScript = WKUserScript(
-            source: "window.__LIFELINK_NATIVE_MAC__ = true;",
+            source: "window.__LIFELINK_NATIVE_MAC__ = true; window.__LIFELINK_NATIVE_MAC_VPN__ = true;",
             injectionTime: .atDocumentStart,
             forMainFrameOnly: true
         )
         configuration.userContentController.addUserScript(nativeRuntimeScript)
+        configuration.userContentController.add(self, name: "lifelinkNative")
         // Keep website sessions in WebKit's persistent, app-scoped data store.
         // It is separate from Safari and other browsers' profiles.
         configuration.websiteDataStore = .default()
@@ -146,6 +147,184 @@ final class LifeLinkAppDelegate: NSObject, NSApplicationDelegate, WKNavigationDe
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
         true
+    }
+
+
+    func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
+        guard message.name == "lifelinkNative",
+              let body = message.body as? [String: Any],
+              let type = body["type"] as? String else { return }
+
+        switch type {
+        case "lifelink.vpn.getStatus":
+            if tunnelblickApplicationURL() == nil {
+                publishVpnStatus(
+                    "missing-runtime",
+                    "Free Tunnelblick is required on macOS. Install it, then return here to import a free relay profile."
+                )
+            } else {
+                publishVpnStatus(
+                    "disconnected",
+                    "Tunnelblick is installed. LifeLink can hand it a selected free profile; confirm and manage the tunnel in Tunnelblick."
+                )
+            }
+        case "lifelink.vpn.connect":
+            guard let ip = body["ip"] as? String,
+                  let configBase64 = body["configBase64"] as? String else {
+                publishVpnStatus("error", "The selected free VPN relay did not include a valid OpenVPN profile.")
+                return
+            }
+            guard let tunnelblickURL = tunnelblickApplicationURL() else {
+                publishVpnStatus(
+                    "missing-runtime",
+                    "Tunnelblick is not installed. Install the free macOS client, then select Connect again."
+                )
+                NSWorkspace.shared.open(URL(string: "https://www.tunnelblick.net/downloads.html")!)
+                return
+            }
+            do {
+                let profileURL = try writeTunnelblickProfile(ip: ip, configBase64: configBase64)
+                NSWorkspace.shared.open(
+                    [profileURL],
+                    withApplicationAt: tunnelblickURL,
+                    configuration: NSWorkspace.OpenConfiguration()
+                ) { [weak self] _, error in
+                    DispatchQueue.main.async {
+                        if let error {
+                            self?.publishVpnStatus("error", "Could not open the profile in Tunnelblick: " + error.localizedDescription)
+                        } else {
+                            self?.publishVpnStatus(
+                                "handoff",
+                                "Profile opened in Tunnelblick. Confirm the import and connect there. LifeLink cannot verify Tunnelblick's tunnel state or disconnect it."
+                            )
+                        }
+                    }
+                }
+            } catch {
+                publishVpnStatus("error", error.localizedDescription)
+            }
+        case "lifelink.vpn.disconnect":
+            publishVpnStatus(
+                "disconnected",
+                "Tunnelblick controls this macOS connection. Use Tunnelblick's menu to disconnect; LifeLink does not claim to control or verify its tunnel."
+            )
+        default:
+            break
+        }
+    }
+
+    private func tunnelblickApplicationURL() -> URL? {
+        NSWorkspace.shared.urlForApplication(withBundleIdentifier: "net.tunnelblick.tunnelblick")
+    }
+
+    private func publishVpnStatus(_ status: String, _ message: String) {
+        let payload: [String: String] = ["status": status, "message": message]
+        guard
+            let data = try? JSONSerialization.data(withJSONObject: payload),
+            let json = String(data: data, encoding: .utf8)
+        else { return }
+        webView?.evaluateJavaScript(
+            "window.dispatchEvent(new CustomEvent('lifelink.vpnStatus', { detail: \(json) }));",
+            completionHandler: nil
+        )
+    }
+
+    private func writeTunnelblickProfile(ip: String, configBase64: String) throws -> URL {
+        let octets = ip.split(separator: ".").compactMap { Int($0) }
+        guard octets.count == 4, octets.allSatisfy({ (0...255).contains($0) }) else {
+            throw NSError(domain: "LifeLinkVPN", code: 1, userInfo: [NSLocalizedDescriptionKey: "The selected VPN relay address is invalid."])
+        }
+        guard let data = Data(base64Encoded: configBase64), data.count <= 512 * 1024,
+              let profile = String(data: data, encoding: .utf8) else {
+            throw NSError(domain: "LifeLinkVPN", code: 2, userInfo: [NSLocalizedDescriptionKey: "The free relay returned an invalid or oversized OpenVPN profile."])
+        }
+
+        let blocked: Set<String> = [
+            "plugin", "script-security", "up", "down", "route-up", "route-pre-down",
+            "ipchange", "tls-verify", "client-connect", "client-disconnect",
+            "learn-address", "management", "config", "cd", "daemon", "service",
+            "log", "log-append", "writepid", "status", "pkcs11-provider"
+        ]
+        var output: [String] = []
+        var insideInlineBlock = false
+        var foundRemote = false
+
+        for raw in profile.replacingOccurrences(of: "\r\n", with: "\n")
+            .replacingOccurrences(of: "\r", with: "\n").components(separatedBy: "\n") {
+            let line = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+            if line.isEmpty || line.hasPrefix("#") || line.hasPrefix(";") {
+                output.append(raw)
+                continue
+            }
+            if line.hasPrefix("</") {
+                output.append(raw)
+                insideInlineBlock = false
+                continue
+            }
+            if line.hasPrefix("<") {
+                output.append(raw)
+                insideInlineBlock = true
+                continue
+            }
+            if insideInlineBlock {
+                output.append(raw)
+                continue
+            }
+
+            let fields = line.split(whereSeparator: { $0.isWhitespace })
+            guard let directive = fields.first?.lowercased() else { continue }
+            if blocked.contains(directive) {
+                throw NSError(domain: "LifeLinkVPN", code: 3, userInfo: [NSLocalizedDescriptionKey: "The OpenVPN profile contains a blocked command: " + directive])
+            }
+            if directive == "remote" {
+                guard fields.count >= 2, String(fields[1]) == ip else {
+                    throw NSError(domain: "LifeLinkVPN", code: 4, userInfo: [NSLocalizedDescriptionKey: "The OpenVPN profile server does not match the selected free relay."])
+                }
+                foundRemote = true
+            }
+            if directive == "auth-user-pass" || directive == "block-outside-dns" {
+                continue
+            }
+            output.append(raw)
+        }
+
+        guard foundRemote else {
+            throw NSError(domain: "LifeLinkVPN", code: 5, userInfo: [NSLocalizedDescriptionKey: "The OpenVPN profile did not identify the selected free relay."])
+        }
+
+        let fileManager = FileManager.default
+        let support = try fileManager.url(
+            for: .applicationSupportDirectory,
+            in: .userDomainMask,
+            appropriateFor: nil,
+            create: true
+        )
+        let folder = support.appendingPathComponent("LifeLink/Vpn/Tunnelblick", isDirectory: true)
+        try fileManager.createDirectory(
+            at: folder,
+            withIntermediateDirectories: true,
+            attributes: [.posixPermissions: 0o700]
+        )
+        let profileURL = folder.appendingPathComponent("LifeLink-\(ip).ovpn")
+        let authURL = folder.appendingPathComponent("auth-\(ip).txt")
+        try Data("vpn\\nvpn\\n".utf8).write(to: authURL, options: .atomic)
+        try fileManager.setAttributes([.posixPermissions: 0o600], ofItemAtPath: authURL.path)
+
+        if !output.contains(where: { $0.trimmingCharacters(in: .whitespaces).lowercased().hasPrefix("redirect-gateway") }) {
+            output.append("redirect-gateway def1")
+        }
+        if !output.contains(where: { $0.trimmingCharacters(in: .whitespaces).lowercased() == "block-ipv6" }) {
+            output.append("block-ipv6")
+        }
+        let escapedAuthPath = authURL.path.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "\"", with: "\\\"")
+        output.append("auth-user-pass \"\(escapedAuthPath)\"")
+        try (output.joined(separator: "\n") + "\n").write(
+            to: profileURL,
+            atomically: true,
+            encoding: .utf8
+        )
+        try fileManager.setAttributes([.posixPermissions: 0o600], ofItemAtPath: profileURL.path)
+        return profileURL
     }
 
     private func makeNavigationButton(symbol: String, label: String, action: Selector) -> NSButton {
