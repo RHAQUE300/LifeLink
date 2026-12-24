@@ -94,6 +94,8 @@ public partial class MainWindow : Window
     private Point _appRailDragStartPoint;
     private string? _appDockDragStartId;
     private Point _appDockDragStartPoint;
+    private bool _suppressNextAppDockClick;
+    private bool _workspaceShowOnlyActivePane;
     private WebView2CompositionControl ActiveAppView => _activeWorkspacePane?.View ?? AppView;
     private CoreWebView2? ActiveAppCore => ActiveAppView.CoreWebView2;
     private string _returnUrl = LifeLinkUrl;
@@ -639,18 +641,22 @@ public partial class MainWindow : Window
             return;
         }
 
-        var columns = _workspacePanes.Count == 1 ? 1 :
-            _workspacePanes.Count == 2 && !_workspaceSplitHorizontally ? 1 : 2;
-        var rows = _workspacePanes.Count <= 1 ? 1 :
-            _workspacePanes.Count == 2 && _workspaceSplitHorizontally ? 1 : 2;
+        IReadOnlyList<WorkspacePane> visiblePanes =
+            _workspaceShowOnlyActivePane && _activeWorkspacePane is { } focusedPane
+                ? new[] { focusedPane }
+                : _workspacePanes;
+        var columns = visiblePanes.Count == 1 ? 1 :
+            visiblePanes.Count == 2 && !_workspaceSplitHorizontally ? 1 : 2;
+        var rows = visiblePanes.Count <= 1 ? 1 :
+            visiblePanes.Count == 2 && _workspaceSplitHorizontally ? 1 : 2;
         for (var column = 0; column < columns; column++)
             BrowserWorkspaceGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         for (var row = 0; row < rows; row++)
             BrowserWorkspaceGrid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
 
-        for (var index = 0; index < _workspacePanes.Count; index++)
+        for (var index = 0; index < visiblePanes.Count; index++)
         {
-            var pane = _workspacePanes[index];
+            var pane = visiblePanes[index];
             pane.View.Visibility = Visibility.Visible;
             var row = rows == 1 ? 0 : index / 2;
             var column = columns == 1 ? 0 : index % 2;
@@ -952,8 +958,16 @@ public partial class MainWindow : Window
             };
             button.Click += async (_, _) =>
             {
+                if (_suppressNextAppDockClick)
+                {
+                    _suppressNextAppDockClick = false;
+                    return;
+                }
+
                 SetAppDockVisible(false);
-                await OpenWebAppAsync(app.Url, app.Name, _returnUrl, app.Id, createNewPane: true);
+                await OpenWebAppAsync(
+                    app.Url, app.Name, _returnUrl, app.Id,
+                    createNewPane: true, showAsSingleWindow: true);
             };
             button.PreviewMouseLeftButtonDown += AppDockItem_PreviewMouseLeftButtonDown;
             button.PreviewMouseLeftButtonUp += AppDockItem_PreviewMouseLeftButtonUp;
@@ -976,6 +990,7 @@ public partial class MainWindow : Window
     {
         if (sender is Button { Tag: string appId })
         {
+            _suppressNextAppDockClick = false;
             _appDockDragStartId = appId;
             _appDockDragStartPoint = e.GetPosition((IInputElement)sender);
         }
@@ -998,6 +1013,7 @@ public partial class MainWindow : Window
             Math.Abs(current.Y - _appDockDragStartPoint.Y) >= SystemParameters.MinimumVerticalDragDistance;
         if (!movedEnough) return;
 
+        _suppressNextAppDockClick = true;
         _appDockDragStartId = null;
         var data = new DataObject(WorkspaceAppDragFormat, appId);
         DragDrop.DoDragDrop(button, data, DragDropEffects.Copy);
@@ -1098,6 +1114,8 @@ public partial class MainWindow : Window
             AddressBox.Text = pane.Url;
         UpdateNavigationButtons();
         RefreshAppRail();
+        if (_workspaceShowOnlyActivePane)
+            RebuildWorkspaceLayout();
         pane.View.Focus();
         SetToolbarVisible(false);
     }
@@ -1209,6 +1227,7 @@ public partial class MainWindow : Window
                        point.Y < BrowserWorkspaceGrid.ActualHeight * 0.35 ? "top" : "bottom";
             _workspaceSplitHorizontally = side is "left" or "right";
             var insertAt = side is "left" or "top" ? 0 : _workspacePanes.Count;
+            _workspaceShowOnlyActivePane = false;
             SuppressAppRailClickAfterDrop();
             SetAppDockVisible(false);
             _ = OpenWorkspaceAppInSideAsync(app, insertAt);
@@ -1254,6 +1273,7 @@ public partial class MainWindow : Window
                 ? point.X < element.ActualWidth / 2
                 : point.Y < element.ActualHeight / 2;
             var insertAt = beforeTarget ? targetIndex : targetIndex + 1;
+            _workspaceShowOnlyActivePane = false;
             SuppressAppRailClickAfterDrop();
             SetAppDockVisible(false);
             _ = OpenWorkspaceAppInSideAsync(app, insertAt);
@@ -1287,6 +1307,7 @@ public partial class MainWindow : Window
 
     private async Task OpenWorkspaceAppInSideAsync(WorkspaceAppEntry app, int insertIndex)
     {
+        _workspaceShowOnlyActivePane = false;
         if (_workspacePanes.Count >= MaxWorkspacePanes)
         {
             StatusText.Text = "This workspace already has four independent windows. Close one before adding another.";
@@ -1502,6 +1523,9 @@ public partial class MainWindow : Window
             AppRailPanel.Width, AppRailPanel.Height);
         SetLocalizedBlurCrop(AppHomeBarBlurImage, Canvas.GetLeft(AppHomeBar), Canvas.GetTop(AppHomeBar),
             AppHomeBar.Width, AppHomeBar.Height);
+        SetLocalizedBlurCrop(AppDockBlurImage,
+            paneLeft + AppDockPanel.Margin.Left, paneTop + AppDockPanel.Margin.Top,
+            AppDockPanel.Width, AppDockPanel.Height);
         if (_bottomBarVisible)
             SetLocalizedBlurCrop(AppBottomBarBlurImage, Canvas.GetLeft(AppBottomBar), Canvas.GetTop(AppBottomBar),
                 AppBottomBar.Width, AppBottomBar.Height);
@@ -1516,7 +1540,8 @@ public partial class MainWindow : Window
         string returnUrl,
         string appId = "",
         bool createNewPane = false,
-        int? insertIndex = null)
+        int? insertIndex = null,
+        bool showAsSingleWindow = false)
     {
         if (!TryGetSafeWebUri(rawUrl, out var target))
         {
@@ -1562,6 +1587,9 @@ public partial class MainWindow : Window
             {
                 pane = _activeWorkspacePane ?? _workspacePanes[0];
             }
+
+            if (createNewPane)
+                _workspaceShowOnlyActivePane = showAsSingleWindow;
 
             pane.AppId = appId;
             pane.Name = displayName;
@@ -3654,6 +3682,8 @@ public partial class MainWindow : Window
         const double bottom = 18d;
         AppPane.Width = Math.Max(520, width - left - right);
         AppPane.Height = Math.Max(360, height - top - bottom);
+        AppDockPanel.Width = Math.Max(360, (AppPane.Width - 36) / 2);
+        AppDockPanel.Height = Math.Max(300, AppPane.Height - 94);
         AppPane.Clip = new RectangleGeometry(new Rect(0, 0, AppPane.Width, AppPane.Height), 28, 28);
         Canvas.SetLeft(AppPane, left);
         Canvas.SetTop(AppPane, top);
