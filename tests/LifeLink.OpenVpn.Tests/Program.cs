@@ -27,6 +27,7 @@ var validProfile = string.Join("\n", new[]
     "proto udp",
     "remote " + ip + " 1194",
     "auth-user-pass",
+    "cipher AES-128-CBC",
     "<ca>",
     "-----BEGIN CERTIFICATE-----",
     "TEST-CERTIFICATE-DATA",
@@ -47,6 +48,8 @@ Check(!prepared.Contains("untrusted-profile-username", StringComparison.Ordinal)
       !prepared.Contains("<auth-user-pass>", StringComparison.Ordinal) &&
       !prepared.Contains("auth-user-pass", StringComparison.OrdinalIgnoreCase),
     "profile-supplied credentials must be discarded so LifeLink's managed VPN Gate credentials are used");
+Check(prepared.Contains("data-ciphers DEFAULT:AES-128-CBC", StringComparison.Ordinal),
+    "OpenVPN 2.7 must explicitly negotiate the legacy AES-128-CBC cipher required by VPN Gate relays");
 Check(prepared.Contains("redirect-gateway def1", StringComparison.Ordinal) &&
       prepared.Contains("redirect-gateway ipv6", StringComparison.Ordinal) &&
       prepared.Contains("block-ipv6", StringComparison.Ordinal) &&
@@ -76,5 +79,6 @@ ExpectRejected(prepare, "client\nremote " + ip + " 1194\n<unknown>\nbody\n</unkn
 ExpectRejected(prepare, "client\nremote " + ip + " 1194\nca ca.crt", ip, "external credential file");
 ExpectRejected(prepare, "client\nremote 198.51.100.9 1194", ip, "does not match");
 ExpectRejected(prepare, "client\nproto udp", ip, "did not contain");
+ExpectRejected(prepare, "client\nremote " + ip + " 1194\ncipher BF-CBC", ip, "unsupported or insecure");
 
 Console.WriteLine("LifeLink OpenVPN profile parser regression tests passed.");
