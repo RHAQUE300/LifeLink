@@ -28,6 +28,7 @@ var validProfile = string.Join("\n", new[]
     "remote " + ip + " 1194",
     "auth-user-pass",
     "cipher AES-128-CBC",
+    "comp-lzo",
     "<ca>",
     "-----BEGIN CERTIFICATE-----",
     "TEST-CERTIFICATE-DATA",
@@ -48,6 +49,8 @@ Check(!prepared.Contains("untrusted-profile-username", StringComparison.Ordinal)
       !prepared.Contains("<auth-user-pass>", StringComparison.Ordinal) &&
       !prepared.Contains("auth-user-pass", StringComparison.OrdinalIgnoreCase),
     "profile-supplied credentials must be discarded so LifeLink's managed VPN Gate credentials are used");
+Check(prepared.Contains("allow-compression asym", StringComparison.Ordinal),
+    "legacy VPN Gate compression must only be allowed for incoming traffic");
 Check(prepared.Contains("data-ciphers DEFAULT:AES-128-CBC", StringComparison.Ordinal),
     "OpenVPN 2.7 must explicitly negotiate the legacy AES-128-CBC cipher required by VPN Gate relays");
 Check(prepared.Contains("redirect-gateway def1", StringComparison.Ordinal) &&
