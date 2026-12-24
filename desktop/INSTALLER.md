@@ -31,7 +31,7 @@ If LifeLink was installed previously using the app-only MSI, its next in-app upd
 
 ## Advanced MSI and portable options
 
-The architecture-specific app-only MSI is retained as a CI/build fallback, but is no longer published as the normal public download. It does not bundle OpenVPN Community; it installs LifeLink only:
+The architecture-specific standalone LifeLink MSI is retained as a CI/build fallback, but is no longer published as the normal public download. It is not a Burn chain installer; the verified OpenVPN MSI is carried in the app payload and LifeLink's startup dependency gate installs it with UAC when required:
 
 | Architecture | App-only MSI |
 | --- | --- |
@@ -39,7 +39,7 @@ The architecture-specific app-only MSI is retained as a CI/build fallback, but i
 | x86 | `LifeLink-Installer-win-x86.msi` |
 | ARM64 | `LifeLink-Installer-win-arm64.msi` |
 
-Use an app-only MSI only when OpenVPN Community is already installed or when the Windows VPN feature is not needed.
+The standalone MSI is not the recommended fresh-install path; use the bundled Setup EXE for the clearest single-step installation experience.
 
 The portable ZIP is also app-only and does not install OpenVPN or its system driver. It is a recovery option for users who already have the VPN prerequisite installed or do not need native VPN. It does not register a Start menu entry and does not self-update:
 
