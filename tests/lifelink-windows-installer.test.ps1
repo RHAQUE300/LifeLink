@@ -11,6 +11,7 @@ $desktopDocs = Get-Content (Join-Path $root "desktop/README.md") -Raw
 $macDocs = Get-Content (Join-Path $root "macos/README.md") -Raw
 $desktopProject = Get-Content (Join-Path $root "desktop/LifeLink.Desktop/LifeLink.Desktop.csproj") -Raw
 $desktopApp = Get-Content (Join-Path $root "desktop/LifeLink.Desktop/App.xaml.cs") -Raw
+$openVpnEngine = Get-Content (Join-Path $root "desktop/LifeLink.Desktop/OpenVpnEngine.cs") -Raw
 $iconPath = Join-Path $root "desktop/LifeLink.Desktop/Assets/lifelink.ico"
 
 function Assert-Contains([string]$Text, [string]$Pattern, [string]$Message) {
@@ -56,6 +57,11 @@ Assert-Contains $openVpnAcquire 'VALIDSIG' "The downloaded OpenVPN MSI detached 
 Assert-Contains $openVpnAcquire '"win-x64"\s+\{\s+"amd64"' "The x64 OpenVPN payload must match the Windows architecture."
 Assert-Contains $openVpnAcquire '"win-x86"\s+\{\s+"x86"' "The x86 OpenVPN payload must match the Windows architecture."
 Assert-Contains $openVpnAcquire '"win-arm64"\s+\{\s+"arm64"' "The ARM64 OpenVPN payload must match the Windows architecture."
+Assert-Contains $openVpnEngine 'Registry\.LocalMachine\.OpenSubKey' "OpenVPN runtime discovery must check registered MSI install locations."
+Assert-Contains $openVpnEngine 'connectTimeoutSeconds = 90' "A failed VPN connection must not remain stuck in connecting state indefinitely."
+Assert-Contains $openVpnEngine 'StopFailedProcessAsync' "Failed VPN connection attempts must stop the OpenVPN process before retrying."
+Assert-Contains $openVpnEngine 'routeLossStartedUtc' "An established VPN must be monitored for lost system-wide routes."
+Assert-Contains $openVpnEngine 'OpenVPN exited before establishing the VPN tunnel' "Early OpenVPN process exits must report a useful connection failure."
 Assert-Contains $thirdParty 'OpenVPN Community 2\.7\.10' "Bundled OpenVPN third-party notices must identify the upstream component version."
 Assert-Contains $thirdParty 'openvpn-2\.7\.10\.tar\.gz' "Bundled OpenVPN notices must link to the corresponding upstream source archive."
 
