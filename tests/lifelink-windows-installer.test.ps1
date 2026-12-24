@@ -12,6 +12,7 @@ $macDocs = Get-Content (Join-Path $root "macos/README.md") -Raw
 $desktopProject = Get-Content (Join-Path $root "desktop/LifeLink.Desktop/LifeLink.Desktop.csproj") -Raw
 $desktopApp = Get-Content (Join-Path $root "desktop/LifeLink.Desktop/App.xaml.cs") -Raw
 $openVpnEngine = Get-Content (Join-Path $root "desktop/LifeLink.Desktop/OpenVpnEngine.cs") -Raw
+$openVpnUpdater = Get-Content (Join-Path $root "desktop/LifeLink.Desktop/OpenVpnDependencyInstaller.cs") -Raw
 $iconPath = Join-Path $root "desktop/LifeLink.Desktop/Assets/lifelink.ico"
 
 function Assert-Contains([string]$Text, [string]$Pattern, [string]$Message) {
@@ -58,6 +59,12 @@ Assert-Contains $openVpnAcquire '"win-x64"\s+\{\s+"amd64"' "The x64 OpenVPN payl
 Assert-Contains $openVpnAcquire '"win-x86"\s+\{\s+"x86"' "The x86 OpenVPN payload must match the Windows architecture."
 Assert-Contains $openVpnAcquire '"win-arm64"\s+\{\s+"arm64"' "The ARM64 OpenVPN payload must match the Windows architecture."
 Assert-Contains $openVpnEngine 'Registry\.LocalMachine\.OpenSubKey' "OpenVPN runtime discovery must check registered MSI install locations."
+Assert-Contains $openVpnUpdater 'RequiredOpenVpnVersion = "2\.7\.10"' "The in-app update dependency version must be pinned."
+Assert-Contains $openVpnUpdater 'Verb = "runas"' "The in-app OpenVPN MSI must request Windows administrator approval."
+Assert-Contains $openVpnUpdater 'process\.ExitCode is not \\(0 or 3010\\)' "The app must fail the dependency gate when Windows Installer fails."
+Assert-Contains $openVpnUpdater 'Architecture\.Arm64' "The in-app updater must select the ARM64 OpenVPN payload."
+Assert-Contains $openVpnUpdater 'Architecture\.X64' "The in-app updater must select the x64 OpenVPN payload."
+Assert-Contains $openVpnUpdater 'Architecture\.X86' "The in-app updater must select the x86 OpenVPN payload."
 Assert-Contains $openVpnEngine 'connectTimeoutSeconds = 90' "A failed VPN connection must not remain stuck in connecting state indefinitely."
 Assert-Contains $openVpnEngine 'StopFailedProcessAsync' "Failed VPN connection attempts must stop the OpenVPN process before retrying."
 Assert-Contains $openVpnEngine 'routeLossStartedUtc' "An established VPN must be monitored for lost system-wide routes."
@@ -83,6 +90,8 @@ Assert-Contains $release '"upload", "github"' "Velopack update feeds must use th
 Assert-Contains $release '& vpk @uploadArgs' "Velopack must receive the conditional architecture-channel upload arguments."
 Assert-Contains $release 'RelativeFileName -match' "Only updater packages should be uploaded by Velopack."
 Assert-Contains $release 'gh release upload' "MSIs and portable ZIPs must be uploaded as visible release assets."
+if ($release.IndexOf('Copy-Item -LiteralPath $openVpnMsi -Destination $openVpnPayloadDirectory') -gt $release.IndexOf('vpk pack --packId')) { throw "The OpenVPN MSI must be copied into the app payload before Velopack creates the update package." }
+if ($release.IndexOf('Compress-Archive -Path "$output/*"') -gt $release.IndexOf('Copy-Item -LiteralPath $openVpnMsi -Destination $openVpnPayloadDirectory')) { throw "Portable ZIPs must remain app-only and must not silently acquire an installer payload." }
 Assert-Contains $release 'LifeLink-Installer-\*\.msi' "All Windows MSI files must be retained as build artifacts."
 Assert-Contains $release 'LifeLink-Portable-\*\.zip' "All Windows portable ZIP files must be retained as build artifacts."
 Assert-Contains $release 'LifeLink-Setup-\*\.exe' "Bundled setup EXEs must be retained as release artifacts."
@@ -104,7 +113,7 @@ Assert-Contains $docs 'offline setup EXE' "Windows docs must state that the reco
 Assert-Contains $docs 'does not bundle OpenVPN' "Windows docs must disclose that the app-only MSI does not include OpenVPN."
 Assert-Contains $docs 'remains installed' "Windows docs must explain OpenVPN remains after LifeLink removal."
 Assert-Contains $docs 'run the new bundled Setup EXE once' "Existing app-only installations must have a documented one-time bundled-installer migration."
-Assert-Contains $docs 'in-app updater updates the app payload only' "Windows docs must distinguish app updates from prerequisite installation."
+Assert-Contains $docs 'architecture-matched, signature-verified OpenVPN MSI inside the Velopack full update package' "Windows docs must confirm OpenVPN is delivered through in-app updates."
 Assert-Contains $docs 'portable ZIP' "Windows docs must retain the portable fallback."
 Assert-Contains $docs 'does not self-update' "Windows docs must state the portable fallback update limitation."
 Assert-Contains $desktopDocs 'LifeLink-Setup-win-arm64\.exe' "Desktop README must recommend the bundled ARM64 setup EXE."
