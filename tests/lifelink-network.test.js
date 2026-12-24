@@ -1,6 +1,6 @@
 'use strict';
 const assert = require('node:assert/strict');
-const { parseServerDirectory, rankServers, isVpnSessionActive } = require('../lifelink-network.js');
+const { parseServerDirectory, rankServers, isVpnSessionActive, loadServers } = require('../lifelink-network.js');
 
 const csv = [
   '*vpn_servers',
@@ -26,4 +26,17 @@ assert.equal(isVpnSessionActive('disconnected'), false);
 assert.equal(isVpnSessionActive('error'), false);
 assert.throws(() => parseServerDirectory('*vpn_servers\n#Wrong,Header\nx,y'), /unrecognised format/);
 assert.equal(parseServerDirectory('*vpn_servers\n#HostName,IP,Score,Ping,Speed,CountryLong,CountryShort,NumVpnSessions,Uptime,TotalUsers,TotalTraffic,LogType,Operator,Message,OpenVPN_ConfigData_Base64\n').length, 0);
-console.log('LifeLink free VPN directory tests passed.');
+(async () => {
+  let requests = 0;
+  const fallbackServers = await loadServers(async () => {
+    requests += 1;
+    if (requests === 1) return { ok: false, status: 503, text: async () => '' };
+    return { ok: true, text: async () => csv };
+  });
+  assert.equal(requests, 2, 'the second directory mirror is attempted when the first is unavailable');
+  assert.equal(fallbackServers.length, 2, 'the fallback mirror supplies a usable relay list');
+  console.log('LifeLink free VPN directory tests passed.');
+})().catch(error => {
+  console.error(error);
+  process.exitCode = 1;
+});
