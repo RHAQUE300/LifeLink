@@ -260,6 +260,7 @@ final class LifeLinkAppDelegate: NSObject, NSApplicationDelegate, WKNavigationDe
         var activeInlineBlock: String?
         var discardInlineBlock = false
         var foundRemote = false
+        var legacyCipher: String?
 
         for raw in profile.replacingOccurrences(of: "\\r\\n", with: "\\n")
             .replacingOccurrences(of: "\\r", with: "\\n").components(separatedBy: "\\n") {
@@ -306,6 +307,12 @@ final class LifeLinkAppDelegate: NSObject, NSApplicationDelegate, WKNavigationDe
 
             let fields = line.split(whereSeparator: { $0.isWhitespace })
             guard let directive = fields.first?.lowercased() else { continue }
+            if directive == "cipher" {
+                guard fields.count > 1 else {
+                    throw NSError(domain: "LifeLinkVPN", code: 13, userInfo: [NSLocalizedDescriptionKey: "The OpenVPN profile contains a cipher directive without an algorithm."])
+                }
+                legacyCipher = String(fields[1]).trimmingCharacters(in: CharacterSet(charactersIn: "\"'")).uppercased()
+            }
             if blocked.contains(directive) {
                 throw NSError(domain: "LifeLinkVPN", code: 3, userInfo: [NSLocalizedDescriptionKey: "The OpenVPN profile contains a blocked command: " + directive])
             }
@@ -330,6 +337,31 @@ final class LifeLinkAppDelegate: NSObject, NSApplicationDelegate, WKNavigationDe
 
         guard foundRemote else {
             throw NSError(domain: "LifeLinkVPN", code: 5, userInfo: [NSLocalizedDescriptionKey: "The OpenVPN profile did not identify the selected free relay."])
+        }
+
+        if let legacyCipher {
+            let compatibleLegacyCiphers: Set<String> = ["AES-128-CBC", "AES-256-CBC"]
+            let defaultCiphers: Set<String> = ["AES-128-GCM", "AES-256-GCM", "CHACHA20-POLY1305"]
+            if compatibleLegacyCiphers.contains(legacyCipher) {
+                if let index = output.lastIndex(where: {
+                    $0.trimmingCharacters(in: .whitespaces).lowercased().hasPrefix("data-ciphers ")
+                }) {
+                    let fields = output[index].split(whereSeparator: { $0.isWhitespace })
+                    let configured = fields.count > 1
+                        ? String(fields[1]).trimmingCharacters(in: CharacterSet(charactersIn: "\"'"))
+                        : "DEFAULT"
+                    var ciphers = configured.split(separator: ":").map(String.init)
+                    if !ciphers.contains(where: { $0.caseInsensitiveCompare(legacyCipher) == .orderedSame }) {
+                        ciphers.append(legacyCipher)
+                    }
+                    output[index] = "data-ciphers " + ciphers.joined(separator: ":")
+                } else {
+                    // OpenVPN 2.7 no longer adds legacy cipher values to TLS negotiation automatically.
+                    output.append("data-ciphers DEFAULT:\\(legacyCipher)")
+                }
+            } else if !defaultCiphers.contains(legacyCipher) {
+                throw NSError(domain: "LifeLinkVPN", code: 14, userInfo: [NSLocalizedDescriptionKey: "The free relay requests an unsupported or insecure data-channel cipher: " + legacyCipher])
+            }
         }
 
         let fileManager = FileManager.default
