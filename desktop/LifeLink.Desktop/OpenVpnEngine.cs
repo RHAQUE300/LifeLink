@@ -36,101 +36,129 @@ internal sealed class OpenVpnEngine : IDisposable
     public async Task ConnectAsync(string ip, string configBase64, string country)
     {
         await _lifecycleGate.WaitAsync();
+        Process? launchedChild = null;
         try
         {
-        if (!OperatingSystem.IsWindows()) throw new PlatformNotSupportedException("The native VPN engine currently supports Windows Desktop only.");
-        if (!IPAddress.TryParse(ip, out var selected) || selected.AddressFamily != AddressFamily.InterNetwork ||
-            !string.Equals(selected.ToString(), ip, StringComparison.Ordinal))
-            throw new InvalidOperationException("Invalid VPN relay address.");
+            if (!OperatingSystem.IsWindows())
+                throw new PlatformNotSupportedException("The native VPN engine currently supports Windows Desktop only.");
+            if (!IPAddress.TryParse(ip, out var selected) || selected.AddressFamily != AddressFamily.InterNetwork ||
+                !string.Equals(selected.ToString(), ip, StringComparison.Ordinal))
+                throw new InvalidOperationException("Invalid VPN relay address.");
 
-        Process? staleProcess;
-        lock (_gate)
-        {
-            if (_process is { HasExited: false })
-                throw new InvalidOperationException("A VPN session is already running.");
-            staleProcess = _process;
-            _process = null;
-            _managementPassword = null;
-            _monitor?.Cancel();
-            _monitor?.Dispose();
-            _monitor = null;
-        }
-        try { staleProcess?.Dispose(); } catch { }
-        Cleanup();
-
-        var exe = FindOpenVpn() ?? throw new FileNotFoundException("OpenVPN Community is not installed. Install the official Windows OpenVPN Community client and restart LifeLink.");
-        byte[] decoded;
-        try { decoded = Convert.FromBase64String(configBase64); }
-        catch { throw new InvalidOperationException("The free relay returned an invalid OpenVPN profile."); }
-        if (decoded.Length == 0 || decoded.Length > 512 * 1024)
-            throw new InvalidOperationException("The free relay returned an empty or oversized OpenVPN profile.");
-
-        string profile;
-        try { profile = new UTF8Encoding(false, true).GetString(decoded); }
-        catch (DecoderFallbackException) { throw new InvalidOperationException("The free relay returned an OpenVPN profile that is not valid UTF-8."); }
-        var config = PrepareProfile(profile, selected.ToString());
-
-        var managementPassword = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
-        var managementPort = GetFreePort();
-        var configPath = Path.Combine(_session, "lifelink.ovpn");
-        var authPath = Path.Combine(_session, "auth.txt");
-        var managementPath = Path.Combine(_session, "management.txt");
-        var logPath = Path.Combine(_session, "openvpn.log");
-
-        try
-        {
-            Directory.CreateDirectory(_session);
-            await File.WriteAllTextAsync(configPath, config, new UTF8Encoding(false));
-            await File.WriteAllTextAsync(authPath, "vpn\nvpn\n", new UTF8Encoding(false));
-            await File.WriteAllTextAsync(managementPath, managementPassword + Environment.NewLine, new UTF8Encoding(false));
-
-            var args = "--config " + Q(configPath) + " --auth-user-pass " + Q(authPath) +
-                       " --management 127.0.0.1 " + managementPort + " " + Q(managementPath) +
-                       " --log " + Q(logPath) + " --verb 3 --auth-nocache";
-            var psi = new ProcessStartInfo(exe, args)
-            {
-                UseShellExecute = true,
-                Verb = "runas",
-                WindowStyle = ProcessWindowStyle.Hidden,
-                WorkingDirectory = Path.GetDirectoryName(exe)!
-            };
-
-            Process child;
-            try { child = Process.Start(psi) ?? throw new InvalidOperationException("Windows did not start OpenVPN."); }
-            catch (System.ComponentModel.Win32Exception ex) when (ex.NativeErrorCode == 1223)
-            {
-                throw new InvalidOperationException("Windows administrator approval is required to create the VPN tunnel. No VPN process was started.", ex);
-            }
-
-            CancellationToken token;
             lock (_gate)
             {
-                _process = child;
-                _managementPassword = managementPassword;
-                _managementPort = managementPort;
-                _monitor = new CancellationTokenSource();
-                token = _monitor.Token;
+                if (_process is { HasExited: false })
+                    throw new InvalidOperationException("A VPN session is already running.");
                 _status = "connecting";
-                _message = "Starting the system VPN tunnel to the free " + country + " relay…";
+                _message = "Preparing the free " + country + " VPN relay…";
             }
             Publish();
-            _ = WatchAsync(child, logPath, country, token);
-        }
-        catch
-        {
+
             lock (_gate)
             {
-                if (_process is null)
-                {
-                    _managementPassword = null;
-                    _managementPort = 0;
-                }
+                _process = null;
+                _managementPassword = null;
+                _managementPort = 0;
+                _monitor?.Cancel();
+                _monitor?.Dispose();
+                _monitor = null;
             }
+            // The previous monitor may still be unwinding after cancellation.
+            // Do not dispose its Process handle out from under that task.
             Cleanup();
+
+            var exe = FindOpenVpn() ?? throw new FileNotFoundException(
+                "OpenVPN Community is not installed. Install the official Windows OpenVPN Community client and restart LifeLink.");
+            byte[] decoded;
+            try { decoded = Convert.FromBase64String(configBase64); }
+            catch { throw new InvalidOperationException("The free relay returned an invalid OpenVPN profile."); }
+            if (decoded.Length == 0 || decoded.Length > 512 * 1024)
+                throw new InvalidOperationException("The free relay returned an empty or oversized OpenVPN profile.");
+
+            string profile;
+            try { profile = new UTF8Encoding(false, true).GetString(decoded); }
+            catch (DecoderFallbackException)
+            {
+                throw new InvalidOperationException("The free relay returned an OpenVPN profile that is not valid UTF-8.");
+            }
+            var config = PrepareProfile(profile, selected.ToString());
+
+            var managementPassword = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
+            var managementPort = GetFreePort();
+            var configPath = Path.Combine(_session, "lifelink.ovpn");
+            var authPath = Path.Combine(_session, "auth.txt");
+            var managementPath = Path.Combine(_session, "management.txt");
+            var logPath = Path.Combine(_session, "openvpn.log");
+
+            try
+            {
+                Directory.CreateDirectory(_session);
+                await File.WriteAllTextAsync(configPath, config, new UTF8Encoding(false));
+                await File.WriteAllTextAsync(authPath, "vpn\nvpn\n", new UTF8Encoding(false));
+                await File.WriteAllTextAsync(managementPath, managementPassword + Environment.NewLine, new UTF8Encoding(false));
+
+                var args = "--config " + Q(configPath) + " --auth-user-pass " + Q(authPath) +
+                           " --management 127.0.0.1 " + managementPort + " " + Q(managementPath) +
+                           " --log " + Q(logPath) + " --verb 3 --auth-nocache";
+                var psi = new ProcessStartInfo(exe, args)
+                {
+                    UseShellExecute = true,
+                    Verb = "runas",
+                    WindowStyle = ProcessWindowStyle.Hidden,
+                    WorkingDirectory = Path.GetDirectoryName(exe)!
+                };
+
+                try { launchedChild = Process.Start(psi) ?? throw new InvalidOperationException("Windows did not start OpenVPN."); }
+                catch (System.ComponentModel.Win32Exception ex) when (ex.NativeErrorCode == 1223)
+                {
+                    throw new InvalidOperationException(
+                        "Windows administrator approval is required to create the VPN tunnel. No VPN process was started.", ex);
+                }
+
+                CancellationToken token;
+                lock (_gate)
+                {
+                    _process = launchedChild;
+                    _managementPassword = managementPassword;
+                    _managementPort = managementPort;
+                    _monitor = new CancellationTokenSource();
+                    token = _monitor.Token;
+                    _status = "connecting";
+                    _message = "Starting the system VPN tunnel to the free " + country + " relay…";
+                }
+                Publish();
+                _ = WatchAsync(launchedChild, logPath, country, token);
+            }
+            catch
+            {
+                bool processOwned;
+                lock (_gate)
+                {
+                    processOwned = launchedChild is not null && ReferenceEquals(_process, launchedChild);
+                    if (!processOwned)
+                    {
+                        _managementPassword = null;
+                        _managementPort = 0;
+                    }
+                }
+                if (launchedChild is not null && !processOwned)
+                {
+                    try { if (!launchedChild.HasExited) launchedChild.Kill(entireProcessTree: true); } catch { }
+                    try { launchedChild.WaitForExit(5000); } catch { }
+                }
+                if (!processOwned) Cleanup();
+                throw;
+            }
+        }
+        catch (Exception ex)
+        {
+            Set("error", ex.Message);
             throw;
         }
+        finally
+        {
+            _lifecycleGate.Release();
         }
-        finally { _lifecycleGate.Release(); }
     }
 
     public async Task DisconnectAsync()
@@ -169,7 +197,6 @@ internal sealed class OpenVpnEngine : IDisposable
                     _monitor?.Cancel();
                 }
             }
-            try { child.Dispose(); } catch { }
             Cleanup();
             Set("disconnected", "OpenVPN had already exited; the VPN session has been cleared.");
             return;
@@ -211,7 +238,6 @@ internal sealed class OpenVpnEngine : IDisposable
             _managementPort = 0;
             _monitor?.Cancel();
         }
-        try { child.Dispose(); } catch { }
         Cleanup();
         Set("disconnected", controlError is null
             ? "VPN disconnected; OpenVPN confirmed that the tunnel process stopped."
