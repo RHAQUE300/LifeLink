@@ -92,6 +92,8 @@ public partial class MainWindow : Window
     private Point _paneDragStartPoint;
     private string? _appRailDragStartId;
     private Point _appRailDragStartPoint;
+    private string? _appDockDragStartId;
+    private Point _appDockDragStartPoint;
     private WebView2CompositionControl ActiveAppView => _activeWorkspacePane?.View ?? AppView;
     private CoreWebView2? ActiveAppCore => ActiveAppView.CoreWebView2;
     private string _returnUrl = LifeLinkUrl;
@@ -899,40 +901,63 @@ public partial class MainWindow : Window
 
         foreach (var app in apps)
         {
-            var content = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
-            content.Children.Add(new Border
+            var host = Uri.TryCreate(app.Url, UriKind.Absolute, out var uri) ? uri.Host : app.Url;
+            var tile = new StackPanel { VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center };
+            var iconSurface = new Border
             {
-                Width = 34, Height = 34, CornerRadius = new CornerRadius(12),
+                Width = 54, Height = 54, CornerRadius = new CornerRadius(17),
                 Background = new SolidColorBrush(Color.FromRgb(235, 241, 250)),
-                Child = new TextBlock
-                {
-                    Text = "⊞", FontSize = 19, Foreground = new SolidColorBrush(Color.FromRgb(55, 94, 151)),
-                    HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center
-                }
-            });
-            var labels = new StackPanel { Margin = new Thickness(10, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
-            labels.Children.Add(new TextBlock { Text = app.Name, FontSize = 12, FontWeight = FontWeights.SemiBold, Foreground = new SolidColorBrush(Color.FromRgb(32, 41, 56)) });
-            labels.Children.Add(new TextBlock
+                BorderBrush = new SolidColorBrush(Color.FromRgb(224, 232, 243)),
+                BorderThickness = new Thickness(1),
+                HorizontalAlignment = HorizontalAlignment.Center,
+                ClipToBounds = true
+            };
+            var icon = new Image { Width = 42, Height = 42, Stretch = Stretch.Uniform, Margin = new Thickness(5) };
+            if (Uri.TryCreate(app.Url, UriKind.Absolute, out var appUri))
             {
-                Text = Uri.TryCreate(app.Url, UriKind.Absolute, out var uri) ? uri.Host : app.Url,
-                FontSize = 10, Foreground = new SolidColorBrush(Color.FromRgb(101, 116, 139)),
-                TextTrimming = TextTrimming.CharacterEllipsis
+                var faviconUri = new Uri("https://www.google.com/s2/favicons?domain_url=" +
+                    Uri.EscapeDataString(appUri.GetLeftPart(UriPartial.Authority)) + "&sz=128");
+                icon.Source = new BitmapImage(faviconUri);
+            }
+            iconSurface.Child = icon;
+            tile.Children.Add(iconSurface);
+            tile.Children.Add(new TextBlock
+            {
+                Text = app.Name, FontSize = 11, FontWeight = FontWeights.SemiBold,
+                Foreground = new SolidColorBrush(Color.FromRgb(32, 41, 56)),
+                TextAlignment = TextAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis,
+                Margin = new Thickness(2, 9, 2, 2), MaxWidth = 116
             });
-            content.Children.Add(labels);
+            tile.Children.Add(new TextBlock
+            {
+                Text = host, FontSize = 9, Foreground = new SolidColorBrush(Color.FromRgb(101, 116, 139)),
+                TextAlignment = TextAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis,
+                Margin = new Thickness(2, 0, 2, 0), MaxWidth = 116
+            });
 
             var button = new Button
             {
-                Content = content,
-                Style = (Style)FindResource("OpenWindowCardButton"),
-                Padding = new Thickness(9, 7, 9, 7),
-                Margin = new Thickness(0, 0, 0, 7),
-                ToolTip = "Open " + app.Name + " in a new WebView2 window"
+                Tag = app.Id,
+                Content = tile,
+                Width = 128,
+                Height = 132,
+                Padding = new Thickness(8),
+                Margin = new Thickness(5),
+                Background = new SolidColorBrush(Color.FromArgb(226, 255, 255, 255)),
+                BorderBrush = new SolidColorBrush(Color.FromRgb(225, 231, 239)),
+                BorderThickness = new Thickness(1),
+                Cursor = Cursors.Hand,
+                FocusVisualStyle = null,
+                ToolTip = "Click to open " + app.Name + " in a new window · drag to split the workspace"
             };
             button.Click += async (_, _) =>
             {
-                AppDockPanel.Visibility = Visibility.Collapsed;
+                SetAppDockVisible(false);
                 await OpenWebAppAsync(app.Url, app.Name, _returnUrl, app.Id, createNewPane: true);
             };
+            button.PreviewMouseLeftButtonDown += AppDockItem_PreviewMouseLeftButtonDown;
+            button.PreviewMouseLeftButtonUp += AppDockItem_PreviewMouseLeftButtonUp;
+            button.PreviewMouseMove += AppDockItem_PreviewMouseMove;
             AppDockItems.Children.Add(button);
         }
 
@@ -943,27 +968,105 @@ public partial class MainWindow : Window
                 TextWrapping = TextWrapping.Wrap,
                 FontSize = 11,
                 Foreground = new SolidColorBrush(Color.FromRgb(100, 116, 139)),
-                Margin = new Thickness(6, 8, 6, 8)
+                Margin = new Thickness(12, 14, 12, 14)
             });
     }
 
-    private void ToggleAppDock_Click(object sender, RoutedEventArgs e)
+    private void AppDockItem_PreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
     {
-        var open = AppDockPanel.Visibility != Visibility.Visible;
-        if (open)
+        if (sender is Button { Tag: string appId })
         {
-            RefreshAppDock();
-            AppDockPanel.Visibility = Visibility.Visible;
-            SetToolbarVisible(true);
-        }
-        else
-        {
-            AppDockPanel.Visibility = Visibility.Collapsed;
+            _appDockDragStartId = appId;
+            _appDockDragStartPoint = e.GetPosition((IInputElement)sender);
         }
     }
 
+    private void AppDockItem_PreviewMouseLeftButtonUp(object sender, MouseButtonEventArgs e) =>
+        _appDockDragStartId = null;
+
+    private void AppDockItem_PreviewMouseMove(object sender, MouseEventArgs e)
+    {
+        if (e.LeftButton != MouseButtonState.Pressed || sender is not Button button ||
+            button.Tag is not string appId ||
+            !_workspaceApps.ContainsKey(appId) ||
+            !string.Equals(_appDockDragStartId, appId, StringComparison.Ordinal))
+            return;
+
+        var current = e.GetPosition(button);
+        var movedEnough =
+            Math.Abs(current.X - _appDockDragStartPoint.X) >= SystemParameters.MinimumHorizontalDragDistance ||
+            Math.Abs(current.Y - _appDockDragStartPoint.Y) >= SystemParameters.MinimumVerticalDragDistance;
+        if (!movedEnough) return;
+
+        _appDockDragStartId = null;
+        var data = new DataObject(WorkspaceAppDragFormat, appId);
+        DragDrop.DoDragDrop(button, data, DragDropEffects.Copy);
+    }
+
+    private void SetAppDockVisible(bool visible)
+    {
+        if (visible)
+        {
+            RefreshAppDock();
+            AppDockPanel.Visibility = Visibility.Visible;
+            AppDockPanel.Opacity = 0;
+            if (AppDockPanel.RenderTransform is not TranslateTransform transform)
+            {
+                transform = new TranslateTransform(0, -22);
+                AppDockPanel.RenderTransform = transform;
+            }
+            transform.BeginAnimation(TranslateTransform.YProperty, null);
+            transform.Y = -22;
+            var duration = TimeSpan.FromMilliseconds(SystemParameters.ClientAreaAnimation ? 240 : 0);
+            transform.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation
+            {
+                To = 0, Duration = duration,
+                EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
+            });
+            AppDockPanel.BeginAnimation(UIElement.OpacityProperty, new DoubleAnimation
+            {
+                To = 1, Duration = duration,
+                EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
+            });
+            SetToolbarVisible(true);
+            return;
+        }
+
+        if (AppDockPanel.Visibility != Visibility.Visible) return;
+        var hideDuration = TimeSpan.FromMilliseconds(SystemParameters.ClientAreaAnimation ? 160 : 0);
+        var hideTransform = AppDockPanel.RenderTransform as TranslateTransform;
+        if (hideTransform is null)
+        {
+            hideTransform = new TranslateTransform();
+            AppDockPanel.RenderTransform = hideTransform;
+        }
+        hideTransform.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation
+        {
+            To = -18, Duration = hideDuration,
+            EasingFunction = new CubicEase { EasingMode = EasingMode.EaseIn }
+        });
+        var fade = new DoubleAnimation
+        {
+            To = 0, Duration = hideDuration,
+            EasingFunction = new CubicEase { EasingMode = EasingMode.EaseIn }
+        };
+        fade.Completed += (_, _) =>
+        {
+            if (AppDockPanel.Opacity <= 0.01)
+            {
+                AppDockPanel.Visibility = Visibility.Collapsed;
+                hideTransform.BeginAnimation(TranslateTransform.YProperty, null);
+                hideTransform.Y = -22;
+            }
+        };
+        AppDockPanel.BeginAnimation(UIElement.OpacityProperty, fade);
+    }
+
+    private void ToggleAppDock_Click(object sender, RoutedEventArgs e) =>
+        SetAppDockVisible(AppDockPanel.Visibility != Visibility.Visible);
+
     private void CloseAppDock_Click(object sender, RoutedEventArgs e) =>
-        AppDockPanel.Visibility = Visibility.Collapsed;
+        SetAppDockVisible(false);
 
     private async Task OpenWorkspaceAppFromRailAsync(string appId)
     {
@@ -1107,6 +1210,7 @@ public partial class MainWindow : Window
             _workspaceSplitHorizontally = side is "left" or "right";
             var insertAt = side is "left" or "top" ? 0 : _workspacePanes.Count;
             SuppressAppRailClickAfterDrop();
+            SetAppDockVisible(false);
             _ = OpenWorkspaceAppInSideAsync(app, insertAt);
         }
         else if (e.Data.GetDataPresent(WorkspacePaneDragFormat) &&
@@ -1151,6 +1255,7 @@ public partial class MainWindow : Window
                 : point.Y < element.ActualHeight / 2;
             var insertAt = beforeTarget ? targetIndex : targetIndex + 1;
             SuppressAppRailClickAfterDrop();
+            SetAppDockVisible(false);
             _ = OpenWorkspaceAppInSideAsync(app, insertAt);
         }
         else if (e.Data.GetDataPresent(WorkspacePaneDragFormat) &&
@@ -1318,12 +1423,8 @@ public partial class MainWindow : Window
         });
     }
 
-    private void BottomBarApps_Click(object sender, RoutedEventArgs e)
-    {
-        RefreshAppDock();
-        AppDockPanel.Visibility = Visibility.Visible;
-        SetToolbarVisible(true);
-    }
+    private void BottomBarApps_Click(object sender, RoutedEventArgs e) =>
+        SetAppDockVisible(true);
 
     private void BottomBarHide_Click(object sender, RoutedEventArgs e) =>
         SetBottomBarVisible(false);
@@ -1333,7 +1434,7 @@ public partial class MainWindow : Window
         if (sender is not Button { Tag: string route } || !route.StartsWith("#/", StringComparison.Ordinal))
             return;
         SetBottomBarVisible(false);
-        AppDockPanel.Visibility = Visibility.Collapsed;
+        SetAppDockVisible(false);
         ReturnToLifeLink(LifeLinkUrl + route);
     }
 
@@ -3512,7 +3613,7 @@ public partial class MainWindow : Window
         _appRailVisible = false;
         _homeBarVisible = false;
         _bottomBarVisible = false;
-        AppDockPanel.Visibility = Visibility.Collapsed;
+        SetAppDockVisible(false);
         AppBottomBar.BeginAnimation(UIElement.OpacityProperty, null);
         if (AppBottomBar.RenderTransform is TranslateTransform bottomTransform)
         {
@@ -3549,7 +3650,7 @@ public partial class MainWindow : Window
 
         const double left = 18;
         const double right = 18;
-        const double top = 76;
+        const double top = 88;
         const double bottom = 18d;
         AppPane.Width = Math.Max(520, width - left - right);
         AppPane.Height = Math.Max(360, height - top - bottom);
