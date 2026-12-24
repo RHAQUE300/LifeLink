@@ -39,6 +39,9 @@ jobs:
           dotnet publish desktop/LifeLink.Desktop/LifeLink.Desktop.csproj --configuration Release --runtime $rid --self-contained true --output $desktopOutput
           if ($LASTEXITCODE -ne 0) { throw "Desktop publish failed for $rid." }
 
+          dotnet run --project tests/LifeLink.OpenVpn.Tests/LifeLink.OpenVpn.Tests.csproj --configuration Release
+          if ($LASTEXITCODE -ne 0) { throw "OpenVPN profile regression tests failed for $rid." }
+
           $agentPackageDir = Join-Path $desktopOutput "BackgroundAgent"
           New-Item -ItemType Directory -Force -Path $agentPackageDir | Out-Null
           Copy-Item "$agentOutput/*" $agentPackageDir -Recurse -Force
