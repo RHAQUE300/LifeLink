@@ -2716,29 +2716,58 @@ public partial class MainWindow : Window
         LifeLinkView.CoreWebView2.PostWebMessageAsJson(payload);
     }
 
-    private void HandlePopupRequest(WorkspacePane pane, CoreWebView2NewWindowRequestedEventArgs args)
+    private async void HandlePopupRequest(WorkspacePane pane, CoreWebView2NewWindowRequestedEventArgs args)
     {
-        // Each workspace pane owns its own WebView2. A target=_blank link or
-        // window.open URL stays in the pane that initiated it, so its Back history
-        // remains independent. An about:blank script-created popup cannot be
-        // faithfully merged into the current document; keep the current page and
-        // explain the limitation rather than creating an untracked native window.
-        args.Handled = true;
-        if (string.Equals(args.Uri, "about:blank", StringComparison.OrdinalIgnoreCase))
+        // Keep each popup in the LifeLink workspace. WebView2 requires a distinct,
+        // initialized CoreWebView2 for script-created about:blank windows so the
+        // opener relationship and the popup's later document.write/location changes
+        // remain inside the browser runtime instead of becoming an untracked window.
+        var deferral = args.GetDeferral();
+        try
         {
-            if (ReferenceEquals(pane, _activeWorkspacePane))
-                StatusText.Text = "This site requested a script-created blank popup. Its content was kept in the current LifeLink window for safety.";
-            return;
-        }
+            args.Handled = true;
+            if (string.Equals(args.Uri, "about:blank", StringComparison.OrdinalIgnoreCase))
+            {
+                if (_workspacePanes.Count >= MaxWorkspacePanes)
+                {
+                    if (ReferenceEquals(pane, _activeWorkspacePane))
+                        StatusText.Text = "This workspace already has four windows. Close one before opening this popup.";
+                    return;
+                }
 
-        if (TryGetSafeWebUri(args.Uri, out var target))
+                var popupPane = await CreateWorkspacePaneAsync(
+                    "popup:" + Guid.NewGuid().ToString("N"),
+                    "Popup",
+                    "about:blank",
+                    _workspacePanes.Count,
+                    usePrimaryView: false);
+                var popupCore = popupPane.View.CoreWebView2
+                    ?? throw new InvalidOperationException("The popup browser surface did not initialise.");
+                args.NewWindow = popupCore;
+                ActivateWorkspacePane(popupPane);
+                StatusText.Text = "Opened popup in a new LifeLink workspace pane.";
+                return;
+            }
+
+            if (TryGetSafeWebUri(args.Uri, out var target))
+            {
+                if (ReferenceEquals(pane, _activeWorkspacePane))
+                    AddressBox.Text = target.AbsoluteUri;
+                Dispatcher.BeginInvoke(() => pane.View.CoreWebView2?.Navigate(target.AbsoluteUri),
+                    DispatcherPriority.Normal);
+                if (ReferenceEquals(pane, _activeWorkspacePane))
+                    StatusText.Text = "Opened link in the current LifeLink browser";
+            }
+        }
+        catch (Exception ex)
         {
+            StartupDiagnostics.Write("Could not open a website popup in the LifeLink workspace.", ex);
             if (ReferenceEquals(pane, _activeWorkspacePane))
-                AddressBox.Text = target.AbsoluteUri;
-            Dispatcher.BeginInvoke(() => pane.View.CoreWebView2?.Navigate(target.AbsoluteUri),
-                DispatcherPriority.Normal);
-            if (ReferenceEquals(pane, _activeWorkspacePane))
-                StatusText.Text = "Opened link in the current LifeLink browser";
+                StatusText.Text = "The website popup could not be opened: " + ex.Message;
+        }
+        finally
+        {
+            deferral.Complete();
         }
     }
 

@@ -10,6 +10,7 @@ on:
 
 # macOS builds are manually dispatched so hosted-runner capacity cannot block
 # pull-request checks or Windows releases. Supply release_tag to publish assets.
+# Never cancel an active universal package build; let in-flight builds finish.
 concurrency:
   group: macos-build-manual
   cancel-in-progress: false
