@@ -53,6 +53,18 @@ Check(prepared.Contains("allow-compression asym", StringComparison.Ordinal),
     "legacy VPN Gate compression must only be allowed for incoming traffic");
 Check(prepared.Contains("data-ciphers DEFAULT:AES-128-CBC", StringComparison.Ordinal),
     "OpenVPN 2.7 must explicitly negotiate the legacy AES-128-CBC cipher required by VPN Gate relays");
+
+var configuredCipherProfile = string.Join("\\n", new[]
+{
+    "client",
+    "remote " + ip + " 1194",
+    "cipher AES-128-CBC",
+    "data-ciphers AES-256-GCM"
+});
+var configuredCipherOutput = Prepare(prepare, configuredCipherProfile, ip);
+Check(configuredCipherOutput.Contains("data-ciphers AES-256-GCM:AES-128-CBC", StringComparison.Ordinal),
+    "legacy ciphers must be merged into an existing data-ciphers list rather than replacing its secure defaults");
+
 Check(prepared.Contains("redirect-gateway def1", StringComparison.Ordinal) &&
       prepared.Contains("redirect-gateway ipv6", StringComparison.Ordinal) &&
       prepared.Contains("block-ipv6", StringComparison.Ordinal) &&
