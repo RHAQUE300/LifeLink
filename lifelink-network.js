@@ -20,7 +20,11 @@
       if (next === 'connected') {
         activeVpnState.failedServerIds = [];
         activeVpnState.retryCount = 0;
-      } else if (next === 'disconnected' && ['connecting', 'connected'].includes(previous) && activeVpnState.mode === 'automatic' && activeVpnFailover) {
+      } else if (['disconnected', 'error'].includes(next) &&
+          ['connecting', 'connected'].includes(previous) &&
+          activeVpnState.mode === 'automatic' &&
+          activeVpnFailover &&
+          !/administrator approval|not installed|invalid vpn|profile rejected|unsupported|platform only/i.test(activeVpnState.connectionMessage)) {
         activeVpnFailover();
       }
       if (activeVpnUpdate) activeVpnUpdate();
