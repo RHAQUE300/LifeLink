@@ -20,6 +20,8 @@ for (const [needle, label] of [
   ['url.user == nil', 'credential-free URL validation'],
   ['WKScriptMessageHandler', 'native JavaScript message bridge'],
   ['lifelinkNative', 'LifeLink VPN message handler registration'],
+  ['message.frameInfo.isMainFrame', 'main-frame-only VPN bridge access'],
+  ['securityOrigin.host == "rhaque300.github.io"', 'LifeLink-origin-only VPN bridge access'],
   ['net.tunnelblick.tunnelblick', 'Tunnelblick application discovery'],
   ['writeTunnelblickProfile', 'validated OpenVPN profile hand-off'],
   ['block-outside-dns', 'removal of Windows-only OpenVPN directives'],
