@@ -955,7 +955,7 @@ public partial class MainWindow : Window
     {
         var core = pane.View.CoreWebView2;
         if (core is null || !_workspacePanes.Contains(pane) ||
-            DateTime.UtcNow - pane.SnapshotCapturedUtc < TimeSpan.FromSeconds(2))
+            DateTime.UtcNow - pane.SnapshotCapturedUtc < TimeSpan.FromSeconds(5))
             return;
 
         pane.SnapshotCapturedUtc = DateTime.UtcNow;
@@ -969,7 +969,7 @@ public partial class MainWindow : Window
             bitmap.BeginInit();
             bitmap.CacheOption = BitmapCacheOption.OnLoad;
             bitmap.StreamSource = stream;
-            bitmap.DecodePixelWidth = 420;
+            bitmap.DecodePixelWidth = 320;
             bitmap.EndInit();
             bitmap.Freeze();
             pane.Snapshot = bitmap;
