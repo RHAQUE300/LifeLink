@@ -71,6 +71,7 @@ Assert-Contains $build 'dotnet run --project tests/LifeLink.OpenVpn.Tests/LifeLi
 Assert-Contains $release 'dotnet run --project tests/LifeLink.OpenVpn.Tests/LifeLink.OpenVpn.Tests.csproj' "Release CI must execute the native OpenVPN profile tests."
 Assert-Contains $openVpnEngine 'connectTimeoutSeconds = 90' "A failed VPN connection must not remain stuck in connecting state indefinitely."
 Assert-Contains $openVpnEngine 'StopFailedProcessAsync' "Failed VPN connection attempts must stop the OpenVPN process before retrying."
+Assert-Contains $openVpnEngine 'allow-compression asym' "Legacy VPN Gate compression must be receive-only to reduce compression side-channel risk."
 Assert-Contains $openVpnEngine 'data-ciphers DEFAULT:' "OpenVPN 2.7 must negotiate legacy AES-CBC ciphers used by VPN Gate when the profile requests them."
 Assert-Contains $openVpnEngine 'unsupported or insecure data-channel cipher' "Weak or unsupported VPN Gate ciphers must fail clearly rather than silently fail negotiation."
 Assert-Contains $openVpnEngine 'activeInlineBlock' "OpenVPN profiles must preserve and validate inline certificate and key blocks."
