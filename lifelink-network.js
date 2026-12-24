@@ -24,7 +24,7 @@
           ['connecting', 'connected'].includes(previous) &&
           activeVpnState.mode === 'automatic' &&
           activeVpnFailover &&
-          !/administrator approval|not installed|invalid vpn|profile rejected|unsupported|platform only/i.test(activeVpnState.connectionMessage)) {
+          !/administrator approval|not installed|invalid vpn|vpn profile|profile rejected|unsupported|platform only|could not send|process may still be active|could not confirm shutdown|control channel/i.test(activeVpnState.connectionMessage)) {
         activeVpnFailover();
       }
       if (activeVpnUpdate) activeVpnUpdate();
@@ -261,7 +261,10 @@
       }, 900);
     };
     if (nativeBridge && typeof nativeBridge.postMessage === 'function') {
-      try { nativeBridge.postMessage({ type: 'lifelink.vpn.getStatus' }); } catch { }
+      try { nativeBridge.postMessage({ type: 'lifelink.vpn.getStatus' }); }
+      catch (error) {
+        state.connectionMessage = 'LifeLink could not query the native VPN engine: ' + String(error && error.message || error);
+      }
     } else {
       state.connectionMessage = 'Open LifeLink Desktop to use the device-wide VPN engine.';
     }
@@ -338,7 +341,13 @@
           state.connectionStatus = 'disconnecting';
           state.connectionMessage = 'Requesting tunnel shutdown…';
           update();
-          nativeBridge.postMessage({ type: 'lifelink.vpn.disconnect' });
+          try {
+            nativeBridge.postMessage({ type: 'lifelink.vpn.disconnect' });
+          } catch (error) {
+            state.connectionStatus = 'error';
+            state.connectionMessage = 'LifeLink could not send the VPN disconnect request to the desktop engine: ' + String(error && error.message || error);
+            update();
+          }
           return;
         }
         const chosen = state.servers.find(server => server.id === state.selectedId);
