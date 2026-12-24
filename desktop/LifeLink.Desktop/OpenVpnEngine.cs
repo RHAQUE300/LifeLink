@@ -603,9 +603,9 @@ internal sealed class OpenVpnEngine : IDisposable
     private static bool HasSplitDefaultRoutes(string output)
     {
         var first = System.Text.RegularExpressions.Regex.Match(
-            output, @"(?m)^\\s*0\\.0\\.0\\.0\\s+128\\.0\\.0\\.0\\s+(\\S+)\\s+(\\S+)");
+            output, @"(?m)^\s*0\.0\.0\.0\s+128\.0\.0\.0\s+(\S+)\s+(\S+)");
         var second = System.Text.RegularExpressions.Regex.Match(
-            output, @"(?m)^\\s*128\\.0\\.0\\s+128\\.0\\.0\\s+(\\S+)\\s+(\\S+)");
+            output, @"(?m)^\s*128\.0\.0\.0\s+128\.0\.0\.0\s+(\S+)\s+(\S+)");
         return first.Success && second.Success &&
                string.Equals(first.Groups[1].Value, second.Groups[1].Value, StringComparison.OrdinalIgnoreCase) &&
                string.Equals(first.Groups[2].Value, second.Groups[2].Value, StringComparison.OrdinalIgnoreCase);
