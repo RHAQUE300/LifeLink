@@ -191,6 +191,19 @@ jobs:
             vpk pack --packId RHAQUE300.LifeLink --packTitle LifeLink --packAuthors RHAQUE300 --packVersion $packVersion --msiVersion $msiVersion --packDir $output --mainExe LifeLink.exe --icon desktop/LifeLink.Desktop/Assets/lifelink.ico --runtime $rid --channel $rid --noPortable --shortcuts StartMenuRoot --msi --instLocation PerMachine --outputDir $packageDir
             if ($LASTEXITCODE -ne 0) { throw "Per-machine MSI packaging failed for $rid." }
 
+            # Inspect the actual full-release NuGet archive, not just the staging
+            # directory, so CI proves the updater will receive the OpenVPN MSI.
+            Add-Type -AssemblyName System.IO.Compression.FileSystem
+            $fullPackages = @(Get-ChildItem $packageDir -Filter "*full.nupkg" -File)
+            if ($fullPackages.Count -eq 0) { throw "No full Velopack update package was produced for $rid." }
+            $fullPackage = [System.IO.Compression.ZipFile]::OpenRead($fullPackages[0].FullName)
+            try {
+              $dependencyEntry = $fullPackage.Entries | Where-Object { $_.Name -eq (Split-Path -Leaf $openVpnMsi) } | Select-Object -First 1
+              if ($null -eq $dependencyEntry) { throw "OpenVPN MSI is missing from the full Velopack update package for $rid." }
+            } finally {
+              $fullPackage.Dispose()
+            }
+
             $msi = @(Get-ChildItem $packageDir -Filter "*.msi" -File)
             if ($msi.Count -ne 1) { throw "Expected exactly one per-machine MSI for $rid; found $($msi.Count)." }
             $installerPath = "artifacts/LifeLink-Installer-$rid.msi"
