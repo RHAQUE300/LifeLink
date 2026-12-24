@@ -23,14 +23,16 @@ assert.match(xaml, /x:Name="BrowserWorkspaceGrid" Margin="0"/, 'WebView2 content
 assert.match(xaml, /x:Key="OpenWindowCardButton"/, 'Open Windows cards must use the rounded card template');
 assert.match(xaml, /CornerRadius="28" Background="#DDF2F5FA"/, 'the Open Windows rail must use softer outer corners');
 assert.match(xaml, /x:Name="AppHomeBar"/, 'the revealable LifeLink top bar must exist');
-assert.match(app, /id="native-bottom-dock-toggle"/, 'the real LifeLink homepage header must expose the bottom-dock toggle');
+assert.doesNotMatch(app, /native-bottom-dock-toggle/, 'the redundant arrow toggle must be removed from the LifeLink header');
+assert.match(xaml, /x:Name="ToggleBottomBarButton" Grid.Column="1"/, 'the WebView2 header eye control must be centred');
+assert.match(xaml, /x:Name="ToggleBottomBarEyeSlash"/, 'the centred eye control must reflect dock visibility');
+assert.match(host, /ToggleBottomBarEyeSlash\.Visibility = visible \? Visibility\.Visible : Visibility\.Collapsed/,
+  'the eye glyph must track the compact bottom dock state');
+assert.match(host, /Canvas\.SetLeft\(AppHomeBar, Math\.Max\(8, \(width - AppHomeBar\.Width\) \/ 2\)\)/,
+  'the WebView2 header capsule must be horizontally centred');
 assert.match(host, /case "lifelink\.toggleBottomBar":/, 'the homepage dock toggle must reach the native overlay through the desktop bridge');
 assert.match(xaml, /x:Name="AppBottomBar"[^>]*IsHitTestVisible="False"[^>]*Visibility="Collapsed"/,
   'the bottom bar overlay must start hidden and become interactive only when revealed');
-assert.match(xaml, /Content="☑  To Do"/, 'the native bottom overlay must provide LifeLink task navigation');
-assert.match(xaml, /Content="▦  Calendar"/, 'the native bottom overlay must provide calendar navigation');
-assert.match(xaml, /Content="✎  Notes"/, 'the native bottom overlay must provide notes navigation');
-assert.match(xaml, /Content="⊞  Apps"/, 'the native bottom overlay must provide app navigation');
 assert.match(host, /private void SetBottomBarVisible\(bool visible\)/, 'the bottom dock must animate into and out of view');
 assert.match(host, /TimeSpan.FromMilliseconds\(SystemParameters.ClientAreaAnimation \? 320 : 0\)/, 'the bottom dock must use a smooth native transition');
 assert.match(host, /AppBottomBar.IsHitTestVisible = true/, 'the revealed bottom dock must be interactive above WebView2');
@@ -68,6 +70,18 @@ assert.match(host, /view\.Clip = new RectangleGeometry\(viewRect, 24, 24\)/, 'th
 assert.match(host, /AppRailPanel\.Clip = new RectangleGeometry/, 'the Open Windows rail must be clipped to its rounded outer corners');
 assert.match(host, /AppBottomBar\.Clip = new RectangleGeometry/, 'the bottom navigation overlay must be clipped to its rounded shape');
 assert.match(host, /AppDockPanel\.Clip = new RectangleGeometry/, 'the My Apps dock must be clipped to its rounded shape');
+
+assert.match(xaml, /Content="⊞  Apps" Click="BottomBarApps_Click"/, 'the compact bottom dock must expose only the Apps launcher');
+assert.match(xaml, /Content="⌄" Click="BottomBarHide_Click"/, 'the compact bottom dock must expose its Hide control');
+assert.doesNotMatch(xaml, /Content="☑  To Do"|Content="▦  Calendar"|Content="✎  Notes"|Content="↺  Recovery"/,
+  'the WebView2 bottom dock must not expose the full LifeLink navigation set');
+assert.match(host, /private void BottomBarApps_Click/, 'Apps must open the My Apps overlay from the compact bottom dock');
+assert.match(host, /private void BottomBarHide_Click/, 'Hide must retract the compact bottom dock');
+assert.match(host, /control && e\.Key == Key\.W/, 'Ctrl+W must close the active WebView2 pane');
+assert.match(host, /control && e\.Key == Key\.W[\s\S]*?if \(shift\)[\s\S]*?CloseWorkspacePane\(pane, returnToHomeWhenEmpty: false\)/,
+  'Ctrl+Shift+W must close all WebView2 panes');
+assert.match(host, /AppView\.CoreWebView2\?\.Navigate\("about:blank"\)/,
+  'closing the final primary pane must clear its reused WebView2 control so it cannot resurrect');
 
 assert.match(host, /private void BottomBarNavigation_Click/, 'native bottom navigation must return to the selected LifeLink section');
 assert.match(app, /source:'my-apps'/, 'the LifeLink app shelf must explicitly identify My Apps entries');

@@ -27,6 +27,44 @@
         </ControlTemplate></Setter.Value>
       </Setter>
     </Style>
+    <!-- Mirrors the actual web dock in index.html: #dock.glass and .dk.
+         Keep the native overlay visually aligned with the LifeLink shell dock. -->
+    <Style x:Key="LifeLinkDockActionButton" TargetType="{x:Type Button}">
+      <Setter Property="Padding" Value="14,10" />
+      <Setter Property="Margin" Value="2,0" />
+      <Setter Property="MinHeight" Value="40" />
+      <Setter Property="Foreground" Value="#202938" />
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderBrush" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="FontFamily" Value="Segoe UI" />
+      <Setter Property="FontSize" Value="13" />
+      <Setter Property="FontWeight" Value="Normal" />
+      <Setter Property="Cursor" Value="Hand" />
+      <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+      <Setter Property="Template">
+        <Setter.Value><ControlTemplate TargetType="{x:Type Button}">
+          <Border x:Name="DockActionSurface" CornerRadius="99"
+                  Background="{TemplateBinding Background}"
+                  BorderBrush="{TemplateBinding BorderBrush}"
+                  BorderThickness="{TemplateBinding BorderThickness}"
+                  Padding="{TemplateBinding Padding}">
+            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+          </Border>
+          <ControlTemplate.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+              <Setter TargetName="DockActionSurface" Property="Background" Value="#1A7F7F7F" />
+            </Trigger>
+            <Trigger Property="IsPressed" Value="True">
+              <Setter TargetName="DockActionSurface" Property="Background" Value="#267F7F7F" />
+            </Trigger>
+            <Trigger Property="IsEnabled" Value="False">
+              <Setter TargetName="DockActionSurface" Property="Opacity" Value="0.4" />
+            </Trigger>
+          </ControlTemplate.Triggers>
+        </ControlTemplate></Setter.Value>
+      </Setter>
+    </Style>
     <Style x:Key="OpenWindowCardButton" TargetType="{x:Type Button}">
       <Setter Property="Padding" Value="9" />
       <Setter Property="Margin" Value="0,0,0,9" />
@@ -195,37 +233,55 @@
               <Image.Effect><BlurEffect Radius="14" /></Image.Effect>
             </Image>
             <Border Background="#C8F5F7FA" IsHitTestVisible="False" />
-            <DockPanel Margin="13,0">
-              <TextBlock Text="LifeLink" VerticalAlignment="Center" FontSize="13" FontWeight="SemiBold" Foreground="#202938" />
-              <Button x:Name="ToggleBottomBarButton" DockPanel.Dock="Right" Content="▂" Width="36" Height="32"
-                      Margin="10,0,0,0" Padding="0" FontSize="16" FontWeight="SemiBold"
-                      ToolTip="Show or hide the LifeLink bottom bar" Click="ToggleBottomBar_Click"
+            <Grid Margin="13,0">
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+              </Grid.ColumnDefinitions>
+              <TextBlock Grid.Column="0" Text="LifeLink" VerticalAlignment="Center"
+                         HorizontalAlignment="Left" FontSize="13" FontWeight="SemiBold" Foreground="#202938" />
+              <Button x:Name="ToggleBottomBarButton" Grid.Column="1" Width="36" Height="32"
+                      Padding="0" ToolTip="Show or hide the LifeLink bottom bar"
+                      Click="ToggleBottomBar_Click" Style="{StaticResource ViewerRoundButton}">
+                <Viewbox Width="19" Height="19">
+                  <Canvas Width="24" Height="24">
+                    <Path x:Name="ToggleBottomBarEyeIcon"
+                          Data="M1,12 C4,6.7 7.7,4 12,4 C16.3,4 20,6.7 23,12 C20,17.3 16.3,20 12,20 C7.7,20 4,17.3 1,12 Z"
+                          Stroke="#202938" StrokeThickness="1.8" Fill="Transparent" />
+                    <Ellipse Canvas.Left="9" Canvas.Top="9" Width="6" Height="6"
+                             Stroke="#202938" StrokeThickness="1.8" Fill="Transparent" />
+                    <Line x:Name="ToggleBottomBarEyeSlash" X1="3" Y1="3" X2="21" Y2="21"
+                          Stroke="#202938" StrokeThickness="1.8" StrokeStartLineCap="Round"
+                          StrokeEndLineCap="Round" Visibility="Visible" />
+                  </Canvas>
+                </Viewbox>
+              </Button>
+              <Button Grid.Column="2" Content="⌂" Width="36" Height="32" Padding="0" FontSize="19"
+                      HorizontalAlignment="Right" ToolTip="Return to LifeLink home" Click="Return_Click"
                       Style="{StaticResource ViewerRoundButton}" />
-              <Button DockPanel.Dock="Right" Content="⌂" Width="36" Height="32" Padding="0" FontSize="19"
-                      ToolTip="Return to LifeLink home" Click="Return_Click"
-                      Style="{StaticResource ViewerRoundButton}" />
-            </DockPanel>
+            </Grid>
           </Grid>
         </Border>
 
         <Border x:Name="AppRailEdgeZone" Width="14" Height="760" Canvas.Left="0" Canvas.Top="64"
                 Background="#01000000" Panel.ZIndex="29" IsHitTestVisible="True" />
 
-        <Border x:Name="AppBottomBar" Width="1200" Height="68" Canvas.Left="12" Canvas.Top="840"
-                CornerRadius="24" Background="Transparent" BorderBrush="#FFFFFF" BorderThickness="1"
+        <Border x:Name="AppBottomBar" Width="260" Height="56" Canvas.Left="12" Canvas.Top="840"
+                CornerRadius="99" Background="#EFFFFFFF" BorderBrush="#DCE4EF" BorderThickness="1"
                 Panel.ZIndex="50" ClipToBounds="True" IsHitTestVisible="False" Visibility="Collapsed" Opacity="0">
           <Border.RenderTransform><TranslateTransform Y="76" /></Border.RenderTransform>
+          <Border.Effect><DropShadowEffect BlurRadius="24" ShadowDepth="6" Opacity="0.14" Color="#3C508C" /></Border.Effect>
           <Grid ClipToBounds="True">
             <Image x:Name="AppBottomBarBlurImage" Stretch="Fill" Opacity="0.95" IsHitTestVisible="False">
               <Image.Effect><BlurEffect Radius="15" /></Image.Effect>
             </Image>
             <Border Background="#E8F5F7FA" IsHitTestVisible="False" />
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
-              <Button Tag="#/todo" Content="☑  To Do" Click="BottomBarNavigation_Click" Style="{StaticResource ViewerRoundButton}" Width="104" Height="42" FontSize="12" />
-              <Button Tag="#/calendar" Content="▦  Calendar" Click="BottomBarNavigation_Click" Style="{StaticResource ViewerRoundButton}" Width="112" Height="42" FontSize="12" />
-              <Button Tag="#/notes" Content="✎  Notes" Click="BottomBarNavigation_Click" Style="{StaticResource ViewerRoundButton}" Width="104" Height="42" FontSize="12" />
-              <Button Tag="#/recovery" Content="↺  Recovery" Click="BottomBarNavigation_Click" Style="{StaticResource ViewerRoundButton}" Width="112" Height="42" FontSize="12" />
-              <Button Tag="#/apps" Content="⊞  Apps" Click="BottomBarNavigation_Click" Style="{StaticResource ViewerRoundButton}" Width="104" Height="42" FontSize="12" />
+            <Button Content="⊞  Apps" Click="BottomBarApps_Click" Style="{StaticResource LifeLinkDockActionButton}"
+                    ToolTip="Open the My Apps dock" />
+            <Button Content="⌄" Click="BottomBarHide_Click" Style="{StaticResource LifeLinkDockActionButton}"
+                    Padding="10,8" FontSize="18" ToolTip="Hide the bottom bar" />
             </StackPanel>
           </Grid>
         </Border>
