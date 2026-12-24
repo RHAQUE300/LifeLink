@@ -17,7 +17,13 @@ for (const [needle, label] of [
   ['runOpenPanelWith', 'native file chooser'],
   ['decideDestinationUsing', 'native download destination'],
   ['applicationShouldTerminateAfterLastWindowClosed', 'normal macOS window lifecycle'],
-  ['url.user == nil', 'credential-free URL validation']
+  ['url.user == nil', 'credential-free URL validation'],
+  ['WKScriptMessageHandler', 'native JavaScript message bridge'],
+  ['lifelinkNative', 'LifeLink VPN message handler registration'],
+  ['net.tunnelblick.tunnelblick', 'Tunnelblick application discovery'],
+  ['writeTunnelblickProfile', 'validated OpenVPN profile hand-off'],
+  ['block-outside-dns', 'removal of Windows-only OpenVPN directives'],
+  ['LifeLink cannot verify Tunnelblick', 'honest tunnel-state limitation']
 ]) {
   assert.ok(swift.includes(needle), 'macOS shell is missing ' + label);
 }
@@ -40,5 +46,7 @@ assert.ok(readme.includes('LifeLink-macOS-Universal.dmg'),
 assert.ok(readme.includes('LifeLink-macOS-Universal-Portable.zip'),
   'the README must identify the portable recovery archive');
 assert.ok(readme.includes('notarised'), 'distribution signing limitations must be documented');
+assert.ok(readme.includes('Tunnelblick'), 'the macOS VPN fallback must be documented');
+assert.ok(readme.includes('Import to Tunnelblick'), 'the macOS VPN hand-off action must be documented');
 
 console.log('LifeLink macOS shell and universal packaging regression tests passed.');
