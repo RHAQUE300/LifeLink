@@ -595,11 +595,20 @@ internal sealed class OpenVpnEngine : IDisposable
             route.Start();
             var output = route.StandardOutput.ReadToEnd();
             if (!route.WaitForExit(5000)) { try { route.Kill(true); } catch { } return false; }
-            return route.ExitCode == 0 &&
-                   System.Text.RegularExpressions.Regex.IsMatch(output, @"(?m)^\s*0\.0\.0\.0\s+128\.0\.0\.0\s+\S+") &&
-                   System.Text.RegularExpressions.Regex.IsMatch(output, @"(?m)^\s*128\.0\.0\.0\s+128\.0\.0\.0\s+\S+");
+            return route.ExitCode == 0 && HasSplitDefaultRoutes(output);
         }
         catch { return false; }
+    }
+
+    private static bool HasSplitDefaultRoutes(string output)
+    {
+        var first = System.Text.RegularExpressions.Regex.Match(
+            output, @"(?m)^\\s*0\\.0\\.0\\.0\\s+128\\.0\\.0\\.0\\s+(\\S+)\\s+(\\S+)");
+        var second = System.Text.RegularExpressions.Regex.Match(
+            output, @"(?m)^\\s*128\\.0\\.0\\s+128\\.0\\.0\\s+(\\S+)\\s+(\\S+)");
+        return first.Success && second.Success &&
+               string.Equals(first.Groups[1].Value, second.Groups[1].Value, StringComparison.OrdinalIgnoreCase) &&
+               string.Equals(first.Groups[2].Value, second.Groups[2].Value, StringComparison.OrdinalIgnoreCase);
     }
 
     private static string? FindOpenVpn()
