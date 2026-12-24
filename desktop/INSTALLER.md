@@ -31,7 +31,7 @@ If LifeLink was installed previously using the app-only MSI or portable ZIP, run
 
 ## Advanced MSI and portable options
 
-The release also retains architecture-specific app-only MSIs for advanced deployments. The app-only MSI does not bundle OpenVPN Community; it installs LifeLink only:
+The architecture-specific app-only MSI is retained as a CI/build fallback, but is no longer published as the normal public download. It does not bundle OpenVPN Community; it installs LifeLink only:
 
 | Architecture | App-only MSI |
 | --- | --- |
