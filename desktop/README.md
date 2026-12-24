@@ -74,14 +74,14 @@ The WiX Burn setup installs OpenVPN Community first, then LifeLink. The OpenVPN 
 
 OpenVPN Community is installed as its own Windows Installer product and remains installed if LifeLink is removed, because it is a shared system VPN dependency. The LifeLink MSI creates the Start menu shortcut and installs to `C:\Program Files\RHAQUE300\LifeLink` by default. OpenVPN is pinned to version 2.7.10-I001 for reproducible builds; changes require an explicit upstream-version and signing-key review. See [third-party notices](installer/THIRD_PARTY_NOTICES.md).
 
-Advanced app-only formats are retained:
+Advanced standalone formats are retained:
 
-- `LifeLink-Installer-win-x64.msi`, `LifeLink-Installer-win-x86.msi`, and `LifeLink-Installer-win-arm64.msi` install LifeLink only. They do not bundle OpenVPN.
+- `LifeLink-Installer-win-x64.msi`, `LifeLink-Installer-win-x86.msi`, and `LifeLink-Installer-win-arm64.msi` are standalone MSI fallbacks rather than Burn bundles. The verified OpenVPN MSI is carried in their app payload and the LifeLink startup dependency gate installs it with UAC when required.
 - `LifeLink-Portable-win-x64.zip`, `LifeLink-Portable-win-x86.zip`, and `LifeLink-Portable-win-arm64.zip` contain the self-contained published app directory and BackgroundAgent subfolder. They do not install OpenVPN or register a Start menu entry, and they do not self-update.
 
-Use an app-only MSI or portable ZIP only when OpenVPN Community is already installed or native VPN is not needed.
+Use the portable ZIP only when OpenVPN Community is already installed or native VPN is not needed.
 
-MSI installations use the architecture-specific Velopack channel. LifeLink checks the public GitHub release feed every time the desktop app opens, and **Check for updates** in Settings starts an additional manual check. Updates are applied after LifeLink closes, with elevation when required for Program Files. Windows packages require Microsoft Edge WebView2 Evergreen Runtime and do not currently include a LifeLink publisher code-signing certificate.
+MSI installations use the architecture-specific Velopack channel. LifeLink checks the public GitHub release feed every time the desktop app opens, and **Check for updates** in Settings starts an additional manual check. Each full Windows Velopack update includes the architecture-matched, upstream-signature-verified OpenVPN Community MSI. After Velopack applies the app update, LifeLink checks the installed OpenVPN version and runs the bundled MSI with a Windows UAC prompt when an upgrade is required; LifeLink does not finish startup until the dependency is verified. A cancelled or failed dependency install is logged and retried at the next launch. Updates are applied after LifeLink closes, with elevation when required for Program Files. Windows packages require Microsoft Edge WebView2 Evergreen Runtime and do not currently include a LifeLink publisher code-signing certificate.
 
 See [INSTALLER.md](INSTALLER.md) for architecture selection, installation and recovery instructions.
 

@@ -27,11 +27,11 @@ The default LifeLink destination is `C:\Program Files\RHAQUE300\LifeLink`. The W
 
 ### Existing LifeLink installations
 
-If LifeLink was installed previously using the app-only MSI or portable ZIP, run the new bundled Setup EXE once to add OpenVPN Community. It upgrades the existing LifeLink MSI in place and installs the VPN component alongside it. LifeLink's in-app updater updates the app payload only; it does not install machine-wide drivers or third-party prerequisites. Your account and local data under `%LOCALAPPDATA%\LifeLink` are preserved.
+If LifeLink was installed previously using the app-only MSI, its next in-app update includes the architecture-matched, signature-verified OpenVPN MSI inside the Velopack full update package. After Velopack applies the app update, the updated app checks the installed OpenVPN version and, when needed, requests Windows administrator approval to install or upgrade OpenVPN before the LifeLink interface starts. If approval is cancelled or installation fails, LifeLink reports the failure and retries on the next launch rather than silently marking the dependency step complete. Existing OpenVPN configuration and LifeLink data under `%LOCALAPPDATA%\LifeLink` are not deleted. Portable ZIP copies do not self-update; use the bundled Setup EXE to migrate them.
 
 ## Advanced MSI and portable options
 
-The architecture-specific app-only MSI is retained as a CI/build fallback, but is no longer published as the normal public download. It does not bundle OpenVPN Community; it installs LifeLink only:
+The architecture-specific standalone LifeLink MSI is retained as a CI/build fallback, but is no longer published as the normal public download. It is not a Burn chain installer; the verified OpenVPN MSI is carried in the app payload and LifeLink's startup dependency gate installs it with UAC when required:
 
 | Architecture | App-only MSI |
 | --- | --- |
@@ -39,7 +39,7 @@ The architecture-specific app-only MSI is retained as a CI/build fallback, but i
 | x86 | `LifeLink-Installer-win-x86.msi` |
 | ARM64 | `LifeLink-Installer-win-arm64.msi` |
 
-Use an app-only MSI only when OpenVPN Community is already installed or when the Windows VPN feature is not needed.
+The standalone MSI is not the recommended fresh-install path; use the bundled Setup EXE for the clearest single-step installation experience.
 
 The portable ZIP is also app-only and does not install OpenVPN or its system driver. It is a recovery option for users who already have the VPN prerequisite installed or do not need native VPN. It does not register a Start menu entry and does not self-update:
 
@@ -51,7 +51,7 @@ To update a portable copy, download the newer portable ZIP for the same architec
 
 ## Updates and user data
 
-MSI-installed LifeLink copies use their architecture-specific Velopack update channel (`win-x64`, `win-x86` or `win-arm64`). LifeLink checks GitHub when the desktop app starts; the Settings page also includes **Check for updates**. Updates download silently and are applied after LifeLink closes. When replacing files under Program Files, Velopack can request administrator approval.
+MSI-installed LifeLink copies use their architecture-specific Velopack update channel (`win-x64`, `win-x86` or `win-arm64`). LifeLink checks GitHub when the desktop app starts; the Settings page also includes **Check for updates**. The full update package contains both the LifeLink app update and the matching official OpenVPN Community MSI. Updates download while LifeLink is running and are applied after it closes. On the next launch, LifeLink verifies OpenVPN's installed version and runs the bundled MSI only when an upgrade is required, using the normal Windows UAC administrator prompt. LifeLink will not start past the dependency gate until OpenVPN is verified; a cancelled or failed installation is logged and retried at the next launch. The MSI package is signature-verified during CI before it is included in the Velopack package. When replacing files under Program Files, Velopack can also request administrator approval.
 
 Your LifeLink account, browser profile, settings and local data remain under `%LOCALAPPDATA%\LifeLink`, separate from the application folder. Installing or updating LifeLink does not move or delete this data.
 
