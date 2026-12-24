@@ -1053,7 +1053,11 @@ public partial class MainWindow : Window
         fade.Completed += (_, _) =>
         {
             if (AppDockPanel.Opacity <= 0.01)
-                SetAppDockVisible(false);
+            {
+                AppDockPanel.Visibility = Visibility.Collapsed;
+                hideTransform.BeginAnimation(TranslateTransform.YProperty, null);
+                hideTransform.Y = -22;
+            }
         };
         AppDockPanel.BeginAnimation(UIElement.OpacityProperty, fade);
     }
