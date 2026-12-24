@@ -2,9 +2,6 @@ name: Build LifeLink macOS DMG and portable ZIP
 
 on:
   pull_request:
-  push:
-    branches:
-      - main
   workflow_dispatch:
 
 # macOS hosted runners are a scarce queue. Keep only the newest build for
@@ -19,7 +16,7 @@ permissions:
 jobs:
   build:
     name: Build universal macOS app, DMG and portable ZIP
-    runs-on: macos-14
+    runs-on: macos-15
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
