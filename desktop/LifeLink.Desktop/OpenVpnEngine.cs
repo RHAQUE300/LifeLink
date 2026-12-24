@@ -230,7 +230,6 @@ internal sealed class OpenVpnEngine : IDisposable
                         _managementPassword = null;
                     }
                     Cleanup();
-                    child.Dispose();
                     Set(confirmed ? "disconnected" : "error",
                         confirmed
                             ? "VPN relay disconnected; OpenVPN exited (code " + exitCode + ")."
@@ -329,10 +328,6 @@ internal sealed class OpenVpnEngine : IDisposable
             try { if (!child.HasExited) child.Kill(entireProcessTree: true); } catch { }
             try { await child.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(5)); } catch { }
         }
-        finally
-        {
-            try { child.Dispose(); } catch { }
-        }
     }
 
     private static string PrepareProfile(string profile, string selectedIp)
@@ -348,7 +343,7 @@ internal sealed class OpenVpnEngine : IDisposable
         var inlineBlocks = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
         {
             "ca", "cert", "key", "tls-auth", "tls-crypt", "tls-crypt-v2",
-            "dh", "extra-certs", "pkcs12", "secret"
+            "dh", "extra-certs", "pkcs12", "secret", "auth-user-pass"
         };
         var fileDirectives = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
         {
@@ -358,6 +353,7 @@ internal sealed class OpenVpnEngine : IDisposable
         var output = new List<string>();
         var remoteSeen = false;
         string? activeInlineBlock = null;
+        var discardInlineBlock = false;
 
         foreach (var raw in profile.Replace("\r\n", "\n").Replace('\r', '\n').Split('\n'))
         {
@@ -365,7 +361,7 @@ internal sealed class OpenVpnEngine : IDisposable
 
             if (activeInlineBlock is not null)
             {
-                output.Add(raw);
+                if (!discardInlineBlock) output.Add(raw);
                 if (line.StartsWith("</", StringComparison.Ordinal))
                 {
                     var closingName = line.Length > 3 && line.EndsWith(">", StringComparison.Ordinal)
@@ -374,6 +370,7 @@ internal sealed class OpenVpnEngine : IDisposable
                     if (!string.Equals(closingName, activeInlineBlock, StringComparison.OrdinalIgnoreCase))
                         throw new InvalidOperationException("VPN profile contains a mismatched inline credential block.");
                     activeInlineBlock = null;
+                    discardInlineBlock = false;
                 }
                 else if (line.StartsWith("<", StringComparison.Ordinal))
                 {
@@ -399,7 +396,8 @@ internal sealed class OpenVpnEngine : IDisposable
                 if (!inlineBlocks.Contains(blockName))
                     throw new InvalidOperationException("VPN profile contains an unsupported inline block: " + blockName);
                 activeInlineBlock = blockName;
-                output.Add(raw);
+                discardInlineBlock = blockName.Equals("auth-user-pass", StringComparison.OrdinalIgnoreCase);
+                if (!discardInlineBlock) output.Add(raw);
                 continue;
             }
 
