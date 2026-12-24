@@ -178,28 +178,33 @@
                 </Button>
               </Grid>
             </Border>
-            <Border x:Name="AppDockPanel" Width="640" MaxHeight="560"
+            <Border x:Name="AppDockPanel" Width="640" Height="560"
                     HorizontalAlignment="Left" VerticalAlignment="Top" Margin="12,70,0,0"
-                    CornerRadius="26" Background="#F4FFFFFF" BorderBrush="#E6FFFFFF"
+                    CornerRadius="26" Background="Transparent" BorderBrush="#BFFFFFFF"
                     BorderThickness="1" Padding="18" Panel.ZIndex="24"
                     Visibility="Collapsed" Opacity="0" ClipToBounds="True">
               <Border.RenderTransform><TranslateTransform Y="-22" /></Border.RenderTransform>
-              <Border.Effect><DropShadowEffect BlurRadius="28" ShadowDepth="9" Opacity="0.18" Color="#17243B" /></Border.Effect>
-              <DockPanel>
-                <Grid DockPanel.Dock="Top" Margin="2,0,2,12">
-                  <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-                  <StackPanel>
-                    <TextBlock Text="Apps" FontSize="17" FontWeight="SemiBold" Foreground="#202938" />
-                    <TextBlock Text="Select to open a new window · drag into a workspace to split" FontSize="10" Foreground="#64748B" Margin="0,3,0,0" />
-                  </StackPanel>
-                  <Button Grid.Column="1" Content="×" Width="30" Height="30" FontSize="18"
-                          Style="{StaticResource ViewerRoundButton}" Click="CloseAppDock_Click" />
-                </Grid>
-                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
-                              MaxHeight="470">
-                  <WrapPanel x:Name="AppDockItems" ItemWidth="140" ItemHeight="144" />
-                </ScrollViewer>
-              </DockPanel>
+              <Border.Effect><DropShadowEffect BlurRadius="26" ShadowDepth="7" Opacity="0.16" Color="#17243B" /></Border.Effect>
+              <Grid ClipToBounds="True">
+                <Image x:Name="AppDockBlurImage" Stretch="Fill" Opacity="0.78" IsHitTestVisible="False">
+                  <Image.Effect><BlurEffect Radius="18" /></Image.Effect>
+                </Image>
+                <Border Background="#BFEAF0F8" IsHitTestVisible="False" />
+                <DockPanel Margin="18,16,18,16">
+                  <Grid DockPanel.Dock="Top" Margin="2,0,2,14">
+                    <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                    <StackPanel>
+                      <TextBlock Text="Apps" FontSize="17" FontWeight="SemiBold" Foreground="#202938" />
+                      <TextBlock Text="Click to open a window · drag into the workspace to split" FontSize="10" Foreground="#64748B" Margin="0,3,0,0" />
+                    </StackPanel>
+                    <Button Grid.Column="1" Content="×" Width="30" Height="30" FontSize="18"
+                            Style="{StaticResource ViewerRoundButton}" Click="CloseAppDock_Click" />
+                  </Grid>
+                  <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                    <WrapPanel x:Name="AppDockItems" ItemWidth="140" ItemHeight="144" />
+                  </ScrollViewer>
+                </DockPanel>
+              </Grid>
             </Border>
           </Grid>
         </Border>
