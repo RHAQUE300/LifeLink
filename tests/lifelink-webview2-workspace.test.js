@@ -14,8 +14,13 @@ assert.match(xaml, /x:Name="BrowserWorkspaceGrid"[^>]*AllowDrop="True"[^>]*DragO
 assert.match(xaml, /x:Name="AppRailPanel"/, 'the scrollable app rail must exist');
 assert.match(xaml, /CornerRadius="28" ClipToBounds="True"/, 'the WebView2 pane must have visibly rounded outer corners');
 assert.match(xaml, /x:Name="AppDockLauncherButton"[^>]*Click="ToggleAppDock_Click"/, 'the Read button position must be replaced by the custom app dock launcher');
-assert.match(xaml, /x:Name="AppDockPanel"/, 'the native app dock panel must exist');
-assert.match(xaml, /x:Name="AppDockItems"/, 'the app dock must have a dedicated My Apps list');
+assert.match(xaml, /x:Name="AppDockPanel" Width="640" MaxHeight="560"/, 'the app dock must be a substantial floating launcher surface');
+assert.match(xaml, /x:Name="AppDockItems" ItemWidth="140" ItemHeight="144"/, 'the app launcher must use a visual tile grid');
+assert.match(xaml, /TranslateTransform Y="-22"/, 'the app launcher must have an upward-origin entrance animation');
+assert.match(host, /private void AppDockItem_PreviewMouseMove/, 'app tiles must support drag gestures');
+assert.match(host, /new DataObject\(WorkspaceAppDragFormat, appId\)/, 'dragging an app tile must create a split-screen drop payload');
+assert.match(host, /private void SetAppDockVisible\(bool visible\)/, 'the app launcher must animate open and closed');
+assert.match(host, /https:\/\/www\.google\.com\/s2\/favicons\?domain_url=/, 'app tiles must show app imagery via site icons');
 assert.doesNotMatch(xaml, /x:Name="ReadPageButton"/, 'the Read button must be removed from the WebView2 toolbar');
 
 assert.match(xaml, /x:Name="AppHomeBar"[^>]*Visibility="Collapsed"/, 'the duplicate native home strip must stay hidden so the real homepage header remains the only header');
@@ -49,7 +54,7 @@ assert.match(host, /private WorkspacePane CreateWorkspacePaneShell/, 'native wor
 const paneShell = host.slice(host.indexOf('private WorkspacePane CreateWorkspacePaneShell'), host.indexOf('private async Task<WorkspacePane> CreateWorkspacePaneAsync'));
 assert.doesNotMatch(paneShell, /Close this website window|close\.Click|header\.Children\.Add/, 'each website pane must not create a second window titlebar or close strip');
 assert.match(paneShell, /CornerRadius = new CornerRadius\(18\)/, 'website pane clipping must remain softly rounded');
-assert.match(host, /const double top = 76;/, 'the WebView2 pane must sit below the actual LifeLink homepage header');
+assert.match(host, /const double top = 88;/, 'the WebView2 pane must have a uniform gap below the LifeLink homepage header');
 assert.match(host, /frame\.MouseMove \+= WorkspacePaneHeader_MouseMove/, 'pane drag-to-arrange must remain available without a separate titlebar');
 assert.match(host, /private void CloseWorkspacePane\(WorkspacePane pane\)/, 'each pane must have an independent close path');
 assert.match(host, /private void ConfigureAppView\(WorkspacePane pane\)/, 'navigation must be configured per pane');
