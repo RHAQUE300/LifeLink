@@ -203,6 +203,7 @@ internal sealed class OpenVpnEngine : IDisposable
         }
 
         Set("disconnecting", "Stopping OpenVPN and verifying that the VPN process exits…");
+        lock (_gate) _monitor?.Cancel();
         Exception? controlError = null;
         try
         {
@@ -290,12 +291,10 @@ internal sealed class OpenVpnEngine : IDisposable
                     await StopFailedProcessAsync(child);
                     lock (_gate)
                     {
-                        if (ReferenceEquals(_process, child))
-                        {
-                            _process = null;
-                            _managementPassword = null;
-                            _managementPort = 0;
-                        }
+                        if (!ReferenceEquals(_process, child)) return;
+                        _process = null;
+                        _managementPassword = null;
+                        _managementPort = 0;
                     }
                     Cleanup();
                     Set("error", "OpenVPN did not establish the tunnel within " + connectTimeoutSeconds + " seconds. " + detail);
@@ -309,12 +308,10 @@ internal sealed class OpenVpnEngine : IDisposable
                         await StopFailedProcessAsync(child);
                         lock (_gate)
                         {
-                            if (ReferenceEquals(_process, child))
-                            {
-                                _process = null;
-                                _managementPassword = null;
-                                _managementPort = 0;
-                            }
+                            if (!ReferenceEquals(_process, child)) return;
+                            _process = null;
+                            _managementPassword = null;
+                            _managementPort = 0;
                         }
                         Cleanup();
                         Set("error", "The OpenVPN process is still running, but Windows no longer reports both VPN default routes. The tunnel is no longer considered safe.");
@@ -344,12 +341,10 @@ internal sealed class OpenVpnEngine : IDisposable
             }
             lock (_gate)
             {
-                if (ReferenceEquals(_process, child))
-                {
-                    _process = null;
-                    _managementPassword = null;
-                    _managementPort = 0;
-                }
+                if (!ReferenceEquals(_process, child)) return;
+                _process = null;
+                _managementPassword = null;
+                _managementPort = 0;
             }
             Cleanup();
             Set("error", "VPN monitoring failed; LifeLink stopped the OpenVPN process to avoid leaving an unverified tunnel. " + ex.Message);
@@ -358,43 +353,57 @@ internal sealed class OpenVpnEngine : IDisposable
 
     private async Task StopFailedProcessAsync(Process child)
     {
-        Exception? controlError = null;
+        await _lifecycleGate.WaitAsync();
         try
         {
-            string? password;
-            int port;
-            lock (_gate) { password = _managementPassword; port = _managementPort; }
-            if (string.IsNullOrEmpty(password))
-                throw new IOException("OpenVPN control-channel credentials are unavailable.");
-            await ManagementCommandAsync(port, password, "signal SIGTERM");
-        }
-        catch (Exception ex) { controlError = ex; }
-
-        if (!child.HasExited)
-        {
-            try { await child.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(10)); }
-            catch
+            lock (_gate)
             {
-                try { if (!child.HasExited) child.Kill(entireProcessTree: true); }
-                catch (Exception killError)
-                {
-                    throw new InvalidOperationException(
-                        "LifeLink could not signal or force-stop OpenVPN. The VPN process may still be active.",
-                        new AggregateException(controlError ?? new IOException("OpenVPN did not exit after SIGTERM."), killError));
-                }
+                if (!ReferenceEquals(_process, child)) return;
+            }
+            if (child.HasExited) return;
 
-                try { await child.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(5)); }
-                catch (Exception waitError)
+            Exception? controlError = null;
+            try
+            {
+                string? password;
+                int port;
+                lock (_gate) { password = _managementPassword; port = _managementPort; }
+                if (string.IsNullOrEmpty(password))
+                    throw new IOException("OpenVPN control-channel credentials are unavailable.");
+                await ManagementCommandAsync(port, password, "signal SIGTERM");
+            }
+            catch (Exception ex) { controlError = ex; }
+
+            if (!child.HasExited)
+            {
+                try { await child.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(10)); }
+                catch
                 {
-                    throw new TimeoutException(
-                        "LifeLink could not confirm that OpenVPN stopped. The VPN process may still be active.",
-                        new AggregateException(controlError ?? new IOException("OpenVPN did not exit after SIGTERM."), waitError));
+                    try { if (!child.HasExited) child.Kill(entireProcessTree: true); }
+                    catch (Exception killError)
+                    {
+                        throw new InvalidOperationException(
+                            "LifeLink could not signal or force-stop OpenVPN. The VPN process may still be active.",
+                            new AggregateException(controlError ?? new IOException("OpenVPN did not exit after SIGTERM."), killError));
+                    }
+
+                    try { await child.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(5)); }
+                    catch (Exception waitError)
+                    {
+                        throw new TimeoutException(
+                            "LifeLink could not confirm that OpenVPN stopped. The VPN process may still be active.",
+                            new AggregateException(controlError ?? new IOException("OpenVPN did not exit after SIGTERM."), waitError));
+                    }
                 }
             }
-        }
 
-        if (!child.HasExited)
-            throw new TimeoutException("LifeLink could not confirm that OpenVPN stopped. The VPN process may still be active.");
+            if (!child.HasExited)
+                throw new TimeoutException("LifeLink could not confirm that OpenVPN stopped. The VPN process may still be active.");
+        }
+        finally
+        {
+            _lifecycleGate.Release();
+        }
     }
 
     private static string PrepareProfile(string profile, string selectedIp)
