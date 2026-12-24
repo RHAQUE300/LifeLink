@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Net;
 using System.Net.Sockets;
+using Microsoft.Win32;
 using System.Security.Cryptography;
 using System.Text;
 
@@ -108,6 +109,9 @@ internal sealed class OpenVpnEngine : IDisposable
     private async Task WatchAsync(Process child, string logPath, string country, CancellationToken token)
     {
         var confirmed = false;
+        var startedUtc = DateTime.UtcNow;
+        var routeLossStartedUtc = DateTime.MinValue;
+        const int connectTimeoutSeconds = 90;
         try
         {
             while (!token.IsCancellationRequested)
@@ -115,22 +119,99 @@ internal sealed class OpenVpnEngine : IDisposable
                 if (child.HasExited)
                 {
                     var log = Read(logPath);
-                    lock (_gate) { if (!ReferenceEquals(_process, child)) return; _process = null; _managementPassword = null; }
+                    var exitCode = child.ExitCode;
+                    lock (_gate)
+                    {
+                        if (!ReferenceEquals(_process, child)) return;
+                        _process = null;
+                        _managementPassword = null;
+                    }
                     Cleanup();
-                    Set("disconnected", confirmed ? "VPN relay disconnected; no active tunnel is reported." : "VPN connection failed before the tunnel was established. " + LastError(log));
+                    child.Dispose();
+                    Set(confirmed ? "disconnected" : "error",
+                        confirmed
+                            ? "VPN relay disconnected; OpenVPN exited (code " + exitCode + ")."
+                            : "OpenVPN exited before establishing the VPN tunnel (code " + exitCode + "). " + LastError(log, exitCode));
                     return;
                 }
+
                 var current = Read(logPath);
-                if (!confirmed && current.Contains("Initialization Sequence Completed", StringComparison.OrdinalIgnoreCase) && HasTunnelDefaultRoutes())
+                var initialized = current.Contains("Initialization Sequence Completed", StringComparison.OrdinalIgnoreCase);
+                var routesPresent = HasTunnelDefaultRoutes();
+                if (!confirmed && initialized && routesPresent)
                 {
                     confirmed = true;
+                    routeLossStartedUtc = DateTime.MinValue;
                     Set("connected", "OpenVPN is active and Windows confirms both system-wide VPN default routes through the free " + country + " relay.");
                 }
+                else if (!confirmed && DateTime.UtcNow - startedUtc > TimeSpan.FromSeconds(connectTimeoutSeconds))
+                {
+                    var detail = LastError(current, null);
+                    Set("error", "OpenVPN did not establish the tunnel within " + connectTimeoutSeconds + " seconds. " + detail);
+                    await StopFailedProcessAsync(child);
+                    lock (_gate)
+                    {
+                        if (ReferenceEquals(_process, child))
+                        {
+                            _process = null;
+                            _managementPassword = null;
+                        }
+                    }
+                    Cleanup();
+                    return;
+                }
+                else if (confirmed && !routesPresent)
+                {
+                    if (routeLossStartedUtc == DateTime.MinValue) routeLossStartedUtc = DateTime.UtcNow;
+                    else if (DateTime.UtcNow - routeLossStartedUtc > TimeSpan.FromSeconds(15))
+                    {
+                        Set("error", "The OpenVPN process is still running, but Windows no longer reports both VPN default routes. The tunnel is no longer considered safe.");
+                        await StopFailedProcessAsync(child);
+                        lock (_gate)
+                        {
+                            if (ReferenceEquals(_process, child))
+                            {
+                                _process = null;
+                                _managementPassword = null;
+                            }
+                        }
+                        Cleanup();
+                        return;
+                    }
+                }
+                else if (routesPresent)
+                {
+                    routeLossStartedUtc = DateTime.MinValue;
+                }
+
                 await Task.Delay(1000, token);
             }
         }
         catch (OperationCanceledException) { }
         catch (Exception ex) { Set("error", "VPN monitor error: " + ex.Message); }
+    }
+
+    private async Task StopFailedProcessAsync(Process child)
+    {
+        try
+        {
+            string? password;
+            int port;
+            lock (_gate) { password = _managementPassword; port = _managementPort; }
+            if (!string.IsNullOrEmpty(password))
+                await ManagementCommandAsync(port, password, "signal SIGTERM");
+            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+            await child.WaitForExitAsync(timeout.Token);
+        }
+        catch
+        {
+            try { if (!child.HasExited) child.Kill(entireProcessTree: true); } catch { }
+            try { await child.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(5)); } catch { }
+        }
+        finally
+        {
+            try { child.Dispose(); } catch { }
+        }
     }
 
     private static string PrepareProfile(string profile, string selectedIp)
@@ -192,17 +273,57 @@ internal sealed class OpenVpnEngine : IDisposable
 
     private static string? FindOpenVpn()
     {
-        var paths = new[]
+        var candidates = new List<string>
         {
             Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "OpenVPN", "bin", "openvpn.exe"),
             Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86), "OpenVPN", "bin", "openvpn.exe")
         };
-        return paths.FirstOrDefault(File.Exists);
+
+        // MSI install locations can differ on ARM64 and on machines with a
+        // customised Program Files directory. Check machine-wide installer
+        // registration as well as the standard paths.
+        foreach (var keyPath in new[]
+        {
+            @"SOFTWARE\OpenVPN",
+            @"SOFTWARE\WOW6432Node\OpenVPN"
+        })
+        {
+            try
+            {
+                using var key = Registry.LocalMachine.OpenSubKey(keyPath, writable: false);
+                var installLocation = key?.GetValue("InstallLocation") as string;
+                if (!string.IsNullOrWhiteSpace(installLocation))
+                {
+                    candidates.Add(Path.Combine(installLocation, "bin", "openvpn.exe"));
+                    candidates.Add(Path.Combine(installLocation, "openvpn.exe"));
+                }
+            }
+            catch { }
+        }
+
+        return candidates
+            .Where(path => !string.IsNullOrWhiteSpace(path))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .FirstOrDefault(File.Exists);
     }
     private static int GetFreePort() { using var l = new TcpListener(IPAddress.Loopback, 0); l.Start(); return ((IPEndPoint)l.LocalEndpoint).Port; }
     private static string Q(string s) => "\"" + s.Replace("\"", "\\\"") + "\"";
     private static string Read(string p) { try { return File.Exists(p) ? File.ReadAllText(p) : ""; } catch { return ""; } }
-    private static string LastError(string log) => log.Split('\n', StringSplitOptions.RemoveEmptyEntries).LastOrDefault(x => x.Contains("ERROR", StringComparison.OrdinalIgnoreCase) || x.Contains("failed", StringComparison.OrdinalIgnoreCase) || x.Contains("AUTH_FAILED", StringComparison.OrdinalIgnoreCase))?.Trim() ?? "";
+    private static string LastError(string log, int? exitCode = null)
+    {
+        var errors = log.Split('\n', StringSplitOptions.RemoveEmptyEntries)
+            .Where(line => line.Contains("ERROR", StringComparison.OrdinalIgnoreCase) ||
+                           line.Contains("failed", StringComparison.OrdinalIgnoreCase) ||
+                           line.Contains("AUTH_FAILED", StringComparison.OrdinalIgnoreCase) ||
+                           line.Contains("Options error", StringComparison.OrdinalIgnoreCase))
+            .Select(line => line.Trim())
+            .TakeLast(3)
+            .ToArray();
+        if (errors.Length > 0) return string.Join(" | ", errors);
+        return exitCode.HasValue
+            ? "OpenVPN exited with code " + exitCode.Value + ". Check that the OpenVPN driver is installed and that the selected public relay is online."
+            : "No detailed OpenVPN error was written to the log. Check that the OpenVPN driver is installed and that the selected public relay is online.";
+    }
 
     private static async Task ManagementCommandAsync(int port, string password, string command)
     {
