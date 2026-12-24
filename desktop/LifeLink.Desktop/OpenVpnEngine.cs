@@ -35,59 +35,96 @@ internal sealed class OpenVpnEngine : IDisposable
     public async Task ConnectAsync(string ip, string configBase64, string country)
     {
         if (!OperatingSystem.IsWindows()) throw new PlatformNotSupportedException("The native VPN engine currently supports Windows Desktop only.");
-        if (!IPAddress.TryParse(ip, out var selected) || selected.AddressFamily != AddressFamily.InterNetwork)
+        if (!IPAddress.TryParse(ip, out var selected) || selected.AddressFamily != AddressFamily.InterNetwork ||
+            !string.Equals(selected.ToString(), ip, StringComparison.Ordinal))
             throw new InvalidOperationException("Invalid VPN relay address.");
-        lock (_gate) if (_process is { HasExited: false }) throw new InvalidOperationException("A VPN session is already running.");
+
+        Process? staleProcess;
+        lock (_gate)
+        {
+            if (_process is { HasExited: false })
+                throw new InvalidOperationException("A VPN session is already running.");
+            staleProcess = _process;
+            _process = null;
+            _managementPassword = null;
+            _monitor?.Cancel();
+            _monitor?.Dispose();
+            _monitor = null;
+        }
+        try { staleProcess?.Dispose(); } catch { }
+        Cleanup();
 
         var exe = FindOpenVpn() ?? throw new FileNotFoundException("OpenVPN Community is not installed. Install the official Windows OpenVPN Community client and restart LifeLink.");
         byte[] decoded;
         try { decoded = Convert.FromBase64String(configBase64); }
         catch { throw new InvalidOperationException("The free relay returned an invalid OpenVPN profile."); }
-        var profile = new UTF8Encoding(false, true).GetString(decoded);
+        if (decoded.Length == 0 || decoded.Length > 512 * 1024)
+            throw new InvalidOperationException("The free relay returned an empty or oversized OpenVPN profile.");
+
+        string profile;
+        try { profile = new UTF8Encoding(false, true).GetString(decoded); }
+        catch (DecoderFallbackException) { throw new InvalidOperationException("The free relay returned an OpenVPN profile that is not valid UTF-8."); }
         var config = PrepareProfile(profile, selected.ToString());
 
-        Directory.CreateDirectory(_session);
+        var managementPassword = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
+        var managementPort = GetFreePort();
         var configPath = Path.Combine(_session, "lifelink.ovpn");
         var authPath = Path.Combine(_session, "auth.txt");
         var managementPath = Path.Combine(_session, "management.txt");
         var logPath = Path.Combine(_session, "openvpn.log");
-        _managementPassword = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
-        _managementPort = GetFreePort();
-        await File.WriteAllTextAsync(configPath, config, new UTF8Encoding(false));
-        await File.WriteAllTextAsync(authPath, "vpn\nvpn\n", new UTF8Encoding(false));
-        await File.WriteAllTextAsync(managementPath, _managementPassword + Environment.NewLine, new UTF8Encoding(false));
 
-        var args = "--config " + Q(configPath) + " --auth-user-pass " + Q(authPath) +
-                   " --management 127.0.0.1 " + _managementPort + " " + Q(managementPath) +
-                   " --log " + Q(logPath) + " --verb 3 --auth-nocache";
-        var psi = new ProcessStartInfo(exe, args)
+        try
         {
-            UseShellExecute = true,
-            Verb = "runas",
-            WindowStyle = ProcessWindowStyle.Hidden,
-            WorkingDirectory = Path.GetDirectoryName(exe)!
-        };
+            Directory.CreateDirectory(_session);
+            await File.WriteAllTextAsync(configPath, config, new UTF8Encoding(false));
+            await File.WriteAllTextAsync(authPath, "vpn\nvpn\n", new UTF8Encoding(false));
+            await File.WriteAllTextAsync(managementPath, managementPassword + Environment.NewLine, new UTF8Encoding(false));
 
-        Process child;
-        try { child = Process.Start(psi) ?? throw new InvalidOperationException("Windows did not start OpenVPN."); }
-        catch (System.ComponentModel.Win32Exception ex) when (ex.NativeErrorCode == 1223)
-        {
-            Set("error", "Administrator approval was cancelled. No VPN tunnel was started.");
-            throw new InvalidOperationException("Windows administrator approval is required to create the VPN tunnel.");
+            var args = "--config " + Q(configPath) + " --auth-user-pass " + Q(authPath) +
+                       " --management 127.0.0.1 " + managementPort + " " + Q(managementPath) +
+                       " --log " + Q(logPath) + " --verb 3 --auth-nocache";
+            var psi = new ProcessStartInfo(exe, args)
+            {
+                UseShellExecute = true,
+                Verb = "runas",
+                WindowStyle = ProcessWindowStyle.Hidden,
+                WorkingDirectory = Path.GetDirectoryName(exe)!
+            };
+
+            Process child;
+            try { child = Process.Start(psi) ?? throw new InvalidOperationException("Windows did not start OpenVPN."); }
+            catch (System.ComponentModel.Win32Exception ex) when (ex.NativeErrorCode == 1223)
+            {
+                throw new InvalidOperationException("Windows administrator approval is required to create the VPN tunnel. No VPN process was started.", ex);
+            }
+
+            CancellationToken token;
+            lock (_gate)
+            {
+                _process = child;
+                _managementPassword = managementPassword;
+                _managementPort = managementPort;
+                _monitor = new CancellationTokenSource();
+                token = _monitor.Token;
+                _status = "connecting";
+                _message = "Starting the system VPN tunnel to the free " + country + " relay…";
+            }
+            Publish();
+            _ = WatchAsync(child, logPath, country, token);
         }
-
-        CancellationToken token;
-        lock (_gate)
+        catch
         {
-            _process = child;
-            _monitor?.Cancel();
-            _monitor = new CancellationTokenSource();
-            token = _monitor.Token;
-            _status = "connecting";
-            _message = "Starting the system VPN tunnel to the free " + country + " relay…";
+            lock (_gate)
+            {
+                if (_process is null)
+                {
+                    _managementPassword = null;
+                    _managementPort = 0;
+                }
+            }
+            Cleanup();
+            throw;
         }
-        Publish();
-        _ = WatchAsync(child, logPath, country, token);
     }
 
     public async Task DisconnectAsync()
@@ -96,15 +133,80 @@ internal sealed class OpenVpnEngine : IDisposable
         string? password;
         int port;
         lock (_gate) { child = _process; password = _managementPassword; port = _managementPort; }
-        if (child is null || child.HasExited) { Set("disconnected", "VPN is disconnected."); return; }
-        if (string.IsNullOrEmpty(password)) throw new InvalidOperationException("The VPN control channel is unavailable; connection state is not safe to assume.");
-        await ManagementCommandAsync(port, password, "signal SIGTERM");
+
+        if (child is null)
+        {
+            lock (_gate)
+            {
+                _process = null;
+                _managementPassword = null;
+                _managementPort = 0;
+                _monitor?.Cancel();
+            }
+            Cleanup();
+            Set("disconnected", "VPN is disconnected.");
+            return;
+        }
+
+        if (child.HasExited)
+        {
+            lock (_gate)
+            {
+                if (ReferenceEquals(_process, child))
+                {
+                    _process = null;
+                    _managementPassword = null;
+                    _managementPort = 0;
+                    _monitor?.Cancel();
+                }
+            }
+            try { child.Dispose(); } catch { }
+            Cleanup();
+            Set("disconnected", "OpenVPN had already exited; the VPN session has been cleared.");
+            return;
+        }
+
+        Set("disconnecting", "Stopping OpenVPN and verifying that the VPN process exits…");
+        Exception? controlError = null;
+        try
+        {
+            if (string.IsNullOrEmpty(password))
+                throw new IOException("The OpenVPN control-channel credentials are unavailable.");
+            await ManagementCommandAsync(port, password, "signal SIGTERM");
+        }
+        catch (Exception ex)
+        {
+            controlError = ex;
+            // If the authenticated control channel is unavailable, stop the
+            // process directly rather than leave an unverified tunnel running.
+            try { if (!child.HasExited) child.Kill(entireProcessTree: true); } catch { }
+        }
+
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(15));
         try { await child.WaitForExitAsync(timeout.Token); }
-        catch (OperationCanceledException) { Set("error", "OpenVPN did not confirm shutdown. The tunnel may still be active."); throw new TimeoutException("OpenVPN shutdown timed out."); }
-        lock (_gate) { _monitor?.Cancel(); _process?.Dispose(); _process = null; _managementPassword = null; }
+        catch (OperationCanceledException)
+        {
+            try { if (!child.HasExited) child.Kill(entireProcessTree: true); } catch { }
+            try { await child.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(5)); }
+            catch
+            {
+                Set("error", "OpenVPN did not confirm shutdown after a forced stop. The tunnel may still be active.");
+                throw new TimeoutException("OpenVPN shutdown timed out; the process may still be active.");
+            }
+        }
+
+        lock (_gate)
+        {
+            if (ReferenceEquals(_process, child)) _process = null;
+            _managementPassword = null;
+            _managementPort = 0;
+            _monitor?.Cancel();
+        }
+        try { child.Dispose(); } catch { }
         Cleanup();
-        Set("disconnected", "VPN disconnected; OpenVPN confirmed that the tunnel process stopped.");
+        Set("disconnected", controlError is null
+            ? "VPN disconnected; OpenVPN confirmed that the tunnel process stopped."
+            : "The OpenVPN control channel failed, so LifeLink force-stopped the process and confirmed that it exited.");
     }
 
     private async Task WatchAsync(Process child, string logPath, string country, CancellationToken token)
@@ -189,7 +291,25 @@ internal sealed class OpenVpnEngine : IDisposable
             }
         }
         catch (OperationCanceledException) { }
-        catch (Exception ex) { Set("error", "VPN monitor error: " + ex.Message); }
+        catch (Exception ex)
+        {
+            // A monitor failure means tunnel state can no longer be trusted. Stop
+            // OpenVPN before publishing an error so the user is not left routed
+            // through an unobserved background process.
+            try { await StopFailedProcessAsync(child); }
+            catch (Exception stopError) { StartupDiagnostics.Write("Could not stop OpenVPN after a monitor failure.", stopError); }
+            lock (_gate)
+            {
+                if (ReferenceEquals(_process, child))
+                {
+                    _process = null;
+                    _managementPassword = null;
+                    _managementPort = 0;
+                }
+            }
+            Cleanup();
+            Set("error", "VPN monitoring failed; LifeLink stopped the OpenVPN process to avoid leaving an unverified tunnel. " + ex.Message);
+        }
     }
 
     private async Task StopFailedProcessAsync(Process child)
@@ -219,32 +339,113 @@ internal sealed class OpenVpnEngine : IDisposable
     {
         if (profile.Length > 512 * 1024) throw new InvalidOperationException("VPN profile is too large.");
         var blocked = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
-        { "plugin", "script-security", "up", "down", "route-up", "route-pre-down", "ipchange", "tls-verify", "client-connect", "client-disconnect", "learn-address", "management", "config", "cd", "daemon", "service", "log", "log-append", "writepid", "status", "pkcs11-provider" };
+        {
+            "plugin", "script-security", "up", "down", "route-up", "route-pre-down",
+            "ipchange", "tls-verify", "client-connect", "client-disconnect", "learn-address",
+            "management", "config", "cd", "daemon", "service", "log", "log-append",
+            "writepid", "status", "pkcs11-provider"
+        };
+        var inlineBlocks = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            "ca", "cert", "key", "tls-auth", "tls-crypt", "tls-crypt-v2",
+            "dh", "extra-certs", "pkcs12", "secret"
+        };
+        var fileDirectives = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            "ca", "cert", "key", "tls-auth", "tls-crypt", "tls-crypt-v2",
+            "dh", "extra-certs", "pkcs12", "secret", "crl-verify"
+        };
         var output = new List<string>();
         var remoteSeen = false;
+        string? activeInlineBlock = null;
+
         foreach (var raw in profile.Replace("\r\n", "\n").Replace('\r', '\n').Split('\n'))
         {
             var line = raw.Trim();
-            if (line.Length == 0 || line.StartsWith('#') || line.StartsWith(';') || line.StartsWith('<') || line.StartsWith('>')) { output.Add(raw); continue; }
+
+            if (activeInlineBlock is not null)
+            {
+                output.Add(raw);
+                if (line.StartsWith("</", StringComparison.Ordinal))
+                {
+                    var closingName = line.Length > 3 && line.EndsWith(">", StringComparison.Ordinal)
+                        ? line[2..^1].Trim()
+                        : string.Empty;
+                    if (!string.Equals(closingName, activeInlineBlock, StringComparison.OrdinalIgnoreCase))
+                        throw new InvalidOperationException("VPN profile contains a mismatched inline credential block.");
+                    activeInlineBlock = null;
+                }
+                else if (line.StartsWith("<", StringComparison.Ordinal))
+                {
+                    throw new InvalidOperationException("VPN profile contains a nested inline credential block.");
+                }
+                continue;
+            }
+
+            if (line.Length == 0 || line.StartsWith('#') || line.StartsWith(';'))
+            {
+                output.Add(raw);
+                continue;
+            }
+
+            if (line.StartsWith("</", StringComparison.Ordinal))
+                throw new InvalidOperationException("VPN profile contains an unexpected inline-block closing tag.");
+
+            if (line.StartsWith("<", StringComparison.Ordinal))
+            {
+                if (!line.EndsWith(">", StringComparison.Ordinal))
+                    throw new InvalidOperationException("VPN profile contains an invalid inline credential block.");
+                var blockName = line[1..^1].Trim();
+                if (!inlineBlocks.Contains(blockName))
+                    throw new InvalidOperationException("VPN profile contains an unsupported inline block: " + blockName);
+                activeInlineBlock = blockName;
+                output.Add(raw);
+                continue;
+            }
+
+            if (line.StartsWith(">", StringComparison.Ordinal))
+                throw new InvalidOperationException("VPN profile contains an unexpected inline-block delimiter.");
+
             var parts = line.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
             if (parts.Length == 0) continue;
-            if (blocked.Contains(parts[0])) throw new InvalidOperationException("VPN profile rejected unsafe directive: " + parts[0]);
-            if (parts[0].Equals("remote", StringComparison.OrdinalIgnoreCase))
+            var directive = parts[0];
+
+            if (blocked.Contains(directive))
+                throw new InvalidOperationException("VPN profile rejected unsafe directive: " + directive);
+
+            if (directive.Equals("remote", StringComparison.OrdinalIgnoreCase))
             {
-                if (parts.Length < 2 || !IPAddress.TryParse(parts[1], out var remote) || remote.ToString() != selectedIp)
+                if (parts.Length < 2 || !IPAddress.TryParse(parts[1], out var remote) ||
+                    !string.Equals(remote.ToString(), selectedIp, StringComparison.Ordinal))
                     throw new InvalidOperationException("VPN profile server does not match the selected relay.");
                 remoteSeen = true;
             }
-            if (parts[0].Equals("auth-user-pass", StringComparison.OrdinalIgnoreCase)) continue;
+
+            if (directive.Equals("auth-user-pass", StringComparison.OrdinalIgnoreCase))
+                continue; // LifeLink supplies the VPN Gate credentials through its private session file.
+
+            if (fileDirectives.Contains(directive))
+                throw new InvalidOperationException("VPN profile references an external credential file that is not included in the selected relay profile: " + directive);
+
             output.Add(raw);
         }
-        if (!remoteSeen) throw new InvalidOperationException("VPN profile did not contain the selected server.");
-        output.Add("auth-user-pass");
-        if (!output.Any(x => x.TrimStart().StartsWith("redirect-gateway def1", StringComparison.OrdinalIgnoreCase))) output.Add("redirect-gateway def1");
-        if (!output.Any(x => x.Trim().Equals("redirect-gateway ipv6", StringComparison.OrdinalIgnoreCase))) output.Add("redirect-gateway ipv6");
-        if (!output.Any(x => x.Trim().Equals("block-ipv6", StringComparison.OrdinalIgnoreCase))) output.Add("block-ipv6");
-        if (!output.Any(x => x.Trim().Equals("block-outside-dns", StringComparison.OrdinalIgnoreCase))) output.Add("block-outside-dns");
-        output.Add("auth-nocache");
+
+        if (activeInlineBlock is not null)
+            throw new InvalidOperationException("VPN profile contains an unterminated inline credential block: " + activeInlineBlock);
+        if (!remoteSeen)
+            throw new InvalidOperationException("VPN profile did not contain the selected server.");
+
+        if (!output.Any(x => x.TrimStart().StartsWith("redirect-gateway", StringComparison.OrdinalIgnoreCase)))
+            output.Add("redirect-gateway def1");
+        if (!output.Any(x => x.Trim().Equals("redirect-gateway ipv6", StringComparison.OrdinalIgnoreCase)))
+            output.Add("redirect-gateway ipv6");
+        if (!output.Any(x => x.Trim().Equals("block-ipv6", StringComparison.OrdinalIgnoreCase)))
+            output.Add("block-ipv6");
+        if (!output.Any(x => x.Trim().Equals("block-outside-dns", StringComparison.OrdinalIgnoreCase)))
+            output.Add("block-outside-dns");
+        if (!output.Any(x => x.Trim().Equals("auth-nocache", StringComparison.OrdinalIgnoreCase)))
+            output.Add("auth-nocache");
+
         return string.Join(Environment.NewLine, output) + Environment.NewLine;
     }
 
@@ -359,5 +560,35 @@ internal sealed class OpenVpnEngine : IDisposable
     private void Set(string status, string message) { lock (_gate) { _status = status; _message = message; } Publish(); }
     private void Publish() { var s = Snapshot(); StatusChanged?.Invoke(s.Status, s.Message, s.Connected); }
     private void Cleanup() { try { if (Directory.Exists(_session)) Directory.Delete(_session, true); } catch { } }
-    public void Dispose() { _monitor?.Cancel(); _monitor?.Dispose(); _process?.Dispose(); }
+    public void Dispose()
+    {
+        Process? child;
+        lock (_gate)
+        {
+            _monitor?.Cancel();
+            _monitor?.Dispose();
+            _monitor = null;
+            child = _process;
+            _process = null;
+            _managementPassword = null;
+            _managementPort = 0;
+        }
+
+        // Normal window shutdown performs an authenticated DisconnectAsync first.
+        // This is the last-resort cleanup path for abnormal disposal.
+        try
+        {
+            if (child is { HasExited: false })
+            {
+                child.Kill(entireProcessTree: true);
+                child.WaitForExit(5000);
+            }
+        }
+        catch (Exception ex) { StartupDiagnostics.Write("OpenVPN emergency cleanup failed.", ex); }
+        finally
+        {
+            try { child?.Dispose(); } catch { }
+            Cleanup();
+        }
+    }
 }
