@@ -103,29 +103,28 @@
   async function loadServers(fetchImpl) {
     const fetcher = fetchImpl || (root && root.fetch);
     if (typeof fetcher !== 'function') throw new Error('Network requests are unavailable in this environment.');
-    const controller = typeof AbortController === 'function' ? new AbortController() : null;
-    const timer = controller ? setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS) : null;
-    try {
-      let lastError = null;
-      for (const url of DIRECTORY_URLS) {
-        try {
-          const response = await fetcher(url, {
-            method: 'GET', mode: 'cors', credentials: 'omit', cache: 'no-store',
-            signal: controller ? controller.signal : undefined
-          });
-          if (!response || !response.ok) throw new Error('HTTP ' + (response ? response.status : 'unavailable'));
-          const csv = await response.text();
-          if (csv.length > MAX_RESPONSE_BYTES) throw new Error('The free-server directory response was unexpectedly large.');
-          return rankServers(parseServerDirectory(csv));
-        } catch (error) {
-          lastError = error;
-          if (controller && controller.signal.aborted) throw error;
-        }
+    let lastError = null;
+    for (const url of DIRECTORY_URLS) {
+      // Give each mirror its own timeout. A stalled first mirror must not abort
+      // the shared signal and prevent the fallback mirror from being attempted.
+      const controller = typeof AbortController === 'function' ? new AbortController() : null;
+      const timer = controller ? setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS) : null;
+      try {
+        const response = await fetcher(url, {
+          method: 'GET', mode: 'cors', credentials: 'omit', cache: 'no-store',
+          signal: controller ? controller.signal : undefined
+        });
+        if (!response || !response.ok) throw new Error('HTTP ' + (response ? response.status : 'unavailable'));
+        const csv = await response.text();
+        if (csv.length > MAX_RESPONSE_BYTES) throw new Error('The free-server directory response was unexpectedly large.');
+        return rankServers(parseServerDirectory(csv));
+      } catch (error) {
+        lastError = error;
+      } finally {
+        if (timer !== null) clearTimeout(timer);
       }
-      throw new Error('The free VPN directory could not be reached. ' + String(lastError && lastError.message || ''));
-    } finally {
-      if (timer !== null) clearTimeout(timer);
     }
+    throw new Error('The free VPN directory could not be reached. ' + String(lastError && lastError.message || ''));
   }
 
   function escapeHtml(value) {
