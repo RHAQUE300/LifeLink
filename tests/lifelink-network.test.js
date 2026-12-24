@@ -8,6 +8,37 @@ const {
   hasMacTunnelblickBridge
 } = require('../lifelink-network.js');
 
+const fs = require('node:fs');
+const vm = require('node:vm');
+
+{
+  const nativeListeners = {};
+  const dispatched = [];
+  const fakeWindow = {
+    __LIFELINK_NATIVE_MAC__: false,
+    addEventListener() {},
+    dispatchEvent(event) { dispatched.push(event); },
+    CustomEvent: class CustomEvent {
+      constructor(type, options) { this.type = type; this.detail = options.detail; }
+    },
+    chrome: { webview: { addEventListener(type, listener) { nativeListeners[type] = listener; } } }
+  };
+  const source = fs.readFileSync(require.resolve('../lifelink-network.js'), 'utf8');
+  vm.runInNewContext(source, { window: fakeWindow, globalThis: fakeWindow, module: { exports: {} } });
+  assert.equal(typeof nativeListeners.message, 'function', 'Windows WebView2 native message listener is registered');
+  nativeListeners.message({ data: { type: 'lifelink.vpnStatus', status: 'connected', message: 'Tunnel established.', connected: true } });
+  assert.equal(dispatched.length, 1, 'native VPN status is forwarded to the shared event channel');
+  assert.equal(dispatched[0].type, 'lifelink.vpnStatus');
+  assert.equal(dispatched[0].detail.status, 'connected');
+  assert.equal(dispatched[0].detail.message, 'Tunnel established.');
+  assert.equal(dispatched[0].detail.connected, true);
+  nativeListeners.message({ data: JSON.stringify({ type: 'lifelink.vpnStatus', status: 'error', message: 'Relay failed.' }) });
+  assert.equal(dispatched.length, 2, 'JSON-string native status messages are also supported');
+  assert.equal(dispatched[1].detail.status, 'error');
+  nativeListeners.message({ data: { type: 'lifelink.unrelated' } });
+  assert.equal(dispatched.length, 2, 'unrelated native messages are ignored');
+}
+
 const csv = [
   '*vpn_servers',
   '#HostName,IP,Score,Ping,Speed,CountryLong,CountryShort,NumVpnSessions,Uptime,TotalUsers,TotalTraffic,LogType,Operator,Message,OpenVPN_ConfigData_Base64',
