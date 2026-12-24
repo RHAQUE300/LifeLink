@@ -1,17 +1,21 @@
 name: Build LifeLink macOS DMG and portable ZIP
 
 on:
-  pull_request:
   workflow_dispatch:
+    inputs:
+      release_tag:
+        description: 'Existing GitHub release tag to attach the macOS packages to (for example v1.1.20). Leave blank to build artifacts only.'
+        required: false
+        type: string
 
-# macOS hosted runners are a scarce queue. Keep only the newest build for
-# each PR or branch so rapid commits do not leave a backlog of stale jobs.
+# macOS builds are manually dispatched so hosted-runner capacity cannot block
+# pull-request checks or Windows releases. Supply release_tag to publish assets.
 concurrency:
-  group: macos-build-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
+  group: macos-build-manual
+  cancel-in-progress: false
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
@@ -114,3 +118,12 @@ jobs:
             artifacts/LifeLink-macOS-Universal-Portable.zip
           if-no-files-found: error
           retention-days: 30
+
+      - name: Publish packages to an existing GitHub release
+        if: ${{ inputs.release_tag != '' }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="${{ inputs.release_tag }}"
+          gh release view "$TAG" --repo RHAQUE300/LifeLink
+          gh release upload "$TAG" artifacts/LifeLink-macOS-Universal.dmg artifacts/LifeLink-macOS-Universal-Portable.zip --repo RHAQUE300/LifeLink --clobber
