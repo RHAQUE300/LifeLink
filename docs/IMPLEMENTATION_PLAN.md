@@ -1,10 +1,10 @@
 # LifeLink Implementation Plan
 
 **Status:** Approved build sequence with implementation addendum  
-**Updated:** 4 December 2026  
+**Updated:** 25 December 2026  
 **Companion:** [Architecture](ARCHITECTURE.md)
 
-## Current build status — 30 November 2026
+## Current build status — 25 December 2026 (repository and CI snapshot)
 
 The following changes have been committed to `index.html`:
 
@@ -25,6 +25,10 @@ The following changes have been committed to `index.html`:
 | Universal Native/Hybrid compositor | Not yet complete | The web build cannot bypass browser security; page reading/checklists remain separate from original application execution, and arbitrary Android/Windows windows are not composited into the LifeLink surface |
 
 ### Validation performed
+
+- The `main` branch at audit time includes PR #108. The JavaScript regression workflow and Windows desktop build passed for the merged commit; the Windows release assets for v1.1.20 include ARM64, x64 and x86 installers/portable packages.
+- The standalone macOS packaging workflow for that commit ended with a cancelled build job (workflow conclusion: failure); this is not evidence of a Swift compile failure. The v1.1.20 GitHub release consequently contains no macOS DMG or portable ZIP. The combined release workflow had not yet completed its macOS publishing job at the time of this audit. Treat macOS distribution as unverified until both assets are attached to a release and checked.
+- The Windows build and JavaScript checks are CI evidence only. They do not establish that the WebView2 UI has been exercised on a physical Surface device.
 
 - All four inline JavaScript blocks in the current `index.html` passed JavaScript syntax compilation after the changes.
 - Isolated tests passed for legacy timestamp migration, Complete/Dismiss/Delete/Reopen transitions, late completion and late dismissal classification, immutable missed-deadline anchoring, weekly 7-point and monthly 12-point chart continuity, PageProgress persistence/update, Native renderer sanitisation/step extraction/checkbox restoration, Native loader success, Original fallback on a CORS failure, and Smart Nudge cooldown.
