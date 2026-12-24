@@ -89,7 +89,7 @@ assert.match(release, /branches:\s*\n\s*- main/);
 assert.match(release, /Calculate the next three-part LifeLink release version/);
 assert.match(release, /\$patch -ge 100/);
 assert.match(release, /\$minor -ge 100/);
-assert.match(release, /needs\.windows-release\.outputs\.version/);
+assert.doesNotMatch(release, /macos-release:|needs\.windows-release\.outputs\.version/, 'Windows release must not depend on a macOS job or macOS release outputs');
 assert.doesNotMatch(release, /LIFELINK_VERSION: 1\.0\.\$\{\{ github\.run_number \}\}/);
 assert.match(release, /contents:\s*write/);
 assert.match(release, /dotnet publish desktop\/LifeLink\.Desktop\/LifeLink\.Desktop\.csproj/);
