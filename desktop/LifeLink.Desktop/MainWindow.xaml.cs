@@ -674,25 +674,82 @@ public partial class MainWindow : Window
             _workspaceShowOnlyActivePane && _activeWorkspacePane is { } focusedPane
                 ? new[] { focusedPane }
                 : _workspacePanes;
-        var columns = visiblePanes.Count == 1 ? 1 :
+        var paneColumns = visiblePanes.Count == 1 ? 1 :
             visiblePanes.Count == 2 && !_workspaceSplitHorizontally ? 1 : 2;
-        var rows = visiblePanes.Count <= 1 ? 1 :
+        var paneRows = visiblePanes.Count <= 1 ? 1 :
             visiblePanes.Count == 2 && _workspaceSplitHorizontally ? 1 : 2;
+        var columns = paneColumns == 2 ? 3 : 1;
+        var rows = paneRows == 2 ? 3 : 1;
+
         for (var column = 0; column < columns; column++)
-            BrowserWorkspaceGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        {
+            var isSplitter = paneColumns == 2 && column == 1;
+            BrowserWorkspaceGrid.ColumnDefinitions.Add(new ColumnDefinition
+            {
+                Width = isSplitter ? new GridLength(8) : new GridLength(1, GridUnitType.Star),
+                MinWidth = isSplitter ? 8 : 180
+            });
+        }
         for (var row = 0; row < rows; row++)
-            BrowserWorkspaceGrid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+        {
+            var isSplitter = paneRows == 2 && row == 1;
+            BrowserWorkspaceGrid.RowDefinitions.Add(new RowDefinition
+            {
+                Height = isSplitter ? new GridLength(8) : new GridLength(1, GridUnitType.Star),
+                MinHeight = isSplitter ? 8 : 150
+            });
+        }
 
         for (var index = 0; index < visiblePanes.Count; index++)
         {
             var pane = visiblePanes[index];
             pane.View.Visibility = Visibility.Visible;
-            var row = rows == 1 ? 0 : index / 2;
-            var column = columns == 1 ? 0 : index % 2;
+            var row = paneRows == 1 ? 0 : (index / 2) * 2;
+            var column = paneColumns == 1 ? 0 : (index % 2) * 2;
             Grid.SetRow(pane.Frame, row);
             Grid.SetColumn(pane.Frame, column);
-            pane.Frame.Margin = visiblePanes.Count > 1 ? new Thickness(6) : new Thickness(0);
+            pane.Frame.Margin = visiblePanes.Count > 1 ? new Thickness(4) : new Thickness(0);
             BrowserWorkspaceGrid.Children.Add(pane.Frame);
+        }
+
+        if (paneColumns == 2)
+        {
+            var verticalSplitter = new GridSplitter
+            {
+                Width = 8,
+                HorizontalAlignment = HorizontalAlignment.Stretch,
+                VerticalAlignment = VerticalAlignment.Stretch,
+                ResizeDirection = GridResizeDirection.Columns,
+                ResizeBehavior = GridResizeBehavior.PreviousAndNext,
+                ShowsPreview = true,
+                Background = new SolidColorBrush(Color.FromRgb(205, 216, 232)),
+                Cursor = Cursors.SizeWE,
+                Focusable = false,
+                IsTabStop = false
+            };
+            Grid.SetColumn(verticalSplitter, 1);
+            Grid.SetRowSpan(verticalSplitter, rows);
+            BrowserWorkspaceGrid.Children.Add(verticalSplitter);
+        }
+
+        if (paneRows == 2)
+        {
+            var horizontalSplitter = new GridSplitter
+            {
+                Height = 8,
+                HorizontalAlignment = HorizontalAlignment.Stretch,
+                VerticalAlignment = VerticalAlignment.Stretch,
+                ResizeDirection = GridResizeDirection.Rows,
+                ResizeBehavior = GridResizeBehavior.PreviousAndNext,
+                ShowsPreview = true,
+                Background = new SolidColorBrush(Color.FromRgb(205, 216, 232)),
+                Cursor = Cursors.SizeNS,
+                Focusable = false,
+                IsTabStop = false
+            };
+            Grid.SetRow(horizontalSplitter, 1);
+            Grid.SetColumnSpan(horizontalSplitter, columns);
+            BrowserWorkspaceGrid.Children.Add(horizontalSplitter);
         }
     }
 
