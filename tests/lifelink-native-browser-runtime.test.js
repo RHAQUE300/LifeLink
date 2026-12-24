@@ -197,21 +197,22 @@ assert.equal(desktop.includes('ApplyBrowserCookies'), false);
 assert.equal(desktop.includes('ExportWebsiteCookies'), false);
 assert.equal(desktop.includes('BrowserVault.Store('), false);
 
-// Every website opens in the LifeLink-owned WebView2 surface. Popups are
-// redirected into that surface, and Back returns to the workspace/search page.
+// Every website opens in the LifeLink-owned WebView2 surface. Popups receive
+// their own workspace pane, and Back returns to the workspace/search page.
 const openBrowserStart = html.indexOf('async function openBrowser(');
 const openBrowserEnd = html.indexOf('async function retryNativePagePreview(', openBrowserStart);
 assert.ok(openBrowserStart >= 0 && openBrowserEnd > openBrowserStart);
 const openBrowserSource = html.slice(openBrowserStart, openBrowserEnd);
 assert.ok(openBrowserSource.includes("type:'lifelink.openWebApp'"));
 assert.equal(openBrowserSource.includes('lifeLinkBrowserOpenInProfile'), false);
-assert.ok(desktop.includes('private void HandlePopupRequest'));
+assert.ok(desktop.includes('private async void HandlePopupRequest'));
+assert.ok(desktop.includes('args.NewWindow = popupCore'));
 assert.ok(desktop.includes('case "lifelink.refreshBrowserProfiles"'));
 assert.ok(desktop.includes('private async void SendBrowserProfilesRefreshed()'));
 assert.ok(desktop.includes('type = "lifelink.browserProfilesRefreshed"'));
 assert.ok(desktop.includes('var requestId = GetString(message, "requestId");'));
 assert.ok(desktop.includes('type = "lifelink.browserImportResult", requestId'));
-assert.ok(desktop.includes('private void HandlePopupRequest(WorkspacePane pane'));
+assert.ok(desktop.includes('private async void HandlePopupRequest(WorkspacePane pane'));
 assert.ok(desktop.includes('Dispatcher.BeginInvoke(() => pane.View.CoreWebView2?.Navigate(target.AbsoluteUri)'));
 assert.ok(desktop.includes('ReturnToLifeLink()'));
 assert.ok(desktop.includes('private void Bookmark_Click'));
