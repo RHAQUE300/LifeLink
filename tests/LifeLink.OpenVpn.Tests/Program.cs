@@ -56,7 +56,7 @@ Check(prepared.Contains("allow-compression asym", StringComparison.Ordinal),
 Check(prepared.Contains("data-ciphers DEFAULT:AES-128-CBC", StringComparison.Ordinal),
     "OpenVPN 2.7 must explicitly negotiate the legacy AES-128-CBC cipher required by VPN Gate relays");
 
-var configuredCipherProfile = string.Join("\\n", new[]
+var configuredCipherProfile = string.Join("\n", new[]
 {
     "client",
     "remote " + ip + " 1194",
@@ -101,7 +101,7 @@ ExpectRejected(prepare, "client\nremote " + ip + " 1194\ncipher BF-CBC", ip, "un
 static bool CheckRoutes(MethodInfo method, string output) =>
     (bool)method.Invoke(null, new object[] { output })!;
 
-var validRouteTable = string.Join("\\n", new[]
+var validRouteTable = string.Join("\n", new[]
 {
     "IPv4 Route Table",
     "Network Destination        Netmask          Gateway       Interface  Metric",
@@ -110,9 +110,14 @@ var validRouteTable = string.Join("\\n", new[]
 });
 Check(CheckRoutes(routeCheck, validRouteTable),
     "both split default routes must be present on the same VPN gateway and interface");
-Check(!CheckRoutes(routeCheck, validRouteTable.Replace("10.8.0.6  25", "192.168.1.10  25", StringComparison.Ordinal)),
+var mismatchedRouteTable = validRouteTable.Replace(
+    "128.0.0.0                  128.0.0.0        10.8.0.1      10.8.0.6",
+    "128.0.0.0                  128.0.0.0        10.8.0.1      192.168.1.10",
+    StringComparison.Ordinal);
+Check(!CheckRoutes(routeCheck, mismatchedRouteTable),
     "routes on different interfaces must not be treated as an established tunnel");
-Check(!CheckRoutes(routeCheck, validRouteTable.Split('\\n')[0] + "\\n" + validRouteTable.Split('\\n')[1] + "\\n" + validRouteTable.Split('\\n')[2]),
+var routeLines = validRouteTable.Split(Environment.NewLine);
+Check(!CheckRoutes(routeCheck, string.Join(Environment.NewLine, routeLines.Take(3))),
     "a single split default route must not be treated as an established tunnel");
 
 Console.WriteLine("LifeLink OpenVPN profile parser regression tests passed.");
