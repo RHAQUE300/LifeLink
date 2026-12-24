@@ -419,6 +419,7 @@ internal sealed class OpenVpnEngine : IDisposable
         };
         var output = new List<string>();
         var remoteSeen = false;
+        string? legacyCipher = null;
         string? activeInlineBlock = null;
         var discardInlineBlock = false;
 
@@ -475,6 +476,13 @@ internal sealed class OpenVpnEngine : IDisposable
             if (parts.Length == 0) continue;
             var directive = parts[0];
 
+            if (directive.Equals("cipher", StringComparison.OrdinalIgnoreCase))
+            {
+                if (parts.Length < 2)
+                    throw new InvalidOperationException("The VPN profile contains a cipher directive without an algorithm.");
+                legacyCipher = parts[1].Trim('"').ToUpperInvariant();
+            }
+
             if (blocked.Contains(directive))
                 throw new InvalidOperationException("VPN profile rejected unsafe directive: " + directive);
 
@@ -499,6 +507,38 @@ internal sealed class OpenVpnEngine : IDisposable
             throw new InvalidOperationException("VPN profile contains an unterminated inline credential block: " + activeInlineBlock);
         if (!remoteSeen)
             throw new InvalidOperationException("VPN profile did not contain the selected server.");
+
+        if (legacyCipher is not null)
+        {
+            var compatibleLegacyCiphers = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+                { "AES-128-CBC", "AES-256-CBC" };
+            var defaultCiphers = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+                { "AES-128-GCM", "AES-256-GCM", "CHACHA20-POLY1305" };
+            if (compatibleLegacyCiphers.Contains(legacyCipher))
+            {
+                var dataCipherIndex = output.FindLastIndex(x =>
+                    x.TrimStart().StartsWith("data-ciphers ", StringComparison.OrdinalIgnoreCase));
+                if (dataCipherIndex >= 0)
+                {
+                    var fields = output[dataCipherIndex].Trim().Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
+                    var configured = fields.Length > 1 ? fields[1].Trim('"') : "DEFAULT";
+                    var ciphers = configured.Split(':', StringSplitOptions.RemoveEmptyEntries).ToList();
+                    if (!ciphers.Contains(legacyCipher, StringComparer.OrdinalIgnoreCase)) ciphers.Add(legacyCipher);
+                    output[dataCipherIndex] = "data-ciphers " + string.Join(":", ciphers);
+                }
+                else
+                {
+                    // OpenVPN 2.7 no longer adds the legacy cipher value to
+                    // its TLS data-cipher negotiation list automatically.
+                    output.Add("data-ciphers DEFAULT:" + legacyCipher);
+                }
+            }
+            else if (!defaultCiphers.Contains(legacyCipher))
+            {
+                throw new InvalidOperationException(
+                    "The free relay requests an unsupported or insecure data-channel cipher: " + legacyCipher);
+            }
+        }
 
         if (!output.Any(x => x.TrimStart().StartsWith("redirect-gateway", StringComparison.OrdinalIgnoreCase)))
             output.Add("redirect-gateway def1");
