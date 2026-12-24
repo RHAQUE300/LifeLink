@@ -307,7 +307,7 @@ final class LifeLinkAppDelegate: NSObject, NSApplicationDelegate, WKNavigationDe
         )
         let profileURL = folder.appendingPathComponent("LifeLink-\(ip).ovpn")
         let authURL = folder.appendingPathComponent("auth-\(ip).txt")
-        try Data("vpn\\nvpn\\n".utf8).write(to: authURL, options: .atomic)
+        try Data("vpn\nvpn\n".utf8).write(to: authURL, options: .atomic)
         try fileManager.setAttributes([.posixPermissions: 0o600], ofItemAtPath: authURL.path)
 
         if !output.contains(where: { $0.trimmingCharacters(in: .whitespaces).lowercased().hasPrefix("redirect-gateway") }) {
