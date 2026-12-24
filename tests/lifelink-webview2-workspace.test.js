@@ -6,6 +6,7 @@ const root = path.resolve(__dirname, '..');
 const xaml = fs.readFileSync(path.join(root, 'desktop/LifeLink.Desktop/MainWindow.xaml'), 'utf8');
 const host = fs.readFileSync(path.join(root, 'desktop/LifeLink.Desktop/MainWindow.xaml.cs'), 'utf8');
 const app = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+const readme = fs.readFileSync(path.join(root, 'desktop/README.md'), 'utf8');
 
 assert.match(xaml, /x:Name="LifeLinkView"/, 'the LifeLink shell WebView2 must remain mounted');
 assert.match(xaml, /x:Name="AppView"/, 'the primary website WebView2 must remain mounted');
@@ -64,6 +65,11 @@ assert.match(host, /const double top = 88;/, 'the WebView2 pane must have a unif
 assert.match(host, /frame\.MouseMove \+= WorkspacePaneHeader_MouseMove/, 'pane drag-to-arrange must remain available without a separate titlebar');
 assert.match(host, /private void CloseWorkspacePane\(WorkspacePane pane\)/, 'each pane must have an independent close path');
 assert.match(host, /private void ConfigureAppView\(WorkspacePane pane\)/, 'navigation must be configured per pane');
+assert.match(host, /private async void HandlePopupRequest\(WorkspacePane pane, CoreWebView2NewWindowRequestedEventArgs args\)/, 'popup requests must be handled asynchronously with a WebView2 deferral');
+assert.match(host, /args\.GetDeferral\(\)/, 'about:blank popups must wait for their new browser surface to initialise');
+assert.match(host, /args\.NewWindow = popupCore/, 'script-created popups must receive a distinct in-workspace WebView2 instance');
+assert.match(host, /usePrimaryView: false\);[\\s\\S]*?args\.NewWindow = popupCore/, 'popup windows must not steal the primary LifeLink shell browser');
+assert.match(readme, /Script-created `about:blank` popups are assigned their own initialized WebView2 surface/, 'desktop documentation must describe the popup implementation');
 assert.match(host, /private void App_NavigationStarting\(WorkspacePane pane, CoreWebView2NavigationStartingEventArgs e\)/,
   'navigation interception must preserve pane identity');
 assert.match(host, /ActiveAppCore\?\.GoBack\(\)|ActiveAppCore!\.GoBack\(\)/,
