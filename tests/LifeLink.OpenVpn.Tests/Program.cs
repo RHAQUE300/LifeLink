@@ -116,7 +116,7 @@ var mismatchedRouteTable = validRouteTable.Replace(
     StringComparison.Ordinal);
 Check(!CheckRoutes(routeCheck, mismatchedRouteTable),
     "routes on different interfaces must not be treated as an established tunnel");
-var routeLines = validRouteTable.Split(Environment.NewLine);
+var routeLines = validRouteTable.Split('\n');
 Check(!CheckRoutes(routeCheck, string.Join(Environment.NewLine, routeLines.Take(3))),
     "a single split default route must not be treated as an established tunnel");
 
