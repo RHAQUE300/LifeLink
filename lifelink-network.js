@@ -210,15 +210,32 @@
     } : null);
     const startServer = chosen => {
       if (!chosen || !nativeBridge || typeof nativeBridge.postMessage !== 'function') return;
+      cancelPendingFailover();
+      connectionAttempt += 1;
       state.selectedId = chosen.id;
       state.connectionStatus = 'connecting';
       state.connectionMessage = macTunnelblick
         ? 'Preparing the free ' + chosen.country + ' OpenVPN profile for Tunnelblick…'
         : 'Requesting Windows approval and connecting to the free ' + chosen.country + ' relay…';
       update();
-      nativeBridge.postMessage({ type: 'lifelink.vpn.connect', ip: chosen.ip, configBase64: chosen.openVpnConfigBase64, country: chosen.country });
+      try {
+        nativeBridge.postMessage({ type: 'lifelink.vpn.connect', ip: chosen.ip, configBase64: chosen.openVpnConfigBase64, country: chosen.country });
+      } catch (error) {
+        state.connectionStatus = 'error';
+        state.connectionMessage = 'LifeLink could not send the VPN connection request to the desktop engine: ' + String(error && error.message || error);
+        update();
+      }
+    };
+    let pendingFailoverTimer = null;
+    let connectionAttempt = 0;
+    const cancelPendingFailover = () => {
+      if (pendingFailoverTimer !== null) {
+        clearTimeout(pendingFailoverTimer);
+        pendingFailoverTimer = null;
+      }
     };
     activeVpnFailover = () => {
+      cancelPendingFailover();
       if (state.mode !== 'automatic' || state.retryCount >= 3) {
         state.connectionStatus = 'error';
         state.connectionMessage = 'The free relay disconnected and automatic retry limit was reached. No paid server will be used.';
@@ -236,7 +253,12 @@
       state.retryCount += 1;
       state.connectionMessage = 'Free relay failed; trying another available free server (' + state.retryCount + '/3)…';
       update();
-      setTimeout(() => startServer(next), 900);
+      const failedAttempt = connectionAttempt;
+      pendingFailoverTimer = setTimeout(() => {
+        pendingFailoverTimer = null;
+        if (connectionAttempt === failedAttempt && state.connectionStatus === 'error' && state.mode === 'automatic')
+          startServer(next);
+      }, 900);
     };
     if (nativeBridge && typeof nativeBridge.postMessage === 'function') {
       try { nativeBridge.postMessage({ type: 'lifelink.vpn.getStatus' }); } catch { }
@@ -311,6 +333,8 @@
           return;
         }
         if (['connected','connecting','error'].includes(state.connectionStatus)) {
+          cancelPendingFailover();
+          connectionAttempt += 1;
           state.connectionStatus = 'disconnecting';
           state.connectionMessage = 'Requesting tunnel shutdown…';
           update();
