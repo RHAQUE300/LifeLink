@@ -313,6 +313,7 @@ internal sealed class OpenVpnEngine : IDisposable
                             {
                                 _process = null;
                                 _managementPassword = null;
+                                _managementPort = 0;
                             }
                         }
                         Cleanup();
@@ -409,7 +410,7 @@ internal sealed class OpenVpnEngine : IDisposable
         var inlineBlocks = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
         {
             "ca", "cert", "key", "tls-auth", "tls-crypt", "tls-crypt-v2",
-            "dh", "extra-certs", "pkcs12", "secret", "auth-user-pass"
+            "dh", "extra-certs", "pkcs12", "secret", "crl-verify", "auth-user-pass"
         };
         var fileDirectives = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
         {
@@ -654,7 +655,6 @@ internal sealed class OpenVpnEngine : IDisposable
         finally
         {
             try { child?.Dispose(); } catch { }
-            try { _lifecycleGate.Dispose(); } catch { }
         }
     }
 }
