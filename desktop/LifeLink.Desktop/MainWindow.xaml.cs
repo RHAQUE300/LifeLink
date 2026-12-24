@@ -3607,6 +3607,7 @@ public partial class MainWindow : Window
         ResetToolbarPosition();
 
         AppOverlayCanvas.Visibility = Visibility.Visible;
+        RefreshLifeLinkIslandOverlayBounds();
         AppOverlayScrim.BeginAnimation(UIElement.OpacityProperty, null);
         AppOverlayScrim.Opacity = 0;
         AppOverlayScrim.Visibility = Visibility.Collapsed;
@@ -3722,7 +3723,29 @@ public partial class MainWindow : Window
         AppPane.Opacity = 1;
         AppPane.Visibility = Visibility.Collapsed;
         AppOverlayCanvas.Visibility = Visibility.Collapsed;
+        LifeLinkView.Clip = null;
+        Panel.SetZIndex(LifeLinkView, 0);
         LifeLinkView.Visibility = Visibility.Visible;
+    }
+
+    private void RefreshLifeLinkIslandOverlayBounds()
+    {
+        if (LifeLinkView.CoreWebView2 is not { } core) return;
+        _ = core.ExecuteScriptAsync(@"
+            (() => {
+                const island = document.getElementById('island');
+                if (!island) return;
+                const open = island.classList.contains('open') && !island.classList.contains('closing');
+                const rect = island.getBoundingClientRect();
+                window.chrome.webview.postMessage({
+                    type: 'lifelink.islandOverlayBounds',
+                    open,
+                    left: rect.left / Math.max(1, window.innerWidth),
+                    top: rect.top / Math.max(1, window.innerHeight),
+                    width: rect.width / Math.max(1, window.innerWidth),
+                    height: rect.height / Math.max(1, window.innerHeight)
+                });
+            })();");
     }
 
     private void ApplyLifeLinkIslandOverlayBounds(JsonElement message)
