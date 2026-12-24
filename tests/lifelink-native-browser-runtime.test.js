@@ -197,8 +197,8 @@ assert.equal(desktop.includes('ApplyBrowserCookies'), false);
 assert.equal(desktop.includes('ExportWebsiteCookies'), false);
 assert.equal(desktop.includes('BrowserVault.Store('), false);
 
-// Every website opens in the LifeLink-owned WebView2 surface. Popups receive
-// their own workspace pane, and Back returns to the workspace/search page.
+// Every website opens in the LifeLink-owned WebView2 surface. Popups are
+// redirected into that surface, and Back returns to the workspace/search page.
 const openBrowserStart = html.indexOf('async function openBrowser(');
 const openBrowserEnd = html.indexOf('async function retryNativePagePreview(', openBrowserStart);
 assert.ok(openBrowserStart >= 0 && openBrowserEnd > openBrowserStart);
@@ -271,11 +271,12 @@ assert.ok(html.includes('id="apps-page-description" class="sub" hidden') && html
 assert.ok(desktopBuildWorkflow.includes('  pull_request:') && !desktopBuildWorkflow.includes('    paths:'), 'Windows package matrix must run for every PR and main-branch fix');
 assert.ok(desktopBuildWorkflow.includes('rid: [win-arm64, win-x64, win-x86]'), 'Windows builds must include ARM64, x64 and x86');
 assert.ok(desktopBuildWorkflow.includes('LifeLink-Desktop-${{ matrix.rid }}'), 'each Windows architecture must publish a separate runtime artifact');
-assert.ok(macBuildWorkflow.includes('  pull_request:') && !macBuildWorkflow.includes('    paths:'), 'macOS DMG must run for every PR and main-branch fix');
+assert.ok(macBuildWorkflow.includes('  workflow_dispatch:') && !macBuildWorkflow.includes('  pull_request:'), 'macOS DMG packaging must be manually dispatched so hosted Mac queue delays cannot block PRs');
 assert.ok(macBuildWorkflow.includes('runs-on: macos-15'), 'macOS package must use a macOS runner');
 assert.ok(macBuildWorkflow.includes('arm64-apple-macos13.0') && macBuildWorkflow.includes('x86_64-apple-macos13.0'), 'DMG must contain Apple silicon and Intel slices');
 assert.ok(macBuildWorkflow.includes('lipo -create') && macBuildWorkflow.includes('hdiutil create'), 'macOS workflow must assemble a universal app and package a DMG');
 assert.ok(macBuildWorkflow.includes('LifeLink-macOS-Universal.dmg'), 'macOS DMG artifact name must be stable');
+assert.ok(macBuildWorkflow.includes('inputs.release_tag') && macBuildWorkflow.includes('gh release upload'), 'manual macOS builds must be able to publish both packages to an existing GitHub release');
 
 assert.ok(html.includes("ll-browser-runtime-card ll-browser-profiles-panel"), 'browser profiles must live in one full-width outer panel');
 assert.ok(html.includes("className='ll-browser-vault-toolbar'"), 'universal vault actions must sit above the profile list');
