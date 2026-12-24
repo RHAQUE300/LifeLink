@@ -2226,6 +2226,16 @@ function loadUserSession(){
   S.ownerEmail = currentEmail;
   S.loggedIn = true;
   S.p = Object.assign({},base.p,raw.p&&typeof raw.p==='object'&&!Array.isArray(raw.p)?raw.p:{});
+  // Restore saved UI state without allowing stale or malformed values to break startup.
+  if(S.uiState&&typeof S.uiState==='object'){
+    const ui=S.uiState;
+    ['q','f','s','aq','ac','appTab','nq','nf','cv','todoRange','noteEditorMode','noteInkTool'].forEach(k=>{
+      if(typeof ui[k]==='string'&&ui[k].length<500)U[k]=ui[k];
+    });
+    if(ui.todoSections&&typeof ui.todoSections==='object'&&!Array.isArray(ui.todoSections))U.todoSections=Object.assign({},U.todoSections,ui.todoSections);
+    if(ui.todoEventGroups&&typeof ui.todoEventGroups==='object'&&!Array.isArray(ui.todoEventGroups))U.todoEventGroups=Object.assign({},ui.todoEventGroups);
+    if(typeof ui.cm==='string'){const date=new Date(ui.cm);if(!isNaN(date))U.cm=date;}
+  }
   ['tasks','taskHistory','events','notes','notifs','sessions','links','chats','deletedChats','recentlyOpened','pageProgress','calendarActivityOutcomes','bubbles','resources','bubbleSuggestions'].forEach(k=>{if(!Array.isArray(S[k]))S[k]=base[k]||[];});
   ['tasks','taskHistory','events','notes','notifs','sessions','links','chats','pageProgress'].forEach(k=>{S[k]=S[k].filter(item=>item&&typeof item==='object'&&!Array.isArray(item));});
   S.notifs=deduplicateStoredNotifications(S.notifs);
@@ -2273,6 +2283,31 @@ function persistAccounts(){
 }
 const save=(options={})=>{
   if(currentEmail && userAccounts[currentEmail] && S && S.loggedIn){
+    // Keep interface preferences alongside workspace data so refreshes and route renders
+    // cannot silently revert a user's current view state.
+    try{
+      if(typeof U!=='undefined'){
+        S.uiState={
+          q:String(U.q||''),f:String(U.f||'All'),s:String(U.s||'Deadline'),
+          aq:String(U.aq||''),ac:String(U.ac||'All'),appTab:String(U.appTab||'mine'),
+          nq:String(U.nq||''),nf:String(U.nf||'All'),cv:String(U.cv||'Month'),
+          todoRange:String(U.todoRange||'upcoming'),
+          todoSections:U.todoSections&&typeof U.todoSections==='object'?cloneData(U.todoSections):{events:true,tasks:true},
+          todoEventGroups:U.todoEventGroups&&typeof U.todoEventGroups==='object'?cloneData(U.todoEventGroups):{},
+          noteEditorMode:String(U.noteEditorMode||'type'),noteInkTool:String(U.noteInkTool||'draw'),
+          cm:U.cm instanceof Date&&!isNaN(U.cm)?U.cm.toISOString():null
+        };
+      }
+      const island=$('#island');
+      if(island){
+        S.uiLayout=S.uiLayout&&typeof S.uiLayout==='object'?S.uiLayout:{};
+        const left=island.style.left,top=island.style.top;
+        if(left||top)S.uiLayout.island={left,top,right:island.style.right||'auto'};
+      }
+      const dock=document.documentElement.style.getPropertyValue('--dock-open-width');
+      if(dock)S.uiLayout={...(S.uiLayout||{}),dockOpenWidth:dock};
+    }catch(error){console.warn('LifeLink could not snapshot UI preferences:',error)}
+
     if(!options.silent&&window.LifeLinkBubbleEngine){window.LifeLinkBubbleEngine.bindState(S);window.LifeLinkBubbleEngine.reconcile(S)}
     S.ownerEmail = currentEmail;
     userAccounts[currentEmail].data = cloneData(S);
@@ -5074,6 +5109,7 @@ function enterApp(msg){
   loadAIHistory();
   closeIsland();closeAIFull();
   applyPrefs();
+  applyLifeLinkUiLayout();
   $('#app-header').style.display='flex';
   $('#dock').style.display='flex';
   location.hash='#/home';
@@ -9244,6 +9280,19 @@ async function openGoogleMessage(messageId){
   catch(error){googleServiceError=String(error?.message||error||'Could not open message')}
   finally{googleServiceLoading=false;renderGoogleService()}
 }
+function applyLifeLinkUiLayout(){
+  if(!S?.loggedIn)return;
+  const layout=S.uiLayout&&typeof S.uiLayout==='object'?S.uiLayout:{};
+  const island=$('#island');
+  if(island&&layout.island&&typeof layout.island==='object'){
+    for(const key of ['left','top','right']){
+      const value=layout.island[key];
+      if(typeof value==='string'&&/^(auto|\d+(?:\.\d+)?px)$/.test(value))island.style[key]=value;
+    }
+  }
+  if(typeof layout.dockOpenWidth==='string'&&/^\d+(?:\.\d+)?px$/.test(layout.dockOpenWidth))
+    document.documentElement.style.setProperty('--dock-open-width',layout.dockOpenWidth);
+}
 function openIsland(mode){
   const isl=$('#island'),tit=$('#island-title'),body=$('#island-body'),exp=$('#island-expand');
   clearTimeout(islandCloseTimer);islandCloseSeq++;
@@ -10697,7 +10746,13 @@ document.addEventListener('pointermove',e=>{
   if(!isDragging||e.pointerId!==dragPointerId)return;
   isl.style.left=(initialX+(e.clientX-startX))+'px';isl.style.top=(initialY+(e.clientY-startY))+'px';isl.style.right='auto';
 });
-const stopIslandDrag=e=>{if(isDragging&&(e.pointerId===undefined||e.pointerId===dragPointerId)){isDragging=false;dragPointerId=null;isl.classList.remove('dragging')}};
+const stopIslandDrag=e=>{
+  if(isDragging&&(e.pointerId===undefined||e.pointerId===dragPointerId)){
+    isDragging=false;dragPointerId=null;isl.classList.remove('dragging');
+    // Commit floating-island geometry immediately; pagehide is not reliable in WebView2.
+    if(S?.loggedIn){S.uiLayout=S.uiLayout||{};S.uiLayout.island={left:isl.style.left,top:isl.style.top,right:isl.style.right||'auto'};save({silent:true});}
+  }
+};
 document.addEventListener('pointerup',stopIslandDrag);document.addEventListener('pointercancel',stopIslandDrag);
 
 const X=(i,b)=>{const taskId=String(i??''),t=S.tasks.find(x=>String(x.id)===taskId),delT=()=>{const current=S.tasks.find(x=>String(x.id)===taskId);if(!current){toast('This task is no longer available.');return}if(removeTask(current,'Deleted by user')){save();render();toast('Task deleted.')}};return{
