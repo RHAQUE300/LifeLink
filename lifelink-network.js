@@ -326,15 +326,20 @@
       (state.connectionStatus === 'connected' || state.connectionStatus === 'connecting' || state.connectionStatus === 'error' ? 'Disconnect VPN' : state.connectionStatus === 'disconnecting' ? 'Disconnecting…' : 'Connect' + (selected ? ' to ' + escapeHtml(selected.country) : ''));
     const runtimeLink = state.connectionStatus === 'missing-runtime'
       ? (macTunnelblick ? ' <a href="https://www.tunnelblick.net/downloads.html" target="_blank" rel="noopener noreferrer">Install free Tunnelblick</a>' : ' <a href="https://openvpn.net/community-downloads/" target="_blank" rel="noopener noreferrer">Install OpenVPN Community</a>') : '';
+    const importedWireGuard = state.importedProfileType === 'wireguard';
+    const importedProtocolName = importedWireGuard ? 'WireGuard' : 'OpenVPN';
+    const profileCredentialsHtml = !importedWireGuard
+      ? '<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:10px"><label style="font-size:11px">Username<input type="text" data-vpn-field="importedUsername" autocomplete="username" value="' + escapeHtml(state.importedUsername || '') + '" placeholder="Optional" style="display:block;width:100%;margin-top:4px"></label><label style="font-size:11px">Password<input type="password" data-vpn-field="importedPassword" autocomplete="current-password" value="' + escapeHtml(state.importedPassword || '') + '" placeholder="Optional" style="display:block;width:100%;margin-top:4px"></label></div>'
+      : '<p class="sub" style="font-size:10px;margin:8px 0 0">WireGuard keys are contained in the selected configuration. LifeLink validates the profile and stores the temporary tunnel file with Windows-only access permissions.</p>';
     const importProfileHtml = !macTunnelblick && nativeBridge
       ? '<section style="margin-top:16px;padding:14px;border:1px solid var(--gb);border-radius:14px;background:rgba(20,28,45,.025)">' +
-        '<h3 style="font-size:14px;margin:0 0 4px">Use another OpenVPN provider</h3>' +
-        '<p class="sub" style="font-size:11px;margin:0 0 10px">Import a self-contained .ovpn profile from a provider or a server you trust. LifeLink runs it through its own connection manager; it does not host the VPN server.</p>' +
-        '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><input type="file" accept=".ovpn,.conf,application/x-openvpn-profile" data-vpn-profile-file aria-label="Choose OpenVPN profile" style="max-width:100%"><span class="tag">' + (state.importedProfileBase64 ? 'Profile ready' : 'No profile selected') + '</span></div>' +
-        (state.importedProfileName ? '<p class="sub" style="font-size:11px;margin:7px 0 0">Selected: <b>' + escapeHtml(state.importedProfileName) + '</b> · ' + Math.round((state.importedProfileBytes || 0) / 1024) + ' KB</p>' : '') +
-        '<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:10px"><label style="font-size:11px">Username<input type="text" data-vpn-field="importedUsername" autocomplete="username" value="' + escapeHtml(state.importedUsername || '') + '" placeholder="Optional" style="display:block;width:100%;margin-top:4px"></label><label style="font-size:11px">Password<input type="password" data-vpn-field="importedPassword" autocomplete="current-password" value="' + escapeHtml(state.importedPassword || '') + '" placeholder="Optional" style="display:block;width:100%;margin-top:4px"></label></div>' +
-        '<p class="sub" style="font-size:10px;margin:8px 0 0">For safety, imported profiles must include certificates and keys inline. Profiles that depend on external files, scripts, plugins or management directives are rejected. Credentials are not saved to your LifeLink account. OpenVPN uses a temporary session file that LifeLink removes during cleanup.</p>' +
-        '<div class="row" style="border:0;justify-content:flex-end;gap:8px;margin-top:10px"><button type="button" class="btn" data-vpn-action="clear-profile" ' + (state.importedProfileBase64 ? '' : 'disabled') + '>Clear profile</button><button type="button" class="btn pri" data-vpn-action="connect-profile" ' + (state.importedProfileBase64 && state.connectionStatus !== 'connected' && state.connectionStatus !== 'connecting' && state.connectionStatus !== 'disconnecting' ? '' : 'disabled') + '>Connect with OpenVPN profile</button></div>' +
+        '<h3 style="font-size:14px;margin:0 0 4px">Use another VPN provider</h3>' +
+        '<p class="sub" style="font-size:11px;margin:0 0 10px">Import a self-contained OpenVPN .ovpn profile or WireGuard .conf file. LifeLink detects the protocol and controls its native Windows tunnel service from this workspace—no separate VPN tray window is needed.</p>' +
+        '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><input type="file" accept=".ovpn,.conf,application/x-openvpn-profile,text/plain" data-vpn-profile-file aria-label="Choose OpenVPN or WireGuard profile" style="max-width:100%"><span class="tag">' + (state.importedProfileBase64 ? importedProtocolName + ' profile ready' : 'No profile selected') + '</span></div>' +
+        (state.importedProfileName ? '<p class="sub" style="font-size:11px;margin:7px 0 0">Selected: <b>' + escapeHtml(state.importedProfileName) + '</b> · ' + escapeHtml(importedProtocolName) + ' · ' + Math.round((state.importedProfileBytes || 0) / 1024) + ' KB</p>' : '') +
+        profileCredentialsHtml +
+        (importedWireGuard ? '' : '<p class="sub" style="font-size:10px;margin:8px 0 0">OpenVPN profiles must include certificates and keys inline; profiles that depend on external files, scripts, plugins or management directives are rejected. Optional credentials are used only for the active session and are not saved to your LifeLink account.</p>') +
+        '<div class="row" style="border:0;justify-content:flex-end;gap:8px;margin-top:10px"><button type="button" class="btn" data-vpn-action="clear-profile" ' + (state.importedProfileBase64 ? '' : 'disabled') + '>Clear profile</button><button type="button" class="btn pri" data-vpn-action="connect-profile" ' + (state.importedProfileBase64 && state.connectionStatus !== 'connected' && state.connectionStatus !== 'connecting' && state.connectionStatus !== 'disconnecting' ? '' : 'disabled') + '>Connect with ' + importedProtocolName + '</button></div>' +
         '</section>'
       : '';
     panel.innerHTML = [
@@ -359,7 +364,7 @@
   }
 
   function mount(panel) {
-    const state = activeVpnState || { mode: 'automatic', country: 'all', servers: [], selectedId: '', status: 'Searching the free VPN directory…', loading: false, connectionStatus: 'disconnected', connectionMessage: 'Checking native VPN engine…', failedServerIds: [], retryCount: 0, diagnosticHistory: loadVpnDiagnostics(root), managementEvents: [], managementState: 'Waiting for OpenVPN', bytesReceived: 0, bytesSent: 0, importedProfileBase64: '', importedProfileName: '', importedProfileBytes: 0, importedUsername: '', importedPassword: '', activeProfileName: '', lastRelay: loadLastRelay(root) };
+    const state = activeVpnState || { mode: 'automatic', country: 'all', servers: [], selectedId: '', status: 'Searching the free VPN directory…', loading: false, connectionStatus: 'disconnected', connectionMessage: 'Checking native VPN engine…', failedServerIds: [], retryCount: 0, diagnosticHistory: loadVpnDiagnostics(root), managementEvents: [], managementState: 'Waiting for OpenVPN', bytesReceived: 0, bytesSent: 0, importedProfileBase64: '', importedProfileName: '', importedProfileBytes: 0, importedProfileType: 'openvpn', importedUsername: '', importedPassword: '', activeProfileName: '', lastRelay: loadLastRelay(root) };
     activeVpnState = state;
     activeVpnManualPanel = panel;
     const update = () => {
@@ -572,22 +577,23 @@
         state.importedProfileBase64 = '';
         state.importedProfileName = '';
         state.importedProfileBytes = 0;
+        state.importedProfileType = 'openvpn';
         state.importedUsername = '';
         state.importedPassword = '';
         update();
       } else if (action === 'connect-profile') {
         if (!nativeBridge || typeof nativeBridge.postMessage !== 'function') {
-          state.connectionMessage = 'Open LifeLink Desktop to connect an imported OpenVPN profile.';
+          state.connectionMessage = 'Open LifeLink Desktop to connect an imported VPN profile.';
           update();
           return;
         }
         if (macTunnelblick) {
-          state.connectionMessage = 'Imported profiles are currently supported by the LifeLink Windows VPN engine. The macOS Tunnelblick hand-off remains available for VPN Gate relays.';
+          state.connectionMessage = 'Imported provider profiles are currently supported by the LifeLink Windows VPN engines. The macOS Tunnelblick hand-off remains available for VPN Gate relays.';
           update();
           return;
         }
         if (!state.importedProfileBase64) {
-          state.connectionMessage = 'Choose a self-contained .ovpn profile before connecting.';
+          state.connectionMessage = 'Choose a self-contained .ovpn or WireGuard .conf profile before connecting.';
           update();
           return;
         }
@@ -596,29 +602,32 @@
           update();
           return;
         }
-        const profileName = String(state.importedProfileName || 'Imported OpenVPN profile').replace(/\\.(?:ovpn|conf)$/i, '').slice(0, 120);
+        const profileType = state.importedProfileType === 'wireguard' ? 'wireguard' : 'openvpn';
+        const protocolName = profileType === 'wireguard' ? 'WireGuard' : 'OpenVPN';
+        const profileName = String(state.importedProfileName || ('Imported ' + protocolName + ' profile')).replace(/\\.(?:ovpn|conf)$/i, '').slice(0, 120);
         state.mode = 'manual';
-        state.activeProfileName = profileName;
+        state.activeProfileName = profileName + ' · ' + protocolName;
         state.selectedId = 'profile:' + profileName;
-        state.lastRelay = saveLastRelay(root, { id: state.selectedId, label: profileName + ' · imported OpenVPN profile', kind: 'profile' });
+        state.lastRelay = saveLastRelay(root, { id: state.selectedId, label: profileName + ' · imported ' + protocolName + ' profile', kind: 'profile' });
         state.managementEvents = [];
-        state.managementState = 'Starting imported OpenVPN profile';
+        state.managementState = 'Starting imported ' + protocolName + ' profile';
         state.bytesReceived = 0;
         state.bytesSent = 0;
         state.connectionStatus = 'connecting';
-        state.connectionMessage = 'Starting an OpenVPN connection to ' + profileName + '…';
+        state.connectionMessage = 'Starting a ' + protocolName + ' connection to ' + profileName + '…';
         update();
         try {
           nativeBridge.postMessage({
             type: 'lifelink.vpn.connectProfile',
+            profileType,
             configBase64: state.importedProfileBase64,
             profileName,
-            username: state.importedUsername || '',
-            password: state.importedPassword || ''
+            username: profileType === 'openvpn' ? state.importedUsername || '' : '',
+            password: profileType === 'openvpn' ? state.importedPassword || '' : ''
           });
         } catch (error) {
           state.connectionStatus = 'error';
-          state.connectionMessage = 'LifeLink could not send the imported profile to the desktop VPN engine: ' + String(error && error.message || error);
+          state.connectionMessage = 'LifeLink could not send the imported ' + protocolName + ' profile to the desktop VPN engine: ' + String(error && error.message || error);
           update();
         }
       } else if (action === 'connect') {
@@ -683,32 +692,44 @@
         const file = event.target.files && event.target.files[0];
         if (!file) return;
         if (file.size <= 0 || file.size > 512 * 1024) {
-          state.connectionMessage = 'OpenVPN profile must be between 1 byte and 512 KiB.';
+          state.connectionMessage = 'VPN profile must be between 1 byte and 512 KiB.';
           state.importedProfileBase64 = '';
           state.importedProfileName = '';
+          state.importedProfileType = 'openvpn';
           update();
           return;
         }
         if (!/\\.(?:ovpn|conf)$/i.test(file.name || '')) {
-          state.connectionMessage = 'Choose an .ovpn or .conf OpenVPN profile.';
+          state.connectionMessage = 'Choose an .ovpn or .conf VPN profile.';
           update();
           return;
         }
         const reader = new root.FileReader();
-        reader.onerror = () => { state.connectionMessage = 'LifeLink could not read the selected OpenVPN profile.'; update(); };
+        reader.onerror = () => { state.connectionMessage = 'LifeLink could not read the selected VPN profile.'; update(); };
         reader.onload = () => {
           try {
             const bytes = new Uint8Array(reader.result);
+            const decodedText = new root.TextDecoder('utf-8', { fatal: true }).decode(bytes);
+            const isWireGuard = /^\\s*\\[Interface\\]\\s*$/mi.test(decodedText) && /^\\s*\\[Peer\\]\\s*$/mi.test(decodedText);
+            const isOpenVpn = /^\\s*(?:client|remote|dev|proto|<ca>|<cert>|<key>)\\b?/mi.test(decodedText);
+            if (!isWireGuard && !isOpenVpn) throw new Error('The file is neither a recognised WireGuard configuration nor an OpenVPN profile.');
             let binary = '';
             for (let offset = 0; offset < bytes.length; offset += 0x8000)
               binary += String.fromCharCode(...bytes.subarray(offset, Math.min(offset + 0x8000, bytes.length)));
             state.importedProfileBase64 = root.btoa(binary);
             state.importedProfileName = file.name;
             state.importedProfileBytes = file.size;
-            state.connectionMessage = 'OpenVPN profile loaded. Review the profile source and enter credentials if required.';
+            state.importedProfileType = isWireGuard ? 'wireguard' : 'openvpn';
+            if (isWireGuard) {
+              state.importedUsername = '';
+              state.importedPassword = '';
+            }
+            state.connectionMessage = (isWireGuard ? 'WireGuard' : 'OpenVPN') + ' profile detected. LifeLink will use its matching native tunnel engine.';
           } catch (error) {
             state.importedProfileBase64 = '';
-            state.connectionMessage = 'LifeLink could not encode the selected profile: ' + String(error && error.message || error);
+            state.importedProfileName = '';
+            state.importedProfileType = 'openvpn';
+            state.connectionMessage = 'LifeLink could not identify this VPN profile: ' + String(error && error.message || error);
           }
           update();
         };
