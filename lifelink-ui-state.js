@@ -99,7 +99,7 @@ function create(options){
  function beforeRender(){if(activeRoute)capture(activeRoute)}
  function afterRender(route){activeRoute=routeName(route);restore(activeRoute)}
  function schedule(){if(restoring||!activeRoute)return;if(timer)clearTimeout(timer);timer=setTimeout(()=>{timer=null;capture(activeRoute)},180)}
- function bind(){if(bound||!doc||!host)return;bound=true;['input','change','toggle'].forEach(t=>doc.addEventListener(t,schedule,true));doc.addEventListener('click',schedule,true);host.addEventListener('pagehide',()=>{if(activeRoute)capture(activeRoute)});host.addEventListener('beforeunload',()=>{if(activeRoute)capture(activeRoute)});host.addEventListener('scroll',schedule,{passive:true})}
+ function bind(){if(bound||!doc||!host)return;bound=true;['input','change','toggle'].forEach(t=>doc.addEventListener(t,schedule,true));doc.addEventListener('click',schedule,true);doc.addEventListener('scroll',schedule,true);host.addEventListener('pagehide',()=>{if(activeRoute)capture(activeRoute)});host.addEventListener('beforeunload',()=>{if(activeRoute)capture(activeRoute)});host.addEventListener('scroll',schedule,{passive:true})}
  bind();
  installInnerHTMLGuard();
  return{beforeRender,afterRender,capture,setRoute(route){activeRoute=routeName(route)},flush(){if(timer){clearTimeout(timer);timer=null}return capture(activeRoute)},read,restore,getActiveRoute(){return activeRoute}};
