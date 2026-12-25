@@ -202,6 +202,18 @@ Check(passwordEvent is not null &&
 Check(ParseManagementEvent(">BYTECOUNT:invalid,not-a-number,0") is null,
     "malformed OpenVPN byte counters must be ignored");
 
+var fatalEvent = ParseManagementEvent(">FATAL:OpenVPN has encountered a fatal error");
+Check(fatalEvent is not null &&
+      ReadEventString(fatalEvent, "Kind") == "warning" &&
+      ReadEventString(fatalEvent, "Message")?.Contains("fatal error", StringComparison.OrdinalIgnoreCase) == true,
+    "fatal OpenVPN management notifications must reach the LifeLink console");
+
+var interactiveEvent = ParseManagementEvent(">NEED-STR:Need 'Auth' username");
+Check(interactiveEvent is not null &&
+      ReadEventString(interactiveEvent, "Kind") == "warning" &&
+      ReadEventString(interactiveEvent, "Message")?.Contains("username", StringComparison.OrdinalIgnoreCase) == false,
+    "interactive OpenVPN text prompts must be summarized without exposing prompt details");
+
 {
     var managementSessionType = engineType.GetNestedType("ManagementSession", BindingFlags.NonPublic)
         ?? throw new InvalidOperationException("Persistent OpenVPN management session type was not found.");
