@@ -246,7 +246,8 @@ final class LifeLinkAppDelegate: NSObject, NSApplicationDelegate, WKNavigationDe
             "plugin", "script-security", "up", "down", "route-up", "route-pre-down",
             "ipchange", "tls-verify", "client-connect", "client-disconnect",
             "learn-address", "management", "config", "cd", "daemon", "service",
-            "log", "log-append", "writepid", "status", "pkcs11-provider"
+            "log", "log-append", "writepid", "status", "pkcs11-provider",
+            "askpass", "auth-user-pass-verify"
         ]
         let inlineBlocks: Set<String> = [
             "ca", "cert", "key", "tls-auth", "tls-crypt", "tls-crypt-v2",
