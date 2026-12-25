@@ -34,6 +34,10 @@ Assert-Contains $build '--shortcuts StartMenuRoot' "Windows MSIs must create a S
 Assert-Contains $build 'LifeLink-Portable-\$rid\.zip' "Each Windows build must create a separate portable ZIP."
 Assert-NotContains $build 'LifeLink-Installer-win-arm64\.zip' "Do not wrap the MSI in an installer ZIP."
 Assert-Contains $build 'LifeLink-Setup-\$rid\.exe' "Every Windows architecture must build a bundled setup EXE."
+Assert-Contains $build 'Copy-Item -LiteralPath \$openVpnMsi -Destination \$openVpnPayloadDirectory' "The build must copy the verified OpenVPN MSI into the Velopack app payload before packaging."
+Assert-Contains $build 'OpenVPN MSI is missing from the full Velopack update package' "Build CI must inspect the actual full update archive for the OpenVPN MSI."
+if ($build.IndexOf('Copy-Item -LiteralPath $openVpnMsi -Destination $openVpnPayloadDirectory') -gt $build.IndexOf('vpk pack --packId')) { throw "The OpenVPN MSI must be copied into the app payload before Velopack creates the update package." }
+if ($build.IndexOf('Compress-Archive -Path "$desktopOutput/*"') -gt $build.IndexOf('Copy-Item -LiteralPath $openVpnMsi -Destination $openVpnPayloadDirectory')) { throw "Portable ZIPs must remain app-only and must not silently acquire the OpenVPN installer payload." }
 Assert-Contains $build 'Acquire-OpenVpnMsi\.ps1' "The Windows build must acquire the official OpenVPN MSI through the verification script."
 Assert-Contains $build '\$openVpnMsi = Join-Path \$openVpnDirectory' "The build must derive the OpenVPN MSI path deterministically, not capture installer console output."
 Assert-NotContains $build '\$openVpnMsi = & pwsh' "Do not capture OpenVPN acquisition console output as an MSI path."
