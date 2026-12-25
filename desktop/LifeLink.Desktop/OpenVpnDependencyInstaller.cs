@@ -24,9 +24,19 @@ internal static class OpenVpnDependencyInstaller
         {
             try
             {
-                var directory = Path.Combine(AppContext.BaseDirectory, "OpenVPN");
-                return Directory.Exists(directory) &&
-                    Directory.EnumerateFiles(directory, "OpenVPN-2.7.10-I001-*.msi", SearchOption.TopDirectoryOnly).Any();
+                var architecture = RuntimeInformation.ProcessArchitecture switch
+                {
+                    Architecture.X64 => "amd64",
+                    Architecture.X86 => "x86",
+                    Architecture.Arm64 => "arm64",
+                    _ => null
+                };
+                if (architecture is null) return false;
+                var installerPath = Path.Combine(
+                    AppContext.BaseDirectory,
+                    "OpenVPN",
+                    $"OpenVPN-{RequiredMsiBuild}-{architecture}.msi");
+                return File.Exists(installerPath);
             }
             catch { return false; }
         }

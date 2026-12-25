@@ -762,6 +762,7 @@
     const status = String(state.connectionStatus || 'disconnected');
     const connected = status === 'connected';
     const selected = (state.servers || []).find(server => server.id === state.selectedId) || null;
+    const macTunnelblick = hasMacTunnelblickBridge(root);
     const statusText = connected ? 'Protected' : status === 'connecting' ? 'Connecting…' :
       status === 'disconnecting' ? 'Disconnecting…' : status === 'installing-runtime' ? 'Preparing VPN engine…' :
       status === 'error' ? 'Connection needs attention' :
@@ -783,7 +784,7 @@
       '<p class="sub">' + escapeHtml(state.connectionMessage || state.status || 'LifeLink VPN is ready.') + '</p>' +
       (connected ? '<div class="ll-vpn-quick-meta">↓ ' + escapeHtml(formatBytes(state.bytesReceived)) + ' · ↑ ' + escapeHtml(formatBytes(state.bytesSent)) + '</div>' : '') +
       '</div>' +
-      (status === 'missing-runtime' ? '<button type="button" class="btn" data-vpn-quick-action="repair">Repair VPN engine</button>' : '') +
+      (status === 'missing-runtime' && !macTunnelblick ? '<button type="button" class="btn" data-vpn-quick-action="repair">Repair VPN engine</button>' : '') +
       '</div>';
   }
 
