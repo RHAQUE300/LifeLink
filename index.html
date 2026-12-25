@@ -2204,7 +2204,7 @@ function lifeLinkRememberOAuthReturnRoute(){
  catch(error){console.warn('LifeLink could not preserve the current route before authorization:',error)}
 }
 function lifeLinkRestoreOAuthReturnRoute(){
- try{const route=sessionStorage.getItem('lifelink.oauth.returnRoute');if(!route||!/^#\/[a-z][a-z0-9_-]*(?:\/[^?#]*)?$/i.test(route))return false;if(!location.hash||!location.hash.startsWith('#/'))history.replaceState({},document.title,location.pathname+location.search+route);sessionStorage.removeItem('lifelink.oauth.returnRoute');return true}
+ try{const route=sessionStorage.getItem('lifelink.oauth.returnRoute');if(!route||!/^#\/[a-z][a-z0-9_-]*(?:\/[^?#]*)?$/i.test(route))return false;if(location.hash!==route)history.replaceState({},document.title,location.pathname+location.search+route);sessionStorage.removeItem('lifelink.oauth.returnRoute');return true}
  catch(error){console.warn('LifeLink could not restore its previous route after authorization:',error);return false}
 }
 try{currentEmail=localStorage.getItem('lifelink.currentEmail')||null;}
