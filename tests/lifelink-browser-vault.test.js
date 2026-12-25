@@ -138,8 +138,8 @@ assert.ok(html.includes('function lifeLinkBrowserRequestSingleProfileImport(prof
 assert.ok(html.includes("lifeLinkBrowserAddProfileImportButton(row,'Bookmarks HTML'") &&
   html.includes("lifeLinkBrowserAddProfileImportButton(row,'History CSV'") &&
   html.includes("lifeLinkBrowserAddProfileImportButton(row,'Payment CSV'") &&
-  html.includes('profileContent.appendChild(tools)') &&
-  html.includes('profileContent.appendChild(row)'),
+  html.includes('tools.appendChild(row)') &&
+  html.includes('profileContent.appendChild(tools)'),
   'each detected browser profile must expose its profile-scoped import actions inside its browser accordion.');
 assert.ok(html.includes('async function lifeLinkBrowserVaultStorePageSnapshot(model)') &&
   html.includes('Page deliberately read inside LifeLink'),
