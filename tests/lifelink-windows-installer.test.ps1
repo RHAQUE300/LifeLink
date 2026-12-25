@@ -12,6 +12,7 @@ $macDocs = Get-Content (Join-Path $root "macos/README.md") -Raw
 $desktopProject = Get-Content (Join-Path $root "desktop/LifeLink.Desktop/LifeLink.Desktop.csproj") -Raw
 $desktopApp = Get-Content (Join-Path $root "desktop/LifeLink.Desktop/App.xaml.cs") -Raw
 $openVpnEngine = Get-Content (Join-Path $root "desktop/LifeLink.Desktop/OpenVpnEngine.cs") -Raw
+$network = Get-Content (Join-Path $root "lifelink-network.js") -Raw
 $openVpnProfileTests = Get-Content (Join-Path $root "tests/LifeLink.OpenVpn.Tests/Program.cs") -Raw
 $openVpnUpdater = Get-Content (Join-Path $root "desktop/LifeLink.Desktop/OpenVpnDependencyInstaller.cs") -Raw
 $iconPath = Join-Path $root "desktop/LifeLink.Desktop/Assets/lifelink.ico"
@@ -73,7 +74,14 @@ Assert-Contains $openVpnUpdater 'Architecture\.X86' "The in-app updater must sel
 Assert-Contains $openVpnProfileTests 'embedded CA certificate blocks must remain intact' "The executable OpenVPN tests must cover embedded certificate blocks."
 Assert-Contains $build 'dotnet run --project tests/LifeLink.OpenVpn.Tests/LifeLink.OpenVpn.Tests.csproj' "Desktop CI must execute the native OpenVPN profile tests."
 Assert-Contains $release 'dotnet run --project tests/LifeLink.OpenVpn.Tests/LifeLink.OpenVpn.Tests.csproj' "Release CI must execute the native OpenVPN profile tests."
-Assert-Contains $openVpnEngine 'connectTimeoutSeconds = 90' "A failed VPN connection must not remain stuck in connecting state indefinitely."
+Assert-Contains $openVpnEngine 'connectTimeoutSeconds = 240' "Slow public relays must be given enough time to complete TLS negotiation before the engine terminates the attempt."
+Assert-Contains $openVpnEngine 'SaveDiagnostics' "OpenVPN failures must preserve diagnostic logs before the temporary session directory is cleaned up."
+Assert-Contains $openVpnEngine 'last-attempt\.txt' "The latest OpenVPN failure log must remain available outside the temporary session directory."
+Assert-Contains $openVpnEngine 'OpenVPN log \(last 240 lines\)' "Persistent VPN diagnostics must include the actual OpenVPN log output."
+Assert-Contains $openVpnEngine '--verb 4' "OpenVPN must emit enough connection detail to diagnose TLS and authentication failures."
+Assert-Contains $network 'Last VPN failure · saved across refreshes' "The VPN UI must keep the last connection failure visible after a page refresh."
+Assert-Contains $network 'lifelink\.vpn\.diagnostics\.v1' "VPN diagnostic history must persist in local storage."
+Assert-Contains $network '}, 8000\)' "Automatic failover must leave time to read the failure before starting the next relay."
 Assert-Contains $openVpnEngine 'StopFailedProcessAsync' "Failed VPN connection attempts must stop the OpenVPN process before retrying."
 Assert-Contains $openVpnEngine 'allow-compression asym' "Legacy VPN Gate compression must be receive-only to reduce compression side-channel risk."
 Assert-Contains $openVpnEngine 'IsSupportedOpenVpnVersion' "LifeLink must reject OpenVPN runtimes older than the bundled 2.7.10 dependency."

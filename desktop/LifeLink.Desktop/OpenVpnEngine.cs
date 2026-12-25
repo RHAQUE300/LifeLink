@@ -12,6 +12,7 @@ namespace LifeLink.Desktop;
 internal sealed class OpenVpnEngine : IDisposable
 {
     private readonly string _session;
+    private readonly string _diagnosticsDirectory;
     private readonly object _gate = new();
     private readonly SemaphoreSlim _lifecycleGate = new(1, 1);
     private Process? _process;
@@ -26,6 +27,7 @@ internal sealed class OpenVpnEngine : IDisposable
     public OpenVpnEngine(string appDataDirectory)
     {
         _session = Path.Combine(appDataDirectory, "Vpn", "Session");
+        _diagnosticsDirectory = Path.Combine(appDataDirectory, "Vpn", "Diagnostics");
     }
 
     public (string Status, string Message, bool Connected) Snapshot()
@@ -105,7 +107,7 @@ internal sealed class OpenVpnEngine : IDisposable
 
                 var args = "--config " + Q(configPath) + " --auth-user-pass " + Q(authPath) +
                            " --management 127.0.0.1 " + managementPort + " " + Q(managementPath) +
-                           " --log " + Q(logPath) + " --verb 3 --auth-nocache";
+                           " --log " + Q(logPath) + " --verb 4 --auth-nocache";
                 var psi = new ProcessStartInfo(exe, args)
                 {
                     UseShellExecute = true,
@@ -134,7 +136,7 @@ internal sealed class OpenVpnEngine : IDisposable
                 }
                 // Start monitoring before publishing UI state so a WebView
                 // notification failure can never leave an unobserved OpenVPN process.
-                _ = WatchAsync(launchedChild, logPath, country, token);
+                _ = WatchAsync(launchedChild, logPath, country, selected.ToString(), token);
                 Publish();
             }
             catch
@@ -255,12 +257,14 @@ internal sealed class OpenVpnEngine : IDisposable
         finally { _lifecycleGate.Release(); }
     }
 
-    private async Task WatchAsync(Process child, string logPath, string country, CancellationToken token)
+    private async Task WatchAsync(Process child, string logPath, string country, string relayIp, CancellationToken token)
     {
         var confirmed = false;
         var startedUtc = DateTime.UtcNow;
         var routeLossStartedUtc = DateTime.MinValue;
-        const int connectTimeoutSeconds = 90;
+        // Public volunteer relays can be slow to complete TLS negotiation. The
+        // previous 90-second hard cutoff killed otherwise progressing attempts.
+        const int connectTimeoutSeconds = 240;
         try
         {
             while (!token.IsCancellationRequested)
@@ -269,6 +273,9 @@ internal sealed class OpenVpnEngine : IDisposable
                 {
                     var log = Read(logPath);
                     var exitCode = child.ExitCode;
+                    var failureDiagnostics = confirmed ? null : SaveDiagnostics(
+                        logPath, country, relayIp, startedUtc,
+                        "OpenVPN exited before the tunnel was established.", exitCode);
                     lock (_gate)
                     {
                         if (!ReferenceEquals(_process, child)) return;
@@ -280,7 +287,8 @@ internal sealed class OpenVpnEngine : IDisposable
                     Set(confirmed ? "disconnected" : "error",
                         confirmed
                             ? "VPN relay disconnected; OpenVPN exited (code " + exitCode + ")."
-                            : "OpenVPN exited before establishing the VPN tunnel (code " + exitCode + "). " + LastError(log, exitCode));
+                            : "OpenVPN exited before establishing the VPN tunnel (code " + exitCode + "). " +
+                              LastError(log, exitCode) + "\nFull diagnostics saved to: " + failureDiagnostics);
                     return;
                 }
 
@@ -295,8 +303,16 @@ internal sealed class OpenVpnEngine : IDisposable
                 }
                 else if (!confirmed && DateTime.UtcNow - startedUtc > TimeSpan.FromSeconds(connectTimeoutSeconds))
                 {
-                    var detail = LastError(current, null);
+                    var failureDiagnostics = SaveDiagnostics(
+                        logPath, country, relayIp, startedUtc,
+                        "Connection attempt exceeded the 240-second deadline.", null);
                     await StopFailedProcessAsync(child);
+                    current = Read(logPath);
+                    var detail = LastError(current, null);
+                    failureDiagnostics = SaveDiagnostics(
+                        logPath, country, relayIp, startedUtc,
+                        "Connection attempt exceeded the 240-second deadline. " + detail, null);
+                    var handshakeCompleted = current.Contains("Initialization Sequence Completed", StringComparison.OrdinalIgnoreCase);
                     lock (_gate)
                     {
                         if (!ReferenceEquals(_process, child)) return;
@@ -305,7 +321,12 @@ internal sealed class OpenVpnEngine : IDisposable
                         _managementPort = 0;
                     }
                     Cleanup();
-                    Set("error", "OpenVPN did not establish the tunnel within " + connectTimeoutSeconds + " seconds. " + detail);
+                    Set("error",
+                        (handshakeCompleted
+                            ? "OpenVPN completed its connection handshake, but Windows did not confirm both VPN default routes within "
+                            : "OpenVPN did not complete its connection handshake within ") +
+                        connectTimeoutSeconds + " seconds. " + detail +
+                        "\nFull diagnostics saved to: " + failureDiagnostics);
                     return;
                 }
                 else if (confirmed && !routesPresent)
@@ -313,7 +334,13 @@ internal sealed class OpenVpnEngine : IDisposable
                     if (routeLossStartedUtc == DateTime.MinValue) routeLossStartedUtc = DateTime.UtcNow;
                     else if (DateTime.UtcNow - routeLossStartedUtc > TimeSpan.FromSeconds(15))
                     {
+                        var routeDiagnostics = SaveDiagnostics(
+                            logPath, country, relayIp, startedUtc,
+                            "VPN routes disappeared after tunnel establishment.", null);
                         await StopFailedProcessAsync(child);
+                        routeDiagnostics = SaveDiagnostics(
+                            logPath, country, relayIp, startedUtc,
+                            "VPN routes disappeared after tunnel establishment.", null);
                         lock (_gate)
                         {
                             if (!ReferenceEquals(_process, child)) return;
@@ -322,7 +349,7 @@ internal sealed class OpenVpnEngine : IDisposable
                             _managementPort = 0;
                         }
                         Cleanup();
-                        Set("error", "The OpenVPN process is still running, but Windows no longer reports both VPN default routes. The tunnel is no longer considered safe.");
+                        Set("error", "The OpenVPN process is still running, but Windows no longer reports both VPN default routes. The tunnel is no longer considered safe. Full diagnostics saved to: " + routeDiagnostics);
                         return;
                     }
                 }
@@ -340,13 +367,24 @@ internal sealed class OpenVpnEngine : IDisposable
             // A monitor failure means tunnel state can no longer be trusted. Stop
             // OpenVPN before publishing an error so the user is not left routed
             // through an unobserved background process.
+            var monitorDiagnostics = SaveDiagnostics(
+                logPath, country, relayIp, startedUtc,
+                "VPN monitor failed: " + ex.Message, null);
             try { await StopFailedProcessAsync(child); }
             catch (Exception stopError)
             {
                 StartupDiagnostics.Write("Could not stop OpenVPN after a monitor failure.", stopError);
-                Set("error", "VPN monitoring failed and LifeLink could not confirm that OpenVPN stopped. The process may still be active; use Disconnect before trying another relay. " + stopError.Message);
+                monitorDiagnostics = SaveDiagnostics(
+                    logPath, country, relayIp, startedUtc,
+                    "VPN monitor failed: " + ex.Message + Environment.NewLine +
+                    "OpenVPN shutdown could not be confirmed: " + stopError.Message, null);
+                Set("error", "VPN monitoring failed and LifeLink could not confirm that OpenVPN stopped. The process may still be active; use Disconnect before trying another relay. " +
+                    stopError.Message + "\nFull diagnostics saved to: " + monitorDiagnostics);
                 return;
             }
+            monitorDiagnostics = SaveDiagnostics(
+                logPath, country, relayIp, startedUtc,
+                "VPN monitor failed: " + ex.Message, null);
             lock (_gate)
             {
                 if (!ReferenceEquals(_process, child)) return;
@@ -355,7 +393,8 @@ internal sealed class OpenVpnEngine : IDisposable
                 _managementPort = 0;
             }
             Cleanup();
-            Set("error", "VPN monitoring failed; LifeLink stopped the OpenVPN process to avoid leaving an unverified tunnel. " + ex.Message);
+            Set("error", "VPN monitoring failed; LifeLink stopped the OpenVPN process to avoid leaving an unverified tunnel. " +
+                ex.Message + "\nFull diagnostics saved to: " + monitorDiagnostics);
         }
     }
 
@@ -704,20 +743,54 @@ internal sealed class OpenVpnEngine : IDisposable
     private static int GetFreePort() { using var l = new TcpListener(IPAddress.Loopback, 0); l.Start(); return ((IPEndPoint)l.LocalEndpoint).Port; }
     private static string Q(string s) => "\"" + s.Replace("\"", "\\\"") + "\"";
     private static string Read(string p) { try { return File.Exists(p) ? File.ReadAllText(p) : ""; } catch { return ""; } }
+    private string SaveDiagnostics(
+        string logPath, string country, string relayIp, DateTime startedUtc, string reason, int? exitCode)
+    {
+        Directory.CreateDirectory(_diagnosticsDirectory);
+        var logLines = Read(logPath).Split('\n', StringSplitOptions.RemoveEmptyEntries);
+        var tail = logLines.TakeLast(240);
+        var path = Path.Combine(_diagnosticsDirectory, "last-attempt.txt");
+        var content = new StringBuilder()
+            .AppendLine("LifeLink OpenVPN connection diagnostics")
+            .AppendLine("Timestamp (UTC): " + DateTime.UtcNow.ToString("O"))
+            .AppendLine("Relay: " + country + " (" + relayIp + ")")
+            .AppendLine("Elapsed: " + (DateTime.UtcNow - startedUtc).ToString())
+            .AppendLine("Exit code: " + (exitCode?.ToString() ?? "(not exited)"))
+            .AppendLine("Failure: " + reason)
+            .AppendLine()
+            .AppendLine("OpenVPN log (last 240 lines):")
+            .AppendLine(string.Join(Environment.NewLine, tail))
+            .ToString();
+        File.WriteAllText(path, content, new UTF8Encoding(false));
+        return path;
+    }
+
     private static string LastError(string log, int? exitCode = null)
     {
-        var errors = log.Split('\n', StringSplitOptions.RemoveEmptyEntries)
-            .Where(line => line.Contains("ERROR", StringComparison.OrdinalIgnoreCase) ||
-                           line.Contains("failed", StringComparison.OrdinalIgnoreCase) ||
-                           line.Contains("AUTH_FAILED", StringComparison.OrdinalIgnoreCase) ||
-                           line.Contains("Options error", StringComparison.OrdinalIgnoreCase))
+        var lines = log.Split('\n', StringSplitOptions.RemoveEmptyEntries)
             .Select(line => line.Trim())
-            .TakeLast(3)
+            .Where(line => line.Length > 0)
             .ToArray();
-        if (errors.Length > 0) return string.Join(" | ", errors);
+        var relevant = lines.Where(line =>
+                line.Contains("ERROR", StringComparison.OrdinalIgnoreCase) ||
+                line.Contains("failed", StringComparison.OrdinalIgnoreCase) ||
+                line.Contains("AUTH_FAILED", StringComparison.OrdinalIgnoreCase) ||
+                line.Contains("Options error", StringComparison.OrdinalIgnoreCase) ||
+                line.Contains("TLS", StringComparison.OrdinalIgnoreCase) ||
+                line.Contains("VERIFY", StringComparison.OrdinalIgnoreCase) ||
+                line.Contains("Inactivity timeout", StringComparison.OrdinalIgnoreCase) ||
+                line.Contains("Connection timed out", StringComparison.OrdinalIgnoreCase) ||
+                line.Contains("Connection reset", StringComparison.OrdinalIgnoreCase) ||
+                line.Contains("Initialization Sequence Completed", StringComparison.OrdinalIgnoreCase) ||
+                line.Contains("PUSH_REPLY", StringComparison.OrdinalIgnoreCase) ||
+                line.Contains("Exiting", StringComparison.OrdinalIgnoreCase))
+            .TakeLast(16)
+            .ToArray();
+        if (relevant.Length == 0) relevant = lines.TakeLast(12).ToArray();
+        if (relevant.Length > 0) return "OpenVPN detail:\n" + string.Join("\n", relevant);
         return exitCode.HasValue
-            ? "OpenVPN exited with code " + exitCode.Value + ". Check that the OpenVPN driver is installed and that the selected public relay is online."
-            : "No detailed OpenVPN error was written to the log. Check that the OpenVPN driver is installed and that the selected public relay is online.";
+            ? "OpenVPN exited with code " + exitCode.Value + " without writing a log. Check the OpenVPN driver and Windows event logs."
+            : "OpenVPN did not write a log. Check the OpenVPN driver and Windows event logs.";
     }
 
     private static async Task ManagementCommandAsync(int port, string password, string command)
