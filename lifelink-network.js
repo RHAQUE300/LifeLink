@@ -433,7 +433,7 @@
       const action = button.dataset.vpnAction;
       if (action === 'copy-live-log') {
         const liveText = state.managementEvents.map(item =>
-          [item.timestampUtc, item.kind, item.state, item.message].filter(Boolean).join(' · ')).join('\\n');
+          [item.timestampUtc, item.kind, item.state, item.message].filter(Boolean).join(' · ')).join('\n');
         const clipboard = root.navigator && root.navigator.clipboard;
         if (clipboard && typeof clipboard.writeText === 'function') {
           clipboard.writeText(liveText).then(() => {
@@ -449,7 +449,7 @@
         }
       } else if (action === 'copy-diagnostics') {
         const diagnosticText = state.diagnosticHistory.map(item =>
-          [item.timestamp, item.status, item.relay, item.message].join('\\n')).join('\\n\\n');
+          [item.timestamp, item.status, item.relay, item.message].join('\\n')).join('\n\n');
         const clipboard = root.navigator && root.navigator.clipboard;
         if (clipboard && typeof clipboard.writeText === 'function') {
           clipboard.writeText(diagnosticText).then(() => {
