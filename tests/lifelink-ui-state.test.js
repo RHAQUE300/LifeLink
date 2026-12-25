@@ -417,7 +417,7 @@ const bootAuthStart = html.indexOf('(async function bootAuth(){');
 const bootAuthEnd = html.indexOf('finishLifeLinkStartup();', bootAuthStart);
 const bootAuthSource = html.slice(bootAuthStart, bootAuthEnd);
 assert.ok(bootAuthStart >= 0 && bootAuthEnd > bootAuthStart);
-assert.ok(bootAuthSource.includes("if(!sessionStorage.getItem('lifelink.oauth_state')&&!sessionStorage.getItem('lifelink.oauth.github_callback_active'))lifeLinkRestoreOAuthReturnRoute()"),
+assert.ok(bootAuthSource.includes("if(!sessionStorage.getItem('lifelink.oauth.github_callback_active'))lifeLinkRestoreOAuthReturnRoute()"),
   'bootAuth must not consume the saved route while the GitHub code exchange is active');
 
 assert.ok(githubCallbackSource.includes("if(!returnedToSavedRoute)location.hash='#/apps'"),
