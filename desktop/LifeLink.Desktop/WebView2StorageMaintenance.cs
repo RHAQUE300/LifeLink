@@ -86,6 +86,39 @@ internal static class WebView2StorageMaintenance
         File.Move(temporaryPath, statePath, overwrite: true);
     }
 
+
+    internal static IReadOnlyDictionary<string, long> MeasureProfileStorage(string profilePath)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(profilePath);
+        var locations = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["Disk Cache"] = Path.Combine(profilePath, "Cache"),
+            ["Code Cache"] = Path.Combine(profilePath, "Code Cache"),
+            ["Service Worker"] = Path.Combine(profilePath, "Service Worker"),
+            ["IndexedDB"] = Path.Combine(profilePath, "IndexedDB"),
+            ["Local Storage"] = Path.Combine(profilePath, "Local Storage")
+        };
+        return locations.ToDictionary(item => item.Key, item => MeasureDirectoryBytes(item.Value), StringComparer.OrdinalIgnoreCase);
+    }
+
+    private static long MeasureDirectoryBytes(string directory)
+    {
+        if (!Directory.Exists(directory)) return 0;
+        long total = 0;
+        try
+        {
+            foreach (var file in Directory.EnumerateFiles(directory, "*", SearchOption.AllDirectories))
+            {
+                try { total = checked(total + new FileInfo(file).Length); }
+                catch (IOException) { }
+                catch (UnauthorizedAccessException) { }
+            }
+        }
+        catch (IOException) { }
+        catch (UnauthorizedAccessException) { }
+        return total;
+    }
+
     internal static DateTime? ReadLastSuccessfulRun(string statePath)
     {
         try
