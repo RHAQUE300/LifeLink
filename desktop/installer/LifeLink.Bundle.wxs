@@ -7,7 +7,9 @@
     <Chain>
       <MsiPackage Id="OpenVPNCommunity" SourceFile="$(var.OpenVPNMsi)" DisplayName="OpenVPN Community 2.7.10" Vital="yes" Permanent="yes" Visible="yes" ForcePerMachine="yes">
       </MsiPackage>
-      <MsiPackage Id="WireGuard" SourceFile="$(var.WireGuardMsi)" DisplayName="WireGuard for Windows 1.1.1" Vital="yes" Permanent="yes" Visible="yes" ForcePerMachine="yes" />
+      <MsiPackage Id="WireGuard" SourceFile="$(var.WireGuardMsi)" DisplayName="WireGuard for Windows 1.1.1" Vital="yes" Permanent="yes" Visible="yes" ForcePerMachine="yes">
+        <MsiProperty Name="DO_NOT_LAUNCH" Value="1" />
+      </MsiPackage>
       <MsiPackage Id="LifeLink" SourceFile="$(var.LifeLinkMsi)" DisplayName="LifeLink" Vital="yes" ForcePerMachine="yes" />
     </Chain>
   </Bundle>
