@@ -53,16 +53,16 @@ public partial class App : Application
         }
         catch (Exception ex)
         {
-            StartupDiagnostics.Write("OpenVPN dependency update failed; LifeLink startup is being stopped so the VPN prerequisite cannot be silently skipped.", ex);
-            ShowStartupFailure(ex);
-            return;
+            // OpenVPN only powers the VPN Gate and imported OpenVPN profile paths.
+            // It is not a workspace prerequisite: a failed or declined OpenVPN
+            // repair must not prevent LifeLink or the WireGuard engine from starting.
+            StartupDiagnostics.Write("OpenVPN is unavailable; its provider options will remain disabled until the runtime is repaired. Continuing LifeLink startup.", ex);
         }
 
-        // WireGuard is an additional provider engine, not a prerequisite for the
-        // workspace or existing OpenVPN relays. A cancelled optional install must
-        // not stop LifeLink from starting.
+        // WireGuard is an optional second engine. A cancelled optional install must
+        // not stop LifeLink from starting or disable existing OpenVPN functionality.
         try { WireGuardDependencyInstaller.EnsureInstalled(); }
-        catch (Exception ex) { StartupDiagnostics.Write("WireGuard dependency is unavailable; WireGuard profile imports will remain disabled until it is repaired.", ex); }
+        catch (Exception ex) { StartupDiagnostics.Write("WireGuard dependency is unavailable; WireGuard profile imports will remain disabled until it is repaired. Continuing LifeLink startup.", ex); }
 
         try
         {
