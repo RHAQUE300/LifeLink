@@ -535,6 +535,11 @@ assert.ok(indexSource.includes('lifeLinkResetConnectorStatusForAccount(nextEmail
   'both interactive sign-in and restored sessions reset connector state when the LifeLink identity changes');
 assert.ok(indexSource.includes('lifeLinkResetConnectorStatusForAccount(null);'),
   'sign-out clears cached connector account details');
+const earlyWorkspaceRecoveryStart = indexSource.indexOf('try{loadUserSession();}');
+const earlyWorkspaceRecoveryEnd = indexSource.indexOf('// Composio connector hand-offs', earlyWorkspaceRecoveryStart);
+assert.ok(earlyWorkspaceRecoveryStart >= 0 && earlyWorkspaceRecoveryEnd > earlyWorkspaceRecoveryStart);
+assert.ok(!indexSource.slice(earlyWorkspaceRecoveryStart, earlyWorkspaceRecoveryEnd).includes('lifeLinkResetConnectorStatusForAccount'),
+  'the early local-workspace recovery path must not access provider state before its declarations initialize');
 assert.ok(indexSource.includes("googleConnectionStatus=null;googleConnectionError='';") &&
   indexSource.includes("microsoftConnectionStatus=null;microsoftConnectionLoading=false;microsoftConnectionError='';"),
   'the connector reset clears both provider status and stale loading/error state');
