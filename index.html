@@ -1972,7 +1972,7 @@ async function refreshGoogleConnectionStatus(){
       googleConnectionStatus={accounts:[]};
       console.warn('Google connection status unavailable:',googleConnectionError);
     }
-    if(location.hash.includes('/apps')){const appsRoot=$('#al'),focused=document.activeElement;if(!appsRoot||!focused||!appsRoot.contains(focused))al();}
+    if(location.hash.includes('/apps')){const appsRegions=[$('#al'),$('#app-tabs'),$('#app-tools')],focused=document.activeElement;if(!focused||!appsRegions.some(node=>node&&node.contains(focused)))al();}
     renderGoogleManager();
   })();
   googleStatusPromise=request;
