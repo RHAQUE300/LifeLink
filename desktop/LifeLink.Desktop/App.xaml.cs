@@ -53,9 +53,7 @@ public partial class App : Application
         }
         catch (Exception ex)
         {
-            StartupDiagnostics.Write("OpenVPN dependency update failed; LifeLink startup is being stopped so the VPN prerequisite cannot be silently skipped.", ex);
-            ShowStartupFailure(ex);
-            return;
+            StartupDiagnostics.Write("OpenVPN dependency preparation failed. LifeLink will continue to start without native VPN; the VPN workspace can retry the bundled runtime repair. Other LifeLink features remain available.", ex);
         }
 
         try

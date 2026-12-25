@@ -104,6 +104,7 @@ assert.equal(rankServers(servers)[0].country, 'Japan', 'automatic ranking priori
 assert.equal(isVpnSessionActive('connected'), true);
 assert.equal(isVpnSessionActive('connecting'), true);
 assert.equal(isVpnSessionActive('disconnecting'), true);
+assert.equal(isVpnSessionActive('installing-runtime'), true, 'VPN actions must remain locked while the native runtime repair is running');
 assert.equal(isVpnSessionActive('disconnected'), false);
 assert.equal(isVpnSessionActive('error'), false);
 assert.equal(isVpnSessionActive('handoff'), false, 'Tunnelblick hand-off must not be represented as a confirmed active tunnel');

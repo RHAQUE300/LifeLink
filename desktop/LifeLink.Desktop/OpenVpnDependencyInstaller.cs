@@ -16,7 +16,34 @@ internal static class OpenVpnDependencyInstaller
     private const string RequiredOpenVpnVersion = "2.7.10";
     private const string RequiredMsiBuild = "2.7.10-I001";
 
+    public static string? LastFailure { get; private set; }
+
+    public static bool HasBundledInstaller
+    {
+        get
+        {
+            try
+            {
+                var directory = Path.Combine(AppContext.BaseDirectory, "OpenVPN");
+                return Directory.Exists(directory) &&
+                    Directory.EnumerateFiles(directory, "OpenVPN-2.7.10-I001-*.msi", SearchOption.TopDirectoryOnly).Any();
+            }
+            catch { return false; }
+        }
+    }
+
     public static void EnsureInstalled()
+    {
+        LastFailure = null;
+        try { EnsureInstalledCore(); }
+        catch (Exception ex)
+        {
+            LastFailure = ex.Message;
+            throw;
+        }
+    }
+
+    private static void EnsureInstalledCore()
     {
         if (!OperatingSystem.IsWindows()) return;
 
