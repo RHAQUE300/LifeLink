@@ -182,7 +182,6 @@ async Task InvokeManagementCommand(int port, string password, string command)
         await writer.WriteLineAsync("ENTER PASSWORD:");
         Check(await reader.ReadLineAsync().WaitAsync(TimeSpan.FromSeconds(3)) == "password \"test-session-secret\"",
             "the management password must only be sent after the OpenVPN password prompt");
-            "the management password must only be sent after the OpenVPN password prompt");
         await writer.WriteLineAsync("SUCCESS: password is correct");
         await writer.WriteLineAsync(">INFO:OpenVPN Management Interface Version 5 -- type 'help' for more info");
         Check(await reader.ReadLineAsync().WaitAsync(TimeSpan.FromSeconds(3)) == "signal SIGTERM",
