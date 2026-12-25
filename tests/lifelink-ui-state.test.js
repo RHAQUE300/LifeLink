@@ -66,7 +66,9 @@ function makePanel() {
   const markedSecret = panel.appendChild(new FakeElement('input', 'provider-private-field'));
   markedSecret.type = 'text'; markedSecret.value = 'sensitive-value';
   markedSecret.setAttribute('data-sensitive', '');
-  return { panel, details, input, secret, markedSecret };
+  const authRedirect = panel.appendChild(new FakeElement('input', 'oauth-redirect'));
+  authRedirect.type = 'url'; authRedirect.setAttribute('placeholder', 'Paste the full redirect URL after sign-in');
+  return { panel, details, input, secret, markedSecret, authRedirect };
 }
 const storageMap = new Map();
 const storage = {
@@ -101,6 +103,8 @@ first.details.classList.add('is-collapsed');
 first.details.setAttribute('aria-expanded', 'true');
 first.input.value = 'Unsaved connector label';
 document.dispatchEvent({ type: 'input', target: first.input });
+first.authRedirect.value = 'https://example.test/callback?code=authorization-code-value&state=oauth-state-value';
+document.dispatchEvent({ type: 'input', target: first.authRedirect });
 first.secret.value = 'must never be persisted';
 first.markedSecret.value = 'must not be persisted either';
 const oauthRedirect = first.panel.appendChild(new FakeElement('input', 'oauth-redirect'));
@@ -118,6 +122,8 @@ const stored = [...storageMap.values()].join('\\n');
 assert.ok(!stored.includes('must never be persisted'));
 assert.ok(!stored.includes('must not be persisted either'));
 assert.ok(!stored.includes('sensitive-value'));
+assert.ok(!stored.includes('authorization-code-value'), 'OAuth redirect codes must never be persisted');
+assert.ok(!stored.includes('oauth-state-value'), 'OAuth state values must never be persisted');
 assert.ok(!stored.includes('private-auth-code') && !stored.includes('private-state'));
 assert.ok(!stored.includes('private-access-token'));
 
@@ -131,6 +137,7 @@ assert.equal(second.details.getAttribute('aria-expanded'), 'true', 'ARIA disclos
 assert.equal(second.input.value, 'Unsaved connector label', 'unfinished user-edited fields survive a full page render');
 assert.equal(second.secret.value, '', 'password and API-secret fields are never restored');
 assert.equal(second.markedSecret.value, 'sensitive-value', 'data-sensitive fields are not overwritten');
+assert.equal(second.authRedirect.value, '', 'OAuth redirect URLs are never restored into the UI');
 
 const third = makePanel();
 FakeElement.templates.set('partial-refresh', [third.details, third.input, third.secret, third.markedSecret]);
