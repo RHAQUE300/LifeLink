@@ -2875,6 +2875,10 @@ public partial class MainWindow : Window
         try
         {
             var profileType = GetString(message, "profileType");
+            if (!string.Equals(profileType, "wireguard", StringComparison.OrdinalIgnoreCase) &&
+                !string.Equals(profileType, "openvpn", StringComparison.OrdinalIgnoreCase))
+                throw new InvalidOperationException("LifeLink received an unsupported VPN provider profile type.");
+
             if (string.Equals(profileType, "wireguard", StringComparison.OrdinalIgnoreCase))
             {
                 if (_wireGuardEngine is null) throw new InvalidOperationException("WireGuard tunnel engine is unavailable.");
