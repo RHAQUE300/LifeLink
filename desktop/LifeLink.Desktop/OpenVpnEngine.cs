@@ -694,25 +694,9 @@ internal sealed class OpenVpnEngine : IDisposable
         using var reader = new StreamReader(stream, Encoding.UTF8, leaveOpen: true);
         using var writer = new StreamWriter(stream, new UTF8Encoding(false), leaveOpen: true) { AutoFlush = true };
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
-        var banner = await reader.ReadLineAsync(timeout.Token);
-        if (banner is null || !banner.StartsWith("OpenVPN Management Interface", StringComparison.OrdinalIgnoreCase))
-            throw new IOException("The local control port did not identify itself as the OpenVPN Management Interface.");
-
-        var passwordPromptReceived = false;
-        for (var i = 0; i < 10; i++)
-        {
-            var line = await reader.ReadLineAsync(timeout.Token);
-            if (line is null) break;
-            if (line.StartsWith("ENTER PASSWORD:", StringComparison.OrdinalIgnoreCase))
-            {
-                passwordPromptReceived = true;
-                break;
-            }
-            if (line.Contains("ERROR", StringComparison.OrdinalIgnoreCase))
-                throw new IOException("OpenVPN rejected the local management handshake: " + line);
-        }
-        if (!passwordPromptReceived)
-            throw new IOException("The OpenVPN management interface did not request its session password.");
+        var passwordPrompt = await reader.ReadLineAsync(timeout.Token);
+        if (passwordPrompt is null || !passwordPrompt.StartsWith("ENTER PASSWORD:", StringComparison.OrdinalIgnoreCase))
+            throw new IOException("The local control port did not request the OpenVPN management password.");
 
         await writer.WriteLineAsync("password \\"" + password + "\\"");
         var authenticated = false;
@@ -730,6 +714,11 @@ internal sealed class OpenVpnEngine : IDisposable
         }
         if (!authenticated)
             throw new UnauthorizedAccessException("Could not authenticate to the local OpenVPN control channel.");
+
+        // OpenVPN sends its version banner after successful password verification.
+        var banner = await reader.ReadLineAsync(timeout.Token);
+        if (banner is null || !banner.StartsWith(">INFO:OpenVPN Management Interface", StringComparison.OrdinalIgnoreCase))
+            throw new IOException("The authenticated control service did not identify itself as the OpenVPN Management Interface.");
 
         await writer.WriteLineAsync(command);
         var response = await reader.ReadLineAsync(timeout.Token);
