@@ -41,6 +41,7 @@ class FakeElement {
   getAttribute(name) { return this.attributes.has(name) ? this.attributes.get(name) : null; }
   setAttribute(name, value) { this.attributes.set(name, String(value)); }
   closest() { return null; }
+  focus() { if (this.ownerDocument) this.ownerDocument.activeElement = this; }
   replaceChildren(...nodes) {
     this.children.forEach(child => { child.parentElement = null; });
     this.children = [];
@@ -61,65 +62,114 @@ function makePanel() {
   input.type = 'text'; input.name = 'accountLabel';
   const secret = panel.appendChild(new FakeElement('input', 'account-secret'));
   secret.type = 'password'; secret.name = 'apiKey';
-  return { panel, details, input, secret };
+  const markedSecret = panel.appendChild(new FakeElement('input', 'provider-private-field'));
+  markedSecret.type = 'text'; markedSecret.value = 'sensitive-value';
+  markedSecret.setAttribute('data-sensitive', '');
+  return { panel, details, input, secret, markedSecret };
 }
-function makeMain() { return new FakeElement('main'); }
 const storageMap = new Map();
 const storage = {
   getItem(key) { return storageMap.has(key) ? storageMap.get(key) : null; },
   setItem(key, value) { storageMap.set(key, String(value)); }
 };
-const main = makeMain();
+const listeners = new Map();
+const main = new FakeElement('main');
 const first = makePanel();
-FakeElement.templates.set('page', [first.panel]);
-main.innerHTML = 'page';
+FakeElement.templates.set('page-a', [first.panel]);
+main.innerHTML = 'page-a';
 const body = new FakeElement('body');
 body.appendChild(main);
 const document = {
-  body,
+  body, activeElement: null,
   querySelector(selector) { return selector === 'main' ? main : null; },
-  addEventListener() {}
+  addEventListener(type, fn) { if (!listeners.has(type)) listeners.set(type, []); listeners.get(type).push(fn); },
+  dispatchEvent(event) { (listeners.get(event.type) || []).forEach(fn => fn(event)); }
 };
 const host = {
   Element: FakeElement, document, localStorage: storage,
   location: { hash: '#/apps' }, scrollY: 73,
   addEventListener() {}, scrollTo(x, y) { this.scrollY = y; }
 };
-const ui = create({ window: host, document, storage, getAccount: () => 'rayyan@example.com' });
+let account = 'alpha@example.com';
+const ui = create({ window: host, document, storage, getAccount: () => account });
 ui.afterRender('apps');
 first.details.open = true;
 first.details.classList.add('is-collapsed');
 first.details.setAttribute('aria-expanded', 'true');
 first.input.value = 'Unsaved connector label';
+document.dispatchEvent({ type: 'input', target: first.input });
 first.secret.value = 'must never be persisted';
+first.markedSecret.value = 'must not be persisted either';
 ui.capture('apps');
+
+const accountAStorageKey = [...storageMap.keys()][0];
+assert.ok(accountAStorageKey && accountAStorageKey.startsWith('lifelink.ui-state.v2:'));
+assert.ok(!accountAStorageKey.includes('alpha%40example.com'), 'storage keys must not expose account email addresses');
+const stored = [...storageMap.values()].join('\\n');
+assert.ok(!stored.includes('must never be persisted'));
+assert.ok(!stored.includes('must not be persisted either'));
+assert.ok(!stored.includes('sensitive-value'));
 
 const second = makePanel();
 FakeElement.templates.set('full-refresh', [second.panel]);
 main.innerHTML = 'full-refresh';
 ui.afterRender('apps');
-assert.equal(second.details.open, true, 'expanded browser/account sections survive a full page render');
-assert.equal(second.details.classList.contains('is-collapsed'), true, 'collapsed/expanded visual state survives');
+assert.equal(second.details.open, true, 'expanded sections survive a full page render');
+assert.equal(second.details.classList.contains('is-collapsed'), true, 'expanded/collapsed visual state survives');
 assert.equal(second.details.getAttribute('aria-expanded'), 'true', 'ARIA disclosure state survives');
-assert.equal(second.input.value, 'Unsaved connector label', 'unfinished text fields survive a full page render');
+assert.equal(second.input.value, 'Unsaved connector label', 'unfinished user-edited fields survive a full page render');
 assert.equal(second.secret.value, '', 'password and API-secret fields are never restored');
+assert.equal(second.markedSecret.value, 'sensitive-value', 'data-sensitive fields are not overwritten');
 
 const third = makePanel();
-FakeElement.templates.set('partial-refresh', [third.details, third.input, third.secret]);
+FakeElement.templates.set('partial-refresh', [third.details, third.input, third.secret, third.markedSecret]);
 second.panel.innerHTML = 'partial-refresh';
 assert.equal(third.details.open, true, 'component-level innerHTML refreshes preserve disclosure state');
-assert.equal(third.input.value, 'Unsaved connector label', 'component-level refreshes preserve unfinished forms');
+assert.equal(third.input.value, 'Unsaved connector label', 'component refreshes preserve unfinished forms');
 assert.equal(third.secret.value, '', 'component refreshes do not restore secrets');
 
 const fourth = makePanel();
-FakeElement.templates.set('chained-refresh', [fourth.details, fourth.input, fourth.secret]);
+FakeElement.templates.set('chained-refresh', [fourth.details, fourth.input, fourth.secret, fourth.markedSecret]);
 second.panel.replaceChildren();
 second.panel.innerHTML = 'chained-refresh';
 assert.equal(fourth.details.open, true, 'replaceChildren followed by innerHTML retains the original snapshot');
 assert.equal(fourth.input.value, 'Unsaved connector label', 'chained DOM rebuilds retain form drafts');
 
-const routeKey = [...storageMap.keys()].find(key => key.includes('rayyan%40example.com') && key.endsWith(':apps'));
-assert.ok(routeKey, 'UI state is stored per signed-in account and route');
+// A programmatic default that the user has not edited must not be overwritten by stale storage.
+const clean = new FakeElement('input', 'clean-default');
+clean.type = 'text'; clean.value = 'fresh server value';
+const cleanPanel = new FakeElement('div', 'clean-panel');
+cleanPanel.appendChild(clean);
+FakeElement.templates.set('clean-page', [cleanPanel]);
+main.innerHTML = 'clean-page';
+ui.afterRender('settings');
+assert.equal(clean.value, 'fresh server value', 'clean programmatic defaults are not overwritten by stale drafts');
+
+// Switching accounts must capture the outgoing account before reading the new account's snapshot.
+ui.beforeRender();
+account = 'beta@example.com';
+const betaPanel = makePanel();
+betaPanel.input.value = 'Beta default';
+FakeElement.templates.set('beta-page', [betaPanel.panel]);
+main.innerHTML = 'beta-page';
+ui.afterRender('apps');
+assert.equal(betaPanel.input.value, 'Beta default', 'one account never receives another account’s draft');
+betaPanel.input.value = 'Beta draft';
+document.dispatchEvent({ type: 'input', target: betaPanel.input });
+ui.capture('apps');
+
+ui.beforeRender();
+account = 'alpha@example.com';
+const alphaReturn = makePanel();
+FakeElement.templates.set('alpha-return', [alphaReturn.panel]);
+main.innerHTML = 'alpha-return';
+ui.afterRender('apps');
+assert.equal(alphaReturn.input.value, 'Unsaved connector label', 'switching back restores only the original account draft');
+
+const routeKey = [...storageMap.keys()].find(key => key.endsWith(':apps'));
+assert.ok(routeKey, 'UI state is stored by account and route');
+assert.ok([...storageMap.keys()].some(key => key.endsWith(':settings')) === false,
+  'routes without edited state do not create unnecessary drafts');
 
 const html = fs.readFileSync('index.html', 'utf8');
 assert.ok(html.includes('<script src="./lifelink-ui-state.js"></script>'));
@@ -135,5 +185,5 @@ assert.ok(!html.includes("render();if(location.hash==='#/settings')refreshMicros
 
 const worker = fs.readFileSync('service-worker.js', 'utf8');
 assert.ok(worker.includes('lifelink-ui-state.js'));
-assert.ok(worker.includes('v14-global-ui-state'));
+assert.ok(worker.includes('v15-global-ui-state-hardening'));
 console.log('LifeLink global UI-state persistence regressions passed.');
