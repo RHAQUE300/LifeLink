@@ -55,8 +55,8 @@ function create(options){
   const autocomplete=String(el.getAttribute&&el.getAttribute('autocomplete')||'').toLowerCase();
   const placeholder=String(el.getAttribute&&el.getAttribute('placeholder')||'');
   const metadata=[el.name,el.id,autocomplete,placeholder,el.getAttribute&&el.getAttribute('data-sensitive'),el.getAttribute&&el.getAttribute('data-secret')].filter(Boolean).join(' ');
-  const sensitiveAutocomplete=/(^|\\s)(current-password|new-password|one-time-code|cc-number|cc-csc|cc-exp|cc-exp-month|cc-exp-year)(\\s|$)/.test(autocomplete);
-  const authMaterial=/(?:[?&#](?:code|state|access_token|refresh_token|id_token)=|(?:^|\\s)Bearer\\s+[A-Za-z0-9._~-]+)/i.test(String(el.value||''));
+  const sensitiveAutocomplete=/(^|\s)(current-password|new-password|one-time-code|cc-number|cc-csc|cc-exp|cc-exp-month|cc-exp-year)(\s|$)/.test(autocomplete);
+  const authMaterial=/(?:[?&#](?:code|state|access_token|refresh_token|id_token)=|(?:^|\s)Bearer\s+[A-Za-z0-9._~-]+)/i.test(String(el.value||''));
   return SKIP.has(type)||SENSITIVE.test(metadata)||sensitiveAutocomplete||authMaterial||
    !!(el.hasAttribute&&(el.hasAttribute('data-sensitive')||el.hasAttribute('data-secret')))||
    !!(el.closest&&el.closest('#login-form,#signup-form,#supabase-password-form,[data-no-ui-persist],[data-sensitive],[data-secret]'));
