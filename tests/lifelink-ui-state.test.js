@@ -231,7 +231,7 @@ assert.equal(managerNode.innerHTML, 'latest status', 'latest status markup appli
 assert.ok(indexSource.includes('lifeLinkSetManagerMarkup(settings,markup)'));
 assert.ok(indexSource.includes('lifeLinkSetManagerMarkup(apps,markup)'));
 
-const worker = fs.readFileSync('service-worker.js', 'utf8');const worker = fs.readFileSync('service-worker.js', 'utf8');
+const worker = fs.readFileSync('service-worker.js', 'utf8');
 assert.ok(worker.includes('lifelink-ui-state.js'));
 assert.ok(worker.includes('v15-global-ui-state-hardening'));
 console.log('LifeLink global UI-state persistence regressions passed.');
