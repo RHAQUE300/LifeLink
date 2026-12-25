@@ -1,0 +1,18 @@
+'use strict';
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const moduleSource=fs.readFileSync('lifelink-ui-state.js','utf8');
+for(const term of ['lifelink.ui-state.v1:','aria-expanded','DETAILS','pagehide','beforeunload','password|passwd|secret','MAX_BYTES','MAX_FIELDS'])assert.ok(moduleSource.includes(term),'missing UI persistence safeguard: '+term);
+const html=fs.readFileSync('index.html','utf8');
+assert.ok(html.includes('<script src="./lifelink-ui-state.js"></script>'));
+assert.ok(html.includes('LifeLinkUIState?.beforeRender()'));
+assert.ok(html.includes("LifeLinkUIState?.afterRender('auth')"));
+assert.ok(html.includes('LifeLinkUIState?.afterRender(rt)'));
+assert.ok(html.indexOf('const U={q:')<html.indexOf('try{loadUserSession();}'),'U must be initialized before session restoration reads it');
+assert.ok(html.includes('lifeLinkRememberOAuthReturnRoute'));
+assert.ok(html.includes('lifeLinkRestoreOAuthReturnRoute'));
+assert.ok(!html.includes("render();if(location.hash==='#/settings')refreshMicrosoftConnectionStatus();scrollTo(0,0);"));
+const worker=fs.readFileSync('service-worker.js','utf8');
+assert.ok(worker.includes('lifelink-ui-state.js'));
+assert.ok(worker.includes('v14-global-ui-state'));
+console.log('LifeLink global UI-state persistence regressions passed.');
