@@ -6,7 +6,7 @@ if(root)root.LifeLinkUIState=api.create({window:root,document:root.document});
 })(typeof window!=='undefined'?window:globalThis,function(){
 'use strict';
 const VERSION=2,PREFIX='lifelink.ui-state.v2:',MAX_BYTES=90000,MAX_FIELDS=700;
-const SENSITIVE=/password|passwd|secret|token|api.?key|client.?secret|authorization|cookie|credential|verifier|oauth.?state|private.?key|access.?key|refresh.?token|session.?key|redirect.?url|authorization.?code|oauth.?callback|callback.?url|bearer/i;
+const SENSITIVE=/password|passwd|passphrase|recovery.?code|backup.?code|mfa.?code|security.?code|totp|secret|token|api.?key|client.?secret|authorization|cookie|credential|verifier|oauth.?state|private.?key|access.?key|refresh.?token|session.?key|redirect.?url|authorization.?code|oauth.?callback|callback.?url|bearer/i;
 const SKIP=new Set(['password','file','hidden','submit','button','reset','image']);
 const STATE_CLASSES=['on','active','selected','is-active','is-selected','collapsed','is-collapsed','expanded','open'];
 function create(options){
