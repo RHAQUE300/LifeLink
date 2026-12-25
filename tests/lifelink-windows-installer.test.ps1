@@ -92,7 +92,12 @@ Assert-Contains $openVpnEngine 'activeInlineBlock' "OpenVPN profiles must preser
 Assert-Contains $openVpnEngine 'unterminated inline credential block' "Malformed inline OpenVPN credentials must fail with a clear error."
 Assert-Contains $openVpnEngine 'discardInlineBlock' "Embedded VPN Gate credentials must be replaced by LifeLink's managed credential file."
 Assert-Contains $openVpnEngine 'VPN monitoring failed; LifeLink stopped the OpenVPN process' "A failed VPN monitor must stop an unverified tunnel."
-Assert-Contains $openVpnEngine 'force-stopped the process and confirmed that it exited' "Disconnect must force-stop OpenVPN if its management channel fails."
+$disconnectStart = $openVpnEngine.IndexOf('public async Task DisconnectAsync()')
+$disconnectEnd = $openVpnEngine.IndexOf('private async Task WatchAsync(', $disconnectStart)
+if ($disconnectStart -lt 0 -or $disconnectEnd -le $disconnectStart) { throw "Could not isolate the OpenVPN disconnect lifecycle for regression checks." }
+$disconnectMethod = $openVpnEngine.Substring($disconnectStart, $disconnectEnd - $disconnectStart)
+Assert-Contains $disconnectMethod 'ManagementCommandAsync\(port, password, "signal SIGTERM"\)' "Disconnect must retry through the authenticated management channel if the persistent client is unavailable."
+Assert-Contains $disconnectMethod 'child\.Kill\(entireProcessTree: true\)' "Disconnect must force-stop OpenVPN if both authenticated management paths fail."
 Assert-Contains $openVpnEngine 'OpenVPN emergency cleanup failed' "Abnormal engine disposal must attempt to stop a remaining OpenVPN process."
 Assert-Contains $openVpnEngine 'ManagementCommandAsync' "OpenVPN lifecycle control must use the authenticated management channel."
 Assert-Contains $openVpnEngine 'ConnectAsync\(IPAddress\.Loopback, port\)' "The management channel must connect only to the local loopback interface."
