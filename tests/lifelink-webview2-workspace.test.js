@@ -184,6 +184,8 @@ assert.match(storageMaintenance, /CoreWebView2BrowsingDataKinds\.BrowsingHistory
 assert.doesNotMatch(storageMaintenance, /CoreWebView2BrowsingDataKinds\.(?:AllProfile|AllSite|AllDomStorage|ServiceWorkers|CacheStorage|IndexedDb|LocalStorage|Cookies|PasswordAutosave)/,
   'maintenance must never clear service workers, site storage, cookies, or saved credentials');
 assert.match(storageMaintenance, /GetLastInputInfo/, 'maintenance must use Windows input-idle detection');
+assert.match(storageMaintenance, /MeasureProfileStorage/, 'maintenance must report the actual profile cache and persistent-storage footprint before and after cleanup');
+assert.match(host, /MeasureProfileStorage\(profile\.ProfilePath\)/, 'the native host must log storage measurements without deleting protected stores');
 assert.match(host, /RunScheduledWebViewMaintenanceAsync/, 'the native WebView2 host must execute scheduled maintenance');
 assert.match(host, /_webViewMaintenanceTimer\.Start\(\)/, 'maintenance scheduler must start after the WebView2 profile is initialized');
 assert.match(host, /_webViewMaintenanceTimer\.Stop\(\)/, 'maintenance scheduler must stop when the desktop window closes');
