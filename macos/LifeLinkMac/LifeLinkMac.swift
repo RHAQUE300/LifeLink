@@ -365,7 +365,7 @@ final class LifeLinkAppDelegate: NSObject, NSApplicationDelegate, WKNavigationDe
                     output[index] = "data-ciphers " + ciphers.joined(separator: ":")
                 } else {
                     // OpenVPN 2.7 no longer adds legacy cipher values to TLS negotiation automatically.
-                    output.append("data-ciphers DEFAULT:\(legacyCipher)")
+                    output.append("data-ciphers AES-256-GCM:AES-128-GCM:\(legacyCipher)")
                 }
             } else if !defaultCiphers.contains(legacyCipher) {
                 throw NSError(domain: "LifeLinkVPN", code: 14, userInfo: [NSLocalizedDescriptionKey: "The free relay requests an unsupported or insecure data-channel cipher: " + legacyCipher])
