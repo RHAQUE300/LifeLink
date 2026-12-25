@@ -79,7 +79,7 @@ assertBalancedCss('Collaboration Mode', collaborationCss);
 assertBalancedCss('Extension feature styles', extensionCss);
 
 const inlineStyles = [...html.matchAll(/\bstyle=["']([^"']*)["']/gi)].map(match => match[1]).join('\n');
-const allCss = [...mainStyles, ...popupStyles, devCss, collaborationCss, extensionCss, inlineStyles].join('\n');
+const allCss = [html, popupHtml, devCss, collaborationCss, extensionCss, inlineStyles].join('\n');
 const declarationSources = [html, popupHtml, allCss].join('\n');
 const declared = new Set([...declarationSources.matchAll(/--([\w-]+)\s*:/g)].map(match => match[1]));
 const dynamic = new Set([...html.matchAll(/setProperty\(\s*['"]--([\w-]+)/g)].map(match => match[1]));
