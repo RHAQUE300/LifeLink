@@ -529,6 +529,16 @@ assert.ok(googleRefreshSource.includes('googleStatusPromiseAccount===accountKey'
   'Google status refreshes only share an in-flight request for the same LifeLink account');
 assert.ok(googleRefreshSource.includes('String(currentEmail||\'\').toLowerCase()!==accountKey'),
   'Google responses from a previous account are discarded');
+assert.ok(indexSource.includes('function lifeLinkResetConnectorStatusForAccount(nextEmail){'),
+  'switching LifeLink accounts clears the cached Google and Microsoft connection status');
+assert.ok(indexSource.includes('lifeLinkResetConnectorStatusForAccount(nextEmail);'),
+  'both interactive sign-in and restored sessions reset connector state when the LifeLink identity changes');
+assert.ok(indexSource.includes('lifeLinkResetConnectorStatusForAccount(null);'),
+  'sign-out clears cached connector account details');
+assert.ok(indexSource.includes("googleConnectionStatus=null;googleConnectionError='';") &&
+  indexSource.includes("microsoftConnectionStatus=null;microsoftConnectionLoading=false;microsoftConnectionError='';"),
+  'the connector reset clears both provider status and stale loading/error state');
+
 
 const microsoftRefreshStart = indexSource.indexOf('async function refreshMicrosoftConnectionStatus(){');
 const microsoftRefreshEnd = indexSource.indexOf('async function startMicrosoftConnect(', microsoftRefreshStart);
