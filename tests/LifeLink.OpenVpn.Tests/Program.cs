@@ -1,4 +1,7 @@
 using System.Reflection;
+using System.Net;
+using System.Net.Sockets;
+using System.Text;
 
 var desktopAssembly = Assembly.Load("LifeLink");
 var engineType = desktopAssembly.GetType("LifeLink.Desktop.OpenVpnEngine", throwOnError: true)!;
@@ -130,5 +133,69 @@ Check(!CheckRoutes(routeCheck, mismatchedRouteTable),
 var routeLines = validRouteTable.Split('\n');
 Check(!CheckRoutes(routeCheck, string.Join(Environment.NewLine, routeLines.Take(3))),
     "a single split default route must not be treated as an established tunnel");
+
+
+var managementCommand = engineType.GetMethod("ManagementCommandAsync", BindingFlags.NonPublic | BindingFlags.Static)
+    ?? throw new InvalidOperationException("OpenVPN management command method was not found.");
+
+async Task InvokeManagementCommand(int port, string password, string command)
+{
+    try
+    {
+        var task = (Task)managementCommand.Invoke(null, new object[] { port, password, command })!;
+        await task;
+    }
+    catch (TargetInvocationException ex) when (ex.InnerException is not null)
+    {
+        throw ex.InnerException;
+    }
+}
+
+{
+    using var listener = new TcpListener(IPAddress.Loopback, 0);
+    listener.Start();
+    var port = ((IPEndPoint)listener.LocalEndpoint).Port;
+    var server = Task.Run(async () =>
+    {
+        using var client = await listener.AcceptTcpClientAsync();
+        using var stream = client.GetStream();
+        using var reader = new StreamReader(stream, Encoding.UTF8, leaveOpen: true);
+        using var writer = new StreamWriter(stream, new UTF8Encoding(false), leaveOpen: true) { AutoFlush = true };
+        await writer.WriteLineAsync("OpenVPN Management Interface Version 5 -- type 'help' for more info");
+        await writer.WriteLineAsync("ENTER PASSWORD:");
+        Check(await reader.ReadLineAsync().WaitAsync(TimeSpan.FromSeconds(3)) == "password \\"test-session-secret\\"",
+            "the management password must only be sent after a valid OpenVPN banner and password prompt");
+        await writer.WriteLineAsync("SUCCESS: password is correct");
+        Check(await reader.ReadLineAsync().WaitAsync(TimeSpan.FromSeconds(3)) == "signal SIGTERM",
+            "management commands must be sent only after successful authentication");
+        await writer.WriteLineAsync("SUCCESS: signal SIGTERM thrown");
+    });
+    await InvokeManagementCommand(port, "test-session-secret", "signal SIGTERM");
+    await server.WaitAsync(TimeSpan.FromSeconds(5));
+    listener.Stop();
+}
+
+{
+    using var listener = new TcpListener(IPAddress.Loopback, 0);
+    listener.Start();
+    var port = ((IPEndPoint)listener.LocalEndpoint).Port;
+    var server = Task.Run(async () =>
+    {
+        using var client = await listener.AcceptTcpClientAsync();
+        using var stream = client.GetStream();
+        using var reader = new StreamReader(stream, Encoding.UTF8, leaveOpen: true);
+        using var writer = new StreamWriter(stream, new UTF8Encoding(false), leaveOpen: true) { AutoFlush = true };
+        await writer.WriteLineAsync("Untrusted local service");
+        Check(await reader.ReadLineAsync().WaitAsync(TimeSpan.FromSeconds(3)) is null,
+            "a non-OpenVPN local service must never receive the management password");
+    });
+    Exception? failure = null;
+    try { await InvokeManagementCommand(port, "must-not-be-sent", "signal SIGTERM"); }
+    catch (IOException ex) { failure = ex; }
+    Check(failure is not null && failure.Message.Contains("did not identify", StringComparison.OrdinalIgnoreCase),
+        "the management client must reject a local service without the OpenVPN banner");
+    await server.WaitAsync(TimeSpan.FromSeconds(5));
+    listener.Stop();
+}
 
 Console.WriteLine("LifeLink OpenVPN profile parser regression tests passed.");
