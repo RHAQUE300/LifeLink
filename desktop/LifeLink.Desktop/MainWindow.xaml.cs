@@ -106,6 +106,8 @@ public partial class MainWindow : Window
     private bool _initializing;
     private string? _pendingDesktopDestination;
     private readonly DispatcherTimer _toolbarHideTimer = new() { Interval = TimeSpan.FromMilliseconds(1500) };
+    private readonly DispatcherTimer _webViewMaintenanceTimer = new() { Interval = TimeSpan.FromMinutes(1) };
+    private bool _webViewMaintenanceRunning;
     private bool _updateCheckInProgress;
     private bool _recentSnapshotsEnabled = true;
     private int _recentSnapshotCaptureSequence;
@@ -149,6 +151,7 @@ public partial class MainWindow : Window
         Loaded += MainWindow_Loaded;
         Closing += MainWindow_Closing;
         Closed += MainWindow_Closed;
+        _webViewMaintenanceTimer.Tick += async (_, _) => await RunScheduledWebViewMaintenanceAsync();
         _toolbarHideTimer.Tick += (_, _) => { _toolbarHideTimer.Stop(); if (!AppToolbar.IsMouseOver) SetToolbarVisible(false); };
         _appRailHideTimer.Tick += (_, _) => { _appRailHideTimer.Stop(); if (!AppRailPanel.IsMouseOver) SetAppRailVisible(false); };
         _homeBarHideTimer.Tick += (_, _) => { _homeBarHideTimer.Stop(); if (!AppHomeBar.IsMouseOver) SetHomeBarVisible(false); };
@@ -215,6 +218,8 @@ public partial class MainWindow : Window
             // on first use and shares this browser profile with the LifeLink workspace.
             SaveSuccessfulProfilePreference();
             ConfigureLifeLinkView();
+            _webViewMaintenanceTimer.Start();
+            StartupDiagnostics.Write("WebView2 storage maintenance scheduler started (7-day interval; 5-minute system-idle threshold).");
 
             LifeLinkView.Visibility = Visibility.Visible;
             AppOverlayCanvas.Visibility = Visibility.Collapsed;
@@ -367,6 +372,48 @@ public partial class MainWindow : Window
 
         if (Dispatcher.CheckAccess()) Publish();
         else Dispatcher.BeginInvoke(new Action(Publish));
+    }
+
+    private async Task RunScheduledWebViewMaintenanceAsync()
+    {
+        if (_webViewMaintenanceRunning || LifeLinkView.CoreWebView2 is null ||
+            AppOverlayCanvas.Visibility == Visibility.Visible) return;
+
+        var statePath = Path.Combine(_appDataDirectory, "Maintenance", "webview2-storage.json");
+        var lastRun = WebView2StorageMaintenance.ReadLastSuccessfulRun(statePath);
+        if (!WebView2StorageMaintenance.IsDue(lastRun, DateTime.UtcNow)) return;
+        if (!WebView2StorageMaintenance.IsSystemIdle(WebView2StorageMaintenance.RequiredIdleTime)) return;
+
+        _webViewMaintenanceRunning = true;
+        try
+        {
+            var snapshotPrunerReady = await LifeLinkView.CoreWebView2.ExecuteScriptAsync(
+                "typeof pruneRecentWebsiteSnapshots === 'function' ? 'ready' : 'not-ready'");
+            if (!string.Equals(snapshotPrunerReady.Trim('"'), "ready", StringComparison.Ordinal))
+                return; // Wait until the LifeLink workspace document is fully available.
+
+            var profile = LifeLinkView.CoreWebView2.Profile;
+            var storageBefore = WebView2StorageMaintenance.MeasureProfileStorage(profile.ProfilePath);
+            StartupDiagnostics.Write("Scheduled WebView2 storage maintenance started. Profile storage before: " +
+                string.Join(", ", storageBefore.Select(item => $"{item.Key}={item.Value / 1048576d:F1} MB")));
+            await WebView2StorageMaintenance.RunAsync(profile, statePath);
+            var storageAfter = WebView2StorageMaintenance.MeasureProfileStorage(profile.ProfilePath);
+            StartupDiagnostics.Write("WebView2 profile storage after: " +
+                string.Join(", ", storageAfter.Select(item => $"{item.Key}={item.Value / 1048576d:F1} MB")));
+            var snapshotCleanup = await LifeLinkView.CoreWebView2.ExecuteScriptAsync(
+                "JSON.stringify(pruneRecentWebsiteSnapshots())");
+            StartupDiagnostics.Write("Recents snapshot retention result: " + snapshotCleanup);
+            StartupDiagnostics.Write("Scheduled WebView2 storage maintenance completed successfully.");
+        }
+        catch (Exception ex)
+        {
+            // Maintenance is best-effort and must never interrupt the workspace.
+            StartupDiagnostics.Write("Scheduled WebView2 storage maintenance failed; it will retry when the app is next idle.", ex);
+        }
+        finally
+        {
+            _webViewMaintenanceRunning = false;
+        }
     }
 
     private async Task<CoreWebView2Environment> CreateBrowserEnvironmentAsync()
@@ -4105,6 +4152,7 @@ public partial class MainWindow : Window
 
     private void MainWindow_Closed(object? sender, EventArgs e)
     {
+        _webViewMaintenanceTimer.Stop();
         try
         {
             _toolbarHideTimer.Stop();

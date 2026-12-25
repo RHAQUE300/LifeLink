@@ -143,4 +143,45 @@ assert.ok(!pushed.some(item => item.content.includes('Local future event')), 'Fu
 assert.ok(!pushed.some(item => item.content.includes('Old local event')), 'Reminders older than 24 hours must not replay.');
 assert.equal(Object.keys(context.S.reminderLog).filter(key => key.startsWith('calendar:event:')).length, 2, 'Each due calendar reminder must be deduplicated.');
 
-console.log('LifeLink Recents snapshot, calendar visibility, and scheduled-reminder regressions passed.');
+
+const storageMaintenance = fs.readFileSync('desktop/LifeLink.Desktop/WebView2StorageMaintenance.cs', 'utf8');
+assert.match(storageMaintenance, /TimeSpan\.FromDays\(7\)/, 'WebView2 storage cleanup must be weekly');
+assert.match(storageMaintenance, /TimeSpan\.FromDays\(90\)/, 'browser history must retain the most recent 90 days');
+assert.match(storageMaintenance, /TimeSpan\.FromMinutes\(5\)/, 'maintenance must wait for five minutes of system inactivity');
+assert.match(storageMaintenance, /CoreWebView2BrowsingDataKinds\.DiskCache/, 'maintenance must clear the disposable HTTP disk cache');
+assert.match(storageMaintenance, /CoreWebView2BrowsingDataKinds\.BrowsingHistory/, 'maintenance must prune old browsing history');
+assert.doesNotMatch(storageMaintenance, /CoreWebView2BrowsingDataKinds\.(?:AllProfile|AllSite|AllDomStorage|ServiceWorkers|CacheStorage|IndexedDb|LocalStorage|Cookies|PasswordAutosave)/,
+  'maintenance must preserve service workers, CacheStorage, cookies, credentials, and persistent site databases');
+assert.match(desktop, /pruneRecentWebsiteSnapshots\(\)/, 'native maintenance must also expire old Recents webpage screenshots');
+assert.match(html, /function pruneRecentWebsiteSnapshots\(\)/, 'Recents must expose a safe local snapshot-retention routine');
+assert.match(html, /90\*24\*60\*60\*1000/, 'Recents snapshots must expire after 90 days');
+
+const snapshotStart = html.indexOf('function recentSnapshotStorageKey(){');
+const snapshotEnd = html.indexOf('function recentSnapshotFor(item){', snapshotStart);
+assert.ok(snapshotStart >= 0 && snapshotEnd > snapshotStart, 'Recents snapshot storage helpers must be independently testable.');
+const snapshotHelpers = html.slice(snapshotStart, snapshotEnd);
+const fixedNow = new Date('2026-12-26T00:00:00Z').getTime();
+const snapshotKey = 'lifelink.recent-snapshots.v1.test%40example.com';
+const snapshotStore = {
+  'https://old.example/': { dataUrl: 'data:image/jpeg;base64,old', capturedAt: fixedNow - 91 * 86400000 },
+  'https://fresh.example/': { dataUrl: 'data:image/jpeg;base64,fresh', capturedAt: fixedNow - 30 * 86400000 }
+};
+const localStore = new Map([[snapshotKey, JSON.stringify(snapshotStore)]]);
+const snapshotContext = vm.createContext({
+  currentEmail: 'test@example.com',
+  S: { email: 'test@example.com' },
+  Date: class extends Date { static now() { return fixedNow; } },
+  localStorage: {
+    getItem(key) { return localStore.get(key) ?? null; },
+    setItem(key, value) { localStore.set(key, value); },
+    removeItem(key) { localStore.delete(key); }
+  },
+  encodeURIComponent, String, Object, JSON, Number
+});
+vm.runInContext(snapshotHelpers + '; globalThis.pruneResult = pruneRecentWebsiteSnapshots();', snapshotContext);
+const prunedSnapshots = JSON.parse(localStore.get(snapshotKey));
+assert.equal(snapshotContext.pruneResult.removed, 1, 'Recents maintenance must remove snapshots older than 90 days.');
+assert.ok(!prunedSnapshots['https://old.example/'], 'An expired webpage preview must be removed from local storage.');
+assert.ok(prunedSnapshots['https://fresh.example/'], 'A recent webpage preview must remain available.');
+
+console.log('LifeLink Recents snapshot retention, calendar visibility, and scheduled-reminder regressions passed.');

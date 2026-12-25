@@ -60,6 +60,20 @@ The existing LifeLink workspace save path remains separate from browser-library 
 - The destructive one-time global activity cleanup migration has been removed; the browser/runtime update does not clear notifications or recent activity.
 - Browser bookmarks are saved to the normal library and signed-in account data. Protected records remain in the encrypted library.
 
+## WebView2 storage maintenance
+
+LifeLink Desktop maintains its persistent WebView2 profile conservatively. Once every seven days, when Windows has reported at least five minutes without keyboard or mouse input and the external WebView2 workspace is closed, the desktop host:
+
+- Clears the WebView2 HTTP disk cache, which can be downloaded again.
+- Removes browsing-history entries older than 90 days while retaining newer history.
+- Expires device-local Recents webpage screenshots older than 90 days.
+
+The maintenance timestamp is stored separately under `%LOCALAPPDATA%\\LifeLink\\Maintenance`. A failed cleanup is logged and retried on a later idle check; it never blocks startup or interrupts the workspace.
+
+Automatic maintenance deliberately does **not** clear service-worker registrations, CacheStorage, cookies, saved credentials, IndexedDB, Local Storage, or other persistent site data. Those stores may contain sign-in sessions, offline resources, connected-app state, and LifeLink data. Recent snapshots are stored separately in the account-scoped Recents local-storage key and are pruned by capture timestamp.
+
+The WebView2 public browsing-data API exposes disk-cache and history cleanup, but not an independent Code Cache cleanup operation. LifeLink therefore does not delete Chromium profile directories or manipulate open browser databases directly. Service Worker and Code Cache storage may remain substantial; reducing those safely requires separate profiling and targeted app/site changes rather than blanket deletion. Each scheduled run also records the measured sizes of the Disk Cache, Code Cache, Service Worker (including CacheStorage, ScriptCache, and Database subfolders), IndexedDB, and Local Storage directories before and after cleanup. This makes it possible to verify which stores are growing without modifying protected data.
+
 ## Integrated OpenVPN interface
 
 The Windows VPN page includes a LifeLink-native live interface backed by the **same OpenVPN process** that creates the device-wide tunnel. LifeLink authenticates to the process's localhost management socket and subscribes to OpenVPN state, log and transfer-counter notifications. One authenticated management connection is shared by the event reader and lifecycle commands; LifeLink does not start a second OpenVPN process or open a competing management client. The management socket is bound to `127.0.0.1` and uses a per-session random password.

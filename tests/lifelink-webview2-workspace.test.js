@@ -175,4 +175,22 @@ assert.match(host, /LifeLinkView\.Clip = new RectangleGeometry\(new Rect\(left, 
   'only the visible island panel may be raised above the browser workspace');
 assert.match(host, /RefreshLifeLinkIslandOverlayBounds\(\)/,
   'an already-open island must be restored above WebView2 when the workspace opens');
-console.log('WebView2 workspace structure and bridge regression checks passed.');
+const storageMaintenance = fs.readFileSync(path.join(root, 'desktop/LifeLink.Desktop/WebView2StorageMaintenance.cs'), 'utf8');
+assert.match(storageMaintenance, /^using System\.IO;/, 'the storage-maintenance helper must import file-system APIs explicitly');
+assert.match(storageMaintenance, /TimeSpan\.FromDays\(7\)/, 'WebView2 maintenance must run no more frequently than every seven days');
+assert.match(storageMaintenance, /TimeSpan\.FromDays\(90\)/, 'browsing history retention must be 90 days');
+assert.match(storageMaintenance, /TimeSpan\.FromMinutes\(5\)/, 'automatic cleanup must wait for at least five minutes of system inactivity');
+assert.match(storageMaintenance, /CoreWebView2BrowsingDataKinds\.DiskCache/, 'maintenance must clear only disposable WebView2 disk cache');
+assert.match(storageMaintenance, /CoreWebView2BrowsingDataKinds\.BrowsingHistory/, 'maintenance must prune old browsing history');
+assert.doesNotMatch(storageMaintenance, /CoreWebView2BrowsingDataKinds\.(?:AllProfile|AllSite|AllDomStorage|ServiceWorkers|CacheStorage|IndexedDb|LocalStorage|Cookies|PasswordAutosave)/,
+  'maintenance must never clear service workers, site storage, cookies, or saved credentials');
+assert.match(storageMaintenance, /GetLastInputInfo/, 'maintenance must use Windows input-idle detection');
+assert.match(storageMaintenance, /MeasureProfileStorage/, 'maintenance must report the actual profile cache and persistent-storage footprint before and after cleanup');
+assert.match(storageMaintenance, /Service Worker CacheStorage/, 'diagnostics must distinguish service-worker CacheStorage from script cache and database files');
+assert.match(storageMaintenance, /Service Worker ScriptCache/, 'diagnostics must report the service-worker script cache separately');
+assert.match(host, /MeasureProfileStorage\(profile\.ProfilePath\)/, 'the native host must log storage measurements without deleting protected stores');
+assert.match(host, /AppOverlayCanvas\.Visibility == Visibility\.Visible/, 'maintenance must wait until the user closes the active WebView2 workspace');
+assert.match(host, /RunScheduledWebViewMaintenanceAsync/, 'the native WebView2 host must execute scheduled maintenance');
+assert.match(host, /_webViewMaintenanceTimer\.Start\(\)/, 'maintenance scheduler must start after the WebView2 profile is initialized');
+assert.match(host, /_webViewMaintenanceTimer\.Stop\(\)/, 'maintenance scheduler must stop when the desktop window closes');
+console.log('WebView2 workspace and storage-maintenance regression checks passed.');
