@@ -231,6 +231,14 @@ assert.equal(managerNode.innerHTML, 'latest status', 'latest status markup appli
 assert.ok(indexSource.includes('lifeLinkSetManagerMarkup(settings,markup)'));
 assert.ok(indexSource.includes('lifeLinkSetManagerMarkup(apps,markup)'));
 
+assert.ok(html.includes('function lifeLinkSetManagerMarkup(node,markup)'),
+  'Google and Microsoft account managers must share the active-control refresh guard');
+assert.ok(html.includes('if(node.contains(document.activeElement))'),
+  'background account refreshes must defer replacement while a user is interacting with the panel');
+assert.ok(html.includes("const appsRoot=$('#al'),focused=document.activeElement"),
+  'Google status polling must not rerender the Apps workspace while it contains focus');
+assert.ok(html.includes('lifeLinkSetManagerMarkup(settings,markup)'));
+assert.ok(html.includes('lifeLinkSetManagerMarkup(apps,markup)'));
 const worker = fs.readFileSync('service-worker.js', 'utf8');
 assert.ok(worker.includes('lifelink-ui-state.js'));
 assert.ok(worker.includes('v15-global-ui-state-hardening'));
