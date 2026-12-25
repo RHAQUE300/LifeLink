@@ -1,6 +1,7 @@
 'use strict';
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
+const vm = require('node:vm');
 const { create } = require('../lifelink-ui-state.js');
 
 class FakeElement {
@@ -202,7 +203,36 @@ assert.ok(html.includes('lifeLinkRestoreOAuthReturnRoute'));
 assert.ok(!html.includes("render();if(location.hash==='#/settings')refreshMicrosoftConnectionStatus();scrollTo(0,0);"),
   'route changes must not unconditionally discard restored scroll position');
 
-const worker = fs.readFileSync('service-worker.js', 'utf8');
+// Connector status polling must not replace a manager while the user is editing it.
+const indexSource = fs.readFileSync('index.html', 'utf8');
+const helperStart = indexSource.indexOf('function lifeLinkSetManagerMarkup(node,markup){');
+const helperEnd = indexSource.indexOf('\nfunction renderGoogleManager()', helperStart);
+assert.ok(helperStart >= 0 && helperEnd > helperStart, 'connector manager refresh guard exists');
+const managerHelperSource = indexSource.slice(helperStart, helperEnd);
+const pendingTimers = [];
+const managerDocument = { activeElement: null };
+const managerSandbox = { document: managerDocument, setTimeout: callback => pendingTimers.push(callback) };
+const setManagerMarkup = vm.runInNewContext('(' + managerHelperSource + ')', managerSandbox);
+let focusoutHandler = null;
+const editingControl = {};
+const managerNode = {
+  innerHTML: 'original manager',
+  contains(target) { return target === editingControl; },
+  addEventListener(type, callback) { if (type === 'focusout') focusoutHandler = callback; }
+};
+managerDocument.activeElement = editingControl;
+setManagerMarkup(managerNode, 'stale status');
+setManagerMarkup(managerNode, 'latest status');
+assert.equal(managerNode.innerHTML, 'original manager', 'background refreshes do not destroy the active form');
+assert.equal(managerNode.__lifeLinkPendingMarkup, 'latest status', 'only the newest pending refresh is retained');
+managerDocument.activeElement = {};
+focusoutHandler();
+pendingTimers.shift()();
+assert.equal(managerNode.innerHTML, 'latest status', 'latest status markup applies after the user leaves the form');
+assert.ok(indexSource.includes('lifeLinkSetManagerMarkup(settings,markup)'));
+assert.ok(indexSource.includes('lifeLinkSetManagerMarkup(apps,markup)'));
+
+const worker = fs.readFileSync('service-worker.js', 'utf8');const worker = fs.readFileSync('service-worker.js', 'utf8');
 assert.ok(worker.includes('lifelink-ui-state.js'));
 assert.ok(worker.includes('v15-global-ui-state-hardening'));
 console.log('LifeLink global UI-state persistence regressions passed.');
