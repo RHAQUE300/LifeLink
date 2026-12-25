@@ -2199,7 +2199,7 @@ function freshUserData(name){
   };
 }
 
-let currentEmail = null;
+let currentEmail = null,lifeLinkGitHubOAuthCallbackActive=false;
 function lifeLinkRememberOAuthReturnRoute(){
  try{const route=String(location.hash||'');if(/^#\/[a-z][a-z0-9_-]*(?:\/[^?#]*)?$/i.test(route))sessionStorage.setItem('lifelink.oauth.returnRoute',route);window.LifeLinkUIState?.flush()}
  catch(error){console.warn('LifeLink could not preserve the current route before authorization:',error)}
@@ -2210,7 +2210,7 @@ function lifeLinkRestoreOAuthReturnRoute(){
 }
 function lifeLinkFinishGitHubOAuthCallback(){
  try{return lifeLinkRestoreOAuthReturnRoute()}
- finally{try{sessionStorage.removeItem('lifelink.oauth.github_callback_active')}catch(error){console.warn('LifeLink could not clear the GitHub callback marker:',error)}}
+ finally{lifeLinkGitHubOAuthCallbackActive=false}
 }
 try{currentEmail=localStorage.getItem('lifelink.currentEmail')||null;}
 catch(error){console.warn('LifeLink could not read the saved account pointer; starting in sign-in mode.',error);}
@@ -2305,7 +2305,7 @@ catch(error){
 // Composio connector hand-offs return to the app without necessarily creating
 // a new Supabase auth event. Restore their saved route during normal startup;
 // GitHub's PKCE callback owns its route until its state has been validated.
-try{if(!sessionStorage.getItem('lifelink.oauth_state')&&!sessionStorage.getItem('lifelink.oauth.github_callback_active'))lifeLinkRestoreOAuthReturnRoute()}catch(error){console.warn('LifeLink could not inspect its OAuth return state:',error)}
+try{if(!sessionStorage.getItem('lifelink.oauth_state'))lifeLinkRestoreOAuthReturnRoute()}catch(error){console.warn('LifeLink could not inspect its OAuth return state:',error)}
 
 function persistAccounts(){
   try{ localStorage.setItem('lifelink.accounts', JSON.stringify(userAccounts)); return true; }
@@ -11208,7 +11208,7 @@ function disconnectGitHub(){
   if(!saved || state !== saved) return;                       // not a flow we started
   // Hold the saved route until this PKCE callback has completed. bootAuth()
   // can run concurrently and must not consume it during the token exchange.
-  sessionStorage.setItem('lifelink.oauth.github_callback_active','1');
+  lifeLinkGitHubOAuthCallbackActive=true;
   sessionStorage.removeItem('lifelink.oauth_state'); sessionStorage.removeItem('lifelink.pkce_verifier');
   if(!S || !S.loggedIn){ lifeLinkFinishGitHubOAuthCallback(); toast('Please sign in, then connect GitHub again.'); return; }
   if(!ghConfigured()){ lifeLinkFinishGitHubOAuthCallback(); toast('GitHub isn’t configured on this site.'); return; }
@@ -11855,7 +11855,7 @@ function finishLifeLinkStartup(){
       if(error)throw error;
       supabaseSession=data.session;
       if(data.session?.user){
-        if(!sessionStorage.getItem('lifelink.oauth.github_callback_active'))lifeLinkRestoreOAuthReturnRoute();
+        if(!lifeLinkGitHubOAuthCallbackActive)lifeLinkRestoreOAuthReturnRoute();
         currentEmail=data.session.user.email.toLowerCase();
         if(!userAccounts[currentEmail])userAccounts[currentEmail]={data:freshUserData(nameFromEmail(currentEmail))};
         if(!userAccounts[currentEmail].data)userAccounts[currentEmail].data=freshUserData(nameFromEmail(currentEmail));
