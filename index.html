@@ -1956,6 +1956,7 @@ async function refreshGoogleConnectionStatus(){
   if(googleStatusPromise&&googleStatusPromiseAccount===accountKey)return googleStatusPromise;
   const request=(async()=>{
     googleConnectionError='';
+    renderGoogleManager();
     try{
       const result=await googleApi('/api/google/composio/status');
       if(!S?.loggedIn||String(currentEmail||'').toLowerCase()!==accountKey)return;
@@ -7282,6 +7283,7 @@ async function refreshMicrosoftConnectionStatus(){
   if(microsoftStatusPromise&&microsoftStatusPromiseAccount===accountKey)return microsoftStatusPromise;
   const request=(async()=>{
     microsoftConnectionLoading=true;microsoftConnectionError="";
+    renderMicrosoftManager();
     try{
       const status=await microsoftApi("/api/microsoft/status");
       if(!S?.loggedIn||String(currentEmail||'').toLowerCase()!==accountKey)return;
