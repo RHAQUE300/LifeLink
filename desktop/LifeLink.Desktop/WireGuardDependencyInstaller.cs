@@ -8,7 +8,8 @@ namespace LifeLink.Desktop;
 /// <summary>
 /// Installs or upgrades the official, architecture-matched WireGuard for
 /// Windows package carried by LifeLink's managed installer/update payload.
-/// The MSI's DO_NOT_LAUNCH property prevents its separate tray UI opening.
+/// It is invoked only on the first WireGuard connection. DO_NOT_LAUNCH
+/// prevents its separate tray UI from opening.
 /// </summary>
 internal static class WireGuardDependencyInstaller
 {
