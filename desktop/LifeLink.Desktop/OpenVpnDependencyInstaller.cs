@@ -8,8 +8,8 @@ namespace LifeLink.Desktop;
 
 /// <summary>
 /// Applies the optional OpenVPN command-line engine carried inside each Windows
-/// Velopack full release. This runs before WPF starts, but failures are caught by
-/// the app startup coordinator and do not prevent the WireGuard workspace opening.
+/// Velopack full release. It is invoked only when a user starts an OpenVPN
+/// connection, so VPN dependency installation never blocks workspace startup.
 /// </summary>
 internal static class OpenVpnDependencyInstaller
 {
@@ -35,8 +35,7 @@ internal static class OpenVpnDependencyInstaller
             $"OpenVPN-{RequiredMsiBuild}-{architecture}.msi");
 
         // Portable ZIPs intentionally remain app-only. Managed Velopack update
-        // packages contain this payload; the bundled setup EXE installs OpenVPN
-        // before LifeLink's MSI is launched.
+        // packages and the app MSI carry this payload alongside the app files.
         if (!File.Exists(msiPath))
         {
             StartupDiagnostics.Write("No bundled OpenVPN dependency payload is present; skipping prerequisite installation (portable/app-only package).");
