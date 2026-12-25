@@ -17,7 +17,6 @@ function create(options){
  const getAccount=options.getAccount||(()=>{try{return storage&&storage.getItem('lifelink.currentEmail')||'local'}catch(_){return'local'}});
  let activeRoute=null,timer=null,restoring=false,bound=false;
  const pendingReplacements=new WeakMap(),scheduledReplacements=new WeakSet();
- const pendingReplacements=new WeakMap(),scheduledReplacements=new WeakSet();
  function routeName(value){const m=String(value||(host&&host.location&&host.location.hash)||'#/home').match(/^#\/?([^/?#]+)/);return m?m[1].toLowerCase():'auth'}
  function keyForRoute(route){return PREFIX+encodeURIComponent(String(getAccount()||'local').trim().toLowerCase().slice(0,254))+':'+encodeURIComponent(routeName(route))}
  function pathFor(el,scope){const parts=[];let node=el;while(node&&node!==scope){const p=node.parentElement;if(!p)return'';const same=Array.from(p.children).filter(x=>x.tagName===node.tagName);parts.unshift(node.tagName.toLowerCase()+':'+same.indexOf(node));node=p}return node===scope?'path:'+parts.join('/') :''}
