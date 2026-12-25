@@ -1792,7 +1792,8 @@ html,body,*{scrollbar-width:none!important;scrollbar-color:transparent transpare
 .ll-browser-vault-browser-disclosure>.ll-browser-profiles-actions{padding:0 18px 12px;max-width:none;justify-content:flex-start}
 .ll-browser-vault-browser-disclosure>.ll-browser-runtime-body{padding:0 18px 18px}
 @media(max-width:620px){.ll-browser-vault-browser-disclosure>.ll-browser-profiles-heading{align-items:flex-start;padding:14px!important}.ll-browser-vault-browser-disclosure>.ll-browser-profiles-actions{padding:0 14px 12px}.ll-browser-vault-browser-disclosure>.ll-browser-runtime-body{padding:0 14px 14px}}
-</style></head><body><div id="ll-startup-screen" role="status" aria-live="polite"><div class="ll-startup-inner"><div class="ll-startup-brand"><img src="./lifelink-logo.webp" alt=""><strong>LifeLink</strong></div><div class="ll-startup-status"><span id="ll-startup-label">Starting LifeLink…</span><div class="ll-startup-track"><i id="ll-startup-progress"></i></div></div></div></div>
+</style><script src="./lifelink-ui-state.js"></script>
+</head><body><div id="ll-startup-screen" role="status" aria-live="polite"><div class="ll-startup-inner"><div class="ll-startup-brand"><img src="./lifelink-logo.webp" alt=""><strong>LifeLink</strong></div><div class="ll-startup-status"><span id="ll-startup-label">Starting LifeLink…</span><div class="ll-startup-track"><i id="ll-startup-progress"></i></div></div></div></div>
 
 <header class="glass" id="app-header" style="display:none">
   <a class="logo" href="#/home" aria-label="LifeLink home" aria-keyshortcuts="Alt+H" title="Home · Alt+H (Option+H on Mac; Ctrl+Alt+H on Chromebook)">
@@ -1991,6 +1992,7 @@ async function startGoogleConnect(forceNewAccount=false,additionalScopes=[],logi
     }
     if(!connected.redirectUrl)throw new Error('Composio did not return a Google sign-in link.');
     googleConnectionBusy=false;
+    lifeLinkRememberOAuthReturnRoute();
     window.location.assign(connected.redirectUrl);
   }catch(error){
     googleConnectionBusy=false;
@@ -2133,6 +2135,7 @@ async function finishSupabaseLogin(user){
 }
 async function signInWithGoogle(){
   if(!await ensureSupabaseClient()){toast('The sign-in service could not be loaded. Please try again or use Demo Account.');return}
+  lifeLinkRememberOAuthReturnRoute();
   const {error}=await supabaseClient.auth.signInWithOAuth({provider:'google',options:{redirectTo:location.origin+location.pathname}});
   if(error)toast('Google sign-in failed: '+error.message);
 }
@@ -2197,6 +2200,14 @@ function freshUserData(name){
 }
 
 let currentEmail = null;
+function lifeLinkRememberOAuthReturnRoute(){
+ try{const route=String(location.hash||'');if(/^#\/[a-z][a-z0-9_-]*(?:\/[^?#]*)?$/i.test(route))sessionStorage.setItem('lifelink.oauth.returnRoute',route);window.LifeLinkUIState?.flush()}
+ catch(error){console.warn('LifeLink could not preserve the current route before authorization:',error)}
+}
+function lifeLinkRestoreOAuthReturnRoute(){
+ try{const route=sessionStorage.getItem('lifelink.oauth.returnRoute');if(!route||!/^#\/[a-z][a-z0-9_-]*(?:\/[^?#]*)?$/i.test(route))return false;if(!location.hash||!location.hash.startsWith('#/'))history.replaceState({},document.title,location.pathname+location.search+route);sessionStorage.removeItem('lifelink.oauth.returnRoute');return true}
+ catch(error){console.warn('LifeLink could not restore its previous route after authorization:',error);return false}
+}
 try{currentEmail=localStorage.getItem('lifelink.currentEmail')||null;}
 catch(error){console.warn('LifeLink could not read the saved account pointer; starting in sign-in mode.',error);}
 let userAccounts;
@@ -2206,6 +2217,8 @@ if(!userAccounts||typeof userAccounts!=='object'||Array.isArray(userAccounts))us
 
 /* Legacy cleanup migration removed: existing notifications and activity are preserved. */
 let S = null;
+
+const U={q:'',f:'All',s:'Deadline',aq:'',ac:'All',appTab:'mine',nq:'',nid:null,nf:'All',cm:new Date(),cv:'Month',tid:null,todoRange:'upcoming',todoSections:{events:true,tasks:true},todoEventGroups:{},noteEditorMode:'type',noteInkTool:'draw'};
 
 const nameFromEmail=e=>{const n=String(e||'').split('@')[0];return n?n.charAt(0).toUpperCase()+n.slice(1):'User'};
 const cloneData=o=>JSON.parse(JSON.stringify(o));
@@ -2337,7 +2350,7 @@ document.addEventListener('visibilitychange',()=>{
 });
 
 
-const U={q:'',f:'All',s:'Deadline',aq:'',ac:'All',appTab:'mine',nq:'',nid:null,nf:'All',cm:new Date(),cv:'Month',tid:null,todoRange:'upcoming',todoSections:{events:true,tasks:true},todoEventGroups:{},noteEditorMode:'type',noteInkTool:'draw'};
+
 let T={len:25,left:25*60,run:false,end:0,brk:false},iv;
 let smartWorkTrackingTimer=null,smartWorkTrackingBound=false,smartWorkLastSave=0,smartBreakPlanning=false;
 const CATS=['Productivity','Communication','Email & calendars','Cloud storage','Education','AI','Creative & media','Browsers & search','Google'],
@@ -5101,6 +5114,7 @@ const V_signup=()=>'<div class="ll-auth-shell"><section class="glass ll-auth-car
 function switchLifeLinkAuthPage(mode){lifeLinkAuthMode=mode==='signup'?'signup':'login';render();}
 async function signInWithMicrosoft(){
  if(!await ensureSupabaseClient()){toast('The sign-in service could not be loaded.');return}
+ lifeLinkRememberOAuthReturnRoute();
  const {error}=await supabaseClient.auth.signInWithOAuth({provider:'azure',options:{redirectTo:location.origin+location.pathname,scopes:'email'}});
  if(error)toast('Microsoft sign-in failed: '+error.message);
 }
@@ -5772,6 +5786,7 @@ function showLifeLinkUninstallHelp(){
  bd.classList.add('open');
 }
 function render(){
+  window.LifeLinkUIState?.beforeRender();
   if(!S || !S.loggedIn){
     lifeLinkBrowserVaultStopCloudPoll();
     $('#app-header').style.display='none';$('#dock').style.display='none';
@@ -5805,6 +5820,7 @@ function render(){
         }else toast((signingUp?'Sign-up':'Sign-in')+' failed: '+message.slice(0,180));
       }
     };
+    window.LifeLinkUIState?.afterRender('auth');
     return;
   }
 
@@ -5829,6 +5845,7 @@ function render(){
   applyLanguage(document.body);
   badge();checkRecoveryAlerts();
   if(rt==='activity')setTimeout(()=>classifyNotificationsWithAI(),180);if(rt=='todo')tl();if(rt=='notes')nl();if(rt=='apps')al();if(rt=='settings'&&googleConnectionStatus===null)refreshGoogleConnectionStatus();if(rt==='calendar'&&S.loggedIn&&!googleCalendarSyncing&&(!googleCalendarLastAttempt||Date.now()-googleCalendarLastAttempt>600000))refreshGoogleCalendar();
+  window.LifeLinkUIState?.afterRender(rt);
 }
 function nav(k){const c=U.cm;U.cm=U.cv=='Week'?new Date(c.getFullYear(),c.getMonth(),c.getDate()+7*k):new Date(c.getFullYear(),c.getMonth()+k,1)}
 function saveEv(e,o){
@@ -7191,6 +7208,7 @@ async function startMicrosoftConnect(accountType="work"){
     const result=await microsoftApi("/api/microsoft/connect","POST",{accountType});
     if(result.alreadyConnected){await refreshMicrosoftConnectionStatus();toast("That Microsoft account is already connected.");return}
     if(!result.redirectUrl)throw new Error("Composio did not return a sign-in link.");
+    lifeLinkRememberOAuthReturnRoute();
     window.location.assign(result.redirectUrl);
   }catch(error){toast("Microsoft connection failed: "+String(error?.message||error).slice(0,180))}
 }
@@ -11080,7 +11098,7 @@ if(dockContent){
 let ly=0;addEventListener('scroll',()=>{$('#dock').classList.toggle('hide',scrollY>ly&&scrollY>140);ly=scrollY},{passive:true});
 addEventListener('hashchange',()=>{
   if(!S.loggedIn){location.hash='#/login';return;}
-  render();if(location.hash==='#/settings')refreshMicrosoftConnectionStatus();scrollTo(0,0);const m=$('main');m.classList.remove('in');void m.offsetWidth;m.classList.add('in')
+  render();if(location.hash==='#/settings')refreshMicrosoftConnectionStatus();const m=$('main');m.classList.remove('in');void m.offsetWidth;m.classList.add('in')
 });
 
 
@@ -11105,6 +11123,7 @@ async function startGitHubConnect(){
   sessionStorage.setItem('lifelink.pkce_verifier', verifier);
   sessionStorage.setItem('lifelink.oauth_state', state);
   const redirectUri = location.origin + location.pathname;
+  lifeLinkRememberOAuthReturnRoute();
   location.href = `https://github.com/login/oauth/authorize?client_id=${encodeURIComponent(LL_CONFIG.githubClientId)}&redirect_uri=${encodeURIComponent(redirectUri)}&scope=${encodeURIComponent('read:user')}&state=${encodeURIComponent(state)}&code_challenge=${encodeURIComponent(challenge)}&code_challenge_method=S256`;
 }
 function disconnectGitHub(){
@@ -11758,6 +11777,7 @@ function finishLifeLinkStartup(){
       if(error)throw error;
       supabaseSession=data.session;
       if(data.session?.user){
+        lifeLinkRestoreOAuthReturnRoute();
         currentEmail=data.session.user.email.toLowerCase();
         if(!userAccounts[currentEmail])userAccounts[currentEmail]={data:freshUserData(nameFromEmail(currentEmail))};
         if(!userAccounts[currentEmail].data)userAccounts[currentEmail].data=freshUserData(nameFromEmail(currentEmail));
