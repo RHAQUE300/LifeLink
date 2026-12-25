@@ -573,6 +573,17 @@ internal sealed class OpenVpnEngine : IDisposable
                 "OpenVPN requested interactive credential input. LifeLink does not display or persist password prompts in the live console.",
                 "", null, null);
 
+        if (line.StartsWith(">FATAL:", StringComparison.OrdinalIgnoreCase))
+            return new OpenVpnManagementEvent(0, "warning", DateTime.UtcNow,
+                "OpenVPN reported a fatal engine event: " + SafeManagementMessage(line[7..]),
+                "", null, null);
+
+        if (line.StartsWith(">NEED-OK:", StringComparison.OrdinalIgnoreCase) ||
+            line.StartsWith(">NEED-STR:", StringComparison.OrdinalIgnoreCase))
+            return new OpenVpnManagementEvent(0, "warning", DateTime.UtcNow,
+                "OpenVPN requested an interactive confirmation or text response. LifeLink withheld the prompt details from the live console.",
+                "", null, null);
+
         if (line.StartsWith(">HOLD:", StringComparison.OrdinalIgnoreCase) ||
             line.StartsWith(">INFO:", StringComparison.OrdinalIgnoreCase))
         {
