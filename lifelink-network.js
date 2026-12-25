@@ -82,6 +82,7 @@
   function isPublicIpv4(ip) {
     const parts = String(ip || '').split('.').map(Number);
     if (parts.length !== 4 || parts.some(part => !Number.isInteger(part) || part < 0 || part > 255)) return false;
+    if (parts.join('.') !== String(ip)) return false;
     const [a, b, c] = parts;
     if (a === 0 || a === 10 || a === 127 || a >= 224) return false;
     if (a === 100 && b >= 64 && b <= 127) return false;
