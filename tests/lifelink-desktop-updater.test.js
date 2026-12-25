@@ -45,6 +45,8 @@ assert.ok(startupDiagnostics.includes('"LifeLink", "Logs", "startup.log"'));
 assert.ok(app.includes('StartupDiagnostics.Write("Velopack startup hooks completed.")'));
 assert.ok(app.includes('OpenVpnDependencyInstaller.EnsureInstalled()'), 'the updated app must attempt to repair the OpenVPN runtime before WPF startup');
 assert.ok(app.includes('Continuing LifeLink startup.'), 'an unavailable OpenVPN runtime must not prevent LifeLink or the WireGuard workspace from opening');
+assert.ok(app.includes('OpenVPN is unavailable; its provider options will remain disabled'), 'OpenVPN repair failures must remain isolated to OpenVPN providers');
+assert.ok(app.includes('WireGuard dependency is unavailable'), 'WireGuard repair failures must remain isolated to WireGuard providers');
 assert.ok(openVpnInstaller.includes('UseShellExecute = true') && openVpnInstaller.includes('Verb = "runas"'), 'OpenVPN updates must use an explicit Windows elevation prompt');
 assert.ok(openVpnInstaller.includes('process.ExitCode is not (0 or 3010)'), 'OpenVPN MSI failures must stop app startup');
 assert.ok(openVpnInstaller.includes('GetInstalledVersion') && openVpnInstaller.includes('RequiredOpenVpnVersion'), 'OpenVPN must be version-checked before and after installation');
