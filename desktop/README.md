@@ -62,7 +62,7 @@ The existing LifeLink workspace save path remains separate from browser-library 
 
 ## WebView2 storage maintenance
 
-LifeLink Desktop maintains its persistent WebView2 profile conservatively. Once every seven days, when Windows has reported at least five minutes without keyboard or mouse input, the desktop host:
+LifeLink Desktop maintains its persistent WebView2 profile conservatively. Once every seven days, when Windows has reported at least five minutes without keyboard or mouse input and the external WebView2 workspace is closed, the desktop host:
 
 - Clears the WebView2 HTTP disk cache, which can be downloaded again.
 - Removes browsing-history entries older than 90 days while retaining newer history.
