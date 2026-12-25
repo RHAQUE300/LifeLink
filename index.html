@@ -6770,7 +6770,7 @@ function lifeLinkBrowserRuntimeCard(){
       await lifeLinkBrowserVaultSave(false,true);
       const hidden=lifeLinkBrowserProfileDismissedIds();source.profiles.forEach(item=>{if(item.profileId)hidden.add(String(item.profileId))});
       localStorage.setItem(lifeLinkBrowserProfileDismissedKey(),JSON.stringify([...hidden]));
-      toast('Profile removed from LifeLink. Original browser data was left untouched.');
+      toast(source.browser+' data removed from LifeLink. Original browser data was left untouched.');
       al();
      }catch(error){
       lifeLinkBrowserVaultRecords=originalProtected;
