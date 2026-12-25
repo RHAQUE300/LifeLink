@@ -112,7 +112,9 @@ function makePanel() {
   authRedirect.type = 'url'; authRedirect.setAttribute('placeholder', 'Paste the full redirect URL after sign-in');
   const vaultPassphrase = panel.appendChild(new FakeElement('input', 'vault-passphrase'));
   vaultPassphrase.type = 'text'; vaultPassphrase.setAttribute('placeholder', 'Vault passphrase');
-  return { panel, details, input, secret, markedSecret, authRedirect, vaultPassphrase };
+  const verificationCode = panel.appendChild(new FakeElement('input', 'verification-code'));
+  verificationCode.type = 'text'; verificationCode.name = 'verificationCode';
+  return { panel, details, input, secret, markedSecret, authRedirect, vaultPassphrase, verificationCode };
 }
 const storageMap = new Map();
 const storage = {
@@ -157,6 +159,8 @@ first.authRedirect.value = 'https://example.test/callback?code=authorization-cod
 document.dispatchEvent({ type: 'input', target: first.authRedirect });
 first.vaultPassphrase.value = 'private-vault-passphrase';
 document.dispatchEvent({ type: 'input', target: first.vaultPassphrase });
+first.verificationCode.value = 'one-time-value-654321';
+document.dispatchEvent({ type: 'input', target: first.verificationCode });
 first.secret.value = 'must never be persisted';
 first.markedSecret.value = 'must not be persisted either';
 const oauthRedirect = first.panel.appendChild(new FakeElement('input', 'oauth-redirect'));
@@ -177,6 +181,7 @@ assert.ok(!stored.includes('sensitive-value'));
 assert.ok(!stored.includes('authorization-code-value'), 'OAuth redirect codes must never be persisted');
 assert.ok(!stored.includes('oauth-state-value'), 'OAuth state values must never be persisted');
 assert.ok(!stored.includes('private-vault-passphrase'), 'vault passphrases must never be persisted');
+assert.ok(!stored.includes('one-time-value-654321'), 'verification codes must never be persisted');
 assert.ok(!stored.includes('private-auth-code') && !stored.includes('private-state'));
 assert.ok(!stored.includes('private-access-token'));
 
@@ -192,6 +197,7 @@ assert.equal(second.secret.value, '', 'password and API-secret fields are never 
 assert.equal(second.markedSecret.value, 'sensitive-value', 'data-sensitive fields are not overwritten');
 assert.equal(second.authRedirect.value, '', 'OAuth redirect URLs are never restored into the UI');
 assert.equal(second.vaultPassphrase.value, '', 'vault passphrases are never restored into the UI');
+assert.equal(second.verificationCode.value, '', 'verification codes are never restored into the UI');
 
 const third = makePanel();
 FakeElement.templates.set('partial-refresh', [third.details, third.input, third.secret, third.markedSecret]);
@@ -341,6 +347,23 @@ assert.equal(memoryUi.capture('apps'), false, 'blocked storage reports a non-per
 assert.ok(memoryUi.read('apps'), 'blocked storage still retains an in-memory snapshot');
 memoryUi.destroy();
 
+// Stored UI state is untrusted input: malformed records and injected attributes
+// must be rejected rather than restored into live DOM elements.
+const poisonedSnapshot = {
+  version: 2, fields: [], disclosures: [],
+  states: [{ key: 'id:account-label', attrs: { onclick: 'alert(1)' } }],
+  scroll: [], scopeScrollTop: 0, windowScroll: 0
+};
+const poisonedStorage = { getItem() { return JSON.stringify(poisonedSnapshot); }, setItem() {} };
+const poisonedUi = create({ window: host, document, storage: poisonedStorage, getAccount: () => 'poisoned@example.com' });
+assert.equal(poisonedUi.read('apps'), null, 'unknown DOM attributes in persisted state are rejected');
+assert.equal(poisonedUi.restore('apps'), false, 'rejected snapshots cannot mutate the workspace');
+poisonedUi.destroy();
+const malformedStorage = { getItem() { return JSON.stringify({ version: 2, fields: [], disclosures: {}, states: [], scroll: [] }); }, setItem() {} };
+const malformedUi = create({ window: host, document, storage: malformedStorage, getAccount: () => 'malformed@example.com' });
+assert.equal(malformedUi.read('apps'), null, 'malformed snapshot collections are rejected safely');
+malformedUi.destroy();
+
 const routeKey = [...storageMap.keys()].find(key => key.endsWith(':apps'));
 assert.ok(routeKey, 'UI state is stored by account and route');
 // The clean programmatic default above remains untouched; no stale draft is applied.
@@ -467,6 +490,7 @@ assert.ok(html.includes('lifeLinkSetManagerMarkup(apps,markup)'));
 assert.ok(html.includes('lifeLinkSetManagerMarkup(settings,markup);lifeLinkSetManagerMarkup(apps,markup)'));
 assert.ok(html.includes("lifeLinkSetManagerMarkup($('#island-body'),googleServiceMarkup())"));
 const uiModule = fs.readFileSync('lifelink-ui-state.js', 'utf8');
+assert.ok(uiModule.includes('STATE_ATTRIBUTES.includes(n)'), 'only the recorded ARIA attributes may be restored');
 assert.ok(uiModule.includes("const outerDescriptor=Object.getOwnPropertyDescriptor(proto,'outerHTML')"));
 assert.ok(uiModule.includes("['replaceWith','insertAdjacentHTML','insertAdjacentElement','remove']"));
 assert.ok(uiModule.includes('const replaceChild=proto.replaceChild'), 'replaceChild DOM mutations must preserve active UI state');
