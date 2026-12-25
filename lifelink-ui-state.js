@@ -162,17 +162,19 @@ function create(options){
   return restoreScope(scope,snap,true);
  }
  function insideMain(element){
-  const main=doc&&doc.querySelector('main'),modal=doc&&doc.querySelector('#modal-card');
+  const main=doc&&doc.querySelector('main'),modal=doc&&doc.querySelector('#modal-card'),island=doc&&doc.querySelector('#island-body');
   const inMain=!!(main&&element!==main&&main.contains(element));
   const inModal=!!(modal&&(element===modal||modal.contains(element)));
-  return !!((inMain||inModal)&&doc&&doc.body&&doc.body.contains(element)&&
+  const inIsland=!!(island&&(element===island||island.contains(element)));
+  return !!((inMain||inModal||inIsland)&&doc&&doc.body&&doc.body.contains(element)&&
    !(element.closest&&element.closest('#toast,#ll-startup-screen'))&&activeRoute);
  }
  function insideMutationParent(element){
-  const main=doc&&doc.querySelector('main'),modal=doc&&doc.querySelector('#modal-card');
+  const main=doc&&doc.querySelector('main'),modal=doc&&doc.querySelector('#modal-card'),island=doc&&doc.querySelector('#island-body');
   const inMain=!!(main&&(element===main||main.contains(element)));
   const inModal=!!(modal&&(element===modal||modal.contains(element)));
-  return !!((inMain||inModal)&&doc&&doc.body&&doc.body.contains(element)&&
+  const inIsland=!!(island&&(element===island||island.contains(element)));
+  return !!((inMain||inModal||inIsland)&&doc&&doc.body&&doc.body.contains(element)&&
    !(element.closest&&element.closest('#toast,#ll-startup-screen'))&&activeRoute);
  }
  function installDomGuards(){
