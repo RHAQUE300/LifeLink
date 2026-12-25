@@ -617,12 +617,12 @@ internal sealed class OpenVpnEngine : IDisposable
     private static bool HasSplitDefaultRoutes(string output)
     {
         var firstRoutes = System.Text.RegularExpressions.Regex.Matches(
-                output, @"(?m)^\\s*0\\.0\\.0\\.0\\s+128\\.0\\.0\\.0\\s+(\\S+)\\s+(\\S+)")
+                output, @"(?m)^\s*0\.0\.0\.0\s+128\.0\.0\.0\s+(\S+)\s+(\S+)")
             .Cast<System.Text.RegularExpressions.Match>()
             .Select(match => (Gateway: match.Groups[1].Value, Interface: match.Groups[2].Value))
             .ToArray();
         var secondRoutes = System.Text.RegularExpressions.Regex.Matches(
-                output, @"(?m)^\\s*128\\.0\\.0\\.0\\s+128\\.0\\.0\\.0\\s+(\\S+)\\s+(\\S+)")
+                output, @"(?m)^\s*128\.0\.0\.0\s+128\.0\.0\.0\s+(\S+)\s+(\S+)")
             .Cast<System.Text.RegularExpressions.Match>()
             .Select(match => (Gateway: match.Groups[1].Value, Interface: match.Groups[2].Value))
             .ToArray();
