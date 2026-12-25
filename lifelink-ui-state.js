@@ -6,9 +6,10 @@ if(root)root.LifeLinkUIState=api.create({window:root,document:root.document});
 })(typeof window!=='undefined'?window:globalThis,function(){
 'use strict';
 const VERSION=2,PREFIX='lifelink.ui-state.v2:',MAX_BYTES=90000,MAX_FIELDS=700;
-const SENSITIVE=/password|passwd|passphrase|recovery.?code|backup.?code|mfa.?code|security.?code|totp|secret|token|api.?key|client.?secret|authorization|cookie|credential|verifier|oauth.?state|private.?key|access.?key|refresh.?token|session.?key|redirect.?url|authorization.?code|oauth.?callback|callback.?url|bearer/i;
+const SENSITIVE=/password|passwd|passphrase|recovery.?code|backup.?code|mfa.?code|security.?code|verification.?code|one.?time.?code|one.?time.?password|totp|secret|token|api.?key|client.?secret|authorization|cookie|credential|verifier|oauth.?state|private.?key|access.?key|refresh.?token|session.?key|redirect.?url|authorization.?code|oauth.?callback|callback.?url|\\botp\\b|\\bpin\\b|bearer/i;
 const SKIP=new Set(['password','file','hidden','submit','button','reset','image']);
 const STATE_CLASSES=['on','active','selected','is-active','is-selected','collapsed','is-collapsed','expanded','open'];
+const STATE_ATTRIBUTES=['aria-expanded','aria-selected','aria-pressed','aria-current'];
 function create(options){
  options=options||{};
  const host=options.window||(typeof window!=='undefined'?window:null);
@@ -73,7 +74,7 @@ function create(options){
     else item.value=String(el.value==null?'':el.value).slice(0,8000);
     snap.fields.push(item);
    }
-   const attrs={};['aria-expanded','aria-selected','aria-pressed','aria-current'].forEach(n=>{if(el.hasAttribute&&el.hasAttribute(n))attrs[n]=el.getAttribute(n)});
+   const attrs={};STATE_ATTRIBUTES.forEach(n=>{if(el.hasAttribute&&el.hasAttribute(n))attrs[n]=el.getAttribute(n)});
    const classState=STATE_CLASSES.filter(name=>el.classList&&el.classList.contains(name));
    if(classState.length)attrs.__classes=classState;
    if(Object.keys(attrs).length)snap.states.push({key,attrs});
@@ -101,10 +102,31 @@ function create(options){
    storage.setItem(routeKey,raw);return true;
   }catch(_){return false}
  }
+ function validSnapshot(x){
+  if(!x||typeof x!=='object'||Array.isArray(x)||x.version!==VERSION)return false;
+  const arrays=[x.fields,x.disclosures,x.states,x.scroll];
+  if(arrays.some(value=>!Array.isArray(value))||arrays.reduce((sum,value)=>sum+value.length,0)>MAX_FIELDS)return false;
+  const validKey=item=>item&&typeof item==='object'&&!Array.isArray(item)&&typeof item.key==='string'&&item.key.length>0&&item.key.length<=1200;
+  if(!x.fields.every(item=>validKey(item)&&['input','textarea','select'].includes(item.tag)&&typeof item.type==='string'&&(
+   item.type==='checkbox'||item.type==='radio'?typeof item.checked==='boolean':
+   item.tag==='select'&&item.values!==undefined?Array.isArray(item.values)&&item.values.length<=100&&item.values.every(value=>typeof value==='string'&&value.length<=8000):
+   typeof item.value==='string'&&item.value.length<=8000)))return false;
+  if(!x.disclosures.every(item=>validKey(item)&&typeof item.open==='boolean'))return false;
+  if(!x.states.every(item=>validKey(item)&&item.attrs&&typeof item.attrs==='object'&&!Array.isArray(item.attrs)&&
+   Object.keys(item.attrs).every(name=>name==='__classes'?
+    Array.isArray(item.attrs[name])&&item.attrs[name].length<=STATE_CLASSES.length&&item.attrs[name].every(value=>STATE_CLASSES.includes(value)):
+    STATE_ATTRIBUTES.includes(name)&&typeof item.attrs[name]==='string'&&item.attrs[name].length<=200)))return false;
+  if(!x.scroll.every(item=>validKey(item)&&typeof item.top==='number'&&Number.isFinite(item.top)&&item.top>=0&&item.top<=1000000))return false;
+  for(const value of [x.scopeScrollTop,x.windowScroll])if(value!==undefined&&!(typeof value==='number'&&Number.isFinite(value)&&value>=0&&value<=1000000))return false;
+  if(x.focusKey!==undefined&&(typeof x.focusKey!=='string'||x.focusKey.length>1200))return false;
+  if(x.selection!==undefined&&(!x.selection||typeof x.selection!=='object'||!Number.isInteger(x.selection.start)||!Number.isInteger(x.selection.end)||
+   x.selection.start<0||x.selection.end<0||x.selection.start>8000||x.selection.end>8000||!['none','forward','backward'].includes(x.selection.direction)))return false;
+  return true;
+ }
  function read(route,account){
   const routeKey=keyForRoute(route,account);
   if(memorySnapshots.has(routeKey))return memorySnapshots.get(routeKey);
-  try{const x=JSON.parse(storage&&storage.getItem(routeKey)||'null');return x&&x.version===VERSION&&Array.isArray(x.fields)?x:null}catch(_){return null}
+  try{const x=JSON.parse(storage&&storage.getItem(routeKey)||'null');return validSnapshot(x)?x:null}catch(_){return null}
  }
  function elements(scope){
   const map=new Map();
@@ -136,10 +158,10 @@ function create(options){
    for(const x of snap.states||[]){
     const el=map.get(x.key);
     if(el){
-     Object.keys(x.attrs||{}).filter(n=>n!=='__classes').forEach(n=>el.setAttribute(n,x.attrs[n]));
+     Object.keys(x.attrs||{}).filter(n=>STATE_ATTRIBUTES.includes(n)).forEach(n=>el.setAttribute(n,x.attrs[n]));
      if(Array.isArray(x.attrs&&x.attrs.__classes)){
       STATE_CLASSES.forEach(n=>el.classList&&el.classList.remove(n));
-      x.attrs.__classes.forEach(n=>el.classList&&el.classList.add(n));
+      x.attrs.__classes.filter(n=>STATE_CLASSES.includes(n)).forEach(n=>el.classList&&el.classList.add(n));
      }
     }
    }
