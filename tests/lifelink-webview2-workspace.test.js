@@ -189,6 +189,7 @@ assert.match(storageMaintenance, /MeasureProfileStorage/, 'maintenance must repo
 assert.match(storageMaintenance, /Service Worker CacheStorage/, 'diagnostics must distinguish service-worker CacheStorage from script cache and database files');
 assert.match(storageMaintenance, /Service Worker ScriptCache/, 'diagnostics must report the service-worker script cache separately');
 assert.match(host, /MeasureProfileStorage\(profile\.ProfilePath\)/, 'the native host must log storage measurements without deleting protected stores');
+assert.match(host, /AppOverlayCanvas\.Visibility == Visibility\.Visible/, 'maintenance must wait until the user closes the active WebView2 workspace');
 assert.match(host, /RunScheduledWebViewMaintenanceAsync/, 'the native WebView2 host must execute scheduled maintenance');
 assert.match(host, /_webViewMaintenanceTimer\.Start\(\)/, 'maintenance scheduler must start after the WebView2 profile is initialized');
 assert.match(host, /_webViewMaintenanceTimer\.Stop\(\)/, 'maintenance scheduler must stop when the desktop window closes');
