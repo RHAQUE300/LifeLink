@@ -124,6 +124,10 @@ internal sealed class WireGuardTunnelEngine : IDisposable
             Set("connecting", "Preparing the WireGuard tunnel for " + SafeProfileName(profileName) + "…");
             Directory.CreateDirectory(_root);
             RestrictDirectoryAccess(_root);
+            // Protect a leftover config before overwriting it as well; an
+            // interrupted prior run must never leave an old private key with
+            // permissive file-level ACLs during the next connection attempt.
+            if (File.Exists(_configPath)) RestrictFileAccess(_configPath);
             await File.WriteAllTextAsync(_configPath, safeProfile, new UTF8Encoding(false));
             RestrictFileAccess(_configPath);
 
