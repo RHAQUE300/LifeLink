@@ -45,18 +45,8 @@ public partial class App : Application
             return;
         }
 
-        try
-        {
-            // Every Windows Velopack full release carries the architecture-matched,
-            // signature-verified OpenVPN MSI. Apply/verify it before LifeLink starts.
-            OpenVpnDependencyInstaller.EnsureInstalled();
-        }
-        catch (Exception ex)
-        {
-            StartupDiagnostics.Write("OpenVPN dependency update failed; LifeLink startup is being stopped so the VPN prerequisite cannot be silently skipped.", ex);
-            ShowStartupFailure(ex);
-            return;
-        }
+        // VPN runtimes are installed on demand only when the user starts a
+        // connection. LifeLink's workspace must not launch a UAC prompt at startup.
 
         try
         {

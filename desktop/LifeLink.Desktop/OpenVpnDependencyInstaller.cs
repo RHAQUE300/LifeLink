@@ -7,9 +7,9 @@ using Microsoft.Win32;
 namespace LifeLink.Desktop;
 
 /// <summary>
-/// Applies the OpenVPN dependency carried inside each Windows Velopack full
-/// release. This runs after Velopack has applied the app update and before WPF
-/// starts, so an update cannot silently leave the VPN prerequisite behind.
+/// Applies the optional OpenVPN command-line engine carried inside each Windows
+/// Velopack full release. It is invoked only when a user starts an OpenVPN
+/// connection, so VPN dependency installation never blocks workspace startup.
 /// </summary>
 internal static class OpenVpnDependencyInstaller
 {
@@ -35,8 +35,7 @@ internal static class OpenVpnDependencyInstaller
             $"OpenVPN-{RequiredMsiBuild}-{architecture}.msi");
 
         // Portable ZIPs intentionally remain app-only. Managed Velopack update
-        // packages contain this payload; the bundled setup EXE installs OpenVPN
-        // before LifeLink's MSI is launched.
+        // packages and the app MSI carry this payload alongside the app files.
         if (!File.Exists(msiPath))
         {
             StartupDiagnostics.Write("No bundled OpenVPN dependency payload is present; skipping prerequisite installation (portable/app-only package).");
@@ -63,8 +62,12 @@ internal static class OpenVpnDependencyInstaller
         Directory.CreateDirectory(logDirectory);
         var logPath = Path.Combine(logDirectory, "openvpn-dependency-install.log");
         var msiexec = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System), "msiexec.exe");
+        // LifeLink owns the only VPN UI. Install the OpenVPN engine,
+        // OpenSSL and supported tunnel drivers, but do not install OpenVPN.GUI
+        // or OpenVPN.GUI.OnLogon from the upstream MSI feature tree.
+        const string features = "OpenVPN,Drivers,Drivers.OvpnDco,Drivers.TAPWindows6,OpenSSL";
         var repairArguments = repairExistingInstallation ? " REINSTALL=ALL REINSTALLMODE=vomus" : string.Empty;
-        var arguments = $"/i \"{msiPath}\"{repairArguments} /passive /norestart /L*v \"{logPath}\"";
+        var arguments = $"/i \"{msiPath}\" ADDLOCAL={features}{repairArguments} /passive /norestart /L*v \"{logPath}\"";
 
         StartupDiagnostics.Write(
             $"OpenVPN Community update required. Installed={installedVersion?.ToString() ?? "not detected"}; required={RequiredOpenVpnVersion}; architecture={architecture}. Requesting Windows administrator approval.");

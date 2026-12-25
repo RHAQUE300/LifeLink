@@ -84,18 +84,35 @@ jobs:
           if (-not (Test-Path -LiteralPath $openVpnMsi -PathType Leaf)) { throw "Verified OpenVPN MSI was not created at $openVpnMsi." }
 
 
+          $wireGuardDirectory = "artifacts/WireGuard-$rid"
+          $wireGuardArchitecture = switch ($rid) {
+            "win-x64" { "amd64" }
+            "win-x86" { "x86" }
+            "win-arm64" { "arm64" }
+            default { throw "Unsupported WireGuard architecture: $rid" }
+          }
+          $wireGuardMsi = Join-Path $wireGuardDirectory "wireguard-$wireGuardArchitecture-1.1.1.msi"
+          & pwsh -NoProfile -File desktop/installer/Acquire-WireGuardMsi.ps1 -Rid $rid -DestinationDirectory $wireGuardDirectory
+          if ($LASTEXITCODE -ne 0) { throw "Signed WireGuard payload acquisition failed for $rid." }
+          if (-not (Test-Path -LiteralPath $wireGuardMsi -PathType Leaf)) { throw "Verified WireGuard MSI was not created at $wireGuardMsi." }
+
           $openVpnPayloadDirectory = Join-Path $desktopOutput "OpenVPN"
           New-Item -ItemType Directory -Force -Path $openVpnPayloadDirectory | Out-Null
           Copy-Item -LiteralPath $openVpnMsi -Destination $openVpnPayloadDirectory -Force
           if (-not (Test-Path -LiteralPath (Join-Path $openVpnPayloadDirectory (Split-Path -Leaf $openVpnMsi)) -PathType Leaf)) {
             throw "The verified OpenVPN MSI was not copied into the $rid Velopack update payload."
           }
-
+          $wireGuardPayloadDirectory = Join-Path $desktopOutput "WireGuard"
+          New-Item -ItemType Directory -Force -Path $wireGuardPayloadDirectory | Out-Null
+          Copy-Item -LiteralPath $wireGuardMsi -Destination $wireGuardPayloadDirectory -Force
+          if (-not (Test-Path -LiteralPath (Join-Path $wireGuardPayloadDirectory (Split-Path -Leaf $wireGuardMsi)) -PathType Leaf)) {
+            throw "The signed WireGuard MSI was not copied into the $rid Velopack update payload."
+          }
 
           vpk pack --packId RHAQUE300.LifeLink --packTitle LifeLink --packAuthors RHAQUE300 --packVersion $version --msiVersion 1.0.0.0 --packDir $desktopOutput --mainExe LifeLink.exe --icon desktop/LifeLink.Desktop/Assets/lifelink.ico --runtime $rid --channel $rid --noPortable --shortcuts StartMenuRoot --msi --instLocation PerMachine --outputDir $packageOutput
           if ($LASTEXITCODE -ne 0) { throw "Per-machine MSI packaging failed for $rid." }
 
-          # Inspect the actual full Velopack archive to prove OpenVPN travels with in-app updates.
+          # Inspect the actual full Velopack archive to prove both native VPN engines travel with in-app updates.
           Add-Type -AssemblyName System.IO.Compression.FileSystem
           $fullPackages = @(Get-ChildItem $packageOutput -Filter "*full.nupkg" -File)
           if ($fullPackages.Count -eq 0) { throw "No full Velopack update package was produced for $rid." }
@@ -103,6 +120,8 @@ jobs:
           try {
             $dependencyEntry = $fullPackage.Entries | Where-Object { $_.Name -eq (Split-Path -Leaf $openVpnMsi) } | Select-Object -First 1
             if ($null -eq $dependencyEntry) { throw "OpenVPN MSI is missing from the full Velopack update package for $rid." }
+            $wireGuardEntry = $fullPackage.Entries | Where-Object { $_.Name -eq (Split-Path -Leaf $wireGuardMsi) } | Select-Object -First 1
+            if ($null -eq $wireGuardEntry) { throw "WireGuard MSI is missing from the full Velopack update package for $rid." }
           } finally {
             $fullPackage.Dispose()
           }
@@ -123,7 +142,6 @@ jobs:
             "-ext", "WixToolset.BootstrapperApplications.wixext/6.0.2",
             "-arch", $bundleArch,
             "-d", "LifeLinkVersion=$bundleVersion",
-            "-d", "OpenVPNMsi=$openVpnMsi",
             "-d", "LifeLinkMsi=$($msi[0].FullName)",
             "-o", $bundleOutput,
             "-pdbtype", "none"
@@ -131,15 +149,28 @@ jobs:
           & wix @bundleArgs
           if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath $bundleOutput -PathType Leaf)) { throw "Bundled LifeLink Setup EXE build failed for $rid." }
 
-          # Extract the generated Burn bundle in CI and assert that both MSI payloads
-          # are physically embedded; a download-only bootstrapper must never pass.
+          # Extract the generated Burn bundle and verify the LifeLink MSI is embedded.
+          # The LifeLink MSI itself contains both signed VPN runtime payloads.
           $verifyDirectory = "artifacts/Verify-Setup-$rid"
           $verifyBaDirectory = "$verifyDirectory-BA"
           & wix burn extract $bundleOutput -o $verifyDirectory -oba $verifyBaDirectory
           if ($LASTEXITCODE -ne 0) { throw "Could not inspect the generated Setup bundle for $rid." }
           $embeddedPayloadNames = @(Get-ChildItem -Path $verifyDirectory -Recurse -File | ForEach-Object { $_.Name })
-          if ($embeddedPayloadNames -notcontains (Split-Path -Leaf $openVpnMsi)) { throw "OpenVPN MSI is not embedded in the $rid Setup EXE." }
           if ($embeddedPayloadNames -notcontains $msi[0].Name) { throw "LifeLink MSI is not embedded in the $rid Setup EXE." }
+
+          # The LifeLink MSI carries both signed upstream VPN installers as
+          # application payload files. Inspect its administrative image so CI
+          # verifies the actual offline setup contains both engines.
+          $adminExtractDirectory = "artifacts/Verify-App-Msi-$rid"
+          New-Item -ItemType Directory -Force -Path $adminExtractDirectory | Out-Null
+          $adminLog = "artifacts/Verify-App-Msi-$rid.log"
+          $adminArgs = @("/a", $msi[0].FullName, "/qn", "TARGETDIR=$adminExtractDirectory", "/L*v", $adminLog)
+          & "$env:SystemRoot\System32\msiexec.exe" @adminArgs
+          if ($LASTEXITCODE -notin @(0, 3010)) { throw "Could not inspect the LifeLink MSI administrative image for $rid (exit $LASTEXITCODE). Log: $adminLog" }
+          $nestedOpenVpn = @(Get-ChildItem -Path $adminExtractDirectory -Recurse -Filter (Split-Path -Leaf $openVpnMsi) -File)
+          $nestedWireGuard = @(Get-ChildItem -Path $adminExtractDirectory -Recurse -Filter (Split-Path -Leaf $wireGuardMsi) -File)
+          if ($nestedOpenVpn.Count -ne 1) { throw "The LifeLink MSI does not contain exactly one OpenVPN runtime payload for $rid." }
+          if ($nestedWireGuard.Count -ne 1) { throw "The LifeLink MSI does not contain exactly one WireGuard runtime payload for $rid." }
 
 
 

@@ -5,8 +5,6 @@
       <bal:WixStandardBootstrapperApplication Theme="hyperlinkLargeLicense" LicenseUrl="https://github.com/RHAQUE300/LifeLink/blob/main/desktop/installer/THIRD_PARTY_NOTICES.md" ShowVersion="yes" />
     </BootstrapperApplication>
     <Chain>
-      <MsiPackage Id="OpenVPNCommunity" SourceFile="$(var.OpenVPNMsi)" DisplayName="OpenVPN Community 2.7.10" Vital="yes" Permanent="yes" Visible="yes" ForcePerMachine="yes">
-      </MsiPackage>
       <MsiPackage Id="LifeLink" SourceFile="$(var.LifeLinkMsi)" DisplayName="LifeLink" Vital="yes" ForcePerMachine="yes" />
     </Chain>
   </Bundle>
