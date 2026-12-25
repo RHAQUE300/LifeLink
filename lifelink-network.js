@@ -107,7 +107,7 @@
       const record = Object.fromEntries(headers.map((header, index) => [header, values[index]]));
       const ip = String(record.IP || '');
       const config = String(record.OpenVPN_ConfigData_Base64 || '').trim();
-      if (!/^(?:\d{1,3}\.){3}\d{1,3}$/.test(ip) || !config || !/^[A-Za-z0-9+/]+={0,2}$/.test(config)) continue;
+      if (!/^(?:\d{1,3}\.){3}\d{1,3}$/.test(ip) || !isPublicIpv4(ip) || !config || !/^[A-Za-z0-9+/]+={0,2}$/.test(config)) continue;
       const octets = ip.split('.').map(Number);
       if (octets.some(part => part > 255)) continue;
       rows.push({
