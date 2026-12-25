@@ -80,6 +80,29 @@ const network = require('../lifelink-network.js');
 }
 
 {
+  const wireGuard = '[Interface]\\nPrivateKey = key\\nAddress = 10.0.0.2/32\\n[Peer]\\nPublicKey = key\\nEndpoint = vpn.example.net:51820\\nAllowedIPs = 0.0.0.0/0';
+  const openVpn = 'client\\ndev tun\\nproto udp\\nremote vpn.example.net 1194';
+  assert.equal(network.detectImportedProfileType(wireGuard), 'wireguard',
+    'a WireGuard Interface/Peer configuration must be detected as WireGuard');
+  assert.equal(network.detectImportedProfileType(openVpn), 'openvpn',
+    'OpenVPN directives must be detected as OpenVPN');
+  assert.equal(network.detectImportedProfileType('this is not a VPN profile'), null,
+    'unknown text must not be sent to a native VPN engine');
+}
+
+{
+  const networkSource = fs.readFileSync(path.join(__dirname, '..', 'lifelink-network.js'), 'utf8');
+  assert.match(networkSource, /Use another VPN provider/,
+    'the provider importer must present one unified OpenVPN/WireGuard entry point');
+  assert.match(networkSource, /profileType,/,
+    'the native bridge must send the detected protocol type to the desktop host');
+  assert.match(networkSource, /data-vpn-profile-file/,
+    'the unified provider importer must accept both .ovpn and .conf profile files');
+  assert.match(networkSource, /imported WireGuard profile/,
+    'the floating island must identify imported WireGuard sessions accurately');
+}
+
+{
   const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
   assert.match(html, /id="network-header-launcher" onclick="openIsland\('vpn'\)"/,
     'the header VPN control must open the floating VPN island, not the Apps drawer');
