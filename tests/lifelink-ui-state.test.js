@@ -167,6 +167,34 @@ modal.innerHTML = 'modal-refresh';
 assert.equal(modalReplacement.value, 'Unsaved modal form value',
   'modal form drafts survive nested dialog innerHTML refreshes');
 
+// Repeated field names in separate cards must not collide during restoration.
+function duplicateFieldLayout(prefix){
+  const root = new FakeElement('section', prefix + '-root');
+  const left = root.appendChild(new FakeElement('div', prefix + '-left'));
+  const right = root.appendChild(new FakeElement('div', prefix + '-right'));
+  const firstField = left.appendChild(new FakeElement('input'));
+  firstField.type = 'text'; firstField.name = 'sharedLabel';
+  const secondField = right.appendChild(new FakeElement('input'));
+  secondField.type = 'text'; secondField.name = 'sharedLabel';
+  return { root, firstField, secondField };
+}
+const duplicateFirst = duplicateFieldLayout('first');
+FakeElement.templates.set('duplicate-page', [duplicateFirst.root]);
+main.innerHTML = 'duplicate-page';
+ui.afterRender('apps');
+duplicateFirst.firstField.value = 'Left card draft';
+duplicateFirst.secondField.value = 'Right card draft';
+document.dispatchEvent({ type: 'input', target: duplicateFirst.firstField });
+document.dispatchEvent({ type: 'input', target: duplicateFirst.secondField });
+ui.capture('apps');
+const duplicateSecond = duplicateFieldLayout('second');
+FakeElement.templates.set('duplicate-refresh', [duplicateSecond.root]);
+main.innerHTML = 'duplicate-refresh';
+ui.afterRender('apps');
+assert.equal(duplicateSecond.firstField.value, 'Left card draft');
+assert.equal(duplicateSecond.secondField.value, 'Right card draft',
+  'identically named fields in different cards restore independently');
+
 // A programmatic default that the user has not edited must not be overwritten by stale storage.
 const clean = new FakeElement('input', 'clean-default');
 clean.type = 'text'; clean.value = 'fresh server value';
