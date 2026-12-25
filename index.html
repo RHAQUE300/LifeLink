@@ -5837,6 +5837,7 @@ function render(){
   if(appsRouteBlocked)history.replaceState({},document.title,location.pathname+location.search+'#/home');
   const rt=appsRouteBlocked?'home':(Object.prototype.hasOwnProperty.call(V,r)?r:'home');
   $('main').innerHTML=V[rt](id);
+  window.LifeLinkUIState?.afterRender(rt);
   if(noteInkObserver){noteInkObserver.disconnect();noteInkObserver=null}
   if(rt==='notes'&&U.noteEditorMode==='ink'&&U.nid)initNoteInkCanvas(U.nid);
   applyLanguage($('main'));
@@ -5845,7 +5846,6 @@ function render(){
   applyLanguage(document.body);
   badge();checkRecoveryAlerts();
   if(rt==='activity')setTimeout(()=>classifyNotificationsWithAI(),180);if(rt=='todo')tl();if(rt=='notes')nl();if(rt=='apps')al();if(rt=='settings'&&googleConnectionStatus===null)refreshGoogleConnectionStatus();if(rt==='calendar'&&S.loggedIn&&!googleCalendarSyncing&&(!googleCalendarLastAttempt||Date.now()-googleCalendarLastAttempt>600000))refreshGoogleCalendar();
-  window.LifeLinkUIState?.afterRender(rt);
 }
 function nav(k){const c=U.cm;U.cm=U.cv=='Week'?new Date(c.getFullYear(),c.getMonth(),c.getDate()+7*k):new Date(c.getFullYear(),c.getMonth()+k,1)}
 function saveEv(e,o){
