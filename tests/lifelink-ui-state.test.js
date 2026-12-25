@@ -223,9 +223,11 @@ function duplicateFieldLayout(prefix){
   return { root, firstField, secondField };
 }
 const duplicateFirst = duplicateFieldLayout('first');
+ui.beforeRender();
+ui.afterRender('duplicate-test');
 FakeElement.templates.set('duplicate-page', [duplicateFirst.root]);
 main.innerHTML = 'duplicate-page';
-ui.afterRender('apps');
+ui.afterRender('duplicate-test');
 duplicateFirst.firstField.value = 'Left card draft';
 duplicateFirst.secondField.value = 'Right card draft';
 document.dispatchEvent({ type: 'input', target: duplicateFirst.firstField });
@@ -234,10 +236,12 @@ ui.capture('apps');
 const duplicateSecond = duplicateFieldLayout('second');
 FakeElement.templates.set('duplicate-refresh', [duplicateSecond.root]);
 main.innerHTML = 'duplicate-refresh';
-ui.afterRender('apps');
+ui.afterRender('duplicate-test');
 assert.equal(duplicateSecond.firstField.value, 'Left card draft');
 assert.equal(duplicateSecond.secondField.value, 'Right card draft',
   'identically named fields in different cards restore independently');
+ui.beforeRender();
+ui.afterRender('apps');
 
 // A programmatic default that the user has not edited must not be overwritten by stale storage.
 const clean = new FakeElement('input', 'clean-default');
