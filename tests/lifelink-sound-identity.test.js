@@ -37,7 +37,7 @@ assert.ok(html.includes('function playLifeLinkSound('), 'UI must play the shared
 assert.ok(html.includes('lifeLinkSoundCategoryKeys'), 'sound categories must be independently configurable');
 assert.ok(html.includes("playLifeLinkSound('task-complete','feedback')"), 'task completion must use the sonic identity');
 assert.ok(html.includes("type:'lifelink.soundPreferences'"), 'desktop host must receive current lifecycle sound preferences');
-assert.ok(worker.includes('v16-rendering-consistency-audit'), 'PWA cache must be versioned for the new sound library');
+assert.ok(worker.includes('v17-animation-system'), 'PWA cache must be versioned for the new sound library');
 assert.ok(worker.includes('assets/sounds/startup.wav') && worker.includes('assets/sounds/motif-master.wav'),
   'PWA must precache signature and lifecycle assets for offline playback');
 assert.ok(worker.includes('|wav|'), 'PWA static asset caching must include WAV files');

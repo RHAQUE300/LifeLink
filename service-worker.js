@@ -1,7 +1,7 @@
 /* LifeLink PWA service worker.
    Cache only the application shell and same-origin static assets.
    Authentication, account data, AI, APIs and third-party services are never cached. */
-const VERSION = "v16-rendering-consistency-audit";
+const VERSION = "v17-animation-system";
 const SHELL_CACHE = "lifelink-shell-" + VERSION;
 const ASSET_CACHE = "lifelink-assets-" + VERSION;
 const APP_BASE = new URL(self.registration.scope);
@@ -20,6 +20,7 @@ const CORE_FILES = [
   new URL("lifelink-ui-state.js", APP_BASE).href,
   new URL("lifelink-bubble-engine.js", APP_BASE).href,
   new URL("lifelink-extensions.css", APP_BASE).href,
+  new URL("lifelink-motion.css", APP_BASE).href,
   new URL("assets/sounds/motif-master.wav", APP_BASE).href,
   new URL("assets/sounds/startup.wav", APP_BASE).href,
   new URL("assets/sounds/shutdown.wav", APP_BASE).href,

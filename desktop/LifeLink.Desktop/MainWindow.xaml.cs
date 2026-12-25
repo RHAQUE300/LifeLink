@@ -1168,23 +1168,23 @@ public partial class MainWindow : Window
             }
             transform.BeginAnimation(TranslateTransform.YProperty, null);
             transform.Y = -22;
-            var duration = TimeSpan.FromMilliseconds(SystemParameters.ClientAreaAnimation ? 240 : 0);
+            var duration = LifeLinkMotion.Enter;
             transform.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation
             {
                 To = 0, Duration = duration,
-                EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
+                EasingFunction = LifeLinkMotion.Easing(true)
             });
             AppDockPanel.BeginAnimation(UIElement.OpacityProperty, new DoubleAnimation
             {
                 To = 1, Duration = duration,
-                EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
+                EasingFunction = LifeLinkMotion.Easing(true)
             });
             SetToolbarVisible(true);
             return;
         }
 
         if (AppDockPanel.Visibility != Visibility.Visible) return;
-        var hideDuration = TimeSpan.FromMilliseconds(SystemParameters.ClientAreaAnimation ? 160 : 0);
+        var hideDuration = LifeLinkMotion.Exit;
         var hideTransform = AppDockPanel.RenderTransform as TranslateTransform;
         if (hideTransform is null)
         {
@@ -1194,12 +1194,12 @@ public partial class MainWindow : Window
         hideTransform.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation
         {
             To = -18, Duration = hideDuration,
-            EasingFunction = new CubicEase { EasingMode = EasingMode.EaseIn }
+            EasingFunction = LifeLinkMotion.Easing(false)
         });
         var fade = new DoubleAnimation
         {
             To = 0, Duration = hideDuration,
-            EasingFunction = new CubicEase { EasingMode = EasingMode.EaseIn }
+            EasingFunction = LifeLinkMotion.Easing(false)
         };
         fade.Completed += (_, _) =>
         {
@@ -1470,8 +1470,8 @@ public partial class MainWindow : Window
         transform.BeginAnimation(TranslateTransform.XProperty, new DoubleAnimation
         {
             To = visible ? 0 : -290,
-            Duration = TimeSpan.FromMilliseconds(SystemParameters.ClientAreaAnimation ? 190 : 0),
-            EasingFunction = new CubicEase { EasingMode = visible ? EasingMode.EaseOut : EasingMode.EaseIn }
+            Duration = LifeLinkMotion.Normal,
+            EasingFunction = LifeLinkMotion.Easing(visible)
         });
         if (!visible) _appRailHideTimer.Stop();
     }
@@ -1494,8 +1494,8 @@ public partial class MainWindow : Window
         transform.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation
         {
             To = visible ? 0 : -58,
-            Duration = TimeSpan.FromMilliseconds(SystemParameters.ClientAreaAnimation ? 190 : 0),
-            EasingFunction = new CubicEase { EasingMode = visible ? EasingMode.EaseOut : EasingMode.EaseIn }
+            Duration = LifeLinkMotion.Normal,
+            EasingFunction = LifeLinkMotion.Easing(visible)
         });
         if (!visible) _homeBarHideTimer.Stop();
     }
@@ -1556,12 +1556,12 @@ public partial class MainWindow : Window
             _ = RefreshLocalizedBackdropAsync();
         }
 
-        var duration = TimeSpan.FromMilliseconds(SystemParameters.ClientAreaAnimation ? 320 : 0);
+        var duration = LifeLinkMotion.Slow;
         var slide = new DoubleAnimation
         {
             To = visible ? 0 : 76,
             Duration = duration,
-            EasingFunction = new CubicEase { EasingMode = visible ? EasingMode.EaseOut : EasingMode.EaseIn }
+            EasingFunction = LifeLinkMotion.Easing(visible)
         };
         if (!visible)
             slide.Completed += (_, _) =>
@@ -1575,7 +1575,7 @@ public partial class MainWindow : Window
         {
             To = visible ? 1 : 0,
             Duration = duration,
-            EasingFunction = new CubicEase { EasingMode = visible ? EasingMode.EaseOut : EasingMode.EaseIn }
+            EasingFunction = LifeLinkMotion.Easing(visible)
         });
     }
 
@@ -1939,6 +1939,12 @@ public partial class MainWindow : Window
                 case "lifelink.hello":
                     _shellReady = true;
                     SendHostReady();
+                    break;
+
+                case "lifelink.motionPreferences":
+                    if (root.TryGetProperty("reduced", out var reducedMotion) &&
+                        (reducedMotion.ValueKind == JsonValueKind.True || reducedMotion.ValueKind == JsonValueKind.False))
+                        LifeLinkMotion.SetUserReducedMotion(reducedMotion.GetBoolean());
                     break;
 
                 case "lifelink.soundPreferences":
@@ -3028,8 +3034,8 @@ public partial class MainWindow : Window
         transform.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation
         {
             To = visible ? 0 : -58,
-            Duration = TimeSpan.FromMilliseconds(SystemParameters.ClientAreaAnimation ? 190 : 0),
-            EasingFunction = new CubicEase { EasingMode = visible ? EasingMode.EaseOut : EasingMode.EaseIn }
+            Duration = LifeLinkMotion.Normal,
+            EasingFunction = LifeLinkMotion.Easing(visible)
         });
 
         if (visible && !AppToolbar.IsMouseOver)
@@ -3830,8 +3836,8 @@ public partial class MainWindow : Window
         var slide = new DoubleAnimation
         {
             To = 0,
-            Duration = TimeSpan.FromMilliseconds(SystemParameters.ClientAreaAnimation ? 210 : 0),
-            EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
+            Duration = LifeLinkMotion.Enter,
+            EasingFunction = LifeLinkMotion.Easing(true)
         };
         slide.Completed += (_, _) =>
         {
@@ -3861,8 +3867,8 @@ public partial class MainWindow : Window
         var slide = new DoubleAnimation
         {
             To = 12,
-            Duration = TimeSpan.FromMilliseconds(SystemParameters.ClientAreaAnimation ? 175 : 0),
-            EasingFunction = new CubicEase { EasingMode = EasingMode.EaseIn }
+            Duration = LifeLinkMotion.Exit,
+            EasingFunction = LifeLinkMotion.Easing(false)
         };
         slide.Completed += (_, _) =>
         {

@@ -6,6 +6,7 @@ const html = fs.readFileSync('index.html', 'utf8');
 const devCss = fs.readFileSync('dev-mode.css', 'utf8');
 const collaborationCss = fs.readFileSync('lifelink-collaboration.css', 'utf8');
 const extensionCss = fs.readFileSync('lifelink-extensions.css', 'utf8');
+const motionCss = fs.readFileSync('lifelink-motion.css', 'utf8');
 const popupHtml = fs.readFileSync('browser-extension/popup.html', 'utf8');
 const worker = fs.readFileSync('service-worker.js', 'utf8');
 const checkWorkflow = fs.readFileSync('.github/workflows/check-lifelink-js.yml', 'utf8');
@@ -77,9 +78,10 @@ for (const [index, css] of popupStyles.entries()) assertBalancedCss('browser pop
 assertBalancedCss('Developer Mode', devCss);
 assertBalancedCss('Collaboration Mode', collaborationCss);
 assertBalancedCss('Extension feature styles', extensionCss);
+assertBalancedCss('LifeLink Motion System', motionCss);
 
 const inlineStyles = [...html.matchAll(/\bstyle=["']([^"']*)["']/gi)].map(match => match[1]).join('\n');
-const allCss = [html, popupHtml, devCss, collaborationCss, extensionCss, inlineStyles].join('\n');
+const allCss = [html, popupHtml, devCss, collaborationCss, extensionCss, motionCss, inlineStyles].join('\n');
 const declarationSources = [html, popupHtml, allCss].join('\n');
 const declared = new Set([...declarationSources.matchAll(/--([\w-]+)\s*:/g)].map(match => match[1]));
 const dynamic = new Set([...html.matchAll(/setProperty\(\s*['"]--([\w-]+)/g)].map(match => match[1]));
@@ -94,7 +96,7 @@ assert.match(collaborationCss, /@media\(max-width:900px\)/, 'Collaboration Mode 
 assert.match(collaborationCss, /@media\(max-width:620px\)/, 'Collaboration Mode must stack its workspace cards on phones');
 assert.match(popupHtml, /@media\(prefers-color-scheme:dark\)/, 'the browser companion popup must retain its dark appearance');
 assert.match(popupHtml, /body\{width:380px/, 'the browser companion popup must retain its supported fixed popup width');
-assert.match(worker, /const VERSION = "v16-rendering-consistency-audit"/,
+assert.match(worker, /const VERSION = "v17-animation-system"/,
   'the PWA shell and assets must be refreshed when the rendering layer changes');
 assert.match(checkWorkflow, /node tests\/lifelink-rendering-consistency\.test\.js/,
   'the rendering audit regression test must run in the JavaScript CI workflow');
