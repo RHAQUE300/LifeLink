@@ -87,14 +87,14 @@ assert.ok(api && typeof api.start === 'function' && typeof api.publish === 'func
   'the compositor must expose explicit start and publish methods');
 assert.equal(api.start(), true, 'the WebView2 session must start the coordinator');
 assert.ok(observed && mutationOptions, 'dynamic overlays must be observed');
-assert.ok(resizedOverlays.includes('ai-full') && resizedOverlays.includes('island'),
-  'overlay dimensions must also be observed when asynchronous content changes their size');
 assert.equal(mutationOptions.target, document.body, 'the coordinator must monitor LifeLink body overlays');
 assert.equal(mutationOptions.options.subtree, true, 'nested overlay changes must trigger measurement');
 assert.ok(listeners['window:resize'], 'window resizing must update overlay coordinates');
 assert.ok(listeners['document:transitionrun'], 'overlay transitions must update native clipping');
 
 while (frames.length) frames.shift()();
+assert.ok(resizedOverlays.includes('ai-full') && resizedOverlays.includes('island'),
+  'overlay dimensions must also be observed when asynchronous content changes their size');
 assert.ok(messages.length >= 2, 'the compositor must publish initial geometry and transition frames');
 const first = messages[0];
 assert.equal(first.type, 'lifelink.nativeOverlayBounds');
