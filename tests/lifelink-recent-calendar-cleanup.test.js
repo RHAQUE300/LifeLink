@@ -144,3 +144,15 @@ assert.ok(!pushed.some(item => item.content.includes('Old local event')), 'Remin
 assert.equal(Object.keys(context.S.reminderLog).filter(key => key.startsWith('calendar:event:')).length, 2, 'Each due calendar reminder must be deduplicated.');
 
 console.log('LifeLink Recents snapshot, calendar visibility, and scheduled-reminder regressions passed.');
+
+const storageMaintenance = fs.readFileSync('desktop/LifeLink.Desktop/WebView2StorageMaintenance.cs', 'utf8');
+assert.match(storageMaintenance, /TimeSpan\.FromDays\(7\)/, 'WebView2 storage cleanup must be weekly');
+assert.match(storageMaintenance, /TimeSpan\.FromDays\(90\)/, 'browser history must retain the most recent 90 days');
+assert.match(storageMaintenance, /TimeSpan\.FromMinutes\(5\)/, 'maintenance must wait for five minutes of system inactivity');
+assert.match(storageMaintenance, /CoreWebView2BrowsingDataKinds\.DiskCache/, 'maintenance must clear the disposable HTTP disk cache');
+assert.match(storageMaintenance, /CoreWebView2BrowsingDataKinds\.BrowsingHistory/, 'maintenance must prune old browsing history');
+assert.doesNotMatch(storageMaintenance, /CoreWebView2BrowsingDataKinds\.(?:AllProfile|AllSite|AllDomStorage|ServiceWorkers|CacheStorage|IndexedDb|LocalStorage|Cookies|PasswordAutosave)/,
+  'maintenance must preserve service workers, CacheStorage, cookies, credentials, and persistent site databases');
+assert.match(desktop, /pruneRecentWebsiteSnapshots\(\)/, 'native maintenance must also expire old Recents webpage screenshots');
+assert.match(html, /function pruneRecentWebsiteSnapshots\(\)/, 'Recents must expose a safe local snapshot-retention routine');
+assert.match(html, /90\*24\*60\*60\*1000/, 'Recents snapshots must expire after 90 days');
