@@ -212,6 +212,25 @@ function create(options){
     return result;
    }});
   }
+  const replaceChild=proto.replaceChild;
+  if(typeof replaceChild==='function'){
+   Object.defineProperty(proto,'replaceChild',{configurable:true,writable:true,value:function(newChild,oldChild){
+    const inside=insideMain(this),snapshot=inside?(pendingReplacements.get(this)||collect(this)):null;
+    const result=replaceChild.call(this,newChild,oldChild);
+    if(snapshot){
+     pendingReplacements.set(this,snapshot);
+     if(!scheduledReplacements.has(this)){
+      scheduledReplacements.add(this);
+      Promise.resolve().then(()=>{
+       scheduledReplacements.delete(this);
+       const pending=pendingReplacements.get(this);
+       if(pending){pendingReplacements.delete(this);restoreScope(this,pending,false);schedule()}
+      });
+     }
+    }
+    return result;
+   }});
+  }
   const outerDescriptor=Object.getOwnPropertyDescriptor(proto,'outerHTML');
   if(outerDescriptor&&outerDescriptor.get&&outerDescriptor.set&&outerDescriptor.configurable){
    Object.defineProperty(proto,'outerHTML',{configurable:outerDescriptor.configurable,enumerable:outerDescriptor.enumerable,get:outerDescriptor.get,set(value){
