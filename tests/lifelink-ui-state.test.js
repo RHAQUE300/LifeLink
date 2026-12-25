@@ -369,6 +369,11 @@ assert.ok(githubCallbackSource.includes('lifeLinkRestoreOAuthReturnRoute()'),
   'GitHub OAuth must restore the page that initiated authorization');
 assert.ok(githubCallbackSource.includes("if(!returnedToSavedRoute)location.hash='#/apps'"),
   'GitHub OAuth falls back to Apps only when no saved route exists');
+
+assert.ok(html.includes("if(!sessionStorage.getItem('lifelink.oauth_state'))lifeLinkRestoreOAuthReturnRoute()"),
+  'Composio Google/Microsoft hand-offs restore the saved route on normal app startup');
+assert.ok(githubCallbackSource.includes('lifeLinkRestoreOAuthReturnRoute();\\n    render();'),
+  'a failed GitHub authorization returns to the page that initiated it');
 assert.ok(!html.includes("render();if(location.hash==='#/settings')refreshMicrosoftConnectionStatus();scrollTo(0,0);"),
   'route changes must not unconditionally discard restored scroll position');
 
