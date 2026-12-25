@@ -479,8 +479,8 @@ assert.ok(uiModule.includes("'#af-main'"));
   const insertedElement = new FakeElement('div', 'inserted-element-child');
   withReplacement.panel.insertAdjacentElement('beforeend', insertedElement);
   await Promise.resolve();
-  assert.equal(withReplacement.input.value, 'Structural replacement draft',
-    'insertAdjacentElement preserves existing component drafts');
+  assert.equal(withReplacement.input.value, 'replaceChild preserves this draft',
+    'insertAdjacentElement preserves the latest user-edited component draft');
 
   withReplacement.details.remove();
   await Promise.resolve();
