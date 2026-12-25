@@ -104,7 +104,9 @@ function makePanel() {
   markedSecret.setAttribute('data-sensitive', '');
   const authRedirect = panel.appendChild(new FakeElement('input', 'oauth-redirect'));
   authRedirect.type = 'url'; authRedirect.setAttribute('placeholder', 'Paste the full redirect URL after sign-in');
-  return { panel, details, input, secret, markedSecret, authRedirect };
+  const vaultPassphrase = panel.appendChild(new FakeElement('input', 'vault-passphrase'));
+  vaultPassphrase.type = 'text'; vaultPassphrase.setAttribute('placeholder', 'Vault passphrase');
+  return { panel, details, input, secret, markedSecret, authRedirect, vaultPassphrase };
 }
 const storageMap = new Map();
 const storage = {
