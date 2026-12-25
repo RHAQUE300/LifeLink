@@ -338,6 +338,10 @@
       cancelPendingFailover();
       connectionAttempt += 1;
       state.selectedId = chosen.id;
+      state.managementEvents = [];
+      state.managementState = 'Starting OpenVPN';
+      state.bytesReceived = 0;
+      state.bytesSent = 0;
       state.connectionStatus = 'connecting';
       state.connectionMessage = macTunnelblick
         ? 'Preparing the free ' + chosen.country + ' OpenVPN profile for Tunnelblick…'
