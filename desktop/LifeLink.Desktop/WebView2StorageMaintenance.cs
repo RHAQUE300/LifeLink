@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using System.Text.Json;
 using Microsoft.Web.WebView2.Core;
 
@@ -16,10 +17,34 @@ internal static class WebView2StorageMaintenance
 
     private sealed record MaintenanceState(DateTime LastSuccessfulRunUtc);
 
+    [StructLayout(LayoutKind.Sequential)]
+    private struct LastInputInfo
+    {
+        public uint Size;
+        public uint Time;
+    }
+
+    [DllImport("user32.dll", SetLastError = true)]
+    private static extern bool GetLastInputInfo(ref LastInputInfo info);
+
     internal static bool IsDue(DateTime? lastSuccessfulRunUtc, DateTime nowUtc)
     {
         if (lastSuccessfulRunUtc is null) return true;
-        return nowUtc - DateTime.SpecifyKind(lastSuccessfulRunUtc.Value, DateTimeKind.Utc) >= MaintenanceInterval;
+        var lastRun = DateTime.SpecifyKind(lastSuccessfulRunUtc.Value, DateTimeKind.Utc);
+        return nowUtc.ToUniversalTime() - lastRun >= MaintenanceInterval;
+    }
+
+    internal static bool IsSystemIdle(TimeSpan requiredIdle)
+    {
+        if (!OperatingSystem.IsWindows()) return false;
+
+        var info = new LastInputInfo { Size = (uint)Marshal.SizeOf<LastInputInfo>() };
+        if (!GetLastInputInfo(ref info)) return false;
+
+        // Tick-count subtraction is intentionally unsigned to remain correct
+        // when the 32-bit Windows tick counter wraps.
+        var idleMilliseconds = unchecked((uint)Environment.TickCount - info.Time);
+        return idleMilliseconds >= requiredIdle.TotalMilliseconds;
     }
 
     internal static async Task RunAsync(CoreWebView2Profile profile, string statePath, CancellationToken cancellationToken = default)
@@ -36,8 +61,8 @@ internal static class WebView2StorageMaintenance
 
         cancellationToken.ThrowIfCancellationRequested();
 
-        // The time-range overload preserves recent history and removes only
-        // entries older than the configured retention period.
+        // WebView2's time-range API removes only history entries older than
+        // the retention boundary. Recent history remains available.
         var now = DateTime.Now;
         await profile.ClearBrowsingDataAsync(
             CoreWebView2BrowsingDataKinds.BrowsingHistory,
