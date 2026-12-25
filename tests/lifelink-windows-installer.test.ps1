@@ -84,7 +84,7 @@ Assert-Contains $openVpnEngine 'force-stopped the process and confirmed that it 
 Assert-Contains $openVpnEngine 'OpenVPN emergency cleanup failed' "Abnormal engine disposal must attempt to stop a remaining OpenVPN process."
 Assert-Contains $openVpnEngine 'ManagementCommandAsync' "OpenVPN lifecycle control must use the authenticated management channel."
 Assert-Contains $openVpnEngine 'ConnectAsync\(IPAddress\.Loopback, port\)' "The management channel must connect only to the local loopback interface."
-Assert-Contains $openVpnEngine 'OpenVPN Management Interface' "The management channel must verify the OpenVPN service banner before sending credentials."
+Assert-Contains $openVpnEngine 'OpenVPN Management Interface' "The management channel must verify the OpenVPN service banner after authentication and before control commands."
 Assert-Contains $openVpnEngine 'ENTER PASSWORD:' "The management channel must wait for OpenVPN's password prompt."
 Assert-Contains $openVpnEngine 'SUCCESS: password is correct' "The management channel must require the exact successful password response."
 Assert-Contains $openVpnEngine 'response\.StartsWith\("SUCCESS:"' "The management channel must require the command to be accepted."
