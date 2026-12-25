@@ -31,6 +31,12 @@ assert.match(renderCss, /@media\(max-width:760px\)[\s\S]*?grid-template-columns:
   'Recents and Quick Links must reflow to readable auto-fit tiles on narrow screens');
 assert.match(renderCss, /@media\(max-width:480px\)[\s\S]*?recent-open-strip[^}]*gap:6px/,
   'small phones must keep consistent spacing between dashboard tiles');
+assert.match(html, /class="calendar-horizontal-scroll"><div class="cal">/,
+  'the native calendar must use a scrollable seven-day viewport on narrow screens');
+assert.match(html, /class="google-calendar-scroll"><div class="google-calendar-grid">/,
+  'the Google Calendar month grid must use a scrollable seven-day viewport on narrow screens');
+assert.match(renderCss, /@media\(max-width:620px\)\{\s*\.calendar-horizontal-scroll \.cal,\.google-calendar-scroll \.google-calendar-grid\{min-width:560px\}/,
+  'both seven-day calendars must preserve readable minimum day-column widths on phones');
 assert.match(html, /function recentlyOpenedHtml\(expanded=false\)/,
   'the responsive preview styles must continue to target the native desktop Recents UI');
 assert.match(html, /name="viewport" content="width=device-width,initial-scale=1"/,
