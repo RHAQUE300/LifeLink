@@ -1,5 +1,6 @@
 using System.Reflection;
 using System.Net;
+using System.Net;
 using System.Net.Sockets;
 using System.Text;
 
@@ -9,6 +10,8 @@ var prepare = engineType.GetMethod("PrepareProfile", BindingFlags.NonPublic | Bi
     ?? throw new InvalidOperationException("OpenVPN profile preparation method was not found.");
 var routeCheck = engineType.GetMethod("HasSplitDefaultRoutes", BindingFlags.NonPublic | BindingFlags.Static)
     ?? throw new InvalidOperationException("OpenVPN route verification method was not found.");
+var publicIpCheck = engineType.GetMethod("IsPublicIpv4", BindingFlags.NonPublic | BindingFlags.Static)
+    ?? throw new InvalidOperationException("OpenVPN public relay address validation method was not found.");
 var versionCheck = engineType.GetMethod("IsSupportedOpenVpnVersion", BindingFlags.NonPublic | BindingFlags.Static)
     ?? throw new InvalidOperationException("OpenVPN runtime version validation method was not found.");
 
@@ -26,7 +29,7 @@ static string Prepare(MethodInfo method, string profile, string ip)
     }
 }
 
-const string ip = "203.0.113.7";
+const string ip = "8.8.8.8";
 var validProfile = string.Join("\n", new[]
 {
     "client",
@@ -105,6 +108,12 @@ ExpectRejected(prepare, "client\nremote " + ip + " 1194\ncipher BF-CBC", ip, "un
 
 static bool CheckRoutes(MethodInfo method, string output) =>
     (bool)method.Invoke(null, new object[] { output })!;
+
+Check((bool)publicIpCheck.Invoke(null, new object[] { IPAddress.Parse("8.8.8.8") })!,
+    "public IPv4 relay addresses must be accepted");
+foreach (var rejectedIp in new[] { "127.0.0.1", "10.0.0.1", "172.16.0.1", "192.168.1.1", "100.64.0.1", "169.254.1.1", "203.0.113.7", "224.0.0.1" })
+    Check(!(bool)publicIpCheck.Invoke(null, new object[] { IPAddress.Parse(rejectedIp) })!,
+        "private, reserved, documentation, multicast and loopback relay addresses must be rejected: " + rejectedIp);
 
 Check((bool)versionCheck.Invoke(null, new object?[] { "2.7.10-I001" })!,
     "the bundled OpenVPN 2.7.10 MSI build must be accepted");
