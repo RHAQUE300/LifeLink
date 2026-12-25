@@ -149,6 +149,7 @@ public partial class MainWindow : Window
         _wireGuardEngine = new WireGuardTunnelEngine(_appDataDirectory);
         _wireGuardEngine.StatusChanged += WireGuardEngine_StatusChanged;
         _wireGuardEngine.TelemetryChanged += OpenVpnEngine_ManagementEventReceived;
+        _wireGuardEngine.DetectExistingTunnel();
         _backgroundAgentBridge = new BackgroundAgentBridge(_appDataDirectory, AppContext.BaseDirectory);
         _backgroundAgentBridge.BrowserProfilesChanged += BackgroundAgent_BrowserProfilesChanged;
         _backgroundAgentBridge.DownloadedExportsChanged += BackgroundAgent_DownloadedExportsChanged;
