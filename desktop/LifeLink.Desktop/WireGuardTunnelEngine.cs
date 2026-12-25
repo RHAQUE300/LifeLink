@@ -49,6 +49,47 @@ internal sealed class WireGuardTunnelEngine : IDisposable
         lock (_gate) return (_status, _message, _status == "connected");
     }
 
+    public void DetectExistingTunnel()
+    {
+        try
+        {
+            var systemDirectory = Environment.GetFolderPath(Environment.SpecialFolder.System);
+            var serviceQuery = Process.Start(new ProcessStartInfo
+            {
+                FileName = Path.Combine(systemDirectory, "sc.exe"),
+                Arguments = "query \"" + ServiceName + "\"",
+                UseShellExecute = false,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+                CreateNoWindow = true
+            });
+            if (serviceQuery is null) return;
+            using (serviceQuery)
+            {
+                var output = serviceQuery.StandardOutput.ReadToEnd();
+                var error = serviceQuery.StandardError.ReadToEnd();
+                if (!serviceQuery.WaitForExit(5000))
+                {
+                    try { serviceQuery.Kill(entireProcessTree: true); } catch { }
+                    return;
+                }
+                if (serviceQuery.ExitCode == 0 || File.Exists(_configPath))
+                {
+                    Set("error", "A previous LifeLink WireGuard tunnel or protected provider profile was found. Disconnect it from this LifeLink workspace before starting another provider.");
+                    StartupDiagnostics.Write("Detected a persisted LifeLink WireGuard tunnel service or protected configuration during startup. It will be offered for explicit in-app cleanup.");
+                }
+                else if (!string.IsNullOrWhiteSpace(error))
+                {
+                    StartupDiagnostics.Write("WireGuard recovery check: " + error.Trim());
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            StartupDiagnostics.Write("Could not inspect a previous LifeLink WireGuard tunnel during startup.", ex);
+        }
+    }
+
     public async Task ConnectProfileAsync(string configBase64, string profileName)
     {
         await _lifecycleGate.WaitAsync();
