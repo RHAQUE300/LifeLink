@@ -69,6 +69,12 @@ internal sealed class OpenVpnEngine : IDisposable
 
             var exe = FindOpenVpn() ?? throw new FileNotFoundException(
                 "OpenVPN Community is not installed. Install the official Windows OpenVPN Community client and restart LifeLink.");
+            var executableVersion = FileVersionInfo.GetVersionInfo(exe).ProductVersion
+                ?? FileVersionInfo.GetVersionInfo(exe).FileVersion;
+            if (!IsSupportedOpenVpnVersion(executableVersion))
+                throw new InvalidOperationException(
+                    "LifeLink VPN requires OpenVPN Community 2.7.10 or newer. Detected version: " +
+                    (executableVersion ?? "unknown") + ". Update OpenVPN through LifeLink's installer or update package.");
             byte[] decoded;
             try { decoded = Convert.FromBase64String(configBase64); }
             catch { throw new InvalidOperationException("The free relay returned an invalid OpenVPN profile."); }
@@ -653,6 +659,14 @@ internal sealed class OpenVpnEngine : IDisposable
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .FirstOrDefault(File.Exists);
     }
+    private static bool IsSupportedOpenVpnVersion(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value)) return false;
+        var match = System.Text.RegularExpressions.Regex.Match(value, @"\\d+\\.\\d+\\.\\d+");
+        return match.Success && Version.TryParse(match.Value, out var version) &&
+               version >= new Version(2, 7, 10);
+    }
+
     private static int GetFreePort() { using var l = new TcpListener(IPAddress.Loopback, 0); l.Start(); return ((IPEndPoint)l.LocalEndpoint).Port; }
     private static string Q(string s) => "\"" + s.Replace("\"", "\\\"") + "\"";
     private static string Read(string p) { try { return File.Exists(p) ? File.ReadAllText(p) : ""; } catch { return ""; } }
