@@ -388,6 +388,17 @@ public partial class MainWindow : Window
         {
             StartupDiagnostics.Write("Scheduled WebView2 storage maintenance started.");
             await WebView2StorageMaintenance.RunAsync(LifeLinkView.CoreWebView2.Profile, statePath);
+            try
+            {
+                var snapshotCleanup = await LifeLinkView.CoreWebView2.ExecuteScriptAsync(
+                    "typeof pruneRecentWebsiteSnapshots === 'function' ? JSON.stringify(pruneRecentWebsiteSnapshots()) : 'unavailable'");
+                StartupDiagnostics.Write("Recents snapshot retention result: " + snapshotCleanup);
+            }
+            catch (Exception snapshotError)
+            {
+                // Snapshot pruning is independent of browser cache/history cleanup.
+                StartupDiagnostics.Write("Recents snapshot pruning could not run; browser maintenance itself completed.", snapshotError);
+            }
             StartupDiagnostics.Write("Scheduled WebView2 storage maintenance completed successfully.");
         }
         catch (Exception ex)
