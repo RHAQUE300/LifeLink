@@ -1973,7 +1973,7 @@ async function refreshGoogleConnectionStatus(){
       googleConnectionStatus={accounts:[]};
       console.warn('Google connection status unavailable:',googleConnectionError);
     }
-    if(location.hash.includes('/apps')){const appsRegions=[$('#al'),$('#app-tabs'),$('#app-tools')],focused=document.activeElement;if(!focused||!appsRegions.some(node=>node&&node.contains(focused)))al();}
+    if(location.hash.includes('/apps'))lifeLinkRefreshAppsWorkspace();
     renderGoogleManager();
   })();
   googleStatusPromise=request;
@@ -2208,6 +2208,10 @@ function lifeLinkRestoreOAuthReturnRoute(){
  try{const route=sessionStorage.getItem('lifelink.oauth.returnRoute');if(!route||!/^#\/[a-z][a-z0-9_-]*(?:\/[^?#]*)?$/i.test(route))return false;if(location.hash!==route)history.replaceState({},document.title,location.pathname+location.search+route);sessionStorage.removeItem('lifelink.oauth.returnRoute');return true}
  catch(error){console.warn('LifeLink could not restore its previous route after authorization:',error);return false}
 }
+function lifeLinkFinishGitHubOAuthCallback(){
+ try{return lifeLinkRestoreOAuthReturnRoute()}
+ finally{try{sessionStorage.removeItem('lifelink.oauth.github_callback_active')}catch(error){console.warn('LifeLink could not clear the GitHub callback marker:',error)}}
+}
 try{currentEmail=localStorage.getItem('lifelink.currentEmail')||null;}
 catch(error){console.warn('LifeLink could not read the saved account pointer; starting in sign-in mode.',error);}
 let userAccounts;
@@ -2301,7 +2305,7 @@ catch(error){
 // Composio connector hand-offs return to the app without necessarily creating
 // a new Supabase auth event. Restore their saved route during normal startup;
 // GitHub's PKCE callback owns its route until its state has been validated.
-try{if(!sessionStorage.getItem('lifelink.oauth_state'))lifeLinkRestoreOAuthReturnRoute()}catch(error){console.warn('LifeLink could not inspect its OAuth return state:',error)}
+try{if(!sessionStorage.getItem('lifelink.oauth_state')&&!sessionStorage.getItem('lifelink.oauth.github_callback_active'))lifeLinkRestoreOAuthReturnRoute()}catch(error){console.warn('LifeLink could not inspect its OAuth return state:',error)}
 
 function persistAccounts(){
   try{ localStorage.setItem('lifelink.accounts', JSON.stringify(userAccounts)); return true; }
@@ -7063,21 +7067,52 @@ function googleManagerMarkup(){
   }).join('');
   return '<div class="google-manager-section"><div class="ll-connector-manager-heading"><b>Accounts</b><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" data-a="googleconn">＋ Personal Google</button><button class="btn pri" data-a="googleworkspaceconn">＋ Work or school</button></div></div>'+accountContent+'<div class="ll-connector-sync"><div class="ll-connector-sync-state"><span class="ll-connector-pulse"></span><div><b>Scanning connected Google accounts…</b><div class="sub">Gmail and Google Tasks · automatic refresh every 10 seconds</div></div><button class="btn" data-a="googlerefresh">Refresh all</button></div></div></div>';
 }
+function lifeLinkRefreshBlocked(node){
+ if(!node)return false;
+ const focused=document.activeElement;
+ let hovered=false;
+ try{hovered=!!(node.matches&&node.matches(':hover'))}catch(_){}
+ return !!((focused&&node.contains(focused))||node.__lifeLinkPointerInside||hovered);
+}
+function lifeLinkBindRefreshTracking(node,onRelease){
+ if(!node||node.__lifeLinkRefreshTrackingBound)return;
+ node.__lifeLinkRefreshTrackingBound=true;
+ const release=()=>setTimeout(()=>{if(typeof onRelease==='function')onRelease()},0);
+ node.addEventListener('pointerenter',()=>{node.__lifeLinkPointerInside=true},true);
+ node.addEventListener('pointerleave',()=>{node.__lifeLinkPointerInside=false;release()},true);
+ node.addEventListener('focusout',release,true);
+}
+function lifeLinkFlushManagerMarkup(node){
+ if(!node||node.__lifeLinkPendingMarkup===undefined)return;
+ setTimeout(()=>{
+  if(node.__lifeLinkPendingMarkup===undefined||lifeLinkRefreshBlocked(node))return;
+  const pending=node.__lifeLinkPendingMarkup;delete node.__lifeLinkPendingMarkup;node.innerHTML=pending;
+ },0);
+}
 function lifeLinkSetManagerMarkup(node,markup){
  if(!node)return;
- if(node.contains(document.activeElement)){
+ lifeLinkBindRefreshTracking(node,()=>lifeLinkFlushManagerMarkup(node));
+ if(lifeLinkRefreshBlocked(node)){
   node.__lifeLinkPendingMarkup=markup;
-  if(!node.__lifeLinkPendingMarkupBound){
-   node.__lifeLinkPendingMarkupBound=true;
-   node.addEventListener('focusout',()=>setTimeout(()=>{
-    if(node.__lifeLinkPendingMarkup!==undefined&&!node.contains(document.activeElement)){
-     const pending=node.__lifeLinkPendingMarkup;delete node.__lifeLinkPendingMarkup;node.innerHTML=pending;
-    }
-   },0),true);
-  }
   return;
  }
+ delete node.__lifeLinkPendingMarkup;
  node.innerHTML=markup;
+}
+let lifeLinkAppsWorkspaceRefreshPending=false;
+function lifeLinkRefreshAppsWorkspace(){
+ const regions=[$('#al'),$('#app-tabs'),$('#app-tools')];
+ regions.forEach(node=>lifeLinkBindRefreshTracking(node,lifeLinkFlushAppsWorkspace));
+ if(regions.some(lifeLinkRefreshBlocked)){
+  lifeLinkAppsWorkspaceRefreshPending=true;
+  return;
+ }
+ lifeLinkAppsWorkspaceRefreshPending=false;
+ al();
+}
+function lifeLinkFlushAppsWorkspace(){
+ if(!lifeLinkAppsWorkspaceRefreshPending)return;
+ setTimeout(()=>lifeLinkRefreshAppsWorkspace(),0);
 }
 function renderGoogleManager(){const markup=googleManagerMarkup(),settings=$('#settings-google-manager'),apps=$('#app-google-manager');lifeLinkSetManagerMarkup(settings,markup);lifeLinkSetManagerMarkup(apps,markup);if(islandMode==='google')lifeLinkSetManagerMarkup($('#island-body'),markup)}
 async function requestGoogleService(operation,params={},accountIdOverride=null){
@@ -11156,9 +11191,12 @@ function disconnectGitHub(){
   const saved = sessionStorage.getItem('lifelink.oauth_state'), verifier = sessionStorage.getItem('lifelink.pkce_verifier') || '';
   window.history.replaceState({}, document.title, location.pathname + location.hash);
   if(!saved || state !== saved) return;                       // not a flow we started
+  // Hold the saved route until this PKCE callback has completed. bootAuth()
+  // can run concurrently and must not consume it during the token exchange.
+  sessionStorage.setItem('lifelink.oauth.github_callback_active','1');
   sessionStorage.removeItem('lifelink.oauth_state'); sessionStorage.removeItem('lifelink.pkce_verifier');
-  if(!S || !S.loggedIn){ toast('Please sign in, then connect GitHub again.'); return; }
-  if(!ghConfigured()){ toast('GitHub isn’t configured on this site.'); return; }
+  if(!S || !S.loggedIn){ lifeLinkFinishGitHubOAuthCallback(); toast('Please sign in, then connect GitHub again.'); return; }
+  if(!ghConfigured()){ lifeLinkFinishGitHubOAuthCallback(); toast('GitHub isn’t configured on this site.'); return; }
   try{
     const res = await fetch(LL_CONFIG.githubTokenProxy, {method:'POST', headers:{'Content-Type':'application/json'},
       body: JSON.stringify({code, code_verifier: verifier, redirect_uri: location.origin + location.pathname})});
@@ -11168,12 +11206,12 @@ function disconnectGitHub(){
     if(!S.oauth.connected) S.oauth.connected = {};
     S.oauth.connected.github = String(data.login).slice(0,80);
     save();
-    const returnedToSavedRoute=lifeLinkRestoreOAuthReturnRoute();
+    const returnedToSavedRoute=lifeLinkFinishGitHubOAuthCallback();
     if(!returnedToSavedRoute)location.hash='#/apps';
     render();
     toast('GitHub connected as @' + S.oauth.connected.github);
   }catch(err){
-    lifeLinkRestoreOAuthReturnRoute();
+    lifeLinkFinishGitHubOAuthCallback();
     render();
     toast('GitHub connection failed: ' + String(err.message || err).slice(0,120));
   }
@@ -11802,7 +11840,7 @@ function finishLifeLinkStartup(){
       if(error)throw error;
       supabaseSession=data.session;
       if(data.session?.user){
-        lifeLinkRestoreOAuthReturnRoute();
+        if(!sessionStorage.getItem('lifelink.oauth.github_callback_active'))lifeLinkRestoreOAuthReturnRoute();
         currentEmail=data.session.user.email.toLowerCase();
         if(!userAccounts[currentEmail])userAccounts[currentEmail]={data:freshUserData(nameFromEmail(currentEmail))};
         if(!userAccounts[currentEmail].data)userAccounts[currentEmail].data=freshUserData(nameFromEmail(currentEmail));
