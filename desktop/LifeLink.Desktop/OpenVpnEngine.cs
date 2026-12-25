@@ -564,9 +564,12 @@ internal sealed class OpenVpnEngine : IDisposable
         if (line.StartsWith(">BYTECOUNT:", StringComparison.OrdinalIgnoreCase))
         {
             var fields = line[11..].Split(',');
-            if (fields.Length < 3 ||
-                !long.TryParse(fields[1], NumberStyles.Integer, CultureInfo.InvariantCulture, out var received) ||
-                !long.TryParse(fields[2], NumberStyles.Integer, CultureInfo.InvariantCulture, out var sent))
+            // OpenVPN client notifications use >BYTECOUNT:BYTES_IN,BYTES_OUT.
+            // Accept the timestamp-prefixed form as a forward-compatible variant.
+            var offset = fields.Length == 3 ? 1 : 0;
+            if ((fields.Length != 2 && fields.Length != 3) ||
+                !long.TryParse(fields[offset], NumberStyles.Integer, CultureInfo.InvariantCulture, out var received) ||
+                !long.TryParse(fields[offset + 1], NumberStyles.Integer, CultureInfo.InvariantCulture, out var sent))
                 return null;
             return new OpenVpnManagementEvent(0, "bytecount", DateTime.UtcNow,
                 "OpenVPN transfer counters updated.", "", received, sent);
