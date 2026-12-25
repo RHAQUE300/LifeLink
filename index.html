@@ -7099,8 +7099,13 @@ function lifeLinkSetManagerMarkup(node,markup){
  delete node.__lifeLinkPendingMarkup;
  node.innerHTML=markup;
 }
-let lifeLinkAppsWorkspaceRefreshPending=false;
+let lifeLinkAppsWorkspaceRefreshPending=false,lifeLinkAppsWorkspaceRefreshTimer=null;
 function lifeLinkRefreshAppsWorkspace(){
+ if(!location.hash.includes('/apps')){
+  lifeLinkAppsWorkspaceRefreshPending=false;
+  if(lifeLinkAppsWorkspaceRefreshTimer){clearTimeout(lifeLinkAppsWorkspaceRefreshTimer);lifeLinkAppsWorkspaceRefreshTimer=null}
+  return;
+ }
  const regions=[$('#al'),$('#app-tabs'),$('#app-tools')];
  regions.forEach(node=>lifeLinkBindRefreshTracking(node,lifeLinkFlushAppsWorkspace));
  if(regions.some(lifeLinkRefreshBlocked)){
@@ -7108,11 +7113,15 @@ function lifeLinkRefreshAppsWorkspace(){
   return;
  }
  lifeLinkAppsWorkspaceRefreshPending=false;
+ if(lifeLinkAppsWorkspaceRefreshTimer){clearTimeout(lifeLinkAppsWorkspaceRefreshTimer);lifeLinkAppsWorkspaceRefreshTimer=null}
  al();
 }
 function lifeLinkFlushAppsWorkspace(){
- if(!lifeLinkAppsWorkspaceRefreshPending)return;
- setTimeout(()=>lifeLinkRefreshAppsWorkspace(),0);
+ if(!lifeLinkAppsWorkspaceRefreshPending||lifeLinkAppsWorkspaceRefreshTimer)return;
+ lifeLinkAppsWorkspaceRefreshTimer=setTimeout(()=>{
+  lifeLinkAppsWorkspaceRefreshTimer=null;
+  if(lifeLinkAppsWorkspaceRefreshPending)lifeLinkRefreshAppsWorkspace();
+ },0);
 }
 function renderGoogleManager(){const markup=googleManagerMarkup(),settings=$('#settings-google-manager'),apps=$('#app-google-manager');lifeLinkSetManagerMarkup(settings,markup);lifeLinkSetManagerMarkup(apps,markup);if(islandMode==='google')lifeLinkSetManagerMarkup($('#island-body'),markup)}
 async function requestGoogleService(operation,params={},accountIdOverride=null){
