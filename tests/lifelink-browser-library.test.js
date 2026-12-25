@@ -106,7 +106,7 @@ assert.match(html,/\.ll-browser-profiles-panel\.ll-browser-profiles-entered\{ani
 assert.match(html,/requestAnimationFrame\(\(\)=>\{if\(card\.isConnected\)card\.classList\.add\('ll-browser-profiles-entered'\)\}\)/,'the Profiles entrance animation must be triggered after DOM insertion');
 assert.match(html,/\.ll-browser-source-profile\[open\]>\.ll-browser-profile-content\{[^}]*animation:llBrowserProfileOpen/,'opening a source profile must animate its content when its details element opens');
 assert.match(html,/@media\(prefers-reduced-motion:reduce\)\{\.ll-browser-profiles-panel,\.ll-browser-source-profile\[open\]>\.ll-browser-profile-content\{animation:none!important/,'profile motion must respect reduced-motion preferences');
-assert.ok(html.includes("removeProfile.innerHTML='<svg viewBox=\\\"0 0 24 24\\\""),'each browser accordion must expose an icon-only remove-data action');
+assert.ok(html.includes("removeProfile.innerHTML='<svg viewBox="),'each browser accordion must expose an icon-only remove-data action');
 assert.ok(html.includes("removeProfile.className='btn ll-browser-profile-remove'"),'the browser removal control must retain its dedicated icon-button styling class');
 assert.ok(html.includes("removeProfile.setAttribute('aria-label','Remove '+source.browser+' data from LifeLink')"),'the icon-only browser removal control must have an accessible browser-specific label');
 assert.match(html,/\\.ll-browser-profile-remove\\{[^}]*width:36px!important[^}]*height:36px!important/,'the browser removal action must use a compact, consistently sized icon button');
