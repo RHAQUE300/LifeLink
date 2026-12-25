@@ -11840,7 +11840,7 @@ function finishLifeLinkStartup(){
       if(error)throw error;
       supabaseSession=data.session;
       if(data.session?.user){
-        if(!sessionStorage.getItem('lifelink.oauth.github_callback_active'))lifeLinkRestoreOAuthReturnRoute();
+        if(!sessionStorage.getItem('lifelink.oauth_state')&&!sessionStorage.getItem('lifelink.oauth.github_callback_active'))lifeLinkRestoreOAuthReturnRoute();
         currentEmail=data.session.user.email.toLowerCase();
         if(!userAccounts[currentEmail])userAccounts[currentEmail]={data:freshUserData(nameFromEmail(currentEmail))};
         if(!userAccounts[currentEmail].data)userAccounts[currentEmail].data=freshUserData(nameFromEmail(currentEmail));
