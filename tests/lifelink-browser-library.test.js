@@ -100,12 +100,12 @@ assert.doesNotMatch(html,/ensureSource\('LifeLink','Personal data'\)/,'Personal 
 assert.match(html,/profileId:primaryProfile\?\.id\|\|''/,'manual passwords must belong to a detected browser profile');
 assert.match(html,/lifeLinkBrowserImportPasswordCsv\(file,\{browser:source\.browser,profile:source\.profile/,'manual password CSV imports must target the selected browser profile');
 assert.match(html,/lifeLinkBrowserVaultMergeAndSave\(protectedItems,silent\)/,'silent background imports must suppress vault status DOM updates');
-assert.match(html,/\.ll-browser-source-profile\{[^}]*transition:border-color \.16s ease,box-shadow \.16s ease,background \.16s ease/,'browser profile surfaces should use restrained state transitions without sliding');
+assert.match(html,/\.ll-browser-source-profile\{[^}]*transition:border-color \.16s ease,box-shadow \.16s ease,background \.16s ease/,'browser accordion surfaces should use restrained state transitions without sliding');
 assert.ok(html.includes('lifelink-browser-profile-motion-v1'),'Browser profile content must use the dedicated smooth-motion stylesheet');
-assert.match(html,/\.ll-browser-profiles-panel\.ll-browser-profiles-entered\{animation:llBrowserProfilesPanelEnter/,'the Profiles tile must animate after it is mounted in the visible Browser view');
-assert.match(html,/requestAnimationFrame\(\(\)=>\{if\(card\.isConnected\)card\.classList\.add\('ll-browser-profiles-entered'\)\}\)/,'the Profiles entrance animation must be triggered after DOM insertion');
-assert.match(html,/\.ll-browser-source-profile\[open\]>\.ll-browser-profile-content\{[^}]*animation:llBrowserProfileOpen/,'opening a source profile must animate its content when its details element opens');
-assert.match(html,/@media\(prefers-reduced-motion:reduce\)\{\.ll-browser-profiles-panel,\.ll-browser-source-profile\[open\]>\.ll-browser-profile-content\{animation:none!important/,'profile motion must respect reduced-motion preferences');
+assert.match(html,/\.ll-browser-profiles-panel\.ll-browser-profiles-entered\{animation:llBrowserProfilesPanelEnter/,'the Browser panel must animate after it is mounted in the visible Browser view');
+assert.match(html,/requestAnimationFrame\(\(\)=>\{if\(card\.isConnected\)card\.classList\.add\('ll-browser-profiles-entered'\)\}\)/,'the Browser panel entrance animation must be triggered after DOM insertion');
+assert.match(html,/\.ll-browser-source-profile\[open\]>\.ll-browser-profile-content\{[^}]*animation:llBrowserProfileOpen/,'opening a browser accordion must animate its unified category content');
+assert.match(html,/@media\(prefers-reduced-motion:reduce\)\{\.ll-browser-profiles-panel,\.ll-browser-source-profile\[open\]>\.ll-browser-profile-content\{animation:none!important/,'Browser accordion motion must respect reduced-motion preferences');
 assert.ok(html.includes("removeProfile.innerHTML='<svg viewBox="),'each browser accordion must expose an icon-only remove-data action');
 assert.ok(html.includes("removeProfile.className='btn ll-browser-profile-remove'"),'the browser removal control must retain its dedicated icon-button styling class');
 assert.ok(html.includes("removeProfile.setAttribute('aria-label','Remove '+source.browser+' data from LifeLink')"),'the icon-only browser removal control must have an accessible browser-specific label');
@@ -154,11 +154,11 @@ assert.match(html,/\.ll-app-drawer-nav\{[^}]*padding:12px 8px 18px/,
 assert.match(html,/\.ll-app-drawer-nav\{padding:9px 2px 15px\}/,
   'mobile Browser navigation must share the standard Apps tab gutter');
 assert.match(browserLayoutCss,/\.ll-browser-source-profile>summary::after\{content:"⌄"!important;display:flex!important/,
-  'the profile disclosure chevron must override the app-wide disclosure reset');
+  'the per-browser disclosure chevron must override the app-wide disclosure reset');
 assert.match(browserLayoutCss,/\.ll-browser-profiles-heading\{[^}]*padding:18px/,
-  'the Profiles heading must use the same inset as the panel body');
+  'the Browser heading must use the same inset as the panel body');
 assert.match(browserLayoutCss,/\.ll-browser-runtime-body\{display:grid;gap:14px;padding:18px\}/,
-  'the Profiles body must use the same card inset as its heading');
+  'the Browser accordion body must use the same card inset as its heading');
 
 const pendingStart=html.indexOf('function lifeLinkPendingActionsHtml(');
 const pendingEnd=html.indexOf('function applyAIActions(',pendingStart);
