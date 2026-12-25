@@ -6,7 +6,7 @@ Date: 26 December 2026
 
 This pass establishes one motion policy across the LifeLink main workspace, route and modal surfaces, task/calendar disclosures, Browser/Vault, AI assistant, connectors, VPN, Developer Mode, Collaboration Mode, Windows WPF/WebView2 chrome, browser companion popup and offline recovery page.
 
-The existing component-specific keyframes remain in place where they describe a distinct interaction. This pass consolidates their timing and accessibility behaviour rather than replacing every interaction with one generic animation.
+The existing component-specific keyframes remain in place where they describe a distinct interaction. The motion system now owns the effective duration and easing of every active CSS transition and keyframe animation, including late embedded feature styles and runtime inline transition shorthands. It normalises the final cascade rather than replacing every interaction with one generic animation.
 
 ## Shared motion policy
 
@@ -23,9 +23,10 @@ The shared `lifelink-motion.css` stylesheet defines the timing and easing tokens
 | Ongoing status pulse | 1,400 ms |
 | Notification attention cue | 880 ms |
 | Two-second dismissal countdown | 2,000 ms |
+| Stagger step / second step | 40 ms / 80 ms |
 
-A single ease-out curve is used for standard UI motion, with a shared spring curve reserved for selected icon feedback. Loading and ongoing-state indicators retain their appropriate repeating cadence rather than inheriting short interaction timings.
-Transitions are scoped to explicit feedback properties (such as transform, opacity, colour, border and shadow) on known interactive controls and panels. The system does not assign transition durations to every DOM element, so routine data/render updates and layout changes remain immediate unless a component explicitly opts into a disclosure or panel transition.
+A single ease-out curve is used for standard UI motion, with a shared spring curve reserved for selected icon feedback. Loading spinners use a linear 760 ms cycle; ongoing status indicators use a shared 1,400 ms ease-in-out pulse; the notification cue uses 880 ms; and the dismissal countdown remains 2,000 ms linear. Sequential entrances use consistent 40 ms stagger steps.
+Transitions remain scoped to properties explicitly declared by a component (such as transform, opacity, colour, border and shadow). A high-specificity cascade guard applies shared durations and easing to every existing transition and keyframe animation, including late embedded feature styles and runtime inline transition shorthands. It does not assign transition properties or create new transitions: ordinary data/render updates, layout changes, direct manipulation, and components that explicitly use `transition: none` remain immediate. Form feedback uses the fast token; panels and disclosures use the slow token; icon feedback uses the shared spring curve.
 
 ## Accessibility
 
@@ -56,6 +57,9 @@ Generic HTML disclosure widgets are not forced into Chromium block-size interpol
 `tests/lifelink-animation-consistency.test.js` validates:
 
 - Shared timing/easing tokens and stylesheet wiring.
+- Final-cascade normalisation across late embedded styles, active transitions, keyframe entrances and runtime-created inline transitions.
+- Fast-control, slow-disclosure, spring-icon, spinner, pulse, attention, countdown and stagger timing categories.
+- Confirmation that the app does not use Web Animations API calls that bypass the shared CSS policy.
 - PWA precache and cache version.
 - Unique animation keyframes and the presence of every referenced keyframe definition.
 - Both app-selected and OS-selected reduced-motion behaviour, including pseudo-elements and scrolling.
