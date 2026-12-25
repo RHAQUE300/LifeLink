@@ -445,7 +445,8 @@ assert.ok(uiModule.includes("'#af-main'"));
   assert.equal(withReplacement.input.value, 'Structural replacement draft',
     'removing a sibling does not reset surviving component drafts');
 })().then(() => {
-  }).catch(error => {
+  console.log('LifeLink global UI-state persistence regressions passed.');
+}).catch(error => {
   console.error(error);
   process.exitCode = 1;
 });
