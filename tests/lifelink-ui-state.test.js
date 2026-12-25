@@ -438,9 +438,30 @@ assert.ok(helperStart >= 0 && helperEnd > helperStart, 'connector refresh guards
 const managerHelperSource = indexSource.slice(helperStart, helperEnd);
 const pendingTimers = [];
 const managerDocument = { activeElement: null };
-const managerSandbox = { document: managerDocument, setTimeout: callback => pendingTimers.push(callback) };
+const appRegionHandlers = new Map();
+const makeAppRegion = () => ({
+  hovered: false,
+  matches(selector) { return selector === ':hover' && this.hovered; },
+  addEventListener(type, callback) {
+    if (!appRegionHandlers.has(this)) appRegionHandlers.set(this, new Map());
+    const handlers = appRegionHandlers.get(this);
+    if (!handlers.has(type)) handlers.set(type, []);
+    handlers.get(type).push(callback);
+  },
+  dispatch(type) { (appRegionHandlers.get(this)?.get(type) || []).forEach(callback => callback({ type })); }
+});
+const appRegionNodes = new Map([['#al', makeAppRegion()], ['#app-tabs', makeAppRegion()], ['#app-tools', makeAppRegion()]]);
+let appsRefreshCalls = 0;
+const managerSandbox = {
+  document: managerDocument,
+  setTimeout: callback => pendingTimers.push(callback),
+  clearTimeout() {},
+  location: { hash: '#/apps' },
+  $(selector) { return appRegionNodes.get(selector) || null; },
+  al() { appsRefreshCalls++; }
+};
 const managerHelpers = vm.runInNewContext('(()=>{' + managerHelperSource +
-  ';return {lifeLinkRefreshBlocked,lifeLinkBindRefreshTracking,lifeLinkFlushManagerMarkup,lifeLinkSetManagerMarkup};})()', managerSandbox);
+  ';return {lifeLinkRefreshBlocked,lifeLinkBindRefreshTracking,lifeLinkFlushManagerMarkup,lifeLinkSetManagerMarkup,lifeLinkRefreshAppsWorkspace,lifeLinkFlushAppsWorkspace};})()', managerSandbox);
 const eventHandlers = new Map();
 const editingControl = {};
 let hovered = false;
@@ -465,6 +486,25 @@ managerNode.dispatch('focusout');
 flushTimers();
 assert.equal(managerNode.innerHTML, 'latest status', 'latest status markup applies after the user leaves the form');
 assert.equal(managerHelpers.lifeLinkRefreshBlocked(managerNode), false, 'a released pointer and focus leave the manager safe to refresh');
+
+const hoveredAppRegion = appRegionNodes.get('#al');
+hoveredAppRegion.hovered = true;
+managerHelpers.lifeLinkRefreshAppsWorkspace();
+assert.equal(appsRefreshCalls, 0, 'the Apps workspace is not rebuilt while its region is hovered');
+hoveredAppRegion.hovered = false;
+hoveredAppRegion.dispatch('pointerleave');
+hoveredAppRegion.dispatch('focusout');
+flushTimers();
+assert.equal(appsRefreshCalls, 1, 'simultaneous pointer and focus release events cause only one Apps refresh');
+
+const settingsTabRegion = appRegionNodes.get('#app-tabs');
+settingsTabRegion.hovered = true;
+managerHelpers.lifeLinkRefreshAppsWorkspace();
+managerSandbox.location.hash = '#/settings';
+settingsTabRegion.hovered = false;
+settingsTabRegion.dispatch('pointerleave');
+flushTimers();
+assert.equal(appsRefreshCalls, 1, 'a deferred Apps refresh is discarded after leaving the Apps route');
 
 hovered = true;
 managerNode.dispatch('pointerenter');
