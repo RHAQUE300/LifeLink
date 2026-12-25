@@ -80,7 +80,7 @@ const network = require('../lifelink-network.js');
 }
 
 {
-  const wireGuard = '[Interface]\\nPrivateKey = key\\nAddress = 10.0.0.2/32\\n[Peer]\\nPublicKey = key\\nEndpoint = vpn.example.net:51820\\nAllowedIPs = 0.0.0.0/0';
+  const wireGuard = '[Interface]\nPrivateKey = key\\nAddress = 10.0.0.2/32\\n[Peer]\\nPublicKey = key\\nEndpoint = vpn.example.net:51820\\nAllowedIPs = 0.0.0.0/0';
   const openVpn = 'client\\ndev tun\\nproto udp\\nremote vpn.example.net 1194';
   assert.equal(network.detectImportedProfileType(wireGuard), 'wireguard',
     'a WireGuard Interface/Peer configuration must be detected as WireGuard');
