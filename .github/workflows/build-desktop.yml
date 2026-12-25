@@ -67,12 +67,9 @@ jobs:
           wix extension add -g WixToolset.BootstrapperApplications.wixext/6.0.2
           if ($LASTEXITCODE -ne 0) { throw "WiX Bootstrapper Applications extension installation failed." }
 
-          vpk pack --packId RHAQUE300.LifeLink --packTitle LifeLink --packAuthors RHAQUE300 --packVersion $version --msiVersion 1.0.0.0 --packDir $desktopOutput --mainExe LifeLink.exe --icon desktop/LifeLink.Desktop/Assets/lifelink.ico --runtime $rid --channel $rid --noPortable --shortcuts StartMenuRoot --msi --instLocation PerMachine --outputDir $packageOutput
-          if ($LASTEXITCODE -ne 0) { throw "Per-machine MSI packaging failed for $rid." }
-
-          $msi = @(Get-ChildItem $packageOutput -Filter "*.msi" -File)
-          if ($msi.Count -ne 1) { throw "Expected exactly one per-machine LifeLink MSI for $rid; found $($msi.Count)." }
-          if (-not (Test-Path (Join-Path $packageOutput "releases.$rid.json"))) { throw "The $rid Velopack update feed was not produced." }
+          $portableZip = "artifacts/LifeLink-Portable-$rid.zip"
+          Compress-Archive -Path "$desktopOutput/*" -DestinationPath $portableZip -Force
+          if (-not (Test-Path $portableZip)) { throw "The $rid portable ZIP was not produced." }
 
           $openVpnDirectory = "artifacts/OpenVPN-$rid"
           $openVpnArchitecture = switch ($rid) {
@@ -85,6 +82,34 @@ jobs:
           & pwsh -NoProfile -File desktop/installer/Acquire-OpenVpnMsi.ps1 -Rid $rid -DestinationDirectory $openVpnDirectory
           if ($LASTEXITCODE -ne 0) { throw "Verified OpenVPN Community payload acquisition failed for $rid." }
           if (-not (Test-Path -LiteralPath $openVpnMsi -PathType Leaf)) { throw "Verified OpenVPN MSI was not created at $openVpnMsi." }
+
+
+          $openVpnPayloadDirectory = Join-Path $desktopOutput "OpenVPN"
+          New-Item -ItemType Directory -Force -Path $openVpnPayloadDirectory | Out-Null
+          Copy-Item -LiteralPath $openVpnMsi -Destination $openVpnPayloadDirectory -Force
+          if (-not (Test-Path -LiteralPath (Join-Path $openVpnPayloadDirectory (Split-Path -Leaf $openVpnMsi)) -PathType Leaf)) {
+            throw "The verified OpenVPN MSI was not copied into the $rid Velopack update payload."
+          }
+
+
+          vpk pack --packId RHAQUE300.LifeLink --packTitle LifeLink --packAuthors RHAQUE300 --packVersion $version --msiVersion 1.0.0.0 --packDir $desktopOutput --mainExe LifeLink.exe --icon desktop/LifeLink.Desktop/Assets/lifelink.ico --runtime $rid --channel $rid --noPortable --shortcuts StartMenuRoot --msi --instLocation PerMachine --outputDir $packageOutput
+          if ($LASTEXITCODE -ne 0) { throw "Per-machine MSI packaging failed for $rid." }
+
+          # Inspect the actual full Velopack archive to prove OpenVPN travels with in-app updates.
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          $fullPackages = @(Get-ChildItem $packageOutput -Filter "*full.nupkg" -File)
+          if ($fullPackages.Count -eq 0) { throw "No full Velopack update package was produced for $rid." }
+          $fullPackage = [System.IO.Compression.ZipFile]::OpenRead($fullPackages[0].FullName)
+          try {
+            $dependencyEntry = $fullPackage.Entries | Where-Object { $_.Name -eq (Split-Path -Leaf $openVpnMsi) } | Select-Object -First 1
+            if ($null -eq $dependencyEntry) { throw "OpenVPN MSI is missing from the full Velopack update package for $rid." }
+          } finally {
+            $fullPackage.Dispose()
+          }
+
+          $msi = @(Get-ChildItem $packageOutput -Filter "*.msi" -File)
+          if ($msi.Count -ne 1) { throw "Expected exactly one per-machine LifeLink MSI for $rid; found $($msi.Count)." }
+          if (-not (Test-Path (Join-Path $packageOutput "releases.$rid.json"))) { throw "The $rid Velopack update feed was not produced." }
 
           $bundleArch = switch ($rid) {
             "win-x64" { "x64" }
@@ -116,9 +141,7 @@ jobs:
           if ($embeddedPayloadNames -notcontains (Split-Path -Leaf $openVpnMsi)) { throw "OpenVPN MSI is not embedded in the $rid Setup EXE." }
           if ($embeddedPayloadNames -notcontains $msi[0].Name) { throw "LifeLink MSI is not embedded in the $rid Setup EXE." }
 
-          $portableZip = "artifacts/LifeLink-Portable-$rid.zip"
-          Compress-Archive -Path "$desktopOutput/*" -DestinationPath $portableZip -Force
-          if (-not (Test-Path $portableZip)) { throw "The $rid portable ZIP was not produced." }
+
 
           pwsh -NoProfile -File tests/lifelink-windows-installer.test.ps1
 
