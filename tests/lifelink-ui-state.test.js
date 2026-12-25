@@ -43,6 +43,12 @@ class FakeElement {
   setAttribute(name, value) { this.attributes.set(name, String(value)); }
   closest() { return null; }
   focus() { if (this.ownerDocument) this.ownerDocument.activeElement = this; }
+  replaceChild(newChild, oldChild) {
+    const index = this.children.indexOf(oldChild);
+    if (index < 0) throw new Error('NotFoundError');
+    oldChild.parentElement = null; newChild.parentElement = this;
+    this.children.splice(index, 1, newChild); return oldChild;
+  }
   replaceChildren(...nodes) {
     this.children.forEach(child => { child.parentElement = null; });
     this.children = [];
@@ -425,6 +431,7 @@ assert.ok(html.includes("lifeLinkSetManagerMarkup($('#island-body'),googleServic
 const uiModule = fs.readFileSync('lifelink-ui-state.js', 'utf8');
 assert.ok(uiModule.includes("const outerDescriptor=Object.getOwnPropertyDescriptor(proto,'outerHTML')"));
 assert.ok(uiModule.includes("['replaceWith','insertAdjacentHTML','insertAdjacentElement','remove']"));
+assert.ok(uiModule.includes('const replaceChild=proto.replaceChild'), 'replaceChild DOM mutations must preserve active UI state');
 assert.ok(uiModule.includes("querySelectorAll('[role=\"dialog\"],dialog')"),
   'accessible dialogs must be included in nested replacement protection');
 assert.ok(uiModule.includes("'#browser-modal'"));
@@ -456,6 +463,16 @@ assert.ok(uiModule.includes("'#af-main'"));
   await Promise.resolve();
   assert.equal(withReplacement.input.value, 'Structural replacement draft',
     'insertAdjacentHTML preserves existing component drafts');
+
+  const replaceChildDraft = withReplacement.input;
+  replaceChildDraft.value = 'replaceChild preserves this draft';
+  document.dispatchEvent({ type: 'input', target: replaceChildDraft });
+  const replacementInput = new FakeElement('input', 'account-label');
+  replacementInput.type = 'text'; replacementInput.name = 'accountLabel';
+  withReplacement.panel.replaceChild(replacementInput, replaceChildDraft);
+  await Promise.resolve();
+  assert.equal(replacementInput.value, 'replaceChild preserves this draft',
+    'replaceChild preserves user-edited form drafts');
 
   const insertedElement = new FakeElement('div', 'inserted-element-child');
   withReplacement.panel.insertAdjacentElement('beforeend', insertedElement);
