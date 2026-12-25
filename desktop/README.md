@@ -86,13 +86,13 @@ The upstream Windows **OpenVPN GUI** is a notification-area/tray application, no
 
 Requirements: Windows 10 or later, .NET 10 SDK for source builds, and Microsoft Edge WebView2 Evergreen Runtime.
 
-The GitHub Actions packaging workflows build native Windows x64, x86 and ARM64 variants. The recommended Windows download is a **single offline setup EXE** for each architecture. Each bundle contains the matching official OpenVPN Community MSI, official WireGuard for Windows MSI, and the LifeLink MSI:
+The GitHub Actions packaging workflows build native Windows x64, x86 and ARM64 variants. The recommended Windows download is a **single offline setup EXE** for each architecture. The Burn bundle contains one LifeLink MSI; that MSI carries the matching official OpenVPN Community and WireGuard for Windows MSIs as application payload files:
 
 - `LifeLink-Setup-win-x64.exe`
 - `LifeLink-Setup-win-x86.exe`
 - `LifeLink-Setup-win-arm64.exe`
 
-The WiX Burn setup installs the official OpenVPN Community and WireGuard for Windows runtimes before LifeLink. OpenVPN is fetched from its upstream release host and its detached GnuPG signature is checked against OpenVPN's pinned security-key fingerprint. WireGuard is fetched from its official Windows download host and its Authenticode signature is verified in CI. CI extracts every generated setup EXE and fails unless **all three** MSI payloads are physically present. The setup EXE is therefore usable offline and does not depend on WinGet or separate VPN client downloads.
+The WiX Burn setup installs the LifeLink MSI. That app MSI carries the official OpenVPN Community and WireGuard for Windows installers as payload files. OpenVPN is fetched from its upstream release host and its detached GnuPG signature is checked against OpenVPN's pinned security-key fingerprint. WireGuard is fetched from its official Windows download host and its Authenticode signature is verified in CI. CI extracts every generated setup EXE, then extracts the LifeLink MSI as an administrative image and fails unless both VPN runtime MSIs are physically present inside it. The setup EXE is therefore usable offline and does not depend on WinGet or separate VPN client downloads.
 
 OpenVPN Community is installed as its own Windows Installer product and remains installed if LifeLink is removed, because it is a shared system VPN dependency. The LifeLink MSI creates the Start menu shortcut and installs to `C:\Program Files\RHAQUE300\LifeLink` by default. OpenVPN is pinned to version 2.7.10-I001 for reproducible builds; changes require an explicit upstream-version and signing-key review. See [third-party notices](installer/THIRD_PARTY_NOTICES.md).
 
