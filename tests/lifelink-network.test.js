@@ -7,11 +7,25 @@ const {
   loadServers,
   hasMacTunnelblickBridge,
   loadVpnDiagnostics,
-  saveVpnDiagnostic
+  saveVpnDiagnostic,
+  formatBytes,
+  normaliseManagementEvent
 } = require('../lifelink-network.js');
 
 const fs = require('node:fs');
 const vm = require('node:vm');
+
+assert.equal(formatBytes(0), '0 B');
+assert.equal(formatBytes(1024), '1.00 KB');
+assert.equal(formatBytes(1024 * 1024), '1.00 MB');
+assert.equal(normaliseManagementEvent({
+  sequence: 3, kind: 'state', timestampUtc: '2026-12-25T00:00:00.000Z',
+  message: 'CONNECTED · SUCCESS', state: 'CONNECTED'
+}).state, 'CONNECTED', 'the UI accepts real OpenVPN state notifications');
+assert.equal(normaliseManagementEvent({ sequence: 0, kind: 'log' }), null,
+  'the UI rejects event entries without a positive sequence number');
+assert.equal(normaliseManagementEvent({ sequence: 4, kind: 'unexpected' }), null,
+  'the UI rejects unrecognised management event kinds');
 
 {
   let stored = null;
@@ -55,8 +69,17 @@ const vm = require('node:vm');
   nativeListeners.message({ data: JSON.stringify({ type: 'lifelink.vpnStatus', status: 'error', message: 'Relay failed.' }) });
   assert.equal(dispatched.length, 2, 'JSON-string native status messages are also supported');
   assert.equal(dispatched[1].detail.status, 'error');
+  nativeListeners.message({ data: {
+    type: 'lifelink.vpnTelemetry', sequence: 9, kind: 'state',
+    timestampUtc: '2026-12-25T00:00:00.000Z', state: 'CONNECTED',
+    message: 'Tunnel established.', bytesReceived: null, bytesSent: null
+  } });
+  assert.equal(dispatched.length, 3, 'native OpenVPN telemetry reaches the live interface event channel');
+  assert.equal(dispatched[2].type, 'lifelink.vpnTelemetry');
+  assert.equal(dispatched[2].detail.sequence, 9);
+  assert.equal(dispatched[2].detail.state, 'CONNECTED');
   nativeListeners.message({ data: { type: 'lifelink.unrelated' } });
-  assert.equal(dispatched.length, 2, 'unrelated native messages are ignored');
+  assert.equal(dispatched.length, 3, 'unrelated native messages are ignored');
 }
 
 const csv = [
