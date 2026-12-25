@@ -45,24 +45,8 @@ public partial class App : Application
             return;
         }
 
-        try
-        {
-            // Every Windows Velopack full release carries the architecture-matched,
-            // signature-verified OpenVPN MSI. Apply/verify it before LifeLink starts.
-            OpenVpnDependencyInstaller.EnsureInstalled();
-        }
-        catch (Exception ex)
-        {
-            // OpenVPN only powers the VPN Gate and imported OpenVPN profile paths.
-            // It is not a workspace prerequisite: a failed or declined OpenVPN
-            // repair must not prevent LifeLink or the WireGuard engine from starting.
-            StartupDiagnostics.Write("OpenVPN is unavailable; its provider options will remain disabled until the runtime is repaired. Continuing LifeLink startup.", ex);
-        }
-
-        // WireGuard is an optional second engine. A cancelled optional install must
-        // not stop LifeLink from starting or disable existing OpenVPN functionality.
-        try { WireGuardDependencyInstaller.EnsureInstalled(); }
-        catch (Exception ex) { StartupDiagnostics.Write("WireGuard dependency is unavailable; WireGuard profile imports will remain disabled until it is repaired. Continuing LifeLink startup.", ex); }
+        // VPN runtimes are installed on demand only when the user starts a
+        // connection. LifeLink's workspace must not launch a UAC prompt at startup.
 
         try
         {
