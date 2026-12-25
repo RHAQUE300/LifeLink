@@ -80,8 +80,8 @@ const network = require('../lifelink-network.js');
 }
 
 {
-  const wireGuard = '[Interface]\nPrivateKey = key\\nAddress = 10.0.0.2/32\\n[Peer]\\nPublicKey = key\\nEndpoint = vpn.example.net:51820\\nAllowedIPs = 0.0.0.0/0';
-  const openVpn = 'client\\ndev tun\\nproto udp\\nremote vpn.example.net 1194';
+  const wireGuard = '[Interface]\nPrivateKey = key\nAddress = 10.0.0.2/32\n[Peer]\nPublicKey = key\nEndpoint = vpn.example.net:51820\nAllowedIPs = 0.0.0.0/0';
+  const openVpn = 'client\ndev tun\nproto udp\nremote vpn.example.net 1194';
   assert.equal(network.detectImportedProfileType(wireGuard), 'wireguard',
     'a WireGuard Interface/Peer configuration must be detected as WireGuard');
   assert.equal(network.detectImportedProfileType(openVpn), 'openvpn',
@@ -98,7 +98,7 @@ const network = require('../lifelink-network.js');
     'the native bridge must send the detected protocol type to the desktop host');
   assert.match(networkSource, /data-vpn-profile-file/,
     'the unified provider importer must accept both .ovpn and .conf profile files');
-  assert.match(networkSource, /imported WireGuard profile/,
+  assert.match(networkSource, /state\.activeProfileType === 'wireguard' \? 'WireGuard' : 'OpenVPN'/,
     'the floating island must identify imported WireGuard sessions accurately');
 }
 
