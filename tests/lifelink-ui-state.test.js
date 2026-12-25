@@ -527,6 +527,8 @@ assert.ok(googleRefreshSource.includes('const accountKey=String(currentEmail||\'
   'Google status requests are scoped to the LifeLink account that initiated them');
 assert.ok(googleRefreshSource.includes('googleStatusPromiseAccount===accountKey'),
   'Google status refreshes only share an in-flight request for the same LifeLink account');
+assert.ok(googleRefreshSource.indexOf('renderGoogleManager();') < googleRefreshSource.indexOf("await googleApi('/api/google/composio/status')"),
+  'Google displays its loading state before the status request completes');
 assert.ok(googleRefreshSource.includes('String(currentEmail||\'\').toLowerCase()!==accountKey'),
   'Google responses from a previous account are discarded');
 assert.ok(indexSource.includes('function lifeLinkResetConnectorStatusForAccount(nextEmail){'),
@@ -551,6 +553,8 @@ assert.ok(microsoftRefreshStart >= 0 && microsoftRefreshEnd > microsoftRefreshSt
 const microsoftRefreshSource = indexSource.slice(microsoftRefreshStart, microsoftRefreshEnd);
 assert.ok(microsoftRefreshSource.includes('if(microsoftStatusPromise&&microsoftStatusPromiseAccount===accountKey)return microsoftStatusPromise;'),
   'overlapping Microsoft status refreshes share one in-flight request per LifeLink account');
+assert.ok(microsoftRefreshSource.indexOf('renderMicrosoftManager();') < microsoftRefreshSource.indexOf('await microsoftApi("/api/microsoft/status")'),
+  'Microsoft displays its loading state before the status request completes');
 assert.ok(microsoftRefreshSource.includes('String(currentEmail||\'\').toLowerCase()!==accountKey'),
   'Microsoft responses from a previous account are discarded');
 assert.ok(microsoftRefreshSource.includes('if(microsoftStatusPromise===request){microsoftStatusPromise=null;microsoftStatusPromiseAccount=null}'),
