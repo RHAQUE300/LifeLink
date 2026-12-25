@@ -810,31 +810,67 @@ internal sealed class OpenVpnEngine : IDisposable
         await _lifecycleGate.WaitAsync();
         try
         {
+            string? password;
+            int port;
+            ManagementSession? session;
+            Task? managementWatcher;
             lock (_gate)
             {
                 if (!ReferenceEquals(_process, child)) return;
+                password = _managementPassword;
+                port = _managementPort;
+                session = _managementSession;
+                managementWatcher = _managementWatcher;
             }
             if (child.HasExited) return;
 
             Exception? controlError = null;
-            try
+            if (string.IsNullOrEmpty(password))
             {
-                string? password;
-                int port;
-                lock (_gate) { password = _managementPassword; port = _managementPort; }
-                if (string.IsNullOrEmpty(password))
-                    throw new IOException("OpenVPN control-channel credentials are unavailable.");
-                ManagementSession? session;
-                lock (_gate) session = _managementSession;
-                if (session is not null)
-                    await session.SendCommandAsync("signal SIGTERM", CancellationToken.None);
-                else
+                controlError = new IOException("OpenVPN control-channel credentials are unavailable.");
+            }
+            else if (session is not null)
+            {
+                try
                 {
-                    lock (_gate) _monitor?.Cancel();
-                    await ManagementCommandAsync(port, password, "signal SIGTERM");
+                    await session.SendCommandAsync("signal SIGTERM", CancellationToken.None);
+                }
+                catch (Exception persistentError)
+                {
+                    controlError = persistentError;
+                    // Release OpenVPN's single management-client slot before
+                    // attempting the authenticated one-shot fallback.
+                    session.Dispose();
+                    lock (_gate)
+                    {
+                        if (ReferenceEquals(_managementSession, session)) _managementSession = null;
+                        _monitor?.Cancel();
+                    }
+                    await AwaitManagementWatcherAsync(managementWatcher);
+                    try
+                    {
+                        if (!child.HasExited)
+                            await ManagementCommandAsync(port, password, "signal SIGTERM");
+                    }
+                    catch (Exception fallbackError)
+                    {
+                        controlError = new AggregateException(persistentError, fallbackError);
+                    }
                 }
             }
-            catch (Exception ex) { controlError = ex; }
+            else
+            {
+                // The persistent client may be in the middle of connecting.
+                // Stop and await it before using OpenVPN's single management slot.
+                lock (_gate) _monitor?.Cancel();
+                await AwaitManagementWatcherAsync(managementWatcher);
+                try
+                {
+                    if (!child.HasExited)
+                        await ManagementCommandAsync(port, password!, "signal SIGTERM");
+                }
+                catch (Exception ex) { controlError = ex; }
+            }
 
             if (!child.HasExited)
             {
@@ -862,10 +898,7 @@ internal sealed class OpenVpnEngine : IDisposable
             if (!child.HasExited)
                 throw new TimeoutException("LifeLink could not confirm that OpenVPN stopped. The VPN process may still be active.");
         }
-        finally
-        {
-            _lifecycleGate.Release();
-        }
+        finally { _lifecycleGate.Release(); }
     }
 
     private static string PrepareProfile(string profile, string selectedIp)
