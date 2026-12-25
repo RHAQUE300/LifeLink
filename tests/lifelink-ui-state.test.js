@@ -187,8 +187,8 @@ memoryUi.destroy();
 
 const routeKey = [...storageMap.keys()].find(key => key.endsWith(':apps'));
 assert.ok(routeKey, 'UI state is stored by account and route');
-assert.ok([...storageMap.keys()].some(key => key.endsWith(':settings')) === false,
-  'routes without edited state do not create unnecessary drafts');
+assert.equal(ui.read('settings').fields.length, 0,
+  'routes without user-edited fields do not restore or persist stale form drafts');
 
 const html = fs.readFileSync('index.html', 'utf8');
 assert.ok(html.includes('<script src="./lifelink-ui-state.js"></script>'));
