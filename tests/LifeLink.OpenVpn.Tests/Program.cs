@@ -6,6 +6,8 @@ var prepare = engineType.GetMethod("PrepareProfile", BindingFlags.NonPublic | Bi
     ?? throw new InvalidOperationException("OpenVPN profile preparation method was not found.");
 var routeCheck = engineType.GetMethod("HasSplitDefaultRoutes", BindingFlags.NonPublic | BindingFlags.Static)
     ?? throw new InvalidOperationException("OpenVPN route verification method was not found.");
+var versionCheck = engineType.GetMethod("IsSupportedOpenVpnVersion", BindingFlags.NonPublic | BindingFlags.Static)
+    ?? throw new InvalidOperationException("OpenVPN runtime version validation method was not found.");
 
 static void Check(bool condition, string message)
 {
@@ -100,6 +102,15 @@ ExpectRejected(prepare, "client\nremote " + ip + " 1194\ncipher BF-CBC", ip, "un
 
 static bool CheckRoutes(MethodInfo method, string output) =>
     (bool)method.Invoke(null, new object[] { output })!;
+
+Check((bool)versionCheck.Invoke(null, new object?[] { "2.7.10-I001" })!,
+    "the bundled OpenVPN 2.7.10 MSI build must be accepted");
+Check((bool)versionCheck.Invoke(null, new object?[] { "2.8.0" })!,
+    "newer OpenVPN Community versions must be accepted");
+Check(!(bool)versionCheck.Invoke(null, new object?[] { "2.7.9" })!,
+    "older OpenVPN versions must be rejected because they lack the supported profile behavior");
+Check(!(bool)versionCheck.Invoke(null, new object?[] { "unknown" })!,
+    "unidentifiable OpenVPN versions must not be used");
 
 var validRouteTable = string.Join("\n", new[]
 {
