@@ -7,9 +7,9 @@ using Microsoft.Win32;
 namespace LifeLink.Desktop;
 
 /// <summary>
-/// Applies the OpenVPN dependency carried inside each Windows Velopack full
-/// release. This runs after Velopack has applied the app update and before WPF
-/// starts, so an update cannot silently leave the VPN prerequisite behind.
+/// Applies the optional OpenVPN command-line engine carried inside each Windows
+/// Velopack full release. This runs before WPF starts, but failures are caught by
+/// the app startup coordinator and do not prevent the WireGuard workspace opening.
 /// </summary>
 internal static class OpenVpnDependencyInstaller
 {
