@@ -84,9 +84,11 @@ const body = new FakeElement('body');
 body.appendChild(main);
 const modal = new FakeElement('div', 'modal-card');
 body.appendChild(modal);
+const island = new FakeElement('div', 'island-body');
+body.appendChild(island);
 const document = {
   body, activeElement: null,
-  querySelector(selector) { return selector === 'main' ? main : selector === '#modal-card' ? modal : null; },
+  querySelector(selector) { return selector === 'main' ? main : selector === '#modal-card' ? modal : selector === '#island-body' ? island : null; },
   addEventListener(type, fn) { if (!listeners.has(type)) listeners.set(type, []); listeners.get(type).push(fn); },
   dispatchEvent(event) { (listeners.get(event.type) || []).forEach(fn => fn(event)); }
 };
@@ -166,6 +168,20 @@ document.dispatchEvent({ type: 'input', target: modalInput });
 modal.innerHTML = 'modal-refresh';
 assert.equal(modalReplacement.value, 'Unsaved modal form value',
   'modal form drafts survive nested dialog innerHTML refreshes');
+
+// Side-island service views are also outside <main> and must retain active drafts.
+const islandInput = new FakeElement('input', 'island-draft');
+islandInput.type = 'text'; islandInput.name = 'islandDraft';
+const islandReplacement = new FakeElement('input', 'island-draft');
+islandReplacement.type = 'text'; islandReplacement.name = 'islandDraft';
+FakeElement.templates.set('island-page', [islandInput]);
+FakeElement.templates.set('island-refresh', [islandReplacement]);
+island.innerHTML = 'island-page';
+islandInput.value = 'Unsaved service-island draft';
+document.dispatchEvent({ type: 'input', target: islandInput });
+island.innerHTML = 'island-refresh';
+assert.equal(islandReplacement.value, 'Unsaved service-island draft',
+  'Google service-island drafts survive background content refreshes');
 
 // Repeated field names in separate cards must not collide during restoration.
 function duplicateFieldLayout(prefix){
