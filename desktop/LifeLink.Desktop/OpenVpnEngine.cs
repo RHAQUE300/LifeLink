@@ -41,7 +41,7 @@ internal sealed class OpenVpnEngine : IDisposable
         {
             if (!OperatingSystem.IsWindows())
                 throw new PlatformNotSupportedException("The native VPN engine currently supports Windows Desktop only.");
-            if (!IPAddress.TryParse(ip, out var selected) || selected.AddressFamily != AddressFamily.InterNetwork ||
+            if (!IPAddress.TryParse(ip, out var selected) || !IsPublicIpv4(selected) || selected.AddressFamily != AddressFamily.InterNetwork ||
                 !string.Equals(selected.ToString(), ip, StringComparison.Ordinal))
                 throw new InvalidOperationException("Invalid VPN relay address.");
 
@@ -667,6 +667,24 @@ internal sealed class OpenVpnEngine : IDisposable
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .FirstOrDefault(File.Exists);
     }
+    private static bool IsPublicIpv4(IPAddress address)
+    {
+        if (address.AddressFamily != AddressFamily.InterNetwork) return false;
+        var bytes = address.GetAddressBytes();
+        var a = bytes[0];
+        var b = bytes[1];
+        var c = bytes[2];
+        if (a == 0 || a == 10 || a == 127 || a >= 224) return false;
+        if (a == 100 && b >= 64 && b <= 127) return false;
+        if (a == 169 && b == 254) return false;
+        if (a == 172 && b >= 16 && b <= 31) return false;
+        if (a == 192 && (b == 0 || b == 168)) return false;
+        if (a == 192 && b == 88 && c == 99) return false;
+        if (a == 198 && (b == 18 || b == 19 || (b == 51 && c == 100))) return false;
+        if (a == 203 && b == 0 && c == 113) return false;
+        return true;
+    }
+
     private static bool IsSupportedOpenVpnVersion(string? value)
     {
         if (string.IsNullOrWhiteSpace(value)) return false;
