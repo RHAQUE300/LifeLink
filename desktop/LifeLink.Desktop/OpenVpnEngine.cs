@@ -183,7 +183,7 @@ internal sealed class OpenVpnEngine : IDisposable
                 }
                 // Start monitoring before publishing UI state so a WebView
                 // notification failure can never leave an unobserved OpenVPN process.
-                _ = WatchAsync(launchedChild, logPath, profileName, selectedIp ?? relayLabel, token);
+                _ = WatchAsync(launchedChild, logPath, profileName, selectedIp ?? relayLabel, selectedIp is null, token);
                 _managementWatcher = WatchManagementAsync(launchedChild, managementPort, managementPassword, token);
                 Publish();
             }
@@ -334,7 +334,15 @@ internal sealed class OpenVpnEngine : IDisposable
         finally { _lifecycleGate.Release(); }
     }
 
-    private async Task WatchAsync(Process child, string logPath, string country, string relayIp, CancellationToken token)
+    private static string BuildConnectedStatusMessage(string providerName, bool importedProfile)
+    {
+        var destination = importedProfile
+            ? "the " + providerName + " OpenVPN profile"
+            : "the free " + providerName + " relay";
+        return "OpenVPN is active and Windows confirms both system-wide VPN default routes through " + destination + ".";
+    }
+
+    private async Task WatchAsync(Process child, string logPath, string country, string relayIp, bool importedProfile, CancellationToken token)
     {
         var confirmed = false;
         var startedUtc = DateTime.UtcNow;
@@ -377,7 +385,7 @@ internal sealed class OpenVpnEngine : IDisposable
                 {
                     confirmed = true;
                     routeLossStartedUtc = DateTime.MinValue;
-                    Set("connected", "OpenVPN is active and Windows confirms both system-wide VPN default routes through the free " + country + " relay.");
+                    Set("connected", BuildConnectedStatusMessage(country, importedProfile));
                 }
                 else if (!confirmed && DateTime.UtcNow - startedUtc > TimeSpan.FromSeconds(connectTimeoutSeconds))
                 {
