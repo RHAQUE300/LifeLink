@@ -74,6 +74,9 @@ async function dispatchFetch(request) {
 }
 
 (async () => {
+  const unrelatedCache = cacheFor('unrelated-app-cache');
+  unrelatedCache.entries.set('https://example.test/lifelink/lifelink-ui-state.js',
+    new Response('foreign-cache-content', { status: 200 }));
   await dispatchLifecycle('install');
   assert.equal(skippedWaiting, true, 'install activates the updated shell promptly');
   const shell = [...cacheStore.keys()].find(name => name.startsWith('lifelink-shell-'));
@@ -100,8 +103,11 @@ async function dispatchFetch(request) {
   const asset = await dispatchFetch({ url: 'https://example.test/lifelink/lifelink-ui-state.js', method: 'GET', mode: 'cors' });
   assert.ok(asset.responsePromise, 'same-origin static assets are intercepted');
   const assetResponse = await asset.responsePromise;
-  assert.match(await assetResponse.text(), /cached:/,
+  const assetText = await assetResponse.text();
+  assert.match(assetText, /cached:/,
     'offline static assets are served from the asset or shell cache');
+  assert.doesNotMatch(assetText, /foreign-cache-content/,
+    'static asset fallback must not return a matching entry from an unrelated origin cache');
 
   const api = await dispatchFetch({ url: 'https://example.test/lifelink/api/google/status', method: 'GET', mode: 'cors' });
   assert.equal(api.responsePromise, null, 'API requests are never intercepted or cached');
