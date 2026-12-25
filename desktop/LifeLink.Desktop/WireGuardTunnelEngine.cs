@@ -3,7 +3,6 @@ using System.Globalization;
 using System.IO;
 using System.Net;
 using System.Runtime.InteropServices;
-using System.Security.AccessControl;
 using System.Security.Principal;
 using System.Text;
 using System.Text.RegularExpressions;
@@ -95,6 +94,11 @@ internal sealed class WireGuardTunnelEngine : IDisposable
                 if (!await IsServiceRunningAsync())
                     throw new InvalidOperationException("Windows did not start the WireGuard tunnel service. Check the WireGuard diagnostic log.");
 
+                var wgPath = FindWgExecutable(wireguard);
+                if (!File.Exists(wgPath))
+                    throw new FileNotFoundException("The official WireGuard command-line utility (wg.exe) is missing from its installation folder.");
+
+                Set("connecting", "WireGuard tunnel service is running. Waiting for the provider's first authenticated peer handshake…");
                 lock (_gate)
                 {
                     _received = 0;
@@ -102,9 +106,8 @@ internal sealed class WireGuardTunnelEngine : IDisposable
                     _monitor?.Cancel();
                     _monitor?.Dispose();
                     _monitor = new CancellationTokenSource();
-                    _monitorTask = MonitorAsync(FindWgExecutable(wireguard), _monitor.Token, SafeProfileName(profileName));
+                    _monitorTask = MonitorAsync(wgPath, _monitor.Token, SafeProfileName(profileName));
                 }
-                Set("connecting", "WireGuard tunnel service is running. Waiting for the provider's first authenticated peer handshake…");
             }
             catch
             {
@@ -166,6 +169,7 @@ internal sealed class WireGuardTunnelEngine : IDisposable
     {
         var startedUtc = DateTime.UtcNow;
         var handshakeConfirmed = false;
+        var handshakeTimedOut = false;
         try
         {
             while (!token.IsCancellationRequested)
@@ -193,8 +197,9 @@ internal sealed class WireGuardTunnelEngine : IDisposable
                     handshakeConfirmed = true;
                     Set("connected", "WireGuard confirmed an authenticated peer handshake for " + profileName + ".");
                 }
-                else if (!handshakeConfirmed && DateTime.UtcNow - startedUtc > TimeSpan.FromSeconds(90))
+                else if (!handshakeConfirmed && !handshakeTimedOut && DateTime.UtcNow - startedUtc > TimeSpan.FromSeconds(90))
                 {
+                    handshakeTimedOut = true;
                     Set("error", "The WireGuard service started, but no authenticated peer handshake arrived within 90 seconds. Check the provider endpoint, keys and network access. The tunnel remains available to disconnect from LifeLink.");
                 }
 
@@ -352,7 +357,7 @@ internal sealed class WireGuardTunnelEngine : IDisposable
             throw new InvalidOperationException("WireGuard rejected the tunnel service operation (exit code " + process.ExitCode + ").");
     }
 
-    private static string QuoteArgument(string value) => "\"" + value.Replace("\\", "\\\\").Replace("\"", "\\\"") + "\"";
+    private static string QuoteArgument(string value) => "\"" + value.Replace("\"", "\\\"") + "\"";
 
     private static string? FindWireGuardExecutable()
     {
@@ -538,35 +543,43 @@ internal sealed class WireGuardTunnelEngine : IDisposable
             throw new InvalidOperationException("WireGuard Endpoint port must be between 1 and 65535.");
     }
 
-    private static void RestrictDirectoryAccess(string path)
-    {
-        var security = new DirectorySecurity();
-        security.SetAccessRuleProtection(isProtected: true, preserveInheritance: false);
-        AddPrivateAccessRules(security);
-        new DirectoryInfo(path).SetAccessControl(security);
-    }
+    private static void RestrictDirectoryAccess(string path) =>
+        ApplyPrivateAcl(path, isDirectory: true);
 
-    private static void RestrictFileAccess(string path)
-    {
-        var security = new FileSecurity();
-        security.SetAccessRuleProtection(isProtected: true, preserveInheritance: false);
-        AddPrivateAccessRules(security);
-        new FileInfo(path).SetAccessControl(security);
-    }
+    private static void RestrictFileAccess(string path) =>
+        ApplyPrivateAcl(path, isDirectory: false);
 
-    private static void AddPrivateAccessRules(FileSystemSecurity security)
+    private static void ApplyPrivateAcl(string path, bool isDirectory)
     {
-        var currentUser = WindowsIdentity.GetCurrent().User
+        var userSid = System.Security.Principal.WindowsIdentity.GetCurrent().User?.Value
             ?? throw new InvalidOperationException("Windows could not identify the current user for the protected VPN profile.");
-        var administrators = new SecurityIdentifier(WellKnownSidType.BuiltinAdministratorsSid, null);
-        var system = new SecurityIdentifier(WellKnownSidType.LocalSystemSid, null);
-        var rights = FileSystemRights.FullControl;
-        var inheritance = security is DirectorySecurity
-            ? InheritanceFlags.ContainerInherit | InheritanceFlags.ObjectInherit
-            : InheritanceFlags.None;
-        security.AddAccessRule(new FileSystemAccessRule(currentUser, rights, inheritance, PropagationFlags.None, AccessControlType.Allow));
-        security.AddAccessRule(new FileSystemAccessRule(administrators, rights, inheritance, PropagationFlags.None, AccessControlType.Allow));
-        security.AddAccessRule(new FileSystemAccessRule(system, rights, inheritance, PropagationFlags.None, AccessControlType.Allow));
+        var icacls = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System), "icacls.exe");
+        using var process = new Process();
+        process.StartInfo = new ProcessStartInfo
+        {
+            FileName = icacls,
+            UseShellExecute = false,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            CreateNoWindow = true
+        };
+        process.StartInfo.ArgumentList.Add(path);
+        process.StartInfo.ArgumentList.Add("/inheritance:r");
+        process.StartInfo.ArgumentList.Add("/grant:r");
+        var inheritance = isDirectory ? "(OI)(CI)" : string.Empty;
+        process.StartInfo.ArgumentList.Add("*" + userSid + ":" + inheritance + "F");
+        process.StartInfo.ArgumentList.Add("*S-1-5-18:" + inheritance + "F"); // Local System runs the tunnel service.
+        process.StartInfo.ArgumentList.Add("*S-1-5-32-544:" + inheritance + "F"); // Local Administrators can recover the profile.
+        if (!process.Start()) throw new InvalidOperationException("Windows could not start icacls to protect the WireGuard private key.");
+        var output = process.StandardOutput.ReadToEnd();
+        var error = process.StandardError.ReadToEnd();
+        if (!process.WaitForExit(10000))
+        {
+            try { process.Kill(entireProcessTree: true); } catch { }
+            throw new TimeoutException("Windows did not finish applying the protected WireGuard profile permissions.");
+        }
+        if (process.ExitCode != 0)
+            throw new InvalidOperationException("Windows could not restrict access to the WireGuard private key. " + (error + output).Trim());
     }
 
     private static string SafeProfileName(string value)
