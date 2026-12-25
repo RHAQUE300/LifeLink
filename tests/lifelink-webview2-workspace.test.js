@@ -7,6 +7,7 @@ const xaml = fs.readFileSync(path.join(root, 'desktop/LifeLink.Desktop/MainWindo
 const host = fs.readFileSync(path.join(root, 'desktop/LifeLink.Desktop/MainWindow.xaml.cs'), 'utf8');
 const app = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
 const readme = fs.readFileSync(path.join(root, 'desktop/README.md'), 'utf8');
+const nativeOverlay = fs.readFileSync(path.join(root, 'lifelink-native-overlay.js'), 'utf8');
 
 assert.match(xaml, /x:Name="LifeLinkView"/, 'the LifeLink shell WebView2 must remain mounted');
 assert.match(xaml, /x:Name="AppView"/, 'the primary website WebView2 must remain mounted');
@@ -167,14 +168,32 @@ assert.match(host, /DecodePixelWidth = 320/, 'open-window snapshots must be down
 assert.match(host, /FromSeconds\(3\)/,
   'localized backdrop screenshots must be throttled to reduce workspace interaction lag');
 
-assert.match(host, /lifelink\.islandOverlayBounds/,
-  'AI, Notifications and Settings must publish their LifeLink island bounds to the native host');
-assert.match(host, /ApplyLifeLinkIslandOverlayBounds\(root\)/,
-  'the native host must receive and layer LifeLink islands above WebView2 panes');
-assert.match(host, /LifeLinkView\.Clip = new RectangleGeometry\(new Rect\(left, top, panelWidth, panelHeight\)/,
-  'only the visible island panel may be raised above the browser workspace');
-assert.match(host, /RefreshLifeLinkIslandOverlayBounds\(\)/,
-  'an already-open island must be restored above WebView2 when the workspace opens');
+assert.match(app, /<script src="\.\/lifelink-native-overlay\.js"><\/script>/,
+  'the shared native-overlay coordinator must load with the LifeLink shell');
+assert.match(nativeOverlay, /Array\.from\(doc\.body\.children/,
+  'the compositor must discover all top-level LifeLink overlay surfaces');
+assert.match(nativeOverlay, /style\.position !== 'fixed'/,
+  'only fixed-position UI overlays may be raised above native browser panes');
+assert.match(nativeOverlay, /zIndex < 40/,
+  'ordinary fixed page controls must remain below the native workspace');
+assert.match(nativeOverlay, /getAnimations\(\)/,
+  'native overlay geometry must stay synchronized during CSS transitions');
+assert.match(host, /case "lifelink\.nativeOverlayBounds":/,
+  'the native host must accept the shared overlay-bounds message');
+assert.match(host, /ApplyLifeLinkNativeOverlayBounds\(root\)/,
+  'all active LifeLink overlays must be composed above WebView2 panes');
+assert.match(host, /private void ApplyLifeLinkNativeOverlayBounds/,
+  'the WPF host must validate and apply overlay geometry');
+assert.match(host, /new GeometryGroup/,
+  'multiple independent overlay regions must be composited without exposing the whole LifeLink page');
+assert.match(host, /overlayClip\.Children\.Add\(new RectangleGeometry/,
+  'the native clip must include every visible overlay region');
+assert.match(host, /window\.LifeLinkNativeOverlay\?\.start\?\.\(\)/,
+  'the WebView2 host must start the shared overlay coordinator after navigation');
+assert.match(host, /RefreshLifeLinkNativeOverlayBounds\(\)/,
+  'an already-open overlay must be restored above WebView2 when the workspace opens');
+assert.doesNotMatch(host, /lifelink\.islandOverlayBounds|ApplyLifeLinkIslandOverlayBounds/,
+  'the single-island-only overlay path must be removed');
 const storageMaintenance = fs.readFileSync(path.join(root, 'desktop/LifeLink.Desktop/WebView2StorageMaintenance.cs'), 'utf8');
 assert.match(storageMaintenance, /^using System\.IO;/, 'the storage-maintenance helper must import file-system APIs explicitly');
 assert.match(storageMaintenance, /TimeSpan\.FromDays\(7\)/, 'WebView2 maintenance must run no more frequently than every seven days');
@@ -193,4 +212,4 @@ assert.match(host, /AppOverlayCanvas\.Visibility == Visibility\.Visible/, 'maint
 assert.match(host, /RunScheduledWebViewMaintenanceAsync/, 'the native WebView2 host must execute scheduled maintenance');
 assert.match(host, /_webViewMaintenanceTimer\.Start\(\)/, 'maintenance scheduler must start after the WebView2 profile is initialized');
 assert.match(host, /_webViewMaintenanceTimer\.Stop\(\)/, 'maintenance scheduler must stop when the desktop window closes');
-console.log('WebView2 workspace and storage-maintenance regression checks passed.');
+console.log('WebView2 workspace, multi-overlay compositor and storage-maintenance regressions passed.');

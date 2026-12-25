@@ -5,6 +5,7 @@ on:
     paths:
       - 'index.html'
       - 'lifelink-ui-state.js'
+      - 'lifelink-native-overlay.js'
       - 'lifelink-browser-vault.js'
       - 'lifelink-page-intelligence.js'
       - 'lifelink-integrations.js'
@@ -30,6 +31,7 @@ on:
     paths:
       - 'index.html'
       - 'lifelink-ui-state.js'
+      - 'lifelink-native-overlay.js'
       - 'lifelink-browser-vault.js'
       - 'lifelink-page-intelligence.js'
       - 'lifelink-integrations.js'
@@ -90,6 +92,10 @@ jobs:
         run: node tests/lifelink-browser-library.test.js
       - name: Run native browser runtime and library regression tests
         run: node tests/lifelink-native-browser-runtime.test.js
+      - name: Check the native overlay compositor module
+        run: node --check lifelink-native-overlay.js
+      - name: Run native overlay compositor behavior tests
+        run: node tests/lifelink-native-overlay.test.js
       - name: Run native WebView2 workspace regression tests
         run: node tests/lifelink-webview2-workspace.test.js
       - name: Run rendering consistency regressions
