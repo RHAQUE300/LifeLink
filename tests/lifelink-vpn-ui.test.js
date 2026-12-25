@@ -97,6 +97,8 @@ const network = require('../lifelink-network.js');
     'a direct refresh on the dedicated VPN route must mount after all app modules load');
   assert.match(html, /if\(U\.appTab==='network'\)[\s\S]*?location\.hash='#\/vpn'/,
     'legacy Apps-network navigation must redirect to the standalone VPN page');
+  assert.match(html, /if\(U\.appTab==='network'\)[\s\S]*?U\.appTab='mine'/,
+    'the legacy Apps tab must reset so the Apps page remains accessible after VPN navigation');
 }
 
 console.log('LifeLink VPN floating-island and dedicated-page regression tests passed.');
