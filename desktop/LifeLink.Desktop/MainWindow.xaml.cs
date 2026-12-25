@@ -391,8 +391,14 @@ public partial class MainWindow : Window
             if (!string.Equals(snapshotPrunerReady.Trim('"'), "ready", StringComparison.Ordinal))
                 return; // Wait until the LifeLink workspace document is fully available.
 
-            StartupDiagnostics.Write("Scheduled WebView2 storage maintenance started.");
-            await WebView2StorageMaintenance.RunAsync(LifeLinkView.CoreWebView2.Profile, statePath);
+            var profile = LifeLinkView.CoreWebView2.Profile;
+            var storageBefore = WebView2StorageMaintenance.MeasureProfileStorage(profile.ProfilePath);
+            StartupDiagnostics.Write("Scheduled WebView2 storage maintenance started. Profile storage before: " +
+                string.Join(", ", storageBefore.Select(item => $"{item.Key}={item.Value / 1048576d:F1} MB")));
+            await WebView2StorageMaintenance.RunAsync(profile, statePath);
+            var storageAfter = WebView2StorageMaintenance.MeasureProfileStorage(profile.ProfilePath);
+            StartupDiagnostics.Write("WebView2 profile storage after: " +
+                string.Join(", ", storageAfter.Select(item => $"{item.Key}={item.Value / 1048576d:F1} MB")));
             var snapshotCleanup = await LifeLinkView.CoreWebView2.ExecuteScriptAsync(
                 "JSON.stringify(pruneRecentWebsiteSnapshots())");
             StartupDiagnostics.Write("Recents snapshot retention result: " + snapshotCleanup);
