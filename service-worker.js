@@ -78,10 +78,11 @@ self.addEventListener("fetch", event => {
         }
         return response;
       } catch {
-        return (await caches.match(request)) ||
-          (await caches.match(APP_ROOT)) ||
-          (await caches.match(INDEX_URL)) ||
-          (await caches.match(OFFLINE_URL));
+        const shellCache = await caches.open(SHELL_CACHE);
+        return (await shellCache.match(request)) ||
+          (await shellCache.match(APP_ROOT)) ||
+          (await shellCache.match(INDEX_URL)) ||
+          (await shellCache.match(OFFLINE_URL));
       }
     })());
     return;
