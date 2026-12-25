@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Globalization;
 using System.IO;
 using System.Net;
 using System.Net.Sockets;
@@ -8,6 +9,8 @@ using System.Security.Cryptography;
 using System.Text;
 
 namespace LifeLink.Desktop;
+
+internal sealed record OpenVpnManagementEvent(long Sequence, string Kind, DateTime TimestampUtc, string Message, string State, long? BytesReceived, long? BytesSent);
 
 internal sealed class OpenVpnEngine : IDisposable
 {
@@ -19,10 +22,17 @@ internal sealed class OpenVpnEngine : IDisposable
     private string? _managementPassword;
     private int _managementPort;
     private CancellationTokenSource? _monitor;
+    private ManagementSession? _managementSession;
+    private readonly Queue<OpenVpnManagementEvent> _managementHistory = new();
+    private long _managementSequence;
+    private long _bytesReceived;
+    private long _bytesSent;
+    private string _managementState = "Waiting for the OpenVPN engine.";
     private string _status = "disconnected";
     private string _message = "VPN is disconnected.";
 
     public event Action<string, string, bool>? StatusChanged;
+    public event Action<OpenVpnManagementEvent>? ManagementEventReceived;
 
     public OpenVpnEngine(string appDataDirectory)
     {
@@ -33,6 +43,11 @@ internal sealed class OpenVpnEngine : IDisposable
     public (string Status, string Message, bool Connected) Snapshot()
     {
         lock (_gate) return (_status, _message, _status == "connected");
+    }
+
+    public IReadOnlyList<OpenVpnManagementEvent> ManagementHistorySnapshot()
+    {
+        lock (_gate) return _managementHistory.ToArray();
     }
 
     public async Task ConnectAsync(string ip, string configBase64, string country)
@@ -61,6 +76,13 @@ internal sealed class OpenVpnEngine : IDisposable
                 _process = null;
                 _managementPassword = null;
                 _managementPort = 0;
+                _managementSession?.Dispose();
+                _managementSession = null;
+                _managementHistory.Clear();
+                _managementSequence = 0;
+                _bytesReceived = 0;
+                _bytesSent = 0;
+                _managementState = "Starting OpenVPN management channel.";
                 _monitor?.Cancel();
                 _monitor?.Dispose();
                 _monitor = null;
@@ -137,6 +159,7 @@ internal sealed class OpenVpnEngine : IDisposable
                 // Start monitoring before publishing UI state so a WebView
                 // notification failure can never leave an unobserved OpenVPN process.
                 _ = WatchAsync(launchedChild, logPath, country, selected.ToString(), token);
+                _ = WatchManagementAsync(launchedChild, managementPort, managementPassword, token);
                 Publish();
             }
             catch
@@ -176,83 +199,100 @@ internal sealed class OpenVpnEngine : IDisposable
         await _lifecycleGate.WaitAsync();
         try
         {
-        Process? child;
-        string? password;
-        int port;
-        lock (_gate) { child = _process; password = _managementPassword; port = _managementPort; }
+            Process? child;
+            string? password;
+            int port;
+            ManagementSession? session;
+            lock (_gate) { child = _process; password = _managementPassword; port = _managementPort; session = _managementSession; }
 
-        if (child is null)
-        {
-            lock (_gate)
+            if (child is null)
             {
-                _process = null;
-                _managementPassword = null;
-                _managementPort = 0;
-                _monitor?.Cancel();
+                CloseManagementSession();
+                lock (_gate) { _managementPassword = null; _managementPort = 0; _monitor?.Cancel(); }
+                Cleanup();
+                Set("disconnected", "VPN is disconnected.");
+                return;
             }
-            Cleanup();
-            Set("disconnected", "VPN is disconnected.");
-            return;
-        }
 
-        if (child.HasExited)
-        {
-            lock (_gate)
+            if (child.HasExited)
             {
-                if (ReferenceEquals(_process, child))
+                lock (_gate)
                 {
-                    _process = null;
+                    if (ReferenceEquals(_process, child)) _process = null;
                     _managementPassword = null;
                     _managementPort = 0;
                     _monitor?.Cancel();
                 }
+                CloseManagementSession();
+                Cleanup();
+                Set("disconnected", "OpenVPN had already exited; the VPN session has been cleared.");
+                return;
             }
-            Cleanup();
-            Set("disconnected", "OpenVPN had already exited; the VPN session has been cleared.");
-            return;
-        }
 
-        Set("disconnecting", "Stopping OpenVPN and verifying that the VPN process exits…");
-        lock (_gate) _monitor?.Cancel();
-        Exception? controlError = null;
-        try
-        {
-            if (string.IsNullOrEmpty(password))
-                throw new IOException("The OpenVPN control-channel credentials are unavailable.");
-            await ManagementCommandAsync(port, password, "signal SIGTERM");
-        }
-        catch (Exception ex)
-        {
-            controlError = ex;
-            // If the authenticated control channel is unavailable, stop the
-            // process directly rather than leave an unverified tunnel running.
-            try { if (!child.HasExited) child.Kill(entireProcessTree: true); } catch { }
-        }
-
-        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(15));
-        try { await child.WaitForExitAsync(timeout.Token); }
-        catch (OperationCanceledException)
-        {
-            try { if (!child.HasExited) child.Kill(entireProcessTree: true); } catch { }
-            try { await child.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(5)); }
-            catch
+            Set("disconnecting", "Sending a shutdown command through LifeLink's authenticated OpenVPN management session…");
+            Exception? controlError = null;
+            try
             {
-                Set("error", "OpenVPN did not confirm shutdown after a forced stop. The tunnel may still be active.");
-                throw new TimeoutException("OpenVPN shutdown timed out; the process may still be active.");
-            }
-        }
+                if (string.IsNullOrEmpty(password))
+                    throw new IOException("The OpenVPN control-channel credentials are unavailable.");
 
-        lock (_gate)
-        {
-            if (ReferenceEquals(_process, child)) _process = null;
-            _managementPassword = null;
-            _managementPort = 0;
-            _monitor?.Cancel();
-        }
-        Cleanup();
-        Set("disconnected", controlError is null
-            ? "VPN disconnected; OpenVPN confirmed that the tunnel process stopped."
-            : "The OpenVPN control channel failed, so LifeLink force-stopped the process and confirmed that it exited.");
+                if (session is not null)
+                    await session.SendCommandAsync("signal SIGTERM", CancellationToken.None);
+                else
+                {
+                    // Do not race the event-reader's pending connection attempt
+                    // for OpenVPN's single management-client slot.
+                    lock (_gate) _monitor?.Cancel();
+                    await ManagementCommandAsync(port, password, "signal SIGTERM");
+                }
+            }
+            catch (Exception ex)
+            {
+                controlError = ex;
+                session?.Dispose();
+                lock (_gate)
+                {
+                    if (ReferenceEquals(_managementSession, session)) _managementSession = null;
+                    _monitor?.Cancel();
+                }
+                try
+                {
+                    if (!child.HasExited && !string.IsNullOrEmpty(password))
+                        await ManagementCommandAsync(port, password, "signal SIGTERM");
+                }
+                catch (Exception fallbackError)
+                {
+                    controlError = new AggregateException(ex, fallbackError);
+                    try { if (!child.HasExited) child.Kill(entireProcessTree: true); } catch { }
+                }
+            }
+            finally { lock (_gate) _monitor?.Cancel(); }
+
+            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+            try { await child.WaitForExitAsync(timeout.Token); }
+            catch (OperationCanceledException)
+            {
+                try { if (!child.HasExited) child.Kill(entireProcessTree: true); } catch { }
+                try { await child.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(5)); }
+                catch
+                {
+                    Set("error", "OpenVPN did not confirm shutdown after a forced stop. The tunnel may still be active.");
+                    throw new TimeoutException("OpenVPN shutdown timed out; the process may still be active.");
+                }
+            }
+
+            lock (_gate)
+            {
+                if (ReferenceEquals(_process, child)) _process = null;
+                _managementPassword = null;
+                _managementPort = 0;
+                _monitor?.Cancel();
+            }
+            CloseManagementSession();
+            Cleanup();
+            Set("disconnected", controlError is null
+                ? "VPN disconnected; OpenVPN confirmed that the tunnel process stopped."
+                : "The management channel failed, so LifeLink used its verified process-stop fallback and confirmed that OpenVPN exited.");
         }
         finally { _lifecycleGate.Release(); }
     }
@@ -283,6 +323,7 @@ internal sealed class OpenVpnEngine : IDisposable
                         _managementPassword = null;
                         _managementPort = 0;
                     }
+                    CloseManagementSession();
                     Cleanup();
                     Set(confirmed ? "disconnected" : "error",
                         confirmed
@@ -320,6 +361,7 @@ internal sealed class OpenVpnEngine : IDisposable
                         _managementPassword = null;
                         _managementPort = 0;
                     }
+                    CloseManagementSession();
                     Cleanup();
                     Set("error",
                         (handshakeCompleted
@@ -348,6 +390,7 @@ internal sealed class OpenVpnEngine : IDisposable
                             _managementPassword = null;
                             _managementPort = 0;
                         }
+                        CloseManagementSession();
                         Cleanup();
                         Set("error", "The OpenVPN process is still running, but Windows no longer reports both VPN default routes. The tunnel is no longer considered safe. Full diagnostics saved to: " + routeDiagnostics);
                         return;
@@ -392,9 +435,339 @@ internal sealed class OpenVpnEngine : IDisposable
                 _managementPassword = null;
                 _managementPort = 0;
             }
+            CloseManagementSession();
             Cleanup();
             Set("error", "VPN monitoring failed; LifeLink stopped the OpenVPN process to avoid leaving an unverified tunnel. " +
                 ex.Message + "\nFull diagnostics saved to: " + monitorDiagnostics);
+        }
+    }
+
+    private async Task WatchManagementAsync(Process child, int port, string password, CancellationToken token)
+    {
+        while (!token.IsCancellationRequested && !child.HasExited)
+        {
+            ManagementSession? session = null;
+            Task? readerTask = null;
+            try
+            {
+                session = await ManagementSession.ConnectAsync(port, password, token);
+                lock (_gate)
+                {
+                    if (!ReferenceEquals(_process, child) || token.IsCancellationRequested || child.HasExited)
+                    {
+                        session.Dispose();
+                        return;
+                    }
+                    _managementSession = session;
+                    _managementState = "Authenticated";
+                }
+
+                RecordManagementEvent(new OpenVpnManagementEvent(
+                    0, "connection", DateTime.UtcNow,
+                    "Authenticated to the local OpenVPN management interface. This is the same OpenVPN process controlled by LifeLink.",
+                    "Authenticated", null, null));
+
+                readerTask = session.ReadNotificationsAsync(line =>
+                {
+                    var parsed = ParseManagementEvent(line);
+                    if (parsed is not null) RecordManagementEvent(parsed);
+                }, token);
+
+                await session.SendCommandAsync("state on all", token);
+                await session.SendCommandAsync("log on all", token);
+                try
+                {
+                    await session.SendCommandAsync("bytecount 5", token);
+                }
+                catch (Exception ex)
+                {
+                    RecordManagementEvent(new OpenVpnManagementEvent(
+                        0, "warning", DateTime.UtcNow,
+                        "OpenVPN connected, but transfer-counter subscription was unavailable: " + SafeManagementError(ex.Message),
+                        "Authenticated", null, null));
+                }
+
+                RecordManagementEvent(new OpenVpnManagementEvent(
+                    0, "info", DateTime.UtcNow,
+                    "Live OpenVPN state, log and transfer notifications are enabled.",
+                    "Authenticated", null, null));
+
+                await readerTask;
+                if (!token.IsCancellationRequested && !child.HasExited)
+                    throw new IOException("The OpenVPN management connection closed.");
+            }
+            catch (OperationCanceledException) when (token.IsCancellationRequested)
+            {
+                break;
+            }
+            catch (Exception ex)
+            {
+                if (!token.IsCancellationRequested && !child.HasExited)
+                {
+                    RecordManagementEvent(new OpenVpnManagementEvent(
+                        0, "warning", DateTime.UtcNow,
+                        "The live OpenVPN management feed disconnected; LifeLink will reconnect. " + SafeManagementError(ex.Message),
+                        "Reconnecting", null, null));
+                }
+            }
+            finally
+            {
+                if (session is not null)
+                {
+                    session.Dispose();
+                    lock (_gate)
+                    {
+                        if (ReferenceEquals(_managementSession, session))
+                        {
+                            _managementSession = null;
+                            _managementState = "Disconnected";
+                        }
+                    }
+                    if (readerTask is not null)
+                    {
+                        try { await readerTask; } catch { }
+                    }
+                }
+            }
+
+            if (!token.IsCancellationRequested && !child.HasExited)
+            {
+                try { await Task.Delay(TimeSpan.FromSeconds(2), token); }
+                catch (OperationCanceledException) { break; }
+            }
+        }
+    }
+
+    private static OpenVpnManagementEvent? ParseManagementEvent(string line)
+    {
+        if (string.IsNullOrWhiteSpace(line)) return null;
+
+        if (line.StartsWith(">LOG:", StringComparison.OrdinalIgnoreCase))
+        {
+            var fields = line[5..].Split(',', 3);
+            if (fields.Length < 3) return null;
+            return new OpenVpnManagementEvent(0, "log", DateTime.UtcNow,
+                SafeManagementMessage(fields[2]), "", null, null);
+        }
+
+        if (line.StartsWith(">STATE:", StringComparison.OrdinalIgnoreCase))
+        {
+            var fields = line[7..].Split(',');
+            if (fields.Length < 2) return null;
+            var state = fields[1].Trim();
+            var detail = fields.Length > 2 ? SafeManagementMessage(fields[2]) : "";
+            var address = fields.Length > 3 && !string.IsNullOrWhiteSpace(fields[3]) ? " · " + fields[3].Trim() : "";
+            var message = string.IsNullOrWhiteSpace(detail) ? state + address : state + " · " + detail + address;
+            return new OpenVpnManagementEvent(0, "state", DateTime.UtcNow, message, state, null, null);
+        }
+
+        if (line.StartsWith(">BYTECOUNT:", StringComparison.OrdinalIgnoreCase))
+        {
+            var fields = line[11..].Split(',');
+            if (fields.Length < 3 ||
+                !long.TryParse(fields[1], NumberStyles.Integer, CultureInfo.InvariantCulture, out var received) ||
+                !long.TryParse(fields[2], NumberStyles.Integer, CultureInfo.InvariantCulture, out var sent))
+                return null;
+            return new OpenVpnManagementEvent(0, "bytecount", DateTime.UtcNow,
+                "OpenVPN transfer counters updated.", "", received, sent);
+        }
+
+        if (line.StartsWith(">PASSWORD:", StringComparison.OrdinalIgnoreCase))
+            return new OpenVpnManagementEvent(0, "warning", DateTime.UtcNow,
+                "OpenVPN requested interactive credential input. LifeLink does not display or persist password prompts in the live console.",
+                "", null, null);
+
+        if (line.StartsWith(">HOLD:", StringComparison.OrdinalIgnoreCase) ||
+            line.StartsWith(">INFO:", StringComparison.OrdinalIgnoreCase))
+        {
+            var colon = line.IndexOf(':');
+            var message = SafeManagementMessage(line[(colon + 1)..]);
+            if (message.Contains("Management Interface", StringComparison.OrdinalIgnoreCase)) return null;
+            return new OpenVpnManagementEvent(0, "info", DateTime.UtcNow, message, "", null, null);
+        }
+
+        return null;
+    }
+
+    private void RecordManagementEvent(OpenVpnManagementEvent entry)
+    {
+        OpenVpnManagementEvent stored;
+        Action<OpenVpnManagementEvent>? handler;
+        lock (_gate)
+        {
+            stored = entry with { Sequence = ++_managementSequence };
+            _managementHistory.Enqueue(stored);
+            while (_managementHistory.Count > 200) _managementHistory.Dequeue();
+            if (!string.IsNullOrWhiteSpace(stored.State)) _managementState = stored.State;
+            if (stored.BytesReceived.HasValue) _bytesReceived = stored.BytesReceived.Value;
+            if (stored.BytesSent.HasValue) _bytesSent = stored.BytesSent.Value;
+            handler = ManagementEventReceived;
+        }
+
+        try { handler?.Invoke(stored); }
+        catch (Exception ex) { StartupDiagnostics.Write("Could not publish an OpenVPN management event.", ex); }
+    }
+
+    private static string SafeManagementMessage(string value)
+    {
+        var message = (value ?? "").Replace("\r", " ").Replace("\n", " ").Trim();
+        if (message.Length == 0) return "(empty OpenVPN message)";
+        if (System.Text.RegularExpressions.Regex.IsMatch(message,
+            @"(?i)(password|passwd|auth-user-pass|username)\s*[:=]"))
+            return "Sensitive OpenVPN authentication log entry withheld.";
+        return message.Length > 1200 ? message[..1200] + "…" : message;
+    }
+
+    private static string SafeManagementError(string value)
+    {
+        var message = SafeManagementMessage(value);
+        return message.Length > 400 ? message[..400] + "…" : message;
+    }
+
+    private void CloseManagementSession()
+    {
+        ManagementSession? session;
+        lock (_gate)
+        {
+            session = _managementSession;
+            _managementSession = null;
+            _managementState = "Disconnected";
+        }
+        session?.Dispose();
+    }
+
+    private sealed class ManagementSession : IDisposable
+    {
+        private readonly TcpClient _client;
+        private readonly StreamReader _reader;
+        private readonly StreamWriter _writer;
+        private readonly SemaphoreSlim _commandGate = new(1, 1);
+        private readonly object _responseGate = new();
+        private TaskCompletionSource<string>? _pendingResponse;
+        private int _disposed;
+
+        private ManagementSession(TcpClient client, StreamReader reader, StreamWriter writer)
+        {
+            _client = client;
+            _reader = reader;
+            _writer = writer;
+        }
+
+        public static async Task<ManagementSession> ConnectAsync(int port, string password, CancellationToken token)
+        {
+            var client = new TcpClient();
+            try
+            {
+                await client.ConnectAsync(IPAddress.Loopback, port, token);
+                var stream = client.GetStream();
+                var reader = new StreamReader(stream, Encoding.UTF8, leaveOpen: true);
+                var writer = new StreamWriter(stream, new UTF8Encoding(false), leaveOpen: true) { AutoFlush = true };
+
+                using var timeout = CancellationTokenSource.CreateLinkedTokenSource(token);
+                timeout.CancelAfter(TimeSpan.FromSeconds(5));
+                var prompt = await reader.ReadLineAsync(timeout.Token);
+                if (prompt is null || !prompt.StartsWith("ENTER PASSWORD:", StringComparison.OrdinalIgnoreCase))
+                    throw new IOException("The local control port did not request the OpenVPN management password.");
+
+                await writer.WriteLineAsync(("password \"" + password + "\"").AsMemory(), timeout.Token);
+                var authenticated = false;
+                for (var i = 0; i < 10; i++)
+                {
+                    var line = await reader.ReadLineAsync(timeout.Token);
+                    if (line is null) break;
+                    if (line.StartsWith("SUCCESS: password is correct", StringComparison.OrdinalIgnoreCase))
+                    {
+                        authenticated = true;
+                        break;
+                    }
+                    if (line.StartsWith("ERROR:", StringComparison.OrdinalIgnoreCase)) break;
+                }
+                if (!authenticated)
+                    throw new UnauthorizedAccessException("Could not authenticate to the local OpenVPN control channel.");
+
+                var bannerReceived = false;
+                for (var i = 0; i < 10; i++)
+                {
+                    var line = await reader.ReadLineAsync(timeout.Token);
+                    if (line is null) break;
+                    if (line.StartsWith(">INFO:OpenVPN Management Interface", StringComparison.OrdinalIgnoreCase))
+                    {
+                        bannerReceived = true;
+                        break;
+                    }
+                    if (line.StartsWith("ERROR:", StringComparison.OrdinalIgnoreCase)) break;
+                }
+                if (!bannerReceived)
+                    throw new IOException("The authenticated control service did not identify itself as the OpenVPN Management Interface.");
+
+                return new ManagementSession(client, reader, writer);
+            }
+            catch
+            {
+                client.Dispose();
+                throw;
+            }
+        }
+
+        public async Task SendCommandAsync(string command, CancellationToken token)
+        {
+            await _commandGate.WaitAsync(token);
+            try
+            {
+                if (Volatile.Read(ref _disposed) != 0)
+                    throw new ObjectDisposedException(nameof(ManagementSession));
+
+                var response = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
+                lock (_responseGate) _pendingResponse = response;
+                try
+                {
+                    await _writer.WriteLineAsync(command.AsMemory(), token);
+                    var line = await response.Task.WaitAsync(TimeSpan.FromSeconds(5), token);
+                    if (line.StartsWith("ERROR:", StringComparison.OrdinalIgnoreCase))
+                        throw new IOException("OpenVPN rejected management command '" + command + "': " + SafeManagementMessage(line));
+                    if (!line.StartsWith("SUCCESS:", StringComparison.OrdinalIgnoreCase))
+                        throw new IOException("OpenVPN did not confirm management command '" + command + "': " + SafeManagementMessage(line));
+                }
+                finally
+                {
+                    lock (_responseGate)
+                    {
+                        if (ReferenceEquals(_pendingResponse, response)) _pendingResponse = null;
+                    }
+                }
+            }
+            finally { _commandGate.Release(); }
+        }
+
+        public async Task ReadNotificationsAsync(Action<string> onNotification, CancellationToken token)
+        {
+            while (!token.IsCancellationRequested && Volatile.Read(ref _disposed) == 0)
+            {
+                var line = await _reader.ReadLineAsync(token);
+                if (line is null) throw new IOException("OpenVPN closed its management connection.");
+
+                if (line.StartsWith("SUCCESS:", StringComparison.OrdinalIgnoreCase) ||
+                    line.StartsWith("ERROR:", StringComparison.OrdinalIgnoreCase))
+                {
+                    TaskCompletionSource<string>? pending;
+                    lock (_responseGate) pending = _pendingResponse;
+                    if (pending is not null)
+                    {
+                        pending.TrySetResult(line);
+                        continue;
+                    }
+                }
+
+                onNotification(line);
+            }
+        }
+
+        public void Dispose()
+        {
+            if (Interlocked.Exchange(ref _disposed, 1) != 0) return;
+            try { _client.Dispose(); } catch { }
+            try { _reader.Dispose(); } catch { }
+            try { _writer.Dispose(); } catch { }
         }
     }
 
@@ -417,7 +790,15 @@ internal sealed class OpenVpnEngine : IDisposable
                 lock (_gate) { password = _managementPassword; port = _managementPort; }
                 if (string.IsNullOrEmpty(password))
                     throw new IOException("OpenVPN control-channel credentials are unavailable.");
-                await ManagementCommandAsync(port, password, "signal SIGTERM");
+                ManagementSession? session;
+                lock (_gate) session = _managementSession;
+                if (session is not null)
+                    await session.SendCommandAsync("signal SIGTERM", CancellationToken.None);
+                else
+                {
+                    lock (_gate) _monitor?.Cancel();
+                    await ManagementCommandAsync(port, password, "signal SIGTERM");
+                }
             }
             catch (Exception ex) { controlError = ex; }
 
@@ -844,6 +1225,8 @@ internal sealed class OpenVpnEngine : IDisposable
             _monitor?.Cancel();
             _monitor?.Dispose();
             _monitor = null;
+            _managementSession?.Dispose();
+            _managementSession = null;
             child = _process;
             _process = null;
             _managementPassword = null;
