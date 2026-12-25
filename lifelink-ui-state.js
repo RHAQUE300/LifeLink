@@ -70,12 +70,23 @@ function create(options){
    get:descriptor.get,
    set(value){
     const main=doc&&doc.querySelector('main');
-    const inside=!!(main&&this!==main&&main.contains(this)&&activeRoute);
+    const inside=!!(main&&this!==main&&doc&&doc.body&&doc.body.contains(this)&&!(this.closest&&this.closest('#modal-card,#toast,#ll-startup-screen'))&&activeRoute);
     const snapshot=inside?collect(this):null;
     descriptor.set.call(this,value);
     if(snapshot){restoreScope(this,snapshot,false);schedule()}
    }
   });
+  const replaceChildren=proto.replaceChildren;
+  if(typeof replaceChildren==='function'){
+   Object.defineProperty(proto,'replaceChildren',{configurable:true,writable:true,value:function(){
+    const main=doc&&doc.querySelector('main');
+    const inside=!!(main&&this!==main&&doc&&doc.body&&doc.body.contains(this)&&!(this.closest&&this.closest('#modal-card,#toast,#ll-startup-screen'))&&activeRoute);
+    const snapshot=inside?collect(this):null;
+    const result=replaceChildren.apply(this,arguments);
+    if(snapshot){restoreScope(this,snapshot,false);schedule()}
+    return result;
+   }});
+  }
   Object.defineProperty(proto,'__lifeLinkUiStateGuard',{value:true,configurable:false});
  }
  function beforeRender(){if(activeRoute)capture(activeRoute)}
