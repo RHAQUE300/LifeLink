@@ -58,6 +58,12 @@ public partial class App : Application
             return;
         }
 
+        // WireGuard is an additional provider engine, not a prerequisite for the
+        // workspace or existing OpenVPN relays. A cancelled optional install must
+        // not stop LifeLink from starting.
+        try { WireGuardDependencyInstaller.EnsureInstalled(); }
+        catch (Exception ex) { StartupDiagnostics.Write("WireGuard dependency is unavailable; WireGuard profile imports will remain disabled until it is repaired.", ex); }
+
         try
         {
             var appIdResult = SetCurrentProcessExplicitAppUserModelID(LifeLinkApplicationUserModelId);
