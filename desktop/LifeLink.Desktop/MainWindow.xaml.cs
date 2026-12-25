@@ -531,35 +531,8 @@ public partial class MainWindow : Window
                                 attributes: true, attributeFilter: ['data-theme']
                             });
                         }
-                        const island = document.getElementById('island');
-                        const publishIsland = () => {
-                            if (!island) return;
-                            const open = island.classList.contains('open') &&
-                                !island.classList.contains('closing');
-                            const rect = island.getBoundingClientRect();
-                            window.chrome.webview.postMessage({
-                                type: 'lifelink.islandOverlayBounds',
-                                open,
-                                left: rect.left / Math.max(1, window.innerWidth),
-                                top: rect.top / Math.max(1, window.innerHeight),
-                                width: rect.width / Math.max(1, window.innerWidth),
-                                height: rect.height / Math.max(1, window.innerHeight)
-                            });
-                        };
-                        if (island && !window.__lifelinkIslandOverlayObserver) {
-                            window.__lifelinkIslandOverlayObserver = new MutationObserver(publishIsland);
-                            window.__lifelinkIslandOverlayObserver.observe(island, {
-                                attributes: true, attributeFilter: ['class', 'style'],
-                                childList: true, subtree: true
-                            });
-                            window.addEventListener('resize', publishIsland, {passive:true});
-                            window.addEventListener('scroll', publishIsland, {passive:true});
-                            if (window.ResizeObserver) {
-                                window.__lifelinkIslandResizeObserver = new ResizeObserver(publishIsland);
-                                window.__lifelinkIslandResizeObserver.observe(island);
-                            }
-                            publishIsland();
-                        }
+                        window.LifeLinkNativeOverlay?.start?.();
+                        window.LifeLinkNativeOverlay?.publish?.();
                     })();");
                 }
                 catch { }
@@ -1965,8 +1938,8 @@ public partial class MainWindow : Window
                     ApplyViewerTheme(string.Equals(GetString(root, "theme"), "dark", StringComparison.OrdinalIgnoreCase));
                     break;
 
-                case "lifelink.islandOverlayBounds":
-                    ApplyLifeLinkIslandOverlayBounds(root);
+                case "lifelink.nativeOverlayBounds":
+                    ApplyLifeLinkNativeOverlayBounds(root);
                     break;
 
                 case "lifelink.recentSnapshotsPreference":
@@ -3818,7 +3791,7 @@ public partial class MainWindow : Window
         ResetToolbarPosition();
 
         AppOverlayCanvas.Visibility = Visibility.Visible;
-        RefreshLifeLinkIslandOverlayBounds();
+        RefreshLifeLinkNativeOverlayBounds();
         AppOverlayScrim.BeginAnimation(UIElement.OpacityProperty, null);
         AppOverlayScrim.Opacity = 0;
         AppOverlayScrim.Visibility = Visibility.Collapsed;
@@ -3939,56 +3912,75 @@ public partial class MainWindow : Window
         LifeLinkView.Visibility = Visibility.Visible;
     }
 
-    private void RefreshLifeLinkIslandOverlayBounds()
+    private void RefreshLifeLinkNativeOverlayBounds()
     {
         if (LifeLinkView.CoreWebView2 is not { } core) return;
-        _ = core.ExecuteScriptAsync(@"
-            (() => {
-                const island = document.getElementById('island');
-                if (!island) return;
-                const open = island.classList.contains('open') && !island.classList.contains('closing');
-                const rect = island.getBoundingClientRect();
-                window.chrome.webview.postMessage({
-                    type: 'lifelink.islandOverlayBounds',
-                    open,
-                    left: rect.left / Math.max(1, window.innerWidth),
-                    top: rect.top / Math.max(1, window.innerHeight),
-                    width: rect.width / Math.max(1, window.innerWidth),
-                    height: rect.height / Math.max(1, window.innerHeight)
-                });
-            })();");
+        _ = core.ExecuteScriptAsync("window.LifeLinkNativeOverlay?.publish?.();");
     }
 
-    private void ApplyLifeLinkIslandOverlayBounds(JsonElement message)
+    private void ApplyLifeLinkNativeOverlayBounds(JsonElement message)
     {
-        if (AppOverlayCanvas.Visibility != Visibility.Visible ||
-            !message.TryGetProperty("open", out var openValue) ||
-            openValue.ValueKind != JsonValueKind.True)
+        void ClearOverlay()
         {
             LifeLinkView.Clip = null;
             Panel.SetZIndex(LifeLinkView, 0);
+        }
+
+        if (AppOverlayCanvas.Visibility != Visibility.Visible ||
+            !message.TryGetProperty("overlays", out var overlayValues) ||
+            overlayValues.ValueKind != JsonValueKind.Array)
+        {
+            ClearOverlay();
             return;
         }
 
         static double ReadFraction(JsonElement value, string name)
         {
-            return value.TryGetProperty(name, out var field) && field.TryGetDouble(out var number)
+            return value.TryGetProperty(name, out var field) &&
+                   field.TryGetDouble(out var number) &&
+                   double.IsFinite(number)
                 ? Math.Clamp(number, 0d, 1d)
                 : 0d;
         }
 
         var width = LifeLinkView.ActualWidth;
         var height = LifeLinkView.ActualHeight;
-        if (width <= 0 || height <= 0) return;
-        var left = ReadFraction(message, "left") * width;
-        var top = ReadFraction(message, "top") * height;
-        var panelWidth = Math.Min(width - left, ReadFraction(message, "width") * width);
-        var panelHeight = Math.Min(height - top, ReadFraction(message, "height") * height);
-        if (panelWidth < 1 || panelHeight < 1) return;
+        if (width <= 0 || height <= 0)
+        {
+            ClearOverlay();
+            return;
+        }
 
-        // Only the actual LifeLink island is lifted above the browser workspace.
-        // The rest of the homepage remains underneath the native WebView2 panes.
-        LifeLinkView.Clip = new RectangleGeometry(new Rect(left, top, panelWidth, panelHeight), 18, 18);
+        // Multiple LifeLink dialogs and islands can coexist over the native
+        // browser workspace. Compose their visible regions without exposing
+        // the rest of the homepage above the independent WebView2 surfaces.
+        var overlayClip = new GeometryGroup { FillRule = FillRule.Nonzero };
+        foreach (var overlay in overlayValues.EnumerateArray())
+        {
+            if (overlay.ValueKind != JsonValueKind.Object) continue;
+
+            var left = ReadFraction(overlay, "left") * width;
+            var top = ReadFraction(overlay, "top") * height;
+            var overlayWidth = Math.Min(width - left, ReadFraction(overlay, "width") * width);
+            var overlayHeight = Math.Min(height - top, ReadFraction(overlay, "height") * height);
+            if (overlayWidth < 1 || overlayHeight < 1) continue;
+
+            var radiusFraction = ReadFraction(overlay, "radius");
+            var radius = Math.Min(
+                Math.Min(overlayWidth, overlayHeight) / 2d,
+                radiusFraction * Math.Min(width, height));
+            overlayClip.Children.Add(new RectangleGeometry(
+                new Rect(left, top, overlayWidth, overlayHeight), radius, radius));
+        }
+
+        if (overlayClip.Children.Count == 0)
+        {
+            ClearOverlay();
+            return;
+        }
+
+        overlayClip.Freeze();
+        LifeLinkView.Clip = overlayClip;
         Panel.SetZIndex(LifeLinkView, 100);
     }
 
