@@ -303,12 +303,15 @@ internal sealed class OpenVpnEngine : IDisposable
                 }
                 else if (!confirmed && DateTime.UtcNow - startedUtc > TimeSpan.FromSeconds(connectTimeoutSeconds))
                 {
-                    await StopFailedProcessAsync(child);
-                    current = Read(logPath);
-                    var detail = LastError(current, null);
                     var failureDiagnostics = SaveDiagnostics(
                         logPath, country, relayIp, startedUtc,
                         "Connection attempt exceeded the 240-second deadline.", null);
+                    await StopFailedProcessAsync(child);
+                    current = Read(logPath);
+                    var detail = LastError(current, null);
+                    failureDiagnostics = SaveDiagnostics(
+                        logPath, country, relayIp, startedUtc,
+                        "Connection attempt exceeded the 240-second deadline. " + detail, null);
                     var handshakeCompleted = current.Contains("Initialization Sequence Completed", StringComparison.OrdinalIgnoreCase);
                     lock (_gate)
                     {
@@ -331,8 +334,11 @@ internal sealed class OpenVpnEngine : IDisposable
                     if (routeLossStartedUtc == DateTime.MinValue) routeLossStartedUtc = DateTime.UtcNow;
                     else if (DateTime.UtcNow - routeLossStartedUtc > TimeSpan.FromSeconds(15))
                     {
-                        await StopFailedProcessAsync(child);
                         var routeDiagnostics = SaveDiagnostics(
+                            logPath, country, relayIp, startedUtc,
+                            "VPN routes disappeared after tunnel establishment.", null);
+                        await StopFailedProcessAsync(child);
+                        routeDiagnostics = SaveDiagnostics(
                             logPath, country, relayIp, startedUtc,
                             "VPN routes disappeared after tunnel establishment.", null);
                         lock (_gate)
@@ -361,14 +367,22 @@ internal sealed class OpenVpnEngine : IDisposable
             // A monitor failure means tunnel state can no longer be trusted. Stop
             // OpenVPN before publishing an error so the user is not left routed
             // through an unobserved background process.
+            var monitorDiagnostics = SaveDiagnostics(
+                logPath, country, relayIp, startedUtc,
+                "VPN monitor failed: " + ex.Message, null);
             try { await StopFailedProcessAsync(child); }
             catch (Exception stopError)
             {
                 StartupDiagnostics.Write("Could not stop OpenVPN after a monitor failure.", stopError);
-                Set("error", "VPN monitoring failed and LifeLink could not confirm that OpenVPN stopped. The process may still be active; use Disconnect before trying another relay. " + stopError.Message);
+                monitorDiagnostics = SaveDiagnostics(
+                    logPath, country, relayIp, startedUtc,
+                    "VPN monitor failed: " + ex.Message + Environment.NewLine +
+                    "OpenVPN shutdown could not be confirmed: " + stopError.Message, null);
+                Set("error", "VPN monitoring failed and LifeLink could not confirm that OpenVPN stopped. The process may still be active; use Disconnect before trying another relay. " +
+                    stopError.Message + "\nFull diagnostics saved to: " + monitorDiagnostics);
                 return;
             }
-            var monitorDiagnostics = SaveDiagnostics(
+            monitorDiagnostics = SaveDiagnostics(
                 logPath, country, relayIp, startedUtc,
                 "VPN monitor failed: " + ex.Message, null);
             lock (_gate)
