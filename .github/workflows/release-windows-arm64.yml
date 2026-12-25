@@ -235,8 +235,8 @@ jobs:
             $installerPath = "artifacts/LifeLink-Installer-$rid.msi"
             Copy-Item $msi[0].FullName $installerPath -Force
 
-            # The standard download is one offline Burn EXE containing both
-            # official VPN runtimes and the LifeLink MSI for this architecture.
+            # The standard download is one offline Burn EXE containing the LifeLink MSI.
+            # That MSI includes both signed VPN runtime installers as app payloads.
             $bundleArch = switch ($rid) {
               "win-x64" { "x64" }
               "win-x86" { "x86" }
@@ -250,8 +250,6 @@ jobs:
               "-ext", "WixToolset.BootstrapperApplications.wixext/6.0.2",
               "-arch", $bundleArch,
               "-d", "LifeLinkVersion=$bundleVersion",
-              "-d", "OpenVPNMsi=$openVpnMsi",
-              "-d", "WireGuardMsi=$wireGuardMsi",
               "-d", "LifeLinkMsi=$($msi[0].FullName)",
               "-o", $setupPath,
               "-pdbtype", "none"
@@ -264,9 +262,21 @@ jobs:
             & wix burn extract $setupPath -o $verifyDirectory -oba $verifyBaDirectory
             if ($LASTEXITCODE -ne 0) { throw "Could not inspect the generated Setup bundle for $rid." }
             $embeddedPayloadNames = @(Get-ChildItem -Path $verifyDirectory -Recurse -File | ForEach-Object { $_.Name })
-            if ($embeddedPayloadNames -notcontains (Split-Path -Leaf $openVpnMsi)) { throw "OpenVPN MSI is not embedded in the $rid Setup EXE." }
-            if ($embeddedPayloadNames -notcontains (Split-Path -Leaf $wireGuardMsi)) { throw "WireGuard MSI is not embedded in the $rid Setup EXE." }
             if ($embeddedPayloadNames -notcontains $msi[0].Name) { throw "LifeLink MSI is not embedded in the $rid Setup EXE." }
+
+            # The LifeLink MSI carries both signed upstream VPN installers as
+            # application payload files. Inspect its administrative image so CI
+            # verifies the actual offline setup contains both engines.
+            $adminExtractDirectory = "artifacts/Verify-App-Msi-$rid"
+            New-Item -ItemType Directory -Force -Path $adminExtractDirectory | Out-Null
+            $adminLog = "artifacts/Verify-App-Msi-$rid.log"
+            $adminArgs = @("/a", $msi[0].FullName, "/qn", "TARGETDIR=$adminExtractDirectory", "/L*v", $adminLog)
+            & "$env:SystemRoot\System32\msiexec.exe" @adminArgs
+            if ($LASTEXITCODE -notin @(0, 3010)) { throw "Could not inspect the LifeLink MSI administrative image for $rid (exit $LASTEXITCODE). Log: $adminLog" }
+            $nestedOpenVpn = @(Get-ChildItem -Path $adminExtractDirectory -Recurse -Filter (Split-Path -Leaf $openVpnMsi) -File)
+            $nestedWireGuard = @(Get-ChildItem -Path $adminExtractDirectory -Recurse -Filter (Split-Path -Leaf $wireGuardMsi) -File)
+            if ($nestedOpenVpn.Count -ne 1) { throw "The LifeLink MSI does not contain exactly one OpenVPN runtime payload for $rid." }
+            if ($nestedWireGuard.Count -ne 1) { throw "The LifeLink MSI does not contain exactly one WireGuard runtime payload for $rid." }
             if (-not (Test-Path "$packageDir/releases.$rid.json")) { throw "The $rid update feed was not produced." }
 
             # Publish the package files needed by the in-app updater. The public
