@@ -484,8 +484,8 @@ assert.ok(uiModule.includes("'#af-main'"));
 
   withReplacement.details.remove();
   await Promise.resolve();
-  assert.equal(withReplacement.input.value, 'Structural replacement draft',
-    'removing a sibling does not reset surviving component drafts');
+  assert.equal(withReplacement.input.value, 'replaceChild preserves this draft',
+    'removing a sibling does not reset the latest surviving component draft');
 })().then(() => {
   console.log('LifeLink global UI-state persistence regressions passed.');
 }).catch(error => {
