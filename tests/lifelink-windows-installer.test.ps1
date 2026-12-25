@@ -69,6 +69,10 @@ Assert-Contains $bundle 'ForcePerMachine="yes"' "The bundled dependencies must i
 Assert-Contains $bundle 'OpenVPNMsi' "The bundle must include OpenVPN Community."
 Assert-Contains $bundle 'LifeLinkMsi' "The bundle must include LifeLink."
 Assert-Contains $bundle 'WireGuardMsi' "The bundle must include the official WireGuard runtime."
+Assert-Contains $bundle 'Name="ADDLOCAL" Value="OpenVPN,Drivers,Drivers.OvpnDco,Drivers.TAPWindows6,OpenSSL"' "The bundled OpenVPN MSI must install only its CLI engine, libraries and tunnel drivers, not the separate GUI."
+Assert-Contains $bundle 'Id="OpenVPNCommunity"[^>]*Vital="no"[^>]*Visible="no"' "OpenVPN is an optional engine and its nested MSI UI must remain hidden."
+Assert-Contains $bundle 'Id="WireGuard"[^>]*Vital="no"[^>]*Visible="no"' "WireGuard is an optional engine and its nested MSI UI must remain hidden."
+Assert-Contains $openVpnUpdater 'ADDLOCAL=\{features\}' "The in-app OpenVPN repair must also exclude the separate GUI feature."
 Assert-Contains $bundle 'WireGuard for Windows 1.1.1' "The bundle must identify the WireGuard package version."
 Assert-Contains $bundle 'DO_NOT_LAUNCH' "The WireGuard package must suppress its separate tray UI during installation."
 $openVpnPackageOrder = $bundle.IndexOf('Id="OpenVPNCommunity"')
