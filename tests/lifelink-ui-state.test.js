@@ -80,9 +80,11 @@ FakeElement.templates.set('page-a', [first.panel]);
 main.innerHTML = 'page-a';
 const body = new FakeElement('body');
 body.appendChild(main);
+const modal = new FakeElement('div', 'modal-card');
+body.appendChild(modal);
 const document = {
   body, activeElement: null,
-  querySelector(selector) { return selector === 'main' ? main : null; },
+  querySelector(selector) { return selector === 'main' ? main : selector === '#modal-card' ? modal : null; },
   addEventListener(type, fn) { if (!listeners.has(type)) listeners.set(type, []); listeners.get(type).push(fn); },
   dispatchEvent(event) { (listeners.get(event.type) || []).forEach(fn => fn(event)); }
 };
@@ -135,6 +137,20 @@ second.panel.replaceChildren();
 second.panel.innerHTML = 'chained-refresh';
 assert.equal(fourth.details.open, true, 'replaceChildren followed by innerHTML retains the original snapshot');
 assert.equal(fourth.input.value, 'Unsaved connector label', 'chained DOM rebuilds retain form drafts');
+
+// Modal forms are outside <main> but must survive component-level dialog refreshes.
+const modalInput = new FakeElement('input', 'modal-draft');
+modalInput.type = 'text'; modalInput.name = 'modalDraft';
+const modalReplacement = new FakeElement('input', 'modal-draft');
+modalReplacement.type = 'text'; modalReplacement.name = 'modalDraft';
+FakeElement.templates.set('modal-page', [modalInput]);
+FakeElement.templates.set('modal-refresh', [modalReplacement]);
+modal.innerHTML = 'modal-page';
+modalInput.value = 'Unsaved modal form value';
+document.dispatchEvent({ type: 'input', target: modalInput });
+modal.innerHTML = 'modal-refresh';
+assert.equal(modalReplacement.value, 'Unsaved modal form value',
+  'modal form drafts survive nested dialog innerHTML refreshes');
 
 // A programmatic default that the user has not edited must not be overwritten by stale storage.
 const clean = new FakeElement('input', 'clean-default');
