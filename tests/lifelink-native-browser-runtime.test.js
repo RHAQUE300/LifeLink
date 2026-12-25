@@ -163,7 +163,7 @@ assert.ok(refreshSource.includes('lifeLinkBrowserVaultImportDownloadedExports()'
 assert.equal(refreshSource.includes("U?.appTab!=='browser'"), false, 'automatic refresh must continue across LifeLink tabs while the vault remains unlocked');
 assert.ok(html.includes("if(U.appTab==='browser')lifeLinkBrowserVaultStopAutoRefresh")==false, 'switching away from Browser must not lock or stop an active vault');
 assert.ok(html.includes('if(!lifeLinkBrowserVaultIsUnlocked())return;'), 'Browser tab must hide discovered content while locked');
-assert.ok(html.includes('profileSection.open=false'), 'all source profiles should start collapsed');
+assert.ok(html.includes('profileSection.open=false'), 'each per-browser accordion should start collapsed');
 // Manual import, export and refresh controls are deliberately absent: the
 // browser companion owns silent background import and the UI only exposes
 // vault security actions and the imported data itself.
@@ -253,19 +253,20 @@ assert.ok(desktop.includes('Topmost = true'),'native Vault and history dialogs m
 assert.ok(desktop.includes('lifeLinkBrowserVaultCreate') && desktop.includes('lifeLinkBrowserVaultUnlock'), 'native toolbar gate must support initial setup and existing-vault unlock');
 assert.ok(html.includes("currentWebsiteUrl||lifeLinkDesktopWebsiteUrl"), 'login fill must not depend only on a delayed navigation cache');
 assert.ok(desktop.includes('given-name') && desktop.includes('address-line1'));
-assert.equal(html.includes("const card=document.createElement('details');card.className='glass card ll-browser-runtime-card'"), false,
-  'the library sections must not be hidden behind a collapsed outer Browser Runtime disclosure');
+assert.ok(html.includes("const disclosure=document.createElement('details');disclosure.className='ll-browser-vault-browser-disclosure'") &&
+  html.includes("title.textContent='Browser'"),
+  'the Vault must expose its browser library through one expandable Browser section.');
 assert.ok(html.includes("const section=document.createElement('details');section.className='ll-browser-library-category'"),
   'the eight individual library categories must remain collapsible');
-assert.ok(html.includes("className='ll-browser-source-profile'"), 'library categories must be nested under their originating browser profiles');
-assert.ok(html.includes("sourceProfiles.forEach(source=>"), 'detected/imported source profiles must each render their own category set');
-assert.ok(html.includes("categories.forEach(category=>"), 'every source profile must render all eight independent categories');
+assert.ok(html.includes("className='ll-browser-source-profile'") && html.includes('profileName.textContent=source.browser'), 'each browser accordion must be labelled with its browser name and retain profile metadata internally');
+assert.ok(html.includes('sourceProfiles.set(browserKey') && html.includes("sourceProfiles.forEach(source=>"), 'the renderer must aggregate profiles into one accordion per browser');
+assert.ok(html.includes("categories.forEach(category=>") && html.includes('section.appendChild(content);profileContent.appendChild(section)'), 'every browser accordion must render one unified set of eight independent categories');
 assert.ok(html.includes("if(isDetected)source.detected=true"), 'detected profiles must be distinguished from record-only source groups');
 assert.ok(html.includes('const primaryProfile=visibleProfiles.find'), 'manual data must be assigned to a real detected browser profile');
 assert.ok(html.includes("browser.includes('webview2')") && html.includes("name==='current'"), 'LifeLink WebView2 and Edge Current pseudo-profiles must be excluded');
 assert.equal(html.includes('Refreshes automatically every 10 seconds'), false, 'the Browser UI must not describe polling that no longer exists');
 assert.ok(html.includes('monitored in the background, with periodic checks to recover missed file events'), 'the Browser UI must describe the actual monitoring model');
-assert.ok(html.includes("title.textContent='Profiles'"), 'Browser page must use the sketchs Profiles panel heading');
+assert.ok(html.includes("title.textContent='Browser'"), 'the top-level Vault accordion must be labelled Browser');
 assert.ok(html.includes('id="apps-page-title"') && html.includes("pageTitle.textContent='Apps'") && !html.includes('Apps · Browser'), 'Browser tab must keep the Apps heading without a Browser suffix');
 assert.ok(html.includes('id="apps-page-description" class="sub" hidden') && html.includes("if(pageDescription)pageDescription.hidden=true"), 'the generic Apps introduction must remain absent from every Apps subtab');
 assert.ok(desktopBuildWorkflow.includes('  pull_request:') && !desktopBuildWorkflow.includes('    paths:'), 'Windows package matrix must run for every PR and main-branch fix');
@@ -278,10 +279,10 @@ assert.ok(macBuildWorkflow.includes('lipo -create') && macBuildWorkflow.includes
 assert.ok(macBuildWorkflow.includes('LifeLink-macOS-Universal.dmg'), 'macOS DMG artifact name must be stable');
 assert.ok(macBuildWorkflow.includes('inputs.release_tag') && macBuildWorkflow.includes('gh release upload'), 'manual macOS builds must be able to publish both packages to an existing GitHub release');
 
-assert.ok(html.includes("ll-browser-runtime-card ll-browser-profiles-panel"), 'browser profiles must live in one full-width outer panel');
-assert.ok(html.includes("className='ll-browser-vault-toolbar'"), 'universal vault actions must sit above the profile list');
-assert.ok(html.includes('profileSection.open=false'), 'all browser profiles should start collapsed');
-assert.ok(html.includes('lifelink-browser-page-profiles-redesign-v1'), 'Browser page must load the full-width Profiles accordion layout styles');
+assert.ok(html.includes("ll-browser-runtime-card ll-browser-profiles-panel"), 'browser accordions must live in one full-width outer Browser panel');
+assert.ok(html.includes("className='ll-browser-vault-toolbar'"), 'universal vault actions must sit above the per-browser list');
+assert.ok(html.includes('profileSection.open=false'), 'each per-browser accordion should start collapsed');
+assert.ok(html.includes('lifelink-browser-page-profiles-redesign-v1'), 'Browser page must load the full-width browser accordion layout styles');
 assert.ok(
   html.includes('.ll-app-drawer-nav{display:flex;align-items:center;justify-content:flex-start') &&
   html.includes('.ll-app-drawer-tabs{display:grid;grid-template-columns:repeat(5,66px)') &&

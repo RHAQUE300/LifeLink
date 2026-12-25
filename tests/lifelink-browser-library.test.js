@@ -100,26 +100,26 @@ assert.doesNotMatch(html,/ensureSource\('LifeLink','Personal data'\)/,'Personal 
 assert.match(html,/profileId:primaryProfile\?\.id\|\|''/,'manual passwords must belong to a detected browser profile');
 assert.match(html,/lifeLinkBrowserImportPasswordCsv\(file,\{browser:source\.browser,profile:source\.profile/,'manual password CSV imports must target the selected browser profile');
 assert.match(html,/lifeLinkBrowserVaultMergeAndSave\(protectedItems,silent\)/,'silent background imports must suppress vault status DOM updates');
-assert.match(html,/\.ll-browser-source-profile\{[^}]*transition:border-color \.16s ease,box-shadow \.16s ease,background \.16s ease/,'browser profile surfaces should use restrained state transitions without sliding');
+assert.match(html,/\.ll-browser-source-profile\{[^}]*transition:border-color \.16s ease,box-shadow \.16s ease,background \.16s ease/,'browser accordion surfaces should use restrained state transitions without sliding');
 assert.ok(html.includes('lifelink-browser-profile-motion-v1'),'Browser profile content must use the dedicated smooth-motion stylesheet');
-assert.match(html,/\.ll-browser-profiles-panel\.ll-browser-profiles-entered\{animation:llBrowserProfilesPanelEnter/,'the Profiles tile must animate after it is mounted in the visible Browser view');
-assert.match(html,/requestAnimationFrame\(\(\)=>\{if\(card\.isConnected\)card\.classList\.add\('ll-browser-profiles-entered'\)\}\)/,'the Profiles entrance animation must be triggered after DOM insertion');
-assert.match(html,/\.ll-browser-source-profile\[open\]>\.ll-browser-profile-content\{[^}]*animation:llBrowserProfileOpen/,'opening a source profile must animate its content when its details element opens');
-assert.match(html,/@media\(prefers-reduced-motion:reduce\)\{\.ll-browser-profiles-panel,\.ll-browser-source-profile\[open\]>\.ll-browser-profile-content\{animation:none!important/,'profile motion must respect reduced-motion preferences');
-assert.ok(html.includes("removeProfile.innerHTML='<svg viewBox=\"0 0 24 24\""),'each source profile must expose a bin icon Delete action');
-assert.ok(html.includes("removeProfile.className='btn ll-browser-profile-remove'"),'the profile Delete button must receive its dedicated icon-button styling class');
-assert.ok(html.includes("removeProfile.setAttribute('aria-label','Delete browser profile')"),'the icon-only profile Delete button must have an accessible label');
-assert.match(html,/\.ll-browser-profile-remove\{[^}]*width:36px!important[^}]*height:36px!important/,'the profile Delete action must use a compact, consistently sized icon button');
+assert.match(html,/\.ll-browser-profiles-panel\.ll-browser-profiles-entered\{animation:llBrowserProfilesPanelEnter/,'the Browser panel must animate after it is mounted in the visible Browser view');
+assert.match(html,/requestAnimationFrame\(\(\)=>\{if\(card\.isConnected\)card\.classList\.add\('ll-browser-profiles-entered'\)\}\)/,'the Browser panel entrance animation must be triggered after DOM insertion');
+assert.match(html,/\.ll-browser-source-profile\[open\]>\.ll-browser-profile-content\{[^}]*animation:llBrowserProfileOpen/,'opening a browser accordion must animate its unified category content');
+assert.match(html,/@media\(prefers-reduced-motion:reduce\)\{\.ll-browser-profiles-panel,\.ll-browser-source-profile\[open\]>\.ll-browser-profile-content\{animation:none!important/,'Browser accordion motion must respect reduced-motion preferences');
+assert.ok(html.includes("removeProfile.innerHTML='<svg viewBox="),'each browser accordion must expose an icon-only remove-data action');
+assert.ok(html.includes("removeProfile.className='btn ll-browser-profile-remove'"),'the browser removal control must retain its dedicated icon-button styling class');
+assert.ok(html.includes("removeProfile.setAttribute('aria-label','Remove '+source.browser+' data from LifeLink')"),'the icon-only browser removal control must have an accessible browser-specific label');
+assert.match(html,/\.ll-browser-profile-remove\{[^}]*width:36px!important[^}]*height:36px!important/,'the browser removal action must use a compact, consistently sized icon button');
 assert.match(html,/\[data-theme=dark\] \.smart-break-panel\{background:rgba\(27,32,44,\.985\)!important/,'Smart Break must retain its dark appearance in dark mode');
-assert.ok(html.includes('profileHead.appendChild(removeProfile)'),'profile removal must be visible directly in the collapsed profile header');
-assert.match(html,/removeProfile\.addEventListener\('click',event=>\{\s*event\.preventDefault\(\);event\.stopPropagation\(\);/,'the remove control must not toggle the profile disclosure when clicked');
+assert.ok(html.includes('profileHead.appendChild(removeProfile)'),'browser removal must be visible directly in the collapsed browser header');
+assert.match(html,/removeProfile\.addEventListener\('click',event=>\{\s*event\.preventDefault\(\);event\.stopPropagation\(\);/,'the remove control must not toggle the browser disclosure when clicked');
 assert.ok(html.includes('id="island-expand" style="padding:3px 12px;font-size:12px">Show more</button>'),'the account Floating Island must retain its original header Show more button');
 assert.equal(html.includes('id="island-profile-more"'),false,'the duplicate Show more button beside Save Profile must be removed');
 assert.ok(html.includes('id="island-profile-save"'),'the account Floating Island must retain its Save Profile action');
 assert.match(html,/#av\{[^}]*border-radius:50%!important[^}]*overflow:hidden!important/,'the top-bar profile avatar must be forced into a circular clipping frame');
-assert.ok(html.includes('lifeLinkBrowserProfileDismissedIds'),'removed source profiles must stay hidden after a Browser page rerender');
-assert.ok(html.includes('lifeLinkBrowserVaultSave(false,true)'),'profile removal must replace the encrypted snapshot so deleted records are not merged back from cloud');
-assert.ok(html.includes('original browser profile and its data in '),'profile removal confirmation must clarify that source browser data is untouched');
+assert.ok(html.includes('lifeLinkBrowserProfileDismissedIds'),'profiles belonging to a removed browser must stay hidden after a Browser page rerender');
+assert.ok(html.includes('lifeLinkBrowserVaultSave(false,true)'),'browser removal must replace the encrypted snapshot so deleted records are not merged back from cloud');
+assert.ok(html.includes('original browser and its profiles and data in '),'browser removal confirmation must clarify that source browser profiles and data are untouched');
 
 
 const browserRenderer=extractFunction('lifeLinkBrowserRuntimeCard','lifeLinkUnaddedDeviceApps');
@@ -127,6 +127,22 @@ const visibleProfileFilterAt=browserRenderer.indexOf('const visibleProfiles=life
 const profileCountAt=browserRenderer.indexOf('counts.textContent=visibleProfiles.length');
 assert.ok(visibleProfileFilterAt>=0&&profileCountAt>visibleProfileFilterAt,
   'the Browser renderer must calculate detected profiles before using their count');
+assert.ok(browserRenderer.includes("disclosure.className='ll-browser-vault-browser-disclosure'") &&
+  browserRenderer.includes("title.textContent='Browser'"),
+  'the Vault must expose one expandable top-level Browser section.');
+assert.ok(browserRenderer.includes('sourceProfiles.set(browserKey') &&
+  browserRenderer.includes('sourceProfiles.forEach(source=>{') &&
+  browserRenderer.includes('profileName.textContent=source.browser'),
+  'the Vault must render one browser accordion per browser instead of one accordion per profile.');
+assert.ok(browserRenderer.includes("source.profiles.filter(item=>item.profileId)") &&
+  browserRenderer.includes("lifeLinkBrowserAddProfileImportButton(row,'Bookmarks HTML'") &&
+  browserRenderer.includes("lifeLinkBrowserAddProfileImportButton(row,'Payment CSV'"),
+  'each detected profile must retain its own import controls within its browser accordion.');
+assert.ok(browserRenderer.includes('categories.forEach(category=>{') &&
+  browserRenderer.includes('section.appendChild(content);profileContent.appendChild(section)'),
+  'each browser accordion must contain one unified set of browser data categories.');
+assert.ok(browserRenderer.includes("if(browserName)return {browser:browserName,profile:profileName||'Imported data',id:''}"),
+  'records from an unlisted browser must not be silently attributed to the primary browser.');
 const browserLayoutStart=html.indexOf('<style id="lifelink-browser-page-profiles-redesign-v1">');
 const browserLayoutEnd=html.indexOf('</style>',browserLayoutStart);
 assert.ok(browserLayoutStart>=0&&browserLayoutEnd>browserLayoutStart,'the Browser page layout stylesheet must exist');
@@ -138,11 +154,11 @@ assert.match(html,/\.ll-app-drawer-nav\{[^}]*padding:12px 8px 18px/,
 assert.match(html,/\.ll-app-drawer-nav\{padding:9px 2px 15px\}/,
   'mobile Browser navigation must share the standard Apps tab gutter');
 assert.match(browserLayoutCss,/\.ll-browser-source-profile>summary::after\{content:"⌄"!important;display:flex!important/,
-  'the profile disclosure chevron must override the app-wide disclosure reset');
+  'the per-browser disclosure chevron must override the app-wide disclosure reset');
 assert.match(browserLayoutCss,/\.ll-browser-profiles-heading\{[^}]*padding:18px/,
-  'the Profiles heading must use the same inset as the panel body');
+  'the Browser heading must use the same inset as the panel body');
 assert.match(browserLayoutCss,/\.ll-browser-runtime-body\{display:grid;gap:14px;padding:18px\}/,
-  'the Profiles body must use the same card inset as its heading');
+  'the Browser accordion body must use the same card inset as its heading');
 
 const pendingStart=html.indexOf('function lifeLinkPendingActionsHtml(');
 const pendingEnd=html.indexOf('function applyAIActions(',pendingStart);
