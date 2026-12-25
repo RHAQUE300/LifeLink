@@ -204,62 +204,42 @@
 }
 
 
+
 /*
  * App-wide cascade normalisation.
+ * Embedded feature styles are emitted after the head stylesheet. This guard
+ * therefore uses deliberately high specificity to standardise the final
+ * cascade, including runtime inline transition shorthands.
  *
- * Feature CSS is embedded in the document after the head stylesheet as well
- * as loaded from external files. The high-specificity :is() guard therefore
- * keeps late feature rules under the same effective timing policy. Its
- * universal branch matches existing elements and pseudo-elements; the
- * repeated IDs only raise specificity and do not require a marker element.
- *
- * Only duration/easing are normalised. This does NOT add transition
- * properties, animate layout changes, or undo explicit transition:none
- * rules used for dragging, resizing, stable disclosures and custom morphs.
- * Runtime inline transition shorthands are normalised too.
+ * Only duration and easing are normalised. No transition properties are
+ * created, so ordinary rendering/layout updates and explicit transition:none
+ * states (dragging, resizing, stable disclosures and morph controllers) stay
+ * immediate. Pseudo-elements are covered explicitly.
  */
 @media (prefers-reduced-motion: no-preference) {
-  html body:not(.rm) :is(
-    *, *::before, *::after,
-    #lifelink-motion-cascade#lifelink-motion-cascade#lifelink-motion-cascade
-  ) {
+  html body:not(.rm) :is(*, #lifelink-motion-cascade#lifelink-motion-cascade#lifelink-motion-cascade),
+  html body:not(.rm) :is(*, #lifelink-motion-cascade#lifelink-motion-cascade#lifelink-motion-cascade)::before,
+  html body:not(.rm) :is(*, #lifelink-motion-cascade#lifelink-motion-cascade#lifelink-motion-cascade)::after {
     transition-duration: var(--ll-motion-normal) !important;
     transition-timing-function: var(--ll-motion-ease) !important;
     animation-duration: var(--ll-motion-enter) !important;
     animation-timing-function: var(--ll-motion-ease) !important;
   }
 
-  /* Short feedback remains short: form fields, compact hints and resize grips. */
-  html body:not(.rm) :is(
-    *, *::before, *::after,
-    #lifelink-motion-cascade#lifelink-motion-cascade#lifelink-motion-cascade
-  ):is(
-    input, select, textarea, .dev-file-actions, .google-services-hint,
-    .microsoft-connectors-hint, .ll-connector-collapsed-title,
-    .dev-resize-handle::after, .af-chat,
-    #browser-modal #lpe-native-view .lpe-native-step
-  ) {
+  html body:not(.rm) :is(*, #lifelink-motion-cascade#lifelink-motion-cascade#lifelink-motion-cascade#lifelink-motion-cascade):is(input, select, textarea, .dev-file-actions, .google-services-hint, .microsoft-connectors-hint, .ll-connector-collapsed-title, .af-chat, #browser-modal #lpe-native-view .lpe-native-step),
+  html body:not(.rm) :is(*, #lifelink-motion-cascade#lifelink-motion-cascade#lifelink-motion-cascade#lifelink-motion-cascade) .dev-resize-handle::after {
     transition-duration: var(--ll-motion-fast) !important;
     transition-timing-function: var(--ll-motion-ease) !important;
   }
 
-  /* Icon feedback uses the shared spring curve, not a feature-specific curve. */
-  html body:not(.rm) :is(
-    *, *::before, *::after,
-    #lifelink-motion-cascade#lifelink-motion-cascade#lifelink-motion-cascade
-  ):is(.todo-task-index, .todo-section-icon) {
+  html body:not(.rm) :is(*, #lifelink-motion-cascade#lifelink-motion-cascade#lifelink-motion-cascade#lifelink-motion-cascade):is(.todo-task-index, .todo-section-icon) {
     transition-duration: var(--ll-motion-normal) !important;
     transition-timing-function: var(--ll-motion-spring) !important;
   }
 
-  /* Larger panels and disclosures share one deliberate expansion cadence. */
-  html body:not(.rm) :is(
-    *, *::before, *::after,
-    #lifelink-motion-cascade#lifelink-motion-cascade#lifelink-motion-cascade
-  ):is(
-    #ai-full:not(.morphing), #af-side,
-    .todo-section-body, .todo-event-group-body, .bub-group-content,
-    .google-services-content, .microsoft-connectors-content,
+  html body:not(.rm) :is(*, #lifelink-motion-cascade#lifelink-motion-cascade#lifelink-motion-cascade#lifelink-motion-cascade):is(
+    #ai-full:not(.morphing), #af-side, .todo-section-body, .todo-event-group-body,
+    .bub-group-content, .google-services-content, .microsoft-connectors-content,
     details.task-calendar-disclosure::details-content,
     details.task-outcomes-disclosure::details-content,
     details.af-deleted-chats::details-content,
@@ -272,61 +252,41 @@
     transition-timing-function: var(--ll-motion-ease) !important;
   }
 
-  /* Repeating/loading states have a separate cadence by design. */
-  html body:not(.rm) :is(
-    *, *::before, *::after,
-    #lifelink-motion-cascade#lifelink-motion-cascade#lifelink-motion-cascade
-  ):is(.browser-spinner, .smart-break-loading i) {
+  html body:not(.rm) :is(*, #lifelink-motion-cascade#lifelink-motion-cascade#lifelink-motion-cascade#lifelink-motion-cascade):is(.browser-spinner, .smart-break-loading i) {
     animation-duration: var(--ll-motion-spinner) !important;
     animation-timing-function: var(--ll-motion-linear) !important;
   }
 
-  html body:not(.rm) :is(
-    *, *::before, *::after,
-    #lifelink-motion-cascade#lifelink-motion-cascade#lifelink-motion-cascade
-  ):is(
+  html body:not(.rm) :is(*, #lifelink-motion-cascade#lifelink-motion-cascade#lifelink-motion-cascade#lifelink-motion-cascade):is(
     .ai-live-pulse, .ll-connector-pulse, .ll-vpn-power.is-connecting,
-    #af-input.is-sending #af-send,
-    #dev-status[data-state="pending"]::before
-  ) {
+    #af-input.is-sending #af-send
+  ),
+  html body:not(.rm) :is(*, #lifelink-motion-cascade#lifelink-motion-cascade#lifelink-motion-cascade#lifelink-motion-cascade) #dev-status[data-state="pending"]::before {
     animation-duration: var(--ll-motion-pulse) !important;
     animation-timing-function: var(--ll-motion-pulse-ease) !important;
   }
 
-  html body:not(.rm) :is(
-    *, *::before, *::after,
-    #lifelink-motion-cascade#lifelink-motion-cascade#lifelink-motion-cascade
-  ):is(#bell.is-ringing .bell-icon) {
+  html body:not(.rm) :is(*, #lifelink-motion-cascade#lifelink-motion-cascade#lifelink-motion-cascade#lifelink-motion-cascade) #bell.is-ringing .bell-icon {
     animation-duration: var(--ll-motion-attention) !important;
     animation-timing-function: var(--ll-motion-pulse-ease) !important;
   }
 
-  html body:not(.rm) :is(
-    *, *::before, *::after,
-    #lifelink-motion-cascade#lifelink-motion-cascade#lifelink-motion-cascade
-  ):is(.dismiss-reason-timer i) {
+  html body:not(.rm) :is(*, #lifelink-motion-cascade#lifelink-motion-cascade#lifelink-motion-cascade#lifelink-motion-cascade) .dismiss-reason-timer i {
     animation-duration: var(--ll-motion-countdown) !important;
     animation-timing-function: var(--ll-motion-linear) !important;
   }
 
-  /* Stagger values are regular 40 ms steps across every sequential surface. */
-  html body:not(.rm) :is(
-    *, #lifelink-motion-cascade#lifelink-motion-cascade#lifelink-motion-cascade
-  ):is(
-    .todo-section:nth-child(2), .todo-event-group:nth-child(2),
-    .bub-group:nth-child(2), .app-library-card:nth-child(3n+2),
-    #dev-full.open #dev-assistant,
+  html body:not(.rm) :is(*, #lifelink-motion-cascade#lifelink-motion-cascade#lifelink-motion-cascade#lifelink-motion-cascade):is(
+    .todo-section:nth-child(2), .todo-event-group:nth-child(2), .bub-group:nth-child(2),
+    .app-library-card:nth-child(3n+2), #dev-full.open #dev-assistant,
     #al .ll-browser-profiles-panel.ll-browser-profiles-entered .ll-browser-profiles-heading
   ) {
     animation-delay: var(--ll-motion-stagger) !important;
   }
 
-  html body:not(.rm) :is(
-    *, #lifelink-motion-cascade#lifelink-motion-cascade#lifelink-motion-cascade
-  ):is(
-    .todo-section:nth-child(3), .todo-event-group:nth-child(3),
-    .bub-group:nth-child(3), .app-library-card:nth-child(3n),
-    #dev-full.open #dev-output-panel,
+  html body:not(.rm) :is(*, #lifelink-motion-cascade#lifelink-motion-cascade#lifelink-motion-cascade#lifelink-motion-cascade):is(
+    .todo-section:nth-child(3), .todo-event-group:nth-child(3), .bub-group:nth-child(3),
+    .app-library-card:nth-child(3n), #dev-full.open #dev-output-panel,
     #al .ll-browser-profiles-panel.ll-browser-profiles-entered .ll-browser-profile-stack
   ) {
     animation-delay: var(--ll-motion-stagger-double) !important;
