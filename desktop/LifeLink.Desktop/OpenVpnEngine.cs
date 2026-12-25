@@ -694,19 +694,47 @@ internal sealed class OpenVpnEngine : IDisposable
         using var reader = new StreamReader(stream, Encoding.UTF8, leaveOpen: true);
         using var writer = new StreamWriter(stream, new UTF8Encoding(false), leaveOpen: true) { AutoFlush = true };
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
-        if (await reader.ReadLineAsync(timeout.Token) is null) throw new IOException("OpenVPN control channel closed.");
-        await writer.WriteLineAsync("password \"" + password + "\"");
-        var ok = false;
+        var banner = await reader.ReadLineAsync(timeout.Token);
+        if (banner is null || !banner.StartsWith("OpenVPN Management Interface", StringComparison.OrdinalIgnoreCase))
+            throw new IOException("The local control port did not identify itself as the OpenVPN Management Interface.");
+
+        var passwordPromptReceived = false;
         for (var i = 0; i < 10; i++)
         {
             var line = await reader.ReadLineAsync(timeout.Token);
             if (line is null) break;
-            if (line.Contains("SUCCESS", StringComparison.OrdinalIgnoreCase)) { ok = true; break; }
-            if (line.Contains("ERROR", StringComparison.OrdinalIgnoreCase)) break;
+            if (line.StartsWith("ENTER PASSWORD:", StringComparison.OrdinalIgnoreCase))
+            {
+                passwordPromptReceived = true;
+                break;
+            }
+            if (line.Contains("ERROR", StringComparison.OrdinalIgnoreCase))
+                throw new IOException("OpenVPN rejected the local management handshake: " + line);
         }
-        if (!ok) throw new UnauthorizedAccessException("Could not authenticate to the local OpenVPN control channel.");
+        if (!passwordPromptReceived)
+            throw new IOException("The OpenVPN management interface did not request its session password.");
+
+        await writer.WriteLineAsync("password \\"" + password + "\\"");
+        var authenticated = false;
+        for (var i = 0; i < 10; i++)
+        {
+            var line = await reader.ReadLineAsync(timeout.Token);
+            if (line is null) break;
+            if (line.StartsWith("SUCCESS: password is correct", StringComparison.OrdinalIgnoreCase))
+            {
+                authenticated = true;
+                break;
+            }
+            if (line.Contains("ERROR", StringComparison.OrdinalIgnoreCase))
+                break;
+        }
+        if (!authenticated)
+            throw new UnauthorizedAccessException("Could not authenticate to the local OpenVPN control channel.");
+
         await writer.WriteLineAsync(command);
-        _ = await reader.ReadLineAsync(timeout.Token);
+        var response = await reader.ReadLineAsync(timeout.Token);
+        if (response is null || !response.StartsWith("SUCCESS:", StringComparison.OrdinalIgnoreCase))
+            throw new IOException("OpenVPN did not confirm the management command: " + (response ?? "control channel closed."));
     }
 
     private void Set(string status, string message) { lock (_gate) { _status = status; _message = message; } Publish(); }
