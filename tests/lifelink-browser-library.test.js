@@ -117,9 +117,9 @@ assert.ok(html.includes('id="island-expand" style="padding:3px 12px;font-size:12
 assert.equal(html.includes('id="island-profile-more"'),false,'the duplicate Show more button beside Save Profile must be removed');
 assert.ok(html.includes('id="island-profile-save"'),'the account Floating Island must retain its Save Profile action');
 assert.match(html,/#av\{[^}]*border-radius:50%!important[^}]*overflow:hidden!important/,'the top-bar profile avatar must be forced into a circular clipping frame');
-assert.ok(html.includes('lifeLinkBrowserProfileDismissedIds'),'removed source profiles must stay hidden after a Browser page rerender');
-assert.ok(html.includes('lifeLinkBrowserVaultSave(false,true)'),'profile removal must replace the encrypted snapshot so deleted records are not merged back from cloud');
-assert.ok(html.includes('original browser profile and its data in '),'profile removal confirmation must clarify that source browser data is untouched');
+assert.ok(html.includes('lifeLinkBrowserProfileDismissedIds'),'profiles belonging to a removed browser must stay hidden after a Browser page rerender');
+assert.ok(html.includes('lifeLinkBrowserVaultSave(false,true)'),'browser removal must replace the encrypted snapshot so deleted records are not merged back from cloud');
+assert.ok(html.includes('original browser and its profiles and data in '),'browser removal confirmation must clarify that source browser profiles and data are untouched');
 
 
 const browserRenderer=extractFunction('lifeLinkBrowserRuntimeCard','lifeLinkUnaddedDeviceApps');
