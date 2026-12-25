@@ -104,9 +104,9 @@ self.addEventListener("fetch", event => {
   event.waitUntil(refreshPromise.then(() => {}, () => {}));
   event.respondWith((async () => {
     const cache = await cachePromise;
-    // Core files are precached in the shell cache during install; consult it
-    // as well as the runtime asset cache so first-load offline requests work.
-    const cached = await cache.match(request) || await caches.match(request);
+    // Core files are precached in this app's shell cache during install.
+    // Keep the lookup scoped to LifeLink's own caches rather than any origin cache.
+    const cached = await cache.match(request) || await (await caches.open(SHELL_CACHE)).match(request);
     if (cached) return cached;
     try {
       return await refreshPromise;
