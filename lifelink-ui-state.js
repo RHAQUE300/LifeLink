@@ -161,9 +161,11 @@ function create(options){
   return restoreScope(scope,snap,true);
  }
  function insideMain(element){
-  const main=doc&&doc.querySelector('main');
-  return !!(main&&element!==main&&doc&&doc.body&&doc.body.contains(element)&&
-   !(element.closest&&element.closest('#modal-card,#toast,#ll-startup-screen'))&&activeRoute);
+  const main=doc&&doc.querySelector('main'),modal=doc&&doc.querySelector('#modal-card');
+  const inMain=!!(main&&element!==main&&main.contains(element));
+  const inModal=!!(modal&&(element===modal||modal.contains(element)));
+  return !!((inMain||inModal)&&doc&&doc.body&&doc.body.contains(element)&&
+   !(element.closest&&element.closest('#toast,#ll-startup-screen'))&&activeRoute);
  }
  function installDomGuards(){
   const proto=host&&host.Element&&host.Element.prototype;
@@ -201,8 +203,8 @@ function create(options){
   const outerDescriptor=Object.getOwnPropertyDescriptor(proto,'outerHTML');
   if(outerDescriptor&&outerDescriptor.get&&outerDescriptor.set&&outerDescriptor.configurable){
    Object.defineProperty(proto,'outerHTML',{configurable:outerDescriptor.configurable,enumerable:outerDescriptor.enumerable,get:outerDescriptor.get,set(value){
-    const parent=this.parentElement,main=doc&&doc.querySelector('main');
-    const inside=!!(parent&&main&&main.contains(parent)&&activeRoute);
+    const parent=this.parentElement;
+    const inside=!!(parent&&insideMain(parent));
     const snapshot=inside?collect(parent):null;
     outerDescriptor.set.call(this,value);
     if(snapshot&&parent.isConnected!==false){Promise.resolve().then(()=>{if(parent.isConnected!==false){restoreScope(parent,snapshot,false);schedule()}})}
@@ -212,8 +214,7 @@ function create(options){
    const original=proto[method];if(typeof original!=='function')return;
    Object.defineProperty(proto,method,{configurable:true,writable:true,value:function(){
     const parent=method==='insertAdjacentHTML'&&/^(?:afterbegin|beforeend)$/i.test(String(arguments[0]))?this:this.parentElement;
-    const main=doc&&doc.querySelector('main');
-    const inside=!!(parent&&main&&main.contains(parent)&&activeRoute);
+    const inside=!!(parent&&insideMain(parent));
     const snapshot=inside?collect(parent):null;
     const result=original.apply(this,arguments);
     if(snapshot){Promise.resolve().then(()=>{if(parent.isConnected!==false){restoreScope(parent,snapshot,false);schedule()}})}
