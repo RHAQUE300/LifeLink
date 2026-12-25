@@ -1793,7 +1793,8 @@ html,body,*{scrollbar-width:none!important;scrollbar-color:transparent transpare
 .ll-browser-vault-browser-disclosure>.ll-browser-profiles-actions{padding:0 18px 12px;max-width:none;justify-content:flex-start}
 .ll-browser-vault-browser-disclosure>.ll-browser-runtime-body{padding:0 18px 18px}
 @media(max-width:620px){.ll-browser-vault-browser-disclosure>.ll-browser-profiles-heading{align-items:flex-start;padding:14px!important}.ll-browser-vault-browser-disclosure>.ll-browser-profiles-actions{padding:0 14px 12px}.ll-browser-vault-browser-disclosure>.ll-browser-runtime-body{padding:0 14px 14px}}
-</style></head><body><div id="ll-startup-screen" role="status" aria-live="polite"><div class="ll-startup-inner"><div class="ll-startup-brand"><img src="./lifelink-logo.webp" alt=""><strong>LifeLink</strong></div><div class="ll-startup-status"><span id="ll-startup-label">Starting LifeLink…</span><div class="ll-startup-track"><i id="ll-startup-progress"></i></div></div></div></div>
+</style><script src="./lifelink-ui-state.js"></script>
+</head><body><div id="ll-startup-screen" role="status" aria-live="polite"><div class="ll-startup-inner"><div class="ll-startup-brand"><img src="./lifelink-logo.webp" alt=""><strong>LifeLink</strong></div><div class="ll-startup-status"><span id="ll-startup-label">Starting LifeLink…</span><div class="ll-startup-track"><i id="ll-startup-progress"></i></div></div></div></div>
 
 <header class="glass" id="app-header" style="display:none">
   <a class="logo" href="#/home" aria-label="LifeLink home" aria-keyshortcuts="Alt+H" title="Home · Alt+H (Option+H on Mac; Ctrl+Alt+H on Chromebook)">
@@ -1916,7 +1917,7 @@ const LL_CONFIG={
 let supabaseClient=null, supabaseSession=null, supabaseLoadPromise=null;
 let cloudWorkspaceSyncReady=false,cloudWorkspaceSyncTimer=null,cloudWorkspaceSyncBusy=false;
 
-let googleGISPromise=null, googleConnectionStatus=null, googleConnectionBusy=false, googleStatusPromise=null, googleConnectionError='';
+let googleGISPromise=null, googleConnectionStatus=null, googleConnectionBusy=false, googleStatusPromise=null, googleStatusPromiseAccount=null, googleConnectionError='';
 let activeGoogleService=null, googleServiceLoading=false, googleServiceError='', googleServiceData=null, googleMessageOpen=null, googleServiceQuery='';
 let googleMailFolder='in:inbox',googleMailFolderName='Inbox';
 let googleDriveView='mydrive',googleDriveFolderId='',googleDriveFolderName='';
@@ -1951,12 +1952,14 @@ async function googleApi(path,method='GET',body){
 }
 async function refreshGoogleConnectionStatus(){
   if(!S?.loggedIn)return;
-  if(googleStatusPromise)return googleStatusPromise;
+  const accountKey=String(currentEmail||'').toLowerCase();
+  if(googleStatusPromise&&googleStatusPromiseAccount===accountKey)return googleStatusPromise;
   const request=(async()=>{
     googleConnectionError='';
     renderGoogleManager();
     try{
       const result=await googleApi('/api/google/composio/status');
+      if(!S?.loggedIn||String(currentEmail||'').toLowerCase()!==accountKey)return;
       const accounts=Array.isArray(result.accounts)?result.accounts:[];
       googleConnectionStatus={...result,accounts};
       const ids=accounts.map(a=>a.id);
@@ -1969,15 +1972,18 @@ async function refreshGoogleConnectionStatus(){
       }
       if(S.oauth){S.oauth.connected=S.oauth.connected||{};S.oauth.connected.google=ids.length>0;save()}
     }catch(error){
+      if(!S?.loggedIn||String(currentEmail||'').toLowerCase()!==accountKey)return;
       googleConnectionError=String(error?.message||error||'Could not load Google accounts');
       googleConnectionStatus={accounts:[]};
       console.warn('Google connection status unavailable:',googleConnectionError);
     }
-    if(location.hash.includes('/apps'))al();
+    if(!S?.loggedIn||String(currentEmail||'').toLowerCase()!==accountKey)return;
+    if(location.hash.includes('/apps'))lifeLinkRefreshAppsWorkspace();
     renderGoogleManager();
   })();
   googleStatusPromise=request;
-  try{await request}finally{if(googleStatusPromise===request)googleStatusPromise=null}
+  googleStatusPromiseAccount=accountKey;
+  try{await request}finally{if(googleStatusPromise===request){googleStatusPromise=null;googleStatusPromiseAccount=null}}
 }
 async function startGoogleConnect(forceNewAccount=false,additionalScopes=[],loginHint='',accountType='personal'){
   if(googleConnectionBusy)return;
@@ -1992,6 +1998,7 @@ async function startGoogleConnect(forceNewAccount=false,additionalScopes=[],logi
     }
     if(!connected.redirectUrl)throw new Error('Composio did not return a Google sign-in link.');
     googleConnectionBusy=false;
+    lifeLinkRememberOAuthReturnRoute();
     window.location.assign(connected.redirectUrl);
   }catch(error){
     googleConnectionBusy=false;
@@ -2124,7 +2131,9 @@ function scheduleCloudWorkspaceSync(){
 }
 async function finishSupabaseLogin(user){
   if(!user?.email)throw new Error('Authenticated user has no email address');
-  currentEmail=user.email.toLowerCase();
+  const nextEmail=user.email.toLowerCase();
+  lifeLinkResetConnectorStatusForAccount(nextEmail);
+  currentEmail=nextEmail;
   if(!userAccounts[currentEmail])userAccounts[currentEmail]={data:freshUserData(nameFromEmail(currentEmail))};
   if(!userAccounts[currentEmail].data)userAccounts[currentEmail].data=freshUserData(nameFromEmail(currentEmail));
   localStorage.setItem('lifelink.currentEmail',currentEmail);
@@ -2134,6 +2143,7 @@ async function finishSupabaseLogin(user){
 }
 async function signInWithGoogle(){
   if(!await ensureSupabaseClient()){toast('The sign-in service could not be loaded. Please try again or use Demo Account.');return}
+  lifeLinkRememberOAuthReturnRoute();
   const {error}=await supabaseClient.auth.signInWithOAuth({provider:'google',options:{redirectTo:location.origin+location.pathname}});
   if(error)toast('Google sign-in failed: '+error.message);
 }
@@ -2197,7 +2207,26 @@ function freshUserData(name){
   };
 }
 
-let currentEmail = null;
+let currentEmail = null,lifeLinkGitHubOAuthCallbackActive=false;
+function lifeLinkResetConnectorStatusForAccount(nextEmail){
+ const next=String(nextEmail||'').trim().toLowerCase();
+ if(String(currentEmail||'').trim().toLowerCase()===next)return false;
+ googleConnectionStatus=null;googleConnectionError='';
+ microsoftConnectionStatus=null;microsoftConnectionLoading=false;microsoftConnectionError='';
+ return true;
+}
+function lifeLinkRememberOAuthReturnRoute(){
+ try{const route=String(location.hash||'');if(/^#\/[a-z][a-z0-9_-]*(?:\/[^?#]*)?$/i.test(route))sessionStorage.setItem('lifelink.oauth.returnRoute',route);window.LifeLinkUIState?.flush()}
+ catch(error){console.warn('LifeLink could not preserve the current route before authorization:',error)}
+}
+function lifeLinkRestoreOAuthReturnRoute(){
+ try{const route=sessionStorage.getItem('lifelink.oauth.returnRoute');if(!route||!/^#\/[a-z][a-z0-9_-]*(?:\/[^?#]*)?$/i.test(route))return false;if(location.hash!==route)history.replaceState({},document.title,location.pathname+location.search+route);sessionStorage.removeItem('lifelink.oauth.returnRoute');return true}
+ catch(error){console.warn('LifeLink could not restore its previous route after authorization:',error);return false}
+}
+function lifeLinkFinishGitHubOAuthCallback(){
+ try{return lifeLinkRestoreOAuthReturnRoute()}
+ finally{lifeLinkGitHubOAuthCallbackActive=false}
+}
 try{currentEmail=localStorage.getItem('lifelink.currentEmail')||null;}
 catch(error){console.warn('LifeLink could not read the saved account pointer; starting in sign-in mode.',error);}
 let userAccounts;
@@ -2207,6 +2236,8 @@ if(!userAccounts||typeof userAccounts!=='object'||Array.isArray(userAccounts))us
 
 /* Legacy cleanup migration removed: existing notifications and activity are preserved. */
 let S = null;
+
+const U={q:'',f:'All',s:'Deadline',aq:'',ac:'All',appTab:'mine',nq:'',nid:null,nf:'All',cm:new Date(),cv:'Month',tid:null,todoRange:'upcoming',todoSections:{events:true,tasks:true},todoEventGroups:{},noteEditorMode:'type',noteInkTool:'draw'};
 
 const nameFromEmail=e=>{const n=String(e||'').split('@')[0];return n?n.charAt(0).toUpperCase()+n.slice(1):'User'};
 const cloneData=o=>JSON.parse(JSON.stringify(o));
@@ -2286,6 +2317,10 @@ catch(error){
   currentEmail=null;
   S={loggedIn:false};
 }
+// Composio connector hand-offs return to the app without necessarily creating
+// a new Supabase auth event. Restore their saved route during normal startup;
+// GitHub's PKCE callback owns its route until its state has been validated.
+try{if(!sessionStorage.getItem('lifelink.oauth_state'))lifeLinkRestoreOAuthReturnRoute()}catch(error){console.warn('LifeLink could not inspect its OAuth return state:',error)}
 
 function persistAccounts(){
   try{ localStorage.setItem('lifelink.accounts', JSON.stringify(userAccounts)); return true; }
@@ -2338,7 +2373,7 @@ document.addEventListener('visibilitychange',()=>{
 });
 
 
-const U={q:'',f:'All',s:'Deadline',aq:'',ac:'All',appTab:'mine',nq:'',nid:null,nf:'All',cm:new Date(),cv:'Month',tid:null,todoRange:'upcoming',todoSections:{events:true,tasks:true},todoEventGroups:{},noteEditorMode:'type',noteInkTool:'draw'};
+
 let T={len:25,left:25*60,run:false,end:0,brk:false},iv;
 let smartWorkTrackingTimer=null,smartWorkTrackingBound=false,smartWorkLastSave=0,smartBreakPlanning=false;
 const CATS=['Productivity','Communication','Email & calendars','Cloud storage','Education','AI','Creative & media','Browsers & search','Google'],
@@ -5102,6 +5137,7 @@ const V_signup=()=>'<div class="ll-auth-shell"><section class="glass ll-auth-car
 function switchLifeLinkAuthPage(mode){lifeLinkAuthMode=mode==='signup'?'signup':'login';render();}
 async function signInWithMicrosoft(){
  if(!await ensureSupabaseClient()){toast('The sign-in service could not be loaded.');return}
+ lifeLinkRememberOAuthReturnRoute();
  const {error}=await supabaseClient.auth.signInWithOAuth({provider:'azure',options:{redirectTo:location.origin+location.pathname,scopes:'email'}});
  if(error)toast('Microsoft sign-in failed: '+error.message);
 }
@@ -5127,6 +5163,7 @@ function enterApp(msg){
   if(msg)toast(msg);
 }
 function loginAsDemo(){
+  lifeLinkResetConnectorStatusForAccount('demo@lifelink.com');
   currentEmail='demo@lifelink.com';
   if(!userAccounts[currentEmail]){userAccounts[currentEmail]={pass:'password123',data:null};}
   localStorage.setItem('lifelink.currentEmail',currentEmail);
@@ -5773,6 +5810,7 @@ function showLifeLinkUninstallHelp(){
  bd.classList.add('open');
 }
 function render(){
+  window.LifeLinkUIState?.beforeRender();
   if(!S || !S.loggedIn){
     lifeLinkBrowserVaultStopCloudPoll();
     $('#app-header').style.display='none';$('#dock').style.display='none';
@@ -5806,6 +5844,7 @@ function render(){
         }else toast((signingUp?'Sign-up':'Sign-in')+' failed: '+message.slice(0,180));
       }
     };
+    window.LifeLinkUIState?.afterRender('auth');
     return;
   }
 
@@ -5822,6 +5861,7 @@ function render(){
   if(appsRouteBlocked)history.replaceState({},document.title,location.pathname+location.search+'#/home');
   const rt=appsRouteBlocked?'home':(Object.prototype.hasOwnProperty.call(V,r)?r:'home');
   $('main').innerHTML=V[rt](id);
+  window.LifeLinkUIState?.afterRender(rt);
   if(noteInkObserver){noteInkObserver.disconnect();noteInkObserver=null}
   if(rt==='notes'&&U.noteEditorMode==='ink'&&U.nid)initNoteInkCanvas(U.nid);
   applyLanguage($('main'));
@@ -7043,7 +7083,63 @@ function googleManagerMarkup(){
   }).join('');
   return '<div class="google-manager-section"><div class="ll-connector-manager-heading"><b>Accounts</b><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" data-a="googleconn">＋ Personal Google</button><button class="btn pri" data-a="googleworkspaceconn">＋ Work or school</button></div></div>'+accountContent+'<div class="ll-connector-sync"><div class="ll-connector-sync-state"><span class="ll-connector-pulse"></span><div><b>Scanning connected Google accounts…</b><div class="sub">Gmail and Google Tasks · automatic refresh every 10 seconds</div></div><button class="btn" data-a="googlerefresh">Refresh all</button></div></div></div>';
 }
-function renderGoogleManager(){const markup=googleManagerMarkup(),settings=$('#settings-google-manager'),apps=$('#app-google-manager');if(settings)settings.innerHTML=markup;if(apps)apps.innerHTML=markup;if(islandMode==='google')$('#island-body').innerHTML=markup}
+function lifeLinkRefreshBlocked(node){
+ if(!node)return false;
+ const focused=document.activeElement;
+ let hovered=false;
+ try{hovered=!!(node.matches&&node.matches(':hover'))}catch(_){}
+ return !!((focused&&node.contains(focused))||node.__lifeLinkPointerInside||hovered);
+}
+function lifeLinkBindRefreshTracking(node,onRelease){
+ if(!node||node.__lifeLinkRefreshTrackingBound)return;
+ node.__lifeLinkRefreshTrackingBound=true;
+ const release=()=>setTimeout(()=>{if(typeof onRelease==='function')onRelease()},0);
+ node.addEventListener('pointerenter',()=>{node.__lifeLinkPointerInside=true},true);
+ node.addEventListener('pointerleave',()=>{node.__lifeLinkPointerInside=false;release()},true);
+ node.addEventListener('focusout',release,true);
+}
+function lifeLinkFlushManagerMarkup(node){
+ if(!node||node.__lifeLinkPendingMarkup===undefined)return;
+ setTimeout(()=>{
+  if(node.__lifeLinkPendingMarkup===undefined||lifeLinkRefreshBlocked(node))return;
+  const pending=node.__lifeLinkPendingMarkup;delete node.__lifeLinkPendingMarkup;node.innerHTML=pending;
+ },0);
+}
+function lifeLinkSetManagerMarkup(node,markup){
+ if(!node)return;
+ lifeLinkBindRefreshTracking(node,()=>lifeLinkFlushManagerMarkup(node));
+ if(lifeLinkRefreshBlocked(node)){
+  node.__lifeLinkPendingMarkup=markup;
+  return;
+ }
+ delete node.__lifeLinkPendingMarkup;
+ node.innerHTML=markup;
+}
+let lifeLinkAppsWorkspaceRefreshPending=false,lifeLinkAppsWorkspaceRefreshTimer=null;
+function lifeLinkRefreshAppsWorkspace(){
+ if(!location.hash.includes('/apps')){
+  lifeLinkAppsWorkspaceRefreshPending=false;
+  if(lifeLinkAppsWorkspaceRefreshTimer){clearTimeout(lifeLinkAppsWorkspaceRefreshTimer);lifeLinkAppsWorkspaceRefreshTimer=null}
+  return;
+ }
+ const regions=[$('#al'),$('#app-tabs'),$('#app-tools')];
+ regions.forEach(node=>lifeLinkBindRefreshTracking(node,lifeLinkFlushAppsWorkspace));
+ if(regions.some(lifeLinkRefreshBlocked)){
+  lifeLinkAppsWorkspaceRefreshPending=true;
+  return;
+ }
+ lifeLinkAppsWorkspaceRefreshPending=false;
+ if(lifeLinkAppsWorkspaceRefreshTimer){clearTimeout(lifeLinkAppsWorkspaceRefreshTimer);lifeLinkAppsWorkspaceRefreshTimer=null}
+ al();
+}
+function lifeLinkFlushAppsWorkspace(){
+ if(!lifeLinkAppsWorkspaceRefreshPending||lifeLinkAppsWorkspaceRefreshTimer)return;
+ lifeLinkAppsWorkspaceRefreshTimer=setTimeout(()=>{
+  lifeLinkAppsWorkspaceRefreshTimer=null;
+  if(lifeLinkAppsWorkspaceRefreshPending)lifeLinkRefreshAppsWorkspace();
+ },0);
+}
+function renderGoogleManager(){const markup=googleManagerMarkup(),settings=$('#settings-google-manager'),apps=$('#app-google-manager');lifeLinkSetManagerMarkup(settings,markup);lifeLinkSetManagerMarkup(apps,markup);if(islandMode==='google')lifeLinkSetManagerMarkup($('#island-body'),markup)}
 async function requestGoogleService(operation,params={},accountIdOverride=null){
   if(googleConnectionStatus===null)await refreshGoogleConnectionStatus();
   const accounts=Array.isArray(googleConnectionStatus?.accounts)?googleConnectionStatus.accounts:[];
@@ -7155,6 +7251,7 @@ function googleDriveAction(file,action){
 }
 
 let microsoftConnectionStatus=null,microsoftConnectionLoading=false,microsoftConnectionError="";
+let microsoftStatusPromise=null,microsoftStatusPromiseAccount=null;
 async function microsoftApi(path,method="GET",body){
   const {data:{session}}=await supabaseClient.auth.getSession();
   if(!session?.access_token)throw new Error("Sign in again to connect Microsoft.");
@@ -7179,19 +7276,37 @@ function microsoftManagerMarkup(){
     (accounts.length?rows:'<div style="padding:12px 2px"><b>No Microsoft accounts connected</b><p class="sub">Add a Microsoft account to bring Outlook messages and Microsoft To Do tasks into LifeLink.</p></div>')+
     '<div class="ll-connector-sync"><div class="ll-connector-sync-state"><span class="ll-connector-pulse"></span><div><b>Scanning connected Microsoft accounts…</b><div class="sub">Outlook and Microsoft To Do · automatic refresh every 10 seconds</div></div><button class="btn" data-a="microsoftrefresh">Refresh all</button></div><div class="sub" style="margin-top:9px">Microsoft Teams and other broader context sources are checked during the slower background scan.</div></div></div>';
 }
-function renderMicrosoftManager(){const markup=microsoftManagerMarkup(),settings=$("#settings-microsoft-manager"),apps=$("#app-microsoft-manager");if(settings)settings.innerHTML=markup;if(apps)apps.innerHTML=markup}
+function renderMicrosoftManager(){const markup=microsoftManagerMarkup(),settings=$("#settings-microsoft-manager"),apps=$("#app-microsoft-manager");lifeLinkSetManagerMarkup(settings,markup);lifeLinkSetManagerMarkup(apps,markup)}
 async function refreshMicrosoftConnectionStatus(){
   if(!S?.loggedIn||!supabaseClient)return;
-  microsoftConnectionLoading=true;microsoftConnectionError="";renderMicrosoftManager();
-  try{microsoftConnectionStatus=await microsoftApi("/api/microsoft/status")}
-  catch(error){microsoftConnectionError=String(error?.message||error);microsoftConnectionStatus={accounts:[]}}
-  finally{microsoftConnectionLoading=false;renderMicrosoftManager();renderMicrosoftSyncManager()}
+  const accountKey=String(currentEmail||'').toLowerCase();
+  if(microsoftStatusPromise&&microsoftStatusPromiseAccount===accountKey)return microsoftStatusPromise;
+  const request=(async()=>{
+    microsoftConnectionLoading=true;microsoftConnectionError="";
+    renderMicrosoftManager();
+    try{
+      const status=await microsoftApi("/api/microsoft/status");
+      if(!S?.loggedIn||String(currentEmail||'').toLowerCase()!==accountKey)return;
+      microsoftConnectionStatus=status;
+    }catch(error){
+      if(!S?.loggedIn||String(currentEmail||'').toLowerCase()!==accountKey)return;
+      microsoftConnectionError=String(error?.message||error);microsoftConnectionStatus={accounts:[]};
+    }finally{
+      if(S?.loggedIn&&String(currentEmail||'').toLowerCase()===accountKey){
+        microsoftConnectionLoading=false;renderMicrosoftManager();renderMicrosoftSyncManager();
+      }
+    }
+  })();
+  microsoftStatusPromise=request;
+  microsoftStatusPromiseAccount=accountKey;
+  try{await request}finally{if(microsoftStatusPromise===request){microsoftStatusPromise=null;microsoftStatusPromiseAccount=null}}
 }
 async function startMicrosoftConnect(accountType="work"){
   try{
     const result=await microsoftApi("/api/microsoft/connect","POST",{accountType});
     if(result.alreadyConnected){await refreshMicrosoftConnectionStatus();toast("That Microsoft account is already connected.");return}
     if(!result.redirectUrl)throw new Error("Composio did not return a sign-in link.");
+    lifeLinkRememberOAuthReturnRoute();
     window.location.assign(result.redirectUrl);
   }catch(error){toast("Microsoft connection failed: "+String(error?.message||error).slice(0,180))}
 }
@@ -7680,7 +7795,7 @@ function microsoftSyncMarkup(){
     '<div class="sub" style="font-size:12px">Last sync: '+esc(last)+(state.lastError?' · <span style="color:var(--red)">'+esc(state.lastError)+'</span>':'')+(state.lastWarning?' · '+esc(state.lastWarning):'')+'</div>'+
     '<div class="row" style="border:0;flex-wrap:wrap"><button class="btn" data-a="microsoftsyncall" '+(account&&state.tasksEnabled?"":'disabled')+'>Sync existing LifeLink tasks to Microsoft To Do</button><button class="btn" data-a="microsoftsyncevents" '+(account&&state.calendarEnabled?"":'disabled')+'>Sync existing LifeLink events to Outlook</button></div>';
 }
-function renderMicrosoftSyncManager(){const markup=microsoftSyncMarkup(),settings=$("#settings-microsoft-sync"),apps=$("#app-microsoft-sync");if(settings)settings.innerHTML=markup;if(apps)apps.innerHTML=markup}
+function renderMicrosoftSyncManager(){const markup=microsoftSyncMarkup(),settings=$("#settings-microsoft-sync"),apps=$("#app-microsoft-sync");lifeLinkSetManagerMarkup(settings,markup);lifeLinkSetManagerMarkup(apps,markup)}
 let microsoftNotificationBusy=false;
 function microsoftNotificationSeen(key){
  try{const raw=localStorage.getItem(key);return raw?JSON.parse(raw):null}catch{return null}
@@ -8998,7 +9113,7 @@ function googleContactDelete(person){
   const fileRows=files.map(file=>{const isFolder=file.mimeType==='application/vnd.google-apps.folder';const icon=isFolder?'📁':file.mimeType?.includes('spreadsheet')?'▦':file.mimeType?.includes('presentation')?'▤':file.mimeType?.includes('document')?'▧':file.mimeType?.includes('pdf')?'▤':file.mimeType?.includes('image')?'▧':file.mimeType?.includes('video')?'▶':'📄';return `<div class="drive-file-row"><span class="drive-file-icon">${icon}</span>${isFolder?`<button class="drive-file-name" data-a="drivefolder" data-i="${esc(file.id)}" data-k="${esc(file.name)}"><b>${esc(file.name)}</b><small>Folder</small></button>`:`<div class="drive-file-name"><b>${esc(file.name||'Untitled file')}</b><small>${esc(file.owner||file.mimeType||'Google Drive file')}</small></div>`}<span class="drive-file-modified">${esc(googleFormatDate(file.modifiedTime))}</span><span class="drive-file-actions">${!isFolder?`<button class="btn pri" data-a="drivepreview" data-i="${esc(file.id)}">Preview</button>`:''}<button class="btn" data-a="drivestar" data-i="${esc(file.id)}" data-k="${file.starred?'unstar':'star'}">${file.starred?'★ Starred':'☆ Star'}</button><button class="btn" data-a="driverename" data-i="${esc(file.id)}">Rename</button><button class="btn" data-a="drivetrash" data-i="${esc(file.id)}">Trash</button>${file.webViewLink?`<a class="btn" href="${esc(file.webViewLink)}" target="_blank" rel="noopener noreferrer">Open in Drive ↗</a>`:''}</span></div>`}).join('');
   return `<div class="google-workspace drive-workspace">${header}<div class="google-app-layout"><aside class="google-app-sidebar">${driveNav}<div class="google-sidebar-foot">Files stay in your Google Drive. Upload images, videos and other files, and preview supported documents and media inside LifeLink.</div></aside><section class="google-app-content"><div class="google-toolbar">${folderBack}<button class="btn" data-a="drivecreatefolder">＋ New folder</button><label class="btn" for="google-drive-upload">↑ Upload files</label><input id="google-drive-upload" type="file" multiple hidden><input id="google-app-search" type="search" placeholder="Search in Drive" value="${esc(googleServiceQuery)}"><button class="btn pri" data-a="googlesearch">Search</button></div><div class="google-section-heading"><div><h2>${esc(title)}</h2><span>${files.length} items shown · synced with Google Drive</span></div><button class="btn" data-a="googlerefreshapp">↻</button></div><div class="drive-files-head"><span>Name</span><span>Last modified</span><span></span></div><div class="drive-file-list">${files.length?fileRows:'<div class="google-workspace-empty">This location is empty, or no files match your search.</div>'}</div></section></div></div>`;
 }
-function renderGoogleService(){const service=GOOGLE_SERVICE_CATALOG.find(item=>item.id===activeGoogleService);if(!service)return;$('#island-title').textContent=service.name;$('#island-expand').style.display='inline-block';$('#island-expand').textContent='Google apps';$('#island-expand').onclick=()=>openIsland('google');$('#island-body').innerHTML=googleServiceMarkup()}
+function renderGoogleService(){const service=GOOGLE_SERVICE_CATALOG.find(item=>item.id===activeGoogleService);if(!service)return;$('#island-title').textContent=service.name;$('#island-expand').style.display='inline-block';$('#island-expand').textContent='Google apps';$('#island-expand').onclick=()=>openIsland('google');lifeLinkSetManagerMarkup($('#island-body'),googleServiceMarkup())}
 function localGoogleEventPayload(event){
  const date=String(event.date||'');if(!isDate(date))throw new Error('Choose a valid calendar date.');
  const tz=Intl.DateTimeFormat().resolvedOptions().timeZone||'UTC',time=String(event.time||'').trim();
@@ -10931,6 +11046,7 @@ const X=(i,b)=>{const taskId=String(i??''),t=S.tasks.find(x=>String(x.id)===task
    closeIsland();closeModal();closeBrowser();closeAIFull(true);
    clearInterval(iv);T.run=false;T.brk=false;document.title='LifeLink';
    resetTransientState();
+   lifeLinkResetConnectorStatusForAccount(null);
    currentEmail=null;
    localStorage.removeItem('lifelink.currentEmail');
    S={loggedIn:false};
@@ -11081,7 +11197,7 @@ if(dockContent){
 let ly=0;addEventListener('scroll',()=>{$('#dock').classList.toggle('hide',scrollY>ly&&scrollY>140);ly=scrollY},{passive:true});
 addEventListener('hashchange',()=>{
   if(!S.loggedIn){location.hash='#/login';return;}
-  render();if(location.hash==='#/settings')refreshMicrosoftConnectionStatus();scrollTo(0,0);const m=$('main');m.classList.remove('in');void m.offsetWidth;m.classList.add('in')
+  render();if(location.hash==='#/settings')refreshMicrosoftConnectionStatus();const m=$('main');m.classList.remove('in');void m.offsetWidth;m.classList.add('in')
 });
 
 
@@ -11106,6 +11222,7 @@ async function startGitHubConnect(){
   sessionStorage.setItem('lifelink.pkce_verifier', verifier);
   sessionStorage.setItem('lifelink.oauth_state', state);
   const redirectUri = location.origin + location.pathname;
+  lifeLinkRememberOAuthReturnRoute();
   location.href = `https://github.com/login/oauth/authorize?client_id=${encodeURIComponent(LL_CONFIG.githubClientId)}&redirect_uri=${encodeURIComponent(redirectUri)}&scope=${encodeURIComponent('read:user')}&state=${encodeURIComponent(state)}&code_challenge=${encodeURIComponent(challenge)}&code_challenge_method=S256`;
 }
 function disconnectGitHub(){
@@ -11118,9 +11235,12 @@ function disconnectGitHub(){
   const saved = sessionStorage.getItem('lifelink.oauth_state'), verifier = sessionStorage.getItem('lifelink.pkce_verifier') || '';
   window.history.replaceState({}, document.title, location.pathname + location.hash);
   if(!saved || state !== saved) return;                       // not a flow we started
+  // Hold the saved route until this PKCE callback has completed. bootAuth()
+  // can run concurrently and must not consume it during the token exchange.
+  lifeLinkGitHubOAuthCallbackActive=true;
   sessionStorage.removeItem('lifelink.oauth_state'); sessionStorage.removeItem('lifelink.pkce_verifier');
-  if(!S || !S.loggedIn){ toast('Please sign in, then connect GitHub again.'); return; }
-  if(!ghConfigured()){ toast('GitHub isn’t configured on this site.'); return; }
+  if(!S || !S.loggedIn){ lifeLinkFinishGitHubOAuthCallback(); toast('Please sign in, then connect GitHub again.'); return; }
+  if(!ghConfigured()){ lifeLinkFinishGitHubOAuthCallback(); toast('GitHub isn’t configured on this site.'); return; }
   try{
     const res = await fetch(LL_CONFIG.githubTokenProxy, {method:'POST', headers:{'Content-Type':'application/json'},
       body: JSON.stringify({code, code_verifier: verifier, redirect_uri: location.origin + location.pathname})});
@@ -11129,9 +11249,14 @@ function disconnectGitHub(){
     if(!S.oauth) S.oauth = {connected:{}};
     if(!S.oauth.connected) S.oauth.connected = {};
     S.oauth.connected.github = String(data.login).slice(0,80);
-    save(); location.hash = '#/apps'; render();
+    save();
+    const returnedToSavedRoute=lifeLinkFinishGitHubOAuthCallback();
+    if(!returnedToSavedRoute)location.hash='#/apps';
+    render();
     toast('GitHub connected as @' + S.oauth.connected.github);
   }catch(err){
+    lifeLinkFinishGitHubOAuthCallback();
+    render();
     toast('GitHub connection failed: ' + String(err.message || err).slice(0,120));
   }
 })();
@@ -11759,7 +11884,10 @@ function finishLifeLinkStartup(){
       if(error)throw error;
       supabaseSession=data.session;
       if(data.session?.user){
-        currentEmail=data.session.user.email.toLowerCase();
+        if(!lifeLinkGitHubOAuthCallbackActive)lifeLinkRestoreOAuthReturnRoute();
+        const nextEmail=data.session.user.email.toLowerCase();
+        lifeLinkResetConnectorStatusForAccount(nextEmail);
+        currentEmail=nextEmail;
         if(!userAccounts[currentEmail])userAccounts[currentEmail]={data:freshUserData(nameFromEmail(currentEmail))};
         if(!userAccounts[currentEmail].data)userAccounts[currentEmail].data=freshUserData(nameFromEmail(currentEmail));
         localStorage.setItem('lifelink.currentEmail',currentEmail);

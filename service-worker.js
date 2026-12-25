@@ -1,7 +1,7 @@
 /* LifeLink PWA service worker.
    Cache only the application shell and same-origin static assets.
    Authentication, account data, AI, APIs and third-party services are never cached. */
-const VERSION = "v13-integrated-workspace";
+const VERSION = "v15-global-ui-state-hardening";
 const SHELL_CACHE = "lifelink-shell-" + VERSION;
 const ASSET_CACHE = "lifelink-assets-" + VERSION;
 const APP_BASE = new URL(self.registration.scope);
@@ -17,6 +17,7 @@ const CORE_FILES = [
   new URL("lifelink-logo.webp", APP_BASE).href,
   new URL("lifelink-page-intelligence.js", APP_BASE).href,
   new URL("lifelink-integrations.js", APP_BASE).href,
+  new URL("lifelink-ui-state.js", APP_BASE).href,
   new URL("lifelink-bubble-engine.js", APP_BASE).href,
   new URL("lifelink-extensions.css", APP_BASE).href,
   new URL("assets/sounds/motif-master.wav", APP_BASE).href,
@@ -77,10 +78,11 @@ self.addEventListener("fetch", event => {
         }
         return response;
       } catch {
-        return (await caches.match(request)) ||
-          (await caches.match(APP_ROOT)) ||
-          (await caches.match(INDEX_URL)) ||
-          (await caches.match(OFFLINE_URL));
+        const shellCache = await caches.open(SHELL_CACHE);
+        return (await shellCache.match(request)) ||
+          (await shellCache.match(APP_ROOT)) ||
+          (await shellCache.match(INDEX_URL)) ||
+          (await shellCache.match(OFFLINE_URL));
       }
     })());
     return;
@@ -103,7 +105,9 @@ self.addEventListener("fetch", event => {
   event.waitUntil(refreshPromise.then(() => {}, () => {}));
   event.respondWith((async () => {
     const cache = await cachePromise;
-    const cached = await cache.match(request);
+    // Core files are precached in this app's shell cache during install.
+    // Keep the lookup scoped to LifeLink's own caches rather than any origin cache.
+    const cached = await cache.match(request) || await (await caches.open(SHELL_CACHE)).match(request);
     if (cached) return cached;
     try {
       return await refreshPromise;

@@ -21,7 +21,7 @@ assert.ok(html.includes('save({silent:true})'), 'cloud Browser Vault refreshes m
 
 // Exercise the real workspace save/persist functions with a small account fixture.
 const persistStart = html.indexOf('function persistAccounts(){');
-const persistEnd = html.indexOf('const U=', persistStart);
+const persistEnd = html.indexOf('let T={len:', persistStart);
 assert.ok(persistStart >= 0 && persistEnd > persistStart);
 const persistSource = html.slice(persistStart, persistEnd);
 const savedValues = new Map();
