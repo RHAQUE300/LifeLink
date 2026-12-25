@@ -376,7 +376,8 @@ public partial class MainWindow : Window
 
     private async Task RunScheduledWebViewMaintenanceAsync()
     {
-        if (_webViewMaintenanceRunning || LifeLinkView.CoreWebView2 is null) return;
+        if (_webViewMaintenanceRunning || LifeLinkView.CoreWebView2 is null ||
+            AppOverlayCanvas.Visibility == Visibility.Visible) return;
 
         var statePath = Path.Combine(_appDataDirectory, "Maintenance", "webview2-storage.json");
         var lastRun = WebView2StorageMaintenance.ReadLastSuccessfulRun(statePath);
