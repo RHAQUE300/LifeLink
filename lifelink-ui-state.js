@@ -222,7 +222,7 @@ function create(options){
    const original=proto[method];if(typeof original!=='function')return;
    Object.defineProperty(proto,method,{configurable:true,writable:true,value:function(){
     const parent=(method==='insertAdjacentHTML'||method==='insertAdjacentElement')&&/^(?:afterbegin|beforeend)$/i.test(String(arguments[0]))?this:this.parentElement;
-    const inside=!!(parent&&insideMain(parent));
+    const inside=!!(parent&&insideMutationParent(parent));
     const snapshot=inside?collect(parent):null;
     const result=original.apply(this,arguments);
     if(snapshot){Promise.resolve().then(()=>{if(parent.isConnected!==false){restoreScope(parent,snapshot,false);schedule()}})}
