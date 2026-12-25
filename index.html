@@ -1917,7 +1917,7 @@ const LL_CONFIG={
 let supabaseClient=null, supabaseSession=null, supabaseLoadPromise=null;
 let cloudWorkspaceSyncReady=false,cloudWorkspaceSyncTimer=null,cloudWorkspaceSyncBusy=false;
 
-let googleGISPromise=null, googleConnectionStatus=null, googleConnectionBusy=false, googleStatusPromise=null, googleConnectionError='';
+let googleGISPromise=null, googleConnectionStatus=null, googleConnectionBusy=false, googleStatusPromise=null, googleStatusPromiseAccount=null, googleConnectionError='';
 let activeGoogleService=null, googleServiceLoading=false, googleServiceError='', googleServiceData=null, googleMessageOpen=null, googleServiceQuery='';
 let googleMailFolder='in:inbox',googleMailFolderName='Inbox';
 let googleDriveView='mydrive',googleDriveFolderId='',googleDriveFolderName='';
@@ -1952,11 +1952,13 @@ async function googleApi(path,method='GET',body){
 }
 async function refreshGoogleConnectionStatus(){
   if(!S?.loggedIn)return;
-  if(googleStatusPromise)return googleStatusPromise;
+  const accountKey=String(currentEmail||'').toLowerCase();
+  if(googleStatusPromise&&googleStatusPromiseAccount===accountKey)return googleStatusPromise;
   const request=(async()=>{
     googleConnectionError='';
     try{
       const result=await googleApi('/api/google/composio/status');
+      if(!S?.loggedIn||String(currentEmail||'').toLowerCase()!==accountKey)return;
       const accounts=Array.isArray(result.accounts)?result.accounts:[];
       googleConnectionStatus={...result,accounts};
       const ids=accounts.map(a=>a.id);
@@ -1969,15 +1971,18 @@ async function refreshGoogleConnectionStatus(){
       }
       if(S.oauth){S.oauth.connected=S.oauth.connected||{};S.oauth.connected.google=ids.length>0;save()}
     }catch(error){
+      if(!S?.loggedIn||String(currentEmail||'').toLowerCase()!==accountKey)return;
       googleConnectionError=String(error?.message||error||'Could not load Google accounts');
       googleConnectionStatus={accounts:[]};
       console.warn('Google connection status unavailable:',googleConnectionError);
     }
+    if(!S?.loggedIn||String(currentEmail||'').toLowerCase()!==accountKey)return;
     if(location.hash.includes('/apps'))lifeLinkRefreshAppsWorkspace();
     renderGoogleManager();
   })();
   googleStatusPromise=request;
-  try{await request}finally{if(googleStatusPromise===request)googleStatusPromise=null}
+  googleStatusPromiseAccount=accountKey;
+  try{await request}finally{if(googleStatusPromise===request){googleStatusPromise=null;googleStatusPromiseAccount=null}}
 }
 async function startGoogleConnect(forceNewAccount=false,additionalScopes=[],loginHint='',accountType='personal'){
   if(googleConnectionBusy)return;
@@ -7235,7 +7240,7 @@ function googleDriveAction(file,action){
 }
 
 let microsoftConnectionStatus=null,microsoftConnectionLoading=false,microsoftConnectionError="";
-let microsoftStatusPromise=null;
+let microsoftStatusPromise=null,microsoftStatusPromiseAccount=null;
 async function microsoftApi(path,method="GET",body){
   const {data:{session}}=await supabaseClient.auth.getSession();
   if(!session?.access_token)throw new Error("Sign in again to connect Microsoft.");
@@ -7263,15 +7268,26 @@ function microsoftManagerMarkup(){
 function renderMicrosoftManager(){const markup=microsoftManagerMarkup(),settings=$("#settings-microsoft-manager"),apps=$("#app-microsoft-manager");lifeLinkSetManagerMarkup(settings,markup);lifeLinkSetManagerMarkup(apps,markup)}
 async function refreshMicrosoftConnectionStatus(){
   if(!S?.loggedIn||!supabaseClient)return;
-  if(microsoftStatusPromise)return microsoftStatusPromise;
+  const accountKey=String(currentEmail||'').toLowerCase();
+  if(microsoftStatusPromise&&microsoftStatusPromiseAccount===accountKey)return microsoftStatusPromise;
   const request=(async()=>{
     microsoftConnectionLoading=true;microsoftConnectionError="";
-    try{microsoftConnectionStatus=await microsoftApi("/api/microsoft/status")}
-    catch(error){microsoftConnectionError=String(error?.message||error);microsoftConnectionStatus={accounts:[]}}
-    finally{microsoftConnectionLoading=false;renderMicrosoftManager();renderMicrosoftSyncManager()}
+    try{
+      const status=await microsoftApi("/api/microsoft/status");
+      if(!S?.loggedIn||String(currentEmail||'').toLowerCase()!==accountKey)return;
+      microsoftConnectionStatus=status;
+    }catch(error){
+      if(!S?.loggedIn||String(currentEmail||'').toLowerCase()!==accountKey)return;
+      microsoftConnectionError=String(error?.message||error);microsoftConnectionStatus={accounts:[]};
+    }finally{
+      if(S?.loggedIn&&String(currentEmail||'').toLowerCase()===accountKey){
+        microsoftConnectionLoading=false;renderMicrosoftManager();renderMicrosoftSyncManager();
+      }
+    }
   })();
   microsoftStatusPromise=request;
-  try{await request}finally{if(microsoftStatusPromise===request)microsoftStatusPromise=null}
+  microsoftStatusPromiseAccount=accountKey;
+  try{await request}finally{if(microsoftStatusPromise===request){microsoftStatusPromise=null;microsoftStatusPromiseAccount=null}}
 }
 async function startMicrosoftConnect(accountType="work"){
   try{
