@@ -93,6 +93,21 @@ MSI installations use the architecture-specific Velopack channel. LifeLink check
 
 See [INSTALLER.md](INSTALLER.md) for architecture selection, installation and recovery instructions.
 
+## LifeLink VPN
+
+LifeLink VPN is a first-class desktop feature, separate from the Apps drawer.
+
+- The header power control opens the compact LifeLink VPN floating island. Its power button starts the automatic free-relay connection or disconnects the active Windows tunnel.
+- **Show more** opens the dedicated `#/vpn` workspace, where users can manually select a free VPN Gate relay, filter by country, inspect live OpenVPN state and transfer counters, review diagnostics, or import a profile from another OpenVPN provider.
+- Automatic mode ranks available VPN Gate relays using the directory's ping, speed and score fields and can fail over to other free relays. Each fresh user-initiated automatic connection starts a new candidate cycle rather than carrying failed-relay exclusions over from an earlier attempt. VPN Gate relays are volunteer-operated public servers; they are not audited commercial VPN services and should not be used for sensitive accounts.
+- Manual provider import accepts a self-contained `.ovpn` or `.conf` profile up to 512 KiB. Inline certificates and keys are supported. Profiles that rely on external credential files, executable scripts, plugins or their own management interface are rejected. Optional username/password credentials are used only for the connection; OpenVPN receives them through a temporary session file that LifeLink removes during cleanup. They are not saved to the LifeLink account.
+- The Windows desktop engine uses the official, signature-verified OpenVPN Community 2.7.10 runtime. It uses an authenticated management channel bound to `127.0.0.1`, verifies the tunnel's system routes, records connection diagnostics under `%LOCALAPPDATA%\\LifeLink\\Vpn\\Diagnostics`, and stops an unverified process rather than reporting a false connected state.
+- On startup, the dependency gate checks that the installed `openvpn.exe --version` command can actually load and run, and checks the OpenVPN install registration even if the executable is missing. If the registered runtime is missing files, outdated or unable to start, the matching MSI in the LifeLink update payload is used in repair mode with Windows administrator approval. LifeLink does not remove unrelated VPN clients or their drivers.
+- The native device-wide VPN engine currently runs on Windows Desktop. The macOS bridge continues to hand VPN Gate profiles to Tunnelblick; importing arbitrary provider profiles is currently a Windows Desktop capability. A hosted PWA cannot create a device-wide VPN tunnel without its native desktop host.
+
+The VPN client connects to external VPN infrastructure; LifeLink does not operate or own the relay servers.
+
+
 ## Local apps
 
 Local Windows and Waydroid app launchers can be configured in `%LOCALAPPDATA%\LifeLink\local-apps.json`. The starter file includes the existing Waydroid package examples. The file supports:
@@ -105,7 +120,7 @@ Native Windows and Android apps launch as their own windows. They are not compos
 ## Boundaries and remaining work
 
 - The integrated WebView2 browser, Apps handoff and Browser Data Library are the first implementation stage.
-- LifeLink Network proxy/VPN routing, per-website Direct → Proxy → VPN fallback, pre-flight compatibility assessment and automated connection recommendations are not implemented in this stage.
+- Per-website Direct → Proxy → VPN fallback, pre-flight compatibility assessment and automated connection recommendations are not implemented in this stage. The standalone LifeLink VPN client is implemented separately.
 - External browsers' live open tabs, saved passwords databases, cookie stores, autofill secrets and payment stores are not bulk-decrypted. Use supported explicit exports where available.
 - The hosted PWA cannot host the native WebView2 surface. It hands browser/app actions to LifeLink Desktop or offers the desktop download workflow.
 - WebView2 permissions such as camera, microphone and location are requested per website.

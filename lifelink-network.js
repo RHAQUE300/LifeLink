@@ -11,7 +11,12 @@
   let activeVpnUpdate = null;
   let activeVpnFailover = null;
   const VPN_DIAGNOSTICS_STORAGE_KEY = 'lifelink.vpn.diagnostics.v1';
+  const VPN_LAST_RELAY_STORAGE_KEY = 'lifelink.vpn.lastRelay.v1';
   const MAX_MANAGEMENT_EVENTS = 100;
+  let activeVpnQuickPanel = null;
+  let activeVpnQuickUpdate = null;
+  let activeVpnManualPanel = null;
+  let activeVpnControls = null;
 
   function formatBytes(value) {
     const bytes = Number(value);
@@ -59,6 +64,21 @@
     return retained;
   }
 
+  function loadLastRelay(target) {
+    try {
+      const parsed = JSON.parse(target.localStorage.getItem(VPN_LAST_RELAY_STORAGE_KEY) || 'null');
+      if (!parsed || typeof parsed.label !== 'string' || !parsed.label.trim()) return null;
+      return { id: String(parsed.id || '').slice(0, 180), label: parsed.label.slice(0, 180), kind: parsed.kind === 'profile' ? 'profile' : 'relay' };
+    } catch { return null; }
+  }
+
+  function saveLastRelay(target, relay) {
+    if (!relay || typeof relay.label !== 'string') return null;
+    const safe = { id: String(relay.id || '').slice(0, 180), label: relay.label.slice(0, 180), kind: relay.kind === 'profile' ? 'profile' : 'relay' };
+    try { target.localStorage.setItem(VPN_LAST_RELAY_STORAGE_KEY, JSON.stringify(safe)); } catch {}
+    return safe;
+  }
+
   if (root && root.addEventListener && !root.__lifeLinkVpnTelemetryListener) {
     root.__lifeLinkVpnTelemetryListener = event => {
       if (!activeVpnState || !event.detail) return;
@@ -88,7 +108,9 @@
         activeVpnState.diagnosticHistory = saveVpnDiagnostic(root, {
           timestamp: new Date().toISOString(),
           status: next,
-          relay: failedRelay ? failedRelay.country + ' · ' + failedRelay.ip : activeVpnState.selectedId || 'Unknown relay',
+          relay: failedRelay ? failedRelay.country + ' · ' + failedRelay.ip :
+            (activeVpnState.activeProfileName ? activeVpnState.activeProfileName + ' · imported OpenVPN profile' :
+              activeVpnState.lastRelay && activeVpnState.lastRelay.label || activeVpnState.selectedId || 'Automatic relay (not resolved)'),
           message: activeVpnState.connectionMessage
         });
       }
@@ -304,11 +326,22 @@
       (state.connectionStatus === 'connected' || state.connectionStatus === 'connecting' || state.connectionStatus === 'error' ? 'Disconnect VPN' : state.connectionStatus === 'disconnecting' ? 'Disconnecting…' : 'Connect' + (selected ? ' to ' + escapeHtml(selected.country) : ''));
     const runtimeLink = state.connectionStatus === 'missing-runtime'
       ? (macTunnelblick ? ' <a href="https://www.tunnelblick.net/downloads.html" target="_blank" rel="noopener noreferrer">Install free Tunnelblick</a>' : ' <a href="https://openvpn.net/community-downloads/" target="_blank" rel="noopener noreferrer">Install OpenVPN Community</a>') : '';
+    const importProfileHtml = !macTunnelblick && nativeBridge
+      ? '<section style="margin-top:16px;padding:14px;border:1px solid var(--gb);border-radius:14px;background:rgba(20,28,45,.025)">' +
+        '<h3 style="font-size:14px;margin:0 0 4px">Use another OpenVPN provider</h3>' +
+        '<p class="sub" style="font-size:11px;margin:0 0 10px">Import a self-contained .ovpn profile from a provider or a server you trust. LifeLink runs it through its own connection manager; it does not host the VPN server.</p>' +
+        '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><input type="file" accept=".ovpn,.conf,application/x-openvpn-profile" data-vpn-profile-file aria-label="Choose OpenVPN profile" style="max-width:100%"><span class="tag">' + (state.importedProfileBase64 ? 'Profile ready' : 'No profile selected') + '</span></div>' +
+        (state.importedProfileName ? '<p class="sub" style="font-size:11px;margin:7px 0 0">Selected: <b>' + escapeHtml(state.importedProfileName) + '</b> · ' + Math.round((state.importedProfileBytes || 0) / 1024) + ' KB</p>' : '') +
+        '<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:10px"><label style="font-size:11px">Username<input type="text" data-vpn-field="importedUsername" autocomplete="username" value="' + escapeHtml(state.importedUsername || '') + '" placeholder="Optional" style="display:block;width:100%;margin-top:4px"></label><label style="font-size:11px">Password<input type="password" data-vpn-field="importedPassword" autocomplete="current-password" value="' + escapeHtml(state.importedPassword || '') + '" placeholder="Optional" style="display:block;width:100%;margin-top:4px"></label></div>' +
+        '<p class="sub" style="font-size:10px;margin:8px 0 0">For safety, imported profiles must include certificates and keys inline. Profiles that depend on external files, scripts, plugins or management directives are rejected. Credentials are not saved to your LifeLink account. OpenVPN uses a temporary session file that LifeLink removes during cleanup.</p>' +
+        '<div class="row" style="border:0;justify-content:flex-end;gap:8px;margin-top:10px"><button type="button" class="btn" data-vpn-action="clear-profile" ' + (state.importedProfileBase64 ? '' : 'disabled') + '>Clear profile</button><button type="button" class="btn pri" data-vpn-action="connect-profile" ' + (state.importedProfileBase64 && state.connectionStatus !== 'connected' && state.connectionStatus !== 'connecting' && state.connectionStatus !== 'disconnecting' ? '' : 'disabled') + '>Connect with OpenVPN profile</button></div>' +
+        '</section>'
+      : '';
     panel.innerHTML = [
       '<section class="glass card" style="grid-column:1/-1;padding:20px">',
       '<div class="row" style="justify-content:space-between;gap:12px;flex-wrap:wrap;border:0;padding-top:0">',
-      '<div><h2 style="margin:0">LifeLink VPN</h2><p class="sub" style="margin:4px 0 0">' + (macTunnelblick ? 'Free public relays · Tunnelblick hand-off for macOS' : 'Free public relays · device-wide Windows VPN tunnel') + '</p></div>',
-      '<span class="tag low">Free servers only</span></div>',
+      '<div><h2 style="margin:0">LifeLink VPN</h2><p class="sub" style="margin:4px 0 0">' + (macTunnelblick ? 'Free public relays · Tunnelblick hand-off for macOS' : 'VPN Gate free relays + imported OpenVPN providers · device-wide Windows VPN tunnel') + '</p></div>',
+      '<span class="tag low">VPN Gate + imported profiles</span></div>',
       '<div class="row" style="gap:8px;flex-wrap:wrap"><button type="button" class="btn pri" data-vpn-action="automatic" ' + (sessionActive ? 'disabled ' : '') + 'aria-pressed="' + String(state.mode === 'automatic') + '">⚡ Automatic</button><button type="button" class="btn" data-vpn-action="manual" ' + (sessionActive ? 'disabled ' : '') + 'aria-pressed="' + String(state.mode === 'manual') + '">🌐 Manual selection</button><button type="button" class="btn" data-vpn-action="refresh">↻ Refresh free servers</button></div>',
       '<p class="sub" style="margin:8px 0 12px">' + escapeHtml(state.status) + '</p>',
       '<div class="row" style="gap:10px;flex-wrap:wrap"><label for="lifelink-vpn-country" style="font-size:12px;font-weight:600">Free country</label><select id="lifelink-vpn-country" data-vpn-action="country" ' + (sessionActive ? 'disabled ' : '') + 'style="max-width:260px"><option value="all">All free locations</option>' + countries.map(country => '<option value="' + escapeHtml(country) + '"' + (country === selectedCountry ? ' selected' : '') + '>' + escapeHtml(country) + '</option>').join('') + '</select><span class="tag">' + visible.length + ' available</span></div>',
@@ -317,6 +350,7 @@
       '</div>',
       servers.length ? '' : '<p class="sub">No free VPN servers were returned. Refresh to try again.</p>',
       '<div class="row" style="border-top:1px solid var(--gb);margin-top:14px;padding-top:14px;gap:8px;flex-wrap:wrap"><button type="button" class="btn pri" data-vpn-action="connect" ' + (connectDisabled ? 'disabled' : '') + '>' + connectLabel + '</button><span class="sub" style="margin:0">' + escapeHtml(state.connectionMessage) + runtimeLink + '</span></div>',
+      importProfileHtml,
       diagnosticHtml,
       liveConsoleHtml,
       '<p class="sub" style="font-size:11px;margin:12px 0 0">These are volunteer-operated public relays, not audited commercial VPN servers. Availability and privacy practices vary. Do not use unknown relays for sensitive accounts. LifeLink never substitutes paid servers or paid trials.</p>',
@@ -325,9 +359,13 @@
   }
 
   function mount(panel) {
-    const state = { mode: 'automatic', country: 'all', servers: [], selectedId: '', status: 'Searching the free VPN directory…', loading: false, connectionStatus: 'disconnected', connectionMessage: 'Checking native VPN engine…', failedServerIds: [], retryCount: 0, diagnosticHistory: loadVpnDiagnostics(root), managementEvents: [], managementState: 'Waiting for OpenVPN', bytesReceived: 0, bytesSent: 0 };
-    const update = () => render(panel, state);
+    const state = activeVpnState || { mode: 'automatic', country: 'all', servers: [], selectedId: '', status: 'Searching the free VPN directory…', loading: false, connectionStatus: 'disconnected', connectionMessage: 'Checking native VPN engine…', failedServerIds: [], retryCount: 0, diagnosticHistory: loadVpnDiagnostics(root), managementEvents: [], managementState: 'Waiting for OpenVPN', bytesReceived: 0, bytesSent: 0, importedProfileBase64: '', importedProfileName: '', importedProfileBytes: 0, importedUsername: '', importedPassword: '', activeProfileName: '', lastRelay: loadLastRelay(root) };
     activeVpnState = state;
+    activeVpnManualPanel = panel;
+    const update = () => {
+      if (activeVpnManualPanel) render(activeVpnManualPanel, state);
+      if (activeVpnQuickUpdate) activeVpnQuickUpdate();
+    };
     activeVpnUpdate = update;
     const macTunnelblick = hasMacTunnelblickBridge(root);
     const nativeBridge = root && root.chrome && root.chrome.webview || (macTunnelblick ? {
@@ -338,6 +376,8 @@
       cancelPendingFailover();
       connectionAttempt += 1;
       state.selectedId = chosen.id;
+      state.activeProfileName = '';
+      state.lastRelay = saveLastRelay(root, { id: chosen.id, label: chosen.country + ' · ' + chosen.ip, kind: 'relay' });
       state.managementEvents = [];
       state.managementState = 'Starting OpenVPN';
       state.bytesReceived = 0;
@@ -420,6 +460,57 @@
         update();
       }
     }
+    const connectAutomatic = async () => {
+      if (!nativeBridge || typeof nativeBridge.postMessage !== 'function') {
+        state.connectionMessage = 'Open LifeLink Desktop to use the device-wide VPN engine.';
+        update();
+        return false;
+      }
+      state.mode = 'automatic';
+      state.country = 'all';
+      if (!state.servers.length) await refresh();
+      // A user-initiated automatic reconnect starts a fresh candidate cycle;
+      // failover exclusions only apply within the current connection attempt.
+      state.failedServerIds = [];
+      state.retryCount = 0;
+      const chosen = rankServers(state.servers)[0];
+      if (!chosen) {
+        state.connectionMessage = 'No free OpenVPN relay is currently available. Refresh the directory and try again.';
+        update();
+        return false;
+      }
+      state.selectedId = chosen.id;
+      startServer(chosen);
+      return true;
+    };
+    const toggleConnection = async () => {
+      if (macTunnelblick) {
+        if (state.connectionStatus === 'connecting') return false;
+        const chosen = state.servers.find(server => server.id === state.selectedId) || rankServers(state.servers)[0];
+        if (!chosen) { state.connectionMessage = 'Refresh the free relay directory before connecting.'; update(); return false; }
+        state.mode = 'manual';
+        startServer(chosen);
+        return true;
+      }
+      if (['connected', 'connecting', 'error'].includes(state.connectionStatus)) {
+        cancelPendingFailover();
+        connectionAttempt += 1;
+        state.connectionStatus = 'disconnecting';
+        state.connectionMessage = 'Requesting tunnel shutdown…';
+        update();
+        try {
+          nativeBridge.postMessage({ type: 'lifelink.vpn.disconnect' });
+          return true;
+        } catch (error) {
+          state.connectionStatus = 'error';
+          state.connectionMessage = 'LifeLink could not send the VPN disconnect request: ' + String(error && error.message || error);
+          update();
+          return false;
+        }
+      }
+      return connectAutomatic();
+    };
+    activeVpnControls = { connectAutomatic, toggleConnection, refresh, state };
     panel.addEventListener('click', event => {
       const serverButton = event.target.closest('[data-vpn-server]');
       if (serverButton) {
@@ -477,6 +568,59 @@
         update();
       } else if (action === 'refresh') {
         void refresh();
+      } else if (action === 'clear-profile') {
+        state.importedProfileBase64 = '';
+        state.importedProfileName = '';
+        state.importedProfileBytes = 0;
+        state.importedUsername = '';
+        state.importedPassword = '';
+        update();
+      } else if (action === 'connect-profile') {
+        if (!nativeBridge || typeof nativeBridge.postMessage !== 'function') {
+          state.connectionMessage = 'Open LifeLink Desktop to connect an imported OpenVPN profile.';
+          update();
+          return;
+        }
+        if (macTunnelblick) {
+          state.connectionMessage = 'Imported profiles are currently supported by the LifeLink Windows VPN engine. The macOS Tunnelblick hand-off remains available for VPN Gate relays.';
+          update();
+          return;
+        }
+        if (!state.importedProfileBase64) {
+          state.connectionMessage = 'Choose a self-contained .ovpn profile before connecting.';
+          update();
+          return;
+        }
+        if (isVpnSessionActive(state.connectionStatus)) {
+          state.connectionMessage = 'Disconnect the current VPN session before switching providers.';
+          update();
+          return;
+        }
+        const profileName = String(state.importedProfileName || 'Imported OpenVPN profile').replace(/\\.(?:ovpn|conf)$/i, '').slice(0, 120);
+        state.mode = 'manual';
+        state.activeProfileName = profileName;
+        state.selectedId = 'profile:' + profileName;
+        state.lastRelay = saveLastRelay(root, { id: state.selectedId, label: profileName + ' · imported OpenVPN profile', kind: 'profile' });
+        state.managementEvents = [];
+        state.managementState = 'Starting imported OpenVPN profile';
+        state.bytesReceived = 0;
+        state.bytesSent = 0;
+        state.connectionStatus = 'connecting';
+        state.connectionMessage = 'Starting an OpenVPN connection to ' + profileName + '…';
+        update();
+        try {
+          nativeBridge.postMessage({
+            type: 'lifelink.vpn.connectProfile',
+            configBase64: state.importedProfileBase64,
+            profileName,
+            username: state.importedUsername || '',
+            password: state.importedPassword || ''
+          });
+        } catch (error) {
+          state.connectionStatus = 'error';
+          state.connectionMessage = 'LifeLink could not send the imported profile to the desktop VPN engine: ' + String(error && error.message || error);
+          update();
+        }
       } else if (action === 'connect') {
         if (!nativeBridge || typeof nativeBridge.postMessage !== 'function') {
           state.connectionMessage = 'The native VPN hand-off is available in the installed LifeLink Desktop app.';
@@ -522,6 +666,10 @@
         startServer(chosen);
       }
     });
+    panel.addEventListener('input', event => {
+      const field = event.target && event.target.dataset && event.target.dataset.vpnField;
+      if (field === 'importedUsername' || field === 'importedPassword') state[field] = String(event.target.value || '');
+    });
     panel.addEventListener('change', event => {
       if (event.target.matches('[data-vpn-action="country"]')) {
         if (isVpnSessionActive(state.connectionStatus)) return;
@@ -529,6 +677,42 @@
         const first = state.servers.find(server => state.country === 'all' || server.country === state.country);
         if (first) state.selectedId = first.id;
         update();
+        return;
+      }
+      if (event.target.matches('[data-vpn-profile-file]')) {
+        const file = event.target.files && event.target.files[0];
+        if (!file) return;
+        if (file.size <= 0 || file.size > 512 * 1024) {
+          state.connectionMessage = 'OpenVPN profile must be between 1 byte and 512 KiB.';
+          state.importedProfileBase64 = '';
+          state.importedProfileName = '';
+          update();
+          return;
+        }
+        if (!/\\.(?:ovpn|conf)$/i.test(file.name || '')) {
+          state.connectionMessage = 'Choose an .ovpn or .conf OpenVPN profile.';
+          update();
+          return;
+        }
+        const reader = new root.FileReader();
+        reader.onerror = () => { state.connectionMessage = 'LifeLink could not read the selected OpenVPN profile.'; update(); };
+        reader.onload = () => {
+          try {
+            const bytes = new Uint8Array(reader.result);
+            let binary = '';
+            for (let offset = 0; offset < bytes.length; offset += 0x8000)
+              binary += String.fromCharCode(...bytes.subarray(offset, Math.min(offset + 0x8000, bytes.length)));
+            state.importedProfileBase64 = root.btoa(binary);
+            state.importedProfileName = file.name;
+            state.importedProfileBytes = file.size;
+            state.connectionMessage = 'OpenVPN profile loaded. Review the profile source and enter credentials if required.';
+          } catch (error) {
+            state.importedProfileBase64 = '';
+            state.connectionMessage = 'LifeLink could not encode the selected profile: ' + String(error && error.message || error);
+          }
+          update();
+        };
+        reader.readAsArrayBuffer(file);
       }
     });
     update();
@@ -536,7 +720,57 @@
     return { refresh, state };
   }
 
-  const api = { parseCsvLine, parseServerDirectory, rankServers, loadServers, isVpnSessionActive, hasMacTunnelblickBridge, loadVpnDiagnostics, saveVpnDiagnostic, formatBytes, normaliseManagementEvent, mount };
+  function renderQuickIsland(panel, state) {
+    if (!panel || !state) return;
+    const status = String(state.connectionStatus || 'disconnected');
+    const connected = status === 'connected';
+    const selected = (state.servers || []).find(server => server.id === state.selectedId) || null;
+    const statusText = connected ? 'Protected' : status === 'connecting' ? 'Connecting…' :
+      status === 'disconnecting' ? 'Disconnecting…' : status === 'error' ? 'Connection needs attention' :
+      status === 'missing-runtime' ? 'VPN engine unavailable' : 'Not connected';
+    const actionText = connected || status === 'error' ? 'Disconnect LifeLink VPN' :
+      status === 'connecting' || status === 'disconnecting' ? 'Connection in progress' : 'Connect automatically';
+    const locationText = selected ? escapeHtml(selected.country + ' · ' + selected.ip) :
+      (state.activeProfileName ? escapeHtml(state.activeProfileName + ' · imported OpenVPN profile') :
+        (state.lastRelay && state.lastRelay.label ? escapeHtml(state.lastRelay.label) :
+          (state.loading ? 'Finding a suitable free relay…' : 'Automatic · best available free relay')));
+    panel.innerHTML = '<div class="ll-vpn-quick">' +
+      '<button type="button" class="ll-vpn-power' + (connected ? ' is-connected' : '') + (status === 'connecting' ? ' is-connecting' : '') + '" data-vpn-quick-action="power" aria-label="' + escapeHtml(actionText) + '" title="' + escapeHtml(actionText) + '"' +
+        (status === 'connecting' || status === 'disconnecting' || (state.loading && !state.servers.length) ? ' disabled' : '') + '>' +
+        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2v10"/><path d="M6.2 5.8a8 8 0 1 0 11.6 0"/></svg></button>' +
+      '<div class="ll-vpn-quick-copy"><div class="ll-vpn-quick-status"><span class="ll-vpn-quick-dot' + (connected ? ' is-connected' : status === 'connecting' ? ' is-connecting' : '') + '"></span><strong>' + escapeHtml(statusText) + '</strong></div>' +
+      '<div class="ll-vpn-quick-meta">' + locationText + '</div>' +
+      '<p class="sub">' + escapeHtml(state.connectionMessage || state.status || 'LifeLink VPN is ready.') + '</p>' +
+      (connected ? '<div class="ll-vpn-quick-meta">↓ ' + escapeHtml(formatBytes(state.bytesReceived)) + ' · ↑ ' + escapeHtml(formatBytes(state.bytesSent)) + '</div>' : '') +
+      '</div></div>';
+  }
+
+  function mountQuickIsland(panel) {
+    if (!panel) return null;
+    if (!activeVpnState) {
+      if (!root || !root.document || typeof root.document.createElement !== 'function') return null;
+      mount(root.document.createElement('div'));
+    }
+    activeVpnQuickPanel = panel;
+    activeVpnQuickUpdate = () => renderQuickIsland(panel, activeVpnState);
+    panel.addEventListener('click', event => {
+      const button = event.target && event.target.closest ? event.target.closest('[data-vpn-quick-action="power"]') : null;
+      if (!button || button.disabled) return;
+      if (activeVpnControls) void activeVpnControls.toggleConnection();
+    });
+    activeVpnQuickUpdate();
+    return {
+      state: activeVpnState,
+      dispose() {
+        if (activeVpnQuickPanel === panel) {
+          activeVpnQuickPanel = null;
+          activeVpnQuickUpdate = null;
+        }
+      }
+    };
+  }
+
+  const api = { parseCsvLine, parseServerDirectory, rankServers, loadServers, isVpnSessionActive, hasMacTunnelblickBridge, loadVpnDiagnostics, saveVpnDiagnostic, formatBytes, normaliseManagementEvent, loadLastRelay, saveLastRelay, renderQuickIsland, mountQuickIsland, mount };
   if (root) root.LifeLinkNetwork = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);
