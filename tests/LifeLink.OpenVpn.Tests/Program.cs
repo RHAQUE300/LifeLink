@@ -180,11 +180,16 @@ Check(stateEvent is not null &&
       ReadEventString(stateEvent, "Message")?.Contains("10.8.0.2", StringComparison.Ordinal) == true,
     "OpenVPN state notifications must expose the actual connection state and assigned tunnel address");
 
-var logEvent = ParseManagementEvent(">LOG:1766620800,1,TLS: Initial packet from [AF_INET]219.100.37.81:443");
+var logEvent = ParseManagementEvent(">LOG:1766620800,I,TLS: Initial packet from [AF_INET]219.100.37.81:443");
 Check(logEvent is not null &&
       ReadEventString(logEvent, "Kind") == "log" &&
       ReadEventString(logEvent, "Message")?.Contains("TLS: Initial packet", StringComparison.Ordinal) == true,
     "OpenVPN log notifications must preserve the engine's actual log message");
+
+var warningLogEvent = ParseManagementEvent(">LOG:1766620800,W,AUTH: certificate verification warning");
+Check(warningLogEvent is not null &&
+      ReadEventString(warningLogEvent, "Kind") == "warning",
+    "OpenVPN warning log flags must be displayed with warning severity");
 
 var byteEvent = ParseManagementEvent(">BYTECOUNT:1048576,2097152");
 Check(byteEvent is not null &&
