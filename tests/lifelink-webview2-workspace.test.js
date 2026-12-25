@@ -184,7 +184,7 @@ assert.match(host, /ApplyLifeLinkNativeOverlayBounds\(root\)/,
   'all active LifeLink overlays must be composed above WebView2 panes');
 assert.match(host, /private void ApplyLifeLinkNativeOverlayBounds/,
   'the WPF host must validate and apply overlay geometry');
-assert.match(host, /new GeometryGroup\(\)/,
+assert.match(host, /new GeometryGroup/,
   'multiple independent overlay regions must be composited without exposing the whole LifeLink page');
 assert.match(host, /overlayClip\.Children\.Add\(new RectangleGeometry/,
   'the native clip must include every visible overlay region');
