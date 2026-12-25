@@ -142,6 +142,7 @@ public partial class MainWindow : Window
         _profileRecoveryMarker = Path.Combine(_appDataDirectory, "use-recovery-profile");
         _openVpnEngine = new OpenVpnEngine(_appDataDirectory);
         _openVpnEngine.StatusChanged += OpenVpnEngine_StatusChanged;
+        _openVpnEngine.ManagementEventReceived += OpenVpnEngine_ManagementEventReceived;
         _backgroundAgentBridge = new BackgroundAgentBridge(_appDataDirectory, AppContext.BaseDirectory);
         _backgroundAgentBridge.BrowserProfilesChanged += BackgroundAgent_BrowserProfilesChanged;
         _backgroundAgentBridge.DownloadedExportsChanged += BackgroundAgent_DownloadedExportsChanged;
@@ -2828,6 +2829,38 @@ public partial class MainWindow : Window
     {
         var snapshot = _openVpnEngine?.Snapshot() ?? ("unavailable", "Native VPN engine is unavailable.", false);
         SendVpnStatus(snapshot.Item1, snapshot.Item2, snapshot.Item3);
+        if (_openVpnEngine is not null)
+        {
+            foreach (var item in _openVpnEngine.ManagementHistorySnapshot())
+                SendVpnManagementEvent(item);
+        }
+    }
+
+    private void OpenVpnEngine_ManagementEventReceived(OpenVpnManagementEvent item) =>
+        SendVpnManagementEvent(item);
+
+    private void SendVpnManagementEvent(OpenVpnManagementEvent item)
+    {
+        var payload = JsonSerializer.Serialize(new
+        {
+            type = "lifelink.vpnTelemetry",
+            sequence = item.Sequence,
+            kind = item.Kind,
+            timestampUtc = item.TimestampUtc.ToString("O"),
+            message = item.Message,
+            state = item.State,
+            bytesReceived = item.BytesReceived,
+            bytesSent = item.BytesSent
+        });
+
+        void Publish()
+        {
+            try { LifeLinkView.CoreWebView2?.PostWebMessageAsJson(payload); }
+            catch (Exception ex) { StartupDiagnostics.Write("Could not publish live OpenVPN telemetry to LifeLink.", ex); }
+        }
+
+        if (Dispatcher.CheckAccess()) Publish();
+        else Dispatcher.BeginInvoke(new Action(Publish));
     }
 
     private void SendVpnStatus(string status, string message, bool connected)
