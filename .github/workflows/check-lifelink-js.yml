@@ -128,6 +128,8 @@ jobs:
         run: node tests/lifelink-collaboration.test.js
       - name: Check PWA service worker JavaScript
         run: node --check service-worker.js
+      - name: Run offline PWA shell and cache regressions
+        run: node tests/lifelink-service-worker.test.js
       - name: Check browser extension JavaScript
         run: node --check browser-extension/content.js && node --check browser-extension/service-worker.js && node --check browser-extension/popup.js
       - name: Validate browser extension manifest
