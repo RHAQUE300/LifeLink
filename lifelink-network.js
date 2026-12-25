@@ -66,7 +66,7 @@
       if (!item || activeVpnState.managementEvents.some(existing => existing.sequence === item.sequence)) return;
       activeVpnState.managementEvents.push(item);
       activeVpnState.managementEvents = activeVpnState.managementEvents.slice(-MAX_MANAGEMENT_EVENTS);
-      if (item.kind === 'state' && item.state) activeVpnState.managementState = item.state;
+      if (item.state) activeVpnState.managementState = item.state;
       if (item.kind === 'bytecount') {
         if (item.bytesReceived !== null) activeVpnState.bytesReceived = item.bytesReceived;
         if (item.bytesSent !== null) activeVpnState.bytesSent = item.bytesSent;
