@@ -399,6 +399,8 @@ assert.ok(html.includes("const appsRegions=[$('#al'),$('#app-tabs'),$('#app-tool
   'Google status polling must not rerender the Apps workspace while it contains focus');
 assert.ok(html.includes('lifeLinkSetManagerMarkup(settings,markup)'));
 assert.ok(html.includes('lifeLinkSetManagerMarkup(apps,markup)'));
+assert.ok(html.includes('lifeLinkSetManagerMarkup(settings,markup);lifeLinkSetManagerMarkup(apps,markup)'));
+assert.ok(html.includes("lifeLinkSetManagerMarkup($('#island-body'),googleServiceMarkup())"));
 const uiModule = fs.readFileSync('lifelink-ui-state.js', 'utf8');
 assert.ok(uiModule.includes("const outerDescriptor=Object.getOwnPropertyDescriptor(proto,'outerHTML')"));
 assert.ok(uiModule.includes("['replaceWith','insertAdjacentHTML','insertAdjacentElement','remove']"));
