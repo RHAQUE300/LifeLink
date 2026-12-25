@@ -6700,7 +6700,8 @@ function lifeLinkBrowserRuntimeCard(){
   if(!sourceProfiles.has(browserKey))sourceProfiles.set(browserKey,{key:browserKey,browser:browserName,profile:profileName,profileId:'',account:String(metadata.account||metadata.email||''),records:[],detected:false,personal:false,profiles:[]});
   const source=sourceProfiles.get(browserKey);
   if(!source.account)source.account=String(metadata.account||metadata.email||'');
-  if(!source.profiles.some(item=>item.profile.toLocaleLowerCase()===profileName.toLocaleLowerCase()))source.profiles.push({browser:browserName,profile:profileName,profileId:String(metadata.id||''),account:String(metadata.account||metadata.email||'')});
+  const profileId=String(metadata.id||'');
+  if(!source.profiles.some(item=>(profileId&&item.profileId===profileId)||(!profileId&&!item.profileId&&item.profile.toLocaleLowerCase()===profileName.toLocaleLowerCase())))source.profiles.push({browser:browserName,profile:profileName,profileId,account:String(metadata.account||metadata.email||'')});
   if(isDetected)source.detected=true;
   if(isDetected&&!source.profileId)source.profileId=String(metadata.id||'');
   return source;
@@ -6708,7 +6709,7 @@ function lifeLinkBrowserRuntimeCard(){
  visibleProfiles.forEach(profile=>ensureSource(profile.browser,profile.profile,profile,true));
  const primaryProfile=visibleProfiles.find(profile=>profile.browser.toLowerCase().includes('microsoft edge')&&profile.profile.toLowerCase()==='default')||
   visibleProfiles.find(profile=>profile.profile.toLowerCase()==='default')||visibleProfiles[0]||null;
- const profileById=new Map(visibleProfiles.map(profile=>[profile.id,profile]));
+ const profileById=new Map(visibleProfiles.map(profile=>[String(profile.id||''),profile]));
  const profileForRecord=record=>{
   const explicit=profileById.get(String(record.profileId||''));if(explicit)return explicit;
   const browserName=String(record.sourceBrowser||record.browser||'').trim();
