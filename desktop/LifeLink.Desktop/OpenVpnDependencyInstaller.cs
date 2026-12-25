@@ -46,11 +46,16 @@ internal static class OpenVpnDependencyInstaller
         var installedExecutable = FindOpenVpnExecutable();
         var installedVersion = GetInstalledVersion(installedExecutable);
         var requiredVersion = Version.Parse(RequiredOpenVpnVersion);
-        if (installedVersion is not null && installedVersion >= requiredVersion)
+        if (installedVersion is not null && installedVersion >= requiredVersion &&
+            IsRuntimeExecutableHealthy(installedExecutable, requiredVersion))
         {
-            StartupDiagnostics.Write($"OpenVPN Community {installedVersion} is already installed; bundled {RequiredOpenVpnVersion} dependency is satisfied.");
+            StartupDiagnostics.Write($"OpenVPN Community {installedVersion} is installed and its executable/dependency load check passed; bundled {RequiredOpenVpnVersion} dependency is satisfied.");
             return;
         }
+
+        var repairExistingInstallation = installedVersion is not null || IsOpenVpnRegistered();
+        if (repairExistingInstallation)
+            StartupDiagnostics.Write("An OpenVPN Community installation is registered but its runtime is incomplete, cannot start, or is below the required version. LifeLink will repair it from the verified MSI payload.");
 
         var logDirectory = Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
@@ -58,7 +63,8 @@ internal static class OpenVpnDependencyInstaller
         Directory.CreateDirectory(logDirectory);
         var logPath = Path.Combine(logDirectory, "openvpn-dependency-install.log");
         var msiexec = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System), "msiexec.exe");
-        var arguments = $"/i \"{msiPath}\" /passive /norestart /L*v \"{logPath}\"";
+        var repairArguments = repairExistingInstallation ? " REINSTALL=ALL REINSTALLMODE=vomus" : string.Empty;
+        var arguments = $"/i \"{msiPath}\"{repairArguments} /passive /norestart /L*v \"{logPath}\"";
 
         StartupDiagnostics.Write(
             $"OpenVPN Community update required. Installed={installedVersion?.ToString() ?? "not detected"}; required={RequiredOpenVpnVersion}; architecture={architecture}. Requesting Windows administrator approval.");
@@ -88,12 +94,13 @@ internal static class OpenVpnDependencyInstaller
 
         var verifiedExecutable = FindOpenVpnExecutable();
         var verifiedVersion = GetInstalledVersion(verifiedExecutable);
-        if (verifiedVersion is null || verifiedVersion < requiredVersion)
+        if (verifiedVersion is null || verifiedVersion < requiredVersion ||
+            !IsRuntimeExecutableHealthy(verifiedExecutable, requiredVersion))
             throw new InvalidOperationException(
-                $"OpenVPN Community {RequiredOpenVpnVersion} was not verified after installation. Installed version: {verifiedVersion?.ToString() ?? "not detected"}. Log: {logPath}");
+                $"OpenVPN Community {RequiredOpenVpnVersion} was not fully verified after installation. Installed version: {verifiedVersion?.ToString() ?? "not detected"}. The executable may be missing a dependent runtime library or may not start correctly. Log: {logPath}");
 
         StartupDiagnostics.Write(
-            $"OpenVPN Community dependency verified at version {verifiedVersion}. Windows Installer exit code indicates {(verifiedVersion >= requiredVersion ? "success" : "failure")}.");
+            $"OpenVPN Community dependency verified at version {verifiedVersion}; openvpn.exe --version completed successfully from its installed directory.");
     }
 
     private static string? FindOpenVpnExecutable()
@@ -134,6 +141,66 @@ internal static class OpenVpnDependencyInstaller
         }
 
         return candidates.Distinct(StringComparer.OrdinalIgnoreCase).FirstOrDefault(File.Exists);
+    }
+
+    private static bool IsOpenVpnRegistered()
+    {
+        // The executable may be missing entirely while Windows Installer and
+        // the OpenVPN install registration remain present. Detect that state
+        // so the MSI is invoked in repair mode rather than treated as a fresh install.
+        foreach (var keyPath in new[] { @"SOFTWARE\OpenVPN", @"SOFTWARE\WOW6432Node\OpenVPN" })
+        {
+            try
+            {
+                using var key = Registry.LocalMachine.OpenSubKey(keyPath, writable: false);
+                var installLocation = key?.GetValue("InstallLocation") as string;
+                if (!string.IsNullOrWhiteSpace(installLocation)) return true;
+            }
+            catch (Exception ex)
+            {
+                StartupDiagnostics.Write("Could not inspect an OpenVPN installation registration key.", ex);
+            }
+        }
+        return false;
+    }
+
+    private static bool IsRuntimeExecutableHealthy(string? executable, Version requiredVersion)
+    {
+        if (string.IsNullOrWhiteSpace(executable) || !File.Exists(executable)) return false;
+        try
+        {
+            using var process = new Process
+            {
+                StartInfo = new ProcessStartInfo(executable, "--version")
+                {
+                    UseShellExecute = false,
+                    RedirectStandardOutput = true,
+                    RedirectStandardError = true,
+                    CreateNoWindow = true,
+                    WorkingDirectory = Path.GetDirectoryName(executable)!
+                }
+            };
+            if (!process.Start()) return false;
+            var stdout = process.StandardOutput.ReadToEndAsync();
+            var stderr = process.StandardError.ReadToEndAsync();
+            if (!process.WaitForExit(10000))
+            {
+                try { process.Kill(entireProcessTree: true); } catch { }
+                try { process.WaitForExit(2000); } catch { }
+                return false;
+            }
+            Task.WaitAll(stdout, stderr);
+            var output = stdout.Result + Environment.NewLine + stderr.Result;
+            var match = Regex.Match(output, @"OpenVPN\s+(\d+\.\d+\.\d+)", RegexOptions.IgnoreCase);
+            return process.ExitCode == 0 && match.Success &&
+                Version.TryParse(match.Groups[1].Value, out var runtimeVersion) &&
+                runtimeVersion >= requiredVersion;
+        }
+        catch (Exception ex)
+        {
+            StartupDiagnostics.Write("OpenVPN executable/dependency load check failed; the bundled MSI will be used to repair the runtime.", ex);
+            return false;
+        }
     }
 
     private static Version? GetInstalledVersion(string? executable)

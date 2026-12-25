@@ -48,7 +48,13 @@ internal sealed class OpenVpnEngine : IDisposable
         lock (_gate) return _managementHistory.ToArray();
     }
 
-    public async Task ConnectAsync(string ip, string configBase64, string country)
+    public Task ConnectAsync(string ip, string configBase64, string country) =>
+        ConnectCoreAsync(ip, configBase64, country, "vpn", "vpn");
+
+    public Task ConnectProfileAsync(string configBase64, string profileName, string username, string password) =>
+        ConnectCoreAsync(null, configBase64, profileName, username, password);
+
+    private async Task ConnectCoreAsync(string? selectedIp, string configBase64, string profileName, string username, string password)
     {
         await _lifecycleGate.WaitAsync();
         Process? launchedChild = null;
@@ -56,16 +62,32 @@ internal sealed class OpenVpnEngine : IDisposable
         {
             if (!OperatingSystem.IsWindows())
                 throw new PlatformNotSupportedException("The native VPN engine currently supports Windows Desktop only.");
-            if (!IPAddress.TryParse(ip, out var selected) || !IsPublicIpv4(selected) || selected.AddressFamily != AddressFamily.InterNetwork ||
-                !string.Equals(selected.ToString(), ip, StringComparison.Ordinal))
-                throw new InvalidOperationException("Invalid VPN relay address.");
+            if (selectedIp is not null)
+            {
+                if (!IPAddress.TryParse(selectedIp, out var selected) || !IsPublicIpv4(selected) ||
+                    selected.AddressFamily != AddressFamily.InterNetwork ||
+                    !string.Equals(selected.ToString(), selectedIp, StringComparison.Ordinal))
+                    throw new InvalidOperationException("Invalid VPN relay address.");
+            }
+            else if (string.IsNullOrWhiteSpace(profileName) || profileName.Length > 120)
+            {
+                throw new InvalidOperationException("Choose a valid OpenVPN profile name.");
+            }
 
+            if (username.Length > 512 || password.Length > 512 ||
+                username.Contains('\r') || username.Contains('\n') || username.Contains('\0') ||
+                password.Contains('\r') || password.Contains('\n') || password.Contains('\0'))
+                throw new InvalidOperationException("OpenVPN credentials contain unsupported characters or exceed the size limit.");
+
+            var relayLabel = selectedIp ?? profileName.Trim();
             lock (_gate)
             {
                 if (_process is { HasExited: false })
                     throw new InvalidOperationException("A VPN session is already running.");
                 _status = "connecting";
-                _message = "Preparing the free " + country + " VPN relay…";
+                _message = selectedIp is null
+                    ? "Preparing the OpenVPN profile " + relayLabel + "…"
+                    : "Preparing the free " + profileName + " VPN relay…";
             }
             Publish();
 
@@ -88,26 +110,28 @@ internal sealed class OpenVpnEngine : IDisposable
             Cleanup();
 
             var exe = FindOpenVpn() ?? throw new FileNotFoundException(
-                "OpenVPN Community is not installed. Install the official Windows OpenVPN Community client and restart LifeLink.");
+                "OpenVPN Community is not installed. Install or repair the LifeLink-managed OpenVPN Community runtime.");
             var executableVersion = FileVersionInfo.GetVersionInfo(exe).ProductVersion
                 ?? FileVersionInfo.GetVersionInfo(exe).FileVersion;
             if (!IsSupportedOpenVpnVersion(executableVersion))
                 throw new InvalidOperationException(
                     "LifeLink VPN requires OpenVPN Community 2.7.10 or newer. Detected version: " +
-                    (executableVersion ?? "unknown") + ". Update OpenVPN through LifeLink's installer or update package.");
+                    (executableVersion ?? "unknown") + ". Repair OpenVPN through LifeLink's installer or update package.");
             byte[] decoded;
             try { decoded = Convert.FromBase64String(configBase64); }
-            catch { throw new InvalidOperationException("The free relay returned an invalid OpenVPN profile."); }
+            catch { throw new InvalidOperationException("The OpenVPN provider returned an invalid profile."); }
             if (decoded.Length == 0 || decoded.Length > 512 * 1024)
-                throw new InvalidOperationException("The free relay returned an empty or oversized OpenVPN profile.");
+                throw new InvalidOperationException("The OpenVPN profile is empty or exceeds the 512 KiB safety limit.");
 
             string profile;
             try { profile = new UTF8Encoding(false, true).GetString(decoded); }
             catch (DecoderFallbackException)
             {
-                throw new InvalidOperationException("The free relay returned an OpenVPN profile that is not valid UTF-8.");
+                throw new InvalidOperationException("The OpenVPN profile is not valid UTF-8.");
             }
-            var config = PrepareProfile(profile, selected.ToString());
+            var config = selectedIp is null
+                ? PrepareImportedProfile(profile)
+                : PrepareProfile(profile, selectedIp);
 
             var managementPassword = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
             var managementPort = GetFreePort();
@@ -120,12 +144,15 @@ internal sealed class OpenVpnEngine : IDisposable
             {
                 Directory.CreateDirectory(_session);
                 await File.WriteAllTextAsync(configPath, config, new UTF8Encoding(false));
-                await File.WriteAllTextAsync(authPath, "vpn\nvpn\n", new UTF8Encoding(false));
+                var useCredentials = !string.IsNullOrEmpty(username) || !string.IsNullOrEmpty(password);
+                if (useCredentials)
+                    await File.WriteAllTextAsync(authPath, username + Environment.NewLine + password + Environment.NewLine, new UTF8Encoding(false));
                 await File.WriteAllTextAsync(managementPath, managementPassword + Environment.NewLine, new UTF8Encoding(false));
 
-                var args = "--config " + Q(configPath) + " --auth-user-pass " + Q(authPath) +
-                           " --management 127.0.0.1 " + managementPort + " " + Q(managementPath) +
-                           " --log " + Q(logPath) + " --verb 4 --auth-nocache";
+                var args = "--config " + Q(configPath);
+                if (useCredentials) args += " --auth-user-pass " + Q(authPath);
+                args += " --management 127.0.0.1 " + managementPort + " " + Q(managementPath) +
+                        " --log " + Q(logPath) + " --verb 4 --auth-nocache";
                 var psi = new ProcessStartInfo(exe, args)
                 {
                     UseShellExecute = true,
@@ -150,11 +177,13 @@ internal sealed class OpenVpnEngine : IDisposable
                     _monitor = new CancellationTokenSource();
                     token = _monitor.Token;
                     _status = "connecting";
-                    _message = "Starting the system VPN tunnel to the free " + country + " relay…";
+                    _message = selectedIp is null
+                        ? "Starting the OpenVPN tunnel to " + relayLabel + "…"
+                        : "Starting the system VPN tunnel to the free " + profileName + " relay…";
                 }
                 // Start monitoring before publishing UI state so a WebView
                 // notification failure can never leave an unobserved OpenVPN process.
-                _ = WatchAsync(launchedChild, logPath, country, selected.ToString(), token);
+                _ = WatchAsync(launchedChild, logPath, profileName, selectedIp ?? relayLabel, token);
                 _managementWatcher = WatchManagementAsync(launchedChild, managementPort, managementPassword, token);
                 Publish();
             }
@@ -907,7 +936,13 @@ internal sealed class OpenVpnEngine : IDisposable
         finally { _lifecycleGate.Release(); }
     }
 
-    private static string PrepareProfile(string profile, string selectedIp)
+    private static string PrepareProfile(string profile, string selectedIp) =>
+        PrepareProfileCore(profile, selectedIp);
+
+    private static string PrepareImportedProfile(string profile) =>
+        PrepareProfileCore(profile, null);
+
+    private static string PrepareProfileCore(string profile, string? selectedIp)
     {
         if (profile.Length > 512 * 1024) throw new InvalidOperationException("VPN profile is too large.");
         var blocked = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
@@ -1006,14 +1041,28 @@ internal sealed class OpenVpnEngine : IDisposable
 
             if (directive.Equals("remote", StringComparison.OrdinalIgnoreCase))
             {
-                if (parts.Length < 2 || !IPAddress.TryParse(parts[1], out var remote) ||
-                    !string.Equals(remote.ToString(), selectedIp, StringComparison.Ordinal))
-                    throw new InvalidOperationException("VPN profile server does not match the selected relay.");
+                if (parts.Length < 2)
+                    throw new InvalidOperationException("OpenVPN profile contains a remote directive without a server.");
+                var remoteHost = parts[1].Trim('"');
+                if (selectedIp is not null)
+                {
+                    if (!IPAddress.TryParse(remoteHost, out var remote) ||
+                        !string.Equals(remote.ToString(), selectedIp, StringComparison.Ordinal))
+                        throw new InvalidOperationException("VPN profile server does not match the selected relay.");
+                }
+                else if (!IsValidRemoteHost(remoteHost))
+                {
+                    throw new InvalidOperationException("OpenVPN profile contains an invalid or unsupported remote server address.");
+                }
                 remoteSeen = true;
             }
 
             if (directive.Equals("auth-user-pass", StringComparison.OrdinalIgnoreCase))
-                continue; // LifeLink supplies the VPN Gate credentials through its private session file.
+            {
+                if (parts.Length > 1)
+                    throw new InvalidOperationException("OpenVPN profile references an external username/password file. Import a self-contained profile and enter credentials in LifeLink instead.");
+                continue; // LifeLink supplies optional credentials through its private session file.
+            }
 
             if (fileDirectives.Contains(directive))
                 throw new InvalidOperationException("VPN profile references an external credential file that is not included in the selected relay profile: " + directive);
@@ -1076,6 +1125,18 @@ internal sealed class OpenVpnEngine : IDisposable
         }
 
         return string.Join(Environment.NewLine, output) + Environment.NewLine;
+    }
+
+    private static bool IsValidRemoteHost(string host)
+    {
+        if (string.IsNullOrWhiteSpace(host) || host.Length > 253 ||
+            host.Any(character => char.IsControl(character) || char.IsWhiteSpace(character)))
+            return false;
+        if (IPAddress.TryParse(host, out _)) return true;
+        if (Uri.CheckHostName(host) != UriHostNameType.Dns) return false;
+        return System.Text.RegularExpressions.Regex.IsMatch(
+            host.TrimEnd('.'),
+            @"^(?=.{1,253}$)(?:[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)(?:\.(?:[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?))*$");
     }
 
     private static bool HasTunnelDefaultRoutes()

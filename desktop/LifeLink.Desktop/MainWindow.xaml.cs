@@ -1997,6 +1997,10 @@ public partial class MainWindow : Window
                     _ = ConnectVpnAsync(root.Clone());
                     break;
 
+                case "lifelink.vpn.connectProfile":
+                    _ = ConnectVpnProfileAsync(root.Clone());
+                    break;
+
                 case "lifelink.vpn.disconnect":
                     _ = DisconnectVpnAsync();
                     break;
@@ -2804,6 +2808,29 @@ public partial class MainWindow : Window
         catch (Exception ex)
         {
             StartupDiagnostics.Write("LifeLink VPN connection request failed.", ex);
+            SendVpnStatus("error", ex.Message, false);
+        }
+    }
+
+    private async Task ConnectVpnProfileAsync(JsonElement message)
+    {
+        try
+        {
+            if (_openVpnEngine is null) throw new InvalidOperationException("VPN engine is unavailable.");
+            await _openVpnEngine.ConnectProfileAsync(
+                GetString(message, "configBase64"),
+                GetString(message, "profileName"),
+                GetString(message, "username"),
+                GetString(message, "password"));
+        }
+        catch (FileNotFoundException ex)
+        {
+            StartupDiagnostics.Write("OpenVPN runtime is missing.", ex);
+            SendVpnStatus("missing-runtime", ex.Message, false);
+        }
+        catch (Exception ex)
+        {
+            StartupDiagnostics.Write("LifeLink imported OpenVPN profile request failed.", ex);
             SendVpnStatus("error", ex.Message, false);
         }
     }

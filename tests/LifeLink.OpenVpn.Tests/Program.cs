@@ -14,6 +14,8 @@ var publicIpCheck = engineType.GetMethod("IsPublicIpv4", BindingFlags.NonPublic 
     ?? throw new InvalidOperationException("OpenVPN public relay address validation method was not found.");
 var versionCheck = engineType.GetMethod("IsSupportedOpenVpnVersion", BindingFlags.NonPublic | BindingFlags.Static)
     ?? throw new InvalidOperationException("OpenVPN runtime version validation method was not found.");
+var importedProfilePrepare = engineType.GetMethod("PrepareImportedProfile", BindingFlags.NonPublic | BindingFlags.Static)
+    ?? throw new InvalidOperationException("Imported OpenVPN profile preparation method was not found.");
 
 static void Check(bool condition, string message)
 {
@@ -63,6 +65,44 @@ Check(prepared.Contains("allow-compression asym", StringComparison.Ordinal),
     "legacy VPN Gate compression must only be allowed for incoming traffic");
 Check(prepared.Contains("data-ciphers DEFAULT:AES-128-CBC", StringComparison.Ordinal),
     "OpenVPN 2.7 must explicitly negotiate the legacy AES-128-CBC cipher required by VPN Gate relays");
+
+var importedProfile = string.Join("\n", new[]
+{
+    "client",
+    "dev tun",
+    "proto tcp-client",
+    "remote vpn.example.net 443 tcp",
+    "remote-cert-tls server",
+    "auth-user-pass",
+    "<ca>",
+    "-----BEGIN CERTIFICATE-----",
+    "IMPORTED-PROVIDER-CA",
+    "-----END CERTIFICATE-----",
+    "</ca>"
+});
+var importedPrepared = (string)importedProfilePrepare.Invoke(null, new object[] { importedProfile })!;
+Check(importedPrepared.Contains("remote vpn.example.net 443 tcp", StringComparison.Ordinal) &&
+      importedPrepared.Contains("IMPORTED-PROVIDER-CA", StringComparison.Ordinal) &&
+      !importedPrepared.Contains("auth-user-pass", StringComparison.OrdinalIgnoreCase),
+    "self-contained third-party profiles must accept DNS remotes and inline certificates while LifeLink supplies credentials separately");
+Exception? invalidImportedRemote = null;
+try
+{
+    _ = importedProfilePrepare.Invoke(null, new object[] { "client\nremote https://vpn.example.net 443 tcp\n" });
+}
+catch (TargetInvocationException ex) { invalidImportedRemote = ex.InnerException; }
+Check(invalidImportedRemote is InvalidOperationException &&
+      invalidImportedRemote.Message.Contains("invalid", StringComparison.OrdinalIgnoreCase),
+    "imported profiles must reject URL-like or malformed remote host values");
+Exception? importedScriptRejected = null;
+try
+{
+    _ = importedProfilePrepare.Invoke(null, new object[] { "client\nremote vpn.example.net 443 tcp\nup attacker.cmd\n" });
+}
+catch (TargetInvocationException ex) { importedScriptRejected = ex.InnerException; }
+Check(importedScriptRejected is InvalidOperationException &&
+      importedScriptRejected.Message.Contains("unsafe directive", StringComparison.OrdinalIgnoreCase),
+    "imported profiles must continue rejecting script and command execution directives");
 
 var configuredCipherProfile = string.Join("\n", new[]
 {

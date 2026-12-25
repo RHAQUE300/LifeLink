@@ -64,6 +64,8 @@ jobs:
         run: node --check lifelink-network.js
       - name: Run free VPN directory parsing and ranking tests
         run: node tests/lifelink-network.test.js
+      - name: Run LifeLink VPN quick-island and dedicated-page regressions
+        run: node tests/lifelink-vpn-ui.test.js
       - name: Run encrypted browser vault regression tests
         run: node tests/lifelink-browser-vault.test.js
       - name: Run Vault and browser-intelligence learning regressions

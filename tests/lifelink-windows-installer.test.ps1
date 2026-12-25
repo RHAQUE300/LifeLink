@@ -15,6 +15,7 @@ $openVpnEngine = Get-Content (Join-Path $root "desktop/LifeLink.Desktop/OpenVpnE
 $network = Get-Content (Join-Path $root "lifelink-network.js") -Raw
 $openVpnProfileTests = Get-Content (Join-Path $root "tests/LifeLink.OpenVpn.Tests/Program.cs") -Raw
 $openVpnUpdater = Get-Content (Join-Path $root "desktop/LifeLink.Desktop/OpenVpnDependencyInstaller.cs") -Raw
+$mainWindow = Get-Content (Join-Path $root "desktop/LifeLink.Desktop/MainWindow.xaml.cs") -Raw
 $iconPath = Join-Path $root "desktop/LifeLink.Desktop/Assets/lifelink.ico"
 
 function Assert-Contains([string]$Text, [string]$Pattern, [string]$Message) {
@@ -71,6 +72,20 @@ Assert-Contains $openVpnUpdater 'process\.ExitCode is not' "The app must fail th
 Assert-Contains $openVpnUpdater 'Architecture\.Arm64' "The in-app updater must select the ARM64 OpenVPN payload."
 Assert-Contains $openVpnUpdater 'Architecture\.X64' "The in-app updater must select the x64 OpenVPN payload."
 Assert-Contains $openVpnUpdater 'Architecture\.X86' "The in-app updater must select the x86 OpenVPN payload."
+Assert-Contains $openVpnUpdater 'IsRuntimeExecutableHealthy' "The dependency gate must execute OpenVPN itself to detect missing or unloadable runtime files."
+Assert-Contains $openVpnUpdater 'IsOpenVpnRegistered' "The dependency gate must detect a registered OpenVPN installation even when openvpn.exe is missing."
+Assert-Contains $openVpnUpdater 'installedVersion is not null \|\| IsOpenVpnRegistered' "Missing executable files must trigger MSI repair mode when the OpenVPN installation registration remains present."
+Assert-Contains $openVpnUpdater 'openvpn\.exe --version|--version' "The dependency gate must verify that the installed OpenVPN executable can load and start."
+Assert-Contains $openVpnUpdater 'REINSTALL=ALL REINSTALLMODE=vomus' "An incomplete registered OpenVPN installation must be repaired from the bundled MSI rather than accepted based on file version alone."
+Assert-Contains $openVpnEngine 'ConnectProfileAsync' "The native VPN engine must accept user-imported third-party OpenVPN profiles."
+Assert-Contains $openVpnEngine 'PrepareImportedProfile' "Imported profiles must use the dedicated safe profile parser."
+Assert-Contains $openVpnEngine 'IsValidRemoteHost' "Imported profiles must accept validated provider hostnames without accepting arbitrary URL values."
+Assert-Contains $openVpnEngine 'external username/password file' "Imported profiles that depend on missing external credential files must fail clearly."
+Assert-Contains $mainWindow 'lifelink\.vpn\.connectProfile' "The desktop bridge must route imported OpenVPN profiles to the native engine."
+Assert-Contains $network 'Use another OpenVPN provider' "The manual VPN page must allow connecting to third-party OpenVPN providers."
+Assert-Contains $network 'data-vpn-profile-file' "The VPN page must accept user-selected OpenVPN profile files."
+Assert-Contains $network 'lifelink\.vpn\.connectProfile' "The UI must send imported profiles through the native LifeLink VPN engine."
+Assert-Contains $network 'Credentials are not saved to your LifeLink account' "Imported VPN credentials must not be persisted to the LifeLink account."
 Assert-Contains $openVpnProfileTests 'embedded CA certificate blocks must remain intact' "The executable OpenVPN tests must cover embedded certificate blocks."
 Assert-Contains $build 'dotnet run --project tests/LifeLink.OpenVpn.Tests/LifeLink.OpenVpn.Tests.csproj' "Desktop CI must execute the native OpenVPN profile tests."
 Assert-Contains $release 'dotnet run --project tests/LifeLink.OpenVpn.Tests/LifeLink.OpenVpn.Tests.csproj' "Release CI must execute the native OpenVPN profile tests."
