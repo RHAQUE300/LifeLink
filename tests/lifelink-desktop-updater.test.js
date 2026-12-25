@@ -116,7 +116,8 @@ assert.ok(release.includes('OpenVPN MSI is missing from the full Velopack update
 assert.ok(release.includes('WireGuard MSI is missing from the full Velopack update package'), 'release CI must inspect the actual .nupkg and fail if the WireGuard dependency is absent');
 assert.ok(release.includes('Acquire-WireGuardMsi.ps1') && release.includes('WireGuardMsi=$wireGuardMsi'), 'the release must package signed WireGuard runtime payloads for each architecture');
 assert.ok(release.indexOf('Copy-Item -LiteralPath $openVpnMsi -Destination $openVpnPayloadDirectory') < release.indexOf('vpk pack --packId'), 'the OpenVPN MSI must be copied into the app payload before Velopack packages it');
-assert.ok(release.indexOf('Compress-Archive -Path "$output/*"') < release.indexOf('Copy-Item -LiteralPath $openVpnMsi -Destination $openVpnPayloadDirectory'), 'the portable ZIP must remain app-only');
+assert.ok(release.indexOf('Compress-Archive -Path "$output/*"') < release.indexOf('Copy-Item -LiteralPath $openVpnMsi -Destination $openVpnPayloadDirectory') &&
+  release.indexOf('Compress-Archive -Path "$output/*"') < release.indexOf('Copy-Item -LiteralPath $wireGuardMsi -Destination $wireGuardPayloadDirectory'), 'the portable ZIP must remain app-only');
 assert.match(release, /--instLocation PerMachine/);
 assert.match(release, /--shortcuts StartMenuRoot/);
 assert.ok(release.includes('--icon desktop/LifeLink.Desktop/Assets/lifelink.ico'));
