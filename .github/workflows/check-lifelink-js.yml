@@ -132,6 +132,10 @@ jobs:
         run: node --check service-worker.js
       - name: Run offline PWA shell and cache regressions
         run: node tests/lifelink-service-worker.test.js
+      - name: Run whole-app rendering consistency regressions
+        run: node tests/lifelink-rendering-consistency.test.js
+      - name: Run macOS shell and packaging regressions
+        run: node tests/lifelink-macos-shell.test.js
       - name: Check browser extension JavaScript
         run: node --check browser-extension/content.js && node --check browser-extension/service-worker.js && node --check browser-extension/popup.js
       - name: Validate browser extension manifest
