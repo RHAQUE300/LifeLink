@@ -133,7 +133,7 @@ var validRouteTable = string.Join("\n", new[]
 });
 Check(CheckRoutes(routeCheck, validRouteTable),
     "both split default routes must be present on the same VPN gateway and interface");
-var routeTableWithCompetingAdapters = string.Join("\\n", new[]
+var routeTableWithCompetingAdapters = string.Join("\n", new[]
 {
     "0.0.0.0                    128.0.0.0        192.168.1.1   192.168.1.20  10",
     "128.0.0.0                  128.0.0.0        192.168.1.1   192.168.1.20  10",
