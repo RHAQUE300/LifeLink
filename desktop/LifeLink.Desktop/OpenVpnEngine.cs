@@ -724,7 +724,7 @@ internal sealed class OpenVpnEngine : IDisposable
         if (passwordPrompt is null || !passwordPrompt.StartsWith("ENTER PASSWORD:", StringComparison.OrdinalIgnoreCase))
             throw new IOException("The local control port did not request the OpenVPN management password.");
 
-        await writer.WriteLineAsync("password \\"" + password + "\\"");
+        await writer.WriteLineAsync("password \"" + password + "\"");
         var authenticated = false;
         for (var i = 0; i < 10; i++)
         {
