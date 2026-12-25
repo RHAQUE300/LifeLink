@@ -11,6 +11,38 @@
   let activeVpnUpdate = null;
   let activeVpnFailover = null;
   const VPN_DIAGNOSTICS_STORAGE_KEY = 'lifelink.vpn.diagnostics.v1';
+  const MAX_MANAGEMENT_EVENTS = 100;
+
+  function formatBytes(value) {
+    const bytes = Number(value);
+    if (!Number.isFinite(bytes) || bytes < 0) return '0 B';
+    if (bytes < 1024) return Math.round(bytes) + ' B';
+    const units = ['KB', 'MB', 'GB', 'TB'];
+    let amount = bytes / 1024;
+    let index = 0;
+    while (amount >= 1024 && index < units.length - 1) {
+      amount /= 1024;
+      index += 1;
+    }
+    return amount.toFixed(amount >= 100 ? 0 : amount >= 10 ? 1 : 2) + ' ' + units[index];
+  }
+
+  function normaliseManagementEvent(message) {
+    if (!message || !Number.isFinite(Number(message.sequence)) || Number(message.sequence) < 1) return null;
+    const kind = String(message.kind || 'info').toLowerCase();
+    if (!['connection', 'log', 'state', 'bytecount', 'info', 'warning'].includes(kind)) return null;
+    const numeric = value => value == null || value === '' ? null :
+      (Number.isFinite(Number(value)) && Number(value) >= 0 ? Number(value) : null);
+    return {
+      sequence: Number(message.sequence),
+      kind,
+      timestampUtc: String(message.timestampUtc || new Date().toISOString()),
+      message: String(message.message || ''),
+      state: String(message.state || ''),
+      bytesReceived: numeric(message.bytesReceived),
+      bytesSent: numeric(message.bytesSent)
+    };
+  }
 
   function loadVpnDiagnostics(target) {
     try {
@@ -25,6 +57,23 @@
     const retained = history.slice(-5);
     try { target.localStorage.setItem(VPN_DIAGNOSTICS_STORAGE_KEY, JSON.stringify(retained)); } catch {}
     return retained;
+  }
+
+  if (root && root.addEventListener && !root.__lifeLinkVpnTelemetryListener) {
+    root.__lifeLinkVpnTelemetryListener = event => {
+      if (!activeVpnState || !event.detail) return;
+      const item = normaliseManagementEvent(event.detail);
+      if (!item || activeVpnState.managementEvents.some(existing => existing.sequence === item.sequence)) return;
+      activeVpnState.managementEvents.push(item);
+      activeVpnState.managementEvents = activeVpnState.managementEvents.slice(-MAX_MANAGEMENT_EVENTS);
+      if (item.kind === 'state' && item.state) activeVpnState.managementState = item.state;
+      if (item.kind === 'bytecount') {
+        if (item.bytesReceived !== null) activeVpnState.bytesReceived = item.bytesReceived;
+        if (item.bytesSent !== null) activeVpnState.bytesSent = item.bytesSent;
+      }
+      if (activeVpnUpdate) activeVpnUpdate();
+    };
+    root.addEventListener('lifelink.vpnTelemetry', root.__lifeLinkVpnTelemetryListener);
   }
   if (root && root.addEventListener && !root.__lifeLinkVpnStatusListener) {
     root.__lifeLinkVpnStatusListener = event => {
@@ -69,14 +118,18 @@
       if (typeof message === 'string') {
         try { message = JSON.parse(message); } catch { return; }
       }
-      if (!message || message.type !== 'lifelink.vpnStatus') return;
-      root.dispatchEvent(new root.CustomEvent('lifelink.vpnStatus', {
-        detail: {
-          status: String(message.status || 'disconnected'),
-          message: String(message.message || 'VPN status unavailable.'),
-          connected: message.connected === true
-        }
-      }));
+      if (!message) return;
+      if (message.type === 'lifelink.vpnStatus') {
+        root.dispatchEvent(new root.CustomEvent('lifelink.vpnStatus', {
+          detail: {
+            status: String(message.status || 'disconnected'),
+            message: String(message.message || 'VPN status unavailable.'),
+            connected: message.connected === true
+          }
+        }));
+      } else if (message.type === 'lifelink.vpnTelemetry') {
+        root.dispatchEvent(new root.CustomEvent('lifelink.vpnTelemetry', { detail: message }));
+      }
     };
     root.chrome.webview.addEventListener('message', root.__lifeLinkNativeVpnMessageListener);
   }
@@ -215,6 +268,27 @@
     const visible = selectedCountry === 'all' ? servers : servers.filter(server => server.country === selectedCountry);
     const selected = servers.find(server => server.id === state.selectedId) || null;
     const latestDiagnostic = state.diagnosticHistory && state.diagnosticHistory[state.diagnosticHistory.length - 1];
+    const macTunnelblick = hasMacTunnelblickBridge(root);
+    const managementEvents = (state.managementEvents || []).slice(-50);
+    const managementState = state.managementState || 'Waiting for OpenVPN';
+    const liveConsoleHtml = !macTunnelblick
+      ? '<section style="margin-top:14px;padding:14px;border:1px solid var(--gb);border-radius:14px;background:rgba(20,28,45,.035)">' +
+        '<div class="row" style="justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin:0;padding:0;border:0">' +
+          '<div><h3 style="margin:0;font-size:15px">OpenVPN live interface</h3><p class="sub" style="margin:3px 0 0">Authenticated management channel · same OpenVPN process</p></div>' +
+          '<span class="tag">' + escapeHtml(managementState) + '</span></div>' +
+        '<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:12px">' +
+          '<div class="glass" style="padding:10px;border-radius:10px"><small class="sub">Received</small><div style="font-size:17px;font-weight:700">' + escapeHtml(formatBytes(state.bytesReceived)) + '</div></div>' +
+          '<div class="glass" style="padding:10px;border-radius:10px"><small class="sub">Sent</small><div style="font-size:17px;font-weight:700">' + escapeHtml(formatBytes(state.bytesSent)) + '</div></div>' +
+        '</div>' +
+        '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin:12px 0 6px"><b style="font-size:12px">Live OpenVPN console</b><span class="sub" style="margin:0;font-size:11px">' + managementEvents.length + ' recent events</span></div>' +
+        '<div role="log" aria-live="polite" aria-label="Live OpenVPN management events" style="max-height:240px;min-height:74px;overflow:auto;padding:10px;border-radius:10px;background:#101827;color:#d7e1f1;font:11px/1.55 ui-monospace,SFMono-Regular,Consolas,monospace">' +
+          (managementEvents.length ? managementEvents.slice().reverse().map(item =>
+            '<div style="padding:2px 0;border-bottom:1px solid rgba(255,255,255,.06)"><span style="color:#91a4c3">' + escapeHtml(new Date(item.timestampUtc).toLocaleTimeString()) + '</span> <span style="color:' + (item.kind === 'warning' ? '#ffbf69' : item.kind === 'state' ? '#80d6b2' : '#90b6ee') + '">' + escapeHtml(item.kind.toUpperCase()) + '</span> ' + escapeHtml(item.message) + '</div>'
+          ).join('') : '<div style="color:#9aabc4">Waiting for the authenticated OpenVPN management feed. Connect to a relay to see real engine state and log events here.</div>') +
+        '</div>' +
+        '<div style="display:flex;justify-content:flex-end;margin-top:8px"><button type="button" class="btn" data-vpn-action="copy-live-log" ' + (managementEvents.length ? '' : 'disabled') + '>Copy live OpenVPN log</button></div>' +
+        '</section>'
+      : '';
     const diagnosticHtml = latestDiagnostic
       ? '<details open style="margin-top:12px;padding:12px;border:1px solid var(--gb);border-radius:12px;background:rgba(180,60,40,.06)">' +
         '<summary style="cursor:pointer;font-weight:600">Last VPN failure · saved across refreshes</summary>' +
@@ -222,7 +296,6 @@
         '<pre style="white-space:pre-wrap;overflow-wrap:anywhere;max-height:260px;overflow:auto;font:12px/1.5 monospace;margin:6px 0">' + escapeHtml(latestDiagnostic.message) + '</pre>' +
         '<button type="button" class="btn" data-vpn-action="copy-diagnostics">Copy saved VPN diagnostics</button></details>'
       : '';
-    const macTunnelblick = hasMacTunnelblickBridge(root);
     const nativeBridge = root && root.chrome && root.chrome.webview || (macTunnelblick ? {
       postMessage: payload => root.webkit.messageHandlers.lifelinkNative.postMessage(payload)
     } : null);
@@ -245,13 +318,14 @@
       servers.length ? '' : '<p class="sub">No free VPN servers were returned. Refresh to try again.</p>',
       '<div class="row" style="border-top:1px solid var(--gb);margin-top:14px;padding-top:14px;gap:8px;flex-wrap:wrap"><button type="button" class="btn pri" data-vpn-action="connect" ' + (connectDisabled ? 'disabled' : '') + '>' + connectLabel + '</button><span class="sub" style="margin:0">' + escapeHtml(state.connectionMessage) + runtimeLink + '</span></div>',
       diagnosticHtml,
+      liveConsoleHtml,
       '<p class="sub" style="font-size:11px;margin:12px 0 0">These are volunteer-operated public relays, not audited commercial VPN servers. Availability and privacy practices vary. Do not use unknown relays for sensitive accounts. LifeLink never substitutes paid servers or paid trials.</p>',
       '</section>'
     ].join('');
   }
 
   function mount(panel) {
-    const state = { mode: 'automatic', country: 'all', servers: [], selectedId: '', status: 'Searching the free VPN directory…', loading: false, connectionStatus: 'disconnected', connectionMessage: 'Checking native VPN engine…', failedServerIds: [], retryCount: 0, diagnosticHistory: loadVpnDiagnostics(root) };
+    const state = { mode: 'automatic', country: 'all', servers: [], selectedId: '', status: 'Searching the free VPN directory…', loading: false, connectionStatus: 'disconnected', connectionMessage: 'Checking native VPN engine…', failedServerIds: [], retryCount: 0, diagnosticHistory: loadVpnDiagnostics(root), managementEvents: [], managementState: 'Waiting for OpenVPN', bytesReceived: 0, bytesSent: 0 };
     const update = () => render(panel, state);
     activeVpnState = state;
     activeVpnUpdate = update;
@@ -353,7 +427,23 @@
       const button = event.target.closest('[data-vpn-action]');
       if (!button) return;
       const action = button.dataset.vpnAction;
-      if (action === 'copy-diagnostics') {
+      if (action === 'copy-live-log') {
+        const liveText = state.managementEvents.map(item =>
+          [item.timestampUtc, item.kind, item.state, item.message].filter(Boolean).join(' · ')).join('\\n');
+        const clipboard = root.navigator && root.navigator.clipboard;
+        if (clipboard && typeof clipboard.writeText === 'function') {
+          clipboard.writeText(liveText).then(() => {
+            state.status = 'Live OpenVPN management events copied to the clipboard.';
+            update();
+          }).catch(() => {
+            state.status = 'Clipboard access was denied. The live OpenVPN console remains visible.';
+            update();
+          });
+        } else {
+          state.status = 'Clipboard access is unavailable. The live OpenVPN console remains visible.';
+          update();
+        }
+      } else if (action === 'copy-diagnostics') {
         const diagnosticText = state.diagnosticHistory.map(item =>
           [item.timestamp, item.status, item.relay, item.message].join('\\n')).join('\\n\\n');
         const clipboard = root.navigator && root.navigator.clipboard;
@@ -442,7 +532,7 @@
     return { refresh, state };
   }
 
-  const api = { parseCsvLine, parseServerDirectory, rankServers, loadServers, isVpnSessionActive, hasMacTunnelblickBridge, loadVpnDiagnostics, saveVpnDiagnostic, mount };
+  const api = { parseCsvLine, parseServerDirectory, rankServers, loadServers, isVpnSessionActive, hasMacTunnelblickBridge, loadVpnDiagnostics, saveVpnDiagnostic, formatBytes, normaliseManagementEvent, mount };
   if (root) root.LifeLinkNetwork = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);
