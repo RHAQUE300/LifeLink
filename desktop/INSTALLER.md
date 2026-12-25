@@ -27,7 +27,7 @@ The default LifeLink destination is `C:\Program Files\RHAQUE300\LifeLink`. The W
 
 ### Existing LifeLink installations
 
-If LifeLink was installed previously using the app-only MSI, its next in-app update includes the architecture-matched, signature-verified OpenVPN MSI inside the Velopack full update package. After Velopack applies the app update, the updated app checks the installed OpenVPN version and, when needed, requests Windows administrator approval to install or upgrade OpenVPN before the LifeLink interface starts. If approval is cancelled or installation fails, LifeLink reports the failure and retries on the next launch rather than silently marking the dependency step complete. Existing OpenVPN configuration and LifeLink data under `%LOCALAPPDATA%\LifeLink` are not deleted. Portable ZIP copies do not self-update; use the bundled Setup EXE to migrate them.
+If LifeLink was installed previously using the app-only MSI, its next in-app update includes the architecture-matched, signature-verified OpenVPN and WireGuard MSIs inside the Velopack full update package. After Velopack applies the app update, the updated app checks both runtimes and requests administrator approval only when a repair is required. Either installation can fail independently without preventing LifeLink from opening; the affected provider option displays an actionable runtime message. Existing OpenVPN configuration and LifeLink data under `%LOCALAPPDATA%\LifeLink` are not deleted. Portable ZIP copies do not self-update; use the bundled Setup EXE to migrate them.
 
 ## Advanced MSI and portable options
 
@@ -41,7 +41,7 @@ The architecture-specific standalone LifeLink MSI is retained as a CI/build fall
 
 The standalone MSI is not the recommended fresh-install path; use the bundled Setup EXE for the clearest single-step installation experience.
 
-The portable ZIP is also app-only and does not install OpenVPN, WireGuard or their system drivers. It is a recovery option for users who already have the VPN prerequisite installed or do not need native VPN. It does not register a Start menu entry and does not self-update:
+The portable ZIP is also app-only and does not install OpenVPN, WireGuard or their system drivers. It is a recovery option for users who already have whichever VPN runtime they intend to use or do not need native VPN. It does not register a Start menu entry and does not self-update:
 
 1. Download the matching `LifeLink-Portable-<architecture>.zip`.
 2. Extract it to a folder you can write to.
@@ -67,4 +67,4 @@ The Windows LifeLink VPN workspace supports two native provider profile formats 
 
 WireGuard is pinned to 1.1.1 and bundled for x64, x86 and ARM64. Its signed MSI is embedded in the offline setup and full update payload. A portable ZIP does not install the driver. Imported WireGuard profiles are validated, and unsafe custom command hooks are rejected. Temporary private-key configuration files are ACL-restricted to the signed-in user, Local System and Administrators and are removed only after LifeLink confirms that the tunnel service has stopped.
 
-The free VPN Gate directory is OpenVPN-only. LifeLink does not convert an OpenVPN profile into WireGuard or claim that WireGuard providers can use VPN Gate relays; a WireGuard configuration must be supplied by the chosen provider.
+The free VPN Gate directory is OpenVPN-only. LifeLink does not convert an OpenVPN profile into WireGuard or claim that WireGuard providers can use VPN Gate relays; a WireGuard configuration must be supplied by the chosen provider. New LifeLink Windows installs select only the OpenVPN command-line engine, OpenSSL and tunnel drivers from the upstream MSI; the separate OpenVPN tray GUI and its logon-start feature are not selected. LifeLink remains the single VPN interface.
