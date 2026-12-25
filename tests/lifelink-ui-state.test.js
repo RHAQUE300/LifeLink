@@ -413,7 +413,11 @@ assert.ok(html.includes("function lifeLinkFinishGitHubOAuthCallback(){\n try{ret
 assert.ok(githubCallbackSource.indexOf("sessionStorage.setItem('lifelink.oauth.github_callback_active','1')") <
   githubCallbackSource.indexOf("sessionStorage.removeItem('lifelink.oauth_state')"),
   'the active callback marker is stored before OAuth state is consumed');
-assert.ok(html.includes("if(!sessionStorage.getItem('lifelink.oauth_state')&&!sessionStorage.getItem('lifelink.oauth.github_callback_active'))lifeLinkRestoreOAuthReturnRoute()"),
+const bootAuthStart = html.indexOf('(async function bootAuth(){');
+const bootAuthEnd = html.indexOf('finishLifeLinkStartup();', bootAuthStart);
+const bootAuthSource = html.slice(bootAuthStart, bootAuthEnd);
+assert.ok(bootAuthStart >= 0 && bootAuthEnd > bootAuthStart);
+assert.ok(bootAuthSource.includes("if(!sessionStorage.getItem('lifelink.oauth_state')&&!sessionStorage.getItem('lifelink.oauth.github_callback_active'))lifeLinkRestoreOAuthReturnRoute()"),
   'bootAuth must not consume the saved route while the GitHub code exchange is active');
 
 assert.ok(githubCallbackSource.includes("if(!returnedToSavedRoute)location.hash='#/apps'"),
@@ -460,6 +464,7 @@ managerDocument.activeElement = {};
 managerNode.dispatch('focusout');
 flushTimers();
 assert.equal(managerNode.innerHTML, 'latest status', 'latest status markup applies after the user leaves the form');
+assert.equal(managerHelpers.lifeLinkRefreshBlocked(managerNode), false, 'a released pointer and focus leave the manager safe to refresh');
 
 hovered = true;
 managerNode.dispatch('pointerenter');
