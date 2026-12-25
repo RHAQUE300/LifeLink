@@ -599,8 +599,16 @@ internal sealed class OpenVpnEngine : IDisposable
                 }
             };
             route.Start();
-            var output = route.StandardOutput.ReadToEnd();
-            if (!route.WaitForExit(5000)) { try { route.Kill(true); } catch { } return false; }
+            var outputTask = route.StandardOutput.ReadToEndAsync();
+            var errorTask = route.StandardError.ReadToEndAsync();
+            if (!route.WaitForExit(5000))
+            {
+                try { route.Kill(entireProcessTree: true); } catch { }
+                try { route.WaitForExit(2000); } catch { }
+                return false;
+            }
+            var output = outputTask.GetAwaiter().GetResult();
+            _ = errorTask.GetAwaiter().GetResult();
             return route.ExitCode == 0 && HasSplitDefaultRoutes(output);
         }
         catch { return false; }
