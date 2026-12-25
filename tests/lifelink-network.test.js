@@ -50,6 +50,8 @@ const csv = [
 
 const servers = parseServerDirectory(csv);
 assert.equal(servers.length, 2, 'only valid public relay rows with OpenVPN configurations are retained');
+assert.equal(servers.some(server => ['192.168.1.2', '127.0.0.1', '100.64.0.1'].includes(server.ip)), false,
+  'private, loopback and carrier-grade NAT addresses must never be offered as public VPN relays');
 assert.equal(servers[0].country, 'Japan');
 assert.equal(servers[0].free, true);
 assert.equal(servers[0].source, 'VPN Gate public volunteer relay');
