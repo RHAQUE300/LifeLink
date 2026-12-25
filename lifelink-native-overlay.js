@@ -5,6 +5,8 @@
   let started = false;
   let frameId = null;
   let observer = null;
+  let resizeObserver = null;
+  const observedOverlays = new WeakSet();
 
   function hasNativeBridge() {
     return !!(root.chrome && root.chrome.webview &&
@@ -36,8 +38,16 @@
       const zIndex = Number.parseFloat(style.zIndex);
       if (style.position !== 'fixed' ||
           !Number.isFinite(zIndex) || zIndex < 40 ||
-          style.display === 'none' || style.visibility === 'hidden') {
+          style.display === 'none' || style.visibility !== 'visible') {
         continue;
+      }
+      if (resizeObserver && !observedOverlays.has(element)) {
+        try {
+          resizeObserver.observe(element);
+          observedOverlays.add(element);
+        } catch {
+          // An element can be detached while a render is being reconciled.
+        }
       }
 
       let rect;
@@ -119,6 +129,9 @@
         childList: true,
         subtree: true
       });
+    }
+    if (typeof root.ResizeObserver === 'function') {
+      resizeObserver = new root.ResizeObserver(schedulePublish);
     }
 
     root.addEventListener('resize', schedulePublish, { passive: true });
