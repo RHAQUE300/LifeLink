@@ -79,7 +79,7 @@ internal sealed class OpenVpnEngine : IDisposable
                 _managementSession?.Dispose();
                 _managementSession = null;
                 _managementHistory.Clear();
-                _managementSequence = 0;
+                // Keep sequence IDs unique across relay reconnects during this engine lifetime.
                 _bytesReceived = 0;
                 _bytesSent = 0;
                 _managementState = "Starting OpenVPN management channel.";
