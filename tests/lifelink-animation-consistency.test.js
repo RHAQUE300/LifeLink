@@ -48,6 +48,33 @@ assert.match(motion, /--ll-motion-ease:\s*cubic-bezier\(\.22, 1, \.36, 1\)/,
   'the shared motion system must define one standard ease-out curve');
 assert.match(motion, /--ll-motion-spring:\s*cubic-bezier\(\.18, 1\.25, \.35, 1\)/,
   'the shared motion system must define one shared spring curve');
+
+assert.match(motion, /--ll-motion-linear:\\s*linear;/,
+  'the shared motion system must define a linear cadence for spinners and countdowns');
+assert.match(motion, /--ll-motion-pulse-ease:\\s*ease-in-out;/,
+  'repeating status signals must use one shared pulse easing curve');
+assert.match(motion, /--ll-motion-stagger:\\s*40ms;/,
+  'the first stagger step must use the shared 40 ms interval');
+assert.match(motion, /--ll-motion-stagger-double:\\s*80ms;/,
+  'the second stagger step must use the shared 80 ms interval');
+assert.match(motion, /#lifelink-motion-cascade#lifelink-motion-cascade#lifelink-motion-cascade/,
+  'the global motion guard must outrank embedded component styles that appear after the head stylesheet');
+assert.match(motion, /transition-duration:\\s*var\\(--ll-motion-normal\\) !important;[\\s\\S]*?animation-duration:\\s*var\\(--ll-motion-enter\\) !important;/,
+  'every existing transition and keyframe animation must receive shared default timing');
+assert.match(motion, /input, select, textarea[\\s\\S]*?transition-duration:\\s*var\\(--ll-motion-fast\\) !important;/,
+  'form controls and compact feedback must retain the shared fast duration');
+assert.match(motion, /#ai-full:not\\(\\.morphing\\)[\\s\\S]*?transition-duration:\\s*var\\(--ll-motion-slow\\) !important;/,
+  'large panels and disclosures must use the shared slow duration');
+assert.match(motion, /\\.browser-spinner, \\.smart-break-loading i[\\s\\S]*?animation-duration:\\s*var\\(--ll-motion-spinner\\) !important;/,
+  'all loading spinners must use the shared spinner cadence');
+assert.match(motion, /\\.ai-live-pulse, \\.ll-connector-pulse[\\s\\S]*?animation-duration:\\s*var\\(--ll-motion-pulse\\) !important;/,
+  'all ongoing status signals must use the shared pulse cadence');
+assert.match(motion, /\\.dismiss-reason-timer i[\\s\\S]*?animation-duration:\\s*var\\(--ll-motion-countdown\\) !important;/,
+  'countdown animation must retain the actual two-second countdown duration');
+assert.doesNotMatch(motion, /transition-property:\\s*all/i,
+  'the global normaliser must not create transitions on elements that did not opt into motion');
+assert.doesNotMatch(html, /\\.\\s*animate\\s*\\(/,
+  'the app must not introduce Web Animations API calls that bypass the shared CSS policy');
 assert.doesNotMatch(motion, /body:not\(\.rm\) \*,\s*body:not\(\.rm\) \*::before/,
   'normal motion must not create transitions on every DOM element');
 assert.match(motion, /transition-property: transform, box-shadow, background-color,[\s\S]*?border-color, color, opacity, filter !important/,
