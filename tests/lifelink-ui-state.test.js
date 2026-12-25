@@ -359,6 +359,16 @@ const restoreOAuthRoute = vm.runInNewContext(
 assert.equal(restoreOAuthRoute(), true);
 assert.equal(routeLocation.hash, '#/apps', 'OAuth restores the original page even if the callback supplies a default #/login route');
 assert.equal(routeStorage.has('lifelink.oauth.returnRoute'), false, 'OAuth return route is consumed after restoration');
+
+const githubCallbackStart = html.indexOf('(async function handleOAuthCallback(){');
+const githubCallbackEnd = html.indexOf('// ===== LifeLink interface language support =====', githubCallbackStart);
+assert.ok(githubCallbackStart >= 0 && githubCallbackEnd > githubCallbackStart,
+  'the GitHub OAuth callback must remain independently testable');
+const githubCallbackSource = html.slice(githubCallbackStart, githubCallbackEnd);
+assert.ok(githubCallbackSource.includes('lifeLinkRestoreOAuthReturnRoute()'),
+  'GitHub OAuth must restore the page that initiated authorization');
+assert.ok(githubCallbackSource.includes("if(!returnedToSavedRoute)location.hash='#/apps'"),
+  'GitHub OAuth falls back to Apps only when no saved route exists');
 assert.ok(!html.includes("render();if(location.hash==='#/settings')refreshMicrosoftConnectionStatus();scrollTo(0,0);"),
   'route changes must not unconditionally discard restored scroll position');
 
