@@ -218,4 +218,47 @@ async Task InvokeManagementCommand(int port, string password, string command)
     listener.Stop();
 }
 
+// Verify that the full OpenVPN failure log is copied out of the temporary
+// session directory before cleanup can remove it.
+var saveDiagnostics = engineType.GetMethod("SaveDiagnostics", BindingFlags.NonPublic | BindingFlags.Instance)
+    ?? throw new InvalidOperationException("OpenVPN diagnostic preservation method was not found.");
+var diagnosticRoot = Path.Combine(Path.GetTempPath(), "LifeLink-OpenVPN-Diagnostics-Test-" + Guid.NewGuid().ToString("N"));
+var diagnosticSession = Path.Combine(diagnosticRoot, "Vpn", "Session");
+Directory.CreateDirectory(diagnosticSession);
+var diagnosticLog = Path.Combine(diagnosticSession, "openvpn.log");
+File.WriteAllText(diagnosticLog, string.Join(Environment.NewLine, new[]
+{
+    "TCP/UDP: Preserving recently used remote address",
+    "TLS Error: TLS key negotiation failed to occur within 60 seconds",
+    "SIGTERM[soft,tls-error] received, process exiting"
+}));
+var engine = Activator.CreateInstance(
+    engineType,
+    BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic,
+    binder: null,
+    args: new object[] { diagnosticRoot },
+    culture: null)!;
+try
+{
+    var savedPath = (string)saveDiagnostics.Invoke(engine, new object[]
+    {
+        diagnosticLog, "Japan", ip, DateTime.UtcNow.AddMinutes(-2),
+        "Connection attempt timed out.", null!
+    })!;
+    Check(File.Exists(savedPath), "failed OpenVPN attempts must write a persistent diagnostic file");
+    var savedText = File.ReadAllText(savedPath);
+    Check(savedText.Contains("TLS key negotiation failed", StringComparison.Ordinal) &&
+          savedText.Contains("Japan", StringComparison.Ordinal) &&
+          savedText.Contains(ip, StringComparison.Ordinal),
+        "persistent diagnostics must retain the real OpenVPN TLS error and relay context");
+    Directory.Delete(diagnosticSession, recursive: true);
+    Check(File.Exists(savedPath) && File.ReadAllText(savedPath).Contains("TLS key negotiation failed", StringComparison.Ordinal),
+        "session cleanup must not delete the saved VPN diagnostic log");
+}
+finally
+{
+    (engine as IDisposable)?.Dispose();
+    try { Directory.Delete(diagnosticRoot, recursive: true); } catch { }
+}
+
 Console.WriteLine("LifeLink OpenVPN profile parser regression tests passed.");
