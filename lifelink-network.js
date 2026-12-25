@@ -333,8 +333,11 @@
     const connectDisabled = !nativeBridge || !selected || state.connectionStatus === 'disconnecting' || (macTunnelblick && state.connectionStatus === 'connecting');
     const connectLabel = macTunnelblick ? 'Import to Tunnelblick' :
       (state.connectionStatus === 'connected' || state.connectionStatus === 'connecting' || state.connectionStatus === 'error' ? 'Disconnect VPN' : state.connectionStatus === 'disconnecting' ? 'Disconnecting…' : 'Connect' + (selected ? ' to ' + escapeHtml(selected.country) : ''));
-    const runtimeLink = state.connectionStatus === 'missing-runtime'
-      ? (macTunnelblick ? ' <a href="https://www.tunnelblick.net/downloads.html" target="_blank" rel="noopener noreferrer">Install free Tunnelblick</a>' : ' <a href="https://openvpn.net/community-downloads/" target="_blank" rel="noopener noreferrer">Install OpenVPN Community</a>') : '';
+    const runtimeLink = state.connectionStatus === 'missing-wireguard-runtime'
+      ? ' <a href="https://www.wireguard.com/install/" target="_blank" rel="noopener noreferrer">Install WireGuard for Windows</a>'
+      : state.connectionStatus === 'missing-runtime'
+        ? (macTunnelblick ? ' <a href="https://www.tunnelblick.net/downloads.html" target="_blank" rel="noopener noreferrer">Install free Tunnelblick</a>' : ' <a href="https://openvpn.net/community-downloads/" target="_blank" rel="noopener noreferrer">Install OpenVPN Community</a>')
+        : '';
     const importedWireGuard = state.importedProfileType === 'wireguard';
     const importedProtocolName = importedWireGuard ? 'WireGuard' : 'OpenVPN';
     const profileCredentialsHtml = !importedWireGuard
@@ -354,7 +357,7 @@
     panel.innerHTML = [
       '<section class="glass card" style="grid-column:1/-1;padding:20px">',
       '<div class="row" style="justify-content:space-between;gap:12px;flex-wrap:wrap;border:0;padding-top:0">',
-      '<div><h2 style="margin:0">LifeLink VPN</h2><p class="sub" style="margin:4px 0 0">' + (macTunnelblick ? 'Free public relays · Tunnelblick hand-off for macOS' : 'VPN Gate free relays + imported OpenVPN providers · device-wide Windows VPN tunnel') + '</p></div>',
+      '<div><h2 style="margin:0">LifeLink VPN</h2><p class="sub" style="margin:4px 0 0">' + (macTunnelblick ? 'Free public relays · Tunnelblick hand-off for macOS' : 'VPN Gate free relays + imported OpenVPN and WireGuard providers · one LifeLink-controlled Windows VPN workspace') + '</p></div>',
       '<span class="tag low">VPN Gate + imported profiles</span></div>',
       '<div class="row" style="gap:8px;flex-wrap:wrap"><button type="button" class="btn pri" data-vpn-action="automatic" ' + (sessionActive ? 'disabled ' : '') + 'aria-pressed="' + String(state.mode === 'automatic') + '">⚡ Automatic</button><button type="button" class="btn" data-vpn-action="manual" ' + (sessionActive ? 'disabled ' : '') + 'aria-pressed="' + String(state.mode === 'manual') + '">🌐 Manual selection</button><button type="button" class="btn" data-vpn-action="refresh">↻ Refresh free servers</button></div>',
       '<p class="sub" style="margin:8px 0 12px">' + escapeHtml(state.status) + '</p>',
