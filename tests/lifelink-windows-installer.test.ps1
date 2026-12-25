@@ -174,7 +174,7 @@ Assert-Contains $docs 'LifeLink-Setup-win-x86\.exe' "Windows install instruction
 Assert-Contains $docs 'LifeLink-Setup-win-arm64\.exe' "Windows install instructions must recommend the ARM64 bundled setup."
 Assert-Contains $docs 'offline setup EXE' "Windows docs must state that the recommended bundle works offline."
 Assert-Contains $docs 'full update package contains the LifeLink app update plus the matching OpenVPN Community and WireGuard MSIs' "Windows docs must confirm both engines are delivered through in-app updates."
-Assert-Contains $docs 'remains installed' "Windows docs must explain OpenVPN remains after LifeLink removal."
+Assert-Contains $docs 'remain installed' "Windows docs must explain both VPN runtimes remain installed after LifeLink removal."
 Assert-Contains $docs 'Portable ZIP copies do not self-update' "Portable installs must have a documented migration path to the bundled setup."
 Assert-Contains $docs 'Both MSI packages are signature-verified during CI' "Windows docs must document signature verification for both VPN runtimes."
 Assert-Contains $docs 'portable ZIP' "Windows docs must retain the portable fallback."
