@@ -511,10 +511,7 @@ internal sealed class OpenVpnEngine : IDisposable
                     lock (_gate)
                     {
                         if (ReferenceEquals(_managementSession, session))
-                        {
                             _managementSession = null;
-                            _managementState = "Disconnected";
-                        }
                     }
                     if (readerTask is not null)
                     {
