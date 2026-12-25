@@ -32,6 +32,15 @@
     return amount.toFixed(amount >= 100 ? 0 : amount >= 10 ? 1 : 2) + ' ' + units[index];
   }
 
+  function detectImportedProfileType(profileText) {
+    const source = String(profileText || '');
+    if (/^\s*\[Interface\]\s*$/mi.test(source) && /^\s*\[Peer\]\s*$/mi.test(source))
+      return 'wireguard';
+    if (/^\s*(?:client|remote|dev|proto)\b|^\s*<(?:ca|cert|key)>/mi.test(source))
+      return 'openvpn';
+    return null;
+  }
+
   function normaliseManagementEvent(message) {
     if (!message || !Number.isFinite(Number(message.sequence)) || Number(message.sequence) < 1) return null;
     const kind = String(message.kind || 'info').toLowerCase();
@@ -364,7 +373,7 @@
   }
 
   function mount(panel) {
-    const state = activeVpnState || { mode: 'automatic', country: 'all', servers: [], selectedId: '', status: 'Searching the free VPN directory…', loading: false, connectionStatus: 'disconnected', connectionMessage: 'Checking native VPN engine…', failedServerIds: [], retryCount: 0, diagnosticHistory: loadVpnDiagnostics(root), managementEvents: [], managementState: 'Waiting for OpenVPN', bytesReceived: 0, bytesSent: 0, importedProfileBase64: '', importedProfileName: '', importedProfileBytes: 0, importedProfileType: 'openvpn', importedUsername: '', importedPassword: '', activeProfileName: '', lastRelay: loadLastRelay(root) };
+    const state = activeVpnState || { mode: 'automatic', country: 'all', servers: [], selectedId: '', status: 'Searching the free VPN directory…', loading: false, connectionStatus: 'disconnected', connectionMessage: 'Checking native VPN engine…', failedServerIds: [], retryCount: 0, diagnosticHistory: loadVpnDiagnostics(root), managementEvents: [], managementState: 'Waiting for OpenVPN', bytesReceived: 0, bytesSent: 0, importedProfileBase64: '', importedProfileName: '', importedProfileBytes: 0, importedProfileType: 'openvpn', importedUsername: '', importedPassword: '', activeProfileName: '', activeProfileType: '', lastRelay: loadLastRelay(root) };
     activeVpnState = state;
     activeVpnManualPanel = panel;
     const update = () => {
@@ -606,7 +615,8 @@
         const protocolName = profileType === 'wireguard' ? 'WireGuard' : 'OpenVPN';
         const profileName = String(state.importedProfileName || ('Imported ' + protocolName + ' profile')).replace(/\\.(?:ovpn|conf)$/i, '').slice(0, 120);
         state.mode = 'manual';
-        state.activeProfileName = profileName + ' · ' + protocolName;
+        state.activeProfileName = profileName;
+        state.activeProfileType = profileType;
         state.selectedId = 'profile:' + profileName;
         state.lastRelay = saveLastRelay(root, { id: state.selectedId, label: profileName + ' · imported ' + protocolName + ' profile', kind: 'profile' });
         state.managementEvents = [];
@@ -710,9 +720,9 @@
           try {
             const bytes = new Uint8Array(reader.result);
             const decodedText = new root.TextDecoder('utf-8', { fatal: true }).decode(bytes);
-            const isWireGuard = /^\s*\[Interface\]\s*$/mi.test(decodedText) && /^\s*\[Peer\]\s*$/mi.test(decodedText);
-            const isOpenVpn = /^\s*(?:client|remote|dev|proto)\b|^\s*<(?:ca|cert|key)>/mi.test(decodedText);
-            if (!isWireGuard && !isOpenVpn) throw new Error('The file is neither a recognised WireGuard configuration nor an OpenVPN profile.');
+            const detectedProfileType = detectImportedProfileType(decodedText);
+            if (!detectedProfileType) throw new Error('The file is neither a recognised WireGuard configuration nor an OpenVPN profile.');
+            const isWireGuard = detectedProfileType === 'wireguard';
             let binary = '';
             for (let offset = 0; offset < bytes.length; offset += 0x8000)
               binary += String.fromCharCode(...bytes.subarray(offset, Math.min(offset + 0x8000, bytes.length)));
@@ -752,7 +762,7 @@
     const actionText = connected || status === 'error' ? 'Disconnect LifeLink VPN' :
       status === 'connecting' || status === 'disconnecting' ? 'Connection in progress' : 'Connect automatically';
     const locationText = selected ? escapeHtml(selected.country + ' · ' + selected.ip) :
-      (state.activeProfileName ? escapeHtml(state.activeProfileName + ' · imported OpenVPN profile') :
+      (state.activeProfileName ? escapeHtml(state.activeProfileName + ' · imported ' + (state.activeProfileType === 'wireguard' ? 'WireGuard' : 'OpenVPN') + ' profile') :
         (state.lastRelay && state.lastRelay.label ? escapeHtml(state.lastRelay.label) :
           (state.loading ? 'Finding a suitable free relay…' : 'Automatic · best available free relay')));
     panel.innerHTML = '<div class="ll-vpn-quick">' +
@@ -791,7 +801,7 @@
     };
   }
 
-  const api = { parseCsvLine, parseServerDirectory, rankServers, loadServers, isVpnSessionActive, hasMacTunnelblickBridge, loadVpnDiagnostics, saveVpnDiagnostic, formatBytes, normaliseManagementEvent, loadLastRelay, saveLastRelay, renderQuickIsland, mountQuickIsland, mount };
+  const api = { parseCsvLine, parseServerDirectory, rankServers, loadServers, isVpnSessionActive, hasMacTunnelblickBridge, loadVpnDiagnostics, saveVpnDiagnostic, formatBytes, detectImportedProfileType, normaliseManagementEvent, loadLastRelay, saveLastRelay, renderQuickIsland, mountQuickIsland, mount };
   if (root) root.LifeLinkNetwork = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);
