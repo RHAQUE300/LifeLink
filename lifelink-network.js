@@ -710,8 +710,8 @@
           try {
             const bytes = new Uint8Array(reader.result);
             const decodedText = new root.TextDecoder('utf-8', { fatal: true }).decode(bytes);
-            const isWireGuard = /^\\s*\\[Interface\\]\\s*$/mi.test(decodedText) && /^\\s*\\[Peer\\]\\s*$/mi.test(decodedText);
-            const isOpenVpn = /^\\s*(?:client|remote|dev|proto|<ca>|<cert>|<key>)\\b?/mi.test(decodedText);
+            const isWireGuard = /^\s*\[Interface\]\s*$/mi.test(decodedText) && /^\s*\[Peer\]\s*$/mi.test(decodedText);
+            const isOpenVpn = /^\s*(?:client|remote|dev|proto)\b|^\s*<(?:ca|cert|key)>/mi.test(decodedText);
             if (!isWireGuard && !isOpenVpn) throw new Error('The file is neither a recognised WireGuard configuration nor an OpenVPN profile.');
             let binary = '';
             for (let offset = 0; offset < bytes.length; offset += 0x8000)
