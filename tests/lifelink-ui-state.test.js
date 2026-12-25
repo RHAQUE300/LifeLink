@@ -268,7 +268,7 @@ duplicateFirst.firstField.value = 'Left card draft';
 duplicateFirst.secondField.value = 'Right card draft';
 document.dispatchEvent({ type: 'input', target: duplicateFirst.firstField });
 document.dispatchEvent({ type: 'input', target: duplicateFirst.secondField });
-ui.capture('apps');
+ui.capture('duplicate-test');
 const duplicateSecond = duplicateFieldLayout('second');
 FakeElement.templates.set('duplicate-refresh', [duplicateSecond.root]);
 main.innerHTML = 'duplicate-refresh';
