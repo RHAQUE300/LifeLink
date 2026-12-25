@@ -110,7 +110,7 @@ Assert-Contains $wireGuardEngine 'WireGuardTunnel\
 Assert-Contains $openVpnEngine 'Registry\.LocalMachine\.OpenSubKey' "OpenVPN runtime discovery must check registered MSI install locations."
 Assert-Contains $openVpnUpdater 'RequiredOpenVpnVersion = "2\.7\.10"' "The in-app update dependency version must be pinned."
 Assert-Contains $openVpnUpdater 'Verb = "runas"' "The in-app OpenVPN MSI must request Windows administrator approval."
-Assert-Contains $openVpnUpdater 'process\.ExitCode is not' "The app must fail the dependency gate when Windows Installer fails."
+Assert-Contains $openVpnUpdater 'process\.ExitCode is not' "The app must detect and report an OpenVPN MSI failure so that only the OpenVPN provider is unavailable."
 Assert-Contains $openVpnUpdater 'Architecture\.Arm64' "The in-app updater must select the ARM64 OpenVPN payload."
 Assert-Contains $openVpnUpdater 'Architecture\.X64' "The in-app updater must select the x64 OpenVPN payload."
 Assert-Contains $openVpnUpdater 'Architecture\.X86' "The in-app updater must select the x86 OpenVPN payload."
