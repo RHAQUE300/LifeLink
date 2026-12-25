@@ -428,4 +428,76 @@ finally
     try { Directory.Delete(diagnosticRoot, recursive: true); } catch { }
 }
 
-Console.WriteLine("LifeLink OpenVPN profile parser regression tests passed.");
+
+var wireGuardType = desktopAssembly.GetType("LifeLink.Desktop.WireGuardTunnelEngine", throwOnError: true)!;
+var wireGuardPrepare = wireGuardType.GetMethod("PrepareProfile", BindingFlags.NonPublic | BindingFlags.Static)
+    ?? throw new InvalidOperationException("WireGuard profile validator was not found.");
+string PrepareWireGuard(string profile)
+{
+    try { return (string)wireGuardPrepare.Invoke(null, new object[] { profile })!; }
+    catch (TargetInvocationException ex) when (ex.InnerException is not null) { throw ex.InnerException; }
+}
+var privateKey = Convert.ToBase64String(Enumerable.Range(1, 32).Select(value => (byte)value).ToArray());
+var publicKey = Convert.ToBase64String(Enumerable.Range(33, 32).Select(value => (byte)value).ToArray());
+var presharedKey = Convert.ToBase64String(Enumerable.Range(65, 32).Select(value => (byte)value).ToArray());
+var validWireGuard = string.Join("\n", new[]
+{
+    "[Interface]",
+    "PrivateKey = " + privateKey,
+    "Address = 10.20.0.2/32, fd00:1234::2/128",
+    "DNS = 1.1.1.1, 2606:4700:4700::1111",
+    "MTU = 1420",
+    "[Peer]",
+    "PublicKey = " + publicKey,
+    "PresharedKey = " + presharedKey,
+    "Endpoint = vpn.example.net:51820",
+    "AllowedIPs = 0.0.0.0/0, ::/0",
+    "PersistentKeepalive = 25"
+});
+var preparedWireGuard = PrepareWireGuard(validWireGuard);
+Check(preparedWireGuard.Contains("[Interface]", StringComparison.Ordinal) &&
+      preparedWireGuard.Contains("[Peer]", StringComparison.Ordinal) &&
+      preparedWireGuard.Contains("Endpoint = vpn.example.net:51820", StringComparison.Ordinal) &&
+      preparedWireGuard.Contains("AllowedIPs = 0.0.0.0/0, ::/0", StringComparison.Ordinal) &&
+      preparedWireGuard.Contains("PresharedKey = " + presharedKey, StringComparison.Ordinal),
+    "valid WireGuard keys, addresses, DNS, endpoints and allowed networks must survive validation");
+Check(!preparedWireGuard.Contains("PostUp", StringComparison.OrdinalIgnoreCase) &&
+      !preparedWireGuard.Contains("SaveConfig", StringComparison.OrdinalIgnoreCase),
+    "the normalized WireGuard profile must not contain command hooks or untrusted manager settings");
+
+void RejectWireGuard(string profile, string expected, string description)
+{
+    Exception? failure = null;
+    try { _ = PrepareWireGuard(profile); }
+    catch (Exception ex) { failure = ex; }
+    Check(failure is InvalidOperationException &&
+          failure.Message.Contains(expected, StringComparison.OrdinalIgnoreCase),
+        description + " (actual: " + (failure?.Message ?? "no exception") + ")");
+}
+
+RejectWireGuard("[Interface]\nAddress = 10.0.0.2/32\n[Peer]\nPublicKey = " + publicKey +
+                "\nEndpoint = vpn.example.net:51820\nAllowedIPs = 0.0.0.0/0",
+    "PrivateKey", "WireGuard profiles must require an Interface private key");
+RejectWireGuard("[Interface]\nPrivateKey = not-a-key\nAddress = 10.0.0.2/32\n[Peer]\nPublicKey = " + publicKey +
+                "\nEndpoint = vpn.example.net:51820\nAllowedIPs = 0.0.0.0/0",
+    "32-byte", "WireGuard private keys must be validated as 32-byte Base64 values");
+RejectWireGuard("[Interface]\nPrivateKey = " + privateKey + "\nAddress = 10.0.0.2/32\nPostUp = powershell.exe\n[Peer]\nPublicKey = " + publicKey +
+                "\nEndpoint = vpn.example.net:51820\nAllowedIPs = 0.0.0.0/0",
+    "unsupported or unsafe", "WireGuard command hooks must be rejected");
+RejectWireGuard("[Interface]\nPrivateKey = " + privateKey + "\nAddress = 10.0.0.2/32\n[Peer]\nPublicKey = " + publicKey +
+                "\nAllowedIPs = 0.0.0.0/0",
+    "Endpoint", "WireGuard peers without an explicit endpoint must be rejected");
+RejectWireGuard("[Interface]\nPrivateKey = " + privateKey + "\nAddress = 10.0.0.2/33\n[Peer]\nPublicKey = " + publicKey +
+                "\nEndpoint = vpn.example.net:51820\nAllowedIPs = 0.0.0.0/0",
+    "invalid IP network", "WireGuard address prefixes must stay within the IP address family");
+RejectWireGuard("[Interface]\nPrivateKey = " + privateKey + "\nAddress = 10.0.0.2/32\n[Peer]\nPublicKey = " + publicKey +
+                "\nEndpoint = https://vpn.example.net:51820\nAllowedIPs = 0.0.0.0/0",
+    "invalid host", "WireGuard endpoints must reject URL schemes and arbitrary URLs");
+RejectWireGuard("[Interface]\nPrivateKey = " + privateKey + "\nAddress = 10.0.0.2/32\n[Peer]\nPublicKey = " + publicKey +
+                "\nEndpoint = vpn.example.net:99999\nAllowedIPs = 0.0.0.0/0",
+    "port", "WireGuard endpoint ports must be within the valid range");
+RejectWireGuard("[Interface]\nPrivateKey = " + privateKey + "\nAddress = 10.0.0.2/32\n[Peer]\nPublicKey = " + publicKey +
+                "\nEndpoint = vpn.example.net:51820\nAllowedIPs = 0.0.0.0/0\nPreDown = cmd.exe",
+    "unsupported or unsafe", "WireGuard teardown hooks must be rejected");
+
+Console.WriteLine("LifeLink VPN profile parser regression tests passed.");
