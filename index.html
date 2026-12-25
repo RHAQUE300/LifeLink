@@ -2130,7 +2130,9 @@ function scheduleCloudWorkspaceSync(){
 }
 async function finishSupabaseLogin(user){
   if(!user?.email)throw new Error('Authenticated user has no email address');
-  currentEmail=user.email.toLowerCase();
+  const nextEmail=user.email.toLowerCase();
+  lifeLinkResetConnectorStatusForAccount(nextEmail);
+  currentEmail=nextEmail;
   if(!userAccounts[currentEmail])userAccounts[currentEmail]={data:freshUserData(nameFromEmail(currentEmail))};
   if(!userAccounts[currentEmail].data)userAccounts[currentEmail].data=freshUserData(nameFromEmail(currentEmail));
   localStorage.setItem('lifelink.currentEmail',currentEmail);
@@ -2205,6 +2207,13 @@ function freshUserData(name){
 }
 
 let currentEmail = null,lifeLinkGitHubOAuthCallbackActive=false;
+function lifeLinkResetConnectorStatusForAccount(nextEmail){
+ const next=String(nextEmail||'').trim().toLowerCase();
+ if(String(currentEmail||'').trim().toLowerCase()===next)return false;
+ googleConnectionStatus=null;googleConnectionError='';
+ microsoftConnectionStatus=null;microsoftConnectionLoading=false;microsoftConnectionError='';
+ return true;
+}
 function lifeLinkRememberOAuthReturnRoute(){
  try{const route=String(location.hash||'');if(/^#\/[a-z][a-z0-9_-]*(?:\/[^?#]*)?$/i.test(route))sessionStorage.setItem('lifelink.oauth.returnRoute',route);window.LifeLinkUIState?.flush()}
  catch(error){console.warn('LifeLink could not preserve the current route before authorization:',error)}
@@ -2304,6 +2313,7 @@ function loadUserSession(){
 try{loadUserSession();}
 catch(error){
   console.error('LifeLink could not restore the saved workspace. Opening sign-in instead.',error);
+  lifeLinkResetConnectorStatusForAccount(null);
   currentEmail=null;
   S={loggedIn:false};
 }
@@ -5153,6 +5163,7 @@ function enterApp(msg){
   if(msg)toast(msg);
 }
 function loginAsDemo(){
+  lifeLinkResetConnectorStatusForAccount('demo@lifelink.com');
   currentEmail='demo@lifelink.com';
   if(!userAccounts[currentEmail]){userAccounts[currentEmail]={pass:'password123',data:null};}
   localStorage.setItem('lifelink.currentEmail',currentEmail);
@@ -11034,6 +11045,7 @@ const X=(i,b)=>{const taskId=String(i??''),t=S.tasks.find(x=>String(x.id)===task
    closeIsland();closeModal();closeBrowser();closeAIFull(true);
    clearInterval(iv);T.run=false;T.brk=false;document.title='LifeLink';
    resetTransientState();
+   lifeLinkResetConnectorStatusForAccount(null);
    currentEmail=null;
    localStorage.removeItem('lifelink.currentEmail');
    S={loggedIn:false};
@@ -11872,7 +11884,9 @@ function finishLifeLinkStartup(){
       supabaseSession=data.session;
       if(data.session?.user){
         if(!lifeLinkGitHubOAuthCallbackActive)lifeLinkRestoreOAuthReturnRoute();
-        currentEmail=data.session.user.email.toLowerCase();
+        const nextEmail=data.session.user.email.toLowerCase();
+        lifeLinkResetConnectorStatusForAccount(nextEmail);
+        currentEmail=nextEmail;
         if(!userAccounts[currentEmail])userAccounts[currentEmail]={data:freshUserData(nameFromEmail(currentEmail))};
         if(!userAccounts[currentEmail].data)userAccounts[currentEmail].data=freshUserData(nameFromEmail(currentEmail));
         localStorage.setItem('lifelink.currentEmail',currentEmail);
