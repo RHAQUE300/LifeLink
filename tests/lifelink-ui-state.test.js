@@ -147,6 +147,8 @@ first.input.value = 'Unsaved connector label';
 document.dispatchEvent({ type: 'input', target: first.input });
 first.authRedirect.value = 'https://example.test/callback?code=authorization-code-value&state=oauth-state-value';
 document.dispatchEvent({ type: 'input', target: first.authRedirect });
+first.vaultPassphrase.value = 'private-vault-passphrase';
+document.dispatchEvent({ type: 'input', target: first.vaultPassphrase });
 first.secret.value = 'must never be persisted';
 first.markedSecret.value = 'must not be persisted either';
 const oauthRedirect = first.panel.appendChild(new FakeElement('input', 'oauth-redirect'));
@@ -166,6 +168,7 @@ assert.ok(!stored.includes('must not be persisted either'));
 assert.ok(!stored.includes('sensitive-value'));
 assert.ok(!stored.includes('authorization-code-value'), 'OAuth redirect codes must never be persisted');
 assert.ok(!stored.includes('oauth-state-value'), 'OAuth state values must never be persisted');
+assert.ok(!stored.includes('private-vault-passphrase'), 'vault passphrases must never be persisted');
 assert.ok(!stored.includes('private-auth-code') && !stored.includes('private-state'));
 assert.ok(!stored.includes('private-access-token'));
 
@@ -180,6 +183,7 @@ assert.equal(second.input.value, 'Unsaved connector label', 'unfinished user-edi
 assert.equal(second.secret.value, '', 'password and API-secret fields are never restored');
 assert.equal(second.markedSecret.value, 'sensitive-value', 'data-sensitive fields are not overwritten');
 assert.equal(second.authRedirect.value, '', 'OAuth redirect URLs are never restored into the UI');
+assert.equal(second.vaultPassphrase.value, '', 'vault passphrases are never restored into the UI');
 
 const third = makePanel();
 FakeElement.templates.set('partial-refresh', [third.details, third.input, third.secret, third.markedSecret]);
