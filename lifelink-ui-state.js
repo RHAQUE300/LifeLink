@@ -19,7 +19,7 @@ function create(options){
  let activeRoute=null,activeAccount=accountValue(),timer=null,restoring=false,bound=false;
  const pendingReplacements=new WeakMap(),scheduledReplacements=new WeakSet(),memorySnapshots=new Map(),dirtyFields=new WeakSet(),dirtyRoutes=new Set();
  function accountValue(){try{return String(getAccount()||'local').trim().toLowerCase().slice(0,320)||'local'}catch(_){return'local'}}
- function hashAccount(value){let h=2166136261;for(let i=0;i<value.length;i++){h^=value.charCodeAt(i);h=Math.imul(h,16777619)}return(h>>>0).toString(36)}
+ function hashAccount(value){return[2166136261,2246822519,3266489917,668265263].map(seed=>{let h=seed;for(let i=0;i<value.length;i++){h^=value.charCodeAt(i);h=Math.imul(h,16777619)}return(h>>>0).toString(36)}).join('-')}
  function routeName(value){
   const raw=String(value||(host&&host.location&&host.location.hash)||'#/home');
   const hash=raw.startsWith('#')?raw.slice(1):raw;
