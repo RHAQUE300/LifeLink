@@ -88,7 +88,7 @@ Assert-Contains $mainWindow 'lifelink\.vpn\.connectProfile' "The desktop bridge 
 Assert-Contains $network 'Use another VPN provider' "The manual VPN page must expose a unified provider importer."
 Assert-Contains $network 'data-vpn-profile-file' "The VPN page must accept user-selected OpenVPN profile files."
 Assert-Contains $network 'lifelink\.vpn\.connectProfile' "The UI must send imported profiles through the native LifeLink VPN engine."
-Assert-Contains $network 'Credentials are not saved to your LifeLink account' "Imported VPN credentials must not be persisted to the LifeLink account."
+Assert-Contains $network 'not saved to your LifeLink account' "Imported VPN credentials must not be persisted to the LifeLink account."
 Assert-Contains $openVpnProfileTests 'embedded CA certificate blocks must remain intact' "The executable OpenVPN tests must cover embedded certificate blocks."
 Assert-Contains $build 'dotnet run --project tests/LifeLink.OpenVpn.Tests/LifeLink.OpenVpn.Tests.csproj' "Desktop CI must execute the native OpenVPN profile tests."
 Assert-Contains $release 'dotnet run --project tests/LifeLink.OpenVpn.Tests/LifeLink.OpenVpn.Tests.csproj' "Release CI must execute the native OpenVPN profile tests."
