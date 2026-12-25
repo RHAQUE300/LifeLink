@@ -359,6 +359,13 @@ assert.ok(html.includes("const appsRoot=$('#al'),focused=document.activeElement"
   'Google status polling must not rerender the Apps workspace while it contains focus');
 assert.ok(html.includes('lifeLinkSetManagerMarkup(settings,markup)'));
 assert.ok(html.includes('lifeLinkSetManagerMarkup(apps,markup)'));
+const uiModule = fs.readFileSync('lifelink-ui-state.js', 'utf8');
+assert.ok(uiModule.includes("const outerDescriptor=Object.getOwnPropertyDescriptor(proto,'outerHTML')"));
+assert.ok(uiModule.includes("['replaceWith','insertAdjacentHTML','insertAdjacentElement','remove']"));
+assert.ok(uiModule.includes("querySelectorAll('[role=\"dialog\"],dialog')"),
+  'accessible dialogs must be included in nested replacement protection');
+assert.ok(uiModule.includes("'#browser-modal'"));
+assert.ok(uiModule.includes("'#af-main'"));
 const worker = fs.readFileSync('service-worker.js', 'utf8');
 assert.ok(worker.includes('lifelink-ui-state.js'));
 assert.ok(worker.includes('v15-global-ui-state-hardening'));
