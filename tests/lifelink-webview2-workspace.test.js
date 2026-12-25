@@ -175,7 +175,6 @@ assert.match(host, /LifeLinkView\.Clip = new RectangleGeometry\(new Rect\(left, 
   'only the visible island panel may be raised above the browser workspace');
 assert.match(host, /RefreshLifeLinkIslandOverlayBounds\(\)/,
   'an already-open island must be restored above WebView2 when the workspace opens');
-console.log('WebView2 workspace structure and bridge regression checks passed.');
 const storageMaintenance = fs.readFileSync(path.join(root, 'desktop/LifeLink.Desktop/WebView2StorageMaintenance.cs'), 'utf8');
 assert.match(storageMaintenance, /TimeSpan\.FromDays\(7\)/, 'WebView2 maintenance must run no more frequently than every seven days');
 assert.match(storageMaintenance, /TimeSpan\.FromDays\(90\)/, 'browsing history retention must be 90 days');
@@ -188,3 +187,4 @@ assert.match(storageMaintenance, /GetLastInputInfo/, 'maintenance must use Windo
 assert.match(host, /RunScheduledWebViewMaintenanceAsync/, 'the native WebView2 host must execute scheduled maintenance');
 assert.match(host, /_webViewMaintenanceTimer\.Start\(\)/, 'maintenance scheduler must start after the WebView2 profile is initialized');
 assert.match(host, /_webViewMaintenanceTimer\.Stop\(\)/, 'maintenance scheduler must stop when the desktop window closes');
+console.log('WebView2 workspace and storage-maintenance regression checks passed.');
