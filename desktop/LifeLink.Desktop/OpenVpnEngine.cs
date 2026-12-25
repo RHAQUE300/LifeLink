@@ -616,13 +616,20 @@ internal sealed class OpenVpnEngine : IDisposable
 
     private static bool HasSplitDefaultRoutes(string output)
     {
-        var first = System.Text.RegularExpressions.Regex.Match(
-            output, @"(?m)^\s*0\.0\.0\.0\s+128\.0\.0\.0\s+(\S+)\s+(\S+)");
-        var second = System.Text.RegularExpressions.Regex.Match(
-            output, @"(?m)^\s*128\.0\.0\.0\s+128\.0\.0\.0\s+(\S+)\s+(\S+)");
-        return first.Success && second.Success &&
-               string.Equals(first.Groups[1].Value, second.Groups[1].Value, StringComparison.OrdinalIgnoreCase) &&
-               string.Equals(first.Groups[2].Value, second.Groups[2].Value, StringComparison.OrdinalIgnoreCase);
+        var firstRoutes = System.Text.RegularExpressions.Regex.Matches(
+                output, @"(?m)^\\s*0\\.0\\.0\\.0\\s+128\\.0\\.0\\.0\\s+(\\S+)\\s+(\\S+)")
+            .Cast<System.Text.RegularExpressions.Match>()
+            .Select(match => (Gateway: match.Groups[1].Value, Interface: match.Groups[2].Value))
+            .ToArray();
+        var secondRoutes = System.Text.RegularExpressions.Regex.Matches(
+                output, @"(?m)^\\s*128\\.0\\.0\\.0\\s+128\\.0\\.0\\.0\\s+(\\S+)\\s+(\\S+)")
+            .Cast<System.Text.RegularExpressions.Match>()
+            .Select(match => (Gateway: match.Groups[1].Value, Interface: match.Groups[2].Value))
+            .ToArray();
+
+        return firstRoutes.Any(first => secondRoutes.Any(second =>
+            string.Equals(first.Gateway, second.Gateway, StringComparison.OrdinalIgnoreCase) &&
+            string.Equals(first.Interface, second.Interface, StringComparison.OrdinalIgnoreCase)));
     }
 
     private static string? FindOpenVpn()
