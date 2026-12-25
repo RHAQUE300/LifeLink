@@ -2313,7 +2313,6 @@ function loadUserSession(){
 try{loadUserSession();}
 catch(error){
   console.error('LifeLink could not restore the saved workspace. Opening sign-in instead.',error);
-  lifeLinkResetConnectorStatusForAccount(null);
   currentEmail=null;
   S={loggedIn:false};
 }
