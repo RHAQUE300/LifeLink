@@ -74,7 +74,7 @@ Assert-Contains $openVpnUpdater 'Architecture\.X64' "The in-app updater must sel
 Assert-Contains $openVpnUpdater 'Architecture\.X86' "The in-app updater must select the x86 OpenVPN payload."
 Assert-Contains $openVpnUpdater 'IsRuntimeExecutableHealthy' "The dependency gate must execute OpenVPN itself to detect missing or unloadable runtime files."
 Assert-Contains $openVpnUpdater 'IsOpenVpnRegistered' "The dependency gate must detect a registered OpenVPN installation even when openvpn.exe is missing."
-Assert-Contains $openVpnUpdater 'installedVersion is not null \|\| IsOpenVpnRegistered' "Missing executable files must trigger MSI repair mode when the OpenVPN installation registration remains present."
+Assert-Contains $openVpnUpdater 'var repairExistingInstallation = IsOpenVpnRegistered' "Only a registered OpenVPN MSI installation should use MSI repair mode; portable binaries should use a normal install."
 Assert-Contains $openVpnUpdater 'openvpn\.exe --version|--version' "The dependency gate must verify that the installed OpenVPN executable can load and start."
 Assert-Contains $openVpnUpdater 'REINSTALL=ALL REINSTALLMODE=vomus' "An incomplete registered OpenVPN installation must be repaired from the bundled MSI rather than accepted based on file version alone."
 Assert-Contains $openVpnEngine 'ConnectProfileAsync' "The native VPN engine must accept user-imported third-party OpenVPN profiles."
