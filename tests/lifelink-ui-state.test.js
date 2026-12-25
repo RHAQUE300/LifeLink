@@ -441,6 +441,7 @@ const managerDocument = { activeElement: null };
 const appRegionHandlers = new Map();
 const makeAppRegion = () => ({
   hovered: false,
+  contains(target) { return target === this; },
   matches(selector) { return selector === ':hover' && this.hovered; },
   addEventListener(type, callback) {
     if (!appRegionHandlers.has(this)) appRegionHandlers.set(this, new Map());
