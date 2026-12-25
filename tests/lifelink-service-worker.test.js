@@ -77,6 +77,8 @@ async function dispatchFetch(request) {
   const unrelatedCache = cacheFor('unrelated-app-cache');
   unrelatedCache.entries.set('https://example.test/lifelink/lifelink-ui-state.js',
     new Response('foreign-cache-content', { status: 200 }));
+  unrelatedCache.entries.set('https://example.test/lifelink/',
+    new Response('foreign-navigation-content', { status: 200 }));
   await dispatchLifecycle('install');
   assert.equal(skippedWaiting, true, 'install activates the updated shell promptly');
   const shell = [...cacheStore.keys()].find(name => name.startsWith('lifelink-shell-'));
@@ -97,8 +99,11 @@ async function dispatchFetch(request) {
   const navigation = await dispatchFetch({ url: 'https://example.test/lifelink/', method: 'GET', mode: 'navigate' });
   assert.ok(navigation.responsePromise, 'same-origin navigation is intercepted');
   const navigationResponse = await navigation.responsePromise;
-  assert.match(await navigationResponse.text(), /cached:/,
+  const navigationText = await navigationResponse.text();
+  assert.match(navigationText, /cached:/,
     'offline navigation falls back to the cached application shell');
+  assert.doesNotMatch(navigationText, /foreign-navigation-content/,
+    'offline navigation must not return a matching entry from an unrelated origin cache');
 
   const asset = await dispatchFetch({ url: 'https://example.test/lifelink/lifelink-ui-state.js', method: 'GET', mode: 'cors' });
   assert.ok(asset.responsePromise, 'same-origin static assets are intercepted');
