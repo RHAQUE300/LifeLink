@@ -303,7 +303,10 @@ internal sealed class WireGuardTunnelEngine : IDisposable
         var result = await RunAsync(
             Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System), "sc.exe"),
             ["query", ServiceName], TimeSpan.FromSeconds(5), allowNonZero: true);
-        return result.ExitCode == 0 && !result.Output.Contains("does not exist", StringComparison.OrdinalIgnoreCase);
+        // sc.exe returns ERROR_SERVICE_DOES_NOT_EXIST (1060) when the
+        // tunnel service is absent. A successful query also covers a stopped
+        // service, which still needs explicit uninstall during cleanup.
+        return result.ExitCode == 0;
     }
 
     private static async Task<long> ReadLatestHandshakeAsync(string wgPath)
