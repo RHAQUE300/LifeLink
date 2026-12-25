@@ -133,6 +133,15 @@ var validRouteTable = string.Join("\n", new[]
 });
 Check(CheckRoutes(routeCheck, validRouteTable),
     "both split default routes must be present on the same VPN gateway and interface");
+var routeTableWithCompetingAdapters = string.Join("\\n", new[]
+{
+    "0.0.0.0                    128.0.0.0        192.168.1.1   192.168.1.20  10",
+    "128.0.0.0                  128.0.0.0        192.168.1.1   192.168.1.20  10",
+    "0.0.0.0                    128.0.0.0        10.8.0.1      10.8.0.6  25",
+    "128.0.0.0                  128.0.0.0        10.8.0.1      10.8.0.6  25"
+});
+Check(CheckRoutes(routeCheck, routeTableWithCompetingAdapters),
+    "route verification must find the matching OpenVPN route pair even when another adapter has higher-priority split routes");
 var mismatchedRouteTable = validRouteTable.Replace(
     "128.0.0.0                  128.0.0.0        10.8.0.1      10.8.0.6",
     "128.0.0.0                  128.0.0.0        10.8.0.1      192.168.1.10",
