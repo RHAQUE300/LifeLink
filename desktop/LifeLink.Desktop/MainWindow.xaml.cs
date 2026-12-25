@@ -2841,6 +2841,8 @@ public partial class MainWindow : Window
                 "LifeLink is verifying or repairing the OpenVPN Community runtime. Approve the Windows administrator prompt if requested.",
                 false);
             await Task.Run(OpenVpnDependencyInstaller.EnsureInstalled);
+            if (_openVpnEngine is not null)
+                await _openVpnEngine.DisconnectAsync();
             StartupDiagnostics.Write("OpenVPN runtime repair completed successfully from the LifeLink VPN workspace.");
             SendVpnStatus("disconnected", "OpenVPN Community is installed and verified. LifeLink VPN is ready.", false);
         }
