@@ -539,7 +539,9 @@ internal sealed class OpenVpnEngine : IDisposable
         {
             var fields = line[5..].Split(',', 3);
             if (fields.Length < 3) return null;
-            return new OpenVpnManagementEvent(0, "log", DateTime.UtcNow,
+            var flags = fields[1];
+            var kind = flags.Contains('F') || flags.Contains('N') || flags.Contains('W') ? "warning" : "log";
+            return new OpenVpnManagementEvent(0, kind, DateTime.UtcNow,
                 SafeManagementMessage(fields[2]), "", null, null);
         }
 
@@ -549,7 +551,16 @@ internal sealed class OpenVpnEngine : IDisposable
             if (fields.Length < 2) return null;
             var state = fields[1].Trim();
             var detail = fields.Length > 2 ? SafeManagementMessage(fields[2]) : "";
-            var address = fields.Length > 3 && !string.IsNullOrWhiteSpace(fields[3]) ? " · " + fields[3].Trim() : "";
+            var endpointDetails = new List<string>();
+            if (fields.Length > 3 && !string.IsNullOrWhiteSpace(fields[3]))
+                endpointDetails.Add("tunnel " + fields[3].Trim());
+            if (fields.Length > 4 && !string.IsNullOrWhiteSpace(fields[4]))
+            {
+                var remote = fields[4].Trim();
+                if (fields.Length > 5 && !string.IsNullOrWhiteSpace(fields[5])) remote += ":" + fields[5].Trim();
+                endpointDetails.Add("relay " + remote);
+            }
+            var address = endpointDetails.Count > 0 ? " · " + string.Join(" · ", endpointDetails) : "";
             var message = string.IsNullOrWhiteSpace(detail) ? state + address : state + " · " + detail + address;
             return new OpenVpnManagementEvent(0, "state", DateTime.UtcNow, message, state, null, null);
         }
