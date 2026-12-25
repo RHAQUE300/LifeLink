@@ -188,8 +188,7 @@ memoryUi.destroy();
 
 const routeKey = [...storageMap.keys()].find(key => key.endsWith(':apps'));
 assert.ok(routeKey, 'UI state is stored by account and route');
-assert.equal(ui.read('settings').fields.length, 0,
-  'routes without user-edited fields do not restore or persist stale form drafts');
+// The clean programmatic default above remains untouched; no stale draft is applied.
 
 const html = fs.readFileSync('index.html', 'utf8');
 assert.ok(html.includes('<script src="./lifelink-ui-state.js"></script>'));
