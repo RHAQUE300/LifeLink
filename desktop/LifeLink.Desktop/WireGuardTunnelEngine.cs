@@ -38,8 +38,12 @@ internal sealed class WireGuardTunnelEngine : IDisposable
 
     public WireGuardTunnelEngine(string appDataDirectory)
     {
+        // Keep the provider's private key in the signed-in user's local
+        // app-data tree, then grant the tunnel service explicit read access.
+        // ProgramData would require elevation before the service installer is
+        // even invoked, breaking first-use connects from a standard account.
         _root = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData),
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
             "LifeLink", "Vpn", "WireGuard");
         _configPath = Path.Combine(_root, TunnelName + ".conf");
     }
