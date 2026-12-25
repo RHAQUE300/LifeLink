@@ -158,6 +158,50 @@ Check(!CheckRoutes(routeCheck, string.Join(Environment.NewLine, routeLines.Take(
 var managementCommand = engineType.GetMethod("ManagementCommandAsync", BindingFlags.NonPublic | BindingFlags.Static)
     ?? throw new InvalidOperationException("OpenVPN management command method was not found.");
 
+var parseManagementEvent = engineType.GetMethod("ParseManagementEvent", BindingFlags.NonPublic | BindingFlags.Static)
+    ?? throw new InvalidOperationException("OpenVPN management event parser was not found.");
+
+object? ParseManagementEvent(string line) =>
+    parseManagementEvent.Invoke(null, new object[] { line });
+
+string? ReadEventString(object? item, string property) =>
+    item?.GetType().GetProperty(property)?.GetValue(item) as string;
+
+long? ReadEventLong(object? item, string property)
+{
+    var value = item?.GetType().GetProperty(property)?.GetValue(item);
+    return value is long number ? number : null;
+}
+
+var stateEvent = ParseManagementEvent(">STATE:1766620800,CONNECTED,SUCCESS,10.8.0.2,219.100.37.81,1194,");
+Check(stateEvent is not null &&
+      ReadEventString(stateEvent, "Kind") == "state" &&
+      ReadEventString(stateEvent, "State") == "CONNECTED" &&
+      ReadEventString(stateEvent, "Message")?.Contains("10.8.0.2", StringComparison.Ordinal) == true,
+    "OpenVPN state notifications must expose the actual connection state and assigned tunnel address");
+
+var logEvent = ParseManagementEvent(">LOG:1766620800,1,TLS: Initial packet from [AF_INET]219.100.37.81:443");
+Check(logEvent is not null &&
+      ReadEventString(logEvent, "Kind") == "log" &&
+      ReadEventString(logEvent, "Message")?.Contains("TLS: Initial packet", StringComparison.Ordinal) == true,
+    "OpenVPN log notifications must preserve the engine's actual log message");
+
+var byteEvent = ParseManagementEvent(">BYTECOUNT:1766620800,1048576,2097152");
+Check(byteEvent is not null &&
+      ReadEventString(byteEvent, "Kind") == "bytecount" &&
+      ReadEventLong(byteEvent, "BytesReceived") == 1048576 &&
+      ReadEventLong(byteEvent, "BytesSent") == 2097152,
+    "OpenVPN transfer notifications must parse received and sent byte totals");
+
+var passwordEvent = ParseManagementEvent(">PASSWORD:Need 'Auth' username/password");
+Check(passwordEvent is not null &&
+      ReadEventString(passwordEvent, "Kind") == "warning" &&
+      ReadEventString(passwordEvent, "Message")?.Contains("username/password", StringComparison.OrdinalIgnoreCase) == false,
+    "interactive password prompts must never be copied into the LifeLink console");
+
+Check(ParseManagementEvent(">BYTECOUNT:invalid,not-a-number,0") is null,
+    "malformed OpenVPN byte counters must be ignored");
+
 async Task InvokeManagementCommand(int port, string password, string command)
 {
     try
