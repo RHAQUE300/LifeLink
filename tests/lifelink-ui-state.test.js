@@ -347,7 +347,7 @@ assert.ok(routeKey, 'UI state is stored by account and route');
 
 const html = fs.readFileSync('index.html', 'utf8');
 assert.equal(html.includes('name="robots" content="noindex, follow">'), true,
-  'the application shell stays out of search results while the separate public landing page remains indexable');
+  'the application shell retains its established noindex policy while the separate public landing page remains indexable');
 assert.ok(html.includes('<script src="./lifelink-ui-state.js"></script>'));
 assert.ok(html.includes('LifeLinkUIState?.beforeRender()'));
 assert.ok(html.includes("LifeLinkUIState?.afterRender('auth')"));
@@ -381,6 +381,16 @@ assert.ok(githubCallbackStart >= 0 && githubCallbackEnd > githubCallbackStart,
 const githubCallbackSource = html.slice(githubCallbackStart, githubCallbackEnd);
 assert.ok(githubCallbackSource.includes('lifeLinkRestoreOAuthReturnRoute()'),
   'GitHub OAuth must restore the page that initiated authorization');
+assert.ok(githubCallbackSource.includes("sessionStorage.setItem('lifelink.oauth.github_callback_active','1')"),
+  'GitHub PKCE callbacks mark themselves active before clearing OAuth state');
+assert.ok(githubCallbackSource.includes('lifeLinkFinishGitHubOAuthCallback()'),
+  'GitHub callback success, failure and early exits clear the active marker after route restoration');
+assert.ok(githubCallbackSource.indexOf("sessionStorage.setItem('lifelink.oauth.github_callback_active','1')") <
+  githubCallbackSource.indexOf("sessionStorage.removeItem('lifelink.oauth_state')"),
+  'the active callback marker is stored before OAuth state is consumed');
+assert.ok(html.includes("if(!sessionStorage.getItem('lifelink.oauth.github_callback_active'))lifeLinkRestoreOAuthReturnRoute()"),
+  'bootAuth must not consume the saved route while the GitHub code exchange is active');
+
 assert.ok(githubCallbackSource.includes("if(!returnedToSavedRoute)location.hash='#/apps'"),
   'GitHub OAuth falls back to Apps only when no saved route exists');
 
@@ -393,32 +403,56 @@ assert.ok(!html.includes("render();if(location.hash==='#/settings')refreshMicros
 
 // Connector status polling must not replace a manager while the user is editing it.
 const indexSource = fs.readFileSync('index.html', 'utf8');
-const helperStart = indexSource.indexOf('function lifeLinkSetManagerMarkup(node,markup){');
-const helperEnd = indexSource.indexOf('\nfunction renderGoogleManager()', helperStart);
-assert.ok(helperStart >= 0 && helperEnd > helperStart, 'connector manager refresh guard exists');
+const helperStart = indexSource.indexOf('function lifeLinkRefreshBlocked(node){');
+const helperEnd = indexSource.indexOf('function renderGoogleManager()', helperStart);
+assert.ok(helperStart >= 0 && helperEnd > helperStart, 'connector refresh guards exist');
 const managerHelperSource = indexSource.slice(helperStart, helperEnd);
 const pendingTimers = [];
 const managerDocument = { activeElement: null };
 const managerSandbox = { document: managerDocument, setTimeout: callback => pendingTimers.push(callback) };
-const setManagerMarkup = vm.runInNewContext('(' + managerHelperSource + ')', managerSandbox);
-let focusoutHandler = null;
+const managerHelpers = vm.runInNewContext('(()=>{' + managerHelperSource +
+  ';return {lifeLinkRefreshBlocked,lifeLinkBindRefreshTracking,lifeLinkFlushManagerMarkup,lifeLinkSetManagerMarkup};})()', managerSandbox);
+const eventHandlers = new Map();
 const editingControl = {};
+let hovered = false;
 const managerNode = {
   innerHTML: 'original manager',
   contains(target) { return target === editingControl; },
-  addEventListener(type, callback) { if (type === 'focusout') focusoutHandler = callback; }
+  matches(selector) { return selector === ':hover' && hovered; },
+  addEventListener(type, callback) {
+    if (!eventHandlers.has(type)) eventHandlers.set(type, []);
+    eventHandlers.get(type).push(callback);
+  },
+  dispatch(type) { (eventHandlers.get(type) || []).forEach(callback => callback({ type })); }
 };
+const flushTimers = () => { while (pendingTimers.length) pendingTimers.shift()(); };
 managerDocument.activeElement = editingControl;
-setManagerMarkup(managerNode, 'stale status');
-setManagerMarkup(managerNode, 'latest status');
+managerHelpers.lifeLinkSetManagerMarkup(managerNode, 'stale status');
+managerHelpers.lifeLinkSetManagerMarkup(managerNode, 'latest status');
 assert.equal(managerNode.innerHTML, 'original manager', 'background refreshes do not destroy the active form');
 assert.equal(managerNode.__lifeLinkPendingMarkup, 'latest status', 'only the newest pending refresh is retained');
 managerDocument.activeElement = {};
-focusoutHandler();
-pendingTimers.shift()();
+managerNode.dispatch('focusout');
+flushTimers();
 assert.equal(managerNode.innerHTML, 'latest status', 'latest status markup applies after the user leaves the form');
+
+hovered = true;
+managerNode.dispatch('pointerenter');
+managerHelpers.lifeLinkSetManagerMarkup(managerNode, 'hover stale status');
+managerHelpers.lifeLinkSetManagerMarkup(managerNode, 'hover latest status');
+assert.equal(managerNode.innerHTML, 'latest status', 'a pointer hovering over a button prevents background replacement before click');
+assert.equal(managerNode.__lifeLinkPendingMarkup, 'hover latest status', 'hovered panels retain only the newest status refresh');
+hovered = false;
+managerNode.dispatch('pointerleave');
+flushTimers();
+assert.equal(managerNode.innerHTML, 'hover latest status', 'pending manager markup applies after the pointer leaves');
 assert.ok(indexSource.includes('lifeLinkSetManagerMarkup(settings,markup)'));
 assert.ok(indexSource.includes('lifeLinkSetManagerMarkup(apps,markup)'));
+assert.ok(indexSource.includes('lifeLinkRefreshAppsWorkspace()'));
+assert.ok(indexSource.includes('function lifeLinkRefreshAppsWorkspace()'));
+assert.ok(indexSource.includes('regions.some(lifeLinkRefreshBlocked)'),
+  'the Apps shelf, tabs and tools defer refresh while focused or hovered');
+
 
 assert.ok(html.includes('function lifeLinkSetManagerMarkup(node,markup)'),
   'Google and Microsoft account managers must share the active-control refresh guard');
