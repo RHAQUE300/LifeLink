@@ -89,6 +89,8 @@ Assert-Contains $openVpnEngine 'ENTER PASSWORD:' "The management channel must wa
 Assert-Contains $openVpnEngine 'SUCCESS: password is correct' "The management channel must require the exact successful password response."
 Assert-Contains $openVpnEngine 'response\.StartsWith\("SUCCESS:"' "The management channel must require the command to be accepted."
 Assert-Contains $openVpnEngine 'IsPublicIpv4' "The native engine must reject private and reserved relay addresses."
+Assert-Contains $openVpnEngine 'Regex\.Matches' "Route verification must consider multiple VPN adapters rather than only the first route entry."
+Assert-Contains $openVpnEngine 'ReadToEndAsync' "Route-table output must be drained asynchronously so the five-second timeout is effective."
 Assert-Contains $openVpnEngine 'HasSplitDefaultRoutes' "Tunnel verification must validate both split default routes on the same gateway and interface."
 Assert-Contains $openVpnEngine 'routeLossStartedUtc' "An established VPN must be monitored for lost system-wide routes."
 Assert-Contains $openVpnEngine 'OpenVPN exited before establishing the VPN tunnel' "Early OpenVPN process exits must report a useful connection failure."
