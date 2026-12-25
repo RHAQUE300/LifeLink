@@ -825,21 +825,17 @@ internal sealed class OpenVpnEngine : IDisposable
             if (child.HasExited) return;
 
             Exception? controlError = null;
-            if (string.IsNullOrEmpty(password))
-            {
-                controlError = new IOException("OpenVPN control-channel credentials are unavailable.");
-            }
-            else if (session is not null)
+            if (session is not null)
             {
                 try
                 {
+                    // The persistent session remains usable even if the original
+                    // password value has already been cleared from engine state.
                     await session.SendCommandAsync("signal SIGTERM", CancellationToken.None);
                 }
                 catch (Exception persistentError)
                 {
                     controlError = persistentError;
-                    // Release OpenVPN's single management-client slot before
-                    // attempting the authenticated one-shot fallback.
                     session.Dispose();
                     lock (_gate)
                     {
@@ -847,14 +843,17 @@ internal sealed class OpenVpnEngine : IDisposable
                         _monitor?.Cancel();
                     }
                     await AwaitManagementWatcherAsync(managementWatcher);
-                    try
+                    if (!string.IsNullOrEmpty(password))
                     {
-                        if (!child.HasExited)
-                            await ManagementCommandAsync(port, password, "signal SIGTERM");
-                    }
-                    catch (Exception fallbackError)
-                    {
-                        controlError = new AggregateException(persistentError, fallbackError);
+                        try
+                        {
+                            if (!child.HasExited)
+                                await ManagementCommandAsync(port, password, "signal SIGTERM");
+                        }
+                        catch (Exception fallbackError)
+                        {
+                            controlError = new AggregateException(persistentError, fallbackError);
+                        }
                     }
                 }
             }
@@ -864,12 +863,19 @@ internal sealed class OpenVpnEngine : IDisposable
                 // Stop and await it before using OpenVPN's single management slot.
                 lock (_gate) _monitor?.Cancel();
                 await AwaitManagementWatcherAsync(managementWatcher);
-                try
+                if (string.IsNullOrEmpty(password))
                 {
-                    if (!child.HasExited)
-                        await ManagementCommandAsync(port, password!, "signal SIGTERM");
+                    controlError = new IOException("OpenVPN control-channel credentials are unavailable.");
                 }
-                catch (Exception ex) { controlError = ex; }
+                else
+                {
+                    try
+                    {
+                        if (!child.HasExited)
+                            await ManagementCommandAsync(port, password, "signal SIGTERM");
+                    }
+                    catch (Exception ex) { controlError = ex; }
+                }
             }
 
             if (!child.HasExited)
