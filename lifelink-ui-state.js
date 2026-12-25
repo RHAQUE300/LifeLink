@@ -184,7 +184,7 @@ function create(options){
   if(!proto||proto.__lifeLinkUiStateGuard)return;
   const descriptor=Object.getOwnPropertyDescriptor(proto,'innerHTML');
   if(!descriptor||!descriptor.get||!descriptor.set)return;
-  Object.defineProperty(proto,'innerHTML',{
+try{  Object.defineProperty(proto,'innerHTML',{
    configurable:descriptor.configurable,enumerable:descriptor.enumerable,get:descriptor.get,
    set(value){
     const inside=insideMain(this);
@@ -192,10 +192,9 @@ function create(options){
     descriptor.set.call(this,value);
     if(snapshot){pendingReplacements.delete(this);restoreScope(this,snapshot,false);schedule()}
    }
-  });
-  const replaceChildren=proto.replaceChildren;
+  });}catch(_){}  const replaceChildren=proto.replaceChildren;
   if(typeof replaceChildren==='function'){
-   Object.defineProperty(proto,'replaceChildren',{configurable:true,writable:true,value:function(){
+try{   Object.defineProperty(proto,'replaceChildren',{configurable:true,writable:true,value:function(){
     const inside=insideMain(this),snapshot=inside?(pendingReplacements.get(this)||collect(this)):null;
     const result=replaceChildren.apply(this,arguments);
     if(snapshot){
@@ -210,28 +209,24 @@ function create(options){
      }
     }
     return result;
-   }});
-  }
-  const outerDescriptor=Object.getOwnPropertyDescriptor(proto,'outerHTML');
+   }});}catch(_){}  const outerDescriptor=Object.getOwnPropertyDescriptor(proto,'outerHTML');
   if(outerDescriptor&&outerDescriptor.get&&outerDescriptor.set&&outerDescriptor.configurable){
-   Object.defineProperty(proto,'outerHTML',{configurable:outerDescriptor.configurable,enumerable:outerDescriptor.enumerable,get:outerDescriptor.get,set(value){
+try{   Object.defineProperty(proto,'outerHTML',{configurable:outerDescriptor.configurable,enumerable:outerDescriptor.enumerable,get:outerDescriptor.get,set(value){
     const parent=this.parentElement;
     const inside=!!(parent&&insideMutationParent(parent));
     const snapshot=inside?collect(parent):null;
     outerDescriptor.set.call(this,value);
     if(snapshot&&parent.isConnected!==false){Promise.resolve().then(()=>{if(parent.isConnected!==false){restoreScope(parent,snapshot,false);schedule()}})}
-   }});
-  }
-  ['replaceWith','insertAdjacentHTML','insertAdjacentElement','remove'].forEach(method=>{
+   }});}catch(_){}  ['replaceWith','insertAdjacentHTML','insertAdjacentElement','remove'].forEach(method=>{
    const original=proto[method];if(typeof original!=='function')return;
-   Object.defineProperty(proto,method,{configurable:true,writable:true,value:function(){
+   try{Object.defineProperty(proto,method,{configurable:true,writable:true,value:function(){
     const parent=(method==='insertAdjacentHTML'||method==='insertAdjacentElement')&&/^(?:afterbegin|beforeend)$/i.test(String(arguments[0]))?this:this.parentElement;
     const inside=!!(parent&&insideMutationParent(parent));
     const snapshot=inside?collect(parent):null;
     const result=original.apply(this,arguments);
     if(snapshot){Promise.resolve().then(()=>{if(parent.isConnected!==false){restoreScope(parent,snapshot,false);schedule()}})}
     return result;
-   }});
+   }});}catch(_){}
   });
   Object.defineProperty(proto,'__lifeLinkUiStateGuard',{value:true,configurable:false});
  }
