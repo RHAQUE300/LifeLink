@@ -104,7 +104,9 @@ self.addEventListener("fetch", event => {
   event.waitUntil(refreshPromise.then(() => {}, () => {}));
   event.respondWith((async () => {
     const cache = await cachePromise;
-    const cached = await cache.match(request);
+    // Core files are precached in the shell cache during install; consult it
+    // as well as the runtime asset cache so first-load offline requests work.
+    const cached = await cache.match(request) || await caches.match(request);
     if (cached) return cached;
     try {
       return await refreshPromise;
