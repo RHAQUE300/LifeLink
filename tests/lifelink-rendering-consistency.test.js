@@ -13,6 +13,7 @@ const checkWorkflow = fs.readFileSync('.github/workflows/check-lifelink-js.yml',
 const offlineHtml = fs.readFileSync('offline.html', 'utf8');
 const desktopXaml = fs.readFileSync('desktop/LifeLink.Desktop/MainWindow.xaml', 'utf8');
 const desktopCode = fs.readFileSync('desktop/LifeLink.Desktop/MainWindow.xaml.cs', 'utf8');
+const nativeOverlay = fs.readFileSync('lifelink-native-overlay.js', 'utf8');
 const macShell = fs.readFileSync('macos/LifeLinkMac/LifeLinkMac.swift', 'utf8');
 
 const renderStyleMatch = html.match(/<style id="lifelink-rendering-consistency-v1">([\s\S]*?)<\/style>/);
@@ -96,8 +97,14 @@ assert.match(collaborationCss, /@media\(max-width:900px\)/, 'Collaboration Mode 
 assert.match(collaborationCss, /@media\(max-width:620px\)/, 'Collaboration Mode must stack its workspace cards on phones');
 assert.match(popupHtml, /@media\(prefers-color-scheme:dark\)/, 'the browser companion popup must retain its dark appearance');
 assert.match(popupHtml, /body\{width:380px/, 'the browser companion popup must retain its supported fixed popup width');
-assert.match(worker, /const VERSION = "v17-animation-system"/,
+assert.match(worker, /const VERSION = "v18-native-overlay-compositor"/,
   'the PWA shell and assets must be refreshed when the rendering layer changes');
+assert.match(worker, /lifelink-native-overlay\.js/,
+  'the multi-overlay coordinator must be part of the offline app shell');
+assert.match(nativeOverlay, /lifelink\.nativeOverlayBounds/,
+  'the shared overlay module must publish native clipping geometry');
+assert.match(nativeOverlay, /style\.position !== 'fixed'/,
+  'the overlay coordinator must ignore ordinary page content');
 assert.match(checkWorkflow, /node tests\/lifelink-rendering-consistency\.test\.js/,
   'the rendering audit regression test must run in the JavaScript CI workflow');
 assert.match(checkWorkflow, /node tests\/lifelink-macos-shell\.test\.js/,
