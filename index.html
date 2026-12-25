@@ -7226,6 +7226,7 @@ function googleDriveAction(file,action){
 }
 
 let microsoftConnectionStatus=null,microsoftConnectionLoading=false,microsoftConnectionError="";
+let microsoftStatusPromise=null;
 async function microsoftApi(path,method="GET",body){
   const {data:{session}}=await supabaseClient.auth.getSession();
   if(!session?.access_token)throw new Error("Sign in again to connect Microsoft.");
@@ -7253,10 +7254,15 @@ function microsoftManagerMarkup(){
 function renderMicrosoftManager(){const markup=microsoftManagerMarkup(),settings=$("#settings-microsoft-manager"),apps=$("#app-microsoft-manager");lifeLinkSetManagerMarkup(settings,markup);lifeLinkSetManagerMarkup(apps,markup)}
 async function refreshMicrosoftConnectionStatus(){
   if(!S?.loggedIn||!supabaseClient)return;
-  microsoftConnectionLoading=true;microsoftConnectionError="";
-  try{microsoftConnectionStatus=await microsoftApi("/api/microsoft/status")}
-  catch(error){microsoftConnectionError=String(error?.message||error);microsoftConnectionStatus={accounts:[]}}
-  finally{microsoftConnectionLoading=false;renderMicrosoftManager();renderMicrosoftSyncManager()}
+  if(microsoftStatusPromise)return microsoftStatusPromise;
+  const request=(async()=>{
+    microsoftConnectionLoading=true;microsoftConnectionError="";
+    try{microsoftConnectionStatus=await microsoftApi("/api/microsoft/status")}
+    catch(error){microsoftConnectionError=String(error?.message||error);microsoftConnectionStatus={accounts:[]}}
+    finally{microsoftConnectionLoading=false;renderMicrosoftManager();renderMicrosoftSyncManager()}
+  })();
+  microsoftStatusPromise=request;
+  try{await request}finally{if(microsoftStatusPromise===request)microsoftStatusPromise=null}
 }
 async function startMicrosoftConnect(accountType="work"){
   try{
