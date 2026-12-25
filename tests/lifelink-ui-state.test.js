@@ -48,6 +48,30 @@ class FakeElement {
     this.children = [];
     nodes.forEach(node => this.appendChild(node));
   }
+  replaceWith(node) {
+    const parent = this.parentElement; if (!parent) return;
+    const index = parent.children.indexOf(this);
+    this.parentElement = null; node.parentElement = parent;
+    parent.children.splice(index, 1, node);
+  }
+  remove() {
+    const parent = this.parentElement; if (!parent) return;
+    const index = parent.children.indexOf(this);
+    if (index >= 0) parent.children.splice(index, 1);
+    this.parentElement = null;
+  }
+  insertAdjacentElement(position, node) {
+    const before = String(position).toLowerCase();
+    const parent = before === 'afterbegin' || before === 'beforeend' ? this : this.parentElement;
+    if (!parent) return null;
+    const index = before === 'afterbegin' ? 0 : before === 'beforeend' ? parent.children.length :
+      before === 'beforebegin' ? parent.children.indexOf(this) : parent.children.indexOf(this) + 1;
+    node.parentElement = parent; parent.children.splice(index, 0, node); return node;
+  }
+  insertAdjacentHTML(position, html) {
+    const nodes = FakeElement.templates.get(String(html)) || [];
+    nodes.forEach(node => this.insertAdjacentElement(position, node));
+  }
   get innerHTML() { return this._html || ''; }
   set innerHTML(value) {
     this._html = String(value);
@@ -56,6 +80,18 @@ class FakeElement {
     (FakeElement.templates.get(this._html) || []).forEach(node => this.appendChild(node));
   }
 }
+Object.defineProperty(FakeElement.prototype, 'outerHTML', {
+  configurable: true,
+  get() { return this._outerHTML || ''; },
+  set(value) {
+    const parent = this.parentElement; if (!parent) return;
+    const index = parent.children.indexOf(this);
+    const nodes = FakeElement.templates.get(String(value)) || [];
+    this.parentElement = null;
+    nodes.forEach(node => { node.parentElement = parent; });
+    parent.children.splice(index, 1, ...nodes);
+  }
+});
 function makePanel() {
   const panel = new FakeElement('div', 'connector-panel');
   const details = panel.appendChild(new FakeElement('details', 'account-details'));
@@ -370,6 +406,50 @@ assert.ok(uiModule.includes("querySelectorAll('[role=\"dialog\"],dialog')"),
   'accessible dialogs must be included in nested replacement protection');
 assert.ok(uiModule.includes("'#browser-modal'"));
 assert.ok(uiModule.includes("'#af-main'"));
+(async () => {
+  const structuralBase = makePanel();
+  FakeElement.templates.set('structural-base', [structuralBase.panel]);
+  main.innerHTML = 'structural-base';
+  ui.afterRender('apps');
+  structuralBase.input.value = 'Structural replacement draft';
+  document.dispatchEvent({ type: 'input', target: structuralBase.input });
+  ui.capture('apps');
+
+  const outerReplacement = makePanel();
+  FakeElement.templates.set('structural-outer', [outerReplacement.panel]);
+  structuralBase.panel.outerHTML = 'structural-outer';
+  await Promise.resolve();
+  assert.equal(outerReplacement.input.value, 'Structural replacement draft',
+    'outerHTML replacement preserves drafts on direct children of main');
+
+  const withReplacement = makePanel();
+  outerReplacement.panel.replaceWith(withReplacement.panel);
+  await Promise.resolve();
+  assert.equal(withReplacement.input.value, 'Structural replacement draft',
+    'replaceWith preserves drafts on direct children of main');
+
+  FakeElement.templates.set('inserted-html', [new FakeElement('div', 'inserted-html-child')]);
+  withReplacement.panel.insertAdjacentHTML('beforeend', 'inserted-html');
+  await Promise.resolve();
+  assert.equal(withReplacement.input.value, 'Structural replacement draft',
+    'insertAdjacentHTML preserves existing component drafts');
+
+  const insertedElement = new FakeElement('div', 'inserted-element-child');
+  withReplacement.panel.insertAdjacentElement('beforeend', insertedElement);
+  await Promise.resolve();
+  assert.equal(withReplacement.input.value, 'Structural replacement draft',
+    'insertAdjacentElement preserves existing component drafts');
+
+  withReplacement.details.remove();
+  await Promise.resolve();
+  assert.equal(withReplacement.input.value, 'Structural replacement draft',
+    'removing a sibling does not reset surviving component drafts');
+})().then(() => {
+  }).catch(error => {
+  console.error(error);
+  process.exitCode = 1;
+});
+
 const worker = fs.readFileSync('service-worker.js', 'utf8');
 assert.ok(worker.includes('lifelink-ui-state.js'));
 assert.ok(worker.includes('v15-global-ui-state-hardening'));
