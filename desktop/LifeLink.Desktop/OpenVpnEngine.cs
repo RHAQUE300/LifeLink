@@ -23,6 +23,7 @@ internal sealed class OpenVpnEngine : IDisposable
     private int _managementPort;
     private CancellationTokenSource? _monitor;
     private ManagementSession? _managementSession;
+    private Task? _managementWatcher;
     private readonly Queue<OpenVpnManagementEvent> _managementHistory = new();
     private long _managementSequence;
      private string _status = "disconnected";
@@ -75,6 +76,7 @@ internal sealed class OpenVpnEngine : IDisposable
                 _managementPort = 0;
                 _managementSession?.Dispose();
                 _managementSession = null;
+                _managementWatcher = null;
                 _managementHistory.Clear();
                 // Keep sequence IDs unique across relay reconnects during this engine lifetime.
                 _monitor?.Cancel();
@@ -153,7 +155,7 @@ internal sealed class OpenVpnEngine : IDisposable
                 // Start monitoring before publishing UI state so a WebView
                 // notification failure can never leave an unobserved OpenVPN process.
                 _ = WatchAsync(launchedChild, logPath, country, selected.ToString(), token);
-                _ = WatchManagementAsync(launchedChild, managementPort, managementPassword, token);
+                _managementWatcher = WatchManagementAsync(launchedChild, managementPort, managementPassword, token);
                 Publish();
             }
             catch
@@ -197,7 +199,15 @@ internal sealed class OpenVpnEngine : IDisposable
             string? password;
             int port;
             ManagementSession? session;
-            lock (_gate) { child = _process; password = _managementPassword; port = _managementPort; session = _managementSession; }
+            Task? managementWatcher;
+            lock (_gate)
+            {
+                child = _process;
+                password = _managementPassword;
+                port = _managementPort;
+                session = _managementSession;
+                managementWatcher = _managementWatcher;
+            }
 
             if (child is null)
             {
@@ -234,9 +244,11 @@ internal sealed class OpenVpnEngine : IDisposable
                     await session.SendCommandAsync("signal SIGTERM", CancellationToken.None);
                 else
                 {
-                    // Do not race the event-reader's pending connection attempt
-                    // for OpenVPN's single management-client slot.
+                    // Cancel and await the persistent reader before opening a
+                    // one-shot control connection; OpenVPN permits only one
+                    // management client at a time.
                     lock (_gate) _monitor?.Cancel();
+                    await AwaitManagementWatcherAsync(managementWatcher);
                     await ManagementCommandAsync(port, password, "signal SIGTERM");
                 }
             }
@@ -249,6 +261,7 @@ internal sealed class OpenVpnEngine : IDisposable
                     if (ReferenceEquals(_managementSession, session)) _managementSession = null;
                     _monitor?.Cancel();
                 }
+                await AwaitManagementWatcherAsync(managementWatcher);
                 try
                 {
                     if (!child.HasExited && !string.IsNullOrEmpty(password))
@@ -282,6 +295,7 @@ internal sealed class OpenVpnEngine : IDisposable
                 _managementPort = 0;
                 _monitor?.Cancel();
             }
+            await AwaitManagementWatcherAsync(managementWatcher);
             CloseManagementSession();
             Cleanup();
             Set("disconnected", controlError is null
@@ -434,6 +448,15 @@ internal sealed class OpenVpnEngine : IDisposable
             Set("error", "VPN monitoring failed; LifeLink stopped the OpenVPN process to avoid leaving an unverified tunnel. " +
                 ex.Message + "\nFull diagnostics saved to: " + monitorDiagnostics);
         }
+    }
+
+    private static async Task AwaitManagementWatcherAsync(Task? watcher)
+    {
+        if (watcher is null) return;
+        try { await watcher.WaitAsync(TimeSpan.FromSeconds(4)); }
+        catch (TimeoutException ex) { StartupDiagnostics.Write("The OpenVPN management event reader did not stop promptly.", ex); }
+        catch (OperationCanceledException) { }
+        catch (Exception ex) { StartupDiagnostics.Write("The OpenVPN management event reader ended with an error during shutdown.", ex); }
     }
 
     private async Task WatchManagementAsync(Process child, int port, string password, CancellationToken token)
