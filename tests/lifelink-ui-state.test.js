@@ -113,8 +113,8 @@ assert.equal(third.secret.value, '', 'component refreshes do not restore secrets
 
 const fourth = makePanel();
 FakeElement.templates.set('chained-refresh', [fourth.details, fourth.input, fourth.secret]);
-third.panel.replaceChildren();
-third.panel.innerHTML = 'chained-refresh';
+second.panel.replaceChildren();
+second.panel.innerHTML = 'chained-refresh';
 assert.equal(fourth.details.open, true, 'replaceChildren followed by innerHTML retains the original snapshot');
 assert.equal(fourth.input.value, 'Unsaved connector label', 'chained DOM rebuilds retain form drafts');
 
