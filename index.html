@@ -4328,6 +4328,19 @@ function readRecentSnapshotStore(){
  try{const value=JSON.parse(localStorage.getItem(recentSnapshotStorageKey())||'{}');return value&&typeof value==='object'&&!Array.isArray(value)?value:{}}
  catch(error){return {}}
 }
+function pruneRecentWebsiteSnapshots(){
+ try{
+  const key=recentSnapshotStorageKey(),store=readRecentSnapshotStore();
+  const cutoff=Date.now()-90*24*60*60*1000;
+  let removed=0;
+  for(const [url,snapshot] of Object.entries(store)){
+   const capturedAt=Number(snapshot?.capturedAt)||0;
+   if(!capturedAt||capturedAt<cutoff){delete store[url];removed++}
+  }
+  if(removed)localStorage.setItem(key,JSON.stringify(store));
+  return {removed,remaining:Object.keys(store).length};
+ }catch(error){return {removed:0,remaining:0,error:String(error?.message||error)}}
+}
 function recentSnapshotFor(item){
  if(!lifeLinkRecentsAreAvailable()||S?.p?.recentSnapshotsEnabled===false||item?.type!=='web'||!item?.url)return '';
  const key=recentSafeUrl(item.url),store=readRecentSnapshotStore();
