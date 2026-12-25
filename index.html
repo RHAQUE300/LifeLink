@@ -2298,6 +2298,10 @@ catch(error){
   currentEmail=null;
   S={loggedIn:false};
 }
+// Composio connector hand-offs return to the app without necessarily creating
+// a new Supabase auth event. Restore their saved route during normal startup;
+// GitHub's PKCE callback owns its route until its state has been validated.
+try{if(!sessionStorage.getItem('lifelink.oauth_state'))lifeLinkRestoreOAuthReturnRoute()}catch(error){console.warn('LifeLink could not inspect its OAuth return state:',error)}
 
 function persistAccounts(){
   try{ localStorage.setItem('lifelink.accounts', JSON.stringify(userAccounts)); return true; }
@@ -11169,6 +11173,8 @@ function disconnectGitHub(){
     render();
     toast('GitHub connected as @' + S.oauth.connected.github);
   }catch(err){
+    lifeLinkRestoreOAuthReturnRoute();
+    render();
     toast('GitHub connection failed: ' + String(err.message || err).slice(0,120));
   }
 })();
