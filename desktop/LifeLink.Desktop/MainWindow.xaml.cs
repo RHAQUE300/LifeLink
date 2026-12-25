@@ -123,6 +123,7 @@ public partial class MainWindow : Window
     private bool _startupSoundPlayed;
     private bool _shutdownSoundStarted;
     private OpenVpnEngine? _openVpnEngine;
+    private WireGuardTunnelEngine? _wireGuardEngine;
 
     public MainWindow()
     {
@@ -145,6 +146,9 @@ public partial class MainWindow : Window
         _openVpnEngine = new OpenVpnEngine(_appDataDirectory);
         _openVpnEngine.StatusChanged += OpenVpnEngine_StatusChanged;
         _openVpnEngine.ManagementEventReceived += OpenVpnEngine_ManagementEventReceived;
+        _wireGuardEngine = new WireGuardTunnelEngine(_appDataDirectory);
+        _wireGuardEngine.StatusChanged += WireGuardEngine_StatusChanged;
+        _wireGuardEngine.TelemetryChanged += OpenVpnEngine_ManagementEventReceived;
         _backgroundAgentBridge = new BackgroundAgentBridge(_appDataDirectory, AppContext.BaseDirectory);
         _backgroundAgentBridge.BrowserProfilesChanged += BackgroundAgent_BrowserProfilesChanged;
         _backgroundAgentBridge.DownloadedExportsChanged += BackgroundAgent_DownloadedExportsChanged;
@@ -2869,7 +2873,17 @@ public partial class MainWindow : Window
     {
         try
         {
-            if (_openVpnEngine is null) throw new InvalidOperationException("VPN engine is unavailable.");
+            var profileType = GetString(message, "profileType");
+            if (string.Equals(profileType, "wireguard", StringComparison.OrdinalIgnoreCase))
+            {
+                if (_wireGuardEngine is null) throw new InvalidOperationException("WireGuard tunnel engine is unavailable.");
+                await _wireGuardEngine.ConnectProfileAsync(
+                    GetString(message, "configBase64"),
+                    GetString(message, "profileName"));
+                return;
+            }
+
+            if (_openVpnEngine is null) throw new InvalidOperationException("OpenVPN engine is unavailable.");
             await _openVpnEngine.ConnectProfileAsync(
                 GetString(message, "configBase64"),
                 GetString(message, "profileName"),
@@ -2878,12 +2892,12 @@ public partial class MainWindow : Window
         }
         catch (FileNotFoundException ex)
         {
-            StartupDiagnostics.Write("OpenVPN runtime is missing.", ex);
+            StartupDiagnostics.Write("A required VPN runtime is missing.", ex);
             SendVpnStatus("missing-runtime", ex.Message, false);
         }
         catch (Exception ex)
         {
-            StartupDiagnostics.Write("LifeLink imported OpenVPN profile request failed.", ex);
+            StartupDiagnostics.Write("LifeLink imported VPN profile request failed.", ex);
             SendVpnStatus("error", ex.Message, false);
         }
     }
@@ -2892,8 +2906,17 @@ public partial class MainWindow : Window
     {
         try
         {
-            if (_openVpnEngine is null) throw new InvalidOperationException("VPN engine is unavailable.");
-            await _openVpnEngine.DisconnectAsync();
+            var wireGuardStatus = _wireGuardEngine?.Snapshot().Status;
+            if (wireGuardStatus is "connecting" or "connected" or "disconnecting" or "error")
+            {
+                if (_wireGuardEngine is null) throw new InvalidOperationException("WireGuard engine is unavailable.");
+                await _wireGuardEngine.DisconnectAsync();
+            }
+            else
+            {
+                if (_openVpnEngine is null) throw new InvalidOperationException("OpenVPN engine is unavailable.");
+                await _openVpnEngine.DisconnectAsync();
+            }
         }
         catch (Exception ex)
         {
@@ -2905,11 +2928,19 @@ public partial class MainWindow : Window
     private void OpenVpnEngine_StatusChanged(string status, string message, bool connected) =>
         SendVpnStatus(status, message, connected);
 
+    private void WireGuardEngine_StatusChanged(string status, string message, bool connected) =>
+        SendVpnStatus(status, message, connected);
+
     private void PublishVpnStatus()
     {
-        var snapshot = _openVpnEngine?.Snapshot() ?? ("unavailable", "Native VPN engine is unavailable.", false);
+        var wireGuard = _wireGuardEngine?.Snapshot();
+        var useWireGuard = wireGuard is not null &&
+            wireGuard.Value.Status is "connecting" or "connected" or "disconnecting" or "error";
+        var snapshot = useWireGuard
+            ? wireGuard!.Value
+            : _openVpnEngine?.Snapshot() ?? ("unavailable", "Native VPN engine is unavailable.", false);
         SendVpnStatus(snapshot.Item1, snapshot.Item2, snapshot.Item3);
-        if (_openVpnEngine is not null)
+        if (!useWireGuard && _openVpnEngine is not null)
         {
             foreach (var item in _openVpnEngine.ManagementHistorySnapshot())
                 SendVpnManagementEvent(item);
@@ -4088,8 +4119,10 @@ public partial class MainWindow : Window
 
     private void MainWindow_Closing(object? sender, System.ComponentModel.CancelEventArgs e)
     {
-        var vpnState = _openVpnEngine?.Snapshot().Status;
-        if (vpnState is "connecting" or "connected" or "disconnecting" or "error")
+        var openVpnState = _openVpnEngine?.Snapshot().Status;
+        var wireGuardState = _wireGuardEngine?.Snapshot().Status;
+        if (openVpnState is "connecting" or "connected" or "disconnecting" or "error" ||
+            wireGuardState is "connecting" or "connected" or "disconnecting" or "error")
         {
             e.Cancel = true;
             IsEnabled = false;
@@ -4139,7 +4172,10 @@ public partial class MainWindow : Window
             SendVpnStatus("disconnecting", "LifeLink is closing and safely disconnecting the VPN tunnel…", false);
             if (_openVpnEngine is not null)
                 await _openVpnEngine.DisconnectAsync();
+            if (_wireGuardEngine is not null)
+                await _wireGuardEngine.DisconnectAsync();
             _openVpnEngine?.Dispose();
+            _wireGuardEngine?.Dispose();
             Dispatcher.BeginInvoke(new Action(Close));
         }
         catch (Exception ex)
@@ -4166,6 +4202,7 @@ public partial class MainWindow : Window
             _homeBarHideTimer.Stop();
             _appRailClickSuppressionTimer.Stop();
             _openVpnEngine?.Dispose();
+            _wireGuardEngine?.Dispose();
             _backgroundAgentBridge?.Dispose();
             foreach (var pane in _workspacePanes)
                 if (pane.View != AppView)
