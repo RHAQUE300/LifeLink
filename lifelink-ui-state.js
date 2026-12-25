@@ -2,7 +2,7 @@
 'use strict';
 const api=factory();
 if(typeof module==='object'&&module.exports)module.exports=api;
-if(root)root.LifeLinkUIState=api;
+if(root)root.LifeLinkUIState=api.create({window:root,document:root.document});
 })(typeof window!=='undefined'?window:globalThis,function(){
 'use strict';
 const VERSION=1,PREFIX='lifelink.ui-state.v1:',MAX_BYTES=90000,MAX_FIELDS=700;
@@ -12,7 +12,7 @@ function create(options){
  options=options||{};
  const host=options.window||(typeof window!=='undefined'?window:null);
  const doc=options.document||(host&&host.document);
- const storage=options.storage||(host&&host.localStorage);
+ let storage=options.storage||null;\n if(!storage&&host){try{storage=host.localStorage}catch(_){storage=null}}
  const getAccount=options.getAccount||(()=>{try{return storage&&storage.getItem('lifelink.currentEmail')||'local'}catch(_){return'local'}});
  let activeRoute=null,timer=null,restoring=false,bound=false;
  function routeName(value){const m=String(value||(host&&host.location&&host.location.hash)||'#/home').match(/^#\/?([^/?#]+)/);return m?m[1].toLowerCase():'auth'}
@@ -44,24 +44,46 @@ function create(options){
  function read(route){try{const x=JSON.parse(storage&&storage.getItem(keyForRoute(route))||'null');return x&&x.version===VERSION&&Array.isArray(x.fields)?x:null}catch(_){return null}}
  function elements(scope){const map=new Map();for(const el of Array.from(scope.querySelectorAll('*'))){const k=keyFor(el,scope);if(k&&!map.has(k))map.set(k,el)}return map}
  function capture(route){if(restoring||!doc||!storage)return false;const scope=doc.querySelector('main');if(!scope)return false;const target=route||activeRoute||routeName();return write(target,collect(scope))}
- function restore(route){
-  const scope=doc&&doc.querySelector('main'),snap=read(route);
-  if(!scope||!snap){if(host&&host.scrollTo)host.scrollTo(0,0);return false}
+ function restoreScope(scope,snap,restoreWindow){
+  if(!scope||!snap)return false;
   restoring=true;
   try{const map=elements(scope);
    for(const x of snap.disclosures||[]){const el=map.get(x.key);if(el&&el.tagName==='DETAILS')el.open=!!x.open}
    for(const x of snap.fields||[]){const el=map.get(x.key);if(!el||sensitive(el))continue;if(x.type==='checkbox'||x.type==='radio')el.checked=!!x.checked;else if(el.tagName==='SELECT'&&el.multiple&&Array.isArray(x.values))Array.from(el.options).forEach(o=>o.selected=x.values.includes(o.value));else if(typeof x.value==='string')el.value=x.value}
    for(const x of snap.states||[]){const el=map.get(x.key);if(el)Object.keys(x.attrs||{}).forEach(n=>el.setAttribute(n,x.attrs[n]))}
    for(const x of snap.scroll||[]){const el=map.get(x.key);if(el)el.scrollTop=x.top}
-   if(host&&host.scrollTo)host.scrollTo(0,Number(snap.windowScroll)||0);
+   if(restoreWindow&&host&&host.scrollTo)host.scrollTo(0,Number(snap.windowScroll)||0);
   }finally{restoring=false}return true;
+ }
+ function restore(route){
+  const scope=doc&&doc.querySelector('main'),snap=read(route);
+  if(!scope||!snap){if(host&&host.scrollTo)host.scrollTo(0,0);return false}
+  return restoreScope(scope,snap,true);
+ }
+ function installInnerHTMLGuard(){
+  const proto=host&&host.Element&&host.Element.prototype;
+  if(!proto||proto.__lifeLinkUiStateGuard)return;
+  const descriptor=Object.getOwnPropertyDescriptor(proto,'innerHTML');
+  if(!descriptor||!descriptor.get||!descriptor.set)return;
+  Object.defineProperty(proto,'innerHTML',{
+   configurable:descriptor.configurable,enumerable:descriptor.enumerable,
+   get:descriptor.get,
+   set(value){
+    const main=doc&&doc.querySelector('main');
+    const inside=!!(main&&this!==main&&main.contains(this)&&activeRoute);
+    const snapshot=inside?collect(this):null;
+    descriptor.set.call(this,value);
+    if(snapshot){restoreScope(this,snapshot,false);schedule()}
+   }
+  });
+  Object.defineProperty(proto,'__lifeLinkUiStateGuard',{value:true,configurable:false});
  }
  function beforeRender(){if(activeRoute)capture(activeRoute)}
  function afterRender(route){activeRoute=routeName(route);restore(activeRoute)}
  function schedule(){if(restoring||!activeRoute)return;if(timer)clearTimeout(timer);timer=setTimeout(()=>{timer=null;capture(activeRoute)},180)}
  function bind(){if(bound||!doc||!host)return;bound=true;['input','change','toggle'].forEach(t=>doc.addEventListener(t,schedule,true));doc.addEventListener('click',schedule,true);host.addEventListener('pagehide',()=>{if(activeRoute)capture(activeRoute)});host.addEventListener('beforeunload',()=>{if(activeRoute)capture(activeRoute)});host.addEventListener('scroll',schedule,{passive:true})}
  bind();
- return{beforeRender,afterRender,capture,flush(){if(timer){clearTimeout(timer);timer=null}return capture(activeRoute)},read,restore,getActiveRoute(){return activeRoute}};
+ return{beforeRender,afterRender,capture,setRoute(route){activeRoute=routeName(route)},flush(){if(timer){clearTimeout(timer);timer=null}return capture(activeRoute)},read,restore,getActiveRoute(){return activeRoute}};
 }
 return{create,version:VERSION};
 });
