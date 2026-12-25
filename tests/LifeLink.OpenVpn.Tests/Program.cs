@@ -192,7 +192,7 @@ async Task InvokeManagementCommand(int port, string password, string command)
     Exception? failure = null;
     try { await InvokeManagementCommand(port, "must-not-be-sent", "signal SIGTERM"); }
     catch (IOException ex) { failure = ex; }
-    Check(failure is not null && failure.Message.Contains("did not identify", StringComparison.OrdinalIgnoreCase),
+    Check(failure is not null && failure.Message.Contains("did not request", StringComparison.OrdinalIgnoreCase),
         "the management client must reject a local service without the OpenVPN banner");
     await server.WaitAsync(TimeSpan.FromSeconds(5));
     listener.Stop();
