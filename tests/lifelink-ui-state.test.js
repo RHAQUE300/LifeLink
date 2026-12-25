@@ -404,26 +404,28 @@ assert.ok(githubCallbackStart >= 0 && githubCallbackEnd > githubCallbackStart,
 const githubCallbackSource = html.slice(githubCallbackStart, githubCallbackEnd);
 assert.ok(githubCallbackSource.includes('lifeLinkFinishGitHubOAuthCallback()'),
   'GitHub OAuth must restore the page that initiated authorization');
-assert.ok(githubCallbackSource.includes("sessionStorage.setItem('lifelink.oauth.github_callback_active','1')"),
+assert.ok(githubCallbackSource.includes("lifeLinkGitHubOAuthCallbackActive=true"),
   'GitHub PKCE callbacks mark themselves active before clearing OAuth state');
 assert.ok(githubCallbackSource.includes('lifeLinkFinishGitHubOAuthCallback()'),
-  'GitHub callback success, failure and early exits clear the active marker after route restoration');
+  'GitHub callback success, failure and early exits clear the in-memory callback lock after route restoration');
+assert.ok(html.includes('finally{lifeLinkGitHubOAuthCallbackActive=false}'), 'the in-memory callback lock is always cleared after route restoration');
+assert.ok(!html.includes('lifelink.oauth.github_callback_active'), 'the callback lock does not persist across page reloads');
 assert.ok(html.includes("function lifeLinkFinishGitHubOAuthCallback(){\n try{return lifeLinkRestoreOAuthReturnRoute()}"),
-  'the GitHub callback finisher restores the saved route before clearing its active marker');
-assert.ok(githubCallbackSource.indexOf("sessionStorage.setItem('lifelink.oauth.github_callback_active','1')") <
+  'the GitHub callback finisher restores the saved route before clearing its in-memory callback lock');
+assert.ok(githubCallbackSource.indexOf("lifeLinkGitHubOAuthCallbackActive=true") <
   githubCallbackSource.indexOf("sessionStorage.removeItem('lifelink.oauth_state')"),
   'the active callback marker is stored before OAuth state is consumed');
 const bootAuthStart = html.indexOf('(async function bootAuth(){');
 const bootAuthEnd = html.indexOf('finishLifeLinkStartup();', bootAuthStart);
 const bootAuthSource = html.slice(bootAuthStart, bootAuthEnd);
 assert.ok(bootAuthStart >= 0 && bootAuthEnd > bootAuthStart);
-assert.ok(bootAuthSource.includes("if(!sessionStorage.getItem('lifelink.oauth.github_callback_active'))lifeLinkRestoreOAuthReturnRoute()"),
+assert.ok(bootAuthSource.includes("if(!lifeLinkGitHubOAuthCallbackActive)lifeLinkRestoreOAuthReturnRoute()"),
   'bootAuth must not consume the saved route while the GitHub code exchange is active');
 
 assert.ok(githubCallbackSource.includes("if(!returnedToSavedRoute)location.hash='#/apps'"),
   'GitHub OAuth falls back to Apps only when no saved route exists');
 
-assert.ok(html.includes("if(!sessionStorage.getItem('lifelink.oauth_state')&&!sessionStorage.getItem('lifelink.oauth.github_callback_active'))lifeLinkRestoreOAuthReturnRoute()"),
+assert.ok(html.includes("if(!sessionStorage.getItem('lifelink.oauth_state'))lifeLinkRestoreOAuthReturnRoute()"),
   'Composio Google/Microsoft hand-offs restore the saved route on normal app startup');
 assert.ok(githubCallbackSource.includes("}catch(err){\n    lifeLinkFinishGitHubOAuthCallback();\n    render();"),
   'a failed GitHub authorization returns to the page that initiated it');
