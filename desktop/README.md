@@ -98,7 +98,7 @@ OpenVPN Community is installed as its own Windows Installer product and remains 
 
 Advanced standalone formats are retained:
 
-- `LifeLink-Installer-win-x64.msi`, `LifeLink-Installer-win-x86.msi`, and `LifeLink-Installer-win-arm64.msi` are standalone MSI fallbacks rather than Burn bundles. The verified OpenVPN MSI is carried in their app payload and the LifeLink startup dependency gate installs it with UAC when required.
+- `LifeLink-Installer-win-x64.msi`, `LifeLink-Installer-win-x86.msi`, and `LifeLink-Installer-win-arm64.msi` are standalone MSI fallbacks rather than Burn bundles. The verified OpenVPN and WireGuard MSIs are carried in their app payload; LifeLink attempts to repair or install each runtime with UAC when required, without making either a workspace startup prerequisite.
 - `LifeLink-Portable-win-x64.zip`, `LifeLink-Portable-win-x86.zip`, and `LifeLink-Portable-win-arm64.zip` contain the self-contained published app directory and BackgroundAgent subfolder. They do not install OpenVPN or register a Start menu entry, and they do not self-update.
 
 Use the portable ZIP only when both native VPN runtimes are already installed or native VPN is not needed.
