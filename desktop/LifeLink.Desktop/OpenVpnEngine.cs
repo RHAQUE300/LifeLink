@@ -662,7 +662,7 @@ internal sealed class OpenVpnEngine : IDisposable
     private static bool IsSupportedOpenVpnVersion(string? value)
     {
         if (string.IsNullOrWhiteSpace(value)) return false;
-        var match = System.Text.RegularExpressions.Regex.Match(value, @"\\d+\\.\\d+\\.\\d+");
+        var match = System.Text.RegularExpressions.Regex.Match(value, @"\d+\.\d+\.\d+");
         return match.Success && Version.TryParse(match.Value, out var version) &&
                version >= new Version(2, 7, 10);
     }
