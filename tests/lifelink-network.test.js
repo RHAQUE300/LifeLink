@@ -5,11 +5,31 @@ const {
   rankServers,
   isVpnSessionActive,
   loadServers,
-  hasMacTunnelblickBridge
+  hasMacTunnelblickBridge,
+  loadVpnDiagnostics,
+  saveVpnDiagnostic
 } = require('../lifelink-network.js');
 
 const fs = require('node:fs');
 const vm = require('node:vm');
+
+{
+  let stored = null;
+  const storage = {
+    getItem(key) { return key === 'lifelink.vpn.diagnostics.v1' ? stored : null; },
+    setItem(key, value) { if (key === 'lifelink.vpn.diagnostics.v1') stored = value; }
+  };
+  const target = { localStorage: storage };
+  const failure = {
+    timestamp: '2026-12-25T00:00:00.000Z',
+    status: 'error',
+    relay: 'Japan · 219.100.37.81',
+    message: 'TLS key negotiation failed before the relay responded.'
+  };
+  assert.deepEqual(loadVpnDiagnostics(target), [], 'diagnostic history starts empty');
+  assert.deepEqual(saveVpnDiagnostic(target, failure), [failure], 'connection failures are persisted');
+  assert.deepEqual(loadVpnDiagnostics(target), [failure], 'saved connection failures survive a new page mount');
+}
 
 {
   const nativeListeners = {};
