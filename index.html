@@ -1817,6 +1817,27 @@ html,body,*{scrollbar-width:none!important;scrollbar-color:transparent transpare
 @media(prefers-reduced-motion:reduce){.ll-vpn-power,.ll-vpn-power.is-connecting{animation:none;transition:none}}
 @media(max-width:620px){.ll-browser-vault-browser-disclosure>.ll-browser-profiles-heading{align-items:flex-start;padding:14px!important}.ll-browser-vault-browser-disclosure>.ll-browser-profiles-actions{padding:0 14px 12px}.ll-browser-vault-browser-disclosure>.ll-browser-runtime-body{padding:0 14px 14px}}
 </style><script src="./lifelink-ui-state.js"></script>
+
+<style id="lifelink-rendering-consistency-v1">
+/* Shared semantic tokens used by feature surfaces throughout the application. */
+:root{--tx:var(--ink);--t:var(--ink);--muted:var(--mut);--bg:#eef3fb;--red:#c43f50}
+[data-theme=dark]{--tx:var(--ink);--t:var(--ink);--muted:var(--mut);--bg:#000000;--red:#ff7b88}
+/* Recents and Quick Links need usable tile widths rather than seven squeezed columns. */
+@media(max-width:760px){
+  .recent-open-strip,.recent-open-grid,.quick-links-grid{
+    grid-template-columns:repeat(auto-fit,minmax(min(100%,104px),1fr))!important;
+    gap:8px!important;
+  }
+  .recent-open-strip .recent-open-copy b,.recent-open-grid .recent-open-copy b,.quick-link-tile{
+    font-size:clamp(10px,2.7vw,12px)!important;
+  }
+}
+@media(max-width:480px){
+  .recent-open-strip,.recent-open-grid,.quick-links-grid{gap:6px!important}
+  .recent-open-strip .recent-open-item,.recent-open-grid .recent-open-item,.quick-link-item{min-height:76px}
+  .recent-open-strip .recent-open-copy,.recent-open-grid .recent-open-copy{min-height:22px;padding:5px 4px}
+}
+</style>
 </head><body><div id="ll-startup-screen" role="status" aria-live="polite"><div class="ll-startup-inner"><div class="ll-startup-brand"><img src="./lifelink-logo.webp" alt=""><strong>LifeLink</strong></div><div class="ll-startup-status"><span id="ll-startup-label">Starting LifeLink…</span><div class="ll-startup-track"><i id="ll-startup-progress"></i></div></div></div></div>
 
 <header class="glass" id="app-header" style="display:none">
@@ -5933,7 +5954,7 @@ const ctl=(k,t,o)=>{const v=S.p[k],a=`id="s_${k}" data-s="${k}"`;return t=='sele
 const defaultLogoSVG = `<img src="./lifelink-logo.webp" alt="" width="28" height="28" style="display:block;width:100%;height:100%;object-fit:contain">`;
 
 function applyPrefs(){if(!S || !S.p){document.body.classList.add('chroma-cursor');return;} const p=S.p,d=document.documentElement,b=document.body,dk=p.theme=='dark',devLauncher=$('#dev-mode-launcher');if(devLauncher)devLauncher.hidden=p.developerModeEnabled!==true;const collabLauncher=$('#collaboration-mode-launcher');if(collabLauncher)collabLauncher.hidden=!S.loggedIn;const B={pastel:['#bcd7ff','#ffcfe4','#c3f3e0','#eef3fb'],sunset:['#ffd3b6','#ffb3d1','#cdb8ff','#fdf1ea'],mint:['#b8f0dc','#bfe3ff','#f3fbc4','#eefaf5'],slate:['#c9d3ea','#d9cfee','#bfe0ea','#eceff6']}[p.bg]||['#bcd7ff','#ffcfe4','#c3f3e0','#eef3fb'];
- d.dataset.theme=p.theme;d.style.setProperty('--bl',p.blur+'px');d.style.setProperty('--g',dk?`rgba(22,22,24,${Math.min(.82,Math.max(.22,p.op/100))})`:`rgba(255,255,255,${p.op/100})`);
+ d.dataset.theme=p.theme;d.style.setProperty('--bl',p.blur+'px');d.style.setProperty('--g',dk?`rgba(22,22,24,${Math.min(.82,Math.max(.22,p.op/100))})`:`rgba(255,255,255,${p.op/100})`);b.style.setProperty('--bg',dk?'#000000':B[3]);
  b.style.fontSize=p.fs+'px';b.style.backgroundColor=dk?'#000000':B[3];b.style.backgroundImage=dk?'none':`radial-gradient(55% 45% at 8% 8%,${B[0]},transparent),radial-gradient(45% 45% at 92% 18%,${B[1]},transparent),radial-gradient(60% 55% at 55% 100%,${B[2]},transparent)`;
  b.classList.toggle('cp',p.density=='compact');b.classList.toggle('rm',p.motion=='reduced');
  
