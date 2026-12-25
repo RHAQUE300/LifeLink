@@ -52,11 +52,11 @@ Assert-Contains $build 'wix burn extract' "The Windows build must inspect the ge
 Assert-Contains $build 'OpenVPN MSI is not embedded' "Build validation must fail if the OpenVPN payload is absent."
 Assert-Contains $build 'LifeLink MSI is not embedded' "Build validation must fail if the LifeLink payload is absent."
 Assert-Contains $build 'LifeLink-Setup-\$\{\{ matrix\.rid \}\}\.exe' "The build artifacts must include the bundled setup EXE."
-Assert-Contains $bundle 'Compressed="yes"' "Both MSI payloads must be embedded in the setup executable."
+Assert-Contains $bundle 'Compressed="yes"' "The LifeLink MSI must be embedded in the offline setup executable."
 Assert-Contains $bundle 'Permanent="yes"' "OpenVPN must remain installed if LifeLink is removed."
-Assert-Contains $bundle 'Id="OpenVPNCommunity"[^>]*Visible="no"' "The separate OpenVPN setup GUI must remain hidden."
+if ($bundle -match 'MsiPackage Id="OpenVPNCommunity"|MsiPackage Id="WireGuard"') { throw "Vendor VPN installers must be installed by LifeLink from its signed app payload, not launched as separate Burn UI packages." }
 Assert-Contains $bundle 'ForcePerMachine="yes"' "The bundled dependencies must install machine-wide."
-Assert-Contains $bundle 'OpenVPNMsi' "The bundle must include OpenVPN Community."
+Assert-Contains $bundle 'MsiPackage Id="LifeLink"' "The offline Burn bundle must chain the LifeLink app MSI."
 Assert-Contains $bundle 'LifeLinkMsi' "The bundle must include LifeLink."
 $openVpnPackageOrder = $bundle.IndexOf('Id="OpenVPNCommunity"')
 $lifeLinkPackageOrder = $bundle.IndexOf('Id="LifeLink"')
@@ -197,8 +197,12 @@ if ($iconBytes.Length -lt 30 -or $iconBytes[0] -ne 0 -or $iconBytes[1] -ne 0 -or
 # Unified VPN engines: both protocols use the LifeLink-owned interface and native bridge.
 Assert-Contains $build 'Acquire-WireGuardMsi\.ps1' "The Windows build must acquire the official signed WireGuard MSI."
 Assert-Contains $release 'Acquire-WireGuardMsi\.ps1' "The Windows release must acquire the official signed WireGuard MSI."
-Assert-Contains $build 'WireGuardMsi=\$wireGuardMsi' "The bundled setup must receive the WireGuard MSI for each architecture."
-Assert-Contains $release 'WireGuardMsi=\$wireGuardMsi' "The public release bundle must receive the WireGuard MSI for each architecture."
+Assert-Contains $build 'Verify-App-Msi-\$rid' "Build CI must inspect the LifeLink MSI administrative image."
+Assert-Contains $release 'Verify-App-Msi-\$rid' "Release CI must inspect the LifeLink MSI administrative image."
+Assert-Contains $build 'The LifeLink MSI does not contain exactly one OpenVPN runtime payload' "Build CI must verify the OpenVPN MSI inside the LifeLink app package."
+Assert-Contains $release 'The LifeLink MSI does not contain exactly one OpenVPN runtime payload' "Release CI must verify the OpenVPN MSI inside the LifeLink app package."
+Assert-Contains $build 'The LifeLink MSI does not contain exactly one WireGuard runtime payload' "Build CI must verify the WireGuard MSI inside the LifeLink app package."
+Assert-Contains $release 'The LifeLink MSI does not contain exactly one WireGuard runtime payload' "Release CI must verify the WireGuard MSI inside the LifeLink app package."
 Assert-Contains $build 'WireGuard MSI is missing from the full Velopack update package' "Build CI must inspect the actual full update archive for WireGuard."
 Assert-Contains $release 'WireGuard MSI is missing from the full Velopack update package' "Release CI must inspect the actual full update archive for WireGuard."
 Assert-Contains $build 'WireGuard MSI is not embedded' "Build validation must fail if WireGuard is absent from the offline bundle."
@@ -206,12 +210,8 @@ Assert-Contains $release 'WireGuard MSI is not embedded' "Release validation mus
 Assert-Contains $build 'Join-Path \$desktopOutput "WireGuard"' "Build updates must stage WireGuard in the app update payload."
 Assert-Contains $release 'Join-Path \$output "WireGuard"' "Release updates must stage WireGuard in the app update payload."
 
-Assert-Contains $bundle 'WireGuardMsi' "The offline setup must contain the official WireGuard runtime."
-Assert-Contains $bundle 'WireGuard for Windows 1.1.1' "The offline setup must pin the WireGuard version."
-Assert-Contains $bundle 'Id="WireGuard"[^>]*Vital="no"[^>]*Visible="no"' "WireGuard must be optional and its nested setup UI hidden."
-Assert-Contains $bundle 'Name="DO_NOT_LAUNCH" Value="1"' "Bundled WireGuard installation must not launch its separate manager."
-Assert-Contains $bundle 'Name="ADDLOCAL" Value="OpenVPN,Drivers,Drivers.OvpnDco,Drivers.TAPWindows6,OpenSSL"' "Bundled OpenVPN installation must select only its engine, libraries and drivers."
-Assert-Contains $bundle 'Id="OpenVPNCommunity"[^>]*Vital="no"[^>]*Visible="no"' "OpenVPN must be optional and its nested setup UI hidden."
+if ($bundle -match 'MsiPackage Id="WireGuard"|MsiPackage Id="OpenVPNCommunity"') { throw "The Burn chain must not show separate VPN product UI; LifeLink installs engines in-app." }
+Assert-Contains $bundle 'MsiPackage Id="LifeLink"' "The only Burn MSI package must be LifeLink."
 
 Assert-Contains $wireGuardAcquire '1\.1\.1' "The WireGuard dependency version must be pinned."
 Assert-Contains $wireGuardAcquire 'download\.wireguard\.com/windows-client' "WireGuard packages must come from the official download host."
