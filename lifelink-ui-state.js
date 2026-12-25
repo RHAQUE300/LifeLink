@@ -222,6 +222,7 @@ function create(options){
   ['input','change','toggle'].forEach(t=>doc.addEventListener(t,markDirty,true));
   doc.addEventListener('click',schedule,true);
   doc.addEventListener('scroll',schedule,true);
+  doc.addEventListener('visibilitychange',()=>{if(doc.visibilityState==='hidden'&&activeRoute)capture(activeRoute)});
   host.addEventListener('pagehide',()=>{if(activeRoute)capture(activeRoute)});
   host.addEventListener('beforeunload',()=>{if(activeRoute)capture(activeRoute)});
   host.addEventListener('scroll',schedule,{passive:true});
