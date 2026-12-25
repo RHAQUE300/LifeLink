@@ -164,7 +164,7 @@ function create(options){
  function insideMain(element){
   const main=doc&&doc.querySelector('main');
   const inMain=!!(main&&element!==main&&main.contains(element));
-  const inOverlay=['#modal-card','#island-body','#island','#browser-modal','#lpe-native-view','#smart-break-panel','#af-main']
+  const inOverlay=['#modal-backdrop','#modal-card','#island-body','#island','#browser-modal','#lpe-native-view','#smart-break-panel','#af-main']
    .some(selector=>{const node=doc&&doc.querySelector(selector);return !!(node&&(element===node||node.contains(element)))})||
    !!(doc&&typeof doc.querySelectorAll==='function'&&Array.from(doc.querySelectorAll('[role="dialog"],dialog')).some(node=>node===element||node.contains(element)));
   return !!((inMain||inOverlay)&&doc&&doc.body&&doc.body.contains(element)&&
