@@ -8,6 +8,7 @@ const collaborationCss = fs.readFileSync('lifelink-collaboration.css', 'utf8');
 const extensionCss = fs.readFileSync('lifelink-extensions.css', 'utf8');
 const popupHtml = fs.readFileSync('browser-extension/popup.html', 'utf8');
 const worker = fs.readFileSync('service-worker.js', 'utf8');
+const checkWorkflow = fs.readFileSync('.github/workflows/check-lifelink-js.yml', 'utf8');
 const offlineHtml = fs.readFileSync('offline.html', 'utf8');
 const desktopXaml = fs.readFileSync('desktop/LifeLink.Desktop/MainWindow.xaml', 'utf8');
 const desktopCode = fs.readFileSync('desktop/LifeLink.Desktop/MainWindow.xaml.cs', 'utf8');
@@ -95,6 +96,10 @@ assert.match(popupHtml, /@media\(prefers-color-scheme:dark\)/, 'the browser comp
 assert.match(popupHtml, /body\{width:380px/, 'the browser companion popup must retain its supported fixed popup width');
 assert.match(worker, /const VERSION = "v16-rendering-consistency-audit"/,
   'the PWA shell and assets must be refreshed when the rendering layer changes');
+assert.match(checkWorkflow, /node tests\/lifelink-rendering-consistency\.test\.js/,
+  'the rendering audit regression test must run in the JavaScript CI workflow');
+assert.match(checkWorkflow, /node tests\/lifelink-macos-shell\.test\.js/,
+  'the macOS shell regression test must run in the JavaScript CI workflow');
 assert.match(offlineHtml, /width:min\(520px,100%\)/, 'the offline shell must keep its card within the viewport');
 
 const panePosition = desktopCode.match(/private void PositionAppPane\(bool center\)\s*\{([\s\S]*?)\n    \}/);
