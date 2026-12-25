@@ -58,9 +58,7 @@ if ($bundle -match 'MsiPackage Id="OpenVPNCommunity"|MsiPackage Id="WireGuard"')
 Assert-Contains $bundle 'ForcePerMachine="yes"' "The bundled LifeLink app must install machine-wide."
 Assert-Contains $bundle 'MsiPackage Id="LifeLink"' "The offline Burn bundle must chain the LifeLink app MSI."
 Assert-Contains $bundle 'LifeLinkMsi' "The bundle must include LifeLink."
-$openVpnPackageOrder = $bundle.IndexOf('Id="OpenVPNCommunity"')
-$lifeLinkPackageOrder = $bundle.IndexOf('Id="LifeLink"')
-if ($openVpnPackageOrder -lt 0 -or $lifeLinkPackageOrder -lt 0 -or $openVpnPackageOrder -ge $lifeLinkPackageOrder) { throw "OpenVPN must be installed before LifeLink in the Burn package chain." }
+Assert-NotContains $bundle 'MsiPackage Id="OpenVPNCommunity"|MsiPackage Id="WireGuard"' "The Burn package must not show a vendor setup UI; LifeLink installs its engine MSIs on demand."
 Assert-Contains $openVpnAcquire '2\.7\.10-I001' "The OpenVPN package version must be deliberately pinned."
 Assert-Contains $openVpnAcquire 'swupdate\.openvpn\.org/community/releases' "OpenVPN payloads must come directly from the official release host."
 Assert-Contains $openVpnAcquire 'F554A3687412CFFEBDEFE0A312F5F7B42F2B01E7' "The OpenVPN signing key fingerprint must be pinned."
@@ -247,7 +245,9 @@ Assert-Contains $network 'Use another VPN provider' "The provider importer must 
 Assert-Contains $openVpnProfileTests 'PrepareWireGuard' "Native regression tests must call the WireGuard profile validator."
 Assert-Contains $openVpnProfileTests 'validWireGuard' "Native regression tests must include a valid WireGuard configuration."
 Assert-Contains $openVpnProfileTests 'PostUp' "Native regression tests must reject unsafe WireGuard command hooks."
-Assert-Contains $desktopApp 'Continuing LifeLink startup' "A failed optional VPN engine must not prevent LifeLink startup."
+Assert-NotContains $desktopApp 'OpenVpnDependencyInstaller\.EnsureInstalled|WireGuardDependencyInstaller\.EnsureInstalled' "LifeLink must not prompt for VPN dependencies at app startup."
+Assert-Contains $mainWindow 'Task\.Run\(OpenVpnDependencyInstaller\.EnsureInstalled\)' "OpenVPN must be installed on demand only when the user attempts an OpenVPN connection."
+Assert-Contains $mainWindow 'Task\.Run\(WireGuardDependencyInstaller\.EnsureInstalled\)' "WireGuard must be installed on demand only when the user attempts a WireGuard connection."
 Assert-Contains $docs 'WireGuard for Windows 1.1.1' "Installer docs must state the bundled WireGuard version."
 Assert-Contains $docs 'Neither VPN engine is a workspace startup prerequisite' "Neither provider engine may block the LifeLink workspace."
 Assert-Contains $docs 'a WireGuard configuration must be supplied by the chosen provider' "Docs must explain WireGuard uses a provider-supplied configuration."
