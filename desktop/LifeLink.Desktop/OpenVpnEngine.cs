@@ -422,6 +422,7 @@ internal sealed class OpenVpnEngine : IDisposable
             "plugin", "script-security", "up", "down", "route-up", "route-pre-down",
             "ipchange", "tls-verify", "client-connect", "client-disconnect", "learn-address",
             "management", "config", "cd", "daemon", "service", "log", "log-append",
+            "askpass", "auth-user-pass-verify",
             "writepid", "status", "pkcs11-provider"
         };
         var inlineBlocks = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
