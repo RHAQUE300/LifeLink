@@ -157,7 +157,7 @@ function create(options){
  }
  function restore(route){
   const scope=doc&&doc.querySelector('main'),snap=read(route,activeAccount);
-  if(!scope||!snap){if(host&&host.scrollTo)host.scrollTo(0,0);return false}
+  if(!scope||!snap)return false
   return restoreScope(scope,snap,true);
  }
  function insideMain(element){
@@ -198,6 +198,28 @@ function create(options){
     return result;
    }});
   }
+  const outerDescriptor=Object.getOwnPropertyDescriptor(proto,'outerHTML');
+  if(outerDescriptor&&outerDescriptor.get&&outerDescriptor.set&&outerDescriptor.configurable){
+   Object.defineProperty(proto,'outerHTML',{configurable:outerDescriptor.configurable,enumerable:outerDescriptor.enumerable,get:outerDescriptor.get,set(value){
+    const parent=this.parentElement,main=doc&&doc.querySelector('main');
+    const inside=!!(parent&&main&&main.contains(parent)&&activeRoute);
+    const snapshot=inside?collect(parent):null;
+    outerDescriptor.set.call(this,value);
+    if(snapshot&&parent.isConnected!==false){Promise.resolve().then(()=>{if(parent.isConnected!==false){restoreScope(parent,snapshot,false);schedule()}})}
+   }});
+  }
+  ['replaceWith','insertAdjacentHTML'].forEach(method=>{
+   const original=proto[method];if(typeof original!=='function')return;
+   Object.defineProperty(proto,method,{configurable:true,writable:true,value:function(){
+    const parent=method==='insertAdjacentHTML'&&/^(?:afterbegin|beforeend)$/i.test(String(arguments[0]))?this:this.parentElement;
+    const main=doc&&doc.querySelector('main');
+    const inside=!!(parent&&main&&main.contains(parent)&&activeRoute);
+    const snapshot=inside?collect(parent):null;
+    const result=original.apply(this,arguments);
+    if(snapshot){Promise.resolve().then(()=>{if(parent.isConnected!==false){restoreScope(parent,snapshot,false);schedule()}})}
+    return result;
+   }});
+  });
   Object.defineProperty(proto,'__lifeLinkUiStateGuard',{value:true,configurable:false});
  }
  function beforeRender(){if(activeRoute)capture(activeRoute)}
