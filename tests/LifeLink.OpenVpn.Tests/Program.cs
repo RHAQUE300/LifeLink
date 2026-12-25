@@ -158,6 +158,121 @@ Check(!CheckRoutes(routeCheck, string.Join(Environment.NewLine, routeLines.Take(
 var managementCommand = engineType.GetMethod("ManagementCommandAsync", BindingFlags.NonPublic | BindingFlags.Static)
     ?? throw new InvalidOperationException("OpenVPN management command method was not found.");
 
+var parseManagementEvent = engineType.GetMethod("ParseManagementEvent", BindingFlags.NonPublic | BindingFlags.Static)
+    ?? throw new InvalidOperationException("OpenVPN management event parser was not found.");
+
+object? ParseManagementEvent(string line) =>
+    parseManagementEvent.Invoke(null, new object[] { line });
+
+string? ReadEventString(object? item, string property) =>
+    item?.GetType().GetProperty(property)?.GetValue(item) as string;
+
+long? ReadEventLong(object? item, string property)
+{
+    var value = item?.GetType().GetProperty(property)?.GetValue(item);
+    return value is long number ? number : null;
+}
+
+var stateEvent = ParseManagementEvent(">STATE:1766620800,CONNECTED,SUCCESS,10.8.0.2,219.100.37.81,1194,");
+Check(stateEvent is not null &&
+      ReadEventString(stateEvent, "Kind") == "state" &&
+      ReadEventString(stateEvent, "State") == "CONNECTED" &&
+      ReadEventString(stateEvent, "Message")?.Contains("10.8.0.2", StringComparison.Ordinal) == true,
+    "OpenVPN state notifications must expose the actual connection state and assigned tunnel address");
+
+var logEvent = ParseManagementEvent(">LOG:1766620800,I,TLS: Initial packet from [AF_INET]219.100.37.81:443");
+Check(logEvent is not null &&
+      ReadEventString(logEvent, "Kind") == "log" &&
+      ReadEventString(logEvent, "Message")?.Contains("TLS: Initial packet", StringComparison.Ordinal) == true,
+    "OpenVPN log notifications must preserve the engine's actual log message");
+
+var warningLogEvent = ParseManagementEvent(">LOG:1766620800,W,AUTH: certificate verification warning");
+Check(warningLogEvent is not null &&
+      ReadEventString(warningLogEvent, "Kind") == "warning",
+    "OpenVPN warning log flags must be displayed with warning severity");
+
+var byteEvent = ParseManagementEvent(">BYTECOUNT:1048576,2097152");
+Check(byteEvent is not null &&
+      ReadEventString(byteEvent, "Kind") == "bytecount" &&
+      ReadEventLong(byteEvent, "BytesReceived") == 1048576 &&
+      ReadEventLong(byteEvent, "BytesSent") == 2097152,
+    "OpenVPN transfer notifications must parse received and sent byte totals");
+
+var passwordEvent = ParseManagementEvent(">PASSWORD:Need 'Auth' username/password");
+Check(passwordEvent is not null &&
+      ReadEventString(passwordEvent, "Kind") == "warning" &&
+      ReadEventString(passwordEvent, "Message")?.Contains("username/password", StringComparison.OrdinalIgnoreCase) == false,
+    "interactive password prompts must never be copied into the LifeLink console");
+
+Check(ParseManagementEvent(">BYTECOUNT:invalid,not-a-number,0") is null,
+    "malformed OpenVPN byte counters must be ignored");
+
+var fatalEvent = ParseManagementEvent(">FATAL:OpenVPN has encountered a fatal error");
+Check(fatalEvent is not null &&
+      ReadEventString(fatalEvent, "Kind") == "warning" &&
+      ReadEventString(fatalEvent, "Message")?.Contains("fatal error", StringComparison.OrdinalIgnoreCase) == true,
+    "fatal OpenVPN management notifications must reach the LifeLink console");
+
+var interactiveEvent = ParseManagementEvent(">NEED-STR:Need 'Auth' username");
+Check(interactiveEvent is not null &&
+      ReadEventString(interactiveEvent, "Kind") == "warning" &&
+      ReadEventString(interactiveEvent, "Message")?.Contains("username", StringComparison.OrdinalIgnoreCase) == false,
+    "interactive OpenVPN text prompts must be summarized without exposing prompt details");
+
+{
+    var managementSessionType = engineType.GetNestedType("ManagementSession", BindingFlags.NonPublic)
+        ?? throw new InvalidOperationException("Persistent OpenVPN management session type was not found.");
+    var connectSession = managementSessionType.GetMethod("ConnectAsync", BindingFlags.Public | BindingFlags.Static)
+        ?? throw new InvalidOperationException("Persistent OpenVPN management connect method was not found.");
+    var readNotifications = managementSessionType.GetMethod("ReadNotificationsAsync", BindingFlags.Public | BindingFlags.Instance)
+        ?? throw new InvalidOperationException("Persistent OpenVPN management notification reader was not found.");
+    var sendSessionCommand = managementSessionType.GetMethod("SendCommandAsync", BindingFlags.Public | BindingFlags.Instance)
+        ?? throw new InvalidOperationException("Persistent OpenVPN management command sender was not found.");
+    var disposeSession = managementSessionType.GetMethod("Dispose", BindingFlags.Public | BindingFlags.Instance)
+        ?? throw new InvalidOperationException("Persistent OpenVPN management session dispose method was not found.");
+
+    using var listener = new TcpListener(IPAddress.Loopback, 0);
+    listener.Start();
+    var port = ((IPEndPoint)listener.LocalEndpoint).Port;
+    var server = Task.Run(async () =>
+    {
+        using var client = await listener.AcceptTcpClientAsync();
+        using var stream = client.GetStream();
+        using var reader = new StreamReader(stream, Encoding.UTF8, leaveOpen: true);
+        using var writer = new StreamWriter(stream, new UTF8Encoding(false), leaveOpen: true) { AutoFlush = true };
+        await writer.WriteLineAsync("ENTER PASSWORD:");
+        Check(await reader.ReadLineAsync().WaitAsync(TimeSpan.FromSeconds(3)) == "password \"persistent-session-secret\"",
+            "the persistent management client must authenticate on its established socket");
+        await writer.WriteLineAsync("SUCCESS: password is correct");
+        await writer.WriteLineAsync(">INFO:OpenVPN Management Interface Version 5 -- type 'help' for more info");
+        Check(await reader.ReadLineAsync().WaitAsync(TimeSpan.FromSeconds(3)) == "state on all",
+            "the persistent management client must send telemetry subscriptions over its authenticated socket");
+        await writer.WriteLineAsync(">STATE:1766620800,CONNECTED,SUCCESS,10.8.0.2,219.100.37.81,1194,");
+        await writer.WriteLineAsync("END");
+        await writer.WriteLineAsync("SUCCESS: real-time state notification set to ON");
+    });
+
+    using var cancellation = new CancellationTokenSource();
+    var connectTask = (Task)connectSession.Invoke(null, new object[] { port, "persistent-session-secret", cancellation.Token })!;
+    await connectTask.WaitAsync(TimeSpan.FromSeconds(5));
+    var session = connectTask.GetType().GetProperty("Result")!.GetValue(connectTask)!;
+    var received = new System.Collections.Concurrent.ConcurrentQueue<string>();
+    var readerTask = (Task)readNotifications.Invoke(session, new object[]
+    {
+        (Action<string>)(line => received.Enqueue(line)),
+        cancellation.Token
+    })!;
+    var commandTask = (Task)sendSessionCommand.Invoke(session, new object[] { "state on all", cancellation.Token })!;
+    await commandTask.WaitAsync(TimeSpan.FromSeconds(5));
+    await server.WaitAsync(TimeSpan.FromSeconds(5));
+    Check(received.Any(line => line.StartsWith(">STATE:", StringComparison.Ordinal)),
+        "the same persistent management socket must deliver state events while receiving command acknowledgements");
+    disposeSession.Invoke(session, null);
+    cancellation.Cancel();
+    try { await readerTask.WaitAsync(TimeSpan.FromSeconds(3)); } catch { }
+    listener.Stop();
+}
+
 async Task InvokeManagementCommand(int port, string password, string command)
 {
     try

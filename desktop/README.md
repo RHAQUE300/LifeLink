@@ -60,6 +60,14 @@ The existing LifeLink workspace save path remains separate from browser-library 
 - The destructive one-time global activity cleanup migration has been removed; the browser/runtime update does not clear notifications or recent activity.
 - Browser bookmarks are saved to the normal library and signed-in account data. Protected records remain in the encrypted library.
 
+## Integrated OpenVPN interface
+
+The Windows VPN page includes a LifeLink-native live interface backed by the **same OpenVPN process** that creates the device-wide tunnel. LifeLink authenticates to the process's localhost management socket and subscribes to OpenVPN state, log and transfer-counter notifications. One authenticated management connection is shared by the event reader and lifecycle commands; LifeLink does not start a second OpenVPN process or open a competing management client. The management socket is bound to `127.0.0.1` and uses a per-session random password.
+
+The live panel shows the engine's actual connection-state notifications, sanitized log messages, received/sent byte totals and a copyable event history. Recent events are replayed to the WebView2 page after a refresh, so reloading the interface does not require creating another VPN process. Connection diagnostics continue to be retained in `%LOCALAPPDATA%\LifeLink\Vpn\Diagnostics\last-attempt.txt`.
+
+The upstream Windows **OpenVPN GUI** is a notification-area/tray application, not a reusable WPF/WebView2 control. LifeLink therefore does not claim to embed the upstream tray window. Instead, the in-LifeLink panel consumes the official engine's authenticated management protocol and displays its live output inside the LifeLink workspace. See the [OpenVPN GUI project](https://github.com/OpenVPN/openvpn-gui) and the [OpenVPN Management Interface documentation](https://openvpn.net/community-docs/management-interface/).
+
 ## Build and distribution
 
 Requirements: Windows 10 or later, .NET 10 SDK for source builds, and Microsoft Edge WebView2 Evergreen Runtime.
