@@ -176,3 +176,15 @@ assert.match(host, /LifeLinkView\.Clip = new RectangleGeometry\(new Rect\(left, 
 assert.match(host, /RefreshLifeLinkIslandOverlayBounds\(\)/,
   'an already-open island must be restored above WebView2 when the workspace opens');
 console.log('WebView2 workspace structure and bridge regression checks passed.');
+const storageMaintenance = fs.readFileSync(path.join(root, 'desktop/LifeLink.Desktop/WebView2StorageMaintenance.cs'), 'utf8');
+assert.match(storageMaintenance, /TimeSpan\.FromDays\(7\)/, 'WebView2 maintenance must run no more frequently than every seven days');
+assert.match(storageMaintenance, /TimeSpan\.FromDays\(90\)/, 'browsing history retention must be 90 days');
+assert.match(storageMaintenance, /TimeSpan\.FromMinutes\(5\)/, 'automatic cleanup must wait for at least five minutes of system inactivity');
+assert.match(storageMaintenance, /CoreWebView2BrowsingDataKinds\.DiskCache/, 'maintenance must clear only disposable WebView2 disk cache');
+assert.match(storageMaintenance, /CoreWebView2BrowsingDataKinds\.BrowsingHistory/, 'maintenance must prune old browsing history');
+assert.doesNotMatch(storageMaintenance, /CoreWebView2BrowsingDataKinds\.(?:AllProfile|AllSite|AllDomStorage|ServiceWorkers|CacheStorage|IndexedDb|LocalStorage|Cookies|PasswordAutosave)/,
+  'maintenance must never clear service workers, site storage, cookies, or saved credentials');
+assert.match(storageMaintenance, /GetLastInputInfo/, 'maintenance must use Windows input-idle detection');
+assert.match(host, /RunScheduledWebViewMaintenanceAsync/, 'the native WebView2 host must execute scheduled maintenance');
+assert.match(host, /_webViewMaintenanceTimer\.Start\(\)/, 'maintenance scheduler must start after the WebView2 profile is initialized');
+assert.match(host, /_webViewMaintenanceTimer\.Stop\(\)/, 'maintenance scheduler must stop when the desktop window closes');
