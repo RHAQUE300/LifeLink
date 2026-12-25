@@ -2,7 +2,7 @@
 
 ## Choose the matching Windows package
 
-The standard download is a **single offline setup EXE** for each supported Windows architecture. It bundles the LifeLink MSI plus the matching official OpenVPN Community and WireGuard for Windows MSIs:
+The standard download is a **single offline setup EXE** for each supported Windows architecture. It bundles one LifeLink MSI. That MSI also carries the matching official OpenVPN Community and WireGuard for Windows MSIs as application payload files:
 
 | Windows architecture | Recommended setup | Portable fallback |
 | --- | --- | --- |
@@ -16,10 +16,10 @@ Use the setup EXE matching the Windows architecture. On Windows on ARM, prefer t
 
 1. Download and run the matching `LifeLink-Setup-<architecture>.exe`.
 2. Approve the Windows administrator prompt. This is required to install the system VPN driver and LifeLink machine-wide.
-3. LifeLink Setup installs or detects the official OpenVPN Community and WireGuard for Windows runtimes before installing LifeLink. Windows Installer detects already-installed matching packages and does not reinstall them.
+3. LifeLink Setup installs the LifeLink app package. On first launch, LifeLink checks for the official OpenVPN Community and WireGuard for Windows runtimes, then requests administrator approval to install or repair whichever engine is missing. Each vendor MSI is invoked directly by LifeLink with its own GUI suppressed; neither vendor UI is opened.
 4. Launch LifeLink from the Windows Start menu. Microsoft Edge WebView2 Evergreen Runtime is required; .NET is self-contained in the LifeLink package.
 
-The setup EXE is a WiX Burn bundle with all three MSI payloads embedded. It is an offline installer: it does not need WinGet, Chocolatey, separate VPN client downloads, or an internet connection during installation. The OpenVPN Community MSI is downloaded from the official OpenVPN release host and its detached GnuPG signature is verified against OpenVPN's pinned security key. The WireGuard MSI is downloaded from WireGuard's official Windows download host and its Authenticode signature is verified in CI. Both runtimes are installed as separate Windows Installer products and remain installed if LifeLink is later uninstalled.
+The setup EXE is a WiX Burn bundle containing the LifeLink MSI. The LifeLink MSI embeds both architecture-matched VPN runtime MSIs, and CI extracts the app MSI as an administrative image to verify both files are physically present. This is an offline installer: it does not need WinGet, Chocolatey, separate VPN client downloads, or an internet connection during installation. The OpenVPN Community MSI is downloaded from the official OpenVPN release host and its detached GnuPG signature is verified against OpenVPN's pinned security key. The WireGuard MSI is downloaded from WireGuard's official Windows download host and its Authenticode signature is verified in CI. Both runtimes are installed as separate Windows Installer products and remain installed if LifeLink is later uninstalled.
 
 The VPN components are pinned to OpenVPN Community 2.7.10-I001 and WireGuard for Windows 1.1.1. The build uses upstream architecture-specific ARM64, x64 or x86 MSIs. Updating either dependency requires an explicit version and signature review. See [third-party notices](installer/THIRD_PARTY_NOTICES.md).
 
@@ -31,7 +31,7 @@ If LifeLink was installed previously using the app-only MSI, its next in-app upd
 
 ## Advanced MSI and portable options
 
-The architecture-specific standalone LifeLink MSI is retained as a CI/build fallback, but is no longer published as the normal public download. It is not a Burn chain installer; the verified OpenVPN and WireGuard MSIs are carried in its app payload and LifeLink attempts to repair/install either runtime with UAC when required:
+The architecture-specific standalone LifeLink MSI is retained as a CI/build fallback, but is no longer published as the normal public download. It is not a Burn chain installer; it carries the verified OpenVPN and WireGuard MSIs in its app payload and LifeLink attempts to repair/install either runtime with UAC when required:
 
 | Architecture | App-only MSI |
 | --- | --- |
@@ -41,7 +41,7 @@ The architecture-specific standalone LifeLink MSI is retained as a CI/build fall
 
 The standalone MSI is not the recommended fresh-install path; use the bundled Setup EXE for the clearest single-step installation experience.
 
-The portable ZIP is also app-only and does not install OpenVPN, WireGuard or their system drivers. It is a recovery option for users who already have whichever VPN runtime they intend to use or do not need native VPN. It does not register a Start menu entry and does not self-update:
+The portable ZIP is also app-only and does not carry or install OpenVPN, WireGuard or their system drivers. It is a recovery option for users who already have whichever VPN runtime they intend to use or do not need native VPN. It does not register a Start menu entry and does not self-update:
 
 1. Download the matching `LifeLink-Portable-<architecture>.zip`.
 2. Extract it to a folder you can write to.
