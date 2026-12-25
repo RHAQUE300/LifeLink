@@ -86,9 +86,13 @@ const modal = new FakeElement('div', 'modal-card');
 body.appendChild(modal);
 const island = new FakeElement('div', 'island-body');
 body.appendChild(island);
+const aiMain = new FakeElement('section', 'af-main');
+body.appendChild(aiMain);
+const nativePreview = new FakeElement('div', 'lpe-native-view');
+body.appendChild(nativePreview);
 const document = {
   body, activeElement: null,
-  querySelector(selector) { return selector === 'main' ? main : selector === '#modal-card' ? modal : selector === '#island-body' ? island : null; },
+  querySelector(selector) { return selector === 'main' ? main : selector === '#modal-card' ? modal : selector === '#island-body' ? island : selector === '#af-main' ? aiMain : selector === '#lpe-native-view' ? nativePreview : null; },
   addEventListener(type, fn) { if (!listeners.has(type)) listeners.set(type, []); listeners.get(type).push(fn); },
   dispatchEvent(event) { (listeners.get(event.type) || []).forEach(fn => fn(event)); }
 };
@@ -182,6 +186,30 @@ document.dispatchEvent({ type: 'input', target: islandInput });
 island.innerHTML = 'island-refresh';
 assert.equal(islandReplacement.value, 'Unsaved service-island draft',
   'Google service-island drafts survive background content refreshes');
+
+// The full AI composer and native browser preview are separate overlays.
+const aiInput = new FakeElement('textarea', 'ai-composer-draft');
+const aiReplacement = new FakeElement('textarea', 'ai-composer-draft');
+FakeElement.templates.set('ai-composer', [aiInput]);
+FakeElement.templates.set('ai-refresh', [aiReplacement]);
+aiMain.innerHTML = 'ai-composer';
+aiInput.value = 'Unsaved AI prompt draft';
+document.dispatchEvent({ type: 'input', target: aiInput });
+aiMain.innerHTML = 'ai-refresh';
+assert.equal(aiReplacement.value, 'Unsaved AI prompt draft',
+  'AI composer drafts survive background message refreshes');
+
+const previewInput = new FakeElement('input', 'preview-checklist');
+const previewReplacement = new FakeElement('input', 'preview-checklist');
+previewInput.type = previewReplacement.type = 'checkbox';
+FakeElement.templates.set('preview-page', [previewInput]);
+FakeElement.templates.set('preview-refresh', [previewReplacement]);
+nativePreview.innerHTML = 'preview-page';
+previewInput.checked = true;
+document.dispatchEvent({ type: 'change', target: previewInput });
+nativePreview.innerHTML = 'preview-refresh';
+assert.equal(previewReplacement.checked, true,
+  'native browser preview checklist state survives component refreshes');
 
 // Repeated field names in separate cards must not collide during restoration.
 function duplicateFieldLayout(prefix){
