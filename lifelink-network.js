@@ -10,6 +10,22 @@
   let activeVpnState = null;
   let activeVpnUpdate = null;
   let activeVpnFailover = null;
+  const VPN_DIAGNOSTICS_STORAGE_KEY = 'lifelink.vpn.diagnostics.v1';
+
+  function loadVpnDiagnostics(target) {
+    try {
+      const parsed = JSON.parse(target.localStorage.getItem(VPN_DIAGNOSTICS_STORAGE_KEY) || '[]');
+      return Array.isArray(parsed) ? parsed.filter(item => item && typeof item.message === 'string').slice(-5) : [];
+    } catch { return []; }
+  }
+
+  function saveVpnDiagnostic(target, entry) {
+    const history = loadVpnDiagnostics(target);
+    history.push(entry);
+    const retained = history.slice(-5);
+    try { target.localStorage.setItem(VPN_DIAGNOSTICS_STORAGE_KEY, JSON.stringify(retained)); } catch {}
+    return retained;
+  }
   if (root && root.addEventListener && !root.__lifeLinkVpnStatusListener) {
     root.__lifeLinkVpnStatusListener = event => {
       if (!activeVpnState || !event.detail) return;
@@ -17,6 +33,16 @@
       const next = String(event.detail.status || 'disconnected');
       activeVpnState.connectionStatus = next;
       activeVpnState.connectionMessage = String(event.detail.message || 'VPN status unavailable.');
+      if (['error', 'missing-runtime', 'disconnected'].includes(next) &&
+          ['connecting', 'connected'].includes(previous)) {
+        const failedRelay = activeVpnState.servers.find(server => server.id === activeVpnState.selectedId);
+        activeVpnState.diagnosticHistory = saveVpnDiagnostic(root, {
+          timestamp: new Date().toISOString(),
+          status: next,
+          relay: failedRelay ? failedRelay.country + ' · ' + failedRelay.ip : activeVpnState.selectedId || 'Unknown relay',
+          message: activeVpnState.connectionMessage
+        });
+      }
       if (next === 'connected') {
         activeVpnState.failedServerIds = [];
         activeVpnState.retryCount = 0;
@@ -188,6 +214,14 @@
     const selectedCountry = state.country;
     const visible = selectedCountry === 'all' ? servers : servers.filter(server => server.country === selectedCountry);
     const selected = servers.find(server => server.id === state.selectedId) || null;
+    const latestDiagnostic = state.diagnosticHistory && state.diagnosticHistory[state.diagnosticHistory.length - 1];
+    const diagnosticHtml = latestDiagnostic
+      ? '<details open style="margin-top:12px;padding:12px;border:1px solid var(--gb);border-radius:12px;background:rgba(180,60,40,.06)">' +
+        '<summary style="cursor:pointer;font-weight:600">Last VPN failure · saved across refreshes</summary>' +
+        '<p class="sub" style="margin:8px 0 4px">' + escapeHtml(latestDiagnostic.timestamp) + ' · ' + escapeHtml(latestDiagnostic.relay) + ' · ' + escapeHtml(latestDiagnostic.status) + '</p>' +
+        '<pre style="white-space:pre-wrap;overflow-wrap:anywhere;max-height:260px;overflow:auto;font:12px/1.5 monospace;margin:6px 0">' + escapeHtml(latestDiagnostic.message) + '</pre>' +
+        '<button type="button" class="btn" data-vpn-action="copy-diagnostics">Copy saved VPN diagnostics</button></details>'
+      : '';
     const macTunnelblick = hasMacTunnelblickBridge(root);
     const nativeBridge = root && root.chrome && root.chrome.webview || (macTunnelblick ? {
       postMessage: payload => root.webkit.messageHandlers.lifelinkNative.postMessage(payload)
@@ -210,13 +244,14 @@
       '</div>',
       servers.length ? '' : '<p class="sub">No free VPN servers were returned. Refresh to try again.</p>',
       '<div class="row" style="border-top:1px solid var(--gb);margin-top:14px;padding-top:14px;gap:8px;flex-wrap:wrap"><button type="button" class="btn pri" data-vpn-action="connect" ' + (connectDisabled ? 'disabled' : '') + '>' + connectLabel + '</button><span class="sub" style="margin:0">' + escapeHtml(state.connectionMessage) + runtimeLink + '</span></div>',
+      diagnosticHtml,
       '<p class="sub" style="font-size:11px;margin:12px 0 0">These are volunteer-operated public relays, not audited commercial VPN servers. Availability and privacy practices vary. Do not use unknown relays for sensitive accounts. LifeLink never substitutes paid servers or paid trials.</p>',
       '</section>'
     ].join('');
   }
 
   function mount(panel) {
-    const state = { mode: 'automatic', country: 'all', servers: [], selectedId: '', status: 'Searching the free VPN directory…', loading: false, connectionStatus: 'disconnected', connectionMessage: 'Checking native VPN engine…', failedServerIds: [], retryCount: 0 };
+    const state = { mode: 'automatic', country: 'all', servers: [], selectedId: '', status: 'Searching the free VPN directory…', loading: false, connectionStatus: 'disconnected', connectionMessage: 'Checking native VPN engine…', failedServerIds: [], retryCount: 0, diagnosticHistory: loadVpnDiagnostics(root) };
     const update = () => render(panel, state);
     activeVpnState = state;
     activeVpnUpdate = update;
@@ -267,14 +302,14 @@
         return;
       }
       state.retryCount += 1;
-      state.connectionMessage = 'Free relay failed; trying another available free server (' + state.retryCount + '/3)…';
+      state.connectionMessage = 'The previous free relay failed. Its full error is saved below; trying another free relay in 8 seconds (' + state.retryCount + '/3)…';
       update();
       const failedAttempt = connectionAttempt;
       pendingFailoverTimer = setTimeout(() => {
         pendingFailoverTimer = null;
         if (connectionAttempt === failedAttempt && state.connectionStatus === 'error' && state.mode === 'automatic')
           startServer(next);
-      }, 900);
+      }, 8000);
     };
     if (nativeBridge && typeof nativeBridge.postMessage === 'function') {
       try { nativeBridge.postMessage({ type: 'lifelink.vpn.getStatus' }); }
@@ -318,7 +353,23 @@
       const button = event.target.closest('[data-vpn-action]');
       if (!button) return;
       const action = button.dataset.vpnAction;
-      if (action === 'automatic') {
+      if (action === 'copy-diagnostics') {
+        const diagnosticText = state.diagnosticHistory.map(item =>
+          [item.timestamp, item.status, item.relay, item.message].join('\\n')).join('\\n\\n');
+        const clipboard = root.navigator && root.navigator.clipboard;
+        if (clipboard && typeof clipboard.writeText === 'function') {
+          clipboard.writeText(diagnosticText).then(() => {
+            state.status = 'Saved VPN diagnostics copied to the clipboard.';
+            update();
+          }).catch(() => {
+            state.status = 'Clipboard access was denied. The saved error remains visible above.';
+            update();
+          });
+        } else {
+          state.status = 'Clipboard access is unavailable. The saved error remains visible above.';
+          update();
+        }
+      } else if (action === 'automatic') {
         if (isVpnSessionActive(state.connectionStatus)) return;
         state.mode = 'automatic';
         state.country = 'all';
@@ -391,7 +442,7 @@
     return { refresh, state };
   }
 
-  const api = { parseCsvLine, parseServerDirectory, rankServers, loadServers, isVpnSessionActive, hasMacTunnelblickBridge, mount };
+  const api = { parseCsvLine, parseServerDirectory, rankServers, loadServers, isVpnSessionActive, hasMacTunnelblickBridge, loadVpnDiagnostics, saveVpnDiagnostic, mount };
   if (root) root.LifeLinkNetwork = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);
