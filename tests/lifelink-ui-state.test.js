@@ -346,6 +346,8 @@ assert.ok(routeKey, 'UI state is stored by account and route');
 // The clean programmatic default above remains untouched; no stale draft is applied.
 
 const html = fs.readFileSync('index.html', 'utf8');
+assert.equal(html.includes('name="robots" content="noindex'), false,
+  'the UI-state change must not block LifeLink from search engine indexing');
 assert.ok(html.includes('<script src="./lifelink-ui-state.js"></script>'));
 assert.ok(html.includes('LifeLinkUIState?.beforeRender()'));
 assert.ok(html.includes("LifeLinkUIState?.afterRender('auth')"));
