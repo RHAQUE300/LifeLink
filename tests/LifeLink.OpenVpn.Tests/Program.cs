@@ -105,6 +105,8 @@ ExpectRejected(prepare, "client\nremote " + ip + " 1194\nca ca.crt", ip, "extern
 ExpectRejected(prepare, "client\nremote 198.51.100.9 1194", ip, "does not match");
 ExpectRejected(prepare, "client\nproto udp", ip, "did not contain");
 ExpectRejected(prepare, "client\nremote " + ip + " 1194\ncipher BF-CBC", ip, "unsupported or insecure");
+ExpectRejected(prepare, "client\nremote " + ip + " 1194\naskpass", ip, "askpass");
+ExpectRejected(prepare, "client\nremote " + ip + " 1194\nauth-user-pass-verify script.sh via-file", ip, "auth-user-pass-verify");
 
 static bool CheckRoutes(MethodInfo method, string output) =>
     (bool)method.Invoke(null, new object[] { output })!;
