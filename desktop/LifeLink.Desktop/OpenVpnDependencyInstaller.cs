@@ -63,8 +63,12 @@ internal static class OpenVpnDependencyInstaller
         Directory.CreateDirectory(logDirectory);
         var logPath = Path.Combine(logDirectory, "openvpn-dependency-install.log");
         var msiexec = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System), "msiexec.exe");
+        // LifeLink owns the only VPN UI. Install the OpenVPN engine,
+        // OpenSSL and supported tunnel drivers, but do not install OpenVPN.GUI
+        // or OpenVPN.GUI.OnLogon from the upstream MSI feature tree.
+        const string features = "OpenVPN,Drivers,Drivers.OvpnDco,Drivers.TAPWindows6,OpenSSL";
         var repairArguments = repairExistingInstallation ? " REINSTALL=ALL REINSTALLMODE=vomus" : string.Empty;
-        var arguments = $"/i \"{msiPath}\"{repairArguments} /passive /norestart /L*v \"{logPath}\"";
+        var arguments = $"/i \"{msiPath}\" ADDLOCAL={features}{repairArguments} /passive /norestart /L*v \"{logPath}\"";
 
         StartupDiagnostics.Write(
             $"OpenVPN Community update required. Installed={installedVersion?.ToString() ?? "not detected"}; required={RequiredOpenVpnVersion}; architecture={architecture}. Requesting Windows administrator approval.");
