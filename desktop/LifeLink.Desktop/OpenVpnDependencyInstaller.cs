@@ -53,7 +53,7 @@ internal static class OpenVpnDependencyInstaller
             return;
         }
 
-        var repairExistingInstallation = installedVersion is not null || IsOpenVpnRegistered();
+        var repairExistingInstallation = IsOpenVpnRegistered();
         if (repairExistingInstallation)
             StartupDiagnostics.Write("An OpenVPN Community installation is registered but its runtime is incomplete, cannot start, or is below the required version. LifeLink will repair it from the verified MSI payload.");
 
