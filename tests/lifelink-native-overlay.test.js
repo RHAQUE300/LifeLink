@@ -9,6 +9,7 @@ const frames = [];
 const listeners = {};
 let observed = null;
 let mutationOptions = null;
+const resizedOverlays = [];
 
 function makeOverlay(id, style, rect, animationFrames = 0) {
   return {
@@ -67,6 +68,10 @@ const window = {
     constructor(callback) { observed = callback; }
     observe(target, options) { mutationOptions = { target, options }; }
   },
+  ResizeObserver: class {
+    constructor(callback) { this.callback = callback; }
+    observe(element) { resizedOverlays.push(element.id); }
+  },
   addEventListener(name, callback, options) {
     listeners['window:' + name] = { callback, options };
   },
@@ -82,6 +87,8 @@ assert.ok(api && typeof api.start === 'function' && typeof api.publish === 'func
   'the compositor must expose explicit start and publish methods');
 assert.equal(api.start(), true, 'the WebView2 session must start the coordinator');
 assert.ok(observed && mutationOptions, 'dynamic overlays must be observed');
+assert.ok(resizedOverlays.includes('ai-full') && resizedOverlays.includes('island'),
+  'overlay dimensions must also be observed when asynchronous content changes their size');
 assert.equal(mutationOptions.target, document.body, 'the coordinator must monitor LifeLink body overlays');
 assert.equal(mutationOptions.options.subtree, true, 'nested overlay changes must trigger measurement');
 assert.ok(listeners['window:resize'], 'window resizing must update overlay coordinates');
