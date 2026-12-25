@@ -17,7 +17,7 @@ function create(options){
  if(!storage&&host){try{storage=host.localStorage}catch(_){storage=null}}
  const getAccount=options.getAccount||(()=>{try{return storage&&storage.getItem('lifelink.currentEmail')||'local'}catch(_){return'local'}});
  let activeRoute=null,activeAccount=accountValue(),timer=null,restoring=false,bound=false;
- const pendingReplacements=new WeakMap(),scheduledReplacements=new WeakSet(),memorySnapshots=new Map(),dirtyFields=new WeakSet();
+ const pendingReplacements=new WeakMap(),scheduledReplacements=new WeakSet(),memorySnapshots=new Map(),dirtyFields=new WeakSet(),dirtyRoutes=new Set();
  function accountValue(){try{return String(getAccount()||'local').trim().toLowerCase().slice(0,320)||'local'}catch(_){return'local'}}
  function hashAccount(value){let h=2166136261;for(let i=0;i<value.length;i++){h^=value.charCodeAt(i);h=Math.imul(h,16777619)}return(h>>>0).toString(36)}
  function routeName(value){
@@ -113,7 +113,11 @@ function create(options){
  function capture(route){
   if(restoring||!doc)return false;
   const scope=doc.querySelector('main');if(!scope)return false;
-  return write(route||activeRoute||routeName(),collect(scope),activeAccount);
+  const target=route||activeRoute||routeName(),routeKey=keyForRoute(target,activeAccount);
+  if(!dirtyRoutes.has(routeKey))return false;
+  const saved=write(target,collect(scope),activeAccount);
+  if(saved)dirtyRoutes.delete(routeKey);
+  return saved;
  }
  function restoreScope(scope,snap,restoreWindow){
   if(!scope||!snap)return false;
@@ -229,6 +233,7 @@ function create(options){
   restore(activeRoute);
  }
  function markDirty(event){
+  if(activeRoute)dirtyRoutes.add(keyForRoute(activeRoute,activeAccount));
   const target=event&&event.target;
   if(target&&/^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName||'')&&!sensitive(target))dirtyFields.add(target);
   schedule();
@@ -242,12 +247,12 @@ function create(options){
   if(bound||!doc||!host)return;
   bound=true;
   ['input','change','toggle'].forEach(t=>doc.addEventListener(t,markDirty,true));
-  doc.addEventListener('click',schedule,true);
-  doc.addEventListener('scroll',schedule,true);
+  doc.addEventListener('click',markDirty,true);
+  doc.addEventListener('scroll',markDirty,true);
   doc.addEventListener('visibilitychange',()=>{if(doc.visibilityState==='hidden'&&activeRoute)capture(activeRoute)});
   host.addEventListener('pagehide',()=>{if(activeRoute)capture(activeRoute)});
   host.addEventListener('beforeunload',()=>{if(activeRoute)capture(activeRoute)});
-  host.addEventListener('scroll',schedule,{passive:true});
+  host.addEventListener('scroll',markDirty,{passive:true});
  }
  bind();
  installDomGuards();
