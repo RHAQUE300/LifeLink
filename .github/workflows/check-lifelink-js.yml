@@ -4,6 +4,7 @@ on:
   pull_request:
     paths:
       - 'index.html'
+      - 'lifelink-ui-state.js'
       - 'lifelink-browser-vault.js'
       - 'lifelink-page-intelligence.js'
       - 'lifelink-integrations.js'
@@ -60,6 +61,10 @@ jobs:
           node-version: 22
       - name: Check encrypted browser vault module
         run: node --check lifelink-browser-vault.js
+      - name: Check global UI-state persistence module
+        run: node --check lifelink-ui-state.js
+      - name: Run global UI-state persistence regression tests
+        run: node tests/lifelink-ui-state.test.js
       - name: Check LifeLink free VPN directory module
         run: node --check lifelink-network.js
       - name: Run free VPN directory parsing and ranking tests
