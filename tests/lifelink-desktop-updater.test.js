@@ -9,6 +9,7 @@ const agentBridge = fs.readFileSync('desktop/LifeLink.Desktop/BackgroundAgentBri
 const agentProgram = fs.readFileSync('desktop/LifeLink.BackgroundAgent/Program.cs', 'utf8');
 const startupDiagnostics = fs.readFileSync('desktop/LifeLink.Desktop/StartupDiagnostics.cs', 'utf8');
 const openVpnInstaller = fs.readFileSync('desktop/LifeLink.Desktop/OpenVpnDependencyInstaller.cs', 'utf8');
+const wireGuardInstaller = fs.readFileSync('desktop/LifeLink.Desktop/WireGuardDependencyInstaller.cs', 'utf8');
 const release = fs.readFileSync('.github/workflows/release-windows-arm64.yml', 'utf8');
 const desktopBuild = fs.readFileSync('.github/workflows/build-desktop.yml', 'utf8');
 const installDocs = fs.readFileSync('desktop/INSTALLER.md', 'utf8');
@@ -46,6 +47,10 @@ assert.ok(app.includes('OpenVpnDependencyInstaller.EnsureInstalled()'), 'the upd
 assert.ok(openVpnInstaller.includes('UseShellExecute = true') && openVpnInstaller.includes('Verb = "runas"'), 'OpenVPN updates must use an explicit Windows elevation prompt');
 assert.ok(openVpnInstaller.includes('process.ExitCode is not (0 or 3010)'), 'OpenVPN MSI failures must stop app startup');
 assert.ok(openVpnInstaller.includes('GetInstalledVersion') && openVpnInstaller.includes('RequiredOpenVpnVersion'), 'OpenVPN must be version-checked before and after installation');
+assert.ok(app.includes('WireGuardDependencyInstaller.EnsureInstalled()'), 'the optional WireGuard dependency must be applied before WPF startup without blocking the workspace');
+assert.ok(wireGuardInstaller.includes('RequiredVersion = "1.1.1"'), 'WireGuard updates must be pinned to the verified Windows runtime');
+assert.ok(wireGuardInstaller.includes('DO_NOT_LAUNCH=1'), 'WireGuard MSI installs must not open its separate manager UI');
+assert.ok(wireGuardInstaller.includes('UseShellExecute = true') && wireGuardInstaller.includes('Verb = "runas"'), 'WireGuard driver installation must request an explicit Windows elevation prompt');
 assert.ok(openVpnInstaller.includes('Architecture.Arm64') && openVpnInstaller.includes('Architecture.X64') && openVpnInstaller.includes('Architecture.X86'), 'OpenVPN dependency updates must support ARM64, x64 and x86');
 assert.ok(window.includes('StartupDiagnostics.Write("Main window initialization failed.", ex)'));
 assert.ok(release.includes('LifeLink-BackgroundAgent-$rid'));
@@ -53,6 +58,8 @@ assert.ok(release.includes('LifeLink-BackgroundAgent-win-x64') || release.includ
 assert.ok(release.includes('Join-Path $output "BackgroundAgent"'));
 assert.ok(release.includes('LifeLink.BackgroundAgent.runtimeconfig.json'));
 assert.ok(desktopBuild.includes('LifeLink-BackgroundAgent-$rid'));
+assert.ok(desktopBuild.includes('Acquire-WireGuardMsi.ps1') && desktopBuild.includes('WireGuardMsi=$wireGuardMsi'));
+assert.ok(desktopBuild.includes('WireGuard MSI is missing from the full Velopack update package'));
 assert.ok(desktopBuild.includes('Join-Path $desktopOutput "BackgroundAgent"'));
 assert.ok(desktopBuild.includes('LifeLink.BackgroundAgent.runtimeconfig.json'));
 assert.ok(window.includes('if (!OperatingSystem.IsWindows())'),
@@ -105,7 +112,9 @@ assert.match(release, /--channel", \$rid/);
 assert.match(release, /--noPortable/);
 assert.match(release, /--msi/);
 assert.ok(release.includes('Copy-Item -LiteralPath $openVpnMsi -Destination $openVpnPayloadDirectory'));
-assert.ok(release.includes('OpenVPN MSI is missing from the full Velopack update package'), 'release CI must inspect the actual .nupkg and fail if the dependency is absent');
+assert.ok(release.includes('OpenVPN MSI is missing from the full Velopack update package'), 'release CI must inspect the actual .nupkg and fail if the OpenVPN dependency is absent');
+assert.ok(release.includes('WireGuard MSI is missing from the full Velopack update package'), 'release CI must inspect the actual .nupkg and fail if the WireGuard dependency is absent');
+assert.ok(release.includes('Acquire-WireGuardMsi.ps1') && release.includes('WireGuardMsi=$wireGuardMsi'), 'the release must package signed WireGuard runtime payloads for each architecture');
 assert.ok(release.indexOf('Copy-Item -LiteralPath $openVpnMsi -Destination $openVpnPayloadDirectory') < release.indexOf('vpk pack --packId'), 'the OpenVPN MSI must be copied into the app payload before Velopack packages it');
 assert.ok(release.indexOf('Compress-Archive -Path "$output/*"') < release.indexOf('Copy-Item -LiteralPath $openVpnMsi -Destination $openVpnPayloadDirectory'), 'the portable ZIP must remain app-only');
 assert.match(release, /--instLocation PerMachine/);
@@ -114,7 +123,7 @@ assert.ok(release.includes('--icon desktop/LifeLink.Desktop/Assets/lifelink.ico'
 assert.ok(project.includes('<ApplicationIcon>Assets\\lifelink.ico</ApplicationIcon>'));
 assert.ok(app.includes('SetCurrentProcessExplicitAppUserModelID'));
 assert.match(installDocs, /Windows Start menu/);
-assert.match(installDocs, /architecture-matched, signature-verified OpenVPN MSI inside the Velopack full update package/);
+assert.match(installDocs, /full update package contains the LifeLink app update plus the matching OpenVPN Community and WireGuard MSIs/);
 assert.doesNotMatch(installDocs, /in-app updater updates the app payload only/);
 assert.match(release, /LifeLink-Installer-\$rid\.msi/);
 assert.match(release, /LifeLink-Portable-\$rid\.zip/);
@@ -145,7 +154,7 @@ assert.match(installDocs, /does not self-update/i);
 assert.match(desktopDocs, /LifeLink-Installer-win-arm64\.msi/);
 assert.match(desktopDocs, /LifeLink-Portable-win-arm64\.zip/);
 assert.match(desktopDocs, /checks the public GitHub release feed every time the desktop app opens/);
-assert.match(desktopDocs, /Each full Windows Velopack update includes the architecture-matched/);
+assert.match(desktopDocs, /Each full Windows Velopack update includes the architecture-matched OpenVPN Community and WireGuard MSIs/);
 assert.doesNotMatch(desktopDocs, /every six hours|six-hour/);
 assert.match(desktopDocs, /C:\\Program Files\\RHAQUE300\\LifeLink/);
 assert.doesNotMatch(html, /Your app shelf contains only apps you have added and accounts you have connected\./);
