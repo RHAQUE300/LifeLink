@@ -14,7 +14,7 @@ function create(options){
  const doc=options.document||(host&&host.document);
  let storage=options.storage||null;\n if(!storage&&host){try{storage=host.localStorage}catch(_){storage=null}}
  const getAccount=options.getAccount||(()=>{try{return storage&&storage.getItem('lifelink.currentEmail')||'local'}catch(_){return'local'}});
- let activeRoute=null,timer=null,restoring=false,bound=false;
+ let activeRoute=null,timer=null,restoring=false,bound=false;\n const pendingReplacements=new WeakMap(),scheduledReplacements=new WeakSet();
  function routeName(value){const m=String(value||(host&&host.location&&host.location.hash)||'#/home').match(/^#\/?([^/?#]+)/);return m?m[1].toLowerCase():'auth'}
  function keyForRoute(route){return PREFIX+encodeURIComponent(String(getAccount()||'local').trim().toLowerCase().slice(0,254))+':'+encodeURIComponent(routeName(route))}
  function pathFor(el,scope){const parts=[];let node=el;while(node&&node!==scope){const p=node.parentElement;if(!p)return'';const same=Array.from(p.children).filter(x=>x.tagName===node.tagName);parts.unshift(node.tagName.toLowerCase()+':'+same.indexOf(node));node=p}return node===scope?'path:'+parts.join('/') :''}
@@ -34,7 +34,7 @@ function create(options){
     snap.fields.push(item);
    }
    const attrs={};['aria-expanded','aria-selected','aria-pressed','aria-current'].forEach(n=>{if(el.hasAttribute&&el.hasAttribute(n))attrs[n]=el.getAttribute(n)});
-   if(Object.keys(attrs).length)snap.states.push({key,attrs});
+   const classState=['on','active','selected','is-active','is-selected','collapsed','is-collapsed','expanded','open'].filter(name=>el.classList&&el.classList.contains(name));\n   if(classState.length)attrs.__classes=classState;\n   if(Object.keys(attrs).length)snap.states.push({key,attrs});
    if(el.scrollTop>0&&el.scrollHeight>el.clientHeight+2)snap.scroll.push({key,top:Math.min(1000000,Math.max(0,el.scrollTop))});
   }
   snap.windowScroll=host?Math.min(1000000,Math.max(0,Number(host.scrollY)||0)):0;
@@ -50,7 +50,7 @@ function create(options){
   try{const map=elements(scope);
    for(const x of snap.disclosures||[]){const el=map.get(x.key);if(el&&el.tagName==='DETAILS')el.open=!!x.open}
    for(const x of snap.fields||[]){const el=map.get(x.key);if(!el||sensitive(el))continue;if(x.type==='checkbox'||x.type==='radio')el.checked=!!x.checked;else if(el.tagName==='SELECT'&&el.multiple&&Array.isArray(x.values))Array.from(el.options).forEach(o=>o.selected=x.values.includes(o.value));else if(typeof x.value==='string')el.value=x.value}
-   for(const x of snap.states||[]){const el=map.get(x.key);if(el)Object.keys(x.attrs||{}).forEach(n=>el.setAttribute(n,x.attrs[n]))}
+   for(const x of snap.states||[]){const el=map.get(x.key);if(el){Object.keys(x.attrs||{}).filter(n=>n!=='__classes').forEach(n=>el.setAttribute(n,x.attrs[n]));if(Array.isArray(x.attrs&&x.attrs.__classes)){['on','active','selected','is-active','is-selected','collapsed','is-collapsed','expanded','open'].forEach(n=>el.classList&&el.classList.remove(n));x.attrs.__classes.forEach(n=>el.classList&&el.classList.add(n))}}}
    for(const x of snap.scroll||[]){const el=map.get(x.key);if(el)el.scrollTop=x.top}
    if(restoreWindow&&host&&host.scrollTo)host.scrollTo(0,Number(snap.windowScroll)||0);
   }finally{restoring=false}return true;
