@@ -16,6 +16,8 @@ var versionCheck = engineType.GetMethod("IsSupportedOpenVpnVersion", BindingFlag
     ?? throw new InvalidOperationException("OpenVPN runtime version validation method was not found.");
 var importedProfilePrepare = engineType.GetMethod("PrepareImportedProfile", BindingFlags.NonPublic | BindingFlags.Static)
     ?? throw new InvalidOperationException("Imported OpenVPN profile preparation method was not found.");
+var connectedStatusMessage = engineType.GetMethod("BuildConnectedStatusMessage", BindingFlags.NonPublic | BindingFlags.Static)
+    ?? throw new InvalidOperationException("OpenVPN connected-status message builder was not found.");
 
 static void Check(bool condition, string message)
 {
@@ -103,6 +105,16 @@ catch (TargetInvocationException ex) { importedScriptRejected = ex.InnerExceptio
 Check(importedScriptRejected is InvalidOperationException &&
       importedScriptRejected.Message.Contains("unsafe directive", StringComparison.OrdinalIgnoreCase),
     "imported profiles must continue rejecting script and command execution directives");
+
+var freeRelayConnectedMessage = (string)connectedStatusMessage.Invoke(null, new object[] { "Japan", false })!;
+var importedProviderConnectedMessage = (string)connectedStatusMessage.Invoke(null, new object[] { "Example Provider", true })!;
+Check(freeRelayConnectedMessage.Contains("the free Japan relay", StringComparison.Ordinal) &&
+      !freeRelayConnectedMessage.Contains("OpenVPN profile", StringComparison.Ordinal),
+    "built-in VPN Gate connections must identify the free relay in their connected status");
+Check(importedProviderConnectedMessage.Contains("the Example Provider OpenVPN profile", StringComparison.Ordinal) &&
+      !importedProviderConnectedMessage.Contains("free", StringComparison.OrdinalIgnoreCase),
+    "third-party OpenVPN profiles must not be mislabeled as free VPN Gate relays");
+
 
 var configuredCipherProfile = string.Join("\n", new[]
 {
