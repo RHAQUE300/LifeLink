@@ -2878,9 +2878,17 @@ public partial class MainWindow : Window
             if (string.Equals(profileType, "wireguard", StringComparison.OrdinalIgnoreCase))
             {
                 if (_wireGuardEngine is null) throw new InvalidOperationException("WireGuard tunnel engine is unavailable.");
-                await _wireGuardEngine.ConnectProfileAsync(
-                    GetString(message, "configBase64"),
-                    GetString(message, "profileName"));
+                try
+                {
+                    await _wireGuardEngine.ConnectProfileAsync(
+                        GetString(message, "configBase64"),
+                        GetString(message, "profileName"));
+                }
+                catch (FileNotFoundException ex)
+                {
+                    StartupDiagnostics.Write("WireGuard runtime is missing.", ex);
+                    SendVpnStatus("missing-wireguard-runtime", ex.Message, false);
+                }
                 return;
             }
 
