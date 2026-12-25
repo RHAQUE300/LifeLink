@@ -31,7 +31,7 @@ If LifeLink was installed previously using the app-only MSI, its next in-app upd
 
 ## Advanced MSI and portable options
 
-The architecture-specific standalone LifeLink MSI is retained as a CI/build fallback, but is no longer published as the normal public download. It is not a Burn chain installer; the verified OpenVPN MSI is carried in the app payload and LifeLink's startup dependency gate installs it with UAC when required:
+The architecture-specific standalone LifeLink MSI is retained as a CI/build fallback, but is no longer published as the normal public download. It is not a Burn chain installer; the verified OpenVPN and WireGuard MSIs are carried in its app payload and LifeLink attempts to repair/install either runtime with UAC when required:
 
 | Architecture | App-only MSI |
 | --- | --- |
@@ -51,7 +51,7 @@ To update a portable copy, download the newer portable ZIP for the same architec
 
 ## Updates and user data
 
-MSI-installed LifeLink copies use their architecture-specific Velopack update channel (`win-x64`, `win-x86` or `win-arm64`). LifeLink checks GitHub when the desktop app starts; the Settings page also includes **Check for updates**. The full update package contains the LifeLink app update plus the matching OpenVPN Community and WireGuard MSIs. Updates download while LifeLink is running and are applied after it closes. On the next launch, LifeLink verifies OpenVPN's installed version and runs its bundled MSI when required; LifeLink will not start past the required OpenVPN dependency gate until OpenVPN is verified. WireGuard is optional: the app installs or upgrades it with a Windows UAC prompt when the payload is present, but cancellation does not block LifeLink or the existing OpenVPN engine. Both MSI packages are signature-verified during CI before they are included in the Velopack package. When replacing files under Program Files, Velopack can also request administrator approval.
+MSI-installed LifeLink copies use their architecture-specific Velopack update channel (`win-x64`, `win-x86` or `win-arm64`). LifeLink checks GitHub when the desktop app starts; the Settings page also includes **Check for updates**. The full update package contains the LifeLink app update plus the matching OpenVPN Community and WireGuard MSIs. Updates download while LifeLink is running and are applied after it closes. On the next launch, LifeLink checks the installed OpenVPN and WireGuard versions and attempts to install or repair either runtime with Windows UAC when required. Neither VPN engine is a workspace startup prerequisite: if OpenVPN is unavailable, LifeLink still opens and WireGuard profiles remain usable; if WireGuard is unavailable, the existing OpenVPN/VPN Gate path remains usable. A cancelled or failed dependency installation is logged and the corresponding provider option reports that its engine is unavailable. Both MSI packages are signature-verified during CI before they are included in the Velopack package. When replacing files under Program Files, Velopack can also request administrator approval.
 
 Your LifeLink account, browser profile, settings and local data remain under `%LOCALAPPDATA%\LifeLink`, separate from the application folder. Installing or updating LifeLink does not move or delete this data.
 
