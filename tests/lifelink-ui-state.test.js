@@ -103,6 +103,12 @@ first.input.value = 'Unsaved connector label';
 document.dispatchEvent({ type: 'input', target: first.input });
 first.secret.value = 'must never be persisted';
 first.markedSecret.value = 'must not be persisted either';
+const oauthRedirect = first.panel.appendChild(new FakeElement('input', 'oauth-redirect'));
+oauthRedirect.type = 'text'; oauthRedirect.value = 'https://example.test/callback?code=private-auth-code&state=private-state';
+const bearerInput = first.panel.appendChild(new FakeElement('input', 'authorization-header'));
+bearerInput.type = 'text'; bearerInput.value = 'Bearer private-access-token';
+document.dispatchEvent({ type: 'input', target: oauthRedirect });
+document.dispatchEvent({ type: 'input', target: bearerInput });
 ui.capture('apps');
 
 const accountAStorageKey = [...storageMap.keys()][0];
@@ -112,6 +118,8 @@ const stored = [...storageMap.values()].join('\\n');
 assert.ok(!stored.includes('must never be persisted'));
 assert.ok(!stored.includes('must not be persisted either'));
 assert.ok(!stored.includes('sensitive-value'));
+assert.ok(!stored.includes('private-auth-code') && !stored.includes('private-state'));
+assert.ok(!stored.includes('private-access-token'));
 
 const second = makePanel();
 FakeElement.templates.set('full-refresh', [second.panel]);
