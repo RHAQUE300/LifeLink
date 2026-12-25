@@ -25,10 +25,7 @@ internal sealed class OpenVpnEngine : IDisposable
     private ManagementSession? _managementSession;
     private readonly Queue<OpenVpnManagementEvent> _managementHistory = new();
     private long _managementSequence;
-    private long _bytesReceived;
-    private long _bytesSent;
-    private string _managementState = "Waiting for the OpenVPN engine.";
-    private string _status = "disconnected";
+     private string _status = "disconnected";
     private string _message = "VPN is disconnected.";
 
     public event Action<string, string, bool>? StatusChanged;
@@ -80,9 +77,6 @@ internal sealed class OpenVpnEngine : IDisposable
                 _managementSession = null;
                 _managementHistory.Clear();
                 // Keep sequence IDs unique across relay reconnects during this engine lifetime.
-                _bytesReceived = 0;
-                _bytesSent = 0;
-                _managementState = "Starting OpenVPN management channel.";
                 _monitor?.Cancel();
                 _monitor?.Dispose();
                 _monitor = null;
@@ -459,7 +453,6 @@ internal sealed class OpenVpnEngine : IDisposable
                         return;
                     }
                     _managementSession = session;
-                    _managementState = "Authenticated";
                 }
 
                 RecordManagementEvent(new OpenVpnManagementEvent(
@@ -601,9 +594,6 @@ internal sealed class OpenVpnEngine : IDisposable
             stored = entry with { Sequence = ++_managementSequence };
             _managementHistory.Enqueue(stored);
             while (_managementHistory.Count > 200) _managementHistory.Dequeue();
-            if (!string.IsNullOrWhiteSpace(stored.State)) _managementState = stored.State;
-            if (stored.BytesReceived.HasValue) _bytesReceived = stored.BytesReceived.Value;
-            if (stored.BytesSent.HasValue) _bytesSent = stored.BytesSent.Value;
             handler = ManagementEventReceived;
         }
 
@@ -634,7 +624,6 @@ internal sealed class OpenVpnEngine : IDisposable
         {
             session = _managementSession;
             _managementSession = null;
-            _managementState = "Disconnected";
         }
         session?.Dispose();
     }
