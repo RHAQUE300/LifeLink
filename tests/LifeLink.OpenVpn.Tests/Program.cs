@@ -161,13 +161,13 @@ async Task InvokeManagementCommand(int port, string password, string command)
         using var stream = client.GetStream();
         using var reader = new StreamReader(stream, Encoding.UTF8, leaveOpen: true);
         using var writer = new StreamWriter(stream, new UTF8Encoding(false), leaveOpen: true) { AutoFlush = true };
-        await writer.WriteLineAsync("OpenVPN Management Interface Version 5 -- type 'help' for more info");
         await writer.WriteLineAsync("ENTER PASSWORD:");
         Check(await reader.ReadLineAsync().WaitAsync(TimeSpan.FromSeconds(3)) == "password \\"test-session-secret\\"",
-            "the management password must only be sent after a valid OpenVPN banner and password prompt");
+            "the management password must only be sent after the OpenVPN password prompt");
         await writer.WriteLineAsync("SUCCESS: password is correct");
+        await writer.WriteLineAsync(">INFO:OpenVPN Management Interface Version 5 -- type 'help' for more info");
         Check(await reader.ReadLineAsync().WaitAsync(TimeSpan.FromSeconds(3)) == "signal SIGTERM",
-            "management commands must be sent only after successful authentication");
+            "management commands must be sent only after successful authentication and banner verification");
         await writer.WriteLineAsync("SUCCESS: signal SIGTERM thrown");
     });
     await InvokeManagementCommand(port, "test-session-secret", "signal SIGTERM");
