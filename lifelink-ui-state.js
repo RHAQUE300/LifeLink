@@ -6,7 +6,7 @@ if(root)root.LifeLinkUIState=api.create({window:root,document:root.document});
 })(typeof window!=='undefined'?window:globalThis,function(){
 'use strict';
 const VERSION=2,PREFIX='lifelink.ui-state.v2:',MAX_BYTES=90000,MAX_FIELDS=700;
-const SENSITIVE=/password|passwd|passphrase|recovery.?code|backup.?code|mfa.?code|security.?code|verification.?code|one.?time.?code|one.?time.?password|totp|secret|token|api.?key|client.?secret|authorization|cookie|credential|verifier|oauth.?state|private.?key|access.?key|refresh.?token|session.?key|redirect.?url|authorization.?code|oauth.?callback|callback.?url|\\botp\\b|\\bpin\\b|bearer/i;
+const SENSITIVE=/password|passwd|passphrase|recovery.?code|backup.?code|mfa.?code|security.?code|verification.?code|one.?time.?code|one.?time.?password|totp|secret|token|api.?key|client.?secret|authorization|cookie|credential|verifier|oauth.?state|private.?key|access.?key|refresh.?token|session.?key|redirect.?url|authorization.?code|oauth.?callback|callback.?url|(?:^|[^a-z])otp(?:[^a-z]|$)|(?:^|[^a-z])pin(?:[^a-z]|$)|bearer/i;
 const SKIP=new Set(['password','file','hidden','submit','button','reset','image']);
 const STATE_CLASSES=['on','active','selected','is-active','is-selected','collapsed','is-collapsed','expanded','open'];
 const STATE_ATTRIBUTES=['aria-expanded','aria-selected','aria-pressed','aria-current'];
@@ -120,7 +120,7 @@ function create(options){
   for(const value of [x.scopeScrollTop,x.windowScroll])if(value!==undefined&&!(typeof value==='number'&&Number.isFinite(value)&&value>=0&&value<=1000000))return false;
   if(x.focusKey!==undefined&&(typeof x.focusKey!=='string'||x.focusKey.length>1200))return false;
   if(x.selection!==undefined&&(!x.selection||typeof x.selection!=='object'||!Number.isInteger(x.selection.start)||!Number.isInteger(x.selection.end)||
-   x.selection.start<0||x.selection.end<0||x.selection.start>8000||x.selection.end>8000||!['none','forward','backward'].includes(x.selection.direction)))return false;
+   x.selection.start<0||x.selection.end<0||x.selection.start>1000000||x.selection.end>1000000||!['none','forward','backward'].includes(x.selection.direction)))return false;
   return true;
  }
  function read(route,account){
