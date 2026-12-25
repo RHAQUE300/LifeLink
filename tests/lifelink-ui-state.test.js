@@ -395,7 +395,7 @@ assert.ok(html.includes('function lifeLinkSetManagerMarkup(node,markup)'),
   'Google and Microsoft account managers must share the active-control refresh guard');
 assert.ok(html.includes('if(node.contains(document.activeElement))'),
   'background account refreshes must defer replacement while a user is interacting with the panel');
-assert.ok(html.includes("const appsRoot=$('#al'),focused=document.activeElement"),
+assert.ok(html.includes("const appsRegions=[$('#al'),$('#app-tabs'),$('#app-tools')],focused=document.activeElement"),
   'Google status polling must not rerender the Apps workspace while it contains focus');
 assert.ok(html.includes('lifeLinkSetManagerMarkup(settings,markup)'));
 assert.ok(html.includes('lifeLinkSetManagerMarkup(apps,markup)'));
