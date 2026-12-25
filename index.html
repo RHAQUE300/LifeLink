@@ -11162,7 +11162,10 @@ function disconnectGitHub(){
     if(!S.oauth) S.oauth = {connected:{}};
     if(!S.oauth.connected) S.oauth.connected = {};
     S.oauth.connected.github = String(data.login).slice(0,80);
-    save(); location.hash = '#/apps'; render();
+    save();
+    const returnedToSavedRoute=lifeLinkRestoreOAuthReturnRoute();
+    if(!returnedToSavedRoute)location.hash='#/apps';
+    render();
     toast('GitHub connected as @' + S.oauth.connected.github);
   }catch(err){
     toast('GitHub connection failed: ' + String(err.message || err).slice(0,120));
