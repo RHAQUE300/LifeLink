@@ -476,6 +476,14 @@ hovered = false;
 managerNode.dispatch('pointerleave');
 flushTimers();
 assert.equal(managerNode.innerHTML, 'hover latest status', 'pending manager markup applies after the pointer leaves');
+const microsoftRefreshStart = indexSource.indexOf('async function refreshMicrosoftConnectionStatus(){');
+const microsoftRefreshEnd = indexSource.indexOf('async function startMicrosoftConnect(', microsoftRefreshStart);
+assert.ok(microsoftRefreshStart >= 0 && microsoftRefreshEnd > microsoftRefreshStart);
+const microsoftRefreshSource = indexSource.slice(microsoftRefreshStart, microsoftRefreshEnd);
+assert.ok(microsoftRefreshSource.includes('if(microsoftStatusPromise)return microsoftStatusPromise;'),
+  'overlapping Microsoft status refreshes must share one in-flight request');
+assert.ok(microsoftRefreshSource.includes('if(microsoftStatusPromise===request)microsoftStatusPromise=null'),
+  'the Microsoft refresh lock must release after the request settles');
 assert.ok(indexSource.includes('lifeLinkSetManagerMarkup(settings,markup)'));
 assert.ok(indexSource.includes('lifeLinkSetManagerMarkup(apps,markup)'));
 assert.ok(indexSource.includes('lifeLinkRefreshAppsWorkspace()'));
