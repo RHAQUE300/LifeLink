@@ -166,6 +166,25 @@ main.innerHTML = 'alpha-return';
 ui.afterRender('apps');
 assert.equal(alphaReturn.input.value, 'Unsaved connector label', 'switching back restores only the original account draft');
 
+// A hidden tab is the reliable lifecycle checkpoint; it must flush the latest draft.
+second.input.value = 'Saved on visibility change';
+document.dispatchEvent({ type: 'input', target: second.input });
+document.visibilityState = 'hidden';
+document.dispatchEvent({ type: 'visibilitychange' });
+const alphaSnapshot = ui.read('apps');
+assert.ok(alphaSnapshot.fields.some(field => field.value === 'Saved on visibility change'),
+  'visibilitychange persists the latest user-edited field');
+
+// Storage denial/quota failure must not crash the app or discard the in-memory snapshot.
+const unavailableStorage = { getItem() { throw new Error('Storage blocked'); }, setItem() { throw new Error('QuotaExceededError'); } };
+const memoryUi = create({ window: host, document, storage: unavailableStorage, getAccount: () => 'memory-only@example.com' });
+memoryUi.afterRender('apps');
+second.input.value = 'Memory fallback draft';
+document.dispatchEvent({ type: 'input', target: second.input });
+assert.equal(memoryUi.capture('apps'), false, 'blocked storage reports a non-persistent write');
+assert.ok(memoryUi.read('apps'), 'blocked storage still retains an in-memory snapshot');
+memoryUi.destroy();
+
 const routeKey = [...storageMap.keys()].find(key => key.endsWith(':apps'));
 assert.ok(routeKey, 'UI state is stored by account and route');
 assert.ok([...storageMap.keys()].some(key => key.endsWith(':settings')) === false,
