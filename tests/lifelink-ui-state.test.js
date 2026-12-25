@@ -63,17 +63,16 @@ function makePanel() {
   secret.type = 'password'; secret.name = 'apiKey';
   return { panel, details, input, secret };
 }
-function makeMain() {
-  const main = new FakeElement('main');
-  main.innerHTML = 'page';
-  return main;
-}
+function makeMain() { return new FakeElement('main'); }
 const storageMap = new Map();
 const storage = {
   getItem(key) { return storageMap.has(key) ? storageMap.get(key) : null; },
   setItem(key, value) { storageMap.set(key, String(value)); }
 };
 const main = makeMain();
+const first = makePanel();
+FakeElement.templates.set('page', [first.panel]);
+main.innerHTML = 'page';
 const body = new FakeElement('body');
 body.appendChild(main);
 const document = {
@@ -86,8 +85,6 @@ const host = {
   location: { hash: '#/apps' }, scrollY: 73,
   addEventListener() {}, scrollTo(x, y) { this.scrollY = y; }
 };
-const first = makePanel();
-FakeElement.templates.set('page', [first.panel]);
 const ui = create({ window: host, document, storage, getAccount: () => 'rayyan@example.com' });
 ui.afterRender('apps');
 first.details.open = true;
