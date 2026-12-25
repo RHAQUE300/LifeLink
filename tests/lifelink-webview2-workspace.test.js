@@ -46,7 +46,7 @@ assert.match(host, /case "lifelink\.toggleBottomBar":/, 'the homepage dock toggl
 assert.match(xaml, /x:Name="AppBottomBar"[^>]*IsHitTestVisible="False"[^>]*Visibility="Collapsed"/,
   'the bottom bar overlay must start hidden and become interactive only when revealed');
 assert.match(host, /private void SetBottomBarVisible\(bool visible\)/, 'the bottom dock must animate into and out of view');
-assert.match(host, /TimeSpan.FromMilliseconds\(SystemParameters.ClientAreaAnimation \? 320 : 0\)/, 'the bottom dock must use a smooth native transition');
+assert.match(host, /var duration = LifeLinkMotion\.Slow/, 'the bottom dock must use the shared native motion duration');
 assert.match(host, /AppBottomBar.IsHitTestVisible = true/, 'the revealed bottom dock must be interactive above WebView2');
 assert.match(xaml, /x:Name="AppBottomBarBlurImage"/, 'the bottom overlay must use its own localized blur crop');
 assert.match(xaml, /x:Name="AppRailBlurImage"/, 'the rail must use its own localized blur crop');

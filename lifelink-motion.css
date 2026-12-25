@@ -1,0 +1,257 @@
+/*
+ * LifeLink Motion System
+ * Shared timing, easing, entrance, disclosure and reduced-motion rules.
+ * Feature styles define what moves; this file defines how that movement behaves.
+ */
+:root {
+  --ll-motion-fast: 140ms;
+  --ll-motion-normal: 220ms;
+  --ll-motion-slow: 340ms;
+  --ll-motion-enter: 300ms;
+  --ll-motion-exit: 180ms;
+  --ll-motion-spinner: 760ms;
+  --ll-motion-pulse: 1400ms;
+  --ll-motion-attention: 880ms;
+  --ll-motion-countdown: 2000ms;
+  --ll-motion-ease: cubic-bezier(.22, 1, .36, 1);
+  --ll-motion-ease-in: cubic-bezier(.4, 0, 1, 1);
+  --ll-motion-spring: cubic-bezier(.18, 1.25, .35, 1);
+  --ll-disclosure-duration: var(--ll-motion-slow);
+  --ll-disclosure-ease: var(--ll-motion-ease);
+  --motion-ease: var(--ll-motion-ease);
+  --motion-spring: var(--ll-motion-spring);
+}
+
+/* Controls and cards animate only their interaction properties. Avoid a
+   universal transition rule: ordinary DOM/data changes must remain immediate. */
+@media (prefers-reduced-motion: no-preference) {
+  body:not(.rm) :is(
+    button, a, .btn, .ib, .dk, .bub, .cd, .ev, .glass.card, .it,
+    .todo-task-item, .todo-event-occurrence, .todo-section,
+    .todo-event-group, summary, .ai-chip, .ai-copy-btn, .ai-file-pill,
+    .ll-notif-card, .google-nav-item, .google-workspace-item,
+    .google-service-card, .google-manager-account, .device-app-mode,
+    .app-library-card, .ll-vpn-power, .dev-pane-hide, .dev-panel-reopen
+  ) {
+    transition-property: transform, box-shadow, background-color,
+      border-color, color, opacity, filter !important;
+    transition-duration: var(--ll-motion-normal) !important;
+    transition-timing-function: var(--ll-motion-ease) !important;
+  }
+
+  body:not(.rm) :is(input, select, textarea) {
+    transition-property: border-color, background-color, color,
+      box-shadow, outline-color !important;
+    transition-duration: var(--ll-motion-fast) !important;
+    transition-timing-function: var(--ll-motion-ease) !important;
+  }
+
+  body:not(.rm) :is(.todo-task-index, .todo-section-icon) {
+    transition-property: transform, background-color, color !important;
+    transition-duration: var(--ll-motion-normal) !important;
+    transition-timing-function: var(--ll-motion-spring) !important;
+  }
+
+  body:not(.rm) :is(.dev-file-actions, .google-services-hint,
+    .microsoft-connectors-hint, .ll-connector-collapsed-title) {
+    transition-property: opacity, transform, color !important;
+    transition-duration: var(--ll-motion-fast) !important;
+    transition-timing-function: var(--ll-motion-ease) !important;
+  }
+
+  body:not(.rm) .dev-resize-handle::after {
+    transition-property: opacity, background-color !important;
+    transition-duration: var(--ll-motion-fast) !important;
+    transition-timing-function: var(--ll-motion-ease) !important;
+  }
+
+  body:not(.rm) #ll-startup-track i {
+    transition-property: width, opacity !important;
+    transition-duration: var(--ll-motion-normal) !important;
+    transition-timing-function: var(--ll-motion-ease) !important;
+  }
+
+  /* Native panels use composited opacity/transform effects, not layout-wide
+     transitions. The draggable LifeLink island is intentionally excluded. */
+  body:not(.rm) :is(#dock, #toast, #modal-backdrop, #modal-card,
+    #browser-modal, #af-side, #dev-full, #dev-assistant, #dev-body,
+    #dev-explorer, #dev-editor-panel, #dev-output-panel,
+    #ll-collab-root, .ll-collab-chooser, #ll-collab-shell) {
+    transition-property: transform, opacity, visibility, background-color,
+      box-shadow, border-color, backdrop-filter !important;
+    transition-duration: var(--ll-motion-normal) !important;
+    transition-timing-function: var(--ll-motion-ease) !important;
+  }
+
+  /* Disclosure bodies use only their actual expansion/fade properties. */
+  body:not(.rm) :is(.todo-section-body, .todo-event-group-body,
+    .bub-group-content, .google-services-content,
+    .microsoft-connectors-content) {
+    transition-property: block-size, height, grid-template-rows,
+      opacity, transform !important;
+    transition-duration: var(--ll-motion-slow), var(--ll-motion-normal),
+      var(--ll-motion-slow) !important;
+    transition-timing-function: var(--ll-motion-ease) !important;
+  }
+
+  body:not(.rm) #al .ll-app-tile::details-content,
+  body:not(.rm) #al .ll-browser-site-tile::details-content,
+  body:not(.rm) #al .ll-browser-runtime-card::details-content {
+    transition-property: block-size, opacity, content-visibility !important;
+    transition-duration: var(--ll-motion-slow), var(--ll-motion-normal) !important;
+    transition-timing-function: var(--ll-motion-ease) !important;
+  }
+
+  body:not(.rm) .bub-group-chevron::before,
+  body:not(.rm) .bub-group-chevron::after,
+  body:not(.rm) .todo-section-chevron::before,
+  body:not(.rm) .todo-section-chevron::after,
+  body:not(.rm) .todo-event-group-chevron::before,
+  body:not(.rm) .todo-event-group-chevron::after,
+  body:not(.rm) .google-services-collapsible > summary::after,
+  body:not(.rm) .microsoft-connectors-disclosure > summary::after,
+  body:not(.rm) #af-send svg {
+    transition-property: transform, opacity, color !important;
+    transition-duration: var(--ll-motion-normal) !important;
+    transition-timing-function: var(--ll-motion-ease) !important;
+  }
+
+  /* Floating island and full-screen AI: animate composited open/close states,
+     but keep drag and custom morph sequences under their dedicated controllers. */
+  body:not(.rm) #island:not(.dragging) {
+    transition-property: opacity, transform, visibility !important;
+    transition-duration: var(--ll-motion-normal) !important;
+    transition-timing-function: var(--ll-motion-ease) !important;
+  }
+  body:not(.rm) #ai-full:not(.morphing) {
+    transition-property: opacity, transform, border-radius, visibility !important;
+    transition-duration: var(--ll-motion-slow) !important;
+    transition-timing-function: var(--ll-motion-ease) !important;
+  }
+  body:not(.rm) #af-side {
+    transition-property: width, opacity, border-right-color !important;
+    transition-duration: var(--ll-motion-slow) !important;
+    transition-timing-function: var(--ll-motion-ease) !important;
+  }
+  body:not(.rm) .af-chat {
+    transition-property: background-color, color, opacity !important;
+    transition-duration: var(--ll-motion-fast) !important;
+    transition-timing-function: var(--ll-motion-ease) !important;
+  }
+  body:not(.rm) #browser-modal #lpe-native-view .lpe-native-step {
+    transition-property: background-color, border-color !important;
+    transition-duration: var(--ll-motion-fast) !important;
+    transition-timing-function: var(--ll-motion-ease) !important;
+  }
+
+  /* Direct-manipulation states must never lag behind pointer input. */
+  body:not(.rm) :is(.dragging, .is-dragging, .resizing) {
+    transition-property: none !important;
+  }
+  body:not(.rm) #island.dragging {
+    transition-property: none !important;
+  }
+
+  /* One entrance duration for page, panel, card, message and dialog arrivals. */
+  body:not(.rm) :is(
+    main.in, .task-period-view, .todo-section, .todo-event-group,
+    .todo-event-single, .bub-group, .app-library-card,
+    .ai-msg.ai-msg-enter, .dev-ai-message, .ll-browser-profiles-panel,
+    .ll-browser-profiles-panel.ll-browser-profiles-entered,
+    .ll-browser-source-profile[open] > .ll-browser-profile-content,
+    .ll-browser-profiles-heading, .ll-browser-profile-stack,
+    .af-note-content, .ai-process-body, .ai-export-menu,
+    .dismiss-reason-picker, .ll-vault-dialog-backdrop, .ll-vault-dialog,
+    .smart-break-backdrop, .smart-break-panel,
+    #pwa-install-notice, #ll-startup-screen,
+    #ll-collab-root, .ll-collab-chooser, #ll-collab-shell,
+    .focus-workspace-overlay
+  ) {
+    animation-duration: var(--ll-motion-enter) !important;
+    animation-timing-function: var(--ll-motion-ease) !important;
+  }
+
+  body:not(.rm) :is(
+    #dev-full.open #dev-explorer, #dev-full.open #dev-assistant,
+    #dev-full.open #dev-editor-panel, #dev-full.open #dev-output-panel,
+    .dev-drawer-shade
+  ) {
+    animation-duration: var(--ll-motion-enter) !important;
+    animation-timing-function: var(--ll-motion-ease) !important;
+  }
+
+  /* Deliberate, repeating status signals retain their own slower cadence. */
+  body:not(.rm) :is(.browser-spinner, .smart-break-loading i) {
+    animation-duration: var(--ll-motion-spinner) !important;
+  }
+  body:not(.rm) :is(.ai-live-pulse, .ll-connector-pulse,
+    .ll-vpn-power.is-connecting, #af-input.is-sending #af-send) {
+    animation-duration: var(--ll-motion-pulse) !important;
+  }
+  body:not(.rm) #dev-status[data-state="pending"]::before {
+    animation-duration: var(--ll-motion-pulse) !important;
+  }
+  body:not(.rm) #bell.is-ringing .bell-icon {
+    animation-duration: var(--ll-motion-attention) !important;
+  }
+  body:not(.rm) .dismiss-reason-timer i {
+    animation-duration: var(--ll-motion-countdown) !important;
+  }
+}
+
+/* A user-selected reduced-motion setting applies to the whole embedded app. */
+body.rm,
+body.rm *,
+body.rm *::before,
+body.rm *::after {
+  animation: none !important;
+  transition: none !important;
+  scroll-behavior: auto !important;
+  animation-delay: 0ms !important;
+  transition-delay: 0ms !important;
+  scroll-snap-type: none !important;
+}
+body.rm {
+  scroll-behavior: auto !important;
+}
+
+/* Collaboration Mode's root/chooser use entrance keyframes to leave their
+   initial opacity at zero. When motion is suppressed, place them directly in
+   the visible end state instead of leaving an invisible open workspace. */
+body.rm #ll-collab-root,
+body.rm .ll-collab-chooser,
+body.rm #ll-collab-shell {
+  opacity: 1 !important;
+  transform: none !important;
+  filter: none !important;
+}
+
+/* The OS accessibility preference is honoured even when LifeLink's own
+   appearance setting is left at its default. Include pseudo-elements too. */
+@media (prefers-reduced-motion: reduce) {
+  #ll-collab-root, .ll-collab-chooser, #ll-collab-shell {
+    opacity: 1 !important;
+    transform: none !important;
+    filter: none !important;
+  }
+  :root {
+    --ll-motion-fast: 0ms;
+    --ll-motion-normal: 0ms;
+    --ll-motion-slow: 0ms;
+    --ll-motion-enter: 0ms;
+    --ll-motion-exit: 0ms;
+    --ll-motion-spinner: 0ms;
+    --ll-motion-pulse: 0ms;
+    --ll-motion-attention: 0ms;
+    --ll-motion-countdown: 0ms;
+    --ll-disclosure-duration: 0ms;
+  }
+  html, body, *, *::before, *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+    animation-delay: 0ms !important;
+    transition-delay: 0ms !important;
+    scroll-snap-type: none !important;
+  }
+}
