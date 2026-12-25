@@ -186,7 +186,7 @@ Check(logEvent is not null &&
       ReadEventString(logEvent, "Message")?.Contains("TLS: Initial packet", StringComparison.Ordinal) == true,
     "OpenVPN log notifications must preserve the engine's actual log message");
 
-var byteEvent = ParseManagementEvent(">BYTECOUNT:1766620800,1048576,2097152");
+var byteEvent = ParseManagementEvent(">BYTECOUNT:1048576,2097152");
 Check(byteEvent is not null &&
       ReadEventString(byteEvent, "Kind") == "bytecount" &&
       ReadEventLong(byteEvent, "BytesReceived") == 1048576 &&
