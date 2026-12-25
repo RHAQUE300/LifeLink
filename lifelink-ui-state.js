@@ -168,6 +168,13 @@ function create(options){
   return !!((inMain||inModal)&&doc&&doc.body&&doc.body.contains(element)&&
    !(element.closest&&element.closest('#toast,#ll-startup-screen'))&&activeRoute);
  }
+ function insideMutationParent(element){
+  const main=doc&&doc.querySelector('main'),modal=doc&&doc.querySelector('#modal-card');
+  const inMain=!!(main&&(element===main||main.contains(element)));
+  const inModal=!!(modal&&(element===modal||modal.contains(element)));
+  return !!((inMain||inModal)&&doc&&doc.body&&doc.body.contains(element)&&
+   !(element.closest&&element.closest('#toast,#ll-startup-screen'))&&activeRoute);
+ }
  function installDomGuards(){
   const proto=host&&host.Element&&host.Element.prototype;
   if(!proto||proto.__lifeLinkUiStateGuard)return;
@@ -205,7 +212,7 @@ function create(options){
   if(outerDescriptor&&outerDescriptor.get&&outerDescriptor.set&&outerDescriptor.configurable){
    Object.defineProperty(proto,'outerHTML',{configurable:outerDescriptor.configurable,enumerable:outerDescriptor.enumerable,get:outerDescriptor.get,set(value){
     const parent=this.parentElement;
-    const inside=!!(parent&&insideMain(parent));
+    const inside=!!(parent&&insideMutationParent(parent));
     const snapshot=inside?collect(parent):null;
     outerDescriptor.set.call(this,value);
     if(snapshot&&parent.isConnected!==false){Promise.resolve().then(()=>{if(parent.isConnected!==false){restoreScope(parent,snapshot,false);schedule()}})}
