@@ -4183,29 +4183,49 @@ public partial class MainWindow : Window
 
     private async Task CloseAfterVpnDisconnectAsync()
     {
-        try
+        var shutdownErrors = new List<Exception>();
+        SendVpnStatus("disconnecting", "LifeLink is closing and safely disconnecting the VPN tunnel…", false);
+
+        // Always attempt both engines. A failure in one must not skip cleanup of
+        // the other, because either system tunnel could otherwise outlive LifeLink.
+        if (_openVpnEngine is not null)
         {
-            SendVpnStatus("disconnecting", "LifeLink is closing and safely disconnecting the VPN tunnel…", false);
-            if (_openVpnEngine is not null)
-                await _openVpnEngine.DisconnectAsync();
-            if (_wireGuardEngine is not null)
-                await _wireGuardEngine.DisconnectAsync();
-            _openVpnEngine?.Dispose();
-            _wireGuardEngine?.Dispose();
-            Dispatcher.BeginInvoke(new Action(Close));
+            try { await _openVpnEngine.DisconnectAsync(); }
+            catch (Exception ex)
+            {
+                shutdownErrors.Add(new InvalidOperationException("OpenVPN shutdown could not be confirmed.", ex));
+                StartupDiagnostics.Write("OpenVPN shutdown failed while LifeLink was closing.", ex);
+            }
         }
-        catch (Exception ex)
+
+        if (_wireGuardEngine is not null)
         {
+            try { await _wireGuardEngine.DisconnectAsync(); }
+            catch (Exception ex)
+            {
+                shutdownErrors.Add(new InvalidOperationException("WireGuard shutdown could not be confirmed.", ex));
+                StartupDiagnostics.Write("WireGuard shutdown failed while LifeLink was closing.", ex);
+            }
+        }
+
+        if (shutdownErrors.Count > 0)
+        {
+            var failure = new AggregateException("LifeLink could not confirm that every VPN tunnel stopped.", shutdownErrors);
             Dispatcher.BeginInvoke(new Action(() =>
             {
                 IsEnabled = true;
                 MessageBox.Show(
-                    "LifeLink did not close because it could not confirm VPN shutdown. The tunnel may still be active. Disconnect it from the Network tab before exiting.\n\n" + ex.Message,
+                    "LifeLink did not close because it could not confirm shutdown of every VPN tunnel. One or more tunnels may still be active. Open the Network tab, review the engine status and disconnect any remaining tunnel before exiting.\n\n" + failure.Message,
                     "VPN still active",
                     MessageBoxButton.OK,
                     MessageBoxImage.Warning);
             }));
+            return;
         }
+
+        _openVpnEngine?.Dispose();
+        _wireGuardEngine?.Dispose();
+        Dispatcher.BeginInvoke(new Action(Close));
     }
 
     private void MainWindow_Closed(object? sender, EventArgs e)
