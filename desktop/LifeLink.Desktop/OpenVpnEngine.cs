@@ -210,7 +210,16 @@ internal sealed class OpenVpnEngine : IDisposable
         }
         catch (Exception ex)
         {
-            Set("error", ex.Message);
+            if (ex is FileNotFoundException ||
+                (ex is InvalidOperationException &&
+                 ex.Message.Contains("LifeLink VPN requires OpenVPN Community", StringComparison.OrdinalIgnoreCase)))
+            {
+                Set("missing-runtime", ex.Message);
+            }
+            else
+            {
+                Set("error", ex.Message);
+            }
             throw;
         }
         finally

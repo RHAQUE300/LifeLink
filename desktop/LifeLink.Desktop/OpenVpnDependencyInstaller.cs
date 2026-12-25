@@ -18,6 +18,8 @@ internal static class OpenVpnDependencyInstaller
 
     public static string? LastFailure { get; private set; }
 
+    public static void ClearFailure() => LastFailure = null;
+
     public static bool HasBundledInstaller
     {
         get

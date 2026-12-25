@@ -2914,8 +2914,11 @@ public partial class MainWindow : Window
         }
     }
 
-    private void OpenVpnEngine_StatusChanged(string status, string message, bool connected) =>
+    private void OpenVpnEngine_StatusChanged(string status, string message, bool connected)
+    {
+        if (connected) OpenVpnDependencyInstaller.ClearFailure();
         SendVpnStatus(status, message, connected);
+    }
 
     private void PublishVpnStatus()
     {

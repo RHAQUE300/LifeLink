@@ -74,6 +74,8 @@ Assert-Contains $openVpnUpdater 'Architecture\.X64' "The in-app updater must sel
 Assert-Contains $openVpnUpdater 'Architecture\.X86' "The in-app updater must select the x86 OpenVPN payload."
 Assert-Contains $openVpnUpdater 'IsRuntimeExecutableHealthy' "The dependency gate must execute OpenVPN itself to detect missing or unloadable runtime files."
 Assert-Contains $openVpnUpdater 'LastFailure' "The OpenVPN runtime failure must remain visible to the in-app repair surface."
+Assert-Contains $openVpnUpdater 'ClearFailure' "A successful tunnel must clear stale runtime-repair errors."
+Assert-Contains $openVpnEngine 'Set\("missing-runtime", ex.Message\)' "Missing or unsupported OpenVPN runtimes must retain a repairable native status rather than a generic error."
 Assert-Contains $desktopApp 'LifeLink will continue to start without native VPN' "An OpenVPN installer failure must not prevent the rest of LifeLink from launching."
 Assert-Contains $mainWindow 'lifelink.vpn.repairRuntime' "The native bridge must expose an in-app retry for the bundled OpenVPN runtime."
 Assert-Contains $network 'data-vpn-action="repair-runtime"' "The unified VPN workspace must expose the managed runtime repair action."
