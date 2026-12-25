@@ -16,12 +16,12 @@ function create(options){
  if(!storage&&host){try{storage=host.localStorage}catch(_){storage=null}}
  const getAccount=options.getAccount||(()=>{try{return storage&&storage.getItem('lifelink.currentEmail')||'local'}catch(_){return'local'}});
  let activeRoute=null,timer=null,restoring=false,bound=false;
- const pendingReplacements=new WeakMap(),scheduledReplacements=new WeakSet();
+ const pendingReplacements=new WeakMap(),scheduledReplacements=new WeakSet(),memorySnapshots=new Map();
  function routeName(value){const raw=String(value||(host&&host.location&&host.location.hash)||'#/home');const m=raw.match(/^#\/?([^/?#]+)/)||raw.match(/^([a-z][a-z0-9_-]*)/i);return m?m[1].toLowerCase():'auth'}
  function keyForRoute(route){return PREFIX+encodeURIComponent(String(getAccount()||'local').trim().toLowerCase().slice(0,254))+':'+encodeURIComponent(routeName(route))}
  function pathFor(el,scope){const parts=[];let node=el;while(node&&node!==scope){const p=node.parentElement;if(!p)return'';const same=Array.from(p.children).filter(x=>x.tagName===node.tagName);parts.unshift(node.tagName.toLowerCase()+':'+same.indexOf(node));node=p}return node===scope?'path:'+parts.join('/') :''}
  function keyFor(el,scope){if(el.id)return'id:'+el.id;const names=['data-ui-key','data-a','data-i','data-k','data-r','data-tab','data-id','name','aria-label'];const vals=names.filter(n=>el.hasAttribute&&el.hasAttribute(n)).map(n=>n+'='+String(el.getAttribute(n)).slice(0,160));return vals.length?'attr:'+vals.join('|'):pathFor(el,scope)}
- function sensitive(el){const type=String(el.type||'').toLowerCase(),name=String(el.name||el.id||el.getAttribute&&el.getAttribute('autocomplete')||'');return SKIP.has(type)||SENSITIVE.test(name)||!!(el.closest&&el.closest('#login-form,#signup-form,#supabase-password-form,[data-no-ui-persist]'))}
+ function sensitive(el){const type=String(el.type||'').toLowerCase(),name=[el.name,el.id,el.getAttribute&&el.getAttribute('autocomplete'),el.getAttribute&&el.getAttribute('data-sensitive')].filter(Boolean).join(' ');return SKIP.has(type)||SENSITIVE.test(name)||!!(el.closest&&el.closest('#login-form,#signup-form,#supabase-password-form,[data-no-ui-persist]'))}
  function collect(scope){
   const snap={version:VERSION,fields:[],disclosures:[],states:[],scroll:[],scopeScrollTop:Math.min(1000000,Math.max(0,Number(scope.scrollTop)||0))};
   for(const el of Array.from(scope.querySelectorAll('*'))){
@@ -41,12 +41,12 @@ function create(options){
    if(Object.keys(attrs).length)snap.states.push({key,attrs});
    if(el.scrollTop>0&&el.scrollHeight>el.clientHeight+2)snap.scroll.push({key,top:Math.min(1000000,Math.max(0,el.scrollTop))});
   }
-  const focused=doc&&doc.activeElement;if(focused&&scope.contains&&scope.contains(focused)&&!sensitive(focused)){snap.focusKey=keyFor(focused,scope);if(Number.isInteger(focused.selectionStart)&&Number.isInteger(focused.selectionEnd))snap.selection={start:focused.selectionStart,end:focused.selectionEnd,direction:focused.selectionDirection||'none'}}
+  const focused=doc&&doc.activeElement;if(focused&&scope.contains&&scope.contains(focused)&&!sensitive(focused)){snap.focusKey=keyFor(focused,scope);try{const start=focused.selectionStart,end=focused.selectionEnd;if(Number.isInteger(start)&&Number.isInteger(end))snap.selection={start,end,direction:focused.selectionDirection||'none'}}catch(_){}}
   snap.windowScroll=host?Math.min(1000000,Math.max(0,Number(host.scrollY)||0)):0;
   return snap;
  }
- function write(route,snap){if(!storage||!snap)return false;try{let raw=JSON.stringify(snap);if(raw.length>MAX_BYTES){snap.fields=snap.fields.slice(-250);snap.disclosures=snap.disclosures.slice(-250);snap.states=snap.states.slice(-250);snap.scroll=snap.scroll.slice(-100);raw=JSON.stringify(snap)}storage.setItem(keyForRoute(route),raw);return true}catch(_){return false}}
- function read(route){try{const x=JSON.parse(storage&&storage.getItem(keyForRoute(route))||'null');return x&&x.version===VERSION&&Array.isArray(x.fields)?x:null}catch(_){return null}}
+ function write(route,snap){if(!snap)return false;const routeKey=keyForRoute(route);memorySnapshots.set(routeKey,snap);if(!storage)return false;try{let raw=JSON.stringify(snap);if(raw.length>MAX_BYTES){snap.fields=snap.fields.slice(-250);snap.disclosures=snap.disclosures.slice(-250);snap.states=snap.states.slice(-250);snap.scroll=snap.scroll.slice(-100);raw=JSON.stringify(snap)}storage.setItem(keyForRoute(route),raw);return true}catch(_){return false}}
+ function read(route){const routeKey=keyForRoute(route);if(memorySnapshots.has(routeKey))return memorySnapshots.get(routeKey);try{const x=JSON.parse(storage&&storage.getItem(routeKey)||'null');return x&&x.version===VERSION&&Array.isArray(x.fields)?x:null}catch(_){return null}}
  function elements(scope){const map=new Map();for(const el of Array.from(scope.querySelectorAll('*'))){const k=keyFor(el,scope);if(k&&!map.has(k))map.set(k,el)}return map}
  function capture(route){if(restoring||!doc||!storage)return false;const scope=doc.querySelector('main');if(!scope)return false;const target=route||activeRoute||routeName();return write(target,collect(scope))}
  function restoreScope(scope,snap,restoreWindow){
@@ -58,7 +58,7 @@ function create(options){
    for(const x of snap.states||[]){const el=map.get(x.key);if(el){Object.keys(x.attrs||{}).filter(n=>n!=='__classes').forEach(n=>el.setAttribute(n,x.attrs[n]));if(Array.isArray(x.attrs&&x.attrs.__classes)){['on','active','selected','is-active','is-selected','collapsed','is-collapsed','expanded','open'].forEach(n=>el.classList&&el.classList.remove(n));x.attrs.__classes.forEach(n=>el.classList&&el.classList.add(n))}}}
    for(const x of snap.scroll||[]){const el=map.get(x.key);if(el)el.scrollTop=x.top}
    if(Number.isFinite(Number(snap.scopeScrollTop)))scope.scrollTop=Number(snap.scopeScrollTop);
-   if(snap.focusKey){const focused=map.get(snap.focusKey);if(focused&&typeof focused.focus==='function'){focused.focus({preventScroll:true});if(snap.selection&&typeof focused.setSelectionRange==='function'){try{focused.setSelectionRange(snap.selection.start,snap.selection.end,snap.selection.direction)}catch(_){}}}}
+   if(snap.focusKey){const focused=map.get(snap.focusKey);if(focused&&typeof focused.focus==='function'){try{focused.focus({preventScroll:true})}catch(_){}if(snap.selection&&typeof focused.setSelectionRange==='function'){try{focused.setSelectionRange(snap.selection.start,snap.selection.end,snap.selection.direction)}catch(_){}}}}
    if(restoreWindow&&host&&host.scrollTo)host.scrollTo(0,Number(snap.windowScroll)||0);
   }finally{restoring=false}return true;
  }
