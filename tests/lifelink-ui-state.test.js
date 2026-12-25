@@ -643,5 +643,5 @@ assert.ok(uiModule.includes("'#af-main'"));
 
 const worker = fs.readFileSync('service-worker.js', 'utf8');
 assert.ok(worker.includes('lifelink-ui-state.js'));
-assert.ok(worker.includes('v15-global-ui-state-hardening'));
+assert.ok(worker.includes('v16-rendering-consistency-audit'));
 
