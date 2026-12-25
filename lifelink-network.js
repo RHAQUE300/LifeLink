@@ -761,7 +761,7 @@
     const selected = (state.servers || []).find(server => server.id === state.selectedId) || null;
     const statusText = connected ? 'Protected' : status === 'connecting' ? 'Connecting…' :
       status === 'disconnecting' ? 'Disconnecting…' : status === 'error' ? 'Connection needs attention' :
-      status === 'missing-runtime' ? 'VPN engine unavailable' : 'Not connected';
+      status === 'missing-runtime' || status === 'missing-wireguard-runtime' ? 'VPN engine unavailable' : 'Not connected';
     const actionText = connected || status === 'error' ? 'Disconnect LifeLink VPN' :
       status === 'connecting' || status === 'disconnecting' ? 'Connection in progress' : 'Connect automatically';
     const locationText = selected ? escapeHtml(selected.country + ' · ' + selected.ip) :
