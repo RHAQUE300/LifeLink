@@ -263,7 +263,7 @@ function create(options){
   host.addEventListener('scroll',schedule,{passive:true});
  }
  bind();
- installDomGuards();
+ try{installDomGuards()}catch(error){try{host&&host.console&&host.console.warn('LifeLink UI-state DOM guards could not be installed:',error)}catch(_){}}
  return{
   beforeRender,afterRender,capture,setRoute(route){activeRoute=routeName(route);activeAccount=accountValue()},
   flush(){if(timer){clearTimeout(timer);timer=null}return capture(activeRoute)},
