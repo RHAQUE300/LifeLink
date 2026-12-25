@@ -492,7 +492,7 @@ RejectWireGuard("[Interface]\nPrivateKey = " + privateKey + "\nAddress = 10.0.0.
     "invalid IP network", "WireGuard address prefixes must stay within the IP address family");
 RejectWireGuard("[Interface]\nPrivateKey = " + privateKey + "\nAddress = 10.0.0.2/32\n[Peer]\nPublicKey = " + publicKey +
                 "\nEndpoint = https://vpn.example.net:51820\nAllowedIPs = 0.0.0.0/0",
-    "invalid host", "WireGuard endpoints must reject URL schemes and arbitrary URLs");
+    "square brackets", "WireGuard endpoints must reject URL schemes and arbitrary URLs");
 RejectWireGuard("[Interface]\nPrivateKey = " + privateKey + "\nAddress = 10.0.0.2/32\n[Peer]\nPublicKey = " + publicKey +
                 "\nEndpoint = vpn.example.net:99999\nAllowedIPs = 0.0.0.0/0",
     "port", "WireGuard endpoint ports must be within the valid range");
