@@ -106,7 +106,7 @@ Assert-Contains $wireGuardEngine '"transfer"' "LifeLink must call wg show transf
 Assert-Contains $wireGuardEngine 'icacls\.exe' "WireGuard profile private keys must be protected by a restrictive Windows ACL."
 Assert-Contains $wireGuardEngine 'SpecialFolder\.LocalApplicationData' "WireGuard private keys must be written to user-local app data before any elevation prompt."
 Assert-Contains $wireGuardEngine 'unsupported or unsafe setting' "WireGuard config hooks and unknown commands must be rejected."
-Assert-Contains $wireGuardEngine 'WireGuardTunnel\
+Assert-Contains $wireGuardEngine 'WireGuardTunnel' "LifeLink must manage a dedicated, named WireGuard tunnel service."
 Assert-Contains $openVpnEngine 'Registry\.LocalMachine\.OpenSubKey' "OpenVPN runtime discovery must check registered MSI install locations."
 Assert-Contains $openVpnUpdater 'RequiredOpenVpnVersion = "2\.7\.10"' "The in-app update dependency version must be pinned."
 Assert-Contains $openVpnUpdater 'Verb = "runas"' "The in-app OpenVPN MSI must request Windows administrator approval."
