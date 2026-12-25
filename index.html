@@ -1954,7 +1954,6 @@ async function refreshGoogleConnectionStatus(){
   if(googleStatusPromise)return googleStatusPromise;
   const request=(async()=>{
     googleConnectionError='';
-    renderGoogleManager();
     try{
       const result=await googleApi('/api/google/composio/status');
       const accounts=Array.isArray(result.accounts)?result.accounts:[];
@@ -7059,7 +7058,23 @@ function googleManagerMarkup(){
   }).join('');
   return '<div class="google-manager-section"><div class="ll-connector-manager-heading"><b>Accounts</b><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" data-a="googleconn">＋ Personal Google</button><button class="btn pri" data-a="googleworkspaceconn">＋ Work or school</button></div></div>'+accountContent+'<div class="ll-connector-sync"><div class="ll-connector-sync-state"><span class="ll-connector-pulse"></span><div><b>Scanning connected Google accounts…</b><div class="sub">Gmail and Google Tasks · automatic refresh every 10 seconds</div></div><button class="btn" data-a="googlerefresh">Refresh all</button></div></div></div>';
 }
-function renderGoogleManager(){const markup=googleManagerMarkup(),settings=$('#settings-google-manager'),apps=$('#app-google-manager');if(settings)settings.innerHTML=markup;if(apps)apps.innerHTML=markup;if(islandMode==='google')$('#island-body').innerHTML=markup}
+function lifeLinkSetManagerMarkup(node,markup){
+ if(!node)return;
+ if(node.contains(document.activeElement)){
+  node.__lifeLinkPendingMarkup=markup;
+  if(!node.__lifeLinkPendingMarkupBound){
+   node.__lifeLinkPendingMarkupBound=true;
+   node.addEventListener('focusout',()=>setTimeout(()=>{
+    if(node.__lifeLinkPendingMarkup!==undefined&&!node.contains(document.activeElement)){
+     const pending=node.__lifeLinkPendingMarkup;delete node.__lifeLinkPendingMarkup;node.innerHTML=pending;
+    }
+   },0),true);
+  }
+  return;
+ }
+ node.innerHTML=markup;
+}
+function renderGoogleManager(){const markup=googleManagerMarkup(),settings=$('#settings-google-manager'),apps=$('#app-google-manager');lifeLinkSetManagerMarkup(settings,markup);lifeLinkSetManagerMarkup(apps,markup);if(islandMode==='google')lifeLinkSetManagerMarkup($('#island-body'),markup)}
 async function requestGoogleService(operation,params={},accountIdOverride=null){
   if(googleConnectionStatus===null)await refreshGoogleConnectionStatus();
   const accounts=Array.isArray(googleConnectionStatus?.accounts)?googleConnectionStatus.accounts:[];
@@ -7195,10 +7210,10 @@ function microsoftManagerMarkup(){
     (accounts.length?rows:'<div style="padding:12px 2px"><b>No Microsoft accounts connected</b><p class="sub">Add a Microsoft account to bring Outlook messages and Microsoft To Do tasks into LifeLink.</p></div>')+
     '<div class="ll-connector-sync"><div class="ll-connector-sync-state"><span class="ll-connector-pulse"></span><div><b>Scanning connected Microsoft accounts…</b><div class="sub">Outlook and Microsoft To Do · automatic refresh every 10 seconds</div></div><button class="btn" data-a="microsoftrefresh">Refresh all</button></div><div class="sub" style="margin-top:9px">Microsoft Teams and other broader context sources are checked during the slower background scan.</div></div></div>';
 }
-function renderMicrosoftManager(){const markup=microsoftManagerMarkup(),settings=$("#settings-microsoft-manager"),apps=$("#app-microsoft-manager");if(settings)settings.innerHTML=markup;if(apps)apps.innerHTML=markup}
+function renderMicrosoftManager(){const markup=microsoftManagerMarkup(),settings=$("#settings-microsoft-manager"),apps=$("#app-microsoft-manager");lifeLinkSetManagerMarkup(settings,markup);lifeLinkSetManagerMarkup(apps,markup)}
 async function refreshMicrosoftConnectionStatus(){
   if(!S?.loggedIn||!supabaseClient)return;
-  microsoftConnectionLoading=true;microsoftConnectionError="";renderMicrosoftManager();
+  microsoftConnectionLoading=true;microsoftConnectionError="";
   try{microsoftConnectionStatus=await microsoftApi("/api/microsoft/status")}
   catch(error){microsoftConnectionError=String(error?.message||error);microsoftConnectionStatus={accounts:[]}}
   finally{microsoftConnectionLoading=false;renderMicrosoftManager();renderMicrosoftSyncManager()}
