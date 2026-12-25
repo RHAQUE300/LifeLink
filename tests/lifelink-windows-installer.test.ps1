@@ -92,6 +92,7 @@ Assert-Contains $openVpnEngine 'OpenVPN Management Interface' "The management ch
 Assert-Contains $openVpnEngine 'ENTER PASSWORD:' "The management channel must wait for OpenVPN's password prompt."
 Assert-Contains $openVpnEngine 'SUCCESS: password is correct' "The management channel must require the exact successful password response."
 Assert-Contains $openVpnEngine 'response\.StartsWith\("SUCCESS:"' "The management channel must require the command to be accepted."
+Assert-Contains $openVpnEngine 'askpass' "The engine must reject profiles that would trigger an unattended private-key passphrase prompt."
 Assert-Contains $openVpnEngine 'IsPublicIpv4' "The native engine must reject private and reserved relay addresses."
 Assert-Contains $openVpnEngine 'Regex\.Matches' "Route verification must consider multiple VPN adapters rather than only the first route entry."
 Assert-Contains $openVpnEngine 'ReadToEndAsync' "Route-table output must be drained asynchronously so the five-second timeout is effective."
