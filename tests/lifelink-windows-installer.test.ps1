@@ -104,6 +104,7 @@ Assert-Contains $wireGuardEngine 'latest-handshakes' "LifeLink must wait for an 
 Assert-Contains $wireGuardEngine 'ReadTransferAsync' "LifeLink must poll WireGuard peer transfer counters for the unified status panel."
 Assert-Contains $wireGuardEngine '"transfer"' "LifeLink must call wg show transfer for live peer byte counts."
 Assert-Contains $wireGuardEngine 'icacls\.exe' "WireGuard profile private keys must be protected by a restrictive Windows ACL."
+Assert-Contains $wireGuardEngine 'SpecialFolder\.LocalApplicationData' "WireGuard private keys must be written to user-local app data before any elevation prompt."
 Assert-Contains $wireGuardEngine 'unsupported or unsafe setting' "WireGuard config hooks and unknown commands must be rejected."
 Assert-Contains $wireGuardEngine 'WireGuardTunnel\
 Assert-Contains $openVpnEngine 'Registry\.LocalMachine\.OpenSubKey' "OpenVPN runtime discovery must check registered MSI install locations."
