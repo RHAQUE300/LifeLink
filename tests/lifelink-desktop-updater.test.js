@@ -4,6 +4,9 @@ const fs = require('node:fs');
 const project = fs.readFileSync('desktop/LifeLink.Desktop/LifeLink.Desktop.csproj', 'utf8');
 const app = fs.readFileSync('desktop/LifeLink.Desktop/App.xaml.cs', 'utf8');
 const window = fs.readFileSync('desktop/LifeLink.Desktop/MainWindow.xaml.cs', 'utf8');
+const closeStart = window.indexOf('private async Task CloseAfterVpnDisconnectAsync');
+const closeEnd = window.indexOf('private void MainWindow_Closed', closeStart);
+const closeVpnMethod = window.slice(closeStart, closeEnd);
 const windowXaml = fs.readFileSync('desktop/LifeLink.Desktop/MainWindow.xaml', 'utf8');
 const agentBridge = fs.readFileSync('desktop/LifeLink.Desktop/BackgroundAgentBridge.cs', 'utf8');
 const agentProgram = fs.readFileSync('desktop/LifeLink.BackgroundAgent/Program.cs', 'utf8');
@@ -49,6 +52,10 @@ assert.equal((window.match(/Task\.Run\(OpenVpnDependencyInstaller\.EnsureInstall
   'OpenVPN must be installed on demand for VPN Gate and imported OpenVPN provider profiles');
 assert.equal((window.match(/Task\.Run\(WireGuardDependencyInstaller\.EnsureInstalled\)/g) || []).length, 1,
   'WireGuard must be installed on demand only for imported WireGuard provider profiles');
+assert.ok(closeVpnMethod.includes('await _openVpnEngine.DisconnectAsync()') &&
+  closeVpnMethod.includes('await _wireGuardEngine.DisconnectAsync()'), 'closing LifeLink must explicitly stop both native VPN engines');
+assert.ok(closeVpnMethod.includes('shutdownErrors.Add') && closeVpnMethod.includes('new AggregateException'),
+  'a failure in one VPN engine must not skip cleanup of the other, and LifeLink must remain open if either tunnel shutdown is unconfirmed');
 assert.ok(openVpnInstaller.includes('UseShellExecute = true') && openVpnInstaller.includes('Verb = "runas"'), 'OpenVPN updates must use an explicit Windows elevation prompt');
 assert.ok(openVpnInstaller.includes('process.ExitCode is not (0 or 3010)'), 'OpenVPN MSI failures must be detected and reported');
 assert.ok(openVpnInstaller.includes('ADDLOCAL={features}'), 'OpenVPN repair must install the engine without depending on its separate GUI');
