@@ -5,9 +5,10 @@
       <bal:WixStandardBootstrapperApplication Theme="hyperlinkLargeLicense" LicenseUrl="https://github.com/RHAQUE300/LifeLink/blob/main/desktop/installer/THIRD_PARTY_NOTICES.md" ShowVersion="yes" />
     </BootstrapperApplication>
     <Chain>
-      <MsiPackage Id="OpenVPNCommunity" SourceFile="$(var.OpenVPNMsi)" DisplayName="OpenVPN Community 2.7.10" Vital="yes" Permanent="yes" Visible="yes" ForcePerMachine="yes">
+      <MsiPackage Id="OpenVPNCommunity" SourceFile="$(var.OpenVPNMsi)" DisplayName="OpenVPN Community 2.7.10" Vital="no" Permanent="yes" Visible="no" ForcePerMachine="yes">
+        <MsiProperty Name="ADDLOCAL" Value="OpenVPN,Drivers,Drivers.OvpnDco,Drivers.TAPWindows6,OpenSSL" />
       </MsiPackage>
-      <MsiPackage Id="WireGuard" SourceFile="$(var.WireGuardMsi)" DisplayName="WireGuard for Windows 1.1.1" Vital="yes" Permanent="yes" Visible="yes" ForcePerMachine="yes">
+      <MsiPackage Id="WireGuard" SourceFile="$(var.WireGuardMsi)" DisplayName="WireGuard for Windows 1.1.1" Vital="no" Permanent="yes" Visible="no" ForcePerMachine="yes">
         <MsiProperty Name="DO_NOT_LAUNCH" Value="1" />
       </MsiPackage>
       <MsiPackage Id="LifeLink" SourceFile="$(var.LifeLinkMsi)" DisplayName="LifeLink" Vital="yes" ForcePerMachine="yes" />
