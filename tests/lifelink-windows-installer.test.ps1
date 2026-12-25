@@ -248,6 +248,8 @@ Assert-Contains $openVpnProfileTests 'PostUp' "Native regression tests must reje
 Assert-NotContains $desktopApp 'OpenVpnDependencyInstaller\.EnsureInstalled|WireGuardDependencyInstaller\.EnsureInstalled' "LifeLink must not prompt for VPN dependencies at app startup."
 Assert-Contains $mainWindow 'Task\.Run\(OpenVpnDependencyInstaller\.EnsureInstalled\)' "OpenVPN must be installed on demand only when the user attempts an OpenVPN connection."
 Assert-Contains $mainWindow 'Task\.Run\(WireGuardDependencyInstaller\.EnsureInstalled\)' "WireGuard must be installed on demand only when the user attempts a WireGuard connection."
+Assert-Contains $mainWindow 'shutdownErrors\.Add' "Shutdown must continue to attempt the second VPN engine if the first engine fails."
+Assert-Contains $mainWindow 'new AggregateException' "LifeLink must remain open if it cannot confirm shutdown of either VPN engine."
 Assert-Contains $docs 'WireGuard for Windows 1.1.1' "Installer docs must state the bundled WireGuard version."
 Assert-Contains $docs 'Neither VPN engine is a workspace startup prerequisite' "Neither provider engine may block the LifeLink workspace."
 Assert-Contains $docs 'a WireGuard configuration must be supplied by the chosen provider' "Docs must explain WireGuard uses a provider-supplied configuration."
