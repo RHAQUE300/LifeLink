@@ -199,6 +199,23 @@ assert.ok(html.indexOf('const U={q:') < html.indexOf('try{loadUserSession();}'),
   'U must be initialized before session restoration reads it');
 assert.ok(html.includes('lifeLinkRememberOAuthReturnRoute'));
 assert.ok(html.includes('lifeLinkRestoreOAuthReturnRoute'));
+const routeRestoreStart = html.indexOf('function lifeLinkRestoreOAuthReturnRoute(){');
+const routeRestoreEnd = html.indexOf('\n}', routeRestoreStart) + 2;
+assert.ok(routeRestoreStart >= 0 && routeRestoreEnd > routeRestoreStart);
+const routeStorage = new Map([['lifelink.oauth.returnRoute', '#/apps']]);
+const routeLocation = { hash: '#/login', pathname: '/lifelink/', search: '?from=oauth' };
+const routeHistory = { replaceState(_state, _title, url) { routeLocation.hash = url.slice(url.indexOf('#')); } };
+const routeSession = {
+  getItem(key) { return routeStorage.get(key) || null; },
+  removeItem(key) { routeStorage.delete(key); }
+};
+const restoreOAuthRoute = vm.runInNewContext(
+  '(' + html.slice(routeRestoreStart, routeRestoreEnd) + ')',
+  { location: routeLocation, history: routeHistory, sessionStorage: routeSession, document: { title: 'LifeLink' }, console }
+);
+assert.equal(restoreOAuthRoute(), true);
+assert.equal(routeLocation.hash, '#/apps', 'OAuth restores the original page even if the callback supplies a default #/login route');
+assert.equal(routeStorage.has('lifelink.oauth.returnRoute'), false, 'OAuth return route is consumed after restoration');
 assert.ok(!html.includes("render();if(location.hash==='#/settings')refreshMicrosoftConnectionStatus();scrollTo(0,0);"),
   'route changes must not unconditionally discard restored scroll position');
 
