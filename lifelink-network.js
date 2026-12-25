@@ -321,9 +321,12 @@
     const nativeBridge = root && root.chrome && root.chrome.webview || (macTunnelblick ? {
       postMessage: payload => root.webkit.messageHandlers.lifelinkNative.postMessage(payload)
     } : null);
-    const connectDisabled = !nativeBridge || !selected || state.connectionStatus === 'disconnecting' ||
-      state.connectionStatus === 'installing-runtime' || (macTunnelblick && state.connectionStatus === 'connecting');
+    const connectDisabled = !nativeBridge || !selected ||
+      ['disconnecting', 'installing-runtime', 'missing-runtime'].includes(state.connectionStatus) ||
+      (macTunnelblick && state.connectionStatus === 'connecting');
     const connectLabel = macTunnelblick ? 'Import to Tunnelblick' :
+      state.connectionStatus === 'installing-runtime' ? 'Preparing VPN engine…' :
+      state.connectionStatus === 'missing-runtime' ? 'Repair VPN engine first' :
       (state.connectionStatus === 'connected' || state.connectionStatus === 'connecting' || state.connectionStatus === 'error' ? 'Disconnect VPN' : state.connectionStatus === 'disconnecting' ? 'Disconnecting…' : 'Connect' + (selected ? ' to ' + escapeHtml(selected.country) : ''));
     const runtimeLink = state.connectionStatus === 'missing-runtime'
       ? (macTunnelblick ? ' <a href="https://www.tunnelblick.net/downloads.html" target="_blank" rel="noopener noreferrer">Install free Tunnelblick</a>' : ' <a href="https://openvpn.net/community-downloads/" target="_blank" rel="noopener noreferrer">Install OpenVPN Community</a>') : '';
@@ -764,6 +767,7 @@
       status === 'error' ? 'Connection needs attention' :
       status === 'missing-runtime' ? 'VPN engine unavailable' : 'Not connected';
     const actionText = connected || status === 'error' ? 'Disconnect LifeLink VPN' :
+      status === 'missing-runtime' ? 'Repair the VPN engine before connecting' :
       status === 'connecting' || status === 'disconnecting' || status === 'installing-runtime'
         ? 'Connection or repair in progress' : 'Connect automatically';
     const locationText = selected ? escapeHtml(selected.country + ' · ' + selected.ip) :
@@ -772,7 +776,7 @@
           (state.loading ? 'Finding a suitable free relay…' : 'Automatic · best available free relay')));
     panel.innerHTML = '<div class="ll-vpn-quick">' +
       '<button type="button" class="ll-vpn-power' + (connected ? ' is-connected' : '') + (status === 'connecting' ? ' is-connecting' : '') + '" data-vpn-quick-action="power" aria-label="' + escapeHtml(actionText) + '" title="' + escapeHtml(actionText) + '"' +
-        (status === 'connecting' || status === 'disconnecting' || status === 'installing-runtime' || (state.loading && !state.servers.length) ? ' disabled' : '') + '>' +
+        (status === 'connecting' || status === 'disconnecting' || status === 'installing-runtime' || status === 'missing-runtime' || (state.loading && !state.servers.length) ? ' disabled' : '') + '>' +
         '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2v10"/><path d="M6.2 5.8a8 8 0 1 0 11.6 0"/></svg></button>' +
       '<div class="ll-vpn-quick-copy"><div class="ll-vpn-quick-status"><span class="ll-vpn-quick-dot' + (connected ? ' is-connected' : status === 'connecting' ? ' is-connecting' : '') + '"></span><strong>' + escapeHtml(statusText) + '</strong></div>' +
       '<div class="ll-vpn-quick-meta">' + locationText + '</div>' +
@@ -780,7 +784,7 @@
       (connected ? '<div class="ll-vpn-quick-meta">↓ ' + escapeHtml(formatBytes(state.bytesReceived)) + ' · ↑ ' + escapeHtml(formatBytes(state.bytesSent)) + '</div>' : '') +
       '</div>' +
       (status === 'missing-runtime' ? '<button type="button" class="btn" data-vpn-quick-action="repair">Repair VPN engine</button>' : '') +
-      '</div></div>';
+      '</div>';
   }
 
   function mountQuickIsland(panel) {
