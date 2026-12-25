@@ -610,10 +610,12 @@ internal sealed class WireGuardTunnelEngine : IDisposable
         };
         process.StartInfo.ArgumentList.Add(path);
         process.StartInfo.ArgumentList.Add("/inheritance:r");
-        process.StartInfo.ArgumentList.Add("/grant:r");
         var inheritance = isDirectory ? "(OI)(CI)" : string.Empty;
+        process.StartInfo.ArgumentList.Add("/grant:r");
         process.StartInfo.ArgumentList.Add("*" + userSid + ":" + inheritance + "F");
+        process.StartInfo.ArgumentList.Add("/grant:r");
         process.StartInfo.ArgumentList.Add("*S-1-5-18:" + inheritance + "F"); // Local System runs the tunnel service.
+        process.StartInfo.ArgumentList.Add("/grant:r");
         process.StartInfo.ArgumentList.Add("*S-1-5-32-544:" + inheritance + "F"); // Local Administrators can recover the profile.
         if (!process.Start()) throw new InvalidOperationException("Windows could not start icacls to protect the WireGuard private key.");
         var output = process.StandardOutput.ReadToEnd();
