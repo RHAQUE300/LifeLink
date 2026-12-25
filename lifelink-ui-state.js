@@ -45,10 +45,9 @@ function create(options){
  }
  function keyFor(el,scope){
   const base=identity(el);if(!base)return pathFor(el,scope);
-  const parent=el.parentElement;
-  if(!parent)return base;
-  const siblings=Array.from(parent.children||[]).filter(x=>identity(x)===base);
-  return siblings.length>1?base+'~'+siblings.indexOf(el):base;
+  if(base.startsWith('id:'))return base;
+  const path=pathFor(el,scope);
+  return path?base+'|'+path:base;
  }
  function sensitive(el){
   const type=String(el.type||'').toLowerCase();
