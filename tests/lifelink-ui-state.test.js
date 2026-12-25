@@ -519,14 +519,27 @@ hovered = false;
 managerNode.dispatch('pointerleave');
 flushTimers();
 assert.equal(managerNode.innerHTML, 'hover latest status', 'pending manager markup applies after the pointer leaves');
+const googleRefreshStart = indexSource.indexOf('async function refreshGoogleConnectionStatus(){');
+const googleRefreshEnd = indexSource.indexOf('async function startGoogleConnect(', googleRefreshStart);
+assert.ok(googleRefreshStart >= 0 && googleRefreshEnd > googleRefreshStart);
+const googleRefreshSource = indexSource.slice(googleRefreshStart, googleRefreshEnd);
+assert.ok(googleRefreshSource.includes('const accountKey=String(currentEmail||\'\').toLowerCase();'),
+  'Google status requests are scoped to the LifeLink account that initiated them');
+assert.ok(googleRefreshSource.includes('googleStatusPromiseAccount===accountKey'),
+  'Google status refreshes only share an in-flight request for the same LifeLink account');
+assert.ok(googleRefreshSource.includes('String(currentEmail||\'\').toLowerCase()!==accountKey'),
+  'Google responses from a previous account are discarded');
+
 const microsoftRefreshStart = indexSource.indexOf('async function refreshMicrosoftConnectionStatus(){');
 const microsoftRefreshEnd = indexSource.indexOf('async function startMicrosoftConnect(', microsoftRefreshStart);
 assert.ok(microsoftRefreshStart >= 0 && microsoftRefreshEnd > microsoftRefreshStart);
 const microsoftRefreshSource = indexSource.slice(microsoftRefreshStart, microsoftRefreshEnd);
-assert.ok(microsoftRefreshSource.includes('if(microsoftStatusPromise)return microsoftStatusPromise;'),
-  'overlapping Microsoft status refreshes must share one in-flight request');
-assert.ok(microsoftRefreshSource.includes('if(microsoftStatusPromise===request)microsoftStatusPromise=null'),
-  'the Microsoft refresh lock must release after the request settles');
+assert.ok(microsoftRefreshSource.includes('if(microsoftStatusPromise&&microsoftStatusPromiseAccount===accountKey)return microsoftStatusPromise;'),
+  'overlapping Microsoft status refreshes share one in-flight request per LifeLink account');
+assert.ok(microsoftRefreshSource.includes('String(currentEmail||\'\').toLowerCase()!==accountKey'),
+  'Microsoft responses from a previous account are discarded');
+assert.ok(microsoftRefreshSource.includes('if(microsoftStatusPromise===request){microsoftStatusPromise=null;microsoftStatusPromiseAccount=null}'),
+  'the Microsoft refresh lock and account key release after the request settles');
 assert.ok(indexSource.includes('lifeLinkSetManagerMarkup(settings,markup)'));
 assert.ok(indexSource.includes('lifeLinkSetManagerMarkup(apps,markup)'));
 assert.ok(indexSource.includes('lifeLinkRefreshAppsWorkspace()'));
