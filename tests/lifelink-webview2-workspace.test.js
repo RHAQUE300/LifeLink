@@ -176,6 +176,7 @@ assert.match(host, /LifeLinkView\.Clip = new RectangleGeometry\(new Rect\(left, 
 assert.match(host, /RefreshLifeLinkIslandOverlayBounds\(\)/,
   'an already-open island must be restored above WebView2 when the workspace opens');
 const storageMaintenance = fs.readFileSync(path.join(root, 'desktop/LifeLink.Desktop/WebView2StorageMaintenance.cs'), 'utf8');
+assert.match(storageMaintenance, /^using System\\.IO;/, 'the storage-maintenance helper must import file-system APIs explicitly');
 assert.match(storageMaintenance, /TimeSpan\.FromDays\(7\)/, 'WebView2 maintenance must run no more frequently than every seven days');
 assert.match(storageMaintenance, /TimeSpan\.FromDays\(90\)/, 'browsing history retention must be 90 days');
 assert.match(storageMaintenance, /TimeSpan\.FromMinutes\(5\)/, 'automatic cleanup must wait for at least five minutes of system inactivity');
