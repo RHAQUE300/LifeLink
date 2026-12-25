@@ -2853,6 +2853,7 @@ public partial class MainWindow : Window
         try
         {
             if (_openVpnEngine is null) throw new InvalidOperationException("VPN engine is unavailable.");
+            await Task.Run(OpenVpnDependencyInstaller.EnsureInstalled);
             await _openVpnEngine.ConnectAsync(
                 GetString(message, "ip"),
                 GetString(message, "configBase64"),
@@ -2884,6 +2885,7 @@ public partial class MainWindow : Window
                 if (_wireGuardEngine is null) throw new InvalidOperationException("WireGuard tunnel engine is unavailable.");
                 try
                 {
+                    await Task.Run(WireGuardDependencyInstaller.EnsureInstalled);
                     await _wireGuardEngine.ConnectProfileAsync(
                         GetString(message, "configBase64"),
                         GetString(message, "profileName"));
@@ -2897,6 +2899,7 @@ public partial class MainWindow : Window
             }
 
             if (_openVpnEngine is null) throw new InvalidOperationException("OpenVPN engine is unavailable.");
+            await Task.Run(OpenVpnDependencyInstaller.EnsureInstalled);
             await _openVpnEngine.ConnectProfileAsync(
                 GetString(message, "configBase64"),
                 GetString(message, "profileName"),
