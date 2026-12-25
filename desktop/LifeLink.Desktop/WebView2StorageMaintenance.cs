@@ -95,6 +95,9 @@ internal static class WebView2StorageMaintenance
             ["Disk Cache"] = Path.Combine(profilePath, "Cache"),
             ["Code Cache"] = Path.Combine(profilePath, "Code Cache"),
             ["Service Worker"] = Path.Combine(profilePath, "Service Worker"),
+            ["Service Worker CacheStorage"] = Path.Combine(profilePath, "Service Worker", "CacheStorage"),
+            ["Service Worker ScriptCache"] = Path.Combine(profilePath, "Service Worker", "ScriptCache"),
+            ["Service Worker Database"] = Path.Combine(profilePath, "Service Worker", "Database"),
             ["IndexedDB"] = Path.Combine(profilePath, "IndexedDB"),
             ["Local Storage"] = Path.Combine(profilePath, "Local Storage")
         };
