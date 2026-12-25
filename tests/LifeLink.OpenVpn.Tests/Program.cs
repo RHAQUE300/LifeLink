@@ -1,0 +1,221 @@
+using System.Reflection;
+using System.IO;
+using System.Net;
+using System.Net.Sockets;
+using System.Text;
+
+var desktopAssembly = Assembly.Load("LifeLink");
+var engineType = desktopAssembly.GetType("LifeLink.Desktop.OpenVpnEngine", throwOnError: true)!;
+var prepare = engineType.GetMethod("PrepareProfile", BindingFlags.NonPublic | BindingFlags.Static)
+    ?? throw new InvalidOperationException("OpenVPN profile preparation method was not found.");
+var routeCheck = engineType.GetMethod("HasSplitDefaultRoutes", BindingFlags.NonPublic | BindingFlags.Static)
+    ?? throw new InvalidOperationException("OpenVPN route verification method was not found.");
+var publicIpCheck = engineType.GetMethod("IsPublicIpv4", BindingFlags.NonPublic | BindingFlags.Static)
+    ?? throw new InvalidOperationException("OpenVPN public relay address validation method was not found.");
+var versionCheck = engineType.GetMethod("IsSupportedOpenVpnVersion", BindingFlags.NonPublic | BindingFlags.Static)
+    ?? throw new InvalidOperationException("OpenVPN runtime version validation method was not found.");
+
+static void Check(bool condition, string message)
+{
+    if (!condition) throw new InvalidOperationException("OpenVPN profile regression failed: " + message);
+}
+
+static string Prepare(MethodInfo method, string profile, string ip)
+{
+    try { return (string)method.Invoke(null, new object[] { profile, ip })!; }
+    catch (TargetInvocationException ex) when (ex.InnerException is not null)
+    {
+        throw ex.InnerException;
+    }
+}
+
+const string ip = "8.8.8.8";
+var validProfile = string.Join("\n", new[]
+{
+    "client",
+    "dev tun",
+    "proto udp",
+    "remote " + ip + " 1194",
+    "auth-user-pass",
+    "cipher AES-128-CBC",
+    "comp-lzo",
+    "<ca>",
+    "-----BEGIN CERTIFICATE-----",
+    "TEST-CERTIFICATE-DATA",
+    "-----END CERTIFICATE-----",
+    "</ca>",
+    "<auth-user-pass>",
+    "untrusted-profile-username",
+    "untrusted-profile-password",
+    "</auth-user-pass>"
+});
+var prepared = Prepare(prepare, validProfile, ip);
+Check(prepared.Contains("<ca>", StringComparison.Ordinal) &&
+      prepared.Contains("TEST-CERTIFICATE-DATA", StringComparison.Ordinal) &&
+      prepared.Contains("</ca>", StringComparison.Ordinal),
+    "embedded CA certificate blocks must remain intact");
+Check(!prepared.Contains("untrusted-profile-username", StringComparison.Ordinal) &&
+      !prepared.Contains("untrusted-profile-password", StringComparison.Ordinal) &&
+      !prepared.Contains("<auth-user-pass>", StringComparison.Ordinal) &&
+      !prepared.Contains("auth-user-pass", StringComparison.OrdinalIgnoreCase),
+    "profile-supplied credentials must be discarded so LifeLink's managed VPN Gate credentials are used");
+Check(prepared.Contains("allow-compression asym", StringComparison.Ordinal),
+    "legacy VPN Gate compression must only be allowed for incoming traffic");
+Check(prepared.Contains("data-ciphers DEFAULT:AES-128-CBC", StringComparison.Ordinal),
+    "OpenVPN 2.7 must explicitly negotiate the legacy AES-128-CBC cipher required by VPN Gate relays");
+
+var configuredCipherProfile = string.Join("\n", new[]
+{
+    "client",
+    "remote " + ip + " 1194",
+    "cipher AES-128-CBC",
+    "data-ciphers AES-256-GCM"
+});
+var configuredCipherOutput = Prepare(prepare, configuredCipherProfile, ip);
+Check(configuredCipherOutput.Contains("data-ciphers AES-256-GCM:AES-128-CBC", StringComparison.Ordinal),
+    "legacy ciphers must be merged into an existing data-ciphers list rather than replacing its secure defaults");
+
+Check(prepared.Contains("redirect-gateway def1", StringComparison.Ordinal) &&
+      prepared.Contains("redirect-gateway ipv6", StringComparison.Ordinal) &&
+      prepared.Contains("block-ipv6", StringComparison.Ordinal) &&
+      prepared.Contains("block-outside-dns", StringComparison.Ordinal) &&
+      prepared.Contains("auth-nocache", StringComparison.Ordinal),
+    "the system tunnel must receive full-tunnel and leak-protection directives");
+
+var crlfProfile = validProfile.Replace("\n", "\r\n", StringComparison.Ordinal)
+    .Replace("auth-user-pass\r\n<auth-user-pass>\r\nuntrusted-profile-username\r\nuntrusted-profile-password\r\n</auth-user-pass>", string.Empty, StringComparison.Ordinal);
+var crlfPrepared = Prepare(prepare, crlfProfile, ip);
+Check(crlfPrepared.Contains("TEST-CERTIFICATE-DATA", StringComparison.Ordinal),
+    "Windows CRLF profiles must preserve embedded certificate blocks");
+
+static void ExpectRejected(MethodInfo method, string profile, string ip, string description)
+{
+    Exception? failure = null;
+    try { _ = Prepare(method, profile, ip); }
+    catch (Exception ex) { failure = ex; }
+    Check(failure is InvalidOperationException &&
+          failure.Message.Contains(description, StringComparison.OrdinalIgnoreCase),
+        "the parser must reject " + description + " profiles");
+}
+
+ExpectRejected(prepare, "client\nremote " + ip + " 1194\n<ca>\nbody\n</cert>", ip, "mismatched");
+ExpectRejected(prepare, "client\nremote " + ip + " 1194\n<ca>\nbody", ip, "unterminated");
+ExpectRejected(prepare, "client\nremote " + ip + " 1194\n<unknown>\nbody\n</unknown>", ip, "unsupported");
+ExpectRejected(prepare, "client\nremote " + ip + " 1194\nca ca.crt", ip, "external credential file");
+ExpectRejected(prepare, "client\nremote 198.51.100.9 1194", ip, "does not match");
+ExpectRejected(prepare, "client\nproto udp", ip, "did not contain");
+ExpectRejected(prepare, "client\nremote " + ip + " 1194\ncipher BF-CBC", ip, "unsupported or insecure");
+ExpectRejected(prepare, "client\nremote " + ip + " 1194\naskpass", ip, "askpass");
+ExpectRejected(prepare, "client\nremote " + ip + " 1194\nauth-user-pass-verify script.sh via-file", ip, "auth-user-pass-verify");
+
+static bool CheckRoutes(MethodInfo method, string output) =>
+    (bool)method.Invoke(null, new object[] { output })!;
+
+Check((bool)publicIpCheck.Invoke(null, new object[] { IPAddress.Parse("8.8.8.8") })!,
+    "public IPv4 relay addresses must be accepted");
+foreach (var rejectedIp in new[] { "127.0.0.1", "10.0.0.1", "172.16.0.1", "192.168.1.1", "100.64.0.1", "169.254.1.1", "203.0.113.7", "224.0.0.1" })
+    Check(!(bool)publicIpCheck.Invoke(null, new object[] { IPAddress.Parse(rejectedIp) })!,
+        "private, reserved, documentation, multicast and loopback relay addresses must be rejected: " + rejectedIp);
+
+Check((bool)versionCheck.Invoke(null, new object?[] { "2.7.10-I001" })!,
+    "the bundled OpenVPN 2.7.10 MSI build must be accepted");
+Check((bool)versionCheck.Invoke(null, new object?[] { "2.8.0" })!,
+    "newer OpenVPN Community versions must be accepted");
+Check(!(bool)versionCheck.Invoke(null, new object?[] { "2.7.9" })!,
+    "older OpenVPN versions must be rejected because they lack the supported profile behavior");
+Check(!(bool)versionCheck.Invoke(null, new object?[] { "unknown" })!,
+    "unidentifiable OpenVPN versions must not be used");
+
+var validRouteTable = string.Join("\n", new[]
+{
+    "IPv4 Route Table",
+    "Network Destination        Netmask          Gateway       Interface  Metric",
+    "0.0.0.0                    128.0.0.0        10.8.0.1      10.8.0.6  25",
+    "128.0.0.0                  128.0.0.0        10.8.0.1      10.8.0.6  25"
+});
+Check(CheckRoutes(routeCheck, validRouteTable),
+    "both split default routes must be present on the same VPN gateway and interface");
+var routeTableWithCompetingAdapters = string.Join("\n", new[]
+{
+    "0.0.0.0                    128.0.0.0        192.168.1.1   192.168.1.20  10",
+    "128.0.0.0                  128.0.0.0        192.168.1.1   192.168.1.20  10",
+    "0.0.0.0                    128.0.0.0        10.8.0.1      10.8.0.6  25",
+    "128.0.0.0                  128.0.0.0        10.8.0.1      10.8.0.6  25"
+});
+Check(CheckRoutes(routeCheck, routeTableWithCompetingAdapters),
+    "route verification must find the matching OpenVPN route pair even when another adapter has higher-priority split routes");
+var mismatchedRouteTable = validRouteTable.Replace(
+    "128.0.0.0                  128.0.0.0        10.8.0.1      10.8.0.6",
+    "128.0.0.0                  128.0.0.0        10.8.0.1      192.168.1.10",
+    StringComparison.Ordinal);
+Check(!CheckRoutes(routeCheck, mismatchedRouteTable),
+    "routes on different interfaces must not be treated as an established tunnel");
+var routeLines = validRouteTable.Split('\n');
+Check(!CheckRoutes(routeCheck, string.Join(Environment.NewLine, routeLines.Take(3))),
+    "a single split default route must not be treated as an established tunnel");
+
+
+var managementCommand = engineType.GetMethod("ManagementCommandAsync", BindingFlags.NonPublic | BindingFlags.Static)
+    ?? throw new InvalidOperationException("OpenVPN management command method was not found.");
+
+async Task InvokeManagementCommand(int port, string password, string command)
+{
+    try
+    {
+        var task = (Task)managementCommand.Invoke(null, new object[] { port, password, command })!;
+        await task;
+    }
+    catch (TargetInvocationException ex) when (ex.InnerException is not null)
+    {
+        throw ex.InnerException;
+    }
+}
+
+{
+    using var listener = new TcpListener(IPAddress.Loopback, 0);
+    listener.Start();
+    var port = ((IPEndPoint)listener.LocalEndpoint).Port;
+    var server = Task.Run(async () =>
+    {
+        using var client = await listener.AcceptTcpClientAsync();
+        using var stream = client.GetStream();
+        using var reader = new StreamReader(stream, Encoding.UTF8, leaveOpen: true);
+        using var writer = new StreamWriter(stream, new UTF8Encoding(false), leaveOpen: true) { AutoFlush = true };
+        await writer.WriteLineAsync("ENTER PASSWORD:");
+        Check(await reader.ReadLineAsync().WaitAsync(TimeSpan.FromSeconds(3)) == "password \"test-session-secret\"",
+            "the management password must only be sent after the OpenVPN password prompt");
+        await writer.WriteLineAsync("SUCCESS: password is correct");
+        await writer.WriteLineAsync(">INFO:OpenVPN Management Interface Version 5 -- type 'help' for more info");
+        Check(await reader.ReadLineAsync().WaitAsync(TimeSpan.FromSeconds(3)) == "signal SIGTERM",
+            "management commands must be sent only after successful authentication and banner verification");
+        await writer.WriteLineAsync("SUCCESS: signal SIGTERM thrown");
+    });
+    await InvokeManagementCommand(port, "test-session-secret", "signal SIGTERM");
+    await server.WaitAsync(TimeSpan.FromSeconds(5));
+    listener.Stop();
+}
+
+{
+    using var listener = new TcpListener(IPAddress.Loopback, 0);
+    listener.Start();
+    var port = ((IPEndPoint)listener.LocalEndpoint).Port;
+    var server = Task.Run(async () =>
+    {
+        using var client = await listener.AcceptTcpClientAsync();
+        using var stream = client.GetStream();
+        using var reader = new StreamReader(stream, Encoding.UTF8, leaveOpen: true);
+        using var writer = new StreamWriter(stream, new UTF8Encoding(false), leaveOpen: true) { AutoFlush = true };
+        await writer.WriteLineAsync("Untrusted local service");
+        Check(await reader.ReadLineAsync().WaitAsync(TimeSpan.FromSeconds(3)) is null,
+            "a non-OpenVPN local service must never receive the management password");
+    });
+    Exception? failure = null;
+    try { await InvokeManagementCommand(port, "must-not-be-sent", "signal SIGTERM"); }
+    catch (IOException ex) { failure = ex; }
+    Check(failure is not null && failure.Message.Contains("did not request", StringComparison.OrdinalIgnoreCase),
+        "the management client must reject a local service without the OpenVPN banner");
+    await server.WaitAsync(TimeSpan.FromSeconds(5));
+    listener.Stop();
+}
+
+Console.WriteLine("LifeLink OpenVPN profile parser regression tests passed.");

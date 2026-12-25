@@ -8,17 +8,50 @@ const {
   hasMacTunnelblickBridge
 } = require('../lifelink-network.js');
 
+const fs = require('node:fs');
+const vm = require('node:vm');
+
+{
+  const nativeListeners = {};
+  const dispatched = [];
+  const fakeWindow = {
+    __LIFELINK_NATIVE_MAC__: false,
+    addEventListener() {},
+    dispatchEvent(event) { dispatched.push(event); },
+    CustomEvent: class CustomEvent {
+      constructor(type, options) { this.type = type; this.detail = options.detail; }
+    },
+    chrome: { webview: { addEventListener(type, listener) { nativeListeners[type] = listener; } } }
+  };
+  const source = fs.readFileSync(require.resolve('../lifelink-network.js'), 'utf8');
+  vm.runInNewContext(source, { window: fakeWindow, globalThis: fakeWindow, module: { exports: {} } });
+  assert.equal(typeof nativeListeners.message, 'function', 'Windows WebView2 native message listener is registered');
+  nativeListeners.message({ data: { type: 'lifelink.vpnStatus', status: 'connected', message: 'Tunnel established.', connected: true } });
+  assert.equal(dispatched.length, 1, 'native VPN status is forwarded to the shared event channel');
+  assert.equal(dispatched[0].type, 'lifelink.vpnStatus');
+  assert.equal(dispatched[0].detail.status, 'connected');
+  assert.equal(dispatched[0].detail.message, 'Tunnel established.');
+  assert.equal(dispatched[0].detail.connected, true);
+  nativeListeners.message({ data: JSON.stringify({ type: 'lifelink.vpnStatus', status: 'error', message: 'Relay failed.' }) });
+  assert.equal(dispatched.length, 2, 'JSON-string native status messages are also supported');
+  assert.equal(dispatched[1].detail.status, 'error');
+  nativeListeners.message({ data: { type: 'lifelink.unrelated' } });
+  assert.equal(dispatched.length, 2, 'unrelated native messages are ignored');
+}
+
 const csv = [
   '*vpn_servers',
   '#HostName,IP,Score,Ping,Speed,CountryLong,CountryShort,NumVpnSessions,Uptime,TotalUsers,TotalTraffic,LogType,Operator,Message,OpenVPN_ConfigData_Base64',
   'jp-relay,219.100.37.81,2897411,20,973331924,Japan,JP,178,5175759264,14032461,845494673838351,2weeks,Operator,"Japan, volunteer relay",YWJjZA==',
-  'us-relay,198.51.100.10,100,90,100000000,United States,US,2,1000,100,2000,2weeks,Operator,US relay,YWJjZA==',
+  'us-relay,8.8.4.4,100,90,100000000,United States,US,2,1000,100,2000,2weeks,Operator,US relay,YWJjZA==',
   'bad-row,999.1.1.1,100,10,1000,Nowhere,XX,1,100,1,1,2weeks,Operator,Invalid IP,YWJjZA==',
-  'no-config,203.0.113.5,100,10,1000,Nowhere,XX,1,100,1,1,2weeks,Operator,Missing config,'
+  'no-config,203.0.113.5,100,10,1000,Nowhere,XX,1,100,1,1,2weeks,Operator,Missing config,\nprivate-relay,192.168.1.2,100,10,1000,Private,XX,1,100,1,1,2weeks,Operator,Private relay,YWJjZA==\nloopback-relay,127.0.0.1,100,10,1000,Local,XX,1,100,1,1,2weeks,Operator,Loopback relay,YWJjZA==\ncarrier-relay,100.64.0.1,100,10,1000,Carrier,XX,1,100,1,1,2weeks,Operator,Carrier NAT relay,YWJjZA=='
 ].join('\n');
 
 const servers = parseServerDirectory(csv);
 assert.equal(servers.length, 2, 'only valid public relay rows with OpenVPN configurations are retained');
+assert.equal(servers.some(server => ['192.168.1.2', '127.0.0.1', '100.64.0.1'].includes(server.ip)), false,
+  'private, loopback and carrier-grade NAT addresses must never be offered as public VPN relays');
 assert.equal(servers[0].country, 'Japan');
 assert.equal(servers[0].free, true);
 assert.equal(servers[0].source, 'VPN Gate public volunteer relay');

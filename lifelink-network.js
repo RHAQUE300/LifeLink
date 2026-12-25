@@ -24,12 +24,35 @@
           ['connecting', 'connected'].includes(previous) &&
           activeVpnState.mode === 'automatic' &&
           activeVpnFailover &&
-          !/administrator approval|not installed|invalid vpn|profile rejected|unsupported|platform only/i.test(activeVpnState.connectionMessage)) {
+          !/administrator approval|not installed|invalid vpn|vpn profile|profile rejected|unsupported|platform only|could not send|process may still be active|could not confirm shutdown|control channel|session is already running/i.test(activeVpnState.connectionMessage)) {
         activeVpnFailover();
       }
       if (activeVpnUpdate) activeVpnUpdate();
     };
     root.addEventListener('lifelink.vpnStatus', root.__lifeLinkVpnStatusListener);
+  }
+
+  // Windows WebView2 sends native-to-page messages through chrome.webview,
+  // whereas the VPN UI consumes the cross-platform lifelink.vpnStatus event.
+  // Forward only the native VPN status message into that shared event channel.
+  if (root && root.chrome && root.chrome.webview &&
+      typeof root.chrome.webview.addEventListener === 'function' &&
+      !root.__lifeLinkNativeVpnMessageListener) {
+    root.__lifeLinkNativeVpnMessageListener = event => {
+      let message = event && event.data;
+      if (typeof message === 'string') {
+        try { message = JSON.parse(message); } catch { return; }
+      }
+      if (!message || message.type !== 'lifelink.vpnStatus') return;
+      root.dispatchEvent(new root.CustomEvent('lifelink.vpnStatus', {
+        detail: {
+          status: String(message.status || 'disconnected'),
+          message: String(message.message || 'VPN status unavailable.'),
+          connected: message.connected === true
+        }
+      }));
+    };
+    root.chrome.webview.addEventListener('message', root.__lifeLinkNativeVpnMessageListener);
   }
 
   function parseCsvLine(line) {
@@ -56,6 +79,22 @@
     return fields;
   }
 
+  function isPublicIpv4(ip) {
+    const parts = String(ip || '').split('.').map(Number);
+    if (parts.length !== 4 || parts.some(part => !Number.isInteger(part) || part < 0 || part > 255)) return false;
+    if (parts.join('.') !== String(ip)) return false;
+    const [a, b, c] = parts;
+    if (a === 0 || a === 10 || a === 127 || a >= 224) return false;
+    if (a === 100 && b >= 64 && b <= 127) return false;
+    if (a === 169 && b === 254) return false;
+    if (a === 172 && b >= 16 && b <= 31) return false;
+    if (a === 192 && (b === 0 || b === 168)) return false;
+    if (a === 192 && b === 88 && c === 99) return false;
+    if (a === 198 && (b === 18 || b === 19 || (b === 51 && c === 100))) return false;
+    if (a === 203 && b === 0 && c === 113) return false;
+    return true;
+  }
+
   function parseServerDirectory(csv) {
     const lines = String(csv || '').replace(/^\uFEFF/, '').split(/\r?\n/);
     const headerLine = lines.findIndex(line => line.trim().startsWith('#HostName,'));
@@ -69,7 +108,7 @@
       const record = Object.fromEntries(headers.map((header, index) => [header, values[index]]));
       const ip = String(record.IP || '');
       const config = String(record.OpenVPN_ConfigData_Base64 || '').trim();
-      if (!/^(?:\d{1,3}\.){3}\d{1,3}$/.test(ip) || !config || !/^[A-Za-z0-9+/]+={0,2}$/.test(config)) continue;
+      if (!/^(?:\d{1,3}\.){3}\d{1,3}$/.test(ip) || !isPublicIpv4(ip) || !config || !/^[A-Za-z0-9+/]+={0,2}$/.test(config)) continue;
       const octets = ip.split('.').map(Number);
       if (octets.some(part => part > 255)) continue;
       rows.push({
@@ -187,15 +226,32 @@
     } : null);
     const startServer = chosen => {
       if (!chosen || !nativeBridge || typeof nativeBridge.postMessage !== 'function') return;
+      cancelPendingFailover();
+      connectionAttempt += 1;
       state.selectedId = chosen.id;
       state.connectionStatus = 'connecting';
       state.connectionMessage = macTunnelblick
         ? 'Preparing the free ' + chosen.country + ' OpenVPN profile for Tunnelblick…'
         : 'Requesting Windows approval and connecting to the free ' + chosen.country + ' relay…';
       update();
-      nativeBridge.postMessage({ type: 'lifelink.vpn.connect', ip: chosen.ip, configBase64: chosen.openVpnConfigBase64, country: chosen.country });
+      try {
+        nativeBridge.postMessage({ type: 'lifelink.vpn.connect', ip: chosen.ip, configBase64: chosen.openVpnConfigBase64, country: chosen.country });
+      } catch (error) {
+        state.connectionStatus = 'error';
+        state.connectionMessage = 'LifeLink could not send the VPN connection request to the desktop engine: ' + String(error && error.message || error);
+        update();
+      }
+    };
+    let pendingFailoverTimer = null;
+    let connectionAttempt = 0;
+    const cancelPendingFailover = () => {
+      if (pendingFailoverTimer !== null) {
+        clearTimeout(pendingFailoverTimer);
+        pendingFailoverTimer = null;
+      }
     };
     activeVpnFailover = () => {
+      cancelPendingFailover();
       if (state.mode !== 'automatic' || state.retryCount >= 3) {
         state.connectionStatus = 'error';
         state.connectionMessage = 'The free relay disconnected and automatic retry limit was reached. No paid server will be used.';
@@ -213,10 +269,18 @@
       state.retryCount += 1;
       state.connectionMessage = 'Free relay failed; trying another available free server (' + state.retryCount + '/3)…';
       update();
-      setTimeout(() => startServer(next), 900);
+      const failedAttempt = connectionAttempt;
+      pendingFailoverTimer = setTimeout(() => {
+        pendingFailoverTimer = null;
+        if (connectionAttempt === failedAttempt && state.connectionStatus === 'error' && state.mode === 'automatic')
+          startServer(next);
+      }, 900);
     };
     if (nativeBridge && typeof nativeBridge.postMessage === 'function') {
-      try { nativeBridge.postMessage({ type: 'lifelink.vpn.getStatus' }); } catch { }
+      try { nativeBridge.postMessage({ type: 'lifelink.vpn.getStatus' }); }
+      catch (error) {
+        state.connectionMessage = 'LifeLink could not query the native VPN engine: ' + String(error && error.message || error);
+      }
     } else {
       state.connectionMessage = 'Open LifeLink Desktop to use the device-wide VPN engine.';
     }
@@ -288,10 +352,18 @@
           return;
         }
         if (['connected','connecting','error'].includes(state.connectionStatus)) {
+          cancelPendingFailover();
+          connectionAttempt += 1;
           state.connectionStatus = 'disconnecting';
           state.connectionMessage = 'Requesting tunnel shutdown…';
           update();
-          nativeBridge.postMessage({ type: 'lifelink.vpn.disconnect' });
+          try {
+            nativeBridge.postMessage({ type: 'lifelink.vpn.disconnect' });
+          } catch (error) {
+            state.connectionStatus = 'error';
+            state.connectionMessage = 'LifeLink could not send the VPN disconnect request to the desktop engine: ' + String(error && error.message || error);
+            update();
+          }
           return;
         }
         const chosen = state.servers.find(server => server.id === state.selectedId);

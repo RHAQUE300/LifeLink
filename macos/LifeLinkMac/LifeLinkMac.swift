@@ -246,36 +246,82 @@ final class LifeLinkAppDelegate: NSObject, NSApplicationDelegate, WKNavigationDe
             "plugin", "script-security", "up", "down", "route-up", "route-pre-down",
             "ipchange", "tls-verify", "client-connect", "client-disconnect",
             "learn-address", "management", "config", "cd", "daemon", "service",
-            "log", "log-append", "writepid", "status", "pkcs11-provider"
+            "log", "log-append", "writepid", "status", "pkcs11-provider",
+            "askpass", "auth-user-pass-verify"
+        ]
+        let inlineBlocks: Set<String> = [
+            "ca", "cert", "key", "tls-auth", "tls-crypt", "tls-crypt-v2",
+            "dh", "extra-certs", "pkcs12", "secret", "crl-verify", "auth-user-pass"
+        ]
+        let fileDirectives: Set<String> = [
+            "ca", "cert", "key", "tls-auth", "tls-crypt", "tls-crypt-v2",
+            "dh", "extra-certs", "pkcs12", "secret", "crl-verify"
         ]
         var output: [String] = []
-        var insideInlineBlock = false
+        var activeInlineBlock: String?
+        var discardInlineBlock = false
         var foundRemote = false
+        var legacyCipher: String?
+        var compressionCompatibilityRequired = false
+        var allowCompressionSpecified = false
 
-        for raw in profile.replacingOccurrences(of: "\r\n", with: "\n")
-            .replacingOccurrences(of: "\r", with: "\n").components(separatedBy: "\n") {
+        for raw in profile.replacingOccurrences(of: "\\r\\n", with: "\\n")
+            .replacingOccurrences(of: "\\r", with: "\\n").components(separatedBy: "\\n") {
             let line = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+
+            if let activeBlock = activeInlineBlock {
+                if !discardInlineBlock { output.append(raw) }
+                if line.hasPrefix("</") {
+                    let closingName = line.hasSuffix(">")
+                        ? String(line.dropFirst(2).dropLast()).trimmingCharacters(in: .whitespacesAndNewlines)
+                        : ""
+                    guard closingName.caseInsensitiveCompare(activeBlock) == .orderedSame else {
+                        throw NSError(domain: "LifeLinkVPN", code: 6, userInfo: [NSLocalizedDescriptionKey: "The OpenVPN profile contains a mismatched inline credential block."])
+                    }
+                    activeInlineBlock = nil
+                    discardInlineBlock = false
+                } else if line.hasPrefix("<") {
+                    throw NSError(domain: "LifeLinkVPN", code: 7, userInfo: [NSLocalizedDescriptionKey: "The OpenVPN profile contains a nested inline credential block."])
+                }
+                continue
+            }
+
             if line.isEmpty || line.hasPrefix("#") || line.hasPrefix(";") {
                 output.append(raw)
                 continue
             }
             if line.hasPrefix("</") {
-                output.append(raw)
-                insideInlineBlock = false
-                continue
+                throw NSError(domain: "LifeLinkVPN", code: 8, userInfo: [NSLocalizedDescriptionKey: "The OpenVPN profile contains an unexpected inline-block closing tag."])
             }
             if line.hasPrefix("<") {
-                output.append(raw)
-                insideInlineBlock = true
-                continue
-            }
-            if insideInlineBlock {
-                output.append(raw)
+                guard line.hasSuffix(">") else {
+                    throw NSError(domain: "LifeLinkVPN", code: 9, userInfo: [NSLocalizedDescriptionKey: "The OpenVPN profile contains an invalid inline credential block."])
+                }
+                let blockName = String(line.dropFirst().dropLast())
+                    .trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+                guard inlineBlocks.contains(blockName) else {
+                    throw NSError(domain: "LifeLinkVPN", code: 10, userInfo: [NSLocalizedDescriptionKey: "The OpenVPN profile contains an unsupported inline block: " + blockName])
+                }
+                activeInlineBlock = blockName
+                discardInlineBlock = blockName == "auth-user-pass"
+                if !discardInlineBlock { output.append(raw) }
                 continue
             }
 
             let fields = line.split(whereSeparator: { $0.isWhitespace })
             guard let directive = fields.first?.lowercased() else { continue }
+            if directive == "cipher" {
+                guard fields.count > 1 else {
+                    throw NSError(domain: "LifeLinkVPN", code: 13, userInfo: [NSLocalizedDescriptionKey: "The OpenVPN profile contains a cipher directive without an algorithm."])
+                }
+                legacyCipher = String(fields[1]).trimmingCharacters(in: CharacterSet(charactersIn: "\"'")).uppercased()
+            }
+            if directive == "comp-lzo" || directive == "compress" {
+                compressionCompatibilityRequired = true
+            }
+            if directive == "allow-compression" {
+                allowCompressionSpecified = true
+            }
             if blocked.contains(directive) {
                 throw NSError(domain: "LifeLinkVPN", code: 3, userInfo: [NSLocalizedDescriptionKey: "The OpenVPN profile contains a blocked command: " + directive])
             }
@@ -288,11 +334,43 @@ final class LifeLinkAppDelegate: NSObject, NSApplicationDelegate, WKNavigationDe
             if directive == "auth-user-pass" || directive == "block-outside-dns" {
                 continue
             }
+            if fileDirectives.contains(directive) {
+                throw NSError(domain: "LifeLinkVPN", code: 11, userInfo: [NSLocalizedDescriptionKey: "The OpenVPN profile references an external credential file that is not included in the selected relay profile: " + directive])
+            }
             output.append(raw)
+        }
+
+        guard activeInlineBlock == nil else {
+            throw NSError(domain: "LifeLinkVPN", code: 12, userInfo: [NSLocalizedDescriptionKey: "The OpenVPN profile contains an unterminated inline credential block: " + (activeInlineBlock ?? "unknown")])
         }
 
         guard foundRemote else {
             throw NSError(domain: "LifeLinkVPN", code: 5, userInfo: [NSLocalizedDescriptionKey: "The OpenVPN profile did not identify the selected free relay."])
+        }
+
+        if let legacyCipher {
+            let compatibleLegacyCiphers: Set<String> = ["AES-128-CBC", "AES-256-CBC"]
+            let defaultCiphers: Set<String> = ["AES-128-GCM", "AES-256-GCM", "CHACHA20-POLY1305"]
+            if compatibleLegacyCiphers.contains(legacyCipher) {
+                if let index = output.lastIndex(where: {
+                    $0.trimmingCharacters(in: .whitespaces).lowercased().hasPrefix("data-ciphers ")
+                }) {
+                    let fields = output[index].split(whereSeparator: { $0.isWhitespace })
+                    let configured = fields.count > 1
+                        ? String(fields[1]).trimmingCharacters(in: CharacterSet(charactersIn: "\"'"))
+                        : "DEFAULT"
+                    var ciphers = configured.split(separator: ":").map(String.init)
+                    if !ciphers.contains(where: { $0.caseInsensitiveCompare(legacyCipher) == .orderedSame }) {
+                        ciphers.append(legacyCipher)
+                    }
+                    output[index] = "data-ciphers " + ciphers.joined(separator: ":")
+                } else {
+                    // OpenVPN 2.7 no longer adds legacy cipher values to TLS negotiation automatically.
+                    output.append("data-ciphers AES-256-GCM:AES-128-GCM:\(legacyCipher)")
+                }
+            } else if !defaultCiphers.contains(legacyCipher) {
+                throw NSError(domain: "LifeLinkVPN", code: 14, userInfo: [NSLocalizedDescriptionKey: "The free relay requests an unsupported or insecure data-channel cipher: " + legacyCipher])
+            }
         }
 
         let fileManager = FileManager.default
@@ -318,6 +396,10 @@ final class LifeLinkAppDelegate: NSObject, NSApplicationDelegate, WKNavigationDe
         }
         if !output.contains(where: { $0.trimmingCharacters(in: .whitespaces).lowercased() == "block-ipv6" }) {
             output.append("block-ipv6")
+        }
+        if compressionCompatibilityRequired && !allowCompressionSpecified {
+            // Accept compressed packets from legacy public relays, but never compress client traffic.
+            output.append("allow-compression asym")
         }
         let escapedAuthPath = authURL.path.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "\"", with: "\\\"")
         output.append("auth-user-pass \"\(escapedAuthPath)\"")

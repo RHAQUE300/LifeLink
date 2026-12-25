@@ -12,6 +12,7 @@ $macDocs = Get-Content (Join-Path $root "macos/README.md") -Raw
 $desktopProject = Get-Content (Join-Path $root "desktop/LifeLink.Desktop/LifeLink.Desktop.csproj") -Raw
 $desktopApp = Get-Content (Join-Path $root "desktop/LifeLink.Desktop/App.xaml.cs") -Raw
 $openVpnEngine = Get-Content (Join-Path $root "desktop/LifeLink.Desktop/OpenVpnEngine.cs") -Raw
+$openVpnProfileTests = Get-Content (Join-Path $root "tests/LifeLink.OpenVpn.Tests/Program.cs") -Raw
 $openVpnUpdater = Get-Content (Join-Path $root "desktop/LifeLink.Desktop/OpenVpnDependencyInstaller.cs") -Raw
 $iconPath = Join-Path $root "desktop/LifeLink.Desktop/Assets/lifelink.ico"
 
@@ -33,6 +34,10 @@ Assert-Contains $build '--shortcuts StartMenuRoot' "Windows MSIs must create a S
 Assert-Contains $build 'LifeLink-Portable-\$rid\.zip' "Each Windows build must create a separate portable ZIP."
 Assert-NotContains $build 'LifeLink-Installer-win-arm64\.zip' "Do not wrap the MSI in an installer ZIP."
 Assert-Contains $build 'LifeLink-Setup-\$rid\.exe' "Every Windows architecture must build a bundled setup EXE."
+Assert-Contains $build 'Copy-Item -LiteralPath \$openVpnMsi -Destination \$openVpnPayloadDirectory' "The build must copy the verified OpenVPN MSI into the Velopack app payload before packaging."
+Assert-Contains $build 'OpenVPN MSI is missing from the full Velopack update package' "Build CI must inspect the actual full update archive for the OpenVPN MSI."
+if ($build.IndexOf('Copy-Item -LiteralPath $openVpnMsi -Destination $openVpnPayloadDirectory') -gt $build.IndexOf('vpk pack --packId')) { throw "The OpenVPN MSI must be copied into the app payload before Velopack creates the update package." }
+if ($build.IndexOf('Compress-Archive -Path "$desktopOutput/*"') -gt $build.IndexOf('Copy-Item -LiteralPath $openVpnMsi -Destination $openVpnPayloadDirectory')) { throw "Portable ZIPs must remain app-only and must not silently acquire the OpenVPN installer payload." }
 Assert-Contains $build 'Acquire-OpenVpnMsi\.ps1' "The Windows build must acquire the official OpenVPN MSI through the verification script."
 Assert-Contains $build '\$openVpnMsi = Join-Path \$openVpnDirectory' "The build must derive the OpenVPN MSI path deterministically, not capture installer console output."
 Assert-NotContains $build '\$openVpnMsi = & pwsh' "Do not capture OpenVPN acquisition console output as an MSI path."
@@ -65,8 +70,33 @@ Assert-Contains $openVpnUpdater 'process\.ExitCode is not' "The app must fail th
 Assert-Contains $openVpnUpdater 'Architecture\.Arm64' "The in-app updater must select the ARM64 OpenVPN payload."
 Assert-Contains $openVpnUpdater 'Architecture\.X64' "The in-app updater must select the x64 OpenVPN payload."
 Assert-Contains $openVpnUpdater 'Architecture\.X86' "The in-app updater must select the x86 OpenVPN payload."
+Assert-Contains $openVpnProfileTests 'embedded CA certificate blocks must remain intact' "The executable OpenVPN tests must cover embedded certificate blocks."
+Assert-Contains $build 'dotnet run --project tests/LifeLink.OpenVpn.Tests/LifeLink.OpenVpn.Tests.csproj' "Desktop CI must execute the native OpenVPN profile tests."
+Assert-Contains $release 'dotnet run --project tests/LifeLink.OpenVpn.Tests/LifeLink.OpenVpn.Tests.csproj' "Release CI must execute the native OpenVPN profile tests."
 Assert-Contains $openVpnEngine 'connectTimeoutSeconds = 90' "A failed VPN connection must not remain stuck in connecting state indefinitely."
 Assert-Contains $openVpnEngine 'StopFailedProcessAsync' "Failed VPN connection attempts must stop the OpenVPN process before retrying."
+Assert-Contains $openVpnEngine 'allow-compression asym' "Legacy VPN Gate compression must be receive-only to reduce compression side-channel risk."
+Assert-Contains $openVpnEngine 'IsSupportedOpenVpnVersion' "LifeLink must reject OpenVPN runtimes older than the bundled 2.7.10 dependency."
+Assert-Contains $openVpnEngine 'requires OpenVPN Community 2.7.10 or newer' "An unsupported portable OpenVPN runtime must produce an actionable error."
+Assert-Contains $openVpnEngine 'data-ciphers DEFAULT:' "OpenVPN 2.7 must negotiate legacy AES-CBC ciphers used by VPN Gate when the profile requests them."
+Assert-Contains $openVpnEngine 'unsupported or insecure data-channel cipher' "Weak or unsupported VPN Gate ciphers must fail clearly rather than silently fail negotiation."
+Assert-Contains $openVpnEngine 'activeInlineBlock' "OpenVPN profiles must preserve and validate inline certificate and key blocks."
+Assert-Contains $openVpnEngine 'unterminated inline credential block' "Malformed inline OpenVPN credentials must fail with a clear error."
+Assert-Contains $openVpnEngine 'discardInlineBlock' "Embedded VPN Gate credentials must be replaced by LifeLink's managed credential file."
+Assert-Contains $openVpnEngine 'VPN monitoring failed; LifeLink stopped the OpenVPN process' "A failed VPN monitor must stop an unverified tunnel."
+Assert-Contains $openVpnEngine 'force-stopped the process and confirmed that it exited' "Disconnect must force-stop OpenVPN if its management channel fails."
+Assert-Contains $openVpnEngine 'OpenVPN emergency cleanup failed' "Abnormal engine disposal must attempt to stop a remaining OpenVPN process."
+Assert-Contains $openVpnEngine 'ManagementCommandAsync' "OpenVPN lifecycle control must use the authenticated management channel."
+Assert-Contains $openVpnEngine 'ConnectAsync\(IPAddress\.Loopback, port\)' "The management channel must connect only to the local loopback interface."
+Assert-Contains $openVpnEngine 'OpenVPN Management Interface' "The management channel must verify the OpenVPN service banner after authentication and before control commands."
+Assert-Contains $openVpnEngine 'ENTER PASSWORD:' "The management channel must wait for OpenVPN's password prompt."
+Assert-Contains $openVpnEngine 'SUCCESS: password is correct' "The management channel must require the exact successful password response."
+Assert-Contains $openVpnEngine 'response\.StartsWith\("SUCCESS:"' "The management channel must require the command to be accepted."
+Assert-Contains $openVpnEngine 'askpass' "The engine must reject profiles that would trigger an unattended private-key passphrase prompt."
+Assert-Contains $openVpnEngine 'IsPublicIpv4' "The native engine must reject private and reserved relay addresses."
+Assert-Contains $openVpnEngine 'Regex\.Matches' "Route verification must consider multiple VPN adapters rather than only the first route entry."
+Assert-Contains $openVpnEngine 'ReadToEndAsync' "Route-table output must be drained asynchronously so the five-second timeout is effective."
+Assert-Contains $openVpnEngine 'HasSplitDefaultRoutes' "Tunnel verification must validate both split default routes on the same gateway and interface."
 Assert-Contains $openVpnEngine 'routeLossStartedUtc' "An established VPN must be monitored for lost system-wide routes."
 Assert-Contains $openVpnEngine 'OpenVPN exited before establishing the VPN tunnel' "Early OpenVPN process exits must report a useful connection failure."
 Assert-Contains $thirdParty 'OpenVPN Community 2\.7\.10' "Bundled OpenVPN third-party notices must identify the upstream component version."
