@@ -11,6 +11,7 @@ const html = read('index.html');
 const motion = read('lifelink-motion.css');
 const developerCss = read('dev-mode.css');
 const collaborationCss = read('lifelink-collaboration.css');
+const extensionCss = read('lifelink-extensions.css');
 const popupHtml = read('browser-extension/popup.html');
 const offlineHtml = read('offline.html');
 const serviceWorker = read('service-worker.js');
@@ -20,7 +21,7 @@ const desktopXaml = read('desktop/LifeLink.Desktop/MainWindow.xaml');
 const macShell = read('macos/LifeLinkMac/LifeLinkMac.swift');
 const docs = read('docs/animation-consistency-audit.md');
 
-const cssSources = [html, motion, developerCss, collaborationCss, popupHtml, offlineHtml].join('\n');
+const cssSources = [html, motion, developerCss, collaborationCss, extensionCss, popupHtml, offlineHtml].join('\n');
 
 assert.match(html, /<link rel="stylesheet" href="\.\/lifelink-motion\.css" id="lifelink-motion-system">/,
   'the main application must load the shared motion stylesheet after its component styles');
