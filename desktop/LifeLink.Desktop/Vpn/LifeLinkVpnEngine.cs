@@ -269,6 +269,7 @@ internal sealed class LifeLinkVpnEngine : IDisposable
 
             if (_activeConnector is not null)
             {
+                await StopRouteMonitorAsync().ConfigureAwait(false);
                 await _activeConnector.DisconnectAsync(CancellationToken.None).ConfigureAwait(false);
                 _activeConnector = null;
             }
