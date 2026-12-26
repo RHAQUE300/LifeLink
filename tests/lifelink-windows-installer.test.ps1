@@ -40,7 +40,7 @@ Assert-Contains $build 'LifeLink-Portable-\$rid\.zip' "Each Windows build must c
 Assert-NotContains $build 'LifeLink-Installer-win-arm64\.zip' "Do not wrap the MSI in an installer ZIP."
 Assert-Contains $build 'LifeLink-Setup-\$rid\.exe' "Every Windows architecture must build a bundled setup EXE."
 Assert-Contains $build 'Copy-Item -LiteralPath \$openVpnMsi -Destination \$openVpnPayloadDirectory' "The build must copy the verified OpenVPN MSI into the Velopack app payload before packaging."
-Assert-Contains $build 'OpenVPN MSI is missing from the full Velopack update package' "Build CI must inspect the actual full update archive for the OpenVPN MSI."
+Assert-Contains $build 'OpenVPN runtime payload is missing from the full Velopack update package' "Build CI must inspect the actual full update archive for the OpenVPN MSI."
 if ($build.IndexOf('Copy-Item -LiteralPath $openVpnMsi -Destination $openVpnPayloadDirectory') -gt $build.IndexOf('vpk pack --packId')) { throw "The OpenVPN MSI must be copied into the app payload before Velopack creates the update package." }
 if ($build.IndexOf('Compress-Archive -Path "$desktopOutput/*"') -gt $build.IndexOf('Copy-Item -LiteralPath $openVpnMsi -Destination $openVpnPayloadDirectory')) { throw "Portable ZIPs must remain app-only and must not silently acquire the OpenVPN installer payload." }
 Assert-Contains $build 'Acquire-OpenVpnMsi\.ps1' "The Windows build must acquire the official OpenVPN MSI through the verification script."
@@ -137,7 +137,7 @@ Assert-Contains $release 'LifeLink-Setup-\$rid\.exe' "Release must publish a bun
 Assert-Contains $release 'wix burn extract' "Release must inspect bundled installer payloads before publication."
 Assert-Contains $release 'The LifeLink MSI does not contain exactly one OpenVPN runtime payload' "Release must verify the OpenVPN payload inside the app MSI."
 Assert-Contains $release 'Copy-Item -LiteralPath \$openVpnMsi -Destination \$openVpnPayloadDirectory' "The verified OpenVPN MSI must be copied into the Velopack app payload."
-Assert-Contains $release 'OpenVPN MSI is missing from the full Velopack update package' "Release CI must inspect the actual update archive for the OpenVPN MSI."
+Assert-Contains $release 'OpenVPN runtime payload is missing from the full Velopack update package' "Release CI must inspect the actual update archive for the OpenVPN MSI."
 Assert-Contains $release 'LifeLink-Portable-\$rid\.zip' "Release must publish a separate portable ZIP for each architecture."
 Assert-Contains $release '\$packVersion = "\$\(\$env:LIFELINK_VERSION\)-\$rid"' "Update package versions must be unique by architecture."
 Assert-Contains $release '\$msiBuild = \(\[long\]\$env:GITHUB_RUN_NUMBER \* 10\) \+ \$architectureCode' "MSI product versions must be unique and increase across releases."
@@ -201,8 +201,8 @@ Assert-Contains $build 'The LifeLink MSI does not contain exactly one OpenVPN ru
 Assert-Contains $release 'The LifeLink MSI does not contain exactly one OpenVPN runtime payload' "Release CI must verify the OpenVPN MSI inside the LifeLink app package."
 Assert-Contains $build 'The LifeLink MSI does not contain exactly one WireGuard runtime payload' "Build CI must verify the WireGuard MSI inside the LifeLink app package."
 Assert-Contains $release 'The LifeLink MSI does not contain exactly one WireGuard runtime payload' "Release CI must verify the WireGuard MSI inside the LifeLink app package."
-Assert-Contains $build 'WireGuard MSI is missing from the full Velopack update package' "Build CI must inspect the actual full update archive for WireGuard."
-Assert-Contains $release 'WireGuard MSI is missing from the full Velopack update package' "Release CI must inspect the actual full update archive for WireGuard."
+Assert-Contains $build 'WireGuard runtime payload is missing from the full Velopack update package' "Build CI must inspect the actual full update archive for WireGuard."
+Assert-Contains $release 'WireGuard runtime payload is missing from the full Velopack update package' "Release CI must inspect the actual full update archive for WireGuard."
 Assert-Contains $build 'The LifeLink MSI does not contain exactly one WireGuard runtime payload' "Build validation must fail if WireGuard is absent from the app MSI."
 Assert-Contains $release 'The LifeLink MSI does not contain exactly one WireGuard runtime payload' "Release validation must fail if WireGuard is absent from the app MSI."
 Assert-Contains $build 'Join-Path \$desktopOutput "WireGuard"' "Build updates must stage WireGuard in the app update payload."
