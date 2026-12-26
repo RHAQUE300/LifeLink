@@ -39,8 +39,8 @@ jobs:
           dotnet publish desktop/LifeLink.Desktop/LifeLink.Desktop.csproj --configuration Release --runtime $rid --self-contained true --output $desktopOutput
           if ($LASTEXITCODE -ne 0) { throw "Desktop publish failed for $rid." }
 
-          dotnet run --project tests/LifeLink.OpenVpn.Tests/LifeLink.OpenVpn.Tests.csproj --configuration Release
-          if ($LASTEXITCODE -ne 0) { throw "OpenVPN profile regression tests failed for $rid." }
+          dotnet run --project tests/LifeLink.Vpn.Tests/LifeLink.Vpn.Tests.csproj --configuration Release
+          if ($LASTEXITCODE -ne 0) { throw "LifeLink VPN compatibility tests failed for $rid." }
 
           $agentPackageDir = Join-Path $desktopOutput "BackgroundAgent"
           New-Item -ItemType Directory -Force -Path $agentPackageDir | Out-Null
@@ -71,41 +71,8 @@ jobs:
           Compress-Archive -Path "$desktopOutput/*" -DestinationPath $portableZip -Force
           if (-not (Test-Path $portableZip)) { throw "The $rid portable ZIP was not produced." }
 
-          $openVpnDirectory = "artifacts/OpenVPN-$rid"
-          $openVpnArchitecture = switch ($rid) {
-            "win-x64" { "amd64" }
-            "win-x86" { "x86" }
-            "win-arm64" { "arm64" }
-            default { throw "Unsupported OpenVPN architecture: $rid" }
-          }
-          $openVpnMsi = Join-Path $openVpnDirectory "OpenVPN-2.7.10-I001-$openVpnArchitecture.msi"
-          & pwsh -NoProfile -File desktop/installer/Acquire-OpenVpnMsi.ps1 -Rid $rid -DestinationDirectory $openVpnDirectory
-          if ($LASTEXITCODE -ne 0) { throw "Verified OpenVPN Community payload acquisition failed for $rid." }
-          if (-not (Test-Path -LiteralPath $openVpnMsi -PathType Leaf)) { throw "Verified OpenVPN MSI was not created at $openVpnMsi." }
-
-
-          $openVpnPayloadDirectory = Join-Path $desktopOutput "OpenVPN"
-          New-Item -ItemType Directory -Force -Path $openVpnPayloadDirectory | Out-Null
-          Copy-Item -LiteralPath $openVpnMsi -Destination $openVpnPayloadDirectory -Force
-          if (-not (Test-Path -LiteralPath (Join-Path $openVpnPayloadDirectory (Split-Path -Leaf $openVpnMsi)) -PathType Leaf)) {
-            throw "The verified OpenVPN MSI was not copied into the $rid Velopack update payload."
-          }
-
-
           vpk pack --packId RHAQUE300.LifeLink --packTitle LifeLink --packAuthors RHAQUE300 --packVersion $version --msiVersion 1.0.0.0 --packDir $desktopOutput --mainExe LifeLink.exe --icon desktop/LifeLink.Desktop/Assets/lifelink.ico --runtime $rid --channel $rid --noPortable --shortcuts StartMenuRoot --msi --instLocation PerMachine --outputDir $packageOutput
           if ($LASTEXITCODE -ne 0) { throw "Per-machine MSI packaging failed for $rid." }
-
-          # Inspect the actual full Velopack archive to prove OpenVPN travels with in-app updates.
-          Add-Type -AssemblyName System.IO.Compression.FileSystem
-          $fullPackages = @(Get-ChildItem $packageOutput -Filter "*full.nupkg" -File)
-          if ($fullPackages.Count -eq 0) { throw "No full Velopack update package was produced for $rid." }
-          $fullPackage = [System.IO.Compression.ZipFile]::OpenRead($fullPackages[0].FullName)
-          try {
-            $dependencyEntry = $fullPackage.Entries | Where-Object { $_.Name -eq (Split-Path -Leaf $openVpnMsi) } | Select-Object -First 1
-            if ($null -eq $dependencyEntry) { throw "OpenVPN MSI is missing from the full Velopack update package for $rid." }
-          } finally {
-            $fullPackage.Dispose()
-          }
 
           $msi = @(Get-ChildItem $packageOutput -Filter "*.msi" -File)
           if ($msi.Count -ne 1) { throw "Expected exactly one per-machine LifeLink MSI for $rid; found $($msi.Count)." }
@@ -123,7 +90,6 @@ jobs:
             "-ext", "WixToolset.BootstrapperApplications.wixext/6.0.2",
             "-arch", $bundleArch,
             "-d", "LifeLinkVersion=$bundleVersion",
-            "-d", "OpenVPNMsi=$openVpnMsi",
             "-d", "LifeLinkMsi=$($msi[0].FullName)",
             "-o", $bundleOutput,
             "-pdbtype", "none"
@@ -138,7 +104,6 @@ jobs:
           & wix burn extract $bundleOutput -o $verifyDirectory -oba $verifyBaDirectory
           if ($LASTEXITCODE -ne 0) { throw "Could not inspect the generated Setup bundle for $rid." }
           $embeddedPayloadNames = @(Get-ChildItem -Path $verifyDirectory -Recurse -File | ForEach-Object { $_.Name })
-          if ($embeddedPayloadNames -notcontains (Split-Path -Leaf $openVpnMsi)) { throw "OpenVPN MSI is not embedded in the $rid Setup EXE." }
           if ($embeddedPayloadNames -notcontains $msi[0].Name) { throw "LifeLink MSI is not embedded in the $rid Setup EXE." }
 
 
