@@ -43,3 +43,11 @@ To update a portable copy, download the newer ZIP for the same architecture and 
 MSI-installed LifeLink copies use their architecture-specific Velopack update channel (`win-x64`, `win-x86` or `win-arm64`). LifeLink checks GitHub when the desktop app starts; Settings also includes **Check for updates**. Updates download while LifeLink is running and are applied after it closes. When replacing files under Program Files, Velopack can request administrator approval.
 
 Your LifeLink account, browser profile, settings and local data remain under `%LOCALAPPDATA%\LifeLink`, separate from the application folder. Installing or updating LifeLink does not move or delete this data.
+
+## VPN firewall protection
+
+The first VPN connection also installs LifeLink's Windows Defender Firewall kill-switch rules. Windows may show a separate administrator approval prompt; approve it to let LifeLink configure the firewall policy. If approval is cancelled, or Windows Defender Firewall is disabled for any network profile, LifeLink will not report the VPN as connected.
+
+The current policy blocks public IPv4 traffic other than the selected relay, off-tunnel IPv6, and common DNS/name-resolution ports on wired and wireless interface types. It is limited protection, not a guarantee for every adapter or every DNS mechanism. The VPN page describes the active protection boundary.
+
+The firewall rules are deliberately retained if LifeLink exits unexpectedly. On the next launch, use **Disconnect** to disconnect any saved LifeLink RAS session and remove the retained rules. LifeLink removes the rules only after Windows confirms the tunnel is disconnected. If Windows cannot verify teardown, the firewall lock stays in place rather than silently restoring direct internet access.
