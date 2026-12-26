@@ -166,8 +166,69 @@ Check(engineSource.Contains("timeout.CancelAfter(TimeSpan.FromMinutes(5))", Stri
 Check(engineSource.Contains("new PeriodicTimer(TimeSpan.FromSeconds(5))", StringComparison.Ordinal) &&
       engineSource.Contains("consecutiveRouteFailures < 2", StringComparison.Ordinal),
     "an established VPN must be monitored for route loss without treating one transient status-query failure as a tunnel failure");
-Check(engineSource.Contains("No OS-enforced kill switch or IPv6/DNS leak protection is active", StringComparison.Ordinal) &&
-      engineSource.Contains("An automatic network kill switch is not yet available", StringComparison.Ordinal),
-    "the connected state and route-loss status must explicitly disclose the missing kill-switch and leak protections");
+var killSwitchType = assembly.GetType("LifeLink.Desktop.Vpn.WindowsVpnKillSwitch", throwOnError: true)!;
+var buildBlockRanges = killSwitchType.GetMethod("BuildPublicIpv4BlockRanges", BindingFlags.NonPublic | BindingFlags.Static)!;
+var buildEnableScript = killSwitchType.GetMethod("BuildEnableScript", BindingFlags.NonPublic | BindingFlags.Static)!;
+var buildDisableScript = killSwitchType.GetMethod("BuildDisableScript", BindingFlags.NonPublic | BindingFlags.Static)!;
+var killSwitchRanges = ((IEnumerable<string>)buildBlockRanges.Invoke(null, new object[] { "1.1.1.1" })!).ToArray();
+static uint ToIpv4Number(string value) =>
+    System.Buffers.Binary.BinaryPrimitives.ReadUInt32BigEndian(IPAddress.Parse(value).GetAddressBytes());
+static bool RangeContains(IEnumerable<string> ranges, string target) =>
+    ranges.Any(range =>
+    {
+        var parts = range.Split('-', 2);
+        var first = ToIpv4Number(parts[0]);
+        var last = parts.Length == 1 ? first : ToIpv4Number(parts[1]);
+        var value = ToIpv4Number(target);
+        return value >= first && value <= last;
+    });
+Check(killSwitchRanges.Length > 10, "the public IPv4 block list must cover the public address space in bounded ranges");
+Check(!RangeContains(killSwitchRanges, "1.1.1.1"),
+    "the selected VPN relay must be the only public IPv4 address excluded from the kill-switch block list");
+Check(RangeContains(killSwitchRanges, "8.8.8.8"),
+    "ordinary public IPv4 destinations must be blocked outside the VPN interface");
+Check(!RangeContains(killSwitchRanges, "10.1.2.3") &&
+      !RangeContains(killSwitchRanges, "192.168.1.1") &&
+      !RangeContains(killSwitchRanges, "255.255.255.255"),
+    "private LAN and DHCP broadcast destinations must be excluded from public IPv4 block ranges");
 
-Console.WriteLine("LifeLink independent VPN compatibility tests passed.");
+var enableScript = (string)buildEnableScript.Invoke(null, new object[]
+{
+    "1.1.1.1", killSwitchRanges, @"C:\Users\Test\AppData\Local\LifeLink\Vpn\kill-switch.active"
+})!;
+var disableScript = (string)buildDisableScript.Invoke(null, new object[]
+{
+    @"C:\Users\Test\AppData\Local\LifeLink\Vpn\kill-switch.active"
+})!;
+Check(enableScript.Contains("New-NetFirewallRule -Name 'LifeLinkVpnKillSwitchIPv4'", StringComparison.Ordinal) &&
+      enableScript.Contains("New-NetFirewallRule -Name 'LifeLinkVpnKillSwitchIPv6'", StringComparison.Ordinal),
+    "the kill switch must install explicit IPv4 and IPv6 outbound block rules");
+Check(enableScript.Contains("-InterfaceType $physicalTypes", StringComparison.Ordinal) &&
+      enableScript.Contains("$physicalTypes = @('Wired','Wireless')", StringComparison.Ordinal),
+    "firewall restrictions must apply to physical interfaces without blocking the LifeLink RAS tunnel interface");
+Check(enableScript.Contains("-RemotePort @('53','853','5353','5355','137')", StringComparison.Ordinal) &&
+      enableScript.Contains("-RemotePort @('53','853','5355')", StringComparison.Ordinal),
+    "DNS, DNS-over-TLS, mDNS, LLMNR and NetBIOS name-resolution ports must be blocked outside the VPN");
+Check(enableScript.Contains("Get-NetFirewallProfile", StringComparison.Ordinal) &&
+      enableScript.Contains("must be enabled for all network profiles", StringComparison.Ordinal) &&
+      !enableScript.Contains("Set-NetFirewallProfile", StringComparison.Ordinal),
+    "the kill switch must refuse to claim protection if Windows Firewall is disabled without changing global firewall settings");
+Check(enableScript.Contains("WriteAllText($marker", StringComparison.Ordinal) &&
+      enableScript.Contains("$createdByThisRun = $true", StringComparison.Ordinal) &&
+      enableScript.Contains("Remove-NetFirewallRule", StringComparison.Ordinal),
+    "kill-switch installation must persist crash-recovery state and attempt rollback on a partial failure");
+Check(disableScript.Contains("Get-NetFirewallRule -Group $group", StringComparison.Ordinal) &&
+      disableScript.Contains("Remove-NetFirewallRule", StringComparison.Ordinal) &&
+      disableScript.Contains("Remove-Item -LiteralPath $marker", StringComparison.Ordinal),
+    "explicit disconnect must remove the firewall policy and its recovery marker");
+Check(engineSource.Contains("_killSwitch.EnableAsync", StringComparison.Ordinal) &&
+      engineSource.Contains("_killSwitch.DisableAsync", StringComparison.Ordinal) &&
+      engineSource.Contains("if (ex is VpnKillSwitchException) throw;", StringComparison.Ordinal),
+    "LifeLink must activate and remove the kill switch with the tunnel and must not fall back after a kill-switch failure");
+Check(engineSource.Contains("previous LifeLink session left the Windows firewall kill switch active", StringComparison.Ordinal) &&
+      engineSource.Contains("Windows firewall kill-switch policy remains installed", StringComparison.Ordinal),
+    "a persistent kill switch must be surfaced after app restart and after route loss");
+Check(enableScript.Contains("RemoteAddress '::/0'", StringComparison.Ordinal),
+    "all off-tunnel IPv6 destinations must be blocked");
+
+Console.WriteLine("LifeLink independent VPN compatibility and firewall kill-switch tests passed.");
