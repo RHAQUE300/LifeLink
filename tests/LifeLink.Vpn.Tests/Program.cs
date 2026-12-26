@@ -286,6 +286,14 @@ Check(recoveryStart >= 0 && recoveryEnd > recoveryStart &&
       engineSource[recoveryStart..recoveryEnd].Contains("Remove-VpnConnection -Name", StringComparison.Ordinal) &&
       engineSource[recoveryStart..recoveryEnd].Contains("-ErrorAction Stop", StringComparison.Ordinal),
     "crash recovery must re-check an explicitly Disconnected RAS state immediately before removing the profile and unlocking the firewall");
+
+var connectorDisconnectStart = engineSource.IndexOf("public async Task DisconnectAsync(CancellationToken", StringComparison.Ordinal);
+var connectorDisconnectEnd = engineSource.IndexOf("public async Task<bool> IsConnectedAsync", connectorDisconnectStart, StringComparison.Ordinal);
+Check(connectorDisconnectStart >= 0 && connectorDisconnectEnd > connectorDisconnectStart &&
+      engineSource[connectorDisconnectStart..connectorDisconnectEnd].Contains("[string]$v.ConnectionStatus -ne 'Disconnected'", StringComparison.Ordinal) &&
+      engineSource[connectorDisconnectStart..connectorDisconnectEnd].Contains("Remove-VpnConnection -Name", StringComparison.Ordinal) &&
+      !engineSource[connectorDisconnectStart..connectorDisconnectEnd].Contains("-ErrorAction SilentlyContinue", StringComparison.Ordinal),
+    "normal teardown must re-check the explicitly Disconnected RAS state before profile removal so a state race cannot unlock the firewall");
 Check(enableScript.Contains("RemoteAddress '::/0'", StringComparison.Ordinal),
     "all off-tunnel IPv6 destinations must be blocked");
 
