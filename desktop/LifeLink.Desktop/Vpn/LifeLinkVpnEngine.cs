@@ -322,17 +322,25 @@ internal sealed class LifeLinkVpnEngine : IDisposable
     private async Task MonitorRouteAsync(IVpnProtocolConnector connector, string country, CancellationToken cancellationToken)
     {
         using var timer = new PeriodicTimer(TimeSpan.FromSeconds(5));
+        var consecutiveRouteFailures = 0;
         try
         {
             while (await timer.WaitForNextTickAsync(cancellationToken).ConfigureAwait(false))
             {
-                if (!await connector.IsConnectedAsync(cancellationToken).ConfigureAwait(false))
+                if (await connector.IsConnectedAsync(cancellationToken).ConfigureAwait(false))
                 {
-                    Set("error", "LifeLink detected that the SSTP tunnel's verified IPv4 default route was lost for " +
-                        country + ". The connection is no longer considered protected; disconnect or reconnect. " +
-                        "An automatic network kill switch is not yet available.");
-                    return;
+                    consecutiveRouteFailures = 0;
+                    continue;
                 }
+
+                // Ignore one transient PowerShell/RAS query failure. Two
+                // consecutive failed checks are enough to mark protection unknown.
+                consecutiveRouteFailures++;
+                if (consecutiveRouteFailures < 2) continue;
+                Set("error", "LifeLink detected that the SSTP tunnel's verified IPv4 default route was lost for " +
+                    country + ". The connection is no longer considered protected; disconnect or reconnect. " +
+                    "An automatic network kill switch is not yet available.");
+                return;
             }
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { }
