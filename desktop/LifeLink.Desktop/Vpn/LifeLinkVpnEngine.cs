@@ -85,7 +85,7 @@ internal sealed class WindowsRasVpnConnector : IVpnProtocolConnector
         }
         catch
         {
-            await CleanupFailedConnectionAsync(cancellationToken).ConfigureAwait(false);
+            await CleanupFailedConnectionAsync(CancellationToken.None).ConfigureAwait(false);
             throw;
         }
     }
@@ -237,6 +237,8 @@ internal sealed class LifeLinkVpnEngine : IDisposable
     private string _status = "disconnected";
     private string _message = "LifeLink native VPN is ready.";
     private bool _disposed;
+    private readonly SemaphoreSlim _connectionLock = new(1, 1);
+    private CancellationTokenSource? _activeConnectCancellation;
 
     public LifeLinkVpnEngine()
     {
@@ -260,10 +262,14 @@ internal sealed class LifeLinkVpnEngine : IDisposable
         if (!VpnConnectorRegistry.IsSafePublicEndpoint(host, 443))
             throw new ArgumentException("The selected public VPN server address is invalid.", nameof(host));
 
+        await _connectionLock.WaitAsync(CancellationToken.None).ConfigureAwait(false);
+        using var connectCancellation = new CancellationTokenSource();
+        _activeConnectCancellation = connectCancellation;
+        var cancellationToken = connectCancellation.Token;
         Set("connecting", "LifeLink is selecting a compatible native Windows VPN protocol for " + country + "…");
         try
         {
-            var resolvedAddresses = await System.Net.Dns.GetHostAddressesAsync(host, CancellationToken.None).ConfigureAwait(false);
+            var resolvedAddresses = await System.Net.Dns.GetHostAddressesAsync(host, cancellationToken).ConfigureAwait(false);
             if (resolvedAddresses.Length == 0 || resolvedAddresses.Any(address =>
                 !VpnConnectorRegistry.IsSafePublicEndpoint(address.ToString(), 443)))
                 throw new UnauthorizedAccessException("The selected server name resolved to a non-public or unsupported network address.");
@@ -323,7 +329,7 @@ internal sealed class LifeLinkVpnEngine : IDisposable
                 _activeConnector = connector;
                 try
                 {
-                    await connector.ConnectAsync(profile, CancellationToken.None).ConfigureAwait(false);
+                    await connector.ConnectAsync(profile, cancellationToken).ConfigureAwait(false);
                     StartRouteMonitor(connector, country);
                     Set("connected", "Windows confirmed that LifeLink's native " +
                         (candidate == VpnProtocol.Sstp ? "SSTP" : "L2TP/IPsec") +
@@ -347,21 +353,29 @@ internal sealed class LifeLinkVpnEngine : IDisposable
             Set("error", "LifeLink could not establish a native VPN tunnel: " + ex.Message);
             throw;
         }
+        finally
+        {
+            _activeConnectCancellation = null;
+            _connectionLock.Release();
+        }
     }
 
     public async Task DisconnectAsync()
     {
         ThrowIfDisposed();
-        if (_activeConnector is null)
-        {
-            Set("disconnected", "No LifeLink VPN connection is active.");
-            return;
-        }
-
-        Set("disconnecting", "LifeLink is asking Windows to disconnect the native VPN tunnel…");
-        await StopRouteMonitorAsync().ConfigureAwait(false);
+        _activeConnectCancellation?.Cancel();
+        await _connectionLock.WaitAsync(CancellationToken.None).ConfigureAwait(false);
         try
         {
+            if (_activeConnector is null)
+            {
+                await StopRouteMonitorAsync().ConfigureAwait(false);
+                Set("disconnected", "No LifeLink VPN connection is active.");
+                return;
+            }
+
+            Set("disconnecting", "LifeLink is asking Windows to disconnect the native VPN tunnel…");
+            await StopRouteMonitorAsync().ConfigureAwait(false);
             await _activeConnector.DisconnectAsync(CancellationToken.None).ConfigureAwait(false);
             _activeConnector = null;
             Set("disconnected", "Windows confirmed that the LifeLink VPN tunnel is disconnected.");
@@ -370,6 +384,10 @@ internal sealed class LifeLinkVpnEngine : IDisposable
         {
             Set("error", "LifeLink could not confirm VPN disconnection: " + ex.Message);
             throw;
+        }
+        finally
+        {
+            _connectionLock.Release();
         }
     }
 
@@ -444,6 +462,7 @@ internal sealed class LifeLinkVpnEngine : IDisposable
     public void Dispose()
     {
         _disposed = true;
+        _activeConnectCancellation?.Cancel();
         _routeMonitorCancellation?.Cancel();
         _routeMonitorCancellation?.Dispose();
         _routeMonitorCancellation = null;
