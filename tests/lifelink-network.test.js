@@ -108,9 +108,9 @@ assert.equal(isVpnSessionActive('installing-runtime'), false, 'no external VPN r
 assert.equal(isVpnSessionActive('disconnected'), false);
 assert.equal(isVpnSessionActive('error'), false);
 assert.equal(isVpnSessionActive('handoff'), false, 'an unconfirmed native hand-off must not be represented as an active tunnel');
-assert.equal(hasMacTunnelblickBridge({ __LIFELINK_NATIVE_MAC__: true, webkit: { messageHandlers: { lifelinkNative: { postMessage() {} } } } }), true);
-assert.equal(hasMacTunnelblickBridge({ __LIFELINK_NATIVE_MAC__: true, webkit: { messageHandlers: {} } }), false);
-assert.equal(hasMacTunnelblickBridge({ webkit: { messageHandlers: { lifelinkNative: { postMessage() {} } } } }), false);
+assert.equal(hasNativeMacVpnBridge({ __LIFELINK_NATIVE_MAC__: true, webkit: { messageHandlers: { lifelinkNative: { postMessage() {} } } } }), false);
+assert.equal(hasNativeMacVpnBridge({ __LIFELINK_NATIVE_MAC__: true, webkit: { messageHandlers: {} } }), false);
+assert.equal(hasNativeMacVpnBridge({ webkit: { messageHandlers: { lifelinkNative: { postMessage() {} } } } }), false);
 assert.throws(() => parseServerDirectory('*vpn_servers\n#Wrong,Header\nx,y'), /unrecognised format/);
 assert.equal(parseServerDirectory('*vpn_servers\n#HostName,IP,Score,Ping,Speed,CountryLong,CountryShort,NumVpnSessions,Uptime,TotalUsers,TotalTraffic,LogType,Operator,Message,LifeLink native VPN_ConfigData_Base64\n').length, 0);
 (async () => {
