@@ -414,9 +414,10 @@ internal sealed class LifeLinkVpnEngine : IDisposable
 
             var requestedProtocols = protocol.Trim().ToLowerInvariant() switch
             {
+                "auto" or "" => new[] { VpnProtocol.Sstp, VpnProtocol.L2tpIpsec },
                 "sstp" => new[] { VpnProtocol.Sstp },
                 "l2tp" or "l2tp/ipsec" => new[] { VpnProtocol.L2tpIpsec },
-                _ => new[] { VpnProtocol.Sstp, VpnProtocol.L2tpIpsec }
+                _ => throw new NotSupportedException("LifeLink does not have a registered native connector for the requested VPN protocol.")
             };
             var candidates = selectedEndpoints
                 .Where(endpoint => requestedProtocols.Contains(endpoint.Protocol))
