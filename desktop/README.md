@@ -104,3 +104,17 @@ Native Windows and Android apps launch as their own windows. They are not compos
 The desktop host writes startup checkpoints and full exception details to `%LOCALAPPDATA%\LifeLink\Logs\startup.log`. The background-agent launcher writes process-launch checks and errors to `%LOCALAPPDATA%\LifeLink\BackgroundAgent\host.log`; the agent itself writes its runtime status to `%LOCALAPPDATA%\LifeLink\BackgroundAgent\agent.log`. The background agent is started before the WPF main window and WebView2 initialization, so it can still launch if browser initialization fails. In the installed package its executable and runtime files are under `current\BackgroundAgent\`.
 
 The normal LifeLink website remains usable in Edge, mobile browsers and as an installed PWA. The full native browsing surface requires LifeLink Desktop.
+
+## Windows installation and updates
+
+The Windows release provides architecture-specific MSI installers and portable ZIP packages:
+
+| Architecture | Standalone MSI | Portable ZIP |
+| --- | --- | --- |
+| x64 | `LifeLink-Installer-win-x64.msi` | `LifeLink-Portable-win-x64.zip` |
+| x86 | `LifeLink-Installer-win-x86.msi` | `LifeLink-Portable-win-x86.zip` |
+| ARM64 | `LifeLink-Installer-win-arm64.msi` | `LifeLink-Portable-win-arm64.zip` |
+
+The default installation location is `C:\\Program Files\\RHAQUE300\\LifeLink`. The portable ZIP contains the self-contained app and BackgroundAgent files. It does not register a Start menu entry or self-update.
+
+MSI-installed LifeLink checks the public GitHub release feed every time the desktop app opens. Settings also provides **Check for updates**. Each full Windows Velopack update includes the architecture-matched LifeLink application payload and is applied after LifeLink closes, with administrator approval when Windows requires it. User data remains under `%LOCALAPPDATA%\\LifeLink`, separate from the application folder.
