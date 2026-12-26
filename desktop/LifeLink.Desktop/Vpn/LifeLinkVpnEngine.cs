@@ -137,10 +137,17 @@ internal sealed class WindowsRasSstpConnector : IVpnProtocolConnector
 /// <summary>LifeLink's connection lifecycle and public status surface.</summary>
 internal sealed class LifeLinkVpnEngine : IDisposable
 {
-    private WindowsRasSstpConnector? _activeConnector;
+    private IVpnProtocolConnector? _activeConnector;
+    private readonly VpnConnectorRegistry _connectors = new();
     private string _status = "disconnected";
     private string _message = "LifeLink native VPN is ready.";
     private bool _disposed;
+
+    public LifeLinkVpnEngine()
+    {
+        if (OperatingSystem.IsWindows())
+            _connectors.Register(VpnProtocol.Sstp, endpoint => new WindowsRasSstpConnector(endpoint));
+    }
 
     public event Action<string, string, bool>? StatusChanged;
 
@@ -155,14 +162,14 @@ internal sealed class LifeLinkVpnEngine : IDisposable
         if (!VpnConnectorRegistry.IsSafePublicEndpoint(host, 443))
             throw new ArgumentException("The selected public VPN server address is invalid.", nameof(host));
 
-        var resolvedAddresses = await System.Net.Dns.GetHostAddressesAsync(host, CancellationToken.None).ConfigureAwait(false);
-        if (resolvedAddresses.Length == 0 || resolvedAddresses.Any(address =>
-            !VpnConnectorRegistry.IsSafePublicEndpoint(address.ToString(), 443)))
-            throw new UnauthorizedAccessException("The selected server name resolved to a non-public or unsupported network address.");
-
         Set("connecting", "LifeLink is configuring its native Windows SSTP connector for " + country + "…");
         try
         {
+            var resolvedAddresses = await System.Net.Dns.GetHostAddressesAsync(host, CancellationToken.None).ConfigureAwait(false);
+            if (resolvedAddresses.Length == 0 || resolvedAddresses.Any(address =>
+                !VpnConnectorRegistry.IsSafePublicEndpoint(address.ToString(), 443)))
+                throw new UnauthorizedAccessException("The selected server name resolved to a non-public or unsupported network address.");
+
             if (_activeConnector is not null)
             {
                 await _activeConnector.DisconnectAsync(CancellationToken.None).ConfigureAwait(false);
@@ -173,7 +180,7 @@ internal sealed class LifeLinkVpnEngine : IDisposable
                 "SSTP", host, 443, "VPN Gate public volunteer relay",
                 credentialKind: VpnCredentialKind.UsernamePassword,
                 username: "vpn", secret: "vpn", country: country, isFree: true);
-            var connector = new WindowsRasSstpConnector(profile.Endpoint);
+            var connector = _connectors.CreateConnector(profile.Endpoint);
             _activeConnector = connector;
             try
             {
