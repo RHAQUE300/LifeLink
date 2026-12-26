@@ -343,10 +343,10 @@
       state.bytesReceived = 0;
       state.bytesSent = 0;
       state.connectionStatus = 'connecting';
-      state.connectionMessage = 'Connecting to the free ' + chosen.country + ' relay through LifeLink native SSTP…';
+      state.connectionMessage = 'Connecting to the free ' + chosen.country + ' relay using LifeLink adaptive native VPN protocols…';
       update();
       try {
-        nativeBridge.postMessage({ type: 'lifelink.vpn.connect', host: chosen.host || chosen.hostName || chosen.ip, ip: chosen.ip, protocol: 'sstp', country: chosen.country });
+        nativeBridge.postMessage({ type: 'lifelink.vpn.connect', host: chosen.host || chosen.hostName || chosen.ip, ip: chosen.ip, protocol: 'auto', country: chosen.country });
       } catch (error) {
         state.connectionStatus = 'error';
         state.connectionMessage = 'LifeLink could not send the VPN connection request to the desktop engine: ' + String(error && error.message || error);
@@ -409,8 +409,8 @@
           if (state.mode === 'automatic' && state.servers.length) state.selectedId = rankServers(state.servers)[0].id;
         }
         state.status = state.servers.length
-          ? 'Found ' + state.servers.length + ' free SSTP-compatible relay(s).' + (isVpnSessionActive(state.connectionStatus) ? ' Current VPN session was left untouched.' : ' Best available candidate is highlighted.')
-          : 'No eligible free SSTP-compatible relays are currently listed.';
+          ? 'Found ' + state.servers.length + ' public relay candidate(s). LifeLink will verify each relay’s advertised protocol before connecting.' + (isVpnSessionActive(state.connectionStatus) ? ' Current VPN session was left untouched.' : ' Best available candidate is highlighted.')
+          : 'No public relay candidates are currently listed.';
       } catch (error) {
         state.status = String(error && error.message || error);
       } finally {
