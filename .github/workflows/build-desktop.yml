@@ -42,6 +42,20 @@ jobs:
           dotnet run --project tests/LifeLink.Vpn.Tests/LifeLink.Vpn.Tests.csproj --configuration Release
           if ($LASTEXITCODE -ne 0) { throw "LifeLink VPN compatibility tests failed for $rid." }
 
+          # Parse the actual generated elevated PowerShell scripts with the Windows
+          # PowerShell parser; do not rely only on string assertions in C# tests.
+          $killSwitchScripts = @(Get-ChildItem "artifacts/vpn-killswitch-generated" -Filter "*.ps1" -File)
+          if ($killSwitchScripts.Count -ne 2) { throw "Expected generated LifeLink VPN firewall enable/disable scripts; found $($killSwitchScripts.Count)." }
+          foreach ($script in $killSwitchScripts) {
+            $tokens = $null
+            $parseErrors = $null
+            [System.Management.Automation.Language.Parser]::ParseFile($script.FullName, [ref]$tokens, [ref]$parseErrors) | Out-Null
+            if ($parseErrors.Count -gt 0) {
+              $parseErrors | ForEach-Object { Write-Error $_.Message }
+              throw "Generated LifeLink VPN firewall script failed PowerShell syntax validation: $($script.Name)."
+            }
+          }
+
           $agentPackageDir = Join-Path $desktopOutput "BackgroundAgent"
           New-Item -ItemType Directory -Force -Path $agentPackageDir | Out-Null
           Copy-Item "$agentOutput/*" $agentPackageDir -Recurse -Force
