@@ -1,3 +1,4 @@
+using System.IO;
 using System.Reflection;
 using System.Net;
 
@@ -17,8 +18,8 @@ static void Check(bool condition, string message)
 
 foreach (var name in new[] { "WireGuard", "SoftEther", "IKEv2", "SSTP", "L2TP/IPsec" })
 {
-    var args = new object?[] { name, null };
-    Check((bool)parse.Invoke(null, args)!, "protocol should be recognised: " + name);
+    var protocolArgs = new object?[] { name, null };
+    Check((bool)parse.Invoke(null, protocolArgs)!, "protocol should be recognised: " + name);
 }
 var unknownArgs = new object?[] { "not-a-vpn-protocol", null };
 Check(!(bool)parse.Invoke(null, unknownArgs)!, "unknown protocol names must be rejected");
