@@ -39,10 +39,10 @@ Assert-Contains $build '--shortcuts StartMenuRoot' "Windows MSIs must create a S
 Assert-Contains $build 'LifeLink-Portable-\$rid\.zip' "Each Windows build must create a separate portable ZIP."
 Assert-NotContains $build 'LifeLink-Installer-win-arm64\.zip' "Do not wrap the MSI in an installer ZIP."
 Assert-Contains $build 'LifeLink-Setup-\$rid\.exe' "Every Windows architecture must build a bundled setup EXE."
-Assert-Contains $build 'Copy-Item -LiteralPath \$openVpnMsi -Destination \$openVpnPayloadDirectory' "The build must copy the verified OpenVPN MSI into the Velopack app payload before packaging."
+Assert-Contains $build 'Copy-Item -LiteralPath \\$openVpnMsi -Destination (Join-Path \\$openVpnPayloadDirectory \\$openVpnPayloadName)' "The build must stage the verified OpenVPN MSI as an opaque payload file before packaging."
 Assert-Contains $build 'OpenVPN runtime payload is missing from the full Velopack update package' "Build CI must inspect the actual full update archive for the OpenVPN MSI."
-if ($build.IndexOf('Copy-Item -LiteralPath $openVpnMsi -Destination $openVpnPayloadDirectory') -gt $build.IndexOf('vpk pack --packId')) { throw "The OpenVPN MSI must be copied into the app payload before Velopack creates the update package." }
-if ($build.IndexOf('Compress-Archive -Path "$desktopOutput/*"') -gt $build.IndexOf('Copy-Item -LiteralPath $openVpnMsi -Destination $openVpnPayloadDirectory')) { throw "Portable ZIPs must remain app-only and must not silently acquire the OpenVPN installer payload." }
+if ($build.IndexOf('Copy-Item -LiteralPath $openVpnMsi -Destination (Join-Path $openVpnPayloadDirectory $openVpnPayloadName)') -gt $build.IndexOf('vpk pack --packId')) { throw "The OpenVPN MSI must be copied into the app payload before Velopack creates the update package." }
+if ($build.IndexOf('Compress-Archive -Path "$desktopOutput/*"') -gt $build.IndexOf('Copy-Item -LiteralPath $openVpnMsi -Destination (Join-Path $openVpnPayloadDirectory $openVpnPayloadName)')) { throw "Portable ZIPs must remain app-only and must not silently acquire the OpenVPN installer payload." }
 Assert-Contains $build 'Acquire-OpenVpnMsi\.ps1' "The Windows build must acquire the official OpenVPN MSI through the verification script."
 Assert-Contains $build '\$openVpnMsi = Join-Path \$openVpnDirectory' "The build must derive the OpenVPN MSI path deterministically, not capture installer console output."
 Assert-NotContains $build '\$openVpnMsi = & pwsh' "Do not capture OpenVPN acquisition console output as an MSI path."
@@ -136,7 +136,7 @@ Assert-NotContains $release 'gh release upload "v\$env:LIFELINK_VERSION" \$setup
 Assert-Contains $release 'LifeLink-Setup-\$rid\.exe' "Release must publish a bundled setup EXE for each architecture."
 Assert-Contains $release 'wix burn extract' "Release must inspect bundled installer payloads before publication."
 Assert-Contains $release 'The LifeLink MSI does not contain exactly one OpenVPN runtime payload' "Release must verify the OpenVPN payload inside the app MSI."
-Assert-Contains $release 'Copy-Item -LiteralPath \$openVpnMsi -Destination \$openVpnPayloadDirectory' "The verified OpenVPN MSI must be copied into the Velopack app payload."
+Assert-Contains $release 'Copy-Item -LiteralPath \\$openVpnMsi -Destination (Join-Path \\$openVpnPayloadDirectory \\$openVpnPayloadName)' "The release must stage the verified OpenVPN MSI as an opaque payload file before packaging."
 Assert-Contains $release 'OpenVPN runtime payload is missing from the full Velopack update package' "Release CI must inspect the actual update archive for the OpenVPN MSI."
 Assert-Contains $release 'LifeLink-Portable-\$rid\.zip' "Release must publish a separate portable ZIP for each architecture."
 Assert-Contains $release '\$packVersion = "\$\(\$env:LIFELINK_VERSION\)-\$rid"' "Update package versions must be unique by architecture."
@@ -151,8 +151,8 @@ Assert-Contains $release '"upload", "github"' "Velopack update feeds must use th
 Assert-Contains $release '& vpk @uploadArgs' "Velopack must receive the conditional architecture-channel upload arguments."
 Assert-Contains $release 'RelativeFileName -match' "Only updater packages should be uploaded by Velopack."
 Assert-Contains $release 'gh release upload' "MSIs and portable ZIPs must be uploaded as visible release assets."
-if ($release.IndexOf('Copy-Item -LiteralPath $openVpnMsi -Destination $openVpnPayloadDirectory') -gt $release.IndexOf('vpk pack --packId')) { throw "The OpenVPN MSI must be copied into the app payload before Velopack creates the update package." }
-if ($release.IndexOf('Compress-Archive -Path "$output/*"') -gt $release.IndexOf('Copy-Item -LiteralPath $openVpnMsi -Destination $openVpnPayloadDirectory')) { throw "Portable ZIPs must remain app-only and must not silently acquire an installer payload." }
+if ($release.IndexOf('Copy-Item -LiteralPath $openVpnMsi -Destination (Join-Path $openVpnPayloadDirectory $openVpnPayloadName)') -gt $release.IndexOf('vpk pack --packId')) { throw "The OpenVPN MSI must be copied into the app payload before Velopack creates the update package." }
+if ($release.IndexOf('Compress-Archive -Path "$output/*"') -gt $release.IndexOf('Copy-Item -LiteralPath $openVpnMsi -Destination (Join-Path $openVpnPayloadDirectory $openVpnPayloadName)')) { throw "Portable ZIPs must remain app-only and must not silently acquire an installer payload." }
 Assert-Contains $release 'LifeLink-Installer-\*\.msi' "All Windows MSI files must be retained as build artifacts."
 Assert-Contains $release 'LifeLink-Portable-\*\.zip' "All Windows portable ZIP files must be retained as build artifacts."
 Assert-Contains $release 'LifeLink-Setup-\*\.exe' "Bundled setup EXEs must be retained as release artifacts."
