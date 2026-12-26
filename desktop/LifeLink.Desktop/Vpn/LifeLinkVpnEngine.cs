@@ -97,7 +97,7 @@ internal sealed class WindowsRasVpnConnector : IVpnProtocolConnector
         var tunnelType = Protocol == VpnProtocol.Sstp ? "Sstp" : "L2tp";
         var sharedSecret = Protocol == VpnProtocol.L2tpIpsec ? "-L2tpPsk '" + PublicRelayPassword + "' " : "";
         var existingStateScript = "$ErrorActionPreference='Stop'; try { " +
-            "$old=Get-VpnConnection -Name '" + name + "' -ErrorAction SilentlyContinue; " +
+            "$old=Get-VpnConnection -ErrorAction Stop | Where-Object { $_.Name -eq '" + name + "' } | Select-Object -First 1; " +
             "if($null -eq $old){exit 1}; " +
             "if([string]$old.ConnectionStatus -eq 'Disconnected'){exit 1}; " +
             "[Console]::Error.WriteLine('Existing LifeLink RAS profile is not explicitly Disconnected: ' + [string]$old.ConnectionStatus); exit 2" +
@@ -107,7 +107,7 @@ internal sealed class WindowsRasVpnConnector : IVpnProtocolConnector
             throw new IOException("LifeLink will not replace an existing RAS profile unless Windows confirms it is absent or explicitly Disconnected. " + SafeOutput(existingState.Output));
 
         var configure = "$ErrorActionPreference='Stop'; " +
-            "$old=Get-VpnConnection -Name '" + name + "' -ErrorAction SilentlyContinue; " +
+            "$old=Get-VpnConnection -ErrorAction Stop | Where-Object { $_.Name -eq '" + name + "' } | Select-Object -First 1; " +
             "if($null -ne $old -and $old.ConnectionStatus -eq 'Connected'){ " +
             "rasdial.exe '" + name + "' /disconnect | Out-Null; } " +
             "if($null -ne $old){ Remove-VpnConnection -Name '" + name + "' -Force -ErrorAction Stop; } " +
