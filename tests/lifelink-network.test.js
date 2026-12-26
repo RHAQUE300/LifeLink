@@ -84,10 +84,10 @@ assert.equal(normaliseManagementEvent({ sequence: 4, kind: 'unexpected' }), null
 
 const csv = [
   '*vpn_servers',
-  '#HostName,IP,Score,Ping,Speed,CountryLong,CountryShort,NumVpnSessions,Uptime,TotalUsers,TotalTraffic,LogType,Operator,Message,LifeLink native VPN_ConfigData_Base64',
-  'jp-relay,219.100.37.81,2897411,20,973331924,Japan,JP,178,5175759264,14032461,845494673838351,2weeks,Operator,"Japan, volunteer relay",YWJjZA==',
-  'us-relay,8.8.4.4,100,90,100000000,United States,US,2,1000,100,2000,2weeks,Operator,US relay,YWJjZA==',
-  'bad-row,999.1.1.1,100,10,1000,Nowhere,XX,1,100,1,1,2weeks,Operator,Invalid IP,YWJjZA==',
+  '#HostName,IP,Score,Ping,Speed,CountryLong,CountryShort,NumVpnSessions,Uptime,TotalUsers,TotalTraffic,LogType,Operator,Message',
+  'jp-relay,219.100.37.81,2897411,20,973331924,Japan,JP,178,5175759264,14032461,845494673838351,2weeks,Operator,"Japan, volunteer relay"',
+  'us-relay,8.8.4.4,100,90,100000000,United States,US,2,1000,100,2000,2weeks,Operator,US relay',
+  'bad-row,999.1.1.1,100,10,1000,Nowhere,XX,1,100,1,1,2weeks,Operator,Invalid IP',
   'no-config,203.0.113.5,100,10,1000,Nowhere,XX,1,100,1,1,2weeks,Operator,Missing config,\nprivate-relay,192.168.1.2,100,10,1000,Private,XX,1,100,1,1,2weeks,Operator,Private relay,YWJjZA==\nloopback-relay,127.0.0.1,100,10,1000,Local,XX,1,100,1,1,2weeks,Operator,Loopback relay,YWJjZA==\ncarrier-relay,100.64.0.1,100,10,1000,Carrier,XX,1,100,1,1,2weeks,Operator,Carrier NAT relay,YWJjZA=='
 ].join('\n');
 
