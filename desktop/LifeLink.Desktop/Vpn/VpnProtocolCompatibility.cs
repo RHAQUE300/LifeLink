@@ -97,7 +97,7 @@ internal sealed class VpnConnectorRegistry
 
     public static bool TryParseProtocol(string? value, out VpnProtocol protocol)
     {
-        var normalized = (value ?? string.Empty).Trim().Replace("-", "").Replace("_", "").ToLowerInvariant();
+        var normalized = string.Concat((value ?? string.Empty).Where(char.IsLetterOrDigit).Select(char.ToLowerInvariant));
         protocol = normalized switch
         {
             "wireguard" or "wg" => VpnProtocol.WireGuard,
