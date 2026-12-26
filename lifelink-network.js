@@ -214,14 +214,14 @@
       rows.push({
         id: ip,
         ip,
-        hostName: String(record.HostName || ip),
+        hostName,
         country: String(record.CountryLong || 'Unknown'),
         countryCode: String(record.CountryShort || '').toUpperCase(),
         pingMs: Number(record.Ping) > 0 ? Number(record.Ping) : null,
         speedMbps: Number(record.Speed) > 0 ? Number(record.Speed) / 1000000 : null,
         sessions: Number(record.NumVpnSessions) || 0,
         score: Number(record.Score) || 0,
-        host: String(record.HostName || ip), protocol: 'sstp',
+        host: hostName, protocol: 'sstp',
         source: 'VPN Gate public volunteer relay',
         free: true
       });
