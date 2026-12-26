@@ -298,15 +298,14 @@ Check(monitorStart >= 0 && monitorEnd > monitorStart &&
       engineSource[monitorStart..monitorEnd].Contains("_killSwitch.VerifyProtectionAsync", StringComparison.Ordinal),
     "the live route monitor must verify the effective Windows firewall rules");
 var failoverCatch = engineSource.IndexOf("catch (Exception ex)", rasConnectIndex, StringComparison.Ordinal);
-var releaseProtectionComment = failoverCatch >= 0
-    ? engineSource.IndexOf("// Release protection only after every eligible protocol has failed", failoverCatch, StringComparison.Ordinal)
+var failoverEnd = failoverCatch >= 0
+    ? engineSource.IndexOf("throw new AggregateException(\"No compatible native VPN protocol", failoverCatch, StringComparison.Ordinal)
     : -1;
-var releaseProtection = releaseProtectionComment >= 0
-    ? engineSource.IndexOf("_killSwitch.DisableAsync", releaseProtectionComment, StringComparison.Ordinal)
-    : -1;
-Check(failoverCatch >= 0 && releaseProtectionComment > failoverCatch && releaseProtection > releaseProtectionComment &&
-      !engineSource[failoverCatch..releaseProtectionComment].Contains("_killSwitch.DisableAsync", StringComparison.Ordinal),
-    "automatic protocol fallback must retain firewall protection between attempts and unlock only after all attempts are safely torn down");
+Check(failoverCatch >= 0 && failoverEnd > failoverCatch &&
+      !engineSource[failoverCatch..failoverEnd].Contains("_killSwitch.DisableAsync", StringComparison.Ordinal) &&
+      engineSource[failoverCatch..failoverEnd].Contains("The Windows firewall lock is retained; use Disconnect before selecting another relay.", StringComparison.Ordinal) &&
+      engineSource[failoverCatch..failoverEnd].Contains("new VpnKillSwitchException", StringComparison.Ordinal),
+    "after all protocols fail, automatic fallback must stop and retain the firewall lock until explicit Disconnect");
 Check(engineSource.Contains("previous LifeLink session left the Windows firewall kill switch active", StringComparison.Ordinal) &&
       engineSource.Contains("Windows firewall kill-switch policy remains installed", StringComparison.Ordinal) &&
       engineSource.Contains("DisconnectNamedConnectionAsync", StringComparison.Ordinal) &&
