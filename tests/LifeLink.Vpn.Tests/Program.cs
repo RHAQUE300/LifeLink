@@ -208,8 +208,10 @@ Check(enableScript.Contains("foreach ($interfaceType in $physicalTypes)", String
       enableScript.Contains("$physicalTypes = @('Wired','Wireless')", StringComparison.Ordinal),
     "firewall restrictions must use one valid interface type per rule without blocking the LifeLink RAS tunnel interface");
 Check(enableScript.Contains("Get-NetFirewallRule -PolicyStore ActiveStore -Name $expectedNames", StringComparison.Ordinal) &&
+      enableScript.Contains("$_ .PrimaryStatus", StringComparison.Ordinal) == false &&
+      enableScript.Contains("$_.PrimaryStatus -ne 'OK'", StringComparison.Ordinal) &&
       enableScript.Contains("effective firewall policy", StringComparison.Ordinal),
-    "the kill switch must confirm every block rule appears in Windows' effective firewall policy before reporting success");
+    "the kill switch must confirm every block rule is enabled, outbound, blocking and healthy in Windows' effective firewall policy before reporting success");
 Check(enableScript.Contains("-RemotePort @('53','853','5353','5355','137')", StringComparison.Ordinal) &&
       enableScript.Contains("-RemotePort @('53','853','5355')", StringComparison.Ordinal),
     "DNS, DNS-over-TLS, mDNS, LLMNR and NetBIOS name-resolution ports must be blocked outside the VPN");
