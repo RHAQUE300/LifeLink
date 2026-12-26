@@ -282,6 +282,13 @@ Check(killSwitchEnableIndex >= 0 && rasConnectIndex > killSwitchEnableIndex &&
       engineSource.Contains("_killSwitch.DisableAsync", StringComparison.Ordinal) &&
       engineSource.Contains("if (ex is VpnKillSwitchException) throw;", StringComparison.Ordinal),
     "LifeLink must activate the kill switch before opening RAS, remove it after teardown, and stop fallback after a kill-switch failure");
+var protocolSelectionStart = engineSource.IndexOf("var requestedProtocols =", StringComparison.Ordinal);
+var protocolSelectionEnd = engineSource.IndexOf("var candidates =", protocolSelectionStart, StringComparison.Ordinal);
+Check(protocolSelectionStart >= 0 && protocolSelectionEnd > protocolSelectionStart &&
+      engineSource[protocolSelectionStart..protocolSelectionEnd].Contains("\"auto\" or \"\"", StringComparison.Ordinal) &&
+      engineSource[protocolSelectionStart..protocolSelectionEnd].Contains("_ => throw new NotSupportedException", StringComparison.Ordinal),
+    "only explicit auto, SSTP and L2TP requests may connect; unsupported protocol names must not silently fall back to another wire protocol");
+
 Check(engineSource.Contains("endpoint.IpAddress ?? endpoint.Host", StringComparison.Ordinal),
     "SSTP and L2TP attempts against the same published relay must share one RAS identity");
 var monitorStart = engineSource.IndexOf("private async Task MonitorRouteAsync", StringComparison.Ordinal);
