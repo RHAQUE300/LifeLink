@@ -183,6 +183,9 @@ internal static class VpnProfileTranslator
             throw new NotSupportedException("The server advertises an unknown VPN protocol.");
         if (!VpnConnectorRegistry.IsSafePublicEndpoint(host, port))
             throw new ArgumentException("The server endpoint is invalid.", nameof(host));
+        if (!string.IsNullOrWhiteSpace(ipAddress) &&
+            !VpnConnectorRegistry.IsSafePublicEndpoint(ipAddress, port))
+            throw new ArgumentException("The published relay IP address is invalid.", nameof(ipAddress));
 
         var descriptor = VpnConnectorRegistry.Catalog.Single(x => x.Protocol == protocol);
         if (protocol != VpnProtocol.Sstp &&
