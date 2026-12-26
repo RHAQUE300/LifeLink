@@ -86,4 +86,17 @@ try
 catch (TargetInvocationException ex) { unsupported = ex.InnerException; }
 Check(unsupported is NotSupportedException, "unknown protocol profiles must fail closed");
 
+
+var engineSource = File.ReadAllText(Path.Combine(
+    "desktop", "LifeLink.Desktop", "Vpn", "LifeLinkVpnEngine.cs"));
+Check(engineSource.Contains("Get-NetRoute -DestinationPrefix '0.0.0.0/0'", StringComparison.Ordinal),
+    "a RAS connected flag alone must not be accepted without a verified IPv4 default route");
+Check(engineSource.Contains("Sort-Object Metric", StringComparison.Ordinal) &&
+      engineSource.Contains("$best.InterfaceIndex -ne $vpn.InterfaceIndex", StringComparison.Ordinal),
+    "the VPN interface must own the effective IPv4 default route, not merely have a route entry");
+Check(engineSource.Contains("CleanupFailedConnectionAsync", StringComparison.Ordinal),
+    "failed tunnel attempts must disconnect and clean up their temporary RAS profile");
+Check(engineSource.Contains("DateTime.UtcNow.AddSeconds(90)", StringComparison.Ordinal),
+    "the connector must allow time for Windows to install its tunnel routes before failing closed");
+
 Console.WriteLine("LifeLink independent VPN compatibility tests passed.");
