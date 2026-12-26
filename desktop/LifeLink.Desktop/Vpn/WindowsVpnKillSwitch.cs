@@ -35,13 +35,28 @@ internal sealed class WindowsVpnKillSwitch
 
     public bool IsActive => File.Exists(_markerPath);
 
-    public async Task EnableAsync(string relayIp, CancellationToken cancellationToken)
+    public string? GetPersistedConnectionName()
+    {
+        try
+        {
+            var state = File.ReadAllText(_markerPath);
+            var separator = state.IndexOf('|');
+            if (separator < 0 || !state.StartsWith("active:", StringComparison.Ordinal)) return null;
+            var name = state[(separator + 1)..].Trim();
+            return IsLifeLinkConnectionName(name) ? name : null;
+        }
+        catch { return null; }
+    }
+
+    public async Task EnableAsync(string relayIp, string connectionName, CancellationToken cancellationToken)
     {
         if (!OperatingSystem.IsWindows())
             throw new PlatformNotSupportedException("The LifeLink kill switch requires Windows Defender Firewall.");
+        if (!IsLifeLinkConnectionName(connectionName))
+            throw new ArgumentException("The LifeLink VPN phonebook name is invalid.", nameof(connectionName));
 
         var blockedIpv4 = BuildPublicIpv4BlockRanges(relayIp);
-        var script = BuildEnableScript(relayIp, blockedIpv4, _markerPath);
+        var script = BuildEnableScript(relayIp, connectionName, blockedIpv4, _markerPath);
         await RunElevatedScriptAsync(script, cancellationToken).ConfigureAwait(false);
 
         if (!IsActive)
@@ -125,7 +140,7 @@ internal sealed class WindowsVpnKillSwitch
         return blocked.ToArray();
     }
 
-    internal static string BuildEnableScript(string relayIp, IReadOnlyList<string> blockedIpv4, string markerPath)
+    internal static string BuildEnableScript(string relayIp, string connectionName, IReadOnlyList<string> blockedIpv4, string markerPath)
     {
         if (!IPAddress.TryParse(relayIp, out var relay) ||
             relay.AddressFamily != System.Net.Sockets.AddressFamily.InterNetwork ||
@@ -133,10 +148,12 @@ internal sealed class WindowsVpnKillSwitch
             throw new ArgumentException("The kill-switch exception must be a validated public IPv4 relay.", nameof(relayIp));
         if (blockedIpv4.Count == 0)
             throw new ArgumentException("The IPv4 kill-switch block list cannot be empty.", nameof(blockedIpv4));
+        if (!IsLifeLinkConnectionName(connectionName))
+            throw new ArgumentException("The LifeLink VPN phonebook name is invalid.", nameof(connectionName));
 
         var marker = PowerShellLiteral(markerPath);
         var group = PowerShellLiteral(FirewallGroup);
-        var stateValue = PowerShellLiteral("active:" + relay.ToString());
+        var stateValue = PowerShellLiteral("active:" + relay.ToString() + "|" + connectionName);
         var ranges = "@(" + string.Join(",", blockedIpv4.Select(PowerShellLiteral)) + ")";
         var builder = new StringBuilder();
         builder.AppendLine("$ErrorActionPreference = 'Stop'");
@@ -204,6 +221,11 @@ internal sealed class WindowsVpnKillSwitch
         BinaryPrimitives.WriteUInt32BigEndian(bytes, value);
         return new IPAddress(bytes).ToString();
     }
+
+    private static bool IsLifeLinkConnectionName(string value) =>
+        value.Length == 21 &&
+        value.StartsWith("LifeLink-", StringComparison.Ordinal) &&
+        value.Skip(9).All(character => character is >= '0' and <= '9' or >= 'A' and <= 'F');
 
     private static string PowerShellLiteral(string value) =>
         "'" + value.Replace("'", "''", StringComparison.Ordinal) + "'";
