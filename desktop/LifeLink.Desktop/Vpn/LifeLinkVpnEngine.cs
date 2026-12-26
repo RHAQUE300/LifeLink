@@ -5,7 +5,7 @@ using System.Text;
 namespace LifeLink.Desktop.Vpn;
 
 /// <summary>
-/// LifeLink-owned connector for the Windows built-in SSTP/RAS stack.
+/// LifeLink-owned connector for the Windows built-in SSTP and L2TP/IPsec RAS stacks.
 /// It creates a per-user phonebook entry and drives the OS tunnel API through
 /// the inbox Windows networking tools; no third-party VPN application/runtime
 /// is installed, launched, or required.
@@ -34,7 +34,7 @@ internal sealed class WindowsRasVpnConnector : IVpnProtocolConnector
     public async Task ConnectAsync(VpnConnectionProfile profile, CancellationToken cancellationToken)
     {
         if (!OperatingSystem.IsWindows())
-            throw new PlatformNotSupportedException("LifeLink's native SSTP connector currently requires Windows 10 or later.");
+            throw new PlatformNotSupportedException("LifeLink's native RAS connector currently requires Windows 10 or later.");
         var expectedPort = Protocol == VpnProtocol.Sstp ? 443 : 500;
         var expectedCredential = Protocol == VpnProtocol.Sstp
             ? VpnCredentialKind.UsernamePassword
@@ -68,12 +68,12 @@ internal sealed class WindowsRasVpnConnector : IVpnProtocolConnector
                 new[] { _entryName, PublicRelayUsername, PublicRelayPassword },
                 cancellationToken).ConfigureAwait(false);
             if (result.ExitCode != 0)
-                throw new IOException("Windows could not establish the SSTP connection. " + SafeOutput(result.Output));
+                throw new IOException("Windows could not establish the selected native VPN connection. " + SafeOutput(result.Output));
 
             // RAS can report Connected before Windows has installed the default
             // route. Do not advertise a working tunnel until its full IPv4 route
             // is the effective default route.
-            var deadline = DateTime.UtcNow.AddSeconds(90);
+            var deadline = DateTime.UtcNow.AddSeconds(180);
             while (DateTime.UtcNow < deadline)
             {
                 cancellationToken.ThrowIfCancellationRequested();
@@ -81,7 +81,7 @@ internal sealed class WindowsRasVpnConnector : IVpnProtocolConnector
                 await Task.Delay(TimeSpan.FromSeconds(1), cancellationToken).ConfigureAwait(false);
             }
 
-            throw new IOException("Windows connected the SSTP session but did not install a verified full-tunnel IPv4 default route within 90 seconds.");
+            throw new IOException("Windows connected the VPN session but did not install a verified full-tunnel IPv4 default route within 180 seconds.");
         }
         catch
         {
@@ -99,7 +99,7 @@ internal sealed class WindowsRasVpnConnector : IVpnProtocolConnector
             cancellationToken).ConfigureAwait(false);
 
         if (await IsRasConnectedAsync(cancellationToken).ConfigureAwait(false))
-            throw new IOException("Windows still reports the LifeLink SSTP connection as active. " + SafeOutput(result.Output));
+            throw new IOException("Windows still reports the LifeLink VPN connection as active. " + SafeOutput(result.Output));
 
         var name = PowerShellLiteral(_entryName);
         await RunPowerShellAsync(
@@ -199,7 +199,7 @@ internal sealed class WindowsRasVpnConnector : IVpnProtocolConnector
         if (!process.Start()) throw new IOException("Windows could not start its built-in VPN networking utility.");
 
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        timeout.CancelAfter(TimeSpan.FromMinutes(2));
+        timeout.CancelAfter(TimeSpan.FromMinutes(5));
         try
         {
             var stdout = process.StandardOutput.ReadToEndAsync(timeout.Token);
@@ -213,7 +213,7 @@ internal sealed class WindowsRasVpnConnector : IVpnProtocolConnector
             try { if (!process.HasExited) process.Kill(entireProcessTree: true); }
             catch { /* The process may have exited between the check and termination. */ }
             if (cancellationToken.IsCancellationRequested) throw;
-            throw new TimeoutException("The Windows VPN networking utility did not respond within two minutes.");
+            throw new TimeoutException("The Windows VPN networking utility did not respond within five minutes.");
         }
     }
 
@@ -296,6 +296,7 @@ internal sealed class LifeLinkVpnEngine : IDisposable
                 try
                 {
                     await connector.ConnectAsync(profile, CancellationToken.None).ConfigureAwait(false);
+                    StartRouteMonitor(connector, country);
                     Set("connected", "Windows confirmed that LifeLink's native " +
                         (candidate == VpnProtocol.Sstp ? "SSTP" : "L2TP/IPsec") +
                         " tunnel is connected to " + country + ".");
@@ -315,7 +316,7 @@ internal sealed class LifeLinkVpnEngine : IDisposable
         }
         catch (Exception ex)
         {
-            Set("error", "LifeLink could not establish the native SSTP tunnel: " + ex.Message);
+            Set("error", "LifeLink could not establish a native VPN tunnel: " + ex.Message);
             throw;
         }
     }
@@ -370,7 +371,7 @@ internal sealed class LifeLinkVpnEngine : IDisposable
                 // consecutive failed checks are enough to mark protection unknown.
                 consecutiveRouteFailures++;
                 if (consecutiveRouteFailures < 2) continue;
-                Set("error", "LifeLink detected that the SSTP tunnel's verified IPv4 default route was lost for " +
+                Set("error", "LifeLink detected that the native VPN tunnel's verified IPv4 default route was lost for " +
                     country + ". The connection is no longer considered protected; disconnect or reconnect. " +
                     "An automatic network kill switch is not yet available.");
                 return;
