@@ -12,8 +12,8 @@ internal interface IVpnServerDirectory
 
 /// <summary>
 /// Reads VPN Gate's official server-list HTML because its compact CSV feed
-/// omits protocol availability and SSTP's per-server hostname/port.
-/// A row is returned only when the official page explicitly advertises MS-SSTP.
+/// omits protocol availability and SSTP's per-server hostname/port. Each
+/// protocol is emitted only when that row explicitly advertises it.
 /// </summary>
 internal sealed class VpnGateSstpDirectory : IVpnServerDirectory
 {
@@ -21,7 +21,7 @@ internal sealed class VpnGateSstpDirectory : IVpnServerDirectory
     private const int MaximumResponseBytes = 8 * 1024 * 1024;
     private static readonly HttpClient Client = CreateClient();
 
-    public string Name => "VPN Gate (official MS-SSTP directory)";
+    public string Name => "VPN Gate (official protocol directory)";
 
     public async Task<IReadOnlyList<VpnEndpoint>> DiscoverAsync(CancellationToken cancellationToken)
     {
@@ -56,21 +56,43 @@ internal sealed class VpnGateSstpDirectory : IVpnServerDirectory
         var endpoints = new Dictionary<string, VpnEndpoint>(StringComparer.OrdinalIgnoreCase);
         foreach (Match row in Regex.Matches(html, @"<tr\b[^>]*>(.*?)</tr>", RegexOptions.IgnoreCase | RegexOptions.Singleline))
         {
-            var text = WebUtility.HtmlDecode(Regex.Replace(row.Groups[1].Value, @"<[^>]+>", " "));
+            var rawRow = row.Groups[1].Value;
+            var text = WebUtility.HtmlDecode(Regex.Replace(rawRow, @"<[^>]+>", " "));
             text = Regex.Replace(text, @"\s+", " ").Trim();
-
-            // Do not infer SSTP support from the generic VPN Gate CSV record.
-            // The official HTML row must contain the MS-SSTP column's explicit
-            // "SSTP Hostname" value, including any non-standard TCP port.
-            var sstp = Regex.Match(text,
-                @"SSTP\s*Hostname\s*:\s*(?<host>(?:[a-z0-9-]+\.)+[a-z]{2,})(?::(?<port>\d{1,5}))?",
-                RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
-            if (!sstp.Success) continue;
 
             var server = Regex.Match(text,
                 @"^(?<country>.+?)\s+(?<ddns>(?:[a-z0-9-]+\.)+[a-z]{2,})\s+(?<ip>(?:\d{1,3}\.){3}\d{1,3})\b",
                 RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
             if (!server.Success) continue;
+
+            var country = server.Groups["country"].Value.Trim();
+            var ddns = server.Groups["ddns"].Value.TrimEnd('.');
+            var ip = server.Groups["ip"].Value;
+            if (!VpnConnectorRegistry.IsSafePublicEndpoint(ddns, 443) ||
+                !VpnConnectorRegistry.IsSafePublicEndpoint(ip, 443))
+                continue;
+
+            // The L2TP column is explicit in the official table. Do not infer
+            // availability merely because the same relay advertises SSTP.
+            var supportsL2tp = Regex.IsMatch(text,
+                @"L2TP/IPsec\s*Connect\s+guide",
+                RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+            if (supportsL2tp)
+            {
+                const int l2tpPort = 500;
+                var l2tpId = $"l2tp:{ddns}:{l2tpPort}";
+                endpoints[l2tpId] = new VpnEndpoint(
+                    l2tpId, ddns, l2tpPort, VpnProtocol.L2tpIpsec,
+                    "VPN Gate official server list", country,
+                    IsFree: true, OperatorVerified: false, IpAddress: ip);
+            }
+
+            // SSTP requires the exact per-server TLS hostname and TCP port
+            // published in the MS-SSTP column, not the generic DDNS/IP pair.
+            var sstp = Regex.Match(text,
+                @"SSTP\s*Hostname\s*:\s*(?<host>(?:[a-z0-9-]+\.)+[a-z]{2,})(?::(?<port>\d{1,5}))?",
+                RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+            if (!sstp.Success) continue;
 
             var host = sstp.Groups["host"].Value.TrimEnd('.');
             var port = sstp.Groups["port"].Success
@@ -79,15 +101,16 @@ internal sealed class VpnGateSstpDirectory : IVpnServerDirectory
             if (port is < 1 or > 65535 || !VpnConnectorRegistry.IsSafePublicEndpoint(host, port))
                 continue;
 
-            var country = server.Groups["country"].Value.Trim();
-            var id = $"sstp:{host}:{port}";
-            endpoints[id] = new VpnEndpoint(
-                id, host, port, VpnProtocol.Sstp, "VPN Gate official server list",
-                country, IsFree: true, OperatorVerified: false);
+            var sstpId = $"sstp:{host}:{port}";
+            endpoints[sstpId] = new VpnEndpoint(
+                sstpId, host, port, VpnProtocol.Sstp,
+                "VPN Gate official server list", country,
+                IsFree: true, OperatorVerified: false, IpAddress: ip);
         }
 
         return endpoints.Values
             .OrderBy(endpoint => endpoint.Country, StringComparer.OrdinalIgnoreCase)
+            .ThenBy(endpoint => endpoint.Protocol)
             .ThenBy(endpoint => endpoint.Host, StringComparer.OrdinalIgnoreCase)
             .ToArray();
     }
