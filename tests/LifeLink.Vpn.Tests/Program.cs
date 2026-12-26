@@ -64,6 +64,18 @@ var l2tpProfile = normalize.Invoke(null, new object?[]
 var l2tpProfileEndpoint = l2tpProfile.GetType().GetProperty("Endpoint")!.GetValue(l2tpProfile)!;
 Check(l2tpProfileEndpoint.GetType().GetProperty("IpAddress")!.GetValue(l2tpProfileEndpoint) as string == "1.1.1.1",
     "the canonical connection profile must preserve the official relay IP for L2TP pinning");
+Exception? privateRelayIp = null;
+try
+{
+    normalize.Invoke(null, new object?[]
+    {
+        "L2TP/IPsec", "vpn-l2tp.opengw.net", 500, "official-test-directory", parameters,
+        preSharedKey, "vpn", "vpn", "France", true, "192.168.1.1"
+    });
+}
+catch (TargetInvocationException ex) { privateRelayIp = ex.InnerException; }
+Check(privateRelayIp is ArgumentException,
+    "private relay IPs must be rejected before they can be pinned into a native VPN profile");
 
 // The VPN Gate compact CSV does not expose the SSTP host/port. Only explicit
 // MS-SSTP metadata in an official server-list row is eligible for discovery.
