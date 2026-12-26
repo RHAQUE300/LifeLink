@@ -52,8 +52,8 @@ var customSstp = normalize.Invoke(null, new object?[]
     "SSTP", "vpn.example.net", 1700, "official-test-directory", parameters,
     usernamePassword, "vpn", "vpn", "Test", true
 })!;
-Check((int)customSstp.GetType().GetProperty("Endpoint")!.GetValue(customSstp)!
-    .GetType().GetProperty("Port")!.GetValue(customSstp.GetType().GetProperty("Endpoint")!.GetValue(customSstp))! == 1700,
+var customEndpoint = customSstp.GetType().GetProperty("Endpoint")!.GetValue(customSstp)!;
+Check((int)customEndpoint.GetType().GetProperty("Port")!.GetValue(customEndpoint)! == 1700,
     "official SSTP custom TCP ports must survive profile normalization");
 
 // The VPN Gate compact CSV does not expose the SSTP host/port. Only explicit
