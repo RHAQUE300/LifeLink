@@ -10,8 +10,7 @@ internal enum VpnProtocol
     SoftEther,
     Ikev2,
     Sstp,
-    L2tpIpsec,
-    OpenVpn
+    L2tpIpsec
 }
 
 internal enum VpnCredentialKind { None, UsernamePassword, Certificate, PublicKey, PreSharedKey }
@@ -69,9 +68,7 @@ internal sealed class VpnConnectorRegistry
             Descriptor(VpnProtocol.Ikev2, "IKEv2/IPsec", new[] { 500, 4500 }, VpnCredentialKind.Certificate, VpnCredentialKind.UsernamePassword),
             Descriptor(VpnProtocol.Sstp, "SSTP", new[] { 443 }, VpnCredentialKind.Certificate, VpnCredentialKind.UsernamePassword),
             Descriptor(VpnProtocol.L2tpIpsec, "L2TP/IPsec", new[] { 500, 1701, 4500 }, VpnCredentialKind.PreSharedKey, VpnCredentialKind.UsernamePassword),
-            // Recognised only for migration/import diagnostics. There is
-            // intentionally no connector implementation or runtime dependency.
-            Descriptor(VpnProtocol.OpenVpn, "OpenVPN (unsupported)", new[] { 1194 }, VpnCredentialKind.Certificate, VpnCredentialKind.UsernamePassword)
+            Descriptor(VpnProtocol.L2tpIpsec, "L2TP/IPsec", new[] { 500, 1701, 4500 }, VpnCredentialKind.PreSharedKey, VpnCredentialKind.UsernamePassword)
         });
 
     public IReadOnlyCollection<VpnProtocol> AvailableProtocols => _connectors.Keys.ToArray();
@@ -79,14 +76,12 @@ internal sealed class VpnConnectorRegistry
     public void Register(IVpnProtocolConnector connector)
     {
         ArgumentNullException.ThrowIfNull(connector);
-        if (connector.Protocol == VpnProtocol.OpenVpn)
-            throw new NotSupportedException("LifeLink does not implement or launch the OpenVPN application or runtime.");
         if (!_connectors.TryAdd(connector.Protocol, connector))
             throw new InvalidOperationException($"A connector for {connector.Protocol} is already registered.");
     }
 
     public bool CanConnect(VpnEndpoint endpoint) =>
-        endpoint.Protocol != VpnProtocol.OpenVpn && _connectors.ContainsKey(endpoint.Protocol);
+        _connectors.ContainsKey(endpoint.Protocol);
 
     public IVpnProtocolConnector GetConnector(VpnProtocol protocol) =>
         _connectors.TryGetValue(protocol, out var connector)
@@ -103,7 +98,6 @@ internal sealed class VpnConnectorRegistry
             "ikev2" or "ikev2ipsec" => VpnProtocol.Ikev2,
             "sstp" => VpnProtocol.Sstp,
             "l2tp" or "l2tpipsec" => VpnProtocol.L2tpIpsec,
-            "openvpn" or "ovpn" => VpnProtocol.OpenVpn,
             _ => (VpnProtocol)(-1)
         };
         return Enum.IsDefined(protocol);
@@ -146,8 +140,6 @@ internal static class VpnProfileTranslator
     {
         if (!VpnConnectorRegistry.TryParseProtocol(protocolName, out var protocol))
             throw new NotSupportedException("The server advertises an unknown VPN protocol.");
-        if (protocol == VpnProtocol.OpenVpn)
-            throw new NotSupportedException("OpenVPN endpoints are intentionally excluded from LifeLink.");
         if (!VpnConnectorRegistry.IsSafePublicEndpoint(host, port))
             throw new ArgumentException("The server endpoint is invalid.", nameof(host));
 
