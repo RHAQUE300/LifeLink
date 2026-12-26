@@ -154,7 +154,7 @@ internal static class VpnProfileTranslator
                 country, isFree),
             credentialKind,
             new ReadOnlyDictionary<string, string>(
-                new Dictionary<string, string>(parameters ?? new Dictionary<string, string>(), StringComparer.OrdinalIgnoreCase)),
+                (parameters ?? new Dictionary<string, string>()).ToDictionary(pair => pair.Key, pair => pair.Value, StringComparer.OrdinalIgnoreCase)),
             username,
             secret);
     }
