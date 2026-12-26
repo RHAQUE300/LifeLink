@@ -1,34 +1,40 @@
 # LifeLink Adaptive VPN — connector architecture
 
-LifeLink owns the product experience, connection orchestration, endpoint discovery, compatibility decisions, diagnostics, and security policy. Protocol support is provided by separately registered connector modules.
+LifeLink owns the product experience, endpoint discovery, protocol selection, connection orchestration, diagnostics and security policy. Each supported wire protocol is implemented by an independently registered connector. No third-party VPN application or complete client is installed, launched or required.
 
-## Current foundation
+## Implemented foundation
 
 - Canonical endpoint and connection-profile models.
-- Explicit protocol catalogue: WireGuard, SoftEther, IKEv2/IPsec, SSTP, and L2TP/IPsec.
-- Connector registry: only protocols with an installed connector can be selected as connectable.
-- Provider-to-canonical-profile normalisation with endpoint, port, and authentication-type validation.
-- Multi-directory discovery abstraction that isolates directory failures and filters out endpoints for which LifeLink has no connector.
-- An official VPN Gate HTML parser that requires an explicit MS-SSTP advertisement and preserves the advertised SSTP hostname and non-standard TCP port. The compact VPN Gate CSV is not treated as proof of protocol availability.
-- Secrets are separate from endpoint metadata and must never be logged or persisted in discovery caches.
+- Protocol catalogue covering WireGuard, SoftEther, IKEv2, SSTP and L2TP/IPsec.
+- Factory-based connector registry; only registered connectors are selectable.
+- Provider metadata normalisation with endpoint, port and authentication validation.
+- Multi-directory discovery abstraction that isolates source failures and filters unsupported protocols.
+- Native Windows RAS connectors for SSTP and L2TP/IPsec.
+- Full-tunnel configuration and route verification before the UI reports a connection as established.
+- Background route monitoring; a lost or unverifiable route changes the connection state to an error.
+- Public endpoint validation, DNS resolution checks and separation of credentials from server metadata.
 
-## Critical compatibility rule
+## Compatibility rules
 
-Configuration translation is not protocol translation. A profile for one wire protocol cannot be made compatible with a different server protocol by renaming fields or rewriting a file. Each connector must implement the actual handshake, cryptography, packet transport, authentication, lifecycle, and leak-safe teardown for its protocol.
+Configuration translation is not wire-protocol translation. A profile cannot be converted to another protocol by renaming fields. Each connector must implement the real protocol negotiation, authentication, cryptography, packet transport, routing and teardown.
 
-## Implementation sequence
+The current Windows connector uses the networking stack included with Windows. It does not bundle another VPN client. The public VPN Gate directory provides SSTP and L2TP/IPsec-compatible relays, but its compact CSV does not provide the full protocol-specific port metadata for every relay. The current discovery adapter uses the advertised relay hostname and default ports; protocol fallback handles some unavailable endpoints, but custom SSTP ports still need an explicit directory adapter.
 
-1. Implement and test a native Windows WireGuard connector, including adapter lifecycle, key handling, route/DNS policy, kill switch, and rollback.
-2. Implement SoftEther compatibility as an independent connector after selecting and auditing a library/protocol implementation that does not require a separate VPN application.
-3. Add native Windows IKEv2, SSTP, and L2TP/IPsec adapters where server-side authentication and certificate requirements are met.
-4. Add directory providers with protocol metadata, operator/permission checks, freshness, health probes, and free/paid classification.
-5. Connect the registry to the LifeLink island and workspace; expose only genuinely supported endpoints.
-6. Add packet-level integration tests, failure injection, route-leak tests, Windows CI, and live relay tests before enabling a connector by default.
+## Security status and remaining work
 
-## Server reality
+- **Not yet implemented:** a Windows Filtering Platform kill switch that blocks traffic outside the tunnel during connection, route loss and shutdown.
+- **Not yet completed:** DNS leak tests, IPv6 leak enforcement, route rollback/failure-injection tests, packet-level integration tests and independent security review.
+- Public volunteer relays are operated by third parties and may be unreliable or untrustworthy. Do not use the current prototype for sensitive traffic.
 
-Public server directories do not imply universal compatibility. A free relay is usable only when its operator permits access and it exposes a protocol for which LifeLink has a complete connector and the required credentials or keys. The current public volunteer directory data is not automatically compatible with every connector.
+## Next implementation sequence
 
-## Status
+1. Implement the WFP kill switch and test that traffic cannot escape before, during or after a tunnel failure.
+2. Add an official server-directory adapter that reads each relay's actual protocol support, advertised SSTP hostname and port, rather than assuming default port availability.
+3. Add an independent WireGuard connector using a protocol library as a component, not a separate VPN application.
+4. Add a SoftEther protocol connector without embedding or launching the full SoftEther client.
+5. Add native IKEv2 support and broaden server providers.
+6. Complete route/DNS/IPv6 leak tests, Windows CI and live relay validation before enabling each connector by default.
 
-This PR establishes the connector boundary and discovery contract only. It does not claim that a production tunnel connector or a verified free-server pool is complete. Do not expose a protocol as connectable until its connector and security tests are implemented.
+## Current status
+
+The PR now contains working connector architecture and native Windows SSTP/L2TP connection code, not just a UI scaffold. It remains an early implementation: the kill switch and full leak-prevention test suite are still outstanding, and the free-server directory adapter needs richer protocol metadata.
