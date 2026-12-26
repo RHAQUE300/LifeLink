@@ -50,13 +50,16 @@ internal sealed class WindowsRasVpnConnector : IVpnProtocolConnector
         var checkScript = "$ErrorActionPreference='Stop'; try { " +
             "$v=Get-VpnConnection -ErrorAction Stop | Where-Object { $_.Name -eq '" + name +
             "' } | Select-Object -First 1; " +
-            "if($null -eq $v -or $v.ConnectionStatus -ne 'Connected'){exit 1}; exit 0" +
+            "if($null -eq $v){exit 1}; " +
+            "if([string]$v.ConnectionStatus -eq 'Disconnected'){exit 1}; " +
+            "if([string]$v.ConnectionStatus -eq 'Connected'){exit 0}; " +
+            "[Console]::Error.WriteLine('Unexpected RAS status: ' + [string]$v.ConnectionStatus); exit 2" +
             " } catch { [Console]::Error.WriteLine($_.Exception.Message); exit 2 }";
         var status = await RunPowerShellRawAsync(checkScript, cancellationToken).ConfigureAwait(false);
         if (status.ExitCode == 0)
             throw new IOException("Windows still reports the previous LifeLink RAS tunnel as connected. The firewall kill switch was retained.");
         if (status.ExitCode != 1)
-            throw new IOException("Windows could not verify that the previous LifeLink RAS tunnel is disconnected. " + SafeOutput(status.Output));
+            throw new IOException("Windows could not confirm an absent or explicitly Disconnected RAS profile. The firewall kill switch was retained. " + SafeOutput(status.Output));
 
         await RunPowerShellAsync(
             "$ErrorActionPreference='Stop'; Remove-VpnConnection -Name '" + name + "' -Force -ErrorAction SilentlyContinue",
@@ -180,14 +183,17 @@ internal sealed class WindowsRasVpnConnector : IVpnProtocolConnector
         var script = "$ErrorActionPreference='Stop'; try { " +
             "$v=Get-VpnConnection -ErrorAction Stop | Where-Object { $_.Name -eq '" + name +
             "' } | Select-Object -First 1; " +
-            "if($null -eq $v -or $v.ConnectionStatus -ne 'Connected'){exit 1}; exit 0" +
+            "if($null -eq $v){exit 1}; " +
+            "if([string]$v.ConnectionStatus -eq 'Disconnected'){exit 1}; " +
+            "if([string]$v.ConnectionStatus -eq 'Connected'){exit 0}; " +
+            "[Console]::Error.WriteLine('Unexpected RAS status: ' + [string]$v.ConnectionStatus); exit 2" +
             " } catch { [Console]::Error.WriteLine($_.Exception.Message); exit 2 }";
         var result = await RunPowerShellRawAsync(script, cancellationToken).ConfigureAwait(false);
         return result.ExitCode switch
         {
             0 => true,
             1 => false,
-            _ => throw new IOException("Windows could not verify the LifeLink VPN connection state. " + SafeOutput(result.Output))
+            _ => throw new IOException("Windows could not verify that the LifeLink VPN profile is absent, connected or explicitly disconnected. " + SafeOutput(result.Output))
         };
     }
 
