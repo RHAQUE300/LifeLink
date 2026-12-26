@@ -35,18 +35,23 @@ internal sealed class WindowsRasVpnConnector : IVpnProtocolConnector
     {
         if (!OperatingSystem.IsWindows())
             throw new PlatformNotSupportedException("LifeLink's native RAS connector currently requires Windows 10 or later.");
-        var expectedPort = Protocol == VpnProtocol.Sstp ? 443 : 500;
+        var validPort = Protocol == VpnProtocol.Sstp
+            ? profile.Endpoint.Port is >= 1 and <= 65535
+            : profile.Endpoint.Port == 500;
         var expectedCredential = Protocol == VpnProtocol.Sstp
             ? VpnCredentialKind.UsernamePassword
             : VpnCredentialKind.PreSharedKey;
-        if (profile.Endpoint.Protocol != Protocol || profile.Endpoint.Port != expectedPort ||
+        if (profile.Endpoint.Protocol != Protocol || !validPort ||
             profile.CredentialKind != expectedCredential)
             throw new NotSupportedException("The selected endpoint profile is incompatible with this Windows VPN connector.");
         if (!string.Equals(profile.Username, PublicRelayUsername, StringComparison.Ordinal) ||
             !string.Equals(profile.Secret, PublicRelayPassword, StringComparison.Ordinal))
             throw new UnauthorizedAccessException("The public relay authentication profile is not valid.");
 
-        var server = PowerShellLiteral(profile.Endpoint.Host);
+        var serverAddress = Protocol == VpnProtocol.Sstp && profile.Endpoint.Port != 443
+            ? profile.Endpoint.Host + ":" + profile.Endpoint.Port.ToString(System.Globalization.CultureInfo.InvariantCulture)
+            : profile.Endpoint.Host;
+        var server = PowerShellLiteral(serverAddress);
         var name = PowerShellLiteral(_entryName);
         var tunnelType = Protocol == VpnProtocol.Sstp ? "Sstp" : "L2tp";
         var sharedSecret = Protocol == VpnProtocol.L2tpIpsec ? "-L2tpPsk '" + PublicRelayPassword + "' " : "";
