@@ -100,7 +100,7 @@ assert.equal(servers[0].free, true);
 assert.equal(servers[0].source, 'VPN Gate public volunteer relay');
 assert.equal(servers[0].speedMbps, 973.331924);
 assert.equal(servers[0].host, 'jp-relay.opengw.net');
-assert.equal(servers[0].protocol, 'sstp');
+assert.equal(servers[0].protocol, 'auto', 'the desktop engine must choose only protocols verified by the official per-relay directory');
 assert.equal(rankServers(servers)[0].country, 'Japan', 'automatic ranking prioritises lower latency');
 assert.equal(isVpnSessionActive('connected'), true);
 assert.equal(isVpnSessionActive('connecting'), true);
