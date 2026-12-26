@@ -234,12 +234,14 @@ var disableScript = (string)buildDisableScript.Invoke(null, new object[]
 {
     @"C:\Users\Test\AppData\Local\LifeLink\Vpn\kill-switch.active"
 })!;
+var verifyScript = (string)buildVerifyScript.Invoke(null, Array.Empty<object>())!;
 
 // Export the exact generated PowerShell for syntax validation in Windows CI.
 var generatedScriptDirectory = Path.Combine(Environment.CurrentDirectory, "artifacts", "vpn-killswitch-generated");
 Directory.CreateDirectory(generatedScriptDirectory);
 File.WriteAllText(Path.Combine(generatedScriptDirectory, "enable.ps1"), enableScript);
 File.WriteAllText(Path.Combine(generatedScriptDirectory, "disable.ps1"), disableScript);
+File.WriteAllText(Path.Combine(generatedScriptDirectory, "verify.ps1"), verifyScript);
 
 Check(enableScript.Contains("LifeLinkVpnKillSwitchIPv4' + $interfaceType", StringComparison.Ordinal) &&
       enableScript.Contains("LifeLinkVpnKillSwitchIPv6' + $interfaceType", StringComparison.Ordinal),
@@ -268,7 +270,6 @@ Check(disableScript.Contains("Get-NetFirewallRule -Group $group", StringComparis
       disableScript.Contains("Remove-NetFirewallRule", StringComparison.Ordinal) &&
       disableScript.Contains("Remove-Item -LiteralPath $marker", StringComparison.Ordinal),
     "explicit disconnect must remove the firewall policy and its recovery marker");
-var verifyScript = (string)buildVerifyScript.Invoke(null, Array.Empty<object>())!;
 Check(verifyScript.Contains("Get-NetFirewallProfile", StringComparison.Ordinal) &&
       verifyScript.Contains("Get-NetFirewallRule -PolicyStore ActiveStore", StringComparison.Ordinal) &&
       verifyScript.Contains("LifeLinkVpnKillSwitchIPv4Wired", StringComparison.Ordinal) &&
