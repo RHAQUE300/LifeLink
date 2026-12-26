@@ -92,7 +92,6 @@ const network = require('../lifelink-network.js');
   const networkSource = fs.readFileSync(path.join(__dirname, '..', 'lifelink-network.js'), 'utf8');
   assert.doesNotMatch(networkSource, /repairRuntime|repair-runtime|external VPN client/,
     'the VPN workspace must not install or launch an external VPN application');
-    'runtime repair must remain inside the LifeLink desktop bridge, not launch an external VPN GUI');
   const integrationsScriptIndex = html.indexOf('<script src="./lifelink-integrations.js"></script>');
   const vpnBootstrapIndex = html.indexOf('<script>if(location.hash');
   const vpnBootstrap = html.slice(vpnBootstrapIndex, vpnBootstrapIndex + 120);
