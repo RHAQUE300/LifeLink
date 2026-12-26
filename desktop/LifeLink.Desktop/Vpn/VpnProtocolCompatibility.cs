@@ -110,7 +110,7 @@ internal sealed class VpnConnectorRegistry
         {
             var normalized = host.TrimEnd('.').ToLowerInvariant();
             return normalized.Length <= 253 &&
-                   normalized.Contains('.', StringComparison.Ordinal) &&
+                   normalized.Contains(".", StringComparison.Ordinal) &&
                    !normalized.Equals("localhost", StringComparison.Ordinal) &&
                    !normalized.EndsWith(".localhost", StringComparison.Ordinal) &&
                    !normalized.EndsWith(".local", StringComparison.Ordinal) &&
