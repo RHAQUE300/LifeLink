@@ -61,9 +61,9 @@ assert.ok(shelfMotionStart >= 0, 'smooth app shelf disclosure motion styles must
 const shelfMotionEnd = html.indexOf('</style>', shelfMotionStart);
 assert.ok(shelfMotionEnd > shelfMotionStart, 'the app shelf motion stylesheet must close');
 const shelfMotionCss = html.slice(shelfMotionStart, shelfMotionEnd);
-assert.ok(shelfMotionCss.includes('block-size 380ms cubic-bezier(.2,.8,.2,1)'),
+assert.ok(shelfMotionCss.includes('block-size var(--ll-motion-slow) var(--ll-motion-ease)'),
   'app shelf expansion must use a smooth height transition');
-assert.ok(shelfMotionCss.includes('opacity 240ms ease'),
+assert.ok(shelfMotionCss.includes('opacity var(--ll-motion-normal) var(--ll-motion-ease)'),
   'app shelf expansion must fade smoothly');
 assert.ok(shelfMotionCss.includes('prefers-reduced-motion:reduce'),
   'app shelf motion must respect reduced-motion preferences');
