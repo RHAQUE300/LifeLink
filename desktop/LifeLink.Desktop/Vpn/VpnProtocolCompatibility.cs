@@ -176,7 +176,8 @@ internal static class VpnProfileTranslator
         string? username = null,
         string? secret = null,
         string? country = null,
-        bool isFree = false)
+        bool isFree = false,
+        string? ipAddress = null)
     {
         if (!VpnConnectorRegistry.TryParseProtocol(protocolName, out var protocol))
             throw new NotSupportedException("The server advertises an unknown VPN protocol.");
@@ -193,7 +194,7 @@ internal static class VpnProfileTranslator
         return new VpnConnectionProfile(
             new VpnEndpoint($"{protocol}:{host}:{port}", host, port, protocol,
                 string.IsNullOrWhiteSpace(source) ? "Unknown directory" : source.Trim(),
-                country, isFree),
+                country, isFree, IpAddress: ipAddress),
             credentialKind,
             new ReadOnlyDictionary<string, string>(
                 (parameters ?? new Dictionary<string, string>()).ToDictionary(pair => pair.Key, pair => pair.Value, StringComparer.OrdinalIgnoreCase)),
