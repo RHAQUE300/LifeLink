@@ -584,6 +584,7 @@
       '<div class="ll-vpn-quick-copy"><div class="ll-vpn-quick-status"><span class="ll-vpn-quick-dot' + (connected ? ' is-connected' : status === 'connecting' ? ' is-connecting' : '') + '"></span><strong>' + escapeHtml(statusText) + '</strong></div>' +
       '<div class="ll-vpn-quick-meta">' + locationText + '</div>' +
       '<p class="sub">' + escapeHtml(state.connectionMessage || state.status || 'LifeLink VPN is ready.') + '</p>' +
+      (connected ? '<p class="sub" role="note" style="margin:6px 0 0;color:var(--mut)">Limited protection: IPv4 route verified. No OS-enforced kill switch or IPv6/DNS leak protection.</p>' : '') +
       (connected ? '<div class="ll-vpn-quick-meta">↓ ' + escapeHtml(formatBytes(state.bytesReceived)) + ' · ↑ ' + escapeHtml(formatBytes(state.bytesSent)) + '</div>' : '') +
       '</div>' +
       '</div>';
