@@ -172,6 +172,7 @@ var connectorSetupSource = engineSource[connectorConnectStart..connectorConnectE
 Check(connectorSetupSource.Contains("Existing LifeLink RAS profile changed state before replacement.", StringComparison.Ordinal) &&
       connectorSetupSource.Contains("[string]$old.ConnectionStatus -ne 'Disconnected'", StringComparison.Ordinal) &&
       connectorSetupSource.Contains("exit 42", StringComparison.Ordinal) &&
+      connectorSetupSource.Contains("Could not safely remove existing LifeLink RAS profile", StringComparison.Ordinal) &&
       connectorSetupSource.Contains("configureResult.ExitCode == 42", StringComparison.Ordinal) &&
       connectorSetupSource.Contains("RunPowerShellRawAsync(configure", StringComparison.Ordinal) &&
       !connectorSetupSource.Contains("rasdial.exe '", StringComparison.Ordinal),
