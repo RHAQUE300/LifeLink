@@ -92,12 +92,13 @@ internal sealed class WindowsRasSstpConnector : IVpnProtocolConnector
     private static async Task<(int ExitCode, string Output)> RunPowerShellAsync(string script, CancellationToken cancellationToken)
     {
         var encoded = Convert.ToBase64String(Encoding.Unicode.GetBytes(script));
-        return await RunProcessAsync(
+        var result = await RunProcessAsync(
             Path.Combine(Environment.SystemDirectory, "WindowsPowerShell", "v1.0", "powershell.exe"),
-            new[] { "-NoLogo", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "AllSigned", "-EncodedCommand", encoded },
-            cancellationToken).ConfigureAwait(false) is var result && result.ExitCode == 0
-                ? result
-                : throw new IOException("Windows rejected the LifeLink VPN connection configuration.");
+            new[] { "-NoLogo", "-NoProfile", "-NonInteractive", "-EncodedCommand", encoded },
+            cancellationToken).ConfigureAwait(false);
+        if (result.ExitCode != 0)
+            throw new IOException("Windows rejected the LifeLink VPN connection configuration. " + SafeOutput(result.Output));
+        return result;
     }
 
     private static async Task<(int ExitCode, string Output)> RunProcessAsync(
