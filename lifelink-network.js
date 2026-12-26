@@ -102,7 +102,7 @@
       const next = String(event.detail.status || 'disconnected');
       activeVpnState.connectionStatus = next;
       activeVpnState.connectionMessage = String(event.detail.message || 'VPN status unavailable.');
-      if (['error', 'missing-runtime', 'disconnected'].includes(next) &&
+      if (['error', 'error', 'disconnected'].includes(next) &&
           ['connecting', 'connected'].includes(previous)) {
         const failedRelay = activeVpnState.servers.find(server => server.id === activeVpnState.selectedId);
         activeVpnState.diagnosticHistory = saveVpnDiagnostic(root, {
@@ -208,7 +208,7 @@
       if (values.length !== headers.length) continue;
       const record = Object.fromEntries(headers.map((header, index) => [header, values[index]]));
       const ip = String(record.IP || '');
-        if (!/^(?:\d{1,3}\.){3}\d{1,3}$/.test(ip) || !isPublicIpv4(ip) || !config || !/^[A-Za-z0-9+/]+={0,2}$/.test(config)) continue;
+      if (!/^(?:\d{1,3}\.){3}\d{1,3}$/.test(ip) || !isPublicIpv4(ip)) continue;
       const octets = ip.split('.').map(Number);
       if (octets.some(part => part > 255)) continue;
       rows.push({
@@ -274,13 +274,10 @@
   }
 
   function isVpnSessionActive(status) {
-    return ['connected', 'connecting', 'disconnecting', 'installing-runtime'].includes(String(status || ''));
+    return ['connected', 'connecting', 'disconnecting', 'connecting'].includes(String(status || ''));
   }
 
-  function hasMacTunnelblickBridge(target) {
-    const handler = target && target.webkit && target.webkit.messageHandlers && target.webkit.messageHandlers.lifelinkNative;
-    return !!(target && target.__LIFELINK_NATIVE_MAC__ && handler && typeof handler.postMessage === 'function');
-  }
+  function hasMacNativeVpnBridge() { return false; }
 
   function render(panel, state) {
     const sessionActive = isVpnSessionActive(state.connectionStatus);
@@ -290,10 +287,10 @@
     const visible = selectedCountry === 'all' ? servers : servers.filter(server => server.country === selectedCountry);
     const selected = servers.find(server => server.id === state.selectedId) || null;
     const latestDiagnostic = state.diagnosticHistory && state.diagnosticHistory[state.diagnosticHistory.length - 1];
-    const macTunnelblick = hasMacTunnelblickBridge(root);
+    const macnative macOS VPN connector = false;
     const managementEvents = (state.managementEvents || []).slice(-50);
     const managementState = state.managementState || 'Waiting for native tunnel';
-    const liveConsoleHtml = !macTunnelblick
+    const liveConsoleHtml = !macnative macOS VPN connector
       ? '<section style="margin-top:14px;padding:14px;border:1px solid var(--gb);border-radius:14px;background:rgba(20,28,45,.035)">' +
         '<div class="row" style="justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin:0;padding:0;border:0">' +
           '<div><h3 style="margin:0;font-size:15px">LifeLink native VPN live interface</h3><p class="sub" style="margin:3px 0 0">Authenticated management channel · same LifeLink native VPN process</p></div>' +
@@ -318,28 +315,23 @@
         '<pre style="white-space:pre-wrap;overflow-wrap:anywhere;max-height:260px;overflow:auto;font:12px/1.5 monospace;margin:6px 0">' + escapeHtml(latestDiagnostic.message) + '</pre>' +
         '<button type="button" class="btn" data-vpn-action="copy-diagnostics">Copy saved VPN diagnostics</button></details>'
       : '';
-    const nativeBridge = root && root.chrome && root.chrome.webview || (macTunnelblick ? {
+    const nativeBridge = root && root.chrome && root.chrome.webview || (macnative macOS VPN connector ? {
       postMessage: payload => root.webkit.messageHandlers.lifelinkNative.postMessage(payload)
     } : null);
     const connectDisabled = !nativeBridge || !selected ||
       ['disconnecting', 'installing-runtime', 'missing-runtime'].includes(state.connectionStatus) ||
-      (macTunnelblick && state.connectionStatus === 'connecting');
-    const connectLabel = macTunnelblick ? 'Import to Tunnelblick' :
-      state.connectionStatus === 'installing-runtime' ? 'Preparing VPN engine…' :
+      (macnative macOS VPN connector && state.connectionStatus === 'connecting');
+    const connectLabel = macnative macOS VPN connector ? 'Import to native macOS VPN connector' :
       state.connectionStatus === 'missing-runtime' ? 'Repair VPN engine first' :
       (state.connectionStatus === 'connected' || state.connectionStatus === 'connecting' || state.connectionStatus === 'error' ? 'Disconnect VPN' : state.connectionStatus === 'disconnecting' ? 'Disconnecting…' : 'Connect' + (selected ? ' to ' + escapeHtml(selected.country) : ''));
-    const runtimeLink = state.connectionStatus === 'missing-runtime'
-      ? (macTunnelblick ? ' <a href="https://www.tunnelblick.net/downloads.html" target="_blank" rel="noopener noreferrer">Install free Tunnelblick</a>' : ' <a href="https://LifeLink native VPN.net/community-downloads/" target="_blank" rel="noopener noreferrer">Install LifeLink native VPN Community</a>') : '';
-    const runtimeRepairButton = state.connectionStatus === 'missing-runtime' && !macTunnelblick && nativeBridge
-      ? '<button type="button" class="btn pri" data-vpn-action="repair-runtime">Repair LifeLink native VPN with LifeLink</button>'
-      : state.connectionStatus === 'installing-runtime'
-        ? '<span class="tag">Repairing LifeLink native VPN runtime…</span>' : '';
+    const runtimeLink = '';
+    const runtimeRepairButton = '';
     const importProfileHtml = '';
     panel.innerHTML = [
       '<section class="glass card" style="grid-column:1/-1;padding:20px">',
       '<div class="row" style="justify-content:space-between;gap:12px;flex-wrap:wrap;border:0;padding-top:0">',
-      '<div><h2 style="margin:0">LifeLink VPN</h2><p class="sub" style="margin:4px 0 0">' + (macTunnelblick ? 'Free public relays · Tunnelblick hand-off for macOS' : 'VPN Gate free relays + imported LifeLink native VPN providers · device-wide Windows VPN tunnel') + '</p></div>',
-      '<span class="tag low">VPN Gate + imported profiles</span></div>',
+      '<div><h2 style="margin:0">LifeLink VPN</h2><p class="sub" style="margin:4px 0 0">Free public relays · LifeLink-managed native Windows SSTP connector</p></div>',
+      '<span class="tag low">Native SSTP</span></div>',
       '<div class="row" style="gap:8px;flex-wrap:wrap"><button type="button" class="btn pri" data-vpn-action="automatic" ' + (sessionActive ? 'disabled ' : '') + 'aria-pressed="' + String(state.mode === 'automatic') + '">⚡ Automatic</button><button type="button" class="btn" data-vpn-action="manual" ' + (sessionActive ? 'disabled ' : '') + 'aria-pressed="' + String(state.mode === 'manual') + '">🌐 Manual selection</button><button type="button" class="btn" data-vpn-action="refresh">↻ Refresh free servers</button></div>',
       '<p class="sub" style="margin:8px 0 12px">' + escapeHtml(state.status) + runtimeLink + '</p>',
       runtimeRepairButton ? '<div class="row" style="border:0;padding:0;margin:0 0 10px">' + runtimeRepairButton + '</div>' : '',
@@ -365,8 +357,8 @@
       if (activeVpnQuickUpdate) activeVpnQuickUpdate();
     };
     activeVpnUpdate = update;
-    const macTunnelblick = hasMacTunnelblickBridge(root);
-    const nativeBridge = root && root.chrome && root.chrome.webview || (macTunnelblick ? {
+    const macnative macOS VPN connector = hasMacNativeVpnBridge(root);
+    const nativeBridge = root && root.chrome && root.chrome.webview || (macnative macOS VPN connector ? {
       postMessage: payload => root.webkit.messageHandlers.lifelinkNative.postMessage(payload)
     } : null);
     const startServer = chosen => {
@@ -381,9 +373,7 @@
       state.bytesReceived = 0;
       state.bytesSent = 0;
       state.connectionStatus = 'connecting';
-      state.connectionMessage = macTunnelblick
-        ? 'Preparing the free ' + chosen.country + ' LifeLink native VPN profile for Tunnelblick…'
-        : 'Requesting Windows approval and connecting to the free ' + chosen.country + ' relay…';
+      state.connectionMessage = 'Connecting to the free ' + chosen.country + ' relay through LifeLink native SSTP…';
       update();
       try {
         nativeBridge.postMessage({ type: 'lifelink.vpn.connect', host: chosen.host || chosen.hostName || chosen.ip, ip: chosen.ip, protocol: 'sstp', country: chosen.country });
@@ -481,41 +471,8 @@
       startServer(chosen);
       return true;
     };
-    const repairRuntime = () => {
-      if (!nativeBridge || typeof nativeBridge.postMessage !== 'function') {
-        state.connectionMessage = 'Open LifeLink Desktop to repair the managed VPN runtime.';
-        update();
-        return false;
-      }
-      if (macTunnelblick) {
-        state.connectionMessage = 'The macOS VPN hand-off uses Tunnelblick; install or repair Tunnelblick to use VPN Gate there.';
-        update();
-        return false;
-      }
-      if (state.connectionStatus === 'installing-runtime') return false;
-      state.connectionStatus = 'installing-runtime';
-      state.connectionMessage = 'LifeLink is checking the bundled LifeLink native VPN Community runtime. Approve Windows administrator permission if requested.';
-      update();
-      try {
-        nativeBridge.postMessage({ type: 'lifelink.vpn.repairRuntime' });
-        return true;
-      } catch (error) {
-        state.connectionStatus = 'missing-runtime';
-        state.connectionMessage = 'LifeLink could not start runtime repair: ' + String(error && error.message || error);
-        update();
-        return false;
-      }
-    };
     const toggleConnection = async () => {
-      if (state.connectionStatus === 'installing-runtime') return false;
-      if (macTunnelblick) {
-        if (state.connectionStatus === 'connecting') return false;
-        const chosen = state.servers.find(server => server.id === state.selectedId) || rankServers(state.servers)[0];
-        if (!chosen) { state.connectionMessage = 'Refresh the free relay directory before connecting.'; update(); return false; }
-        state.mode = 'manual';
-        startServer(chosen);
-        return true;
-      }
+      if (false) return false;
       if (['connected', 'connecting', 'error'].includes(state.connectionStatus)) {
         cancelPendingFailover();
         connectionAttempt += 1;
@@ -534,7 +491,7 @@
       }
       return connectAutomatic();
     };
-    activeVpnControls = { connectAutomatic, toggleConnection, refresh, repairRuntime, state };
+    activeVpnControls = { connectAutomatic, toggleConnection, refresh, state };
     panel.addEventListener('click', event => {
       const serverButton = event.target.closest('[data-vpn-server]');
       if (serverButton) {
@@ -598,19 +555,6 @@
           update();
           return;
         }
-        if (macTunnelblick) {
-          if (state.connectionStatus === 'connecting') return;
-          const chosen = state.servers.find(server => server.id === state.selectedId);
-          if (!chosen) {
-            state.connectionMessage = 'Select a free VPN relay first.';
-            update();
-            return;
-          }
-          state.failedServerIds = [];
-          state.retryCount = 0;
-          startServer(chosen);
-          return;
-        }
         if (['connected','connecting','error'].includes(state.connectionStatus)) {
           cancelPendingFailover();
           connectionAttempt += 1;
@@ -657,29 +601,24 @@
     const status = String(state.connectionStatus || 'disconnected');
     const connected = status === 'connected';
     const selected = (state.servers || []).find(server => server.id === state.selectedId) || null;
-    const macTunnelblick = hasMacTunnelblickBridge(root);
+    const macnative macOS VPN connector = hasMacNativeVpnBridge(root);
     const statusText = connected ? 'Protected' : status === 'connecting' ? 'Connecting…' :
-      status === 'disconnecting' ? 'Disconnecting…' : status === 'installing-runtime' ? 'Preparing VPN engine…' :
-      status === 'error' ? 'Connection needs attention' :
-      status === 'missing-runtime' ? 'VPN engine unavailable' : 'Not connected';
+      status === 'disconnecting' ? 'Disconnecting…' : status === 'error' ? 'Connection needs attention' : 'Not connected';
     const actionText = connected || status === 'error' ? 'Disconnect LifeLink VPN' :
-      status === 'missing-runtime' ? 'Repair the VPN engine before connecting' :
-      status === 'connecting' || status === 'disconnecting' || status === 'installing-runtime'
-        ? 'Connection or repair in progress' : 'Connect automatically';
+      status === 'connecting' || status === 'disconnecting' ? 'Connection in progress' : 'Connect automatically';
     const locationText = selected ? escapeHtml(selected.country + ' · ' + selected.ip) :
       (state.activeProfileName ? escapeHtml(state.activeProfileName + ' · imported LifeLink native VPN profile') :
         (state.lastRelay && state.lastRelay.label ? escapeHtml(state.lastRelay.label) :
           (state.loading ? 'Finding a suitable free relay…' : 'Automatic · best available free relay')));
     panel.innerHTML = '<div class="ll-vpn-quick">' +
       '<button type="button" class="ll-vpn-power' + (connected ? ' is-connected' : '') + (status === 'connecting' ? ' is-connecting' : '') + '" data-vpn-quick-action="power" aria-label="' + escapeHtml(actionText) + '" title="' + escapeHtml(actionText) + '"' +
-        (status === 'connecting' || status === 'disconnecting' || status === 'installing-runtime' || status === 'missing-runtime' || (state.loading && !state.servers.length) ? ' disabled' : '') + '>' +
+        (status === 'connecting' || status === 'disconnecting' || (state.loading && !state.servers.length) ? ' disabled' : '') + '>' +
         '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2v10"/><path d="M6.2 5.8a8 8 0 1 0 11.6 0"/></svg></button>' +
       '<div class="ll-vpn-quick-copy"><div class="ll-vpn-quick-status"><span class="ll-vpn-quick-dot' + (connected ? ' is-connected' : status === 'connecting' ? ' is-connecting' : '') + '"></span><strong>' + escapeHtml(statusText) + '</strong></div>' +
       '<div class="ll-vpn-quick-meta">' + locationText + '</div>' +
       '<p class="sub">' + escapeHtml(state.connectionMessage || state.status || 'LifeLink VPN is ready.') + '</p>' +
       (connected ? '<div class="ll-vpn-quick-meta">↓ ' + escapeHtml(formatBytes(state.bytesReceived)) + ' · ↑ ' + escapeHtml(formatBytes(state.bytesSent)) + '</div>' : '') +
       '</div>' +
-      (status === 'missing-runtime' && !macTunnelblick ? '<button type="button" class="btn" data-vpn-quick-action="repair">Repair VPN engine</button>' : '') +
       '</div>';
   }
 
@@ -713,7 +652,7 @@
     };
   }
 
-  const api = { parseCsvLine, parseServerDirectory, rankServers, loadServers, isVpnSessionActive, hasMacTunnelblickBridge, loadVpnDiagnostics, saveVpnDiagnostic, formatBytes, normaliseManagementEvent, loadLastRelay, saveLastRelay, renderQuickIsland, mountQuickIsland, mount };
+  const api = { parseCsvLine, parseServerDirectory, rankServers, loadServers, isVpnSessionActive, hasMacNativeVpnBridge, loadVpnDiagnostics, saveVpnDiagnostic, formatBytes, normaliseManagementEvent, loadLastRelay, saveLastRelay, renderQuickIsland, mountQuickIsland, mount };
   if (root) root.LifeLinkNetwork = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);
