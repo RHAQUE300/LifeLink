@@ -29,6 +29,22 @@ const network = require('../lifelink-network.js');
 {
   const panel = { innerHTML: '' };
   network.renderQuickIsland(panel, {
+    connectionStatus: 'missing-runtime',
+    connectionMessage: 'OpenVPN Community could not be verified.',
+    status: 'Runtime repair is available.',
+    servers: [],
+    selectedId: '',
+    loading: false,
+    bytesReceived: 0,
+    bytesSent: 0
+  });
+  assert.match(panel.innerHTML, /data-vpn-quick-action="repair"/,
+    'the floating VPN island must provide a LifeLink-owned runtime repair action');
+}
+
+{
+  const panel = { innerHTML: '' };
+  network.renderQuickIsland(panel, {
     connectionStatus: 'connected',
     connectionMessage: 'Tunnel established.',
     servers: [{ id: '203.0.113.9', ip: '203.0.113.9', country: 'Test location' }],
@@ -89,6 +105,11 @@ const network = require('../lifelink-network.js');
     'manual VPN selection must have a dedicated full-page route');
   assert.match(html, /rt==='vpn'&&window\.LifeLinkNetwork\)window\.LifeLinkNetwork\.mount/,
     'the dedicated VPN route must mount the complete manual interface');
+  const networkSource = fs.readFileSync(path.join(__dirname, '..', 'lifelink-network.js'), 'utf8');
+  assert.match(networkSource, /data-vpn-action="repair-runtime"/,
+    'the full VPN workspace must expose the native runtime repair action');
+  assert.match(networkSource, /lifelink\.vpn\.repairRuntime/,
+    'runtime repair must remain inside the LifeLink desktop bridge, not launch an external VPN GUI');
   const integrationsScriptIndex = html.indexOf('<script src="./lifelink-integrations.js"></script>');
   const vpnBootstrapIndex = html.indexOf('<script>if(location.hash');
   const vpnBootstrap = html.slice(vpnBootstrapIndex, vpnBootstrapIndex + 120);

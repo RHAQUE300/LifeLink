@@ -67,6 +67,8 @@ Check(prepared.Contains("allow-compression asym", StringComparison.Ordinal),
     "legacy VPN Gate compression must only be allowed for incoming traffic");
 Check(prepared.Contains("data-ciphers DEFAULT:AES-128-CBC", StringComparison.Ordinal),
     "OpenVPN 2.7 must explicitly negotiate the legacy AES-128-CBC cipher required by VPN Gate relays");
+Check(prepared.Split('\n').Any(line => line.Trim().Equals("disable-dco", StringComparison.OrdinalIgnoreCase)),
+    "legacy CBC/compression VPN Gate profiles must force OpenVPN 2.7 to use the TAP fallback instead of DCO");
 
 var importedProfile = string.Join("\n", new[]
 {
@@ -87,6 +89,8 @@ Check(importedPrepared.Contains("remote vpn.example.net 443 tcp", StringComparis
       importedPrepared.Contains("IMPORTED-PROVIDER-CA", StringComparison.Ordinal) &&
       !importedPrepared.Contains("auth-user-pass", StringComparison.OrdinalIgnoreCase),
     "self-contained third-party profiles must accept DNS remotes and inline certificates while LifeLink supplies credentials separately");
+Check(!importedPrepared.Split('\n').Any(line => line.Trim().Equals("disable-dco", StringComparison.OrdinalIgnoreCase)),
+    "modern imported profiles must retain OpenVPN 2.7 DCO eligibility unless their options require TAP fallback");
 Exception? invalidImportedRemote = null;
 try
 {

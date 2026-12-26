@@ -210,7 +210,16 @@ internal sealed class OpenVpnEngine : IDisposable
         }
         catch (Exception ex)
         {
-            Set("error", ex.Message);
+            if (ex is FileNotFoundException ||
+                (ex is InvalidOperationException &&
+                 ex.Message.Contains("LifeLink VPN requires OpenVPN Community", StringComparison.OrdinalIgnoreCase)))
+            {
+                Set("missing-runtime", ex.Message);
+            }
+            else
+            {
+                Set("error", ex.Message);
+            }
             throw;
         }
         finally
@@ -1125,6 +1134,19 @@ internal sealed class OpenVpnEngine : IDisposable
             output.Add("block-outside-dns");
         if (!output.Any(x => x.Trim().Equals("auth-nocache", StringComparison.OrdinalIgnoreCase)))
             output.Add("auth-nocache");
+        var requiresTapFallback = compressionCompatibilityRequired ||
+            string.Equals(legacyCipher, "AES-128-CBC", StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(legacyCipher, "AES-256-CBC", StringComparison.OrdinalIgnoreCase);
+        if (requiresTapFallback &&
+            !output.Any(x => x.Trim().Equals("disable-dco", StringComparison.OrdinalIgnoreCase)))
+        {
+            // OpenVPN 2.7 uses DCO by default and falls back to TAP for unsupported
+            // options. Make the fallback deterministic for legacy CBC/compression
+            // profiles, including VPN Gate, instead of allowing DCO negotiation to
+            // fail before the tunnel can be established.
+            output.Add("disable-dco");
+        }
+
         if (compressionCompatibilityRequired && !allowCompressionSpecified)
         {
             // Permit decompression from older VPN Gate relays, but never send

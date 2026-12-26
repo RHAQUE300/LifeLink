@@ -123,6 +123,7 @@ public partial class MainWindow : Window
     private bool _startupSoundPlayed;
     private bool _shutdownSoundStarted;
     private OpenVpnEngine? _openVpnEngine;
+    private bool _vpnRuntimeRepairInProgress;
 
     public MainWindow()
     {
@@ -2035,6 +2036,10 @@ public partial class MainWindow : Window
                     PublishVpnStatus();
                     break;
 
+                case "lifelink.vpn.repairRuntime":
+                    _ = RepairVpnRuntimeAsync();
+                    break;
+
                 case "lifelink.launchLocalApp":
                     LaunchLocalApp(GetString(root, "appId"));
                     break;
@@ -2816,6 +2821,42 @@ public partial class MainWindow : Window
         e.Handled = true;
     }
 
+    private async Task RepairVpnRuntimeAsync()
+    {
+        if (_vpnRuntimeRepairInProgress) return;
+        _vpnRuntimeRepairInProgress = true;
+        try
+        {
+            if (!OpenVpnDependencyInstaller.HasBundledInstaller)
+            {
+                SendVpnStatus(
+                    "missing-runtime",
+                    "This portable LifeLink copy does not include the managed OpenVPN installer. Install the standard LifeLink Setup package or install OpenVPN Community from the official downloads page.",
+                    false);
+                return;
+            }
+
+            SendVpnStatus(
+                "installing-runtime",
+                "LifeLink is verifying or repairing the OpenVPN Community runtime. Approve the Windows administrator prompt if requested.",
+                false);
+            await Task.Run(OpenVpnDependencyInstaller.EnsureInstalled);
+            if (_openVpnEngine is not null)
+                await _openVpnEngine.DisconnectAsync();
+            StartupDiagnostics.Write("OpenVPN runtime repair completed successfully from the LifeLink VPN workspace.");
+            SendVpnStatus("disconnected", "OpenVPN Community is installed and verified. LifeLink VPN is ready.", false);
+        }
+        catch (Exception ex)
+        {
+            StartupDiagnostics.Write("OpenVPN runtime repair requested from the LifeLink VPN workspace failed.", ex);
+            SendVpnStatus("missing-runtime", "LifeLink could not repair the OpenVPN Community runtime. " + ex.Message, false);
+        }
+        finally
+        {
+            _vpnRuntimeRepairInProgress = false;
+        }
+    }
+
     private async Task ConnectVpnAsync(JsonElement message)
     {
         try
@@ -2875,13 +2916,28 @@ public partial class MainWindow : Window
         }
     }
 
-    private void OpenVpnEngine_StatusChanged(string status, string message, bool connected) =>
+    private void OpenVpnEngine_StatusChanged(string status, string message, bool connected)
+    {
+        if (connected) OpenVpnDependencyInstaller.ClearFailure();
         SendVpnStatus(status, message, connected);
+    }
 
     private void PublishVpnStatus()
     {
         var snapshot = _openVpnEngine?.Snapshot() ?? ("unavailable", "Native VPN engine is unavailable.", false);
-        SendVpnStatus(snapshot.Item1, snapshot.Item2, snapshot.Item3);
+        if (!string.IsNullOrWhiteSpace(OpenVpnDependencyInstaller.LastFailure) &&
+            (snapshot.Item1 == "disconnected" || snapshot.Item1 == "unavailable"))
+        {
+            SendVpnStatus(
+                "missing-runtime",
+                "OpenVPN Community could not be verified during startup. Use Repair OpenVPN in the LifeLink VPN workspace to retry. " +
+                OpenVpnDependencyInstaller.LastFailure,
+                false);
+        }
+        else
+        {
+            SendVpnStatus(snapshot.Item1, snapshot.Item2, snapshot.Item3);
+        }
         if (_openVpnEngine is not null)
         {
             foreach (var item in _openVpnEngine.ManagementHistorySnapshot())
