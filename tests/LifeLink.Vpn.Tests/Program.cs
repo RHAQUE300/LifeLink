@@ -65,7 +65,7 @@ const string html = """
 <tr><td>United States</td><td>vpn324746693.opengw.net</td><td>104.28.243.28</td>
 <td>MS-SSTP Connect guide SSTP Hostname : vpn324746693.opengw.net:1700</td></tr>
 <tr><td>Canada</td><td>vpn-no-sstp.opengw.net</td><td>8.8.8.8</td>
-<td>OpenVPN Config file TCP: 443</td></tr>
+<td>Other protocol only</td></tr>
 <tr><td>France</td><td>vpn-l2tp.opengw.net</td><td>1.1.1.1</td>
 <td>L2TP/IPsecConnect guide</td></tr>
 </table>
