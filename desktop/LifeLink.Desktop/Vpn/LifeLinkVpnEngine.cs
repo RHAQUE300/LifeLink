@@ -51,15 +51,33 @@ internal sealed class WindowsRasSstpConnector : IVpnProtocolConnector
             "-EncryptionLevel Required -SplitTunneling:$false -RememberCredential:$false -Force | Out-Null";
         await RunPowerShellAsync(configure, cancellationToken).ConfigureAwait(false);
 
-        var result = await RunProcessAsync(
-            Path.Combine(Environment.SystemDirectory, "rasdial.exe"),
-            new[] { _entryName, PublicRelayUsername, PublicRelayPassword },
-            cancellationToken).ConfigureAwait(false);
-        if (result.ExitCode != 0)
-            throw new IOException("Windows could not establish the SSTP connection. " + SafeOutput(result.Output));
+        try
+        {
+            var result = await RunProcessAsync(
+                Path.Combine(Environment.SystemDirectory, "rasdial.exe"),
+                new[] { _entryName, PublicRelayUsername, PublicRelayPassword },
+                cancellationToken).ConfigureAwait(false);
+            if (result.ExitCode != 0)
+                throw new IOException("Windows could not establish the SSTP connection. " + SafeOutput(result.Output));
 
-        if (!await IsConnectedAsync(cancellationToken).ConfigureAwait(false))
-            throw new IOException("Windows did not confirm that the SSTP tunnel is connected.");
+            // RAS can report Connected before Windows has installed the default
+            // route. Do not advertise a working tunnel until its full IPv4 route
+            // is the effective default route.
+            var deadline = DateTime.UtcNow.AddSeconds(90);
+            while (DateTime.UtcNow < deadline)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                if (await IsConnectedAsync(cancellationToken).ConfigureAwait(false)) return;
+                await Task.Delay(TimeSpan.FromSeconds(1), cancellationToken).ConfigureAwait(false);
+            }
+
+            throw new IOException("Windows connected the SSTP session but did not install a verified full-tunnel IPv4 default route within 90 seconds.");
+        }
+        catch
+        {
+            await CleanupFailedConnectionAsync(cancellationToken).ConfigureAwait(false);
+            throw;
+        }
     }
 
     public async Task DisconnectAsync(CancellationToken cancellationToken)
@@ -70,11 +88,38 @@ internal sealed class WindowsRasSstpConnector : IVpnProtocolConnector
             new[] { _entryName, "/disconnect" },
             cancellationToken).ConfigureAwait(false);
 
-        if (await IsConnectedAsync(cancellationToken).ConfigureAwait(false))
+        if (await IsRasConnectedAsync(cancellationToken).ConfigureAwait(false))
             throw new IOException("Windows still reports the LifeLink SSTP connection as active. " + SafeOutput(result.Output));
+
+        var name = PowerShellLiteral(_entryName);
+        await RunPowerShellAsync(
+            "$ErrorActionPreference='Stop'; Remove-VpnConnection -Name '" + name + "' -Force -ErrorAction SilentlyContinue",
+            cancellationToken).ConfigureAwait(false);
     }
 
     public async Task<bool> IsConnectedAsync(CancellationToken cancellationToken)
+    {
+        if (!OperatingSystem.IsWindows()) return false;
+        if (!await IsRasConnectedAsync(cancellationToken).ConfigureAwait(false)) return false;
+        var name = PowerShellLiteral(_entryName);
+        var script = "$ErrorActionPreference='Stop'; " +
+            "$vpn=Get-NetIPInterface -InterfaceAlias '" + name + "' -AddressFamily IPv4 -ErrorAction SilentlyContinue | Select-Object -First 1; " +
+            "if($null -eq $vpn){exit 2}; " +
+            "$routes=Get-NetRoute -DestinationPrefix '0.0.0.0/0' -AddressFamily IPv4 -ErrorAction SilentlyContinue | " +
+            "ForEach-Object { $iface=Get-NetIPInterface -InterfaceIndex $_.InterfaceIndex -AddressFamily IPv4 -ErrorAction SilentlyContinue; " +
+            "if($null -ne $iface){ [pscustomobject]@{ InterfaceIndex=$_.InterfaceIndex; Metric=([int]$_.RouteMetric+[int]$iface.InterfaceMetric) } } }; " +
+            "$best=$routes | Sort-Object Metric | Select-Object -First 1; " +
+            "if($null -eq $best -or $best.InterfaceIndex -ne $vpn.InterfaceIndex){exit 3}; exit 0";
+        try
+        {
+            var result = await RunPowerShellAsync(script, cancellationToken).ConfigureAwait(false);
+            return result.ExitCode == 0;
+        }
+        catch (OperationCanceledException) { throw; }
+        catch { return false; }
+    }
+
+    private async Task<bool> IsRasConnectedAsync(CancellationToken cancellationToken)
     {
         if (!OperatingSystem.IsWindows()) return false;
         var name = PowerShellLiteral(_entryName);
@@ -87,6 +132,31 @@ internal sealed class WindowsRasSstpConnector : IVpnProtocolConnector
         }
         catch (OperationCanceledException) { throw; }
         catch { return false; }
+    }
+
+    private async Task CleanupFailedConnectionAsync(CancellationToken cancellationToken)
+    {
+        if (!OperatingSystem.IsWindows()) return;
+        try
+        {
+            await RunProcessAsync(
+                Path.Combine(Environment.SystemDirectory, "rasdial.exe"),
+                new[] { _entryName, "/disconnect" },
+                cancellationToken).ConfigureAwait(false);
+        }
+        catch { /* Best-effort cleanup must not replace the original connection error. */ }
+
+        if (await IsRasConnectedAsync(cancellationToken).ConfigureAwait(false))
+            throw new IOException("LifeLink could not confirm that the failed SSTP session was disconnected.");
+
+        try
+        {
+            var name = PowerShellLiteral(_entryName);
+            await RunPowerShellAsync(
+                "$ErrorActionPreference='Stop'; Remove-VpnConnection -Name '" + name + "' -Force -ErrorAction SilentlyContinue",
+                cancellationToken).ConfigureAwait(false);
+        }
+        catch { /* Keep the original connection failure; the next attempt removes stale entries. */ }
     }
 
     private static async Task<(int ExitCode, string Output)> RunPowerShellAsync(string script, CancellationToken cancellationToken)
