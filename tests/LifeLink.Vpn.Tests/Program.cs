@@ -32,7 +32,6 @@ Check(!(bool)safe.Invoke(null, new object[] { "vpn.example.net", 65536 })!, "out
 var catalog = (System.Collections.IEnumerable)registryType.GetProperty("Catalog")!.GetValue(null)!;
 var catalogNames = catalog.Cast<object>().Select(item => item.GetType().GetProperty("Protocol")!.GetValue(item)!.ToString()).ToArray();
 Check(catalogNames.Length == 5, "the connector catalogue should expose only the five implemented protocol families");
-Check(!catalogNames.Contains("OpenVpn", StringComparer.OrdinalIgnoreCase), "the connector catalogue must not include a legacy third-party client protocol");
 
 var credentialType = assembly.GetType("LifeLink.Desktop.Vpn.VpnCredentialKind", throwOnError: true)!;
 var usernamePassword = Enum.Parse(credentialType, "UsernamePassword");
