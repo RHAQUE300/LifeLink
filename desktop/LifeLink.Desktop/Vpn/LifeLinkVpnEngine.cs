@@ -131,7 +131,7 @@ internal sealed class WindowsRasVpnConnector : IVpnProtocolConnector
             "$old=Get-VpnConnection -ErrorAction Stop | Where-Object { $_.Name -eq '" + name + "' } | Select-Object -First 1; " +
             " } catch { [Console]::Error.WriteLine('Could not verify existing LifeLink RAS profile: ' + $_.Exception.Message); exit 42; } " +
             "if($null -ne $old -and [string]$old.ConnectionStatus -ne 'Disconnected'){ [Console]::Error.WriteLine('Existing LifeLink RAS profile changed state before replacement.'); exit 42; } " +
-            "if($null -ne $old){ Remove-VpnConnection -Name '" + name + "' -Force -ErrorAction Stop; } " +
+            "if($null -ne $old){ try { Remove-VpnConnection -Name '" + name + "' -Force -ErrorAction Stop; } catch { [Console]::Error.WriteLine('Could not safely remove existing LifeLink RAS profile: ' + $_.Exception.Message); exit 42; } } " +
             "Add-VpnConnection -Name '" + name + "' -ServerAddress '" + server + "' " +
             "-TunnelType " + tunnelType + " " + sharedSecret +
             "-AuthenticationMethod Pap,Chap,MSChapv2 " +
