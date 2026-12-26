@@ -348,9 +348,22 @@ internal sealed class LifeLinkVpnEngine : IDisposable
                 catch (Exception ex)
                 {
                     failures.Add(candidate + ": " + ex.Message);
-                    try { await connector.DisconnectAsync(CancellationToken.None).ConfigureAwait(false); }
-                    catch { /* Preserve the protocol failure; the next connector uses its own RAS entry. */ }
-                    _activeConnector = null;
+                    try
+                    {
+                        await connector.DisconnectAsync(CancellationToken.None).ConfigureAwait(false);
+                        _activeConnector = null;
+                    }
+                    catch (Exception cleanupError)
+                    {
+                        // Never start another protocol while a previous tunnel
+                        // may still be active. Retain the connector so the user
+                        // can explicitly retry teardown.
+                        _activeConnector = connector;
+                        throw new AggregateException(
+                            "LifeLink could not confirm teardown of the failed " + candidate +
+                            " session; automatic protocol fallback was stopped.",
+                            ex, cleanupError);
+                    }
                 }
             }
 
