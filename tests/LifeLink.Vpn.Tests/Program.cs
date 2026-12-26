@@ -160,6 +160,12 @@ Check(connectorConnectStart >= 0 && connectorConnectEnd > connectorConnectStart 
       !engineSource[connectorConnectStart..connectorConnectEnd].Contains("Get-VpnConnection -Name", StringComparison.Ordinal),
     "RAS profile lookups during setup must fail closed on PowerShell query errors rather than treating an error as an absent profile");
 
+var connectorSetupSource = engineSource[connectorConnectStart..connectorConnectEnd];
+Check(connectorSetupSource.Contains("Existing LifeLink RAS profile changed state before replacement.", StringComparison.Ordinal) &&
+      connectorSetupSource.Contains("[string]$old.ConnectionStatus -ne 'Disconnected'", StringComparison.Ordinal) &&
+      !connectorSetupSource.Contains("rasdial.exe '", StringComparison.Ordinal),
+    "setup must not disconnect or replace a RAS session that became active or transitional after the initial state check");
+
 Check(engineSource.Contains("profile.Endpoint.IpAddress", StringComparison.Ordinal),
     "L2TP/IPsec must connect to the published relay IP instead of resolving its hostname again");
 Check(engineSource.Contains("profile.Endpoint.Host + \":\" + profile.Endpoint.Port", StringComparison.Ordinal),
