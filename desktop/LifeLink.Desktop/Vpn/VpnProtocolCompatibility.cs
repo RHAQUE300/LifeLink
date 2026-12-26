@@ -67,7 +67,6 @@ internal sealed class VpnConnectorRegistry
             Descriptor(VpnProtocol.SoftEther, "SoftEther", new[] { 443, 992, 1194, 5555 }, VpnCredentialKind.UsernamePassword, VpnCredentialKind.Certificate),
             Descriptor(VpnProtocol.Ikev2, "IKEv2/IPsec", new[] { 500, 4500 }, VpnCredentialKind.Certificate, VpnCredentialKind.UsernamePassword),
             Descriptor(VpnProtocol.Sstp, "SSTP", new[] { 443 }, VpnCredentialKind.Certificate, VpnCredentialKind.UsernamePassword),
-            Descriptor(VpnProtocol.L2tpIpsec, "L2TP/IPsec", new[] { 500, 1701, 4500 }, VpnCredentialKind.PreSharedKey, VpnCredentialKind.UsernamePassword),
             Descriptor(VpnProtocol.L2tpIpsec, "L2TP/IPsec", new[] { 500, 1701, 4500 }, VpnCredentialKind.PreSharedKey, VpnCredentialKind.UsernamePassword)
         });
 
