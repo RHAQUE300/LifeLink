@@ -2820,7 +2820,7 @@ public partial class MainWindow : Window
             if (_lifeLinkVpnEngine is null) throw new InvalidOperationException("LifeLink VPN engine is unavailable.");
             var host = GetString(message, "host");
             if (string.IsNullOrWhiteSpace(host)) host = GetString(message, "ip");
-            await _lifeLinkVpnEngine.ConnectAsync(host, GetString(message, "country"));
+            await _lifeLinkVpnEngine.ConnectAsync(host, GetString(message, "country"), GetString(message, "protocol"));
         }
         catch (Exception ex)
         {
