@@ -96,6 +96,16 @@ internal sealed class WindowsRasVpnConnector : IVpnProtocolConnector
         var name = PowerShellLiteral(_entryName);
         var tunnelType = Protocol == VpnProtocol.Sstp ? "Sstp" : "L2tp";
         var sharedSecret = Protocol == VpnProtocol.L2tpIpsec ? "-L2tpPsk '" + PublicRelayPassword + "' " : "";
+        var existingStateScript = "$ErrorActionPreference='Stop'; try { " +
+            "$old=Get-VpnConnection -Name '" + name + "' -ErrorAction SilentlyContinue; " +
+            "if($null -eq $old){exit 1}; " +
+            "if([string]$old.ConnectionStatus -eq 'Disconnected'){exit 1}; " +
+            "[Console]::Error.WriteLine('Existing LifeLink RAS profile is not explicitly Disconnected: ' + [string]$old.ConnectionStatus); exit 2" +
+            " } catch { [Console]::Error.WriteLine($_.Exception.Message); exit 2 }";
+        var existingState = await RunPowerShellRawAsync(existingStateScript, cancellationToken).ConfigureAwait(false);
+        if (existingState.ExitCode != 1)
+            throw new IOException("LifeLink will not replace an existing RAS profile unless Windows confirms it is absent or explicitly Disconnected. " + SafeOutput(existingState.Output));
+
         var configure = "$ErrorActionPreference='Stop'; " +
             "$old=Get-VpnConnection -Name '" + name + "' -ErrorAction SilentlyContinue; " +
             "if($null -ne $old -and $old.ConnectionStatus -eq 'Connected'){ " +
