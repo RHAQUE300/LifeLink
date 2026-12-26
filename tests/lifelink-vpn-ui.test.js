@@ -40,7 +40,9 @@ const network = require('../lifelink-network.js');
   assert.match(panel.innerHTML, /is-connected/,
     'connected state must visibly change the power control');
   assert.match(panel.innerHTML, /Connected/,
-    'connected state must be labelled as protected');
+    'connected state must be identified accurately');
+  assert.match(panel.innerHTML, /Limited protection: IPv4 route verified\. No OS-enforced kill switch or IPv6\/DNS leak protection/,
+    'connected quick controls must disclose the missing kill switch and IPv6/DNS leak protections');
   assert.match(panel.innerHTML, /Test location/,
     'quick island must identify the selected relay');
   assert.match(panel.innerHTML, /1\.00 MB/,
