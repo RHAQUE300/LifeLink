@@ -9,6 +9,7 @@ LifeLink owns the product experience, connection orchestration, endpoint discove
 - Connector registry: only protocols with an installed connector can be selected as connectable.
 - Provider-to-canonical-profile normalisation with endpoint, port, and authentication-type validation.
 - Multi-directory discovery abstraction that isolates directory failures and filters out endpoints for which LifeLink has no connector.
+- An official VPN Gate HTML parser that requires an explicit MS-SSTP advertisement and preserves the advertised SSTP hostname and non-standard TCP port. The compact VPN Gate CSV is not treated as proof of protocol availability.
 - Secrets are separate from endpoint metadata and must never be logged or persisted in discovery caches.
 
 ## Critical compatibility rule
