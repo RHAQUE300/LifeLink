@@ -202,6 +202,7 @@ Check(engineSource.Contains("new PeriodicTimer(TimeSpan.FromSeconds(5))", String
 var killSwitchType = assembly.GetType("LifeLink.Desktop.Vpn.WindowsVpnKillSwitch", throwOnError: true)!;
 var buildBlockRanges = killSwitchType.GetMethod("BuildPublicIpv4BlockRanges", BindingFlags.NonPublic | BindingFlags.Static)!;
 var buildEnableScript = killSwitchType.GetMethod("BuildEnableScript", BindingFlags.NonPublic | BindingFlags.Static)!;
+var buildVerifyScript = killSwitchType.GetMethod("BuildVerifyScript", BindingFlags.NonPublic | BindingFlags.Static)!;
 var buildDisableScript = killSwitchType.GetMethod("BuildDisableScript", BindingFlags.NonPublic | BindingFlags.Static)!;
 var killSwitchRanges = ((IEnumerable<string>)buildBlockRanges.Invoke(null, new object[] { "1.1.1.1" })!).ToArray();
 static uint ToIpv4Number(string value) =>
@@ -267,12 +268,31 @@ Check(disableScript.Contains("Get-NetFirewallRule -Group $group", StringComparis
       disableScript.Contains("Remove-NetFirewallRule", StringComparison.Ordinal) &&
       disableScript.Contains("Remove-Item -LiteralPath $marker", StringComparison.Ordinal),
     "explicit disconnect must remove the firewall policy and its recovery marker");
+var verifyScript = (string)buildVerifyScript.Invoke(null, Array.Empty<object>())!;
+Check(verifyScript.Contains("Get-NetFirewallProfile", StringComparison.Ordinal) &&
+      verifyScript.Contains("Get-NetFirewallRule -PolicyStore ActiveStore", StringComparison.Ordinal) &&
+      verifyScript.Contains("LifeLinkVpnKillSwitchIPv4Wired", StringComparison.Ordinal) &&
+      verifyScript.Contains("LifeLinkVpnKillSwitchIPv6Wireless", StringComparison.Ordinal) &&
+      verifyScript.Contains("$_.PrimaryStatus -ne 'OK'", StringComparison.Ordinal),
+    "runtime verification must check all physical-interface firewall rules in ActiveStore");
 var killSwitchEnableIndex = engineSource.IndexOf("_killSwitch.EnableAsync", StringComparison.Ordinal);
 var rasConnectIndex = engineSource.IndexOf("await connector.ConnectAsync(profile, cancellationToken)", StringComparison.Ordinal);
 Check(killSwitchEnableIndex >= 0 && rasConnectIndex > killSwitchEnableIndex &&
       engineSource.Contains("_killSwitch.DisableAsync", StringComparison.Ordinal) &&
       engineSource.Contains("if (ex is VpnKillSwitchException) throw;", StringComparison.Ordinal),
     "LifeLink must activate the kill switch before opening RAS, remove it after teardown, and stop fallback after a kill-switch failure");
+Check(engineSource.Contains("endpoint.IpAddress ?? endpoint.Host", StringComparison.Ordinal),
+    "SSTP and L2TP attempts against the same published relay must share one RAS identity");
+var monitorStart = engineSource.IndexOf("private async Task MonitorRouteAsync", StringComparison.Ordinal);
+var monitorEnd = engineSource.IndexOf("private async Task StopRouteMonitorAsync", monitorStart, StringComparison.Ordinal);
+Check(monitorStart >= 0 && monitorEnd > monitorStart &&
+      engineSource[monitorStart..monitorEnd].Contains("_killSwitch.VerifyProtectionAsync", StringComparison.Ordinal),
+    "the live route monitor must verify the effective Windows firewall rules");
+var failoverCatch = engineSource.IndexOf("catch (Exception ex)", rasConnectIndex, StringComparison.Ordinal);
+var failoverAggregate = engineSource.IndexOf("throw new AggregateException(\"No compatible native VPN protocol", failoverCatch, StringComparison.Ordinal);
+Check(failoverCatch >= 0 && failoverAggregate > failoverCatch &&
+      !engineSource[failoverCatch..failoverAggregate].Contains("_killSwitch.DisableAsync", StringComparison.Ordinal),
+    "automatic protocol fallback must retain firewall protection between attempts");
 Check(engineSource.Contains("previous LifeLink session left the Windows firewall kill switch active", StringComparison.Ordinal) &&
       engineSource.Contains("Windows firewall kill-switch policy remains installed", StringComparison.Ordinal) &&
       engineSource.Contains("DisconnectNamedConnectionAsync", StringComparison.Ordinal) &&

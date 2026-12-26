@@ -37,7 +37,8 @@ internal sealed class WindowsRasVpnConnector : IVpnProtocolConnector
             throw new ArgumentException("The VPN server address is invalid.", nameof(endpoint));
 
         _protocol = endpoint.Protocol;
-        var digest = SHA256.HashData(Encoding.UTF8.GetBytes(_protocol + ":" + endpoint.Host.ToLowerInvariant()));
+        var serverIdentity = (endpoint.IpAddress ?? endpoint.Host).Trim().ToLowerInvariant();
+        var digest = SHA256.HashData(Encoding.UTF8.GetBytes(serverIdentity));
         _entryName = "LifeLink-" + Convert.ToHexString(digest.AsSpan(0, 6));
     }
 
@@ -423,6 +424,10 @@ internal sealed class LifeLinkVpnEngine : IDisposable
                 .ToArray();
             if (candidates.Length == 0)
                 throw new NotSupportedException("The selected relay does not advertise the requested native VPN protocol.");
+            if (candidates.Any(endpoint => string.IsNullOrWhiteSpace(endpoint.IpAddress)) ||
+                candidates.Select(endpoint => endpoint.IpAddress)
+                    .Distinct(StringComparer.OrdinalIgnoreCase).Count() != 1)
+                throw new UnauthorizedAccessException("The selected relay's advertised protocols do not share one pinned public IPv4 address.");
 
             var failures = new List<string>();
             foreach (var endpoint in candidates)
@@ -500,8 +505,8 @@ internal sealed class LifeLinkVpnEngine : IDisposable
                     {
                         await connector.DisconnectAsync(CancellationToken.None).ConfigureAwait(false);
                         _activeConnector = null;
-                        if (_killSwitch.IsActive)
-                            await _killSwitch.DisableAsync(CancellationToken.None).ConfigureAwait(false);
+                        // Keep the verified firewall lock installed while trying
+                        // the next advertised protocol for this same pinned relay.
                     }
                     catch (Exception cleanupError)
                     {
@@ -517,6 +522,10 @@ internal sealed class LifeLinkVpnEngine : IDisposable
                 }
             }
 
+            // Release protection only after every eligible protocol has failed
+            // and the attempted RAS sessions have been safely torn down.
+            if (_killSwitch.IsActive)
+                await _killSwitch.DisableAsync(CancellationToken.None).ConfigureAwait(false);
             throw new AggregateException("No compatible native VPN protocol could connect to this relay.",
                 failures.Select(message => new IOException(message)));
         }
@@ -594,6 +603,14 @@ internal sealed class LifeLinkVpnEngine : IDisposable
         {
             while (await timer.WaitForNextTickAsync(cancellationToken).ConfigureAwait(false))
             {
+                if (!await _killSwitch.VerifyProtectionAsync(cancellationToken).ConfigureAwait(false))
+                {
+                    consecutiveRouteFailures++;
+                    if (consecutiveRouteFailures < 2) continue;
+                    Set("error", "LifeLink can no longer verify that every Windows firewall kill-switch rule is active. The tunnel may still be connected, but off-tunnel traffic protection is uncertain. The firewall lock remains installed; use Disconnect to retry safe cleanup.");
+                    return;
+                }
+
                 if (await connector.IsConnectedAsync(cancellationToken).ConfigureAwait(false))
                 {
                     consecutiveRouteFailures = 0;
@@ -601,7 +618,7 @@ internal sealed class LifeLinkVpnEngine : IDisposable
                 }
 
                 // Ignore one transient PowerShell/RAS query failure. Two
-                // consecutive failed checks are enough to mark protection unknown.
+                // consecutive failed checks are enough to mark route protection unknown.
                 consecutiveRouteFailures++;
                 if (consecutiveRouteFailures < 2) continue;
                 Set("error", "LifeLink detected that the native VPN tunnel's verified IPv4 default route was lost for " +

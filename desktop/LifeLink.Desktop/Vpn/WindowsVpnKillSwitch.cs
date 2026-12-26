@@ -48,6 +48,30 @@ internal sealed class WindowsVpnKillSwitch
         catch { return null; }
     }
 
+    private string? GetPersistedRelayIp()
+    {
+        try
+        {
+            var state = File.ReadAllText(_markerPath);
+            var separator = state.IndexOf('|');
+            if (separator < 0 || !state.StartsWith("active:", StringComparison.Ordinal)) return null;
+            var relayText = state[7..separator].Trim();
+            return IPAddress.TryParse(relayText, out var relay) &&
+                   relay.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork &&
+                   VpnConnectorRegistry.IsSafePublicEndpoint(relayText, 443)
+                ? relay.ToString()
+                : null;
+        }
+        catch { return null; }
+    }
+
+    public async Task<bool> VerifyProtectionAsync(CancellationToken cancellationToken)
+    {
+        if (!OperatingSystem.IsWindows() || !IsActive) return false;
+        var result = await RunPowerShellQueryAsync(BuildVerifyScript(), cancellationToken).ConfigureAwait(false);
+        return result.ExitCode == 0;
+    }
+
     public async Task EnableAsync(string relayIp, string connectionName, CancellationToken cancellationToken)
     {
         if (!OperatingSystem.IsWindows())
@@ -56,11 +80,22 @@ internal sealed class WindowsVpnKillSwitch
             throw new ArgumentException("The LifeLink VPN phonebook name is invalid.", nameof(connectionName));
 
         var blockedIpv4 = BuildPublicIpv4BlockRanges(relayIp);
-        var script = BuildEnableScript(relayIp, connectionName, blockedIpv4, _markerPath);
+        var canonicalRelay = IPAddress.Parse(relayIp).ToString();
+        if (IsActive)
+        {
+            if (!string.Equals(GetPersistedRelayIp(), canonicalRelay, StringComparison.OrdinalIgnoreCase) ||
+                !string.Equals(GetPersistedConnectionName(), connectionName, StringComparison.Ordinal))
+                throw new IOException("An active LifeLink firewall policy belongs to a different relay or RAS profile. Disconnect it before changing relay.");
+            if (!await VerifyProtectionAsync(cancellationToken).ConfigureAwait(false))
+                throw new IOException("The existing LifeLink firewall policy is no longer fully active.");
+            return;
+        }
+
+        var script = BuildEnableScript(canonicalRelay, connectionName, blockedIpv4, _markerPath);
         await RunElevatedScriptAsync(script, cancellationToken).ConfigureAwait(false);
 
-        if (!IsActive)
-            throw new IOException("Windows did not persist the LifeLink kill-switch state marker.");
+        if (!IsActive || !await VerifyProtectionAsync(cancellationToken).ConfigureAwait(false))
+            throw new IOException("Windows did not persist and activate every LifeLink kill-switch firewall rule.");
     }
 
     public async Task DisableAsync(CancellationToken cancellationToken)
@@ -194,6 +229,24 @@ internal sealed class WindowsVpnKillSwitch
         return builder.ToString();
     }
 
+    internal static string BuildVerifyScript()
+    {
+        return """
+            $ErrorActionPreference = 'Stop'
+            try {
+              $profiles = @(Get-NetFirewallProfile -Profile Domain,Private,Public -ErrorAction Stop)
+              if ($profiles.Count -ne 3 -or @($profiles | Where-Object { -not $_.Enabled }).Count -gt 0) { exit 1 }
+              $expectedNames = @('LifeLinkVpnKillSwitchIPv4Wired','LifeLinkVpnKillSwitchIPv6Wired','LifeLinkVpnKillSwitchDnsUdpWired','LifeLinkVpnKillSwitchDnsTcpWired','LifeLinkVpnKillSwitchIPv4Wireless','LifeLinkVpnKillSwitchIPv6Wireless','LifeLinkVpnKillSwitchDnsUdpWireless','LifeLinkVpnKillSwitchDnsTcpWireless')
+              $effectiveRules = @(Get-NetFirewallRule -PolicyStore ActiveStore -Name $expectedNames -ErrorAction Stop)
+              if ($effectiveRules.Count -ne $expectedNames.Count -or @($effectiveRules | Where-Object { -not $_.Enabled -or $_.Action -ne 'Block' -or $_.Direction -ne 'Outbound' -or $_.PrimaryStatus -ne 'OK' }).Count -gt 0) { exit 2 }
+              exit 0
+            } catch {
+              [Console]::Error.WriteLine($_.Exception.Message)
+              exit 3
+            }
+            """;
+    }
+
     internal static string BuildDisableScript(string markerPath)
     {
         var builder = new StringBuilder();
@@ -234,6 +287,47 @@ internal sealed class WindowsVpnKillSwitch
 
     private static string PowerShellLiteral(string value) =>
         "'" + value.Replace("'", "''", StringComparison.Ordinal) + "'";
+
+    private static async Task<(int ExitCode, string Output)> RunPowerShellQueryAsync(string script, CancellationToken cancellationToken)
+    {
+        var encoded = Convert.ToBase64String(Encoding.Unicode.GetBytes(script));
+        using var process = new Process
+        {
+            StartInfo = new ProcessStartInfo
+            {
+                FileName = Path.Combine(Environment.SystemDirectory, "WindowsPowerShell", "v1.0", "powershell.exe"),
+                UseShellExecute = false,
+                CreateNoWindow = true,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true
+            }
+        };
+        process.StartInfo.ArgumentList.Add("-NoLogo");
+        process.StartInfo.ArgumentList.Add("-NoProfile");
+        process.StartInfo.ArgumentList.Add("-NonInteractive");
+        process.StartInfo.ArgumentList.Add("-EncodedCommand");
+        process.StartInfo.ArgumentList.Add(encoded);
+        if (!process.Start())
+            throw new IOException("Windows could not start the firewall verification helper.");
+
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        timeout.CancelAfter(TimeSpan.FromSeconds(15));
+        try
+        {
+            var stdout = process.StandardOutput.ReadToEndAsync(timeout.Token);
+            var stderr = process.StandardError.ReadToEndAsync(timeout.Token);
+            await process.WaitForExitAsync(timeout.Token).ConfigureAwait(false);
+            return (process.ExitCode, (await stdout.ConfigureAwait(false)) + Environment.NewLine +
+                (await stderr.ConfigureAwait(false)));
+        }
+        catch (OperationCanceledException)
+        {
+            try { if (!process.HasExited) process.Kill(entireProcessTree: true); }
+            catch { /* The query may have exited during cancellation. */ }
+            if (cancellationToken.IsCancellationRequested) throw;
+            throw new TimeoutException("Windows firewall verification did not finish within 15 seconds.");
+        }
+    }
 
     private static async Task RunElevatedScriptAsync(string script, CancellationToken cancellationToken)
     {
