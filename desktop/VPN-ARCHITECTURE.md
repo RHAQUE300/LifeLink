@@ -1,37 +1,44 @@
 # LifeLink Adaptive VPN — connector architecture
 
-LifeLink owns the product experience, connection orchestration, endpoint discovery, compatibility decisions, diagnostics, and security policy. Protocol support is provided by separately registered connector modules.
+LifeLink owns the product experience, relay discovery, protocol eligibility checks, connection lifecycle, diagnostics and compatibility decisions. Protocol support is provided by separately registered connector modules. The Windows implementation uses the networking stack already included with Windows; it does not install or launch a separate VPN application.
 
-## Current foundation
+## Current implementation
 
 - Canonical endpoint and connection-profile models, with credentials separated from public endpoint metadata.
-- Explicit protocol catalogue: WireGuard, SoftEther, IKEv2/IPsec, SSTP, and L2TP/IPsec.
-- Connector registry: only protocols with a registered implementation can be selected as connectable.
-- Provider-to-canonical-profile normalisation with endpoint, port, and authentication-type validation.
-- Multi-directory discovery abstraction that isolates source failures and filters out protocols without an installed connector.
-- Official VPN Gate HTML discovery for SSTP and L2TP/IPsec. A row is included only when the corresponding protocol is explicitly advertised; the parser preserves the SSTP TLS hostname/custom TCP port, the L2TP DDNS hostname, and the published relay IP.
-- Windows native RAS connectors for SSTP and L2TP/IPsec. LifeLink configures and controls the inbox Windows networking stack; it does not install, launch, or wrap a separate VPN application.
-- DNS-to-directory IP binding before connection to reduce stale-record and DNS-rebinding risk.
-- Full IPv4 default-route verification before reporting a tunnel connected, periodic route monitoring, failed-session cleanup, temporary phonebook-entry removal, and bounded process execution.
-- Persistent Windows Defender Firewall policy on wired/Wi-Fi interfaces: public IPv4 outside the selected relay is blocked, off-tunnel IPv6 and common DNS/name-resolution ports are blocked, and a recovery marker survives app exit. The policy is removed only after tunnel teardown is confirmed. Other adapters and complete DNS leak protection are not yet verified.
+- Explicit protocol catalogue: WireGuard, SoftEther, IKEv2/IPsec, SSTP, and L2TP/IPsec. Only registered connector implementations can be selected.
+- Provider-to-canonical-profile normalisation with endpoint, port, credential and authentication-type validation.
+- Multi-directory discovery abstraction that isolates source failures and filters out protocols without a compatible connector.
+- Official VPN Gate HTML discovery for SSTP and L2TP/IPsec. A row is included only when its own official entry explicitly advertises that protocol; SSTP TLS hostnames/custom ports and published relay IPs are preserved.
+- Native Windows RAS connectors for SSTP and L2TP/IPsec. L2TP uses the published IP; SSTP retains the advertised TLS hostname and custom TCP port.
+- DNS-to-directory IP binding before connection to reduce stale-record and DNS-rebinding risk. Private, reserved and non-global endpoint addresses are rejected.
+- Full IPv4 default-route verification before the UI reports connected, periodic route monitoring, bounded Windows process execution, failed-session cleanup and temporary phonebook-entry removal.
+- A persistent Windows Defender Firewall kill-switch policy installed before RAS starts. It blocks public IPv4 destinations other than the selected relay, blocks IPv6 and conventional DNS/name-resolution ports on wired and wireless interface types, checks that the block rules appear in the effective firewall policy, and requires administrator approval.
+- Kill-switch state records the RAS profile name. If LifeLink exits unexpectedly, the lock stays installed; on the next launch, explicit Disconnect first tears down the saved RAS profile and only then removes the firewall rules. A failed teardown leaves the lock in place.
+- The implementation does not change the machine-wide default firewall policy. It refuses to connect when Windows Defender Firewall is disabled for any network profile.
+
+## Protection boundary and remaining validation
+
+The kill switch is intentionally described in the product UI as *limited protection*. Current rules cover Windows interface types **Wired** and **Wireless**. Other interface types are not yet covered or verified. Private/local IPv4 ranges remain available for local-network and DHCP behavior; common DNS, DNS-over-TLS, mDNS, LLMNR and NetBIOS name-resolution ports are blocked on wired/wireless interfaces. This is not a claim of complete DNS privacy: local-network resolver paths and all DNS-over-HTTPS behavior have not been fully tested.
+
+Windows CI tests the address-range generation, generated firewall policy, effective-policy verification logic, cleanup logic, RAS state handling and the desktop build/package paths. CI does not yet perform a live administrator-elevated firewall installation on a real user device, a live public-relay session, packet-capture leak tests or failover testing under real network changes. Do not use this early implementation for sensitive traffic until those tests are complete.
 
 ## Critical compatibility rule
 
-Configuration translation is not protocol translation. A profile for one wire protocol cannot be made compatible with a different server protocol by renaming fields or rewriting a file. Each connector must implement the actual handshake, cryptography, packet transport, authentication, lifecycle, and leak-safe teardown for its protocol.
+Configuration translation is not protocol translation. A profile for one wire protocol cannot be made compatible with a different server protocol by renaming fields or rewriting a file. Each connector must implement the actual handshake, cryptography, packet transport, authentication, lifecycle, route handling and leak-safe teardown for its protocol.
 
-## Implementation sequence
+## Next engineering stages
 
-1. Complete tunnel safety: IPv6 leak prevention, an OS-enforced kill switch, DNS leak testing, route-loss enforcement, and rollback after every failure path.
-2. Add an independent native Windows WireGuard connector, including key handling, adapter lifecycle, and route/DNS policy.
-3. Implement SoftEther compatibility only after selecting and auditing a protocol/library implementation that does not require a separate VPN application.
-4. Add native Windows IKEv2 support where server-side certificate and authentication requirements can be met.
-5. Add more directory providers with protocol metadata, operator/permission checks, freshness, health probes, and free/paid classification.
-6. Add packet-level integration tests, failure injection, route-leak tests, Windows CI, and live relay tests before enabling additional connectors by default.
+1. Add packet-capture integration tests for IPv4, IPv6, DNS, route loss, interface changes, RAS cleanup and firewall-profile changes.
+2. Expand kill-switch coverage to additional adapter types without blocking the LifeLink tunnel itself.
+3. Add an independent native Windows WireGuard connector, including key handling, adapter lifecycle and route/DNS policy.
+4. Implement SoftEther compatibility only after selecting and auditing a protocol implementation that does not require a separate VPN application.
+5. Add native Windows IKEv2 support where server-side certificate and authentication requirements can be met.
+6. Add more directory providers with protocol metadata, operator/permission checks, freshness, health probes and free/paid classification.
 
 ## Server reality
 
-Public server directories do not imply universal compatibility. A free relay is usable only when its operator permits access and it exposes a protocol for which LifeLink has a complete connector and the required credentials or keys. VPN Gate volunteer relays are operated by third parties, not by LifeLink; their availability and trustworthiness vary.
+Public server directories do not imply universal compatibility. A free relay is usable only when its operator permits access and it exposes a protocol for which LifeLink has a complete connector and the required credentials or keys. VPN Gate volunteer relays are operated by third parties, not by LifeLink; their availability, privacy practices and trustworthiness vary.
 
 ## Status
 
-The current Windows implementation has working connector code paths for SSTP and L2TP/IPsec, gated by the official directory's per-relay protocol advertisements. It is not yet a production-grade privacy product: IPv4 route verification is implemented, but an OS-enforced kill switch, IPv6 leak prevention, DNS-leak tests, and live Windows route-leak testing remain outstanding. Do not use it for sensitive traffic until those protections and security tests are complete.
+LifeLink currently has working Windows connector code paths for SSTP and L2TP/IPsec, gated by the official directory's per-relay protocol advertisements. WireGuard, SoftEther and IKEv2/IPsec remain catalogue entries only. The firewall kill switch is implemented for wired/wireless interfaces, but complete adapter coverage, live tunnel validation and full DNS/IPv6 leak testing remain outstanding. Do not use this early implementation for sensitive traffic.
