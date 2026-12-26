@@ -275,7 +275,7 @@ internal sealed class LifeLinkVpnEngine : IDisposable
                 _activeConnector = null;
                 throw;
             }
-            Set("connected", "Windows confirmed that LifeLink's native SSTP tunnel is connected to " + country + ".");
+            Set("connected", "LifeLink's native SSTP tunnel is connected to " + country + "; the full IPv4 default route is verified. IPv6 kill-switch protection is not yet available.");
         }
         catch (Exception ex)
         {
