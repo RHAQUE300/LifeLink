@@ -242,7 +242,7 @@ internal sealed class LifeLinkVpnEngine : IDisposable
 {
     private IVpnProtocolConnector? _activeConnector;
     private readonly VpnConnectorRegistry _connectors = new();
-    private readonly VpnGateSstpDirectory _serverDirectory = new();
+    private readonly VpnServerDirectory _serverDirectory;
     private CancellationTokenSource? _routeMonitorCancellation;
     private Task? _routeMonitorTask;
     private string _status = "disconnected";
@@ -258,6 +258,9 @@ internal sealed class LifeLinkVpnEngine : IDisposable
             _connectors.Register(VpnProtocol.Sstp, endpoint => new WindowsRasVpnConnector(endpoint));
             _connectors.Register(VpnProtocol.L2tpIpsec, endpoint => new WindowsRasVpnConnector(endpoint));
         }
+        _serverDirectory = new VpnServerDirectory(
+            new IVpnServerDirectory[] { new VpnGateSstpDirectory() },
+            _connectors);
     }
 
     public event Action<string, string, bool>? StatusChanged;
@@ -288,7 +291,7 @@ internal sealed class LifeLinkVpnEngine : IDisposable
             // The CSV feed is only a display/ranking source. Resolve the
             // selected relay against VPN Gate's official per-protocol listing
             // before choosing a connector or using any published credentials.
-            var advertisedEndpoints = await _serverDirectory.DiscoverAsync(cancellationToken).ConfigureAwait(false);
+            var advertisedEndpoints = await _serverDirectory.DiscoverCompatibleAsync(cancellationToken).ConfigureAwait(false);
             var selectedAddresses = resolvedAddresses.Select(address => address.ToString()).ToHashSet(StringComparer.OrdinalIgnoreCase);
             var selectedEndpoints = advertisedEndpoints.Where(endpoint =>
                 endpoint.Host.Equals(host, StringComparison.OrdinalIgnoreCase) ||
