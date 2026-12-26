@@ -13,6 +13,7 @@ LifeLink owns the product experience, connection orchestration, endpoint discove
 - Windows native RAS connectors for SSTP and L2TP/IPsec. LifeLink configures and controls the inbox Windows networking stack; it does not install, launch, or wrap a separate VPN application.
 - DNS-to-directory IP binding before connection to reduce stale-record and DNS-rebinding risk.
 - Full IPv4 default-route verification before reporting a tunnel connected, periodic route monitoring, failed-session cleanup, temporary phonebook-entry removal, and bounded process execution.
+- Persistent Windows Defender Firewall policy on wired/Wi-Fi interfaces: public IPv4 outside the selected relay is blocked, off-tunnel IPv6 and common DNS/name-resolution ports are blocked, and a recovery marker survives app exit. The policy is removed only after tunnel teardown is confirmed. Other adapters and complete DNS leak protection are not yet verified.
 
 ## Critical compatibility rule
 
