@@ -92,6 +92,10 @@ const network = require('../lifelink-network.js');
   const networkSource = fs.readFileSync(path.join(__dirname, '..', 'lifelink-network.js'), 'utf8');
   assert.doesNotMatch(networkSource, /repairRuntime|repair-runtime|external VPN client/,
     'the VPN workspace must not install or launch an external VPN application');
+  assert.match(networkSource, /protocol: 'auto'/,
+    'automatic mode must let the native engine select only protocols advertised by the official relay directory');
+  assert.match(networkSource, /LifeLink will verify each relay’s advertised protocol before connecting/,
+    'the UI must describe CSV entries as candidates rather than claiming every entry supports a specific protocol');
   const integrationsScriptIndex = html.indexOf('<script src="./lifelink-integrations.js"></script>');
   const vpnBootstrapIndex = html.indexOf('<script>if(location.hash');
   const vpnBootstrap = html.slice(vpnBootstrapIndex, vpnBootstrapIndex + 120);
