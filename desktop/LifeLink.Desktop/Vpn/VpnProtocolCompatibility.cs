@@ -58,7 +58,7 @@ internal interface IVpnProtocolConnector
 /// </summary>
 internal sealed class VpnConnectorRegistry
 {
-    private readonly Dictionary<VpnProtocol, IVpnProtocolConnector> _connectors = new();
+    private readonly Dictionary<VpnProtocol, Func<VpnEndpoint, IVpnProtocolConnector>> _connectors = new();
 
     public static IReadOnlyList<VpnProtocolDescriptor> Catalog { get; } =
         new ReadOnlyCollection<VpnProtocolDescriptor>(new[]
@@ -72,20 +72,27 @@ internal sealed class VpnConnectorRegistry
 
     public IReadOnlyCollection<VpnProtocol> AvailableProtocols => _connectors.Keys.ToArray();
 
-    public void Register(IVpnProtocolConnector connector)
+    public void Register(VpnProtocol protocol, Func<VpnEndpoint, IVpnProtocolConnector> factory)
     {
-        ArgumentNullException.ThrowIfNull(connector);
-        if (!_connectors.TryAdd(connector.Protocol, connector))
-            throw new InvalidOperationException($"A connector for {connector.Protocol} is already registered.");
+        ArgumentNullException.ThrowIfNull(factory);
+        if (!Catalog.Any(descriptor => descriptor.Protocol == protocol))
+            throw new NotSupportedException($"LifeLink has no compatibility descriptor for {protocol}.");
+        if (!_connectors.TryAdd(protocol, factory))
+            throw new InvalidOperationException($"A connector for {protocol} is already registered.");
     }
 
     public bool CanConnect(VpnEndpoint endpoint) =>
         _connectors.ContainsKey(endpoint.Protocol);
 
-    public IVpnProtocolConnector GetConnector(VpnProtocol protocol) =>
-        _connectors.TryGetValue(protocol, out var connector)
-            ? connector
-            : throw new NotSupportedException($"LifeLink has no installed {protocol} connector.");
+    public IVpnProtocolConnector CreateConnector(VpnEndpoint endpoint)
+    {
+        if (!_connectors.TryGetValue(endpoint.Protocol, out var factory))
+            throw new NotSupportedException($"LifeLink has no installed {endpoint.Protocol} connector.");
+        var connector = factory(endpoint);
+        if (connector.Protocol != endpoint.Protocol)
+            throw new InvalidOperationException("A VPN connector factory returned a mismatched protocol implementation.");
+        return connector;
+    }
 
     public static bool TryParseProtocol(string? value, out VpnProtocol protocol)
     {
@@ -148,7 +155,7 @@ internal sealed class VpnConnectorRegistry
     }
 
     private static VpnProtocolDescriptor Descriptor(VpnProtocol protocol, string name, int[] ports, params VpnCredentialKind[] credentials) =>
-        new(protocol, name, ports.ToHashSet(), credentials.ToHashSet(), SupportsConfigurationImport: true);
+        new(protocol, name, ports.ToHashSet(), credentials.ToHashSet(), SupportsConfigurationImport: false);
 }
 
 /// <summary>
