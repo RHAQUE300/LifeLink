@@ -16,6 +16,70 @@ static void Check(bool condition, string message)
     if (!condition) throw new InvalidOperationException("LifeLink VPN test failed: " + message);
 }
 
+var wireGuardParserType = assembly.GetType("LifeLink.Desktop.Vpn.WireGuardProfileParser", throwOnError: true)!;
+var parseWireGuard = wireGuardParserType.GetMethod("Parse", BindingFlags.Public | BindingFlags.Static)!;
+var wireGuardPrivateKey = Convert.ToBase64String(Enumerable.Repeat((byte)0x31, 32).ToArray());
+var wireGuardPublicKey = Convert.ToBase64String(Enumerable.Repeat((byte)0x42, 32).ToArray());
+var validWireGuardConfig = """
+[Interface]
+PrivateKey = __PRIVATE_KEY__
+Address = 10.66.0.2/32
+DNS = 1.1.1.1, 2606:4700:4700::1111
+MTU = 1420
+
+[Peer]
+PublicKey = __PUBLIC_KEY__
+Endpoint = wg.example.net:51820
+AllowedIPs = 0.0.0.0/0, ::/0
+PersistentKeepalive = 25
+""".Replace("__PRIVATE_KEY__", wireGuardPrivateKey, StringComparison.Ordinal)
+   .Replace("__PUBLIC_KEY__", wireGuardPublicKey, StringComparison.Ordinal);
+var parsedWireGuard = (IDisposable)parseWireGuard.Invoke(null, new object?[] { validWireGuardConfig })!;
+try
+{
+    var endpointHost = parsedWireGuard.GetType().GetProperty("EndpointHost")!.GetValue(parsedWireGuard) as string;
+    var endpointPort = (int)parsedWireGuard.GetType().GetProperty("EndpointPort")!.GetValue(parsedWireGuard)!;
+    Check(endpointHost == "wg.example.net" && endpointPort == 51820,
+        "WireGuard profile parsing must preserve the public endpoint host and port");
+    Check((bool)parsedWireGuard.GetType().GetProperty("IncludesIpv6DefaultRoute")!.GetValue(parsedWireGuard)!,
+        "a full-tunnel WireGuard profile may explicitly include IPv6 default routing");
+    var pinnedConfiguration = (byte[])parsedWireGuard.GetType().GetMethod("CreatePinnedConfiguration")!
+        .Invoke(parsedWireGuard, new object[] { IPAddress.Parse("1.1.1.1") })!;
+    try
+    {
+        var pinnedText = System.Text.Encoding.UTF8.GetString(pinnedConfiguration);
+        Check(pinnedText.Contains("Endpoint = 1.1.1.1:51820", StringComparison.Ordinal),
+            "the imported WireGuard profile must pin its public IPv4 endpoint before activation");
+        Check(pinnedText.Contains("AllowedIPs = 0.0.0.0/0, ::/0", StringComparison.Ordinal),
+            "the normalized WireGuard profile must preserve its supported full-tunnel routes");
+    }
+    finally { System.Security.Cryptography.CryptographicOperations.ZeroMemory(pinnedConfiguration); }
+}
+finally { parsedWireGuard.Dispose(); }
+
+void ExpectWireGuardParseFailure(string configuration, string description)
+{
+    Exception? error = null;
+    try { parseWireGuard.Invoke(null, new object?[] { configuration }); }
+    catch (TargetInvocationException ex) { error = ex.InnerException; }
+    Check(error is not null, description);
+    Check(!error!.Message.Contains(wireGuardPrivateKey, StringComparison.Ordinal),
+        "WireGuard parser errors must never expose the imported private key");
+}
+
+ExpectWireGuardParseFailure(validWireGuardConfig.Replace("AllowedIPs = 0.0.0.0/0, ::/0", "AllowedIPs = 10.0.0.0/8", StringComparison.Ordinal),
+    "split-tunnel WireGuard profiles must be rejected by the initial full-tunnel connector");
+ExpectWireGuardParseFailure(validWireGuardConfig.Replace("PersistentKeepalive = 25", "PostUp = powershell.exe", StringComparison.Ordinal),
+    "WireGuard profiles containing executable hooks must be rejected");
+ExpectWireGuardParseFailure(validWireGuardConfig.Replace("PrivateKey = " + wireGuardPrivateKey, "PrivateKey = not-base64", StringComparison.Ordinal),
+    "malformed WireGuard private keys must be rejected");
+ExpectWireGuardParseFailure(validWireGuardConfig + "\n[Peer]\nPublicKey = " + wireGuardPublicKey + "\nEndpoint = wg2.example.net:51820\nAllowedIPs = 0.0.0.0/0",
+    "multi-peer WireGuard profiles must be rejected until the native route lifecycle supports them");
+ExpectWireGuardParseFailure(validWireGuardConfig.Replace("wg.example.net:51820", "[2001:db8::1]:51820", StringComparison.Ordinal),
+    "IPv6 outer endpoints must be rejected until the IPv4 firewall exception can protect them");
+ExpectWireGuardParseFailure(validWireGuardConfig + new string(' ', 33 * 1024),
+    "WireGuard profile imports must enforce a 32 KiB size limit");
+
 foreach (var name in new[] { "WireGuard", "SoftEther", "IKEv2", "IKEv2/IPsec", "SSTP", "L2TP/IPsec" })
 {
     var protocolArgs = new object?[] { name, null };
