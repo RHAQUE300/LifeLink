@@ -16,7 +16,7 @@ static void Check(bool condition, string message)
     if (!condition) throw new InvalidOperationException("LifeLink VPN test failed: " + message);
 }
 
-foreach (var name in new[] { "WireGuard", "SoftEther", "IKEv2", "SSTP", "L2TP/IPsec" })
+foreach (var name in new[] { "WireGuard", "SoftEther", "IKEv2", "IKEv2/IPsec", "SSTP", "L2TP/IPsec" })
 {
     var protocolArgs = new object?[] { name, null };
     Check((bool)parse.Invoke(null, protocolArgs)!, "protocol should be recognised: " + name);
