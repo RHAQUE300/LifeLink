@@ -329,10 +329,11 @@ internal sealed class LifeLinkVpnEngine : IDisposable
                     : VpnCredentialKind.PreSharedKey;
                 var candidateAddresses = await System.Net.Dns.GetHostAddressesAsync(endpoint.Host, cancellationToken).ConfigureAwait(false);
                 if (candidateAddresses.Length == 0 ||
+                    endpoint.IpAddress is null ||
                     candidateAddresses.Any(address => !VpnConnectorRegistry.IsSafePublicEndpoint(address.ToString(), endpoint.Port)) ||
-                    (endpoint.IpAddress is not null && !candidateAddresses.Any(address =>
-                        address.ToString().Equals(endpoint.IpAddress, StringComparison.OrdinalIgnoreCase))))
-                    throw new UnauthorizedAccessException("The official relay hostname no longer resolves to its published public address.");
+                    candidateAddresses.Any(address =>
+                        !address.ToString().Equals(endpoint.IpAddress, StringComparison.OrdinalIgnoreCase)))
+                    throw new UnauthorizedAccessException("The official relay hostname no longer resolves exclusively to its published public address.");
 
                 var profile = VpnProfileTranslator.Normalize(
                     candidate == VpnProtocol.Sstp ? "SSTP" : "L2TP/IPsec",
