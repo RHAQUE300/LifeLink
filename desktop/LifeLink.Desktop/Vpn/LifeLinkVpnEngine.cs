@@ -282,7 +282,7 @@ internal sealed class LifeLinkVpnEngine : IDisposable
             // The CSV feed is only a display/ranking source. Resolve the
             // selected relay against VPN Gate's official per-protocol listing
             // before choosing a connector or using any published credentials.
-            var advertisedEndpoints = await _serverDirectory.DiscoverAsync(CancellationToken.None).ConfigureAwait(false);
+            var advertisedEndpoints = await _serverDirectory.DiscoverAsync(cancellationToken).ConfigureAwait(false);
             var selectedAddresses = resolvedAddresses.Select(address => address.ToString()).ToHashSet(StringComparer.OrdinalIgnoreCase);
             var selectedEndpoints = advertisedEndpoints.Where(endpoint =>
                 endpoint.Host.Equals(host, StringComparison.OrdinalIgnoreCase) ||
@@ -321,7 +321,7 @@ internal sealed class LifeLinkVpnEngine : IDisposable
                 var credentialKind = candidate == VpnProtocol.Sstp
                     ? VpnCredentialKind.UsernamePassword
                     : VpnCredentialKind.PreSharedKey;
-                var candidateAddresses = await System.Net.Dns.GetHostAddressesAsync(endpoint.Host, CancellationToken.None).ConfigureAwait(false);
+                var candidateAddresses = await System.Net.Dns.GetHostAddressesAsync(endpoint.Host, cancellationToken).ConfigureAwait(false);
                 if (candidateAddresses.Length == 0 ||
                     candidateAddresses.Any(address => !VpnConnectorRegistry.IsSafePublicEndpoint(address.ToString(), endpoint.Port)) ||
                     (endpoint.IpAddress is not null && !candidateAddresses.Any(address =>
