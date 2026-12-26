@@ -101,5 +101,11 @@ Check(engineSource.Contains("DateTime.UtcNow.AddSeconds(90)", StringComparison.O
 Check(engineSource.Contains("timeout.CancelAfter(TimeSpan.FromMinutes(2))", StringComparison.Ordinal) &&
       engineSource.Contains("process.Kill(entireProcessTree: true)", StringComparison.Ordinal),
     "a hung Windows networking utility must be terminated instead of leaving a background process running");
+Check(engineSource.Contains("new PeriodicTimer(TimeSpan.FromSeconds(5))", StringComparison.Ordinal) &&
+      engineSource.Contains("consecutiveRouteFailures < 2", StringComparison.Ordinal),
+    "an established VPN must be monitored for route loss without treating one transient status-query failure as a tunnel failure");
+Check(engineSource.Contains("IPv6 kill-switch protection is not yet available", StringComparison.Ordinal) &&
+      engineSource.Contains("An automatic network kill switch is not yet available", StringComparison.Ordinal),
+    "the native connector must not imply IPv6 leak protection or a kill switch that has not been implemented");
 
 Console.WriteLine("LifeLink independent VPN compatibility tests passed.");
