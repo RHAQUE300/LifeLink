@@ -569,7 +569,7 @@
     const status = String(state.connectionStatus || 'disconnected');
     const connected = status === 'connected';
     const selected = (state.servers || []).find(server => server.id === state.selectedId) || null;
-    const statusText = connected ? 'Protected' : status === 'connecting' ? 'Connecting…' :
+    const statusText = connected ? 'Connected' : status === 'connecting' ? 'Connecting…' :
       status === 'disconnecting' ? 'Disconnecting…' : status === 'error' ? 'Connection needs attention' : 'Not connected';
     const actionText = connected || status === 'error' ? 'Disconnect LifeLink VPN' :
       status === 'connecting' || status === 'disconnecting' ? 'Connection in progress' : 'Connect automatically';
