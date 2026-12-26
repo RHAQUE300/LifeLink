@@ -253,6 +253,7 @@ internal sealed class LifeLinkVpnEngine : IDisposable
     private IVpnProtocolConnector? _activeConnector;
     private readonly VpnConnectorRegistry _connectors = new();
     private readonly VpnServerDirectory _serverDirectory;
+    private readonly WindowsVpnKillSwitch _killSwitch = new();
     private CancellationTokenSource? _routeMonitorCancellation;
     private Task? _routeMonitorTask;
     private string _status = "disconnected";
@@ -271,6 +272,8 @@ internal sealed class LifeLinkVpnEngine : IDisposable
         _serverDirectory = new VpnServerDirectory(
             new IVpnServerDirectory[] { new VpnGateSstpDirectory() },
             _connectors);
+        if (_killSwitch.IsActive)
+            Set("error", "A previous LifeLink session left the Windows firewall kill switch active. Disconnect to remove that policy safely before reconnecting.");
     }
 
     public event Action<string, string, bool>? StatusChanged;
@@ -293,6 +296,9 @@ internal sealed class LifeLinkVpnEngine : IDisposable
         Set("connecting", "LifeLink is selecting a compatible native Windows VPN protocol for " + country + "…");
         try
         {
+            if (_killSwitch.IsActive && _activeConnector is null)
+                throw new InvalidOperationException("A previous LifeLink firewall kill-switch policy is still active. Use Disconnect to remove it safely before starting another relay.");
+
             var resolvedAddresses = await System.Net.Dns.GetHostAddressesAsync(host, cancellationToken).ConfigureAwait(false);
             if (resolvedAddresses.Length == 0 || resolvedAddresses.Any(address =>
                 !VpnConnectorRegistry.IsSafePublicEndpoint(address.ToString(), 443)))
@@ -318,6 +324,8 @@ internal sealed class LifeLinkVpnEngine : IDisposable
                 await StopRouteMonitorAsync().ConfigureAwait(false);
                 await _activeConnector.DisconnectAsync(CancellationToken.None).ConfigureAwait(false);
                 _activeConnector = null;
+                if (_killSwitch.IsActive)
+                    await _killSwitch.DisableAsync(CancellationToken.None).ConfigureAwait(false);
             }
 
             var requestedProtocols = protocol.Trim().ToLowerInvariant() switch
@@ -359,20 +367,50 @@ internal sealed class LifeLinkVpnEngine : IDisposable
                 try
                 {
                     await connector.ConnectAsync(profile, cancellationToken).ConfigureAwait(false);
+                    try
+                    {
+                        if (string.IsNullOrWhiteSpace(endpoint.IpAddress))
+                            throw new UnauthorizedAccessException("The official directory did not provide a pinned public IPv4 relay address.");
+                        await _killSwitch.EnableAsync(endpoint.IpAddress, cancellationToken).ConfigureAwait(false);
+                    }
+                    catch (Exception killSwitchError)
+                    {
+                        try
+                        {
+                            await connector.DisconnectAsync(CancellationToken.None).ConfigureAwait(false);
+                            _activeConnector = null;
+                            if (_killSwitch.IsActive)
+                                await _killSwitch.DisableAsync(CancellationToken.None).ConfigureAwait(false);
+                        }
+                        catch (Exception teardownError)
+                        {
+                            _activeConnector = connector;
+                            throw new VpnKillSwitchException(
+                                "LifeLink could not activate its Windows firewall kill switch and could not confirm tunnel teardown. The fail-closed policy remains installed; use Disconnect to retry cleanup.",
+                                new AggregateException(killSwitchError, teardownError));
+                        }
+
+                        throw new VpnKillSwitchException(
+                            "LifeLink disconnected the relay because Windows firewall protection could not be enabled. The VPN was not reported as protected.",
+                            killSwitchError);
+                    }
+
                     StartRouteMonitor(connector, country);
-                    Set("connected", "Windows confirmed that LifeLink's native " +
+                    Set("connected", "Windows confirmed LifeLink's native " +
                         (candidate == VpnProtocol.Sstp ? "SSTP" : "L2TP/IPsec") +
-                        " tunnel is connected to " + country +
-                        ". Full IPv4 route verified. No OS-enforced kill switch or IPv6/DNS leak protection is active.");
+                        " tunnel to " + country + ". Full IPv4 route verified; Windows firewall kill switch active on wired/wireless interfaces; off-tunnel IPv6 and conventional DNS blocked.");
                     return;
                 }
                 catch (Exception ex)
                 {
+                    if (ex is VpnKillSwitchException) throw;
                     failures.Add(candidate + ": " + ex.Message);
                     try
                     {
                         await connector.DisconnectAsync(CancellationToken.None).ConfigureAwait(false);
                         _activeConnector = null;
+                        if (_killSwitch.IsActive)
+                            await _killSwitch.DisableAsync(CancellationToken.None).ConfigureAwait(false);
                     }
                     catch (Exception cleanupError)
                     {
@@ -410,18 +448,25 @@ internal sealed class LifeLinkVpnEngine : IDisposable
         await _connectionLock.WaitAsync(CancellationToken.None).ConfigureAwait(false);
         try
         {
-            if (_activeConnector is null)
+            if (_activeConnector is null && !_killSwitch.IsActive)
             {
                 await StopRouteMonitorAsync().ConfigureAwait(false);
-                Set("disconnected", "No LifeLink VPN connection is active.");
+                Set("disconnected", "No LifeLink VPN connection or kill-switch policy is active.");
                 return;
             }
 
-            Set("disconnecting", "LifeLink is asking Windows to disconnect the native VPN tunnel…");
+            Set("disconnecting", _activeConnector is null
+                ? "LifeLink is removing a previously retained Windows firewall kill-switch policy…"
+                : "LifeLink is asking Windows to disconnect the native VPN tunnel…");
             await StopRouteMonitorAsync().ConfigureAwait(false);
-            await _activeConnector.DisconnectAsync(CancellationToken.None).ConfigureAwait(false);
-            _activeConnector = null;
-            Set("disconnected", "Windows confirmed that the LifeLink VPN tunnel is disconnected.");
+            if (_activeConnector is not null)
+            {
+                await _activeConnector.DisconnectAsync(CancellationToken.None).ConfigureAwait(false);
+                _activeConnector = null;
+            }
+            if (_killSwitch.IsActive)
+                await _killSwitch.DisableAsync(CancellationToken.None).ConfigureAwait(false);
+            Set("disconnected", "Windows confirmed the LifeLink VPN tunnel is disconnected and its firewall kill-switch policy has been removed.");
         }
         catch (Exception ex)
         {
@@ -461,8 +506,7 @@ internal sealed class LifeLinkVpnEngine : IDisposable
                 consecutiveRouteFailures++;
                 if (consecutiveRouteFailures < 2) continue;
                 Set("error", "LifeLink detected that the native VPN tunnel's verified IPv4 default route was lost for " +
-                    country + ". The connection is no longer considered protected; disconnect or reconnect. " +
-                    "An automatic network kill switch is not yet available.");
+                    country + ". Its Windows firewall kill-switch policy remains installed: public IPv4 traffic except the selected relay, all off-tunnel IPv6, and conventional DNS are blocked on wired/wireless interfaces. Use Disconnect to remove the policy after the tunnel is down.");
                 return;
             }
         }
@@ -470,7 +514,7 @@ internal sealed class LifeLinkVpnEngine : IDisposable
         catch (Exception ex)
         {
             Set("error", "LifeLink's VPN route monitor failed: " + ex.Message +
-                ". The tunnel's protection state can no longer be verified.");
+                ". The Windows firewall kill-switch policy remains installed; do not assume the tunnel is still connected.");
         }
     }
 
