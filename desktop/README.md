@@ -94,7 +94,7 @@ Native Windows and Android apps launch as their own windows. They are not compos
 ## Boundaries and remaining work
 
 - The integrated WebView2 browser, Apps handoff and Browser Data Library are the first implementation stage.
-- Per-website Direct → Proxy → VPN fallback, pre-flight compatibility assessment and automated connection recommendations are not implemented in this stage. The standalone LifeLink VPN client is implemented separately.
+- Per-website Direct → Proxy → VPN fallback, pre-flight compatibility assessment and automated connection recommendations are not implemented in this stage. The native LifeLink VPN subsystem is implemented in the desktop host and uses Windows' built-in networking stack.
 - External browsers' live open tabs, saved passwords databases, cookie stores, autofill secrets and payment stores are not bulk-decrypted. Use supported explicit exports where available.
 - The hosted PWA cannot host the native WebView2 surface. It hands browser/app actions to LifeLink Desktop or offers the desktop download workflow.
 - WebView2 permissions such as camera, microphone and location are requested per website.
@@ -107,14 +107,14 @@ The normal LifeLink website remains usable in Edge, mobile browsers and as an in
 
 ## Windows installation and updates
 
-The Windows release provides architecture-specific MSI installers and portable ZIP packages:
+The recommended Windows download is an architecture-specific offline Setup EXE. It embeds the LifeLink MSI only; it does not install or require a separate VPN application.
 
-| Architecture | Standalone MSI | Portable ZIP |
-| --- | --- | --- |
-| x64 | `LifeLink-Installer-win-x64.msi` | `LifeLink-Portable-win-x64.zip` |
-| x86 | `LifeLink-Installer-win-x86.msi` | `LifeLink-Portable-win-x86.zip` |
-| ARM64 | `LifeLink-Installer-win-arm64.msi` | `LifeLink-Portable-win-arm64.zip` |
+| Architecture | Recommended setup | Standalone MSI | Portable ZIP |
+| --- | --- | --- | --- |
+| x64 | `LifeLink-Setup-win-x64.exe` | `LifeLink-Installer-win-x64.msi` | `LifeLink-Portable-win-x64.zip` |
+| x86 | `LifeLink-Setup-win-x86.exe` | `LifeLink-Installer-win-x86.msi` | `LifeLink-Portable-win-x86.zip` |
+| ARM64 | `LifeLink-Setup-win-arm64.exe` | `LifeLink-Installer-win-arm64.msi` | `LifeLink-Portable-win-arm64.zip` |
 
-The default installation location is `C:\\Program Files\\RHAQUE300\\LifeLink`. The portable ZIP contains the self-contained app and BackgroundAgent files. It does not register a Start menu entry or self-update.
+The default installation location is `C:\Program Files\RHAQUE300\LifeLink`. The portable ZIP contains the self-contained app and BackgroundAgent files. It does not register a Start menu entry or self-update.
 
-MSI-installed LifeLink checks the public GitHub release feed every time the desktop app opens. Settings also provides **Check for updates**. Each full Windows Velopack update includes the architecture-matched LifeLink application payload and is applied after LifeLink closes, with administrator approval when Windows requires it. User data remains under `%LOCALAPPDATA%\\LifeLink`, separate from the application folder.
+MSI-installed LifeLink checks the public GitHub release feed every time the desktop app opens. Settings also provides **Check for updates**. Each full Windows Velopack update includes the architecture-matched LifeLink application payload and is applied after LifeLink closes, with administrator approval when Windows requires it. User data remains under `%LOCALAPPDATA%\LifeLink`, separate from the application folder.
