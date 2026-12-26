@@ -439,7 +439,6 @@
       return true;
     };
     const toggleConnection = async () => {
-      if (state.connectionStatus === 'installing-runtime') return false;
       if (['connected', 'connecting', 'error'].includes(state.connectionStatus)) {
         cancelPendingFailover();
         connectionAttempt += 1;
