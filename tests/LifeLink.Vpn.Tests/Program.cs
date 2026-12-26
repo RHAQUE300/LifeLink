@@ -96,9 +96,9 @@ Check(engineSource.Contains("Sort-Object Metric", StringComparison.Ordinal) &&
     "the VPN interface must own the effective IPv4 default route, not merely have a route entry");
 Check(engineSource.Contains("CleanupFailedConnectionAsync", StringComparison.Ordinal),
     "failed tunnel attempts must disconnect and clean up their temporary RAS profile");
-Check(engineSource.Contains("DateTime.UtcNow.AddSeconds(90)", StringComparison.Ordinal),
+Check(engineSource.Contains("DateTime.UtcNow.AddSeconds(180)", StringComparison.Ordinal),
     "the connector must allow time for Windows to install its tunnel routes before failing closed");
-Check(engineSource.Contains("timeout.CancelAfter(TimeSpan.FromMinutes(2))", StringComparison.Ordinal) &&
+Check(engineSource.Contains("timeout.CancelAfter(TimeSpan.FromMinutes(5))", StringComparison.Ordinal) &&
       engineSource.Contains("process.Kill(entireProcessTree: true)", StringComparison.Ordinal),
     "a hung Windows networking utility must be terminated instead of leaving a background process running");
 Check(engineSource.Contains("new PeriodicTimer(TimeSpan.FromSeconds(5))", StringComparison.Ordinal) &&
