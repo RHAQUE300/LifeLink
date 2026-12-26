@@ -106,7 +106,7 @@ internal sealed class VpnConnectorRegistry
     {
         if (port is < 1 or > 65535) return false;
         if (Uri.CheckHostName(host) == UriHostNameType.Dns)
-            return host.Length <= 253 && !host.EndsWith('.', StringComparison.Ordinal);
+            return host.Length <= 253 && !host.EndsWith(".", StringComparison.Ordinal);
         return IPAddress.TryParse(host, out var address) &&
                !IPAddress.IsLoopback(address) &&
                !address.IsIPv6LinkLocal &&
