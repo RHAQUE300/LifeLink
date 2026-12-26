@@ -78,9 +78,9 @@ The WebView2 public browsing-data API exposes disk-cache and history cleanup, bu
 
 LifeLink's Windows VPN feature is being rebuilt as an independent product subsystem. The desktop host owns server discovery, endpoint validation, connection orchestration, status reporting and diagnostics. The first native connectors use Windows' built-in Remote Access Service (RAS) and SSTP/L2TP-IPsec networking stacks; LifeLink does not install, launch, wrap or depend on a third-party VPN application.
 
-The current connector supports public relays that expose compatible SSTP service and accept the relay's published access credentials. Server-directory entries are only candidates: LifeLink must validate the advertised endpoint and Windows must confirm the connection before the interface reports it as connected. Protocols in the compatibility catalogue are not advertised as connectable until their independent connectors are implemented and tested.
+The current Windows connectors support SSTP and L2TP/IPsec when the official relay listing explicitly advertises that protocol. LifeLink resolves the selected server against the official directory, preserves the advertised SSTP TLS hostname and custom port, and verifies the published relay IP before connecting. The desktop engine validates the full IPv4 default route and monitors it while connected. Protocols in the compatibility catalogue are not advertised as connectable until their independent connectors are implemented and tested.
 
-This is an early implementation. It is not a substitute for an audited commercial VPN service; public volunteer relays may be unreliable or operated by unknown parties. A verified kill switch, DNS-leak tests, route-loss enforcement and security review are still required before using the feature for sensitive traffic.
+This is an early implementation, not a substitute for an audited commercial VPN service. Public volunteer relays may be unreliable or operated by unknown parties. IPv6 leak prevention, an OS-enforced kill switch, DNS-leak tests and live route-loss testing are still required before using the feature for sensitive traffic.
 
 ## Local apps
 
