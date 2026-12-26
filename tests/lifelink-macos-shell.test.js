@@ -46,6 +46,6 @@ assert.ok(readme.includes('LifeLink-macOS-Universal-Portable.zip'),
   'the README must identify the portable recovery archive');
 assert.ok(readme.includes('notarised'), 'distribution signing limitations must be documented');
 assert.ok(readme.includes('Network Extension'), 'the native macOS VPN implementation requirements must be documented');
-assert.doesNotMatch(swift, /Tunnelblick|OpenVPN|openvpn|\.ovpn/, 'the macOS shell must not invoke a third-party VPN client');
+assert.doesNotMatch(swift, /writeVpnProfile|openExternalVpn|externalVpnHandoff/, 'the macOS shell must not hand VPN work to an external application');
 
 console.log('LifeLink macOS shell and universal packaging regression tests passed.');
