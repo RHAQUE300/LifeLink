@@ -102,7 +102,7 @@
       const next = String(event.detail.status || 'disconnected');
       activeVpnState.connectionStatus = next;
       activeVpnState.connectionMessage = String(event.detail.message || 'VPN status unavailable.');
-      if (['error', 'missing-runtime', 'disconnected'].includes(next) &&
+      if (['error', 'disconnected'].includes(next) &&
           ['connecting', 'connected'].includes(previous)) {
         const failedRelay = activeVpnState.servers.find(server => server.id === activeVpnState.selectedId);
         activeVpnState.diagnosticHistory = saveVpnDiagnostic(root, {
@@ -273,10 +273,10 @@
   }
 
   function isVpnSessionActive(status) {
-    return ['connected', 'connecting', 'disconnecting', 'installing-runtime'].includes(String(status || ''));
+    return ['connected', 'connecting', 'disconnecting'].includes(String(status || ''));
   }
 
-  function hasMacTunnelblickBridge() { return false; }
+  function hasNativeMacVpnBridge() { return false; }
 
   function render(panel, state) {
     const sessionActive = isVpnSessionActive(state.connectionStatus);
@@ -286,27 +286,8 @@
     const visible = selectedCountry === 'all' ? servers : servers.filter(server => server.country === selectedCountry);
     const selected = servers.find(server => server.id === state.selectedId) || null;
     const latestDiagnostic = state.diagnosticHistory && state.diagnosticHistory[state.diagnosticHistory.length - 1];
-    const macTunnelblick = false;
     const managementEvents = (state.managementEvents || []).slice(-50);
     const managementState = state.managementState || 'Waiting for LifeLink native VPN';
-    const liveConsoleHtml = !macTunnelblick
-      ? '<section style="margin-top:14px;padding:14px;border:1px solid var(--gb);border-radius:14px;background:rgba(20,28,45,.035)">' +
-        '<div class="row" style="justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin:0;padding:0;border:0">' +
-          '<div><h3 style="margin:0;font-size:15px">LifeLink native VPN live interface</h3><p class="sub" style="margin:3px 0 0">Authenticated management channel · same LifeLink native VPN process</p></div>' +
-          '<span class="tag">' + escapeHtml(managementState) + '</span></div>' +
-        '<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:12px">' +
-          '<div class="glass" style="padding:10px;border-radius:10px"><small class="sub">Received</small><div style="font-size:17px;font-weight:700">' + escapeHtml(formatBytes(state.bytesReceived)) + '</div></div>' +
-          '<div class="glass" style="padding:10px;border-radius:10px"><small class="sub">Sent</small><div style="font-size:17px;font-weight:700">' + escapeHtml(formatBytes(state.bytesSent)) + '</div></div>' +
-        '</div>' +
-        '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin:12px 0 6px"><b style="font-size:12px">Live LifeLink native VPN console</b><span class="sub" style="margin:0;font-size:11px">' + managementEvents.length + ' recent events</span></div>' +
-        '<div role="log" aria-live="polite" aria-label="Live LifeLink native VPN management events" style="max-height:240px;min-height:74px;overflow:auto;padding:10px;border-radius:10px;background:#101827;color:#d7e1f1;font:11px/1.55 ui-monospace,SFMono-Regular,Consolas,monospace">' +
-          (managementEvents.length ? managementEvents.slice().reverse().map(item =>
-            '<div style="padding:2px 0;border-bottom:1px solid rgba(255,255,255,.06)"><span style="color:#91a4c3">' + escapeHtml(new Date(item.timestampUtc).toLocaleTimeString()) + '</span> <span style="color:' + (item.kind === 'warning' ? '#ffbf69' : item.kind === 'state' ? '#80d6b2' : '#90b6ee') + '">' + escapeHtml(item.kind.toUpperCase()) + '</span> ' + escapeHtml(item.message) + '</div>'
-          ).join('') : '<div style="color:#9aabc4">Waiting for the authenticated LifeLink native VPN management feed. Connect to a relay to see real engine state and log events here.</div>') +
-        '</div>' +
-        '<div style="display:flex;justify-content:flex-end;margin-top:8px"><button type="button" class="btn" data-vpn-action="copy-live-log" ' + (managementEvents.length ? '' : 'disabled') + '>Copy live LifeLink native VPN log</button></div>' +
-        '</section>'
-      : '';
     const diagnosticHtml = latestDiagnostic
       ? '<details open style="margin-top:12px;padding:12px;border:1px solid var(--gb);border-radius:12px;background:rgba(180,60,40,.06)">' +
         '<summary style="cursor:pointer;font-weight:600">Last VPN failure · saved across refreshes</summary>' +
@@ -316,20 +297,15 @@
       : '';
     const nativeBridge = root && root.chrome && root.chrome.webview || null;
     const connectDisabled = !nativeBridge || !selected ||
-      ['disconnecting'].includes(state.connectionStatus) ||
-      false;
+      ['disconnecting'].includes(state.connectionStatus);
     const connectLabel = (state.connectionStatus === 'connected' || state.connectionStatus === 'connecting' || state.connectionStatus === 'error' ? 'Disconnect VPN' : state.connectionStatus === 'disconnecting' ? 'Disconnecting…' : 'Connect' + (selected ? ' to ' + escapeHtml(selected.country) : ''));
-    const runtimeLink = '';
-    const runtimeRepairButton = '';
-    const importProfileHtml = '';
     panel.innerHTML = [
       '<section class="glass card" style="grid-column:1/-1;padding:20px">',
       '<div class="row" style="justify-content:space-between;gap:12px;flex-wrap:wrap;border:0;padding-top:0">',
       '<div><h2 style="margin:0">LifeLink VPN</h2><p class="sub" style="margin:4px 0 0">Free public relays · LifeLink-managed native Windows SSTP connector</p></div>',
       '<span class="tag low">Native SSTP</span></div>',
       '<div class="row" style="gap:8px;flex-wrap:wrap"><button type="button" class="btn pri" data-vpn-action="automatic" ' + (sessionActive ? 'disabled ' : '') + 'aria-pressed="' + String(state.mode === 'automatic') + '">⚡ Automatic</button><button type="button" class="btn" data-vpn-action="manual" ' + (sessionActive ? 'disabled ' : '') + 'aria-pressed="' + String(state.mode === 'manual') + '">🌐 Manual selection</button><button type="button" class="btn" data-vpn-action="refresh">↻ Refresh free servers</button></div>',
-      '<p class="sub" style="margin:8px 0 12px">' + escapeHtml(state.status) + runtimeLink + '</p>',
-      runtimeRepairButton ? '<div class="row" style="border:0;padding:0;margin:0 0 10px">' + runtimeRepairButton + '</div>' : '',
+      '<p class="sub" style="margin:8px 0 12px">' + escapeHtml(state.status) + '</p>',
       '<div class="row" style="gap:10px;flex-wrap:wrap"><label for="lifelink-vpn-country" style="font-size:12px;font-weight:600">Free country</label><select id="lifelink-vpn-country" data-vpn-action="country" ' + (sessionActive ? 'disabled ' : '') + 'style="max-width:260px"><option value="all">All free locations</option>' + countries.map(country => '<option value="' + escapeHtml(country) + '"' + (country === selectedCountry ? ' selected' : '') + '>' + escapeHtml(country) + '</option>').join('') + '</select><span class="tag">' + visible.length + ' available</span></div>',
       '<div style="display:grid;gap:8px;margin-top:14px">',
       visible.slice(0, 40).map(server => '<button type="button" ' + (['connected','connecting','disconnecting'].includes(state.connectionStatus) ? 'disabled ' : '') + 'class="glass" data-vpn-server="' + escapeHtml(server.id) + '" aria-pressed="' + String(state.selectedId === server.id) + '" style="display:flex;align-items:center;gap:12px;text-align:left;padding:12px;border-radius:14px;cursor:pointer;border:1px solid ' + (state.selectedId === server.id ? 'var(--ac)' : 'var(--gb)') + ';background:rgba(255,255,255,.42)"><span style="font-size:20px">🌐</span><span style="flex:1;min-width:0"><b>' + escapeHtml(server.country) + '</b><small style="display:block;color:var(--mut)">' + escapeHtml(server.hostName) + ' · ' + escapeHtml(server.ip) + '</small></span><span style="text-align:right;font-size:11px;color:var(--mut)">' + (server.pingMs == null ? 'Ping n/a' : server.pingMs + ' ms') + '<br>' + (server.speedMbps == null ? 'Speed n/a' : server.speedMbps.toFixed(1) + ' Mbps') + '</span></button>').join(''),
@@ -337,14 +313,13 @@
       servers.length ? '' : '<p class="sub">No free VPN servers were returned. Refresh to try again.</p>',
       '<div class="row" style="border-top:1px solid var(--gb);margin-top:14px;padding-top:14px;gap:8px;flex-wrap:wrap"><button type="button" class="btn pri" data-vpn-action="connect" ' + (connectDisabled ? 'disabled' : '') + '>' + connectLabel + '</button><span class="sub" style="margin:0">' + escapeHtml(state.connectionMessage) + runtimeLink + '</span></div>',
       diagnosticHtml,
-      liveConsoleHtml,
       '<p class="sub" style="font-size:11px;margin:12px 0 0">These are volunteer-operated public relays, not audited commercial VPN servers. Availability and privacy practices vary. Do not use unknown relays for sensitive accounts. LifeLink never substitutes paid servers or paid trials.</p>',
       '</section>'
     ].join('');
   }
 
   function mount(panel) {
-    const state = activeVpnState || { mode: 'automatic', country: 'all', servers: [], selectedId: '', status: 'Searching the free VPN directory…', loading: false, connectionStatus: 'disconnected', connectionMessage: 'Checking native VPN engine…', failedServerIds: [], retryCount: 0, diagnosticHistory: loadVpnDiagnostics(root), managementEvents: [], managementState: 'Waiting for native tunnel', bytesReceived: 0, bytesSent: 0, lastRelay: loadLastRelay(root) };
+    const state = activeVpnState || { mode: 'automatic', country: 'all', servers: [], selectedId: '', status: 'Searching the free VPN directory…', loading: false, connectionStatus: 'disconnected', connectionMessage: 'Checking native VPN engine…', failedServerIds: [], retryCount: 0, diagnosticHistory: loadVpnDiagnostics(root), lastRelay: loadLastRelay(root) };
     activeVpnState = state;
     activeVpnManualPanel = panel;
     const update = () => {
@@ -594,17 +569,13 @@
     const status = String(state.connectionStatus || 'disconnected');
     const connected = status === 'connected';
     const selected = (state.servers || []).find(server => server.id === state.selectedId) || null;
-    const macTunnelblick = hasMacTunnelblickBridge(root);
     const statusText = connected ? 'Protected' : status === 'connecting' ? 'Connecting…' :
-      status === 'disconnecting' ? 'Disconnecting…' : status === 'installing-runtime' ? 'Preparing VPN engine…' :
-      status === 'error' ? 'Connection needs attention' :
-      status === 'missing-runtime' ? 'VPN engine unavailable' : 'Not connected';
+      status === 'disconnecting' ? 'Disconnecting…' : status === 'error' ? 'Connection needs attention' : 'Not connected';
     const actionText = connected || status === 'error' ? 'Disconnect LifeLink VPN' :
       status === 'connecting' || status === 'disconnecting' ? 'Connection in progress' : 'Connect automatically';
     const locationText = selected ? escapeHtml(selected.country + ' · ' + selected.ip) :
-      (state.activeProfileName ? escapeHtml(state.activeProfileName + ' · imported LifeLink native VPN profile') :
-        (state.lastRelay && state.lastRelay.label ? escapeHtml(state.lastRelay.label) :
-          (state.loading ? 'Finding a suitable free relay…' : 'Automatic · best available free relay')));
+      (state.lastRelay && state.lastRelay.label ? escapeHtml(state.lastRelay.label) :
+        (state.loading ? 'Finding a suitable free relay…' : 'Automatic · best available free relay'));
     panel.innerHTML = '<div class="ll-vpn-quick">' +
       '<button type="button" class="ll-vpn-power' + (connected ? ' is-connected' : '') + (status === 'connecting' ? ' is-connecting' : '') + '" data-vpn-quick-action="power" aria-label="' + escapeHtml(actionText) + '" title="' + escapeHtml(actionText) + '"' +
         (status === 'connecting' || status === 'disconnecting' || (state.loading && !state.servers.length) ? ' disabled' : '') + '>' +
@@ -626,11 +597,6 @@
     activeVpnQuickPanel = panel;
     activeVpnQuickUpdate = () => renderQuickIsland(panel, activeVpnState);
     panel.addEventListener('click', event => {
-      const repairButton = event.target && event.target.closest ? event.target.closest('[data-vpn-quick-action="repair"]') : null;
-      if (repairButton && !repairButton.disabled) {
-        if (activeVpnControls) void activeVpnControls.repairRuntime();
-        return;
-      }
       const button = event.target && event.target.closest ? event.target.closest('[data-vpn-quick-action="power"]') : null;
       if (!button || button.disabled) return;
       if (activeVpnControls) void activeVpnControls.toggleConnection();
@@ -647,7 +613,7 @@
     };
   }
 
-  const api = { parseCsvLine, parseServerDirectory, rankServers, loadServers, isVpnSessionActive, hasMacTunnelblickBridge, loadVpnDiagnostics, saveVpnDiagnostic, formatBytes, normaliseManagementEvent, loadLastRelay, saveLastRelay, renderQuickIsland, mountQuickIsland, mount };
+  const api = { parseCsvLine, parseServerDirectory, rankServers, loadServers, isVpnSessionActive, hasNativeMacVpnBridge, loadVpnDiagnostics, saveVpnDiagnostic, formatBytes, normaliseManagementEvent, loadLastRelay, saveLastRelay, renderQuickIsland, mountQuickIsland, mount };
   if (root) root.LifeLinkNetwork = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);
