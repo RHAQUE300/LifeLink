@@ -171,8 +171,11 @@ Check(connectorConnectStart >= 0 && connectorConnectEnd > connectorConnectStart 
 var connectorSetupSource = engineSource[connectorConnectStart..connectorConnectEnd];
 Check(connectorSetupSource.Contains("Existing LifeLink RAS profile changed state before replacement.", StringComparison.Ordinal) &&
       connectorSetupSource.Contains("[string]$old.ConnectionStatus -ne 'Disconnected'", StringComparison.Ordinal) &&
+      connectorSetupSource.Contains("exit 42", StringComparison.Ordinal) &&
+      connectorSetupSource.Contains("configureResult.ExitCode == 42", StringComparison.Ordinal) &&
+      connectorSetupSource.Contains("RunPowerShellRawAsync(configure", StringComparison.Ordinal) &&
       !connectorSetupSource.Contains("rasdial.exe '", StringComparison.Ordinal),
-    "setup must not disconnect or replace a RAS session that became active or transitional after the initial state check");
+    "setup must surface a state race as an ownership exception and never disconnect a RAS session it did not start");
 
 Check(engineSource.Contains("profile.Endpoint.IpAddress", StringComparison.Ordinal),
     "L2TP/IPsec must connect to the published relay IP instead of resolving its hostname again");
