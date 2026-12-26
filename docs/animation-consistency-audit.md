@@ -6,7 +6,7 @@ Date: 26 December 2026
 
 This pass establishes one motion policy across the LifeLink main workspace, route and modal surfaces, task/calendar disclosures, Browser/Vault, AI assistant, connectors, VPN, Developer Mode, Collaboration Mode, Windows WPF/WebView2 chrome, browser companion popup and offline recovery page.
 
-The existing component-specific keyframes remain in place where they describe a distinct interaction. This pass consolidates their timing and accessibility behaviour rather than replacing every interaction with one generic animation.
+Component-specific keyframes remain in place where they describe distinct interactions, but their durations and easing now reference shared motion tokens. Transition properties and delays remain component-owned so interaction semantics, including delayed visibility and direct manipulation, are preserved.
 
 ## Shared motion policy
 
@@ -24,8 +24,12 @@ The shared `lifelink-motion.css` stylesheet defines the timing and easing tokens
 | Notification attention cue | 880 ms |
 | Two-second dismissal countdown | 2,000 ms |
 
-A single ease-out curve is used for standard UI motion, with a shared spring curve reserved for selected icon feedback. Loading and ongoing-state indicators retain their appropriate repeating cadence rather than inheriting short interaction timings.
+A single ease-out curve is used for standard UI motion, with a shared spring curve reserved for selected icon feedback. Loading, ongoing-state, attention and countdown indicators retain dedicated shared cadence tokens.
 Transitions are scoped to explicit feedback properties (such as transform, opacity, colour, border and shadow) on known interactive controls and panels. The system does not assign transition durations to every DOM element, so routine data/render updates and layout changes remain immediate unless a component explicitly opts into a disclosure or panel transition.
+
+## App-wide standardisation
+
+The main workspace, Developer Mode, Collaboration Mode, extension companion popup and offline recovery page use the shared timing and easing tokens. Windows native overlays already use the matching `LifeLinkMotion` helper (140 / 220 / 340 / 300 / 180 ms), and macOS uses the same web workspace surface.
 
 ## Accessibility
 
