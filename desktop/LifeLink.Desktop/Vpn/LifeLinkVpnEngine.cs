@@ -5,6 +5,11 @@ using System.Text;
 
 namespace LifeLink.Desktop.Vpn;
 
+internal sealed class VpnExistingRasSessionException : IOException
+{
+    public VpnExistingRasSessionException(string message) : base(message) { }
+}
+
 /// <summary>
 /// LifeLink-owned connector for the Windows built-in SSTP and L2TP/IPsec RAS stacks.
 /// It creates a per-user phonebook entry and drives the OS tunnel API through
@@ -104,7 +109,7 @@ internal sealed class WindowsRasVpnConnector : IVpnProtocolConnector
             " } catch { [Console]::Error.WriteLine($_.Exception.Message); exit 2 }";
         var existingState = await RunPowerShellRawAsync(existingStateScript, cancellationToken).ConfigureAwait(false);
         if (existingState.ExitCode != 1)
-            throw new IOException("LifeLink will not replace an existing RAS profile unless Windows confirms it is absent or explicitly Disconnected. " + SafeOutput(existingState.Output));
+            throw new VpnExistingRasSessionException("LifeLink found an existing or unverified RAS profile and will not replace or disconnect it. The firewall lock remains active; use Disconnect to recover safely. " + SafeOutput(existingState.Output));
 
         var configure = "$ErrorActionPreference='Stop'; " +
             "$old=Get-VpnConnection -ErrorAction Stop | Where-Object { $_.Name -eq '" + name + "' } | Select-Object -First 1; " +
@@ -425,23 +430,15 @@ internal sealed class LifeLinkVpnEngine : IDisposable
                     }
                     catch (Exception killSwitchError)
                     {
-                        try
-                        {
-                            await connector.DisconnectAsync(CancellationToken.None).ConfigureAwait(false);
-                            _activeConnector = null;
-                            if (_killSwitch.IsActive)
-                                await _killSwitch.DisableAsync(CancellationToken.None).ConfigureAwait(false);
-                        }
-                        catch (Exception teardownError)
-                        {
-                            _activeConnector = connector;
-                            throw new VpnKillSwitchException(
-                                "LifeLink could not confirm cleanup after Windows firewall protection failed to activate. Retry Disconnect; any installed fail-closed policy is being retained.",
-                                new AggregateException(killSwitchError, teardownError));
-                        }
-
+                        // No new RAS connection has been started yet. Never issue
+                        // /disconnect here: a matching profile may belong to a
+                        // previous session. If installation partially succeeded,
+                        // retain its marker and let explicit Disconnect recover it.
+                        _activeConnector = null;
                         throw new VpnKillSwitchException(
-                            "LifeLink did not start the VPN because Windows firewall protection could not be enabled.",
+                            _killSwitch.IsActive
+                                ? "Windows firewall protection could not be fully verified. Any persistent lock was retained; use Disconnect to recover safely."
+                                : "LifeLink did not start the VPN because Windows firewall protection could not be enabled.",
                             killSwitchError);
                     }
 
@@ -455,6 +452,17 @@ internal sealed class LifeLinkVpnEngine : IDisposable
                 catch (Exception ex)
                 {
                     if (ex is VpnKillSwitchException) throw;
+                    if (ex is VpnExistingRasSessionException)
+                    {
+                        // The connector refused to replace a live/unknown RAS
+                        // profile. Keep the firewall marker but do not call the
+                        // connector's generic cleanup path, which could disconnect
+                        // a session that this attempt did not create.
+                        _activeConnector = null;
+                        throw new VpnKillSwitchException(
+                            "LifeLink found an existing or unverified RAS session. It was left untouched and the firewall lock remains active; use Disconnect to recover safely.",
+                            ex);
+                    }
                     failures.Add(candidate + ": " + ex.Message);
                     try
                     {
