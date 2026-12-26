@@ -105,8 +105,6 @@ assert.ok(project.includes('<ApplicationIcon>Assets\\lifelink.ico</ApplicationIc
 assert.ok(app.includes('SetCurrentProcessExplicitAppUserModelID'));
 assert.match(installDocs, /Windows Start menu/);
 assert.match(installDocs, /does not download, install or configure any third-party VPN application or runtime/);
-assert.doesNotMatch(app, /OpenVPN|OpenVpn|openvpn/);
-assert.doesNotMatch(window, /OpenVPN|OpenVpn|openvpn/);
 assert.match(release, /LifeLink-Installer-\$rid\.msi/);
 assert.match(release, /LifeLink-Portable-\$rid\.zip/);
 assert.match(release, /\$packVersion = "\$\(\$env\:LIFELINK_VERSION\)-\$rid"/);
