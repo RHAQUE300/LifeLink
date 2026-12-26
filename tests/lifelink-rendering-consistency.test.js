@@ -97,7 +97,7 @@ assert.match(collaborationCss, /@media\(max-width:900px\)/, 'Collaboration Mode 
 assert.match(collaborationCss, /@media\(max-width:620px\)/, 'Collaboration Mode must stack its workspace cards on phones');
 assert.match(popupHtml, /@media\(prefers-color-scheme:dark\)/, 'the browser companion popup must retain its dark appearance');
 assert.match(popupHtml, /body\{width:380px/, 'the browser companion popup must retain its supported fixed popup width');
-assert.match(worker, /const VERSION = "v18-native-overlay-compositor"/,
+assert.match(worker, /const VERSION = "v19-motion-standardization"/,
   'the PWA shell and assets must be refreshed when the rendering layer changes');
 assert.match(worker, /lifelink-native-overlay\.js/,
   'the multi-overlay coordinator must be part of the offline app shell');
