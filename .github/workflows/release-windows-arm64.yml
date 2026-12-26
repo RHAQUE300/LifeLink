@@ -187,15 +187,17 @@ jobs:
 
             $openVpnPayloadDirectory = Join-Path $output "OpenVPN"
             New-Item -ItemType Directory -Force -Path $openVpnPayloadDirectory | Out-Null
-            Copy-Item -LiteralPath $openVpnMsi -Destination $openVpnPayloadDirectory -Force
-            if (-not (Test-Path -LiteralPath (Join-Path $openVpnPayloadDirectory (Split-Path -Leaf $openVpnMsi)) -PathType Leaf)) {
-              throw "The verified OpenVPN MSI was not copied into the $rid Velopack update payload."
+            $openVpnPayloadName = [IO.Path]::GetFileNameWithoutExtension($openVpnMsi) + ".payload"
+            Copy-Item -LiteralPath $openVpnMsi -Destination (Join-Path $openVpnPayloadDirectory $openVpnPayloadName) -Force
+            if (-not (Test-Path -LiteralPath (Join-Path $openVpnPayloadDirectory $openVpnPayloadName) -PathType Leaf)) {
+              throw "The verified OpenVPN runtime payload was not copied into the $rid Velopack update payload."
             }
             $wireGuardPayloadDirectory = Join-Path $output "WireGuard"
             New-Item -ItemType Directory -Force -Path $wireGuardPayloadDirectory | Out-Null
-            Copy-Item -LiteralPath $wireGuardMsi -Destination $wireGuardPayloadDirectory -Force
-            if (-not (Test-Path -LiteralPath (Join-Path $wireGuardPayloadDirectory (Split-Path -Leaf $wireGuardMsi)) -PathType Leaf)) {
-              throw "The signed WireGuard MSI was not copied into the $rid Velopack update payload."
+            $wireGuardPayloadName = [IO.Path]::GetFileNameWithoutExtension($wireGuardMsi) + ".payload"
+            Copy-Item -LiteralPath $wireGuardMsi -Destination (Join-Path $wireGuardPayloadDirectory $wireGuardPayloadName) -Force
+            if (-not (Test-Path -LiteralPath (Join-Path $wireGuardPayloadDirectory $wireGuardPayloadName) -PathType Leaf)) {
+              throw "The signed WireGuard runtime payload was not copied into the $rid Velopack update payload."
             }
 
             $architectureCode = switch ($rid) {
@@ -222,10 +224,12 @@ jobs:
             if ($fullPackages.Count -eq 0) { throw "No full Velopack update package was produced for $rid." }
             $fullPackage = [System.IO.Compression.ZipFile]::OpenRead($fullPackages[0].FullName)
             try {
-              $dependencyEntry = $fullPackage.Entries | Where-Object { $_.Name -eq (Split-Path -Leaf $openVpnMsi) } | Select-Object -First 1
-              if ($null -eq $dependencyEntry) { throw "OpenVPN MSI is missing from the full Velopack update package for $rid." }
-              $wireGuardEntry = $fullPackage.Entries | Where-Object { $_.Name -eq (Split-Path -Leaf $wireGuardMsi) } | Select-Object -First 1
-              if ($null -eq $wireGuardEntry) { throw "WireGuard MSI is missing from the full Velopack update package for $rid." }
+              $openVpnEntryName = [IO.Path]::GetFileNameWithoutExtension($openVpnMsi) + ".payload"
+              $dependencyEntry = $fullPackage.Entries | Where-Object { $_.Name -eq $openVpnEntryName } | Select-Object -First 1
+              if ($null -eq $dependencyEntry) { throw "OpenVPN runtime payload is missing from the full Velopack update package for $rid." }
+              $wireGuardEntryName = [IO.Path]::GetFileNameWithoutExtension($wireGuardMsi) + ".payload"
+              $wireGuardEntry = $fullPackage.Entries | Where-Object { $_.Name -eq $wireGuardEntryName } | Select-Object -First 1
+              if ($null -eq $wireGuardEntry) { throw "WireGuard runtime payload is missing from the full Velopack update package for $rid." }
             } finally {
               $fullPackage.Dispose()
             }
