@@ -98,5 +98,8 @@ Check(engineSource.Contains("CleanupFailedConnectionAsync", StringComparison.Ord
     "failed tunnel attempts must disconnect and clean up their temporary RAS profile");
 Check(engineSource.Contains("DateTime.UtcNow.AddSeconds(90)", StringComparison.Ordinal),
     "the connector must allow time for Windows to install its tunnel routes before failing closed");
+Check(engineSource.Contains("timeout.CancelAfter(TimeSpan.FromMinutes(2))", StringComparison.Ordinal) &&
+      engineSource.Contains("process.Kill(entireProcessTree: true)", StringComparison.Ordinal),
+    "a hung Windows networking utility must be terminated instead of leaving a background process running");
 
 Console.WriteLine("LifeLink independent VPN compatibility tests passed.");
