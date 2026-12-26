@@ -108,8 +108,7 @@ internal sealed class WindowsRasVpnConnector : IVpnProtocolConnector
 
         var configure = "$ErrorActionPreference='Stop'; " +
             "$old=Get-VpnConnection -ErrorAction Stop | Where-Object { $_.Name -eq '" + name + "' } | Select-Object -First 1; " +
-            "if($null -ne $old -and $old.ConnectionStatus -eq 'Connected'){ " +
-            "rasdial.exe '" + name + "' /disconnect | Out-Null; } " +
+            "if($null -ne $old -and [string]$old.ConnectionStatus -ne 'Disconnected'){ throw 'Existing LifeLink RAS profile changed state before replacement.'; } " +
             "if($null -ne $old){ Remove-VpnConnection -Name '" + name + "' -Force -ErrorAction Stop; } " +
             "Add-VpnConnection -Name '" + name + "' -ServerAddress '" + server + "' " +
             "-TunnelType " + tunnelType + " " + sharedSecret +
