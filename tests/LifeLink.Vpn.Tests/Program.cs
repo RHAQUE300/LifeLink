@@ -40,7 +40,7 @@ var parameters = new Dictionary<string, string>();
 var normalized = normalize.Invoke(null, new object?[]
 {
     "SSTP", "vpn.example.net", 443, "test-directory", parameters,
-    usernamePassword, "vpn", "vpn", "Test", true
+    usernamePassword, "vpn", "vpn", "Test", true, null
 })!;
 var endpoint = normalized.GetType().GetProperty("Endpoint")!.GetValue(normalized)!;
 Check(endpoint.GetType().GetProperty("Host")!.GetValue(endpoint) as string == "vpn.example.net",
@@ -50,11 +50,20 @@ Check(endpoint.GetType().GetProperty("Protocol")!.GetValue(endpoint)!.ToString()
 var customSstp = normalize.Invoke(null, new object?[]
 {
     "SSTP", "vpn.example.net", 1700, "official-test-directory", parameters,
-    usernamePassword, "vpn", "vpn", "Test", true
+    usernamePassword, "vpn", "vpn", "Test", true, "1.1.1.1"
 })!;
 var customEndpoint = customSstp.GetType().GetProperty("Endpoint")!.GetValue(customSstp)!;
 Check((int)customEndpoint.GetType().GetProperty("Port")!.GetValue(customEndpoint)! == 1700,
     "official SSTP custom TCP ports must survive profile normalization");
+var preSharedKey = Enum.Parse(credentialType, "PreSharedKey");
+var l2tpProfile = normalize.Invoke(null, new object?[]
+{
+    "L2TP/IPsec", "vpn-l2tp.opengw.net", 500, "official-test-directory", parameters,
+    preSharedKey, "vpn", "vpn", "France", true, "1.1.1.1"
+})!;
+var l2tpProfileEndpoint = l2tpProfile.GetType().GetProperty("Endpoint")!.GetValue(l2tpProfile)!;
+Check(l2tpProfileEndpoint.GetType().GetProperty("IpAddress")!.GetValue(l2tpProfileEndpoint) as string == "1.1.1.1",
+    "the canonical connection profile must preserve the official relay IP for L2TP pinning");
 
 // The VPN Gate compact CSV does not expose the SSTP host/port. Only explicit
 // MS-SSTP metadata in an official server-list row is eligible for discovery.
@@ -100,7 +109,7 @@ try
     normalize.Invoke(null, new object?[]
     {
         "unknown", "vpn.example.net", 443, "test-directory", parameters,
-        usernamePassword, "vpn", "vpn", "Test", true
+        usernamePassword, "vpn", "vpn", "Test", true, null
     });
 }
 catch (TargetInvocationException ex) { unsupported = ex.InnerException; }
@@ -109,6 +118,8 @@ Check(unsupported is NotSupportedException, "unknown protocol profiles must fail
 
 var engineSource = File.ReadAllText(Path.Combine(
     "desktop", "LifeLink.Desktop", "Vpn", "LifeLinkVpnEngine.cs"));
+Check(engineSource.Contains("profile.Endpoint.IpAddress", StringComparison.Ordinal),
+    "L2TP/IPsec must connect to the published relay IP instead of resolving its hostname again");
 Check(engineSource.Contains("profile.Endpoint.Host + \":\" + profile.Endpoint.Port", StringComparison.Ordinal),
     "non-standard SSTP ports must be passed to the Windows RAS server address");
 Check(engineSource.Contains("Get-NetRoute -DestinationPrefix '0.0.0.0/0'", StringComparison.Ordinal),
