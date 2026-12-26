@@ -29,18 +29,23 @@ internal static class OpenVpnDependencyInstaller
                 "LifeLink's OpenVPN update package does not support this Windows architecture.")
         };
 
-        var msiPath = Path.Combine(
+        var payloadPath = Path.Combine(
             AppContext.BaseDirectory,
             "OpenVPN",
-            $"OpenVPN-{RequiredMsiBuild}-{architecture}.msi");
+            $"OpenVPN-{RequiredMsiBuild}-{architecture}.payload");
 
         // Portable ZIPs intentionally remain app-only. Managed Velopack update
         // packages and the app MSI carry this payload alongside the app files.
-        if (!File.Exists(msiPath))
+        if (!File.Exists(payloadPath))
         {
             StartupDiagnostics.Write("No bundled OpenVPN dependency payload is present; skipping prerequisite installation (portable/app-only package).");
             return;
         }
+
+        var msiPath = Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            "LifeLink", "Vpn", "Installers",
+            $"OpenVPN-{RequiredMsiBuild}-{architecture}.msi");
 
         var installedExecutable = FindOpenVpnExecutable();
         var installedVersion = GetInstalledVersion(installedExecutable);
@@ -74,6 +79,8 @@ internal static class OpenVpnDependencyInstaller
 
         try
         {
+            Directory.CreateDirectory(Path.GetDirectoryName(msiPath)!);
+            File.Copy(payloadPath, msiPath, overwrite: true);
             using var process = Process.Start(new ProcessStartInfo
             {
                 FileName = msiexec,
@@ -93,6 +100,11 @@ internal static class OpenVpnDependencyInstaller
             throw new InvalidOperationException(
                 "Windows administrator approval was cancelled. LifeLink has not completed its OpenVPN dependency update. Launch LifeLink again and approve the OpenVPN update to use the VPN feature.",
                 ex);
+        }
+        finally
+        {
+            try { if (File.Exists(msiPath)) File.Delete(msiPath); }
+            catch (Exception ex) { StartupDiagnostics.Write("Could not remove the temporary OpenVPN installer copy.", ex); }
         }
 
         var verifiedExecutable = FindOpenVpnExecutable();
