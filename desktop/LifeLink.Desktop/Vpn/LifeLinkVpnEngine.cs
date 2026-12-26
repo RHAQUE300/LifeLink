@@ -523,10 +523,17 @@ internal sealed class LifeLinkVpnEngine : IDisposable
                 }
             }
 
-            // Release protection only after every eligible protocol has failed
-            // and the attempted RAS sessions have been safely torn down.
+            // Keep the firewall lock after all protocol attempts fail. A subsequent
+            // relay attempt must not silently open a window for off-tunnel traffic;
+            // the user explicitly disconnects to remove the lock before retrying.
             if (_killSwitch.IsActive)
-                await _killSwitch.DisableAsync(CancellationToken.None).ConfigureAwait(false);
+            {
+                var protectedFailure = "All compatible native VPN protocols failed for this relay. The Windows firewall lock is retained; use Disconnect before selecting another relay.";
+                Set("error", protectedFailure);
+                throw new VpnKillSwitchException(protectedFailure,
+                    new AggregateException(failures.Select(message => new IOException(message))));
+            }
+
             throw new AggregateException("No compatible native VPN protocol could connect to this relay.",
                 failures.Select(message => new IOException(message)));
         }
