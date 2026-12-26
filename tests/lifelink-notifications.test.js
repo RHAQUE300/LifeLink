@@ -95,4 +95,32 @@ assert.match(html, /if\(String\(i\)==='google:gmail'\)openGmailNotificationInMyA
   "the Gmail My Apps tile must use its real website destination rather than the rebuilt interface.");
 assert.match(html, /async function openGoogleService\(serviceId\)\{\s*if\(serviceId==='gmail'\)\{?openGmailNotificationInMyApps\(\)/,
   "every Gmail service entry point must route to the My Apps tile, bypassing the rebuilt Gmail interface.");
-console.log("Notification panel close, Gmail My Apps routing, translucency, icon and automatic swipe-action regression tests passed.");
+
+const fingerprintStart = html.indexOf("function notificationTextFingerprint(n)");
+const fingerprintEnd = html.indexOf("function notificationStableKey", fingerprintStart);
+assert.ok(fingerprintStart >= 0 && fingerprintEnd > fingerprintStart, "notification fingerprint must exist.");
+const fingerprint = html.slice(fingerprintStart, fingerprintEnd);
+assert.match(fingerprint, /notificationProvider\(n\)/, "equivalent notifications from different providers must share a normalised source family.");
+assert.match(fingerprint, /normalize\('NFKC'\)/, "notification text fingerprints must normalise Unicode variants.");
+
+const calendarStart = html.indexOf("function calendarNotificationCompilationKey(");
+const calendarEnd = html.indexOf("function notificationCompilationKey", calendarStart);
+const calendar = html.slice(calendarStart, calendarEnd);
+assert.match(calendar, /cleanTime='all-day'/, "all-day calendar events must have a stable compilation identity.");
+
+const senderStart = html.indexOf("function notificationSender(n)");
+const senderEnd = html.indexOf("function notificationEventType", senderStart);
+const sender = html.slice(senderStart, senderEnd);
+assert.match(sender, /match\?match\[0\]/, "learned sender rules must key on the extracted email address when available.");
+assert.match(html, /notificationProvider\(n\),notificationSender\(n\),notificationEventType\(n\)/,
+  "learned rules must use a stable provider identity rather than merged display labels.");
+
+assert.match(html, /notificationTombstones\[key\]=Date\.now\(\)\+45\*86400000/,
+  "Dismiss All must tombstone notification identities to prevent them immediately reappearing.");
+assert.match(html, /recordNotificationFeedback\(n,'dismiss'\)/,
+  "Dismiss All must train notification filtering preferences.");
+
+assert.match(html, /function alertUsefulNotification\(n\)\{if\(!n\|\|n\.alertedAsUseful\|\|!notificationIsUseful\(n\)\)return;/,
+  "the floating notification alert must respect the final Useful filter, including learned rules.");
+
+console.log("Notification panel, duplicate suppression, learned filtering, Gmail routing and swipe regression tests passed.");
