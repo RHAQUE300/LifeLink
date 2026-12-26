@@ -124,36 +124,40 @@ internal sealed class WindowsRasVpnConnector : IVpnProtocolConnector
         if (!OperatingSystem.IsWindows()) return false;
         if (!await IsRasConnectedAsync(cancellationToken).ConfigureAwait(false)) return false;
         var name = PowerShellLiteral(_entryName);
-        var script = "$ErrorActionPreference='Stop'; " +
-            "$vpn=Get-NetIPInterface -InterfaceAlias '" + name + "' -AddressFamily IPv4 -ErrorAction SilentlyContinue | Select-Object -First 1; " +
-            "if($null -eq $vpn){exit 2}; " +
-            "$routes=Get-NetRoute -DestinationPrefix '0.0.0.0/0' -AddressFamily IPv4 -ErrorAction SilentlyContinue | " +
-            "ForEach-Object { $iface=Get-NetIPInterface -InterfaceIndex $_.InterfaceIndex -AddressFamily IPv4 -ErrorAction SilentlyContinue; " +
+        var script = "$ErrorActionPreference='Stop'; try { " +
+            "$vpn=Get-NetIPInterface -InterfaceAlias '" + name + "' -AddressFamily IPv4 -ErrorAction Stop | Select-Object -First 1; " +
+            "if($null -eq $vpn){exit 1}; " +
+            "$routes=Get-NetRoute -DestinationPrefix '0.0.0.0/0' -AddressFamily IPv4 -ErrorAction Stop | " +
+            "ForEach-Object { $iface=Get-NetIPInterface -InterfaceIndex $_.InterfaceIndex -AddressFamily IPv4 -ErrorAction Stop; " +
             "if($null -ne $iface){ [pscustomobject]@{ InterfaceIndex=$_.InterfaceIndex; Metric=([int]$_.RouteMetric+[int]$iface.InterfaceMetric) } } }; " +
             "$best=$routes | Sort-Object Metric | Select-Object -First 1; " +
-            "if($null -eq $best -or $best.InterfaceIndex -ne $vpn.InterfaceIndex){exit 3}; exit 0";
-        try
+            "if($null -eq $best -or $best.InterfaceIndex -ne $vpn.InterfaceIndex){exit 1}; exit 0" +
+            " } catch { [Console]::Error.WriteLine($_.Exception.Message); exit 2 }";
+        var result = await RunPowerShellRawAsync(script, cancellationToken).ConfigureAwait(false);
+        return result.ExitCode switch
         {
-            var result = await RunPowerShellAsync(script, cancellationToken).ConfigureAwait(false);
-            return result.ExitCode == 0;
-        }
-        catch (OperationCanceledException) { throw; }
-        catch { return false; }
+            0 => true,
+            1 => false,
+            _ => throw new IOException("Windows could not verify the LifeLink VPN default-route state. " + SafeOutput(result.Output))
+        };
     }
 
     private async Task<bool> IsRasConnectedAsync(CancellationToken cancellationToken)
     {
         if (!OperatingSystem.IsWindows()) return false;
         var name = PowerShellLiteral(_entryName);
-        var script = "$ErrorActionPreference='Stop'; $v=Get-VpnConnection -Name '" + name +
-            "' -ErrorAction SilentlyContinue; if($null -ne $v -and $v.ConnectionStatus -eq 'Connected'){exit 0}else{exit 1}";
-        try
+        var script = "$ErrorActionPreference='Stop'; try { " +
+            "$v=Get-VpnConnection -ErrorAction Stop | Where-Object { $_.Name -eq '" + name +
+            "' } | Select-Object -First 1; " +
+            "if($null -eq $v -or $v.ConnectionStatus -ne 'Connected'){exit 1}; exit 0" +
+            " } catch { [Console]::Error.WriteLine($_.Exception.Message); exit 2 }";
+        var result = await RunPowerShellRawAsync(script, cancellationToken).ConfigureAwait(false);
+        return result.ExitCode switch
         {
-            var result = await RunPowerShellAsync(script, cancellationToken).ConfigureAwait(false);
-            return result.ExitCode == 0;
-        }
-        catch (OperationCanceledException) { throw; }
-        catch { return false; }
+            0 => true,
+            1 => false,
+            _ => throw new IOException("Windows could not verify the LifeLink VPN connection state. " + SafeOutput(result.Output))
+        };
     }
 
     private async Task CleanupFailedConnectionAsync(CancellationToken cancellationToken)
@@ -181,13 +185,18 @@ internal sealed class WindowsRasVpnConnector : IVpnProtocolConnector
         catch { /* Keep the original connection failure; the next attempt removes stale entries. */ }
     }
 
-    private static async Task<(int ExitCode, string Output)> RunPowerShellAsync(string script, CancellationToken cancellationToken)
+    private static async Task<(int ExitCode, string Output)> RunPowerShellRawAsync(string script, CancellationToken cancellationToken)
     {
         var encoded = Convert.ToBase64String(Encoding.Unicode.GetBytes(script));
-        var result = await RunProcessAsync(
+        return await RunProcessAsync(
             Path.Combine(Environment.SystemDirectory, "WindowsPowerShell", "v1.0", "powershell.exe"),
             new[] { "-NoLogo", "-NoProfile", "-NonInteractive", "-EncodedCommand", encoded },
             cancellationToken).ConfigureAwait(false);
+    }
+
+    private static async Task<(int ExitCode, string Output)> RunPowerShellAsync(string script, CancellationToken cancellationToken)
+    {
+        var result = await RunPowerShellRawAsync(script, cancellationToken).ConfigureAwait(false);
         if (result.ExitCode != 0)
             throw new IOException("Windows rejected the LifeLink VPN connection configuration. " + SafeOutput(result.Output));
         return result;

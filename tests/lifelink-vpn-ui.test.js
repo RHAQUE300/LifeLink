@@ -92,6 +92,8 @@ const network = require('../lifelink-network.js');
   const networkSource = fs.readFileSync(path.join(__dirname, '..', 'lifelink-network.js'), 'utf8');
   assert.doesNotMatch(networkSource, /repairRuntime|repair-runtime|external VPN client/,
     'the VPN workspace must not install or launch an external VPN application');
+  assert.match(networkSource, /could not confirm teardown|automatic protocol fallback was stopped/i,
+    'automatic failover must stop when the native engine cannot verify teardown of the previous tunnel');
   assert.match(networkSource, /protocol: 'auto'/,
     'automatic mode must let the native engine select only protocols advertised by the official relay directory');
   assert.match(networkSource, /LifeLink will verify each relay’s advertised protocol before connecting/,

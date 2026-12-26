@@ -130,6 +130,14 @@ Check(unsupported is NotSupportedException, "unknown protocol profiles must fail
 
 var engineSource = File.ReadAllText(Path.Combine(
     "desktop", "LifeLink.Desktop", "Vpn", "LifeLinkVpnEngine.cs"));
+var rasStateCheckStart = engineSource.IndexOf("private async Task<bool> IsRasConnectedAsync", StringComparison.Ordinal);
+var rasStateCheckEnd = engineSource.IndexOf("private async Task CleanupFailedConnectionAsync", rasStateCheckStart, StringComparison.Ordinal);
+Check(rasStateCheckStart >= 0 && rasStateCheckEnd > rasStateCheckStart &&
+      engineSource[rasStateCheckStart..rasStateCheckEnd].Contains("RunPowerShellRawAsync", StringComparison.Ordinal) &&
+      engineSource[rasStateCheckStart..rasStateCheckEnd].Contains("Windows could not verify the LifeLink VPN connection state", StringComparison.Ordinal) &&
+      !engineSource[rasStateCheckStart..rasStateCheckEnd].Contains("catch { return false; }", StringComparison.Ordinal),
+    "a failed native VPN status query must not be mistaken for a disconnected tunnel");
+
 Check(engineSource.Contains("profile.Endpoint.IpAddress", StringComparison.Ordinal),
     "L2TP/IPsec must connect to the published relay IP instead of resolving its hostname again");
 Check(engineSource.Contains("profile.Endpoint.Host + \":\" + profile.Endpoint.Port", StringComparison.Ordinal),
