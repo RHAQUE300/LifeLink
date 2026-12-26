@@ -9,7 +9,7 @@ const network = require('../lifelink-network.js');
   network.renderQuickIsland(panel, {
     connectionStatus: 'disconnected',
     connectionMessage: 'Ready to connect.',
-    status: 'Found 12 free OpenVPN relays.',
+    status: 'Found 12 free SSTP-compatible relays.',
     servers: [],
     selectedId: '',
     loading: false,
@@ -24,22 +24,6 @@ const network = require('../lifelink-network.js');
     'disconnected quick control must offer automatic connection');
   assert.match(panel.innerHTML, /Ready to connect\./,
     'quick island must surface the live connection message');
-}
-
-{
-  const panel = { innerHTML: '' };
-  network.renderQuickIsland(panel, {
-    connectionStatus: 'missing-runtime',
-    connectionMessage: 'OpenVPN Community could not be verified.',
-    status: 'Runtime repair is available.',
-    servers: [],
-    selectedId: '',
-    loading: false,
-    bytesReceived: 0,
-    bytesSent: 0
-  });
-  assert.match(panel.innerHTML, /data-vpn-quick-action="repair"/,
-    'the floating VPN island must provide a LifeLink-owned runtime repair action');
 }
 
 {
@@ -106,9 +90,8 @@ const network = require('../lifelink-network.js');
   assert.match(html, /rt==='vpn'&&window\.LifeLinkNetwork\)window\.LifeLinkNetwork\.mount/,
     'the dedicated VPN route must mount the complete manual interface');
   const networkSource = fs.readFileSync(path.join(__dirname, '..', 'lifelink-network.js'), 'utf8');
-  assert.match(networkSource, /data-vpn-action="repair-runtime"/,
-    'the full VPN workspace must expose the native runtime repair action');
-  assert.match(networkSource, /lifelink\.vpn\.repairRuntime/,
+  assert.doesNotMatch(networkSource, /repairRuntime|repair-runtime|external VPN client/,
+    'the VPN workspace must not install or launch an external VPN application');
     'runtime repair must remain inside the LifeLink desktop bridge, not launch an external VPN GUI');
   const integrationsScriptIndex = html.indexOf('<script src="./lifelink-integrations.js"></script>');
   const vpnBootstrapIndex = html.indexOf('<script>if(location.hash');
