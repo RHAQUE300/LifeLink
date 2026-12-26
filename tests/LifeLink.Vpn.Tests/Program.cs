@@ -149,9 +149,17 @@ Check(engineSource.Contains("Unexpected RAS status: ' + [string]$v.ConnectionSta
       engineSource.Contains("[string]$v.ConnectionStatus -eq 'Connected'", StringComparison.Ordinal),
     "only an absent or explicitly Disconnected RAS profile may be treated as down; transitional or unknown statuses must retain the firewall lock");
 
-Check(engineSource.Contains("Existing LifeLink RAS profile is not explicitly Disconnected", StringComparison.Ordinal) &&
-      engineSource.Contains("will not replace an existing RAS profile unless Windows confirms it is absent or explicitly Disconnected", StringComparison.Ordinal),
-    "connector setup must refuse to replace any stale RAS profile whose state is Connected, transitional or unknown");
+Check(engineSource.Contains("VpnExistingRasSessionException", StringComparison.Ordinal) &&
+      engineSource.Contains("LifeLink found an existing or unverified RAS profile and will not replace or disconnect it", StringComparison.Ordinal) &&
+      engineSource.Contains("if (ex is VpnExistingRasSessionException)", StringComparison.Ordinal),
+    "an existing or unverified RAS profile must be preserved rather than disconnected by failed-attempt cleanup");
+
+var killSwitchFailureStart = engineSource.IndexOf("catch (Exception killSwitchError)", StringComparison.Ordinal);
+var killSwitchFailureEnd = engineSource.IndexOf("await connector.ConnectAsync(profile, cancellationToken)", killSwitchFailureStart, StringComparison.Ordinal);
+Check(killSwitchFailureStart >= 0 && killSwitchFailureEnd > killSwitchFailureStart &&
+      !engineSource[killSwitchFailureStart..killSwitchFailureEnd].Contains("connector.DisconnectAsync", StringComparison.Ordinal) &&
+      !engineSource[killSwitchFailureStart..killSwitchFailureEnd].Contains("_killSwitch.DisableAsync", StringComparison.Ordinal),
+    "firewall activation failure must not disconnect a pre-existing RAS session or remove a partially installed fail-closed lock");
 
 var connectorConnectStart = engineSource.IndexOf("public async Task ConnectAsync(VpnConnectionProfile profile", StringComparison.Ordinal);
 var connectorConnectEnd = engineSource.IndexOf("public async Task DisconnectAsync", connectorConnectStart, StringComparison.Ordinal);
