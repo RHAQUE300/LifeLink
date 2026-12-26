@@ -404,7 +404,9 @@ internal sealed class LifeLinkVpnEngine : IDisposable
                     {
                         if (string.IsNullOrWhiteSpace(endpoint.IpAddress))
                             throw new UnauthorizedAccessException("The official directory did not provide a pinned public IPv4 relay address.");
-                        await _killSwitch.EnableAsync(endpoint.IpAddress, cancellationToken).ConfigureAwait(false);
+                        if (connector is not WindowsRasVpnConnector rasConnector)
+                            throw new NotSupportedException("This native connector has not registered a Windows firewall tunnel-interface identity.");
+                        await _killSwitch.EnableAsync(endpoint.IpAddress, rasConnector.ConnectionName, cancellationToken).ConfigureAwait(false);
                     }
                     catch (Exception killSwitchError)
                     {
@@ -497,6 +499,14 @@ internal sealed class LifeLinkVpnEngine : IDisposable
             {
                 await _activeConnector.DisconnectAsync(CancellationToken.None).ConfigureAwait(false);
                 _activeConnector = null;
+            }
+            else if (_killSwitch.IsActive)
+            {
+                var orphanedConnectionName = _killSwitch.GetPersistedConnectionName();
+                if (string.IsNullOrWhiteSpace(orphanedConnectionName))
+                    throw new IOException("The retained firewall lock does not contain a valid LifeLink RAS profile name. The kill switch was left installed for manual recovery.");
+                await WindowsRasVpnConnector.DisconnectNamedConnectionAsync(
+                    orphanedConnectionName, CancellationToken.None).ConfigureAwait(false);
             }
             if (_killSwitch.IsActive)
                 await _killSwitch.DisableAsync(CancellationToken.None).ConfigureAwait(false);
