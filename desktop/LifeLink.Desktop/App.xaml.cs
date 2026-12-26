@@ -47,17 +47,6 @@ public partial class App : Application
 
         try
         {
-            // Every Windows Velopack full release carries the architecture-matched,
-            // signature-verified OpenVPN MSI. Apply/verify it before LifeLink starts.
-            OpenVpnDependencyInstaller.EnsureInstalled();
-        }
-        catch (Exception ex)
-        {
-            StartupDiagnostics.Write("OpenVPN dependency preparation failed. LifeLink will continue to start without native VPN; the VPN workspace can retry the bundled runtime repair. Other LifeLink features remain available.", ex);
-        }
-
-        try
-        {
             var appIdResult = SetCurrentProcessExplicitAppUserModelID(LifeLinkApplicationUserModelId);
             if (appIdResult != 0)
                 StartupDiagnostics.Write($"Windows AppUserModelID call returned HRESULT 0x{appIdResult:X8}.");
