@@ -23,8 +23,29 @@ This macOS application does not read another browser's protected profile, extrac
 
 The independent LifeLink VPN connector is currently implemented for Windows using the operating system's built-in networking stack. The macOS shell does not hand profiles to third-party VPN applications and does not claim to establish or monitor a VPN tunnel. A native macOS connector will require a separate Network Extension implementation and the appropriate Apple entitlements.
 
-## Release downloads and signing
+## Platform scope
 
-The primary macOS download is `LifeLink-macOS-Universal.dmg`. The portable recovery archive is `LifeLink-macOS-Universal-Portable.zip`; it contains the app bundle and preserves macOS resource metadata.
+The macOS app provides the hosted LifeLink web experience in a native shell. Native VPN support for macOS is future parity work and will use Apple's Network Extension APIs. It is not yet a port of the Windows WPF desktop host. Windows-only capabilities—including the Windows background agent, Windows registry/protocol integration, local Windows/Waydroid app launcher and native Windows browser-profile reader—remain Windows-specific. macOS-specific native browser import and native application-launch integrations are future parity work.
 
-The current public build is not yet Developer ID signed and notarised. macOS Gatekeeper may therefore display an unidentified-developer warning. Do not bypass Gatekeeper for a download unless its source and checksum have been independently verified.
+The web workspace, account-backed features, chart controls and browser-extension workflow are shared where their underlying browser APIs support them. Web platform security restrictions remain in force.
+
+## Build and distribution
+
+The GitHub Actions workflows compile separate `arm64-apple-macos13.0` and `x86_64-apple-macos13.0` slices, combine them into one universal executable, validate both architectures, sign the app bundle ad hoc, and create both an installable DMG and a portable ZIP containing `LifeLink.app`.
+
+- Recommended: download `LifeLink-macOS-Universal.dmg`, open it, and drag `LifeLink.app` into Applications.
+- Recovery option: download `LifeLink-macOS-Universal-Portable.zip`, extract it, and run the enclosed `LifeLink.app`. Keep the app in a writable folder.
+- Both packages support Apple silicon and Intel Macs. The portable ZIP is the app bundle itself, not a copy of the DMG.
+
+The CI DMG is ad-hoc signed and **not notarised**. It is suitable for build validation and preview distribution, not frictionless public distribution. A public release requires an Apple Developer ID certificate, hardened runtime, secure timestamp, notarisation and stapling. Those credentials must be supplied as repository secrets by the project owner; no signing credentials are embedded in source.
+
+## Local build
+
+On macOS 13 or later with Xcode command-line tools installed:
+
+```sh
+xcrun swiftc -O -parse-as-library -swift-version 5 \
+  -framework AppKit -framework WebKit \
+  macos/LifeLinkMac/LifeLinkMac.swift \
+  -o LifeLink
+```
