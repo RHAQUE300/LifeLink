@@ -133,7 +133,6 @@ internal sealed class WindowsVpnKillSwitch
         var endpoint = PowerShellLiteral(relay.ToString());
         var ranges = "@(" + string.Join(",", blockedIpv4.Select(PowerShellLiteral)) + ")";
         var builder = new StringBuilder();
-        builder.AppendLine("param([string]$resultPath)");
         builder.AppendLine("$ErrorActionPreference = 'Stop'");
         builder.AppendLine("$group = '" + group + "'");
         builder.AppendLine("$marker = '" + marker + "'");
@@ -207,29 +206,21 @@ internal sealed class WindowsVpnKillSwitch
     {
         var temporaryDirectory = Path.Combine(Path.GetTempPath(), "LifeLink-Vpn-Firewall");
         Directory.CreateDirectory(temporaryDirectory);
-        var id = Guid.NewGuid().ToString("N");
-        var scriptPath = Path.Combine(temporaryDirectory, FirewallScriptName + "-" + id + ".ps1");
-        var resultPath = Path.Combine(temporaryDirectory, FirewallScriptName + "-" + id + ".result");
-        File.WriteAllText(scriptPath, script, new UTF8Encoding(encoderShouldEmitUTF8Identifier: true));
+        var resultPath = Path.Combine(temporaryDirectory, FirewallScriptName + "-" + Guid.NewGuid().ToString("N") + ".result");
+        var completeScript = "$resultPath = " + PowerShellLiteral(resultPath) + Environment.NewLine + script;
+        var encodedCommand = Convert.ToBase64String(Encoding.Unicode.GetBytes(completeScript));
 
         using var process = new Process
         {
             StartInfo = new ProcessStartInfo
             {
                 FileName = Path.Combine(Environment.SystemDirectory, "WindowsPowerShell", "v1.0", "powershell.exe"),
+                Arguments = "-NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -EncodedCommand " + encodedCommand,
                 UseShellExecute = true,
                 Verb = "runas",
                 WindowStyle = ProcessWindowStyle.Hidden
             }
         };
-        process.StartInfo.ArgumentList.Add("-NoLogo");
-        process.StartInfo.ArgumentList.Add("-NoProfile");
-        process.StartInfo.ArgumentList.Add("-NonInteractive");
-        process.StartInfo.ArgumentList.Add("-ExecutionPolicy");
-        process.StartInfo.ArgumentList.Add("Bypass");
-        process.StartInfo.ArgumentList.Add("-File");
-        process.StartInfo.ArgumentList.Add(scriptPath);
-        process.StartInfo.ArgumentList.Add(resultPath);
 
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         timeout.CancelAfter(TimeSpan.FromMinutes(2));
@@ -256,8 +247,6 @@ internal sealed class WindowsVpnKillSwitch
         }
         finally
         {
-            try { File.Delete(scriptPath); } catch { }
             try { File.Delete(resultPath); } catch { }
         }
-    }
-}
+    }}
