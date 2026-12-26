@@ -327,7 +327,6 @@
       if (activeVpnQuickUpdate) activeVpnQuickUpdate();
     };
     activeVpnUpdate = update;
-    const macTunnelblick = false;
     const nativeBridge = root && root.chrome && root.chrome.webview || null;
     const startServer = chosen => {
       if (!chosen || !nativeBridge || typeof nativeBridge.postMessage !== 'function') return;
