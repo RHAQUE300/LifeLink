@@ -104,14 +104,47 @@ internal sealed class VpnConnectorRegistry
 
     public static bool IsSafePublicEndpoint(string host, int port)
     {
-        if (port is < 1 or > 65535) return false;
+        if (string.IsNullOrWhiteSpace(host) || port is < 1 or > 65535) return false;
+        host = host.Trim();
         if (Uri.CheckHostName(host) == UriHostNameType.Dns)
-            return host.Length <= 253 && !host.EndsWith(".", StringComparison.Ordinal);
-        return IPAddress.TryParse(host, out var address) &&
-               !IPAddress.IsLoopback(address) &&
-               !address.IsIPv6LinkLocal &&
-               !address.IsIPv6Multicast &&
-               !address.IsIPv4MappedToIPv6;
+        {
+            var normalized = host.TrimEnd('.').ToLowerInvariant();
+            return normalized.Length <= 253 &&
+                   normalized.Contains('.', StringComparison.Ordinal) &&
+                   !normalized.Equals("localhost", StringComparison.Ordinal) &&
+                   !normalized.EndsWith(".localhost", StringComparison.Ordinal) &&
+                   !normalized.EndsWith(".local", StringComparison.Ordinal) &&
+                   !normalized.EndsWith(".internal", StringComparison.Ordinal) &&
+                   !normalized.EndsWith(".lan", StringComparison.Ordinal) &&
+                   !normalized.EndsWith(".home.arpa", StringComparison.Ordinal);
+        }
+
+        if (!IPAddress.TryParse(host, out var address) || IPAddress.IsLoopback(address)) return false;
+        if (address.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork)
+        {
+            var b = address.GetAddressBytes();
+            return b[0] != 0 && b[0] != 10 && b[0] != 127 && b[0] < 224 &&
+                   !(b[0] == 100 && b[1] is >= 64 and <= 127) &&
+                   !(b[0] == 169 && b[1] == 254) &&
+                   !(b[0] == 172 && b[1] is >= 16 and <= 31) &&
+                   !(b[0] == 192 && b[1] == 168) &&
+                   !(b[0] == 192 && b[1] == 0) &&
+                   !(b[0] == 192 && b[1] == 2) &&
+                   !(b[0] == 198 && b[1] is 18 or 19) &&
+                   !(b[0] == 198 && b[1] == 51 && b[2] == 100) &&
+                   !(b[0] == 203 && b[1] == 0 && b[2] == 113);
+        }
+
+        if (address.AddressFamily == System.Net.Sockets.AddressFamily.InterNetworkV6)
+        {
+            var b = address.GetAddressBytes();
+            return !address.IsIPv6LinkLocal && !address.IsIPv6SiteLocal &&
+                   !address.IsIPv6Multicast && !address.IsIPv4MappedToIPv6 &&
+                   (b[0] & 0xFE) != 0xFC &&
+                   !(b[0] == 0x20 && b[1] == 0x01 && b[2] == 0x0D && b[3] == 0xB8);
+        }
+
+        return false;
     }
 
     private static VpnProtocolDescriptor Descriptor(VpnProtocol protocol, string name, int[] ports, params VpnCredentialKind[] credentials) =>
