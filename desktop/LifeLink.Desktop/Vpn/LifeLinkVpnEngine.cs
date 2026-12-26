@@ -19,6 +19,7 @@ internal sealed class WindowsRasVpnConnector : IVpnProtocolConnector
     private readonly VpnProtocol _protocol;
 
     public VpnProtocol Protocol => _protocol;
+    public string ConnectionName => _entryName;
 
     public WindowsRasVpnConnector(VpnEndpoint endpoint)
     {
@@ -30,6 +31,36 @@ internal sealed class WindowsRasVpnConnector : IVpnProtocolConnector
         _protocol = endpoint.Protocol;
         var digest = SHA256.HashData(Encoding.UTF8.GetBytes(_protocol + ":" + endpoint.Host.ToLowerInvariant()));
         _entryName = "LifeLink-" + Convert.ToHexString(digest.AsSpan(0, 6));
+    }
+
+    public static async Task DisconnectNamedConnectionAsync(string connectionName, CancellationToken cancellationToken)
+    {
+        if (!OperatingSystem.IsWindows()) return;
+        if (connectionName.Length != 21 ||
+            !connectionName.StartsWith("LifeLink-", StringComparison.Ordinal) ||
+            !connectionName.Skip(9).All(character => character is >= '0' and <= '9' or >= 'A' and <= 'F'))
+            throw new ArgumentException("The persisted LifeLink RAS connection name is invalid.", nameof(connectionName));
+
+        await RunProcessAsync(
+            Path.Combine(Environment.SystemDirectory, "rasdial.exe"),
+            new[] { connectionName, "/disconnect" },
+            cancellationToken).ConfigureAwait(false);
+
+        var name = PowerShellLiteral(connectionName);
+        var checkScript = "$ErrorActionPreference='Stop'; try { " +
+            "$v=Get-VpnConnection -ErrorAction Stop | Where-Object { $_.Name -eq '" + name +
+            "' } | Select-Object -First 1; " +
+            "if($null -eq $v -or $v.ConnectionStatus -ne 'Connected'){exit 1}; exit 0" +
+            " } catch { [Console]::Error.WriteLine($_.Exception.Message); exit 2 }";
+        var status = await RunPowerShellRawAsync(checkScript, cancellationToken).ConfigureAwait(false);
+        if (status.ExitCode == 0)
+            throw new IOException("Windows still reports the previous LifeLink RAS tunnel as connected. The firewall kill switch was retained.");
+        if (status.ExitCode != 1)
+            throw new IOException("Windows could not verify that the previous LifeLink RAS tunnel is disconnected. " + SafeOutput(status.Output));
+
+        await RunPowerShellAsync(
+            "$ErrorActionPreference='Stop'; Remove-VpnConnection -Name '" + name + "' -Force -ErrorAction SilentlyContinue",
+            cancellationToken).ConfigureAwait(false);
     }
 
     public async Task ConnectAsync(VpnConnectionProfile profile, CancellationToken cancellationToken)
