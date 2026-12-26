@@ -133,6 +133,7 @@ internal sealed class WindowsVpnKillSwitch
         var endpoint = PowerShellLiteral(relay.ToString());
         var ranges = "@(" + string.Join(",", blockedIpv4.Select(PowerShellLiteral)) + ")";
         var builder = new StringBuilder();
+        builder.AppendLine("param([string]$resultPath)");
         builder.AppendLine("$ErrorActionPreference = 'Stop'");
         builder.AppendLine("$group = '" + group + "'");
         builder.AppendLine("$marker = '" + marker + "'");
@@ -152,7 +153,7 @@ internal sealed class WindowsVpnKillSwitch
         builder.AppendLine("  New-NetFirewallRule -Name 'LifeLinkVpnKillSwitchIPv6' -DisplayName 'LifeLink VPN Kill Switch - IPv6' -Group $group -Direction Outbound -Action Block -Profile Any -InterfaceType $physicalTypes -RemoteAddress '::/0' -Enabled True -ErrorAction Stop | Out-Null");
         builder.AppendLine("  New-NetFirewallRule -Name 'LifeLinkVpnKillSwitchDnsUdp' -DisplayName 'LifeLink VPN Kill Switch - DNS UDP' -Group $group -Direction Outbound -Action Block -Profile Any -InterfaceType $physicalTypes -Protocol UDP -RemotePort @('53','853','5353','5355','137') -Enabled True -ErrorAction Stop | Out-Null");
         builder.AppendLine("  New-NetFirewallRule -Name 'LifeLinkVpnKillSwitchDnsTcp' -DisplayName 'LifeLink VPN Kill Switch - DNS TCP' -Group $group -Direction Outbound -Action Block -Profile Any -InterfaceType $physicalTypes -Protocol TCP -RemotePort @('53','853','5355') -Enabled True -ErrorAction Stop | Out-Null");
-        builder.AppendLine("  [System.IO.File]::WriteAllText($env:LIFELINK_VPN_KILLSWITCH_RESULT, 'OK')");
+        builder.AppendLine("  [System.IO.File]::WriteAllText($resultPath, 'OK')");
         builder.AppendLine("  exit 0");
         builder.AppendLine("} catch {");
         builder.AppendLine("  $cleanupSucceeded = $true");
@@ -160,7 +161,7 @@ internal sealed class WindowsVpnKillSwitch
         builder.AppendLine("    try { Get-NetFirewallRule -Group $group -ErrorAction SilentlyContinue | Remove-NetFirewallRule -ErrorAction Stop } catch { $cleanupSucceeded = $false }");
         builder.AppendLine("    if ($cleanupSucceeded) { Remove-Item -LiteralPath $marker -Force -ErrorAction SilentlyContinue }");
         builder.AppendLine("  }");
-        builder.AppendLine("  [System.IO.File]::WriteAllText($env:LIFELINK_VPN_KILLSWITCH_RESULT, $_.Exception.ToString())");
+        builder.AppendLine("  [System.IO.File]::WriteAllText($resultPath, $_.Exception.ToString())");
         builder.AppendLine("  exit 1");
         builder.AppendLine("}");
         return builder.ToString();
@@ -177,10 +178,10 @@ internal sealed class WindowsVpnKillSwitch
         builder.AppendLine("  $remaining = @(Get-NetFirewallRule -Group $group -ErrorAction SilentlyContinue)");
         builder.AppendLine("  if ($remaining.Count -gt 0) { throw 'LifeLink firewall rules remain installed.' }");
         builder.AppendLine("  Remove-Item -LiteralPath $marker -Force -ErrorAction SilentlyContinue");
-        builder.AppendLine("  [System.IO.File]::WriteAllText($env:LIFELINK_VPN_KILLSWITCH_RESULT, 'OK')");
+        builder.AppendLine("  [System.IO.File]::WriteAllText($resultPath, 'OK')");
         builder.AppendLine("  exit 0");
         builder.AppendLine("} catch {");
-        builder.AppendLine("  [System.IO.File]::WriteAllText($env:LIFELINK_VPN_KILLSWITCH_RESULT, $_.Exception.ToString())");
+        builder.AppendLine("  [System.IO.File]::WriteAllText($resultPath, $_.Exception.ToString())");
         builder.AppendLine("  exit 1");
         builder.AppendLine("}");
         return builder.ToString();
@@ -228,7 +229,7 @@ internal sealed class WindowsVpnKillSwitch
         process.StartInfo.ArgumentList.Add("Bypass");
         process.StartInfo.ArgumentList.Add("-File");
         process.StartInfo.ArgumentList.Add(scriptPath);
-        process.StartInfo.Environment["LIFELINK_VPN_KILLSWITCH_RESULT"] = resultPath;
+        process.StartInfo.ArgumentList.Add(resultPath);
 
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         timeout.CancelAfter(TimeSpan.FromMinutes(2));
