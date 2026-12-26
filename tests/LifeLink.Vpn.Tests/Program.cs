@@ -290,10 +290,10 @@ Check(monitorStart >= 0 && monitorEnd > monitorStart &&
     "the live route monitor must verify the effective Windows firewall rules");
 var failoverCatch = engineSource.IndexOf("catch (Exception ex)", rasConnectIndex, StringComparison.Ordinal);
 var failoverCatchEnd = engineSource.IndexOf(
-    "\\n                }\\n            }\\n\\n            // Release protection only after every eligible protocol has failed",
+    "\n                }\n            }\n\n            // Release protection only after every eligible protocol has failed",
     failoverCatch, StringComparison.Ordinal);
 var releaseProtection = engineSource.IndexOf(
-    "if (_killSwitch.IsActive)\\n                await _killSwitch.DisableAsync", failoverCatchEnd, StringComparison.Ordinal);
+    "if (_killSwitch.IsActive)\n                await _killSwitch.DisableAsync", failoverCatchEnd, StringComparison.Ordinal);
 Check(failoverCatch >= 0 && failoverCatchEnd > failoverCatch && releaseProtection > failoverCatchEnd &&
       !engineSource[failoverCatch..failoverCatchEnd].Contains("_killSwitch.DisableAsync", StringComparison.Ordinal),
     "automatic protocol fallback must retain firewall protection between attempts and unlock only after all attempts are safely torn down");
