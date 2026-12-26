@@ -22,10 +22,7 @@ for (const [needle, label] of [
   ['lifelinkNative', 'LifeLink VPN message handler registration'],
   ['message.frameInfo.isMainFrame', 'main-frame-only VPN bridge access'],
   ['securityOrigin.host == "rhaque300.github.io"', 'LifeLink-origin-only VPN bridge access'],
-  ['net.tunnelblick.tunnelblick', 'Tunnelblick application discovery'],
-  ['writeTunnelblickProfile', 'validated OpenVPN profile hand-off'],
-  ['block-outside-dns', 'removal of Windows-only OpenVPN directives'],
-  ['LifeLink cannot verify Tunnelblick', 'honest tunnel-state limitation']
+  ["LifeLink's independent native VPN connector is currently available on Windows only.", 'honest native VPN platform status']
 ]) {
   assert.ok(swift.includes(needle), 'macOS shell is missing ' + label);
 }
@@ -48,7 +45,7 @@ assert.ok(readme.includes('LifeLink-macOS-Universal.dmg'),
 assert.ok(readme.includes('LifeLink-macOS-Universal-Portable.zip'),
   'the README must identify the portable recovery archive');
 assert.ok(readme.includes('notarised'), 'distribution signing limitations must be documented');
-assert.ok(readme.includes('Tunnelblick'), 'the macOS VPN fallback must be documented');
-assert.ok(readme.includes('Import to Tunnelblick'), 'the macOS VPN hand-off action must be documented');
+assert.ok(readme.includes('Network Extension'), 'the native macOS VPN implementation requirements must be documented');
+assert.doesNotMatch(swift, /writeVpnProfile|openExternalVpn|externalVpnHandoff/, 'the macOS shell must not hand VPN work to an external application');
 
 console.log('LifeLink macOS shell and universal packaging regression tests passed.');
