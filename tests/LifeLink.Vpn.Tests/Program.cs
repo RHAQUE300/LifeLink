@@ -73,7 +73,10 @@ const string html = """
 var discovered = ((System.Collections.IEnumerable)parseSstpHtml.Invoke(null, new object[] { html })!)
     .Cast<object>().ToArray();
 Check(discovered.Length == 3, "only rows explicitly advertising SSTP or L2TP/IPsec should be discovered");
-var first = discovered[0];
+var first = discovered.Single(item =>
+    item.GetType().GetProperty("Host")!.GetValue(item) as string == "public-vpn-206.opengw.net");
+Check(first.GetType().GetProperty("Protocol")!.GetValue(first)!.ToString() == "Sstp",
+    "the selected hostname must remain classified as SSTP");
 Check(first.GetType().GetProperty("Host")!.GetValue(first) as string == "public-vpn-206.opengw.net",
     "SSTP must use the advertised certificate hostname rather than the server IP");
 Check((int)first.GetType().GetProperty("Port")!.GetValue(first)! == 443,
