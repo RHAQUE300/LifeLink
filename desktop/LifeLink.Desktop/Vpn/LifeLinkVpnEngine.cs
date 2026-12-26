@@ -48,9 +48,15 @@ internal sealed class WindowsRasVpnConnector : IVpnProtocolConnector
             !string.Equals(profile.Secret, PublicRelayPassword, StringComparison.Ordinal))
             throw new UnauthorizedAccessException("The public relay authentication profile is not valid.");
 
-        var serverAddress = Protocol == VpnProtocol.Sstp && profile.Endpoint.Port != 443
-            ? profile.Endpoint.Host + ":" + profile.Endpoint.Port.ToString(System.Globalization.CultureInfo.InvariantCulture)
-            : profile.Endpoint.Host;
+        // L2TP has no TLS hostname validation here, so pin the RAS
+        // server address to the IP from the official directory instead of
+        // resolving the hostname a second time during tunnel establishment.
+        var serverAddress = Protocol == VpnProtocol.L2tpIpsec &&
+                            !string.IsNullOrWhiteSpace(profile.Endpoint.IpAddress)
+            ? profile.Endpoint.IpAddress
+            : Protocol == VpnProtocol.Sstp && profile.Endpoint.Port != 443
+                ? profile.Endpoint.Host + ":" + profile.Endpoint.Port.ToString(System.Globalization.CultureInfo.InvariantCulture)
+                : profile.Endpoint.Host;
         var server = PowerShellLiteral(serverAddress);
         var name = PowerShellLiteral(_entryName);
         var tunnelType = Protocol == VpnProtocol.Sstp ? "Sstp" : "L2tp";
@@ -332,7 +338,8 @@ internal sealed class LifeLinkVpnEngine : IDisposable
                     candidate == VpnProtocol.Sstp ? "SSTP" : "L2TP/IPsec",
                     endpoint.Host, endpoint.Port, endpoint.Source,
                     credentialKind: credentialKind,
-                    username: "vpn", secret: "vpn", country: endpoint.Country ?? country, isFree: endpoint.IsFree);
+                    username: "vpn", secret: "vpn", country: endpoint.Country ?? country,
+                    isFree: endpoint.IsFree, ipAddress: endpoint.IpAddress);
                 var connector = _connectors.CreateConnector(profile.Endpoint);
                 _activeConnector = connector;
                 try
