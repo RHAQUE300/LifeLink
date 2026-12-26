@@ -122,11 +122,11 @@ const dismissAllStart=html.indexOf("dismissall:()=>{");
 const dismissAllEnd=html.indexOf("\n nread:()=>",dismissAllStart);
 assert.ok(dismissAllStart>=0&&dismissAllEnd>dismissAllStart);
 const dismissAll=html.slice(dismissAllStart,dismissAllEnd);
-assert.ok(dismissAll.includes("S.notifs.forEach(clearResetFlag)"));
-assert.ok(!dismissAll.includes("recordNotificationFeedback"),
-  "Dismiss All must only clear notifications and must not train future filtering.");
-assert.ok(!dismissAll.includes("aiNotificationPrefs"),
-  "Dismiss All must not write learned notification preferences.");
+assert.ok(dismissAll.includes("S.notifs.forEach(n=>{")&&dismissAll.includes("clearResetFlag(n)"), "Dismiss All must clear reset flags while recording durable suppression identities.");
+assert.ok(dismissAll.includes("recordNotificationFeedback(n,'dismiss')"),
+  "Dismiss All must teach the notification filter when a user clears the entire list.");
+assert.ok(dismissAll.includes("notificationTombstones[key]=Date.now()+45*86400000"),
+  "Dismiss All must persist tombstones to prevent immediate reappearance.");
 const swipeDismissStart=html.indexOf("function dismissNotif(id){");
 const swipeDismissEnd=html.indexOf("\nfunction leaveAICfg",swipeDismissStart);
 assert.ok(swipeDismissStart>=0&&swipeDismissEnd>swipeDismissStart);
