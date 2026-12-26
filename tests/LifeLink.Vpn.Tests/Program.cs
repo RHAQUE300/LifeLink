@@ -118,6 +118,9 @@ Check(engineSource.Contains("Sort-Object Metric", StringComparison.Ordinal) &&
     "the VPN interface must own the effective IPv4 default route, not merely have a route entry");
 Check(engineSource.Contains("CleanupFailedConnectionAsync", StringComparison.Ordinal),
     "failed tunnel attempts must disconnect and clean up their temporary RAS profile");
+Check(engineSource.Contains("automatic protocol fallback was stopped", StringComparison.Ordinal) &&
+      engineSource.Contains("_activeConnector = connector", StringComparison.Ordinal),
+    "LifeLink must stop protocol fallback and retain control when a failed tunnel cannot be safely torn down");
 Check(engineSource.Contains("DateTime.UtcNow.AddSeconds(180)", StringComparison.Ordinal),
     "the connector must allow time for Windows to install its tunnel routes before failing closed");
 Check(engineSource.Contains("timeout.CancelAfter(TimeSpan.FromMinutes(5))", StringComparison.Ordinal) &&
