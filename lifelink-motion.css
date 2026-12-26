@@ -14,6 +14,7 @@
   --ll-motion-attention: 880ms;
   --ll-motion-countdown: 2000ms;
   --ll-motion-linear: linear;
+  --ll-motion-linear: linear;
   --ll-motion-ease: cubic-bezier(.22, 1, .36, 1);
   --ll-motion-ease-in: cubic-bezier(.4, 0, 1, 1);
   --ll-motion-spring: cubic-bezier(.18, 1.25, .35, 1);
