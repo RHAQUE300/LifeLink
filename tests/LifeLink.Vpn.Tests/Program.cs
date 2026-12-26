@@ -140,7 +140,7 @@ var rasStateCheckStart = engineSource.IndexOf("private async Task<bool> IsRasCon
 var rasStateCheckEnd = engineSource.IndexOf("private async Task CleanupFailedConnectionAsync", rasStateCheckStart, StringComparison.Ordinal);
 Check(rasStateCheckStart >= 0 && rasStateCheckEnd > rasStateCheckStart &&
       engineSource[rasStateCheckStart..rasStateCheckEnd].Contains("RunPowerShellRawAsync", StringComparison.Ordinal) &&
-      engineSource[rasStateCheckStart..rasStateCheckEnd].Contains("Windows could not verify the LifeLink VPN connection state", StringComparison.Ordinal) &&
+      engineSource[rasStateCheckStart..rasStateCheckEnd].Contains("Windows could not verify that the LifeLink VPN profile is absent, connected or explicitly disconnected", StringComparison.Ordinal) &&
       !engineSource[rasStateCheckStart..rasStateCheckEnd].Contains("catch { return false; }", StringComparison.Ordinal),
     "a failed native VPN status query must not be mistaken for a disconnected tunnel");
 
