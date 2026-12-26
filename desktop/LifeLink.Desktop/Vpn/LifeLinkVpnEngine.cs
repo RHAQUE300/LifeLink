@@ -434,7 +434,7 @@ internal sealed class LifeLinkVpnEngine : IDisposable
                     StartRouteMonitor(connector, country);
                     Set("connected", "Windows confirmed LifeLink's native " +
                         (candidate == VpnProtocol.Sstp ? "SSTP" : "L2TP/IPsec") +
-                        " tunnel to " + country + ". Full IPv4 route verified; Windows firewall kill switch active on wired/wireless interfaces; off-tunnel IPv6 and conventional DNS blocked.");
+                        " tunnel to " + country + ". Full IPv4 route verified; Windows firewall blocks public IPv4 (except the selected relay), off-tunnel IPv6 and conventional DNS on wired/wireless interfaces only. Other adapters and full DNS leak protection are not verified.");
                     return;
                 }
                 catch (Exception ex)
