@@ -130,18 +130,18 @@ internal sealed class WindowsVpnKillSwitch
 
         var marker = PowerShellLiteral(markerPath);
         var group = PowerShellLiteral(FirewallGroup);
-        var endpoint = PowerShellLiteral(relay.ToString());
+        var stateValue = PowerShellLiteral("active:" + relay.ToString());
         var ranges = "@(" + string.Join(",", blockedIpv4.Select(PowerShellLiteral)) + ")";
         var builder = new StringBuilder();
         builder.AppendLine("$ErrorActionPreference = 'Stop'");
-        builder.AppendLine("$group = '" + group + "'");
-        builder.AppendLine("$marker = '" + marker + "'");
+        builder.AppendLine("$group = " + group);
+        builder.AppendLine("$marker = " + marker);
         builder.AppendLine("$createdByThisRun = $false");
         builder.AppendLine("try {");
         builder.AppendLine("  $existing = @(Get-NetFirewallRule -Group $group -ErrorAction SilentlyContinue)");
         builder.AppendLine("  if ($existing.Count -gt 0) { throw 'A previous LifeLink VPN firewall policy already exists. Use Disconnect to remove it safely.' }");
         builder.AppendLine("  [System.IO.Directory]::CreateDirectory((Split-Path -Parent $marker)) | Out-Null");
-        builder.AppendLine("  [System.IO.File]::WriteAllText($marker, 'active:" + endpoint + "')");
+        builder.AppendLine("  [System.IO.File]::WriteAllText($marker, " + stateValue + ")");
         builder.AppendLine("  $createdByThisRun = $true");
         builder.AppendLine("  $physicalTypes = @('Wired','Wireless')");
         builder.AppendLine("  $blockedIpv4 = " + ranges);
@@ -170,8 +170,8 @@ internal sealed class WindowsVpnKillSwitch
     {
         var builder = new StringBuilder();
         builder.AppendLine("$ErrorActionPreference = 'Stop'");
-        builder.AppendLine("$group = '" + PowerShellLiteral(FirewallGroup) + "'");
-        builder.AppendLine("$marker = '" + PowerShellLiteral(markerPath) + "'");
+        builder.AppendLine("$group = " + PowerShellLiteral(FirewallGroup));
+        builder.AppendLine("$marker = " + PowerShellLiteral(markerPath));
         builder.AppendLine("try {");
         builder.AppendLine("  Get-NetFirewallRule -Group $group -ErrorAction SilentlyContinue | Remove-NetFirewallRule -ErrorAction Stop");
         builder.AppendLine("  $remaining = @(Get-NetFirewallRule -Group $group -ErrorAction SilentlyContinue)");
@@ -249,4 +249,5 @@ internal sealed class WindowsVpnKillSwitch
         {
             try { File.Delete(resultPath); } catch { }
         }
-    }}
+    }
+}
