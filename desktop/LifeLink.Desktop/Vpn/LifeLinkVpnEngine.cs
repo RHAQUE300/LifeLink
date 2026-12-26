@@ -107,21 +107,38 @@ internal sealed class WindowsRasVpnConnector : IVpnProtocolConnector
             "if([string]$old.ConnectionStatus -eq 'Disconnected'){exit 1}; " +
             "[Console]::Error.WriteLine('Existing LifeLink RAS profile is not explicitly Disconnected: ' + [string]$old.ConnectionStatus); exit 2" +
             " } catch { [Console]::Error.WriteLine($_.Exception.Message); exit 2 }";
-        var existingState = await RunPowerShellRawAsync(existingStateScript, cancellationToken).ConfigureAwait(false);
+        (int ExitCode, string Output) existingState;
+        try
+        {
+            existingState = await RunPowerShellRawAsync(existingStateScript, cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception ex)
+        {
+            throw new VpnExistingRasSessionException("Windows could not verify the existing LifeLink RAS profile. It was left untouched and the firewall lock remains active; use Disconnect to recover safely.", ex);
+        }
         if (existingState.ExitCode != 1)
             throw new VpnExistingRasSessionException("LifeLink found an existing or unverified RAS profile and will not replace or disconnect it. The firewall lock remains active; use Disconnect to recover safely. " + SafeOutput(existingState.Output));
 
-        var configure = "$ErrorActionPreference='Stop'; " +
+        var configure = "$ErrorActionPreference='Stop'; try { " +
             "$old=Get-VpnConnection -ErrorAction Stop | Where-Object { $_.Name -eq '" + name + "' } | Select-Object -First 1; " +
+            " } catch { [Console]::Error.WriteLine('Could not verify existing LifeLink RAS profile: ' + $_.Exception.Message); exit 42; } " +
             "if($null -ne $old -and [string]$old.ConnectionStatus -ne 'Disconnected'){ [Console]::Error.WriteLine('Existing LifeLink RAS profile changed state before replacement.'); exit 42; } " +
             "if($null -ne $old){ Remove-VpnConnection -Name '" + name + "' -Force -ErrorAction Stop; } " +
             "Add-VpnConnection -Name '" + name + "' -ServerAddress '" + server + "' " +
             "-TunnelType " + tunnelType + " " + sharedSecret +
             "-AuthenticationMethod Pap,Chap,MSChapv2 " +
             "-EncryptionLevel Required -SplitTunneling:$false -RememberCredential:$false -Force | Out-Null";
-        var configureResult = await RunPowerShellRawAsync(configure, cancellationToken).ConfigureAwait(false);
+        (int ExitCode, string Output) configureResult;
+        try
+        {
+            configureResult = await RunPowerShellRawAsync(configure, cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception ex)
+        {
+            throw new VpnExistingRasSessionException("Windows could not confirm safe replacement of the LifeLink RAS profile. The existing session was left untouched and the firewall lock remains active; use Disconnect to recover safely.", ex);
+        }
         if (configureResult.ExitCode == 42)
-            throw new VpnExistingRasSessionException("LifeLink refused to replace a RAS profile that became active or transitional during setup. The firewall lock remains active; use Disconnect to recover safely. " + SafeOutput(configureResult.Output));
+            throw new VpnExistingRasSessionException("LifeLink refused to replace a RAS profile that became active, transitional or unqueryable during setup. The firewall lock remains active; use Disconnect to recover safely. " + SafeOutput(configureResult.Output));
         if (configureResult.ExitCode != 0)
             throw new IOException("Windows rejected the LifeLink VPN connection configuration. " + SafeOutput(configureResult.Output));
 
