@@ -26,6 +26,11 @@ Check(!(bool)parse.Invoke(null, unknownArgs)!, "unknown protocol names must be r
 
 Check((bool)safe.Invoke(null, new object[] { "vpn.example.net", 443 })!, "a public DNS hostname should be accepted");
 Check((bool)safe.Invoke(null, new object[] { IPAddress.Parse("8.8.8.8").ToString(), 443 })!, "a public IPv4 endpoint should be accepted");
+Check((bool)safe.Invoke(null, new object[] { "2606:4700:4700::1111", 443 })!,
+    "a globally routable IPv6 endpoint should be accepted");
+foreach (var host in new[] { "::", "::1", "fc00::1", "fe80::1", "ff02::1", "::ffff:8.8.8.8", "2001:db8::1", "2001:0000::1", "2002:0808:0808::" })
+    Check(!(bool)safe.Invoke(null, new object[] { host, 443 })!,
+        "non-global or special-purpose IPv6 endpoints must be rejected: " + host);
 foreach (var host in new[] { "127.0.0.1", "10.0.0.1", "192.168.1.1", "169.254.1.1", "localhost" })
     Check(!(bool)safe.Invoke(null, new object[] { host, 443 })!, "local endpoints must be rejected: " + host);
 Check(!(bool)safe.Invoke(null, new object[] { "vpn.example.net", 0 })!, "invalid ports must be rejected");

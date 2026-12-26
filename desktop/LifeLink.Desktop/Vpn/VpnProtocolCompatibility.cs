@@ -146,10 +146,13 @@ internal sealed class VpnConnectorRegistry
         if (address.AddressFamily == System.Net.Sockets.AddressFamily.InterNetworkV6)
         {
             var b = address.GetAddressBytes();
-            return !address.IsIPv6LinkLocal && !address.IsIPv6SiteLocal &&
-                   !address.IsIPv6Multicast && !address.IsIPv4MappedToIPv6 &&
-                   (b[0] & 0xFE) != 0xFC &&
-                   !(b[0] == 0x20 && b[1] == 0x01 && b[2] == 0x0D && b[3] == 0xB8);
+            // Accept only globally routable unicast space. This rejects
+            // unspecified, loopback, ULA, link-local, multicast, IPv4-mapped,
+            // documentation, Teredo and deprecated 6to4 addresses.
+            return (b[0] & 0xE0) == 0x20 &&
+                   !(b[0] == 0x20 && b[1] == 0x01 && b[2] == 0x0D && b[3] == 0xB8) &&
+                   !(b[0] == 0x20 && b[1] == 0x01 && b[2] == 0x00) &&
+                   !(b[0] == 0x20 && b[1] == 0x02);
         }
 
         return false;
