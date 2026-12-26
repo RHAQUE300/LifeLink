@@ -338,7 +338,8 @@ internal sealed class LifeLinkVpnEngine : IDisposable
                     StartRouteMonitor(connector, country);
                     Set("connected", "Windows confirmed that LifeLink's native " +
                         (candidate == VpnProtocol.Sstp ? "SSTP" : "L2TP/IPsec") +
-                        " tunnel is connected to " + country + ".");
+                        " tunnel is connected to " + country +
+                        ". Full IPv4 route verified; IPv6 kill-switch protection is not yet available.");
                     return;
                 }
                 catch (Exception ex)
