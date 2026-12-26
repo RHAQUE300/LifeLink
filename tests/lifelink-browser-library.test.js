@@ -100,7 +100,7 @@ assert.doesNotMatch(html,/ensureSource\('LifeLink','Personal data'\)/,'Personal 
 assert.match(html,/profileId:primaryProfile\?\.id\|\|''/,'manual passwords must belong to a detected browser profile');
 assert.match(html,/lifeLinkBrowserImportPasswordCsv\(file,\{browser:source\.browser,profile:source\.profile/,'manual password CSV imports must target the selected browser profile');
 assert.match(html,/lifeLinkBrowserVaultMergeAndSave\(protectedItems,silent\)/,'silent background imports must suppress vault status DOM updates');
-assert.match(html,/\.ll-browser-source-profile\{[^}]*transition:border-color \.16s ease,box-shadow \.16s ease,background \.16s ease/,'browser accordion surfaces should use restrained state transitions without sliding');
+assert.match(html,/\.ll-browser-source-profile\{[^}]*transition:border-color var\(--ll-motion-fast\) var\(--ll-motion-ease\),box-shadow var\(--ll-motion-fast\) var\(--ll-motion-ease\),background var\(--ll-motion-fast\) var\(--ll-motion-ease\)/,'browser accordion surfaces should use shared restrained state transitions without sliding');
 assert.ok(html.includes('lifelink-browser-profile-motion-v1'),'Browser profile content must use the dedicated smooth-motion stylesheet');
 assert.match(html,/\.ll-browser-profiles-panel\.ll-browser-profiles-entered\{animation:llBrowserProfilesPanelEnter/,'the Browser panel must animate after it is mounted in the visible Browser view');
 assert.match(html,/requestAnimationFrame\(\(\)=>\{if\(card\.isConnected\)card\.classList\.add\('ll-browser-profiles-entered'\)\}\)/,'the Browser panel entrance animation must be triggered after DOM insertion');

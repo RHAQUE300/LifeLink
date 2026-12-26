@@ -27,7 +27,7 @@ assert.match(html, /<link rel="stylesheet" href="\.\/lifelink-motion\.css" id="l
   'the main application must load the shared motion stylesheet after its component styles');
 assert.match(serviceWorker, /new URL\("lifelink-motion\.css", APP_BASE\)\.href/,
   'the PWA shell must precache the shared motion stylesheet');
-assert.match(serviceWorker, /const VERSION = "v18-native-overlay-compositor"/,
+assert.match(serviceWorker, /const VERSION = "v19-motion-standardization"/,
   'the PWA shell cache must be versioned for the motion-system release');
 
 for (const [token, value] of [
@@ -48,6 +48,12 @@ assert.match(motion, /--ll-motion-ease:\s*cubic-bezier\(\.22, 1, \.36, 1\)/,
   'the shared motion system must define one standard ease-out curve');
 assert.match(motion, /--ll-motion-spring:\s*cubic-bezier\(\.18, 1\.25, \.35, 1\)/,
   'the shared motion system must define one shared spring curve');
+assert.match(motion, /--ll-motion-linear:\s*linear;/, 'the shared motion system must define linear timing');
+assert.match(cssSources, /transition:[^;{}]*var\(--ll-motion-(?:fast|normal|slow)\)/, 'active transitions must use shared duration tokens');
+assert.match(cssSources, /animation:[^;{}]*var\(--ll-motion-(?:enter|spinner|pulse|attention|countdown)\)/, 'active keyframe animations must use shared duration tokens');
+assert.match(cssSources, /transition-timing-function:\s*var\(--ll-motion-ease\)/, 'feature styles must use shared easing');
+assert.match(html, /swipe\.card\.style\.transition='transform var\(--ll-motion-fast\) var\(--ll-motion-ease\)'/, 'runtime notification swipe motion must use shared tokens');
+assert.match(popupHtml, /--ll-motion-fast:140ms/, 'browser companion must define the shared motion tokens locally');
 assert.doesNotMatch(motion, /body:not\(\.rm\) \*,\s*body:not\(\.rm\) \*::before/,
   'normal motion must not create transitions on every DOM element');
 assert.match(motion, /transition-property: transform, box-shadow, background-color,[\s\S]*?border-color, color, opacity, filter !important/,
