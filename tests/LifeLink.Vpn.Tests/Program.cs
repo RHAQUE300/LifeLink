@@ -3,11 +3,12 @@ using System.Net;
 
 var assembly = Assembly.Load("LifeLink");
 var registryType = assembly.GetType("LifeLink.Desktop.Vpn.VpnConnectorRegistry", throwOnError: true)!;
-var protocolType = assembly.GetType("LifeLink.Desktop.Vpn.VpnProtocol", throwOnError: true)!;
 var translatorType = assembly.GetType("LifeLink.Desktop.Vpn.VpnProfileTranslator", throwOnError: true)!;
+var directoryType = assembly.GetType("LifeLink.Desktop.Vpn.VpnGateSstpDirectory", throwOnError: true)!;
 var parse = registryType.GetMethod("TryParseProtocol", BindingFlags.Public | BindingFlags.Static)!;
 var safe = registryType.GetMethod("IsSafePublicEndpoint", BindingFlags.Public | BindingFlags.Static)!;
 var normalize = translatorType.GetMethod("Normalize", BindingFlags.Public | BindingFlags.Static)!;
+var parseSstpHtml = directoryType.GetMethod("ParseHtml", BindingFlags.NonPublic | BindingFlags.Static)!;
 
 static void Check(bool condition, string message)
 {
@@ -31,7 +32,7 @@ Check(!(bool)safe.Invoke(null, new object[] { "vpn.example.net", 65536 })!, "out
 
 var catalog = (System.Collections.IEnumerable)registryType.GetProperty("Catalog")!.GetValue(null)!;
 var catalogNames = catalog.Cast<object>().Select(item => item.GetType().GetProperty("Protocol")!.GetValue(item)!.ToString()).ToArray();
-Check(catalogNames.Length == 5, "the connector catalogue should expose only the five implemented protocol families");
+Check(catalogNames.Length == 5, "the protocol catalogue should retain the five planned protocol families");
 
 var credentialType = assembly.GetType("LifeLink.Desktop.Vpn.VpnCredentialKind", throwOnError: true)!;
 var usernamePassword = Enum.Parse(credentialType, "UsernamePassword");
@@ -46,6 +47,32 @@ Check(endpoint.GetType().GetProperty("Host")!.GetValue(endpoint) as string == "v
     "provider metadata should normalize to the canonical endpoint model");
 Check(endpoint.GetType().GetProperty("Protocol")!.GetValue(endpoint)!.ToString() == "Sstp",
     "the normalized endpoint should retain its actual wire protocol");
+
+// The VPN Gate compact CSV does not expose the SSTP host/port. Only explicit
+// MS-SSTP metadata in an official server-list row is eligible for discovery.
+const string html = """
+<table>
+<tr><td>Japan</td><td>public-vpn-206.opengw.net</td><td>219.100.37.165</td>
+<td>MS-SSTP Connect guide SSTP Hostname : public-vpn-206.opengw.net</td></tr>
+<tr><td>United States</td><td>vpn324746693.opengw.net</td><td>104.28.243.28</td>
+<td>MS-SSTP Connect guide SSTP Hostname : vpn324746693.opengw.net:1700</td></tr>
+<tr><td>Canada</td><td>vpn-no-sstp.opengw.net</td><td>8.8.8.8</td>
+<td>OpenVPN Config file TCP: 443</td></tr>
+</table>
+""";
+var discovered = ((System.Collections.IEnumerable)parseSstpHtml.Invoke(null, new object[] { html })!)
+    .Cast<object>().ToArray();
+Check(discovered.Length == 2, "only rows explicitly advertising SSTP should be discovered");
+var first = discovered[0];
+Check(first.GetType().GetProperty("Host")!.GetValue(first) as string == "public-vpn-206.opengw.net",
+    "SSTP must use the advertised certificate hostname rather than the server IP");
+Check((int)first.GetType().GetProperty("Port")!.GetValue(first)! == 443,
+    "SSTP must default to port 443 only when the official row omits a custom port");
+var customPort = discovered.Single(item => (string)item.GetType().GetProperty("Host")!.GetValue(item)! == "vpn324746693.opengw.net");
+Check((int)customPort.GetType().GetProperty("Port")!.GetValue(customPort)! == 1700,
+    "SSTP custom TCP ports must be preserved from the official directory");
+Check(discovered.All(item => (bool)item.GetType().GetProperty("IsFree")!.GetValue(item)!),
+    "VPN Gate volunteer endpoints must remain explicitly free");
 
 Exception? unsupported = null;
 try
