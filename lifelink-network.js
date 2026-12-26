@@ -208,7 +208,10 @@
       if (values.length !== headers.length) continue;
       const record = Object.fromEntries(headers.map((header, index) => [header, values[index]]));
       const ip = String(record.IP || '');
+      const rawHostName = String(record.HostName || '').trim();
+      const hostName = rawHostName.includes('.') ? rawHostName : rawHostName + '.opengw.net';
       if (!/^(?:\d{1,3}\.){3}\d{1,3}$/.test(ip) || !isPublicIpv4(ip)) continue;
+      if (!/^[a-z0-9-]+\.opengw\.net$/i.test(hostName)) continue;
       const octets = ip.split('.').map(Number);
       if (octets.some(part => part > 255)) continue;
       rows.push({
