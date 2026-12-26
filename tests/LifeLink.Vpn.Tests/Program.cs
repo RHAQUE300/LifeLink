@@ -153,6 +153,13 @@ Check(engineSource.Contains("Existing LifeLink RAS profile is not explicitly Dis
       engineSource.Contains("will not replace an existing RAS profile unless Windows confirms it is absent or explicitly Disconnected", StringComparison.Ordinal),
     "connector setup must refuse to replace any stale RAS profile whose state is Connected, transitional or unknown");
 
+var connectorConnectStart = engineSource.IndexOf("public async Task ConnectAsync(VpnConnectionProfile profile", StringComparison.Ordinal);
+var connectorConnectEnd = engineSource.IndexOf("public async Task DisconnectAsync", connectorConnectStart, StringComparison.Ordinal);
+Check(connectorConnectStart >= 0 && connectorConnectEnd > connectorConnectStart &&
+      engineSource[connectorConnectStart..connectorConnectEnd].Contains("Get-VpnConnection -ErrorAction Stop | Where-Object", StringComparison.Ordinal) &&
+      !engineSource[connectorConnectStart..connectorConnectEnd].Contains("Get-VpnConnection -Name", StringComparison.Ordinal),
+    "RAS profile lookups during setup must fail closed on PowerShell query errors rather than treating an error as an absent profile");
+
 Check(engineSource.Contains("profile.Endpoint.IpAddress", StringComparison.Ordinal),
     "L2TP/IPsec must connect to the published relay IP instead of resolving its hostname again");
 Check(engineSource.Contains("profile.Endpoint.Host + \":\" + profile.Endpoint.Port", StringComparison.Ordinal),
