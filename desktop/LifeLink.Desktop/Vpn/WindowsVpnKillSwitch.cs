@@ -14,6 +14,12 @@ namespace LifeLink.Desktop.Vpn;
 /// Filters survive a LifeLink crash so loss of the UI cannot silently restore
 /// direct internet access.
 /// </summary>
+internal sealed class VpnKillSwitchException : Exception
+{
+    public VpnKillSwitchException(string message, Exception innerException)
+        : base(message, innerException) { }
+}
+
 internal sealed class WindowsVpnKillSwitch
 {
     private const string FirewallGroup = "LifeLink VPN Kill Switch";
