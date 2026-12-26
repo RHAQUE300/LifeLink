@@ -76,7 +76,7 @@ The WebView2 public browsing-data API exposes disk-cache and history cleanup, bu
 
 ## Native LifeLink VPN
 
-LifeLink's Windows VPN feature is being rebuilt as an independent product subsystem. The desktop host owns server discovery, endpoint validation, connection orchestration, status reporting and diagnostics. The first native connector uses Windows' built-in Remote Access Service (RAS) and SSTP networking stack; LifeLink does not install, launch, wrap or depend on a third-party VPN application.
+LifeLink's Windows VPN feature is being rebuilt as an independent product subsystem. The desktop host owns server discovery, endpoint validation, connection orchestration, status reporting and diagnostics. The first native connectors use Windows' built-in Remote Access Service (RAS) and SSTP/L2TP-IPsec networking stacks; LifeLink does not install, launch, wrap or depend on a third-party VPN application.
 
 The current connector supports public relays that expose compatible SSTP service and accept the relay's published access credentials. Server-directory entries are only candidates: LifeLink must validate the advertised endpoint and Windows must confirm the connection before the interface reports it as connected. Protocols in the compatibility catalogue are not advertised as connectable until their independent connectors are implemented and tested.
 
