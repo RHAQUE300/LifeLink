@@ -47,6 +47,14 @@ Check(endpoint.GetType().GetProperty("Host")!.GetValue(endpoint) as string == "v
     "provider metadata should normalize to the canonical endpoint model");
 Check(endpoint.GetType().GetProperty("Protocol")!.GetValue(endpoint)!.ToString() == "Sstp",
     "the normalized endpoint should retain its actual wire protocol");
+var customSstp = normalize.Invoke(null, new object?[]
+{
+    "SSTP", "vpn.example.net", 1700, "official-test-directory", parameters,
+    usernamePassword, "vpn", "vpn", "Test", true
+})!;
+Check((int)customSstp.GetType().GetProperty("Endpoint")!.GetValue(customSstp)!
+    .GetType().GetProperty("Port")!.GetValue(customSstp.GetType().GetProperty("Endpoint")!.GetValue(customSstp))! == 1700,
+    "official SSTP custom TCP ports must survive profile normalization");
 
 // The VPN Gate compact CSV does not expose the SSTP host/port. Only explicit
 // MS-SSTP metadata in an official server-list row is eligible for discovery.
@@ -98,6 +106,8 @@ Check(unsupported is NotSupportedException, "unknown protocol profiles must fail
 
 var engineSource = File.ReadAllText(Path.Combine(
     "desktop", "LifeLink.Desktop", "Vpn", "LifeLinkVpnEngine.cs"));
+Check(engineSource.Contains("profile.Endpoint.Host + \":\" + profile.Endpoint.Port", StringComparison.Ordinal),
+    "non-standard SSTP ports must be passed to the Windows RAS server address");
 Check(engineSource.Contains("Get-NetRoute -DestinationPrefix '0.0.0.0/0'", StringComparison.Ordinal),
     "a RAS connected flag alone must not be accepted without a verified IPv4 default route");
 Check(engineSource.Contains("Sort-Object Metric", StringComparison.Ordinal) &&
