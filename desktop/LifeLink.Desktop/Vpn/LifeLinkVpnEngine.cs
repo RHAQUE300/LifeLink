@@ -155,15 +155,37 @@ internal sealed class LifeLinkVpnEngine : IDisposable
         if (!VpnConnectorRegistry.IsSafePublicEndpoint(host, 443))
             throw new ArgumentException("The selected public VPN server address is invalid.", nameof(host));
 
+        var resolvedAddresses = await System.Net.Dns.GetHostAddressesAsync(host, CancellationToken.None).ConfigureAwait(false);
+        if (resolvedAddresses.Length == 0 || resolvedAddresses.Any(address =>
+            !VpnConnectorRegistry.IsSafePublicEndpoint(address.ToString(), 443)))
+            throw new UnauthorizedAccessException("The selected server name resolved to a non-public or unsupported network address.");
+
         Set("connecting", "LifeLink is configuring its native Windows SSTP connector for " + country + "…");
         try
         {
+            if (_activeConnector is not null)
+            {
+                await _activeConnector.DisconnectAsync(CancellationToken.None).ConfigureAwait(false);
+                _activeConnector = null;
+            }
+
             var profile = VpnProfileTranslator.Normalize(
                 "SSTP", host, 443, "VPN Gate public volunteer relay",
                 credentialKind: VpnCredentialKind.UsernamePassword,
                 username: "vpn", secret: "vpn", country: country, isFree: true);
-            _activeConnector = new WindowsRasSstpConnector(profile.Endpoint);
-            await _activeConnector.ConnectAsync(profile, CancellationToken.None).ConfigureAwait(false);
+            var connector = new WindowsRasSstpConnector(profile.Endpoint);
+            _activeConnector = connector;
+            try
+            {
+                await connector.ConnectAsync(profile, CancellationToken.None).ConfigureAwait(false);
+            }
+            catch
+            {
+                try { await connector.DisconnectAsync(CancellationToken.None).ConfigureAwait(false); }
+                catch { /* Preserve the original connection failure; shutdown can retry. */ }
+                _activeConnector = null;
+                throw;
+            }
             Set("connected", "Windows confirmed that LifeLink's native SSTP tunnel is connected to " + country + ".");
         }
         catch (Exception ex)
