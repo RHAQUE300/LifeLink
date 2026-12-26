@@ -97,8 +97,8 @@ jobs:
           & wix @bundleArgs
           if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath $bundleOutput -PathType Leaf)) { throw "Bundled LifeLink Setup EXE build failed for $rid." }
 
-          # Extract the generated Burn bundle in CI and assert that both MSI payloads
-          # are physically embedded; a download-only bootstrapper must never pass.
+          # Extract the generated Burn bundle in CI and assert that the LifeLink MSI
+          # is physically embedded; a download-only bootstrapper must never pass.
           $verifyDirectory = "artifacts/Verify-Setup-$rid"
           $verifyBaDirectory = "$verifyDirectory-BA"
           & wix burn extract $bundleOutput -o $verifyDirectory -oba $verifyBaDirectory
