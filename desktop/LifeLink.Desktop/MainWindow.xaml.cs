@@ -19,6 +19,7 @@ using Microsoft.Web.WebView2.Wpf;
 using System.Runtime.InteropServices;
 using Velopack;
 using Velopack.Sources;
+using LifeLink.Desktop.Vpn;
 
 namespace LifeLink.Desktop;
 
