@@ -231,6 +231,7 @@ internal sealed class LifeLinkVpnEngine : IDisposable
 {
     private IVpnProtocolConnector? _activeConnector;
     private readonly VpnConnectorRegistry _connectors = new();
+    private readonly VpnGateSstpDirectory _serverDirectory = new();
     private CancellationTokenSource? _routeMonitorCancellation;
     private Task? _routeMonitorTask;
     private string _status = "disconnected";
@@ -267,6 +268,18 @@ internal sealed class LifeLinkVpnEngine : IDisposable
                 !VpnConnectorRegistry.IsSafePublicEndpoint(address.ToString(), 443)))
                 throw new UnauthorizedAccessException("The selected server name resolved to a non-public or unsupported network address.");
 
+            // The CSV feed is only a display/ranking source. Resolve the
+            // selected relay against VPN Gate's official per-protocol listing
+            // before choosing a connector or using any published credentials.
+            var advertisedEndpoints = await _serverDirectory.DiscoverAsync(CancellationToken.None).ConfigureAwait(false);
+            var selectedAddresses = resolvedAddresses.Select(address => address.ToString()).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            var selectedEndpoints = advertisedEndpoints.Where(endpoint =>
+                endpoint.Host.Equals(host, StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(endpoint.IpAddress, host, StringComparison.OrdinalIgnoreCase) ||
+                (endpoint.IpAddress is not null && selectedAddresses.Contains(endpoint.IpAddress))).ToArray();
+            if (selectedEndpoints.Length == 0)
+                throw new UnauthorizedAccessException("The selected relay is not currently advertising a supported protocol in the official VPN Gate directory.");
+
             if (_activeConnector is not null)
             {
                 await StopRouteMonitorAsync().ConfigureAwait(false);
@@ -280,18 +293,32 @@ internal sealed class LifeLinkVpnEngine : IDisposable
                 "l2tp" or "l2tp/ipsec" => new[] { VpnProtocol.L2tpIpsec },
                 _ => new[] { VpnProtocol.Sstp, VpnProtocol.L2tpIpsec }
             };
+            var candidates = selectedEndpoints
+                .Where(endpoint => requestedProtocols.Contains(endpoint.Protocol))
+                .OrderBy(endpoint => Array.IndexOf(requestedProtocols, endpoint.Protocol))
+                .ToArray();
+            if (candidates.Length == 0)
+                throw new NotSupportedException("The selected relay does not advertise the requested native VPN protocol.");
+
             var failures = new List<string>();
-            foreach (var candidate in requestedProtocols)
+            foreach (var endpoint in candidates)
             {
-                var port = candidate == VpnProtocol.Sstp ? 443 : 500;
+                var candidate = endpoint.Protocol;
                 var credentialKind = candidate == VpnProtocol.Sstp
                     ? VpnCredentialKind.UsernamePassword
                     : VpnCredentialKind.PreSharedKey;
+                var candidateAddresses = await System.Net.Dns.GetHostAddressesAsync(endpoint.Host, CancellationToken.None).ConfigureAwait(false);
+                if (candidateAddresses.Length == 0 ||
+                    candidateAddresses.Any(address => !VpnConnectorRegistry.IsSafePublicEndpoint(address.ToString(), endpoint.Port)) ||
+                    (endpoint.IpAddress is not null && !candidateAddresses.Any(address =>
+                        address.ToString().Equals(endpoint.IpAddress, StringComparison.OrdinalIgnoreCase))))
+                    throw new UnauthorizedAccessException("The official relay hostname no longer resolves to its published public address.");
+
                 var profile = VpnProfileTranslator.Normalize(
                     candidate == VpnProtocol.Sstp ? "SSTP" : "L2TP/IPsec",
-                    host, port, "VPN Gate public volunteer relay",
+                    endpoint.Host, endpoint.Port, endpoint.Source,
                     credentialKind: credentialKind,
-                    username: "vpn", secret: "vpn", country: country, isFree: true);
+                    username: "vpn", secret: "vpn", country: endpoint.Country ?? country, isFree: endpoint.IsFree);
                 var connector = _connectors.CreateConnector(profile.Endpoint);
                 _activeConnector = connector;
                 try
