@@ -278,6 +278,14 @@ Check(engineSource.Contains("previous LifeLink session left the Windows firewall
       engineSource.Contains("DisconnectNamedConnectionAsync", StringComparison.Ordinal) &&
       engineSource.Contains("GetPersistedConnectionName", StringComparison.Ordinal),
     "a persistent kill switch must be surfaced after app restart and must disconnect any surviving RAS profile before unlocking");
+
+var recoveryStart = engineSource.IndexOf("public static async Task DisconnectNamedConnectionAsync", StringComparison.Ordinal);
+var recoveryEnd = engineSource.IndexOf("public async Task ConnectAsync(VpnConnectionProfile profile", recoveryStart, StringComparison.Ordinal);
+Check(recoveryStart >= 0 && recoveryEnd > recoveryStart &&
+      engineSource[recoveryStart..recoveryEnd].Contains("[string]$v.ConnectionStatus -ne 'Disconnected'", StringComparison.Ordinal) &&
+      engineSource[recoveryStart..recoveryEnd].Contains("Remove-VpnConnection -Name", StringComparison.Ordinal) &&
+      engineSource[recoveryStart..recoveryEnd].Contains("-ErrorAction Stop", StringComparison.Ordinal),
+    "crash recovery must re-check an explicitly Disconnected RAS state immediately before removing the profile and unlocking the firewall");
 Check(enableScript.Contains("RemoteAddress '::/0'", StringComparison.Ordinal),
     "all off-tunnel IPv6 destinations must be blocked");
 
