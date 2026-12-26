@@ -188,7 +188,11 @@ internal sealed class WindowsRasVpnConnector : IVpnProtocolConnector
 
         var name = PowerShellLiteral(_entryName);
         await RunPowerShellAsync(
-            "$ErrorActionPreference='Stop'; Remove-VpnConnection -Name '" + name + "' -Force -ErrorAction SilentlyContinue",
+            "$ErrorActionPreference='Stop'; " +
+            "$v=Get-VpnConnection -ErrorAction Stop | Where-Object { $_.Name -eq '" + name + "' } | Select-Object -First 1; " +
+            "if($null -eq $v){exit 0}; " +
+            "if([string]$v.ConnectionStatus -ne 'Disconnected'){ throw 'The LifeLink RAS profile changed state before removal; the firewall lock was retained.'; } " +
+            "Remove-VpnConnection -Name '" + name + "' -Force -ErrorAction Stop",
             cancellationToken).ConfigureAwait(false);
     }
 
