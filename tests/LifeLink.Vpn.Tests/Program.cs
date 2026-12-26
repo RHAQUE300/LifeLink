@@ -200,12 +200,16 @@ var disableScript = (string)buildDisableScript.Invoke(null, new object[]
 {
     @"C:\Users\Test\AppData\Local\LifeLink\Vpn\kill-switch.active"
 })!;
-Check(enableScript.Contains("New-NetFirewallRule -Name 'LifeLinkVpnKillSwitchIPv4'", StringComparison.Ordinal) &&
-      enableScript.Contains("New-NetFirewallRule -Name 'LifeLinkVpnKillSwitchIPv6'", StringComparison.Ordinal),
-    "the kill switch must install explicit IPv4 and IPv6 outbound block rules");
-Check(enableScript.Contains("-InterfaceType $physicalTypes", StringComparison.Ordinal) &&
+Check(enableScript.Contains("LifeLinkVpnKillSwitchIPv4' + $interfaceType", StringComparison.Ordinal) &&
+      enableScript.Contains("LifeLinkVpnKillSwitchIPv6' + $interfaceType", StringComparison.Ordinal),
+    "the kill switch must install explicit IPv4 and IPv6 outbound block rules for each physical interface type");
+Check(enableScript.Contains("foreach ($interfaceType in $physicalTypes)", StringComparison.Ordinal) &&
+      enableScript.Contains("-InterfaceType $interfaceType", StringComparison.Ordinal) &&
       enableScript.Contains("$physicalTypes = @('Wired','Wireless')", StringComparison.Ordinal),
-    "firewall restrictions must apply to physical interfaces without blocking the LifeLink RAS tunnel interface");
+    "firewall restrictions must use one valid interface type per rule without blocking the LifeLink RAS tunnel interface");
+Check(enableScript.Contains("Get-NetFirewallRule -PolicyStore ActiveStore -Name $expectedNames", StringComparison.Ordinal) &&
+      enableScript.Contains("effective firewall policy", StringComparison.Ordinal),
+    "the kill switch must confirm every block rule appears in Windows' effective firewall policy before reporting success");
 Check(enableScript.Contains("-RemotePort @('53','853','5353','5355','137')", StringComparison.Ordinal) &&
       enableScript.Contains("-RemotePort @('53','853','5355')", StringComparison.Ordinal),
     "DNS, DNS-over-TLS, mDNS, LLMNR and NetBIOS name-resolution ports must be blocked outside the VPN");
@@ -221,10 +225,12 @@ Check(disableScript.Contains("Get-NetFirewallRule -Group $group", StringComparis
       disableScript.Contains("Remove-NetFirewallRule", StringComparison.Ordinal) &&
       disableScript.Contains("Remove-Item -LiteralPath $marker", StringComparison.Ordinal),
     "explicit disconnect must remove the firewall policy and its recovery marker");
-Check(engineSource.Contains("_killSwitch.EnableAsync", StringComparison.Ordinal) &&
+var killSwitchEnableIndex = engineSource.IndexOf("_killSwitch.EnableAsync", StringComparison.Ordinal);
+var rasConnectIndex = engineSource.IndexOf("await connector.ConnectAsync(profile, cancellationToken)", StringComparison.Ordinal);
+Check(killSwitchEnableIndex >= 0 && rasConnectIndex > killSwitchEnableIndex &&
       engineSource.Contains("_killSwitch.DisableAsync", StringComparison.Ordinal) &&
       engineSource.Contains("if (ex is VpnKillSwitchException) throw;", StringComparison.Ordinal),
-    "LifeLink must activate and remove the kill switch with the tunnel and must not fall back after a kill-switch failure");
+    "LifeLink must activate the kill switch before opening RAS, remove it after teardown, and stop fallback after a kill-switch failure");
 Check(engineSource.Contains("previous LifeLink session left the Windows firewall kill switch active", StringComparison.Ordinal) &&
       engineSource.Contains("Windows firewall kill-switch policy remains installed", StringComparison.Ordinal),
     "a persistent kill switch must be surfaced after app restart and after route loss");
