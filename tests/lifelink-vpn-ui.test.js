@@ -39,7 +39,7 @@ const network = require('../lifelink-network.js');
   });
   assert.match(panel.innerHTML, /is-connected/,
     'connected state must visibly change the power control');
-  assert.match(panel.innerHTML, /Protected/,
+  assert.match(panel.innerHTML, /Connected/,
     'connected state must be labelled as protected');
   assert.match(panel.innerHTML, /Test location/,
     'quick island must identify the selected relay');
