@@ -238,8 +238,7 @@ jobs:
             $firstChannel = $false
 
             # Publish the bundled Setup EXE as the public installer. The standalone MSI is
-            # retained for CI/update packaging only and does
-            # not be mistaken for the complete LifeLink installer.
+            # retained as a separate fallback; the Setup EXE is the complete bundled installer.
             gh release upload "v$env:LIFELINK_VERSION" $setupPath $portableZip --repo RHAQUE300/LifeLink --clobber
             if ($LASTEXITCODE -ne 0) { throw "Uploading the $rid bundled Setup EXE, MSI fallback and portable ZIP failed." }
           }
