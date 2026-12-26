@@ -397,7 +397,9 @@ internal sealed class LifeLinkVpnEngine : IDisposable
                 _activeConnector = connector;
                 try
                 {
-                    await connector.ConnectAsync(profile, cancellationToken).ConfigureAwait(false);
+                    // Install the physical-interface block before RAS creates the
+                    // tunnel. The validated relay IP remains the sole public IPv4
+                    // exception, so the outer SSTP/L2TP transport can still start.
                     try
                     {
                         if (string.IsNullOrWhiteSpace(endpoint.IpAddress))
@@ -417,15 +419,16 @@ internal sealed class LifeLinkVpnEngine : IDisposable
                         {
                             _activeConnector = connector;
                             throw new VpnKillSwitchException(
-                                "LifeLink could not activate its Windows firewall kill switch and could not confirm tunnel teardown. The fail-closed policy remains installed; use Disconnect to retry cleanup.",
+                                "LifeLink could not confirm cleanup after Windows firewall protection failed to activate. Retry Disconnect; any installed fail-closed policy is being retained.",
                                 new AggregateException(killSwitchError, teardownError));
                         }
 
                         throw new VpnKillSwitchException(
-                            "LifeLink disconnected the relay because Windows firewall protection could not be enabled. The VPN was not reported as protected.",
+                            "LifeLink did not start the VPN because Windows firewall protection could not be enabled.",
                             killSwitchError);
                     }
 
+                    await connector.ConnectAsync(profile, cancellationToken).ConfigureAwait(false);
                     StartRouteMonitor(connector, country);
                     Set("connected", "Windows confirmed LifeLink's native " +
                         (candidate == VpnProtocol.Sstp ? "SSTP" : "L2TP/IPsec") +
