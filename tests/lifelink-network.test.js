@@ -5,7 +5,7 @@ const {
   rankServers,
   isVpnSessionActive,
   loadServers,
-  hasMacTunnelblickBridge,
+  hasNativeMacVpnBridge,
   loadVpnDiagnostics,
   saveVpnDiagnostic,
   formatBytes,
@@ -21,7 +21,7 @@ assert.equal(formatBytes(1024 * 1024), '1.00 MB');
 assert.equal(normaliseManagementEvent({
   sequence: 3, kind: 'state', timestampUtc: '2026-12-25T00:00:00.000Z',
   message: 'CONNECTED · SUCCESS', state: 'CONNECTED'
-}).state, 'CONNECTED', 'the UI accepts real OpenVPN state notifications');
+}).state, 'CONNECTED', 'the UI accepts real LifeLink native VPN state notifications');
 assert.equal(normaliseManagementEvent({ sequence: 0, kind: 'log' }), null,
   'the UI rejects event entries without a positive sequence number');
 assert.equal(normaliseManagementEvent({ sequence: 4, kind: 'unexpected' }), null,
@@ -74,7 +74,7 @@ assert.equal(normaliseManagementEvent({ sequence: 4, kind: 'unexpected' }), null
     timestampUtc: '2026-12-25T00:00:00.000Z', state: 'CONNECTED',
     message: 'Tunnel established.', bytesReceived: null, bytesSent: null
   } });
-  assert.equal(dispatched.length, 3, 'native OpenVPN telemetry reaches the live interface event channel');
+  assert.equal(dispatched.length, 3, 'native LifeLink native VPN telemetry reaches the live interface event channel');
   assert.equal(dispatched[2].type, 'lifelink.vpnTelemetry');
   assert.equal(dispatched[2].detail.sequence, 9);
   assert.equal(dispatched[2].detail.state, 'CONNECTED');
@@ -84,7 +84,7 @@ assert.equal(normaliseManagementEvent({ sequence: 4, kind: 'unexpected' }), null
 
 const csv = [
   '*vpn_servers',
-  '#HostName,IP,Score,Ping,Speed,CountryLong,CountryShort,NumVpnSessions,Uptime,TotalUsers,TotalTraffic,LogType,Operator,Message,OpenVPN_ConfigData_Base64',
+  '#HostName,IP,Score,Ping,Speed,CountryLong,CountryShort,NumVpnSessions,Uptime,TotalUsers,TotalTraffic,LogType,Operator,Message,LifeLink native VPN_ConfigData_Base64',
   'jp-relay,219.100.37.81,2897411,20,973331924,Japan,JP,178,5175759264,14032461,845494673838351,2weeks,Operator,"Japan, volunteer relay",YWJjZA==',
   'us-relay,8.8.4.4,100,90,100000000,United States,US,2,1000,100,2000,2weeks,Operator,US relay,YWJjZA==',
   'bad-row,999.1.1.1,100,10,1000,Nowhere,XX,1,100,1,1,2weeks,Operator,Invalid IP,YWJjZA==',
@@ -92,27 +92,27 @@ const csv = [
 ].join('\n');
 
 const servers = parseServerDirectory(csv);
-assert.equal(servers.length, 2, 'only valid public relay rows with OpenVPN configurations are retained');
+assert.equal(servers.length, 2, 'only valid public SSTP relay rows are retained');
 assert.equal(servers.some(server => ['192.168.1.2', '127.0.0.1', '100.64.0.1'].includes(server.ip)), false,
   'private, loopback and carrier-grade NAT addresses must never be offered as public VPN relays');
 assert.equal(servers[0].country, 'Japan');
 assert.equal(servers[0].free, true);
 assert.equal(servers[0].source, 'VPN Gate public volunteer relay');
 assert.equal(servers[0].speedMbps, 973.331924);
-assert.equal(servers[0].openVpnConfigBase64, 'YWJjZA==');
+assert.equal(servers[0].LifeLink native VPNConfigBase64, 'YWJjZA==');
 assert.equal(rankServers(servers)[0].country, 'Japan', 'automatic ranking prioritises lower latency');
 assert.equal(isVpnSessionActive('connected'), true);
 assert.equal(isVpnSessionActive('connecting'), true);
 assert.equal(isVpnSessionActive('disconnecting'), true);
-assert.equal(isVpnSessionActive('installing-runtime'), true, 'VPN actions must remain locked while the native runtime repair is running');
+assert.equal(isVpnSessionActive('installing-runtime'), false, 'no external VPN runtime repair state exists');
 assert.equal(isVpnSessionActive('disconnected'), false);
 assert.equal(isVpnSessionActive('error'), false);
-assert.equal(isVpnSessionActive('handoff'), false, 'Tunnelblick hand-off must not be represented as a confirmed active tunnel');
+assert.equal(isVpnSessionActive('handoff'), false, 'an unconfirmed native hand-off must not be represented as an active tunnel');
 assert.equal(hasMacTunnelblickBridge({ __LIFELINK_NATIVE_MAC__: true, webkit: { messageHandlers: { lifelinkNative: { postMessage() {} } } } }), true);
 assert.equal(hasMacTunnelblickBridge({ __LIFELINK_NATIVE_MAC__: true, webkit: { messageHandlers: {} } }), false);
 assert.equal(hasMacTunnelblickBridge({ webkit: { messageHandlers: { lifelinkNative: { postMessage() {} } } } }), false);
 assert.throws(() => parseServerDirectory('*vpn_servers\n#Wrong,Header\nx,y'), /unrecognised format/);
-assert.equal(parseServerDirectory('*vpn_servers\n#HostName,IP,Score,Ping,Speed,CountryLong,CountryShort,NumVpnSessions,Uptime,TotalUsers,TotalTraffic,LogType,Operator,Message,OpenVPN_ConfigData_Base64\n').length, 0);
+assert.equal(parseServerDirectory('*vpn_servers\n#HostName,IP,Score,Ping,Speed,CountryLong,CountryShort,NumVpnSessions,Uptime,TotalUsers,TotalTraffic,LogType,Operator,Message,LifeLink native VPN_ConfigData_Base64\n').length, 0);
 (async () => {
   let requests = 0;
   const fallbackServers = await loadServers(async () => {
