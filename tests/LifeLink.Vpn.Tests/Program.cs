@@ -194,7 +194,7 @@ Check(!RangeContains(killSwitchRanges, "10.1.2.3") &&
 
 var enableScript = (string)buildEnableScript.Invoke(null, new object[]
 {
-    "1.1.1.1", killSwitchRanges, @"C:\Users\Test\AppData\Local\LifeLink\Vpn\kill-switch.active"
+    "1.1.1.1", "LifeLink-0123456789AB", killSwitchRanges, @"C:\Users\Test\AppData\Local\LifeLink\Vpn\kill-switch.active"
 })!;
 var disableScript = (string)buildDisableScript.Invoke(null, new object[]
 {
@@ -218,6 +218,7 @@ Check(enableScript.Contains("Get-NetFirewallProfile", StringComparison.Ordinal) 
       !enableScript.Contains("Set-NetFirewallProfile", StringComparison.Ordinal),
     "the kill switch must refuse to claim protection if Windows Firewall is disabled without changing global firewall settings");
 Check(enableScript.Contains("WriteAllText($marker", StringComparison.Ordinal) &&
+      enableScript.Contains("active:1.1.1.1|LifeLink-0123456789AB", StringComparison.Ordinal) &&
       enableScript.Contains("$createdByThisRun = $true", StringComparison.Ordinal) &&
       enableScript.Contains("Remove-NetFirewallRule", StringComparison.Ordinal),
     "kill-switch installation must persist crash-recovery state and attempt rollback on a partial failure");
@@ -232,8 +233,10 @@ Check(killSwitchEnableIndex >= 0 && rasConnectIndex > killSwitchEnableIndex &&
       engineSource.Contains("if (ex is VpnKillSwitchException) throw;", StringComparison.Ordinal),
     "LifeLink must activate the kill switch before opening RAS, remove it after teardown, and stop fallback after a kill-switch failure");
 Check(engineSource.Contains("previous LifeLink session left the Windows firewall kill switch active", StringComparison.Ordinal) &&
-      engineSource.Contains("Windows firewall kill-switch policy remains installed", StringComparison.Ordinal),
-    "a persistent kill switch must be surfaced after app restart and after route loss");
+      engineSource.Contains("Windows firewall kill-switch policy remains installed", StringComparison.Ordinal) &&
+      engineSource.Contains("DisconnectNamedConnectionAsync", StringComparison.Ordinal) &&
+      engineSource.Contains("GetPersistedConnectionName", StringComparison.Ordinal),
+    "a persistent kill switch must be surfaced after app restart and must disconnect any surviving RAS profile before unlocking");
 Check(enableScript.Contains("RemoteAddress '::/0'", StringComparison.Ordinal),
     "all off-tunnel IPv6 destinations must be blocked");
 
