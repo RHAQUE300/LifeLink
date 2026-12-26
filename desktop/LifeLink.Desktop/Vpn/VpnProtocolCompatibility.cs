@@ -104,7 +104,7 @@ internal sealed class VpnConnectorRegistry
             "softether" or "se" => VpnProtocol.SoftEther,
             "ikev2" or "ikev2ipsec" => VpnProtocol.Ikev2,
             "sstp" => VpnProtocol.Sstp,
-            "l2tp" or "l2tpipsec" => VpnProtocol.L2tpIpsec,
+            "l2tp" or "l2tpipsec" or "l2tp/ipsec" => VpnProtocol.L2tpIpsec,
             _ => (VpnProtocol)(-1)
         };
         return Enum.IsDefined(protocol);
