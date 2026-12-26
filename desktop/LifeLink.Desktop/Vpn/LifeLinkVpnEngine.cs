@@ -8,6 +8,9 @@ namespace LifeLink.Desktop.Vpn;
 internal sealed class VpnExistingRasSessionException : IOException
 {
     public VpnExistingRasSessionException(string message) : base(message) { }
+
+    public VpnExistingRasSessionException(string message, Exception innerException)
+        : base(message, innerException) { }
 }
 
 /// <summary>
