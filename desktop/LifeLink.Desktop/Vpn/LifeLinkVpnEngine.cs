@@ -287,7 +287,10 @@ internal sealed class LifeLinkVpnEngine : IDisposable
             var selectedEndpoints = advertisedEndpoints.Where(endpoint =>
                 endpoint.Host.Equals(host, StringComparison.OrdinalIgnoreCase) ||
                 string.Equals(endpoint.IpAddress, host, StringComparison.OrdinalIgnoreCase) ||
-                (endpoint.IpAddress is not null && selectedAddresses.Contains(endpoint.IpAddress))).ToArray();
+                (endpoint.IpAddress is not null &&
+                 selectedAddresses.Contains(endpoint.IpAddress) &&
+                 (string.IsNullOrWhiteSpace(country) ||
+                  string.Equals(endpoint.Country, country, StringComparison.OrdinalIgnoreCase)))).ToArray();
             if (selectedEndpoints.Length == 0)
                 throw new UnauthorizedAccessException("The selected relay is not currently advertising a supported protocol in the official VPN Gate directory.");
 
