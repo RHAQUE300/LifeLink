@@ -10,22 +10,24 @@ namespace LifeLink.Desktop.Vpn;
 /// the inbox Windows networking tools; no third-party VPN application/runtime
 /// is installed, launched, or required.
 /// </summary>
-internal sealed class WindowsRasSstpConnector : IVpnProtocolConnector
+internal sealed class WindowsRasVpnConnector : IVpnProtocolConnector
 {
     private const string PublicRelayUsername = "vpn";
     private const string PublicRelayPassword = "vpn";
     private readonly string _entryName;
+    private readonly VpnProtocol _protocol;
 
-    public VpnProtocol Protocol => VpnProtocol.Sstp;
+    public VpnProtocol Protocol => _protocol;
 
-    public WindowsRasSstpConnector(VpnEndpoint endpoint)
+    public WindowsRasVpnConnector(VpnEndpoint endpoint)
     {
-        if (endpoint.Protocol != VpnProtocol.Sstp)
-            throw new ArgumentException("The Windows SSTP connector only accepts SSTP endpoints.", nameof(endpoint));
+        if (endpoint.Protocol is not (VpnProtocol.Sstp or VpnProtocol.L2tpIpsec))
+            throw new ArgumentException("The Windows RAS connector does not support this protocol.", nameof(endpoint));
         if (!VpnConnectorRegistry.IsSafePublicEndpoint(endpoint.Host, endpoint.Port))
-            throw new ArgumentException("The SSTP server address is invalid.", nameof(endpoint));
+            throw new ArgumentException("The VPN server address is invalid.", nameof(endpoint));
 
-        var digest = SHA256.HashData(Encoding.UTF8.GetBytes(endpoint.Host.ToLowerInvariant()));
+        _protocol = endpoint.Protocol;
+        var digest = SHA256.HashData(Encoding.UTF8.GetBytes(_protocol + ":" + endpoint.Host.ToLowerInvariant()));
         _entryName = "LifeLink-" + Convert.ToHexString(digest.AsSpan(0, 6));
     }
 
@@ -33,21 +35,29 @@ internal sealed class WindowsRasSstpConnector : IVpnProtocolConnector
     {
         if (!OperatingSystem.IsWindows())
             throw new PlatformNotSupportedException("LifeLink's native SSTP connector currently requires Windows 10 or later.");
-        if (profile.Endpoint.Protocol != Protocol || profile.Endpoint.Port != 443)
-            throw new NotSupportedException("The selected endpoint is not a supported Windows SSTP relay.");
+        var expectedPort = Protocol == VpnProtocol.Sstp ? 443 : 500;
+        var expectedCredential = Protocol == VpnProtocol.Sstp
+            ? VpnCredentialKind.UsernamePassword
+            : VpnCredentialKind.PreSharedKey;
+        if (profile.Endpoint.Protocol != Protocol || profile.Endpoint.Port != expectedPort ||
+            profile.CredentialKind != expectedCredential)
+            throw new NotSupportedException("The selected endpoint profile is incompatible with this Windows VPN connector.");
         if (!string.Equals(profile.Username, PublicRelayUsername, StringComparison.Ordinal) ||
             !string.Equals(profile.Secret, PublicRelayPassword, StringComparison.Ordinal))
             throw new UnauthorizedAccessException("The public relay authentication profile is not valid.");
 
         var server = PowerShellLiteral(profile.Endpoint.Host);
         var name = PowerShellLiteral(_entryName);
+        var tunnelType = Protocol == VpnProtocol.Sstp ? "Sstp" : "L2tp";
+        var sharedSecret = Protocol == VpnProtocol.L2tpIpsec ? "-L2tpPsk '" + PublicRelayPassword + "' " : "";
         var configure = "$ErrorActionPreference='Stop'; " +
             "$old=Get-VpnConnection -Name '" + name + "' -ErrorAction SilentlyContinue; " +
             "if($null -ne $old -and $old.ConnectionStatus -eq 'Connected'){ " +
             "rasdial.exe '" + name + "' /disconnect | Out-Null; } " +
             "if($null -ne $old){ Remove-VpnConnection -Name '" + name + "' -Force -ErrorAction Stop; } " +
             "Add-VpnConnection -Name '" + name + "' -ServerAddress '" + server + "' " +
-            "-TunnelType Sstp -AuthenticationMethod Pap,Chap,MSChapv2 " +
+            "-TunnelType " + tunnelType + " " + sharedSecret +
+            "-AuthenticationMethod Pap,Chap,MSChapv2 " +
             "-EncryptionLevel Required -SplitTunneling:$false -RememberCredential:$false -Force | Out-Null";
         await RunPowerShellAsync(configure, cancellationToken).ConfigureAwait(false);
 
@@ -230,7 +240,10 @@ internal sealed class LifeLinkVpnEngine : IDisposable
     public LifeLinkVpnEngine()
     {
         if (OperatingSystem.IsWindows())
-            _connectors.Register(VpnProtocol.Sstp, endpoint => new WindowsRasSstpConnector(endpoint));
+        {
+            _connectors.Register(VpnProtocol.Sstp, endpoint => new WindowsRasVpnConnector(endpoint));
+            _connectors.Register(VpnProtocol.L2tpIpsec, endpoint => new WindowsRasVpnConnector(endpoint));
+        }
     }
 
     public event Action<string, string, bool>? StatusChanged;
@@ -238,7 +251,7 @@ internal sealed class LifeLinkVpnEngine : IDisposable
     public (string Status, string Message, bool Connected) Snapshot() =>
         (_status, _message, _status == "connected");
 
-    public async Task ConnectAsync(string host, string country)
+    public async Task ConnectAsync(string host, string country, string protocol = "auto")
     {
         ThrowIfDisposed();
         if (!OperatingSystem.IsWindows())
@@ -246,7 +259,7 @@ internal sealed class LifeLinkVpnEngine : IDisposable
         if (!VpnConnectorRegistry.IsSafePublicEndpoint(host, 443))
             throw new ArgumentException("The selected public VPN server address is invalid.", nameof(host));
 
-        Set("connecting", "LifeLink is configuring its native Windows SSTP connector for " + country + "…");
+        Set("connecting", "LifeLink is selecting a compatible native Windows VPN protocol for " + country + "…");
         try
         {
             var resolvedAddresses = await System.Net.Dns.GetHostAddressesAsync(host, CancellationToken.None).ConfigureAwait(false);
@@ -260,25 +273,45 @@ internal sealed class LifeLinkVpnEngine : IDisposable
                 _activeConnector = null;
             }
 
-            var profile = VpnProfileTranslator.Normalize(
-                "SSTP", host, 443, "VPN Gate public volunteer relay",
-                credentialKind: VpnCredentialKind.UsernamePassword,
-                username: "vpn", secret: "vpn", country: country, isFree: true);
-            var connector = _connectors.CreateConnector(profile.Endpoint);
-            _activeConnector = connector;
-            try
+            var requestedProtocols = protocol.Trim().ToLowerInvariant() switch
             {
-                await connector.ConnectAsync(profile, CancellationToken.None).ConfigureAwait(false);
-            }
-            catch
+                "sstp" => new[] { VpnProtocol.Sstp },
+                "l2tp" or "l2tp/ipsec" => new[] { VpnProtocol.L2tpIpsec },
+                _ => new[] { VpnProtocol.Sstp, VpnProtocol.L2tpIpsec }
+            };
+            var failures = new List<string>();
+            foreach (var candidate in requestedProtocols)
             {
-                try { await connector.DisconnectAsync(CancellationToken.None).ConfigureAwait(false); }
-                catch { /* Preserve the original connection failure; shutdown can retry. */ }
-                _activeConnector = null;
-                throw;
+                var port = candidate == VpnProtocol.Sstp ? 443 : 500;
+                var credentialKind = candidate == VpnProtocol.Sstp
+                    ? VpnCredentialKind.UsernamePassword
+                    : VpnCredentialKind.PreSharedKey;
+                var profile = VpnProfileTranslator.Normalize(
+                    candidate == VpnProtocol.Sstp ? "SSTP" : "L2TP/IPsec",
+                    host, port, "VPN Gate public volunteer relay",
+                    credentialKind: credentialKind,
+                    username: "vpn", secret: "vpn", country: country, isFree: true);
+                var connector = _connectors.CreateConnector(profile.Endpoint);
+                _activeConnector = connector;
+                try
+                {
+                    await connector.ConnectAsync(profile, CancellationToken.None).ConfigureAwait(false);
+                    Set("connected", "Windows confirmed that LifeLink's native " +
+                        (candidate == VpnProtocol.Sstp ? "SSTP" : "L2TP/IPsec") +
+                        " tunnel is connected to " + country + ".");
+                    return;
+                }
+                catch (Exception ex)
+                {
+                    failures.Add(candidate + ": " + ex.Message);
+                    try { await connector.DisconnectAsync(CancellationToken.None).ConfigureAwait(false); }
+                    catch { /* Preserve the protocol failure; the next connector uses its own RAS entry. */ }
+                    _activeConnector = null;
+                }
             }
-            Set("connected", "LifeLink's native SSTP tunnel is connected to " + country + "; the full IPv4 default route is verified. IPv6 kill-switch protection is not yet available.");
-            StartRouteMonitor(connector, country);
+
+            throw new AggregateException("No compatible native VPN protocol could connect to this relay.",
+                failures.Select(message => new IOException(message)));
         }
         catch (Exception ex)
         {
