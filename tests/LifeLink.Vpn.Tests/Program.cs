@@ -58,11 +58,13 @@ const string html = """
 <td>MS-SSTP Connect guide SSTP Hostname : vpn324746693.opengw.net:1700</td></tr>
 <tr><td>Canada</td><td>vpn-no-sstp.opengw.net</td><td>8.8.8.8</td>
 <td>OpenVPN Config file TCP: 443</td></tr>
+<tr><td>France</td><td>vpn-l2tp.opengw.net</td><td>1.1.1.1</td>
+<td>L2TP/IPsecConnect guide</td></tr>
 </table>
 """;
 var discovered = ((System.Collections.IEnumerable)parseSstpHtml.Invoke(null, new object[] { html })!)
     .Cast<object>().ToArray();
-Check(discovered.Length == 2, "only rows explicitly advertising SSTP should be discovered");
+Check(discovered.Length == 3, "only rows explicitly advertising SSTP or L2TP/IPsec should be discovered");
 var first = discovered[0];
 Check(first.GetType().GetProperty("Host")!.GetValue(first) as string == "public-vpn-206.opengw.net",
     "SSTP must use the advertised certificate hostname rather than the server IP");
@@ -73,6 +75,13 @@ Check((int)customPort.GetType().GetProperty("Port")!.GetValue(customPort)! == 17
     "SSTP custom TCP ports must be preserved from the official directory");
 Check(discovered.All(item => (bool)item.GetType().GetProperty("IsFree")!.GetValue(item)!),
     "VPN Gate volunteer endpoints must remain explicitly free");
+var l2tp = discovered.Single(item => item.GetType().GetProperty("Protocol")!.GetValue(item)!.ToString() == "L2tpIpsec");
+Check(l2tp.GetType().GetProperty("Host")!.GetValue(l2tp) as string == "vpn-l2tp.opengw.net",
+    "L2TP/IPsec must use the relay's published DDNS hostname");
+Check((int)l2tp.GetType().GetProperty("Port")!.GetValue(l2tp)! == 500,
+    "L2TP/IPsec endpoints must use the IKE negotiation port");
+Check(l2tp.GetType().GetProperty("IpAddress")!.GetValue(l2tp) as string == "1.1.1.1",
+    "protocol endpoints must retain the directory IP for DNS-rebinding validation");
 
 Exception? unsupported = null;
 try
