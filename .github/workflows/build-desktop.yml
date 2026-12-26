@@ -45,7 +45,7 @@ jobs:
           # Parse the actual generated elevated PowerShell scripts with the Windows
           # PowerShell parser; do not rely only on string assertions in C# tests.
           $killSwitchScripts = @(Get-ChildItem "artifacts/vpn-killswitch-generated" -Filter "*.ps1" -File)
-          if ($killSwitchScripts.Count -ne 2) { throw "Expected generated LifeLink VPN firewall enable/disable scripts; found $($killSwitchScripts.Count)." }
+          if ($killSwitchScripts.Count -ne 3) { throw "Expected generated LifeLink VPN firewall enable/disable/verification scripts; found $($killSwitchScripts.Count)." }
           foreach ($script in $killSwitchScripts) {
             $tokens = $null
             $parseErrors = $null

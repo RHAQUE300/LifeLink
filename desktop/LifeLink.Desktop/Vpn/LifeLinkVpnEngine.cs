@@ -599,17 +599,19 @@ internal sealed class LifeLinkVpnEngine : IDisposable
     {
         using var timer = new PeriodicTimer(TimeSpan.FromSeconds(5));
         var consecutiveRouteFailures = 0;
+        var consecutiveProtectionFailures = 0;
         try
         {
             while (await timer.WaitForNextTickAsync(cancellationToken).ConfigureAwait(false))
             {
                 if (!await _killSwitch.VerifyProtectionAsync(cancellationToken).ConfigureAwait(false))
                 {
-                    consecutiveRouteFailures++;
-                    if (consecutiveRouteFailures < 2) continue;
+                    consecutiveProtectionFailures++;
+                    if (consecutiveProtectionFailures < 2) continue;
                     Set("error", "LifeLink can no longer verify that every Windows firewall kill-switch rule is active. The tunnel may still be connected, but off-tunnel traffic protection is uncertain. The firewall lock remains installed; use Disconnect to retry safe cleanup.");
                     return;
                 }
+                consecutiveProtectionFailures = 0;
 
                 if (await connector.IsConnectedAsync(cancellationToken).ConfigureAwait(false))
                 {

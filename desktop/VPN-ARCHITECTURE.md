@@ -12,7 +12,10 @@ LifeLink owns the product experience, relay discovery, protocol eligibility chec
 - Native Windows RAS connectors for SSTP and L2TP/IPsec. L2TP uses the published IP; SSTP retains the advertised TLS hostname and custom TCP port.
 - DNS-to-directory IP binding before connection to reduce stale-record and DNS-rebinding risk. Private, reserved and non-global endpoint addresses are rejected.
 - Full IPv4 default-route verification before the UI reports connected, periodic route monitoring, bounded Windows process execution, failed-session cleanup and temporary phonebook-entry removal.
+- The route monitor uses separate two-strike counters for tunnel-route loss and firewall-policy health, so intermittent failures in distinct checks cannot combine into a false alarm.
 - A persistent Windows Defender Firewall kill-switch policy installed before RAS starts. It blocks public IPv4 destinations other than the selected relay, blocks IPv6 and conventional DNS/name-resolution ports on wired and wireless interface types, checks that the block rules appear in the effective firewall policy, and requires administrator approval.
+- SSTP and L2TP attempts against the same pinned relay share one RAS recovery identity; the firewall lock remains in place through protocol fallback and is released only after every candidate has been safely disconnected.
+- The five-second route monitor separately verifies the effective firewall block rules and the tunnel's IPv4 route. Two consecutive failures of either check mark protection unsafe while retaining the firewall lock.
 - Kill-switch state records the RAS profile name. If LifeLink exits unexpectedly, the lock stays installed; on the next launch, explicit Disconnect first tears down the saved RAS profile and only then removes the firewall rules. A failed teardown leaves the lock in place.
 - The implementation does not change the machine-wide default firewall policy. It refuses to connect when Windows Defender Firewall is disabled for any network profile.
 
