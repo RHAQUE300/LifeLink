@@ -6,11 +6,11 @@
   visibility:hidden;pointer-events:none;opacity:0;
   transform:translate3d(0,14px,0) scale(.992);
   transform-origin:50% 50%;
-  transition:opacity var(--ll-motion-slow) var(--ll-motion-ease),transform var(--ll-motion-slow) var(--ll-motion-ease),visibility 0s var(--ll-motion-linear) .38s;
+  transition:opacity var(--ll-motion-slow) var(--ll-motion-var(--ll-motion-ease)),transform var(--ll-motion-slow) var(--ll-motion-var(--ll-motion-ease)),visibility 0s var(--ll-motion-var(--ll-motion-linear)) .38s;
 }
 #dev-full.open{
   visibility:visible;pointer-events:auto;opacity:1;transform:translate3d(0,0,0) scale(1);
-  transition:opacity var(--ll-motion-slow) var(--ll-motion-ease),transform var(--ll-motion-slow) var(--ll-motion-ease),visibility 0s;
+  transition:opacity var(--ll-motion-slow) var(--ll-motion-var(--ll-motion-ease)),transform var(--ll-motion-slow) var(--ll-motion-var(--ll-motion-ease)),visibility 0s;
   will-change:opacity,transform;
 }
 @starting-style{
@@ -116,7 +116,7 @@
 }
 @media(max-width:900px){
   #dev-body{grid-template-columns:180px minmax(0,1fr)}
-  #dev-assistant{position:absolute;right:0;top:62px;bottom:0;width:min(360px,88vw);z-index:4;box-shadow:-14px 0 35px rgba(20,30,50,.15);transform:translate3d(102%,0,0);opacity:.92;transition:transform var(--ll-motion-slow) var(--ll-motion-ease),opacity var(--ll-motion-normal) var(--ll-motion-ease);will-change:transform}
+  #dev-assistant{position:absolute;right:0;top:62px;bottom:0;width:min(360px,88vw);z-index:4;box-shadow:-14px 0 35px rgba(20,30,50,.15);transform:translate3d(102%,0,0);opacity:.92;transition:transform var(--ll-motion-slow) var(--ll-motion-var(--ll-motion-ease)),opacity var(--ll-motion-normal) var(--ll-motion-var(--ll-motion-ease));will-change:transform}
   #dev-full.ai-open #dev-assistant{transform:translate3d(0,0,0);opacity:1}
   #dev-ai-toggle{display:inline-flex!important}
 }
@@ -158,10 +158,10 @@
 #dev-center{max-width:none;width:100%;margin:0}
 
 /* Motion and rendering polish: animate composited properties, keep typing work off the hot path. */
-#dev-full.open #dev-explorer{animation:devPaneIn var(--ll-motion-enter) var(--ll-motion-ease) both}
-#dev-full.open #dev-assistant{animation:devAssistantFadeIn var(--ll-motion-enter) var(--ll-motion-ease) both;animation-delay:.025s}
-#dev-full.open #dev-editor-panel{animation:devEditorIn var(--ll-motion-enter) var(--ll-motion-ease) both}
-#dev-full.open #dev-output-panel{animation:devOutputIn var(--ll-motion-enter) var(--ll-motion-ease) both;animation-delay:.035s}
+#dev-full.open #dev-explorer{animation:devPaneIn var(--ll-motion-enter) var(--ll-motion-var(--ll-motion-ease)) both}
+#dev-full.open #dev-assistant{animation:devAssistantFadeIn var(--ll-motion-enter) var(--ll-motion-var(--ll-motion-ease)) both;animation-delay:.025s}
+#dev-full.open #dev-editor-panel{animation:devEditorIn var(--ll-motion-enter) var(--ll-motion-var(--ll-motion-ease)) both}
+#dev-full.open #dev-output-panel{animation:devOutputIn var(--ll-motion-enter) var(--ll-motion-var(--ll-motion-ease)) both;animation-delay:.035s}
 @keyframes devAssistantFadeIn{from{opacity:0}to{opacity:1}}
 @keyframes devPaneIn{from{opacity:0;transform:translate3d(0,8px,0)}to{opacity:1;transform:translate3d(0,0,0)}}
 @keyframes devEditorIn{from{opacity:0;transform:translate3d(0,5px,0)}to{opacity:1;transform:translate3d(0,0,0)}}
@@ -169,7 +169,7 @@
 #dev-full.open .dev-head-btn:active,#dev-full.open .dev-tool-btn:active,#dev-full.open .dev-icon-btn:active{transform:scale(.96)}
 .dev-head-btn:focus-visible,.dev-tool-btn:focus-visible,.dev-icon-btn:focus-visible,.dev-output-tab:focus-visible{outline:2px solid #7394ee;outline-offset:2px}
 #dev-status[data-state="pending"]{color:#b37a21}
-#dev-status[data-state="pending"]:before{background:#e5a43b;animation:devStatusPulse var(--ll-motion-pulse) var(--ll-motion-ease) infinite}
+#dev-status[data-state="pending"]:before{background:#e5a43b;animation:devStatusPulse var(--ll-motion-pulse) var(--ll-motion-var(--ll-motion-ease)) infinite}
 #dev-status[data-state="error"]{color:#c94a5b}
 #dev-status[data-state="error"]:before{background:#d84d61}
 #dev-status[data-state="saved"]:before{background:#32b879}
@@ -177,7 +177,7 @@
 #dev-output-lines,#dev-ai-messages,#dev-file-list{overscroll-behavior:contain;scrollbar-gutter:stable}
 #dev-output-lines{contain:content}
 #dev-ai-messages{contain:layout style}
-.dev-ai-message{animation:devMessageIn var(--ll-motion-enter) var(--ll-motion-ease) both}
+.dev-ai-message{animation:devMessageIn var(--ll-motion-enter) var(--ll-motion-var(--ll-motion-ease)) both}
 @keyframes devMessageIn{from{opacity:0;transform:translate3d(0,7px,0)}to{opacity:1;transform:translate3d(0,0,0)}}
 #dev-editor{font-variant-ligatures:none;font-feature-settings:"liga" 0,"calt" 0;overscroll-behavior:contain}
 #dev-terminal-command,#dev-ai-input{overscroll-behavior:contain}
@@ -194,7 +194,7 @@
   #dev-full.ai-open:after{
     content:"";position:absolute;inset:62px 0 0;z-index:3;
     background:rgba(13,19,31,.22);
-    animation:devDrawerShadeIn var(--ll-motion-enter) var(--ll-motion-ease) both;
+    animation:devDrawerShadeIn var(--ll-motion-enter) var(--ll-motion-var(--ll-motion-ease)) both;
   }
   #dev-assistant{z-index:4}
 }
@@ -206,8 +206,8 @@
 }
 
 /* Independent collapsible sidebars. Desktop collapses to zero-width; compact layouts use drawers. */
-#dev-body{grid-template-columns:226px minmax(0,1fr) 328px;transition:grid-template-columns var(--ll-motion-slow) var(--ll-motion-ease)}
-#dev-explorer,#dev-assistant{overflow:hidden;transition:opacity var(--ll-motion-normal) var(--ll-motion-ease),transform var(--ll-motion-slow) var(--ll-motion-ease),padding var(--ll-motion-slow) var(--ll-motion-ease)}
+#dev-body{grid-template-columns:226px minmax(0,1fr) 328px;transition:grid-template-columns var(--ll-motion-slow) var(--ll-motion-var(--ll-motion-ease))}
+#dev-explorer,#dev-assistant{overflow:hidden;transition:opacity var(--ll-motion-normal) var(--ll-motion-var(--ll-motion-ease)),transform var(--ll-motion-slow) var(--ll-motion-var(--ll-motion-ease)),padding var(--ll-motion-slow) var(--ll-motion-var(--ll-motion-ease))}
 #dev-full.explorer-collapsed #dev-body{grid-template-columns:0 minmax(0,1fr) 328px}
 #dev-full.explorer-collapsed #dev-explorer{opacity:0;padding-left:0;padding-right:0;border:0;pointer-events:none}
 #dev-full.assistant-collapsed #dev-body{grid-template-columns:226px minmax(0,1fr) 0}
@@ -233,13 +233,13 @@
     display:flex;position:absolute;left:0;top:58px;bottom:0;width:min(300px,88vw);z-index:4;
     box-shadow:14px 0 35px rgba(20,30,50,.15);transform:translate3d(-102%,0,0);
     opacity:1;padding:14px 11px;border-right:1px solid rgba(30,40,65,.1);
-    transition:transform var(--ll-motion-slow) var(--ll-motion-ease);
+    transition:transform var(--ll-motion-slow) var(--ll-motion-var(--ll-motion-ease));
   }
   #dev-full.explorer-open #dev-explorer{transform:translate3d(0,0,0);opacity:1}
   #dev-full.explorer-collapsed #dev-explorer{display:flex;transform:translate3d(-102%,0,0);padding:14px 11px;border-right:1px solid rgba(30,40,65,.1)}
   #dev-full.explorer-open:after{
-    content:"";position:absolute;inset:58px 0 0;z-index:3;background:rgba(13,19,31,.22);animation:devDrawerShadeIn var(--ll-motion-enter) var(--ll-motion-ease) both}
-  #dev-full.ai-open:after{content:"";position:absolute;inset:58px 0 0;z-index:3;background:rgba(13,19,31,.22);animation:devDrawerShadeIn var(--ll-motion-enter) var(--ll-motion-ease) both}
+    content:"";position:absolute;inset:58px 0 0;z-index:3;background:rgba(13,19,31,.22);animation:devDrawerShadeIn var(--ll-motion-enter) var(--ll-motion-var(--ll-motion-ease)) both}
+  #dev-full.ai-open:after{content:"";position:absolute;inset:58px 0 0;z-index:3;background:rgba(13,19,31,.22);animation:devDrawerShadeIn var(--ll-motion-enter) var(--ll-motion-var(--ll-motion-ease)) both}
   #dev-assistant{top:58px}
   #dev-explorer-toggle{display:inline-flex!important}
 }
@@ -254,7 +254,7 @@
 .dev-file-row{display:flex;align-items:center;gap:2px;min-width:0;border-radius:8px}
 .dev-file-row:hover{background:rgba(90,120,190,.06)}
 .dev-file-row .dev-file{flex:1;min-width:0;width:auto}
-.dev-file-actions{display:flex;gap:1px;opacity:0;transition:opacity var(--ll-motion-fast) var(--ll-motion-ease)}
+.dev-file-actions{display:flex;gap:1px;opacity:0;transition:opacity var(--ll-motion-fast) var(--ll-motion-var(--ll-motion-ease))}
 .dev-file-row:hover .dev-file-actions,.dev-file-row:focus-within .dev-file-actions{opacity:1}
 .dev-file-action{width:25px;height:25px;display:grid;place-items:center;flex:none;border:0;border-radius:6px;background:transparent;color:#738099;cursor:pointer}
 .dev-file-action svg{width:13px;height:13px}
@@ -272,7 +272,7 @@
 /* v0.6.0 — visible in-panel hide controls and draggable side-panel sizing. */
 #dev-body{
   grid-template-columns:var(--dev-explorer-width,226px) 7px minmax(0,1fr) 7px var(--dev-assistant-width,328px);
-  transition:grid-template-columns var(--ll-motion-slow) var(--ll-motion-ease);
+  transition:grid-template-columns var(--ll-motion-slow) var(--ll-motion-var(--ll-motion-ease));
 }
 #dev-full.explorer-collapsed #dev-body{grid-template-columns:0 0 minmax(0,1fr) 7px var(--dev-assistant-width,328px)}
 #dev-full.assistant-collapsed #dev-body{grid-template-columns:var(--dev-explorer-width,226px) 7px minmax(0,1fr) 0 0}
@@ -403,7 +403,7 @@
 #dev-full #dev-body{
   position:relative;z-index:1;min-width:0;min-height:0;overflow:hidden;
   display:grid;grid-template-columns:var(--dev-explorer-width,226px) 7px minmax(300px,1fr) 7px var(--dev-assistant-width,328px);
-  background:#e9eef6;transition:grid-template-columns var(--ll-motion-slow) var(--ll-motion-ease);
+  background:#e9eef6;transition:grid-template-columns var(--ll-motion-slow) var(--ll-motion-var(--ll-motion-ease));
 }
 #dev-full #dev-explorer,#dev-full #dev-assistant{
   min-width:0;min-height:0;overflow:hidden;display:flex;flex-direction:column;
