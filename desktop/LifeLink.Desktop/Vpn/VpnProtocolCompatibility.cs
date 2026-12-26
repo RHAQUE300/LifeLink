@@ -23,7 +23,8 @@ internal sealed record VpnEndpoint(
     string Source,
     string? Country = null,
     bool IsFree = false,
-    bool OperatorVerified = false);
+    bool OperatorVerified = false,
+    string? IpAddress = null);
 
 /// <summary>
 /// Canonical, protocol-neutral representation. Secrets are deliberately held
