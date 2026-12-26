@@ -22,3 +22,9 @@ This macOS application does not read another browser's protected profile, extrac
 ## Native VPN availability
 
 The independent LifeLink VPN connector is currently implemented for Windows using the operating system's built-in networking stack. The macOS shell does not hand profiles to third-party VPN applications and does not claim to establish or monitor a VPN tunnel. A native macOS connector will require a separate Network Extension implementation and the appropriate Apple entitlements.
+
+## Release downloads and signing
+
+The primary macOS download is `LifeLink-macOS-Universal.dmg`. The portable recovery archive is `LifeLink-macOS-Universal-Portable.zip`; it contains the app bundle and preserves macOS resource metadata.
+
+The current public build is not yet Developer ID signed and notarised. macOS Gatekeeper may therefore display an unidentified-developer warning. Do not bypass Gatekeeper for a download unless its source and checksum have been independently verified.
