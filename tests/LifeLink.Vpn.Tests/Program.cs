@@ -205,6 +205,13 @@ var disableScript = (string)buildDisableScript.Invoke(null, new object[]
 {
     @"C:\Users\Test\AppData\Local\LifeLink\Vpn\kill-switch.active"
 })!;
+
+// Export the exact generated PowerShell for syntax validation in Windows CI.
+var generatedScriptDirectory = Path.Combine(Environment.CurrentDirectory, "artifacts", "vpn-killswitch-generated");
+Directory.CreateDirectory(generatedScriptDirectory);
+File.WriteAllText(Path.Combine(generatedScriptDirectory, "enable.ps1"), enableScript);
+File.WriteAllText(Path.Combine(generatedScriptDirectory, "disable.ps1"), disableScript);
+
 Check(enableScript.Contains("LifeLinkVpnKillSwitchIPv4' + $interfaceType", StringComparison.Ordinal) &&
       enableScript.Contains("LifeLinkVpnKillSwitchIPv6' + $interfaceType", StringComparison.Ordinal),
     "the kill switch must install explicit IPv4 and IPv6 outbound block rules for each physical interface type");
