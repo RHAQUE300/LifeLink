@@ -149,6 +149,10 @@ Check(engineSource.Contains("Unexpected RAS status: ' + [string]$v.ConnectionSta
       engineSource.Contains("[string]$v.ConnectionStatus -eq 'Connected'", StringComparison.Ordinal),
     "only an absent or explicitly Disconnected RAS profile may be treated as down; transitional or unknown statuses must retain the firewall lock");
 
+Check(engineSource.Contains("Existing LifeLink RAS profile is not explicitly Disconnected", StringComparison.Ordinal) &&
+      engineSource.Contains("will not replace an existing RAS profile unless Windows confirms it is absent or explicitly Disconnected", StringComparison.Ordinal),
+    "connector setup must refuse to replace any stale RAS profile whose state is Connected, transitional or unknown");
+
 Check(engineSource.Contains("profile.Endpoint.IpAddress", StringComparison.Ordinal),
     "L2TP/IPsec must connect to the published relay IP instead of resolving its hostname again");
 Check(engineSource.Contains("profile.Endpoint.Host + \":\" + profile.Endpoint.Port", StringComparison.Ordinal),
