@@ -188,11 +188,23 @@ internal sealed class WindowsRasSstpConnector : IVpnProtocolConnector
         foreach (var argument in arguments) process.StartInfo.ArgumentList.Add(argument);
         if (!process.Start()) throw new IOException("Windows could not start its built-in VPN networking utility.");
 
-        var stdout = process.StandardOutput.ReadToEndAsync(cancellationToken);
-        var stderr = process.StandardError.ReadToEndAsync(cancellationToken);
-        await process.WaitForExitAsync(cancellationToken).ConfigureAwait(false);
-        var output = (await stdout.ConfigureAwait(false)) + Environment.NewLine + (await stderr.ConfigureAwait(false));
-        return (process.ExitCode, output);
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        timeout.CancelAfter(TimeSpan.FromMinutes(2));
+        try
+        {
+            var stdout = process.StandardOutput.ReadToEndAsync(timeout.Token);
+            var stderr = process.StandardError.ReadToEndAsync(timeout.Token);
+            await process.WaitForExitAsync(timeout.Token).ConfigureAwait(false);
+            var output = (await stdout.ConfigureAwait(false)) + Environment.NewLine + (await stderr.ConfigureAwait(false));
+            return (process.ExitCode, output);
+        }
+        catch (OperationCanceledException)
+        {
+            try { if (!process.HasExited) process.Kill(entireProcessTree: true); }
+            catch { /* The process may have exited between the check and termination. */ }
+            if (cancellationToken.IsCancellationRequested) throw;
+            throw new TimeoutException("The Windows VPN networking utility did not respond within two minutes.");
+        }
     }
 
     private static string PowerShellLiteral(string value) => value.Replace("'", "''", StringComparison.Ordinal);
