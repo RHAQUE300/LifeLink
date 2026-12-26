@@ -221,6 +221,8 @@ internal sealed class LifeLinkVpnEngine : IDisposable
 {
     private IVpnProtocolConnector? _activeConnector;
     private readonly VpnConnectorRegistry _connectors = new();
+    private CancellationTokenSource? _routeMonitorCancellation;
+    private Task? _routeMonitorTask;
     private string _status = "disconnected";
     private string _message = "LifeLink native VPN is ready.";
     private bool _disposed;
@@ -276,6 +278,7 @@ internal sealed class LifeLinkVpnEngine : IDisposable
                 throw;
             }
             Set("connected", "LifeLink's native SSTP tunnel is connected to " + country + "; the full IPv4 default route is verified. IPv6 kill-switch protection is not yet available.");
+            StartRouteMonitor(connector, country);
         }
         catch (Exception ex)
         {
@@ -294,6 +297,7 @@ internal sealed class LifeLinkVpnEngine : IDisposable
         }
 
         Set("disconnecting", "LifeLink is asking Windows to disconnect the native VPN tunnel…");
+        await StopRouteMonitorAsync().ConfigureAwait(false);
         try
         {
             await _activeConnector.DisconnectAsync(CancellationToken.None).ConfigureAwait(false);
@@ -305,6 +309,54 @@ internal sealed class LifeLinkVpnEngine : IDisposable
             Set("error", "LifeLink could not confirm VPN disconnection: " + ex.Message);
             throw;
         }
+    }
+
+    private void StartRouteMonitor(IVpnProtocolConnector connector, string country)
+    {
+        _routeMonitorCancellation?.Cancel();
+        _routeMonitorCancellation?.Dispose();
+        _routeMonitorCancellation = new CancellationTokenSource();
+        _routeMonitorTask = MonitorRouteAsync(connector, country, _routeMonitorCancellation.Token);
+    }
+
+    private async Task MonitorRouteAsync(IVpnProtocolConnector connector, string country, CancellationToken cancellationToken)
+    {
+        using var timer = new PeriodicTimer(TimeSpan.FromSeconds(5));
+        try
+        {
+            while (await timer.WaitForNextTickAsync(cancellationToken).ConfigureAwait(false))
+            {
+                if (!await connector.IsConnectedAsync(cancellationToken).ConfigureAwait(false))
+                {
+                    Set("error", "LifeLink detected that the SSTP tunnel's verified IPv4 default route was lost for " +
+                        country + ". The connection is no longer considered protected; disconnect or reconnect. " +
+                        "An automatic network kill switch is not yet available.");
+                    return;
+                }
+            }
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { }
+        catch (Exception ex)
+        {
+            Set("error", "LifeLink's VPN route monitor failed: " + ex.Message +
+                ". The tunnel's protection state can no longer be verified.");
+        }
+    }
+
+    private async Task StopRouteMonitorAsync()
+    {
+        var cancellation = _routeMonitorCancellation;
+        var task = _routeMonitorTask;
+        _routeMonitorCancellation = null;
+        _routeMonitorTask = null;
+        if (cancellation is null) return;
+        cancellation.Cancel();
+        if (task is not null)
+        {
+            try { await task.ConfigureAwait(false); }
+            catch { /* Monitor shutdown must not prevent an explicit disconnect. */ }
+        }
+        cancellation.Dispose();
     }
 
     private void Set(string status, string message)
@@ -322,5 +374,9 @@ internal sealed class LifeLinkVpnEngine : IDisposable
     public void Dispose()
     {
         _disposed = true;
+        _routeMonitorCancellation?.Cancel();
+        _routeMonitorCancellation?.Dispose();
+        _routeMonitorCancellation = null;
+        _routeMonitorTask = null;
     }
 }
