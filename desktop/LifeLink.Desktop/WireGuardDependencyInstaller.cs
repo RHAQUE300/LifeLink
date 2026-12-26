@@ -26,14 +26,19 @@ internal static class WireGuardDependencyInstaller
             Architecture.Arm64 => "arm64",
             _ => throw new PlatformNotSupportedException("LifeLink's WireGuard package does not support this Windows architecture.")
         };
-        var msiPath = Path.Combine(AppContext.BaseDirectory, "WireGuard", $"wireguard-{architecture}-{RequiredVersion}.msi");
+        var payloadPath = Path.Combine(AppContext.BaseDirectory, "WireGuard", $"wireguard-{architecture}-{RequiredVersion}.payload");
 
         // Portable app-only builds do not install system network drivers.
-        if (!File.Exists(msiPath))
+        if (!File.Exists(payloadPath))
         {
             StartupDiagnostics.Write("No bundled WireGuard dependency payload is present; skipping WireGuard prerequisite installation for this app-only/portable package.");
             return;
         }
+
+        var msiPath = Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            "LifeLink", "Vpn", "Installers",
+            $"wireguard-{architecture}-{RequiredVersion}.msi");
 
         var executable = FindWireGuardExecutable();
         var installedVersion = GetVersion(executable);
@@ -55,6 +60,8 @@ internal static class WireGuardDependencyInstaller
 
         try
         {
+            Directory.CreateDirectory(Path.GetDirectoryName(msiPath)!);
+            File.Copy(payloadPath, msiPath, overwrite: true);
             using var process = Process.Start(new ProcessStartInfo
             {
                 FileName = msiexec,
@@ -73,6 +80,11 @@ internal static class WireGuardDependencyInstaller
             throw new InvalidOperationException(
                 "Windows administrator approval was cancelled. LifeLink has not completed its WireGuard dependency installation. Launch LifeLink again and approve the WireGuard update to use WireGuard providers.",
                 ex);
+        }
+        finally
+        {
+            try { if (File.Exists(msiPath)) File.Delete(msiPath); }
+            catch (Exception ex) { StartupDiagnostics.Write("Could not remove the temporary WireGuard installer copy.", ex); }
         }
 
         executable = FindWireGuardExecutable();
