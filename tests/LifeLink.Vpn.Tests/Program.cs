@@ -290,13 +290,14 @@ Check(monitorStart >= 0 && monitorEnd > monitorStart &&
       engineSource[monitorStart..monitorEnd].Contains("_killSwitch.VerifyProtectionAsync", StringComparison.Ordinal),
     "the live route monitor must verify the effective Windows firewall rules");
 var failoverCatch = engineSource.IndexOf("catch (Exception ex)", rasConnectIndex, StringComparison.Ordinal);
-var failoverCatchEnd = engineSource.IndexOf(
-    "\n                }\n            }\n\n            // Release protection only after every eligible protocol has failed",
-    failoverCatch, StringComparison.Ordinal);
-var releaseProtection = engineSource.IndexOf(
-    "if (_killSwitch.IsActive)\n                await _killSwitch.DisableAsync", failoverCatchEnd, StringComparison.Ordinal);
-Check(failoverCatch >= 0 && failoverCatchEnd > failoverCatch && releaseProtection > failoverCatchEnd &&
-      !engineSource[failoverCatch..failoverCatchEnd].Contains("_killSwitch.DisableAsync", StringComparison.Ordinal),
+var releaseProtectionComment = failoverCatch >= 0
+    ? engineSource.IndexOf("// Release protection only after every eligible protocol has failed", failoverCatch, StringComparison.Ordinal)
+    : -1;
+var releaseProtection = releaseProtectionComment >= 0
+    ? engineSource.IndexOf("_killSwitch.DisableAsync", releaseProtectionComment, StringComparison.Ordinal)
+    : -1;
+Check(failoverCatch >= 0 && releaseProtectionComment > failoverCatch && releaseProtection > releaseProtectionComment &&
+      !engineSource[failoverCatch..releaseProtectionComment].Contains("_killSwitch.DisableAsync", StringComparison.Ordinal),
     "automatic protocol fallback must retain firewall protection between attempts and unlock only after all attempts are safely torn down");
 Check(engineSource.Contains("previous LifeLink session left the Windows firewall kill switch active", StringComparison.Ordinal) &&
       engineSource.Contains("Windows firewall kill-switch policy remains installed", StringComparison.Ordinal) &&
