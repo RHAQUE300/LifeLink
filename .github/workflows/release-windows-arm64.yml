@@ -277,8 +277,8 @@ jobs:
             $adminArgs = @("/a", $msi[0].FullName, "/qn", "TARGETDIR=$adminExtractDirectory", "/L*v", $adminLog)
             & "$env:SystemRoot\System32\msiexec.exe" @adminArgs
             if ($LASTEXITCODE -notin @(0, 3010)) { throw "Could not inspect the LifeLink MSI administrative image for $rid (exit $LASTEXITCODE). Log: $adminLog" }
-            $nestedOpenVpn = @(Get-ChildItem -Path $adminExtractDirectory -Recurse -Filter (Split-Path -Leaf $openVpnMsi) -File)
-            $nestedWireGuard = @(Get-ChildItem -Path $adminExtractDirectory -Recurse -Filter (Split-Path -Leaf $wireGuardMsi) -File)
+            $nestedOpenVpn = @(Get-ChildItem -Path $adminExtractDirectory -Recurse -Filter $openVpnPayloadName -File)
+            $nestedWireGuard = @(Get-ChildItem -Path $adminExtractDirectory -Recurse -Filter $wireGuardPayloadName -File)
             if ($nestedOpenVpn.Count -ne 1) { throw "The LifeLink MSI does not contain exactly one OpenVPN runtime payload for $rid." }
             if ($nestedWireGuard.Count -ne 1) { throw "The LifeLink MSI does not contain exactly one WireGuard runtime payload for $rid." }
             if (-not (Test-Path "$packageDir/releases.$rid.json")) { throw "The $rid update feed was not produced." }
