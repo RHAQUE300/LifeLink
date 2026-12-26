@@ -184,7 +184,8 @@ internal static class VpnProfileTranslator
             throw new ArgumentException("The server endpoint is invalid.", nameof(host));
 
         var descriptor = VpnConnectorRegistry.Catalog.Single(x => x.Protocol == protocol);
-        if (!descriptor.CommonPorts.Contains(port) && port is not (80 or 443 or 1194 or 51820))
+        if (protocol != VpnProtocol.Sstp &&
+            !descriptor.CommonPorts.Contains(port) && port is not (80 or 443 or 1194 or 51820))
             throw new ArgumentException("The advertised port is not recognised for this protocol.", nameof(port));
         if (!descriptor.CredentialKinds.Contains(credentialKind))
             throw new ArgumentException("The supplied authentication type is incompatible with this protocol.", nameof(credentialKind));
