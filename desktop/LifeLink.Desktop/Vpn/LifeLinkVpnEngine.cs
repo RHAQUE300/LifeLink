@@ -462,7 +462,8 @@ internal sealed class LifeLinkVpnEngine : IDisposable
                             throw new UnauthorizedAccessException("The official directory did not provide a pinned public IPv4 relay address.");
                         if (connector is not WindowsRasVpnConnector rasConnector)
                             throw new NotSupportedException("This native connector has not registered a Windows firewall tunnel-interface identity.");
-                        await _killSwitch.EnableAsync(endpoint.IpAddress, rasConnector.ConnectionName, cancellationToken).ConfigureAwait(false);
+                        await _killSwitch.EnableAsync(endpoint.IpAddress, rasConnector.ConnectionName,
+                            rasConnector.Protocol, endpoint.Port, cancellationToken).ConfigureAwait(false);
                     }
                     catch (Exception killSwitchError)
                     {
@@ -633,7 +634,8 @@ internal sealed class LifeLinkVpnEngine : IDisposable
                 executablePath, WindowsWireGuardTunnelService.ActiveConfigPath, userSid);
             wireGuardSetupAttempted = true;
             await _killSwitch.EnableAsync(
-                pinnedAddress.ToString(), connector.ConnectionName, cancellationToken,
+                pinnedAddress.ToString(), connector.ConnectionName, VpnProtocol.WireGuard,
+                profile.Endpoint.Port, cancellationToken,
                 installScript, WindowsWireGuardTunnelService.BuildStopScript()).ConfigureAwait(false);
 
             await connector.ConnectAsync(profile, cancellationToken).ConfigureAwait(false);

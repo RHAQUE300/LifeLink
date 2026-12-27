@@ -411,16 +411,23 @@ var wireGuardInstallScript = (string)buildWireGuardInstallScript.Invoke(null, ne
 })!;
 var wireGuardStopScript = (string)buildWireGuardStopScript.Invoke(null, Array.Empty<object>())!;
 
+var protocolType = assembly.GetType("LifeLink.Desktop.Vpn.VpnProtocol", throwOnError: true)!;
+var sstpProtocol = Enum.Parse(protocolType, "Sstp");
+var l2tpProtocol = Enum.Parse(protocolType, "L2tpIpsec");
+var wireGuardProtocol = Enum.Parse(protocolType, "WireGuard");
 var enableScript = (string)buildEnableScript.Invoke(null, new object[]
 {
-    "1.1.1.1", "LifeLink-0123456789AB", killSwitchRanges,
+    "1.1.1.1", "LifeLink-0123456789AB", sstpProtocol, 8443, killSwitchRanges,
     @"C:\Users\Test\AppData\Local\LifeLink\Vpn\kill-switch.active", null, null
 })!;
 var disableScript = (string)buildDisableScript.Invoke(null, new object[]
 {
     @"C:\Users\Test\AppData\Local\LifeLink\Vpn\kill-switch.active", null
 })!;
-var verifyScript = (string)buildVerifyScript.Invoke(null, Array.Empty<object>())!;
+var verifyScript = (string)buildVerifyScript.Invoke(null, new object[]
+{
+    "1.1.1.1", sstpProtocol, 8443
+})!;
 
 // Export the exact generated PowerShell for syntax validation in Windows CI.
 var generatedScriptDirectory = Path.Combine(Environment.CurrentDirectory, "artifacts", "vpn-killswitch-generated");
@@ -438,10 +445,45 @@ Check(enableScript.Contains("foreach ($interfaceType in $physicalTypes)", String
       enableScript.Contains("-InterfaceType $interfaceType", StringComparison.Ordinal) &&
       enableScript.Contains("$physicalTypes = @('Wired','Wireless')", StringComparison.Ordinal),
     "firewall restrictions must use one valid interface type per rule without blocking the LifeLink RAS tunnel interface");
-Check(enableScript.Contains("Get-NetFirewallRule -PolicyStore ActiveStore -Name $expectedNames", StringComparison.Ordinal) &&
+Check(enableScript.Contains("Get-NetFirewallRule -PolicyStore ActiveStore -Name (@($expectedNames) + @($expectedRelayNames))", StringComparison.Ordinal) &&
       enableScript.Contains("$_.PrimaryStatus -ne 'OK'", StringComparison.Ordinal) &&
       enableScript.Contains("effective firewall policy", StringComparison.Ordinal),
     "the kill switch must confirm every block rule is enabled, outbound, blocking and healthy in Windows' effective firewall policy before reporting success");
+Check(enableScript.Contains("LifeLinkVpnKillSwitchRelayTcp", StringComparison.Ordinal) &&
+      enableScript.Contains("LifeLinkVpnKillSwitchRelayUdp", StringComparison.Ordinal) &&
+      enableScript.Contains("-RemoteAddress $relayIp", StringComparison.Ordinal) &&
+      enableScript.Contains("-RemotePort $relayTcpBlockedPorts", StringComparison.Ordinal) &&
+      enableScript.Contains("-RemotePort $relayUdpBlockedPorts", StringComparison.Ordinal),
+    "TCP and UDP traffic to the relay must be blocked outside the exact SSTP transport port");
+Check(enableScript.Contains("Get-NetFirewallAddressFilter -AssociatedNetFirewallRule", StringComparison.Ordinal) &&
+      enableScript.Contains("Get-NetFirewallPortFilter -AssociatedNetFirewallRule", StringComparison.Ordinal) &&
+      enableScript.Contains("Get-NetFirewallInterfaceTypeFilter -AssociatedNetFirewallRule", StringComparison.Ordinal),
+    "the effective relay address, transport and interface filters must be checked, not only rule names");
+var complementPorts = (string[])killSwitchType.GetMethod("BuildComplementPortRanges", BindingFlags.NonPublic | BindingFlags.Static)!
+    .Invoke(null, new object[] { new[] { 8443 } })!;
+Check(complementPorts.SequenceEqual(new[] { "0-8442", "8444-65535" }),
+    "SSTP must leave only its advertised relay TCP port unblocked");
+var l2tpEnableScript = (string)buildEnableScript.Invoke(null, new object[]
+{
+    "1.1.1.1", "LifeLink-0123456789AB", l2tpProtocol, 500, killSwitchRanges,
+    @"C:\Users\Test\AppData\Local\LifeLink\Vpn\kill-switch.active", null, null
+})!;
+Check(!l2tpEnableScript.Contains("RelayProtocol50", StringComparison.Ordinal) &&
+      l2tpEnableScript.Contains("@('0-499','501-4499','4501-65535')", StringComparison.Ordinal),
+    "L2TP/IPsec must retain ESP and allow only UDP 500/4500 at the selected relay");
+var wireGuardEnableScript = (string)buildEnableScript.Invoke(null, new object[]
+{
+    "1.1.1.1", "LifeLinkWG-0123456789AB", wireGuardProtocol, 51820, killSwitchRanges,
+    @"C:\Users\Test\AppData\Local\LifeLink\Vpn\kill-switch.active", null, null
+})!;
+Check(wireGuardEnableScript.Contains("RelayProtocol50", StringComparison.Ordinal) &&
+      wireGuardEnableScript.Contains("@('0-65535')", StringComparison.Ordinal) &&
+      wireGuardEnableScript.Contains("@('0-51819','51821-65535')", StringComparison.Ordinal),
+    "WireGuard must block unrelated relay traffic and allow only its configured UDP endpoint port");
+Check(verifyScript.Contains("Get-NetFirewallAddressFilter -AssociatedNetFirewallRule", StringComparison.Ordinal) &&
+      verifyScript.Contains("Get-NetFirewallPortFilter -AssociatedNetFirewallRule", StringComparison.Ordinal) &&
+      verifyScript.Contains("Get-NetFirewallInterfaceTypeFilter -AssociatedNetFirewallRule", StringComparison.Ordinal),
+    "periodic kill-switch verification must inspect relay address, protocol, port and interface filters");
 Check(enableScript.Contains("-RemotePort @('53','853','5353','5355','137')", StringComparison.Ordinal) &&
       enableScript.Contains("-RemotePort @('53','853','5355')", StringComparison.Ordinal),
     "DNS, DNS-over-TLS, mDNS, LLMNR and NetBIOS name-resolution ports must be blocked outside the VPN");
@@ -450,10 +492,10 @@ Check(enableScript.Contains("Get-NetFirewallProfile", StringComparison.Ordinal) 
       !enableScript.Contains("Set-NetFirewallProfile", StringComparison.Ordinal),
     "the kill switch must refuse to claim protection if Windows Firewall is disabled without changing global firewall settings");
 Check(enableScript.Contains("WriteAllText($marker", StringComparison.Ordinal) &&
-      enableScript.Contains("active:1.1.1.1|LifeLink-0123456789AB", StringComparison.Ordinal) &&
+      enableScript.Contains("active:1.1.1.1|LifeLink-0123456789AB|Sstp|8443", StringComparison.Ordinal) &&
       enableScript.Contains("$createdByThisRun = $true", StringComparison.Ordinal) &&
       enableScript.Contains("Remove-NetFirewallRule", StringComparison.Ordinal),
-    "kill-switch installation must persist crash-recovery state and attempt rollback on a partial failure");
+    "kill-switch installation must persist the relay and selected outer transport for crash recovery and attempt rollback on a partial failure");
 Check(disableScript.Contains("Get-NetFirewallRule -Group $group", StringComparison.Ordinal) &&
       disableScript.Contains("Remove-NetFirewallRule", StringComparison.Ordinal) &&
       disableScript.Contains("Remove-Item -LiteralPath $marker", StringComparison.Ordinal),
@@ -487,7 +529,7 @@ Check(wireGuardStopScript.Contains("Stop-Service -Name $serviceName", StringComp
     "WireGuard teardown must fail closed on SCM or adapter-query errors, confirm the service and routes are down, then delete its private config");
 var setupWithWireGuard = (string)buildEnableScript.Invoke(null, new object[]
 {
-    "1.1.1.1", "LifeLinkWG-0123456789AB", killSwitchRanges,
+    "1.1.1.1", "LifeLinkWG-0123456789AB", wireGuardProtocol, 51820, killSwitchRanges,
     @"C:\Users\Test\AppData\Local\LifeLink\Vpn\kill-switch.active", wireGuardInstallScript, wireGuardStopScript
 })!;
 Check(setupWithWireGuard.IndexOf("Get-NetFirewallRule -PolicyStore ActiveStore", StringComparison.Ordinal) <

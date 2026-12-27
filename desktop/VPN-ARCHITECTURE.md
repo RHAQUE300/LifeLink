@@ -16,7 +16,7 @@ LifeLink owns the product experience, relay discovery, protocol eligibility chec
 - DNS-to-directory IP binding before connection to reduce stale-record and DNS-rebinding risk. Private, reserved and non-global endpoint addresses are rejected.
 - Full IPv4 default-route verification before the UI reports connected, periodic route monitoring, bounded Windows process execution, failed-session cleanup and temporary phonebook-entry removal.
 - The route monitor uses separate two-strike counters for tunnel-route loss and firewall-policy health, so intermittent failures in distinct checks cannot combine into a false alarm.
-- A persistent Windows Defender Firewall kill-switch policy installed before RAS starts. It blocks public IPv4 destinations other than the selected relay, blocks IPv6 and conventional DNS/name-resolution ports on wired and wireless interface types, checks that the block rules appear in the effective firewall policy, and requires administrator approval.
+- A persistent Windows Defender Firewall kill-switch policy installed before RAS starts. It blocks public IPv4 destinations other than the selected relay, off-tunnel IPv6 and conventional DNS/name-resolution ports on wired and wireless interfaces. At the selected relay it blocks TCP/UDP ports outside the selected SSTP, L2TP/IPsec or WireGuard transport and blocks common raw-IP/control protocols; L2TP/IPsec retains ESP. The effective relay address, port and interface filters are verified, not just rule names. Administrator approval is required.
 - SSTP and L2TP attempts against the same pinned relay share one RAS recovery identity; the firewall lock remains in place through protocol fallback. If every advertised protocol fails, the lock is retained and explicit Disconnect is required before selecting another relay, preventing an automatic server retry from opening an off-tunnel traffic window.
 - The five-second route monitor separately verifies the effective firewall block rules and the tunnel's IPv4 route. Two consecutive failures of either check mark protection unsafe while retaining the firewall lock.
 - Kill-switch state records the RAS profile name. If LifeLink exits unexpectedly, the lock stays installed; on the next launch, explicit Disconnect first tears down the saved RAS profile and only then removes the firewall rules. A failed teardown leaves the lock in place.
@@ -24,7 +24,7 @@ LifeLink owns the product experience, relay discovery, protocol eligibility chec
 
 ## Protection boundary and remaining validation
 
-The kill switch is intentionally described in the product UI as *limited protection*. Current rules cover Windows interface types **Wired** and **Wireless**. Other interface types are not yet covered or verified. Private/local IPv4 ranges remain available for local-network and DHCP behavior; common DNS, DNS-over-TLS, mDNS, LLMNR and NetBIOS name-resolution ports are blocked on wired/wireless interfaces. This is not a claim of complete DNS privacy: local-network resolver paths and all DNS-over-HTTPS behavior have not been fully tested.
+The kill switch is intentionally described in the product UI as *limited protection*. Current rules cover Windows interface types **Wired** and **Wireless**; other interface types are not yet covered or verified. Private/local IPv4 ranges remain available for local-network and DHCP behavior. At the selected relay, TCP/UDP is narrowed to the connector's required port(s), with ESP retained only for L2TP/IPsec; several common raw-IP/control protocols are explicitly blocked. This is not a claim that every possible IP protocol is blocked at the relay. Local-network resolver paths, DoH mechanisms and full IPv6 behaviour have not been independently packet-tested.
 
 Windows CI tests the address-range generation, generated firewall policy, effective-policy verification logic, cleanup logic, RAS state handling and the desktop build/package paths. CI does not yet perform a live administrator-elevated firewall installation on a real user device, a live public-relay session, packet-capture leak tests or failover testing under real network changes. Do not use this early implementation for sensitive traffic until those tests are complete.
 
@@ -37,6 +37,7 @@ Configuration translation is not protocol translation. A profile for one wire pr
 1. Add packet-capture integration tests for IPv4, IPv6, DNS, route loss, interface changes, RAS cleanup and firewall-profile changes.
 2. Complete live WireGuard route, DNS and IPv6 leak tests, crash/restart tests and failure-injection coverage.
 3. Expand kill-switch coverage to additional adapter types without blocking the LifeLink tunnel itself.
+4. Complete the relay IP-protocol policy and validate all exclusions with packet capture.
 5. Implement SoftEther compatibility only after selecting and auditing a protocol implementation that does not require a separate VPN application.
 6. Add native Windows IKEv2 support where server-side certificate and authentication requirements can be met.
 7. Add more directory providers with protocol metadata, operator/permission checks, freshness, health probes and free/paid classification.
