@@ -378,7 +378,8 @@ internal sealed class LifeLinkVpnEngine : IDisposable
         var engine = new LifeLinkVpnEngine();
         try
         {
-            engine.DisconnectAsync().GetAwaiter().GetResult();
+            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(24));
+            engine.DisconnectAsync(timeout.Token).GetAwaiter().GetResult();
         }
         catch (Exception ex)
         {
@@ -406,7 +407,7 @@ internal sealed class LifeLinkVpnEngine : IDisposable
         if (!VpnConnectorRegistry.IsSafePublicEndpoint(host, 443))
             throw new ArgumentException("The selected public VPN server address is invalid.", nameof(host));
 
-        await _connectionLock.WaitAsync(CancellationToken.None).ConfigureAwait(false);
+        await _connectionLock.WaitAsync(cancellationToken).ConfigureAwait(false);
         using var connectCancellation = new CancellationTokenSource();
         _activeConnectCancellation = connectCancellation;
         var cancellationToken = connectCancellation.Token;
@@ -682,7 +683,7 @@ internal sealed class LifeLinkVpnEngine : IDisposable
                 try
                 {
                     await _killSwitch.DisableAsync(
-                        CancellationToken.None, WindowsWireGuardTunnelService.BuildStopScript()).ConfigureAwait(false);
+                        cancellationToken, WindowsWireGuardTunnelService.BuildStopScript()).ConfigureAwait(false);
                     _activeConnector = null;
                 }
                 catch (Exception cleanupError)
@@ -734,14 +735,16 @@ internal sealed class LifeLinkVpnEngine : IDisposable
         await _activeConnector!.DisconnectAsync(CancellationToken.None).ConfigureAwait(false);
         _activeConnector = null;
         if (_killSwitch.IsActive)
-            await _killSwitch.DisableAsync(CancellationToken.None).ConfigureAwait(false);
+            await _killSwitch.DisableAsync(cancellationToken).ConfigureAwait(false);
     }
 
-    public async Task DisconnectAsync()
+    public Task DisconnectAsync() => DisconnectAsync(CancellationToken.None);
+
+    public async Task DisconnectAsync(CancellationToken cancellationToken)
     {
         ThrowIfDisposed();
         _activeConnectCancellation?.Cancel();
-        await _connectionLock.WaitAsync(CancellationToken.None).ConfigureAwait(false);
+        await _connectionLock.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
             if (_activeConnector is null && !_killSwitch.IsActive)
