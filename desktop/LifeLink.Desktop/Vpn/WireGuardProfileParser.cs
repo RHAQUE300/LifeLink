@@ -86,9 +86,9 @@ internal sealed class ParsedWireGuardProfile : IDisposable
             System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(result.AsSpan(peerOffset + 72, 2), (ushort)keepalive);
 
             // SOCKADDR_INET IPv4 endpoint: family, network-order port, address, padding.
-            System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(result.AsSpan(peerOffset + 74, 2), 2);
-            System.Buffers.Binary.BinaryPrimitives.WriteUInt16BigEndian(result.AsSpan(peerOffset + 76, 2), (ushort)EndpointPort);
-            pinnedEndpoint.GetAddressBytes().CopyTo(result, peerOffset + 78);
+            System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(result.AsSpan(peerOffset + 76, 2), 2);
+            System.Buffers.Binary.BinaryPrimitives.WriteUInt16BigEndian(result.AsSpan(peerOffset + 80, 2), (ushort)EndpointPort);
+            pinnedEndpoint.GetAddressBytes().CopyTo(result, peerOffset + 80);
             System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(result.AsSpan(peerOffset + 128, 4), (uint)allowedIpCount);
 
             // WIREGUARD_ALLOWED_IP entries. AF_INET=2 and AF_INET6=23.
