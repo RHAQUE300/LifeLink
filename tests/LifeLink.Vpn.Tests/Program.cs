@@ -550,6 +550,11 @@ Check(wireGuardStopScript.Contains("'/uninstalltunnelservice'", StringComparison
       !wireGuardStopScript.Contains("Stop-Service -Name $serviceName", StringComparison.Ordinal) &&
       !wireGuardStopScript.Contains("sc.exe delete $serviceName", StringComparison.Ordinal),
     "LifeLink must use the official WireGuard CLI to remove the vendor-owned service and verify adapter/routes are down");
+Check(wireGuardStopScript.Contains("$adapterDeadline = (Get-Date).AddSeconds(30)", StringComparison.Ordinal) &&
+      wireGuardStopScript.Contains("Start-Sleep -Milliseconds 250", StringComparison.Ordinal) &&
+      wireGuardStopScript.Contains("after official service teardown", StringComparison.Ordinal),
+    "the firewall lock and private profile must remain until the WireGuard adapter and default routes have actually disappeared");
+
 var setupWithWireGuard = (string)buildEnableScript.Invoke(null, new object[]
 {
     "1.1.1.1", "LifeLinkWG-0123456789AB", wireGuardProtocol, 51820, killSwitchRanges,
