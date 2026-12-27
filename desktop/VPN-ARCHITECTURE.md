@@ -33,10 +33,9 @@ Windows CI tests the address-range generation, generated firewall policy, effect
 
 The desktop window's normal closing path checks the VPN state and runs `DisconnectAsync` before allowing LifeLink to close. If Windows cannot confirm that the RAS session or WireGuard service, adapter and default routes are down, the close is cancelled and the firewall lock is retained. The in-app Velopack update is applied only after this close path succeeds.
 
-A Windows per-machine MSI uninstall is a different path: its Velopack hook is not a reliable elevated cleanup channel for the SYSTEM-owned tunnel service and administrator-installed firewall rules. **Disconnect in LifeLink and exit normally before uninstalling it from Windows Settings.** A forced uninstall or process termination while a tunnel is active can leave the tunnel service and firewall lock behind. The design remains fail-closed, so network access can remain blocked rather than silently falling back to an unprotected connection. Reinstall the same LifeLink desktop package and use **Disconnect** to run the normal verified cleanup path.
+LifeLink also registers Velopack before-uninstall and before-update hooks. These invoke the same verified disconnect path, including the existing elevated helper for machine-wide WireGuard service and firewall cleanup. The hooks run under Velopack's lifecycle constraints and are not deferred SYSTEM custom actions in the MSI. If elevation is cancelled, the hook times out, or the process is forcibly terminated, cleanup is not guaranteed. Users should disconnect manually before uninstalling. The fail-closed firewall policy may remain if cleanup cannot be verified; reinstall the same package and use **Disconnect** to recover.
 
-Reliable elevated teardown on external MSI uninstall remains a pre-release engineering gate. This draft must not be represented as production-ready VPN software until that lifecycle path and real-device teardown have been validated.
-
+This hook improves normal MSI/update lifecycle cleanup but does not yet establish production-grade external uninstall recovery. Validate it on real per-machine Windows installations before release.
 ## Critical compatibility rule
 
 Configuration translation is not protocol translation. A profile for one wire protocol cannot be made compatible with a different server protocol by renaming fields or rewriting a file. Each connector must implement the actual handshake, cryptography, packet transport, authentication, lifecycle, route handling and leak-safe teardown for its protocol.
