@@ -631,7 +631,7 @@ internal sealed class LifeLinkVpnEngine : IDisposable
             if (string.IsNullOrWhiteSpace(executablePath))
                 throw new IOException("Windows did not provide the LifeLink executable path required by the WireGuard service.");
             var installScript = WindowsWireGuardTunnelService.BuildInstallScript(
-                executablePath, WindowsWireGuardTunnelService.ActiveConfigPath, userSid);
+                executablePath, WindowsWireGuardTunnelService.StagedConfigPath, userSid);
             wireGuardSetupAttempted = true;
             await _killSwitch.EnableAsync(
                 pinnedAddress.ToString(), connector.ConnectionName, VpnProtocol.WireGuard,
@@ -665,10 +665,8 @@ internal sealed class LifeLinkVpnEngine : IDisposable
             {
                 if (previousConnectorDisconnected || wireGuardProfileWritten)
                     _activeConnector = null;
-                if (wireGuardProfileWritten)
-                {
-                    try { File.Delete(WindowsWireGuardTunnelService.ActiveConfigPath); } catch { }
-                }
+                // The elevated installer copies the profile into its protected ProgramData root.
+                // The user-owned staging copy is deleted in finally below.
             }
 
             var previousConnectionStillActive =
@@ -683,6 +681,8 @@ internal sealed class LifeLinkVpnEngine : IDisposable
         {
             if (pinnedConfiguration is not null)
                 CryptographicOperations.ZeroMemory(pinnedConfiguration);
+            if (wireGuardProfileWritten)
+                WindowsWireGuardTunnelService.DeleteStagedProfile();
             _activeConnectCancellation = null;
             _connectionLock.Release();
         }
@@ -695,6 +695,7 @@ internal sealed class LifeLinkVpnEngine : IDisposable
         {
             await _killSwitch.DisableAsync(
                 CancellationToken.None, WindowsWireGuardTunnelService.BuildStopScript()).ConfigureAwait(false);
+            WindowsWireGuardTunnelService.DeleteStagedProfile();
             _activeConnector = null;
             return;
         }
@@ -763,6 +764,7 @@ internal sealed class LifeLinkVpnEngine : IDisposable
         }
         finally
         {
+            WindowsWireGuardTunnelService.DeleteStagedProfile();
             _connectionLock.Release();
         }
     }
