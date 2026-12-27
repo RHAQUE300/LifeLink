@@ -166,6 +166,7 @@ internal static class WindowsWireGuardTunnelService
 
         var staging = PowerShellLiteral(Path.GetFullPath(stagingConfigurationPath));
         var config = PowerShellLiteral(ActiveConfigPath);
+        var programDataRoot = PowerShellLiteral(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData));
         var expectedHash = PowerShellLiteral(expectedConfigSha256.ToUpperInvariant());
         var officialExe = PowerShellLiteral(OfficialWireGuardExe);
         var service = PowerShellLiteral(ServiceName);
@@ -185,7 +186,8 @@ internal static class WindowsWireGuardTunnelService
         builder.AppendLine("  if (($item.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0) { throw 'The staged profile cannot be a reparse point.' }");
         builder.AppendLine("  if ((Get-FileHash -LiteralPath $staging -Algorithm SHA256).Hash -ne $expectedHash) { throw 'The staged profile changed after validation.' }");
         builder.AppendLine("  $directory = [IO.Path]::GetFullPath((Split-Path -Parent $config))");
-        builder.AppendLine("  $programData = [IO.Path]::GetFullPath($env:ProgramData)");
+        builder.AppendLine("  $programData = [IO.Path]::GetFullPath(" + programDataRoot + ")");
+        builder.AppendLine("  $programDataItem = Get-Item -LiteralPath $programData -Force; if (($programDataItem.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0) { throw 'ProgramData cannot be a reparse point.' }");
         builder.AppendLine("  $programDataPrefix = $programData.TrimEnd([IO.Path]::DirectorySeparatorChar) + [IO.Path]::DirectorySeparatorChar");
         builder.AppendLine("  if (-not $directory.StartsWith($programDataPrefix, [System.StringComparison]::OrdinalIgnoreCase)) { throw 'The protected WireGuard profile directory must remain inside ProgramData.' }");
         builder.AppendLine("  $relativeDirectory = $directory.Substring($programDataPrefix.Length)");
