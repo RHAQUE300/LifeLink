@@ -4,58 +4,116 @@ param(
     [Parameter(Mandatory = $true)][string]$OutputRoot
 )
 $ErrorActionPreference = "Stop"
+
+# Build only the embeddable service and its kernel runtime. Do not invoke the
+# upstream all-in-one client build: it also downloads ImageMagick, make,
+# wireguard-tools and unrelated desktop-client resources that LifeLink never
+# ships or launches. Every downloaded archive is pinned to the hash in the
+# upstream build script at the exact source revision selected by CI.
 $sourceRoot = (Resolve-Path -LiteralPath $WireGuardWindowsRoot).Path
 $serviceDirectory = Join-Path $sourceRoot "embeddable-dll-service"
-$buildScript = Join-Path $serviceDirectory "build.bat"
-$parentBuildScript = Join-Path $sourceRoot "build.bat"
-if (-not (Test-Path -LiteralPath $buildScript -PathType Leaf) -or
-    -not (Test-Path -LiteralPath $parentBuildScript -PathType Leaf)) {
-    throw "The pinned WireGuard Windows source checkout is missing its official build scripts."
-}
-
-# The pinned upstream build uses curl without retries for its official
-# git.zx2c4.com wireguard-tools snapshot. Transient 5xx responses (observed in
-# hosted CI) should be retried; the upstream SHA-256 check remains unchanged.
-$parentBuildContents = [System.IO.File]::ReadAllText($parentBuildScript)
-$curlCommand = "curl -#fLo %1 %2 || exit /b 1"
-$retryCurlCommand = "curl --retry 5 --retry-all-errors --retry-delay 2 -#fLo %1 %2 || exit /b 1"
-if (-not $parentBuildContents.Contains($curlCommand, [StringComparison]::Ordinal)) {
-    throw "The pinned WireGuard parent build download helper changed; review it before applying retry support."
-}
-$parentBuildContents = $parentBuildContents.Replace($curlCommand, $retryCurlCommand)
-[System.IO.File]::WriteAllText($parentBuildScript, $parentBuildContents, [System.Text.UTF8Encoding]::new($false))
-
-Push-Location $serviceDirectory
-try {
-    & $env:ComSpec /d /c "build.bat"
-    if ($LASTEXITCODE -ne 0) {
-        throw "The official WireGuard embeddable tunnel DLL build failed with exit code $LASTEXITCODE."
+$overlayPath = Join-Path $sourceRoot ".overlay/overlay.json"
+$goModPath = Join-Path $sourceRoot "go.mod"
+foreach ($required in @($serviceDirectory, $overlayPath, $goModPath)) {
+    if (-not (Test-Path -LiteralPath $required)) {
+        throw "The sparse WireGuard checkout is missing required embeddable source: $required"
     }
 }
-finally { Pop-Location }
 
-$binaryRoot = Join-Path $sourceRoot ".deps/wireguard-nt/bin"
-$architectures = @(
-    @{ Rid = "win-x86"; Source = "x86" },
-    @{ Rid = "win-x64"; Source = "amd64" },
-    @{ Rid = "win-arm64"; Source = "arm64" }
-)
-if (-not (Test-Path -LiteralPath $binaryRoot -PathType Container)) {
-    throw "The official WireGuard build did not produce its pinned wireguard-nt binary directory."
+$dependencyRoot = Join-Path $sourceRoot ".deps"
+$goRoot = Join-Path $dependencyRoot "go"
+$compilerRoot = Join-Path $dependencyRoot "bin"
+$wireGuardNtRoot = Join-Path $dependencyRoot "wireguard-nt"
+New-Item -ItemType Directory -Force -Path $goRoot, $compilerRoot, $wireGuardNtRoot | Out-Null
+
+function Get-VerifiedArchive {
+    param([string]$Uri, [string]$Destination, [string]$ExpectedSha256)
+    for ($attempt = 1; $attempt -le 5; $attempt++) {
+        try {
+            Invoke-WebRequest -Uri $Uri -OutFile $Destination -MaximumRedirection 10
+            $actual = (Get-FileHash -LiteralPath $Destination -Algorithm SHA256).Hash
+            if (-not [string]::Equals($actual, $ExpectedSha256, [StringComparison]::OrdinalIgnoreCase)) {
+                throw "SHA-256 mismatch for $Uri. Expected $ExpectedSha256; received $actual."
+            }
+            return
+        }
+        catch {
+            Remove-Item -LiteralPath $Destination -Force -ErrorAction SilentlyContinue
+            if ($attempt -eq 5) { throw }
+            Start-Sleep -Seconds ([Math]::Min(2 * $attempt, 10))
+        }
+    }
 }
+
+function Expand-VerifiedArchive {
+    param([string]$Uri, [string]$Sha256, [string]$Destination, [switch]$StripTopDirectory)
+    $archive = Join-Path $dependencyRoot ([Guid]::NewGuid().ToString("N") + ".zip")
+    try {
+        Get-VerifiedArchive -Uri $Uri -Destination $archive -ExpectedSha256 $Sha256
+        New-Item -ItemType Directory -Force -Path $Destination | Out-Null
+        if ($StripTopDirectory) {
+            & tar.exe -xf $archive --strip-components 1 -C $Destination
+        } else {
+            & tar.exe -xf $archive -C $Destination
+        }
+        if ($LASTEXITCODE -ne 0) { throw "Could not extract verified dependency archive $Uri." }
+    }
+    finally {
+        Remove-Item -LiteralPath $archive -Force -ErrorAction SilentlyContinue
+    }
+}
+
+$goExe = Join-Path $goRoot "bin/go.exe"
+$gccExe = Join-Path $compilerRoot "x86_64-w64-mingw32-gcc.exe"
+$wireGuardNtBin = Join-Path $wireGuardNtRoot "bin"
+if (-not (Test-Path -LiteralPath $goExe -PathType Leaf)) {
+    Expand-VerifiedArchive -Uri "https://go.dev/dl/go1.27.1.windows-amd64.zip" -Sha256 "a3911b5e0e1b1053f25ed0675f4c1c6aad1e2bfcf253df2b9be4caabd2edd95d" -Destination $goRoot -StripTopDirectory
+}
+if (-not (Test-Path -LiteralPath $gccExe -PathType Leaf)) {
+    Expand-VerifiedArchive -Uri "https://download.wireguard.com/windows-toolchain/distfiles/llvm-mingw-20260311-ucrt-x86_64.zip" -Sha256 "dd4c67d98959479c7be2fb6709ba074475991590848cb9d0eb2620be06b182e1" -Destination $compilerRoot -StripTopDirectory
+}
+if (-not (Test-Path -LiteralPath (Join-Path $wireGuardNtBin "amd64/wireguard.dll") -PathType Leaf)) {
+    Expand-VerifiedArchive -Uri "https://download.wireguard.com/windows-toolchain/distfiles/wireguard-nt-1.1.zip" -Sha256 "dceb30a9bc4be48cce0f74160fc88a585a2c2627366e8f846fc6658f9038dace" -Destination $dependencyRoot
+}
+
+$env:PATH = (Join-Path $goRoot "bin") + ";" + $compilerRoot + ";" + $env:PATH
+$env:GOROOT = $goRoot
+$env:GOPATH = Join-Path $dependencyRoot "gopath"
+$env:GOTOOLCHAIN = "local"
+$env:GOOS = "windows"
+$env:GOARM = "7"
+$env:CGO_ENABLED = "1"
+$env:CGO_CFLAGS = "-O3 -Wall -Wno-unused-function -Wno-switch -std=gnu11 -DWINVER=0x0A00"
+
+$architectures = @(
+    @{ Rid = "win-x86"; Source = "x86"; GoArch = "386"; Compiler = "i686" },
+    @{ Rid = "win-x64"; Source = "amd64"; GoArch = "amd64"; Compiler = "x86_64" },
+    @{ Rid = "win-arm64"; Source = "arm64"; GoArch = "arm64"; Compiler = "aarch64" }
+)
 New-Item -ItemType Directory -Force -Path $OutputRoot | Out-Null
 $manifest = [System.Collections.Generic.List[object]]::new()
+
 foreach ($architecture in $architectures) {
+    $env:GOARCH = $architecture.GoArch
+    $env:CC = $architecture.Compiler + "-w64-mingw32-gcc"
+    $sourceTunnel = Join-Path (Join-Path $serviceDirectory $architecture.Source) "tunnel.dll"
+    New-Item -ItemType Directory -Force -Path (Split-Path -Parent $sourceTunnel) | Out-Null
+    Push-Location $serviceDirectory
+    try {
+        & $goExe -C .. build -overlay .overlay/overlay.json -buildmode c-shared -ldflags="-w -s" -trimpath -buildvcs=false -v -o $sourceTunnel ./embeddable-dll-service
+        if ($LASTEXITCODE -ne 0) { throw "The official WireGuard embeddable service build failed for $($architecture.Rid)." }
+    }
+    finally { Pop-Location }
+
     $ridDirectory = Join-Path $OutputRoot $architecture.Rid
     New-Item -ItemType Directory -Force -Path $ridDirectory | Out-Null
-    $tunnelSource = Join-Path (Join-Path $serviceDirectory $architecture.Source) "tunnel.dll"
-    $wireGuardSource = Join-Path (Join-Path $binaryRoot $architecture.Source) "wireguard.dll"
-    foreach ($source in @($tunnelSource, $wireGuardSource)) {
+    $wireGuardSource = Join-Path (Join-Path $wireGuardNtBin $architecture.Source) "wireguard.dll"
+    foreach ($source in @($sourceTunnel, $wireGuardSource)) {
         if (-not (Test-Path -LiteralPath $source -PathType Leaf)) {
             throw "The official WireGuard runtime build is missing required binary: $source"
         }
     }
-    Copy-Item -LiteralPath $tunnelSource -Destination (Join-Path $ridDirectory "tunnel.dll") -Force
+    Copy-Item -LiteralPath $sourceTunnel -Destination (Join-Path $ridDirectory "tunnel.dll") -Force
     Copy-Item -LiteralPath $wireGuardSource -Destination (Join-Path $ridDirectory "wireguard.dll") -Force
     foreach ($file in @("tunnel.dll", "wireguard.dll")) {
         $destination = Join-Path $ridDirectory $file
@@ -66,5 +124,6 @@ foreach ($architecture in $architectures) {
         })
     }
 }
+
 $manifest | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath (Join-Path $OutputRoot "sha256-manifest.json") -Encoding UTF8
-Write-Host "Built and staged the official WireGuard embeddable service runtimes for x86, x64 and ARM64."
+Write-Host "Built and staged only the official WireGuard embeddable service and its architecture-matched kernel runtime for x86, x64 and ARM64."
