@@ -76,8 +76,14 @@ assert.match(motion, /@media \(prefers-reduced-motion: reduce\) \{[\s\S]*?#ll-co
   'OS reduced motion must leave Collaboration Mode visible without its entrance keyframe');
 assert.match(motion, /html, body, \*, \*::before, \*::after\s*\{[\s\S]*?animation:\s*none\s*!important;[\s\S]*?transition:\s*none\s*!important;[\s\S]*?scroll-behavior:\s*auto\s*!important;/,
   'OS reduced motion must disable animation, transitions and smooth scrolling globally');
-assert.match(motion, /#al \.ll-app-tile::details-content,[\s\S]*?transition-duration: var\(--ll-motion-slow\)/,
-  'App drawer disclosure expansion must use the shared slow motion token');
+assert.match(html, /lifelink-disclosure-stability-v1[\s\S]*?details::details-content[\s\S]*?block-size:auto!important[\s\S]*?transition:none!important/,
+  'all native disclosures must retain intrinsic height and avoid competing height animations');
+assert.doesNotMatch(html, /details::details-content\s*\{[^}]*block-size:0!important/,
+  'native disclosure bodies must never be forced to zero height by component overrides');
+assert.doesNotMatch(html, /interpolate-size:\s*allow-keywords/i,
+  'native disclosure height interpolation must stay disabled until browser layout is stable');
+assert.doesNotMatch(html, /var\(--ll-motion-(?:slow|normal),var\(--ll-motion-/,
+  'dropdown CSS must not contain malformed nested motion-token fallbacks');
 assert.match(html, /details\.task-calendar-disclosure,details\.task-outcomes-disclosure[\s\S]*?transition:block-size var\(--ll-motion-slow/,
   'Task and calendar disclosure panels must use the shared slow motion token');
 assert.match(motion, /\.browser-spinner, \.smart-break-loading i[\s\S]*?--ll-motion-spinner/,
