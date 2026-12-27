@@ -345,7 +345,7 @@
       }
       if (isVpnSessionActive(state.connectionStatus)) return false;
       state.mode = 'wireguard';
-      state.status = 'Choose a provider-issued WireGuard .conf file. Its private key remains on this device.';
+      state.connectionMessage = 'Choose a provider-issued WireGuard .conf file. Its private key remains on this device.';
       update();
       try {
         nativeBridge.postMessage({ type: 'lifelink.vpn.importWireGuard' });
@@ -390,14 +390,14 @@
         const clipboard = root.navigator && root.navigator.clipboard;
         if (clipboard && typeof clipboard.writeText === 'function') {
           clipboard.writeText(liveText).then(() => {
-            state.status = 'Live WireGuard activity copied to the clipboard.';
+            state.connectionMessage = 'Live WireGuard activity copied to the clipboard.';
             update();
           }).catch(() => {
-            state.status = 'Clipboard access was denied. The live activity console remains visible.';
+            state.connectionMessage = 'Clipboard access was denied. The live activity console remains visible.';
             update();
           });
         } else {
-          state.status = 'Clipboard access is unavailable. The live activity console remains visible.';
+          state.connectionMessage = 'Clipboard access is unavailable. The live activity console remains visible.';
           update();
         }
       } else if (action === 'copy-diagnostics') {
@@ -406,14 +406,14 @@
         const clipboard = root.navigator && root.navigator.clipboard;
         if (clipboard && typeof clipboard.writeText === 'function') {
           clipboard.writeText(diagnosticText).then(() => {
-            state.status = 'Saved VPN diagnostics copied to the clipboard.';
+            state.connectionMessage = 'Saved VPN diagnostics copied to the clipboard.';
             update();
           }).catch(() => {
-            state.status = 'Clipboard access was denied. The saved error remains visible above.';
+            state.connectionMessage = 'Clipboard access was denied. The saved error remains visible above.';
             update();
           });
         } else {
-          state.status = 'Clipboard access is unavailable. The saved error remains visible above.';
+          state.connectionMessage = 'Clipboard access is unavailable. The saved error remains visible above.';
           update();
         }
       } else if (action === 'import-wireguard') {
