@@ -84,8 +84,14 @@ assert.doesNotMatch(html, /interpolate-size:\s*allow-keywords/i,
   'native disclosure height interpolation must stay disabled until browser layout is stable');
 assert.doesNotMatch(html, /var\(--ll-motion-(?:slow|normal),var\(--ll-motion-/,
   'dropdown CSS must not contain malformed nested motion-token fallbacks');
-assert.match(html, /details\.task-calendar-disclosure,details\.task-outcomes-disclosure[\s\S]*?transition:block-size var\(--ll-motion-slow/,
-  'Task and calendar disclosure panels must use the shared slow motion token');
+assert.match(html, /lifelink-disclosure-stability-v1[\s\S]*?details::details-content[\s\S]*?block-size:auto!important[\s\S]*?transition:none!important/,
+  'all native disclosures must retain intrinsic height and avoid competing height animations');
+assert.doesNotMatch(html, /details::details-content\s*\{[^}]*block-size:0!important/,
+  'native disclosure bodies must never be forced to zero height by component overrides');
+assert.doesNotMatch(html, /interpolate-size:\s*allow-keywords/i,
+  'native disclosure height interpolation must stay disabled until browser layout is stable');
+assert.doesNotMatch(html, /var\(--ll-motion-(?:slow|normal),var\(--ll-motion-/,
+  'dropdown CSS must not contain malformed nested motion-token fallbacks');
 assert.match(motion, /\.browser-spinner, \.smart-break-loading i[\s\S]*?--ll-motion-spinner/,
   'busy indicators must use the shared spinner cadence');
 assert.match(motion, /\.ai-live-pulse, \.ll-connector-pulse[\s\S]*?--ll-motion-pulse/,
