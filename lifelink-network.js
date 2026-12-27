@@ -102,6 +102,12 @@
       const next = String(event.detail.status || 'disconnected');
       activeVpnState.connectionStatus = next;
       activeVpnState.connectionMessage = String(event.detail.message || 'VPN status unavailable.');
+      if (typeof event.detail.profileType === 'string' && ['openvpn', 'wireguard'].includes(event.detail.profileType))
+        activeVpnState.activeProfileType = event.detail.profileType;
+      if (next === 'disconnected' && !event.detail.profileType) {
+        activeVpnState.activeProfileName = '';
+        activeVpnState.activeProfileType = '';
+      }
       if (['error', 'disconnected'].includes(next) &&
           ['connecting', 'connected'].includes(previous)) {
         const failedRelay = activeVpnState.servers.find(server => server.id === activeVpnState.selectedId);
@@ -146,7 +152,8 @@
           detail: {
             status: String(message.status || 'disconnected'),
             message: String(message.message || 'VPN status unavailable.'),
-            connected: message.connected === true
+            connected: message.connected === true,
+            profileType: typeof message.profileType === 'string' ? message.profileType : null
           }
         }));
       } else if (message.type === 'lifelink.vpnTelemetry') {
@@ -281,6 +288,15 @@
 
   function hasNativeMacVpnBridge() { return false; }
 
+  function detectImportedProfileType(profileText) {
+    const source = String(profileText || '');
+    if (/^\\s*\\[Interface\\]\\s*$/mi.test(source) && /^\\s*\\[Peer\\]\\s*$/mi.test(source))
+      return 'wireguard';
+    if (/^\\s*remote\\s+\\S+/mi.test(source) && /^\\s*(?:client|tls-client)\\s*$/mi.test(source))
+      return 'openvpn';
+    return null;
+  }
+
   function render(panel, state) {
     const sessionActive = isVpnSessionActive(state.connectionStatus);
     const servers = state.servers;
@@ -290,7 +306,23 @@
     const selected = servers.find(server => server.id === state.selectedId) || null;
     const latestDiagnostic = state.diagnosticHistory && state.diagnosticHistory[state.diagnosticHistory.length - 1];
     const managementEvents = (state.managementEvents || []).slice(-50);
-    const managementState = state.managementState || 'Waiting for LifeLink native VPN';
+    const managementState = state.managementState || 'Waiting for LifeLink VPN';
+    const liveConsoleHtml = '<section style="margin-top:14px;padding:14px;border:1px solid var(--gb);border-radius:14px;background:rgba(20,28,45,.035)">' +
+      '<div class="row" style="justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin:0;padding:0;border:0">' +
+        '<div><h3 style="margin:0;font-size:15px">VPN engine activity</h3><p class="sub" style="margin:3px 0 0">Live authenticated engine telemetry</p></div>' +
+        '<span class="tag">' + escapeHtml(managementState) + '</span></div>' +
+      '<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:12px">' +
+        '<div class="glass" style="padding:10px;border-radius:10px"><small class="sub">Received</small><div style="font-size:17px;font-weight:700">' + escapeHtml(formatBytes(state.bytesReceived)) + '</div></div>' +
+        '<div class="glass" style="padding:10px;border-radius:10px"><small class="sub">Sent</small><div style="font-size:17px;font-weight:700">' + escapeHtml(formatBytes(state.bytesSent)) + '</div></div>' +
+      '</div>' +
+      '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin:12px 0 6px"><b style="font-size:12px">Recent engine events</b><span class="sub" style="margin:0;font-size:11px">' + managementEvents.length + ' events</span></div>' +
+      '<div role="log" aria-live="polite" aria-label="Live VPN engine events" style="max-height:220px;min-height:65px;overflow:auto;padding:10px;border-radius:10px;background:#101827;color:#d7e1f1;font:11px/1.55 ui-monospace,SFMono-Regular,Consolas,monospace">' +
+        (managementEvents.length ? managementEvents.slice().reverse().map(item =>
+          '<div style="padding:2px 0;border-bottom:1px solid rgba(255,255,255,.06)"><span style="color:#91a4c3">' + escapeHtml(new Date(item.timestampUtc).toLocaleTimeString()) + '</span> <span style="color:' + (item.kind === 'warning' ? '#ffbf69' : item.kind === 'state' ? '#80d6b2' : '#90b6ee') + '">' + escapeHtml(item.kind.toUpperCase()) + '</span> ' + escapeHtml(item.message) + '</div>'
+        ).join('') : '<div style="color:#9aabc4">Connect an imported profile to see live engine state and traffic counters.</div>') +
+      '</div>' +
+      '<div style="display:flex;justify-content:flex-end;margin-top:8px"><button type="button" class="btn" data-vpn-action="copy-live-log" ' + (managementEvents.length ? '' : 'disabled') + '>Copy live VPN log</button></div>' +
+      '</section>';
     const diagnosticHtml = latestDiagnostic
       ? '<details open style="margin-top:12px;padding:12px;border:1px solid var(--gb);border-radius:12px;background:rgba(180,60,40,.06)">' +
         '<summary style="cursor:pointer;font-weight:600">Last VPN failure · saved across refreshes</summary>' +
@@ -302,11 +334,27 @@
     const connectDisabled = !nativeBridge || !selected ||
       ['disconnecting'].includes(state.connectionStatus);
     const connectLabel = (state.connectionStatus === 'connected' || state.connectionStatus === 'connecting' || state.connectionStatus === 'error' ? 'Disconnect VPN' : state.connectionStatus === 'disconnecting' ? 'Disconnecting…' : 'Connect' + (selected ? ' to ' + escapeHtml(selected.country) : ''));
+    const importedWireGuard = state.importedProfileType === 'wireguard';
+    const importedProtocolName = importedWireGuard ? 'WireGuard' : 'OpenVPN';
+    const profileCredentialsHtml = !importedWireGuard
+      ? '<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:10px"><label style="font-size:11px">Username<input type="text" data-vpn-field="importedUsername" autocomplete="username" value="' + escapeHtml(state.importedUsername || '') + '" placeholder="Optional" style="display:block;width:100%;margin-top:4px"></label><label style="font-size:11px">Password<input type="password" data-vpn-field="importedPassword" autocomplete="current-password" value="' + escapeHtml(state.importedPassword || '') + '" placeholder="Optional" style="display:block;width:100%;margin-top:4px"></label></div>'
+      : '<p class="sub" style="font-size:10px;margin:8px 0 0">WireGuard keys are read from the selected configuration, validated, and stored in a user-restricted temporary tunnel file.</p>';
+    const importProfileHtml = nativeBridge
+      ? '<section style="margin-top:16px;padding:14px;border:1px solid var(--gb);border-radius:14px;background:rgba(20,28,45,.025)">' +
+        '<h3 style="font-size:14px;margin:0 0 4px">Connect to another VPN provider</h3>' +
+        '<p class="sub" style="font-size:11px;margin:0 0 10px">Import a self-contained OpenVPN .ovpn profile or WireGuard .conf file. LifeLink controls the Windows tunnel engine from this workspace; no separate VPN tray window is needed.</p>' +
+        '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><input type="file" accept=".ovpn,.conf,application/x-openvpn-profile,text/plain" data-vpn-profile-file aria-label="Choose OpenVPN or WireGuard profile" style="max-width:100%"><span class="tag">' + (state.importedProfileBase64 ? importedProtocolName + ' profile ready' : state.activeProfileName ? 'Active profile: ' + escapeHtml(state.activeProfileName) : 'No profile selected') + '</span></div>' +
+        (state.importedProfileName ? '<p class="sub" style="font-size:11px;margin:7px 0 0">Selected: <b>' + escapeHtml(state.importedProfileName) + '</b> · ' + escapeHtml(importedProtocolName) + ' · ' + Math.round((state.importedProfileBytes || 0) / 1024) + ' KB</p>' : '') +
+        profileCredentialsHtml +
+        (importedWireGuard ? '' : '<p class="sub" style="font-size:10px;margin:8px 0 0">OpenVPN profiles must include certificates and keys inline. Profiles that depend on external files, scripts, plugins or management directives are rejected. Credentials are used only for this session and are not saved to your LifeLink account.</p>') +
+        '<div class="row" style="border:0;justify-content:flex-end;gap:8px;margin-top:10px"><button type="button" class="btn" data-vpn-action="clear-profile" ' + (state.importedProfileBase64 && !sessionActive ? '' : 'disabled') + '>Clear profile</button><button type="button" class="btn pri" data-vpn-action="connect-profile" ' + (state.importedProfileBase64 && !sessionActive && state.connectionStatus !== 'error' ? '' : 'disabled') + '>Connect with ' + importedProtocolName + '</button></div>' +
+        '</section>'
+      : '';
     panel.innerHTML = [
       '<section class="glass card" style="grid-column:1/-1;padding:20px">',
       '<div class="row" style="justify-content:space-between;gap:12px;flex-wrap:wrap;border:0;padding-top:0">',
-      '<div><h2 style="margin:0">LifeLink VPN</h2><p class="sub" style="margin:4px 0 0">Free public relays · LifeLink-managed native Windows SSTP and L2TP/IPsec connectors</p></div>',
-      '<span class="tag low">Adaptive SSTP + L2TP/IPsec</span></div>',
+      '<div><h2 style="margin:0">LifeLink VPN</h2><p class="sub" style="margin:4px 0 0">Free VPN Gate relays with Windows native SSTP/L2TP/IPsec plus imported OpenVPN and WireGuard providers</p></div>',
+      '<span class="tag low">Four Windows tunnel options</span></div>',
       '<div class="row" style="gap:8px;flex-wrap:wrap"><button type="button" class="btn pri" data-vpn-action="automatic" ' + (sessionActive ? 'disabled ' : '') + 'aria-pressed="' + String(state.mode === 'automatic') + '">⚡ Automatic</button><button type="button" class="btn" data-vpn-action="manual" ' + (sessionActive ? 'disabled ' : '') + 'aria-pressed="' + String(state.mode === 'manual') + '">🌐 Manual selection</button><button type="button" class="btn" data-vpn-action="refresh">↻ Refresh free servers</button></div>',
       '<p class="sub" style="margin:8px 0 12px">' + escapeHtml(state.status) + '</p>',
       '<div class="row" style="gap:10px;flex-wrap:wrap"><label for="lifelink-vpn-country" style="font-size:12px;font-weight:600">Free country</label><select id="lifelink-vpn-country" data-vpn-action="country" ' + (sessionActive ? 'disabled ' : '') + 'style="max-width:260px"><option value="all">All free locations</option>' + countries.map(country => '<option value="' + escapeHtml(country) + '"' + (country === selectedCountry ? ' selected' : '') + '>' + escapeHtml(country) + '</option>').join('') + '</select><span class="tag">' + visible.length + ' available</span></div>',
@@ -315,14 +363,16 @@
       '</div>',
       servers.length ? '' : '<p class="sub">No free VPN servers were returned. Refresh to try again.</p>',
       '<div class="row" style="border-top:1px solid var(--gb);margin-top:14px;padding-top:14px;gap:8px;flex-wrap:wrap"><button type="button" class="btn pri" data-vpn-action="connect" ' + (connectDisabled ? 'disabled' : '') + '>' + connectLabel + '</button><span class="sub" style="margin:0">' + escapeHtml(state.connectionMessage) + runtimeLink + '</span></div>',
+      importProfileHtml,
+      liveConsoleHtml,
       diagnosticHtml,
-      '<p class="sub" style="font-size:11px;margin:12px 0 0">These are volunteer-operated public relays, not audited commercial VPN servers. Availability and privacy practices vary. Do not use unknown relays for sensitive accounts. LifeLink never substitutes paid servers or paid trials.</p>',
+      '<p class="sub" style="font-size:11px;margin:12px 0 0">VPN Gate endpoints are volunteer-operated public relays, not audited commercial VPN servers. Imported provider profiles are subject to provider terms. LifeLink currently supports Windows only for device-wide tunnels; firewall coverage is limited to wired/wireless interfaces and has not completed independent DNS/IPv6 leak testing.</p>',
       '</section>'
     ].join('');
   }
 
   function mount(panel) {
-    const state = activeVpnState || { mode: 'automatic', country: 'all', servers: [], selectedId: '', status: 'Searching the free VPN directory…', loading: false, connectionStatus: 'disconnected', connectionMessage: 'Checking native VPN engine…', failedServerIds: [], retryCount: 0, diagnosticHistory: loadVpnDiagnostics(root), lastRelay: loadLastRelay(root) };
+    const state = activeVpnState || { mode: 'automatic', country: 'all', servers: [], selectedId: '', status: 'Searching the free VPN directory…', loading: false, connectionStatus: 'disconnected', connectionMessage: 'Checking native VPN engine…', failedServerIds: [], retryCount: 0, diagnosticHistory: loadVpnDiagnostics(root), managementEvents: [], managementState: 'Waiting for LifeLink VPN', bytesReceived: 0, bytesSent: 0, importedProfileBase64: '', importedProfileName: '', importedProfileBytes: 0, importedProfileType: 'openvpn', importedUsername: '', importedPassword: '', activeProfileName: '', activeProfileType: '', lastRelay: loadLastRelay(root) };
     activeVpnState = state;
     activeVpnManualPanel = panel;
     const update = () => {
@@ -337,6 +387,7 @@
       connectionAttempt += 1;
       state.selectedId = chosen.id;
       state.activeProfileName = '';
+      state.activeProfileType = '';
       state.lastRelay = saveLastRelay(root, { id: chosen.id, label: chosen.country + ' · ' + chosen.ip, kind: 'relay' });
       state.managementEvents = [];
       state.managementState = 'Starting LifeLink native VPN';
@@ -518,6 +569,56 @@
         update();
       } else if (action === 'refresh') {
         void refresh();
+      } else if (action === 'clear-profile') {
+        if (isVpnSessionActive(state.connectionStatus)) return;
+        state.importedProfileBase64 = '';
+        state.importedProfileName = '';
+        state.importedProfileBytes = 0;
+        state.importedProfileType = 'openvpn';
+        state.importedUsername = '';
+        state.importedPassword = '';
+        update();
+      } else if (action === 'connect-profile') {
+        if (!nativeBridge || typeof nativeBridge.postMessage !== 'function') {
+          state.connectionMessage = 'Open LifeLink Desktop to connect an imported VPN profile.';
+          update();
+          return;
+        }
+        if (!state.importedProfileBase64 || isVpnSessionActive(state.connectionStatus) || state.connectionStatus === 'error') return;
+        const profileType = state.importedProfileType === 'wireguard' ? 'wireguard' : 'openvpn';
+        const protocolName = profileType === 'wireguard' ? 'WireGuard' : 'OpenVPN';
+        const profileName = String(state.importedProfileName || ('Imported ' + protocolName + ' profile')).replace(/\\.(?:ovpn|conf)$/i, '').slice(0, 120);
+        state.mode = 'manual';
+        state.activeProfileName = profileName;
+        state.activeProfileType = profileType;
+        state.selectedId = 'profile:' + profileName;
+        state.lastRelay = saveLastRelay(root, { id: state.selectedId, label: profileName + ' · imported ' + protocolName + ' profile', kind: 'profile' });
+        state.managementEvents = [];
+        state.managementState = 'Starting imported ' + protocolName + ' profile';
+        state.bytesReceived = 0;
+        state.bytesSent = 0;
+        state.connectionStatus = 'connecting';
+        state.connectionMessage = 'Starting a ' + protocolName + ' connection to ' + profileName + '…';
+        update();
+        try {
+          nativeBridge.postMessage({
+            type: 'lifelink.vpn.connectProfile',
+            profileType,
+            configBase64: state.importedProfileBase64,
+            profileName,
+            username: profileType === 'openvpn' ? state.importedUsername || '' : '',
+            password: profileType === 'openvpn' ? state.importedPassword || '' : ''
+          });
+          state.importedProfileBase64 = '';
+          state.importedUsername = '';
+          state.importedPassword = '';
+          state.connectionMessage = protocolName + ' profile sent to LifeLink. Sensitive profile data has been cleared from the page.';
+          update();
+        } catch (error) {
+          state.connectionStatus = 'error';
+          state.connectionMessage = 'LifeLink could not send the imported ' + protocolName + ' profile to the desktop VPN engine: ' + String(error && error.message || error);
+          update();
+        }
       } else if (action === 'connect') {
         if (!nativeBridge || typeof nativeBridge.postMessage !== 'function') {
           state.connectionMessage = 'The native VPN hand-off is available in the installed LifeLink Desktop app.';
@@ -550,6 +651,11 @@
         startServer(chosen);
       }
     });
+    panel.addEventListener('input', event => {
+      const field = event.target && event.target.dataset && event.target.dataset.vpnField;
+      if (field === 'importedUsername' || field === 'importedPassword')
+        state[field] = String(event.target.value || '');
+    });
     panel.addEventListener('change', event => {
       if (event.target.matches('[data-vpn-action="country"]')) {
         if (isVpnSessionActive(state.connectionStatus)) return;
@@ -558,6 +664,53 @@
         if (first) state.selectedId = first.id;
         update();
         return;
+      }
+      if (event.target.matches('[data-vpn-profile-file]')) {
+        const file = event.target.files && event.target.files[0];
+        if (!file) return;
+        if (file.size <= 0 || file.size > 512 * 1024) {
+          state.connectionMessage = 'VPN profile must be between 1 byte and 512 KiB.';
+          state.importedProfileBase64 = '';
+          state.importedProfileName = '';
+          update();
+          return;
+        }
+        if (!/\\.(?:ovpn|conf)$/i.test(file.name || '')) {
+          state.connectionMessage = 'Choose an .ovpn or .conf VPN profile.';
+          update();
+          return;
+        }
+        const reader = new root.FileReader();
+        reader.onerror = () => { state.connectionMessage = 'LifeLink could not read the selected VPN profile.'; update(); };
+        reader.onload = () => {
+          try {
+            const bytes = new Uint8Array(reader.result);
+            const decodedText = new root.TextDecoder('utf-8', { fatal: true }).decode(bytes);
+            const detectedProfileType = detectImportedProfileType(decodedText);
+            if (!detectedProfileType) throw new Error('The file is neither a recognised WireGuard configuration nor an OpenVPN client profile.');
+            let binary = '';
+            for (let offset = 0; offset < bytes.length; offset += 0x8000)
+              binary += String.fromCharCode(...bytes.subarray(offset, Math.min(offset + 0x8000, bytes.length)));
+            state.importedProfileBase64 = root.btoa(binary);
+            state.importedProfileName = file.name;
+            state.importedProfileBytes = file.size;
+            state.importedProfileType = detectedProfileType;
+            if (detectedProfileType === 'wireguard') {
+              state.importedUsername = '';
+              state.importedPassword = '';
+            }
+            state.connectionMessage = (detectedProfileType === 'wireguard' ? 'WireGuard' : 'OpenVPN') +
+              ' profile detected. LifeLink will validate and connect using its matching Windows tunnel engine.';
+          } catch (error) {
+            state.importedProfileBase64 = '';
+            state.importedProfileName = '';
+            state.importedProfileBytes = 0;
+            state.importedProfileType = 'openvpn';
+            state.connectionMessage = 'LifeLink could not identify this VPN profile: ' + String(error && error.message || error);
+          }
+          update();
+        };
+        reader.readAsArrayBuffer(file);
       }
     });
     update();
@@ -575,8 +728,9 @@
     const actionText = connected || status === 'error' ? 'Disconnect LifeLink VPN' :
       status === 'connecting' || status === 'disconnecting' ? 'Connection in progress' : 'Connect automatically';
     const locationText = selected ? escapeHtml(selected.country + ' · ' + selected.ip) :
-      (state.lastRelay && state.lastRelay.label ? escapeHtml(state.lastRelay.label) :
-        (state.loading ? 'Finding a suitable free relay…' : 'Automatic · best available free relay'));
+      (state.activeProfileName ? escapeHtml(state.activeProfileName + ' · imported ' + (state.activeProfileType === 'wireguard' ? 'WireGuard' : 'OpenVPN') + ' profile') :
+        (state.lastRelay && state.lastRelay.label ? escapeHtml(state.lastRelay.label) :
+          (state.loading ? 'Finding a suitable free relay…' : 'Automatic · best available free relay')));
     panel.innerHTML = '<div class="ll-vpn-quick">' +
       '<button type="button" class="ll-vpn-power' + (connected ? ' is-connected' : '') + (status === 'connecting' ? ' is-connecting' : '') + '" data-vpn-quick-action="power" aria-label="' + escapeHtml(actionText) + '" title="' + escapeHtml(actionText) + '"' +
         (status === 'connecting' || status === 'disconnecting' || (state.loading && !state.servers.length) ? ' disabled' : '') + '>' +
@@ -615,7 +769,7 @@
     };
   }
 
-  const api = { parseCsvLine, parseServerDirectory, rankServers, loadServers, isVpnSessionActive, hasNativeMacVpnBridge, loadVpnDiagnostics, saveVpnDiagnostic, formatBytes, normaliseManagementEvent, loadLastRelay, saveLastRelay, renderQuickIsland, mountQuickIsland, mount };
+  const api = { parseCsvLine, parseServerDirectory, rankServers, loadServers, isVpnSessionActive, hasNativeMacVpnBridge, detectImportedProfileType, loadVpnDiagnostics, saveVpnDiagnostic, formatBytes, normaliseManagementEvent, loadLastRelay, saveLastRelay, renderQuickIsland, mountQuickIsland, mount };
   if (root) root.LifeLinkNetwork = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);
