@@ -712,6 +712,9 @@
       : selected ? escapeHtml(selected.country + ' · ' + selected.ip) :
         (state.lastRelay && state.lastRelay.label ? escapeHtml(state.lastRelay.label) :
           (state.loading ? 'Finding a suitable free relay…' : 'Automatic · best available free relay'));
+    const protectionNote = state.activeProfileType === 'wireguard'
+      ? 'WireGuard for Windows also applies its built-in single-peer /0 kill switch. LifeLink’s additional outer-endpoint firewall rules cover wired/wireless interfaces; other adapters and live DNS/IPv6 leak paths still require testing.'
+      : 'Limited protection: public IPv4, off-tunnel IPv6 and common DNS ports are blocked on wired/Wi-Fi only; other adapters and full DNS leak protection are not verified.';
     panel.innerHTML = '<div class="ll-vpn-quick">' +
       '<button type="button" class="ll-vpn-power' + (connected ? ' is-connected' : '') + (status === 'connecting' ? ' is-connecting' : '') + '" data-vpn-quick-action="power" aria-label="' + escapeHtml(actionText) + '" title="' + escapeHtml(actionText) + '"' +
         (status === 'connecting' || status === 'disconnecting' || (state.loading && !state.servers.length) ? ' disabled' : '') + '>' +
@@ -719,7 +722,7 @@
       '<div class="ll-vpn-quick-copy"><div class="ll-vpn-quick-status"><span class="ll-vpn-quick-dot' + (connected ? ' is-connected' : status === 'connecting' ? ' is-connecting' : '') + '"></span><strong>' + escapeHtml(statusText) + '</strong></div>' +
       '<div class="ll-vpn-quick-meta">' + locationText + '</div>' +
       '<p class="sub">' + escapeHtml(state.connectionMessage || state.status || 'LifeLink VPN is ready.') + '</p>' +
-      (connected ? '<p class="sub" role="note" style="margin:6px 0 0;color:var(--mut)">Limited protection: public IPv4, off-tunnel IPv6 and common DNS ports are blocked on wired/Wi-Fi only; other adapters and full DNS leak protection are not verified.</p>' : '') +
+      (connected ? '<p class="sub" role="note" style="margin:6px 0 0;color:var(--mut)">' + escapeHtml(protectionNote) + '</p>' : '') +
       (connected ? '<div class="ll-vpn-quick-meta">↓ ' + escapeHtml(formatBytes(state.bytesReceived)) + ' · ↑ ' + escapeHtml(formatBytes(state.bytesSent)) + '</div>' : '') +
       '</div>' +
       '</div>';
