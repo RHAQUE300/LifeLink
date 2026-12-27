@@ -239,8 +239,10 @@ Check(wireGuardEngineSource.Contains("WireGuardRecoveryRequiredException", Strin
 Check(wireGuardInstallerSource.Contains("DO_NOT_LAUNCH=1", StringComparison.Ordinal) &&
       wireGuardInstallerSource.Contains("wireguard-", StringComparison.Ordinal) &&
       wireGuardInstallerSource.Contains("VerifyAuthenticodeSignature", StringComparison.Ordinal) &&
+      wireGuardInstallerSource.Contains("process.ExitCode == 3010", StringComparison.Ordinal) &&
+      wireGuardInstallerSource.Contains("requires a restart before its tunnel driver can be used", StringComparison.Ordinal) &&
       wireGuardInstallerSource.Contains("TimeSpan.FromMinutes(4)", StringComparison.Ordinal),
-    "the pinned signed WireGuard runtime must install on demand without launching its tray manager and use a bounded installer timeout");
+    "the pinned signed WireGuard runtime must validate the installed executable, avoid launching its tray manager and require a reboot if Windows Installer requests one");
 Check(mainWindowSource.Contains("lifelink.vpn.connectProfile", StringComparison.Ordinal) &&
       mainWindowSource.Contains("WireGuardDependencyInstaller.EnsureInstalled", StringComparison.Ordinal) &&
       mainWindowSource.Contains("WireGuardEngine_StatusChanged", StringComparison.Ordinal),
