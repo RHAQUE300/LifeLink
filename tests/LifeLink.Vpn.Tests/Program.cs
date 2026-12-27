@@ -56,9 +56,9 @@ try
             "WireGuardNT configuration must contain exactly one validated peer");
         Check(System.Buffers.Binary.BinaryPrimitives.ReadUInt32LittleEndian(nativeConfiguration.AsSpan(80, 4)) == 45,
             "WireGuardNT peer flags must include public key, endpoint, full-route replacement and keepalive");
-        Check(System.Buffers.Binary.BinaryPrimitives.ReadUInt16LittleEndian(nativeConfiguration.AsSpan(154, 2)) == 2 &&
-              System.Buffers.Binary.BinaryPrimitives.ReadUInt16BigEndian(nativeConfiguration.AsSpan(156, 2)) == 51820 &&
-              nativeConfiguration.AsSpan(158, 4).SequenceEqual(IPAddress.Parse("1.1.1.1").GetAddressBytes()),
+        Check(System.Buffers.Binary.BinaryPrimitives.ReadUInt16LittleEndian(nativeConfiguration.AsSpan(156, 2)) == 2 &&
+              System.Buffers.Binary.BinaryPrimitives.ReadUInt16BigEndian(nativeConfiguration.AsSpan(158, 2)) == 51820 &&
+              nativeConfiguration.AsSpan(160, 4).SequenceEqual(IPAddress.Parse("1.1.1.1").GetAddressBytes()),
             "WireGuardNT outer endpoint must be the pinned IPv4 relay and use network-order UDP port");
         Check(System.Buffers.Binary.BinaryPrimitives.ReadUInt32LittleEndian(nativeConfiguration.AsSpan(208, 4)) == 2 &&
               System.Buffers.Binary.BinaryPrimitives.ReadUInt16LittleEndian(nativeConfiguration.AsSpan(232, 2)) == 2 &&
