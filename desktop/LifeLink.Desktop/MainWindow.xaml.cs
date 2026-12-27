@@ -125,6 +125,7 @@ public partial class MainWindow : Window
     private bool _startupSoundPlayed;
     private bool _shutdownSoundStarted;
     private LifeLinkVpnEngine? _lifeLinkVpnEngine;
+    private long _vpnTelemetrySequence;
 
     public MainWindow()
     {
@@ -2892,7 +2893,10 @@ public partial class MainWindow : Window
         var payload = JsonSerializer.Serialize(new
         {
             type = "lifelink.vpnTelemetry",
+            sequence = System.Threading.Interlocked.Increment(ref _vpnTelemetrySequence),
             kind = "bytecount",
+            state = _lifeLinkVpnEngine?.Snapshot().Status ?? "unknown",
+            message = "Live VPN adapter counters.",
             bytesReceived,
             bytesSent,
             timestampUtc = DateTime.UtcNow.ToString("O")
@@ -2917,9 +2921,24 @@ public partial class MainWindow : Window
     {
         var connectedSinceUtc = _lifeLinkVpnEngine?.ConnectedSinceUtc?.ToString("O");
         var payload = JsonSerializer.Serialize(new { type = "lifelink.vpnStatus", status, message, connected, connectedSinceUtc });
+        var telemetryPayload = JsonSerializer.Serialize(new
+        {
+            type = "lifelink.vpnTelemetry",
+            sequence = System.Threading.Interlocked.Increment(ref _vpnTelemetrySequence),
+            kind = "state",
+            state = status.ToUpperInvariant(),
+            message,
+            timestampUtc = DateTime.UtcNow.ToString("O"),
+            bytesReceived = (long?)null,
+            bytesSent = (long?)null
+        });
         void Publish()
         {
-            try { LifeLinkView.CoreWebView2?.PostWebMessageAsJson(payload); }
+            try
+            {
+                LifeLinkView.CoreWebView2?.PostWebMessageAsJson(payload);
+                LifeLinkView.CoreWebView2?.PostWebMessageAsJson(telemetryPayload);
+            }
             catch (Exception ex) { StartupDiagnostics.Write("Could not publish VPN status to LifeLink.", ex); }
         }
         if (Dispatcher.CheckAccess()) Publish();
