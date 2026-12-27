@@ -211,6 +211,8 @@ catch (TargetInvocationException ex) { unsupported = ex.InnerException; }
 Check(unsupported is NotSupportedException, "unknown protocol profiles must fail closed");
 
 
+var killSwitchSource = File.ReadAllText(Path.Combine(
+    "desktop", "LifeLink.Desktop", "Vpn", "WindowsVpnKillSwitch.cs"));
 var engineSource = File.ReadAllText(Path.Combine(
     "desktop", "LifeLink.Desktop", "Vpn", "LifeLinkVpnEngine.cs"));
 var rasStateCheckStart = engineSource.IndexOf("private async Task<bool> IsRasConnectedAsync", StringComparison.Ordinal);
@@ -261,6 +263,11 @@ Check(engineSource.Contains("_connectors.Register(VpnProtocol.WireGuard", String
       engineSource.Contains("ConnectWireGuardAsync", StringComparison.Ordinal) &&
       engineSource.Contains("WindowsWireGuardTunnelService.BuildStopScript()", StringComparison.Ordinal),
     "the imported WireGuard connector must be registered and integrated with engine recovery and safe teardown");
+var enableMethodStart = killSwitchSource.IndexOf("public async Task EnableAsync", StringComparison.Ordinal);
+var enableMethodEnd = killSwitchSource.IndexOf("public async Task DisableAsync", enableMethodStart, StringComparison.Ordinal);
+Check(enableMethodStart >= 0 && enableMethodEnd > enableMethodStart &&
+      killSwitchSource[enableMethodStart..enableMethodEnd].Contains("additionalSetupScript, additionalTeardownScript", StringComparison.Ordinal),
+    "the firewall wrapper must forward the WireGuard stop script into setup rollback so a partially started service is stopped before rules are removed");
 Check(engineSource.Contains("profile.Endpoint.Host + \":\" + profile.Endpoint.Port", StringComparison.Ordinal),
     "non-standard SSTP ports must be passed to the Windows RAS server address");
 Check(engineSource.Contains("Get-NetRoute -DestinationPrefix '0.0.0.0/0'", StringComparison.Ordinal),

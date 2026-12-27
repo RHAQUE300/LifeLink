@@ -91,7 +91,7 @@ internal sealed class WindowsVpnKillSwitch
             return;
         }
 
-        var script = BuildEnableScript(canonicalRelay, connectionName, blockedIpv4, _markerPath, additionalSetupScript);
+        var script = BuildEnableScript(canonicalRelay, connectionName, blockedIpv4, _markerPath, additionalSetupScript, additionalTeardownScript);
         await RunElevatedScriptAsync(script, cancellationToken).ConfigureAwait(false);
 
         if (!IsActive || !await VerifyProtectionAsync(cancellationToken).ConfigureAwait(false))
