@@ -305,9 +305,9 @@
     panel.innerHTML = [
       '<section class="glass card" style="grid-column:1/-1;padding:20px">',
       '<div class="row" style="justify-content:space-between;gap:12px;flex-wrap:wrap;border:0;padding-top:0">',
-      '<div><h2 style="margin:0">LifeLink VPN</h2><p class="sub" style="margin:4px 0 0">Free public relays · LifeLink-managed native Windows SSTP and L2TP/IPsec connectors</p></div>',
-      '<span class="tag low">Adaptive SSTP + L2TP/IPsec</span></div>',
-      '<div class="row" style="gap:8px;flex-wrap:wrap"><button type="button" class="btn pri" data-vpn-action="automatic" ' + (sessionActive ? 'disabled ' : '') + 'aria-pressed="' + String(state.mode === 'automatic') + '">⚡ Automatic</button><button type="button" class="btn" data-vpn-action="manual" ' + (sessionActive ? 'disabled ' : '') + 'aria-pressed="' + String(state.mode === 'manual') + '">🌐 Manual selection</button><button type="button" class="btn" data-vpn-action="refresh">↻ Refresh free servers</button></div>',
+      '<div><h2 style="margin:0">LifeLink VPN</h2><p class="sub" style="margin:4px 0 0">Free public relays plus imported WireGuard profiles · LifeLink-managed native Windows connectors</p></div>',
+      '<span class="tag low">SSTP + L2TP/IPsec · WireGuard import</span></div>',
+      '<div class="row" style="gap:8px;flex-wrap:wrap"><button type="button" class="btn pri" data-vpn-action="automatic" ' + (sessionActive ? 'disabled ' : '') + 'aria-pressed="' + String(state.mode === 'automatic') + '">⚡ Automatic</button><button type="button" class="btn" data-vpn-action="manual" ' + (sessionActive ? 'disabled ' : '') + 'aria-pressed="' + String(state.mode === 'manual') + '">🌐 Manual selection</button><button type="button" class="btn" data-vpn-action="refresh">↻ Refresh free servers</button><button type="button" class="btn" data-vpn-action="import-wireguard" ' + (sessionActive ? 'disabled ' : '') + '>Import WireGuard .conf</button></div>',
       '<p class="sub" style="margin:8px 0 12px">' + escapeHtml(state.status) + '</p>',
       '<div class="row" style="gap:10px;flex-wrap:wrap"><label for="lifelink-vpn-country" style="font-size:12px;font-weight:600">Free country</label><select id="lifelink-vpn-country" data-vpn-action="country" ' + (sessionActive ? 'disabled ' : '') + 'style="max-width:260px"><option value="all">All free locations</option>' + countries.map(country => '<option value="' + escapeHtml(country) + '"' + (country === selectedCountry ? ' selected' : '') + '>' + escapeHtml(country) + '</option>').join('') + '</select><span class="tag">' + visible.length + ' available</span></div>',
       '<div style="display:grid;gap:8px;margin-top:14px">',
@@ -518,6 +518,21 @@
         update();
       } else if (action === 'refresh') {
         void refresh();
+      } else if (action === 'import-wireguard') {
+        if (isVpnSessionActive(state.connectionStatus)) return;
+        if (!nativeBridge || typeof nativeBridge.postMessage !== 'function') {
+          state.connectionMessage = 'WireGuard profile import is available in the installed LifeLink Desktop app.';
+          update();
+          return;
+        }
+        state.status = 'Choose a WireGuard .conf profile. Its private key remains on this device.';
+        update();
+        try {
+          nativeBridge.postMessage({ type: 'lifelink.vpn.importWireGuard' });
+        } catch (error) {
+          state.connectionMessage = 'LifeLink could not open the native WireGuard import dialog: ' + String(error && error.message || error);
+          update();
+        }
       } else if (action === 'connect') {
         if (!nativeBridge || typeof nativeBridge.postMessage !== 'function') {
           state.connectionMessage = 'The native VPN hand-off is available in the installed LifeLink Desktop app.';

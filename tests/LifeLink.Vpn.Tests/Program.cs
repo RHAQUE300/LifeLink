@@ -105,6 +105,19 @@ var catalogNames = catalog.Cast<object>().Select(item => item.GetType().GetPrope
 Check(catalogNames.Length == 5, "the protocol catalogue should retain the five planned protocol families");
 
 var credentialType = assembly.GetType("LifeLink.Desktop.Vpn.VpnCredentialKind", throwOnError: true)!;
+var wireGuardDescriptor = catalog.Cast<object>().Single(item =>
+    item.GetType().GetProperty("Protocol")!.GetValue(item)!.ToString() == "WireGuard");
+Check((bool)wireGuardDescriptor.GetType().GetProperty("SupportsConfigurationImport")!.GetValue(wireGuardDescriptor)!,
+    "WireGuard must explicitly advertise configuration-import support");
+var publicKeyKind = Enum.Parse(credentialType, "PublicKey");
+var customWireGuard = normalize.Invoke(null, new object?[]
+{
+    "WireGuard", "wg.example.net", 51999, "imported-profile", new Dictionary<string, string>(),
+    publicKeyKind, null, null, "Imported profile", false, "1.1.1.1"
+})!;
+var customWireGuardEndpoint = customWireGuard.GetType().GetProperty("Endpoint")!.GetValue(customWireGuard)!;
+Check((int)customWireGuardEndpoint.GetType().GetProperty("Port")!.GetValue(customWireGuardEndpoint)! == 51999,
+    "WireGuard profile imports must preserve provider-assigned UDP ports");
 var usernamePassword = Enum.Parse(credentialType, "UsernamePassword");
 var parameters = new Dictionary<string, string>();
 var normalized = normalize.Invoke(null, new object?[]
@@ -244,6 +257,10 @@ Check(connectorSetupSource.Contains("Existing LifeLink RAS profile changed state
 
 Check(engineSource.Contains("profile.Endpoint.IpAddress", StringComparison.Ordinal),
     "L2TP/IPsec must connect to the published relay IP instead of resolving its hostname again");
+Check(engineSource.Contains("_connectors.Register(VpnProtocol.WireGuard", StringComparison.Ordinal) &&
+      engineSource.Contains("ConnectWireGuardAsync", StringComparison.Ordinal) &&
+      engineSource.Contains("WindowsWireGuardTunnelService.BuildStopScript()", StringComparison.Ordinal),
+    "the imported WireGuard connector must be registered and integrated with engine recovery and safe teardown");
 Check(engineSource.Contains("profile.Endpoint.Host + \":\" + profile.Endpoint.Port", StringComparison.Ordinal),
     "non-standard SSTP ports must be passed to the Windows RAS server address");
 Check(engineSource.Contains("Get-NetRoute -DestinationPrefix '0.0.0.0/0'", StringComparison.Ordinal),
@@ -269,6 +286,9 @@ var buildBlockRanges = killSwitchType.GetMethod("BuildPublicIpv4BlockRanges", Bi
 var buildEnableScript = killSwitchType.GetMethod("BuildEnableScript", BindingFlags.NonPublic | BindingFlags.Static)!;
 var buildVerifyScript = killSwitchType.GetMethod("BuildVerifyScript", BindingFlags.NonPublic | BindingFlags.Static)!;
 var buildDisableScript = killSwitchType.GetMethod("BuildDisableScript", BindingFlags.NonPublic | BindingFlags.Static)!;
+var wireGuardServiceType = assembly.GetType("LifeLink.Desktop.Vpn.WindowsWireGuardTunnelService", throwOnError: true)!;
+var buildWireGuardInstallScript = wireGuardServiceType.GetMethod("BuildInstallScript", BindingFlags.Public | BindingFlags.Static)!;
+var buildWireGuardStopScript = wireGuardServiceType.GetMethod("BuildStopScript", BindingFlags.Public | BindingFlags.Static)!;
 var killSwitchRanges = ((IEnumerable<string>)buildBlockRanges.Invoke(null, new object[] { "1.1.1.1" })!).ToArray();
 static uint ToIpv4Number(string value) =>
     System.Buffers.Binary.BinaryPrimitives.ReadUInt32BigEndian(IPAddress.Parse(value).GetAddressBytes());
@@ -291,13 +311,22 @@ Check(!RangeContains(killSwitchRanges, "10.1.2.3") &&
       !RangeContains(killSwitchRanges, "255.255.255.255"),
     "private LAN and DHCP broadcast destinations must be excluded from public IPv4 block ranges");
 
+var wireGuardInstallScript = (string)buildWireGuardInstallScript.Invoke(null, new object[]
+{
+    @"C:\Program Files\RHAQUE300\LifeLink\LifeLink.exe",
+    @"C:\Users\Test\AppData\Local\LifeLink\Vpn\WireGuard\LifeLink.conf",
+    "S-1-5-21-1000-1000-1000-1001"
+})!;
+var wireGuardStopScript = (string)buildWireGuardStopScript.Invoke(null, Array.Empty<object>())!;
+
 var enableScript = (string)buildEnableScript.Invoke(null, new object[]
 {
-    "1.1.1.1", "LifeLink-0123456789AB", killSwitchRanges, @"C:\Users\Test\AppData\Local\LifeLink\Vpn\kill-switch.active"
+    "1.1.1.1", "LifeLink-0123456789AB", killSwitchRanges,
+    @"C:\Users\Test\AppData\Local\LifeLink\Vpn\kill-switch.active", null
 })!;
 var disableScript = (string)buildDisableScript.Invoke(null, new object[]
 {
-    @"C:\Users\Test\AppData\Local\LifeLink\Vpn\kill-switch.active"
+    @"C:\Users\Test\AppData\Local\LifeLink\Vpn\kill-switch.active", null
 })!;
 var verifyScript = (string)buildVerifyScript.Invoke(null, Array.Empty<object>())!;
 
@@ -307,6 +336,8 @@ Directory.CreateDirectory(generatedScriptDirectory);
 File.WriteAllText(Path.Combine(generatedScriptDirectory, "enable.ps1"), enableScript);
 File.WriteAllText(Path.Combine(generatedScriptDirectory, "disable.ps1"), disableScript);
 File.WriteAllText(Path.Combine(generatedScriptDirectory, "verify.ps1"), verifyScript);
+File.WriteAllText(Path.Combine(generatedScriptDirectory, "wireguard-install.ps1"), wireGuardInstallScript);
+File.WriteAllText(Path.Combine(generatedScriptDirectory, "wireguard-stop.ps1"), wireGuardStopScript);
 
 Check(enableScript.Contains("LifeLinkVpnKillSwitchIPv4' + $interfaceType", StringComparison.Ordinal) &&
       enableScript.Contains("LifeLinkVpnKillSwitchIPv6' + $interfaceType", StringComparison.Ordinal),
@@ -335,6 +366,37 @@ Check(disableScript.Contains("Get-NetFirewallRule -Group $group", StringComparis
       disableScript.Contains("Remove-NetFirewallRule", StringComparison.Ordinal) &&
       disableScript.Contains("Remove-Item -LiteralPath $marker", StringComparison.Ordinal),
     "explicit disconnect must remove the firewall policy and its recovery marker");
+Check(wireGuardInstallScript.Contains("WireGuardTunnel$LifeLink", StringComparison.Ordinal) &&
+      wireGuardInstallScript.Contains("/service", StringComparison.Ordinal) &&
+      wireGuardInstallScript.Contains("Nsi", StringComparison.Ordinal) &&
+      wireGuardInstallScript.Contains("TcpIp", StringComparison.Ordinal) &&
+      wireGuardInstallScript.Contains("sidtype", StringComparison.Ordinal) &&
+      wireGuardInstallScript.Contains("unrestricted", StringComparison.Ordinal) &&
+      wireGuardInstallScript.Contains("S-1-5-18", StringComparison.Ordinal) &&
+      wireGuardInstallScript.Contains("S-1-5-32-544", StringComparison.Ordinal),
+    "WireGuard setup must create a LifeLink-owned service with an unrestricted service SID and private config ACL");
+Check(wireGuardStopScript.Contains("Stop-Service -Name $serviceName", StringComparison.Ordinal) &&
+      wireGuardStopScript.Contains("sc.exe delete $serviceName", StringComparison.Ordinal) &&
+      wireGuardStopScript.Contains("firewall lock was retained", StringComparison.Ordinal) &&
+      wireGuardStopScript.Contains("Remove-Item -LiteralPath $configPath", StringComparison.Ordinal),
+    "WireGuard teardown must confirm the service and default routes are down before deleting its private config");
+var setupWithWireGuard = (string)buildEnableScript.Invoke(null, new object[]
+{
+    "1.1.1.1", "LifeLinkWG-0123456789AB", killSwitchRanges,
+    @"C:\Users\Test\AppData\Local\LifeLink\Vpn\kill-switch.active", wireGuardInstallScript
+})!;
+Check(setupWithWireGuard.IndexOf("Get-NetFirewallRule -PolicyStore ActiveStore", StringComparison.Ordinal) <
+      setupWithWireGuard.IndexOf("New-Service -Name $serviceName", StringComparison.Ordinal) &&
+      setupWithWireGuard.IndexOf("New-Service -Name $serviceName", StringComparison.Ordinal) <
+      setupWithWireGuard.IndexOf("WriteAllText($resultPath, 'OK')", StringComparison.Ordinal),
+    "Windows must have an effective firewall lock before the WireGuard tunnel service starts");
+var stopBeforeUnlock = (string)buildDisableScript.Invoke(null, new object[]
+{
+    @"C:\Users\Test\AppData\Local\LifeLink\Vpn\kill-switch.active", wireGuardStopScript
+})!;
+Check(stopBeforeUnlock.IndexOf("Stop-Service -Name $serviceName", StringComparison.Ordinal) <
+      stopBeforeUnlock.IndexOf("Remove-NetFirewallRule", StringComparison.Ordinal),
+    "the WireGuard service must be confirmed down before firewall rules are removed");
 Check(verifyScript.Contains("Get-NetFirewallProfile", StringComparison.Ordinal) &&
       verifyScript.Contains("Get-NetFirewallRule -PolicyStore ActiveStore", StringComparison.Ordinal) &&
       verifyScript.Contains("LifeLinkVpnKillSwitchIPv4Wired", StringComparison.Ordinal) &&

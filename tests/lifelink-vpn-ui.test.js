@@ -102,6 +102,10 @@ const network = require('../lifelink-network.js');
     'automatic mode must let the native engine select only protocols advertised by the official relay directory');
   assert.match(networkSource, /LifeLink will verify each relay’s advertised protocol before connecting/,
     'the UI must describe CSV entries as candidates rather than claiming every entry supports a specific protocol');
+  assert.match(networkSource, /data-vpn-action="import-wireguard"/,
+    'the VPN workspace must expose a WireGuard .conf import action');
+  assert.match(networkSource, /lifelink\.vpn\.importWireGuard/,
+    'the WireGuard import action must invoke the native desktop file picker');
   const integrationsScriptIndex = html.indexOf('<script src="./lifelink-integrations.js"></script>');
   const vpnBootstrapIndex = html.indexOf('<script>if(location.hash');
   const vpnBootstrap = html.slice(vpnBootstrapIndex, vpnBootstrapIndex + 120);
