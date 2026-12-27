@@ -146,6 +146,7 @@ public partial class MainWindow : Window
         _profileRecoveryMarker = Path.Combine(_appDataDirectory, "use-recovery-profile");
         _lifeLinkVpnEngine = new LifeLinkVpnEngine();
         _lifeLinkVpnEngine.StatusChanged += LifeLinkVpnEngine_StatusChanged;
+        _lifeLinkVpnEngine.TrafficUpdated += LifeLinkVpnEngine_TrafficUpdated;
         _backgroundAgentBridge = new BackgroundAgentBridge(_appDataDirectory, AppContext.BaseDirectory);
         _backgroundAgentBridge.BrowserProfilesChanged += BackgroundAgent_BrowserProfilesChanged;
         _backgroundAgentBridge.DownloadedExportsChanged += BackgroundAgent_DownloadedExportsChanged;
@@ -2886,6 +2887,25 @@ public partial class MainWindow : Window
     private void LifeLinkVpnEngine_StatusChanged(string status, string message, bool connected) =>
         SendVpnStatus(status, message, connected);
 
+    private void LifeLinkVpnEngine_TrafficUpdated(long bytesReceived, long bytesSent)
+    {
+        var payload = JsonSerializer.Serialize(new
+        {
+            type = "lifelink.vpnTelemetry",
+            kind = "bytecount",
+            bytesReceived,
+            bytesSent,
+            timestampUtc = DateTime.UtcNow.ToString("O")
+        });
+        void Publish()
+        {
+            try { LifeLinkView.CoreWebView2?.PostWebMessageAsJson(payload); }
+            catch (Exception ex) { StartupDiagnostics.Write("Could not publish VPN traffic telemetry to LifeLink.", ex); }
+        }
+        if (Dispatcher.CheckAccess()) Publish();
+        else Dispatcher.BeginInvoke(new Action(Publish));
+    }
+
     private void PublishVpnStatus()
     {
         var snapshot = _lifeLinkVpnEngine?.Snapshot() ??
@@ -2895,7 +2915,8 @@ public partial class MainWindow : Window
 
     private void SendVpnStatus(string status, string message, bool connected)
     {
-        var payload = JsonSerializer.Serialize(new { type = "lifelink.vpnStatus", status, message, connected });
+        var connectedSinceUtc = _lifeLinkVpnEngine?.ConnectedSinceUtc?.ToString("O");
+        var payload = JsonSerializer.Serialize(new { type = "lifelink.vpnStatus", status, message, connected, connectedSinceUtc });
         void Publish()
         {
             try { LifeLinkView.CoreWebView2?.PostWebMessageAsJson(payload); }
@@ -4108,6 +4129,8 @@ public partial class MainWindow : Window
             SendVpnStatus("disconnecting", "LifeLink is closing and safely disconnecting the VPN tunnel…", false);
             if (_lifeLinkVpnEngine is not null)
                 await _lifeLinkVpnEngine.DisconnectAsync();
+            if (_lifeLinkVpnEngine is not null)
+                _lifeLinkVpnEngine.TrafficUpdated -= LifeLinkVpnEngine_TrafficUpdated;
             _lifeLinkVpnEngine?.Dispose();
             Dispatcher.BeginInvoke(new Action(Close));
         }
@@ -4134,6 +4157,8 @@ public partial class MainWindow : Window
             _appRailHideTimer.Stop();
             _homeBarHideTimer.Stop();
             _appRailClickSuppressionTimer.Stop();
+            if (_lifeLinkVpnEngine is not null)
+                _lifeLinkVpnEngine.TrafficUpdated -= LifeLinkVpnEngine_TrafficUpdated;
             _lifeLinkVpnEngine?.Dispose();
             _backgroundAgentBridge?.Dispose();
             foreach (var pane in _workspacePanes)
