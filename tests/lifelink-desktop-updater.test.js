@@ -4,6 +4,7 @@ const fs = require('node:fs');
 const project = fs.readFileSync('desktop/LifeLink.Desktop/LifeLink.Desktop.csproj', 'utf8');
 const app = fs.readFileSync('desktop/LifeLink.Desktop/App.xaml.cs', 'utf8');
 const vpnEngine = fs.readFileSync('desktop/LifeLink.Desktop/Vpn/LifeLinkVpnEngine.cs', 'utf8');
+const wireGuardService = fs.readFileSync('desktop/LifeLink.Desktop/Vpn/WindowsWireGuardTunnelService.cs', 'utf8');
 const window = fs.readFileSync('desktop/LifeLink.Desktop/MainWindow.xaml.cs', 'utf8');
 const windowXaml = fs.readFileSync('desktop/LifeLink.Desktop/MainWindow.xaml', 'utf8');
 const agentBridge = fs.readFileSync('desktop/LifeLink.Desktop/BackgroundAgentBridge.cs', 'utf8');
@@ -16,6 +17,19 @@ const desktopDocs = fs.readFileSync('desktop/README.md', 'utf8');
 const html = fs.readFileSync('index.html', 'utf8');
 
 assert.match(project, /<PackageReference Include="Velopack" Version="1\.2\.161" \/>/);
+assert.doesNotMatch(project, /WireGuardRuntime|tunnel\.dll|wireguard\.dll/i,
+  'LifeLink must not package a private WireGuard runtime');
+assert.match(wireGuardService, /https:\/\/download\.wireguard\.com\/windows-client\/wireguard-installer\.exe/,
+  'LifeLink must obtain the normal official WireGuard installer');
+assert.match(wireGuardService, /Get-AuthenticodeSignature/,
+  'the official WireGuard installer and executable must be publisher-signature checked');
+assert.match(wireGuardService, /\/installtunnelservice/,
+  'LifeLink must create tunnels through the official WireGuard service interface');
+assert.match(wireGuardService, /\/uninstalltunnelservice/,
+  'LifeLink must remove tunnels through the official WireGuard service interface');
+assert.doesNotMatch(wireGuardService, /DllImport|WireGuardTunnelService\(/,
+  'LifeLink must not host or P/Invoke the embedded WireGuard tunnel runtime');
+
 assert.match(project, /<ApplicationDefinition Remove="App\.xaml" \/>/);
 assert.match(project, /<Page Include="App\.xaml" \/>/);
 assert.match(project, /<StartupObject>LifeLink\.Desktop\.App<\/StartupObject>/);
