@@ -212,6 +212,10 @@ internal sealed class WindowsVpnKillSwitch
             foreach (var protocol in GetBlockedRelayIpProtocols(policy.AllowEsp))
                 names.Add("LifeLinkVpnKillSwitchRelayProtocol" + protocol + interfaceType);
         }
+        names.Add("LifeLinkVpnKillSwitchRelayTcpAllAdapters");
+        names.Add("LifeLinkVpnKillSwitchRelayUdpAllAdapters");
+        foreach (var protocol in GetBlockedRelayIpProtocols(policy.AllowEsp))
+            names.Add("LifeLinkVpnKillSwitchRelayProtocol" + protocol + "AllAdapters");
         return names.ToArray();
     }
 
