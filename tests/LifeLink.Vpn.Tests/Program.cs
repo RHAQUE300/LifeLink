@@ -321,79 +321,61 @@ var buildBlockRanges = killSwitchType.GetMethod("BuildPublicIpv4BlockRanges", Bi
 var buildEnableScript = killSwitchType.GetMethod("BuildEnableScript", BindingFlags.NonPublic | BindingFlags.Static)!;
 var buildVerifyScript = killSwitchType.GetMethod("BuildVerifyScript", BindingFlags.NonPublic | BindingFlags.Static)!;
 var buildDisableScript = killSwitchType.GetMethod("BuildDisableScript", BindingFlags.NonPublic | BindingFlags.Static)!;
-var runtimeBuildScript = File.ReadAllText(Path.Combine("scripts", "build-wireguard-runtime.ps1"));
 var buildWorkflow = File.ReadAllText(Path.Combine(".github", "workflows", "build-desktop.yml"));
-Check(buildWorkflow.Contains("            l18n", StringComparison.Ordinal) &&
-      runtimeBuildScript.Contains("localizationDirectory", StringComparison.Ordinal) &&
-      runtimeBuildScript.Contains("go1.27.1.windows-amd64.zip", StringComparison.Ordinal) &&
-      runtimeBuildScript.Contains("llvm-mingw-20260311-ucrt-x86_64.zip", StringComparison.Ordinal) &&
-      runtimeBuildScript.Contains("wireguard-nt-1.1.zip", StringComparison.Ordinal) &&
-      runtimeBuildScript.Contains("Get-PeMachine", StringComparison.Ordinal) &&
-      !runtimeBuildScript.Contains("imagemagick.zip", StringComparison.OrdinalIgnoreCase) &&
-      !runtimeBuildScript.Contains("make.zip", StringComparison.OrdinalIgnoreCase) &&
-      !runtimeBuildScript.Contains("wireguard-tools.zip", StringComparison.OrdinalIgnoreCase),
-    "the minimal runtime checkout must include the service's localization package and only download pinned essential dependencies, verifying all output DLL architectures");
+var releaseWorkflow = File.ReadAllText(Path.Combine(".github", "workflows", "release-windows-arm64.yml"));
+var acquireWireGuardMsi = File.ReadAllText(Path.Combine("desktop", "installer", "Acquire-WireGuardMsi.ps1"));
+var dependencyInstaller = File.ReadAllText(Path.Combine("desktop", "LifeLink.Desktop", "WireGuardDependencyInstaller.cs"));
+Check(buildWorkflow.Contains("Acquire-WireGuardMsi.ps1", StringComparison.Ordinal) &&
+      releaseWorkflow.Contains("Acquire-WireGuardMsi.ps1", StringComparison.Ordinal) &&
+      acquireWireGuardMsi.Contains("Get-AuthenticodeSignature", StringComparison.Ordinal) &&
+      acquireWireGuardMsi.Contains("SignatureStatus]::Valid", StringComparison.Ordinal) &&
+      acquireWireGuardMsi.Contains("download.wireguard.com/windows-client", StringComparison.Ordinal) &&
+      dependencyInstaller.Contains("DO_NOT_LAUNCH=1", StringComparison.Ordinal) &&
+      dependencyInstaller.Contains("RequiredVersion = \\"1.1.1\\"", StringComparison.Ordinal),
+    "all Windows architectures must bundle the Authenticode-verified official WireGuard MSI and install it on demand without launching its tray UI");
 
 var wireGuardServiceType = assembly.GetType("LifeLink.Desktop.Vpn.WindowsWireGuardTunnelService", throwOnError: true)!;
-
 var wireGuardServiceSource = File.ReadAllText(Path.Combine(
     "desktop", "LifeLink.Desktop", "Vpn", "WindowsWireGuardTunnelService.cs"));
-var tunnelServiceImportStart = wireGuardServiceSource.IndexOf("[DllImport(\"tunnel.dll\"", StringComparison.Ordinal);
-var tunnelServiceImportEnd = wireGuardServiceSource.IndexOf("private static extern bool RunTunnelService", tunnelServiceImportStart, StringComparison.Ordinal);
-Check(tunnelServiceImportStart >= 0 && tunnelServiceImportEnd > tunnelServiceImportStart &&
-      wireGuardServiceSource[tunnelServiceImportStart..tunnelServiceImportEnd].Contains("[return: MarshalAs(UnmanagedType.I1)]", StringComparison.Ordinal),
-    "WireGuardTunnelService's cgo-exported C bool return must use one-byte marshalling");
+Check(!wireGuardServiceSource.Contains("[DllImport(\\"tunnel.dll\\"", StringComparison.Ordinal) &&
+      !wireGuardServiceSource.Contains("[DllImport(\\"wireguard.dll\\"", StringComparison.Ordinal) &&
+      wireGuardServiceSource.Contains("'/installtunnelservice'", StringComparison.Ordinal) &&
+      wireGuardServiceSource.Contains("'/uninstalltunnelservice'", StringComparison.Ordinal),
+    "LifeLink must use the official installed WireGuard CLI and tunnel service, not host its own embeddable DLL service");
 
 var buildWireGuardInstallScript = wireGuardServiceType.GetMethod("BuildInstallScript", BindingFlags.Public | BindingFlags.Static)!;
 var buildWireGuardStopScript = wireGuardServiceType.GetMethod("BuildStopScript", BindingFlags.Public | BindingFlags.Static)!;
+var installScript = (string)buildWireGuardInstallScript.Invoke(null, new object?[]
+{
+    @"C:\Program Files\RHAQUE300\LifeLink\LifeLink.exe",
+    @"C:\Users\Test\AppData\Local\LifeLink\Vpn\WireGuard\LifeLink.staging.conf",
+    "S-1-5-21-111111111-222222222-333333333-1001",
+    new string('A', 64)
+})!;
+var stopScript = (string)buildWireGuardStopScript.Invoke(null, Array.Empty<object>())!;
+Check(installScript.Contains("'/installtunnelservice'", StringComparison.Ordinal) &&
+      installScript.Contains("Get-Service", StringComparison.Ordinal) &&
+      installScript.Contains("Get-FileHash", StringComparison.Ordinal) &&
+      stopScript.Contains("'/uninstalltunnelservice'", StringComparison.Ordinal) &&
+      stopScript.Contains("WireGuardTunnel$LifeLink", StringComparison.Ordinal),
+    "LifeLink must verify the staged profile, ask the official WireGuard application to install/remove its tunnel service, and verify service teardown");
 
-var parsePeerHandshake = wireGuardServiceType.GetMethod(
-    "ParsePeerLastHandshakeTimeUtc", BindingFlags.NonPublic | BindingFlags.Static)!;
-var wireGuardStats = new byte[80 + 136 + (2 * 24)];
-BinaryPrimitives.WriteUInt32LittleEndian(wireGuardStats.AsSpan(72, 4), 1);
-BinaryPrimitives.WriteUInt32LittleEndian(wireGuardStats.AsSpan(80 + 128, 4), 2);
-var expectedHandshakeUtc = DateTime.UtcNow.AddSeconds(-20);
-BinaryPrimitives.WriteUInt64LittleEndian(
-    wireGuardStats.AsSpan(80 + 120, 8), (ulong)expectedHandshakeUtc.ToFileTimeUtc());
-var parsedHandshakeUtc = (DateTime?)parsePeerHandshake.Invoke(
-    null, new object?[] { wireGuardStats, wireGuardStats.Length });
-Check(parsedHandshakeUtc == expectedHandshakeUtc,
-    "WireGuardNT peer statistics must expose the authenticated handshake timestamp");
-BinaryPrimitives.WriteUInt64LittleEndian(wireGuardStats.AsSpan(80 + 120, 8), 0);
-Check(parsePeerHandshake.Invoke(null, new object?[] { wireGuardStats, wireGuardStats.Length }) is null,
-    "a peer with no authenticated handshake must not be reported as connected");
-var malformedWireGuardStats = new byte[80 + 136];
-BinaryPrimitives.WriteUInt32LittleEndian(malformedWireGuardStats.AsSpan(72, 4), 1);
-BinaryPrimitives.WriteUInt32LittleEndian(malformedWireGuardStats.AsSpan(80 + 128, 4), 129);
-Exception? malformedStatsError = null;
-try { parsePeerHandshake.Invoke(null, new object?[] { malformedWireGuardStats, malformedWireGuardStats.Length }); }
-catch (TargetInvocationException ex) { malformedStatsError = ex.InnerException; }
-Check(malformedStatsError is not null,
-    "malformed or oversized WireGuard peer statistics must fail closed");
-var parsePublishedHandshake = wireGuardServiceType.GetMethod(
-    "ParsePublishedPeerHandshakeTimeUtc", BindingFlags.NonPublic | BindingFlags.Static)!;
-var publishedHandshakeText = expectedHandshakeUtc.ToFileTimeUtc().ToString(System.Globalization.CultureInfo.InvariantCulture);
-var publishedHandshake = (DateTime?)parsePublishedHandshake.Invoke(
-    null, new object?[] { publishedHandshakeText });
-Check(publishedHandshake == expectedHandshakeUtc,
-    "the unelevated LifeLink UI must parse the authenticated handshake timestamp published by its tunnel service");
-Check(parsePublishedHandshake.Invoke(null, new object?[] { "0" }) is null,
-    "the service must not publish an unauthenticated peer as connected");
-Exception? invalidPublishedHandshake = null;
-try { parsePublishedHandshake.Invoke(null, new object?[] { "not-a-filetime" }); }
-catch (TargetInvocationException ex) { invalidPublishedHandshake = ex.InnerException; }
-Check(invalidPublishedHandshake is not null,
-    "malformed service handshake state must fail closed");
-Check(wireGuardServiceType.GetMethod("GetLastPeerHandshakeTimeUtc", BindingFlags.NonPublic | BindingFlags.Static) is not null &&
-      wireGuardServiceType.GetMethod("MonitorPeerHandshakesAsync", BindingFlags.NonPublic | BindingFlags.Static) is not null &&
-      wireGuardServiceType.GetMethod("ReadPublishedPeerHandshakeTimeUtc", BindingFlags.NonPublic | BindingFlags.Static) is not null &&
-      wireGuardServiceType.GetMethod("TriggerInitialHandshakeAsync", BindingFlags.NonPublic | BindingFlags.Static) is not null,
-    "the elevated tunnel service must publish authenticated peer statistics for the unelevated desktop connector");
-var runTunnelService = wireGuardServiceType.GetMethod("RunTunnelService", BindingFlags.NonPublic | BindingFlags.Static)!;
-var tunnelBoolMarshal = (MarshalAsAttribute?)Attribute.GetCustomAttribute(
-    runTunnelService.ReturnParameter, typeof(MarshalAsAttribute));
-Check(tunnelBoolMarshal?.Value == UnmanagedType.I1,
-    "the embeddable WireGuard DLL's C bool return must use one-byte marshalling");
+var parseLatestHandshake = wireGuardServiceType.GetMethod(
+    "ParseLatestHandshakeOutput", BindingFlags.NonPublic | BindingFlags.Static)!;
+var expectedHandshakeUtc = DateTimeOffset.UtcNow.AddSeconds(-20);
+var latestHandshakeText = "peer-public-key\\t" + expectedHandshakeUtc.ToUnixTimeSeconds().ToString(System.Globalization.CultureInfo.InvariantCulture) + Environment.NewLine;
+var parsedHandshakeUtc = (DateTime?)parseLatestHandshake.Invoke(null, new object?[] { latestHandshakeText });
+Check(parsedHandshakeUtc.HasValue &&
+      Math.Abs((parsedHandshakeUtc.Value - expectedHandshakeUtc.UtcDateTime).TotalSeconds) <= 1,
+    "the LifeLink UI must read the authenticated peer handshake timestamp from the official wg.exe utility");
+Check(parseLatestHandshake.Invoke(null, new object?[] { "peer-public-key\\t0\\n" }) is null,
+    "a WireGuard peer without an authenticated handshake must not be reported as connected");
+Exception? malformedHandshakeError = null;
+try { parseLatestHandshake.Invoke(null, new object?[] { "peer-public-key\\tnot-a-timestamp\\n" }); }
+catch (TargetInvocationException ex) { malformedHandshakeError = ex.InnerException; }
+Check(malformedHandshakeError is not null,
+    "malformed output from the official WireGuard status utility must fail closed");
+
 var killSwitchRanges = ((IEnumerable<string>)buildBlockRanges.Invoke(null, new object[] { "1.1.1.1" })!).ToArray();
 var buildDnsAddresses = killSwitchType.GetMethod("BuildDnsBlockedAddresses", BindingFlags.NonPublic | BindingFlags.Static)!;
 var dnsBlockedAddresses = ((IEnumerable<string>)buildDnsAddresses.Invoke(null, new object[] { "1.1.1.1" })!).ToArray();
