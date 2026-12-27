@@ -71,7 +71,11 @@ internal static class WireGuardDependencyInstaller
                 WindowStyle = ProcessWindowStyle.Hidden
             }) ?? throw new InvalidOperationException("Windows did not start the WireGuard installer.");
 
-            process.WaitForExit();
+            if (!process.WaitForExit((int)TimeSpan.FromMinutes(5).TotalMilliseconds))
+            {
+                try { process.Kill(entireProcessTree: true); } catch { }
+                throw new TimeoutException("The official WireGuard MSI installation exceeded five minutes and was stopped. The installer log is available at: " + logPath);
+            }
             if (process.ExitCode is not (0 or 3010))
                 throw new InvalidOperationException($"WireGuard for Windows installation failed with Windows Installer exit code {process.ExitCode}. Log: {logPath}");
         }
