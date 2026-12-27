@@ -390,6 +390,19 @@ var protocolType = assembly.GetType("LifeLink.Desktop.Vpn.VpnProtocol", throwOnE
 var sstpProtocol = Enum.Parse(protocolType, "Sstp");
 var l2tpProtocol = Enum.Parse(protocolType, "L2tpIpsec");
 var wireGuardProtocol = Enum.Parse(protocolType, "WireGuard");
+var connectorInterfaceType = assembly.GetType("LifeLink.Desktop.Vpn.IVpnProtocolConnector", throwOnError: true)!;
+var wireGuardConnectorType = assembly.GetType("LifeLink.Desktop.Vpn.WindowsWireGuardConnector", throwOnError: true)!;
+var endpointType = assembly.GetType("LifeLink.Desktop.Vpn.VpnEndpoint", throwOnError: true)!;
+var wireGuardEndpoint = Activator.CreateInstance(endpointType,
+    new object?[] { "wireguard-test", "1.1.1.1", 51820, wireGuardProtocol, "test", null, false, false, "1.1.1.1" })!;
+var wireGuardConnector = Activator.CreateInstance(wireGuardConnectorType,
+    BindingFlags.Instance | BindingFlags.NonPublic, binder: null,
+    args: new object[] { wireGuardEndpoint, false }, culture: null)!;
+var wireGuardConnectionName = (string)wireGuardConnectorType.GetProperty("ConnectionName")!.GetValue(wireGuardConnector)!;
+Check(connectorInterfaceType.IsAssignableFrom(wireGuardConnectorType) &&
+      wireGuardConnectionName.StartsWith("LifeLinkWG-", StringComparison.Ordinal),
+    "the official WireGuard adapter must implement the native connector contract and expose a stable LifeLink recovery identity");
+
 var enableScript = (string)buildEnableScript.Invoke(null, new object[]
 {
     "1.1.1.1", "LifeLink-0123456789AB", sstpProtocol, 8443, killSwitchRanges,
@@ -496,6 +509,16 @@ Check(wireGuardInstallScript.Contains("'/installtunnelservice'", StringCompariso
       wireGuardInstallScript.Contains("Get-FileHash -LiteralPath $config -Algorithm SHA256", StringComparison.Ordinal) &&
       wireGuardInstallScript.Contains("Copy-Item -LiteralPath $staging -Destination $config", StringComparison.Ordinal),
     "LifeLink must use the official WireGuard tunnel-service command and verify the imported profile before installation");
+Check(wireGuardInstallScript.Contains("$programDataPrefix", StringComparison.Ordinal) &&
+      wireGuardInstallScript.Contains("$relativeDirectory.Split", StringComparison.Ordinal) &&
+      wireGuardInstallScript.Contains("Set-Acl -LiteralPath $currentDirectory", StringComparison.Ordinal) &&
+      wireGuardInstallScript.Contains("A protected WireGuard profile directory cannot be a reparse point", StringComparison.Ordinal) &&
+      wireGuardInstallScript.Contains("The protected WireGuard profile directory must remain inside ProgramData", StringComparison.Ordinal),
+    "the private profile and every parent directory must be pinned beneath ProgramData, protected from user writes and rejected if any path component is a reparse point");
+Check(wireGuardInstallScript.Contains("$serviceDeadline=(Get-Date).AddSeconds(30)", StringComparison.Ordinal) &&
+      wireGuardInstallScript.Contains("$removeDeadline=(Get-Date).AddSeconds(30)", StringComparison.Ordinal),
+    "official tunnel service installation and replacement must wait for the actual SCM state instead of racing service creation");
+
 var invalidWireGuardHashRejected = false;
 try
 {
@@ -519,6 +542,11 @@ Check(wireGuardStopScript.Contains("Get-AuthenticodeSignature", StringComparison
       wireGuardStopScript.Contains("firewall protection was retained", StringComparison.Ordinal) &&
       wireGuardStopScript.Contains("Remove-Item -LiteralPath", StringComparison.Ordinal),
     "disconnect must use the official WireGuard uninstall command, verify service and routes are down, and only then remove the private profile");
+Check(wireGuardStopScript.Contains("$stopDeadline=(Get-Date).AddSeconds(30)", StringComparison.Ordinal) &&
+      wireGuardStopScript.Contains("$adapterDeadline=(Get-Date).AddSeconds(30)", StringComparison.Ordinal) &&
+      wireGuardStopScript.Contains("The WireGuard adapter or default route is still active", StringComparison.Ordinal),
+    "official WireGuard service and adapter teardown must be polled before the firewall lock or private profile is removed");
+
 
 var setupWithWireGuard = (string)buildEnableScript.Invoke(null, new object[]
 {
