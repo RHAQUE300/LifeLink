@@ -608,7 +608,8 @@ internal sealed class LifeLinkVpnEngine : IDisposable
         var previousStatus = _status;
         try
         {
-            Set("connecting", "LifeLink is validating and importing the WireGuard profile, then preparing its protected native tunnel.");
+            Set("connecting", "LifeLink is checking the official WireGuard installation, validating the profile, and preparing the tunnel.");
+            await WindowsWireGuardTunnelService.EnsureOfficialInstallationAsync(cancellationToken).ConfigureAwait(false);
             if (_killSwitch.IsActive && _activeConnector is null)
                 throw new InvalidOperationException("A previous LifeLink firewall lock is still active. Use Disconnect to recover it before importing another profile.");
 
@@ -682,7 +683,7 @@ internal sealed class LifeLinkVpnEngine : IDisposable
             await connector.ConnectAsync(profile, cancellationToken).ConfigureAwait(false);
             StartRouteMonitor(connector, "imported WireGuard profile");
             Set("connected",
-                "LifeLink's native WireGuard tunnel completed an authenticated peer handshake and its full-tunnel routes are active. The endpoint is pinned to " +
+                "The official WireGuard tunnel completed an authenticated peer handshake and its full-tunnel routes are active. The endpoint is pinned to " +
                 pinnedAddress + "; Windows firewall protection remains scoped to wired/wireless adapters and limits the relay exception to the configured WireGuard UDP port; full DNS leak protection is not yet independently packet-verified.");
         }
         catch (Exception ex)
