@@ -10,6 +10,9 @@ $desktopDocs = Get-Content (Join-Path $root "desktop/README.md") -Raw
 $macDocs = Get-Content (Join-Path $root "macos/README.md") -Raw
 $desktopProject = Get-Content (Join-Path $root "desktop/LifeLink.Desktop/LifeLink.Desktop.csproj") -Raw
 $desktopApp = Get-Content (Join-Path $root "desktop/LifeLink.Desktop/App.xaml.cs") -Raw
+$wireGuardAcquire = Get-Content (Join-Path $root "desktop/installer/Acquire-WireGuardMsi.ps1") -Raw
+$wireGuardInstaller = Get-Content (Join-Path $root "desktop/LifeLink.Desktop/WireGuardDependencyInstaller.cs") -Raw
+$wireGuardService = Get-Content (Join-Path $root "desktop/LifeLink.Desktop/Vpn/WindowsWireGuardTunnelService.cs") -Raw
 $mainWindow = Get-Content (Join-Path $root "desktop/LifeLink.Desktop/MainWindow.xaml.cs") -Raw
 $vpnEngine = Get-Content (Join-Path $root "desktop/LifeLink.Desktop/Vpn/LifeLinkVpnEngine.cs") -Raw
 $vpnCompatibility = Get-Content (Join-Path $root "desktop/LifeLink.Desktop/Vpn/VpnProtocolCompatibility.cs") -Raw
@@ -57,14 +60,25 @@ Assert-Contains $vpnEngine 'L2tp' "The native connector must support L2TP/IPsec.
 Assert-Contains $vpnEngine 'Sstp' "The native connector must support SSTP."
 Assert-Contains $vpnEngine 'rasdial\.exe' "The connector must use the Windows inbox RAS stack."
 Assert-Contains $vpnCompatibility 'VpnConnectorRegistry' "Protocol compatibility must be handled by LifeLink's own connector registry."
-Assert-Contains $vpnCompatibility 'WireGuard' "The protocol compatibility catalogue must include WireGuard as a future independent connector."
+Assert-Contains $vpnCompatibility 'WireGuard' "The protocol compatibility catalogue must include WireGuard."
+Assert-Contains $build 'Acquire-WireGuardMsi\.ps1' "Desktop CI must acquire the official WireGuard MSI for each architecture."
+Assert-Contains $release 'Acquire-WireGuardMsi\.ps1' "Release CI must acquire the official WireGuard MSI for each architecture."
+Assert-Contains $wireGuardAcquire 'Get-AuthenticodeSignature' "The official WireGuard MSI must be Authenticode-verified before packaging."
+Assert-Contains $wireGuardInstaller 'DO_NOT_LAUNCH=1' "Installing WireGuard must suppress the separate vendor tray UI."
+Assert-Contains $wireGuardService '/installtunnelservice' "LifeLink must use the official WireGuard tunnel installation command."
+Assert-Contains $wireGuardService '/uninstalltunnelservice' "LifeLink must use the official WireGuard tunnel removal command."
+Assert-NotContains $wireGuardService 'DllImport\("tunnel\.dll"' "LifeLink must not host the embeddable WireGuard tunnel DLL."
+Assert-NotContains $wireGuardService 'DllImport\("wireguard\.dll"' "LifeLink must not load the WireGuardNT DLL directly."
+Assert-NotContains $build 'build-wireguard-runtime' "Desktop CI must not build a LifeLink-hosted WireGuard runtime."
+Assert-NotContains $release 'build-wireguard-runtime' "Release CI must not build a LifeLink-hosted WireGuard runtime."
 Assert-Contains $vpnCompatibility 'SoftEther' "The protocol compatibility catalogue must include SoftEther as a future independent connector."
 Assert-Contains $vpnCompatibility 'Sstp' "The protocol compatibility catalogue must include SSTP."
-Assert-Contains $docs 'does not install or launch a separate third-party VPN desktop application' "Windows installer docs must confirm that no separate VPN desktop app is installed."
-Assert-Contains $docs 'official embeddable tunnel-service runtime' "Windows installer docs must describe the embedded WireGuard tunnel runtime."
+Assert-Contains $docs 'official WireGuard for Windows MSI' "Windows installer docs must describe the official WireGuard installation."
+Assert-Contains $docs 'DO_NOT_LAUNCH=1' "Windows installer docs must explain that the vendor tray UI is suppressed."
+Assert-Contains $docs 'wireguard\.exe /installtunnelservice' "Windows installer docs must describe the official WireGuard CLI."
 Assert-Contains $docs 'Import WireGuard .conf' "Windows installer docs must explain the imported WireGuard profile path."
-Assert-Contains $desktopDocs 'official embeddable tunnel-service library' "Desktop docs must describe the embedded WireGuard connector."
-Assert-Contains $desktopDocs 'does not install, launch or wrap a separate third-party VPN desktop application' "Desktop docs must confirm the separate VPN desktop app is not installed."
+Assert-Contains $desktopDocs 'official WireGuard for Windows installation' "Desktop docs must describe the official WireGuard installation."
+Assert-Contains $desktopDocs 'wireguard\.exe' "Desktop docs must describe the official WireGuard CLI integration."
 Assert-Contains $macDocs 'Network Extension' "macOS docs must identify the native implementation path."
 Assert-Contains $macBuild 'LifeLink-macOS-Universal\.dmg' "macOS must build an installable DMG."
 Assert-Contains $macBuild 'LifeLink-macOS-Universal-Portable\.zip' "macOS must create a portable app ZIP fallback."
