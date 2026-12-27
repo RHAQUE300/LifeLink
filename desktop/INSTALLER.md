@@ -11,6 +11,7 @@ The standard download is a single offline setup EXE for each supported Windows a
 | ARM64 | `LifeLink-Setup-win-arm64.exe` | `LifeLink-Portable-win-arm64.zip` |
 
 On Windows on ARM, prefer the native ARM64 setup.
+For VPN use, install the package matching the Windows OS architecture exactly (x86, x64 or ARM64). An emulated x86/x64 LifeLink process cannot install a mismatched WireGuard kernel driver.
 
 ## Recommended installation
 
