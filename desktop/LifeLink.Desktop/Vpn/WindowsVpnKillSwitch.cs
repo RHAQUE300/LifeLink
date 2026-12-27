@@ -106,7 +106,7 @@ internal sealed class WindowsVpnKillSwitch
             return;
         }
 
-        var script = BuildEnableScript(canonicalRelay, connectionName, blockedIpv4, _markerPath);
+        var script = BuildEnableScript(canonicalRelay, connectionName, blockedIpv4, _markerPath, engineKind);
         await RunElevatedScriptAsync(script, cancellationToken).ConfigureAwait(false);
 
         if (!IsActive || !await VerifyProtectionAsync(cancellationToken).ConfigureAwait(false))
@@ -190,8 +190,10 @@ internal sealed class WindowsVpnKillSwitch
         return blocked.ToArray();
     }
 
-    internal static string BuildEnableScript(string relayIp, string connectionName, IReadOnlyList<string> blockedIpv4, string markerPath)
+    internal static string BuildEnableScript(string relayIp, string connectionName, IReadOnlyList<string> blockedIpv4, string markerPath, string engineKind)
     {
+        if (engineKind is not ("ras" or "openvpn" or "wireguard"))
+            throw new ArgumentException("The LifeLink VPN engine identity is invalid.", nameof(engineKind));
         if (!IPAddress.TryParse(relayIp, out var relay) ||
             relay.AddressFamily != System.Net.Sockets.AddressFamily.InterNetwork ||
             !VpnConnectorRegistry.IsSafePublicEndpoint(relayIp, 443))
