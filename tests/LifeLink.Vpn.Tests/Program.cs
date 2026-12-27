@@ -331,14 +331,14 @@ Check(buildWorkflow.Contains("Acquire-WireGuardMsi.ps1", StringComparison.Ordina
       acquireWireGuardMsi.Contains("SignatureStatus]::Valid", StringComparison.Ordinal) &&
       acquireWireGuardMsi.Contains("download.wireguard.com/windows-client", StringComparison.Ordinal) &&
       dependencyInstaller.Contains("DO_NOT_LAUNCH=1", StringComparison.Ordinal) &&
-      dependencyInstaller.Contains("RequiredVersion = \\"1.1.1\\"", StringComparison.Ordinal),
+      dependencyInstaller.Contains("RequiredVersion = \"1.1.1\"", StringComparison.Ordinal),
     "all Windows architectures must bundle the Authenticode-verified official WireGuard MSI and install it on demand without launching its tray UI");
 
 var wireGuardServiceType = assembly.GetType("LifeLink.Desktop.Vpn.WindowsWireGuardTunnelService", throwOnError: true)!;
 var wireGuardServiceSource = File.ReadAllText(Path.Combine(
     "desktop", "LifeLink.Desktop", "Vpn", "WindowsWireGuardTunnelService.cs"));
-Check(!wireGuardServiceSource.Contains("[DllImport(\\"tunnel.dll\\"", StringComparison.Ordinal) &&
-      !wireGuardServiceSource.Contains("[DllImport(\\"wireguard.dll\\"", StringComparison.Ordinal) &&
+Check(!wireGuardServiceSource.Contains("[DllImport(\"tunnel.dll\"", StringComparison.Ordinal) &&
+      !wireGuardServiceSource.Contains("[DllImport(\"wireguard.dll\"", StringComparison.Ordinal) &&
       wireGuardServiceSource.Contains("'/installtunnelservice'", StringComparison.Ordinal) &&
       wireGuardServiceSource.Contains("'/uninstalltunnelservice'", StringComparison.Ordinal),
     "LifeLink must use the official installed WireGuard CLI and tunnel service, not host its own embeddable DLL service");
