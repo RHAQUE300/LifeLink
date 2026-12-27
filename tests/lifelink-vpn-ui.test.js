@@ -40,6 +40,20 @@ const network = require('../lifelink-network.js');
 }
 
 {
+  const panel = { innerHTML: '' };
+  network.renderQuickIsland(panel, {
+    connectionStatus: 'connected',
+    connectionMessage: 'Tunnel established.',
+    activeProfileName: 'Example Provider',
+    connectedSinceUtc: null,
+    bytesReceived: 0,
+    bytesSent: 0
+  });
+  assert.doesNotMatch(panel.innerHTML, /Connected for/,
+    'a missing native connection timestamp must not be displayed as a multi-decade session');
+}
+
+{
   const values = new Map();
   const storage = {
     localStorage: {
