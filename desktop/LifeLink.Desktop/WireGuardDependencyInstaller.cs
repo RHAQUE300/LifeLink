@@ -55,7 +55,12 @@ internal static class WireGuardDependencyInstaller
         if ((appDirectoryInfo.Attributes & FileAttributes.ReparsePoint) != 0)
             throw new UnauthorizedAccessException("The LifeLink installation directory cannot be a reparse point when installing the official WireGuard dependency.");
 
-        var msiPath = Path.Combine(appDirectory, "WireGuard", $"wireguard-{architecture}-{RequiredVersion}.msi");
+        var wireGuardDirectory = Path.Combine(appDirectory, "WireGuard");
+        var wireGuardDirectoryInfo = new DirectoryInfo(wireGuardDirectory);
+        if (!wireGuardDirectoryInfo.Exists || (wireGuardDirectoryInfo.Attributes & FileAttributes.ReparsePoint) != 0)
+            throw new UnauthorizedAccessException("The bundled WireGuard dependency directory is missing or is a reparse point.");
+
+        var msiPath = Path.Combine(wireGuardDirectory, $"wireguard-{architecture}-{RequiredVersion}.msi");
         if (!File.Exists(msiPath))
             throw new FileNotFoundException(
                 "The official WireGuard for Windows package is not installed and the LifeLink installation does not contain its architecture-matched MSI. Install WireGuard for Windows separately, then retry the profile.",
