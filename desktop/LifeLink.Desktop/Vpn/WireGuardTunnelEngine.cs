@@ -41,6 +41,11 @@ internal sealed class WireGuardTunnelEngine : IDisposable
     private int _disposed;
     private long _connectStartedUnixSeconds;
 
+    private sealed class WireGuardRecoveryRequiredException : Exception
+    {
+        public WireGuardRecoveryRequiredException(string message) : base(message) { }
+    }
+
     public event Action<string, string, bool>? StatusChanged;
     public event Action<OpenVpnManagementEvent>? TelemetryChanged;
 
@@ -103,6 +108,7 @@ internal sealed class WireGuardTunnelEngine : IDisposable
         byte[]? decodedBytes = null;
         byte[]? pinnedConfiguration = null;
         var lockInstalled = false;
+        var profileWritten = false;
         var serviceInstallAttempted = false;
 
         try
@@ -111,9 +117,8 @@ internal sealed class WireGuardTunnelEngine : IDisposable
             if (!OperatingSystem.IsWindows())
                 throw new PlatformNotSupportedException("LifeLink WireGuard tunnel service support currently requires Windows 10 or later.");
 
-            if (_killSwitch.IsActive &&
-                !string.Equals(_killSwitch.GetPersistedWireGuardTunnelName(), TunnelName, StringComparison.Ordinal))
-                throw new InvalidOperationException("Another LifeLink VPN firewall lock is active. Disconnect the current VPN before switching providers.");
+            if (_killSwitch.IsActive)
+                throw new WireGuardRecoveryRequiredException("A LifeLink VPN firewall lock is already active. Use Disconnect to verify tunnel shutdown and remove the existing policy before starting another provider.");
 
             var wireguard = FindWireGuardExecutable()
                 ?? throw new FileNotFoundException(
@@ -147,8 +152,11 @@ internal sealed class WireGuardTunnelEngine : IDisposable
             // WireGuard tunnel service will not perform a second DNS lookup.
             pinnedConfiguration = parsed.CreatePinnedConfiguration(publicIpv4);
 
-            if (await ServiceExistsAsync().ConfigureAwait(false))
-                throw new InvalidOperationException("A LifeLink WireGuard tunnel service already exists. Disconnect it before changing provider profiles.");
+            if (await ServiceExistsAsync().ConfigureAwait(false) || File.Exists(_configPath))
+            {
+                lock (_gate) _hasRecoveryState = true;
+                throw new WireGuardRecoveryRequiredException("A previous LifeLink WireGuard tunnel service or protected profile already exists. It was left untouched; use Disconnect to recover it before importing another profile.");
+            }
 
             Set("connecting", "Preparing the protected WireGuard profile for " + SafeProfileName(profileName) + "…");
             Directory.CreateDirectory(_root);
@@ -167,6 +175,7 @@ internal sealed class WireGuardTunnelEngine : IDisposable
             }
 
             await WriteProtectedProfileAsync(pinnedConfiguration).ConfigureAwait(false);
+            profileWritten = true;
 
             _connectStartedUnixSeconds = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
             serviceInstallAttempted = true;
@@ -188,26 +197,39 @@ internal sealed class WireGuardTunnelEngine : IDisposable
                 _monitorTask = MonitorAsync(wgPath, _monitor.Token, _profileName);
             }
         }
+        catch (WireGuardRecoveryRequiredException ex)
+        {
+            lock (_gate) _hasRecoveryState = true;
+            Set("error", ex.Message);
+            throw;
+        }
         catch (Exception ex)
         {
-            // Never remove the persistent firewall lock until both the service
-            // and its route are known to be down.
+            // Only remove files created by this attempt. A pre-existing service
+            // or profile is never overwritten, deleted or disconnected here.
             try
             {
                 var wireguard = FindWireGuardExecutable();
-                if (serviceInstallAttempted && wireguard is not null && await ServiceExistsAsync().ConfigureAwait(false))
+                var existingService = await ServiceExistsAsync().ConfigureAwait(false);
+                if (existingService)
+                {
+                    if (!serviceInstallAttempted || wireguard is null)
+                        throw new IOException("A WireGuard service exists but is not owned by this connection attempt. Its profile and firewall lock were preserved.");
                     await RunElevatedAsync(wireguard, ["/uninstalltunnelservice", TunnelName], TimeSpan.FromSeconds(60)).ConfigureAwait(false);
+                }
 
                 if (serviceInstallAttempted)
                     await WaitForServiceStateAsync(running: false, TimeSpan.FromSeconds(20)).ConfigureAwait(false);
 
-                if (File.Exists(_configPath))
+                if (profileWritten && File.Exists(_configPath))
                     File.Delete(_configPath);
 
-                if (lockInstalled && _killSwitch.IsActive)
+                var ourLockRemains = string.Equals(
+                    _killSwitch.GetPersistedWireGuardTunnelName(), TunnelName, StringComparison.Ordinal);
+                if (ourLockRemains && !await ServiceExistsAsync().ConfigureAwait(false))
                     await _killSwitch.DisableAsync(CancellationToken.None).ConfigureAwait(false);
 
-                lock (_gate) _hasRecoveryState = false;
+                lock (_gate) _hasRecoveryState = _killSwitch.IsActive && _killSwitch.GetPersistedWireGuardTunnelName() == TunnelName;
             }
             catch (Exception cleanupError)
             {
