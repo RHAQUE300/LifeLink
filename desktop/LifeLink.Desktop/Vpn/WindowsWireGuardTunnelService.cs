@@ -80,7 +80,6 @@ internal static class WindowsWireGuardTunnelService
         process.StartInfo.ArgumentList.Add("show");
         process.StartInfo.ArgumentList.Add(AdapterName);
         process.StartInfo.ArgumentList.Add("latest-handshakes");
-        process.StartInfo.ArgumentList.Add("all");
         if (!process.Start()) throw new IOException("The official WireGuard status utility could not be started.");
         if (!process.WaitForExit(5000))
         {
