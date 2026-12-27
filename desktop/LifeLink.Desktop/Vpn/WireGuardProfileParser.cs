@@ -127,6 +127,9 @@ internal static class WireGuardProfileParser
             throw new ArgumentException("The WireGuard profile exceeds the 32 KiB import limit.", nameof(configuration));
         if (configuration.IndexOf('\0') >= 0)
             throw new ArgumentException("The WireGuard profile contains an invalid null character.", nameof(configuration));
+        // Windows text editors commonly save UTF-8 configuration files with a
+        // leading BOM. Strip that marker before parsing the first section.
+        configuration = configuration.TrimStart('\uFEFF');
 
         var interfaceValues = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         var peerValues = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
