@@ -533,12 +533,6 @@ body:not(.rm) details>summary{transition:color var(--ll-motion-normal) var(--ll-
 body:not(.rm) details>summary:hover{color:var(--ac)}
 body:not(.rm) .bub-group-content{transition:grid-template-rows var(--ll-motion-slow) var(--ll-motion-ease),opacity var(--ll-motion-normal) var(--ll-motion-ease)}
 body:not(.rm) .task-period-view{animation:taskPeriodEnter var(--ll-motion-slow) var(--ll-motion-ease) both}
-@supports selector(details::details-content){
- body:not(.rm) details{interpolate-size:allow-keywords}
- body:not(.rm) details::details-content{block-size:0;opacity:0;overflow:clip;transition:block-size var(--ll-motion-slow) var(--ll-motion-ease),opacity var(--ll-motion-normal) var(--ll-motion-ease),content-visibility var(--ll-motion-slow) allow-discrete}
- body:not(.rm) details[open]::details-content{block-size:auto;opacity:1}
- @starting-style{body:not(.rm) details[open]::details-content{block-size:0;opacity:0}}
-}
 @media(prefers-reduced-motion:reduce){:root{--ll-motion-fast:0ms;--ll-motion-normal:0ms;--ll-motion-slow:0ms}}
 /* Draw the plus/minus as two bare strokes; the vertical stroke fades to form a minus. */
 details>summary{gap:0!important}
@@ -1389,36 +1383,6 @@ details>summary{gap:8px!important}
 
 <style id="lifelink-app-shelf-motion-v1">
 /* Smooth app disclosure expansion without changing native <details> behaviour. */
-@supports selector(details::details-content){
-  #al .ll-app-tile,
-  #al .ll-browser-site-tile,
-  #al .ll-browser-runtime-card{
-    interpolate-size:allow-keywords;
-  }
-  #al .ll-app-tile::details-content,
-  #al .ll-browser-site-tile::details-content,
-  #al .ll-browser-runtime-card::details-content{
-    block-size:0!important;
-    opacity:0!important;
-    overflow:clip!important;
-    transition:block-size var(--ll-motion-slow) var(--ll-motion-ease),opacity var(--ll-motion-normal) var(--ll-motion-ease)!important;
-    animation:none!important;
-  }
-  #al .ll-app-tile[open]::details-content,
-  #al .ll-browser-site-tile[open]::details-content,
-  #al .ll-browser-runtime-card[open]::details-content{
-    block-size:auto!important;
-    opacity:1!important;
-  }
-  @starting-style{
-    #al .ll-app-tile[open]::details-content,
-    #al .ll-browser-site-tile[open]::details-content,
-    #al .ll-browser-runtime-card[open]::details-content{
-      block-size:0!important;
-      opacity:0!important;
-    }
-  }
-}
 #al .ll-app-tile>summary::before,
 #al .ll-browser-site-tile>summary::before,
 #al .ll-browser-runtime-card>summary::before{
@@ -1471,15 +1435,6 @@ details>summary{gap:8px!important}
 .task-outcomes-expanded{padding-top:16px}
 .task-calendar-card{margin-top:12px}
 .task-calendar-list{overflow:hidden}
-@supports selector(details::details-content){
- body:not(.rm) :is(details.task-calendar-disclosure,details.task-outcomes-disclosure,details.af-deleted-chats){interpolate-size:allow-keywords!important}
- body:not(.rm) :is(details.task-calendar-disclosure,details.task-outcomes-disclosure,details.af-deleted-chats)::details-content,
- body:not(.rm) :is(details.task-calendar-disclosure,details.task-outcomes-disclosure,details.af-deleted-chats)[open]::details-content{
-  block-size:0!important;opacity:0;overflow:clip;
-  transition:block-size var(--ll-motion-slow,var(--ll-motion-slow) var(--ll-motion-ease),var(--ll-motion-ease),opacity var(--ll-motion-normal,var(--ll-motion-slow) var(--ll-motion-ease),var(--ll-motion-ease),content-visibility var(--ll-motion-slow,var(--ll-motion-slow) allow-discrete!important;
- }
- body:not(.rm) :is(details.task-calendar-disclosure,details.task-outcomes-disclosure,details.af-deleted-chats)[open]::details-content{block-size:auto!important;opacity:1}
-}
 @media(prefers-reduced-motion:reduce){.profile-crop-stage,#profile-crop-preview{transition:none!important;animation:none!important}}
 </style>
 <style id="lifelink-google-calendar-event-actions">
@@ -1517,7 +1472,7 @@ body:not(.rm) details.task-outcomes-disclosure>.task-outcomes-summary:focus-visi
 .recent-open-disclosure[open]{max-height:58vh;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}
 .recent-open-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:10px;margin-top:0}
 body:not(.rm) :is(details.task-outcomes-disclosure,details.recent-open-disclosure)>.task-outcomes-summary,
-body:not(.rm) details.recent-open-disclosure>.recent-open-summary{transition:color var(--ll-motion-normal,var(--ll-motion-slow) var(--ll-motion-ease),var(--ll-motion-ease)}
+body:not(.rm) details.recent-open-disclosure>.recent-open-summary{transition:color var(--ll-motion-normal) var(--ll-motion-ease)}
 /* Keep the clickable preview row visually neutral; only its heading highlights. */
 body:not(.rm) details.recent-open-disclosure>.recent-open-summary:hover,
 body:not(.rm) details.recent-open-disclosure>.recent-open-summary:active,
@@ -1556,15 +1511,6 @@ body:not(.rm) details.recent-open-disclosure>.recent-open-summary:focus-visible 
 body:not(.rm) details.recent-open-disclosure>.recent-open-summary:focus-visible{outline:2px solid var(--ac);outline-offset:4px;border-radius:8px}
 body:not(.rm) :is(details.task-outcomes-disclosure,details.recent-open-disclosure)>.task-outcomes-summary .task-outcome-metric,
 body:not(.rm) :is(details.task-outcomes-disclosure,details.recent-open-disclosure)>.task-outcomes-summary .task-outcome-metric *{transition:none!important;filter:none!important}
-@supports selector(details::details-content){
- body:not(.rm) :is(details.task-calendar-disclosure,details.task-outcomes-disclosure,details.recent-open-disclosure,details.af-deleted-chats){interpolate-size:allow-keywords!important}
- body:not(.rm) :is(details.task-calendar-disclosure,details.task-outcomes-disclosure,details.recent-open-disclosure,details.af-deleted-chats)::details-content,
- body:not(.rm) :is(details.task-calendar-disclosure,details.task-outcomes-disclosure,details.recent-open-disclosure,details.af-deleted-chats)[open]::details-content{
-  block-size:0!important;opacity:0;overflow:clip;
-  transition:block-size var(--ll-motion-slow,var(--ll-motion-slow) var(--ll-motion-ease),var(--ll-motion-ease),opacity var(--ll-motion-normal,var(--ll-motion-slow) var(--ll-motion-ease),var(--ll-motion-ease),content-visibility var(--ll-motion-slow,var(--ll-motion-slow) allow-discrete!important;
- }
- body:not(.rm) :is(details.task-calendar-disclosure,details.task-outcomes-disclosure,details.recent-open-disclosure,details.af-deleted-chats)[open]::details-content{block-size:auto!important;opacity:1}
-}
 @media(prefers-reduced-motion:reduce){
  body:not(.rm) :is(details.task-outcomes-disclosure,details.recent-open-disclosure)::details-content{transition:none!important}
  body:not(.rm) details.recent-open-disclosure>.recent-open-summary{transition:none!important}
@@ -1695,41 +1641,6 @@ body:not(.rm) :is(.task-bubbles-disclosure,.task-calendar-disclosure)>summary{
 body:not(.rm) :is(.task-bubbles-disclosure,.task-calendar-disclosure)>summary::before{
   transform-origin:center;
   transition:transform var(--ll-motion-slow) var(--ll-disclosure-ease),opacity var(--ll-motion-normal) var(--ll-motion-ease),color var(--ll-motion-normal) var(--ll-motion-ease)!important;
-}
-body:not(.rm) :is(.task-bubbles-disclosure,.task-calendar-disclosure)[open]>summary::before{
-  transform:rotate(90deg) scale(.94);
-}
-@supports selector(details::details-content){
-  body:not(.rm) :is(details.task-bubbles-disclosure,details.task-calendar-disclosure)::details-content{
-    display:block!important;
-    block-size:0!important;
-    opacity:0;
-    translate:0 -5px;
-    overflow:clip;
-    transition:block-size var(--ll-disclosure-duration) var(--ll-disclosure-ease),
-      opacity var(--ll-motion-slow) var(--ll-motion-ease),
-      translate var(--ll-motion-slow) var(--ll-disclosure-ease)!important;
-  }
-  body:not(.rm) :is(details.task-bubbles-disclosure,details.task-calendar-disclosure)[open]::details-content{
-    block-size:auto!important;
-    opacity:1;
-    translate:0 0;
-  }
-  @starting-style{
-    body:not(.rm) :is(details.task-bubbles-disclosure,details.task-calendar-disclosure)[open]::details-content{
-      block-size:0!important;
-      opacity:0;
-      translate:0 -5px;
-    }
-  }
-  body:not(.rm) #al :is(details.ll-app-tile,details.ll-browser-site-tile,details.ll-browser-runtime-card){
-    interpolate-size:allow-keywords!important;
-  }
-  body:not(.rm) #al :is(details.ll-app-tile,details.ll-browser-site-tile,details.ll-browser-runtime-card)::details-content{
-    transition:block-size var(--ll-disclosure-duration) var(--ll-disclosure-ease),
-      opacity var(--ll-motion-slow) var(--ll-motion-ease),
-      translate var(--ll-motion-slow) var(--ll-disclosure-ease)!important;
-  }
 }
 body:not(.rm) #al .ll-app-tile>summary::after,
 body:not(.rm) #al .ll-browser-site-tile>summary::after,
