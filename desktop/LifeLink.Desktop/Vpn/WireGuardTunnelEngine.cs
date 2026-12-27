@@ -117,8 +117,12 @@ internal sealed class WireGuardTunnelEngine : IDisposable
             if (!OperatingSystem.IsWindows())
                 throw new PlatformNotSupportedException("LifeLink WireGuard tunnel service support currently requires Windows 10 or later.");
 
+            if (_killSwitch.IsActive &&
+                !string.Equals(_killSwitch.GetPersistedWireGuardTunnelName(), TunnelName, StringComparison.Ordinal))
+                throw new InvalidOperationException("Another LifeLink VPN provider owns the active firewall lock. Disconnect that tunnel before starting WireGuard.");
+
             if (_killSwitch.IsActive)
-                throw new WireGuardRecoveryRequiredException("A LifeLink VPN firewall lock is already active. Use Disconnect to verify tunnel shutdown and remove the existing policy before starting another provider.");
+                throw new WireGuardRecoveryRequiredException("A previous LifeLink WireGuard firewall lock is active. Use Disconnect to verify tunnel shutdown and remove the existing policy before importing another provider.");
 
             var wireguard = FindWireGuardExecutable()
                 ?? throw new FileNotFoundException(
