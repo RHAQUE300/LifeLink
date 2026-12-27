@@ -239,7 +239,7 @@ internal static class WindowsWireGuardTunnelService
         builder.AppendLine("$serviceName = " + service);
         builder.AppendLine("try {");
         builder.AppendLine("  $service = Get-Service -Name $serviceName -ErrorAction SilentlyContinue");
-        builder.AppendLine("  if ($null -ne $service -and $service.Status -ne 'Stopped') {");
+        builder.AppendLine("  if ($null -ne $service) {");
         builder.AppendLine("    if (-not (Test-Path -LiteralPath $wireguard -PathType Leaf)) { throw 'The official WireGuard application is missing; the tunnel cannot be safely stopped through its supported interface.' }");
         builder.AppendLine("    $signature = Get-AuthenticodeSignature -LiteralPath $wireguard");
         builder.AppendLine("    if ($signature.Status -ne 'Valid' -or $signature.SignerCertificate.Subject -notmatch 'WireGuard') { throw 'The WireGuard executable publisher signature could not be verified.' }");
@@ -248,7 +248,7 @@ internal static class WindowsWireGuardTunnelService
         builder.AppendLine("  }");
         builder.AppendLine("  Start-Sleep -Milliseconds 500");
         builder.AppendLine("  $service = Get-Service -Name $serviceName -ErrorAction SilentlyContinue");
-        builder.AppendLine("  if ($null -ne $service -and $service.Status -ne 'Stopped') { throw 'The official WireGuard tunnel service is still active; firewall protection was retained.' }");
+        builder.AppendLine("  if ($null -ne $service) { throw 'The official WireGuard tunnel service still exists; firewall protection was retained.' }");
         builder.AppendLine("  $adapter = Get-NetAdapter -Name " + adapter + " -ErrorAction SilentlyContinue | Select-Object -First 1");
         builder.AppendLine("  if ($null -ne $adapter -and $adapter.Status -eq 'Up') { throw 'The WireGuard network adapter is still active; firewall protection was retained.' }");
         builder.AppendLine("  if ($null -ne $adapter) { $routes = @(Get-NetRoute -InterfaceIndex $adapter.ifIndex -ErrorAction Stop | Where-Object { $_.DestinationPrefix -in @('0.0.0.0/0','::/0') }); if ($routes.Count -gt 0) { throw 'A default route still uses the WireGuard adapter; firewall protection was retained.' } }");
