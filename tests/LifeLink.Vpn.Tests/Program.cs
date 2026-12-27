@@ -243,10 +243,14 @@ Check(wireGuardInstallerSource.Contains("DO_NOT_LAUNCH=1", StringComparison.Ordi
       wireGuardInstallerSource.Contains("requires a restart before its tunnel driver can be used", StringComparison.Ordinal) &&
       wireGuardInstallerSource.Contains("TimeSpan.FromMinutes(4)", StringComparison.Ordinal),
     "the pinned signed WireGuard runtime must validate the installed executable, avoid launching its tray manager and require a reboot if Windows Installer requests one");
+var wireGuardParseIndex = wireGuardEngineSource.IndexOf("WireGuardProfileParser.Parse(source)", StringComparison.Ordinal);
+var wireGuardRuntimeInstallIndex = wireGuardEngineSource.IndexOf("WireGuardDependencyInstaller.EnsureInstalled", StringComparison.Ordinal);
+Check(wireGuardParseIndex >= 0 && wireGuardRuntimeInstallIndex > wireGuardParseIndex,
+    "the complete backend parser must validate a WireGuard profile before a privileged runtime installation can be requested");
 Check(mainWindowSource.Contains("lifelink.vpn.connectProfile", StringComparison.Ordinal) &&
-      mainWindowSource.Contains("WireGuardDependencyInstaller.EnsureInstalled", StringComparison.Ordinal) &&
-      mainWindowSource.Contains("WireGuardEngine_StatusChanged", StringComparison.Ordinal),
-    "LifeLink Desktop must receive the WireGuard profile request, install its matching runtime and publish tunnel status");
+      mainWindowSource.Contains("WireGuardEngine_StatusChanged", StringComparison.Ordinal) &&
+      !mainWindowSource.Contains("WireGuardDependencyInstaller.EnsureInstalled", StringComparison.Ordinal),
+    "LifeLink Desktop must route provider requests to the engine without bypassing backend profile validation before elevation");
 
 Check(wireGuardEngineSource.Contains("WireGuardTransferEvent", StringComparison.Ordinal) &&
       !wireGuardEngineSource.Contains("OpenVpnManagementEvent", StringComparison.Ordinal) &&
