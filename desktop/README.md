@@ -76,10 +76,10 @@ The WebView2 public browsing-data API exposes disk-cache and history cleanup, bu
 
 ## VPN uninstall safety
 
-LifeLink's Velopack before-uninstall and before-update hooks invoke the normal verified VPN disconnect path. Machine-wide cleanup may request administrator approval to stop the SYSTEM-owned WireGuard service and remove the firewall policy. Disconnect manually before uninstalling whenever possible. If elevation is cancelled, the hook times out, or the process is forcibly terminated, cleanup is not guaranteed and the fail-closed firewall policy may remain. Reinstall the same package and use **Disconnect** to recover. Validate this lifecycle on real Windows installations before production release.
+LifeLink's Velopack before-uninstall and before-update hooks invoke the normal verified VPN disconnect path. Machine-wide cleanup may request administrator approval to stop the official WireGuard tunnel service and remove the firewall policy. Disconnect manually before uninstalling whenever possible. If elevation is cancelled, the hook times out, or the process is forcibly terminated, cleanup is not guaranteed and the fail-closed firewall policy may remain. Reinstall the same package and use **Disconnect** to recover. Validate this lifecycle on real Windows installations before production release.
 ## Native LifeLink VPN
 
-LifeLink's Windows VPN feature is an independent product subsystem. The desktop host owns server discovery, endpoint validation, connection orchestration, status reporting and diagnostics. SSTP and L2TP/IPsec use Windows' built-in Remote Access Service (RAS) and networking stacks. WireGuard is installed normally through WireGuard LLC's signed official Windows installer. LifeLink uses the official `wireguard.exe` and `wg.exe` command-line tools to install, query and remove a standard WireGuard tunnel service. LifeLink does not bundle WireGuard binaries or implement its own WireGuard tunnel engine.
+LifeLink's Windows VPN feature is an independent product subsystem. The desktop host owns server discovery, endpoint validation, connection orchestration, status reporting and diagnostics. SSTP and L2TP/IPsec use Windows' built-in Remote Access Service (RAS) and networking stacks. WireGuard is installed normally through WireGuard LLC's signed official Windows installer. LifeLink uses the official `wireguard.exe` and `wg.exe` command-line tools to install, query and remove a standard WireGuard tunnel service. The LifeLink VPN panel displays connection state and exposes its import/connect/disconnect controls; the official WireGuard application remains normally installed and available in Windows. LifeLink does not bundle WireGuard binaries or implement its own WireGuard tunnel engine.
 
 The current Windows connectors support SSTP and L2TP/IPsec when the official relay listing explicitly advertises that protocol, plus imported WireGuard profiles supplied by the user’s VPN provider. WireGuard imports currently support one peer with full-tunnel IPv4 and optional IPv6 routing; split-tunnel, multi-peer, hook-based and IPv6 outer-endpoint profiles are rejected. LifeLink does not supply WireGuard server keys or credentials and does not list generic VPN Gate relays as WireGuard servers. For SSTP/L2TP, LifeLink resolves the selected server against the official directory, preserves the advertised SSTP TLS hostname and custom port, and verifies the published relay IP before connecting. The desktop engine validates routes and monitors them while connected. SoftEther and IKEv2 remain catalogue-only until independent connectors are implemented and tested.
 
@@ -110,7 +110,7 @@ The normal LifeLink website remains usable in Edge, mobile browsers and as an in
 
 ## Windows installation and updates
 
-The recommended Windows download is an architecture-specific offline Setup EXE. It embeds the LifeLink MSI and WireGuard is installed separately on first use through WireGuard's signed official installer; LifeLink does not bundle its runtime.
+The recommended Windows download is an architecture-specific offline Setup EXE. It embeds only the LifeLink MSI. WireGuard is installed separately on first use through WireGuard's signed official installer; LifeLink does not bundle its runtime.
 
 | Architecture | Recommended setup | Standalone MSI | Portable ZIP |
 | --- | --- | --- | --- |
