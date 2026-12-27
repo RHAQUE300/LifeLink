@@ -1203,48 +1203,76 @@ internal sealed class OpenVpnEngine : IDisposable
         if (state.Length < 2 ||
             !int.TryParse(state[0], NumberStyles.None, CultureInfo.InvariantCulture, out var processId) ||
             !int.TryParse(state[1], NumberStyles.None, CultureInfo.InvariantCulture, out var port) ||
-            port is < 1 or > 65535)
+            processId < 0 || port is < 1 or > 65535)
             throw new IOException("The saved OpenVPN recovery metadata is invalid. The firewall lock remains active.");
 
         var password = (await File.ReadAllTextAsync(managementPath).ConfigureAwait(false))
-            .Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries).FirstOrDefault();
+            .Split(['\\r', '\\n'], StringSplitOptions.RemoveEmptyEntries).FirstOrDefault();
         if (string.IsNullOrWhiteSpace(password))
             throw new IOException("The saved OpenVPN control credential is missing. The firewall lock remains active.");
 
-        Process? process = null;
+        var processExists = false;
         if (processId > 0)
         {
-            try { process = Process.GetProcessById(processId); }
-            catch (ArgumentException) { process = null; }
-            if (process is not null)
+            Process? candidate = null;
+            try { candidate = Process.GetProcessById(processId); }
+            catch (ArgumentException) { }
+            if (candidate is not null)
             {
-                using (process)
+                using (candidate)
                 {
-                    if (process.HasExited) process = null;
-                    else
+                    if (!candidate.HasExited)
                     {
                         string executablePath;
-                        try { executablePath = process.MainModule?.FileName ?? string.Empty; }
+                        try { executablePath = candidate.MainModule?.FileName ?? string.Empty; }
                         catch (Exception ex) { throw new IOException("LifeLink could not verify the saved OpenVPN process identity. The firewall lock remains active.", ex); }
                         var expectedPath = FindOpenVpn();
                         if (expectedPath is null || !string.Equals(Path.GetFullPath(executablePath), Path.GetFullPath(expectedPath), StringComparison.OrdinalIgnoreCase))
                             throw new IOException("The saved OpenVPN process identity no longer matches the installed runtime. The firewall lock remains active.");
+                        processExists = true;
                     }
                 }
             }
         }
 
+        if (processId > 0 && !processExists)
+        {
+            // The persisted PID is absent or has exited; the process that owned
+            // this authenticated session is gone, so its session files can be
+            // removed without sending a command to a possibly unrelated process.
+            try { Directory.Delete(session, recursive: true); }
+            catch (Exception ex) { throw new IOException("The old OpenVPN process has exited, but LifeLink could not remove its protected session files. The firewall lock remains active.", ex); }
+            return;
+        }
+
+        if (processId == 0)
+        {
+            // The app may have stopped between starting OpenVPN and recording
+            // its PID. The saved management port is still sufficient to detect
+            // the exact local control socket. A closed port means the process
+            // never started or has already exited.
+            try
+            {
+                using var probe = new TcpClient();
+                await probe.ConnectAsync(IPAddress.Loopback, port).WaitAsync(TimeSpan.FromSeconds(2)).ConfigureAwait(false);
+            }
+            catch (Exception)
+            {
+                try { Directory.Delete(session, recursive: true); }
+                catch (Exception ex) { throw new IOException("The OpenVPN control socket is closed, but LifeLink could not remove its protected session files. The firewall lock remains active.", ex); }
+                return;
+            }
+        }
+
         // Authentication to the per-session localhost management interface is
-        // required even when the recorded PID is unavailable or was reused.
+        // required before a running process can be asked to stop.
         try
         {
             await ManagementCommandAsync(port, password, "signal SIGTERM").ConfigureAwait(false);
         }
         catch (Exception ex)
         {
-            if (processId > 0)
-                throw new IOException("LifeLink could not authenticate to the previous OpenVPN session. The firewall lock remains active.", ex);
-            throw;
+            throw new IOException("LifeLink could not authenticate to the previous OpenVPN session. The firewall lock remains active.", ex);
         }
 
         if (processId > 0)
@@ -1274,6 +1302,14 @@ internal sealed class OpenVpnEngine : IDisposable
                 }
                 catch (Exception) { break; }
             }
+            try
+            {
+                using var probe = new TcpClient();
+                await probe.ConnectAsync(IPAddress.Loopback, port).WaitAsync(TimeSpan.FromSeconds(1)).ConfigureAwait(false);
+                throw new TimeoutException("The previous OpenVPN control port remains open after the shutdown request. The firewall lock remains active.");
+            }
+            catch (TimeoutException) { throw; }
+            catch (Exception) { /* Closed control port confirms the session process has exited. */ }
         }
 
         try { Directory.Delete(session, recursive: true); }
