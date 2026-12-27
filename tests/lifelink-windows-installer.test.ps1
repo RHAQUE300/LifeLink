@@ -15,6 +15,16 @@ $vpnEngine = Get-Content (Join-Path $root "desktop/LifeLink.Desktop/Vpn/LifeLink
 $vpnCompatibility = Get-Content (Join-Path $root "desktop/LifeLink.Desktop/Vpn/VpnProtocolCompatibility.cs") -Raw
 $iconPath = Join-Path $root "desktop/LifeLink.Desktop/Assets/lifelink.ico"
 
+$lifecycleStart = $vpnEngine.IndexOf("internal static void CleanupForInstallerLifecycle", [System.StringComparison]::Ordinal)
+$lifecycleEnd = $vpnEngine.IndexOf("public event Action<string, string, bool>? StatusChanged", $lifecycleStart, [System.StringComparison]::Ordinal)
+if ($lifecycleStart -lt 0 -or $lifecycleEnd -le $lifecycleStart) {
+    throw "Could not isolate the installer VPN cleanup lifecycle method."
+}
+$lifecycle = $vpnEngine.Substring($lifecycleStart, $lifecycleEnd - $lifecycleStart)
+Assert-Contains $lifecycle 'catch \(Exception ex\)' "Installer lifecycle must detect VPN cleanup failures."
+Assert-Contains $lifecycle 'throw;' "Installer update/uninstall must abort when VPN teardown is not verified; silently continuing could orphan the SYSTEM tunnel or firewall lock."
+
+
 function Assert-Contains([string]$Text, [string]$Pattern, [string]$Message) {
     if ($Text -notmatch $Pattern) { throw $Message }
 }
