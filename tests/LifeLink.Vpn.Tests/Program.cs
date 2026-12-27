@@ -321,6 +321,16 @@ var buildBlockRanges = killSwitchType.GetMethod("BuildPublicIpv4BlockRanges", Bi
 var buildEnableScript = killSwitchType.GetMethod("BuildEnableScript", BindingFlags.NonPublic | BindingFlags.Static)!;
 var buildVerifyScript = killSwitchType.GetMethod("BuildVerifyScript", BindingFlags.NonPublic | BindingFlags.Static)!;
 var buildDisableScript = killSwitchType.GetMethod("BuildDisableScript", BindingFlags.NonPublic | BindingFlags.Static)!;
+var runtimeBuildScript = File.ReadAllText(Path.Combine("scripts", "build-wireguard-runtime.ps1"));
+Check(runtimeBuildScript.Contains("go1.27.1.windows-amd64.zip", StringComparison.Ordinal) &&
+      runtimeBuildScript.Contains("llvm-mingw-20260311-ucrt-x86_64.zip", StringComparison.Ordinal) &&
+      runtimeBuildScript.Contains("wireguard-nt-1.1.zip", StringComparison.Ordinal) &&
+      runtimeBuildScript.Contains("Get-PeMachine", StringComparison.Ordinal) &&
+      !runtimeBuildScript.Contains("imagemagick.zip", StringComparison.OrdinalIgnoreCase) &&
+      !runtimeBuildScript.Contains("make.zip", StringComparison.OrdinalIgnoreCase) &&
+      !runtimeBuildScript.Contains("wireguard-tools.zip", StringComparison.OrdinalIgnoreCase),
+    "the WireGuard runtime build must download only pinned essential toolchains/runtime dependencies and verify each DLL architecture, not build the full desktop client");
+
 var wireGuardServiceType = assembly.GetType("LifeLink.Desktop.Vpn.WindowsWireGuardTunnelService", throwOnError: true)!;
 
 var wireGuardServiceSource = File.ReadAllText(Path.Combine(
@@ -493,6 +503,9 @@ Check(wireGuardEnableScript.Contains("RelayProtocol50", StringComparison.Ordinal
       wireGuardEnableScript.Contains("@('0-65535')", StringComparison.Ordinal) &&
       wireGuardEnableScript.Contains("@('0-51819','51821-65535')", StringComparison.Ordinal),
     "WireGuard must block unrelated relay traffic and allow only its configured UDP endpoint port");
+Check(verifyScript.Contains("@('53','853','443','5353','5355','137')", StringComparison.Ordinal) &&
+      verifyScript.Contains("@('53','853','443','5355')", StringComparison.Ordinal),
+    "periodic firewall verification must continue blocking DNS-over-HTTPS and DNS-over-QUIC on TCP/UDP 443, not only conventional DNS ports");
 Check(verifyScript.Contains("Get-NetFirewallAddressFilter -AssociatedNetFirewallRule", StringComparison.Ordinal) &&
       verifyScript.Contains("$dnsBlockedAddresses", StringComparison.Ordinal) &&
       verifyScript.Contains("Get-NetFirewallPortFilter -AssociatedNetFirewallRule", StringComparison.Ordinal) &&
