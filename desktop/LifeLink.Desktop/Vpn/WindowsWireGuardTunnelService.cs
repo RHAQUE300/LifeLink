@@ -184,7 +184,7 @@ internal static class WindowsWireGuardTunnelService
 
         if (lastHandshakeFileTime == 0)
             return null;
-        if (lastHandshakeFileTime > long.MaxValue)
+        if (lastHandshakeFileTime > (ulong)long.MaxValue)
             throw new InvalidDataException("WireGuard returned an invalid peer handshake timestamp.");
         return DateTime.FromFileTimeUtc((long)lastHandshakeFileTime);
     }
