@@ -394,4 +394,58 @@ Check(connectorDisconnectStart >= 0 && connectorDisconnectEnd > connectorDisconn
 Check(enableScript.Contains("RemoteAddress '::/0'", StringComparison.Ordinal),
     "all off-tunnel IPv6 destinations must be blocked");
 
+var openVpnEngineType = assembly.GetType("LifeLink.Desktop.OpenVpnEngine", throwOnError: true)!;
+var getImportedEndpoint = openVpnEngineType.GetMethod("GetSingleImportedProfileEndpoint", BindingFlags.NonPublic | BindingFlags.Static)!;
+var prepareImportedProfile = openVpnEngineType.GetMethod("PrepareImportedProfile", BindingFlags.NonPublic | BindingFlags.Static)!;
+const string importedOpenVpnProfile = """
+client
+dev tun
+proto tcp-client
+remote provider.example.net 443 tcp
+remote-cert-tls server
+auth-user-pass
+<ca>
+-----BEGIN CERTIFICATE-----
+IMPORTED-PROVIDER-CA
+-----END CERTIFICATE-----
+</ca>
+""";
+var importedEndpoint = getImportedEndpoint.Invoke(null, new object?[] { importedOpenVpnProfile })!;
+Check(importedEndpoint.GetType().GetProperty("Host")!.GetValue(importedEndpoint) as string == "provider.example.net" &&
+      (int)importedEndpoint.GetType().GetProperty("Port")!.GetValue(importedEndpoint)! == 443,
+    "imported OpenVPN profiles must expose one validated remote hostname and port for firewall pinning");
+var pinnedImportedProfile = (string)prepareImportedProfile.Invoke(null, new object?[] { importedOpenVpnProfile, "8.8.8.8" })!;
+Check(pinnedImportedProfile.Contains("remote 8.8.8.8 443 tcp", StringComparison.Ordinal) &&
+      !pinnedImportedProfile.Contains("remote provider.example.net", StringComparison.Ordinal),
+    "the OpenVPN connection configuration must pin its outer transport to the one IP protected by the firewall exception");
+Exception? multipleRemotes = null;
+try
+{
+    getImportedEndpoint.Invoke(null, new object?[] { importedOpenVpnProfile + "\nremote backup.example.net 443 tcp\n" });
+}
+catch (TargetInvocationException ex) { multipleRemotes = ex.InnerException; }
+Check(multipleRemotes is NotSupportedException,
+    "imported OpenVPN profiles with multiple remotes must be rejected until every endpoint can be covered by the firewall lock");
+
+var profileConnectStart = engineSource.IndexOf("public async Task ConnectProfileAsync(string profileType", StringComparison.Ordinal);
+var openVpnInstall = engineSource.IndexOf("OpenVpnDependencyInstaller.EnsureInstalled", profileConnectStart, StringComparison.Ordinal);
+var openVpnLock = engineSource.IndexOf("_killSwitch.EnableAsync(relayIp.ToString(), connectionName", openVpnInstall, StringComparison.Ordinal);
+var openVpnConnect = engineSource.IndexOf("_openVpnEngine.ConnectProfileAsync", openVpnLock, StringComparison.Ordinal);
+var wireGuardInstall = engineSource.IndexOf("WireGuardDependencyInstaller.EnsureInstalled", profileConnectStart, StringComparison.Ordinal);
+var wireGuardLock = engineSource.IndexOf("_killSwitch.EnableAsync(relayIp.ToString(), connectionName", wireGuardInstall, StringComparison.Ordinal);
+var wireGuardConnect = engineSource.IndexOf("_wireGuardEngine.ConnectProfileAsync", wireGuardLock, StringComparison.Ordinal);
+Check(profileConnectStart >= 0 && openVpnInstall > profileConnectStart &&
+      openVpnLock > openVpnInstall && openVpnConnect > openVpnLock &&
+      wireGuardInstall > profileConnectStart && wireGuardLock > wireGuardInstall && wireGuardConnect > wireGuardLock,
+    "imported OpenVPN and WireGuard connections must install the persistent firewall lock before either tunnel engine starts");
+Check(engineSource.Contains("ResolveSinglePublicIpv4Async", StringComparison.Ordinal) &&
+      engineSource.Contains("GetPersistedEngineKind", StringComparison.Ordinal) &&
+      engineSource.Contains("DisconnectPersistedSessionAsync", StringComparison.Ordinal),
+    "imported VPN outer endpoints must be pinned, and their engine identity must survive restart for safe disconnect recovery");
+Check(engineSource.Contains("MonitorProfileProtectionAsync", StringComparison.Ordinal) &&
+      engineSource.Contains("_killSwitch.VerifyProtectionAsync", StringComparison.Ordinal),
+    "imported provider tunnels must continuously verify the persistent firewall policy while running");
+Check(enableScript.Contains("active:1.1.1.1|LifeLink-0123456789AB|ras", StringComparison.Ordinal),
+    "the firewall recovery marker must persist which VPN engine owns the active tunnel");
+
 Console.WriteLine("LifeLink independent VPN compatibility and firewall kill-switch tests passed.");
