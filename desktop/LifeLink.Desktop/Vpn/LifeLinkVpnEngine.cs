@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Net;
+using System.Net.NetworkInformation;
 using System.IO;
 using System.Security.Cryptography;
 using System.Security.Principal;
@@ -347,6 +348,7 @@ internal sealed class LifeLinkVpnEngine : IDisposable
     private bool _disposed;
     private readonly SemaphoreSlim _connectionLock = new(1, 1);
     private CancellationTokenSource? _activeConnectCancellation;
+    private DateTime? _connectedSinceUtc;
 
     public LifeLinkVpnEngine()
     {
@@ -400,6 +402,8 @@ internal sealed class LifeLinkVpnEngine : IDisposable
     }
 
     public event Action<string, string, bool>? StatusChanged;
+    public event Action<long, long>? TrafficUpdated;
+    public DateTime? ConnectedSinceUtc => _connectedSinceUtc;
 
     public (string Status, string Message, bool Connected) Snapshot() =>
         (_status, _message, _status == "connected");
@@ -837,6 +841,7 @@ internal sealed class LifeLinkVpnEngine : IDisposable
                 if (await connector.IsConnectedAsync(cancellationToken).ConfigureAwait(false))
                 {
                     consecutiveRouteFailures = 0;
+                    PublishTrafficCounters(connector);
                     continue;
                 }
 
@@ -873,8 +878,33 @@ internal sealed class LifeLinkVpnEngine : IDisposable
         cancellation.Dispose();
     }
 
+    private void PublishTrafficCounters(IVpnProtocolConnector connector)
+    {
+        var interfaceAlias = connector switch
+        {
+            WindowsWireGuardConnector => WindowsWireGuardTunnelService.AdapterName,
+            WindowsRasVpnConnector ras => ras.ConnectionName,
+            _ => null
+        };
+        if (string.IsNullOrWhiteSpace(interfaceAlias)) return;
+        try
+        {
+            var networkInterface = NetworkInterface.GetAllNetworkInterfaces()
+                .FirstOrDefault(item => string.Equals(item.Name, interfaceAlias, StringComparison.OrdinalIgnoreCase));
+            if (networkInterface is null) return;
+            var statistics = networkInterface.GetIPStatistics();
+            TrafficUpdated?.Invoke(Math.Max(0, statistics.BytesReceived), Math.Max(0, statistics.BytesSent));
+        }
+        catch
+        {
+            // Telemetry is informational; a transient counter query must never affect tunnel protection.
+        }
+    }
+
     private void Set(string status, string message)
     {
+        if (status == "connected") _connectedSinceUtc ??= DateTime.UtcNow;
+        else if (status is "disconnected" or "error") _connectedSinceUtc = null;
         _status = status;
         _message = message;
         StatusChanged?.Invoke(status, message, status == "connected");
