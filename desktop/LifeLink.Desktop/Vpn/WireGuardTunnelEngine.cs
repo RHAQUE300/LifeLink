@@ -611,18 +611,18 @@ internal sealed class WireGuardTunnelEngine : IDisposable
             throw new IOException("WireGuard rejected the tunnel service operation (exit code " + process.ExitCode + ").");
     }
 
-    private static string SafeOutput(string value)
+        private static string SafeOutput(string value)
     {
         var sanitized = Regex.Replace(
             value ?? string.Empty,
-            @"(?im)(PrivateKey\\s*=\\s*)[^\\r\\n]+",
+            @"(?im)(PrivateKey\s*=\s*)[^\r\n]+",
             "$1[redacted]");
         return sanitized.Length > MaximumCommandOutputChars
             ? sanitized[..MaximumCommandOutputChars] + " [truncated]"
             : sanitized.Trim();
     }
 
-    private static string QuoteArgument(string value) =>
+private static string QuoteArgument(string value) =>
         "\"" + value.Replace("\"", "\\\"", StringComparison.Ordinal) + "\"";
 
     private static string? FindWireGuardExecutable()
