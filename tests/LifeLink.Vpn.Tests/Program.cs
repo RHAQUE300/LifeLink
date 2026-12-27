@@ -394,9 +394,11 @@ var connectorInterfaceType = assembly.GetType("LifeLink.Desktop.Vpn.IVpnProtocol
 var wireGuardConnectorType = assembly.GetType("LifeLink.Desktop.Vpn.WindowsWireGuardConnector", throwOnError: true)!;
 var endpointType = assembly.GetType("LifeLink.Desktop.Vpn.VpnEndpoint", throwOnError: true)!;
 var wireGuardEndpoint = Activator.CreateInstance(endpointType,
-    new object?[] { "wireguard-test", "1.1.1.1", 51820, wireGuardProtocol, "test", null, false, false, "1.1.1.1" })!;
+    BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic, binder: null,
+    args: new object?[] { "wireguard-test", "1.1.1.1", 51820, wireGuardProtocol, "test", null, false, false, "1.1.1.1" },
+    culture: null)!;
 var wireGuardConnector = Activator.CreateInstance(wireGuardConnectorType,
-    BindingFlags.Instance | BindingFlags.NonPublic, binder: null,
+    BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic, binder: null,
     args: new object[] { wireGuardEndpoint, false }, culture: null)!;
 var wireGuardConnectionName = (string)wireGuardConnectorType.GetProperty("ConnectionName")!.GetValue(wireGuardConnector)!;
 Check(connectorInterfaceType.IsAssignableFrom(wireGuardConnectorType) &&
