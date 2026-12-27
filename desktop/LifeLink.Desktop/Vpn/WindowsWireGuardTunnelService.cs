@@ -1,6 +1,7 @@
 using System.Buffers.Binary;
 using System.ComponentModel;
 using System.Diagnostics;
+using System.Globalization;
 using System.IO;
 using System.Net;
 using System.Net.NetworkInformation;
@@ -23,6 +24,9 @@ internal static class WindowsWireGuardTunnelService
     public static string ActiveConfigPath => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
         "LifeLink", "Vpn", "WireGuard", "LifeLink.conf");
+
+    public static string ActiveStatusPath => Path.Combine(
+        Path.GetDirectoryName(ActiveConfigPath)!, "LifeLink.status");
 
     [DllImport("tunnel.dll", EntryPoint = "WireGuardTunnelService",
         CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
@@ -54,14 +58,36 @@ internal static class WindowsWireGuardTunnelService
             !arguments[0].Equals("/service", StringComparison.OrdinalIgnoreCase))
             return false;
 
+        var configurationPath = Path.GetFullPath(arguments[1]);
+        var statusPath = GetHandshakeStatusPath(configurationPath);
         try
         {
-            if (!OperatingSystem.IsWindows() || !File.Exists(arguments[1]))
+            if (!OperatingSystem.IsWindows() || !File.Exists(configurationPath))
             {
                 exitCode = 2;
                 return true;
             }
-            exitCode = RunTunnelService(Path.GetFullPath(arguments[1])) ? 0 : 1;
+
+            // WireGuardNT adapter statistics require the service's elevated
+            // security context. Publish only the non-secret handshake time to
+            // the profile directory, whose ACL grants the signed-in user and
+            // Local System access.
+            TryDelete(statusPath);
+            TryDelete(statusPath + ".tmp");
+            WriteHandshakeStatusFile(statusPath, null);
+            using var monitorCancellation = new CancellationTokenSource();
+            var monitorTask = MonitorPeerHandshakesAsync(statusPath, monitorCancellation.Token);
+            try
+            {
+                exitCode = RunTunnelService(configurationPath) ? 0 : 1;
+            }
+            finally
+            {
+                monitorCancellation.Cancel();
+                try { monitorTask.GetAwaiter().GetResult(); } catch { }
+                TryDelete(statusPath + ".tmp");
+                TryDelete(statusPath);
+            }
         }
         catch
         {
@@ -69,6 +95,77 @@ internal static class WindowsWireGuardTunnelService
             exitCode = 1;
         }
         return true;
+    }
+
+    private static string GetHandshakeStatusPath(string configurationPath) =>
+        Path.Combine(Path.GetDirectoryName(configurationPath)!, "LifeLink.status");
+
+    private static async Task MonitorPeerHandshakesAsync(string statusPath, CancellationToken cancellationToken)
+    {
+        DateTime? lastPublished = null;
+        while (!cancellationToken.IsCancellationRequested)
+        {
+            try
+            {
+                var handshake = GetLastPeerHandshakeTimeUtc();
+                if (handshake != lastPublished)
+                {
+                    WriteHandshakeStatusFile(statusPath, handshake);
+                    lastPublished = handshake;
+                }
+            }
+            catch
+            {
+                // The adapter may not exist yet during service startup. Do not
+                // publish an unverified connected state; retry after a short delay.
+            }
+
+            try
+            {
+                await Task.Delay(TimeSpan.FromMilliseconds(500), cancellationToken).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                break;
+            }
+        }
+    }
+
+    private static void WriteHandshakeStatusFile(string statusPath, DateTime? handshakeUtc)
+    {
+        var value = handshakeUtc?.ToFileTimeUtc().ToString(CultureInfo.InvariantCulture) ?? "0";
+        var temporaryPath = statusPath + ".tmp";
+        File.WriteAllText(temporaryPath, value, Encoding.ASCII);
+        File.Move(temporaryPath, statusPath, overwrite: true);
+    }
+
+    private static void TryDelete(string path)
+    {
+        try { File.Delete(path); } catch { }
+    }
+
+    /// <summary>Reads the service-published authenticated peer handshake timestamp.</summary>
+    internal static DateTime? ReadPublishedPeerHandshakeTimeUtc()
+    {
+        if (!File.Exists(ActiveStatusPath))
+            return null;
+        return ParsePublishedPeerHandshakeTimeUtc(File.ReadAllText(ActiveStatusPath, Encoding.ASCII));
+    }
+
+    internal static DateTime? ParsePublishedPeerHandshakeTimeUtc(string value)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+            throw new InvalidDataException("The WireGuard service returned an empty handshake status.");
+        var normalized = value.Trim();
+        if (normalized == "0")
+            return null;
+        if (!long.TryParse(normalized, NumberStyles.None, CultureInfo.InvariantCulture, out var fileTime) || fileTime <= 0)
+            throw new InvalidDataException("The WireGuard service returned an invalid handshake status.");
+        try { return DateTime.FromFileTimeUtc(fileTime); }
+        catch (ArgumentOutOfRangeException ex)
+        {
+            throw new InvalidDataException("The WireGuard service returned an out-of-range handshake timestamp.", ex);
+        }
     }
 
     public static void WriteProfile(byte[] configuration)
