@@ -293,7 +293,7 @@ Check(!RangeContains(killSwitchRanges, "10.1.2.3") &&
 
 var enableScript = (string)buildEnableScript.Invoke(null, new object[]
 {
-    "1.1.1.1", "LifeLink-0123456789AB", killSwitchRanges, @"C:\Users\Test\AppData\Local\LifeLink\Vpn\kill-switch.active"
+    "1.1.1.1", "LifeLink-0123456789AB", killSwitchRanges, @"C:\Users\Test\AppData\Local\LifeLink\Vpn\kill-switch.active", "ras"
 })!;
 var disableScript = (string)buildDisableScript.Invoke(null, new object[]
 {
@@ -411,8 +411,8 @@ IMPORTED-PROVIDER-CA
 </ca>
 """;
 var importedEndpoint = getImportedEndpoint.Invoke(null, new object?[] { importedOpenVpnProfile })!;
-Check(importedEndpoint.GetType().GetProperty("Host")!.GetValue(importedEndpoint) as string == "provider.example.net" &&
-      (int)importedEndpoint.GetType().GetProperty("Port")!.GetValue(importedEndpoint)! == 443,
+Check(importedEndpoint.GetType().GetField("Item1")!.GetValue(importedEndpoint) as string == "provider.example.net" &&
+      (int)importedEndpoint.GetType().GetField("Item2")!.GetValue(importedEndpoint)! == 443,
     "imported OpenVPN profiles must expose one validated remote hostname and port for firewall pinning");
 var pinnedImportedProfile = (string)prepareImportedProfile.Invoke(null, new object?[] { importedOpenVpnProfile, "8.8.8.8" })!;
 Check(pinnedImportedProfile.Contains("remote 8.8.8.8 443 tcp", StringComparison.Ordinal) &&
