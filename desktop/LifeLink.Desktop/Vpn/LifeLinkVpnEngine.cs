@@ -385,8 +385,13 @@ internal sealed class LifeLinkVpnEngine : IDisposable
         {
             StartupDiagnostics.Write(
                 "LifeLink VPN cleanup before installer " + operation + " did not complete. " +
-                "The Windows firewall lock is intentionally retained; reinstall LifeLink and use Disconnect to recover.",
+                "The Windows firewall lock is intentionally retained; installer lifecycle is being aborted to avoid removing " +
+                "the application while a SYSTEM-owned VPN service or firewall policy may still be active.",
                 ex);
+            // Fail closed: Velopack must not continue an update/uninstall when
+            // VPN teardown is unverified. The retained firewall lock is safer
+            // than leaving an orphaned tunnel or deleting its recovery binary.
+            throw;
         }
         finally
         {
