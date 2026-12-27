@@ -370,7 +370,7 @@ Check(failoverCatch >= 0 && failoverEnd > failoverCatch &&
       engineSource[failoverCatch..failoverEnd].Contains("The Windows firewall lock is retained; use Disconnect before selecting another relay.", StringComparison.Ordinal) &&
       engineSource[failoverCatch..failoverEnd].Contains("new VpnKillSwitchException", StringComparison.Ordinal),
     "after all protocols fail, automatic fallback must stop and retain the firewall lock until explicit Disconnect");
-Check(engineSource.Contains("previous LifeLink session left the Windows firewall kill switch active", StringComparison.Ordinal) &&
+Check(engineSource.Contains("VPN session left its Windows firewall kill switch active", StringComparison.Ordinal) &&
       engineSource.Contains("Windows firewall kill-switch policy remains installed", StringComparison.Ordinal) &&
       engineSource.Contains("DisconnectNamedConnectionAsync", StringComparison.Ordinal) &&
       engineSource.Contains("GetPersistedConnectionName", StringComparison.Ordinal),
