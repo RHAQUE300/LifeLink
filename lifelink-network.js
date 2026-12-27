@@ -1,17 +1,12 @@
 (function (root) {
   'use strict';
 
-  const DIRECTORY_URLS = [
-    'https://cdn.jsdelivr.net/gh/GeorgeXie2333/vpngate-list-mirror@latest/data/vpngate.csv',
-    'https://raw.githubusercontent.com/GeorgeXie2333/vpngate-list-mirror/main/data/vpngate.csv'
-  ];
-  const REQUEST_TIMEOUT_MS = 15000;
-  const MAX_RESPONSE_BYTES = 8 * 1024 * 1024;
   let activeVpnState = null;
   let activeVpnUpdate = null;
-  let activeVpnFailover = null;
   const VPN_DIAGNOSTICS_STORAGE_KEY = 'lifelink.vpn.diagnostics.v1';
-  const VPN_LAST_RELAY_STORAGE_KEY = 'lifelink.vpn.lastRelay.v1';
+  const VPN_LAST_PROFILE_STORAGE_KEY = 'lifelink.vpn.lastProfile.v1';
+  const VPN_SESSION_HISTORY_STORAGE_KEY = 'lifelink.vpn.sessions.v1';
+  const VPN_ACTIVE_SESSION_STORAGE_KEY = 'lifelink.vpn.activeSession.v1';
   const MAX_MANAGEMENT_EVENTS = 100;
   let activeVpnQuickPanel = null;
   let activeVpnQuickUpdate = null;
@@ -72,19 +67,46 @@
     return retained;
   }
 
-  function loadLastRelay(target) {
+  function loadLastProfileName(target) {
     try {
-      const parsed = JSON.parse(target.localStorage.getItem(VPN_LAST_RELAY_STORAGE_KEY) || 'null');
-      if (!parsed || typeof parsed.label !== 'string' || !parsed.label.trim()) return null;
-      return { id: String(parsed.id || '').slice(0, 180), label: parsed.label.slice(0, 180), kind: parsed.kind === 'profile' ? 'profile' : 'relay' };
+      const value = target.localStorage.getItem(VPN_LAST_PROFILE_STORAGE_KEY);
+      return typeof value === 'string' && value.trim() ? value.slice(0, 180) : '';
+    } catch { return ''; }
+  }
+
+  function saveLastProfileName(target, name) {
+    const safe = String(name || 'WireGuard profile').trim().slice(0, 180);
+    try { target.localStorage.setItem(VPN_LAST_PROFILE_STORAGE_KEY, safe); } catch {}
+    return safe;
+  }
+
+  function loadVpnSessionHistory(target) {
+    try {
+      const parsed = JSON.parse(target.localStorage.getItem(VPN_SESSION_HISTORY_STORAGE_KEY) || '[]');
+      return Array.isArray(parsed) ? parsed.filter(item => item && typeof item.startedAt === 'string').slice(-10) : [];
+    } catch { return []; }
+  }
+
+  function saveVpnSessionHistory(target, entry) {
+    const history = loadVpnSessionHistory(target);
+    history.push(entry);
+    const retained = history.slice(-10);
+    try { target.localStorage.setItem(VPN_SESSION_HISTORY_STORAGE_KEY, JSON.stringify(retained)); } catch {}
+    return retained;
+  }
+
+  function loadActiveVpnSession(target) {
+    try {
+      const item = JSON.parse(target.localStorage.getItem(VPN_ACTIVE_SESSION_STORAGE_KEY) || 'null');
+      return item && typeof item.startedAt === 'string' ? item : null;
     } catch { return null; }
   }
 
-  function saveLastRelay(target, relay) {
-    if (!relay || typeof relay.label !== 'string') return null;
-    const safe = { id: String(relay.id || '').slice(0, 180), label: relay.label.slice(0, 180), kind: relay.kind === 'profile' ? 'profile' : 'relay' };
-    try { target.localStorage.setItem(VPN_LAST_RELAY_STORAGE_KEY, JSON.stringify(safe)); } catch {}
-    return safe;
+  function saveActiveVpnSession(target, session) {
+    try {
+      if (session) target.localStorage.setItem(VPN_ACTIVE_SESSION_STORAGE_KEY, JSON.stringify(session));
+      else target.localStorage.removeItem(VPN_ACTIVE_SESSION_STORAGE_KEY);
+    } catch {}
   }
 
   if (root && root.addEventListener && !root.__lifeLinkVpnTelemetryListener) {
@@ -93,6 +115,7 @@
       const item = normaliseManagementEvent(event.detail);
       if (!item || activeVpnState.managementEvents.some(existing => existing.sequence === item.sequence)) return;
       activeVpnState.managementEvents.push(item);
+      activeVpnState.managementEvents.sort((left, right) => left.sequence - right.sequence);
       activeVpnState.managementEvents = activeVpnState.managementEvents.slice(-MAX_MANAGEMENT_EVENTS);
       if (item.state) activeVpnState.managementState = item.state;
       if (item.kind === 'bytecount') {
@@ -110,34 +133,63 @@
       const next = String(event.detail.status || 'disconnected');
       activeVpnState.connectionStatus = next;
       activeVpnState.connectionMessage = String(event.detail.message || 'VPN status unavailable.');
-      if (next === 'connected') {
+      if (event.detail.profileName) {
+        activeVpnState.activeProfileName = String(event.detail.profileName).slice(0, 180);
+        activeVpnState.lastProfileName = saveLastProfileName(root, activeVpnState.activeProfileName);
+      }
+
+      if (next === 'connecting') {
+        activeVpnState.connectedSinceUtc = null;
+        if (!activeVpnState.activeSession) {
+          activeVpnState.activeSession = {
+            startedAt: new Date().toISOString(),
+            connectedAt: null,
+            profile: activeVpnState.activeProfileName || activeVpnState.lastProfileName || 'WireGuard profile',
+            protocol: 'WireGuard'
+          };
+          saveActiveVpnSession(root, activeVpnState.activeSession);
+        }
+      } else if (next === 'connected') {
         const suppliedStart = Date.parse(String(event.detail.connectedSinceUtc || ''));
         if (Number.isFinite(suppliedStart)) activeVpnState.connectedSinceUtc = suppliedStart;
         else if (previous !== 'connected' || !activeVpnState.connectedSinceUtc) activeVpnState.connectedSinceUtc = Date.now();
+        if (!activeVpnState.activeSession) {
+          activeVpnState.activeSession = {
+            startedAt: new Date(activeVpnState.connectedSinceUtc).toISOString(),
+            connectedAt: new Date(activeVpnState.connectedSinceUtc).toISOString(),
+            profile: activeVpnState.activeProfileName || activeVpnState.lastProfileName || 'WireGuard profile',
+            protocol: 'WireGuard'
+          };
+        } else if (!activeVpnState.activeSession.connectedAt) {
+          activeVpnState.activeSession.connectedAt = new Date(activeVpnState.connectedSinceUtc).toISOString();
+        }
+        saveActiveVpnSession(root, activeVpnState.activeSession);
       } else if (next === 'disconnected' || next === 'error') {
         activeVpnState.connectedSinceUtc = null;
-      }
-      if (['error', 'disconnected'].includes(next) &&
-          ['connecting', 'connected'].includes(previous)) {
-        const failedRelay = activeVpnState.servers.find(server => server.id === activeVpnState.selectedId);
-        activeVpnState.diagnosticHistory = saveVpnDiagnostic(root, {
-          timestamp: new Date().toISOString(),
-          status: next,
-          relay: failedRelay ? failedRelay.country + ' · ' + failedRelay.ip :
-            (activeVpnState.activeProfileName ? activeVpnState.activeProfileName + ' · imported LifeLink native VPN profile' :
-              activeVpnState.lastRelay && activeVpnState.lastRelay.label || activeVpnState.selectedId || 'Automatic relay (not resolved)'),
-          message: activeVpnState.connectionMessage
-        });
-      }
-      if (next === 'connected') {
-        activeVpnState.failedServerIds = [];
-        activeVpnState.retryCount = 0;
-      } else if (['disconnected', 'error'].includes(next) &&
-          ['connecting', 'connected'].includes(previous) &&
-          activeVpnState.mode === 'automatic' &&
-          activeVpnFailover &&
-          !/administrator approval|not installed|invalid vpn|vpn profile|profile rejected|unsupported|platform only|could not send|process may still be active|could not confirm shutdown|could not confirm teardown|automatic protocol fallback was stopped|control channel|session is already running|firewall|kill-switch|off-tunnel traffic protection/i.test(activeVpnState.connectionMessage)) {
-        activeVpnFailover();
+        if (['error', 'disconnected'].includes(next) &&
+            ['connecting', 'connected'].includes(previous)) {
+          activeVpnState.diagnosticHistory = saveVpnDiagnostic(root, {
+            timestamp: new Date().toISOString(),
+            status: next,
+            relay: activeVpnState.activeProfileName || activeVpnState.lastProfileName || 'WireGuard profile',
+            message: activeVpnState.connectionMessage
+          });
+        }
+        if (activeVpnState.activeSession) {
+          const endedAt = new Date().toISOString();
+          const connectedAt = Date.parse(String(activeVpnState.activeSession.connectedAt || ''));
+          const durationMs = Number.isFinite(connectedAt) ? Math.max(0, Date.parse(endedAt) - connectedAt) : 0;
+          activeVpnState.sessionHistory = saveVpnSessionHistory(root, {
+            ...activeVpnState.activeSession,
+            endedAt,
+            durationMs,
+            result: next === 'disconnected' ? (previous === 'connected' ? 'disconnected' : 'cancelled') :
+              (previous === 'connected' ? 'interrupted' : 'failed'),
+            message: activeVpnState.connectionMessage
+          });
+          activeVpnState.activeSession = null;
+          saveActiveVpnSession(root, null);
+        }
       }
       if (activeVpnUpdate) activeVpnUpdate();
     };
@@ -161,7 +213,9 @@
           detail: {
             status: String(message.status || 'disconnected'),
             message: String(message.message || 'VPN status unavailable.'),
-            connected: message.connected === true
+            connected: message.connected === true,
+            connectedSinceUtc: message.connectedSinceUtc || null,
+            profileName: message.profileName || ''
           }
         }));
       } else if (message.type === 'lifelink.vpnTelemetry') {
@@ -171,118 +225,6 @@
     root.chrome.webview.addEventListener('message', root.__lifeLinkNativeVpnMessageListener);
   }
 
-  function parseCsvLine(line) {
-    const fields = [];
-    let value = '';
-    let quoted = false;
-    for (let i = 0; i < line.length; i += 1) {
-      const char = line[i];
-      if (char === '"') {
-        if (quoted && line[i + 1] === '"') {
-          value += '"';
-          i += 1;
-        } else {
-          quoted = !quoted;
-        }
-      } else if (char === ',' && !quoted) {
-        fields.push(value);
-        value = '';
-      } else {
-        value += char;
-      }
-    }
-    fields.push(value);
-    return fields;
-  }
-
-  function isPublicIpv4(ip) {
-    const parts = String(ip || '').split('.').map(Number);
-    if (parts.length !== 4 || parts.some(part => !Number.isInteger(part) || part < 0 || part > 255)) return false;
-    if (parts.join('.') !== String(ip)) return false;
-    const [a, b, c] = parts;
-    if (a === 0 || a === 10 || a === 127 || a >= 224) return false;
-    if (a === 100 && b >= 64 && b <= 127) return false;
-    if (a === 169 && b === 254) return false;
-    if (a === 172 && b >= 16 && b <= 31) return false;
-    if (a === 192 && (b === 0 || b === 168)) return false;
-    if (a === 192 && b === 88 && c === 99) return false;
-    if (a === 198 && (b === 18 || b === 19 || (b === 51 && c === 100))) return false;
-    if (a === 203 && b === 0 && c === 113) return false;
-    return true;
-  }
-
-  function parseServerDirectory(csv) {
-    const lines = String(csv || '').replace(/^\uFEFF/, '').split(/\r?\n/);
-    const headerLine = lines.findIndex(line => line.trim().startsWith('#HostName,'));
-    if (headerLine < 0) throw new Error('The free-server directory returned an unrecognised format.');
-    const headers = parseCsvLine(lines[headerLine].trim().slice(1));
-    const rows = [];
-    for (const line of lines.slice(headerLine + 1)) {
-      if (!line.trim() || line.trim().startsWith('*')) continue;
-      const values = parseCsvLine(line);
-      if (values.length !== headers.length) continue;
-      const record = Object.fromEntries(headers.map((header, index) => [header, values[index]]));
-      const ip = String(record.IP || '');
-      const rawHostName = String(record.HostName || '').trim();
-      const hostName = rawHostName.includes('.') ? rawHostName : rawHostName + '.opengw.net';
-      if (!/^(?:\d{1,3}\.){3}\d{1,3}$/.test(ip) || !isPublicIpv4(ip)) continue;
-      if (!/^[a-z0-9-]+\.opengw\.net$/i.test(hostName)) continue;
-      const octets = ip.split('.').map(Number);
-      if (octets.some(part => part > 255)) continue;
-      rows.push({
-        id: ip,
-        ip,
-        hostName,
-        country: String(record.CountryLong || 'Unknown'),
-        countryCode: String(record.CountryShort || '').toUpperCase(),
-        pingMs: Number(record.Ping) > 0 ? Number(record.Ping) : null,
-        speedMbps: Number(record.Speed) > 0 ? Number(record.Speed) / 1000000 : null,
-        sessions: Number(record.NumVpnSessions) || 0,
-        score: Number(record.Score) || 0,
-        host: hostName, protocol: 'auto',
-        source: 'VPN Gate public volunteer relay',
-        free: true
-      });
-    }
-    return rows;
-  }
-
-  function rankServers(servers) {
-    return [...servers].sort((a, b) => {
-      const pingA = a.pingMs == null ? Number.MAX_SAFE_INTEGER : a.pingMs;
-      const pingB = b.pingMs == null ? Number.MAX_SAFE_INTEGER : b.pingMs;
-      const speedA = a.speedMbps == null ? 0 : a.speedMbps;
-      const speedB = b.speedMbps == null ? 0 : b.speedMbps;
-      return pingA - pingB || speedB - speedA || b.score - a.score;
-    });
-  }
-
-  async function loadServers(fetchImpl) {
-    const fetcher = fetchImpl || (root && root.fetch);
-    if (typeof fetcher !== 'function') throw new Error('Network requests are unavailable in this environment.');
-    let lastError = null;
-    for (const url of DIRECTORY_URLS) {
-      // Give each mirror its own timeout. A stalled first mirror must not abort
-      // the shared signal and prevent the fallback mirror from being attempted.
-      const controller = typeof AbortController === 'function' ? new AbortController() : null;
-      const timer = controller ? setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS) : null;
-      try {
-        const response = await fetcher(url, {
-          method: 'GET', mode: 'cors', credentials: 'omit', cache: 'no-store',
-          signal: controller ? controller.signal : undefined
-        });
-        if (!response || !response.ok) throw new Error('HTTP ' + (response ? response.status : 'unavailable'));
-        const csv = await response.text();
-        if (csv.length > MAX_RESPONSE_BYTES) throw new Error('The free-server directory response was unexpectedly large.');
-        return rankServers(parseServerDirectory(csv));
-      } catch (error) {
-        lastError = error;
-      } finally {
-        if (timer !== null) clearTimeout(timer);
-      }
-    }
-    throw new Error('The free VPN directory could not be reached. ' + String(lastError && lastError.message || ''));
-  }
 
   function escapeHtml(value) {
     return String(value == null ? '' : value).replace(/[&<>"']/g, char => ({
@@ -306,21 +248,80 @@
         '<pre style="white-space:pre-wrap;overflow-wrap:anywhere;max-height:260px;overflow:auto;font:12px/1.5 monospace;margin:6px 0">' + escapeHtml(latestDiagnostic.message) + '</pre>' +
         '<button type="button" class="btn" data-vpn-action="copy-diagnostics">Copy saved VPN diagnostics</button></details>'
       : '';
+    const events = state.managementEvents || [];
+    const liveEventsHtml = events.length
+      ? '<div style="display:grid;gap:6px;margin-top:8px">' + events.slice(-20).reverse().map(item => {
+          const traffic = item.kind === 'bytecount'
+            ? '↓ ' + formatBytes(item.bytesReceived || 0) + ' · ↑ ' + formatBytes(item.bytesSent || 0)
+            : (item.message || item.state || 'VPN event');
+          return '<div style="padding:8px 10px;border:1px solid var(--gb);border-radius:9px"><small style="color:var(--mut)">' +
+            escapeHtml(item.timestampUtc) + ' · ' + escapeHtml(item.kind) +
+            (item.state ? ' · ' + escapeHtml(item.state) : '') +
+            '</small><div style="overflow-wrap:anywhere">' + escapeHtml(traffic) + '</div></div>';
+        }).join('') + '</div>'
+      : '<p class="sub">Native WireGuard service and traffic events will appear here while the workspace is open.</p>';
+    const activityHtml = '<details style="margin-top:12px;padding:12px;border:1px solid var(--gb);border-radius:12px">' +
+      '<summary style="cursor:pointer;font-weight:600">Live VPN activity · ' + events.length + ' events · ' + escapeHtml(state.managementState || 'Waiting for WireGuard') + '</summary>' +
+      liveEventsHtml + '<button type="button" class="btn" data-vpn-action="copy-live-log" style="margin-top:8px">Copy activity log</button></details>';
+    const history = (state.sessionHistory || []).slice(-5).reverse();
+    const historyHtml = '<details style="margin-top:12px;padding:12px;border:1px solid var(--gb);border-radius:12px">' +
+      '<summary style="cursor:pointer;font-weight:600">Connection history · ' + (state.sessionHistory || []).length + ' saved sessions</summary>' +
+      (history.length ? '<div style="display:grid;gap:8px;margin-top:10px">' + history.map(item =>
+        '<div style="padding:8px 10px;border:1px solid var(--gb);border-radius:9px"><b>' + escapeHtml(item.profile || 'WireGuard profile') +
+        '</b><div class="sub">' + escapeHtml(item.startedAt || '') + ' · ' + escapeHtml(item.result || 'unknown') +
+        ' · ' + formatDuration(Number(item.durationMs) || 0) + '</div>' +
+        (item.message ? '<small>' + escapeHtml(item.message) + '</small>' : '') + '</div>').join('') + '</div>' :
+        '<p class="sub">Completed WireGuard sessions are saved locally on this device. No private keys or profile contents are stored in history.</p>') + '</details>';
+    const securityState = state.connectionStatus === 'connected' ? 'Verified active for this tunnel on wired and wireless interfaces.' :
+      state.connectionStatus === 'connecting' ? 'Being installed and verified before the tunnel is reported connected.' :
+      state.connectionStatus === 'disconnecting' ? 'Teardown is in progress; the firewall lock remains until shutdown is confirmed.' :
+      state.connectionStatus === 'error' ? 'Needs attention. A fail-closed firewall lock may still be active; use Disconnect to recover.' :
+      'Not active because no VPN tunnel is connected.';
+    const securityHtml = '<details style="margin-top:12px;padding:12px;border:1px solid var(--gb);border-radius:12px">' +
+      '<summary style="cursor:pointer;font-weight:600">Security and kill-switch coverage</summary>' +
+      '<p class="sub"><b>Current status:</b> ' + escapeHtml(securityState) + '</p>' +
+      '<p class="sub">When connected, LifeLink verifies the Windows firewall policy and full-tunnel route. The current policy blocks public IPv4 traffic except the selected WireGuard endpoint, off-tunnel IPv6, and common DNS, DoT, DoH, DoQ and local name-resolution ports on wired and wireless interfaces.</p>' +
+      '<p class="sub">Important limitation: other adapter classes, custom DNS transports and every possible leak path have not been independently verified. This is not an independently audited privacy VPN; do not rely on it for sensitive traffic until live packet-level testing is complete.</p></details>';
+    const advancedHtml = '<details style="margin-top:12px;padding:12px;border:1px solid var(--gb);border-radius:12px">' +
+      '<summary style="cursor:pointer;font-weight:600">Advanced WireGuard configuration</summary>' +
+      '<p class="sub">LifeLink uses the official WireGuard for Windows installation and tunnel service. The official GUI is not launched by LifeLink; connection state and controls stay in the LifeLink interface.</p>' +
+      '<p class="sub">Provider profiles supply the peer endpoint, keys, DNS and keepalive settings. LifeLink validates the profile locally, pins the public endpoint for the firewall exception, and requires a full-tunnel route. Split-tunnel profiles and multi-peer configurations are not supported by this importer.</p>' +
+      '<p class="sub">The private key is kept on this device. Session history stores only profile name, timestamps, result and diagnostic message—not configuration contents or secrets.</p></details>';
     panel.innerHTML = [
       '<section class="glass card" style="grid-column:1/-1;padding:20px">',
       '<div class="row" style="justify-content:space-between;gap:12px;flex-wrap:wrap;border:0;padding-top:0">',
-      '<div><h2 style="margin:0">LifeLink VPN</h2><p class="sub" style="margin:4px 0 0">Native WireGuard tunnel · provider configuration stays on this device</p></div>',
+      '<div><h2 style="margin:0">LifeLink VPN</h2><p class="sub" style="margin:4px 0 0">Official WireGuard tunnel service · provider configuration stays on this device</p></div>',
       '<span class="tag low">WireGuard</span></div>',
       '<div class="row" style="gap:8px;flex-wrap:wrap"><button type="button" class="btn pri" data-vpn-action="import-wireguard" ' + (sessionActive ? 'disabled ' : '') + '>Import WireGuard profile (.conf)</button></div>',
-      '<p class="sub" style="margin:14px 0">Import a configuration file supplied by your VPN provider to connect. LifeLink does not create VPN servers or generate provider credentials.</p>',
+      '<p class="sub" style="margin:14px 0">Import a configuration file supplied by your VPN provider to connect. LifeLink installs the official WireGuard MSI when needed, then manages the official tunnel service without launching the WireGuard GUI. LifeLink does not create VPN servers or generate provider credentials.</p>',
       '<div class="row" style="border-top:1px solid var(--gb);margin-top:14px;padding-top:14px;gap:8px;flex-wrap:wrap"><span class="sub" style="margin:0">' + escapeHtml(state.connectionMessage || 'WireGuard profile required.') + '</span></div>',
+      activityHtml,
+      historyHtml,
+      securityHtml,
+      advancedHtml,
       diagnosticHtml,
-      '<p class="sub" style="font-size:11px;margin:12px 0 0">Requires an active WireGuard service from a VPN provider. Imported profiles are validated locally; private keys are not sent to LifeLink servers. The Windows tunnel currently requires LifeLink Desktop and administrator approval for firewall protection.</p>',
+      '<p class="sub" style="font-size:11px;margin:12px 0 0">Requires LifeLink Desktop and administrator approval for the official WireGuard installation and Windows firewall protection. Private keys are not sent to LifeLink servers.</p>',
       '</section>'
     ].join('');
   }
+
   function mount(panel) {
-    const state = activeVpnState || { mode: 'automatic', country: 'all', servers: [], selectedId: '', status: 'Searching the free VPN directory…', loading: false, connectionStatus: 'disconnected', connectionMessage: 'Checking native VPN engine…', connectedSinceUtc: null, bytesReceived: 0, bytesSent: 0, failedServerIds: [], retryCount: 0, diagnosticHistory: loadVpnDiagnostics(root), lastRelay: loadLastRelay(root) };
+    const state = activeVpnState || {
+      mode: 'wireguard',
+      status: 'WireGuard profile import is ready.',
+      connectionStatus: 'disconnected',
+      connectionMessage: 'Import a provider-issued WireGuard .conf profile to connect.',
+      connectedSinceUtc: null,
+      bytesReceived: 0,
+      bytesSent: 0,
+      activeProfileName: '',
+      lastProfileName: loadLastProfileName(root),
+      managementEvents: [],
+      managementState: 'Waiting for the official WireGuard tunnel service',
+      sessionHistory: loadVpnSessionHistory(root),
+      activeSession: loadActiveVpnSession(root),
+      diagnosticHistory: loadVpnDiagnostics(root)
+    };
     activeVpnState = state;
     activeVpnManualPanel = panel;
     const update = () => {
@@ -329,104 +330,15 @@
     };
     activeVpnUpdate = update;
     const nativeBridge = root && root.chrome && root.chrome.webview || null;
-    const startServer = chosen => {
-      if (!chosen || !nativeBridge || typeof nativeBridge.postMessage !== 'function') return;
-      cancelPendingFailover();
-      connectionAttempt += 1;
-      state.selectedId = chosen.id;
-      state.activeProfileName = '';
-      state.lastRelay = saveLastRelay(root, { id: chosen.id, label: chosen.country + ' · ' + chosen.ip, kind: 'relay' });
-      state.managementEvents = [];
-      state.managementState = 'Starting LifeLink native VPN';
-      state.bytesReceived = 0;
-      state.bytesSent = 0;
-      state.connectionStatus = 'connecting';
-      state.connectedSinceUtc = null;
-      state.connectionMessage = 'Connecting to the free ' + chosen.country + ' relay using LifeLink adaptive native VPN protocols…';
-      update();
-      try {
-        nativeBridge.postMessage({ type: 'lifelink.vpn.connect', host: chosen.host || chosen.hostName || chosen.ip, ip: chosen.ip, protocol: 'auto', country: chosen.country });
-      } catch (error) {
-        state.connectionStatus = 'error';
-        state.connectionMessage = 'LifeLink could not send the VPN connection request to the desktop engine: ' + String(error && error.message || error);
-        update();
-      }
-    };
-    let pendingFailoverTimer = null;
-    let connectionAttempt = 0;
-    const cancelPendingFailover = () => {
-      if (pendingFailoverTimer !== null) {
-        clearTimeout(pendingFailoverTimer);
-        pendingFailoverTimer = null;
-      }
-    };
-    activeVpnFailover = () => {
-      cancelPendingFailover();
-      if (state.mode !== 'automatic' || state.retryCount >= 3) {
-        state.connectionStatus = 'error';
-        state.connectionMessage = 'The free relay disconnected and automatic retry limit was reached. No paid server will be used.';
-        update();
-        return;
-      }
-      if (state.selectedId && !state.failedServerIds.includes(state.selectedId)) state.failedServerIds.push(state.selectedId);
-      const next = rankServers(state.servers).find(server => !state.failedServerIds.includes(server.id));
-      if (!next) {
-        state.connectionStatus = 'error';
-        state.connectionMessage = 'No additional free relay is available for automatic failover.';
-        update();
-        return;
-      }
-      state.retryCount += 1;
-      state.connectionMessage = 'The previous free relay failed. Its full error is saved below; trying another free relay in 8 seconds (' + state.retryCount + '/3)…';
-      update();
-      const failedAttempt = connectionAttempt;
-      pendingFailoverTimer = setTimeout(() => {
-        pendingFailoverTimer = null;
-        if (connectionAttempt === failedAttempt && state.connectionStatus === 'error' && state.mode === 'automatic')
-          startServer(next);
-      }, 8000);
-    };
-    if (nativeBridge && typeof nativeBridge.postMessage === 'function') {
-      try { nativeBridge.postMessage({ type: 'lifelink.vpn.getStatus' }); }
-      catch (error) {
-        state.connectionMessage = 'LifeLink could not query the native VPN engine: ' + String(error && error.message || error);
-      }
-    } else {
-      state.connectionMessage = 'Open LifeLink Desktop to use the device-wide VPN engine.';
-    }
-    async function refresh() {
-      if (state.loading) return;
-      state.loading = true;
-      state.status = 'Searching VPN Gate for free public relays…';
-      update();
-      try {
-        state.servers = await loadServers();
-        // Directory scans are read-only while a tunnel is active: never replace the
-        // selected relay or change connection state as a side effect of refreshing.
-        if (!isVpnSessionActive(state.connectionStatus)) {
-          if (!state.servers.some(server => server.id === state.selectedId)) state.selectedId = state.servers[0] ? state.servers[0].id : '';
-          if (state.mode === 'automatic' && state.servers.length) state.selectedId = rankServers(state.servers)[0].id;
-        }
-        state.status = state.servers.length
-          ? 'Found ' + state.servers.length + ' public relay candidate(s). LifeLink will verify each relay’s advertised protocol before connecting.' + (isVpnSessionActive(state.connectionStatus) ? ' Current VPN session was left untouched.' : ' Best available candidate is highlighted.')
-          : 'No public relay candidates are currently listed.';
-      } catch (error) {
-        state.status = String(error && error.message || error);
-      } finally {
-        state.loading = false;
-        update();
-      }
-    }
-    const connectAutomatic = async () => {
+    const importWireGuardProfile = () => {
       if (!nativeBridge || typeof nativeBridge.postMessage !== 'function') {
-        state.connectionMessage = 'Open LifeLink Desktop to import and connect a WireGuard profile.';
+        state.connectionMessage = 'WireGuard profile import is available in the installed LifeLink Desktop app.';
         update();
         return false;
       }
       if (isVpnSessionActive(state.connectionStatus)) return false;
       state.mode = 'wireguard';
-      state.connectionStatus = 'connecting';
-      state.connectionMessage = 'Choose your provider-issued WireGuard .conf file. Its private key stays on this device.';
+      state.status = 'Choose a provider-issued WireGuard .conf file. Its private key remains on this device.';
       update();
       try {
         nativeBridge.postMessage({ type: 'lifelink.vpn.importWireGuard' });
@@ -438,10 +350,9 @@
         return false;
       }
     };
-    const toggleConnection = async () => {
+    const toggleConnection = () => {
       if (['connected', 'connecting', 'error'].includes(state.connectionStatus)) {
-        cancelPendingFailover();
-        connectionAttempt += 1;
+        if (!nativeBridge || typeof nativeBridge.postMessage !== 'function') return false;
         state.connectionStatus = 'disconnecting';
         state.connectionMessage = 'Requesting tunnel shutdown…';
         update();
@@ -455,39 +366,36 @@
           return false;
         }
       }
-      return connectAutomatic();
+      return importWireGuardProfile();
     };
-    activeVpnControls = { connectAutomatic, toggleConnection, refresh, state };
+    activeVpnControls = { importWireGuardProfile, toggleConnection, state };
     panel.addEventListener('click', event => {
-      const serverButton = event.target.closest('[data-vpn-server]');
-      if (serverButton) {
-        state.mode = 'manual';
-        state.selectedId = serverButton.dataset.vpnServer;
-        update();
-        return;
-      }
       const button = event.target.closest('[data-vpn-action]');
       if (!button) return;
       const action = button.dataset.vpnAction;
       if (action === 'copy-live-log') {
-        const liveText = state.managementEvents.map(item =>
-          [item.timestampUtc, item.kind, item.state, item.message].filter(Boolean).join(' · ')).join('\n');
+        const liveText = state.managementEvents.map(item => {
+          const traffic = item.kind === 'bytecount'
+            ? '↓ ' + formatBytes(item.bytesReceived || 0) + ' · ↑ ' + formatBytes(item.bytesSent || 0)
+            : item.message;
+          return [item.timestampUtc, item.kind, item.state, traffic].filter(Boolean).join(' · ');
+        }).join('\n');
         const clipboard = root.navigator && root.navigator.clipboard;
         if (clipboard && typeof clipboard.writeText === 'function') {
           clipboard.writeText(liveText).then(() => {
-            state.status = 'Live LifeLink native VPN management events copied to the clipboard.';
+            state.status = 'Live WireGuard activity copied to the clipboard.';
             update();
           }).catch(() => {
-            state.status = 'Clipboard access was denied. The live LifeLink native VPN console remains visible.';
+            state.status = 'Clipboard access was denied. The live activity console remains visible.';
             update();
           });
         } else {
-          state.status = 'Clipboard access is unavailable. The live LifeLink native VPN console remains visible.';
+          state.status = 'Clipboard access is unavailable. The live activity console remains visible.';
           update();
         }
       } else if (action === 'copy-diagnostics') {
         const diagnosticText = state.diagnosticHistory.map(item =>
-          [item.timestamp, item.status, item.relay, item.message].join('\\n')).join('\n\n');
+          [item.timestamp, item.status, item.relay, item.message].join(' · ')).join('\n\n');
         const clipboard = root.navigator && root.navigator.clipboard;
         if (clipboard && typeof clipboard.writeText === 'function') {
           clipboard.writeText(diagnosticText).then(() => {
@@ -501,101 +409,42 @@
           state.status = 'Clipboard access is unavailable. The saved error remains visible above.';
           update();
         }
-      } else if (action === 'automatic') {
-        if (isVpnSessionActive(state.connectionStatus)) return;
-        state.mode = 'automatic';
-        state.country = 'all';
-        if (state.servers.length) state.selectedId = rankServers(state.servers)[0].id;
-        state.status = state.selectedId ? 'Automatic mode selected the highest-ranked available free relay.' : 'Refresh the directory to find free relays.';
-        update();
-      } else if (action === 'manual') {
-        if (isVpnSessionActive(state.connectionStatus)) return;
-        state.mode = 'manual';
-        state.status = 'Manual mode: choose any listed free server or country.';
-        update();
-      } else if (action === 'refresh') {
-        void refresh();
       } else if (action === 'import-wireguard') {
-        if (isVpnSessionActive(state.connectionStatus)) return;
-        if (!nativeBridge || typeof nativeBridge.postMessage !== 'function') {
-          state.connectionMessage = 'WireGuard profile import is available in the installed LifeLink Desktop app.';
-          update();
-          return;
-        }
-        state.status = 'Choose a WireGuard .conf profile. Its private key remains on this device.';
-        update();
-        try {
-          nativeBridge.postMessage({ type: 'lifelink.vpn.importWireGuard' });
-        } catch (error) {
-          state.connectionMessage = 'LifeLink could not open the native WireGuard import dialog: ' + String(error && error.message || error);
-          update();
-        }
-      } else if (action === 'connect') {
-        if (!nativeBridge || typeof nativeBridge.postMessage !== 'function') {
-          state.connectionMessage = 'The native VPN hand-off is available in the installed LifeLink Desktop app.';
-          update();
-          return;
-        }
-        if (['connected','connecting','error'].includes(state.connectionStatus)) {
-          cancelPendingFailover();
-          connectionAttempt += 1;
-          state.connectionStatus = 'disconnecting';
-          state.connectionMessage = 'Requesting tunnel shutdown…';
-          update();
-          try {
-            nativeBridge.postMessage({ type: 'lifelink.vpn.disconnect' });
-          } catch (error) {
-            state.connectionStatus = 'error';
-            state.connectionMessage = 'LifeLink could not send the VPN disconnect request to the desktop engine: ' + String(error && error.message || error);
-            update();
-          }
-          return;
-        }
-        const chosen = state.servers.find(server => server.id === state.selectedId);
-        if (!chosen) {
-          state.connectionMessage = 'Select a free VPN relay first.';
-          update();
-          return;
-        }
-        state.failedServerIds = [];
-        state.retryCount = 0;
-        startServer(chosen);
+        if (!isVpnSessionActive(state.connectionStatus)) importWireGuardProfile();
+      } else if (action === 'disconnect') {
+        if (nativeBridge && typeof nativeBridge.postMessage === 'function')
+          nativeBridge.postMessage({ type: 'lifelink.vpn.disconnect' });
       }
     });
-    panel.addEventListener('change', event => {
-      if (event.target.matches('[data-vpn-action="country"]')) {
-        if (isVpnSessionActive(state.connectionStatus)) return;
-        state.country = event.target.value;
-        const first = state.servers.find(server => state.country === 'all' || server.country === state.country);
-        if (first) state.selectedId = first.id;
-        update();
-        return;
+    if (nativeBridge && typeof nativeBridge.postMessage === 'function') {
+      try { nativeBridge.postMessage({ type: 'lifelink.vpn.getStatus' }); }
+      catch (error) {
+        state.connectionMessage = 'LifeLink could not query the native VPN engine: ' + String(error && error.message || error);
       }
-    });
+    } else {
+      state.connectionMessage = 'Open LifeLink Desktop to use the device-wide WireGuard service.';
+    }
     update();
-    return { refresh, state };
+    return { state };
   }
 
   function renderQuickIsland(panel, state) {
     if (!panel || !state) return;
     const status = String(state.connectionStatus || 'disconnected');
     const connected = status === 'connected';
-    const selected = (state.servers || []).find(server => server.id === state.selectedId) || null;
-    const statusText = connected ? 'Connected' : status === 'connecting' ? 'Connecting…' :
+    const statusText = connected ? 'WireGuard connected' : status === 'connecting' ? 'Connecting…' :
       status === 'disconnecting' ? 'Disconnecting…' : status === 'error' ? 'Connection needs attention' : 'WireGuard not connected';
     const actionText = connected || status === 'error' ? 'Disconnect LifeLink VPN' :
       status === 'connecting' || status === 'disconnecting' ? 'Connection in progress' : 'Import WireGuard profile';
-    const locationText = selected ? escapeHtml(selected.country + ' · ' + selected.ip) :
-      (state.lastRelay && state.lastRelay.label ? escapeHtml(state.lastRelay.label) :
-        (state.loading ? 'Preparing WireGuard…' : 'WireGuard · provider profile required'));
+    const profileText = state.activeProfileName || state.lastProfileName || 'WireGuard · provider profile required';
     const durationMs = connected && Number.isFinite(Number(state.connectedSinceUtc))
       ? Math.max(0, Date.now() - Number(state.connectedSinceUtc)) : null;
     panel.innerHTML = '<div class="ll-vpn-quick">' +
       '<button type="button" class="ll-vpn-power' + (connected ? ' is-connected' : '') + (status === 'connecting' ? ' is-connecting' : '') + '" data-vpn-quick-action="power" aria-label="' + escapeHtml(actionText) + '" title="' + escapeHtml(actionText) + '"' +
-        (status === 'connecting' || status === 'disconnecting' || (state.loading && !state.servers.length) ? ' disabled' : '') + '>' +
+        (status === 'connecting' || status === 'disconnecting' ? ' disabled' : '') + '>' +
         '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2v10"/><path d="M6.2 5.8a8 8 0 1 0 11.6 0"/></svg></button>' +
       '<div class="ll-vpn-quick-copy"><div class="ll-vpn-quick-status"><span class="ll-vpn-quick-dot' + (connected ? ' is-connected' : status === 'connecting' ? ' is-connecting' : '') + '"></span><strong>' + escapeHtml(statusText) + '</strong></div>' +
-      '<div class="ll-vpn-quick-meta">' + locationText + '</div>' +
+      '<div class="ll-vpn-quick-meta">' + escapeHtml(profileText) + '</div>' +
       '<p class="sub">' + escapeHtml(state.connectionMessage || state.status || 'LifeLink VPN is ready.') + '</p>' +
       (connected ? '<p class="sub" role="note" style="margin:6px 0 0;color:var(--mut)">Limited protection: public IPv4, off-tunnel IPv6 and common DNS ports are blocked on wired/Wi-Fi only; other adapters and full DNS leak protection are not verified.</p>' : '') +
       (connected && durationMs !== null ? '<div class="ll-vpn-quick-meta">Connected for ' + escapeHtml(formatDuration(durationMs)) + '</div>' : '') +
@@ -603,6 +452,7 @@
       '</div>' +
       '</div>';
   }
+
 
   function mountQuickIsland(panel) {
     if (!panel) return null;
@@ -629,7 +479,7 @@
     };
   }
 
-  const api = { parseCsvLine, parseServerDirectory, rankServers, loadServers, isVpnSessionActive, hasNativeMacVpnBridge, loadVpnDiagnostics, saveVpnDiagnostic, formatBytes, formatDuration, normaliseManagementEvent, loadLastRelay, saveLastRelay, renderQuickIsland, mountQuickIsland, mount };
+  const api = { isVpnSessionActive, hasNativeMacVpnBridge, loadVpnDiagnostics, saveVpnDiagnostic, loadVpnSessionHistory, saveVpnSessionHistory, loadActiveVpnSession, saveActiveVpnSession, loadLastProfileName, saveLastProfileName, formatBytes, formatDuration, normaliseManagementEvent, render, renderQuickIsland, mountQuickIsland, mount };
   if (root) root.LifeLinkNetwork = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);
