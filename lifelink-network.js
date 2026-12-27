@@ -240,7 +240,7 @@
   function hasNativeMacVpnBridge() { return false; }
 
   function render(panel, state) {
-    const sessionActive = isVpnSessionActive(state.connectionStatus);
+    const profileName = state.activeProfileName || state.lastProfileName || 'No provider profile imported';
     const latestDiagnostic = state.diagnosticHistory && state.diagnosticHistory[state.diagnosticHistory.length - 1];
     const diagnosticHtml = latestDiagnostic
       ? '<details open style="margin-top:12px;padding:12px;border:1px solid var(--gb);border-radius:12px;background:rgba(180,60,40,.06)">' +
@@ -300,6 +300,7 @@
       '<div><h2 style="margin:0">LifeLink VPN</h2><p class="sub" style="margin:4px 0 0">Official WireGuard tunnel service · provider configuration stays on this device</p></div>',
       '<span class="tag low">WireGuard</span></div>',
       '<div class="row" style="gap:8px;flex-wrap:wrap">' + primaryAction + '</div>',
+      '<p class="sub" style="margin:8px 0 0">' + (state.connectionStatus === 'connected' ? 'Active profile: ' : 'Last profile: ') + escapeHtml(profileName) + '</p>',
       '<p class="sub" style="margin:14px 0">Import a configuration file supplied by your VPN provider to connect. The installed per-machine LifeLink build installs the official WireGuard MSI on first use, then manages its tunnel service without launching the WireGuard GUI. Portable copies require WireGuard for Windows to be installed separately. LifeLink does not create VPN servers or generate provider credentials.</p>',
       '<div class="row" style="border-top:1px solid var(--gb);margin-top:14px;padding-top:14px;gap:8px;flex-wrap:wrap"><span class="sub" style="margin:0">' + escapeHtml(state.connectionMessage || 'WireGuard profile required.') + '</span></div>',
       activityHtml,
