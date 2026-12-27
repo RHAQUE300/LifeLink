@@ -1085,7 +1085,13 @@ internal sealed class OpenVpnEngine : IDisposable
                         !IsPublicIpv4(pinnedAddress) ||
                         pinnedAddress.AddressFamily != AddressFamily.InterNetwork)
                         throw new InvalidOperationException("LifeLink could not validate the pinned OpenVPN relay address.");
-                    var remoteLine = "remote " + pinnedAddress + (parts.Length > 2 ? " " + string.Join(" ", parts.Skip(2)) : "");
+                    var remoteArguments = parts.Skip(2).ToArray();
+                    var remoteSuffix = remoteArguments.Length == 1 &&
+                        new[] { "udp", "udp4", "tcp", "tcp-client", "tcp4", "tcp4-client" }
+                            .Contains(remoteArguments[0], StringComparer.OrdinalIgnoreCase)
+                        ? " 1194 " + remoteArguments[0]
+                        : remoteArguments.Length > 0 ? " " + string.Join(" ", remoteArguments) : "";
+                    var remoteLine = "remote " + pinnedAddress + remoteSuffix;
                     output.Add(remoteLine);
                     remoteSeen = true;
                     continue;
