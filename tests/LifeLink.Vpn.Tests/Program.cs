@@ -321,6 +321,15 @@ var buildEnableScript = killSwitchType.GetMethod("BuildEnableScript", BindingFla
 var buildVerifyScript = killSwitchType.GetMethod("BuildVerifyScript", BindingFlags.NonPublic | BindingFlags.Static)!;
 var buildDisableScript = killSwitchType.GetMethod("BuildDisableScript", BindingFlags.NonPublic | BindingFlags.Static)!;
 var wireGuardServiceType = assembly.GetType("LifeLink.Desktop.Vpn.WindowsWireGuardTunnelService", throwOnError: true)!;
+
+var wireGuardServiceSource = File.ReadAllText(Path.Combine(
+    "desktop", "LifeLink.Desktop", "Vpn", "WindowsWireGuardTunnelService.cs"));
+var tunnelServiceImportStart = wireGuardServiceSource.IndexOf("[DllImport(\"tunnel.dll\"", StringComparison.Ordinal);
+var tunnelServiceImportEnd = wireGuardServiceSource.IndexOf("private static extern bool RunTunnelService", tunnelServiceImportStart, StringComparison.Ordinal);
+Check(tunnelServiceImportStart >= 0 && tunnelServiceImportEnd > tunnelServiceImportStart &&
+      wireGuardServiceSource[tunnelServiceImportStart..tunnelServiceImportEnd].Contains("[return: MarshalAs(UnmanagedType.Bool)]", StringComparison.Ordinal),
+    "WireGuardTunnelService's native BOOL return must use 32-bit Win32 BOOL marshalling");
+
 var buildWireGuardInstallScript = wireGuardServiceType.GetMethod("BuildInstallScript", BindingFlags.Public | BindingFlags.Static)!;
 var buildWireGuardStopScript = wireGuardServiceType.GetMethod("BuildStopScript", BindingFlags.Public | BindingFlags.Static)!;
 
