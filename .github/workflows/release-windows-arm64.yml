@@ -159,7 +159,32 @@ jobs:
             Compress-Archive -Path "$output/*" -DestinationPath $portableZip -Force
             if (-not (Test-Path $portableZip)) { throw "Portable fallback ZIP was not produced for $rid." }
 
-            # LifeLink owns the connector and uses the Windows networking stack; no external VPN package is staged.
+            # Full MSI/update packages carry the official signed WireGuard tunnel
+            # runtime. Portable ZIPs remain app-only and never launch its tray UI.
+            $wireGuardArchitecture = switch ($rid) {
+              "win-x64" { "amd64" }
+              "win-x86" { "x86" }
+              "win-arm64" { "arm64" }
+              default { throw "Unsupported WireGuard architecture: $rid" }
+            }
+            $wireGuardDownload = "artifacts/WireGuard-$rid"
+            & pwsh -NoProfile -File desktop/installer/Acquire-WireGuardMsi.ps1 -Rid $rid -DestinationDirectory $wireGuardDownload
+            if ($LASTEXITCODE -ne 0) { throw "Official WireGuard runtime acquisition failed for $rid." }
+            $wireGuardMsi = Join-Path $wireGuardDownload "wireguard-$wireGuardArchitecture-1.1.1.msi"
+            if (-not (Test-Path -LiteralPath $wireGuardMsi -PathType Leaf)) { throw "The signed WireGuard MSI payload is missing for $rid." }
+            $wireGuardPayloadDirectory = Join-Path $output "WireGuard"
+            New-Item -ItemType Directory -Force -Path $wireGuardPayloadDirectory | Out-Null
+            $wireGuardPayload = Join-Path $wireGuardPayloadDirectory "wireguard-$wireGuardArchitecture-1.1.1.payload"
+            Copy-Item -LiteralPath $wireGuardMsi -Destination $wireGuardPayload -Force
+            $payloadInfo = Get-AuthenticodeSignature -FilePath $wireGuardPayload
+            if ($payloadInfo.Status -ne [System.Management.Automation.SignatureStatus]::Valid -or
+                [string]$payloadInfo.SignerCertificate.Subject -notmatch "WireGuard") {
+              throw "The bundled WireGuard runtime payload failed Authenticode verification for $rid."
+            }
+            if ((Get-Item -LiteralPath $wireGuardPayload).Length -lt 1MB) { throw "The bundled WireGuard payload is unexpectedly small for $rid." }
+
+            # Unique package versions prevent identically named NuGet assets across
+            # architecture channels when all channels share one GitHub release tag.
             $architectureCode = switch ($rid) {
               "win-x64" { 1 }
               "win-x86" { 2 }
