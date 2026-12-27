@@ -132,10 +132,6 @@ internal sealed class WireGuardTunnelEngine : IDisposable
             if (_killSwitch.IsActive)
                 throw new WireGuardRecoveryRequiredException("A previous LifeLink WireGuard firewall lock is active. Use Disconnect to verify tunnel shutdown and remove the existing policy before importing another provider.");
 
-            var wireguard = FindWireGuardExecutable()
-                ?? throw new FileNotFoundException(
-                    "The signed WireGuard for Windows tunnel runtime is not installed. Install LifeLink using the full Windows Setup/MSI package, then retry.");
-
             try { decodedBytes = Convert.FromBase64String(configBase64); }
             catch (FormatException) { throw new InvalidOperationException("The selected WireGuard provider profile is not valid Base64."); }
 
@@ -169,6 +165,12 @@ internal sealed class WireGuardTunnelEngine : IDisposable
                 lock (_gate) _hasRecoveryState = true;
                 throw new WireGuardRecoveryRequiredException("A previous LifeLink WireGuard tunnel service or protected profile already exists. It was left untouched; use Disconnect to recover it before importing another profile.");
             }
+
+            // Only validated profiles may trigger a privileged runtime install.
+            await Task.Run(WireGuardDependencyInstaller.EnsureInstalled).ConfigureAwait(false);
+            var wireguard = FindWireGuardExecutable()
+                ?? throw new FileNotFoundException(
+                    "The signed WireGuard for Windows tunnel runtime could not be located after installation. Install LifeLink using the full Windows Setup/MSI package, then retry.");
 
             Set("connecting", "Preparing the protected WireGuard profile for " + SafeProfileName(profileName) + "…");
             Directory.CreateDirectory(_root);
