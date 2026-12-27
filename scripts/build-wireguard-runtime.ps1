@@ -14,7 +14,8 @@ $sourceRoot = (Resolve-Path -LiteralPath $WireGuardWindowsRoot).Path
 $serviceDirectory = Join-Path $sourceRoot "embeddable-dll-service"
 $overlayPath = Join-Path $sourceRoot ".overlay/overlay.json"
 $goModPath = Join-Path $sourceRoot "go.mod"
-foreach ($required in @($serviceDirectory, $overlayPath, $goModPath)) {
+$localizationDirectory = Join-Path $sourceRoot "l18n"
+foreach ($required in @($serviceDirectory, $overlayPath, $goModPath, $localizationDirectory)) {
     if (-not (Test-Path -LiteralPath $required)) {
         throw "The sparse WireGuard checkout is missing required embeddable source: $required"
     }
