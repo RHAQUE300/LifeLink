@@ -1,7 +1,9 @@
 using System.Diagnostics;
 using System.IO;
+using System.Net;
 using System.Security.Cryptography;
 using System.Text;
+using LifeLink.Desktop;
 
 namespace LifeLink.Desktop.Vpn;
 
@@ -338,6 +340,10 @@ internal sealed class LifeLinkVpnEngine : IDisposable
     private readonly VpnConnectorRegistry _connectors = new();
     private readonly VpnServerDirectory _serverDirectory;
     private readonly WindowsVpnKillSwitch _killSwitch = new();
+    private readonly string _appDataDirectory;
+    private readonly OpenVpnEngine _openVpnEngine;
+    private readonly WireGuardTunnelEngine _wireGuardEngine;
+    private string? _activeProfileEngine;
     private CancellationTokenSource? _routeMonitorCancellation;
     private Task? _routeMonitorTask;
     private string _status = "disconnected";
@@ -348,19 +354,33 @@ internal sealed class LifeLinkVpnEngine : IDisposable
 
     public LifeLinkVpnEngine()
     {
+        _appDataDirectory = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "LifeLink");
+        _openVpnEngine = new OpenVpnEngine(_appDataDirectory);
+        _wireGuardEngine = new WireGuardTunnelEngine(_appDataDirectory);
+        _openVpnEngine.StatusChanged += ProfileEngine_StatusChanged;
+        _wireGuardEngine.StatusChanged += ProfileEngine_StatusChanged;
+        _openVpnEngine.ManagementEventReceived += item => ManagementEventChanged?.Invoke(item);
+        _wireGuardEngine.TelemetryChanged += item => ManagementEventChanged?.Invoke(item);
         if (OperatingSystem.IsWindows())
         {
             _connectors.Register(VpnProtocol.Sstp, endpoint => new WindowsRasVpnConnector(endpoint));
             _connectors.Register(VpnProtocol.L2tpIpsec, endpoint => new WindowsRasVpnConnector(endpoint));
+            _wireGuardEngine.DetectExistingTunnel();
         }
         _serverDirectory = new VpnServerDirectory(
             new IVpnServerDirectory[] { new VpnGateSstpDirectory() },
             _connectors);
         if (_killSwitch.IsActive)
-            Set("error", "A previous LifeLink session left the Windows firewall kill switch active. Disconnect to remove that policy safely before reconnecting.");
+        {
+            _activeProfileEngine = _killSwitch.GetPersistedEngineKind();
+            Set("error", "A previous LifeLink " + _activeProfileEngine +
+                " VPN session left its Windows firewall kill switch active. Use Disconnect to recover the tunnel and remove that policy safely before reconnecting.");
+        }
     }
 
     public event Action<string, string, bool>? StatusChanged;
+    public event Action<OpenVpnManagementEvent>? ManagementEventChanged;
+    public string? ActiveProfileType => _activeProfileEngine;
 
     public (string Status, string Message, bool Connected) Snapshot() =>
         (_status, _message, _status == "connected");
@@ -381,7 +401,11 @@ internal sealed class LifeLinkVpnEngine : IDisposable
         try
         {
             if (_killSwitch.IsActive && _activeConnector is null)
-                throw new InvalidOperationException("A previous LifeLink firewall kill-switch policy is still active. Use Disconnect to remove it safely before starting another relay.");
+                throw new InvalidOperationException("A previous LifeLink firewall kill-switch policy is still active. Use Disconnect to recover the previous tunnel and remove it safely before starting another relay.");
+            if (_activeProfileEngine is not null ||
+                IsProfileEngineBusy(_openVpnEngine.Snapshot().Status) ||
+                IsProfileEngineBusy(_wireGuardEngine.Snapshot().Status))
+                throw new InvalidOperationException("Disconnect the active or recovering imported VPN profile before selecting a public relay.");
 
             var resolvedAddresses = await System.Net.Dns.GetHostAddressesAsync(host, cancellationToken).ConfigureAwait(false);
             if (resolvedAddresses.Length == 0 || resolvedAddresses.Any(address =>
@@ -464,7 +488,7 @@ internal sealed class LifeLinkVpnEngine : IDisposable
                             throw new UnauthorizedAccessException("The official directory did not provide a pinned public IPv4 relay address.");
                         if (connector is not WindowsRasVpnConnector rasConnector)
                             throw new NotSupportedException("This native connector has not registered a Windows firewall tunnel-interface identity.");
-                        await _killSwitch.EnableAsync(endpoint.IpAddress, rasConnector.ConnectionName, cancellationToken).ConfigureAwait(false);
+                        await _killSwitch.EnableAsync(endpoint.IpAddress, rasConnector.ConnectionName, cancellationToken, "ras").ConfigureAwait(false);
                     }
                     catch (Exception killSwitchError)
                     {
@@ -549,6 +573,68 @@ internal sealed class LifeLinkVpnEngine : IDisposable
         }
     }
 
+    public async Task ConnectProfileAsync(string profileType, string configBase64, string profileName, string username, string password)
+    {
+        ThrowIfDisposed();
+        if (!OperatingSystem.IsWindows())
+            throw new PlatformNotSupportedException("Imported LifeLink VPN profiles are currently supported on Windows Desktop only.");
+        var kind = profileType.Trim().ToLowerInvariant();
+        if (kind is not ("openvpn" or "wireguard"))
+            throw new NotSupportedException("LifeLink supports imported OpenVPN and WireGuard profiles only.");
+        await _connectionLock.WaitAsync(CancellationToken.None).ConfigureAwait(false);
+        try
+        {
+            if (_killSwitch.IsActive || _activeConnector is not null ||
+                IsProfileEngineBusy(_openVpnEngine.Snapshot().Status) ||
+                IsProfileEngineBusy(_wireGuardEngine.Snapshot().Status))
+                throw new InvalidOperationException("Disconnect the existing VPN session and recover its firewall lock before importing another provider profile.");
+
+            if (kind == "openvpn")
+            {
+                var bytes = Convert.FromBase64String(configBase64);
+                string source;
+                try { source = new System.Text.UTF8Encoding(false, true).GetString(bytes); }
+                finally { CryptographicOperations.ZeroMemory(bytes); }
+                var endpoint = OpenVpnEngine.GetSingleImportedProfileEndpoint(source);
+                var relayIp = await ResolveSinglePublicIpv4Async(endpoint.Host, endpoint.Port, CancellationToken.None).ConfigureAwait(false);
+                var connectionName = CreateProfileConnectionIdentity();
+                await _killSwitch.EnableAsync(relayIp.ToString(), connectionName, CancellationToken.None, "openvpn").ConfigureAwait(false);
+                _activeProfileEngine = "openvpn";
+                Set("connecting", "LifeLink is starting the imported OpenVPN profile with its outer relay IP pinned and the Windows firewall lock active…");
+                await _openVpnEngine.ConnectProfileAsync(configBase64, profileName, username, password, relayIp.ToString()).ConfigureAwait(false);
+            }
+            else
+            {
+                var bytes = Convert.FromBase64String(configBase64);
+                string source;
+                try { source = new System.Text.UTF8Encoding(false, true).GetString(bytes); }
+                finally { CryptographicOperations.ZeroMemory(bytes); }
+                using var parsed = WireGuardProfileParser.Parse(source);
+                var relayIp = await ResolveSinglePublicIpv4Async(parsed.EndpointHost, parsed.EndpointPort, CancellationToken.None).ConfigureAwait(false);
+                var pinnedConfiguration = parsed.CreatePinnedConfiguration(relayIp);
+                string pinnedBase64;
+                try { pinnedBase64 = Convert.ToBase64String(pinnedConfiguration); }
+                finally { CryptographicOperations.ZeroMemory(pinnedConfiguration); }
+                var connectionName = CreateProfileConnectionIdentity();
+                await _killSwitch.EnableAsync(relayIp.ToString(), connectionName, CancellationToken.None, "wireguard").ConfigureAwait(false);
+                _activeProfileEngine = "wireguard";
+                Set("connecting", "LifeLink is starting the imported WireGuard profile with its outer endpoint pinned and the Windows firewall lock active…");
+                await _wireGuardEngine.ConnectProfileAsync(pinnedBase64, profileName).ConfigureAwait(false);
+            }
+
+            StartProfileProtectionMonitor(kind);
+        }
+        catch (Exception ex)
+        {
+            Set("error", "LifeLink could not establish the imported " + kind + " VPN profile: " + ex.Message);
+            throw;
+        }
+        finally
+        {
+            _connectionLock.Release();
+        }
+    }
+
     public async Task DisconnectAsync()
     {
         ThrowIfDisposed();
@@ -563,9 +649,8 @@ internal sealed class LifeLinkVpnEngine : IDisposable
                 return;
             }
 
-            Set("disconnecting", _activeConnector is null
-                ? "LifeLink is removing a previously retained Windows firewall kill-switch policy…"
-                : "LifeLink is asking Windows to disconnect the native VPN tunnel…");
+            var engineKind = _killSwitch.IsActive ? _killSwitch.GetPersistedEngineKind() : "ras";
+            Set("disconnecting", "LifeLink is safely stopping the " + engineKind + " VPN tunnel and retaining the firewall lock until shutdown is confirmed…");
             await StopRouteMonitorAsync().ConfigureAwait(false);
             if (_activeConnector is not null)
             {
@@ -576,13 +661,31 @@ internal sealed class LifeLinkVpnEngine : IDisposable
             {
                 var orphanedConnectionName = _killSwitch.GetPersistedConnectionName();
                 if (string.IsNullOrWhiteSpace(orphanedConnectionName))
-                    throw new IOException("The retained firewall lock does not contain a valid LifeLink RAS profile name. The kill switch was left installed for manual recovery.");
-                await WindowsRasVpnConnector.DisconnectNamedConnectionAsync(
-                    orphanedConnectionName, CancellationToken.None).ConfigureAwait(false);
+                    throw new IOException("The retained firewall lock does not contain a valid LifeLink connection identity. The kill switch was left installed for manual recovery.");
+
+                switch (engineKind)
+                {
+                    case "ras":
+                        await WindowsRasVpnConnector.DisconnectNamedConnectionAsync(
+                            orphanedConnectionName, CancellationToken.None).ConfigureAwait(false);
+                        break;
+                    case "openvpn":
+                        if (_openVpnEngine.Snapshot().Status == "disconnected")
+                            await OpenVpnEngine.DisconnectPersistedSessionAsync(_appDataDirectory).ConfigureAwait(false);
+                        else
+                            await _openVpnEngine.DisconnectAsync().ConfigureAwait(false);
+                        break;
+                    case "wireguard":
+                        await _wireGuardEngine.DisconnectAsync().ConfigureAwait(false);
+                        break;
+                    default:
+                        throw new IOException("The retained LifeLink firewall lock has an unknown engine identity. Its rules were left installed for manual recovery.");
+                }
             }
             if (_killSwitch.IsActive)
                 await _killSwitch.DisableAsync(CancellationToken.None).ConfigureAwait(false);
-            Set("disconnected", "Windows confirmed the LifeLink VPN tunnel is disconnected and its firewall kill-switch policy has been removed.");
+            _activeProfileEngine = null;
+            Set("disconnected", "Windows confirmed that the VPN tunnel stopped and its persistent firewall kill-switch policy was removed.");
         }
         catch (Exception ex)
         {
@@ -592,6 +695,82 @@ internal sealed class LifeLinkVpnEngine : IDisposable
         finally
         {
             _connectionLock.Release();
+        }
+    }
+
+    private static bool IsProfileEngineBusy(string status) =>
+        status is "connecting" or "connected" or "disconnecting" or "error";
+
+    private static string CreateProfileConnectionIdentity() =>
+        "LifeLink-" + Convert.ToHexString(RandomNumberGenerator.GetBytes(6));
+
+    private static async Task<IPAddress> ResolveSinglePublicIpv4Async(string host, int port, CancellationToken cancellationToken)
+    {
+        if (IPAddress.TryParse(host, out var literal))
+        {
+            if (literal.AddressFamily != AddressFamily.InterNetwork ||
+                !VpnConnectorRegistry.IsSafePublicEndpoint(literal.ToString(), port))
+                throw new UnauthorizedAccessException("The provider profile outer endpoint must be a public IPv4 address or public DNS hostname.");
+            return literal;
+        }
+
+        if (!VpnConnectorRegistry.IsSafePublicEndpoint(host, port))
+            throw new UnauthorizedAccessException("The provider profile outer endpoint hostname is invalid.");
+        var resolved = await Dns.GetHostAddressesAsync(host, cancellationToken).ConfigureAwait(false);
+        if (resolved.Length == 0 || resolved.Any(address => !VpnConnectorRegistry.IsSafePublicEndpoint(address.ToString(), port)))
+            throw new UnauthorizedAccessException("The provider profile endpoint resolved to a non-public or unsupported network address.");
+        var ipv4 = resolved.Where(address => address.AddressFamily == AddressFamily.InterNetwork)
+            .Distinct().ToArray();
+        if (ipv4.Length != 1)
+            throw new NotSupportedException("LifeLink currently requires exactly one public IPv4 address for an imported VPN endpoint so the firewall can pin its outer tunnel safely.");
+        return ipv4[0];
+    }
+
+    private void ProfileEngine_StatusChanged(string status, string message, bool connected)
+    {
+        if (_disposed) return;
+        Set(status, message);
+    }
+
+    private void StartProfileProtectionMonitor(string engineKind)
+    {
+        _routeMonitorCancellation?.Cancel();
+        _routeMonitorCancellation?.Dispose();
+        _routeMonitorCancellation = new CancellationTokenSource();
+        _routeMonitorTask = MonitorProfileProtectionAsync(engineKind, _routeMonitorCancellation.Token);
+    }
+
+    private async Task MonitorProfileProtectionAsync(string engineKind, CancellationToken cancellationToken)
+    {
+        using var timer = new PeriodicTimer(TimeSpan.FromSeconds(5));
+        var failures = 0;
+        try
+        {
+            while (await timer.WaitForNextTickAsync(cancellationToken).ConfigureAwait(false))
+            {
+                if (!await _killSwitch.VerifyProtectionAsync(cancellationToken).ConfigureAwait(false))
+                {
+                    if (++failures < 2) continue;
+                    Set("error", "LifeLink can no longer verify its Windows firewall kill-switch rules. The tunnel may still be active; the firewall lock remains installed. Use Disconnect to confirm tunnel shutdown before removing the lock.");
+                    return;
+                }
+                failures = 0;
+
+                var snapshot = engineKind == "openvpn"
+                    ? _openVpnEngine.Snapshot()
+                    : _wireGuardEngine.Snapshot();
+                if (snapshot.Status == "disconnected")
+                {
+                    Set("error", "The " + engineKind + " tunnel ended while its firewall lock remains active. Use Disconnect to verify shutdown and remove the lock safely.");
+                    return;
+                }
+            }
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { }
+        catch (Exception ex)
+        {
+            Set("error", "LifeLink's imported VPN protection monitor failed: " + ex.Message +
+                ". The persistent Windows firewall lock remains installed; do not assume the tunnel is still connected.");
         }
     }
 
@@ -680,5 +859,8 @@ internal sealed class LifeLinkVpnEngine : IDisposable
         _routeMonitorCancellation?.Dispose();
         _routeMonitorCancellation = null;
         _routeMonitorTask = null;
+        _openVpnEngine.Dispose();
+        _wireGuardEngine.Dispose();
+        _connectionLock.Dispose();
     }
 }
