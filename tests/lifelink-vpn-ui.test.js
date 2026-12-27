@@ -114,4 +114,47 @@ const network = require('../lifelink-network.js');
     'the legacy Apps tab must reset so the Apps page remains accessible after VPN navigation');
 }
 
-console.log('LifeLink VPN floating-island and dedicated-page regression tests passed.');
+
+{
+  const validWireGuard = [
+    '[Interface]',
+    'PrivateKey = xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx',
+    'Address = 10.66.0.2/32',
+    '',
+    '[Peer]',
+    'PublicKey = yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy',
+    'Endpoint = wg.example.net:51820',
+    'AllowedIPs = 0.0.0.0/0, ::/0'
+  ].join('\\n');
+  assert.equal(network.isWireGuardProfileText(validWireGuard), true,
+    'the provider importer must recognise a WireGuard Interface/Peer configuration');
+  assert.equal(network.isWireGuardProfileText('client\\nremote vpn.example.net 1194'), false,
+    'the provider importer must reject unrelated or OpenVPN content');
+  assert.equal(network.isWireGuardProfileText(validWireGuard + 'x'.repeat(32769)), false,
+    'the provider importer must reject files larger than the 32 KiB profile limit');
+  assert.equal(network.isWireGuardProfileText('[Interface]\\nPrivateKey = abc\\u0000[Peer]'), false,
+    'the provider importer must reject NUL-containing profile content');
+
+  const source = fs.readFileSync(path.join(__dirname, '..', 'lifelink-network.js'), 'utf8');
+  assert.match(source, /accept="\\.conf,text\\/plain"/,
+    'the native WireGuard provider input must accept .conf files only');
+  assert.match(source, /data-vpn-profile-file/,
+    'the VPN page must expose a real file input for provider profiles');
+  assert.match(source, /type: 'lifelink\\.vpn\\.connectProfile'/,
+    'the imported configuration must use the dedicated native provider-profile bridge');
+  assert.match(source, /profileType: 'wireguard'/,
+    'the profile hand-off must explicitly identify the WireGuard protocol');
+  assert.match(source, /Connect a WireGuard provider/,
+    'the user must have a distinct WireGuard provider import section');
+  assert.match(source, /activeProfileType !== 'wireguard'/,
+    'free-relay automatic failover must never take over a provider WireGuard session');
+  const desktop = fs.readFileSync(path.join(__dirname, '..', 'desktop', 'LifeLink.Desktop', 'MainWindow.xaml.cs'), 'utf8');
+  assert.match(desktop, /case "lifelink\\.vpn\\.connectProfile"/,
+    'LifeLink Desktop must route the provider-profile bridge message');
+  assert.match(desktop, /WireGuardDependencyInstaller\\.EnsureInstalled/,
+    'WireGuard must install its signed tunnel runtime on demand through the LifeLink package');
+  assert.match(desktop, /HasRasVpnRecoveryLock/,
+    'recovery must respect which VPN provider owns the shared Windows firewall lock');
+}
+
+console.log('LifeLink VPN floating-island, provider import and dedicated-page regression tests passed.');
