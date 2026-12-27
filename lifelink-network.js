@@ -582,12 +582,12 @@
     const connected = status === 'connected';
     const selected = (state.servers || []).find(server => server.id === state.selectedId) || null;
     const statusText = connected ? 'Connected' : status === 'connecting' ? 'Connecting…' :
-      status === 'disconnecting' ? 'Disconnecting…' : status === 'error' ? 'Connection needs attention' : 'Not connected';
+      status === 'disconnecting' ? 'Disconnecting…' : status === 'error' ? 'Connection needs attention' : 'WireGuard not connected';
     const actionText = connected || status === 'error' ? 'Disconnect LifeLink VPN' :
-      status === 'connecting' || status === 'disconnecting' ? 'Connection in progress' : 'Connect automatically';
+      status === 'connecting' || status === 'disconnecting' ? 'Connection in progress' : 'Import WireGuard profile';
     const locationText = selected ? escapeHtml(selected.country + ' · ' + selected.ip) :
       (state.lastRelay && state.lastRelay.label ? escapeHtml(state.lastRelay.label) :
-        (state.loading ? 'Finding a suitable free relay…' : 'Automatic · best available free relay'));
+        (state.loading ? 'Preparing WireGuard…' : 'WireGuard · provider profile required'));
     const durationMs = connected && Number.isFinite(Number(state.connectedSinceUtc))
       ? Math.max(0, Date.now() - Number(state.connectedSinceUtc)) : null;
     panel.innerHTML = '<div class="ll-vpn-quick">' +
