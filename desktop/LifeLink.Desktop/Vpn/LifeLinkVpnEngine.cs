@@ -649,10 +649,6 @@ internal sealed class LifeLinkVpnEngine : IDisposable
 
             WindowsWireGuardTunnelService.WriteProfile(pinnedConfiguration);
             wireGuardProfileWritten = true;
-            var userSid = WindowsIdentity.GetCurrent().User?.Value;
-            if (string.IsNullOrWhiteSpace(userSid))
-                throw new UnauthorizedAccessException("Windows did not provide the current user's SID for secure WireGuard profile storage.");
-
             var parameters = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
             {
                 ["wireGuardConfigPath"] = WindowsWireGuardTunnelService.ActiveConfigPath,
@@ -667,13 +663,10 @@ internal sealed class LifeLinkVpnEngine : IDisposable
                 profile.Endpoint, parsed.IncludesIpv6DefaultRoute);
             _activeConnector = connector;
 
-            var executablePath = Environment.ProcessPath;
-            if (string.IsNullOrWhiteSpace(executablePath))
-                throw new IOException("Windows did not provide the LifeLink executable path required by the WireGuard service.");
             var expectedConfigSha256 = Convert.ToHexString(SHA256.HashData(pinnedConfiguration
                 ?? throw new InvalidOperationException("The pinned WireGuard configuration is unavailable.")));
             var installScript = WindowsWireGuardTunnelService.BuildInstallScript(
-                executablePath, WindowsWireGuardTunnelService.StagedConfigPath, userSid, expectedConfigSha256);
+                WindowsWireGuardTunnelService.StagedConfigPath, expectedConfigSha256);
             wireGuardSetupAttempted = true;
             await _killSwitch.EnableAsync(
                 pinnedAddress.ToString(), connector.ConnectionName, VpnProtocol.WireGuard,
