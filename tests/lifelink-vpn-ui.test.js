@@ -125,14 +125,14 @@ const network = require('../lifelink-network.js');
     'PublicKey = yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy',
     'Endpoint = wg.example.net:51820',
     'AllowedIPs = 0.0.0.0/0, ::/0'
-  ].join('\\n');
+  ].join('\n');
   assert.equal(network.isWireGuardProfileText(validWireGuard), true,
     'the provider importer must recognise a WireGuard Interface/Peer configuration');
-  assert.equal(network.isWireGuardProfileText('client\\nremote vpn.example.net 1194'), false,
+  assert.equal(network.isWireGuardProfileText('client\nremote vpn.example.net 1194'), false,
     'the provider importer must reject unrelated or OpenVPN content');
   assert.equal(network.isWireGuardProfileText(validWireGuard + 'x'.repeat(32769)), false,
     'the provider importer must reject files larger than the 32 KiB profile limit');
-  assert.equal(network.isWireGuardProfileText('[Interface]\\nPrivateKey = abc\\u0000[Peer]'), false,
+  assert.equal(network.isWireGuardProfileText('[Interface]\nPrivateKey = abc\u0000[Peer]'), false,
     'the provider importer must reject NUL-containing profile content');
 
   const source = fs.readFileSync(path.join(__dirname, '..', 'lifelink-network.js'), 'utf8');
