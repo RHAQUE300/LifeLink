@@ -10,6 +10,7 @@ const {
   saveVpnDiagnostic,
   formatBytes,
   formatDuration,
+  render,
   renderQuickIsland,
   normaliseManagementEvent
 } = require('../lifelink-network.js');
@@ -22,6 +23,25 @@ assert.equal(formatBytes(1024), '1.00 KB');
 assert.equal(formatBytes(1024 * 1024), '1.00 MB');
 assert.equal(formatDuration(0), '00:00:00');
 assert.equal(formatDuration(3661000), '01:01:01');
+{
+  const panel = { innerHTML: '' };
+  render(panel, {
+    mode: 'automatic', country: 'all', servers: [], selectedId: '',
+    status: 'VPN directory ready', loading: false,
+    connectionStatus: 'disconnected', connectionMessage: 'LifeLink VPN is ready.',
+    connectedSinceUtc: null, bytesReceived: 0, bytesSent: 0,
+    protocolPreference: 'auto', maxRetries: 3,
+    managementEvents: [], managementState: 'Waiting for LifeLink native VPN',
+    sessionHistory: [], activeSession: null, failedServerIds: [], retryCount: 0,
+    diagnosticHistory: [], lastRelay: null
+  });
+  assert.match(panel.innerHTML, /VPN activity/, 'the workspace exposes a live VPN activity console');
+  assert.match(panel.innerHTML, /Connection history/, 'the workspace exposes saved VPN session history');
+  assert.match(panel.innerHTML, /Security and kill-switch coverage/, 'the workspace explains its actual protection scope');
+  assert.match(panel.innerHTML, /Protocol preference/, 'the workspace exposes supported protocol selection');
+  assert.match(panel.innerHTML, /Automatic failover attempts/, 'the workspace exposes automatic failover settings');
+}
+
 {
   const panel = { innerHTML: '' };
   renderQuickIsland(panel, {
