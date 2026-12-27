@@ -154,10 +154,14 @@ assert.match(release, /--merge/);
 assert.match(desktopBuild, /--msi/);
 assert.match(desktopBuild, /--instLocation PerMachine/);
 assert.match(desktopBuild, /--noPortable/);
-assert.match(desktopBuild, /sparse-checkout:\s*\|?\s*\n\s*\.overlay/);
-assert.match(release, /sparse-checkout:\s*\|?\s*\n\s*\.overlay/);
-assert.doesNotMatch(release, /path: third_party\/wireguard-windows\s*\n\s*sparse-checkout-cone-mode: true/,
-  'the release pipeline must not clone the complete WireGuard Windows repository');
+assert.match(desktopBuild, /Acquire-WireGuardMsi\.ps1/);
+assert.match(release, /Acquire-WireGuardMsi\.ps1/);
+assert.match(desktopBuild, /wireguard-\$wireGuardArchitecture-1\.1\.1\.msi/);
+assert.match(release, /wireguard-\$wireGuardArchitecture-1\.1\.1\.msi/);
+assert.doesNotMatch(desktopBuild, /third_party\/wireguard-windows|build-wireguard-runtime/,
+  'desktop CI must package the official WireGuard MSI instead of building embedded runtime DLLs');
+assert.doesNotMatch(release, /third_party\/wireguard-windows|build-wireguard-runtime/,
+  'the release pipeline must package the official WireGuard MSI instead of building embedded runtime DLLs');
 assert.match(desktopBuild, /LifeLink-Portable-\$rid\.zip/);
 assert.match(desktopBuild, /LifeLink-Windows-\$\{\{ matrix\.rid \}\}-Packages/);
 assert.match(desktopBuild, /rid: \[win-arm64, win-x64, win-x86\]/);
