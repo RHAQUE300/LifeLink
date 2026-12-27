@@ -151,8 +151,12 @@ const network = require('../lifelink-network.js');
   const desktop = fs.readFileSync(path.join(__dirname, '..', 'desktop', 'LifeLink.Desktop', 'MainWindow.xaml.cs'), 'utf8');
   assert.ok(desktop.includes('case "lifelink.vpn.connectProfile"'),
     'LifeLink Desktop must route the provider-profile bridge message');
-  assert.ok(desktop.includes('WireGuardDependencyInstaller.EnsureInstalled'),
-    'WireGuard must install its signed tunnel runtime on demand through the LifeLink package');
+  assert.ok(!desktop.includes('WireGuardDependencyInstaller.EnsureInstalled'),
+    'the desktop bridge must not install the runtime before backend profile validation');
+  const wireGuardEngine = fs.readFileSync(path.join(__dirname, '..', 'desktop', 'LifeLink.Desktop', 'Vpn', 'WireGuardTunnelEngine.cs'), 'utf8');
+  assert.ok(wireGuardEngine.indexOf('WireGuardProfileParser.Parse(source)') <
+    wireGuardEngine.indexOf('WireGuardDependencyInstaller.EnsureInstalled'),
+    'the WireGuard engine must fully validate the profile before requesting its signed runtime install');
   assert.match(desktop, /HasRasVpnRecoveryLock/,
     'recovery must respect which VPN provider owns the shared Windows firewall lock');
 }
