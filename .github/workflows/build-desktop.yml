@@ -30,7 +30,6 @@ jobs:
             elevate
             l18n
             embeddable-dll-service
-            l18n
             ringlogger
             services
             tunnel
