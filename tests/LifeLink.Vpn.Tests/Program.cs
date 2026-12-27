@@ -541,6 +541,11 @@ catch (TargetInvocationException ex) when (ex.InnerException is ArgumentExceptio
 Check(invalidWireGuardHashRejected,
     "the elevated WireGuard setup generator must reject malformed validated-profile hashes");
 
+Check(wireGuardInstallScript.Contains("GetFolderPath([System.Environment+SpecialFolder]::ProgramFiles)", StringComparison.Ordinal) &&
+      wireGuardInstallScript.Contains("Portable or user-writable copies are not supported", StringComparison.Ordinal) &&
+      wireGuardInstallScript.Contains("$runtimeDirectoryItem.Attributes", StringComparison.Ordinal),
+    "the SYSTEM WireGuard service must reject portable/user-writable installs and runtime-directory reparse points");
+
 Check(wireGuardInstallScript.Contains("WireGuardTunnel$LifeLink", StringComparison.Ordinal) &&
       wireGuardInstallScript.Contains("/service", StringComparison.Ordinal) &&
       wireGuardInstallScript.Contains("Nsi", StringComparison.Ordinal) &&
