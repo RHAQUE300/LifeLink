@@ -38,6 +38,8 @@ jobs:
 
           dotnet publish desktop/LifeLink.Desktop/LifeLink.Desktop.csproj --configuration Release --runtime $rid --self-contained true --output $desktopOutput
           if ($LASTEXITCODE -ne 0) { throw "Desktop publish failed for $rid." }
+          $licenseNotice = Join-Path $desktopOutput "ThirdPartyNotices/WireGuard-MIT.txt"
+          if (-not (Test-Path -LiteralPath $licenseNotice -PathType Leaf)) { throw "The WireGuard MIT notice is missing from the $rid desktop package." }
 
           dotnet run --project tests/LifeLink.Vpn.Tests/LifeLink.Vpn.Tests.csproj --configuration Release
           if ($LASTEXITCODE -ne 0) { throw "LifeLink VPN compatibility tests failed for $rid." }
