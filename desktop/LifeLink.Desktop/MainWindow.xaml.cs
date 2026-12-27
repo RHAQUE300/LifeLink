@@ -2901,7 +2901,7 @@ public partial class MainWindow : Window
     private void WireGuardEngine_StatusChanged(string status, string message, bool connected) =>
         SendVpnStatus(status, message, connected);
 
-    private void WireGuardEngine_TelemetryChanged(OpenVpnManagementEvent item)
+    private void WireGuardEngine_TelemetryChanged(WireGuardTransferEvent item)
     {
         var payload = JsonSerializer.Serialize(new
         {
