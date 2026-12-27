@@ -263,7 +263,7 @@ jobs:
             $embeddedPayloadNames = @(Get-ChildItem -Path $verifyDirectory -Recurse -File | ForEach-Object { $_.Name })
             if ($embeddedPayloadNames -notcontains $msi[0].Name) { throw "LifeLink MSI is not embedded in the $rid Setup EXE." }
 
-          # Read the actual MSI File table. Administrative extraction is not
+            # Read the actual MSI File table. Administrative extraction is not
             # supported by every Velopack MSI custom-action layout, so inspect the
             # database itself rather than treating an empty /a target as missing data.
             $windowsInstaller = New-Object -ComObject WindowsInstaller.Installer
