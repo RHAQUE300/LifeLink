@@ -152,6 +152,10 @@ assert.match(release, /--merge/);
 assert.match(desktopBuild, /--msi/);
 assert.match(desktopBuild, /--instLocation PerMachine/);
 assert.match(desktopBuild, /--noPortable/);
+assert.match(desktopBuild, /sparse-checkout:\s*\n\s*\.overlay/);
+assert.match(release, /sparse-checkout:\s*\n\s*\.overlay/);
+assert.doesNotMatch(release, /path: third_party\/wireguard-windows\s*\n\s*sparse-checkout-cone-mode: true/,
+  'the release pipeline must not clone the complete WireGuard Windows repository');
 assert.match(desktopBuild, /LifeLink-Portable-\$rid\.zip/);
 assert.match(desktopBuild, /LifeLink-Windows-\$\{\{ matrix\.rid \}\}-Packages/);
 assert.match(desktopBuild, /rid: \[win-arm64, win-x64, win-x86\]/);
