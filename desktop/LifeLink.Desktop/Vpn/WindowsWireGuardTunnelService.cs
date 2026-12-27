@@ -122,6 +122,61 @@ internal static class WindowsWireGuardTunnelService
         catch { /* The authenticated WireGuard handshake is checked independently. */ }
     }
 
+    private static readonly HttpClient InstallerHttpClient = new() { Timeout = TimeSpan.FromMinutes(3) };
+
+    /// <summary>
+    /// Installs the current architecture's official WireGuard for Windows package
+    /// through WireGuard LLC's signed installer bootstrapper. The bootstrapper
+    /// verifies and installs the matching upstream MSI; LifeLink does not repackage it.
+    /// </summary>
+    public static async Task EnsureOfficialInstallationAsync(CancellationToken cancellationToken)
+    {
+        if (!OperatingSystem.IsWindows())
+            throw new PlatformNotSupportedException("Official WireGuard for Windows is supported only on Windows.");
+        if (File.Exists(OfficialWireGuardExe))
+            return;
+
+        var installerPath = Path.Combine(Path.GetTempPath(), "wireguard-installer-" + Guid.NewGuid().ToString("N") + ".exe");
+        try
+        {
+            using var response = await InstallerHttpClient.GetAsync(
+                "https://download.wireguard.com/windows-client/wireguard-installer.exe",
+                HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
+            response.EnsureSuccessStatusCode();
+            if (response.Content.Headers.ContentLength is > 16 * 1024 * 1024)
+                throw new InvalidDataException("The official WireGuard installer exceeded the expected download size.");
+            var bytes = await response.Content.ReadAsByteArrayAsync(cancellationToken).ConfigureAwait(false);
+            if (bytes.Length is < 1024 or > 16 * 1024 * 1024)
+                throw new InvalidDataException("The official WireGuard installer download was empty or unexpectedly large.");
+            await File.WriteAllBytesAsync(installerPath, bytes, cancellationToken).ConfigureAwait(false);
+
+            var signatureScript = "$ErrorActionPreference='Stop'; $s=Get-AuthenticodeSignature -LiteralPath " +
+                PowerShellLiteral(installerPath) +
+                "; if($s.Status -ne 'Valid' -or $s.SignerCertificate.Subject -notmatch 'WireGuard'){ throw 'The downloaded installer does not have a valid WireGuard publisher signature.' }; exit 0";
+            var signature = await RunPowerShellRawAsync(signatureScript, cancellationToken).ConfigureAwait(false);
+            if (signature.ExitCode != 0)
+                throw new UnauthorizedAccessException("LifeLink refused to run the downloaded installer because its WireGuard publisher signature could not be verified.");
+
+            using var installer = Process.Start(new ProcessStartInfo
+            {
+                FileName = installerPath,
+                UseShellExecute = true,
+                Verb = "runas"
+            }) ?? throw new IOException("Windows could not start the official WireGuard installer.");
+            await installer.WaitForExitAsync(cancellationToken).ConfigureAwait(false);
+            if (installer.ExitCode != 0 || !File.Exists(OfficialWireGuardExe))
+                throw new IOException("The official WireGuard installer did not complete successfully. Open the official installation page and retry: https://www.wireguard.com/install/.");
+        }
+        catch (System.ComponentModel.Win32Exception ex) when (ex.NativeErrorCode == 1223)
+        {
+            throw new UnauthorizedAccessException("Windows administrator approval was cancelled. LifeLink cannot install WireGuard without the official installer approval.", ex);
+        }
+        finally
+        {
+            try { File.Delete(installerPath); } catch { }
+        }
+    }
+
     public static string BuildInstallScript(string executablePath, string stagingConfigurationPath, string userSid, string expectedConfigSha256)
     {
         if (!Path.IsPathFullyQualified(stagingConfigurationPath))
