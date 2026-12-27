@@ -6,6 +6,7 @@ using System.Net.Sockets;
 using System.Runtime.InteropServices;
 using Microsoft.Win32;
 using System.Security.Cryptography;
+using System.Security.Principal;
 using System.Text;
 
 namespace LifeLink.Desktop;
@@ -52,9 +53,12 @@ internal sealed class OpenVpnEngine : IDisposable
         ConnectCoreAsync(ip, configBase64, country, "vpn", "vpn");
 
     public Task ConnectProfileAsync(string configBase64, string profileName, string username, string password) =>
-        ConnectCoreAsync(null, configBase64, profileName, username, password);
+        ConnectProfileAsync(configBase64, profileName, username, password, null);
 
-    private async Task ConnectCoreAsync(string? selectedIp, string configBase64, string profileName, string username, string password)
+    public Task ConnectProfileAsync(string configBase64, string profileName, string username, string password, string? pinnedRemoteIp) =>
+        ConnectCoreAsync(null, configBase64, profileName, username, password, pinnedRemoteIp);
+
+    private async Task ConnectCoreAsync(string? selectedIp, string configBase64, string profileName, string username, string password, string? pinnedRemoteIp = null)
     {
         await _lifecycleGate.WaitAsync();
         Process? launchedChild = null;
@@ -130,7 +134,7 @@ internal sealed class OpenVpnEngine : IDisposable
                 throw new InvalidOperationException("The OpenVPN profile is not valid UTF-8.");
             }
             var config = selectedIp is null
-                ? PrepareImportedProfile(profile)
+                ? PrepareImportedProfile(profile, pinnedRemoteIp)
                 : PrepareProfile(profile, selectedIp);
 
             var managementPassword = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
@@ -143,6 +147,7 @@ internal sealed class OpenVpnEngine : IDisposable
             try
             {
                 Directory.CreateDirectory(_session);
+                RestrictSessionDirectory(_session);
                 await File.WriteAllTextAsync(configPath, config, new UTF8Encoding(false));
                 var useCredentials = !string.IsNullOrEmpty(username) || !string.IsNullOrEmpty(password);
                 if (useCredentials)
@@ -153,6 +158,14 @@ internal sealed class OpenVpnEngine : IDisposable
                 if (useCredentials) args += " --auth-user-pass " + Q(authPath);
                 args += " --management 127.0.0.1 " + managementPort + " " + Q(managementPath) +
                         " --log " + Q(logPath) + " --verb 4 --auth-nocache";
+                var statePath = Path.Combine(_session, "session.state");
+                // Persist the authenticated management port before starting the
+                // elevated process. If LifeLink exits in the narrow start window,
+                // explicit recovery can still authenticate to and stop this exact
+                // OpenVPN session without guessing from process names.
+                await File.WriteAllTextAsync(statePath, "0" + Environment.NewLine + managementPort + Environment.NewLine, new UTF8Encoding(false));
+                RestrictFileAccess(statePath);
+
                 var psi = new ProcessStartInfo(exe, args)
                 {
                     UseShellExecute = true,
@@ -161,7 +174,11 @@ internal sealed class OpenVpnEngine : IDisposable
                     WorkingDirectory = Path.GetDirectoryName(exe)!
                 };
 
-                try { launchedChild = Process.Start(psi) ?? throw new InvalidOperationException("Windows did not start OpenVPN."); }
+                try
+                {
+                    launchedChild = Process.Start(psi) ?? throw new InvalidOperationException("Windows did not start OpenVPN.");
+                    await File.WriteAllTextAsync(statePath, launchedChild.Id + Environment.NewLine + managementPort + Environment.NewLine, new UTF8Encoding(false));
+                }
                 catch (System.ComponentModel.Win32Exception ex) when (ex.NativeErrorCode == 1223)
                 {
                     throw new InvalidOperationException(
@@ -947,10 +964,10 @@ internal sealed class OpenVpnEngine : IDisposable
     private static string PrepareProfile(string profile, string selectedIp) =>
         PrepareProfileCore(profile, selectedIp);
 
-    private static string PrepareImportedProfile(string profile) =>
-        PrepareProfileCore(profile, null);
+    private static string PrepareImportedProfile(string profile, string? pinnedRemoteIp = null) =>
+        PrepareProfileCore(profile, null, pinnedRemoteIp);
 
-    private static string PrepareProfileCore(string profile, string? selectedIp)
+    private static string PrepareProfileCore(string profile, string? selectedIp, string? pinnedRemoteIp = null)
     {
         if (profile.Length > 512 * 1024) throw new InvalidOperationException("VPN profile is too large.");
         var blocked = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
@@ -1062,6 +1079,17 @@ internal sealed class OpenVpnEngine : IDisposable
                 {
                     throw new InvalidOperationException("OpenVPN profile contains an invalid or unsupported remote server address.");
                 }
+                if (pinnedRemoteIp is not null)
+                {
+                    if (!IPAddress.TryParse(pinnedRemoteIp, out var pinnedAddress) ||
+                        !IsPublicIpv4(pinnedAddress) ||
+                        pinnedAddress.AddressFamily != AddressFamily.InterNetwork)
+                        throw new InvalidOperationException("LifeLink could not validate the pinned OpenVPN relay address.");
+                    var remoteLine = "remote " + pinnedAddress + (parts.Length > 2 ? " " + string.Join(" ", parts.Skip(2)) : "");
+                    output.Add(remoteLine);
+                    remoteSeen = true;
+                    continue;
+                }
                 remoteSeen = true;
             }
 
@@ -1133,6 +1161,163 @@ internal sealed class OpenVpnEngine : IDisposable
         }
 
         return string.Join(Environment.NewLine, output) + Environment.NewLine;
+    }
+
+    internal static (string Host, int Port) GetSingleImportedProfileEndpoint(string profile)
+    {
+        // Run the full importer policy before trusting the endpoint metadata.
+        _ = PrepareImportedProfile(profile);
+        var remotes = new List<(string Host, int Port)>();
+        foreach (var raw in profile.Replace("\r\n", "\n", StringComparison.Ordinal).Replace('\r', '\n').Split('\n'))
+        {
+            var line = raw.Trim();
+            if (line.Length == 0 || line.StartsWith('#') || line.StartsWith(';')) continue;
+            var parts = line.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
+            if (parts.Length == 0 || !parts[0].Equals("remote", StringComparison.OrdinalIgnoreCase)) continue;
+            if (parts.Length is < 2 or > 4)
+                throw new InvalidOperationException("LifeLink currently requires one simple OpenVPN remote endpoint.");
+            var host = parts[1].Trim('"');
+            var port = 1194;
+            if (parts.Length >= 3 && !int.TryParse(parts[2], NumberStyles.None, CultureInfo.InvariantCulture, out port))
+                throw new InvalidOperationException("The OpenVPN remote endpoint contains an invalid port.");
+            if (port is < 1 or > 65535 || !IsValidRemoteHost(host))
+                throw new InvalidOperationException("The OpenVPN remote endpoint is invalid.");
+            remotes.Add((host, port));
+        }
+        if (remotes.Count != 1)
+            throw new NotSupportedException("LifeLink requires exactly one OpenVPN remote endpoint so the firewall can pin the outer tunnel safely.");
+        return remotes[0];
+    }
+
+    internal static async Task DisconnectPersistedSessionAsync(string appDataDirectory)
+    {
+        if (!OperatingSystem.IsWindows()) return;
+        var session = Path.Combine(appDataDirectory, "Vpn", "Session");
+        if (!Directory.Exists(session)) return;
+        var statePath = Path.Combine(session, "session.state");
+        var managementPath = Path.Combine(session, "management.txt");
+        if (!File.Exists(statePath) || !File.Exists(managementPath))
+            throw new IOException("A previous OpenVPN session is incomplete. LifeLink retained its firewall lock because it cannot safely identify and stop the tunnel.");
+
+        var state = await File.ReadAllLinesAsync(statePath).ConfigureAwait(false);
+        if (state.Length < 2 ||
+            !int.TryParse(state[0], NumberStyles.None, CultureInfo.InvariantCulture, out var processId) ||
+            !int.TryParse(state[1], NumberStyles.None, CultureInfo.InvariantCulture, out var port) ||
+            port is < 1 or > 65535)
+            throw new IOException("The saved OpenVPN recovery metadata is invalid. The firewall lock remains active.");
+
+        var password = (await File.ReadAllTextAsync(managementPath).ConfigureAwait(false))
+            .Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries).FirstOrDefault();
+        if (string.IsNullOrWhiteSpace(password))
+            throw new IOException("The saved OpenVPN control credential is missing. The firewall lock remains active.");
+
+        Process? process = null;
+        if (processId > 0)
+        {
+            try { process = Process.GetProcessById(processId); }
+            catch (ArgumentException) { process = null; }
+            if (process is not null)
+            {
+                using (process)
+                {
+                    if (process.HasExited) process = null;
+                    else
+                    {
+                        string executablePath;
+                        try { executablePath = process.MainModule?.FileName ?? string.Empty; }
+                        catch (Exception ex) { throw new IOException("LifeLink could not verify the saved OpenVPN process identity. The firewall lock remains active.", ex); }
+                        var expectedPath = FindOpenVpn();
+                        if (expectedPath is null || !string.Equals(Path.GetFullPath(executablePath), Path.GetFullPath(expectedPath), StringComparison.OrdinalIgnoreCase))
+                            throw new IOException("The saved OpenVPN process identity no longer matches the installed runtime. The firewall lock remains active.");
+                    }
+                }
+            }
+        }
+
+        // Authentication to the per-session localhost management interface is
+        // required even when the recorded PID is unavailable or was reused.
+        try
+        {
+            await ManagementCommandAsync(port, password, "signal SIGTERM").ConfigureAwait(false);
+        }
+        catch (Exception ex)
+        {
+            if (processId > 0)
+                throw new IOException("LifeLink could not authenticate to the previous OpenVPN session. The firewall lock remains active.", ex);
+            throw;
+        }
+
+        if (processId > 0)
+        {
+            try
+            {
+                using var existing = Process.GetProcessById(processId);
+                using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+                await existing.WaitForExitAsync(timeout.Token).ConfigureAwait(false);
+            }
+            catch (ArgumentException) { }
+            catch (OperationCanceledException)
+            {
+                throw new TimeoutException("The previous OpenVPN process did not confirm shutdown. The firewall lock remains active.");
+            }
+        }
+        else
+        {
+            var deadline = DateTime.UtcNow.AddSeconds(20);
+            while (DateTime.UtcNow < deadline)
+            {
+                try
+                {
+                    using var probe = new TcpClient();
+                    await probe.ConnectAsync(IPAddress.Loopback, port).WaitAsync(TimeSpan.FromMilliseconds(500)).ConfigureAwait(false);
+                    await Task.Delay(250).ConfigureAwait(false);
+                }
+                catch (Exception) { break; }
+            }
+        }
+
+        try { Directory.Delete(session, recursive: true); }
+        catch (Exception ex) { throw new IOException("The previous OpenVPN tunnel stopped, but LifeLink could not remove its protected session files. The firewall lock remains active.", ex); }
+    }
+
+    private static void RestrictSessionDirectory(string path)
+    {
+        var sid = WindowsIdentity.GetCurrent().User?.Value
+            ?? throw new UnauthorizedAccessException("LifeLink could not identify the current Windows user for OpenVPN session protection.");
+        var icacls = Path.Combine(Environment.SystemDirectory, "icacls.exe");
+        using var process = new Process
+        {
+            StartInfo = new ProcessStartInfo
+            {
+                FileName = icacls,
+                UseShellExecute = false,
+                CreateNoWindow = true,
+                RedirectStandardError = true,
+                RedirectStandardOutput = true
+            }
+        };
+        process.StartInfo.ArgumentList.Add(path);
+        process.StartInfo.ArgumentList.Add("/inheritance:r");
+        process.StartInfo.ArgumentList.Add("/grant:r");
+        process.StartInfo.ArgumentList.Add("*" + sid + ":(OI)(CI)F");
+        process.StartInfo.ArgumentList.Add("*S-1-5-18:(OI)(CI)F");
+        process.StartInfo.ArgumentList.Add("*S-1-5-32-544:(OI)(CI)F");
+        if (!process.Start()) throw new IOException("Windows could not start the OpenVPN session ACL helper.");
+        if (!process.WaitForExit(10000))
+        {
+            try { process.Kill(entireProcessTree: true); } catch { }
+            throw new TimeoutException("Windows did not finish securing the OpenVPN session directory.");
+        }
+        if (process.ExitCode != 0)
+            throw new UnauthorizedAccessException("Windows could not restrict access to the OpenVPN configuration and control credentials. " +
+                (process.StandardError.ReadToEnd() + process.StandardOutput.ReadToEnd()).Trim());
+    }
+
+    private static void RestrictFileAccess(string path)
+    {
+        // The file inherits the protected session-directory ACL. Reapply the
+        // ACL explicitly to protect against files moved into the directory.
+        RestrictSessionDirectory(Path.GetDirectoryName(path)!);
     }
 
     private static bool IsValidRemoteHost(string host)
@@ -1316,7 +1501,7 @@ internal sealed class OpenVpnEngine : IDisposable
             : "OpenVPN did not write a log. Check the OpenVPN driver and Windows event logs.";
     }
 
-    private static async Task ManagementCommandAsync(int port, string password, string command)
+    internal static async Task ManagementCommandAsync(int port, string password, string command)
     {
         using var client = new TcpClient();
         await client.ConnectAsync(IPAddress.Loopback, port).WaitAsync(TimeSpan.FromSeconds(5));
