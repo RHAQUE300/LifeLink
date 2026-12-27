@@ -43,6 +43,31 @@ try
         "WireGuard profile parsing must preserve the public endpoint host and port");
     Check((bool)parsedWireGuard.GetType().GetProperty("IncludesIpv6DefaultRoute")!.GetValue(parsedWireGuard)!,
         "a full-tunnel WireGuard profile may explicitly include IPv6 default routing");
+
+    var nativeConfiguration = (byte[])parsedWireGuard.GetType().GetMethod("CreateNativeConfiguration")!
+        .Invoke(parsedWireGuard, new object[] { IPAddress.Parse("1.1.1.1") })!;
+    try
+    {
+        Check(nativeConfiguration.Length == 80 + 136 + 2 * 24,
+            "WireGuardNT configuration must use the documented aligned interface, peer and allowed-IP structure sizes");
+        Check(System.Buffers.Binary.BinaryPrimitives.ReadUInt32LittleEndian(nativeConfiguration.AsSpan(0, 4)) == 14,
+            "WireGuardNT interface flags must set private key, listen port and replace peers");
+        Check(System.Buffers.Binary.BinaryPrimitives.ReadUInt32LittleEndian(nativeConfiguration.AsSpan(72, 4)) == 1,
+            "WireGuardNT configuration must contain exactly one validated peer");
+        Check(System.Buffers.Binary.BinaryPrimitives.ReadUInt32LittleEndian(nativeConfiguration.AsSpan(80, 4)) == 45,
+            "WireGuardNT peer flags must include public key, endpoint, full-route replacement and keepalive");
+        Check(System.Buffers.Binary.BinaryPrimitives.ReadUInt16LittleEndian(nativeConfiguration.AsSpan(156, 2)) == 2 &&
+              System.Buffers.Binary.BinaryPrimitives.ReadUInt16BigEndian(nativeConfiguration.AsSpan(158, 2)) == 51820 &&
+              nativeConfiguration.AsSpan(160, 4).SequenceEqual(IPAddress.Parse("1.1.1.1").GetAddressBytes()),
+            "WireGuardNT outer endpoint must be the pinned IPv4 relay and use network-order UDP port");
+        Check(System.Buffers.Binary.BinaryPrimitives.ReadUInt32LittleEndian(nativeConfiguration.AsSpan(208, 4)) == 2 &&
+              System.Buffers.Binary.BinaryPrimitives.ReadUInt16LittleEndian(nativeConfiguration.AsSpan(232, 2)) == 2 &&
+              System.Buffers.Binary.BinaryPrimitives.ReadUInt16LittleEndian(nativeConfiguration.AsSpan(256, 2)) == 23,
+            "WireGuardNT allowed IPs must contain full-tunnel IPv4 and IPv6 routes with the correct address families");
+        Check(nativeConfiguration.AsSpan(8, 32).SequenceEqual(Enumerable.Repeat((byte)0x31, 32).ToArray()),
+            "WireGuardNT interface configuration must carry the imported private key only in its short-lived binary buffer");
+    }
+    finally { System.Security.Cryptography.CryptographicOperations.ZeroMemory(nativeConfiguration); }
     var pinnedConfiguration = (byte[])parsedWireGuard.GetType().GetMethod("CreatePinnedConfiguration")!
         .Invoke(parsedWireGuard, new object[] { IPAddress.Parse("1.1.1.1") })!;
     try
