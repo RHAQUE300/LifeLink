@@ -211,7 +211,7 @@ Check(wireGuardEngineSource.Contains("WireGuardProfileParser.Parse(source)", Str
       wireGuardEngineSource.Contains("VpnConnectorRegistry.IsSafePublicEndpoint", StringComparison.Ordinal),
     "provider WireGuard imports must use the strict canonical parser, validate all DNS answers and pin the selected public IPv4 peer");
 var wireGuardLockIndex = wireGuardEngineSource.IndexOf("_killSwitch.EnableWireGuardAsync", StringComparison.Ordinal);
-var wireGuardInstallIndex = wireGuardEngineSource.IndexOf(@"["/installtunnelservice", _configPath]", StringComparison.Ordinal);
+var wireGuardInstallIndex = wireGuardEngineSource.IndexOf("[\"/installtunnelservice\", _configPath]", StringComparison.Ordinal);
 Check(wireGuardLockIndex >= 0 && wireGuardInstallIndex > wireGuardLockIndex,
     "the Windows firewall policy must be verified before the WireGuard tunnel service is installed");
 Check(wireGuardEngineSource.Contains("RestrictPathAccess(_configPath, isDirectory: false)", StringComparison.Ordinal) &&
@@ -227,14 +227,14 @@ var wireGuardDisconnectEnd = wireGuardEngineSource.IndexOf("private async Task M
 var wireGuardDisconnectSource = wireGuardDisconnectStart >= 0 && wireGuardDisconnectEnd > wireGuardDisconnectStart
     ? wireGuardEngineSource[wireGuardDisconnectStart..wireGuardDisconnectEnd]
     : string.Empty;
-var wireGuardRemoveIndex = wireGuardDisconnectSource.IndexOf(@"["/uninstalltunnelservice", TunnelName]", StringComparison.Ordinal);
+var wireGuardRemoveIndex = wireGuardDisconnectSource.IndexOf("[\"/uninstalltunnelservice\", TunnelName]", StringComparison.Ordinal);
 var wireGuardWaitIndex = wireGuardDisconnectSource.IndexOf("WaitForServiceStateAsync(running: false", StringComparison.Ordinal);
 var wireGuardUnlockIndex = wireGuardDisconnectSource.IndexOf("_killSwitch.DisableAsync", StringComparison.Ordinal);
 Check(wireGuardRemoveIndex >= 0 && wireGuardWaitIndex > wireGuardRemoveIndex && wireGuardUnlockIndex > wireGuardWaitIndex,
     "WireGuard disconnect must uninstall the service, verify it is absent and only then remove the persistent firewall policy");
 Check(wireGuardEngineSource.Contains("WireGuardRecoveryRequiredException", StringComparison.Ordinal) &&
       wireGuardEngineSource.Contains("profileWritten", StringComparison.Ordinal) &&
-      wireGuardEngineSource.Contains("pre-existing service", StringComparison.Ordinal),
+      wireGuardEngineSource.Contains("A WireGuard service exists but is not owned by this connection attempt", StringComparison.Ordinal),
     "failed WireGuard setup must not overwrite, delete or disconnect a profile or tunnel that predates the current attempt");
 Check(wireGuardInstallerSource.Contains("DO_NOT_LAUNCH=1", StringComparison.Ordinal) &&
       wireGuardInstallerSource.Contains("wireguard-", StringComparison.Ordinal) &&
