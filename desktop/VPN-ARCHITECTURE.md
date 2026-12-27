@@ -1,6 +1,6 @@
 # LifeLink Adaptive VPN — connector architecture
 
-LifeLink owns the product experience, relay discovery, protocol eligibility checks, connection lifecycle, diagnostics and compatibility decisions. SSTP and L2TP/IPsec use the Windows networking stack. Imported WireGuard profiles use the official WireGuard for Windows installation and its documented CLI. WireGuard owns its signed binaries, driver, service manager and per-tunnel service; LifeLink owns the integrated user experience and displays the tunnel state inside its Network workspace.
+The current user-facing LifeLink VPN workspace is WireGuard-only. Imported provider profiles use the official WireGuard for Windows installation and its documented CLI. WireGuard owns its signed binaries, driver, service manager and per-tunnel service; LifeLink owns the integrated controls, status, telemetry, activity history and diagnostics. Legacy VPN Gate discovery and Windows RAS SSTP/L2TP connector code remains in the desktop assembly for compatibility, but it is dormant in the current UI: no relay directory is fetched during startup or WireGuard use, and no legacy protocol is attempted as fallback.
 
 ## Current implementation
 
