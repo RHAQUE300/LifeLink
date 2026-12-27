@@ -76,8 +76,7 @@ The WebView2 public browsing-data API exposes disk-cache and history cleanup, bu
 
 ## VPN uninstall safety
 
-LifeLink must be disconnected from its own Network page before uninstalling the Windows MSI. The MSI uninstall path cannot yet guarantee elevated cleanup of the SYSTEM-owned WireGuard service and firewall policy. Reliable elevated teardown on external MSI uninstall remains a pre-release engineering gate; until it is implemented and tested, disconnect in LifeLink and close it normally before uninstalling.
-
+LifeLink's Velopack before-uninstall and before-update hooks invoke the normal verified VPN disconnect path. Machine-wide cleanup may request administrator approval to stop the SYSTEM-owned WireGuard service and remove the firewall policy. Disconnect manually before uninstalling whenever possible. If elevation is cancelled, the hook times out, or the process is forcibly terminated, cleanup is not guaranteed and the fail-closed firewall policy may remain. Reinstall the same package and use **Disconnect** to recover. Validate this lifecycle on real Windows installations before production release.
 ## Native LifeLink VPN
 
 LifeLink's Windows VPN feature is an independent product subsystem. The desktop host owns server discovery, endpoint validation, connection orchestration, status reporting and diagnostics. SSTP and L2TP/IPsec use Windows' built-in Remote Access Service (RAS) and networking stacks. Imported WireGuard profiles use the official embeddable tunnel-service library and its unmodified WireGuardNT runtime DLL, bundled with LifeLink. LifeLink does not install, launch or wrap a separate third-party VPN desktop application.
