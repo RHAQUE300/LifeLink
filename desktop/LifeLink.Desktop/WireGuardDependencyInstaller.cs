@@ -84,7 +84,7 @@ internal static class WireGuardDependencyInstaller
             using var process = Process.Start(new ProcessStartInfo
             {
                 FileName = msiexec,
-                Arguments = $"/i \"{msiPath}\" DO_NOT_LAUNCH=1 /passive /norestart /L*v \"{logPath}\"",
+                Arguments = $"/i \"{msiPath}\" DO_NOT_LAUNCH=1 /qn /norestart /L*v \"{logPath}\"",
                 UseShellExecute = true,
                 Verb = "runas",
                 WindowStyle = ProcessWindowStyle.Hidden
