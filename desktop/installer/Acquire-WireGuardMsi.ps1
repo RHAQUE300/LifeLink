@@ -30,8 +30,8 @@ if ($signature.Status -ne [System.Management.Automation.SignatureStatus]::Valid)
     throw "WireGuard MSI Authenticode verification failed for $msiName. Status: $($signature.Status). Refusing to bundle it."
 }
 $signer = [string]$signature.SignerCertificate.Subject
-if ($signer -notmatch "WireGuard") {
-    throw "WireGuard MSI signer did not identify WireGuard. Signer: $signer. Refusing to bundle it."
+if ($signer -notmatch "WireGuard LLC") {
+    throw "WireGuard MSI signer did not identify the official WireGuard LLC publisher. Signer: $signer. Refusing to bundle it."
 }
 $sha256 = (Get-FileHash -LiteralPath $msiPath -Algorithm SHA256).Hash
 Write-Host "Verified official WireGuard for Windows MSI: $msiName"
