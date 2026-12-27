@@ -136,7 +136,7 @@ const network = require('../lifelink-network.js');
     'the provider importer must reject NUL-containing profile content');
 
   const source = fs.readFileSync(path.join(__dirname, '..', 'lifelink-network.js'), 'utf8');
-  assert.match(source, /accept="\\.conf,text\\/plain"/,
+  assert.ok(source.includes('accept=".conf,text/plain"'),
     'the native WireGuard provider input must accept .conf files only');
   assert.match(source, /data-vpn-profile-file/,
     'the VPN page must expose a real file input for provider profiles');
