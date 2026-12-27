@@ -134,8 +134,10 @@ assert.ok(release.includes('--icon desktop/LifeLink.Desktop/Assets/lifelink.ico'
 assert.ok(project.includes('<ApplicationIcon>Assets\\lifelink.ico</ApplicationIcon>'));
 assert.ok(app.includes('SetCurrentProcessExplicitAppUserModelID'));
 assert.match(installDocs, /Windows Start menu/);
-assert.match(installDocs, /does not install or launch a separate third-party VPN desktop application/);
-assert.match(installDocs, /official embeddable tunnel-service runtime/);
+assert.match(installDocs, /official WireGuard for Windows MSI/);
+assert.match(installDocs, /DO_NOT_LAUNCH=1/);
+assert.ok(installDocs.includes('wireguard.exe /installtunnelservice'));
+assert.match(installDocs, /does not host a replacement service/);
 assert.match(installDocs, /Import WireGuard \.conf/);
 assert.match(release, /LifeLink-Installer-\$rid\.msi/);
 assert.match(release, /LifeLink-Portable-\$rid\.zip/);
@@ -152,10 +154,14 @@ assert.match(release, /--merge/);
 assert.match(desktopBuild, /--msi/);
 assert.match(desktopBuild, /--instLocation PerMachine/);
 assert.match(desktopBuild, /--noPortable/);
-assert.match(desktopBuild, /sparse-checkout:\s*\|?\s*\n\s*\.overlay/);
-assert.match(release, /sparse-checkout:\s*\|?\s*\n\s*\.overlay/);
-assert.doesNotMatch(release, /path: third_party\/wireguard-windows\s*\n\s*sparse-checkout-cone-mode: true/,
-  'the release pipeline must not clone the complete WireGuard Windows repository');
+assert.match(desktopBuild, /Acquire-WireGuardMsi\.ps1/);
+assert.match(release, /Acquire-WireGuardMsi\.ps1/);
+assert.match(desktopBuild, /wireguard-\$wireGuardArchitecture-1\.1\.1\.msi/);
+assert.match(release, /wireguard-\$wireGuardArchitecture-1\.1\.1\.msi/);
+assert.doesNotMatch(desktopBuild, /third_party\/wireguard-windows|build-wireguard-runtime/,
+  'desktop CI must package the official WireGuard MSI instead of building embedded runtime DLLs');
+assert.doesNotMatch(release, /third_party\/wireguard-windows|build-wireguard-runtime/,
+  'the release pipeline must package the official WireGuard MSI instead of building embedded runtime DLLs');
 assert.match(desktopBuild, /LifeLink-Portable-\$rid\.zip/);
 assert.match(desktopBuild, /LifeLink-Windows-\$\{\{ matrix\.rid \}\}-Packages/);
 assert.match(desktopBuild, /rid: \[win-arm64, win-x64, win-x86\]/);
@@ -166,7 +172,7 @@ assert.match(installDocs, /LifeLink-Installer-win-arm64\.msi/);
 assert.match(installDocs, /C:\\Program Files\\RHAQUE300\\LifeLink/);
 assert.doesNotMatch(installDocs, /No Desktop or Start menu shortcut/);
 assert.match(installDocs, /portable ZIP/i);
-assert.match(installDocs, /portable ZIP contains the self-contained app and BackgroundAgent files\. It does not register a Start menu entry or self-update/i);
+assert.match(installDocs, /portable ZIP contains the self-contained app and BackgroundAgent files\. It does not register a Start menu entry, self-update or carry the WireGuard MSI/i);
 assert.match(desktopDocs, /LifeLink-Installer-win-arm64\.msi/);
 assert.match(desktopDocs, /LifeLink-Portable-win-arm64\.zip/);
 assert.match(desktopDocs, /checks the public GitHub release feed every time the desktop app opens/);

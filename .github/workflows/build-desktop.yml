@@ -11,47 +11,7 @@ permissions:
   contents: read
 
 jobs:
-  build-wireguard-runtime:
-    name: Build official WireGuard embeddable tunnel runtime
-    runs-on: windows-latest
-    steps:
-      - name: Check out LifeLink
-        uses: actions/checkout@v4
-      - name: Check out pinned WireGuard Windows source
-        uses: actions/checkout@v4
-        with:
-          repository: WireGuard/wireguard-windows
-          ref: 6ece77bc487c8aa697e3c092197621c4f3e5ccb8
-          path: third_party/wireguard-windows
-          sparse-checkout: |
-            .overlay
-            conf
-            driver
-            elevate
-            l18n
-            embeddable-dll-service
-            ringlogger
-            services
-            tunnel
-            version
-            build.bat
-            go.mod
-            go.sum
-          sparse-checkout-cone-mode: true
-      - name: Build only the minimal official x86, x64 and ARM64 embeddable runtime
-        shell: pwsh
-        run: |
-          ./scripts/build-wireguard-runtime.ps1 -WireGuardWindowsRoot third_party/wireguard-windows -OutputRoot artifacts/wireguard-runtime
-      - name: Upload architecture-specific WireGuard runtimes
-        uses: actions/upload-artifact@v4
-        with:
-          name: LifeLink-WireGuard-Runtime
-          path: artifacts/wireguard-runtime/
-          if-no-files-found: error
-          retention-days: 30
-
   publish:
-    needs: build-wireguard-runtime
     runs-on: windows-latest
     strategy:
       fail-fast: false
@@ -60,12 +20,6 @@ jobs:
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
-
-      - name: Download official WireGuard tunnel runtimes
-        uses: actions/download-artifact@v4
-        with:
-          name: LifeLink-WireGuard-Runtime
-          path: artifacts/wireguard-runtime
 
       - name: Set up .NET 10
         uses: actions/setup-dotnet@v4
@@ -85,13 +39,6 @@ jobs:
           dotnet publish desktop/LifeLink.Desktop/LifeLink.Desktop.csproj --configuration Release --runtime $rid --self-contained true --output $desktopOutput
           if ($LASTEXITCODE -ne 0) { throw "Desktop publish failed for $rid." }
 
-          $wireGuardRuntime = Join-Path "artifacts/wireguard-runtime" $rid
-          foreach ($runtimeFile in @("tunnel.dll", "wireguard.dll")) {
-            $source = Join-Path $wireGuardRuntime $runtimeFile
-            if (-not (Test-Path -LiteralPath $source -PathType Leaf)) { throw "WireGuard runtime is missing $runtimeFile for $rid." }
-            Copy-Item -LiteralPath $source -Destination $desktopOutput -Force
-          }
-
           dotnet run --project tests/LifeLink.Vpn.Tests/LifeLink.Vpn.Tests.csproj --configuration Release
           if ($LASTEXITCODE -ne 0) { throw "LifeLink VPN compatibility tests failed for $rid." }
 
@@ -104,7 +51,13 @@ jobs:
             $parseErrors = $null
             [System.Management.Automation.Language.Parser]::ParseFile($script.FullName, [ref]$tokens, [ref]$parseErrors) | Out-Null
             if ($parseErrors.Count -gt 0) {
-              $parseErrors | ForEach-Object { Write-Error $_.Message }
+              foreach ($parseError in $parseErrors) {
+                Write-Host "PowerShell parse error in $($script.Name) at line $($parseError.Extent.StartLineNumber), column $($parseError.Extent.StartColumnNumber): $($parseError.Message)"
+                Write-Host "Offending text: $($parseError.Extent.Text)"
+                $sourceLines = Get-Content -LiteralPath $script.FullName
+                $lineIndex = [Math]::Max(0, $parseError.Extent.StartLineNumber - 1)
+                if ($lineIndex -lt $sourceLines.Count) { Write-Host $sourceLines[$lineIndex] }
+              }
               throw "Generated LifeLink VPN firewall script failed PowerShell syntax validation: $($script.Name)."
             }
           }
@@ -137,6 +90,26 @@ jobs:
           $portableZip = "artifacts/LifeLink-Portable-$rid.zip"
           Compress-Archive -Path "$desktopOutput/*" -DestinationPath $portableZip -Force
           if (-not (Test-Path $portableZip)) { throw "The $rid portable ZIP was not produced." }
+
+          # Bundle the official, architecture-matched WireGuard MSI with the installed
+          # LifeLink package. It is installed on demand only when a user imports
+          # a WireGuard profile; DO_NOT_LAUNCH keeps the vendor tray UI closed.
+          $wireGuardDirectory = "artifacts/WireGuard-$rid"
+          & pwsh -NoProfile -File desktop/installer/Acquire-WireGuardMsi.ps1 -Rid $rid -DestinationDirectory $wireGuardDirectory
+          if ($LASTEXITCODE -ne 0) { throw "Official WireGuard MSI acquisition failed for $rid." }
+          $wireGuardArchitecture = switch ($rid) {
+            "win-x64" { "amd64" }
+            "win-x86" { "x86" }
+            "win-arm64" { "arm64" }
+            default { throw "Unsupported WireGuard architecture: $rid" }
+          }
+          $wireGuardMsi = Join-Path $wireGuardDirectory "wireguard-$wireGuardArchitecture-1.1.1.msi"
+          if (-not (Test-Path -LiteralPath $wireGuardMsi -PathType Leaf)) { throw "Verified WireGuard MSI was not created for $rid." }
+          $wireGuardPayloadDirectory = Join-Path $desktopOutput "WireGuard"
+          New-Item -ItemType Directory -Force -Path $wireGuardPayloadDirectory | Out-Null
+          $wireGuardMsiName = [IO.Path]::GetFileName($wireGuardMsi)
+          Copy-Item -LiteralPath $wireGuardMsi -Destination (Join-Path $wireGuardPayloadDirectory $wireGuardMsiName) -Force
+          if (-not (Test-Path -LiteralPath (Join-Path $wireGuardPayloadDirectory $wireGuardMsiName) -PathType Leaf)) { throw "Official WireGuard MSI was not staged into the LifeLink package for $rid." }
 
           vpk pack --packId RHAQUE300.LifeLink --packTitle LifeLink --packAuthors RHAQUE300 --packVersion $version --msiVersion 1.0.0.0 --packDir $desktopOutput --mainExe LifeLink.exe --icon desktop/LifeLink.Desktop/Assets/lifelink.ico --runtime $rid --channel $rid --noPortable --shortcuts StartMenuRoot --msi --instLocation PerMachine --outputDir $packageOutput
           if ($LASTEXITCODE -ne 0) { throw "Per-machine MSI packaging failed for $rid." }

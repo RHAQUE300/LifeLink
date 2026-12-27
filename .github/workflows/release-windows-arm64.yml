@@ -41,33 +41,6 @@ jobs:
         with:
           ref: ${{ github.sha }}
 
-      - name: Check out pinned WireGuard Windows source
-        uses: actions/checkout@v4
-        with:
-          repository: WireGuard/wireguard-windows
-          ref: 6ece77bc487c8aa697e3c092197621c4f3e5ccb8
-          path: third_party/wireguard-windows
-          sparse-checkout: |
-            .overlay
-            conf
-            driver
-            elevate
-            l18n
-            embeddable-dll-service
-            ringlogger
-            services
-            tunnel
-            version
-            build.bat
-            go.mod
-            go.sum
-          sparse-checkout-cone-mode: true
-
-      - name: Build official WireGuard tunnel runtimes
-        shell: pwsh
-        run: |
-          ./scripts/build-wireguard-runtime.ps1 -WireGuardWindowsRoot third_party/wireguard-windows -OutputRoot artifacts/wireguard-runtime
-
       - name: Calculate the next three-part LifeLink release version
         id: version
         shell: pwsh
@@ -182,13 +155,6 @@ jobs:
             dotnet publish desktop/LifeLink.Desktop/LifeLink.Desktop.csproj --configuration Release --runtime $rid --self-contained true -p:Version=$env:LIFELINK_VERSION --output $output
             if ($LASTEXITCODE -ne 0) { throw "Desktop publish failed for $rid." }
 
-            $wireGuardRuntime = Join-Path "artifacts/wireguard-runtime" $rid
-            foreach ($runtimeFile in @("tunnel.dll", "wireguard.dll")) {
-              $source = Join-Path $wireGuardRuntime $runtimeFile
-              if (-not (Test-Path -LiteralPath $source -PathType Leaf)) { throw "WireGuard runtime is missing $runtimeFile for $rid." }
-              Copy-Item -LiteralPath $source -Destination $output -Force
-            }
-
             $agentPackageDir = Join-Path $output "BackgroundAgent"
             New-Item -ItemType Directory -Force -Path $agentPackageDir | Out-Null
             Copy-Item "$agentOutput/*" $agentPackageDir -Recurse -Force
@@ -202,7 +168,26 @@ jobs:
             Compress-Archive -Path "$output/*" -DestinationPath $portableZip -Force
             if (-not (Test-Path $portableZip)) { throw "Portable fallback ZIP was not produced for $rid." }
 
-            # LifeLink owns the connector and uses the Windows networking stack; no external VPN package is staged.
+            # Bundle the signed official WireGuard MSI for on-demand installation.
+            # The portable ZIP above remains app-only; the vendor tray UI is suppressed.
+            $wireGuardDirectory = "artifacts/WireGuard-$rid"
+            & pwsh -NoProfile -File desktop/installer/Acquire-WireGuardMsi.ps1 -Rid $rid -DestinationDirectory $wireGuardDirectory
+            if ($LASTEXITCODE -ne 0) { throw "Official WireGuard MSI acquisition failed for $rid." }
+            $wireGuardArchitecture = switch ($rid) {
+              "win-x64" { "amd64" }
+              "win-x86" { "x86" }
+              "win-arm64" { "arm64" }
+              default { throw "Unsupported WireGuard architecture: $rid" }
+            }
+            $wireGuardMsi = Join-Path $wireGuardDirectory "wireguard-$wireGuardArchitecture-1.1.1.msi"
+            if (-not (Test-Path -LiteralPath $wireGuardMsi -PathType Leaf)) { throw "Verified WireGuard MSI was not created for $rid." }
+            $wireGuardPayloadDirectory = Join-Path $output "WireGuard"
+            New-Item -ItemType Directory -Force -Path $wireGuardPayloadDirectory | Out-Null
+            $wireGuardMsiName = [IO.Path]::GetFileName($wireGuardMsi)
+            Copy-Item -LiteralPath $wireGuardMsi -Destination (Join-Path $wireGuardPayloadDirectory $wireGuardMsiName) -Force
+            if (-not (Test-Path -LiteralPath (Join-Path $wireGuardPayloadDirectory $wireGuardMsiName) -PathType Leaf)) { throw "Official WireGuard MSI was not staged into the LifeLink package for $rid." }
+
+            # LifeLink owns the user experience; the official WireGuard package is staged for on-demand vendor-managed installation.
             $architectureCode = switch ($rid) {
               "win-x64" { 1 }
               "win-x86" { 2 }

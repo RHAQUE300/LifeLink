@@ -608,7 +608,7 @@ internal sealed class LifeLinkVpnEngine : IDisposable
         var previousStatus = _status;
         try
         {
-            Set("connecting", "LifeLink is validating and importing the WireGuard profile, then preparing its protected native tunnel.");
+            Set("connecting", "LifeLink is validating the profile and preparing the official WireGuard for Windows tunnel service.");
             if (_killSwitch.IsActive && _activeConnector is null)
                 throw new InvalidOperationException("A previous LifeLink firewall lock is still active. Use Disconnect to recover it before importing another profile.");
 
@@ -646,6 +646,11 @@ internal sealed class LifeLinkVpnEngine : IDisposable
                 previousConnectorDisconnected = true;
             }
 
+            // Install/repair the official signed WireGuard for Windows package before
+            // requesting its documented tunnel-service command. The vendor MSI is
+            // staged with LifeLink's installed package and never opens its tray UI.
+            await Task.Run(WireGuardDependencyInstaller.EnsureInstalled, cancellationToken).ConfigureAwait(false);
+
             WindowsWireGuardTunnelService.WriteProfile(pinnedConfiguration);
             wireGuardProfileWritten = true;
             var userSid = WindowsIdentity.GetCurrent().User?.Value;
@@ -682,7 +687,7 @@ internal sealed class LifeLinkVpnEngine : IDisposable
             await connector.ConnectAsync(profile, cancellationToken).ConfigureAwait(false);
             StartRouteMonitor(connector, "imported WireGuard profile");
             Set("connected",
-                "LifeLink's native WireGuard tunnel completed an authenticated peer handshake and its full-tunnel routes are active. The endpoint is pinned to " +
+                "The official WireGuard for Windows tunnel service completed an authenticated peer handshake and its full-tunnel routes are active. The endpoint is pinned to " +
                 pinnedAddress + "; Windows firewall protection remains scoped to wired/wireless adapters and limits the relay exception to the configured WireGuard UDP port; full DNS leak protection is not yet independently packet-verified.");
         }
         catch (Exception ex)
