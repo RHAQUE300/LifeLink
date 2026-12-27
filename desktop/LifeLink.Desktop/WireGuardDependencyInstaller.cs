@@ -72,6 +72,7 @@ internal static class WireGuardDependencyInstaller
         var msiInfo = new FileInfo(msiPath);
         if ((msiInfo.Attributes & FileAttributes.ReparsePoint) != 0 || msiInfo.Length < 1_000_000)
             throw new InvalidDataException("The bundled official WireGuard MSI is missing, unexpectedly small or a reparse point.");
+        VerifyOfficialMsiSignature(msiPath);
 
         var logDirectory = Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
@@ -123,6 +124,33 @@ internal static class WireGuardDependencyInstaller
                 $"WireGuard for Windows {RequiredVersion} and its official wg.exe CLI were not verified after installation. Detected version: {verifiedVersion?.ToString() ?? "not detected"}. Log: {logPath}");
 
         StartupDiagnostics.Write($"WireGuard for Windows {verifiedVersion} and its official wg.exe CLI were installed and verified.");
+    }
+
+    private static void VerifyOfficialMsiSignature(string msiPath)
+    {
+        var quotedPath = "'" + msiPath.Replace("'", "''", StringComparison.Ordinal) + "'";
+        var script = "$ErrorActionPreference='Stop'; " +
+            "$signature=Get-AuthenticodeSignature -LiteralPath " + quotedPath + " -ErrorAction Stop; " +
+            "if($signature.Status -ne 'Valid' -or $null -eq $signature.SignerCertificate -or " +
+            "$signature.SignerCertificate.Subject -notmatch 'WireGuard LLC'){ exit 23 }; exit 0";
+        var encoded = Convert.ToBase64String(System.Text.Encoding.Unicode.GetBytes(script));
+        var powershell = Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.System),
+            "WindowsPowerShell", "v1.0", "powershell.exe");
+        using var verifier = Process.Start(new ProcessStartInfo
+        {
+            FileName = powershell,
+            UseShellExecute = false,
+            CreateNoWindow = true,
+            Arguments = "-NoLogo -NoProfile -NonInteractive -EncodedCommand " + encoded
+        }) ?? throw new InvalidOperationException("Windows could not start PowerShell to verify the bundled WireGuard MSI signature.");
+        if (!verifier.WaitForExit((int)TimeSpan.FromSeconds(20).TotalMilliseconds))
+        {
+            try { verifier.Kill(entireProcessTree: true); } catch { }
+            throw new TimeoutException("Authenticode verification of the bundled WireGuard MSI exceeded 20 seconds.");
+        }
+        if (verifier.ExitCode != 0)
+            throw new InvalidDataException("The bundled WireGuard MSI does not have a valid Authenticode signature from the official WireGuard LLC publisher.");
     }
 
     private static string? FindWireGuardExecutable()
