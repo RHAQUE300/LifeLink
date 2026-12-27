@@ -85,6 +85,24 @@ assert.match(release, /push:\s*\n\s*branches:\s*\n\s*- main/);
 assert.doesNotMatch(release, /workflow_run:/,
   'desktop releases must run on every main push rather than depend on another workflow');
 assert.ok(window.includes('Closing += MainWindow_Closing'));
+const vpnCloseStart = window.indexOf('private void MainWindow_Closing');
+const vpnCloseEnd = window.indexOf('private async Task CloseAfterVpnDisconnectAsync', vpnCloseStart);
+const vpnCloseHandler = window.slice(vpnCloseStart, vpnCloseEnd);
+const vpnDisconnectStart = vpnCloseEnd;
+const vpnDisconnectEnd = window.indexOf('private void MainWindow_Closed', vpnDisconnectStart);
+const vpnDisconnectHandler = window.slice(vpnDisconnectStart, vpnDisconnectEnd);
+assert.ok(vpnCloseHandler.includes('e.Cancel = true') &&
+          vpnCloseHandler.includes('_ = CloseAfterVpnDisconnectAsync()'),
+  'an active or uncertain VPN state must cancel normal window closing until verified disconnect finishes');
+assert.ok(vpnDisconnectHandler.includes('await _lifeLinkVpnEngine.DisconnectAsync()') &&
+          vpnDisconnectHandler.indexOf('await _lifeLinkVpnEngine.DisconnectAsync()') <
+            vpnDisconnectHandler.indexOf('Dispatcher.BeginInvoke(new Action(Close))') &&
+          vpnDisconnectHandler.includes('VPN still active'),
+  'LifeLink must close only after verified VPN disconnect and remain open if teardown fails');
+assert.ok(window.includes('manager.WaitExitThenApplyUpdates(pending, silent: false, restart: false)'),
+  'the in-app update is applied from the post-disconnect normal closing path');
+assert.match(installDocs, /Disconnect before uninstalling/i);
+assert.match(desktopDocs, /Reliable elevated teardown on external MSI uninstall remains a pre-release engineering gate/);
 assert.match(release, /branches:\s*\n\s*- main/);
 assert.match(release, /Calculate the next three-part LifeLink release version/);
 assert.match(release, /\$patch -ge 100/);

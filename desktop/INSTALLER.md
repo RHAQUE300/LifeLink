@@ -38,6 +38,12 @@ The portable ZIP contains the self-contained app and BackgroundAgent files. It d
 
 To update a portable copy, download the newer ZIP for the same architecture and extract it over a closed copy of the existing folder.
 
+## Disconnect before uninstalling
+
+Before removing LifeLink through Windows Settings, open LifeLink, select **Disconnect** on the Network page, wait until the status is disconnected, and close the application normally. Normal app closing verifies tunnel teardown before the app exits, and in-app updates use that same safe close path.
+
+Do not forcibly terminate LifeLink or uninstall the MSI while a VPN connection is active. The MSI uninstall path cannot currently guarantee elevated cleanup of the SYSTEM-owned WireGuard tunnel service and firewall policy. If an external uninstall is forced while connected, the firewall lock may remain after the application files are removed. Reinstall the same desktop package and use **Disconnect** to remove the retained session and firewall rules safely. This is a known pre-release limitation.
+
 ## Updates and user data
 
 MSI-installed LifeLink copies use their architecture-specific Velopack update channel (`win-x64`, `win-x86` or `win-arm64`). LifeLink checks GitHub when the desktop app starts; Settings also includes **Check for updates**. Updates download while LifeLink is running and are applied after it closes. When replacing files under Program Files, Velopack can request administrator approval.

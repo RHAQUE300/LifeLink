@@ -29,6 +29,14 @@ The kill switch is intentionally described in the product UI as *limited protect
 
 Windows CI tests the address-range generation, generated firewall policy, effective-policy verification logic, cleanup logic, RAS state handling and the desktop build/package paths. CI does not yet perform a live administrator-elevated firewall installation on a real user device, a live public-relay session, packet-capture leak tests or failover testing under real network changes. Do not use this early implementation for sensitive traffic until those tests are complete.
 
+## Update and uninstall lifecycle
+
+The desktop window's normal closing path checks the VPN state and runs `DisconnectAsync` before allowing LifeLink to close. If Windows cannot confirm that the RAS session or WireGuard service, adapter and default routes are down, the close is cancelled and the firewall lock is retained. The in-app Velopack update is applied only after this close path succeeds.
+
+A Windows per-machine MSI uninstall is a different path: its Velopack hook is not a reliable elevated cleanup channel for the SYSTEM-owned tunnel service and administrator-installed firewall rules. **Disconnect in LifeLink and exit normally before uninstalling it from Windows Settings.** A forced uninstall or process termination while a tunnel is active can leave the tunnel service and firewall lock behind. The design remains fail-closed, so network access can remain blocked rather than silently falling back to an unprotected connection. Reinstall the same LifeLink desktop package and use **Disconnect** to run the normal verified cleanup path.
+
+Reliable elevated teardown on external MSI uninstall remains a pre-release engineering gate. This draft must not be represented as production-ready VPN software until that lifecycle path and real-device teardown have been validated.
+
 ## Critical compatibility rule
 
 Configuration translation is not protocol translation. A profile for one wire protocol cannot be made compatible with a different server protocol by renaming fields or rewriting a file. Each connector must implement the actual handshake, cryptography, packet transport, authentication, lifecycle, route handling and leak-safe teardown for its protocol.
