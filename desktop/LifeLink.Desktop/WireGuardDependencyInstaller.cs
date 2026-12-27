@@ -114,11 +114,15 @@ internal static class WireGuardDependencyInstaller
 
         executable = FindWireGuardExecutable();
         var verifiedVersion = GetVersion(executable);
-        if (verifiedVersion is null || verifiedVersion < Version.Parse(RequiredVersion))
+        var verifiedWgCli = executable is null
+            ? null
+            : Path.Combine(Path.GetDirectoryName(executable)!, "wg.exe");
+        if (verifiedVersion is null || verifiedVersion < Version.Parse(RequiredVersion) ||
+            string.IsNullOrWhiteSpace(verifiedWgCli) || !File.Exists(verifiedWgCli))
             throw new InvalidOperationException(
-                $"WireGuard for Windows {RequiredVersion} was not verified after installation. Detected version: {verifiedVersion?.ToString() ?? "not detected"}. Log: {logPath}");
+                $"WireGuard for Windows {RequiredVersion} and its official wg.exe CLI were not verified after installation. Detected version: {verifiedVersion?.ToString() ?? "not detected"}. Log: {logPath}");
 
-        StartupDiagnostics.Write($"WireGuard for Windows {verifiedVersion} was installed and verified.");
+        StartupDiagnostics.Write($"WireGuard for Windows {verifiedVersion} and its official wg.exe CLI were installed and verified.");
     }
 
     private static string? FindWireGuardExecutable()
