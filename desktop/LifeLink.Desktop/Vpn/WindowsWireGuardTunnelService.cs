@@ -191,7 +191,7 @@ internal static class WindowsWireGuardTunnelService
         builder.AppendLine("  if ($LASTEXITCODE -ne 0) { throw 'Windows could not protect a WireGuard profile directory permission.' }");
         builder.AppendLine("}");
         builder.AppendLine("$expectedConfigPath = Join-Path $trustedPath 'LifeLink.conf'");
-        builder.AppendLine("if (-not [string]::Equals([System.IO.Path]::GetFullPath($configPath), [System.IO.Path]::GetFullPath($expectedConfigPath), [System.StringComparison]::OrdinalIgnoreCase)) { throw 'The protected WireGuard profile path did not match LifeLink's expected ProgramData location.' }");
+        builder.AppendLine("if (-not [string]::Equals([System.IO.Path]::GetFullPath($configPath), [System.IO.Path]::GetFullPath($expectedConfigPath), [System.StringComparison]::OrdinalIgnoreCase)) { throw 'The protected WireGuard profile path did not match the expected LifeLink ProgramData location.' }");
         builder.AppendLine("Copy-Item -LiteralPath $stagingConfigPath -Destination $configPath -Force");
         builder.AppendLine("$configHash = (Get-FileHash -LiteralPath $configPath -Algorithm SHA256 -ErrorAction Stop).Hash");
         builder.AppendLine("if (-not [string]::Equals($configHash, $expectedConfigSha256, [StringComparison]::OrdinalIgnoreCase)) { throw 'The protected WireGuard profile does not match the validated configuration.' }");
