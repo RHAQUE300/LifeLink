@@ -74,6 +74,10 @@ Automatic maintenance deliberately does **not** clear service-worker registratio
 
 The WebView2 public browsing-data API exposes disk-cache and history cleanup, but not an independent Code Cache cleanup operation. LifeLink therefore does not delete Chromium profile directories or manipulate open browser databases directly. Service Worker and Code Cache storage may remain substantial; reducing those safely requires separate profiling and targeted app/site changes rather than blanket deletion. Each scheduled run also records the measured sizes of the Disk Cache, Code Cache, Service Worker (including CacheStorage, ScriptCache, and Database subfolders), IndexedDB, and Local Storage directories before and after cleanup. This makes it possible to verify which stores are growing without modifying protected data.
 
+## VPN uninstall safety
+
+LifeLink must be disconnected from its own Network page before uninstalling the Windows MSI. The MSI uninstall path cannot yet guarantee elevated cleanup of the SYSTEM-owned WireGuard service and firewall policy. Reliable elevated teardown on external MSI uninstall remains a pre-release engineering gate; until it is implemented and tested, disconnect in LifeLink and close it normally before uninstalling.
+
 ## Native LifeLink VPN
 
 LifeLink's Windows VPN feature is an independent product subsystem. The desktop host owns server discovery, endpoint validation, connection orchestration, status reporting and diagnostics. SSTP and L2TP/IPsec use Windows' built-in Remote Access Service (RAS) and networking stacks. Imported WireGuard profiles use the official embeddable tunnel-service library and its unmodified WireGuardNT runtime DLL, bundled with LifeLink. LifeLink does not install, launch or wrap a separate third-party VPN desktop application.
