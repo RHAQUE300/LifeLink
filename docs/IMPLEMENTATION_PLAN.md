@@ -326,7 +326,7 @@ The next architecture phase is defined in [WEB_FIRST_OS_ARCHITECTURE.md](./WEB_F
 
 ### Immediate reliability work
 
-- Stabilise native disclosure/dropdown behaviour. Avoid generic browser `details::details-content` block-size interpolation that causes layout collapse, and use one consistent plus/minus indicator without competing component pseudo-elements.
+- [Completed in the disclosure-stability fix] Stabilise native disclosure/dropdown behaviour: native menus retain intrinsic height, component-level `details::details-content` height interpolation is disabled, and all disclosures use one predictable plus/minus indicator.
 - Fix the seven-point weekly chart: the long line-drawing dash offset previously used for weekly paths could leave them invisible. Monthly and weekly charts must both explicitly render their lines.
 - Keep regression tests for the chart renderer and disclosure CSS.
 
