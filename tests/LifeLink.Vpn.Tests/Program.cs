@@ -1,6 +1,7 @@
 using System.IO;
 using System.Reflection;
 using System.Net;
+using System.Buffers.Binary;
 
 var assembly = Assembly.Load("LifeLink");
 var registryType = assembly.GetType("LifeLink.Desktop.Vpn.VpnConnectorRegistry", throwOnError: true)!;
@@ -296,6 +297,33 @@ var buildDisableScript = killSwitchType.GetMethod("BuildDisableScript", BindingF
 var wireGuardServiceType = assembly.GetType("LifeLink.Desktop.Vpn.WindowsWireGuardTunnelService", throwOnError: true)!;
 var buildWireGuardInstallScript = wireGuardServiceType.GetMethod("BuildInstallScript", BindingFlags.Public | BindingFlags.Static)!;
 var buildWireGuardStopScript = wireGuardServiceType.GetMethod("BuildStopScript", BindingFlags.Public | BindingFlags.Static)!;
+
+var parsePeerHandshake = wireGuardServiceType.GetMethod(
+    "ParsePeerLastHandshakeTimeUtc", BindingFlags.NonPublic | BindingFlags.Static)!;
+var wireGuardStats = new byte[80 + 136 + (2 * 24)];
+BinaryPrimitives.WriteUInt32LittleEndian(wireGuardStats.AsSpan(72, 4), 1);
+BinaryPrimitives.WriteUInt32LittleEndian(wireGuardStats.AsSpan(80 + 128, 4), 2);
+var expectedHandshakeUtc = DateTime.UtcNow.AddSeconds(-20);
+BinaryPrimitives.WriteUInt64LittleEndian(
+    wireGuardStats.AsSpan(80 + 120, 8), (ulong)expectedHandshakeUtc.ToFileTimeUtc());
+var parsedHandshakeUtc = (DateTime?)parsePeerHandshake.Invoke(
+    null, new object?[] { wireGuardStats, wireGuardStats.Length });
+Check(parsedHandshakeUtc == expectedHandshakeUtc,
+    "WireGuardNT peer statistics must expose the authenticated handshake timestamp");
+BinaryPrimitives.WriteUInt64LittleEndian(wireGuardStats.AsSpan(80 + 120, 8), 0);
+Check(parsePeerHandshake.Invoke(null, new object?[] { wireGuardStats, wireGuardStats.Length }) is null,
+    "a peer with no authenticated handshake must not be reported as connected");
+var malformedWireGuardStats = new byte[80 + 136];
+BinaryPrimitives.WriteUInt32LittleEndian(malformedWireGuardStats.AsSpan(72, 4), 1);
+BinaryPrimitives.WriteUInt32LittleEndian(malformedWireGuardStats.AsSpan(80 + 128, 4), 129);
+Exception? malformedStatsError = null;
+try { parsePeerHandshake.Invoke(null, new object?[] { malformedWireGuardStats, malformedWireGuardStats.Length }); }
+catch (TargetInvocationException ex) { malformedStatsError = ex.InnerException; }
+Check(malformedStatsError is not null,
+    "malformed or oversized WireGuard peer statistics must fail closed");
+Check(wireGuardServiceType.GetMethod("GetLastPeerHandshakeTimeUtc", BindingFlags.Public | BindingFlags.Static) is not null &&
+      wireGuardServiceType.GetMethod("TriggerInitialHandshakeAsync", BindingFlags.NonPublic | BindingFlags.Static) is not null,
+    "the native WireGuard connector must trigger and verify a real authenticated peer handshake before reporting connected");
 var killSwitchRanges = ((IEnumerable<string>)buildBlockRanges.Invoke(null, new object[] { "1.1.1.1" })!).ToArray();
 static uint ToIpv4Number(string value) =>
     System.Buffers.Binary.BinaryPrimitives.ReadUInt32BigEndian(IPAddress.Parse(value).GetAddressBytes());
@@ -373,6 +401,8 @@ Check(disableScript.Contains("Get-NetFirewallRule -Group $group", StringComparis
       disableScript.Contains("Remove-NetFirewallRule", StringComparison.Ordinal) &&
       disableScript.Contains("Remove-Item -LiteralPath $marker", StringComparison.Ordinal),
     "explicit disconnect must remove the firewall policy and its recovery marker");
+Check(wireGuardInstallScript.Contains("$binaryPath = '\"' + $exePath + '\" /service \"' + $configPath + '\"'", StringComparison.Ordinal),
+    "the Windows service image path must correctly quote the LifeLink executable and private profile path");
 Check(wireGuardInstallScript.Contains("WireGuardTunnel$LifeLink", StringComparison.Ordinal) &&
       wireGuardInstallScript.Contains("/service", StringComparison.Ordinal) &&
       wireGuardInstallScript.Contains("Nsi", StringComparison.Ordinal) &&
