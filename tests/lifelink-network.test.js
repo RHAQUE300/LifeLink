@@ -54,6 +54,7 @@ assert.equal(hasNativeMacVpnBridge({ __LIFELINK_NATIVE_MAC__: true, webkit: { me
     diagnosticHistory: []
   });
   assert.match(panel.innerHTML, /Import WireGuard profile \(\.conf\)/);
+  assert.match(panel.innerHTML, /Last profile: Example Provider/);
   assert.match(panel.innerHTML, /Live VPN activity/);
   assert.match(panel.innerHTML, /Connection history/);
   assert.match(panel.innerHTML, /Security and kill-switch coverage/);
