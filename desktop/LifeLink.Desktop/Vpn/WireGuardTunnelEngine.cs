@@ -361,7 +361,7 @@ internal sealed class WireGuardTunnelEngine : IDisposable
                 if (!handshakeConfirmed && latestHandshake >= _connectStartedUnixSeconds)
                 {
                     handshakeConfirmed = true;
-                    Set("connected", "WireGuard confirmed an authenticated peer handshake and a verified IPv4 route for " + profileName + ". Windows firewall blocks off-tunnel public IPv4, IPv6 and common DNS on wired/wireless interfaces.");
+                    Set("connected", "WireGuard confirmed a fresh peer handshake and a verified IPv4 route for " + profileName + ". This validated single-peer /0 profile activates WireGuard for Windows' built-in tunnel kill switch; LifeLink's persistent outer-endpoint firewall lock is also active. LifeLink's additional firewall rules cover wired/wireless interfaces.");
                 }
 
                 var transfer = await ReadTransferAsync(wgPath, token).ConfigureAwait(false);
