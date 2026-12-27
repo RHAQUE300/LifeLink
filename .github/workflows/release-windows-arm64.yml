@@ -76,6 +76,9 @@ jobs:
         shell: pwsh
         run: |
           node --check lifelink-browser-vault.js
+          node --check lifelink-network.js
+          node tests/lifelink-network.test.js
+          node tests/lifelink-vpn-ui.test.js
           node tests/lifelink-browser-vault.test.js
           node tests/lifelink-app-shelf.test.js
           node tests/lifelink-task-chart.test.js
