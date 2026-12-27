@@ -338,6 +338,7 @@ internal sealed class LifeLinkVpnEngine : IDisposable
     private readonly VpnConnectorRegistry _connectors = new();
     private readonly VpnServerDirectory _serverDirectory;
     private readonly WindowsVpnKillSwitch _killSwitch = new();
+    internal WindowsVpnKillSwitch KillSwitch => _killSwitch;
     private CancellationTokenSource? _routeMonitorCancellation;
     private Task? _routeMonitorTask;
     private string _status = "disconnected";
