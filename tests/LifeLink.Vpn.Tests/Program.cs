@@ -516,6 +516,7 @@ Check(disableScript.Contains("Get-NetFirewallRule -Group $group", StringComparis
       disableScript.Contains("Remove-Item -LiteralPath $marker", StringComparison.Ordinal),
     "explicit disconnect must remove the firewall policy and its recovery marker");
 Check(wireGuardInstallScript.Contains("Get-FileHash -LiteralPath $stagingConfigPath -Algorithm SHA256", StringComparison.Ordinal) &&
+      wireGuardInstallScript.Contains("Get-FileHash -LiteralPath $configPath -Algorithm SHA256", StringComparison.Ordinal) &&
       wireGuardInstallScript.Contains(new string('A', 64), StringComparison.Ordinal) &&
       wireGuardInstallScript.Contains("Copy-Item -LiteralPath $stagingConfigPath -Destination $configPath", StringComparison.Ordinal),
     "the elevated setup must verify the exact staged profile bytes and copy the validated configuration to protected storage");
