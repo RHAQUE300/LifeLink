@@ -562,6 +562,7 @@ internal sealed class LifeLinkVpnEngine : IDisposable
         byte[]? pinnedConfiguration = null;
         var wireGuardSetupAttempted = false;
         var wireGuardProfileWritten = false;
+        var previousConnectorDisconnectAttempted = false;
         var previousConnectorDisconnected = false;
         var previousStatus = _status;
         try
@@ -599,6 +600,7 @@ internal sealed class LifeLinkVpnEngine : IDisposable
 
             if (_activeConnector is not null)
             {
+                previousConnectorDisconnectAttempted = true;
                 await DisconnectActiveConnectorUnderLockAsync().ConfigureAwait(false);
                 previousConnectorDisconnected = true;
             }
@@ -667,7 +669,7 @@ internal sealed class LifeLinkVpnEngine : IDisposable
             }
 
             var previousConnectionStillActive =
-                !previousConnectorDisconnected && !wireGuardProfileWritten && _activeConnector is not null;
+                !previousConnectorDisconnectAttempted && !wireGuardProfileWritten && _activeConnector is not null;
             Set(previousConnectionStillActive ? previousStatus : "error",
                 previousConnectionStillActive
                     ? "The new WireGuard profile could not be imported; the existing VPN connection was left unchanged. " + ex.Message
