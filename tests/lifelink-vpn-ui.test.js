@@ -83,6 +83,7 @@ const network = require('../lifelink-network.js');
   assert.match(acquisitionScript, /WireGuard/);
   assert.match(acquisitionScript, /WireGuard LLC/);
   assert.match(dependencyInstaller, /DO_NOT_LAUNCH=1/);
+  assert.match(dependencyInstaller, /\/qn/);
   assert.match(dependencyInstaller, /Verb = "runas"/);
   assert.match(dependencyInstaller, /WireGuard/);
   assert.match(serviceSource, /\/installtunnelservice/);
