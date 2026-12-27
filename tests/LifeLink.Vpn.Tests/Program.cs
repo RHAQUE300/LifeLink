@@ -305,6 +305,9 @@ Check(wireGuardEngineSource.Contains("WireGuardRecoveryRequiredException", Strin
       wireGuardEngineSource.Contains("if (!serviceInstallSucceeded || wireguard is null)", StringComparison.Ordinal) &&
       wireGuardEngineSource.Contains("LifeLink cannot prove that this connection attempt created it", StringComparison.Ordinal),
     "failed WireGuard setup must not overwrite, delete or disconnect a pre-existing or unowned tunnel service");
+Check(wireGuardEngineSource.Contains("serviceExists && !retainedLock", StringComparison.Ordinal) &&
+      wireGuardEngineSource.Contains("no matching LifeLink firewall marker proves ownership", StringComparison.Ordinal),
+    "WireGuard recovery must not uninstall a pre-existing service unless the persistent LifeLink marker proves ownership");
 Check(wireGuardInstallerSource.Contains("DO_NOT_LAUNCH=1", StringComparison.Ordinal) &&
       wireGuardInstallerSource.Contains("wireguard-", StringComparison.Ordinal) &&
       wireGuardInstallerSource.Contains("VerifyAuthenticodeSignature", StringComparison.Ordinal) &&
