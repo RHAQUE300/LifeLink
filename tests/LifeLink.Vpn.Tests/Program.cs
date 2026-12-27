@@ -522,19 +522,19 @@ var setupWithWireGuard = (string)buildEnableScript.Invoke(null, new object[]
     @"C:\Users\Test\AppData\Local\LifeLink\Vpn\kill-switch.active", wireGuardInstallScript, wireGuardStopScript
 })!;
 Check(setupWithWireGuard.IndexOf("Get-NetFirewallRule -PolicyStore ActiveStore", StringComparison.Ordinal) <
-      setupWithWireGuard.IndexOf("New-Service -Name $serviceName", StringComparison.Ordinal) &&
-      setupWithWireGuard.IndexOf("New-Service -Name $serviceName", StringComparison.Ordinal) <
+      setupWithWireGuard.IndexOf("'/installtunnelservice'", StringComparison.Ordinal) &&
+      setupWithWireGuard.IndexOf("'/installtunnelservice'", StringComparison.Ordinal) <
       setupWithWireGuard.IndexOf("WriteAllText($resultPath, 'OK')", StringComparison.Ordinal) &&
-      setupWithWireGuard.IndexOf("Stop-Service -Name $serviceName", StringComparison.Ordinal) <
+      setupWithWireGuard.IndexOf("'/uninstalltunnelservice'", StringComparison.Ordinal) <
       setupWithWireGuard.IndexOf("Remove-NetFirewallRule -ErrorAction Stop", StringComparison.Ordinal),
-    "Windows must activate the firewall before WireGuard starts and attempt tunnel teardown before any setup rollback removes it");
+    "Windows must activate firewall protection before the official WireGuard service starts and attempt official teardown before rollback removes rules");
 var stopBeforeUnlock = (string)buildDisableScript.Invoke(null, new object[]
 {
     @"C:\Users\Test\AppData\Local\LifeLink\Vpn\kill-switch.active", wireGuardStopScript
 })!;
-Check(stopBeforeUnlock.IndexOf("Stop-Service -Name $serviceName", StringComparison.Ordinal) <
+Check(stopBeforeUnlock.IndexOf("'/uninstalltunnelservice'", StringComparison.Ordinal) <
       stopBeforeUnlock.IndexOf("Remove-NetFirewallRule", StringComparison.Ordinal),
-    "the WireGuard service must be confirmed down before firewall rules are removed");
+    "the official WireGuard tunnel service must be removed before firewall rules are removed");
 Check(verifyScript.Contains("Get-NetFirewallProfile", StringComparison.Ordinal) &&
       verifyScript.Contains("Get-NetFirewallRule -PolicyStore ActiveStore", StringComparison.Ordinal) &&
       verifyScript.Contains("LifeLinkVpnKillSwitchIPv4Wired", StringComparison.Ordinal) &&
