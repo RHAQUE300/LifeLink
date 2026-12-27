@@ -101,8 +101,9 @@ jobs:
           if (-not (Test-Path -LiteralPath $wireGuardMsi -PathType Leaf)) { throw "Verified WireGuard MSI was not created for $rid." }
           $wireGuardPayloadDirectory = Join-Path $desktopOutput "WireGuard"
           New-Item -ItemType Directory -Force -Path $wireGuardPayloadDirectory | Out-Null
-          $wireGuardPayloadName = [IO.Path]::GetFileNameWithoutExtension($wireGuardMsi) + ".payload"
-          Copy-Item -LiteralPath $wireGuardMsi -Destination (Join-Path $wireGuardPayloadDirectory $wireGuardPayloadName) -Force
+          $wireGuardMsiName = [IO.Path]::GetFileName($wireGuardMsi)
+          Copy-Item -LiteralPath $wireGuardMsi -Destination (Join-Path $wireGuardPayloadDirectory $wireGuardMsiName) -Force
+          if (-not (Test-Path -LiteralPath (Join-Path $wireGuardPayloadDirectory $wireGuardMsiName) -PathType Leaf)) { throw "Official WireGuard MSI was not staged into the LifeLink package for $rid." }
 
           vpk pack --packId RHAQUE300.LifeLink --packTitle LifeLink --packAuthors RHAQUE300 --packVersion $version --msiVersion 1.0.0.0 --packDir $desktopOutput --mainExe LifeLink.exe --icon desktop/LifeLink.Desktop/Assets/lifelink.ico --runtime $rid --channel $rid --noPortable --shortcuts StartMenuRoot --msi --instLocation PerMachine --outputDir $packageOutput
           if ($LASTEXITCODE -ne 0) { throw "Per-machine MSI packaging failed for $rid." }
