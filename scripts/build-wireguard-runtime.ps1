@@ -30,7 +30,11 @@ function Get-VerifiedArchive {
     param([string]$Uri, [string]$Destination, [string]$ExpectedSha256)
     for ($attempt = 1; $attempt -le 5; $attempt++) {
         try {
-            Invoke-WebRequest -Uri $Uri -OutFile $Destination -MaximumRedirection 10
+            Write-Host "Downloading pinned essential dependency: $Uri (attempt $attempt/5)"
+            & curl.exe --location --fail --silent --show-error --retry 5 --retry-all-errors --retry-delay 2 --output $Destination $Uri
+            if ($LASTEXITCODE -ne 0) {
+                throw "curl.exe failed with exit code $LASTEXITCODE while downloading $Uri."
+            }
             $actual = (Get-FileHash -LiteralPath $Destination -Algorithm SHA256).Hash
             if (-not [string]::Equals($actual, $ExpectedSha256, [StringComparison]::OrdinalIgnoreCase)) {
                 throw "SHA-256 mismatch for $Uri. Expected $ExpectedSha256; received $actual."
@@ -38,6 +42,7 @@ function Get-VerifiedArchive {
             return
         }
         catch {
+            Write-Warning "Pinned dependency download failed: $Uri. $($_.Exception.Message)"
             Remove-Item -LiteralPath $Destination -Force -ErrorAction SilentlyContinue
             if ($attempt -eq 5) { throw }
             Start-Sleep -Seconds ([Math]::Min(2 * $attempt, 10))
