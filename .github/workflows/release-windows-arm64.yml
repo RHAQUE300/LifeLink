@@ -89,6 +89,9 @@ jobs:
           node tests/lifelink-workspace-search.test.js
           node tests/lifelink-deferred-features.test.js
           node tests/lifelink-desktop-updater.test.js
+          node --check lifelink-network.js
+          node tests/lifelink-network.test.js
+          node tests/lifelink-vpn-ui.test.js
           node --check lifelink-page-intelligence.js
           node --check lifelink-integrations.js
           node --check cloudflare-worker.js
