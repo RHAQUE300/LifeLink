@@ -18,6 +18,14 @@
   let activeVpnManualPanel = null;
   let activeVpnControls = null;
 
+  function formatDuration(milliseconds) {
+    const totalSeconds = Math.max(0, Math.floor(Number(milliseconds) / 1000));
+    const hours = Math.floor(totalSeconds / 3600);
+    const minutes = Math.floor((totalSeconds % 3600) / 60);
+    const seconds = totalSeconds % 60;
+    return [hours, minutes, seconds].map(value => String(value).padStart(2, '0')).join(':');
+  }
+
   function formatBytes(value) {
     const bytes = Number(value);
     if (!Number.isFinite(bytes) || bytes < 0) return '0 B';
@@ -102,6 +110,13 @@
       const next = String(event.detail.status || 'disconnected');
       activeVpnState.connectionStatus = next;
       activeVpnState.connectionMessage = String(event.detail.message || 'VPN status unavailable.');
+      if (next === 'connected') {
+        const suppliedStart = Date.parse(String(event.detail.connectedSinceUtc || ''));
+        if (Number.isFinite(suppliedStart)) activeVpnState.connectedSinceUtc = suppliedStart;
+        else if (previous !== 'connected' || !activeVpnState.connectedSinceUtc) activeVpnState.connectedSinceUtc = Date.now();
+      } else if (next === 'disconnected' || next === 'error') {
+        activeVpnState.connectedSinceUtc = null;
+      }
       if (['error', 'disconnected'].includes(next) &&
           ['connecting', 'connected'].includes(previous)) {
         const failedRelay = activeVpnState.servers.find(server => server.id === activeVpnState.selectedId);
@@ -322,7 +337,7 @@
   }
 
   function mount(panel) {
-    const state = activeVpnState || { mode: 'automatic', country: 'all', servers: [], selectedId: '', status: 'Searching the free VPN directory…', loading: false, connectionStatus: 'disconnected', connectionMessage: 'Checking native VPN engine…', failedServerIds: [], retryCount: 0, diagnosticHistory: loadVpnDiagnostics(root), lastRelay: loadLastRelay(root) };
+    const state = activeVpnState || { mode: 'automatic', country: 'all', servers: [], selectedId: '', status: 'Searching the free VPN directory…', loading: false, connectionStatus: 'disconnected', connectionMessage: 'Checking native VPN engine…', connectedSinceUtc: null, bytesReceived: 0, bytesSent: 0, failedServerIds: [], retryCount: 0, diagnosticHistory: loadVpnDiagnostics(root), lastRelay: loadLastRelay(root) };
     activeVpnState = state;
     activeVpnManualPanel = panel;
     const update = () => {
@@ -343,6 +358,7 @@
       state.bytesReceived = 0;
       state.bytesSent = 0;
       state.connectionStatus = 'connecting';
+      state.connectedSinceUtc = null;
       state.connectionMessage = 'Connecting to the free ' + chosen.country + ' relay using LifeLink adaptive native VPN protocols…';
       update();
       try {
@@ -592,6 +608,8 @@
     const locationText = selected ? escapeHtml(selected.country + ' · ' + selected.ip) :
       (state.lastRelay && state.lastRelay.label ? escapeHtml(state.lastRelay.label) :
         (state.loading ? 'Finding a suitable free relay…' : 'Automatic · best available free relay'));
+    const durationMs = connected && Number.isFinite(Number(state.connectedSinceUtc))
+      ? Math.max(0, Date.now() - Number(state.connectedSinceUtc)) : null;
     panel.innerHTML = '<div class="ll-vpn-quick">' +
       '<button type="button" class="ll-vpn-power' + (connected ? ' is-connected' : '') + (status === 'connecting' ? ' is-connecting' : '') + '" data-vpn-quick-action="power" aria-label="' + escapeHtml(actionText) + '" title="' + escapeHtml(actionText) + '"' +
         (status === 'connecting' || status === 'disconnecting' || (state.loading && !state.servers.length) ? ' disabled' : '') + '>' +
@@ -600,6 +618,7 @@
       '<div class="ll-vpn-quick-meta">' + locationText + '</div>' +
       '<p class="sub">' + escapeHtml(state.connectionMessage || state.status || 'LifeLink VPN is ready.') + '</p>' +
       (connected ? '<p class="sub" role="note" style="margin:6px 0 0;color:var(--mut)">Limited protection: public IPv4, off-tunnel IPv6 and common DNS ports are blocked on wired/Wi-Fi only; other adapters and full DNS leak protection are not verified.</p>' : '') +
+      (connected && durationMs !== null ? '<div class="ll-vpn-quick-meta">Connected for ' + escapeHtml(formatDuration(durationMs)) + '</div>' : '') +
       (connected ? '<div class="ll-vpn-quick-meta">↓ ' + escapeHtml(formatBytes(state.bytesReceived)) + ' · ↑ ' + escapeHtml(formatBytes(state.bytesSent)) + '</div>' : '') +
       '</div>' +
       '</div>';
