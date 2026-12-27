@@ -108,7 +108,7 @@ assert.ok(vpnDisconnectHandler.includes('await _lifeLinkVpnEngine.DisconnectAsyn
 assert.ok(window.includes('manager.WaitExitThenApplyUpdates(pending, silent: false, restart: false)'),
   'the in-app update is applied from the post-disconnect normal closing path');
 assert.match(installDocs, /Disconnect before uninstalling/i);
-assert.match(desktopDocs, /OnBeforeUninstallFastCallback/);
+assert.match(desktopDocs, /before-uninstall and before-update hooks/);
 assert.match(desktopDocs, /administrator approval/);
 assert.match(release, /branches:\s*\n\s*- main/);
 assert.match(release, /Calculate the next three-part LifeLink release version/);
