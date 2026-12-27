@@ -125,6 +125,7 @@
       const item = normaliseManagementEvent(event.detail);
       if (!item || activeVpnState.managementEvents.some(existing => existing.sequence === item.sequence)) return;
       activeVpnState.managementEvents.push(item);
+      activeVpnState.managementEvents.sort((left, right) => left.sequence - right.sequence);
       activeVpnState.managementEvents = activeVpnState.managementEvents.slice(-MAX_MANAGEMENT_EVENTS);
       if (item.state) activeVpnState.managementState = item.state;
       if (item.kind === 'bytecount') {
@@ -760,7 +761,7 @@
     };
   }
 
-  const api = { parseCsvLine, parseServerDirectory, rankServers, loadServers, isVpnSessionActive, hasNativeMacVpnBridge, loadVpnDiagnostics, saveVpnDiagnostic, formatBytes, formatDuration, normaliseManagementEvent, loadLastRelay, saveLastRelay, render, renderQuickIsland, mountQuickIsland, mount };
+  const api = { parseCsvLine, parseServerDirectory, rankServers, loadServers, isVpnSessionActive, hasNativeMacVpnBridge, loadVpnDiagnostics, saveVpnDiagnostic, formatBytes, formatDuration, normaliseManagementEvent, loadLastRelay, saveLastRelay, loadVpnSessionHistory, saveVpnSessionHistory, loadActiveVpnSession, saveActiveVpnSession, render, renderQuickIsland, mountQuickIsland, mount };
   if (root) root.LifeLinkNetwork = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);
