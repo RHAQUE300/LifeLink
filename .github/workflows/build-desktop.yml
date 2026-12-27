@@ -182,8 +182,27 @@ jobs:
           if ($LASTEXITCODE -notin @(0, 3010)) { throw "Could not inspect the LifeLink MSI administrative image for $rid (exit $LASTEXITCODE). Log: $adminLog" }
           $nestedOpenVpn = @(Get-ChildItem -Path $adminExtractDirectory -Recurse -Filter $openVpnPayloadName -File)
           $nestedWireGuard = @(Get-ChildItem -Path $adminExtractDirectory -Recurse -Filter $wireGuardPayloadName -File)
-          if ($nestedOpenVpn.Count -ne 1) { throw "The LifeLink MSI does not contain exactly one OpenVPN runtime payload for $rid." }
-          if ($nestedWireGuard.Count -ne 1) { throw "The LifeLink MSI does not contain exactly one WireGuard runtime payload for $rid." }
+          if ($nestedOpenVpn.Count -eq 1 -and $nestedWireGuard.Count -eq 1) {
+            Write-Host "The administrative MSI image exposes both provider runtimes as loose payload files."
+          } else {
+            # Velopack can embed the app payload as a full NuGet archive inside
+            # the MSI rather than expand every application file in its admin
+            # image. Inspect that archive and verify the exact runtime files.
+            $embeddedFullPackages = @(Get-ChildItem -Path $adminExtractDirectory -Recurse -Filter "*full.nupkg" -File)
+            if ($embeddedFullPackages.Count -ne 1) {
+              $adminFiles = @(Get-ChildItem -Path $adminExtractDirectory -Recurse -File | ForEach-Object { $_.FullName })
+              throw "The LifeLink MSI admin image contains neither loose OpenVPN/WireGuard payloads nor exactly one full app update archive for $rid. Extracted files: $($adminFiles -join '; ')"
+            }
+            $embeddedAppPackage = [System.IO.Compression.ZipFile]::OpenRead($embeddedFullPackages[0].FullName)
+            try {
+              foreach ($payloadName in @($openVpnPayloadName, $wireGuardPayloadName)) {
+                $embeddedCount = @($embeddedAppPackage.Entries | Where-Object { $_.Name -eq $payloadName }).Count
+                if ($embeddedCount -ne 1) {
+                  throw "The LifeLink MSI's embedded full update archive does not contain exactly one $payloadName payload for $rid."
+                }
+              }
+            } finally { $embeddedAppPackage.Dispose() }
+          }
 
           pwsh -NoProfile -File tests/lifelink-windows-installer.test.ps1
 
