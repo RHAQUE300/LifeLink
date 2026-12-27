@@ -469,6 +469,12 @@ Check(wireGuardInstallScript.Contains("WireGuardTunnel$LifeLink", StringComparis
       wireGuardInstallScript.Contains("S-1-5-18", StringComparison.Ordinal) &&
       wireGuardInstallScript.Contains("S-1-5-32-544", StringComparison.Ordinal),
     "WireGuard setup must create a LifeLink-owned service with an unrestricted service SID and private config ACL");
+Check(wireGuardInstallScript.Contains("CommonApplicationData", StringComparison.Ordinal) &&
+      wireGuardInstallScript.Contains("ReadAndExecute", StringComparison.Ordinal) &&
+      wireGuardInstallScript.Contains("ReparsePoint", StringComparison.Ordinal) &&
+      wireGuardInstallScript.IndexOf("Set-Acl -LiteralPath $trustedStatusPath", StringComparison.Ordinal) <
+      wireGuardInstallScript.IndexOf("New-Service -Name $serviceName", StringComparison.Ordinal),
+    "the handshake status file must live in a SYSTEM-owned ProgramData directory, be read-only to the app user and be secured against reparse points before service creation");
 Check(wireGuardStopScript.Contains("Stop-Service -Name $serviceName", StringComparison.Ordinal) &&
       wireGuardStopScript.Contains("LifeLink.status", StringComparison.Ordinal) &&
       wireGuardStopScript.Contains("sc.exe delete $serviceName", StringComparison.Ordinal) &&
