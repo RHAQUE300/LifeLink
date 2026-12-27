@@ -95,14 +95,6 @@
     transition-timing-function: var(--ll-motion-ease) !important;
   }
 
-  body:not(.rm) #al .ll-app-tile::details-content,
-  body:not(.rm) #al .ll-browser-site-tile::details-content,
-  body:not(.rm) #al .ll-browser-runtime-card::details-content {
-    transition-property: block-size, opacity, content-visibility !important;
-    transition-duration: var(--ll-motion-slow), var(--ll-motion-normal) !important;
-    transition-timing-function: var(--ll-motion-ease) !important;
-  }
-
   body:not(.rm) .bub-group-chevron::before,
   body:not(.rm) .bub-group-chevron::after,
   body:not(.rm) .todo-section-chevron::before,

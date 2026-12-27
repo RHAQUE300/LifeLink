@@ -38,8 +38,11 @@ assert.match(html, /activities\.length\+' open/,
 console.log('LifeLink graph-removal and Task Outcomes summary tests passed.');
 
 
-// The Home task dropdowns should use the same smooth, reversible native disclosure motion.
-assert.ok(html.includes('details.task-bubbles-disclosure,details.task-calendar-disclosure'),
-  'active task bubbles and calendar activities must both receive disclosure animation.');
-assert.ok(html.includes('block-size:auto!important') && html.includes('var(--ll-disclosure-duration)'),
-  'task dropdowns must animate both opening and closing without a fixed-height clamp.');
+// Native dropdowns use one stable disclosure rule; height interpolation in Chromium/WebView2
+// caused nested menu content to collapse or reflow while toggling.
+assert.match(html, /lifelink-disclosure-stability-v1[\s\S]*?details::details-content[\s\S]*?block-size:auto!important[\s\S]*?transition:none!important/,
+  'all native dropdowns must preserve intrinsic content height and native open/close behaviour.');
+assert.doesNotMatch(html, /details::details-content\s*\{[^}]*block-size:0!important/,
+  'no dropdown component may force its native disclosure body to zero height.');
+assert.doesNotMatch(html, /interpolate-size:\s*allow-keywords/i,
+  'dropdowns must not use unstable intrinsic-height interpolation.');
