@@ -134,8 +134,10 @@ assert.ok(release.includes('--icon desktop/LifeLink.Desktop/Assets/lifelink.ico'
 assert.ok(project.includes('<ApplicationIcon>Assets\\lifelink.ico</ApplicationIcon>'));
 assert.ok(app.includes('SetCurrentProcessExplicitAppUserModelID'));
 assert.match(installDocs, /Windows Start menu/);
-assert.match(installDocs, /does not install or launch a separate third-party VPN desktop application/);
-assert.match(installDocs, /official embeddable tunnel-service runtime/);
+assert.match(installDocs, /official WireGuard for Windows MSI/);
+assert.match(installDocs, /DO_NOT_LAUNCH=1/);
+assert.match(installDocs, /wireguard\\.exe \/installtunnelservice/);
+assert.match(installDocs, /does not host a replacement service/);
 assert.match(installDocs, /Import WireGuard \.conf/);
 assert.match(release, /LifeLink-Installer-\$rid\.msi/);
 assert.match(release, /LifeLink-Portable-\$rid\.zip/);
