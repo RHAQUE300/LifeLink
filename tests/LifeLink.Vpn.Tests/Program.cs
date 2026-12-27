@@ -475,6 +475,8 @@ Check(wireGuardInstallScript.Contains("CommonApplicationData", StringComparison.
       wireGuardInstallScript.IndexOf("Set-Acl -LiteralPath $trustedStatusPath", StringComparison.Ordinal) <
       wireGuardInstallScript.IndexOf("New-Service -Name $serviceName", StringComparison.Ordinal),
     "the handshake status file must live in a SYSTEM-owned ProgramData directory, be read-only to the app user and be secured against reparse points before service creation");
+Check(wireGuardInstallScript.Contains("@('RHAQUE300','LifeLink','Vpn','WireGuard')", StringComparison.Ordinal),
+    "every directory from the ProgramData application root down to the WireGuard status folder must be secured before the service writes there");
 Check(wireGuardStopScript.Contains("Stop-Service -Name $serviceName", StringComparison.Ordinal) &&
       wireGuardStopScript.Contains("LifeLink.status", StringComparison.Ordinal) &&
       wireGuardStopScript.Contains("sc.exe delete $serviceName", StringComparison.Ordinal) &&
