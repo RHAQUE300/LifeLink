@@ -19,8 +19,12 @@ const html = fs.readFileSync('index.html', 'utf8');
 assert.match(project, /<PackageReference Include="Velopack" Version="1\.2\.161" \/>/);
 assert.doesNotMatch(project, /WireGuardRuntime|tunnel\.dll|wireguard\.dll/i,
   'LifeLink must not package a private WireGuard runtime');
-assert.match(wireGuardService, /https:\/\/download\.wireguard\.com\/windows-client\/wireguard-installer\.exe/,
-  'LifeLink must obtain the normal official WireGuard installer');
+assert.match(wireGuardService, /https:\/\/download\.wireguard\.com\/windows-client\//,
+  'LifeLink must obtain the official architecture-specific WireGuard MSI from WireGuard');
+assert.match(wireGuardService, /DO_NOT_LAUNCH=1/,
+  'the official MSI must not launch the WireGuard GUI after installation');
+assert.match(wireGuardService, /ProgramW6432/,
+  '32-bit LifeLink must locate the native WireGuard installation on 64-bit Windows');
 assert.match(wireGuardService, /Get-AuthenticodeSignature/,
   'the official WireGuard installer and executable must be publisher-signature checked');
 assert.match(wireGuardService, /\/installtunnelservice/,
