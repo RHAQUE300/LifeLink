@@ -48,6 +48,19 @@ internal sealed class WindowsVpnKillSwitch
         catch { return null; }
     }
 
+    public string? GetPersistedWireGuardTunnelName()
+    {
+        try
+        {
+            var state = File.ReadAllText(_markerPath);
+            var separator = state.IndexOf('|');
+            if (separator < 0 || !state.StartsWith("active:", StringComparison.Ordinal)) return null;
+            var identity = state[(separator + 1)..].Trim();
+            return identity == "wg:lifelink" ? "lifelink" : null;
+        }
+        catch { return null; }
+    }
+
     private string? GetPersistedRelayIp()
     {
         try
@@ -76,7 +89,7 @@ internal sealed class WindowsVpnKillSwitch
     {
         if (!OperatingSystem.IsWindows())
             throw new PlatformNotSupportedException("The LifeLink kill switch requires Windows Defender Firewall.");
-        if (!IsLifeLinkConnectionName(connectionName))
+        if (!IsValidTunnelIdentity(connectionName))
             throw new ArgumentException("The LifeLink VPN phonebook name is invalid.", nameof(connectionName));
 
         var blockedIpv4 = BuildPublicIpv4BlockRanges(relayIp);
@@ -96,6 +109,31 @@ internal sealed class WindowsVpnKillSwitch
 
         if (!IsActive || !await VerifyProtectionAsync(cancellationToken).ConfigureAwait(false))
             throw new IOException("Windows did not persist and activate every LifeLink kill-switch firewall rule.");
+    }
+
+    public async Task EnableWireGuardAsync(string relayIp, string tunnelName, CancellationToken cancellationToken)
+    {
+        if (!OperatingSystem.IsWindows())
+            throw new PlatformNotSupportedException("The LifeLink kill switch requires Windows Defender Firewall.");
+        if (!string.Equals(tunnelName, "lifelink", StringComparison.Ordinal))
+            throw new ArgumentException("The WireGuard tunnel identity is invalid.", nameof(tunnelName));
+
+        var blockedIpv4 = BuildPublicIpv4BlockRanges(relayIp);
+        var canonicalRelay = IPAddress.Parse(relayIp).ToString();
+        if (IsActive)
+        {
+            if (!string.Equals(GetPersistedRelayIp(), canonicalRelay, StringComparison.OrdinalIgnoreCase) ||
+                !string.Equals(GetPersistedWireGuardTunnelName(), tunnelName, StringComparison.Ordinal))
+                throw new IOException("An active LifeLink firewall policy belongs to another relay or tunnel. Disconnect it before switching providers.");
+            if (!await VerifyProtectionAsync(cancellationToken).ConfigureAwait(false))
+                throw new IOException("The existing LifeLink firewall policy is no longer fully active.");
+            return;
+        }
+
+        var script = BuildEnableScript(canonicalRelay, "wg:" + tunnelName, blockedIpv4, _markerPath);
+        await RunElevatedScriptAsync(script, cancellationToken).ConfigureAwait(false);
+        if (!IsActive || !await VerifyProtectionAsync(cancellationToken).ConfigureAwait(false))
+            throw new IOException("Windows did not persist and activate every LifeLink WireGuard kill-switch firewall rule.");
     }
 
     public async Task DisableAsync(CancellationToken cancellationToken)
@@ -183,7 +221,7 @@ internal sealed class WindowsVpnKillSwitch
             throw new ArgumentException("The kill-switch exception must be a validated public IPv4 relay.", nameof(relayIp));
         if (blockedIpv4.Count == 0)
             throw new ArgumentException("The IPv4 kill-switch block list cannot be empty.", nameof(blockedIpv4));
-        if (!IsLifeLinkConnectionName(connectionName))
+        if (!IsValidTunnelIdentity(connectionName))
             throw new ArgumentException("The LifeLink VPN phonebook name is invalid.", nameof(connectionName));
 
         var marker = PowerShellLiteral(markerPath);
@@ -284,6 +322,9 @@ internal sealed class WindowsVpnKillSwitch
         value.Length == 21 &&
         value.StartsWith("LifeLink-", StringComparison.Ordinal) &&
         value.Skip(9).All(character => character is >= '0' and <= '9' or >= 'A' and <= 'F');
+
+    private static bool IsValidTunnelIdentity(string value) =>
+        IsLifeLinkConnectionName(value) || string.Equals(value, "wg:lifelink", StringComparison.Ordinal);
 
     private static string PowerShellLiteral(string value) =>
         "'" + value.Replace("'", "''", StringComparison.Ordinal) + "'";
