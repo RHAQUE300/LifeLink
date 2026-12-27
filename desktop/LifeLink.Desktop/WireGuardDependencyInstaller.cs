@@ -1,15 +1,16 @@
 using System.Diagnostics;
 using System.IO;
 using System.Runtime.InteropServices;
+using System.Security.Principal;
 using System.Text.RegularExpressions;
 
 namespace LifeLink.Desktop;
 
 /// <summary>
 /// Installs or upgrades the official, architecture-matched WireGuard for
-/// Windows package carried by LifeLink's managed installer/update payload.
-/// It is invoked only on the first WireGuard connection. DO_NOT_LAUNCH
-/// prevents its separate tray UI from opening.
+/// Windows MSI carried inside LifeLink's per-machine Program Files package.
+/// It is invoked only on first WireGuard use. DO_NOT_LAUNCH prevents the
+/// vendor tray UI from opening; LifeLink owns the user-facing VPN workspace.
 /// </summary>
 internal static class WireGuardDependencyInstaller
 {
@@ -26,7 +27,6 @@ internal static class WireGuardDependencyInstaller
             Architecture.Arm64 => "arm64",
             _ => throw new PlatformNotSupportedException("LifeLink's WireGuard package does not support this Windows architecture.")
         };
-        var payloadPath = Path.Combine(AppContext.BaseDirectory, "WireGuard", $"wireguard-{architecture}-{RequiredVersion}.payload");
         var executable = FindWireGuardExecutable();
         var installedVersion = GetVersion(executable);
         if (installedVersion is not null && installedVersion >= Version.Parse(RequiredVersion))
@@ -35,18 +35,27 @@ internal static class WireGuardDependencyInstaller
             return;
         }
 
-        // Portable app-only builds intentionally do not carry the vendor MSI.
-        // They can use an existing official installation, but never silently
-        // fall back to a LifeLink-hosted or unsigned WireGuard runtime.
-        if (!File.Exists(payloadPath))
-            throw new FileNotFoundException(
-                "The official WireGuard for Windows package is not installed and this portable LifeLink build does not include its installer. Install WireGuard for Windows from wireguard.com, then retry the profile.",
-                payloadPath);
+        // Only use the bundled vendor MSI from LifeLink's protected per-machine
+        // installation. Never elevate an installer from a user-writable folder.
+        var programFiles = Path.GetFullPath(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles));
+        var programFilesPrefix = programFiles.TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
+        var appDirectory = Path.GetFullPath(AppContext.BaseDirectory);
+        if (!appDirectory.StartsWith(programFilesPrefix, StringComparison.OrdinalIgnoreCase))
+            throw new UnauthorizedAccessException(
+                "The official WireGuard MSI can be installed automatically only from a per-machine LifeLink installation under Program Files. Install WireGuard for Windows separately before using WireGuard from a portable copy.");
 
-        var msiPath = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-            "LifeLink", "Vpn", "Installers",
-            $"wireguard-{architecture}-{RequiredVersion}.msi");
+        var appDirectoryInfo = new DirectoryInfo(appDirectory);
+        if ((appDirectoryInfo.Attributes & FileAttributes.ReparsePoint) != 0)
+            throw new UnauthorizedAccessException("The LifeLink installation directory cannot be a reparse point when installing the official WireGuard dependency.");
+
+        var msiPath = Path.Combine(appDirectory, "WireGuard", $"wireguard-{architecture}-{RequiredVersion}.msi");
+        if (!File.Exists(msiPath))
+            throw new FileNotFoundException(
+                "The official WireGuard for Windows package is not installed and the LifeLink installation does not contain its architecture-matched MSI. Install WireGuard for Windows separately, then retry the profile.",
+                msiPath);
+        var msiInfo = new FileInfo(msiPath);
+        if ((msiInfo.Attributes & FileAttributes.ReparsePoint) != 0 || msiInfo.Length < 1_000_000)
+            throw new InvalidDataException("The bundled official WireGuard MSI is missing, unexpectedly small or a reparse point.");
 
         var logDirectory = Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
@@ -60,12 +69,10 @@ internal static class WireGuardDependencyInstaller
 
         try
         {
-            Directory.CreateDirectory(Path.GetDirectoryName(msiPath)!);
-            File.Copy(payloadPath, msiPath, overwrite: true);
             using var process = Process.Start(new ProcessStartInfo
             {
                 FileName = msiexec,
-                Arguments = $"/i \"{msiPath}\" DO_NOT_LAUNCH=1 /passive /norestart /L*v \"{logPath}\"",
+                Arguments = $"/i \\"{msiPath}\\" DO_NOT_LAUNCH=1 /passive /norestart /L*v \\"{logPath}\\"",
                 UseShellExecute = true,
                 Verb = "runas",
                 WindowStyle = ProcessWindowStyle.Hidden
@@ -85,11 +92,6 @@ internal static class WireGuardDependencyInstaller
                 "Windows administrator approval was cancelled. LifeLink has not completed its WireGuard dependency installation. Launch LifeLink again and approve the WireGuard update to use WireGuard providers.",
                 ex);
         }
-        finally
-        {
-            try { if (File.Exists(msiPath)) File.Delete(msiPath); }
-            catch (Exception ex) { StartupDiagnostics.Write("Could not remove the temporary WireGuard installer copy.", ex); }
-        }
 
         executable = FindWireGuardExecutable();
         var verifiedVersion = GetVersion(executable);
@@ -102,13 +104,12 @@ internal static class WireGuardDependencyInstaller
 
     private static string? FindWireGuardExecutable()
     {
-        var programFiles = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles);
-        var programFilesX86 = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86);
-        return new[]
+        var roots = new[]
         {
-            Path.Combine(programFiles, "WireGuard", "wireguard.exe"),
-            Path.Combine(programFilesX86, "WireGuard", "wireguard.exe")
-        }.FirstOrDefault(File.Exists);
+            Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),
+            Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86)
+        }.Where(path => !string.IsNullOrWhiteSpace(path));
+        return roots.Select(path => Path.Combine(path, "WireGuard", "wireguard.exe")).FirstOrDefault(File.Exists);
     }
 
     private static Version? GetVersion(string? executable)
