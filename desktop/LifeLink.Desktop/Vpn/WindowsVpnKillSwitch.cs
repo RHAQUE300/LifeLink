@@ -429,8 +429,8 @@ internal sealed class WindowsVpnKillSwitch
         builder.AppendLine("    }");
         builder.AppendLine("    $portFilter = @(Get-NetFirewallPortFilter -AssociatedNetFirewallRule $relayRule[0] -ErrorAction Stop)");
         builder.AppendLine("    if ($portFilter.Count -ne 1) { throw ('The relay protocol filter is missing: ' + $relayRuleName) }");
-        builder.AppendLine("    if ($relayRuleName -match 'RelayTcp(Wired|Wireless)$') { $expectedProtocol = 'TCP'; $expectedPorts = $relayTcpBlockedPorts }");
-        builder.AppendLine("    elseif ($relayRuleName -match 'RelayUdp(Wired|Wireless)$') { $expectedProtocol = 'UDP'; $expectedPorts = $relayUdpBlockedPorts }");
+        builder.AppendLine("    if ($relayRuleName -match 'RelayTcp(Wired|Wireless|AllAdapters)$') { $expectedProtocol = 'TCP'; $expectedPorts = $relayTcpBlockedPorts }");
+        builder.AppendLine("    elseif ($relayRuleName -match 'RelayUdp(Wired|Wireless|AllAdapters)$') { $expectedProtocol = 'UDP'; $expectedPorts = $relayUdpBlockedPorts }");
         builder.AppendLine("    else { $expectedProtocol = [regex]::Match($relayRuleName, 'RelayProtocol([0-9]+)').Groups[1].Value; $expectedPorts = @('Any') }");
         builder.AppendLine("    if ([string]$portFilter[0].Protocol -ne $expectedProtocol) { throw ('The relay protocol filter was changed: ' + $relayRuleName) }");
         builder.AppendLine("    if ($expectedProtocol -in @('TCP','UDP')) { $actualPorts = @($portFilter[0].RemotePort | ForEach-Object { [string]$_ } | Sort-Object); $wantedPorts = @($expectedPorts | ForEach-Object { [string]$_ } | Sort-Object); if ($actualPorts.Count -ne $wantedPorts.Count -or @(Compare-Object $actualPorts $wantedPorts).Count -ne 0) { throw ('The relay port filter was changed: ' + $relayRuleName) } }");
@@ -541,8 +541,8 @@ internal sealed class WindowsVpnKillSwitch
                 }
                 $portFilter = @(Get-NetFirewallPortFilter -AssociatedNetFirewallRule $relayRule[0] -ErrorAction Stop)
                 if ($portFilter.Count -ne 1) { exit 7 }
-                if ($relayRuleName -match 'RelayTcp(Wired|Wireless)$') { $expectedProtocol = 'TCP'; $expectedPorts = $tcpBlockedPorts }
-                elseif ($relayRuleName -match 'RelayUdp(Wired|Wireless)$') { $expectedProtocol = 'UDP'; $expectedPorts = $udpBlockedPorts }
+                if ($relayRuleName -match 'RelayTcp(Wired|Wireless|AllAdapters)$') { $expectedProtocol = 'TCP'; $expectedPorts = $tcpBlockedPorts }
+                elseif ($relayRuleName -match 'RelayUdp(Wired|Wireless|AllAdapters)$') { $expectedProtocol = 'UDP'; $expectedPorts = $udpBlockedPorts }
                 else { $expectedProtocol = [regex]::Match($relayRuleName, 'RelayProtocol([0-9]+)').Groups[1].Value; $expectedPorts = @('Any') }
                 if ([string]$portFilter[0].Protocol -ne $expectedProtocol) { exit 8 }
                 if ($expectedProtocol -in @('TCP','UDP')) {
@@ -772,8 +772,8 @@ internal sealed class WindowsVpnKillSwitch
         builder.AppendLine("    if ($interfaceFilter.Count -ne 1 -or [string]$interfaceFilter[0].InterfaceType -ne $expectedInterface) { throw ('The relay interface scope is incorrect: ' + $relayRuleName) }");
         builder.AppendLine("    $portFilter = @(Get-NetFirewallPortFilter -AssociatedNetFirewallRule $relayRule[0] -ErrorAction Stop)");
         builder.AppendLine("    if ($portFilter.Count -ne 1) { throw ('The relay protocol filter is missing: ' + $relayRuleName) }");
-        builder.AppendLine("    if ($relayRuleName -match 'RelayTcp(Wired|Wireless)$') { $expectedProtocol = 'TCP'; $expectedPorts = $relayTcpBlockedPorts }");
-        builder.AppendLine("    elseif ($relayRuleName -match 'RelayUdp(Wired|Wireless)$') { $expectedProtocol = 'UDP'; $expectedPorts = $relayUdpBlockedPorts }");
+        builder.AppendLine("    if ($relayRuleName -match 'RelayTcp(Wired|Wireless|AllAdapters)$') { $expectedProtocol = 'TCP'; $expectedPorts = $relayTcpBlockedPorts }");
+        builder.AppendLine("    elseif ($relayRuleName -match 'RelayUdp(Wired|Wireless|AllAdapters)$') { $expectedProtocol = 'UDP'; $expectedPorts = $relayUdpBlockedPorts }");
         builder.AppendLine("    else { $expectedProtocol = [regex]::Match($relayRuleName, 'RelayProtocol([0-9]+)').Groups[1].Value; $expectedPorts = @('Any') }");
         builder.AppendLine("    if ([string]$portFilter[0].Protocol -ne $expectedProtocol) { throw ('The relay protocol filter was changed: ' + $relayRuleName) }");
         builder.AppendLine("    if ($expectedProtocol -in @('TCP','UDP')) { $actualPorts = @($portFilter[0].RemotePort | ForEach-Object { [string]$_ } | Sort-Object); $wantedPorts = @($expectedPorts | ForEach-Object { [string]$_ } | Sort-Object); if ($actualPorts.Count -ne $wantedPorts.Count -or @(Compare-Object $actualPorts $wantedPorts).Count -ne 0) { throw ('The relay port filter was changed: ' + $relayRuleName) } }");
@@ -871,8 +871,8 @@ internal sealed class WindowsVpnKillSwitch
                 if ($interfaceFilter.Count -ne 1 -or [string]$interfaceFilter[0].InterfaceType -ne $expectedInterface) { exit 6 }
                 $portFilter = @(Get-NetFirewallPortFilter -AssociatedNetFirewallRule $relayRule[0] -ErrorAction Stop)
                 if ($portFilter.Count -ne 1) { exit 7 }
-                if ($relayRuleName -match 'RelayTcp(Wired|Wireless)$') { $expectedProtocol = 'TCP'; $expectedPorts = $tcpBlockedPorts }
-                elseif ($relayRuleName -match 'RelayUdp(Wired|Wireless)$') { $expectedProtocol = 'UDP'; $expectedPorts = $udpBlockedPorts }
+                if ($relayRuleName -match 'RelayTcp(Wired|Wireless|AllAdapters)$') { $expectedProtocol = 'TCP'; $expectedPorts = $tcpBlockedPorts }
+                elseif ($relayRuleName -match 'RelayUdp(Wired|Wireless|AllAdapters)$') { $expectedProtocol = 'UDP'; $expectedPorts = $udpBlockedPorts }
                 else { $expectedProtocol = [regex]::Match($relayRuleName, 'RelayProtocol([0-9]+)').Groups[1].Value; $expectedPorts = @('Any') }
                 if ([string]$portFilter[0].Protocol -ne $expectedProtocol) { exit 8 }
                 if ($expectedProtocol -in @('TCP','UDP')) {
@@ -1088,8 +1088,8 @@ internal sealed class WindowsVpnKillSwitch
                 if ($interfaceFilter.Count -ne 1 -or [string]$interfaceFilter[0].InterfaceType -ne $expectedInterface) { exit 6 }
                 $portFilter = @(Get-NetFirewallPortFilter -AssociatedNetFirewallRule $relayRule[0] -ErrorAction Stop)
                 if ($portFilter.Count -ne 1) { exit 7 }
-                if ($relayRuleName -match 'RelayTcp(Wired|Wireless)$') { $expectedProtocol = 'TCP'; $expectedPorts = $tcpBlockedPorts }
-                elseif ($relayRuleName -match 'RelayUdp(Wired|Wireless)$') { $expectedProtocol = 'UDP'; $expectedPorts = $udpBlockedPorts }
+                if ($relayRuleName -match 'RelayTcp(Wired|Wireless|AllAdapters)$') { $expectedProtocol = 'TCP'; $expectedPorts = $tcpBlockedPorts }
+                elseif ($relayRuleName -match 'RelayUdp(Wired|Wireless|AllAdapters)$') { $expectedProtocol = 'UDP'; $expectedPorts = $udpBlockedPorts }
                 else { $expectedProtocol = [regex]::Match($relayRuleName, 'RelayProtocol([0-9]+)').Groups[1].Value; $expectedPorts = @('Any') }
                 if ([string]$portFilter[0].Protocol -ne $expectedProtocol) { exit 8 }
                 if ($expectedProtocol -in @('TCP','UDP')) {
@@ -1319,8 +1319,8 @@ internal sealed class WindowsVpnKillSwitch
         builder.AppendLine("    if ($interfaceFilter.Count -ne 1 -or [string]$interfaceFilter[0].InterfaceType -ne $expectedInterface) { throw ('The relay interface scope is incorrect: ' + $relayRuleName) }");
         builder.AppendLine("    $portFilter = @(Get-NetFirewallPortFilter -AssociatedNetFirewallRule $relayRule[0] -ErrorAction Stop)");
         builder.AppendLine("    if ($portFilter.Count -ne 1) { throw ('The relay protocol filter is missing: ' + $relayRuleName) }");
-        builder.AppendLine("    if ($relayRuleName -match 'RelayTcp(Wired|Wireless)$') { $expectedProtocol = 'TCP'; $expectedPorts = $relayTcpBlockedPorts }");
-        builder.AppendLine("    elseif ($relayRuleName -match 'RelayUdp(Wired|Wireless)$') { $expectedProtocol = 'UDP'; $expectedPorts = $relayUdpBlockedPorts }");
+        builder.AppendLine("    if ($relayRuleName -match 'RelayTcp(Wired|Wireless|AllAdapters)$') { $expectedProtocol = 'TCP'; $expectedPorts = $relayTcpBlockedPorts }");
+        builder.AppendLine("    elseif ($relayRuleName -match 'RelayUdp(Wired|Wireless|AllAdapters)$') { $expectedProtocol = 'UDP'; $expectedPorts = $relayUdpBlockedPorts }");
         builder.AppendLine("    else { $expectedProtocol = [regex]::Match($relayRuleName, 'RelayProtocol([0-9]+)').Groups[1].Value; $expectedPorts = @('Any') }");
         builder.AppendLine("    if ([string]$portFilter[0].Protocol -ne $expectedProtocol) { throw ('The relay protocol filter was changed: ' + $relayRuleName) }");
         builder.AppendLine("    if ($expectedProtocol -in @('TCP','UDP')) { $actualPorts = @($portFilter[0].RemotePort | ForEach-Object { [string]$_ } | Sort-Object); $wantedPorts = @($expectedPorts | ForEach-Object { [string]$_ } | Sort-Object); if ($actualPorts.Count -ne $wantedPorts.Count -or @(Compare-Object $actualPorts $wantedPorts).Count -ne 0) { throw ('The relay port filter was changed: ' + $relayRuleName) } }");
@@ -1418,8 +1418,8 @@ internal sealed class WindowsVpnKillSwitch
                 if ($interfaceFilter.Count -ne 1 -or [string]$interfaceFilter[0].InterfaceType -ne $expectedInterface) { exit 6 }
                 $portFilter = @(Get-NetFirewallPortFilter -AssociatedNetFirewallRule $relayRule[0] -ErrorAction Stop)
                 if ($portFilter.Count -ne 1) { exit 7 }
-                if ($relayRuleName -match 'RelayTcp(Wired|Wireless)$') { $expectedProtocol = 'TCP'; $expectedPorts = $tcpBlockedPorts }
-                elseif ($relayRuleName -match 'RelayUdp(Wired|Wireless)$') { $expectedProtocol = 'UDP'; $expectedPorts = $udpBlockedPorts }
+                if ($relayRuleName -match 'RelayTcp(Wired|Wireless|AllAdapters)$') { $expectedProtocol = 'TCP'; $expectedPorts = $tcpBlockedPorts }
+                elseif ($relayRuleName -match 'RelayUdp(Wired|Wireless|AllAdapters)$') { $expectedProtocol = 'UDP'; $expectedPorts = $udpBlockedPorts }
                 else { $expectedProtocol = [regex]::Match($relayRuleName, 'RelayProtocol([0-9]+)').Groups[1].Value; $expectedPorts = @('Any') }
                 if ([string]$portFilter[0].Protocol -ne $expectedProtocol) { exit 8 }
                 if ($expectedProtocol -in @('TCP','UDP')) {
