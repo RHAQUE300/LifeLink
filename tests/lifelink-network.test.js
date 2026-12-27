@@ -9,7 +9,8 @@ const {
   loadVpnDiagnostics,
   saveVpnDiagnostic,
   formatBytes,
-  normaliseManagementEvent
+  normaliseManagementEvent,
+  detectImportedProfileType
 } = require('../lifelink-network.js');
 
 const fs = require('node:fs');
@@ -26,6 +27,12 @@ assert.equal(normaliseManagementEvent({ sequence: 0, kind: 'log' }), null,
   'the UI rejects event entries without a positive sequence number');
 assert.equal(normaliseManagementEvent({ sequence: 4, kind: 'unexpected' }), null,
   'the UI rejects unrecognised management event kinds');
+assert.equal(detectImportedProfileType('[Interface]\nPrivateKey = abc\n[Peer]\nPublicKey = abc'), 'wireguard',
+  'a WireGuard .conf profile is identified from its interface and peer sections');
+assert.equal(detectImportedProfileType('client\ndev tun\nproto udp\nremote vpn.example.net 1194'), 'openvpn',
+  'a self-contained OpenVPN client profile is identified from its client and remote directives');
+assert.equal(detectImportedProfileType('client\nremote https://vpn.example.net'), null,
+  'a profile without the required protocol-specific signature must be rejected by the UI detector');
 
 {
   let stored = null;
