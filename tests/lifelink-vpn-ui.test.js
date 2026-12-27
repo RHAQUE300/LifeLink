@@ -140,7 +140,7 @@ const network = require('../lifelink-network.js');
     'the native WireGuard provider input must accept .conf files only');
   assert.match(source, /data-vpn-profile-file/,
     'the VPN page must expose a real file input for provider profiles');
-  assert.match(source, /type: 'lifelink\\.vpn\\.connectProfile'/,
+  assert.ok(source.includes("type: 'lifelink.vpn.connectProfile'"),
     'the imported configuration must use the dedicated native provider-profile bridge');
   assert.match(source, /profileType: 'wireguard'/,
     'the profile hand-off must explicitly identify the WireGuard protocol');
@@ -149,9 +149,9 @@ const network = require('../lifelink-network.js');
   assert.match(source, /activeProfileType !== 'wireguard'/,
     'free-relay automatic failover must never take over a provider WireGuard session');
   const desktop = fs.readFileSync(path.join(__dirname, '..', 'desktop', 'LifeLink.Desktop', 'MainWindow.xaml.cs'), 'utf8');
-  assert.match(desktop, /case "lifelink\\.vpn\\.connectProfile"/,
+  assert.ok(desktop.includes('case "lifelink.vpn.connectProfile"'),
     'LifeLink Desktop must route the provider-profile bridge message');
-  assert.match(desktop, /WireGuardDependencyInstaller\\.EnsureInstalled/,
+  assert.ok(desktop.includes('WireGuardDependencyInstaller.EnsureInstalled'),
     'WireGuard must install its signed tunnel runtime on demand through the LifeLink package');
   assert.match(desktop, /HasRasVpnRecoveryLock/,
     'recovery must respect which VPN provider owns the shared Windows firewall lock');
