@@ -186,8 +186,8 @@ internal static class WindowsWireGuardTunnelService
         builder.AppendLine("  if ((Get-FileHash -LiteralPath $staging -Algorithm SHA256).Hash -ne $expectedHash) { throw 'The staged profile changed after validation.' }");
         builder.AppendLine("  $directory = Split-Path -Parent $config");
         builder.AppendLine("  New-Item -ItemType Directory -Force -Path $directory | Out-Null");
-        builder.AppendLine("  $acl = New-Object System.Security.AccessControl.DirectorySecurity
-  $acl.SetOwner([System.Security.Principal.NTAccount]::new('BUILTIN\\Administrators'))");
+        builder.AppendLine("  $acl = New-Object System.Security.AccessControl.DirectorySecurity");
+        builder.AppendLine("  $acl.SetOwner([System.Security.Principal.NTAccount]::new('BUILTIN\\Administrators'))");
         builder.AppendLine("  $acl.SetAccessRuleProtection($true, $false)");
         builder.AppendLine("  foreach ($account in @('SYSTEM','BUILTIN\\Administrators')) { $rule = [System.Security.AccessControl.FileSystemAccessRule]::new($account,'FullControl','ContainerInherit,ObjectInherit','None','Allow'); $acl.AddAccessRule($rule) }");
         builder.AppendLine("  Set-Acl -LiteralPath $directory -AclObject $acl");
