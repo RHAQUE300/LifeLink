@@ -19,6 +19,9 @@ internal static class WireGuardDependencyInstaller
     public static void EnsureInstalled()
     {
         if (!OperatingSystem.IsWindows()) return;
+        if (RuntimeInformation.OSArchitecture == Architecture.Arm64 &&
+            RuntimeInformation.ProcessArchitecture != Architecture.Arm64)
+            throw new PlatformNotSupportedException("On Windows on ARM, install and run the native ARM64 LifeLink package to use WireGuard. The x86/x64 compatibility build cannot install an ARM64 kernel tunnel driver.");
 
         var architecture = RuntimeInformation.ProcessArchitecture switch
         {
