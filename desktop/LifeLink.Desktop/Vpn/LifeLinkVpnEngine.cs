@@ -903,7 +903,7 @@ internal sealed class LifeLinkVpnEngine : IDisposable
 
     private void Set(string status, string message)
     {
-        if (status == "connecting" || status is "disconnected" or "error") _connectedSinceUtc = null;
+        if (status is "connecting" or "disconnected" or "error") _connectedSinceUtc = null;
         else if (status == "connected") _connectedSinceUtc ??= DateTime.UtcNow;
         _status = status;
         _message = message;
