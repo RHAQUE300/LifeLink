@@ -374,9 +374,7 @@ Check(!RangeContains(killSwitchRanges, "10.1.2.3") &&
 
 var wireGuardInstallScript = (string)buildWireGuardInstallScript.Invoke(null, new object[]
 {
-    @"C:\Program Files\RHAQUE300\LifeLink\LifeLink.exe",
     @"C:\Users\Test\AppData\Local\LifeLink\Vpn\WireGuard\LifeLink.staging.conf",
-    "S-1-5-21-1000-1000-1000-1001",
     new string('A', 64)
 })!;
 var wireGuardStopScript = (string)buildWireGuardStopScript.Invoke(null, Array.Empty<object>())!;
@@ -495,9 +493,7 @@ try
 {
     buildWireGuardInstallScript.Invoke(null, new object[]
     {
-        @"C:\Program Files\RHAQUE300\LifeLink\LifeLink.exe",
         @"C:\Users\Test\AppData\Local\LifeLink\Vpn\WireGuard\LifeLink.staging.conf",
-        "S-1-5-21-1000-1000-1000-1001",
         "not-a-hash"
     });
 }
