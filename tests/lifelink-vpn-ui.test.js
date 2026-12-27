@@ -81,6 +81,7 @@ const network = require('../lifelink-network.js');
   assert.match(acquisitionScript, /https:\/\/download\.wireguard\.com\/windows-client\//);
   assert.match(acquisitionScript, /Get-AuthenticodeSignature/);
   assert.match(acquisitionScript, /WireGuard/);
+  assert.match(acquisitionScript, /WireGuard LLC/);
   assert.match(dependencyInstaller, /DO_NOT_LAUNCH=1/);
   assert.match(dependencyInstaller, /Verb = "runas"/);
   assert.match(dependencyInstaller, /WireGuard/);
