@@ -376,6 +376,15 @@ internal sealed class LifeLinkVpnEngine : IDisposable
             Set("error", "A previous LifeLink " + _activeProfileEngine +
                 " VPN session left its Windows firewall kill switch active. Use Disconnect to recover the tunnel and remove that policy safely before reconnecting.");
         }
+        else if (OperatingSystem.IsWindows() && _wireGuardEngine.Snapshot().Status == "error")
+        {
+            // A tunnel/config can survive independently of LifeLink's marker
+            // (for example, manual cleanup or an interrupted first setup).
+            // Surface it and allow explicit engine cleanup rather than trapping
+            // the user behind a permanently busy WireGuard service state.
+            _activeProfileEngine = "wireguard";
+            Set("error", "A WireGuard tunnel or protected profile exists without a matching LifeLink firewall recovery marker. Disconnect to stop and clean the orphaned provider tunnel before reconnecting.");
+        }
     }
 
     public event Action<string, string, bool>? StatusChanged;
@@ -644,14 +653,16 @@ internal sealed class LifeLinkVpnEngine : IDisposable
         await _connectionLock.WaitAsync(CancellationToken.None).ConfigureAwait(false);
         try
         {
-            if (_activeConnector is null && !_killSwitch.IsActive)
+            if (_activeConnector is null && !_killSwitch.IsActive && _activeProfileEngine is null)
             {
                 await StopRouteMonitorAsync().ConfigureAwait(false);
                 Set("disconnected", "No LifeLink VPN connection or kill-switch policy is active.");
                 return;
             }
 
-            var engineKind = _killSwitch.IsActive ? _killSwitch.GetPersistedEngineKind() : "ras";
+            var engineKind = _killSwitch.IsActive
+                ? _killSwitch.GetPersistedEngineKind()
+                : _activeProfileEngine ?? "ras";
             Set("disconnecting", "LifeLink is safely stopping the " + engineKind + " VPN tunnel and retaining the firewall lock until shutdown is confirmed…");
             await StopRouteMonitorAsync().ConfigureAwait(false);
             if (_activeConnector is not null)
@@ -659,10 +670,10 @@ internal sealed class LifeLinkVpnEngine : IDisposable
                 await _activeConnector.DisconnectAsync(CancellationToken.None).ConfigureAwait(false);
                 _activeConnector = null;
             }
-            else if (_killSwitch.IsActive)
+            else if (_killSwitch.IsActive || _activeProfileEngine is not null)
             {
                 var orphanedConnectionName = _killSwitch.GetPersistedConnectionName();
-                if (string.IsNullOrWhiteSpace(orphanedConnectionName))
+                if (_killSwitch.IsActive && string.IsNullOrWhiteSpace(orphanedConnectionName))
                     throw new IOException("The retained firewall lock does not contain a valid LifeLink connection identity. The kill switch was left installed for manual recovery.");
 
                 switch (engineKind)
