@@ -319,10 +319,12 @@ internal static class WindowsWireGuardTunnelService
         }
     }
 
-    public static string BuildInstallScript(string executablePath, string stagingConfigurationPath, string userSid)
+    public static string BuildInstallScript(string executablePath, string stagingConfigurationPath, string userSid, string expectedConfigSha256)
     {
         if (!Path.IsPathFullyQualified(executablePath) || !Path.IsPathFullyQualified(stagingConfigurationPath))
             throw new ArgumentException("WireGuard service paths must be absolute.");
+        if (expectedConfigSha256.Length != 64 || !expectedConfigSha256.All(Uri.IsHexDigit))
+            throw new ArgumentException("The validated WireGuard profile SHA-256 must contain exactly 64 hexadecimal characters.", nameof(expectedConfigSha256));
         _ = new SecurityIdentifier(userSid);
 
         var exe = PowerShellLiteral(Path.GetFullPath(executablePath));
@@ -337,6 +339,7 @@ internal static class WindowsWireGuardTunnelService
         builder.AppendLine("$stagingConfigPath = " + stagingConfig);
         builder.AppendLine("$configPath = " + config);
         builder.AppendLine("$statusPath = " + PowerShellLiteral(ActiveStatusPath));
+        builder.AppendLine("$expectedConfigSha256 = " + PowerShellLiteral(expectedConfigSha256.ToUpperInvariant()));
         builder.AppendLine("$userSid = [System.Security.Principal.SecurityIdentifier]::new(" + sid + ")");
         builder.AppendLine("try {");
         builder.AppendLine("  $runtimeDirectory = Split-Path -Parent $exePath");
@@ -346,6 +349,8 @@ internal static class WindowsWireGuardTunnelService
         builder.AppendLine("  if (-not (Test-Path -LiteralPath $stagingConfigPath -PathType Leaf)) { throw 'The staged WireGuard profile is missing.' }");
         builder.AppendLine("  $stagingItem = Get-Item -LiteralPath $stagingConfigPath -Force -ErrorAction Stop");
         builder.AppendLine("  if (($stagingItem.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) { throw 'The staged WireGuard profile cannot be a reparse point.' }");
+        builder.AppendLine("  $stagingHash = (Get-FileHash -LiteralPath $stagingConfigPath -Algorithm SHA256 -ErrorAction Stop).Hash");
+        builder.AppendLine("  if (-not [string]::Equals($stagingHash, $expectedConfigSha256, [System.StringComparison]::OrdinalIgnoreCase)) { throw 'The staged WireGuard profile no longer matches the profile validated by LifeLink.' }");
         builder.AppendLine("  $programData = [System.IO.Path]::GetFullPath([System.Environment]::GetFolderPath([System.Environment+SpecialFolder]::CommonApplicationData))");
         builder.AppendLine("  $trustedStatusPath = $programData");
         builder.AppendLine("  foreach ($segment in @('RHAQUE300','LifeLink','Vpn','WireGuard')) { $trustedStatusPath = Join-Path $trustedStatusPath $segment; if (-not (Test-Path -LiteralPath $trustedStatusPath)) { New-Item -ItemType Directory -Path $trustedStatusPath -ErrorAction Stop | Out-Null }; $directoryItem = Get-Item -LiteralPath $trustedStatusPath -Force -ErrorAction Stop; if (($directoryItem.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) { throw 'The protected WireGuard status path contains a reparse point.' }; $statusAcl = Get-Acl -LiteralPath $trustedStatusPath -ErrorAction Stop; $statusAcl.SetAccessRuleProtection($true, $false); $statusAcl.SetOwner([System.Security.Principal.SecurityIdentifier]::new('S-1-5-18')); foreach ($oldRule in @($statusAcl.Access)) { [void]$statusAcl.RemoveAccessRuleSpecific($oldRule) }; $inherit = [System.Security.AccessControl.InheritanceFlags]::ContainerInherit -bor [System.Security.AccessControl.InheritanceFlags]::ObjectInherit; foreach ($principal in @([System.Security.Principal.SecurityIdentifier]::new('S-1-5-18'), [System.Security.Principal.SecurityIdentifier]::new('S-1-5-32-544'))) { $rule = [System.Security.AccessControl.FileSystemAccessRule]::new($principal, [System.Security.AccessControl.FileSystemRights]::FullControl, $inherit, [System.Security.AccessControl.PropagationFlags]::None, [System.Security.AccessControl.AccessControlType]::Allow); [void]$statusAcl.AddAccessRule($rule) }; $readRule = [System.Security.AccessControl.FileSystemAccessRule]::new($userSid, [System.Security.AccessControl.FileSystemRights]::ReadAndExecute, $inherit, [System.Security.AccessControl.PropagationFlags]::None, [System.Security.AccessControl.AccessControlType]::Allow); [void]$statusAcl.AddAccessRule($readRule); Set-Acl -LiteralPath $trustedStatusPath -AclObject $statusAcl -ErrorAction Stop }");
@@ -356,6 +361,8 @@ internal static class WindowsWireGuardTunnelService
         builder.AppendLine("  Copy-Item -LiteralPath $stagingConfigPath -Destination $configPath -Force -ErrorAction Stop");
         builder.AppendLine("  $activeConfigItem = Get-Item -LiteralPath $configPath -Force -ErrorAction Stop");
         builder.AppendLine("  if (($activeConfigItem.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) { throw 'The active WireGuard profile cannot be a reparse point.' }");
+        builder.AppendLine("  $activeConfigHash = (Get-FileHash -LiteralPath $configPath -Algorithm SHA256 -ErrorAction Stop).Hash");
+        builder.AppendLine("  if (-not [string]::Equals($activeConfigHash, $expectedConfigSha256, [System.StringComparison]::OrdinalIgnoreCase)) { throw 'The protected WireGuard profile copy does not match the validated profile.' }");
         builder.AppendLine("  $existingService = Get-Service -Name $serviceName -ErrorAction SilentlyContinue");
         builder.AppendLine("  if ($null -ne $existingService) {");
         builder.AppendLine("    if ($existingService.Status -ne 'Stopped') { throw 'An existing LifeLink WireGuard service is not stopped. Use Disconnect to recover it safely.' }");
