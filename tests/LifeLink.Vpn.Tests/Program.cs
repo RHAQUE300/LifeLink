@@ -511,6 +511,11 @@ Check(wireGuardInstallScript.Contains("'/installtunnelservice'", StringCompariso
       wireGuardInstallScript.Contains("Get-FileHash -LiteralPath $config -Algorithm SHA256", StringComparison.Ordinal) &&
       wireGuardInstallScript.Contains("Copy-Item -LiteralPath $staging -Destination $config", StringComparison.Ordinal),
     "LifeLink must use the official WireGuard tunnel-service command and verify the imported profile before installation");
+Check(wireGuardServiceSource.Contains("DO_NOT_LAUNCH=1", StringComparison.Ordinal) &&
+      wireGuardServiceSource.Contains("RuntimeInformation.OSArchitecture", StringComparison.Ordinal) &&
+      wireGuardServiceSource.Contains("ProgramW6432", StringComparison.Ordinal) &&
+      wireGuardServiceSource.Contains("GetAuthenticodeSignature", StringComparison.Ordinal),
+    "the official MSI must be architecture-matched, publisher-verified, silent and must not launch the WireGuard GUI");
 Check(wireGuardInstallScript.Contains("$programDataPrefix", StringComparison.Ordinal) &&
       wireGuardInstallScript.Contains("$relativeDirectory.Split", StringComparison.Ordinal) &&
       wireGuardInstallScript.Contains("Set-Acl -LiteralPath $currentDirectory", StringComparison.Ordinal) &&
