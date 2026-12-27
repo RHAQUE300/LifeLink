@@ -22,8 +22,6 @@ internal static class WindowsWireGuardTunnelService
         "RHAQUE300", "LifeLink", "Vpn", "WireGuard");
 
     public static string ActiveConfigPath => Path.Combine(ActiveDirectory, "LifeLink.conf");
-    public static string ActiveStatusPath => Path.Combine(ActiveDirectory, "LifeLink.status");
-
     public static string StagedConfigPath => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
         "LifeLink", "Vpn", "WireGuard", "LifeLink.staging.conf");
@@ -32,14 +30,6 @@ internal static class WindowsWireGuardTunnelService
         Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "WireGuard");
     private static string OfficialWireGuardExe => Path.Combine(OfficialInstallDirectory, "wireguard.exe");
     private static string OfficialWgExe => Path.Combine(OfficialInstallDirectory, "wg.exe");
-
-    // The official WireGuard installer launches the manager UI when invoked without
-    // arguments. SCM service mode is deliberately not part of the LifeLink process.
-    public static bool TryRunServiceMode(string[] arguments, out int exitCode)
-    {
-        exitCode = 0;
-        return false;
-    }
 
     public static void WriteProfile(byte[] configuration)
     {
@@ -98,15 +88,6 @@ internal static class WindowsWireGuardTunnelService
             if (timestamp > latest) latest = timestamp;
         }
         return latest > 0 ? DateTimeOffset.FromUnixTimeSeconds(latest).UtcDateTime : null;
-    }
-
-    internal static DateTime? ParsePublishedPeerHandshakeTimeUtc(string value)
-    {
-        if (string.IsNullOrWhiteSpace(value) || value.Trim() == "0") return null;
-        if (!long.TryParse(value.Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out var timestamp) || timestamp <= 0)
-            throw new InvalidDataException("The WireGuard status utility returned an invalid handshake timestamp.");
-        try { return DateTimeOffset.FromUnixTimeSeconds(timestamp).UtcDateTime; }
-        catch (ArgumentOutOfRangeException ex) { throw new InvalidDataException("The WireGuard handshake timestamp is out of range.", ex); }
     }
 
     internal static async Task TriggerInitialHandshakeAsync(CancellationToken cancellationToken)
@@ -176,7 +157,7 @@ internal static class WindowsWireGuardTunnelService
         }
     }
 
-    public static string BuildInstallScript(string executablePath, string stagingConfigurationPath, string userSid, string expectedConfigSha256)
+    public static string BuildInstallScript(string stagingConfigurationPath, string expectedConfigSha256)
     {
         if (!Path.IsPathFullyQualified(stagingConfigurationPath))
             throw new ArgumentException("The staged WireGuard profile path must be absolute.", nameof(stagingConfigurationPath));
