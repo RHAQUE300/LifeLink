@@ -186,7 +186,7 @@ jobs:
             $wireGuardPayloadName = [IO.Path]::GetFileNameWithoutExtension($wireGuardMsi) + ".payload"
             Copy-Item -LiteralPath $wireGuardMsi -Destination (Join-Path $wireGuardPayloadDirectory $wireGuardPayloadName) -Force
 
-            # LifeLink owns the connector and uses the Windows networking stack; no external VPN package is staged.
+            # LifeLink owns the user experience; the official WireGuard package is staged for on-demand vendor-managed installation.
             $architectureCode = switch ($rid) {
               "win-x64" { 1 }
               "win-x86" { 2 }
