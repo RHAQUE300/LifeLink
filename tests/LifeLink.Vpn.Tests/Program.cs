@@ -356,9 +356,25 @@ try { parsePeerHandshake.Invoke(null, new object?[] { malformedWireGuardStats, m
 catch (TargetInvocationException ex) { malformedStatsError = ex.InnerException; }
 Check(malformedStatsError is not null,
     "malformed or oversized WireGuard peer statistics must fail closed");
-Check(wireGuardServiceType.GetMethod("GetLastPeerHandshakeTimeUtc", BindingFlags.Public | BindingFlags.Static) is not null &&
+var parsePublishedHandshake = wireGuardServiceType.GetMethod(
+    "ParsePublishedPeerHandshakeTimeUtc", BindingFlags.NonPublic | BindingFlags.Static)!;
+var publishedHandshakeText = expectedHandshakeUtc.ToFileTimeUtc().ToString(System.Globalization.CultureInfo.InvariantCulture);
+var publishedHandshake = (DateTime?)parsePublishedHandshake.Invoke(
+    null, new object?[] { publishedHandshakeText });
+Check(publishedHandshake == expectedHandshakeUtc,
+    "the unelevated LifeLink UI must parse the authenticated handshake timestamp published by its tunnel service");
+Check(parsePublishedHandshake.Invoke(null, new object?[] { "0" }) is null,
+    "the service must not publish an unauthenticated peer as connected");
+Exception? invalidPublishedHandshake = null;
+try { parsePublishedHandshake.Invoke(null, new object?[] { "not-a-filetime" }); }
+catch (TargetInvocationException ex) { invalidPublishedHandshake = ex.InnerException; }
+Check(invalidPublishedHandshake is not null,
+    "malformed service handshake state must fail closed");
+Check(wireGuardServiceType.GetMethod("GetLastPeerHandshakeTimeUtc", BindingFlags.NonPublic | BindingFlags.Static) is not null &&
+      wireGuardServiceType.GetMethod("MonitorPeerHandshakesAsync", BindingFlags.NonPublic | BindingFlags.Static) is not null &&
+      wireGuardServiceType.GetMethod("ReadPublishedPeerHandshakeTimeUtc", BindingFlags.NonPublic | BindingFlags.Static) is not null &&
       wireGuardServiceType.GetMethod("TriggerInitialHandshakeAsync", BindingFlags.NonPublic | BindingFlags.Static) is not null,
-    "the native WireGuard connector must trigger and verify a real authenticated peer handshake before reporting connected");
+    "the elevated tunnel service must publish authenticated peer statistics for the unelevated desktop connector");
 var killSwitchRanges = ((IEnumerable<string>)buildBlockRanges.Invoke(null, new object[] { "1.1.1.1" })!).ToArray();
 static uint ToIpv4Number(string value) =>
     System.Buffers.Binary.BinaryPrimitives.ReadUInt32BigEndian(IPAddress.Parse(value).GetAddressBytes());
@@ -448,6 +464,7 @@ Check(wireGuardInstallScript.Contains("WireGuardTunnel$LifeLink", StringComparis
       wireGuardInstallScript.Contains("S-1-5-32-544", StringComparison.Ordinal),
     "WireGuard setup must create a LifeLink-owned service with an unrestricted service SID and private config ACL");
 Check(wireGuardStopScript.Contains("Stop-Service -Name $serviceName", StringComparison.Ordinal) &&
+      wireGuardStopScript.Contains("LifeLink.status", StringComparison.Ordinal) &&
       wireGuardStopScript.Contains("sc.exe delete $serviceName", StringComparison.Ordinal) &&
       wireGuardStopScript.Contains("Get-Service -ErrorAction Stop", StringComparison.Ordinal) &&
       wireGuardStopScript.Contains("Get-NetAdapter -IncludeHidden -ErrorAction Stop", StringComparison.Ordinal) &&
