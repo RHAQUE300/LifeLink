@@ -198,6 +198,54 @@ catch (TargetInvocationException ex) { unsupported = ex.InnerException; }
 Check(unsupported is NotSupportedException, "unknown protocol profiles must fail closed");
 
 
+var wireGuardEngineSource = File.ReadAllText(Path.Combine(
+    "desktop", "LifeLink.Desktop", "Vpn", "WireGuardTunnelEngine.cs"));
+var wireGuardInstallerSource = File.ReadAllText(Path.Combine(
+    "desktop", "LifeLink.Desktop", "WireGuardDependencyInstaller.cs"));
+var mainWindowSource = File.ReadAllText(Path.Combine(
+    "desktop", "LifeLink.Desktop", "MainWindow.xaml.cs"));
+
+Check(wireGuardEngineSource.Contains("WireGuardProfileParser.Parse(source)", StringComparison.Ordinal) &&
+      wireGuardEngineSource.Contains("parsed.CreatePinnedConfiguration(publicIpv4)", StringComparison.Ordinal) &&
+      wireGuardEngineSource.Contains("Dns.GetHostAddressesAsync(parsed.EndpointHost)", StringComparison.Ordinal) &&
+      wireGuardEngineSource.Contains("VpnConnectorRegistry.IsSafePublicEndpoint", StringComparison.Ordinal),
+    "provider WireGuard imports must use the strict canonical parser, validate all DNS answers and pin the selected public IPv4 peer");
+var wireGuardLockIndex = wireGuardEngineSource.IndexOf("_killSwitch.EnableWireGuardAsync", StringComparison.Ordinal);
+var wireGuardInstallIndex = wireGuardEngineSource.IndexOf(@"["/installtunnelservice", _configPath]", StringComparison.Ordinal);
+Check(wireGuardLockIndex >= 0 && wireGuardInstallIndex > wireGuardLockIndex,
+    "the Windows firewall policy must be verified before the WireGuard tunnel service is installed");
+Check(wireGuardEngineSource.Contains("RestrictPathAccess(_configPath, isDirectory: false)", StringComparison.Ordinal) &&
+      wireGuardEngineSource.Contains("*S-1-5-18:", StringComparison.Ordinal) &&
+      wireGuardEngineSource.Contains("S-1-5-32-544", StringComparison.Ordinal),
+    "the imported private-key profile must be readable by the signed-in user, Local System tunnel service and Administrators only");
+Check(wireGuardEngineSource.Contains("latestHandshake >= _connectStartedUnixSeconds", StringComparison.Ordinal) &&
+      wireGuardEngineSource.Contains("IsDefaultRouteOnTunnelAsync", StringComparison.Ordinal) &&
+      wireGuardEngineSource.Contains("_killSwitch.VerifyProtectionAsync", StringComparison.Ordinal),
+    "WireGuard may report connected only after a fresh authenticated handshake, verified default route and active firewall policy");
+var wireGuardDisconnectStart = wireGuardEngineSource.IndexOf("public async Task DisconnectAsync", StringComparison.Ordinal);
+var wireGuardDisconnectEnd = wireGuardEngineSource.IndexOf("private async Task MonitorAsync", wireGuardDisconnectStart, StringComparison.Ordinal);
+var wireGuardDisconnectSource = wireGuardDisconnectStart >= 0 && wireGuardDisconnectEnd > wireGuardDisconnectStart
+    ? wireGuardEngineSource[wireGuardDisconnectStart..wireGuardDisconnectEnd]
+    : string.Empty;
+var wireGuardRemoveIndex = wireGuardDisconnectSource.IndexOf(@"["/uninstalltunnelservice", TunnelName]", StringComparison.Ordinal);
+var wireGuardWaitIndex = wireGuardDisconnectSource.IndexOf("WaitForServiceStateAsync(running: false", StringComparison.Ordinal);
+var wireGuardUnlockIndex = wireGuardDisconnectSource.IndexOf("_killSwitch.DisableAsync", StringComparison.Ordinal);
+Check(wireGuardRemoveIndex >= 0 && wireGuardWaitIndex > wireGuardRemoveIndex && wireGuardUnlockIndex > wireGuardWaitIndex,
+    "WireGuard disconnect must uninstall the service, verify it is absent and only then remove the persistent firewall policy");
+Check(wireGuardEngineSource.Contains("WireGuardRecoveryRequiredException", StringComparison.Ordinal) &&
+      wireGuardEngineSource.Contains("profileWritten", StringComparison.Ordinal) &&
+      wireGuardEngineSource.Contains("pre-existing service", StringComparison.Ordinal),
+    "failed WireGuard setup must not overwrite, delete or disconnect a profile or tunnel that predates the current attempt");
+Check(wireGuardInstallerSource.Contains("DO_NOT_LAUNCH=1", StringComparison.Ordinal) &&
+      wireGuardInstallerSource.Contains("wireguard-", StringComparison.Ordinal) &&
+      wireGuardInstallerSource.Contains("VerifyAuthenticodeSignature", StringComparison.Ordinal) &&
+      wireGuardInstallerSource.Contains("TimeSpan.FromMinutes(4)", StringComparison.Ordinal),
+    "the pinned signed WireGuard runtime must install on demand without launching its tray manager and use a bounded installer timeout");
+Check(mainWindowSource.Contains("lifelink.vpn.connectProfile", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("WireGuardDependencyInstaller.EnsureInstalled", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("WireGuardEngine_StatusChanged", StringComparison.Ordinal),
+    "LifeLink Desktop must receive the WireGuard profile request, install its matching runtime and publish tunnel status");
+
 var engineSource = File.ReadAllText(Path.Combine(
     "desktop", "LifeLink.Desktop", "Vpn", "LifeLinkVpnEngine.cs"));
 var rasStateCheckStart = engineSource.IndexOf("private async Task<bool> IsRasConnectedAsync", StringComparison.Ordinal);
@@ -300,6 +348,17 @@ var disableScript = (string)buildDisableScript.Invoke(null, new object[]
     @"C:\Users\Test\AppData\Local\LifeLink\Vpn\kill-switch.active"
 })!;
 var verifyScript = (string)buildVerifyScript.Invoke(null, Array.Empty<object>())!;
+var wireGuardEnableScript = (string)buildEnableScript.Invoke(null, new object[]
+{
+    "1.1.1.1", "wg:lifelink", killSwitchRanges,
+    @"C:\Users\Test\AppData\Local\LifeLink\Vpn\kill-switch.active"
+})!;
+Check(wireGuardEnableScript.Contains("active:1.1.1.1|wg:lifelink", StringComparison.Ordinal),
+    "WireGuard must persist an explicit tunnel identity in the same crash-recoverable firewall marker");
+var tunnelIdentityValidator = killSwitchType.GetMethod("IsValidTunnelIdentity", BindingFlags.NonPublic | BindingFlags.Static)!;
+Check((bool)tunnelIdentityValidator.Invoke(null, new object[] { "wg:lifelink" })! &&
+      !(bool)tunnelIdentityValidator.Invoke(null, new object[] { "wg:other" })!,
+    "the persistent firewall marker must accept only the registered LifeLink WireGuard tunnel identity");
 
 // Export the exact generated PowerShell for syntax validation in Windows CI.
 var generatedScriptDirectory = Path.Combine(Environment.CurrentDirectory, "artifacts", "vpn-killswitch-generated");
@@ -307,6 +366,7 @@ Directory.CreateDirectory(generatedScriptDirectory);
 File.WriteAllText(Path.Combine(generatedScriptDirectory, "enable.ps1"), enableScript);
 File.WriteAllText(Path.Combine(generatedScriptDirectory, "disable.ps1"), disableScript);
 File.WriteAllText(Path.Combine(generatedScriptDirectory, "verify.ps1"), verifyScript);
+File.WriteAllText(Path.Combine(generatedScriptDirectory, "wireguard-enable.ps1"), wireGuardEnableScript);
 
 Check(enableScript.Contains("LifeLinkVpnKillSwitchIPv4' + $interfaceType", StringComparison.Ordinal) &&
       enableScript.Contains("LifeLinkVpnKillSwitchIPv6' + $interfaceType", StringComparison.Ordinal),
