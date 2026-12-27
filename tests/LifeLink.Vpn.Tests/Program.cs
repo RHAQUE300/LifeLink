@@ -322,7 +322,7 @@ var wireGuardStopScript = (string)buildWireGuardStopScript.Invoke(null, Array.Em
 var enableScript = (string)buildEnableScript.Invoke(null, new object[]
 {
     "1.1.1.1", "LifeLink-0123456789AB", killSwitchRanges,
-    @"C:\Users\Test\AppData\Local\LifeLink\Vpn\kill-switch.active", null
+    @"C:\Users\Test\AppData\Local\LifeLink\Vpn\kill-switch.active", null, null
 })!;
 var disableScript = (string)buildDisableScript.Invoke(null, new object[]
 {
@@ -385,7 +385,7 @@ Check(wireGuardStopScript.Contains("Stop-Service -Name $serviceName", StringComp
 var setupWithWireGuard = (string)buildEnableScript.Invoke(null, new object[]
 {
     "1.1.1.1", "LifeLinkWG-0123456789AB", killSwitchRanges,
-    @"C:\Users\Test\AppData\Local\LifeLink\Vpn\kill-switch.active", wireGuardInstallScript
+    @"C:\Users\Test\AppData\Local\LifeLink\Vpn\kill-switch.active", wireGuardInstallScript, wireGuardStopScript
 })!;
 Check(setupWithWireGuard.IndexOf("Get-NetFirewallRule -PolicyStore ActiveStore", StringComparison.Ordinal) <
       setupWithWireGuard.IndexOf("New-Service -Name $serviceName", StringComparison.Ordinal) &&

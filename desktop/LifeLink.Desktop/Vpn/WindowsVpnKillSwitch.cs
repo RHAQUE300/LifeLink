@@ -72,7 +72,7 @@ internal sealed class WindowsVpnKillSwitch
         return result.ExitCode == 0;
     }
 
-    public async Task EnableAsync(string relayIp, string connectionName, CancellationToken cancellationToken, string? additionalSetupScript = null)
+    public async Task EnableAsync(string relayIp, string connectionName, CancellationToken cancellationToken, string? additionalSetupScript = null, string? additionalTeardownScript = null)
     {
         if (!OperatingSystem.IsWindows())
             throw new PlatformNotSupportedException("The LifeLink kill switch requires Windows Defender Firewall.");
@@ -175,7 +175,7 @@ internal sealed class WindowsVpnKillSwitch
         return blocked.ToArray();
     }
 
-    internal static string BuildEnableScript(string relayIp, string connectionName, IReadOnlyList<string> blockedIpv4, string markerPath, string? additionalSetupScript = null)
+    internal static string BuildEnableScript(string relayIp, string connectionName, IReadOnlyList<string> blockedIpv4, string markerPath, string? additionalSetupScript = null, string? additionalTeardownScript = null)
     {
         if (!IPAddress.TryParse(relayIp, out var relay) ||
             relay.AddressFamily != System.Net.Sockets.AddressFamily.InterNetwork ||

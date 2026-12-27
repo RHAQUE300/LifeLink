@@ -606,7 +606,8 @@ internal sealed class LifeLinkVpnEngine : IDisposable
                 executablePath, WindowsWireGuardTunnelService.ActiveConfigPath, userSid);
             wireGuardSetupAttempted = true;
             await _killSwitch.EnableAsync(
-                pinnedAddress.ToString(), connector.ConnectionName, cancellationToken, installScript).ConfigureAwait(false);
+                pinnedAddress.ToString(), connector.ConnectionName, cancellationToken,
+                installScript, WindowsWireGuardTunnelService.BuildStopScript()).ConfigureAwait(false);
 
             await connector.ConnectAsync(profile, cancellationToken).ConfigureAwait(false);
             StartRouteMonitor(connector, "imported WireGuard profile");
