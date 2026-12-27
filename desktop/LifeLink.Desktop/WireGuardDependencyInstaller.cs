@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Text.RegularExpressions;
+using System.Text;
 
 namespace LifeLink.Desktop;
 
@@ -54,11 +55,8 @@ internal static class WireGuardDependencyInstaller
         try
         {
             File.Copy(payloadPath, msiPath, overwrite: true);
-            var signature = new System.Security.Cryptography.X509Certificates.X509Certificate2(
-                System.Security.Cryptography.X509Certificates.X509Certificate.CreateFromSignedFile(msiPath));
-            var signer = signature.Subject;
-            if (!signer.Contains("WireGuard", StringComparison.OrdinalIgnoreCase))
-                throw new UnauthorizedAccessException("The bundled WireGuard installer has an unexpected Authenticode signer.");
+            if (!VerifyAuthenticodeSignature(msiPath))
+                throw new UnauthorizedAccessException("The bundled WireGuard installer did not pass Windows Authenticode verification or its signer was not WireGuard.");
 
             var msiexec = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System), "msiexec.exe");
             using var process = Process.Start(new ProcessStartInfo
@@ -100,6 +98,42 @@ internal static class WireGuardDependencyInstaller
                 (verifiedVersion?.ToString() ?? "not installed") + ". See " + logPath);
 
         StartupDiagnostics.Write("WireGuard for Windows " + verifiedVersion + " is installed. The vendor tray manager was not launched.");
+    }
+
+    private static bool VerifyAuthenticodeSignature(string path)
+    {
+        var escapedPath = path.Replace("'", "''", StringComparison.Ordinal);
+        var script = "$ErrorActionPreference='Stop'; $signature=Get-AuthenticodeSignature -LiteralPath '" +
+            escapedPath + "'; if($signature.Status -ne 'Valid'){exit 1}; " +
+            "if([string]$signature.SignerCertificate.Subject -notmatch 'WireGuard'){exit 1}; exit 0";
+        var encoded = Convert.ToBase64String(Encoding.Unicode.GetBytes(script));
+        using var process = new Process
+        {
+            StartInfo = new ProcessStartInfo
+            {
+                FileName = Path.Combine(Environment.SystemDirectory, "WindowsPowerShell", "v1.0", "powershell.exe"),
+                UseShellExecute = false,
+                CreateNoWindow = true,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true
+            }
+        };
+        process.StartInfo.ArgumentList.Add("-NoLogo");
+        process.StartInfo.ArgumentList.Add("-NoProfile");
+        process.StartInfo.ArgumentList.Add("-NonInteractive");
+        process.StartInfo.ArgumentList.Add("-EncodedCommand");
+        process.StartInfo.ArgumentList.Add(encoded);
+        if (!process.Start()) throw new IOException("Windows could not start Authenticode verification for the WireGuard runtime.");
+        var stdout = process.StandardOutput.ReadToEnd();
+        var stderr = process.StandardError.ReadToEnd();
+        if (!process.WaitForExit(15000))
+        {
+            try { process.Kill(entireProcessTree: true); } catch { }
+            throw new TimeoutException("Windows did not complete WireGuard runtime signature verification.");
+        }
+        if (process.ExitCode != 0)
+            StartupDiagnostics.Write("WireGuard runtime Authenticode verification failed: " + (stdout + stderr).Trim());
+        return process.ExitCode == 0;
     }
 
     private static string? FindWireGuardExecutable(string programFiles, string programFilesX86) =>
