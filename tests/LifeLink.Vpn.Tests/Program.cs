@@ -200,6 +200,8 @@ Check(unsupported is NotSupportedException, "unknown protocol profiles must fail
 
 var wireGuardEngineSource = File.ReadAllText(Path.Combine(
     "desktop", "LifeLink.Desktop", "Vpn", "WireGuardTunnelEngine.cs"));
+var wireGuardParserSource = File.ReadAllText(Path.Combine(
+    "desktop", "LifeLink.Desktop", "Vpn", "WireGuardProfileParser.cs"));
 var wireGuardInstallerSource = File.ReadAllText(Path.Combine(
     "desktop", "LifeLink.Desktop", "WireGuardDependencyInstaller.cs"));
 var mainWindowSource = File.ReadAllText(Path.Combine(
@@ -210,6 +212,13 @@ Check(wireGuardEngineSource.Contains("WireGuardProfileParser.Parse(source)", Str
       wireGuardEngineSource.Contains("Dns.GetHostAddressesAsync(parsed.EndpointHost)", StringComparison.Ordinal) &&
       wireGuardEngineSource.Contains("VpnConnectorRegistry.IsSafePublicEndpoint", StringComparison.Ordinal),
     "provider WireGuard imports must use the strict canonical parser, validate all DNS answers and pin the selected public IPv4 peer");
+
+Check(wireGuardParserSource.Contains("if (++interfaceSections != 1)", StringComparison.Ordinal) &&
+      wireGuardParserSource.Contains("if (++peerSections != 1)", StringComparison.Ordinal) &&
+      wireGuardParserSource.Contains("!allowed.Contains(\"0.0.0.0/0\"", StringComparison.Ordinal) &&
+      wireGuardParserSource.Contains("full-tunnel IPv4 AllowedIPs", StringComparison.Ordinal),
+    "WireGuard imports must enforce exactly one peer and a full-tunnel /0 route so the official Windows tunnel service applies its built-in kill-switch policy");
+
 var wireGuardLockIndex = wireGuardEngineSource.IndexOf("_killSwitch.EnableWireGuardAsync", StringComparison.Ordinal);
 var wireGuardInstallIndex = wireGuardEngineSource.IndexOf("[\"/installtunnelservice\", _configPath]", StringComparison.Ordinal);
 Check(wireGuardLockIndex >= 0 && wireGuardInstallIndex > wireGuardLockIndex,
