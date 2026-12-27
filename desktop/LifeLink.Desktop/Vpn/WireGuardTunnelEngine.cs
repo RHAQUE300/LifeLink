@@ -326,6 +326,8 @@ internal sealed class WireGuardTunnelEngine : IDisposable
     private async Task MonitorAsync(string wgPath, CancellationToken token, string profileName)
     {
         var handshakeConfirmed = false;
+        var handshakeTimeoutReported = false;
+        var handshakeDeadline = DateTimeOffset.FromUnixTimeSeconds(_connectStartedUnixSeconds).AddSeconds(90);
         var routeFailures = 0;
         try
         {
@@ -337,6 +339,12 @@ internal sealed class WireGuardTunnelEngine : IDisposable
                     Set("error", "The WireGuard tunnel service stopped unexpectedly. Its Windows firewall lock remains installed; use Disconnect for recovery.");
                     lock (_gate) _hasRecoveryState = true;
                     return;
+                }
+
+                if (!handshakeConfirmed && !handshakeTimeoutReported && DateTimeOffset.UtcNow >= handshakeDeadline)
+                {
+                    handshakeTimeoutReported = true;
+                    Set("error", "WireGuard has not received a fresh authenticated peer handshake within 90 seconds. The firewall lock remains active. Check the provider endpoint/profile, or disconnect to try another profile.");
                 }
 
                 if (!await _killSwitch.VerifyProtectionAsync(token).ConfigureAwait(false))
