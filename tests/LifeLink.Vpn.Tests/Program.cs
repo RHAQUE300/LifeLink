@@ -301,8 +301,10 @@ Check(wireGuardRemoveIndex >= 0 && wireGuardWaitIndex > wireGuardRemoveIndex && 
     "WireGuard disconnect must uninstall the service, verify it is absent and only then remove the persistent firewall policy");
 Check(wireGuardEngineSource.Contains("WireGuardRecoveryRequiredException", StringComparison.Ordinal) &&
       wireGuardEngineSource.Contains("profileWritten", StringComparison.Ordinal) &&
-      wireGuardEngineSource.Contains("A WireGuard service exists but is not owned by this connection attempt", StringComparison.Ordinal),
-    "failed WireGuard setup must not overwrite, delete or disconnect a profile or tunnel that predates the current attempt");
+      wireGuardEngineSource.Contains("serviceInstallSucceeded", StringComparison.Ordinal) &&
+      wireGuardEngineSource.Contains("if (!serviceInstallSucceeded || wireguard is null)", StringComparison.Ordinal) &&
+      wireGuardEngineSource.Contains("LifeLink cannot prove that this connection attempt created it", StringComparison.Ordinal),
+    "failed WireGuard setup must not overwrite, delete or disconnect a pre-existing or unowned tunnel service");
 Check(wireGuardInstallerSource.Contains("DO_NOT_LAUNCH=1", StringComparison.Ordinal) &&
       wireGuardInstallerSource.Contains("wireguard-", StringComparison.Ordinal) &&
       wireGuardInstallerSource.Contains("VerifyAuthenticodeSignature", StringComparison.Ordinal) &&
