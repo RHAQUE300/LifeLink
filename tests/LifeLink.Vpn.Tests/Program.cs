@@ -493,6 +493,7 @@ Check(wireGuardInstallScript.Contains("https://www.wireguard.com/install/", Stri
 Check(wireGuardInstallScript.Contains("'/installtunnelservice'", StringComparison.Ordinal) &&
       wireGuardInstallScript.Contains("WireGuardTunnel$LifeLink", StringComparison.Ordinal) &&
       wireGuardInstallScript.Contains("Get-FileHash -LiteralPath $staging -Algorithm SHA256", StringComparison.Ordinal) &&
+      wireGuardInstallScript.Contains("Get-FileHash -LiteralPath $config -Algorithm SHA256", StringComparison.Ordinal) &&
       wireGuardInstallScript.Contains("Copy-Item -LiteralPath $staging -Destination $config", StringComparison.Ordinal),
     "LifeLink must use the official WireGuard tunnel-service command and verify the imported profile before installation");
 var invalidWireGuardHashRejected = false;
