@@ -406,7 +406,7 @@ Check(!RangeContains(killSwitchRanges, "10.1.2.3") &&
 var wireGuardInstallScript = (string)buildWireGuardInstallScript.Invoke(null, new object[]
 {
     @"C:\Program Files\RHAQUE300\LifeLink\LifeLink.exe",
-    @"C:\Users\Test\AppData\Local\LifeLink\Vpn\WireGuard\LifeLink.conf",
+    @"C:\Users\Test\AppData\Local\LifeLink\Vpn\WireGuard\LifeLink.staging.conf",
     "S-1-5-21-1000-1000-1000-1001"
 })!;
 var wireGuardStopScript = (string)buildWireGuardStopScript.Invoke(null, Array.Empty<object>())!;
@@ -517,6 +517,10 @@ Check(wireGuardInstallScript.Contains("CommonApplicationData", StringComparison.
       wireGuardInstallScript.IndexOf("Set-Acl -LiteralPath $trustedStatusPath", StringComparison.Ordinal) <
       wireGuardInstallScript.IndexOf("New-Service -Name $serviceName", StringComparison.Ordinal),
     "the handshake status file must live in a SYSTEM-owned ProgramData directory, be read-only to the app user and be secured against reparse points before service creation");
+Check(wireGuardInstallScript.Contains("$stagingConfigPath = 'C:\\Users\\Test\\AppData\\Local\\LifeLink\\Vpn\\WireGuard\\LifeLink.staging.conf'", StringComparison.Ordinal) &&
+      wireGuardInstallScript.Contains("Copy-Item -LiteralPath $stagingConfigPath -Destination $configPath", StringComparison.Ordinal) &&
+      !wireGuardInstallScript.Contains("Set-LifeLinkPrivateAcl", StringComparison.Ordinal),
+    "the elevated service setup must copy the user-owned staging profile into protected ProgramData without changing ACLs on user-controlled paths");
 Check(wireGuardInstallScript.Contains("@('RHAQUE300','LifeLink','Vpn','WireGuard')", StringComparison.Ordinal),
     "every directory from the ProgramData application root down to the WireGuard status folder must be secured before the service writes there");
 Check(wireGuardStopScript.Contains("Stop-Service -Name $serviceName", StringComparison.Ordinal) &&
