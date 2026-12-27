@@ -75,7 +75,8 @@
   }
 
   function saveLastProfileName(target, name) {
-    const safe = String(name || 'WireGuard profile').trim().slice(0, 180);
+    const trimmed = String(name || '').trim();
+    const safe = (trimmed || 'WireGuard profile').slice(0, 180);
     try { target.localStorage.setItem(VPN_LAST_PROFILE_STORAGE_KEY, safe); } catch {}
     return safe;
   }
