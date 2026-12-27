@@ -207,8 +207,7 @@ var wireGuardInstallerSource = File.ReadAllText(Path.Combine(
 var mainWindowSource = File.ReadAllText(Path.Combine(
     "desktop", "LifeLink.Desktop", "MainWindow.xaml.cs"));
 
-var wireGuardParserType = assembly.GetType("LifeLink.Desktop.Vpn.WireGuardProfileParser", throwOnError: true)!;
-var parseWireGuardProfile = wireGuardParserType.GetMethod("Parse", BindingFlags.Public | BindingFlags.Static)!;
+var parseWireGuardProfile = parseWireGuard;
 var testWireGuardKey = Convert.ToBase64String(Enumerable.Repeat((byte)0x5A, 32).ToArray());
 var validWireGuardProfile = string.Join("\n", new[]
 {
