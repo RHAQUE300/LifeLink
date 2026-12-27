@@ -100,6 +100,18 @@ const network = require('../lifelink-network.js');
     'automatic failover must be suppressed when Windows firewall kill-switch protection is uncertain');
   assert.match(networkSource, /protocol: 'auto'/,
     'automatic mode must let the native engine select only protocols advertised by the official relay directory');
+  assert.match(networkSource, /data-vpn-profile-file/,
+    'the Windows workspace must expose a file picker for imported provider profiles');
+  assert.match(networkSource, /\\.ovpn[\\s\\S]*?\\.conf|accept="\\.ovpn,\\.conf/,
+    'the import surface must support both OpenVPN and WireGuard profile file extensions');
+  assert.match(networkSource, /lifelink\\.vpn\\.connectProfile/,
+    'imported provider profiles must be handed to the native desktop engine rather than an external app');
+  assert.match(networkSource, /detectImportedProfileType/,
+    'the UI must identify OpenVPN and WireGuard profiles before handing them to the stricter native validators');
+  assert.match(networkSource, /state\\.importedProfileBase64 = ''[\\s\\S]*?state\\.importedUsername = ''[\\s\\S]*?state\\.importedPassword = ''/,
+    'sensitive profile and credential values must be cleared from the long-lived page state after hand-off');
+  assert.doesNotMatch(networkSource, /localStorage\\.setItem\\([^)]*(?:profile|credential|privateKey)/i,
+    'VPN profiles, passwords and private keys must never be persisted in browser local storage');
   assert.match(networkSource, /LifeLink will verify each relay’s advertised protocol before connecting/,
     'the UI must describe CSV entries as candidates rather than claiming every entry supports a specific protocol');
   const integrationsScriptIndex = html.indexOf('<script src="./lifelink-integrations.js"></script>');
