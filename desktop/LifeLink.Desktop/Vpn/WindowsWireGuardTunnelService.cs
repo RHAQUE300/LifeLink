@@ -187,10 +187,10 @@ internal static class WindowsWireGuardTunnelService
         builder.AppendLine("  $directory = [IO.Path]::GetFullPath((Split-Path -Parent $config))");
         builder.AppendLine("  $programData = [IO.Path]::GetFullPath($env:ProgramData)");
         builder.AppendLine("  $programDataPrefix = $programData.TrimEnd([IO.Path]::DirectorySeparatorChar) + [IO.Path]::DirectorySeparatorChar");
-        builder.AppendLine("  if (-not $directory.StartsWith($programDataPrefix, [StringComparison]::OrdinalIgnoreCase)) { throw 'The protected WireGuard profile directory must remain inside ProgramData.' }");
+        builder.AppendLine("  if (-not $directory.StartsWith($programDataPrefix, [System.StringComparison]::OrdinalIgnoreCase)) { throw 'The protected WireGuard profile directory must remain inside ProgramData.' }");
         builder.AppendLine("  $relativeDirectory = $directory.Substring($programDataPrefix.Length)");
         builder.AppendLine("  $currentDirectory = $programData");
-        builder.AppendLine("  foreach ($part in $relativeDirectory.Split([char[]]@([IO.Path]::DirectorySeparatorChar), [StringSplitOptions]::RemoveEmptyEntries)) {");
+        builder.AppendLine("  foreach ($part in $relativeDirectory.Split([char[]]@([IO.Path]::DirectorySeparatorChar), [System.StringSplitOptions]::RemoveEmptyEntries)) {");
         builder.AppendLine("    $currentDirectory = Join-Path $currentDirectory $part");
         builder.AppendLine("    if (Test-Path -LiteralPath $currentDirectory) { $directoryItem = Get-Item -LiteralPath $currentDirectory -Force; if (($directoryItem.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0) { throw 'A protected WireGuard profile directory cannot be a reparse point.' } } else { New-Item -ItemType Directory -Path $currentDirectory -Force | Out-Null }");
         builder.AppendLine("    $acl = New-Object System.Security.AccessControl.DirectorySecurity");
