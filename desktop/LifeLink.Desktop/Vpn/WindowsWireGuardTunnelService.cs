@@ -5,6 +5,7 @@ using System.Net.NetworkInformation;
 using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.RegularExpressions;
 
 namespace LifeLink.Desktop.Vpn;
 
@@ -117,13 +118,12 @@ internal static class WindowsWireGuardTunnelService
     private static readonly HttpClient InstallerHttpClient = new() { Timeout = TimeSpan.FromMinutes(3) };
 
     /// <summary>
-    /// Installs the current architecture's official WireGuard for Windows package
-    /// through WireGuard LLC's signed installer bootstrapper. The bootstrapper
-    /// verifies and installs the matching upstream MSI; LifeLink does not repackage it.
+    /// Resolves the latest official WireGuard MSI for the host architecture.
+    /// The downloaded MSI is Authenticode-verified before Windows Installer runs it.
     /// </summary>
     private const string InstallerIndexUrl = "https://download.wireguard.com/windows-client/";
     private static readonly Regex OfficialMsiLinkRegex = new(
-        @"href\\s*=\\s*[""'](?<file>wireguard-(?<arch>amd64|arm64|x86)-(?<version>\\d+(?:\\.\\d+){1,3})\\.msi)[""']",
+        @"href\s*=\s*[""'](?<file>wireguard-(?<arch>amd64|arm64|x86)-(?<version>\d+(?:\.\d+){1,3})\.msi)[""']",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.Compiled);
 
     private static string GetOfficialMsiArchitecture() => RuntimeInformation.OSArchitecture switch
