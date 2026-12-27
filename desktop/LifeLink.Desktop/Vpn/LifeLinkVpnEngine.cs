@@ -631,7 +631,7 @@ internal sealed class LifeLinkVpnEngine : IDisposable
                     throw new AggregateException("LifeLink retained the WireGuard firewall lock because tunnel teardown could not be verified.", ex, cleanupError);
                 }
             }
-            else if (!wireGuardSetupAttempted && !_killSwitch.IsActive)
+            else if (wireGuardSetupAttempted || !_killSwitch.IsActive)
             {
                 _activeConnector = null;
                 try { File.Delete(WindowsWireGuardTunnelService.ActiveConfigPath); } catch { }
