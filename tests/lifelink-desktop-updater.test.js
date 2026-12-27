@@ -152,10 +152,10 @@ assert.match(release, /--merge/);
 assert.match(desktopBuild, /--msi/);
 assert.match(desktopBuild, /--instLocation PerMachine/);
 assert.match(desktopBuild, /--noPortable/);
-assert.match(desktopBuild, /sparse-checkout:\s*\|?\s*\n\s*\.overlay/);
-assert.match(release, /sparse-checkout:\s*\|?\s*\n\s*\.overlay/);
-assert.doesNotMatch(release, /path: third_party\/wireguard-windows\s*\n\s*sparse-checkout-cone-mode: true/,
-  'the release pipeline must not clone the complete WireGuard Windows repository');
+assert.doesNotMatch(desktopBuild, /third_party\/wireguard-windows|build-wireguard-runtime|tunnel\.dll|wireguard\.dll/i,
+  'the desktop build must not embed or compile a private WireGuard runtime');
+assert.doesNotMatch(release, /third_party\/wireguard-windows|build-wireguard-runtime|wireguard-runtime|tunnel\.dll|wireguard\.dll/i,
+  'the release pipeline must install and use the official WireGuard application rather than ship a private runtime');
 assert.match(desktopBuild, /LifeLink-Portable-\$rid\.zip/);
 assert.match(desktopBuild, /LifeLink-Windows-\$\{\{ matrix\.rid \}\}-Packages/);
 assert.match(desktopBuild, /rid: \[win-arm64, win-x64, win-x86\]/);
