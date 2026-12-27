@@ -363,15 +363,15 @@ Check(installScript.Contains("'/installtunnelservice'", StringComparison.Ordinal
 var parseLatestHandshake = wireGuardServiceType.GetMethod(
     "ParseLatestHandshakeOutput", BindingFlags.NonPublic | BindingFlags.Static)!;
 var expectedHandshakeUtc = DateTimeOffset.UtcNow.AddSeconds(-20);
-var latestHandshakeText = "peer-public-key\\t" + expectedHandshakeUtc.ToUnixTimeSeconds().ToString(System.Globalization.CultureInfo.InvariantCulture) + Environment.NewLine;
+var latestHandshakeText = "peer-public-key\t" + expectedHandshakeUtc.ToUnixTimeSeconds().ToString(System.Globalization.CultureInfo.InvariantCulture) + Environment.NewLine;
 var parsedHandshakeUtc = (DateTime?)parseLatestHandshake.Invoke(null, new object?[] { latestHandshakeText });
 Check(parsedHandshakeUtc.HasValue &&
       Math.Abs((parsedHandshakeUtc.Value - expectedHandshakeUtc.UtcDateTime).TotalSeconds) <= 1,
     "the LifeLink UI must read the authenticated peer handshake timestamp from the official wg.exe utility");
-Check(parseLatestHandshake.Invoke(null, new object?[] { "peer-public-key\\t0\\n" }) is null,
+Check(parseLatestHandshake.Invoke(null, new object?[] { "peer-public-key\t0\n" }) is null,
     "a WireGuard peer without an authenticated handshake must not be reported as connected");
 Exception? malformedHandshakeError = null;
-try { parseLatestHandshake.Invoke(null, new object?[] { "peer-public-key\\tnot-a-timestamp\\n" }); }
+try { parseLatestHandshake.Invoke(null, new object?[] { "peer-public-key\tnot-a-timestamp\n" }); }
 catch (TargetInvocationException ex) { malformedHandshakeError = ex.InnerException; }
 Check(malformedHandshakeError is not null,
     "malformed output from the official WireGuard status utility must fail closed");
