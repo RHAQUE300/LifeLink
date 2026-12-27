@@ -335,11 +335,13 @@ Check(!wireGuardServiceSource.Contains("DllImport(\"tunnel.dll\"", StringCompari
       !wireGuardServiceSource.Contains("DllImport(\"wireguard.dll\"", StringComparison.Ordinal) &&
       wireGuardServiceSource.Contains("official WireGuard for Windows", StringComparison.Ordinal),
     "LifeLink must delegate tunnel execution to the normally installed official WireGuard application");
-Check(wireGuardServiceSource.Contains("https://download.wireguard.com/windows-client/wireguard-installer.exe", StringComparison.Ordinal) &&
+Check(wireGuardServiceSource.Contains("https://download.wireguard.com/windows-client/", StringComparison.Ordinal) &&
+      wireGuardServiceSource.Contains("RuntimeInformation.OSArchitecture", StringComparison.Ordinal) &&
       wireGuardServiceSource.Contains("Get-AuthenticodeSignature", StringComparison.Ordinal) &&
-      wireGuardServiceSource.Contains("Verb = \"runas\"", StringComparison.Ordinal) &&
-      wireGuardServiceSource.Contains("EnsureOfficialInstallationAsync", StringComparison.Ordinal),
-    "first use must install WireGuard through the signed upstream installer with Windows administrator approval");
+      wireGuardServiceSource.Contains("DO_NOT_LAUNCH=1", StringComparison.Ordinal) &&
+      wireGuardServiceSource.Contains("msiexec.exe", StringComparison.Ordinal) &&
+      wireGuardServiceSource.Contains("Verb = \"runas\"", StringComparison.Ordinal),
+    "first use must install the architecture-matched, signed official WireGuard MSI silently with Windows administrator approval");
 Check(engineSource.Contains("EnsureOfficialInstallationAsync(cancellationToken)", StringComparison.Ordinal),
     "the VPN import flow must ensure the official WireGuard application is installed before importing a tunnel");
 
