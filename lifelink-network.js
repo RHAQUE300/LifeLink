@@ -424,8 +424,13 @@
       '<select id="lifelink-vpn-retries" data-vpn-action="retries" ' + (sessionActive ? 'disabled ' : '') + '>' +
       [1,2,3,5].map(value => '<option value="' + value + '"' + (Number(state.maxRetries) === value ? ' selected' : '') + '>' + value + '</option>').join('') +
       '</select></div><p class="sub" style="margin:8px 0 0">WireGuard profiles are imported separately. Unsupported protocols are never silently converted or selected.</p></details>';
+    const securityState = state.connectionStatus === 'connected' ? 'Verified active for this tunnel on wired and wireless interfaces.' :
+      state.connectionStatus === 'connecting' ? 'Being installed and verified before the tunnel is reported connected.' :
+      state.connectionStatus === 'error' ? 'Needs attention. A fail-closed firewall lock may still be active; use Disconnect to recover.' :
+      'Not active because no VPN tunnel is connected.';
     const securityHtml = '<details style="margin-top:12px;padding:12px;border:1px solid var(--gb);border-radius:12px">' +
       '<summary style="cursor:pointer;font-weight:600">Security and kill-switch coverage</summary>' +
+      '<p class="sub"><b>Current status:</b> ' + escapeHtml(securityState) + '</p>' +
       '<p class="sub">When connected, LifeLink verifies the Windows firewall policy and tunnel route before reporting success. The current policy blocks public IPv4 traffic except the selected VPN relay, off-tunnel IPv6, and common DNS, DoT, DoH, DoQ and local name-resolution ports on wired and wireless interfaces.</p>' +
       '<p class="sub">Important limitation: other adapter classes, custom DNS transports and every possible leak path have not been independently verified. This is not yet an independently audited privacy VPN; do not rely on it for sensitive traffic until live packet-level testing is complete.</p></details>';
     const nativeBridge = root && root.chrome && root.chrome.webview || null;
