@@ -328,7 +328,7 @@ var wireGuardServiceSource = File.ReadAllText(Path.Combine(
 var tunnelServiceImportStart = wireGuardServiceSource.IndexOf("[DllImport(\"tunnel.dll\"", StringComparison.Ordinal);
 var tunnelServiceImportEnd = wireGuardServiceSource.IndexOf("private static extern bool RunTunnelService", tunnelServiceImportStart, StringComparison.Ordinal);
 Check(tunnelServiceImportStart >= 0 && tunnelServiceImportEnd > tunnelServiceImportStart &&
-      wireGuardServiceSource[tunnelServiceImportStart..tunnelServiceImportEnd].Contains("[return: MarshalAs(UnmanagedType.Bool)]", StringComparison.Ordinal),
+      wireGuardServiceSource[tunnelServiceImportStart..tunnelServiceImportEnd].Contains("[return: MarshalAs(UnmanagedType.I1)]", StringComparison.Ordinal),
     "WireGuardTunnelService's native BOOL return must use 32-bit Win32 BOOL marshalling");
 
 var buildWireGuardInstallScript = wireGuardServiceType.GetMethod("BuildInstallScript", BindingFlags.Public | BindingFlags.Static)!;
