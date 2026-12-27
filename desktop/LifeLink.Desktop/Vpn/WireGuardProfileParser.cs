@@ -187,10 +187,10 @@ internal static class WireGuardProfileParser
 
         var privateKey = Required(interfaceValues, "PrivateKey");
         var publicKey = Required(peerValues, "PublicKey");
-        ValidateKey(privateKey, "interface private key");
-        ValidateKey(publicKey, "peer public key");
+        privateKey = NormalizeKey(privateKey, "interface private key");
+        publicKey = NormalizeKey(publicKey, "peer public key");
         var presharedKey = Optional(peerValues, "PresharedKey");
-        if (presharedKey is not null) ValidateKey(presharedKey, "peer preshared key");
+        if (presharedKey is not null) presharedKey = NormalizeKey(presharedKey, "peer preshared key");
 
         var interfaceAddresses = ParseInterfaceAddresses(Required(interfaceValues, "Address"));
         var dnsServers = ParseDnsServers(Optional(interfaceValues, "DNS"));
@@ -238,7 +238,7 @@ internal static class WireGuardProfileParser
     private static string? Optional(IReadOnlyDictionary<string, string> values, string key) =>
         values.TryGetValue(key, out var value) ? value : null;
 
-    private static void ValidateKey(string value, string description)
+    private static string NormalizeKey(string value, string description)
     {
         byte[] decoded;
         try { decoded = Convert.FromBase64String(value); }
@@ -247,6 +247,9 @@ internal static class WireGuardProfileParser
         {
             if (decoded.Length != WireGuardKeyLength || decoded.All(item => item == 0))
                 throw new FormatException("The WireGuard " + description + " must decode to a non-zero 32-byte key.");
+            // WireGuard's Go config parser does not accept the whitespace
+            // tolerated by Convert.FromBase64String. Emit canonical Base64.
+            return Convert.ToBase64String(decoded);
         }
         finally
         {
@@ -355,7 +358,11 @@ internal static class WireGuardProfileParser
         return parsed;
     }
 
-    private static List<string> ParseCsv(string value) =>
-        value.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-            .Where(item => item.Length > 0).ToList();
+    private static List<string> ParseCsv(string value)
+    {
+        var entries = value.Split(',');
+        if (entries.Length == 0 || entries.Any(string.IsNullOrWhiteSpace))
+            throw new FormatException("The WireGuard profile contains an empty comma-separated value.");
+        return entries.Select(item => item.Trim()).ToList();
+    }
 }
