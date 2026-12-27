@@ -314,13 +314,12 @@ internal static class WindowsWireGuardTunnelService
 
     private static string? FindWireGuardExecutable()
     {
-        var programFiles = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles);
-        var programFilesX86 = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86);
-        return new[]
+        var roots = new[]
         {
-            Path.Combine(programFiles, "WireGuard", "wireguard.exe"),
-            Path.Combine(programFilesX86, "WireGuard", "wireguard.exe")
-        }.FirstOrDefault(File.Exists);
+            Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),
+            Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86)
+        }.Where(path => !string.IsNullOrWhiteSpace(path));
+        return roots.Select(path => Path.Combine(path, "WireGuard", "wireguard.exe")).FirstOrDefault(File.Exists);
     }
 
     private static string PowerShellLiteral(string value) => "'" + value.Replace("'", "''", StringComparison.Ordinal) + "'";
