@@ -287,6 +287,7 @@
       '<summary style="cursor:pointer;font-weight:600">Advanced WireGuard configuration</summary>' +
       '<p class="sub">LifeLink uses the official WireGuard for Windows installation and tunnel service. The official GUI is not launched by LifeLink; connection state and controls stay in the LifeLink interface. Portable copies require the official WireGuard installation to be present before connecting.</p>' +
       '<p class="sub">Provider profiles supply the peer endpoint, keys, DNS and keepalive settings. LifeLink validates the profile locally, pins the public endpoint for the firewall exception, and requires a full-tunnel route. Split-tunnel profiles and multi-peer configurations are not supported by this importer.</p>' +
+      '<p class="sub">WireGuard driver installation requires the native LifeLink package matching the Windows OS architecture (x86, x64 or ARM64); an emulated app build cannot install a mismatched kernel driver.</p>' +
       '<p class="sub">The private key is kept on this device. Session history stores only profile name, timestamps, result and diagnostic message—not configuration contents or secrets.</p></details>';
     const primaryAction = ['connected', 'error', 'connecting'].includes(state.connectionStatus)
       ? '<button type="button" class="btn" data-vpn-action="disconnect">' +
