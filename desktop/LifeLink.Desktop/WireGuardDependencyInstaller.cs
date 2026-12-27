@@ -27,19 +27,6 @@ internal static class WireGuardDependencyInstaller
             _ => throw new PlatformNotSupportedException("LifeLink's WireGuard package does not support this Windows architecture.")
         };
         var payloadPath = Path.Combine(AppContext.BaseDirectory, "WireGuard", $"wireguard-{architecture}-{RequiredVersion}.payload");
-
-        // Portable app-only builds do not install system network drivers.
-        if (!File.Exists(payloadPath))
-        {
-            StartupDiagnostics.Write("No bundled WireGuard dependency payload is present; skipping WireGuard prerequisite installation for this app-only/portable package.");
-            return;
-        }
-
-        var msiPath = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-            "LifeLink", "Vpn", "Installers",
-            $"wireguard-{architecture}-{RequiredVersion}.msi");
-
         var executable = FindWireGuardExecutable();
         var installedVersion = GetVersion(executable);
         if (installedVersion is not null && installedVersion >= Version.Parse(RequiredVersion))
@@ -47,6 +34,19 @@ internal static class WireGuardDependencyInstaller
             StartupDiagnostics.Write($"WireGuard for Windows {installedVersion} is already installed.");
             return;
         }
+
+        // Portable app-only builds intentionally do not carry the vendor MSI.
+        // They can use an existing official installation, but never silently
+        // fall back to a LifeLink-hosted or unsigned WireGuard runtime.
+        if (!File.Exists(payloadPath))
+            throw new FileNotFoundException(
+                "The official WireGuard for Windows package is not installed and this portable LifeLink build does not include its installer. Install WireGuard for Windows from wireguard.com, then retry the profile.",
+                payloadPath);
+
+        var msiPath = Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            "LifeLink", "Vpn", "Installers",
+            $"wireguard-{architecture}-{RequiredVersion}.msi");
 
         var logDirectory = Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
