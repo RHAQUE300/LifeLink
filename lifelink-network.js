@@ -649,7 +649,7 @@
     };
   }
 
-  const api = { parseCsvLine, parseServerDirectory, rankServers, loadServers, isVpnSessionActive, hasNativeMacVpnBridge, loadVpnDiagnostics, saveVpnDiagnostic, formatBytes, normaliseManagementEvent, loadLastRelay, saveLastRelay, renderQuickIsland, mountQuickIsland, mount };
+  const api = { parseCsvLine, parseServerDirectory, rankServers, loadServers, isVpnSessionActive, hasNativeMacVpnBridge, loadVpnDiagnostics, saveVpnDiagnostic, formatBytes, formatDuration, normaliseManagementEvent, loadLastRelay, saveLastRelay, renderQuickIsland, mountQuickIsland, mount };
   if (root) root.LifeLinkNetwork = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);
