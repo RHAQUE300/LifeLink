@@ -1,6 +1,6 @@
 # LifeLink Adaptive VPN — connector architecture
 
-LifeLink owns the product experience, relay discovery, protocol eligibility checks, connection lifecycle, diagnostics and compatibility decisions. Protocol support is provided by separately registered connector modules. The Windows implementation uses the networking stack already included with Windows; it does not install or launch a separate VPN application.
+LifeLink owns the product experience, relay discovery, protocol eligibility checks, connection lifecycle, diagnostics and compatibility decisions. Protocol support is provided by separately registered connector modules. SSTP and L2TP/IPsec use the Windows networking stack; imported WireGuard profiles use the official embeddable tunnel-service runtime. LifeLink does not install or launch a separate VPN desktop application.
 
 ## Current implementation
 
@@ -35,9 +35,8 @@ Configuration translation is not protocol translation. A profile for one wire pr
 ## Next engineering stages
 
 1. Add packet-capture integration tests for IPv4, IPv6, DNS, route loss, interface changes, RAS cleanup and firewall-profile changes.
-2. Expand kill-switch coverage to additional adapter types without blocking the LifeLink tunnel itself.
-3. Complete live WireGuard route, DNS and IPv6 leak tests, crash/restart tests and failure-injection coverage.
-4. Expand kill-switch coverage to additional adapter types without blocking the LifeLink tunnel itself.
+2. Complete live WireGuard route, DNS and IPv6 leak tests, crash/restart tests and failure-injection coverage.
+3. Expand kill-switch coverage to additional adapter types without blocking the LifeLink tunnel itself.
 5. Implement SoftEther compatibility only after selecting and auditing a protocol implementation that does not require a separate VPN application.
 6. Add native Windows IKEv2 support where server-side certificate and authentication requirements can be met.
 7. Add more directory providers with protocol metadata, operator/permission checks, freshness, health probes and free/paid classification.

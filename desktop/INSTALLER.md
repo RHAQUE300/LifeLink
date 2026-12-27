@@ -18,7 +18,7 @@ On Windows on ARM, prefer the native ARM64 setup.
 2. Approve the Windows administrator prompt for the machine-wide LifeLink installation.
 3. Launch LifeLink from the Windows Start menu.
 
-The setup EXE is an offline WiX bundle containing the LifeLink MSI. It does not download, install or configure any third-party VPN application or runtime. LifeLink's initial VPN connector uses the networking stack already included with Windows.
+The setup EXE is an offline WiX bundle containing the LifeLink MSI. It does not install or launch a separate third-party VPN desktop application. The SSTP and L2TP/IPsec connectors use the Remote Access Service already included with Windows. For imported WireGuard profiles, LifeLink includes the official embeddable tunnel-service runtime and the matching unmodified WireGuardNT runtime DLL; the separate WireGuard desktop application is not required.
 
 The default destination is `C:\Program Files\RHAQUE300\LifeLink`. The Windows setup bundle is not currently signed with a LifeLink code-signing certificate, so SmartScreen or an unknown-publisher prompt may appear.
 
@@ -44,10 +44,18 @@ MSI-installed LifeLink copies use their architecture-specific Velopack update ch
 
 Your LifeLink account, browser profile, settings and local data remain under `%LOCALAPPDATA%\LifeLink`, separate from the application folder. Installing or updating LifeLink does not move or delete this data.
 
+## Importing a WireGuard profile
+
+In the LifeLink VPN page, select **Import WireGuard .conf** and choose the configuration file supplied by your VPN provider. LifeLink validates the profile, pins its public IPv4 endpoint, stores the configuration under `%LOCALAPPDATA%\LifeLink\Vpn\WireGuard` with restricted access, and starts a LifeLink-managed Windows tunnel service.
+
+The initial importer supports one peer with full-tunnel IPv4 routing and optional full-tunnel IPv6 routing. Split-tunnel profiles, multiple peers, executable hooks, IPv6 outer endpoints and unsupported options are rejected. LifeLink does not provide WireGuard server keys or credentials; you must obtain a valid profile from a provider. WireGuard is not currently available as an automatically discovered VPN Gate free relay.
+
+Use **Disconnect** to stop the Windows tunnel service. LifeLink retains its firewall lock unless Windows confirms the service, adapter and default routes are down; only then is the local configuration removed and the lock released.
+
 ## VPN firewall protection
 
 The first VPN connection also installs LifeLink's Windows Defender Firewall kill-switch rules. Windows may show a separate administrator approval prompt; approve it to let LifeLink configure the firewall policy. If approval is cancelled, or Windows Defender Firewall is disabled for any network profile, LifeLink will not report the VPN as connected.
 
 The current policy blocks public IPv4 traffic other than the selected relay, off-tunnel IPv6, and common DNS/name-resolution ports on wired and wireless interface types. It is limited protection, not a guarantee for every adapter or every DNS mechanism. The VPN page describes the active protection boundary.
 
-The firewall rules are deliberately retained if LifeLink exits unexpectedly. On the next launch, use **Disconnect** to disconnect any saved LifeLink RAS session and remove the retained rules. LifeLink removes the rules only after Windows confirms the tunnel is disconnected. If Windows cannot verify teardown, the firewall lock stays in place rather than silently restoring direct internet access.
+The firewall rules are deliberately retained if LifeLink exits unexpectedly. On the next launch, use **Disconnect** to disconnect any saved LifeLink RAS session or stop the LifeLink-managed WireGuard tunnel service and remove the retained rules. LifeLink removes the rules only after Windows confirms the tunnel service/session, adapter and default routes are down. If Windows cannot verify teardown, the firewall lock stays in place rather than silently restoring direct internet access.
