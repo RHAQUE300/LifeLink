@@ -82,7 +82,7 @@ assert.doesNotMatch(html, /details::details-content\s*\{[^}]*block-size:0!import
   'native disclosure bodies must never be forced to zero height by component overrides');
 assert.doesNotMatch(html, /interpolate-size:\s*allow-keywords/i,
   'native disclosure height interpolation must stay disabled until browser layout is stable');
-assert.doesNotMatch(motion, /::details-content[\\s\\S]{0,240}block-size/i,
+assert.doesNotMatch(motion, /::details-content[\s\S]{0,240}block-size/i,
   'the shared motion stylesheet must not reintroduce disclosure height animation');
 assert.doesNotMatch(html, /var\(--ll-motion-(?:slow|normal),var\(--ll-motion-/,
   'dropdown CSS must not contain malformed nested motion-token fallbacks');
