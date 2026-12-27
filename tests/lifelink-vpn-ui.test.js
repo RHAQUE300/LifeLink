@@ -76,9 +76,14 @@ const network = require('../lifelink-network.js');
   assert.match(networkSource, /Security and kill-switch coverage/);
 
   const serviceSource = fs.readFileSync(path.join(__dirname, '..', 'desktop/LifeLink.Desktop/Vpn/WindowsWireGuardTunnelService.cs'), 'utf8');
-  assert.match(serviceSource, /https:\/\/download\.wireguard\.com\/windows-client\//);
-  assert.match(serviceSource, /Get-AuthenticodeSignature/);
-  assert.match(serviceSource, /DO_NOT_LAUNCH=1/);
+  const dependencyInstaller = fs.readFileSync(path.join(__dirname, '..', 'desktop/LifeLink.Desktop/WireGuardDependencyInstaller.cs'), 'utf8');
+  const acquisitionScript = fs.readFileSync(path.join(__dirname, '..', 'desktop/installer/Acquire-WireGuardMsi.ps1'), 'utf8');
+  assert.match(acquisitionScript, /https:\/\/download\.wireguard\.com\/windows-client\//);
+  assert.match(acquisitionScript, /Get-AuthenticodeSignature/);
+  assert.match(acquisitionScript, /WireGuard/);
+  assert.match(dependencyInstaller, /DO_NOT_LAUNCH=1/);
+  assert.match(dependencyInstaller, /Verb = "runas"/);
+  assert.match(dependencyInstaller, /WireGuard/);
   assert.match(serviceSource, /\/installtunnelservice/);
   assert.match(serviceSource, /\/uninstalltunnelservice/);
 }
