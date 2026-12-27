@@ -12,6 +12,8 @@ const {
   saveVpnSessionHistory,
   loadActiveVpnSession,
   saveActiveVpnSession,
+  loadVpnPreferences,
+  saveVpnPreferences,
   formatBytes,
   formatDuration,
   render,
@@ -98,6 +100,9 @@ assert.equal(bytecount.bytesSent, 1024, 'native adapter transmit counters are no
   assert.deepEqual(loadActiveVpnSession(target), activeSession, 'active session metadata survives a page refresh');
   saveActiveVpnSession(target, null);
   assert.equal(loadActiveVpnSession(target), null, 'active session metadata is cleared after disconnect');
+  assert.deepEqual(loadVpnPreferences(target), { protocolPreference: 'auto', maxRetries: 3 }, 'VPN preferences default safely');
+  saveVpnPreferences(target, { protocolPreference: 'sstp', maxRetries: 5 });
+  assert.deepEqual(loadVpnPreferences(target), { protocolPreference: 'sstp', maxRetries: 5 }, 'advanced VPN preferences persist');
 }
 
 {
