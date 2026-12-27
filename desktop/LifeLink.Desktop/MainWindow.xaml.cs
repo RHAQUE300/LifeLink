@@ -2847,9 +2847,8 @@ public partial class MainWindow : Window
                 throw new NotSupportedException("LifeLink currently accepts WireGuard .conf provider profiles in this importer.");
             if (_wireGuardEngine is null) throw new InvalidOperationException("LifeLink WireGuard engine is unavailable.");
 
-            // The MSI is bundled with full Windows packages and is installed
-            // only when the user first connects a WireGuard provider.
-            await Task.Run(WireGuardDependencyInstaller.EnsureInstalled);
+            // The WireGuard engine validates and pins the profile before
+            // it requests administrator approval to install the signed runtime.
             await _wireGuardEngine.ConnectProfileAsync(
                 GetString(message, "configBase64"),
                 GetString(message, "profileName"));
