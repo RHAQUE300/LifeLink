@@ -1233,7 +1233,7 @@ internal sealed class OpenVpnEngine : IDisposable
             throw new IOException("The saved OpenVPN recovery metadata is invalid. The firewall lock remains active.");
 
         var password = (await File.ReadAllTextAsync(managementPath).ConfigureAwait(false))
-            .Split(['\\r', '\\n'], StringSplitOptions.RemoveEmptyEntries).FirstOrDefault();
+            .Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries).FirstOrDefault();
         if (string.IsNullOrWhiteSpace(password))
             throw new IOException("The saved OpenVPN control credential is missing. The firewall lock remains active.");
 
