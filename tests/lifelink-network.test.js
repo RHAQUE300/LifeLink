@@ -31,8 +31,8 @@ assert.equal(detectImportedProfileType('[Interface]\nPrivateKey = abc\n[Peer]\nP
   'a WireGuard .conf profile is identified from its interface and peer sections');
 assert.equal(detectImportedProfileType('client\ndev tun\nproto udp\nremote vpn.example.net 1194'), 'openvpn',
   'a self-contained OpenVPN client profile is identified from its client and remote directives');
-assert.equal(detectImportedProfileType('client\nremote https://vpn.example.net'), null,
-  'a profile without the required protocol-specific signature must be rejected by the UI detector');
+assert.equal(detectImportedProfileType('remote vpn.example.net 1194 udp'), null,
+  'a profile without the OpenVPN client directive must be rejected by the UI detector');
 
 {
   let stored = null;
