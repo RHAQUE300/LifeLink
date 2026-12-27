@@ -41,6 +41,117 @@ internal sealed class ParsedWireGuardProfile : IDisposable
     public bool IncludesIpv6DefaultRoute { get; }
 
     /// <summary>
+    /// Builds the documented WireGuardNT binary configuration block. The caller
+    /// must zero the returned buffer after sending it to the native adapter API.
+    /// This method only emits full-tunnel routes accepted by the strict parser.
+    /// </summary>
+    public byte[] CreateNativeConfiguration(IPAddress pinnedEndpoint)
+    {
+        ArgumentNullException.ThrowIfNull(pinnedEndpoint);
+        if (pinnedEndpoint.AddressFamily != AddressFamily.InterNetwork ||
+            !VpnConnectorRegistry.IsSafePublicEndpoint(pinnedEndpoint.ToString(), EndpointPort))
+            throw new ArgumentException("The WireGuard endpoint must be pinned to a validated public IPv4 address.", nameof(pinnedEndpoint));
+
+        var source = _configurationUtf8 ?? throw new ObjectDisposedException(nameof(ParsedWireGuardProfile));
+        var values = ParseNormalizedOptions(Encoding.UTF8.GetString(source));
+        var privateKey = DecodeKey(values.Interface["PrivateKey"]);
+        var publicKey = DecodeKey(values.Peer["PublicKey"]);
+        var hasPresharedKey = values.Peer.TryGetValue("PresharedKey", out var presharedText);
+        var presharedKey = hasPresharedKey ? DecodeKey(presharedText!) : new byte[32];
+        var listenPort = ParseNativeInteger(values.Interface.GetValueOrDefault("ListenPort"), 0, 65535);
+        var keepalive = ParseNativeInteger(values.Peer.GetValueOrDefault("PersistentKeepalive"), 0, 65535);
+        var allowedIpCount = IncludesIpv6DefaultRoute ? 2 : 1;
+        const int interfaceSize = 80;
+        const int peerSize = 136;
+        const int allowedIpSize = 24;
+        var result = new byte[interfaceSize + peerSize + allowedIpCount * allowedIpSize];
+        try
+        {
+            // WIREGUARD_INTERFACE (8-byte aligned; 80 bytes on Windows).
+            var interfaceFlags = 2u | 8u; // HAS_PRIVATE_KEY | REPLACE_PEERS
+            if (values.Interface.ContainsKey("ListenPort")) interfaceFlags |= 4u;
+            System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(result.AsSpan(0, 4), interfaceFlags);
+            System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(result.AsSpan(4, 2), (ushort)listenPort);
+            privateKey.CopyTo(result, 8);
+            System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(result.AsSpan(72, 4), 1u);
+
+            // WIREGUARD_PEER (8-byte aligned; 136 bytes on Windows).
+            const int peerOffset = interfaceSize;
+            var peerFlags = 1u | 8u | 32u; // HAS_PUBLIC_KEY | HAS_ENDPOINT | REPLACE_ALLOWED_IPS
+            if (hasPresharedKey) peerFlags |= 2u;
+            if (values.Peer.ContainsKey("PersistentKeepalive")) peerFlags |= 4u;
+            System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(result.AsSpan(peerOffset, 4), peerFlags);
+            publicKey.CopyTo(result, peerOffset + 8);
+            if (hasPresharedKey) presharedKey.CopyTo(result, peerOffset + 40);
+            System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(result.AsSpan(peerOffset + 72, 2), (ushort)keepalive);
+
+            // SOCKADDR_INET IPv4 endpoint: family, network-order port, address, padding.
+            System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(result.AsSpan(peerOffset + 76, 2), 2);
+            System.Buffers.Binary.BinaryPrimitives.WriteUInt16BigEndian(result.AsSpan(peerOffset + 78, 2), (ushort)EndpointPort);
+            pinnedEndpoint.GetAddressBytes().CopyTo(result, peerOffset + 80);
+            System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(result.AsSpan(peerOffset + 128, 4), (uint)allowedIpCount);
+
+            // WIREGUARD_ALLOWED_IP entries. AF_INET=2 and AF_INET6=23.
+            var allowedOffset = interfaceSize + peerSize;
+            System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(result.AsSpan(allowedOffset + 16, 2), 2);
+            result[allowedOffset + 18] = 0; // IPv4 /0.
+            if (IncludesIpv6DefaultRoute)
+            {
+                allowedOffset += allowedIpSize;
+                System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(result.AsSpan(allowedOffset + 16, 2), 23);
+                result[allowedOffset + 18] = 0; // IPv6 /0.
+            }
+            return result;
+        }
+        catch
+        {
+            CryptographicOperations.ZeroMemory(result);
+            throw;
+        }
+        finally
+        {
+            CryptographicOperations.ZeroMemory(privateKey);
+            CryptographicOperations.ZeroMemory(publicKey);
+            CryptographicOperations.ZeroMemory(presharedKey);
+        }
+    }
+
+    private static (Dictionary<string, string> Interface, Dictionary<string, string> Peer) ParseNormalizedOptions(string configuration)
+    {
+        var interfaceValues = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        var peerValues = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        var current = interfaceValues;
+        foreach (var line in configuration.Split('\\n'))
+        {
+            var trimmed = line.Trim();
+            if (trimmed.Equals("[Peer]", StringComparison.OrdinalIgnoreCase)) { current = peerValues; continue; }
+            if (trimmed.Length == 0 || trimmed.StartsWith('#') || trimmed.Equals("[Interface]", StringComparison.OrdinalIgnoreCase)) continue;
+            var separator = trimmed.IndexOf('=');
+            if (separator > 0) current[trimmed[..separator].Trim()] = trimmed[(separator + 1)..].Trim();
+        }
+        return (interfaceValues, peerValues);
+    }
+
+    private static byte[] DecodeKey(string value)
+    {
+        var key = Convert.FromBase64String(value);
+        if (key.Length != 32 || key.All(item => item == 0))
+        {
+            CryptographicOperations.ZeroMemory(key);
+            throw new FormatException("A WireGuard key no longer matches the validated 32-byte format.");
+        }
+        return key;
+    }
+
+    private static int ParseNativeInteger(string? value, int min, int max)
+    {
+        if (value is null) return 0;
+        if (!int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out var parsed) || parsed < min || parsed > max)
+            throw new FormatException("A WireGuard numeric option is outside its validated range.");
+        return parsed;
+    }
+
+    /// <summary>
     /// Returns a short-lived copy of the profile with the outer endpoint pinned
     /// to one validated public IPv4 address for the firewall exception.
     /// The caller must zero the returned bytes after securely writing them.
