@@ -389,6 +389,7 @@ internal static class WindowsWireGuardTunnelService
         builder.AppendLine("$serviceName = " + service);
         builder.AppendLine("$adapterName = " + adapter);
         builder.AppendLine("$configPath = " + config);
+        builder.AppendLine("$statusPath = " + PowerShellLiteral(ActiveStatusPath));
         builder.AppendLine("$services = @(Get-Service -ErrorAction Stop | Where-Object { $_.Name -eq $serviceName } | Select-Object -First 1)");
         builder.AppendLine("if ($services.Count -gt 0) {");
         builder.AppendLine("  $service = $services[0]");
@@ -420,6 +421,8 @@ internal static class WindowsWireGuardTunnelService
         builder.AppendLine("  $routes = @(Get-NetRoute -InterfaceIndex $adapter.ifIndex -ErrorAction Stop | Where-Object { $_.DestinationPrefix -in @('0.0.0.0/0','::/0') })");
         builder.AppendLine("  if ($routes.Count -gt 0) { throw 'A default route still uses the LifeLink WireGuard adapter; the firewall lock was retained.' }");
         builder.AppendLine("}");
+        builder.AppendLine("foreach ($statusFile in @($statusPath, ($statusPath + '.tmp'))) { if (Test-Path -LiteralPath $statusFile) { Remove-Item -LiteralPath $statusFile -Force -ErrorAction Stop } }");
+        builder.AppendLine("if ((Test-Path -LiteralPath $statusPath) -or (Test-Path -LiteralPath ($statusPath + '.tmp'))) { throw 'The LifeLink WireGuard handshake status files could not be deleted.' }");
         builder.AppendLine("if (Test-Path -LiteralPath $configPath) { Remove-Item -LiteralPath $configPath -Force -ErrorAction Stop }");
         builder.AppendLine("if (Test-Path -LiteralPath $configPath) { throw 'The private LifeLink WireGuard configuration could not be deleted.' }");
         return builder.ToString();
