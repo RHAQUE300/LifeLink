@@ -407,7 +407,7 @@ internal sealed class LifeLinkVpnEngine : IDisposable
         if (!VpnConnectorRegistry.IsSafePublicEndpoint(host, 443))
             throw new ArgumentException("The selected public VPN server address is invalid.", nameof(host));
 
-        await _connectionLock.WaitAsync(cancellationToken).ConfigureAwait(false);
+        await _connectionLock.WaitAsync(CancellationToken.None).ConfigureAwait(false);
         using var connectCancellation = new CancellationTokenSource();
         _activeConnectCancellation = connectCancellation;
         var cancellationToken = connectCancellation.Token;
@@ -726,19 +726,19 @@ internal sealed class LifeLinkVpnEngine : IDisposable
         if (_activeConnector is WindowsWireGuardConnector)
         {
             await _killSwitch.DisableAsync(
-                cancellationToken, WindowsWireGuardTunnelService.BuildStopScript()).ConfigureAwait(false);
+                CancellationToken.None, WindowsWireGuardTunnelService.BuildStopScript()).ConfigureAwait(false);
             WindowsWireGuardTunnelService.DeleteStagedProfile();
             _activeConnector = null;
             return;
         }
 
-        await _activeConnector!.DisconnectAsync(cancellationToken).ConfigureAwait(false);
+        await _activeConnector!.DisconnectAsync(CancellationToken.None).ConfigureAwait(false);
         _activeConnector = null;
         if (_killSwitch.IsActive)
-            await _killSwitch.DisableAsync(cancellationToken).ConfigureAwait(false);
+            await _killSwitch.DisableAsync(CancellationToken.None).ConfigureAwait(false);
     }
 
-    public Task DisconnectAsync() => DisconnectAsync(cancellationToken);
+    public Task DisconnectAsync() => DisconnectAsync(CancellationToken.None);
 
     public async Task DisconnectAsync(CancellationToken cancellationToken)
     {
