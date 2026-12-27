@@ -4,6 +4,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using System.Runtime.InteropServices;
 using Velopack;
+using LifeLink.Desktop.Vpn;
 
 namespace LifeLink.Desktop;
 
@@ -22,6 +23,12 @@ public partial class App : Application
     [STAThread]
     public static void Main(string[] args)
     {
+        if (WindowsWireGuardTunnelService.TryRunServiceMode(args, out var serviceExitCode))
+        {
+            Environment.ExitCode = serviceExitCode;
+            return;
+        }
+
         AppDomain.CurrentDomain.UnhandledException += (_, eventArgs) =>
             StartupDiagnostics.Write("Unhandled AppDomain exception", eventArgs.ExceptionObject as Exception);
         TaskScheduler.UnobservedTaskException += (_, eventArgs) =>
@@ -35,7 +42,10 @@ public partial class App : Application
 
         try
         {
-            VelopackApp.Build().Run();
+            VelopackApp.Build()
+                .OnBeforeUninstallFastCallback(_ => LifeLinkVpnEngine.CleanupForInstallerLifecycle("uninstall"))
+                .OnBeforeUpdateFastCallback(_ => LifeLinkVpnEngine.CleanupForInstallerLifecycle("update"))
+                .Run();
             StartupDiagnostics.Write("Velopack startup hooks completed.");
         }
         catch (Exception ex)

@@ -18,5 +18,7 @@
     <PackageReference Include="Velopack" Version="1.2.161" />
     <Resource Include="../../lifelink-icon-192.png" Link="Assets/lifelink-icon-192.png" />
     <Content Include="../../assets/sounds/*.wav" Link="Assets/Sounds/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <Content Include="../installer/THIRD_PARTY_NOTICES.md" Link="THIRD_PARTY_NOTICES.md" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <Content Include="../installer/licenses/*.txt" Link="Licenses/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

@@ -64,7 +64,8 @@ internal sealed class VpnConnectorRegistry
     public static IReadOnlyList<VpnProtocolDescriptor> Catalog { get; } =
         new ReadOnlyCollection<VpnProtocolDescriptor>(new[]
         {
-            Descriptor(VpnProtocol.WireGuard, "WireGuard", new[] { 51820 }, VpnCredentialKind.PublicKey),
+            new VpnProtocolDescriptor(VpnProtocol.WireGuard, "WireGuard", new[] { 51820 }.ToHashSet(),
+                new[] { VpnCredentialKind.PublicKey }.ToHashSet(), SupportsConfigurationImport: true),
             Descriptor(VpnProtocol.SoftEther, "SoftEther", new[] { 443, 992, 1194, 5555 }, VpnCredentialKind.UsernamePassword, VpnCredentialKind.Certificate),
             Descriptor(VpnProtocol.Ikev2, "IKEv2/IPsec", new[] { 500, 4500 }, VpnCredentialKind.Certificate, VpnCredentialKind.UsernamePassword),
             Descriptor(VpnProtocol.Sstp, "SSTP", new[] { 443 }, VpnCredentialKind.Certificate, VpnCredentialKind.UsernamePassword),
@@ -191,7 +192,7 @@ internal static class VpnProfileTranslator
             throw new ArgumentException("The published relay IP address is invalid.", nameof(ipAddress));
 
         var descriptor = VpnConnectorRegistry.Catalog.Single(x => x.Protocol == protocol);
-        if (protocol != VpnProtocol.Sstp &&
+        if (protocol is not (VpnProtocol.Sstp or VpnProtocol.WireGuard) &&
             !descriptor.CommonPorts.Contains(port) && port is not (80 or 443 or 1194 or 51820))
             throw new ArgumentException("The advertised port is not recognised for this protocol.", nameof(port));
         if (!descriptor.CredentialKinds.Contains(credentialKind))

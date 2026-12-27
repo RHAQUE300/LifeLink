@@ -3,6 +3,7 @@ const fs = require('node:fs');
 
 const project = fs.readFileSync('desktop/LifeLink.Desktop/LifeLink.Desktop.csproj', 'utf8');
 const app = fs.readFileSync('desktop/LifeLink.Desktop/App.xaml.cs', 'utf8');
+const vpnEngine = fs.readFileSync('desktop/LifeLink.Desktop/Vpn/LifeLinkVpnEngine.cs', 'utf8');
 const window = fs.readFileSync('desktop/LifeLink.Desktop/MainWindow.xaml.cs', 'utf8');
 const windowXaml = fs.readFileSync('desktop/LifeLink.Desktop/MainWindow.xaml', 'utf8');
 const agentBridge = fs.readFileSync('desktop/LifeLink.Desktop/BackgroundAgentBridge.cs', 'utf8');
@@ -18,8 +19,18 @@ assert.match(project, /<PackageReference Include="Velopack" Version="1\.2\.161" 
 assert.match(project, /<ApplicationDefinition Remove="App\.xaml" \/>/);
 assert.match(project, /<Page Include="App\.xaml" \/>/);
 assert.match(project, /<StartupObject>LifeLink\.Desktop\.App<\/StartupObject>/);
-assert.ok(app.indexOf('VelopackApp.Build().Run();') < app.indexOf('app.InitializeComponent();'),
+assert.ok(app.indexOf('VelopackApp.Build()') < app.indexOf('app.InitializeComponent();'),
   'Velopack hooks must execute before WPF initialization');
+assert.ok(app.includes('.OnBeforeUninstallFastCallback(_ => LifeLinkVpnEngine.CleanupForInstallerLifecycle("uninstall"))'),
+  'uninstall must invoke LifeLink’s verified VPN disconnect path before application files are removed');
+assert.ok(app.includes('.OnBeforeUpdateFastCallback(_ => LifeLinkVpnEngine.CleanupForInstallerLifecycle("update"))'),
+  'updates must disconnect the privileged tunnel before replacing the executable');
+assert.ok(app.includes('CleanupForInstallerLifecycle'),
+  'installer lifecycle cleanup must be implemented by the native VPN engine');
+assert.match(vpnEngine, /DisconnectAsync\(CancellationToken cancellationToken\)/,
+  'installer lifecycle teardown must support a bounded cancellation token');
+assert.match(vpnEngine, /TimeSpan\.FromSeconds\(24\)/,
+  'installer lifecycle cleanup must finish within Velopack’s 30-second hook limit');
 assert.ok(app.includes('DesktopProtocolRouter.GetSupportedLaunchUri(_startupArguments)'),
   'the custom entry point must preserve LifeLink protocol launch arguments');
 assert.ok(window.includes('new GithubSource("https://github.com/RHAQUE300/LifeLink", null, false)'));
@@ -85,6 +96,25 @@ assert.match(release, /push:\s*\n\s*branches:\s*\n\s*- main/);
 assert.doesNotMatch(release, /workflow_run:/,
   'desktop releases must run on every main push rather than depend on another workflow');
 assert.ok(window.includes('Closing += MainWindow_Closing'));
+const vpnCloseStart = window.indexOf('private void MainWindow_Closing');
+const vpnCloseEnd = window.indexOf('private async Task CloseAfterVpnDisconnectAsync', vpnCloseStart);
+const vpnCloseHandler = window.slice(vpnCloseStart, vpnCloseEnd);
+const vpnDisconnectStart = vpnCloseEnd;
+const vpnDisconnectEnd = window.indexOf('private void MainWindow_Closed', vpnDisconnectStart);
+const vpnDisconnectHandler = window.slice(vpnDisconnectStart, vpnDisconnectEnd);
+assert.ok(vpnCloseHandler.includes('e.Cancel = true') &&
+          vpnCloseHandler.includes('_ = CloseAfterVpnDisconnectAsync()'),
+  'an active or uncertain VPN state must cancel normal window closing until verified disconnect finishes');
+assert.ok(vpnDisconnectHandler.includes('await _lifeLinkVpnEngine.DisconnectAsync()') &&
+          vpnDisconnectHandler.indexOf('await _lifeLinkVpnEngine.DisconnectAsync()') <
+            vpnDisconnectHandler.indexOf('Dispatcher.BeginInvoke(new Action(Close))') &&
+          vpnDisconnectHandler.includes('VPN still active'),
+  'LifeLink must close only after verified VPN disconnect and remain open if teardown fails');
+assert.ok(window.includes('manager.WaitExitThenApplyUpdates(pending, silent: false, restart: false)'),
+  'the in-app update is applied from the post-disconnect normal closing path');
+assert.match(installDocs, /Disconnect before uninstalling/i);
+assert.match(desktopDocs, /before-uninstall and before-update hooks/);
+assert.match(desktopDocs, /administrator approval/);
 assert.match(release, /branches:\s*\n\s*- main/);
 assert.match(release, /Calculate the next three-part LifeLink release version/);
 assert.match(release, /\$patch -ge 100/);
@@ -104,7 +134,9 @@ assert.ok(release.includes('--icon desktop/LifeLink.Desktop/Assets/lifelink.ico'
 assert.ok(project.includes('<ApplicationIcon>Assets\\lifelink.ico</ApplicationIcon>'));
 assert.ok(app.includes('SetCurrentProcessExplicitAppUserModelID'));
 assert.match(installDocs, /Windows Start menu/);
-assert.match(installDocs, /does not download, install or configure any third-party VPN application or runtime/);
+assert.match(installDocs, /does not install or launch a separate third-party VPN desktop application/);
+assert.match(installDocs, /official embeddable tunnel-service runtime/);
+assert.match(installDocs, /Import WireGuard \.conf/);
 assert.match(release, /LifeLink-Installer-\$rid\.msi/);
 assert.match(release, /LifeLink-Portable-\$rid\.zip/);
 assert.match(release, /\$packVersion = "\$\(\$env\:LIFELINK_VERSION\)-\$rid"/);
@@ -120,6 +152,10 @@ assert.match(release, /--merge/);
 assert.match(desktopBuild, /--msi/);
 assert.match(desktopBuild, /--instLocation PerMachine/);
 assert.match(desktopBuild, /--noPortable/);
+assert.match(desktopBuild, /sparse-checkout:\s*\|?\s*\n\s*\.overlay/);
+assert.match(release, /sparse-checkout:\s*\|?\s*\n\s*\.overlay/);
+assert.doesNotMatch(release, /path: third_party\/wireguard-windows\s*\n\s*sparse-checkout-cone-mode: true/,
+  'the release pipeline must not clone the complete WireGuard Windows repository');
 assert.match(desktopBuild, /LifeLink-Portable-\$rid\.zip/);
 assert.match(desktopBuild, /LifeLink-Windows-\$\{\{ matrix\.rid \}\}-Packages/);
 assert.match(desktopBuild, /rid: \[win-arm64, win-x64, win-x86\]/);

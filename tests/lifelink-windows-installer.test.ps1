@@ -22,6 +22,16 @@ function Assert-NotContains([string]$Text, [string]$Pattern, [string]$Message) {
     if ($Text -match $Pattern) { throw $Message }
 }
 
+$lifecycleStart = $vpnEngine.IndexOf("internal static void CleanupForInstallerLifecycle", [System.StringComparison]::Ordinal)
+$lifecycleEnd = $vpnEngine.IndexOf("public event Action<string, string, bool>? StatusChanged", $lifecycleStart, [System.StringComparison]::Ordinal)
+if ($lifecycleStart -lt 0 -or $lifecycleEnd -le $lifecycleStart) {
+    throw "Could not isolate the installer VPN cleanup lifecycle method."
+}
+$lifecycle = $vpnEngine.Substring($lifecycleStart, $lifecycleEnd - $lifecycleStart)
+Assert-Contains $lifecycle 'catch \(Exception ex\)' "Installer lifecycle must detect VPN cleanup failures."
+Assert-Contains $lifecycle 'throw;' "Installer update/uninstall must abort when VPN teardown is not verified; silently continuing could orphan the SYSTEM tunnel or firewall lock."
+
+
 foreach ($rid in @("win-x64", "win-x86", "win-arm64")) {
     Assert-Contains $build ([regex]::Escape($rid)) "Build matrix is missing $rid."
     Assert-Contains $release ([regex]::Escape($rid)) "Release workflow is missing $rid."
@@ -50,8 +60,11 @@ Assert-Contains $vpnCompatibility 'VpnConnectorRegistry' "Protocol compatibility
 Assert-Contains $vpnCompatibility 'WireGuard' "The protocol compatibility catalogue must include WireGuard as a future independent connector."
 Assert-Contains $vpnCompatibility 'SoftEther' "The protocol compatibility catalogue must include SoftEther as a future independent connector."
 Assert-Contains $vpnCompatibility 'Sstp' "The protocol compatibility catalogue must include SSTP."
-Assert-Contains $docs 'does not download, install or configure any third-party VPN application' "Windows installer docs must confirm there is no external VPN prerequisite."
-Assert-Contains $desktopDocs 'does not install, launch, wrap or depend on a third-party VPN application' "Desktop docs must explain the native VPN boundary."
+Assert-Contains $docs 'does not install or launch a separate third-party VPN desktop application' "Windows installer docs must confirm that no separate VPN desktop app is installed."
+Assert-Contains $docs 'official embeddable tunnel-service runtime' "Windows installer docs must describe the embedded WireGuard tunnel runtime."
+Assert-Contains $docs 'Import WireGuard .conf' "Windows installer docs must explain the imported WireGuard profile path."
+Assert-Contains $desktopDocs 'official embeddable tunnel-service library' "Desktop docs must describe the embedded WireGuard connector."
+Assert-Contains $desktopDocs 'does not install, launch or wrap a separate third-party VPN desktop application' "Desktop docs must confirm the separate VPN desktop app is not installed."
 Assert-Contains $macDocs 'Network Extension' "macOS docs must identify the native implementation path."
 Assert-Contains $macBuild 'LifeLink-macOS-Universal\.dmg' "macOS must build an installable DMG."
 Assert-Contains $macBuild 'LifeLink-macOS-Universal-Portable\.zip' "macOS must create a portable app ZIP fallback."

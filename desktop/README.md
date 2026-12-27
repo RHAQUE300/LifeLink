@@ -74,11 +74,14 @@ Automatic maintenance deliberately does **not** clear service-worker registratio
 
 The WebView2 public browsing-data API exposes disk-cache and history cleanup, but not an independent Code Cache cleanup operation. LifeLink therefore does not delete Chromium profile directories or manipulate open browser databases directly. Service Worker and Code Cache storage may remain substantial; reducing those safely requires separate profiling and targeted app/site changes rather than blanket deletion. Each scheduled run also records the measured sizes of the Disk Cache, Code Cache, Service Worker (including CacheStorage, ScriptCache, and Database subfolders), IndexedDB, and Local Storage directories before and after cleanup. This makes it possible to verify which stores are growing without modifying protected data.
 
+## VPN uninstall safety
+
+LifeLink's Velopack before-uninstall and before-update hooks invoke the normal verified VPN disconnect path. Machine-wide cleanup may request administrator approval to stop the SYSTEM-owned WireGuard service and remove the firewall policy. Disconnect manually before uninstalling whenever possible. If elevation is cancelled, the hook times out, or the process is forcibly terminated, cleanup is not guaranteed and the fail-closed firewall policy may remain. Reinstall the same package and use **Disconnect** to recover. Validate this lifecycle on real Windows installations before production release.
 ## Native LifeLink VPN
 
-LifeLink's Windows VPN feature is being rebuilt as an independent product subsystem. The desktop host owns server discovery, endpoint validation, connection orchestration, status reporting and diagnostics. The first native connectors use Windows' built-in Remote Access Service (RAS) and SSTP/L2TP-IPsec networking stacks; LifeLink does not install, launch, wrap or depend on a third-party VPN application.
+LifeLink's Windows VPN feature is an independent product subsystem. The desktop host owns server discovery, endpoint validation, connection orchestration, status reporting and diagnostics. SSTP and L2TP/IPsec use Windows' built-in Remote Access Service (RAS) and networking stacks. Imported WireGuard profiles use the official embeddable tunnel-service library and its unmodified WireGuardNT runtime DLL, bundled with LifeLink. LifeLink does not install, launch or wrap a separate third-party VPN desktop application.
 
-The current Windows connectors support SSTP and L2TP/IPsec when the official relay listing explicitly advertises that protocol. LifeLink resolves the selected server against the official directory, preserves the advertised SSTP TLS hostname and custom port, and verifies the published relay IP before connecting. The desktop engine validates the full IPv4 default route and monitors it while connected. Protocols in the compatibility catalogue are not advertised as connectable until their independent connectors are implemented and tested.
+The current Windows connectors support SSTP and L2TP/IPsec when the official relay listing explicitly advertises that protocol, plus imported WireGuard profiles supplied by the user’s VPN provider. WireGuard imports currently support one peer with full-tunnel IPv4 and optional IPv6 routing; split-tunnel, multi-peer, hook-based and IPv6 outer-endpoint profiles are rejected. LifeLink does not supply WireGuard server keys or credentials and does not list generic VPN Gate relays as WireGuard servers. For SSTP/L2TP, LifeLink resolves the selected server against the official directory, preserves the advertised SSTP TLS hostname and custom port, and verifies the published relay IP before connecting. The desktop engine validates routes and monitors them while connected. SoftEther and IKEv2 remain catalogue-only until independent connectors are implemented and tested.
 
 This is an early implementation, not a substitute for an audited commercial VPN service. Before a native Windows tunnel starts, LifeLink requests administrator approval to install persistent Windows Defender Firewall rules on wired and Wi-Fi interfaces. Those rules block off-tunnel public IPv4 traffic except the selected relay, block off-tunnel IPv6, and block common DNS/name-resolution ports. The policy remains installed if LifeLink exits unexpectedly and is removed only after tunnel teardown is confirmed. Protection is deliberately described as limited: other network adapters and full DNS leak protection are not verified. Live DNS/IPv6 leak testing, route-loss testing on real Windows hardware, independent security review and relay trust assessment remain outstanding. Do not use unknown volunteer relays for sensitive traffic.
 
@@ -94,7 +97,7 @@ Native Windows and Android apps launch as their own windows. They are not compos
 ## Boundaries and remaining work
 
 - The integrated WebView2 browser, Apps handoff and Browser Data Library are the first implementation stage.
-- Per-website Direct → Proxy → VPN fallback, pre-flight compatibility assessment and automated connection recommendations are not implemented in this stage. The native LifeLink VPN subsystem is implemented in the desktop host and uses Windows' built-in networking stack.
+- Per-website Direct → Proxy → VPN fallback, pre-flight compatibility assessment and automated connection recommendations are not implemented in this stage. The native LifeLink VPN subsystem is implemented in the desktop host, using Windows RAS for SSTP/L2TP and the embedded WireGuard tunnel service for imported profiles.
 - External browsers' live open tabs, saved passwords databases, cookie stores, autofill secrets and payment stores are not bulk-decrypted. Use supported explicit exports where available.
 - The hosted PWA cannot host the native WebView2 surface. It hands browser/app actions to LifeLink Desktop or offers the desktop download workflow.
 - WebView2 permissions such as camera, microphone and location are requested per website.
@@ -107,7 +110,7 @@ The normal LifeLink website remains usable in Edge, mobile browsers and as an in
 
 ## Windows installation and updates
 
-The recommended Windows download is an architecture-specific offline Setup EXE. It embeds the LifeLink MSI only; it does not install or require a separate VPN application.
+The recommended Windows download is an architecture-specific offline Setup EXE. It embeds the LifeLink MSI and the architecture-matched WireGuard tunnel runtime; it does not install or require a separate VPN desktop application.
 
 | Architecture | Recommended setup | Standalone MSI | Portable ZIP |
 | --- | --- | --- | --- |
