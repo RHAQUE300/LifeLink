@@ -1,20 +1,18 @@
-using System.Buffers.Binary;
-using System.ComponentModel;
 using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 using System.Net;
 using System.Net.NetworkInformation;
-using System.Security.Cryptography;
 using System.Security.Principal;
 using System.Text;
-using System.Runtime.InteropServices;
 
 namespace LifeLink.Desktop.Vpn;
 
 /// <summary>
-/// Hosts the official WireGuard embeddable tunnel DLL as a LifeLink-owned
-/// Windows service. The separate WireGuard desktop application is not used.
+/// LifeLink integration with the official WireGuard for Windows installation.
+/// WireGuard owns its signed binaries, driver, manager and per-tunnel Windows
+/// service. LifeLink invokes the documented wireguard.exe commands and presents
+/// connection state in the LifeLink workspace; it does not host WireGuard DLLs.
 /// </summary>
 internal static class WindowsWireGuardTunnelService
 {
@@ -27,139 +25,102 @@ internal static class WindowsWireGuardTunnelService
 
     public static string ActiveConfigPath => Path.Combine(ActiveDirectory, "LifeLink.conf");
     public static string ActiveStatusPath => Path.Combine(ActiveDirectory, "LifeLink.status");
-
     public static string StagedConfigPath => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
         "LifeLink", "Vpn", "WireGuard", "LifeLink.staging.conf");
 
-    [DllImport("tunnel.dll", EntryPoint = "WireGuardTunnelService",
-        CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
-    [return: MarshalAs(UnmanagedType.I1)]
-    private static extern bool RunTunnelService([MarshalAs(UnmanagedType.LPWStr)] string configurationPath);
+    public static void WriteProfile(byte[] configuration)
+    {
+        ArgumentNullException.ThrowIfNull(configuration);
+        if (!OperatingSystem.IsWindows())
+            throw new PlatformNotSupportedException("The official WireGuard for Windows client is required.");
+        if (configuration.Length is < 1 or > 32 * 1024)
+            throw new ArgumentException("The WireGuard configuration must be between 1 byte and 32 KiB.", nameof(configuration));
 
-    [DllImport("wireguard.dll", EntryPoint = "WireGuardOpenAdapter",
-        CallingConvention = CallingConvention.StdCall, SetLastError = true, ExactSpelling = true)]
-    private static extern IntPtr OpenWireGuardAdapter([MarshalAs(UnmanagedType.LPWStr)] string name);
+        var directory = Path.GetDirectoryName(StagedConfigPath)!;
+        Directory.CreateDirectory(directory);
+        using var stream = new FileStream(StagedConfigPath, FileMode.Create, FileAccess.Write, FileShare.None, 4096, FileOptions.WriteThrough);
+        stream.Write(configuration);
+        stream.Flush(flushToDisk: true);
+    }
 
-    [DllImport("wireguard.dll", EntryPoint = "WireGuardCloseAdapter",
-        CallingConvention = CallingConvention.StdCall, ExactSpelling = true)]
-    private static extern void CloseWireGuardAdapter(IntPtr adapter);
-
-    [DllImport("wireguard.dll", EntryPoint = "WireGuardGetConfiguration",
-        CallingConvention = CallingConvention.StdCall, SetLastError = true, ExactSpelling = true)]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    private static extern bool GetWireGuardConfiguration(
-        IntPtr adapter, [Out] byte[] interfaceConfiguration, ref uint bytes);
+    public static void DeleteStagedProfile()
+    {
+        try { File.Delete(StagedConfigPath); }
+        catch (Exception ex) { StartupDiagnostics.Write("Could not remove the temporary WireGuard profile staging file.", ex); }
+    }
 
     /// <summary>
-    /// SCM launches the same LifeLink.exe with /service and the private config
-    /// path. This must run before Velopack or the WPF window is initialized.
+    /// Returns the latest authenticated peer handshake reported by the
+    /// official wg.exe utility. A zero timestamp means no handshake yet.
     /// </summary>
-    public static bool TryRunServiceMode(string[] arguments, out int exitCode)
-    {
-        exitCode = 0;
-        if (arguments.Length != 2 ||
-            !arguments[0].Equals("/service", StringComparison.OrdinalIgnoreCase))
-            return false;
-
-        var configurationPath = Path.GetFullPath(arguments[1]);
-        var statusPath = ActiveStatusPath;
-        try
-        {
-            if (!OperatingSystem.IsWindows() || !File.Exists(configurationPath))
-            {
-                exitCode = 2;
-                return true;
-            }
-
-            // WireGuardNT adapter statistics require the service's elevated
-            // security context. Publish only the non-secret handshake time to
-            // a SYSTEM-owned ProgramData directory that the signed-in user can
-            // read but cannot modify (preventing reparse-point writes by SYSTEM).
-            TryDelete(statusPath);
-            TryDelete(statusPath + ".tmp");
-            WriteHandshakeStatusFile(statusPath, null);
-            using var monitorCancellation = new CancellationTokenSource();
-            var monitorTask = MonitorPeerHandshakesAsync(statusPath, monitorCancellation.Token);
-            try
-            {
-                exitCode = RunTunnelService(configurationPath) ? 0 : 1;
-            }
-            finally
-            {
-                monitorCancellation.Cancel();
-                try { monitorTask.GetAwaiter().GetResult(); } catch { }
-                TryDelete(statusPath + ".tmp");
-                TryDelete(statusPath);
-            }
-        }
-        catch
-        {
-            // Never log the config: it contains the user's WireGuard private key.
-            exitCode = 1;
-        }
-        return true;
-    }
-
-    private static async Task MonitorPeerHandshakesAsync(string statusPath, CancellationToken cancellationToken)
-    {
-        DateTime? lastPublished = null;
-        while (!cancellationToken.IsCancellationRequested)
-        {
-            try
-            {
-                var handshake = GetLastPeerHandshakeTimeUtc();
-                if (handshake != lastPublished)
-                {
-                    WriteHandshakeStatusFile(statusPath, handshake);
-                    lastPublished = handshake;
-                }
-            }
-            catch
-            {
-                // The adapter may not exist yet during service startup. Do not
-                // publish an unverified connected state; retry after a short delay.
-            }
-
-            try
-            {
-                await Task.Delay(TimeSpan.FromMilliseconds(500), cancellationToken).ConfigureAwait(false);
-            }
-            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-            {
-                break;
-            }
-        }
-    }
-
-    private static void WriteHandshakeStatusFile(string statusPath, DateTime? handshakeUtc)
-    {
-        var value = handshakeUtc?.ToFileTimeUtc().ToString(CultureInfo.InvariantCulture) ?? "0";
-        var temporaryPath = statusPath + ".tmp";
-        File.WriteAllText(temporaryPath, value, Encoding.ASCII);
-        File.Move(temporaryPath, statusPath, overwrite: true);
-    }
-
-    private static void TryDelete(string path)
-    {
-        try { File.Delete(path); } catch { }
-    }
-
-    /// <summary>Reads the service-published authenticated peer handshake timestamp.</summary>
     internal static DateTime? ReadPublishedPeerHandshakeTimeUtc()
     {
-        if (!File.Exists(ActiveStatusPath))
-            return null;
-        return ParsePublishedPeerHandshakeTimeUtc(File.ReadAllText(ActiveStatusPath, Encoding.ASCII));
+        var wireguard = FindWireGuardExecutable()
+            ?? throw new FileNotFoundException("The official WireGuard for Windows installation could not be found.");
+        var wg = Path.Combine(Path.GetDirectoryName(wireguard)!, "wg.exe");
+        if (!File.Exists(wg))
+            throw new FileNotFoundException("The official WireGuard wg.exe utility is missing from its installation directory.");
+
+        using var process = new Process
+        {
+            StartInfo = new ProcessStartInfo
+            {
+                FileName = wg,
+                UseShellExecute = false,
+                CreateNoWindow = true,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true
+            }
+        };
+        process.StartInfo.ArgumentList.Add("show");
+        process.StartInfo.ArgumentList.Add("LifeLink");
+        process.StartInfo.ArgumentList.Add("latest-handshakes");
+        if (!process.Start())
+            throw new IOException("Windows could not start the official WireGuard status utility.");
+        var stdout = process.StandardOutput.ReadToEndAsync();
+        var stderr = process.StandardError.ReadToEndAsync();
+        if (!process.WaitForExit(5000))
+        {
+            try { process.Kill(entireProcessTree: true); } catch { }
+            throw new TimeoutException("The official WireGuard status utility did not respond within five seconds.");
+        }
+        var output = stdout.GetAwaiter().GetResult();
+        var error = stderr.GetAwaiter().GetResult();
+        if (process.ExitCode != 0)
+            throw new IOException("WireGuard could not read the active tunnel's peer status. " + SafeOutput(error));
+
+        return ParseLatestHandshakeOutput(output);
     }
 
+    internal static DateTime? ParseLatestHandshakeOutput(string output)
+    {
+        ArgumentNullException.ThrowIfNull(output);
+        long latest = 0;
+        foreach (var line in output.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries))
+        {
+            var fields = line.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
+            if (fields.Length != 2 ||
+                !long.TryParse(fields[1], NumberStyles.None, CultureInfo.InvariantCulture, out var timestamp) ||
+                timestamp < 0)
+                throw new InvalidDataException("The official WireGuard utility returned an invalid peer handshake record.");
+            if (timestamp > latest) latest = timestamp;
+        }
+        if (latest == 0) return null;
+        try { return DateTimeOffset.FromUnixTimeSeconds(latest).UtcDateTime; }
+        catch (ArgumentOutOfRangeException ex)
+        {
+            throw new InvalidDataException("WireGuard returned an out-of-range peer handshake timestamp.", ex);
+        }
+    }
+
+    // Retained as a small parser regression seam for older status-file values.
     internal static DateTime? ParsePublishedPeerHandshakeTimeUtc(string value)
     {
         if (string.IsNullOrWhiteSpace(value))
             throw new InvalidDataException("The WireGuard service returned an empty handshake status.");
         var normalized = value.Trim();
-        if (normalized == "0")
-            return null;
+        if (normalized == "0") return null;
         if (!long.TryParse(normalized, NumberStyles.None, CultureInfo.InvariantCulture, out var fileTime) || fileTime <= 0)
             throw new InvalidDataException("The WireGuard service returned an invalid handshake status.");
         try { return DateTime.FromFileTimeUtc(fileTime); }
@@ -169,154 +130,19 @@ internal static class WindowsWireGuardTunnelService
         }
     }
 
-    public static void WriteProfile(byte[] configuration)
-    {
-        ArgumentNullException.ThrowIfNull(configuration);
-        if (!OperatingSystem.IsWindows())
-            throw new PlatformNotSupportedException("The native WireGuard service requires Windows.");
-        if (configuration.Length is < 1 or > 32 * 1024)
-            throw new ArgumentException("The WireGuard configuration must be between 1 byte and 32 KiB.", nameof(configuration));
-
-        var directory = Path.GetDirectoryName(StagedConfigPath)!;
-        Directory.CreateDirectory(directory);
-        using var stream = new FileStream(StagedConfigPath, FileMode.Create, FileAccess.Write, FileShare.None);
-        stream.Write(configuration);
-        stream.Flush(flushToDisk: true);
-    }
-
-    public static void DeleteStagedProfile()
-    {
-        try { File.Delete(StagedConfigPath); }
-        catch { /* The staging copy is user-owned and must never delay safe tunnel teardown. */ }
-    }
-
-
-    /// <summary>
-    /// Reads the kernel's authenticated peer statistics through the official
-    /// WireGuardNT API. The returned configuration buffer contains key material
-    /// and is always zeroed before this method returns.
-    /// </summary>
-    private static DateTime? GetLastPeerHandshakeTimeUtc()
-    {
-        if (!OperatingSystem.IsWindows())
-            throw new PlatformNotSupportedException("WireGuard peer statistics require Windows.");
-
-        var adapter = OpenWireGuardAdapter(AdapterName);
-        if (adapter == IntPtr.Zero)
-            throw new Win32Exception(Marshal.GetLastWin32Error(),
-                "Windows could not open the LifeLink WireGuard adapter to verify its peer handshake.");
-
-        byte[]? buffer = null;
-        try
-        {
-            uint capacity = 1024;
-            var bytesReturned = 0;
-            for (var attempt = 0; attempt < 4; attempt++)
-            {
-                if (capacity is < 80 or > 1_048_576)
-                    throw new IOException("WireGuard returned an invalid configuration-buffer size.");
-                buffer = new byte[(int)capacity];
-                var bytes = capacity;
-                if (GetWireGuardConfiguration(adapter, buffer, ref bytes))
-                {
-                    bytesReturned = bytes > 0 && bytes <= capacity ? checked((int)bytes) : buffer.Length;
-                    break;
-                }
-
-                var error = Marshal.GetLastWin32Error();
-                if (error != 234 || bytes <= capacity)
-                    throw new Win32Exception(error,
-                        "Windows could not read authenticated WireGuard peer statistics.");
-                CryptographicOperations.ZeroMemory(buffer);
-                buffer = null;
-                capacity = bytes;
-            }
-
-            if (buffer is null || bytesReturned == 0)
-                throw new IOException("WireGuard did not return peer statistics within the supported buffer limit.");
-            return ParsePeerLastHandshakeTimeUtc(buffer, bytesReturned);
-        }
-        finally
-        {
-            if (buffer is not null)
-                CryptographicOperations.ZeroMemory(buffer);
-            CloseWireGuardAdapter(adapter);
-        }
-    }
-
-    /// <summary>
-    /// Parses the stable WireGuardNT IOCTL layout used by the official
-    /// WireGuard Windows C# embedding example: 80-byte interface header,
-    /// followed by 136-byte peer records and 24-byte AllowedIP records.
-    /// </summary>
-    internal static DateTime? ParsePeerLastHandshakeTimeUtc(byte[] buffer, int bytesReturned)
-    {
-        ArgumentNullException.ThrowIfNull(buffer);
-        const int interfaceHeaderBytes = 80;
-        const int peerBytes = 136;
-        const int peerLastHandshakeOffset = 120;
-        const int peerAllowedIpCountOffset = 128;
-        const int allowedIpBytes = 24;
-
-        if (bytesReturned < interfaceHeaderBytes || bytesReturned > buffer.Length)
-            throw new InvalidDataException("WireGuard returned a truncated interface configuration.");
-
-        var peerCount = BinaryPrimitives.ReadUInt32LittleEndian(buffer.AsSpan(72, 4));
-        if (peerCount != 1)
-            throw new InvalidDataException("LifeLink expected exactly one WireGuard peer in the active imported profile.");
-
-        var offset = interfaceHeaderBytes;
-        ulong lastHandshakeFileTime = 0;
-        for (uint index = 0; index < peerCount; index++)
-        {
-            if (offset > bytesReturned - peerBytes)
-                throw new InvalidDataException("WireGuard returned a truncated peer configuration.");
-
-            var handshake = BinaryPrimitives.ReadUInt64LittleEndian(
-                buffer.AsSpan(offset + peerLastHandshakeOffset, 8));
-            if (handshake > lastHandshakeFileTime)
-                lastHandshakeFileTime = handshake;
-
-            var allowedIpCount = BinaryPrimitives.ReadUInt32LittleEndian(
-                buffer.AsSpan(offset + peerAllowedIpCountOffset, 4));
-            if (allowedIpCount > 128)
-                throw new InvalidDataException("WireGuard returned an excessive AllowedIPs record count.");
-
-            var nextOffset = checked((long)offset + peerBytes + (long)allowedIpCount * allowedIpBytes);
-            if (nextOffset > bytesReturned)
-                throw new InvalidDataException("WireGuard returned a truncated AllowedIPs list.");
-            offset = checked((int)nextOffset);
-        }
-
-        if (lastHandshakeFileTime == 0)
-            return null;
-        if (lastHandshakeFileTime > (ulong)long.MaxValue)
-            throw new InvalidDataException("WireGuard returned an invalid peer handshake timestamp.");
-        return DateTime.FromFileTimeUtc((long)lastHandshakeFileTime);
-    }
-
     internal static async Task TriggerInitialHandshakeAsync(CancellationToken cancellationToken)
     {
-        // A single outbound probe causes WireGuard to initiate its Noise
-        // handshake even when the machine has no other traffic immediately
-        // after its default route changes. The kernel timestamp, not the ping
-        // reply, is the success criterion.
+        // Sending one outbound packet prompts WireGuard to initiate its peer
+        // handshake; the authenticated timestamp from wg.exe remains the
+        // actual connection-success criterion.
         try
         {
             using var ping = new Ping();
             await ping.SendPingAsync(IPAddress.Parse("1.1.1.1"), 1000)
                 .WaitAsync(cancellationToken).ConfigureAwait(false);
         }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-        {
-            throw;
-        }
-        catch
-        {
-            // ICMP replies may be filtered. Sending the packet is sufficient
-            // to trigger the peer handshake; the authenticated timestamp is
-            // checked independently below.
-        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { throw; }
+        catch { /* ICMP may be filtered; the peer handshake is checked separately. */ }
     }
 
     public static string BuildInstallScript(string executablePath, string stagingConfigurationPath, string userSid, string expectedConfigSha256)
@@ -327,75 +153,45 @@ internal static class WindowsWireGuardTunnelService
             throw new ArgumentException("The validated WireGuard profile SHA-256 must contain exactly 64 hexadecimal characters.", nameof(expectedConfigSha256));
         _ = new SecurityIdentifier(userSid);
 
-        var exe = PowerShellLiteral(Path.GetFullPath(executablePath));
-        var stagingConfig = PowerShellLiteral(Path.GetFullPath(stagingConfigurationPath));
+        var staging = PowerShellLiteral(Path.GetFullPath(stagingConfigurationPath));
         var config = PowerShellLiteral(Path.GetFullPath(ActiveConfigPath));
         var sid = PowerShellLiteral(userSid);
         var service = PowerShellLiteral(ServiceName);
+        var adapter = PowerShellLiteral(AdapterName);
+        var hash = PowerShellLiteral(expectedConfigSha256.ToUpperInvariant());
         var builder = new StringBuilder();
         builder.AppendLine("$ErrorActionPreference = 'Stop'");
-        builder.AppendLine("$serviceName = " + service);
-        builder.AppendLine("$exePath = " + exe);
-        builder.AppendLine("$stagingConfigPath = " + stagingConfig);
+        builder.AppendLine("$stagingConfigPath = " + staging);
         builder.AppendLine("$configPath = " + config);
-        builder.AppendLine("$statusPath = " + PowerShellLiteral(ActiveStatusPath));
-        builder.AppendLine("$expectedConfigSha256 = " + PowerShellLiteral(expectedConfigSha256.ToUpperInvariant()));
-        builder.AppendLine("$userSid = [System.Security.Principal.SecurityIdentifier]::new(" + sid + ")");
-        builder.AppendLine("try {");
-        builder.AppendLine("  $programFilesRoot = [System.IO.Path]::GetFullPath([System.Environment]::GetFolderPath([System.Environment+SpecialFolder]::ProgramFiles))");
-        builder.AppendLine("  $programFilesPrefix = $programFilesRoot + [System.IO.Path]::DirectorySeparatorChar");
-        builder.AppendLine("  $fullExecutablePath = [System.IO.Path]::GetFullPath($exePath)");
-        builder.AppendLine("  if (-not $fullExecutablePath.StartsWith($programFilesPrefix, [System.StringComparison]::OrdinalIgnoreCase)) { throw 'The privileged WireGuard tunnel service requires LifeLink to be installed per-machine under Program Files. Portable or user-writable copies are not supported.' }");
-        builder.AppendLine("  $runtimeDirectory = Split-Path -Parent $exePath");
-        builder.AppendLine("  $runtimeDirectoryItem = Get-Item -LiteralPath $runtimeDirectory -Force -ErrorAction Stop");
-        builder.AppendLine("  if (($runtimeDirectoryItem.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) { throw 'The protected LifeLink runtime directory cannot be a reparse point.' }");
-        builder.AppendLine("  foreach ($runtimeFile in @('tunnel.dll','wireguard.dll')) {");
-        builder.AppendLine("    if (-not (Test-Path -LiteralPath (Join-Path $runtimeDirectory $runtimeFile) -PathType Leaf)) { throw ('The LifeLink WireGuard runtime is missing ' + $runtimeFile + '.') }");
-        builder.AppendLine("  }");
-        builder.AppendLine("  if (-not (Test-Path -LiteralPath $stagingConfigPath -PathType Leaf)) { throw 'The staged WireGuard profile is missing.' }");
-        builder.AppendLine("  $stagingItem = Get-Item -LiteralPath $stagingConfigPath -Force -ErrorAction Stop");
-        builder.AppendLine("  if (($stagingItem.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) { throw 'The staged WireGuard profile cannot be a reparse point.' }");
-        builder.AppendLine("  $stagingHash = (Get-FileHash -LiteralPath $stagingConfigPath -Algorithm SHA256 -ErrorAction Stop).Hash");
-        builder.AppendLine("  if (-not [string]::Equals($stagingHash, $expectedConfigSha256, [System.StringComparison]::OrdinalIgnoreCase)) { throw 'The staged WireGuard profile no longer matches the profile validated by LifeLink.' }");
-        builder.AppendLine("  $programData = [System.IO.Path]::GetFullPath([System.Environment]::GetFolderPath([System.Environment+SpecialFolder]::CommonApplicationData))");
-        builder.AppendLine("  $trustedStatusPath = $programData");
-        builder.AppendLine("  foreach ($segment in @('RHAQUE300','LifeLink','Vpn','WireGuard')) { $trustedStatusPath = Join-Path $trustedStatusPath $segment; if (-not (Test-Path -LiteralPath $trustedStatusPath)) { New-Item -ItemType Directory -Path $trustedStatusPath -ErrorAction Stop | Out-Null }; $directoryItem = Get-Item -LiteralPath $trustedStatusPath -Force -ErrorAction Stop; if (($directoryItem.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) { throw 'The protected WireGuard status path contains a reparse point.' }; $statusAcl = Get-Acl -LiteralPath $trustedStatusPath -ErrorAction Stop; $statusAcl.SetAccessRuleProtection($true, $false); $statusAcl.SetOwner([System.Security.Principal.SecurityIdentifier]::new('S-1-5-18')); foreach ($oldRule in @($statusAcl.Access)) { [void]$statusAcl.RemoveAccessRuleSpecific($oldRule) }; $inherit = [System.Security.AccessControl.InheritanceFlags]::ContainerInherit -bor [System.Security.AccessControl.InheritanceFlags]::ObjectInherit; foreach ($principal in @([System.Security.Principal.SecurityIdentifier]::new('S-1-5-18'), [System.Security.Principal.SecurityIdentifier]::new('S-1-5-32-544'))) { $rule = [System.Security.AccessControl.FileSystemAccessRule]::new($principal, [System.Security.AccessControl.FileSystemRights]::FullControl, $inherit, [System.Security.AccessControl.PropagationFlags]::None, [System.Security.AccessControl.AccessControlType]::Allow); [void]$statusAcl.AddAccessRule($rule) }; $readRule = [System.Security.AccessControl.FileSystemAccessRule]::new($userSid, [System.Security.AccessControl.FileSystemRights]::ReadAndExecute, $inherit, [System.Security.AccessControl.PropagationFlags]::None, [System.Security.AccessControl.AccessControlType]::Allow); [void]$statusAcl.AddAccessRule($readRule); Set-Acl -LiteralPath $trustedStatusPath -AclObject $statusAcl -ErrorAction Stop }");
-        builder.AppendLine("  $statusDirectory = Split-Path -Parent $statusPath");
-        builder.AppendLine("  $configDirectory = Split-Path -Parent $configPath");
-        builder.AppendLine("  if (-not [string]::Equals([System.IO.Path]::GetFullPath($statusDirectory), [System.IO.Path]::GetFullPath($trustedStatusPath), [System.StringComparison]::OrdinalIgnoreCase) -or -not [string]::Equals([System.IO.Path]::GetFullPath($configDirectory), [System.IO.Path]::GetFullPath($trustedStatusPath), [System.StringComparison]::OrdinalIgnoreCase)) { throw 'The configured WireGuard profile and status files must be inside the protected ProgramData directory.' }");
-        builder.AppendLine("  foreach ($protectedFile in @($statusPath, ($statusPath + '.tmp'), $configPath)) { if (Test-Path -LiteralPath $protectedFile) { $protectedItem = Get-Item -LiteralPath $protectedFile -Force -ErrorAction Stop; if (($protectedItem.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) { throw 'A protected WireGuard profile or status file is a reparse point.' }; Remove-Item -LiteralPath $protectedFile -Force -ErrorAction Stop } }");
-        builder.AppendLine("  Copy-Item -LiteralPath $stagingConfigPath -Destination $configPath -Force -ErrorAction Stop");
-        builder.AppendLine("  $activeConfigItem = Get-Item -LiteralPath $configPath -Force -ErrorAction Stop");
-        builder.AppendLine("  if (($activeConfigItem.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) { throw 'The active WireGuard profile cannot be a reparse point.' }");
-        builder.AppendLine("  $activeConfigHash = (Get-FileHash -LiteralPath $configPath -Algorithm SHA256 -ErrorAction Stop).Hash");
-        builder.AppendLine("  if (-not [string]::Equals($activeConfigHash, $expectedConfigSha256, [System.StringComparison]::OrdinalIgnoreCase)) { throw 'The protected WireGuard profile copy does not match the validated profile.' }");
-        builder.AppendLine("  $existingService = Get-Service -Name $serviceName -ErrorAction SilentlyContinue");
-        builder.AppendLine("  if ($null -ne $existingService) {");
-        builder.AppendLine("    if ($existingService.Status -ne 'Stopped') { throw 'An existing LifeLink WireGuard service is not stopped. Use Disconnect to recover it safely.' }");
-        builder.AppendLine("    & sc.exe delete $serviceName | Out-Null");
-        builder.AppendLine("    if ($LASTEXITCODE -ne 0) { throw 'Windows could not remove the previous stopped LifeLink WireGuard service.' }");
-        builder.AppendLine("    for ($attempt = 0; $attempt -lt 30 -and (Get-Service -Name $serviceName -ErrorAction SilentlyContinue); $attempt++) { Start-Sleep -Seconds 1 }");
-        builder.AppendLine("    if (Get-Service -Name $serviceName -ErrorAction SilentlyContinue) { throw 'The previous LifeLink WireGuard service is still marked for deletion.' }");
-        builder.AppendLine("  }");
-        builder.AppendLine("  $binaryPath = '\"' + $exePath + '\" /service \"' + $configPath + '\"'");
-        builder.AppendLine("  New-Service -Name $serviceName -DisplayName 'LifeLink WireGuard Tunnel' -BinaryPathName $binaryPath -StartupType Manual -DependsOn @('Nsi','TcpIp') -ErrorAction Stop | Out-Null");
-        builder.AppendLine("  & sc.exe sidtype $serviceName unrestricted | Out-Null");
-        builder.AppendLine("  if ($LASTEXITCODE -ne 0) { throw 'Windows could not grant the required unrestricted service SID to the WireGuard tunnel.' }");
-        builder.AppendLine("  & sc.exe description $serviceName 'LifeLink-managed WireGuard tunnel' | Out-Null");
-        builder.AppendLine("  if ($LASTEXITCODE -ne 0) { throw 'Windows could not set the LifeLink WireGuard service description.' }");
-        builder.AppendLine("  Start-Service -Name $serviceName -ErrorAction Stop");
-        builder.AppendLine("  $running = $false");
-        builder.AppendLine("  for ($attempt = 0; $attempt -lt 30; $attempt++) {");
-        builder.AppendLine("    $currentService = Get-Service -Name $serviceName -ErrorAction Stop");
-        builder.AppendLine("    if ($currentService.Status -eq 'Running') { $running = $true; break }");
-        builder.AppendLine("    if ($currentService.Status -eq 'Stopped') { throw 'The LifeLink WireGuard tunnel service exited during startup.' }");
-        builder.AppendLine("    Start-Sleep -Seconds 1");
-        builder.AppendLine("  }");
-        builder.AppendLine("  if (-not $running) { throw 'The LifeLink WireGuard tunnel service did not reach Running state within 30 seconds.' }");
-        builder.AppendLine("} catch {");
-        builder.AppendLine("  $createdByThisRun = $false");
-        builder.AppendLine("  throw");
-        builder.AppendLine("}");
+        builder.AppendLine("$serviceName = " + service);
+        builder.AppendLine("$adapterName = " + adapter);
+        builder.AppendLine("$expectedConfigSha256 = " + hash);
+        builder.AppendLine("$userSid = " + sid);
+        builder.AppendLine("$programFiles = [Environment]::GetFolderPath([Environment+SpecialFolder]::ProgramFiles)");
+        builder.AppendLine("$programFilesX86 = [Environment]::GetFolderPath([Environment+SpecialFolder]::ProgramFilesX86)");
+        builder.AppendLine("$wireguardExe = @((Join-Path $programFiles 'WireGuard\\wireguard.exe'), (Join-Path $programFilesX86 'WireGuard\\wireguard.exe')) | Where-Object { Test-Path -LiteralPath $_ -PathType Leaf } | Select-Object -First 1");
+        builder.AppendLine("if (-not $wireguardExe) { throw 'The official WireGuard for Windows application is not installed.' }");
+        builder.AppendLine("if (-not (Test-Path -LiteralPath $stagingConfigPath -PathType Leaf)) { throw 'The staged WireGuard profile is missing.' }");
+        builder.AppendLine("$stagingItem = Get-Item -LiteralPath $stagingConfigPath -Force -ErrorAction Stop");
+        builder.AppendLine("if (($stagingItem.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0) { throw 'The staged WireGuard profile cannot be a reparse point.' }");
+        builder.AppendLine("$stagingHash = (Get-FileHash -LiteralPath $stagingConfigPath -Algorithm SHA256 -ErrorAction Stop).Hash");
+        builder.AppendLine("if (-not [string]::Equals($stagingHash, $expectedConfigSha256, [StringComparison]::OrdinalIgnoreCase)) { throw 'The staged WireGuard profile no longer matches the profile validated by LifeLink.' }");
+        builder.AppendLine("$configDirectory = Split-Path -Parent $configPath");
+        builder.AppendLine("New-Item -ItemType Directory -Force -Path $configDirectory | Out-Null");
+        builder.AppendLine("$directoryItem = Get-Item -LiteralPath $configDirectory -Force -ErrorAction Stop");
+        builder.AppendLine("if (($directoryItem.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0) { throw 'The protected WireGuard profile directory cannot be a reparse point.' }");
+        builder.AppendLine("Copy-Item -LiteralPath $stagingConfigPath -Destination $configPath -Force");
+        builder.AppendLine("$icacls = Join-Path $env:SystemRoot 'System32\\icacls.exe'");
+        builder.AppendLine("& $icacls $configDirectory '/inheritance:r' '/grant:r' ('*' + $userSid + ':(OI)(CI)F') '*S-1-5-18:(OI)(CI)F' '*S-1-5-32-544:(OI)(CI)F' '/T' '/C' | Out-Null");
+        builder.AppendLine("if ($LASTEXITCODE -ne 0) { throw 'Windows could not protect the WireGuard profile directory permissions.' }");
+        builder.AppendLine("if (Get-Service -Name $serviceName -ErrorAction SilentlyContinue) { throw 'A LifeLink WireGuard tunnel service already exists. Disconnect it before importing another profile.' }");
+        builder.AppendLine("& $wireguardExe '/installtunnelservice' $configPath");
+        builder.AppendLine("if ($LASTEXITCODE -ne 0) { throw ('The official WireGuard tunnel installer failed with exit code ' + $LASTEXITCODE) }");
+        builder.AppendLine("$deadline = (Get-Date).AddSeconds(45)");
+        builder.AppendLine("do { $service = Get-Service -Name $serviceName -ErrorAction SilentlyContinue; if ($null -ne $service -and $service.Status -eq 'Running') { break }; Start-Sleep -Milliseconds 500 } while ((Get-Date) -lt $deadline)");
+        builder.AppendLine("if ($null -eq $service -or $service.Status -ne 'Running') { throw 'The official WireGuard tunnel service did not reach Running state.' }");
+        builder.AppendLine("$configItem = Get-Item -LiteralPath $configPath -Force -ErrorAction Stop");
+        builder.AppendLine("if (($configItem.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0) { throw 'The installed WireGuard configuration cannot be a reparse point.' }");
         return builder.ToString();
     }
 
@@ -409,42 +205,28 @@ internal static class WindowsWireGuardTunnelService
         builder.AppendLine("$serviceName = " + service);
         builder.AppendLine("$adapterName = " + adapter);
         builder.AppendLine("$configPath = " + config);
-        builder.AppendLine("$statusPath = " + PowerShellLiteral(ActiveStatusPath));
-        builder.AppendLine("$services = @(Get-Service -ErrorAction Stop | Where-Object { $_.Name -eq $serviceName } | Select-Object -First 1)");
-        builder.AppendLine("if ($services.Count -gt 0) {");
-        builder.AppendLine("  $service = $services[0]");
-        builder.AppendLine("  if ($service.Status -ne 'Stopped') {");
-        builder.AppendLine("    Stop-Service -Name $serviceName -Force -ErrorAction Stop");
-        builder.AppendLine("    $stopped = $false");
-        builder.AppendLine("    for ($attempt = 0; $attempt -lt 45; $attempt++) {");
-        builder.AppendLine("      $services = @(Get-Service -ErrorAction Stop | Where-Object { $_.Name -eq $serviceName } | Select-Object -First 1)");
-        builder.AppendLine("      if ($services.Count -eq 0 -or $services[0].Status -eq 'Stopped') { $stopped = $true; break }");
-        builder.AppendLine("      Start-Sleep -Seconds 1");
-        builder.AppendLine("    }");
-        builder.AppendLine("    if (-not $stopped) { throw 'Windows did not confirm that the LifeLink WireGuard tunnel service stopped. The firewall lock was retained.' }");
-        builder.AppendLine("  }");
-        builder.AppendLine("  & sc.exe delete $serviceName | Out-Null");
-        builder.AppendLine("  if ($LASTEXITCODE -ne 0 -and $LASTEXITCODE -ne 1060) { throw 'Windows could not remove the stopped LifeLink WireGuard service.' }");
-        builder.AppendLine("  for ($attempt = 0; $attempt -lt 30; $attempt++) {");
-        builder.AppendLine("    $services = @(Get-Service -ErrorAction Stop | Where-Object { $_.Name -eq $serviceName } | Select-Object -First 1)");
-        builder.AppendLine("    if ($services.Count -eq 0) { break }");
-        builder.AppendLine("    Start-Sleep -Seconds 1");
-        builder.AppendLine("  }");
-        builder.AppendLine("  $services = @(Get-Service -ErrorAction Stop | Where-Object { $_.Name -eq $serviceName } | Select-Object -First 1)");
-        builder.AppendLine("  if ($services.Count -gt 0) { throw 'The LifeLink WireGuard service is still marked for deletion; the firewall lock was retained.' }");
+        builder.AppendLine("$programFiles = [Environment]::GetFolderPath([Environment+SpecialFolder]::ProgramFiles)");
+        builder.AppendLine("$programFilesX86 = [Environment]::GetFolderPath([Environment+SpecialFolder]::ProgramFilesX86)");
+        builder.AppendLine("$wireguardExe = @((Join-Path $programFiles 'WireGuard\\wireguard.exe'), (Join-Path $programFilesX86 'WireGuard\\wireguard.exe')) | Where-Object { Test-Path -LiteralPath $_ -PathType Leaf } | Select-Object -First 1");
+        builder.AppendLine("$service = Get-Service -Name $serviceName -ErrorAction SilentlyContinue");
+        builder.AppendLine("if ($null -ne $service) {");
+        builder.AppendLine("  if (-not $wireguardExe) { throw 'The official WireGuard executable is missing; LifeLink cannot safely remove its tunnel service.' }");
+        builder.AppendLine("  & $wireguardExe '/uninstalltunnelservice' 'LifeLink'");
+        builder.AppendLine("  if ($LASTEXITCODE -ne 0) { throw ('The official WireGuard tunnel uninstaller failed with exit code ' + $LASTEXITCODE) }");
+        builder.AppendLine("  $deadline = (Get-Date).AddSeconds(45)");
+        builder.AppendLine("  do { $service = Get-Service -Name $serviceName -ErrorAction SilentlyContinue; if ($null -eq $service) { break }; Start-Sleep -Milliseconds 500 } while ((Get-Date) -lt $deadline)");
+        builder.AppendLine("  if ($null -ne $service) { throw 'Windows still reports the WireGuard tunnel service after official removal; the firewall lock was retained.' }");
         builder.AppendLine("}");
         builder.AppendLine("$adapters = @(Get-NetAdapter -IncludeHidden -ErrorAction Stop | Where-Object { $_.Name -eq $adapterName } | Select-Object -First 2)");
-        builder.AppendLine("if ($adapters.Count -gt 1) { throw 'Windows returned duplicate LifeLink WireGuard adapters; the firewall lock was retained.' }");
+        builder.AppendLine("if ($adapters.Count -gt 1) { throw 'Windows returned duplicate WireGuard adapters; the firewall lock was retained.' }");
         builder.AppendLine("if ($adapters.Count -eq 1) {");
         builder.AppendLine("  $adapter = $adapters[0]");
-        builder.AppendLine("  if ($adapter.Status -eq 'Up') { throw 'The LifeLink WireGuard network adapter is still Up after service teardown; the firewall lock was retained.' }");
+        builder.AppendLine("  if ($adapter.Status -eq 'Up') { throw 'The WireGuard network adapter is still Up after official service teardown; the firewall lock was retained.' }");
         builder.AppendLine("  $routes = @(Get-NetRoute -InterfaceIndex $adapter.ifIndex -ErrorAction Stop | Where-Object { $_.DestinationPrefix -in @('0.0.0.0/0','::/0') })");
-        builder.AppendLine("  if ($routes.Count -gt 0) { throw 'A default route still uses the LifeLink WireGuard adapter; the firewall lock was retained.' }");
+        builder.AppendLine("  if ($routes.Count -gt 0) { throw 'A default route still uses the WireGuard adapter; the firewall lock was retained.' }");
         builder.AppendLine("}");
-        builder.AppendLine("foreach ($statusFile in @($statusPath, ($statusPath + '.tmp'))) { if (Test-Path -LiteralPath $statusFile) { Remove-Item -LiteralPath $statusFile -Force -ErrorAction Stop } }");
-        builder.AppendLine("if ((Test-Path -LiteralPath $statusPath) -or (Test-Path -LiteralPath ($statusPath + '.tmp'))) { throw 'The LifeLink WireGuard handshake status files could not be deleted.' }");
         builder.AppendLine("if (Test-Path -LiteralPath $configPath) { Remove-Item -LiteralPath $configPath -Force -ErrorAction Stop }");
-        builder.AppendLine("if (Test-Path -LiteralPath $configPath) { throw 'The private LifeLink WireGuard configuration could not be deleted.' }");
+        builder.AppendLine("if (Test-Path -LiteralPath $configPath) { throw 'The temporary private WireGuard configuration could not be removed.' }");
         return builder.ToString();
     }
 
@@ -497,8 +279,7 @@ internal static class WindowsWireGuardTunnelService
         process.StartInfo.ArgumentList.Add("-NonInteractive");
         process.StartInfo.ArgumentList.Add("-EncodedCommand");
         process.StartInfo.ArgumentList.Add(encoded);
-        if (!process.Start())
-            throw new IOException("Windows could not start the WireGuard service status helper.");
+        if (!process.Start()) throw new IOException("Windows could not start the WireGuard status helper.");
 
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         timeout.CancelAfter(TimeSpan.FromSeconds(20));
@@ -511,18 +292,33 @@ internal static class WindowsWireGuardTunnelService
         }
         catch (OperationCanceledException)
         {
-            try { if (!process.HasExited) process.Kill(entireProcessTree: true); }
-            catch { }
+            try { if (!process.HasExited) process.Kill(entireProcessTree: true); } catch { }
             if (cancellationToken.IsCancellationRequested) throw;
-            throw new TimeoutException("The WireGuard service status check exceeded 20 seconds.");
+            throw new TimeoutException("The WireGuard status helper exceeded 20 seconds.");
         }
     }
 
-    private static string PowerShellLiteral(string value) =>
-        "'" + value.Replace("'", "''", StringComparison.Ordinal) + "'";
+    private static string? FindWireGuardExecutable()
+    {
+        var programFiles = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles);
+        var programFilesX86 = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86);
+        return new[]
+        {
+            Path.Combine(programFiles, "WireGuard", "wireguard.exe"),
+            Path.Combine(programFilesX86, "WireGuard", "wireguard.exe")
+        }.FirstOrDefault(File.Exists);
+    }
+
+    private static string PowerShellLiteral(string value) => "'" + value.Replace("'", "''", StringComparison.Ordinal) + "'";
+
+    private static string SafeOutput(string value)
+    {
+        var sanitized = value.Replace(Environment.NewLine, " ", StringComparison.Ordinal).Trim();
+        return sanitized.Length > 800 ? sanitized[..800] : sanitized;
+    }
 }
 
-/// <summary>LifeLink-owned connector for an imported WireGuard configuration.</summary>
+/// <summary>LifeLink's status-aware connector for an official WireGuard tunnel service.</summary>
 internal sealed class WindowsWireGuardConnector : IVpnProtocolConnector
 {
     private readonly string _connectionName;
@@ -542,19 +338,19 @@ internal sealed class WindowsWireGuardConnector : IVpnProtocolConnector
             throw new ArgumentException("The imported WireGuard endpoint must be pinned to a validated public IPv4 address.", nameof(endpoint));
 
         _requireIpv6DefaultRoute = requireIpv6DefaultRoute;
-        var digest = SHA256.HashData(Encoding.UTF8.GetBytes(address + ":" + endpoint.Port.ToString(System.Globalization.CultureInfo.InvariantCulture)));
+        var digest = System.Security.Cryptography.SHA256.HashData(Encoding.UTF8.GetBytes(address + ":" + endpoint.Port.ToString(CultureInfo.InvariantCulture)));
         _connectionName = "LifeLinkWG-" + Convert.ToHexString(digest.AsSpan(0, 6));
     }
 
     public async Task ConnectAsync(VpnConnectionProfile profile, CancellationToken cancellationToken)
     {
         if (!OperatingSystem.IsWindows())
-            throw new PlatformNotSupportedException("The LifeLink WireGuard connector requires Windows.");
+            throw new PlatformNotSupportedException("The official WireGuard connector requires Windows.");
         if (profile.Endpoint.Protocol != VpnProtocol.WireGuard ||
             profile.CredentialKind != VpnCredentialKind.PublicKey ||
             !profile.Parameters.TryGetValue("wireGuardConfigPath", out var configPath) ||
             !string.Equals(configPath, WindowsWireGuardTunnelService.ActiveConfigPath, StringComparison.OrdinalIgnoreCase))
-            throw new UnauthorizedAccessException("The imported WireGuard profile is not bound to LifeLink's private configuration path.");
+            throw new UnauthorizedAccessException("The imported WireGuard profile is not bound to LifeLink's protected configuration path.");
 
         var connectionStartedUtc = DateTime.UtcNow;
         var deadline = connectionStartedUtc.AddSeconds(180);
@@ -564,7 +360,7 @@ internal sealed class WindowsWireGuardConnector : IVpnProtocolConnector
             cancellationToken.ThrowIfCancellationRequested();
             var state = await WindowsWireGuardTunnelService.GetConnectionStateAsync(_requireIpv6DefaultRoute, cancellationToken).ConfigureAwait(false);
             if (state is 2 or 3)
-                throw new IOException("Windows could not establish the LifeLink WireGuard tunnel or verify its full-tunnel routes.");
+                throw new IOException("Windows could not establish the official WireGuard tunnel or verify its full-tunnel routes.");
 
             if (state == 0)
             {
@@ -575,15 +371,13 @@ internal sealed class WindowsWireGuardConnector : IVpnProtocolConnector
                 }
 
                 var handshakeUtc = WindowsWireGuardTunnelService.ReadPublishedPeerHandshakeTimeUtc();
-                if (handshakeUtc.HasValue &&
-                    handshakeUtc.Value >= connectionStartedUtc.AddSeconds(-5) &&
+                if (handshakeUtc.HasValue && handshakeUtc.Value >= connectionStartedUtc.AddSeconds(-5) &&
                     handshakeUtc.Value <= DateTime.UtcNow.AddSeconds(5))
                     return;
             }
-
             await Task.Delay(TimeSpan.FromSeconds(1), cancellationToken).ConfigureAwait(false);
         }
-        throw new TimeoutException("The LifeLink WireGuard service installed its routes but did not complete a fresh authenticated peer handshake within 180 seconds. Check the provider profile and endpoint availability; the firewall lock remains active until safe teardown is confirmed.");
+        throw new TimeoutException("The official WireGuard service installed its routes but did not complete a fresh authenticated peer handshake within 180 seconds. Check the provider profile and endpoint availability; the firewall lock remains active until safe teardown is confirmed.");
     }
 
     public async Task DisconnectAsync(CancellationToken cancellationToken)
@@ -596,7 +390,7 @@ internal sealed class WindowsWireGuardConnector : IVpnProtocolConnector
     {
         var state = await WindowsWireGuardTunnelService.GetConnectionStateAsync(_requireIpv6DefaultRoute, cancellationToken).ConfigureAwait(false);
         if (state == 3)
-            throw new IOException("Windows could not verify the LifeLink WireGuard service or route state.");
+            throw new IOException("Windows could not verify the official WireGuard service or route state.");
         return state == 0;
     }
 }
