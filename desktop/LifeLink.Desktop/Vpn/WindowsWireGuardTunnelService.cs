@@ -1,0 +1,313 @@
+using System.Diagnostics;
+using System.IO;
+using System.Net;
+using System.Security.Cryptography;
+using System.Security.Principal;
+using System.Text;
+using System.Runtime.InteropServices;
+
+namespace LifeLink.Desktop.Vpn;
+
+/// <summary>
+/// Hosts the official WireGuard embeddable tunnel DLL as a LifeLink-owned
+/// Windows service. The separate WireGuard desktop application is not used.
+/// </summary>
+internal static class WindowsWireGuardTunnelService
+{
+    public const string AdapterName = "LifeLink";
+    public const string ServiceName = "WireGuardTunnel$LifeLink";
+
+    public static string ActiveConfigPath => Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+        "LifeLink", "Vpn", "WireGuard", "LifeLink.conf");
+
+    [DllImport("tunnel.dll", EntryPoint = "WireGuardTunnelService",
+        CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+    [return: MarshalAs(UnmanagedType.I1)]
+    private static extern bool RunTunnelService([MarshalAs(UnmanagedType.LPWStr)] string configurationPath);
+
+    /// <summary>
+    /// SCM launches the same LifeLink.exe with /service and the private config
+    /// path. This must run before Velopack or the WPF window is initialized.
+    /// </summary>
+    public static bool TryRunServiceMode(string[] arguments, out int exitCode)
+    {
+        exitCode = 0;
+        if (arguments.Length != 2 ||
+            !arguments[0].Equals("/service", StringComparison.OrdinalIgnoreCase))
+            return false;
+
+        try
+        {
+            if (!OperatingSystem.IsWindows() || !File.Exists(arguments[1]))
+            {
+                exitCode = 2;
+                return true;
+            }
+            exitCode = RunTunnelService(Path.GetFullPath(arguments[1])) ? 0 : 1;
+        }
+        catch
+        {
+            // Never log the config: it contains the user's WireGuard private key.
+            exitCode = 1;
+        }
+        return true;
+    }
+
+    public static void WriteProfile(byte[] configuration)
+    {
+        ArgumentNullException.ThrowIfNull(configuration);
+        if (!OperatingSystem.IsWindows())
+            throw new PlatformNotSupportedException("The native WireGuard service requires Windows.");
+        if (configuration.Length is < 1 or > 32 * 1024)
+            throw new ArgumentException("The WireGuard configuration must be between 1 byte and 32 KiB.", nameof(configuration));
+
+        var directory = Path.GetDirectoryName(ActiveConfigPath)!;
+        Directory.CreateDirectory(directory);
+        using var stream = new FileStream(ActiveConfigPath, FileMode.Create, FileAccess.Write, FileShare.None);
+        stream.Write(configuration);
+        stream.Flush(flushToDisk: true);
+    }
+
+    public static string BuildInstallScript(string executablePath, string configurationPath, string userSid)
+    {
+        if (!Path.IsPathFullyQualified(executablePath) || !Path.IsPathFullyQualified(configurationPath))
+            throw new ArgumentException("WireGuard service paths must be absolute.");
+        _ = new SecurityIdentifier(userSid);
+
+        var exe = PowerShellLiteral(Path.GetFullPath(executablePath));
+        var config = PowerShellLiteral(Path.GetFullPath(configurationPath));
+        var sid = PowerShellLiteral(userSid);
+        var service = PowerShellLiteral(ServiceName);
+        var builder = new StringBuilder();
+        builder.AppendLine("$ErrorActionPreference = 'Stop'");
+        builder.AppendLine("$serviceName = " + service);
+        builder.AppendLine("$exePath = " + exe);
+        builder.AppendLine("$configPath = " + config);
+        builder.AppendLine("$userSid = [System.Security.Principal.SecurityIdentifier]::new(" + sid + ")");
+        builder.AppendLine("try {");
+        builder.AppendLine("  $runtimeDirectory = Split-Path -Parent $exePath");
+        builder.AppendLine("  foreach ($runtimeFile in @('tunnel.dll','wireguard.dll')) {");
+        builder.AppendLine("    if (-not (Test-Path -LiteralPath (Join-Path $runtimeDirectory $runtimeFile) -PathType Leaf)) { throw ('The LifeLink WireGuard runtime is missing ' + $runtimeFile + '.') }");
+        builder.AppendLine("  }");
+        builder.AppendLine("  if (-not (Test-Path -LiteralPath $configPath -PathType Leaf)) { throw 'The imported WireGuard profile is missing.' }");
+        builder.AppendLine("  $configDirectory = Split-Path -Parent $configPath");
+        builder.AppendLine("  function Set-LifeLinkPrivateAcl([string]$targetPath, [bool]$isDirectory) {");
+        builder.AppendLine("    $acl = Get-Acl -LiteralPath $targetPath -ErrorAction Stop");
+        builder.AppendLine("    $acl.SetAccessRuleProtection($true, $false)");
+        builder.AppendLine("    $acl.SetOwner($userSid)");
+        builder.AppendLine("    foreach ($existingRule in @($acl.Access)) { [void]$acl.RemoveAccessRuleSpecific($existingRule) }");
+        builder.AppendLine("    $inheritance = [System.Security.AccessControl.InheritanceFlags]::None");
+        builder.AppendLine("    if ($isDirectory) { $inheritance = [System.Security.AccessControl.InheritanceFlags]::ContainerInherit -bor [System.Security.AccessControl.InheritanceFlags]::ObjectInherit }");
+        builder.AppendLine("    $principals = @($userSid, [System.Security.Principal.SecurityIdentifier]::new('S-1-5-18'), [System.Security.Principal.SecurityIdentifier]::new('S-1-5-32-544'))");
+        builder.AppendLine("    foreach ($principal in $principals) {");
+        builder.AppendLine("      $rule = [System.Security.AccessControl.FileSystemAccessRule]::new($principal, [System.Security.AccessControl.FileSystemRights]::FullControl, $inheritance, [System.Security.AccessControl.PropagationFlags]::None, [System.Security.AccessControl.AccessControlType]::Allow)");
+        builder.AppendLine("      [void]$acl.AddAccessRule($rule)");
+        builder.AppendLine("    }");
+        builder.AppendLine("    Set-Acl -LiteralPath $targetPath -AclObject $acl -ErrorAction Stop");
+        builder.AppendLine("  }");
+        builder.AppendLine("  Set-LifeLinkPrivateAcl $configDirectory $true");
+        builder.AppendLine("  Set-LifeLinkPrivateAcl $configPath $false");
+        builder.AppendLine("  $existingService = Get-Service -Name $serviceName -ErrorAction SilentlyContinue");
+        builder.AppendLine("  if ($null -ne $existingService) {");
+        builder.AppendLine("    if ($existingService.Status -ne 'Stopped') { throw 'An existing LifeLink WireGuard service is not stopped. Use Disconnect to recover it safely.' }");
+        builder.AppendLine("    & sc.exe delete $serviceName | Out-Null");
+        builder.AppendLine("    if ($LASTEXITCODE -ne 0) { throw 'Windows could not remove the previous stopped LifeLink WireGuard service.' }");
+        builder.AppendLine("    for ($attempt = 0; $attempt -lt 30 -and (Get-Service -Name $serviceName -ErrorAction SilentlyContinue); $attempt++) { Start-Sleep -Seconds 1 }");
+        builder.AppendLine("    if (Get-Service -Name $serviceName -ErrorAction SilentlyContinue) { throw 'The previous LifeLink WireGuard service is still marked for deletion.' }");
+        builder.AppendLine("  }");
+        builder.AppendLine("  $binaryPath = '\"' + $exePath + '\" /service \"' + $configPath + '\"'");
+        builder.AppendLine("  New-Service -Name $serviceName -DisplayName 'LifeLink WireGuard Tunnel' -BinaryPathName $binaryPath -StartupType Manual -DependsOn @('Nsi','TcpIp') -ErrorAction Stop | Out-Null");
+        builder.AppendLine("  & sc.exe sidtype $serviceName unrestricted | Out-Null");
+        builder.AppendLine("  if ($LASTEXITCODE -ne 0) { throw 'Windows could not grant the required unrestricted service SID to the WireGuard tunnel.' }");
+        builder.AppendLine("  & sc.exe description $serviceName 'LifeLink-managed WireGuard tunnel' | Out-Null");
+        builder.AppendLine("  if ($LASTEXITCODE -ne 0) { throw 'Windows could not set the LifeLink WireGuard service description.' }");
+        builder.AppendLine("  Start-Service -Name $serviceName -ErrorAction Stop");
+        builder.AppendLine("  $running = $false");
+        builder.AppendLine("  for ($attempt = 0; $attempt -lt 30; $attempt++) {");
+        builder.AppendLine("    $currentService = Get-Service -Name $serviceName -ErrorAction Stop");
+        builder.AppendLine("    if ($currentService.Status -eq 'Running') { $running = $true; break }");
+        builder.AppendLine("    if ($currentService.Status -eq 'Stopped') { throw 'The LifeLink WireGuard tunnel service exited during startup.' }");
+        builder.AppendLine("    Start-Sleep -Seconds 1");
+        builder.AppendLine("  }");
+        builder.AppendLine("  if (-not $running) { throw 'The LifeLink WireGuard tunnel service did not reach Running state within 30 seconds.' }");
+        builder.AppendLine("} catch {");
+        builder.AppendLine("  $createdByThisRun = $false");
+        builder.AppendLine("  throw");
+        builder.AppendLine("}");
+        return builder.ToString();
+    }
+
+    public static string BuildStopScript()
+    {
+        var service = PowerShellLiteral(ServiceName);
+        var adapter = PowerShellLiteral(AdapterName);
+        var config = PowerShellLiteral(ActiveConfigPath);
+        var builder = new StringBuilder();
+        builder.AppendLine("$ErrorActionPreference = 'Stop'");
+        builder.AppendLine("$serviceName = " + service);
+        builder.AppendLine("$adapterName = " + adapter);
+        builder.AppendLine("$configPath = " + config);
+        builder.AppendLine("$service = Get-Service -Name $serviceName -ErrorAction SilentlyContinue");
+        builder.AppendLine("if ($null -ne $service) {");
+        builder.AppendLine("  if ($service.Status -ne 'Stopped') {");
+        builder.AppendLine("    Stop-Service -Name $serviceName -Force -ErrorAction Stop");
+        builder.AppendLine("    $stopped = $false");
+        builder.AppendLine("    for ($attempt = 0; $attempt -lt 45; $attempt++) {");
+        builder.AppendLine("      $service = Get-Service -Name $serviceName -ErrorAction SilentlyContinue");
+        builder.AppendLine("      if ($null -eq $service -or $service.Status -eq 'Stopped') { $stopped = $true; break }");
+        builder.AppendLine("      Start-Sleep -Seconds 1");
+        builder.AppendLine("    }");
+        builder.AppendLine("    if (-not $stopped) { throw 'Windows did not confirm that the LifeLink WireGuard tunnel service stopped. The firewall lock was retained.' }");
+        builder.AppendLine("  }");
+        builder.AppendLine("  & sc.exe delete $serviceName | Out-Null");
+        builder.AppendLine("  if ($LASTEXITCODE -ne 0 -and $LASTEXITCODE -ne 1060) { throw 'Windows could not remove the stopped LifeLink WireGuard service.' }");
+        builder.AppendLine("  for ($attempt = 0; $attempt -lt 30 -and (Get-Service -Name $serviceName -ErrorAction SilentlyContinue); $attempt++) { Start-Sleep -Seconds 1 }");
+        builder.AppendLine("  if (Get-Service -Name $serviceName -ErrorAction SilentlyContinue) { throw 'The LifeLink WireGuard service is still marked for deletion; the firewall lock was retained.' }");
+        builder.AppendLine("}");
+        builder.AppendLine("$adapter = Get-NetAdapter -Name $adapterName -ErrorAction SilentlyContinue | Select-Object -First 1");
+        builder.AppendLine("if ($null -ne $adapter) {");
+        builder.AppendLine("  if ($adapter.Status -eq 'Up') { throw 'The LifeLink WireGuard network adapter is still Up after service teardown; the firewall lock was retained.' }");
+        builder.AppendLine("  $routes = @(Get-NetRoute -InterfaceIndex $adapter.ifIndex -ErrorAction Stop | Where-Object { $_.DestinationPrefix -in @('0.0.0.0/0','::/0') })");
+        builder.AppendLine("  if ($routes.Count -gt 0) { throw 'A default route still uses the LifeLink WireGuard adapter; the firewall lock was retained.' }");
+        builder.AppendLine("}");
+        builder.AppendLine("if (Test-Path -LiteralPath $configPath) { Remove-Item -LiteralPath $configPath -Force -ErrorAction Stop }");
+        builder.AppendLine("if (Test-Path -LiteralPath $configPath) { throw 'The private LifeLink WireGuard configuration could not be deleted.' }");
+        return builder.ToString();
+    }
+
+    public static async Task<int> GetConnectionStateAsync(bool requireIpv6DefaultRoute, CancellationToken cancellationToken)
+    {
+        if (!OperatingSystem.IsWindows()) return 2;
+        var service = PowerShellLiteral(ServiceName);
+        var adapter = PowerShellLiteral(AdapterName);
+        var requireIpv6 = requireIpv6DefaultRoute ? "$true" : "$false";
+        var script =
+            "$ErrorActionPreference='Stop'; try { " +
+            "$service=Get-Service -Name " + service + " -ErrorAction SilentlyContinue; " +
+            "if($null -eq $service){exit 2}; " +
+            "if($service.Status -eq 'Stopped'){exit 2}; " +
+            "if($service.Status -ne 'Running'){exit 1}; " +
+            "$adapter=Get-NetAdapter -Name " + adapter + " -ErrorAction SilentlyContinue | Select-Object -First 1; " +
+            "if($null -eq $adapter -or $adapter.Status -ne 'Up'){exit 1}; " +
+            "$routes=Get-NetRoute -DestinationPrefix '0.0.0.0/0' -AddressFamily IPv4 -ErrorAction Stop | " +
+            "ForEach-Object { $iface=Get-NetIPInterface -InterfaceIndex $_.InterfaceIndex -AddressFamily IPv4 -ErrorAction Stop; " +
+            "if($null -ne $iface){ [pscustomobject]@{ InterfaceIndex=$_.InterfaceIndex; Metric=([int]$_.RouteMetric+[int]$iface.InterfaceMetric) } } }; " +
+            "$best=$routes | Sort-Object Metric | Select-Object -First 1; " +
+            "if($null -eq $best -or $best.InterfaceIndex -ne $adapter.ifIndex){exit 1}; " +
+            "if(" + requireIpv6 + "){ " +
+            "$v6=Get-NetRoute -DestinationPrefix '::/0' -AddressFamily IPv6 -ErrorAction Stop | " +
+            "ForEach-Object { $iface=Get-NetIPInterface -InterfaceIndex $_.InterfaceIndex -AddressFamily IPv6 -ErrorAction Stop; " +
+            "if($null -ne $iface){ [pscustomobject]@{ InterfaceIndex=$_.InterfaceIndex; Metric=([int]$_.RouteMetric+[int]$iface.InterfaceMetric) } } }; " +
+            "$best6=$v6 | Sort-Object Metric | Select-Object -First 1; " +
+            "if($null -eq $best6 -or $best6.InterfaceIndex -ne $adapter.ifIndex){exit 1}; } " +
+            "exit 0 } catch { [Console]::Error.WriteLine($_.Exception.Message); exit 3 }";
+        var result = await RunPowerShellRawAsync(script, cancellationToken).ConfigureAwait(false);
+        return result.ExitCode;
+    }
+
+    internal static async Task<(int ExitCode, string Output)> RunPowerShellRawAsync(string script, CancellationToken cancellationToken)
+    {
+        var encoded = Convert.ToBase64String(Encoding.Unicode.GetBytes(script));
+        using var process = new Process
+        {
+            StartInfo = new ProcessStartInfo
+            {
+                FileName = Path.Combine(Environment.SystemDirectory, "WindowsPowerShell", "v1.0", "powershell.exe"),
+                UseShellExecute = false,
+                CreateNoWindow = true,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true
+            }
+        };
+        process.StartInfo.ArgumentList.Add("-NoLogo");
+        process.StartInfo.ArgumentList.Add("-NoProfile");
+        process.StartInfo.ArgumentList.Add("-NonInteractive");
+        process.StartInfo.ArgumentList.Add("-EncodedCommand");
+        process.StartInfo.ArgumentList.Add(encoded);
+        if (!process.Start())
+            throw new IOException("Windows could not start the WireGuard service status helper.");
+
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        timeout.CancelAfter(TimeSpan.FromSeconds(20));
+        try
+        {
+            var stdout = process.StandardOutput.ReadToEndAsync(timeout.Token);
+            var stderr = process.StandardError.ReadToEndAsync(timeout.Token);
+            await process.WaitForExitAsync(timeout.Token).ConfigureAwait(false);
+            return (process.ExitCode, (await stdout.ConfigureAwait(false)) + Environment.NewLine + (await stderr.ConfigureAwait(false)));
+        }
+        catch (OperationCanceledException)
+        {
+            try { if (!process.HasExited) process.Kill(entireProcessTree: true); }
+            catch { }
+            if (cancellationToken.IsCancellationRequested) throw;
+            throw new TimeoutException("The WireGuard service status check exceeded 20 seconds.");
+        }
+    }
+
+    private static string PowerShellLiteral(string value) =>
+        "'" + value.Replace("'", "''", StringComparison.Ordinal) + "'";
+}
+
+/// <summary>LifeLink-owned connector for an imported WireGuard configuration.</summary>
+internal sealed class WindowsWireGuardConnector : IVpnProtocolConnector
+{
+    private readonly string _connectionName;
+    private readonly bool _requireIpv6DefaultRoute;
+
+    public VpnProtocol Protocol => VpnProtocol.WireGuard;
+    public string ConnectionName => _connectionName;
+
+    public WindowsWireGuardConnector(VpnEndpoint endpoint, bool requireIpv6DefaultRoute)
+    {
+        if (endpoint.Protocol != VpnProtocol.WireGuard ||
+            endpoint.IpAddress is null ||
+            endpoint.Port is < 1 or > 65535 ||
+            !VpnConnectorRegistry.IsSafePublicEndpoint(endpoint.IpAddress, endpoint.Port) ||
+            !IPAddress.TryParse(endpoint.IpAddress, out var address) ||
+            address.AddressFamily != System.Net.Sockets.AddressFamily.InterNetwork)
+            throw new ArgumentException("The imported WireGuard endpoint must be pinned to a validated public IPv4 address.", nameof(endpoint));
+
+        _requireIpv6DefaultRoute = requireIpv6DefaultRoute;
+        var digest = SHA256.HashData(Encoding.UTF8.GetBytes(address + ":" + endpoint.Port.ToString(System.Globalization.CultureInfo.InvariantCulture)));
+        _connectionName = "LifeLinkWG-" + Convert.ToHexString(digest.AsSpan(0, 6));
+    }
+
+    public async Task ConnectAsync(VpnConnectionProfile profile, CancellationToken cancellationToken)
+    {
+        if (!OperatingSystem.IsWindows())
+            throw new PlatformNotSupportedException("The LifeLink WireGuard connector requires Windows.");
+        if (profile.Endpoint.Protocol != VpnProtocol.WireGuard ||
+            profile.CredentialKind != VpnCredentialKind.PublicKey ||
+            !profile.Parameters.TryGetValue("wireGuardConfigPath", out var configPath) ||
+            !string.Equals(configPath, WindowsWireGuardTunnelService.ActiveConfigPath, StringComparison.OrdinalIgnoreCase))
+            throw new UnauthorizedAccessException("The imported WireGuard profile is not bound to LifeLink's private configuration path.");
+
+        var deadline = DateTime.UtcNow.AddSeconds(180);
+        while (DateTime.UtcNow < deadline)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var state = await WindowsWireGuardTunnelService.GetConnectionStateAsync(_requireIpv6DefaultRoute, cancellationToken).ConfigureAwait(false);
+            if (state == 0) return;
+            if (state is 2 or 3)
+                throw new IOException("Windows could not establish the LifeLink WireGuard tunnel or verify its full-tunnel routes.");
+            await Task.Delay(TimeSpan.FromSeconds(1), cancellationToken).ConfigureAwait(false);
+        }
+        throw new TimeoutException("The LifeLink WireGuard service did not install its verified full-tunnel routes within 180 seconds.");
+    }
+
+    public async Task DisconnectAsync(CancellationToken cancellationToken)
+    {
+        await WindowsVpnKillSwitch.RunElevatedScriptAsync(
+            WindowsWireGuardTunnelService.BuildStopScript(), cancellationToken).ConfigureAwait(false);
+    }
+
+    public async Task<bool> IsConnectedAsync(CancellationToken cancellationToken)
+    {
+        var state = await WindowsWireGuardTunnelService.GetConnectionStateAsync(_requireIpv6DefaultRoute, cancellationToken).ConfigureAwait(false);
+        if (state == 3)
+            throw new IOException("Windows could not verify the LifeLink WireGuard service or route state.");
+        return state == 0;
+    }
+}
