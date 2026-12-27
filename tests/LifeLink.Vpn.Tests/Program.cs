@@ -377,9 +377,11 @@ Check(wireGuardInstallScript.Contains("WireGuardTunnel$LifeLink", StringComparis
     "WireGuard setup must create a LifeLink-owned service with an unrestricted service SID and private config ACL");
 Check(wireGuardStopScript.Contains("Stop-Service -Name $serviceName", StringComparison.Ordinal) &&
       wireGuardStopScript.Contains("sc.exe delete $serviceName", StringComparison.Ordinal) &&
+      wireGuardStopScript.Contains("Get-Service -ErrorAction Stop", StringComparison.Ordinal) &&
+      wireGuardStopScript.Contains("Get-NetAdapter -IncludeHidden -ErrorAction Stop", StringComparison.Ordinal) &&
       wireGuardStopScript.Contains("firewall lock was retained", StringComparison.Ordinal) &&
       wireGuardStopScript.Contains("Remove-Item -LiteralPath $configPath", StringComparison.Ordinal),
-    "WireGuard teardown must confirm the service and default routes are down before deleting its private config");
+    "WireGuard teardown must fail closed on SCM or adapter-query errors, confirm the service and routes are down, then delete its private config");
 var setupWithWireGuard = (string)buildEnableScript.Invoke(null, new object[]
 {
     "1.1.1.1", "LifeLinkWG-0123456789AB", killSwitchRanges,
@@ -388,8 +390,10 @@ var setupWithWireGuard = (string)buildEnableScript.Invoke(null, new object[]
 Check(setupWithWireGuard.IndexOf("Get-NetFirewallRule -PolicyStore ActiveStore", StringComparison.Ordinal) <
       setupWithWireGuard.IndexOf("New-Service -Name $serviceName", StringComparison.Ordinal) &&
       setupWithWireGuard.IndexOf("New-Service -Name $serviceName", StringComparison.Ordinal) <
-      setupWithWireGuard.IndexOf("WriteAllText($resultPath, 'OK')", StringComparison.Ordinal),
-    "Windows must have an effective firewall lock before the WireGuard tunnel service starts");
+      setupWithWireGuard.IndexOf("WriteAllText($resultPath, 'OK')", StringComparison.Ordinal) &&
+      setupWithWireGuard.IndexOf("Stop-Service -Name $serviceName", StringComparison.Ordinal) <
+      setupWithWireGuard.IndexOf("Remove-NetFirewallRule -ErrorAction Stop", StringComparison.Ordinal),
+    "Windows must activate the firewall before WireGuard starts and attempt tunnel teardown before any setup rollback removes it");
 var stopBeforeUnlock = (string)buildDisableScript.Invoke(null, new object[]
 {
     @"C:\Users\Test\AppData\Local\LifeLink\Vpn\kill-switch.active", wireGuardStopScript

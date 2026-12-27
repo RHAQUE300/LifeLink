@@ -225,8 +225,15 @@ internal sealed class WindowsVpnKillSwitch
         builder.AppendLine("} catch {");
         builder.AppendLine("  $cleanupSucceeded = $true");
         builder.AppendLine("  if ($createdByThisRun) {");
-        builder.AppendLine("    try { Get-NetFirewallRule -Group $group -ErrorAction SilentlyContinue | Remove-NetFirewallRule -ErrorAction Stop } catch { $cleanupSucceeded = $false }");
-        builder.AppendLine("    if ($cleanupSucceeded) { Remove-Item -LiteralPath $marker -Force -ErrorAction SilentlyContinue }");
+        if (!string.IsNullOrWhiteSpace(additionalSetupScript))
+        {
+            builder.AppendLine("    # If service creation partially succeeded, stop it before rolling back the firewall lock.");
+            builder.AppendLine("    try {");
+            builder.AppendLine(additionalTeardownScript ?? string.Empty);
+            builder.AppendLine("    } catch { $cleanupSucceeded = $false }");
+        }
+        builder.AppendLine("    if ($cleanupSucceeded) { try { Get-NetFirewallRule -Group $group -ErrorAction Stop | Remove-NetFirewallRule -ErrorAction Stop } catch { $cleanupSucceeded = $false } }");
+        builder.AppendLine("    if ($cleanupSucceeded) { Remove-Item -LiteralPath $marker -Force -ErrorAction Stop }");
         builder.AppendLine("  }");
         builder.AppendLine("  [System.IO.File]::WriteAllText($resultPath, $_.Exception.ToString())");
         builder.AppendLine("  exit 1");
