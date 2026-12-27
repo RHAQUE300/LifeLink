@@ -183,8 +183,9 @@ jobs:
             if (-not (Test-Path -LiteralPath $wireGuardMsi -PathType Leaf)) { throw "Verified WireGuard MSI was not created for $rid." }
             $wireGuardPayloadDirectory = Join-Path $output "WireGuard"
             New-Item -ItemType Directory -Force -Path $wireGuardPayloadDirectory | Out-Null
-            $wireGuardPayloadName = [IO.Path]::GetFileNameWithoutExtension($wireGuardMsi) + ".payload"
-            Copy-Item -LiteralPath $wireGuardMsi -Destination (Join-Path $wireGuardPayloadDirectory $wireGuardPayloadName) -Force
+            $wireGuardMsiName = [IO.Path]::GetFileName($wireGuardMsi)
+            Copy-Item -LiteralPath $wireGuardMsi -Destination (Join-Path $wireGuardPayloadDirectory $wireGuardMsiName) -Force
+            if (-not (Test-Path -LiteralPath (Join-Path $wireGuardPayloadDirectory $wireGuardMsiName) -PathType Leaf)) { throw "Official WireGuard MSI was not staged into the LifeLink package for $rid." }
 
             # LifeLink owns the user experience; the official WireGuard package is staged for on-demand vendor-managed installation.
             $architectureCode = switch ($rid) {
