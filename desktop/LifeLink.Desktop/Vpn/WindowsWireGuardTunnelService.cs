@@ -189,7 +189,7 @@ internal static class WindowsWireGuardTunnelService
     /// WireGuardNT API. The returned configuration buffer contains key material
     /// and is always zeroed before this method returns.
     /// </summary>
-    public static DateTime? GetLastPeerHandshakeTimeUtc()
+    private static DateTime? GetLastPeerHandshakeTimeUtc()
     {
         if (!OperatingSystem.IsWindows())
             throw new PlatformNotSupportedException("WireGuard peer statistics require Windows.");
