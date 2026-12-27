@@ -18,7 +18,7 @@ On Windows on ARM, prefer the native ARM64 setup.
 2. Approve the Windows administrator prompt for the machine-wide LifeLink installation.
 3. Launch LifeLink from the Windows Start menu.
 
-The setup EXE is an offline WiX bundle containing the LifeLink MSI. It does not install or launch a separate third-party VPN desktop application. The SSTP and L2TP/IPsec connectors use the Remote Access Service already included with Windows. For imported WireGuard profiles, LifeLink includes the official embeddable tunnel-service runtime and the matching unmodified WireGuardNT runtime DLL; the separate WireGuard desktop application is not required.
+The setup EXE is an offline WiX bundle containing only the LifeLink MSI. It does not bundle WireGuard binaries or drivers. On first WireGuard use, LifeLink downloads the latest architecture-matched MSI from WireGuard's official Windows download index, verifies its Authenticode publisher signature, and installs it silently with the documented `DO_NOT_LAUNCH=1` property. The official WireGuard application remains normally installed and available in Windows, but LifeLink does not launch its GUI; LifeLink displays the tunnel status and uses the official command-line interface to manage the tunnel service.
 
 The default destination is `C:\Program Files\RHAQUE300\LifeLink`. The Windows setup bundle is not currently signed with a LifeLink code-signing certificate, so SmartScreen or an unknown-publisher prompt may appear.
 
