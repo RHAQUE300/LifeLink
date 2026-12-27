@@ -1038,6 +1038,7 @@ internal sealed class WindowsVpnKillSwitch
  -and $_.InterfaceDescription -notmatch '(?i:WAN Miniport|WireGuard|Loopback)' })
               $protectedAliases = @($protectedAdapters | Select-Object -ExpandProperty Name -Unique)
               if ($protectedAliases.Count -eq 0) { exit 18 }
+              $relayNames = __RELAY_NAMES__
               $expectedNames = @('LifeLinkVpnKillSwitchIPv4Wired','LifeLinkVpnKillSwitchIPv6Wired','LifeLinkVpnKillSwitchDnsUdpWired','LifeLinkVpnKillSwitchDnsTcpWired','LifeLinkVpnKillSwitchIPv4Wireless','LifeLinkVpnKillSwitchIPv6Wireless','LifeLinkVpnKillSwitchDnsUdpWireless','LifeLinkVpnKillSwitchDnsTcpWireless','LifeLinkVpnKillSwitchIPv4AllAdapters','LifeLinkVpnKillSwitchIPv6AllAdapters','LifeLinkVpnKillSwitchDnsUdpAllAdapters','LifeLinkVpnKillSwitchDnsTcpAllAdapters')
               $effectiveRules = @(Get-NetFirewallRule -PolicyStore ActiveStore -Name (@($expectedNames) + @($relayNames)) -ErrorAction Stop)
               if ($effectiveRules.Count -ne $expectedNames.Count -or @($effectiveRules | Where-Object { -not $_.Enabled -or $_.Action -ne 'Block' -or $_.Direction -ne 'Outbound' -or $_.PrimaryStatus -ne 'OK' }).Count -gt 0) { exit 2 }
