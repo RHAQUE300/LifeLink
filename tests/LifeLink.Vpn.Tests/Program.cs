@@ -415,7 +415,8 @@ var wireGuardInstallScript = (string)buildWireGuardInstallScript.Invoke(null, ne
 {
     @"C:\Program Files\RHAQUE300\LifeLink\LifeLink.exe",
     @"C:\Users\Test\AppData\Local\LifeLink\Vpn\WireGuard\LifeLink.staging.conf",
-    "S-1-5-21-1000-1000-1000-1001"
+    "S-1-5-21-1000-1000-1000-1001",
+    new string('A', 64)
 })!;
 var wireGuardStopScript = (string)buildWireGuardStopScript.Invoke(null, Array.Empty<object>())!;
 
@@ -512,6 +513,28 @@ Check(disableScript.Contains("Get-NetFirewallRule -Group $group", StringComparis
     "explicit disconnect must remove the firewall policy and its recovery marker");
 Check(wireGuardInstallScript.Contains("$binaryPath = '\"' + $exePath + '\" /service \"' + $configPath + '\"'", StringComparison.Ordinal),
     "the Windows service image path must correctly quote the LifeLink executable and private profile path");
+Check(wireGuardInstallScript.Contains("Get-FileHash -LiteralPath $stagingConfigPath -Algorithm SHA256", StringComparison.Ordinal) &&
+      wireGuardInstallScript.Contains("Get-FileHash -LiteralPath $configPath -Algorithm SHA256", StringComparison.Ordinal) &&
+      wireGuardInstallScript.Contains(new string('A', 64), StringComparison.Ordinal),
+    "the elevated WireGuard setup must verify the staged and protected profile against the hash of the exact bytes validated by the app");
+var invalidWireGuardHashRejected = false;
+try
+{
+    buildWireGuardInstallScript.Invoke(null, new object[]
+    {
+        @"C:\Program Files\RHAQUE300\LifeLink\LifeLink.exe",
+        @"C:\Users\Test\AppData\Local\LifeLink\Vpn\WireGuard\LifeLink.staging.conf",
+        "S-1-5-21-1000-1000-1000-1001",
+        "not-a-hash"
+    });
+}
+catch (TargetInvocationException ex) when (ex.InnerException is ArgumentException)
+{
+    invalidWireGuardHashRejected = true;
+}
+Check(invalidWireGuardHashRejected,
+    "the elevated WireGuard setup generator must reject malformed validated-profile hashes");
+
 Check(wireGuardInstallScript.Contains("WireGuardTunnel$LifeLink", StringComparison.Ordinal) &&
       wireGuardInstallScript.Contains("/service", StringComparison.Ordinal) &&
       wireGuardInstallScript.Contains("Nsi", StringComparison.Ordinal) &&
