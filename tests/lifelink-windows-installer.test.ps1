@@ -64,6 +64,13 @@ Assert-Contains $vpnCompatibility 'WireGuard' "The protocol compatibility catalo
 Assert-Contains $build 'Acquire-WireGuardMsi\.ps1' "Desktop CI must acquire the official WireGuard MSI for each architecture."
 Assert-Contains $release 'Acquire-WireGuardMsi\.ps1' "Release CI must acquire the official WireGuard MSI for each architecture."
 Assert-Contains $wireGuardAcquire 'Get-AuthenticodeSignature' "The official WireGuard MSI must be Authenticode-verified before packaging."
+Assert-Contains $build '\$wireGuardPayloadName' "The official WireGuard MSI must be staged into the installed LifeLink package."
+Assert-Contains $release '\$wireGuardPayloadName' "The official WireGuard MSI must be staged into release packages."
+Assert-Contains $thirdParty 'official WireGuard for Windows 1\.1\.1 MSI' "Third-party notices must identify the official WireGuard package."
+Assert-Contains $thirdParty 'GNU General Public License version 2' "Third-party notices must identify the WireGuardNT GPL license."
+Assert-Contains $thirdParty 'DO_NOT_LAUNCH=1' "Third-party notices must describe the vendor UI suppression."
+Assert-Contains $thirdParty 'licenses/GPL-2\.0-WireGuardNT\.txt' "The GPL-2.0 license text must be included."
+
 Assert-Contains $wireGuardInstaller 'DO_NOT_LAUNCH=1' "Installing WireGuard must suppress the separate vendor tray UI."
 Assert-Contains $wireGuardService '/installtunnelservice' "LifeLink must use the official WireGuard tunnel installation command."
 Assert-Contains $wireGuardService '/uninstalltunnelservice' "LifeLink must use the official WireGuard tunnel removal command."
