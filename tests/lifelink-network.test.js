@@ -76,15 +76,18 @@ assert.equal(bytecount.bytesSent, 1024, 'native adapter transmit counters are no
 {
   let sessions = null;
   let active = null;
+  let preferences = null;
   const storage = {
     getItem(key) {
       if (key === 'lifelink.vpn.sessions.v1') return sessions;
       if (key === 'lifelink.vpn.activeSession.v1') return active;
+      if (key === 'lifelink.vpn.preferences.v1') return preferences;
       return null;
     },
     setItem(key, value) {
       if (key === 'lifelink.vpn.sessions.v1') sessions = value;
       if (key === 'lifelink.vpn.activeSession.v1') active = value;
+      if (key === 'lifelink.vpn.preferences.v1') preferences = value;
     },
     removeItem(key) {
       if (key === 'lifelink.vpn.activeSession.v1') active = null;
