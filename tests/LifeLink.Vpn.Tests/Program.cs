@@ -207,6 +207,61 @@ var wireGuardInstallerSource = File.ReadAllText(Path.Combine(
 var mainWindowSource = File.ReadAllText(Path.Combine(
     "desktop", "LifeLink.Desktop", "MainWindow.xaml.cs"));
 
+var wireGuardParserType = assembly.GetType("LifeLink.Desktop.Vpn.WireGuardProfileParser", throwOnError: true)!;
+var parseWireGuardProfile = wireGuardParserType.GetMethod("Parse", BindingFlags.Public | BindingFlags.Static)!;
+var testWireGuardKey = Convert.ToBase64String(Enumerable.Repeat((byte)0x5A, 32).ToArray());
+var validWireGuardProfile = string.Join("\\n", new[]
+{
+    "[Interface]",
+    "PrivateKey = " + testWireGuardKey,
+    "Address = 10.66.0.2/32, fd00::2/128",
+    "DNS = 1.1.1.1, 2606:4700:4700::1111",
+    "",
+    "[Peer]",
+    "PublicKey = " + testWireGuardKey,
+    "Endpoint = vpn.example.net:51820",
+    "AllowedIPs = 0.0.0.0/0, ::/0",
+    "PersistentKeepalive = 25"
+});
+var parsedWireGuardProfile = parseWireGuardProfile.Invoke(null, new object[] { "\\uFEFF" + validWireGuardProfile })!;
+try
+{
+    var parsedType = parsedWireGuardProfile.GetType();
+    Check((string)parsedType.GetProperty("EndpointHost")!.GetValue(parsedWireGuardProfile)! == "vpn.example.net" &&
+          (int)parsedType.GetProperty("EndpointPort")!.GetValue(parsedWireGuardProfile)! == 51820,
+        "the strict WireGuard parser must accept a valid UTF-8 BOM profile and preserve the provider endpoint");
+    Check(((IReadOnlyList<string>)parsedType.GetProperty("DnsServers")!.GetValue(parsedWireGuardProfile)!).Count == 2 &&
+          (bool)parsedType.GetProperty("IncludesIpv6DefaultRoute")!.GetValue(parsedWireGuardProfile)!,
+        "the strict WireGuard parser must preserve valid provider DNS servers and optional IPv6 full-tunnel routing");
+    var pinnedConfig = (byte[])parsedType.GetMethod("CreatePinnedConfiguration")!.Invoke(
+        parsedWireGuardProfile, new object[] { IPAddress.Parse("8.8.8.8") })!;
+    try
+    {
+        var pinnedText = System.Text.Encoding.UTF8.GetString(pinnedConfig);
+        Check(pinnedText.Contains("Endpoint = 8.8.8.8:51820", StringComparison.Ordinal) &&
+              pinnedText.Contains("PrivateKey = " + testWireGuardKey, StringComparison.Ordinal),
+            "WireGuard endpoint pinning must rewrite only the peer endpoint and retain the profile's private key");
+    }
+    finally { System.Security.Cryptography.CryptographicOperations.ZeroMemory(pinnedConfig); }
+}
+finally
+{
+    ((IDisposable)parsedWireGuardProfile).Dispose();
+}
+
+Exception? multiplePeers = null;
+try
+{
+    parseWireGuardProfile.Invoke(null, new object[]
+    {
+        validWireGuardProfile + "\\n[Peer]\\nPublicKey = " + testWireGuardKey +
+        "\\nEndpoint = vpn-two.example.net:51820\\nAllowedIPs = 0.0.0.0/0"
+    });
+}
+catch (TargetInvocationException ex) { multiplePeers = ex.InnerException; }
+Check(multiplePeers is NotSupportedException,
+    "WireGuard profiles with multiple peers must be rejected because the native /0 kill-switch guarantee requires one peer");
+
 Check(wireGuardEngineSource.Contains("WireGuardProfileParser.Parse(source)", StringComparison.Ordinal) &&
       wireGuardEngineSource.Contains("parsed.CreatePinnedConfiguration(publicIpv4)", StringComparison.Ordinal) &&
       wireGuardEngineSource.Contains("Dns.GetHostAddressesAsync(parsed.EndpointHost)", StringComparison.Ordinal) &&
