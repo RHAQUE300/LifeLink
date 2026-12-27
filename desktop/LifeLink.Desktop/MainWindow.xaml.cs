@@ -19,6 +19,7 @@ using Microsoft.Web.WebView2.Wpf;
 using System.Runtime.InteropServices;
 using Velopack;
 using Velopack.Sources;
+using LifeLink.Desktop.Vpn;
 
 namespace LifeLink.Desktop;
 
@@ -122,8 +123,7 @@ public partial class MainWindow : Window
     private bool _systemSoundsEnabled = true;
     private bool _startupSoundPlayed;
     private bool _shutdownSoundStarted;
-    private OpenVpnEngine? _openVpnEngine;
-    private bool _vpnRuntimeRepairInProgress;
+    private LifeLinkVpnEngine? _lifeLinkVpnEngine;
 
     public MainWindow()
     {
@@ -143,9 +143,8 @@ public partial class MainWindow : Window
         _profileDirectory = Path.Combine(_appDataDirectory, "WebView2");
         _recoveryProfileDirectory = Path.Combine(_appDataDirectory, "WebView2-Recovery");
         _profileRecoveryMarker = Path.Combine(_appDataDirectory, "use-recovery-profile");
-        _openVpnEngine = new OpenVpnEngine(_appDataDirectory);
-        _openVpnEngine.StatusChanged += OpenVpnEngine_StatusChanged;
-        _openVpnEngine.ManagementEventReceived += OpenVpnEngine_ManagementEventReceived;
+        _lifeLinkVpnEngine = new LifeLinkVpnEngine();
+        _lifeLinkVpnEngine.StatusChanged += LifeLinkVpnEngine_StatusChanged;
         _backgroundAgentBridge = new BackgroundAgentBridge(_appDataDirectory, AppContext.BaseDirectory);
         _backgroundAgentBridge.BrowserProfilesChanged += BackgroundAgent_BrowserProfilesChanged;
         _backgroundAgentBridge.DownloadedExportsChanged += BackgroundAgent_DownloadedExportsChanged;
@@ -2024,11 +2023,8 @@ public partial class MainWindow : Window
                     _ = ConnectVpnAsync(root.Clone());
                     break;
 
-                case "lifelink.vpn.connectProfile":
-                    _ = ConnectVpnProfileAsync(root.Clone());
-                    break;
-
                 case "lifelink.vpn.disconnect":
+
                     _ = DisconnectVpnAsync();
                     break;
 
@@ -2036,9 +2032,6 @@ public partial class MainWindow : Window
                     PublishVpnStatus();
                     break;
 
-                case "lifelink.vpn.repairRuntime":
-                    _ = RepairVpnRuntimeAsync();
-                    break;
 
                 case "lifelink.launchLocalApp":
                     LaunchLocalApp(GetString(root, "appId"));
@@ -2821,83 +2814,18 @@ public partial class MainWindow : Window
         e.Handled = true;
     }
 
-    private async Task RepairVpnRuntimeAsync()
-    {
-        if (_vpnRuntimeRepairInProgress) return;
-        _vpnRuntimeRepairInProgress = true;
-        try
-        {
-            if (!OpenVpnDependencyInstaller.HasBundledInstaller)
-            {
-                SendVpnStatus(
-                    "missing-runtime",
-                    "This portable LifeLink copy does not include the managed OpenVPN installer. Install the standard LifeLink Setup package or install OpenVPN Community from the official downloads page.",
-                    false);
-                return;
-            }
-
-            SendVpnStatus(
-                "installing-runtime",
-                "LifeLink is verifying or repairing the OpenVPN Community runtime. Approve the Windows administrator prompt if requested.",
-                false);
-            await Task.Run(OpenVpnDependencyInstaller.EnsureInstalled);
-            if (_openVpnEngine is not null)
-                await _openVpnEngine.DisconnectAsync();
-            StartupDiagnostics.Write("OpenVPN runtime repair completed successfully from the LifeLink VPN workspace.");
-            SendVpnStatus("disconnected", "OpenVPN Community is installed and verified. LifeLink VPN is ready.", false);
-        }
-        catch (Exception ex)
-        {
-            StartupDiagnostics.Write("OpenVPN runtime repair requested from the LifeLink VPN workspace failed.", ex);
-            SendVpnStatus("missing-runtime", "LifeLink could not repair the OpenVPN Community runtime. " + ex.Message, false);
-        }
-        finally
-        {
-            _vpnRuntimeRepairInProgress = false;
-        }
-    }
-
     private async Task ConnectVpnAsync(JsonElement message)
     {
         try
         {
-            if (_openVpnEngine is null) throw new InvalidOperationException("VPN engine is unavailable.");
-            await _openVpnEngine.ConnectAsync(
-                GetString(message, "ip"),
-                GetString(message, "configBase64"),
-                GetString(message, "country"));
-        }
-        catch (FileNotFoundException ex)
-        {
-            StartupDiagnostics.Write("OpenVPN runtime is missing.", ex);
-            SendVpnStatus("missing-runtime", ex.Message, false);
+            if (_lifeLinkVpnEngine is null) throw new InvalidOperationException("LifeLink VPN engine is unavailable.");
+            var host = GetString(message, "host");
+            if (string.IsNullOrWhiteSpace(host)) host = GetString(message, "ip");
+            await _lifeLinkVpnEngine.ConnectAsync(host, GetString(message, "country"), GetString(message, "protocol"));
         }
         catch (Exception ex)
         {
-            StartupDiagnostics.Write("LifeLink VPN connection request failed.", ex);
-            SendVpnStatus("error", ex.Message, false);
-        }
-    }
-
-    private async Task ConnectVpnProfileAsync(JsonElement message)
-    {
-        try
-        {
-            if (_openVpnEngine is null) throw new InvalidOperationException("VPN engine is unavailable.");
-            await _openVpnEngine.ConnectProfileAsync(
-                GetString(message, "configBase64"),
-                GetString(message, "profileName"),
-                GetString(message, "username"),
-                GetString(message, "password"));
-        }
-        catch (FileNotFoundException ex)
-        {
-            StartupDiagnostics.Write("OpenVPN runtime is missing.", ex);
-            SendVpnStatus("missing-runtime", ex.Message, false);
-        }
-        catch (Exception ex)
-        {
-            StartupDiagnostics.Write("LifeLink imported OpenVPN profile request failed.", ex);
+            StartupDiagnostics.Write("LifeLink native VPN connection request failed.", ex);
             SendVpnStatus("error", ex.Message, false);
         }
     }
@@ -2906,70 +2834,24 @@ public partial class MainWindow : Window
     {
         try
         {
-            if (_openVpnEngine is null) throw new InvalidOperationException("VPN engine is unavailable.");
-            await _openVpnEngine.DisconnectAsync();
+            if (_lifeLinkVpnEngine is null) throw new InvalidOperationException("LifeLink VPN engine is unavailable.");
+            await _lifeLinkVpnEngine.DisconnectAsync();
         }
         catch (Exception ex)
         {
-            StartupDiagnostics.Write("LifeLink VPN disconnect request failed.", ex);
+            StartupDiagnostics.Write("LifeLink native VPN disconnect request failed.", ex);
             SendVpnStatus("error", ex.Message, false);
         }
     }
 
-    private void OpenVpnEngine_StatusChanged(string status, string message, bool connected)
-    {
-        if (connected) OpenVpnDependencyInstaller.ClearFailure();
+    private void LifeLinkVpnEngine_StatusChanged(string status, string message, bool connected) =>
         SendVpnStatus(status, message, connected);
-    }
 
     private void PublishVpnStatus()
     {
-        var snapshot = _openVpnEngine?.Snapshot() ?? ("unavailable", "Native VPN engine is unavailable.", false);
-        if (!string.IsNullOrWhiteSpace(OpenVpnDependencyInstaller.LastFailure) &&
-            (snapshot.Item1 == "disconnected" || snapshot.Item1 == "unavailable"))
-        {
-            SendVpnStatus(
-                "missing-runtime",
-                "OpenVPN Community could not be verified during startup. Use Repair OpenVPN in the LifeLink VPN workspace to retry. " +
-                OpenVpnDependencyInstaller.LastFailure,
-                false);
-        }
-        else
-        {
-            SendVpnStatus(snapshot.Item1, snapshot.Item2, snapshot.Item3);
-        }
-        if (_openVpnEngine is not null)
-        {
-            foreach (var item in _openVpnEngine.ManagementHistorySnapshot())
-                SendVpnManagementEvent(item);
-        }
-    }
-
-    private void OpenVpnEngine_ManagementEventReceived(OpenVpnManagementEvent item) =>
-        SendVpnManagementEvent(item);
-
-    private void SendVpnManagementEvent(OpenVpnManagementEvent item)
-    {
-        var payload = JsonSerializer.Serialize(new
-        {
-            type = "lifelink.vpnTelemetry",
-            sequence = item.Sequence,
-            kind = item.Kind,
-            timestampUtc = item.TimestampUtc.ToString("O"),
-            message = item.Message,
-            state = item.State,
-            bytesReceived = item.BytesReceived,
-            bytesSent = item.BytesSent
-        });
-
-        void Publish()
-        {
-            try { LifeLinkView.CoreWebView2?.PostWebMessageAsJson(payload); }
-            catch (Exception ex) { StartupDiagnostics.Write("Could not publish live OpenVPN telemetry to LifeLink.", ex); }
-        }
-
-        if (Dispatcher.CheckAccess()) Publish();
-        else Dispatcher.BeginInvoke(new Action(Publish));
+        var snapshot = _lifeLinkVpnEngine?.Snapshot() ??
+            ("unavailable", "LifeLink native VPN engine is unavailable.", false);
+        SendVpnStatus(snapshot.Item1, snapshot.Item2, snapshot.Item3);
     }
 
     private void SendVpnStatus(string status, string message, bool connected)
@@ -4136,7 +4018,7 @@ public partial class MainWindow : Window
 
     private void MainWindow_Closing(object? sender, System.ComponentModel.CancelEventArgs e)
     {
-        var vpnState = _openVpnEngine?.Snapshot().Status;
+        var vpnState = _lifeLinkVpnEngine?.Snapshot().Status;
         if (vpnState is "connecting" or "connected" or "disconnecting" or "error")
         {
             e.Cancel = true;
@@ -4185,9 +4067,9 @@ public partial class MainWindow : Window
         try
         {
             SendVpnStatus("disconnecting", "LifeLink is closing and safely disconnecting the VPN tunnel…", false);
-            if (_openVpnEngine is not null)
-                await _openVpnEngine.DisconnectAsync();
-            _openVpnEngine?.Dispose();
+            if (_lifeLinkVpnEngine is not null)
+                await _lifeLinkVpnEngine.DisconnectAsync();
+            _lifeLinkVpnEngine?.Dispose();
             Dispatcher.BeginInvoke(new Action(Close));
         }
         catch (Exception ex)
@@ -4213,7 +4095,7 @@ public partial class MainWindow : Window
             _appRailHideTimer.Stop();
             _homeBarHideTimer.Stop();
             _appRailClickSuppressionTimer.Stop();
-            _openVpnEngine?.Dispose();
+            _lifeLinkVpnEngine?.Dispose();
             _backgroundAgentBridge?.Dispose();
             foreach (var pane in _workspacePanes)
                 if (pane.View != AppView)

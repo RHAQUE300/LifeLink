@@ -9,7 +9,7 @@ const network = require('../lifelink-network.js');
   network.renderQuickIsland(panel, {
     connectionStatus: 'disconnected',
     connectionMessage: 'Ready to connect.',
-    status: 'Found 12 free OpenVPN relays.',
+    status: 'Found 12 free SSTP-compatible relays.',
     servers: [],
     selectedId: '',
     loading: false,
@@ -29,22 +29,6 @@ const network = require('../lifelink-network.js');
 {
   const panel = { innerHTML: '' };
   network.renderQuickIsland(panel, {
-    connectionStatus: 'missing-runtime',
-    connectionMessage: 'OpenVPN Community could not be verified.',
-    status: 'Runtime repair is available.',
-    servers: [],
-    selectedId: '',
-    loading: false,
-    bytesReceived: 0,
-    bytesSent: 0
-  });
-  assert.match(panel.innerHTML, /data-vpn-quick-action="repair"/,
-    'the floating VPN island must provide a LifeLink-owned runtime repair action');
-}
-
-{
-  const panel = { innerHTML: '' };
-  network.renderQuickIsland(panel, {
     connectionStatus: 'connected',
     connectionMessage: 'Tunnel established.',
     servers: [{ id: '203.0.113.9', ip: '203.0.113.9', country: 'Test location' }],
@@ -55,8 +39,10 @@ const network = require('../lifelink-network.js');
   });
   assert.match(panel.innerHTML, /is-connected/,
     'connected state must visibly change the power control');
-  assert.match(panel.innerHTML, /Protected/,
-    'connected state must be labelled as protected');
+  assert.match(panel.innerHTML, /Connected/,
+    'connected state must be identified accurately');
+  assert.match(panel.innerHTML, /Limited protection: public IPv4, off-tunnel IPv6 and common DNS ports are blocked on wired\/Wi-Fi only; other adapters and full DNS leak protection are not verified/,
+    'connected quick controls must accurately disclose the scoped firewall protection and remaining coverage gaps');
   assert.match(panel.innerHTML, /Test location/,
     'quick island must identify the selected relay');
   assert.match(panel.innerHTML, /1\.00 MB/,
@@ -106,10 +92,16 @@ const network = require('../lifelink-network.js');
   assert.match(html, /rt==='vpn'&&window\.LifeLinkNetwork\)window\.LifeLinkNetwork\.mount/,
     'the dedicated VPN route must mount the complete manual interface');
   const networkSource = fs.readFileSync(path.join(__dirname, '..', 'lifelink-network.js'), 'utf8');
-  assert.match(networkSource, /data-vpn-action="repair-runtime"/,
-    'the full VPN workspace must expose the native runtime repair action');
-  assert.match(networkSource, /lifelink\.vpn\.repairRuntime/,
-    'runtime repair must remain inside the LifeLink desktop bridge, not launch an external VPN GUI');
+  assert.doesNotMatch(networkSource, /repairRuntime|repair-runtime|external VPN client/,
+    'the VPN workspace must not install or launch an external VPN application');
+  assert.match(networkSource, /could not confirm teardown|automatic protocol fallback was stopped/i,
+    'automatic failover must stop when the native engine cannot verify teardown of the previous tunnel');
+  assert.match(networkSource, /firewall\|kill-switch\|off-tunnel traffic protection/i,
+    'automatic failover must be suppressed when Windows firewall kill-switch protection is uncertain');
+  assert.match(networkSource, /protocol: 'auto'/,
+    'automatic mode must let the native engine select only protocols advertised by the official relay directory');
+  assert.match(networkSource, /LifeLink will verify each relay’s advertised protocol before connecting/,
+    'the UI must describe CSV entries as candidates rather than claiming every entry supports a specific protocol');
   const integrationsScriptIndex = html.indexOf('<script src="./lifelink-integrations.js"></script>');
   const vpnBootstrapIndex = html.indexOf('<script>if(location.hash');
   const vpnBootstrap = html.slice(vpnBootstrapIndex, vpnBootstrapIndex + 120);

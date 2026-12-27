@@ -25,7 +25,7 @@ final class LifeLinkAppDelegate: NSObject, NSApplicationDelegate, WKNavigationDe
 
         let configuration = WKWebViewConfiguration()
         let nativeRuntimeScript = WKUserScript(
-            source: "window.__LIFELINK_NATIVE_MAC__ = true; window.__LIFELINK_NATIVE_MAC_VPN__ = true;",
+            source: "window.__LIFELINK_NATIVE_MAC__ = true; window.__LIFELINK_NATIVE_MAC_VPN__ = false;",
             injectionTime: .atDocumentStart,
             forMainFrameOnly: true
         )
@@ -159,65 +159,14 @@ final class LifeLinkAppDelegate: NSObject, NSApplicationDelegate, WKNavigationDe
               let type = body["type"] as? String else { return }
 
         switch type {
-        case "lifelink.vpn.getStatus":
-            if tunnelblickApplicationURL() == nil {
-                publishVpnStatus(
-                    "missing-runtime",
-                    "Free Tunnelblick is required on macOS. Install it, then return here to import a free relay profile."
-                )
-            } else {
-                publishVpnStatus(
-                    "disconnected",
-                    "Tunnelblick is installed. LifeLink can hand it a selected free profile; confirm and manage the tunnel in Tunnelblick."
-                )
-            }
-        case "lifelink.vpn.connect":
-            guard let ip = body["ip"] as? String,
-                  let configBase64 = body["configBase64"] as? String else {
-                publishVpnStatus("error", "The selected free VPN relay did not include a valid OpenVPN profile.")
-                return
-            }
-            guard let tunnelblickURL = tunnelblickApplicationURL() else {
-                publishVpnStatus(
-                    "missing-runtime",
-                    "Tunnelblick is not installed. Install the free macOS client, then select Connect again."
-                )
-                NSWorkspace.shared.open(URL(string: "https://www.tunnelblick.net/downloads.html")!)
-                return
-            }
-            do {
-                let profileURL = try writeTunnelblickProfile(ip: ip, configBase64: configBase64)
-                NSWorkspace.shared.open(
-                    [profileURL],
-                    withApplicationAt: tunnelblickURL,
-                    configuration: NSWorkspace.OpenConfiguration()
-                ) { [weak self] _, error in
-                    DispatchQueue.main.async {
-                        if let error {
-                            self?.publishVpnStatus("error", "Could not open the profile in Tunnelblick: " + error.localizedDescription)
-                        } else {
-                            self?.publishVpnStatus(
-                                "handoff",
-                                "Profile opened in Tunnelblick. Confirm the import and connect there. LifeLink cannot verify Tunnelblick's tunnel state or disconnect it."
-                            )
-                        }
-                    }
-                }
-            } catch {
-                publishVpnStatus("error", error.localizedDescription)
-            }
-        case "lifelink.vpn.disconnect":
+        case "lifelink.vpn.getStatus", "lifelink.vpn.connect", "lifelink.vpn.disconnect":
             publishVpnStatus(
-                "disconnected",
-                "Tunnelblick controls this macOS connection. Use Tunnelblick's menu to disconnect; LifeLink does not claim to control or verify its tunnel."
+                "unsupported",
+                "LifeLink's independent native VPN connector is currently available on Windows only. No third-party VPN application is required or launched."
             )
         default:
             break
         }
-    }
-
-    private func tunnelblickApplicationURL() -> URL? {
-        NSWorkspace.shared.urlForApplication(withBundleIdentifier: "net.tunnelblick.tunnelblick")
     }
 
     private func publishVpnStatus(_ status: String, _ message: String) {
@@ -230,186 +179,6 @@ final class LifeLinkAppDelegate: NSObject, NSApplicationDelegate, WKNavigationDe
             "window.dispatchEvent(new CustomEvent('lifelink.vpnStatus', { detail: \(json) }));",
             completionHandler: nil
         )
-    }
-
-    private func writeTunnelblickProfile(ip: String, configBase64: String) throws -> URL {
-        let octets = ip.split(separator: ".").compactMap { Int($0) }
-        guard octets.count == 4, octets.allSatisfy({ (0...255).contains($0) }) else {
-            throw NSError(domain: "LifeLinkVPN", code: 1, userInfo: [NSLocalizedDescriptionKey: "The selected VPN relay address is invalid."])
-        }
-        guard let data = Data(base64Encoded: configBase64), data.count <= 512 * 1024,
-              let profile = String(data: data, encoding: .utf8) else {
-            throw NSError(domain: "LifeLinkVPN", code: 2, userInfo: [NSLocalizedDescriptionKey: "The free relay returned an invalid or oversized OpenVPN profile."])
-        }
-
-        let blocked: Set<String> = [
-            "plugin", "script-security", "up", "down", "route-up", "route-pre-down",
-            "ipchange", "tls-verify", "client-connect", "client-disconnect",
-            "learn-address", "management", "config", "cd", "daemon", "service",
-            "log", "log-append", "writepid", "status", "pkcs11-provider",
-            "askpass", "auth-user-pass-verify"
-        ]
-        let inlineBlocks: Set<String> = [
-            "ca", "cert", "key", "tls-auth", "tls-crypt", "tls-crypt-v2",
-            "dh", "extra-certs", "pkcs12", "secret", "crl-verify", "auth-user-pass"
-        ]
-        let fileDirectives: Set<String> = [
-            "ca", "cert", "key", "tls-auth", "tls-crypt", "tls-crypt-v2",
-            "dh", "extra-certs", "pkcs12", "secret", "crl-verify"
-        ]
-        var output: [String] = []
-        var activeInlineBlock: String?
-        var discardInlineBlock = false
-        var foundRemote = false
-        var legacyCipher: String?
-        var compressionCompatibilityRequired = false
-        var allowCompressionSpecified = false
-
-        for raw in profile.replacingOccurrences(of: "\\r\\n", with: "\\n")
-            .replacingOccurrences(of: "\\r", with: "\\n").components(separatedBy: "\\n") {
-            let line = raw.trimmingCharacters(in: .whitespacesAndNewlines)
-
-            if let activeBlock = activeInlineBlock {
-                if !discardInlineBlock { output.append(raw) }
-                if line.hasPrefix("</") {
-                    let closingName = line.hasSuffix(">")
-                        ? String(line.dropFirst(2).dropLast()).trimmingCharacters(in: .whitespacesAndNewlines)
-                        : ""
-                    guard closingName.caseInsensitiveCompare(activeBlock) == .orderedSame else {
-                        throw NSError(domain: "LifeLinkVPN", code: 6, userInfo: [NSLocalizedDescriptionKey: "The OpenVPN profile contains a mismatched inline credential block."])
-                    }
-                    activeInlineBlock = nil
-                    discardInlineBlock = false
-                } else if line.hasPrefix("<") {
-                    throw NSError(domain: "LifeLinkVPN", code: 7, userInfo: [NSLocalizedDescriptionKey: "The OpenVPN profile contains a nested inline credential block."])
-                }
-                continue
-            }
-
-            if line.isEmpty || line.hasPrefix("#") || line.hasPrefix(";") {
-                output.append(raw)
-                continue
-            }
-            if line.hasPrefix("</") {
-                throw NSError(domain: "LifeLinkVPN", code: 8, userInfo: [NSLocalizedDescriptionKey: "The OpenVPN profile contains an unexpected inline-block closing tag."])
-            }
-            if line.hasPrefix("<") {
-                guard line.hasSuffix(">") else {
-                    throw NSError(domain: "LifeLinkVPN", code: 9, userInfo: [NSLocalizedDescriptionKey: "The OpenVPN profile contains an invalid inline credential block."])
-                }
-                let blockName = String(line.dropFirst().dropLast())
-                    .trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-                guard inlineBlocks.contains(blockName) else {
-                    throw NSError(domain: "LifeLinkVPN", code: 10, userInfo: [NSLocalizedDescriptionKey: "The OpenVPN profile contains an unsupported inline block: " + blockName])
-                }
-                activeInlineBlock = blockName
-                discardInlineBlock = blockName == "auth-user-pass"
-                if !discardInlineBlock { output.append(raw) }
-                continue
-            }
-
-            let fields = line.split(whereSeparator: { $0.isWhitespace })
-            guard let directive = fields.first?.lowercased() else { continue }
-            if directive == "cipher" {
-                guard fields.count > 1 else {
-                    throw NSError(domain: "LifeLinkVPN", code: 13, userInfo: [NSLocalizedDescriptionKey: "The OpenVPN profile contains a cipher directive without an algorithm."])
-                }
-                legacyCipher = String(fields[1]).trimmingCharacters(in: CharacterSet(charactersIn: "\"'")).uppercased()
-            }
-            if directive == "comp-lzo" || directive == "compress" {
-                compressionCompatibilityRequired = true
-            }
-            if directive == "allow-compression" {
-                allowCompressionSpecified = true
-            }
-            if blocked.contains(directive) {
-                throw NSError(domain: "LifeLinkVPN", code: 3, userInfo: [NSLocalizedDescriptionKey: "The OpenVPN profile contains a blocked command: " + directive])
-            }
-            if directive == "remote" {
-                guard fields.count >= 2, String(fields[1]) == ip else {
-                    throw NSError(domain: "LifeLinkVPN", code: 4, userInfo: [NSLocalizedDescriptionKey: "The OpenVPN profile server does not match the selected free relay."])
-                }
-                foundRemote = true
-            }
-            if directive == "auth-user-pass" || directive == "block-outside-dns" {
-                continue
-            }
-            if fileDirectives.contains(directive) {
-                throw NSError(domain: "LifeLinkVPN", code: 11, userInfo: [NSLocalizedDescriptionKey: "The OpenVPN profile references an external credential file that is not included in the selected relay profile: " + directive])
-            }
-            output.append(raw)
-        }
-
-        guard activeInlineBlock == nil else {
-            throw NSError(domain: "LifeLinkVPN", code: 12, userInfo: [NSLocalizedDescriptionKey: "The OpenVPN profile contains an unterminated inline credential block: " + (activeInlineBlock ?? "unknown")])
-        }
-
-        guard foundRemote else {
-            throw NSError(domain: "LifeLinkVPN", code: 5, userInfo: [NSLocalizedDescriptionKey: "The OpenVPN profile did not identify the selected free relay."])
-        }
-
-        if let legacyCipher {
-            let compatibleLegacyCiphers: Set<String> = ["AES-128-CBC", "AES-256-CBC"]
-            let defaultCiphers: Set<String> = ["AES-128-GCM", "AES-256-GCM", "CHACHA20-POLY1305"]
-            if compatibleLegacyCiphers.contains(legacyCipher) {
-                if let index = output.lastIndex(where: {
-                    $0.trimmingCharacters(in: .whitespaces).lowercased().hasPrefix("data-ciphers ")
-                }) {
-                    let fields = output[index].split(whereSeparator: { $0.isWhitespace })
-                    let configured = fields.count > 1
-                        ? String(fields[1]).trimmingCharacters(in: CharacterSet(charactersIn: "\"'"))
-                        : "DEFAULT"
-                    var ciphers = configured.split(separator: ":").map(String.init)
-                    if !ciphers.contains(where: { $0.caseInsensitiveCompare(legacyCipher) == .orderedSame }) {
-                        ciphers.append(legacyCipher)
-                    }
-                    output[index] = "data-ciphers " + ciphers.joined(separator: ":")
-                } else {
-                    // OpenVPN 2.7 no longer adds legacy cipher values to TLS negotiation automatically.
-                    output.append("data-ciphers AES-256-GCM:AES-128-GCM:\(legacyCipher)")
-                }
-            } else if !defaultCiphers.contains(legacyCipher) {
-                throw NSError(domain: "LifeLinkVPN", code: 14, userInfo: [NSLocalizedDescriptionKey: "The free relay requests an unsupported or insecure data-channel cipher: " + legacyCipher])
-            }
-        }
-
-        let fileManager = FileManager.default
-        let support = try fileManager.url(
-            for: .applicationSupportDirectory,
-            in: .userDomainMask,
-            appropriateFor: nil,
-            create: true
-        )
-        let folder = support.appendingPathComponent("LifeLink/Vpn/Tunnelblick", isDirectory: true)
-        try fileManager.createDirectory(
-            at: folder,
-            withIntermediateDirectories: true,
-            attributes: [.posixPermissions: 0o700]
-        )
-        let profileURL = folder.appendingPathComponent("LifeLink-\(ip).ovpn")
-        let authURL = folder.appendingPathComponent("auth-\(ip).txt")
-        try Data("vpn\nvpn\n".utf8).write(to: authURL, options: .atomic)
-        try fileManager.setAttributes([.posixPermissions: 0o600], ofItemAtPath: authURL.path)
-
-        if !output.contains(where: { $0.trimmingCharacters(in: .whitespaces).lowercased().hasPrefix("redirect-gateway") }) {
-            output.append("redirect-gateway def1")
-        }
-        if !output.contains(where: { $0.trimmingCharacters(in: .whitespaces).lowercased() == "block-ipv6" }) {
-            output.append("block-ipv6")
-        }
-        if compressionCompatibilityRequired && !allowCompressionSpecified {
-            // Accept compressed packets from legacy public relays, but never compress client traffic.
-            output.append("allow-compression asym")
-        }
-        let escapedAuthPath = authURL.path.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "\"", with: "\\\"")
-        output.append("auth-user-pass \"\(escapedAuthPath)\"")
-        try (output.joined(separator: "\n") + "\n").write(
-            to: profileURL,
-            atomically: true,
-            encoding: .utf8
-        )
-        try fileManager.setAttributes([.posixPermissions: 0o600], ofItemAtPath: profileURL.path)
-        return profileURL
     }
 
     private func makeNavigationButton(symbol: String, label: String, action: Selector) -> NSButton {

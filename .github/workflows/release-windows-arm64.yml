@@ -105,11 +105,11 @@ jobs:
         with:
           dotnet-version: '10.0.x'
 
-      - name: Run native OpenVPN profile regression tests
+      - name: Run LifeLink VPN compatibility tests
         shell: pwsh
         run: |
-          dotnet run --project tests/LifeLink.OpenVpn.Tests/LifeLink.OpenVpn.Tests.csproj --configuration Release
-          if ($LASTEXITCODE -ne 0) { throw "OpenVPN profile regression tests failed." }
+          dotnet run --project tests/LifeLink.Vpn.Tests/LifeLink.Vpn.Tests.csproj --configuration Release
+          if ($LASTEXITCODE -ne 0) { throw "LifeLink VPN compatibility tests failed." }
 
       - name: Install pinned Velopack and WiX packagers
         shell: pwsh
@@ -159,27 +159,7 @@ jobs:
             Compress-Archive -Path "$output/*" -DestinationPath $portableZip -Force
             if (-not (Test-Path $portableZip)) { throw "Portable fallback ZIP was not produced for $rid." }
 
-            # Acquire the upstream MSI once per architecture and place it in the
-            # Velopack app payload. The portable ZIP above intentionally remains
-            # app-only; every in-app full update now carries its own VPN dependency.
-            $openVpnDirectory = "artifacts/OpenVPN-$rid"
-            $openVpnArchitecture = switch ($rid) {
-              "win-x64" { "amd64" }
-              "win-x86" { "x86" }
-              "win-arm64" { "arm64" }
-              default { throw "Unsupported OpenVPN architecture: $rid" }
-            }
-            $openVpnMsi = Join-Path $openVpnDirectory "OpenVPN-2.7.10-I001-$openVpnArchitecture.msi"
-            & pwsh -NoProfile -File desktop/installer/Acquire-OpenVpnMsi.ps1 -Rid $rid -DestinationDirectory $openVpnDirectory
-            if ($LASTEXITCODE -ne 0) { throw "Verified OpenVPN Community payload acquisition failed for $rid." }
-            if (-not (Test-Path -LiteralPath $openVpnMsi -PathType Leaf)) { throw "Verified OpenVPN MSI was not created at $openVpnMsi." }
-            $openVpnPayloadDirectory = Join-Path $output "OpenVPN"
-            New-Item -ItemType Directory -Force -Path $openVpnPayloadDirectory | Out-Null
-            Copy-Item -LiteralPath $openVpnMsi -Destination $openVpnPayloadDirectory -Force
-            if (-not (Test-Path -LiteralPath (Join-Path $openVpnPayloadDirectory (Split-Path -Leaf $openVpnMsi)) -PathType Leaf)) {
-              throw "The verified OpenVPN MSI was not copied into the $rid Velopack update payload."
-            }
-
+            # LifeLink owns the connector and uses the Windows networking stack; no external VPN package is staged.
             $architectureCode = switch ($rid) {
               "win-x64" { 1 }
               "win-x86" { 2 }
@@ -197,26 +177,12 @@ jobs:
             vpk pack --packId RHAQUE300.LifeLink --packTitle LifeLink --packAuthors RHAQUE300 --packVersion $packVersion --msiVersion $msiVersion --packDir $output --mainExe LifeLink.exe --icon desktop/LifeLink.Desktop/Assets/lifelink.ico --runtime $rid --channel $rid --noPortable --shortcuts StartMenuRoot --msi --instLocation PerMachine --outputDir $packageDir
             if ($LASTEXITCODE -ne 0) { throw "Per-machine MSI packaging failed for $rid." }
 
-            # Inspect the actual full-release NuGet archive, not just the staging
-            # directory, so CI proves the updater will receive the OpenVPN MSI.
-            Add-Type -AssemblyName System.IO.Compression.FileSystem
-            $fullPackages = @(Get-ChildItem $packageDir -Filter "*full.nupkg" -File)
-            if ($fullPackages.Count -eq 0) { throw "No full Velopack update package was produced for $rid." }
-            $fullPackage = [System.IO.Compression.ZipFile]::OpenRead($fullPackages[0].FullName)
-            try {
-              $dependencyEntry = $fullPackage.Entries | Where-Object { $_.Name -eq (Split-Path -Leaf $openVpnMsi) } | Select-Object -First 1
-              if ($null -eq $dependencyEntry) { throw "OpenVPN MSI is missing from the full Velopack update package for $rid." }
-            } finally {
-              $fullPackage.Dispose()
-            }
-
             $msi = @(Get-ChildItem $packageDir -Filter "*.msi" -File)
             if ($msi.Count -ne 1) { throw "Expected exactly one per-machine MSI for $rid; found $($msi.Count)." }
             $installerPath = "artifacts/LifeLink-Installer-$rid.msi"
             Copy-Item $msi[0].FullName $installerPath -Force
 
-            # The standard download is one offline Burn EXE containing both the
-            # official signed OpenVPN MSI and the LifeLink MSI for this architecture.
+            # The standard download is one offline Burn EXE containing the LifeLink MSI.
             $bundleArch = switch ($rid) {
               "win-x64" { "x64" }
               "win-x86" { "x86" }
@@ -230,7 +196,6 @@ jobs:
               "-ext", "WixToolset.BootstrapperApplications.wixext/6.0.2",
               "-arch", $bundleArch,
               "-d", "LifeLinkVersion=$bundleVersion",
-              "-d", "OpenVPNMsi=$openVpnMsi",
               "-d", "LifeLinkMsi=$($msi[0].FullName)",
               "-o", $setupPath,
               "-pdbtype", "none"
@@ -243,7 +208,6 @@ jobs:
             & wix burn extract $setupPath -o $verifyDirectory -oba $verifyBaDirectory
             if ($LASTEXITCODE -ne 0) { throw "Could not inspect the generated Setup bundle for $rid." }
             $embeddedPayloadNames = @(Get-ChildItem -Path $verifyDirectory -Recurse -File | ForEach-Object { $_.Name })
-            if ($embeddedPayloadNames -notcontains (Split-Path -Leaf $openVpnMsi)) { throw "OpenVPN MSI is not embedded in the $rid Setup EXE." }
             if ($embeddedPayloadNames -notcontains $msi[0].Name) { throw "LifeLink MSI is not embedded in the $rid Setup EXE." }
             if (-not (Test-Path "$packageDir/releases.$rid.json")) { throw "The $rid update feed was not produced." }
 
@@ -274,8 +238,7 @@ jobs:
             $firstChannel = $false
 
             # Publish the bundled Setup EXE as the public installer. The standalone MSI is
-            # retained for CI/update packaging only; it does not chain OpenVPN and must
-            # not be mistaken for the complete LifeLink installer.
+            # retained as a separate fallback; the Setup EXE is the complete bundled installer.
             gh release upload "v$env:LIFELINK_VERSION" $setupPath $portableZip --repo RHAQUE300/LifeLink --clobber
             if ($LASTEXITCODE -ne 0) { throw "Uploading the $rid bundled Setup EXE, MSI fallback and portable ZIP failed." }
           }
