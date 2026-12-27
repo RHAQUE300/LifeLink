@@ -72,7 +72,7 @@ internal sealed class WindowsVpnKillSwitch
         return result.ExitCode == 0;
     }
 
-    public async Task EnableAsync(string relayIp, string connectionName, CancellationToken cancellationToken)
+    public async Task EnableAsync(string relayIp, string connectionName, CancellationToken cancellationToken, string? additionalSetupScript = null)
     {
         if (!OperatingSystem.IsWindows())
             throw new PlatformNotSupportedException("The LifeLink kill switch requires Windows Defender Firewall.");
@@ -91,17 +91,17 @@ internal sealed class WindowsVpnKillSwitch
             return;
         }
 
-        var script = BuildEnableScript(canonicalRelay, connectionName, blockedIpv4, _markerPath);
+        var script = BuildEnableScript(canonicalRelay, connectionName, blockedIpv4, _markerPath, additionalSetupScript);
         await RunElevatedScriptAsync(script, cancellationToken).ConfigureAwait(false);
 
         if (!IsActive || !await VerifyProtectionAsync(cancellationToken).ConfigureAwait(false))
             throw new IOException("Windows did not persist and activate every LifeLink kill-switch firewall rule.");
     }
 
-    public async Task DisableAsync(CancellationToken cancellationToken)
+    public async Task DisableAsync(CancellationToken cancellationToken, string? additionalTeardownScript = null)
     {
         if (!OperatingSystem.IsWindows()) return;
-        var script = BuildDisableScript(_markerPath);
+        var script = BuildDisableScript(_markerPath, additionalTeardownScript);
         await RunElevatedScriptAsync(script, cancellationToken).ConfigureAwait(false);
 
         if (IsActive)
@@ -175,7 +175,7 @@ internal sealed class WindowsVpnKillSwitch
         return blocked.ToArray();
     }
 
-    internal static string BuildEnableScript(string relayIp, string connectionName, IReadOnlyList<string> blockedIpv4, string markerPath)
+    internal static string BuildEnableScript(string relayIp, string connectionName, IReadOnlyList<string> blockedIpv4, string markerPath, string? additionalSetupScript = null)
     {
         if (!IPAddress.TryParse(relayIp, out var relay) ||
             relay.AddressFamily != System.Net.Sockets.AddressFamily.InterNetwork ||
@@ -215,6 +215,11 @@ internal sealed class WindowsVpnKillSwitch
         builder.AppendLine("  $expectedNames = @('LifeLinkVpnKillSwitchIPv4Wired','LifeLinkVpnKillSwitchIPv6Wired','LifeLinkVpnKillSwitchDnsUdpWired','LifeLinkVpnKillSwitchDnsTcpWired','LifeLinkVpnKillSwitchIPv4Wireless','LifeLinkVpnKillSwitchIPv6Wireless','LifeLinkVpnKillSwitchDnsUdpWireless','LifeLinkVpnKillSwitchDnsTcpWireless')");
         builder.AppendLine("  $effectiveRules = @(Get-NetFirewallRule -PolicyStore ActiveStore -Name $expectedNames -ErrorAction Stop)");
         builder.AppendLine("  if ($effectiveRules.Count -ne $expectedNames.Count -or @($effectiveRules | Where-Object { -not $_.Enabled -or $_.Action -ne 'Block' -or $_.Direction -ne 'Outbound' -or $_.PrimaryStatus -ne 'OK' }).Count -gt 0) { throw 'Windows did not activate every LifeLink outbound block rule in the effective firewall policy.' }");
+        if (!string.IsNullOrWhiteSpace(additionalSetupScript))
+        {
+            builder.AppendLine("  # Tunnel service setup runs only after every physical-interface firewall block is effective.");
+            builder.AppendLine(additionalSetupScript);
+        }
         builder.AppendLine("  [System.IO.File]::WriteAllText($resultPath, 'OK')");
         builder.AppendLine("  exit 0");
         builder.AppendLine("} catch {");
@@ -247,13 +252,18 @@ internal sealed class WindowsVpnKillSwitch
             """;
     }
 
-    internal static string BuildDisableScript(string markerPath)
+    internal static string BuildDisableScript(string markerPath, string? additionalTeardownScript = null)
     {
         var builder = new StringBuilder();
         builder.AppendLine("$ErrorActionPreference = 'Stop'");
         builder.AppendLine("$group = " + PowerShellLiteral(FirewallGroup));
         builder.AppendLine("$marker = " + PowerShellLiteral(markerPath));
         builder.AppendLine("try {");
+        if (!string.IsNullOrWhiteSpace(additionalTeardownScript))
+        {
+            builder.AppendLine("  # Never remove the firewall lock until the additional tunnel has been confirmed down.");
+            builder.AppendLine(additionalTeardownScript);
+        }
         builder.AppendLine("  Get-NetFirewallRule -Group $group -ErrorAction SilentlyContinue | Remove-NetFirewallRule -ErrorAction Stop");
         builder.AppendLine("  $remaining = @(Get-NetFirewallRule -Group $group -ErrorAction SilentlyContinue)");
         builder.AppendLine("  if ($remaining.Count -gt 0) { throw 'LifeLink firewall rules remain installed.' }");
@@ -280,10 +290,13 @@ internal sealed class WindowsVpnKillSwitch
         return new IPAddress(bytes).ToString();
     }
 
-    private static bool IsLifeLinkConnectionName(string value) =>
-        value.Length == 21 &&
-        value.StartsWith("LifeLink-", StringComparison.Ordinal) &&
-        value.Skip(9).All(character => character is >= '0' and <= '9' or >= 'A' and <= 'F');
+    private static bool IsLifeLinkConnectionName(string value)
+    {
+        var prefixLength = value.StartsWith("LifeLinkWG-", StringComparison.Ordinal) ? 11 :
+            value.StartsWith("LifeLink-", StringComparison.Ordinal) ? 9 : 0;
+        return prefixLength > 0 && value.Length == prefixLength + 12 &&
+               value.Skip(prefixLength).All(character => character is >= '0' and <= '9' or >= 'A' and <= 'F');
+    }
 
     private static string PowerShellLiteral(string value) =>
         "'" + value.Replace("'", "''", StringComparison.Ordinal) + "'";
