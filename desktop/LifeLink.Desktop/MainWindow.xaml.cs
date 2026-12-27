@@ -145,6 +145,7 @@ public partial class MainWindow : Window
         _profileRecoveryMarker = Path.Combine(_appDataDirectory, "use-recovery-profile");
         _lifeLinkVpnEngine = new LifeLinkVpnEngine();
         _lifeLinkVpnEngine.StatusChanged += LifeLinkVpnEngine_StatusChanged;
+        _lifeLinkVpnEngine.ManagementEventChanged += LifeLinkVpnEngine_ManagementEventChanged;
         _backgroundAgentBridge = new BackgroundAgentBridge(_appDataDirectory, AppContext.BaseDirectory);
         _backgroundAgentBridge.BrowserProfilesChanged += BackgroundAgent_BrowserProfilesChanged;
         _backgroundAgentBridge.DownloadedExportsChanged += BackgroundAgent_DownloadedExportsChanged;
@@ -2023,6 +2024,10 @@ public partial class MainWindow : Window
                     _ = ConnectVpnAsync(root.Clone());
                     break;
 
+                case "lifelink.vpn.connectProfile":
+                    _ = ConnectVpnProfileAsync(root.Clone());
+                    break;
+
                 case "lifelink.vpn.disconnect":
 
                     _ = DisconnectVpnAsync();
@@ -2830,6 +2835,25 @@ public partial class MainWindow : Window
         }
     }
 
+    private async Task ConnectVpnProfileAsync(JsonElement message)
+    {
+        try
+        {
+            if (_lifeLinkVpnEngine is null) throw new InvalidOperationException("LifeLink VPN engine is unavailable.");
+            await _lifeLinkVpnEngine.ConnectProfileAsync(
+                GetString(message, "profileType"),
+                GetString(message, "configBase64"),
+                GetString(message, "profileName"),
+                GetString(message, "username"),
+                GetString(message, "password"));
+        }
+        catch (Exception ex)
+        {
+            StartupDiagnostics.Write("LifeLink imported VPN profile connection request failed.", ex);
+            SendVpnStatus("error", ex.Message, false);
+        }
+    }
+
     private async Task DisconnectVpnAsync()
     {
         try
@@ -2854,9 +2878,38 @@ public partial class MainWindow : Window
         SendVpnStatus(snapshot.Item1, snapshot.Item2, snapshot.Item3);
     }
 
+    private void LifeLinkVpnEngine_ManagementEventChanged(OpenVpnManagementEvent item)
+    {
+        var payload = JsonSerializer.Serialize(new
+        {
+            type = "lifelink.vpnTelemetry",
+            sequence = item.Sequence,
+            kind = item.Kind,
+            timestampUtc = item.TimestampUtc,
+            message = item.Message,
+            state = item.State,
+            bytesReceived = item.BytesReceived,
+            bytesSent = item.BytesSent
+        });
+        void Publish()
+        {
+            try { LifeLinkView.CoreWebView2?.PostWebMessageAsJson(payload); }
+            catch (Exception ex) { StartupDiagnostics.Write("Could not publish LifeLink VPN telemetry.", ex); }
+        }
+        if (Dispatcher.CheckAccess()) Publish();
+        else Dispatcher.BeginInvoke(new Action(Publish));
+    }
+
     private void SendVpnStatus(string status, string message, bool connected)
     {
-        var payload = JsonSerializer.Serialize(new { type = "lifelink.vpnStatus", status, message, connected });
+        var payload = JsonSerializer.Serialize(new
+        {
+            type = "lifelink.vpnStatus",
+            status,
+            message,
+            connected,
+            profileType = _lifeLinkVpnEngine?.ActiveProfileType
+        });
         void Publish()
         {
             try { LifeLinkView.CoreWebView2?.PostWebMessageAsJson(payload); }
