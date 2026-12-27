@@ -231,6 +231,10 @@ Check(wireGuardEngineSource.Contains("latestHandshake >= _connectStartedUnixSeco
       wireGuardEngineSource.Contains("IsDefaultRouteOnTunnelAsync", StringComparison.Ordinal) &&
       wireGuardEngineSource.Contains("_killSwitch.VerifyProtectionAsync", StringComparison.Ordinal),
     "WireGuard may report connected only after a fresh authenticated handshake, verified default route and active firewall policy");
+Check(wireGuardEngineSource.Contains("AddSeconds(90)", StringComparison.Ordinal) &&
+      wireGuardEngineSource.Contains("has not received a fresh authenticated peer handshake within 90 seconds", StringComparison.Ordinal) &&
+      wireGuardEngineSource.Contains("handshakeTimeoutReported", StringComparison.Ordinal),
+    "a WireGuard peer that never handshakes must leave the UI in a bounded error state while retaining the firewall lock");
 var wireGuardDisconnectStart = wireGuardEngineSource.IndexOf("public async Task DisconnectAsync", StringComparison.Ordinal);
 var wireGuardDisconnectEnd = wireGuardEngineSource.IndexOf("private async Task MonitorAsync", wireGuardDisconnectStart, StringComparison.Ordinal);
 var wireGuardDisconnectSource = wireGuardDisconnectStart >= 0 && wireGuardDisconnectEnd > wireGuardDisconnectStart
