@@ -61,10 +61,12 @@ assert.ok(shelfMotionStart >= 0, 'smooth app shelf disclosure motion styles must
 const shelfMotionEnd = html.indexOf('</style>', shelfMotionStart);
 assert.ok(shelfMotionEnd > shelfMotionStart, 'the app shelf motion stylesheet must close');
 const shelfMotionCss = html.slice(shelfMotionStart, shelfMotionEnd);
-assert.ok(shelfMotionCss.includes('block-size var(--ll-motion-slow) var(--ll-motion-ease)'),
-  'app shelf expansion must use a smooth height transition');
-assert.ok(shelfMotionCss.includes('opacity var(--ll-motion-normal) var(--ll-motion-ease)'),
-  'app shelf expansion must fade smoothly');
+assert.ok(shelfMotionCss.includes('background-color var(--ll-motion-normal) var(--ll-motion-ease)'),
+  'app shelf disclosure summaries must retain smooth interactive feedback');
+assert.match(html, /lifelink-disclosure-stability-v1[\s\S]*?details::details-content[\s\S]*?block-size:auto!important[\s\S]*?transition:none!important/,
+  'app shelf disclosures must use the same stable native open/close behaviour as every other menu');
+assert.doesNotMatch(shelfMotionCss, /block-size|::details-content/,
+  'app shelf-specific styles must not override native disclosure body sizing');
 assert.ok(shelfMotionCss.includes('prefers-reduced-motion:reduce'),
   'app shelf motion must respect reduced-motion preferences');
 
