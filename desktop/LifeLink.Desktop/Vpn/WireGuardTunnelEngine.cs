@@ -280,6 +280,9 @@ internal sealed class WireGuardTunnelEngine : IDisposable
                 _killSwitch.GetPersistedWireGuardTunnelName(), TunnelName, StringComparison.Ordinal);
             var serviceExists = await ServiceExistsAsync().ConfigureAwait(false);
 
+            if (serviceExists && !retainedLock)
+                throw new UnauthorizedAccessException("A WireGuard tunnel service exists, but no matching LifeLink firewall marker proves ownership. The service was left untouched; restore its LifeLink protection marker or stop it manually before using Disconnect.");
+
             if (wireguard is null && (serviceExists || retainedLock || File.Exists(_configPath)))
                 throw new FileNotFoundException("WireGuard is unavailable. LifeLink cannot safely remove its tunnel service, protected profile or firewall lock.");
 
