@@ -76,11 +76,18 @@ The WebView2 public browsing-data API exposes disk-cache and history cleanup, bu
 
 ## Native LifeLink VPN
 
-LifeLink's Windows VPN feature is being rebuilt as an independent product subsystem. The desktop host owns server discovery, endpoint validation, connection orchestration, status reporting and diagnostics. The first native connectors use Windows' built-in Remote Access Service (RAS) and SSTP/L2TP-IPsec networking stacks; LifeLink does not install, launch, wrap or depend on a third-party VPN application.
+LifeLink's VPN is an independent product subsystem. The desktop host owns relay discovery, endpoint validation, profile import, connection orchestration, diagnostics and lifecycle recovery. The system is Windows-only today and supports four connection paths:
 
-The current Windows connectors support SSTP and L2TP/IPsec when the official relay listing explicitly advertises that protocol. LifeLink resolves the selected server against the official directory, preserves the advertised SSTP TLS hostname and custom port, and verifies the published relay IP before connecting. The desktop engine validates the full IPv4 default route and monitors it while connected. Protocols in the compatibility catalogue are not advertised as connectable until their independent connectors are implemented and tested.
+- **VPN Gate public relays:** Windows built-in RAS connectors for SSTP and L2TP/IPsec. LifeLink connects only when the official relay listing explicitly advertises the protocol, checks that the hostname resolves to the published relay IP, preserves SSTP's TLS hostname/custom port, and verifies that the IPv4 default route belongs to the VPN interface.
+- **Your OpenVPN provider:** import a self-contained `.ovpn` client profile. LifeLink controls its authenticated OpenVPN management channel, validates the profile, pins its one remote endpoint to a single public IPv4 address, and monitors the tunnel. Profiles that depend on external files, scripts, plugins, unsafe directives or multiple remote endpoints are rejected.
+- **Your WireGuard provider:** import a `.conf` profile. LifeLink validates a single-peer, full-tunnel configuration, pins its public IPv4 endpoint and controls the official WireGuard tunnel service without launching the WireGuard tray UI. Split-tunnel profiles, multiple peers, hooks and unsupported options are rejected.
+- **Automatic native relay mode:** LifeLink selects only SSTP or L2TP/IPsec protocols actually advertised by the chosen VPN Gate relay. It does not pretend to translate one VPN wire protocol into another.
 
-This is an early implementation, not a substitute for an audited commercial VPN service. Before a native Windows tunnel starts, LifeLink requests administrator approval to install persistent Windows Defender Firewall rules on wired and Wi-Fi interfaces. Those rules block off-tunnel public IPv4 traffic except the selected relay, block off-tunnel IPv6, and block common DNS/name-resolution ports. The policy remains installed if LifeLink exits unexpectedly and is removed only after tunnel teardown is confirmed. Protection is deliberately described as limited: other network adapters and full DNS leak protection are not verified. Live DNS/IPv6 leak testing, route-loss testing on real Windows hardware, independent security review and relay trust assessment remain outstanding. Do not use unknown volunteer relays for sensitive traffic.
+The OpenVPN Community and WireGuard Windows runtime installers are downloaded from their official vendor sources during package creation and cryptographically verified before they are bundled. They are installed or repaired on demand only when a user chooses a profile for that engine. LifeLink does not launch separate VPN GUI/tray apps. The default offline Setup EXE and standalone MSI include the verified runtime payloads, and full in-app updates carry them too. The portable ZIP remains app-only; it does not include or install network-driver runtimes.
+
+Before any supported Windows tunnel starts, LifeLink requests administrator approval to install persistent Windows Defender Firewall rules on wired and Wi-Fi interfaces. Those rules block off-tunnel public IPv4 traffic except the selected outer relay, block off-tunnel IPv6, and block common DNS/name-resolution ports. A persistent marker records which engine owns the tunnel. If LifeLink exits unexpectedly, the firewall lock stays installed; explicit Disconnect must confirm that the recorded RAS/OpenVPN/WireGuard tunnel has stopped before removing the rules.
+
+This is an early implementation, not an audited commercial VPN service. Firewall coverage is deliberately described as limited: other network adapters and complete DNS leak protection are not verified. Live DNS/IPv6 packet-capture testing, real Windows route-loss and crash-recovery testing, and independent security review remain outstanding. VPN Gate relays are volunteer-operated by third parties, not LifeLink; do not use unknown relays or unreviewed provider profiles for sensitive traffic. SoftEther and IKEv2/IPsec are not yet connectable, and LifeLink does not silently translate unsupported protocols.
 
 ## Local apps
 
@@ -107,7 +114,7 @@ The normal LifeLink website remains usable in Edge, mobile browsers and as an in
 
 ## Windows installation and updates
 
-The recommended Windows download is an architecture-specific offline Setup EXE. It embeds the LifeLink MSI only; it does not install or require a separate VPN application.
+The recommended Windows download is an architecture-specific offline Setup EXE. It embeds the LifeLink MSI, which carries cryptographically verified OpenVPN and WireGuard runtime payloads for on-demand installation. No separate VPN GUI is launched.
 
 | Architecture | Recommended setup | Standalone MSI | Portable ZIP |
 | --- | --- | --- | --- |
@@ -115,6 +122,6 @@ The recommended Windows download is an architecture-specific offline Setup EXE. 
 | x86 | `LifeLink-Setup-win-x86.exe` | `LifeLink-Installer-win-x86.msi` | `LifeLink-Portable-win-x86.zip` |
 | ARM64 | `LifeLink-Setup-win-arm64.exe` | `LifeLink-Installer-win-arm64.msi` | `LifeLink-Portable-win-arm64.zip` |
 
-The default installation location is `C:\Program Files\RHAQUE300\LifeLink`. The portable ZIP contains the self-contained app and BackgroundAgent files. It does not register a Start menu entry or self-update.
+The default installation location is `C:\Program Files\RHAQUE300\LifeLink`. The portable ZIP contains the self-contained app and BackgroundAgent files only; it does not include network-driver runtimes, register a Start menu entry or self-update. Install LifeLink with the Setup EXE/MSI to use bundled OpenVPN and WireGuard profile imports.
 
 MSI-installed LifeLink checks the public GitHub release feed every time the desktop app opens. Settings also provides **Check for updates**. Each full Windows Velopack update includes the architecture-matched LifeLink application payload and is applied after LifeLink closes, with administrator approval when Windows requires it. User data remains under `%LOCALAPPDATA%\LifeLink`, separate from the application folder.
