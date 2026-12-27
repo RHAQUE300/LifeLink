@@ -15,6 +15,13 @@ $vpnEngine = Get-Content (Join-Path $root "desktop/LifeLink.Desktop/Vpn/LifeLink
 $vpnCompatibility = Get-Content (Join-Path $root "desktop/LifeLink.Desktop/Vpn/VpnProtocolCompatibility.cs") -Raw
 $iconPath = Join-Path $root "desktop/LifeLink.Desktop/Assets/lifelink.ico"
 
+function Assert-Contains([string]$Text, [string]$Pattern, [string]$Message) {
+    if ($Text -notmatch $Pattern) { throw $Message }
+}
+function Assert-NotContains([string]$Text, [string]$Pattern, [string]$Message) {
+    if ($Text -match $Pattern) { throw $Message }
+}
+
 $lifecycleStart = $vpnEngine.IndexOf("internal static void CleanupForInstallerLifecycle", [System.StringComparison]::Ordinal)
 $lifecycleEnd = $vpnEngine.IndexOf("public event Action<string, string, bool>? StatusChanged", $lifecycleStart, [System.StringComparison]::Ordinal)
 if ($lifecycleStart -lt 0 -or $lifecycleEnd -le $lifecycleStart) {
@@ -24,13 +31,6 @@ $lifecycle = $vpnEngine.Substring($lifecycleStart, $lifecycleEnd - $lifecycleSta
 Assert-Contains $lifecycle 'catch \(Exception ex\)' "Installer lifecycle must detect VPN cleanup failures."
 Assert-Contains $lifecycle 'throw;' "Installer update/uninstall must abort when VPN teardown is not verified; silently continuing could orphan the SYSTEM tunnel or firewall lock."
 
-
-function Assert-Contains([string]$Text, [string]$Pattern, [string]$Message) {
-    if ($Text -notmatch $Pattern) { throw $Message }
-}
-function Assert-NotContains([string]$Text, [string]$Pattern, [string]$Message) {
-    if ($Text -match $Pattern) { throw $Message }
-}
 
 foreach ($rid in @("win-x64", "win-x86", "win-arm64")) {
     Assert-Contains $build ([regex]::Escape($rid)) "Build matrix is missing $rid."
