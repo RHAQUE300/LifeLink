@@ -172,37 +172,28 @@ jobs:
           $embeddedPayloadNames = @(Get-ChildItem -Path $verifyDirectory -Recurse -File | ForEach-Object { $_.Name })
           if ($embeddedPayloadNames -notcontains $msi[0].Name) { throw "LifeLink MSI is not embedded in the $rid Setup EXE." }
 
-          # Inspect the embedded LifeLink MSI itself and confirm both runtime
-          # installers are physically present; the setup must work offline.
-          $adminExtractDirectory = "artifacts/Verify-App-Msi-$rid"
-          New-Item -ItemType Directory -Force -Path $adminExtractDirectory | Out-Null
-          $adminLog = "artifacts/Verify-App-Msi-$rid.log"
-          $adminArgs = @("/a", $msi[0].FullName, "/qn", "TARGETDIR=$adminExtractDirectory", "/L*v", $adminLog)
-          & "$env:SystemRoot\System32\msiexec.exe" @adminArgs
-          if ($LASTEXITCODE -notin @(0, 3010)) { throw "Could not inspect the LifeLink MSI administrative image for $rid (exit $LASTEXITCODE). Log: $adminLog" }
-          $nestedOpenVpn = @(Get-ChildItem -Path $adminExtractDirectory -Recurse -Filter $openVpnPayloadName -File)
-          $nestedWireGuard = @(Get-ChildItem -Path $adminExtractDirectory -Recurse -Filter $wireGuardPayloadName -File)
-          if ($nestedOpenVpn.Count -eq 1 -and $nestedWireGuard.Count -eq 1) {
-            Write-Host "The administrative MSI image exposes both provider runtimes as loose payload files."
-          } else {
-            # Velopack can embed the app payload as a full NuGet archive inside
-            # the MSI rather than expand every application file in its admin
-            # image. Inspect that archive and verify the exact runtime files.
-            $embeddedFullPackages = @(Get-ChildItem -Path $adminExtractDirectory -Recurse -Filter "*full.nupkg" -File)
-            if ($embeddedFullPackages.Count -ne 1) {
-              $adminFiles = @(Get-ChildItem -Path $adminExtractDirectory -Recurse -File | ForEach-Object { $_.FullName })
-              throw "The LifeLink MSI admin image contains neither loose OpenVPN/WireGuard payloads nor exactly one full app update archive for $rid. Extracted files: $($adminFiles -join '; ')"
-            }
-            $embeddedAppPackage = [System.IO.Compression.ZipFile]::OpenRead($embeddedFullPackages[0].FullName)
-            try {
-              foreach ($payloadName in @($openVpnPayloadName, $wireGuardPayloadName)) {
-                $embeddedCount = @($embeddedAppPackage.Entries | Where-Object { $_.Name -eq $payloadName }).Count
-                if ($embeddedCount -ne 1) {
-                  throw "The LifeLink MSI's embedded full update archive does not contain exactly one $payloadName payload for $rid."
-                }
-              }
-            } finally { $embeddedAppPackage.Dispose() }
+          # Read the actual MSI File table. Administrative extraction is not
+          # supported by every Velopack MSI custom-action layout, so inspect the
+          # database itself rather than treating an empty /a target as missing data.
+          $windowsInstaller = New-Object -ComObject WindowsInstaller.Installer
+          $msiDatabase = $windowsInstaller.OpenDatabase($msi[0].FullName, 0)
+          $fileView = $msiDatabase.OpenView('SELECT `FileName` FROM `File`')
+          $fileView.Execute()
+          $msiFileNames = [System.Collections.Generic.List[string]]::new()
+          while ($fileRecord = $fileView.Fetch()) {
+          $fileNameColumn = $fileRecord.StringData(1)
+          $msiFileNames.Add(($fileNameColumn -split '\|')[-1])
+          [void][Runtime.InteropServices.Marshal]::ReleaseComObject($fileRecord)
           }
+          $fileView.Close()
+          $msiOpenVpnCount = @($msiFileNames | Where-Object { $_ -ieq $openVpnPayloadName }).Count
+          $msiWireGuardCount = @($msiFileNames | Where-Object { $_ -ieq $wireGuardPayloadName }).Count
+          if ($msiOpenVpnCount -ne 1 -or $msiWireGuardCount -ne 1) {
+          throw "The LifeLink MSI File table must contain exactly one OpenVPN payload and one WireGuard payload for $rid. Files: $($msiFileNames -join '; ')"
+          }
+          [void][Runtime.InteropServices.Marshal]::FinalReleaseComObject($fileView)
+          [void][Runtime.InteropServices.Marshal]::FinalReleaseComObject($msiDatabase)
+          [void][Runtime.InteropServices.Marshal]::FinalReleaseComObject($windowsInstaller)
 
           pwsh -NoProfile -File tests/lifelink-windows-installer.test.ps1
 
