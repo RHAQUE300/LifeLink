@@ -125,6 +125,8 @@ public partial class MainWindow : Window
     private bool _startupSoundPlayed;
     private bool _shutdownSoundStarted;
     private LifeLinkVpnEngine? _lifeLinkVpnEngine;
+    private long _vpnTelemetrySequence;
+    private string? _activeVpnProfileName;
 
     public MainWindow()
     {
@@ -2856,6 +2858,7 @@ public partial class MainWindow : Window
             var fileInfo = new FileInfo(dialog.FileName);
             if (!fileInfo.Exists || fileInfo.Length is < 1 or > 32 * 1024)
                 throw new InvalidDataException("The WireGuard profile must be between 1 byte and 32 KiB.");
+            _activeVpnProfileName = Path.GetFileNameWithoutExtension(dialog.FileName);
             var configuration = await File.ReadAllTextAsync(dialog.FileName, Encoding.UTF8);
             await _lifeLinkVpnEngine.ConnectWireGuardAsync(configuration);
         }
@@ -2892,7 +2895,10 @@ public partial class MainWindow : Window
         var payload = JsonSerializer.Serialize(new
         {
             type = "lifelink.vpnTelemetry",
+            sequence = System.Threading.Interlocked.Increment(ref _vpnTelemetrySequence),
             kind = "bytecount",
+            state = _lifeLinkVpnEngine?.Snapshot().Status ?? "unknown",
+            message = "Live official WireGuard adapter counters.",
             bytesReceived,
             bytesSent,
             timestampUtc = DateTime.UtcNow.ToString("O")
@@ -2916,10 +2922,33 @@ public partial class MainWindow : Window
     private void SendVpnStatus(string status, string message, bool connected)
     {
         var connectedSinceUtc = _lifeLinkVpnEngine?.ConnectedSinceUtc?.ToString("O");
-        var payload = JsonSerializer.Serialize(new { type = "lifelink.vpnStatus", status, message, connected, connectedSinceUtc });
+        var payload = JsonSerializer.Serialize(new
+        {
+            type = "lifelink.vpnStatus",
+            status,
+            message,
+            connected,
+            connectedSinceUtc,
+            profileName = _activeVpnProfileName
+        });
+        var telemetryPayload = JsonSerializer.Serialize(new
+        {
+            type = "lifelink.vpnTelemetry",
+            sequence = System.Threading.Interlocked.Increment(ref _vpnTelemetrySequence),
+            kind = "state",
+            state = status.ToUpperInvariant(),
+            message,
+            timestampUtc = DateTime.UtcNow.ToString("O"),
+            bytesReceived = (long?)null,
+            bytesSent = (long?)null
+        });
         void Publish()
         {
-            try { LifeLinkView.CoreWebView2?.PostWebMessageAsJson(payload); }
+            try
+            {
+                LifeLinkView.CoreWebView2?.PostWebMessageAsJson(payload);
+                LifeLinkView.CoreWebView2?.PostWebMessageAsJson(telemetryPayload);
+            }
             catch (Exception ex) { StartupDiagnostics.Write("Could not publish VPN status to LifeLink.", ex); }
         }
         if (Dispatcher.CheckAccess()) Publish();

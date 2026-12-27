@@ -11,6 +11,7 @@ The standard download is a single offline setup EXE for each supported Windows a
 | ARM64 | `LifeLink-Setup-win-arm64.exe` | `LifeLink-Portable-win-arm64.zip` |
 
 On Windows on ARM, prefer the native ARM64 setup.
+For VPN use, install the package matching the Windows OS architecture exactly (x86, x64 or ARM64). An emulated x86/x64 LifeLink process cannot install a mismatched WireGuard kernel driver.
 
 ## Recommended installation
 
@@ -18,7 +19,7 @@ On Windows on ARM, prefer the native ARM64 setup.
 2. Approve the Windows administrator prompt for the machine-wide LifeLink installation.
 3. Launch LifeLink from the Windows Start menu.
 
-The setup EXE is an offline WiX bundle containing the LifeLink MSI. The LifeLink MSI carries the architecture-matched, Authenticode-verified official WireGuard for Windows MSI as an on-demand dependency. LifeLink installs or repairs the official WireGuard application only when a user first imports a WireGuard profile, using `DO_NOT_LAUNCH=1` so the separate vendor tray window does not open. WireGuard retains ownership of its signed binaries, driver, service manager and tunnel services; LifeLink invokes its documented command-line interface and displays connection status and controls in the LifeLink Network workspace. SSTP and L2TP/IPsec continue to use the Windows Remote Access Service.
+The setup EXE is an offline WiX bundle containing the LifeLink MSI. The LifeLink MSI carries the architecture-matched, Authenticode-verified official WireGuard for Windows MSI as an on-demand dependency. LifeLink installs or repairs the official WireGuard application only when a user first imports a WireGuard profile, using quiet Windows Installer mode (`/qn`) and `DO_NOT_LAUNCH=1` so neither the MSI UI nor the separate vendor tray window opens; Windows may still request administrator approval. WireGuard retains ownership of its signed binaries, driver, service manager and tunnel services; LifeLink invokes its documented command-line interface and displays connection status and controls in the LifeLink VPN workspace. Legacy SSTP and L2TP/IPsec RAS connectors remain internal compatibility code but are not exposed by the current WireGuard-only UI or used as fallback.
 
 The default destination is `C:\Program Files\RHAQUE300\LifeLink`. The Windows setup bundle is not currently signed with a LifeLink code-signing certificate, so SmartScreen or an unknown-publisher prompt may appear.
 

@@ -544,12 +544,25 @@ Check(wireGuardInstallScript.Contains("'/installtunnelservice'", StringCompariso
       !wireGuardInstallScript.Contains("New-Service", StringComparison.Ordinal) &&
       !wireGuardInstallScript.Contains("/service", StringComparison.Ordinal),
     "LifeLink must ask the official WireGuard CLI to create and verify its own tunnel service instead of creating a LifeLink service");
+Check(wireGuardInstallScript.Contains("Get-AuthenticodeSignature", StringComparison.Ordinal) &&
+      wireGuardInstallScript.Contains("WireGuard LLC", StringComparison.Ordinal),
+    "the elevated installer must verify the official WireGuard LLC signature before creating the tunnel service");
+
 Check(wireGuardStopScript.Contains("'/uninstalltunnelservice'", StringComparison.Ordinal) &&
       wireGuardStopScript.Contains("Get-NetAdapter -IncludeHidden", StringComparison.Ordinal) &&
       wireGuardStopScript.Contains("Get-NetRoute", StringComparison.Ordinal) &&
       !wireGuardStopScript.Contains("Stop-Service -Name $serviceName", StringComparison.Ordinal) &&
       !wireGuardStopScript.Contains("sc.exe delete $serviceName", StringComparison.Ordinal),
     "LifeLink must use the official WireGuard CLI to remove the vendor-owned service and verify adapter/routes are down");
+Check(wireGuardStopScript.Contains("Get-AuthenticodeSignature", StringComparison.Ordinal) &&
+      wireGuardStopScript.Contains("WireGuard LLC", StringComparison.Ordinal),
+    "the elevated teardown must verify the official WireGuard executable before invoking its service uninstaller");
+
+Check(wireGuardStopScript.Contains("$adapterDeadline = (Get-Date).AddSeconds(30)", StringComparison.Ordinal) &&
+      wireGuardStopScript.Contains("Start-Sleep -Milliseconds 250", StringComparison.Ordinal) &&
+      wireGuardStopScript.Contains("after official service teardown", StringComparison.Ordinal),
+    "the firewall lock and private profile must remain until the WireGuard adapter and default routes have actually disappeared");
+
 var setupWithWireGuard = (string)buildEnableScript.Invoke(null, new object[]
 {
     "1.1.1.1", "LifeLinkWG-0123456789AB", wireGuardProtocol, 51820, killSwitchRanges,

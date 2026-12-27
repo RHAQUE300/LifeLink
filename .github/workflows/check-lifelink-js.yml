@@ -9,6 +9,7 @@ on:
       - 'lifelink-browser-vault.js'
       - 'lifelink-page-intelligence.js'
       - 'lifelink-integrations.js'
+      - 'lifelink-network.js'
       - 'lifelink-extensions.css'
       - 'lifelink-motion.css'
       - 'tests/**'
@@ -35,6 +36,7 @@ on:
       - 'lifelink-browser-vault.js'
       - 'lifelink-page-intelligence.js'
       - 'lifelink-integrations.js'
+      - 'lifelink-network.js'
       - 'lifelink-extensions.css'
       - 'lifelink-motion.css'
       - 'tests/**'
@@ -50,6 +52,10 @@ on:
       - '.github/workflows/check-lifelink-js.yml'
 
   workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
@@ -70,9 +76,9 @@ jobs:
         run: node --check lifelink-ui-state.js
       - name: Run global UI-state persistence regression tests
         run: node tests/lifelink-ui-state.test.js
-      - name: Check LifeLink free VPN directory module
+      - name: Check LifeLink WireGuard workspace module
         run: node --check lifelink-network.js
-      - name: Run free VPN directory parsing and ranking tests
+      - name: Run WireGuard workspace telemetry and session-history tests
         run: node tests/lifelink-network.test.js
       - name: Run LifeLink VPN quick-island and dedicated-page regressions
         run: node tests/lifelink-vpn-ui.test.js

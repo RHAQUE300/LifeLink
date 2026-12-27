@@ -19,9 +19,9 @@ internal static class WireGuardDependencyInstaller
     public static void EnsureInstalled()
     {
         if (!OperatingSystem.IsWindows()) return;
-        if (RuntimeInformation.OSArchitecture == Architecture.Arm64 &&
-            RuntimeInformation.ProcessArchitecture != Architecture.Arm64)
-            throw new PlatformNotSupportedException("On Windows on ARM, install and run the native ARM64 LifeLink package to use WireGuard. The x86/x64 compatibility build cannot install an ARM64 kernel tunnel driver.");
+        if (RuntimeInformation.ProcessArchitecture != RuntimeInformation.OSArchitecture)
+            throw new PlatformNotSupportedException(
+                $"WireGuard requires the native LifeLink package for this Windows architecture ({RuntimeInformation.OSArchitecture}). Install and run the matching x86, x64 or ARM64 LifeLink build; emulated processes cannot install a mismatched kernel tunnel driver.");
 
         var architecture = RuntimeInformation.ProcessArchitecture switch
         {
@@ -32,9 +32,13 @@ internal static class WireGuardDependencyInstaller
         };
         var executable = FindWireGuardExecutable();
         var installedVersion = GetVersion(executable);
-        if (installedVersion is not null && installedVersion >= Version.Parse(RequiredVersion))
+        var wgExecutable = executable is null
+            ? null
+            : Path.Combine(Path.GetDirectoryName(executable)!, "wg.exe");
+        var hasWgCli = !string.IsNullOrWhiteSpace(wgExecutable) && File.Exists(wgExecutable);
+        if (installedVersion is not null && installedVersion >= Version.Parse(RequiredVersion) && hasWgCli)
         {
-            StartupDiagnostics.Write($"WireGuard for Windows {installedVersion} is already installed.");
+            StartupDiagnostics.Write($"WireGuard for Windows {installedVersion} is already installed with its official wg.exe CLI.");
             return;
         }
 
@@ -55,7 +59,12 @@ internal static class WireGuardDependencyInstaller
         if ((appDirectoryInfo.Attributes & FileAttributes.ReparsePoint) != 0)
             throw new UnauthorizedAccessException("The LifeLink installation directory cannot be a reparse point when installing the official WireGuard dependency.");
 
-        var msiPath = Path.Combine(appDirectory, "WireGuard", $"wireguard-{architecture}-{RequiredVersion}.msi");
+        var wireGuardDirectory = Path.Combine(appDirectory, "WireGuard");
+        var wireGuardDirectoryInfo = new DirectoryInfo(wireGuardDirectory);
+        if (!wireGuardDirectoryInfo.Exists || (wireGuardDirectoryInfo.Attributes & FileAttributes.ReparsePoint) != 0)
+            throw new UnauthorizedAccessException("The bundled WireGuard dependency directory is missing or is a reparse point.");
+
+        var msiPath = Path.Combine(wireGuardDirectory, $"wireguard-{architecture}-{RequiredVersion}.msi");
         if (!File.Exists(msiPath))
             throw new FileNotFoundException(
                 "The official WireGuard for Windows package is not installed and the LifeLink installation does not contain its architecture-matched MSI. Install WireGuard for Windows separately, then retry the profile.",
@@ -63,6 +72,7 @@ internal static class WireGuardDependencyInstaller
         var msiInfo = new FileInfo(msiPath);
         if ((msiInfo.Attributes & FileAttributes.ReparsePoint) != 0 || msiInfo.Length < 1_000_000)
             throw new InvalidDataException("The bundled official WireGuard MSI is missing, unexpectedly small or a reparse point.");
+        VerifyOfficialMsiSignature(msiPath);
 
         var logDirectory = Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
@@ -71,15 +81,18 @@ internal static class WireGuardDependencyInstaller
         var logPath = Path.Combine(logDirectory, "wireguard-dependency-install.log");
         var msiexec = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System), "msiexec.exe");
 
+        var repairArguments = installedVersion is not null && installedVersion >= Version.Parse(RequiredVersion)
+            ? " REINSTALL=ALL REINSTALLMODE=vomus"
+            : string.Empty;
         StartupDiagnostics.Write(
-            $"WireGuard for Windows update required. Installed={installedVersion?.ToString() ?? "not detected"}; required={RequiredVersion}; architecture={architecture}. Requesting Windows administrator approval.");
+            $"WireGuard for Windows install/repair required. Installed={installedVersion?.ToString() ?? "not detected"}; wg.exe present={hasWgCli}; required={RequiredVersion}; architecture={architecture}. Requesting Windows administrator approval.");
 
         try
         {
             using var process = Process.Start(new ProcessStartInfo
             {
                 FileName = msiexec,
-                Arguments = $"/i \"{msiPath}\" DO_NOT_LAUNCH=1 /passive /norestart /L*v \"{logPath}\"",
+                Arguments = $"/i \"{msiPath}\" DO_NOT_LAUNCH=1 /qn /norestart{repairArguments} /L*v \"{logPath}\"",
                 UseShellExecute = true,
                 Verb = "runas",
                 WindowStyle = ProcessWindowStyle.Hidden
@@ -102,11 +115,42 @@ internal static class WireGuardDependencyInstaller
 
         executable = FindWireGuardExecutable();
         var verifiedVersion = GetVersion(executable);
-        if (verifiedVersion is null || verifiedVersion < Version.Parse(RequiredVersion))
+        var verifiedWgCli = executable is null
+            ? null
+            : Path.Combine(Path.GetDirectoryName(executable)!, "wg.exe");
+        if (verifiedVersion is null || verifiedVersion < Version.Parse(RequiredVersion) ||
+            string.IsNullOrWhiteSpace(verifiedWgCli) || !File.Exists(verifiedWgCli))
             throw new InvalidOperationException(
-                $"WireGuard for Windows {RequiredVersion} was not verified after installation. Detected version: {verifiedVersion?.ToString() ?? "not detected"}. Log: {logPath}");
+                $"WireGuard for Windows {RequiredVersion} and its official wg.exe CLI were not verified after installation. Detected version: {verifiedVersion?.ToString() ?? "not detected"}. Log: {logPath}");
 
-        StartupDiagnostics.Write($"WireGuard for Windows {verifiedVersion} was installed and verified.");
+        StartupDiagnostics.Write($"WireGuard for Windows {verifiedVersion} and its official wg.exe CLI were installed and verified.");
+    }
+
+    private static void VerifyOfficialMsiSignature(string msiPath)
+    {
+        var quotedPath = "'" + msiPath.Replace("'", "''", StringComparison.Ordinal) + "'";
+        var script = "$ErrorActionPreference='Stop'; " +
+            "$signature=Get-AuthenticodeSignature -LiteralPath " + quotedPath + " -ErrorAction Stop; " +
+            "if($signature.Status -ne 'Valid' -or $null -eq $signature.SignerCertificate -or " +
+            "$signature.SignerCertificate.Subject -notmatch 'WireGuard LLC'){ exit 23 }; exit 0";
+        var encoded = Convert.ToBase64String(System.Text.Encoding.Unicode.GetBytes(script));
+        var powershell = Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.System),
+            "WindowsPowerShell", "v1.0", "powershell.exe");
+        using var verifier = Process.Start(new ProcessStartInfo
+        {
+            FileName = powershell,
+            UseShellExecute = false,
+            CreateNoWindow = true,
+            Arguments = "-NoLogo -NoProfile -NonInteractive -EncodedCommand " + encoded
+        }) ?? throw new InvalidOperationException("Windows could not start PowerShell to verify the bundled WireGuard MSI signature.");
+        if (!verifier.WaitForExit((int)TimeSpan.FromSeconds(20).TotalMilliseconds))
+        {
+            try { verifier.Kill(entireProcessTree: true); } catch { }
+            throw new TimeoutException("Authenticode verification of the bundled WireGuard MSI exceeded 20 seconds.");
+        }
+        if (verifier.ExitCode != 0)
+            throw new InvalidDataException("The bundled WireGuard MSI does not have a valid Authenticode signature from the official WireGuard LLC publisher.");
     }
 
     private static string? FindWireGuardExecutable()
