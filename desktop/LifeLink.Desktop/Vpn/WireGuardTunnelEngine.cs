@@ -633,7 +633,7 @@ internal sealed class WireGuardTunnelEngine : IDisposable
     {
         var sanitized = Regex.Replace(
             value ?? string.Empty,
-            @"(?im)(PrivateKey\s*=\s*)[^\r\n]+",
+            @"(?im)((?:PrivateKey|PresharedKey)\s*=\s*)[^\r\n]+",
             "$1[redacted]");
         return sanitized.Length > MaximumCommandOutputChars
             ? sanitized[..MaximumCommandOutputChars] + " [truncated]"
