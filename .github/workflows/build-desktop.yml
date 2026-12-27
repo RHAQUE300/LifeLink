@@ -37,7 +37,6 @@ jobs:
             build.bat
             go.mod
             go.sum
-            l18n
           sparse-checkout-cone-mode: true
       - name: Build only the minimal official x86, x64 and ARM64 embeddable runtime
         shell: pwsh
