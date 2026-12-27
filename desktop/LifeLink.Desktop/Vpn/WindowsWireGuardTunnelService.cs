@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Globalization;
 using System.Net;
 using System.Net.NetworkInformation;
+using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Text;
 
@@ -120,6 +121,50 @@ internal static class WindowsWireGuardTunnelService
     /// through WireGuard LLC's signed installer bootstrapper. The bootstrapper
     /// verifies and installs the matching upstream MSI; LifeLink does not repackage it.
     /// </summary>
+    private const string InstallerIndexUrl = "https://download.wireguard.com/windows-client/";
+    private static readonly Regex OfficialMsiLinkRegex = new(
+        @"href\\s*=\\s*[""'](?<file>wireguard-(?<arch>amd64|arm64|x86)-(?<version>\\d+(?:\\.\\d+){1,3})\\.msi)[""']",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.Compiled);
+
+    private static string GetOfficialMsiArchitecture() => RuntimeInformation.OSArchitecture switch
+    {
+        Architecture.X86 => "x86",
+        Architecture.X64 => "amd64",
+        Architecture.Arm64 => "arm64",
+        _ => throw new PlatformNotSupportedException("The official WireGuard MSI is not available for this Windows architecture.")
+    };
+
+    private static string GetNativeMsiExecPath()
+    {
+        var windowsDirectory = Environment.GetFolderPath(Environment.SpecialFolder.Windows);
+        if (Environment.Is64BitOperatingSystem && !Environment.Is64BitProcess)
+            return Path.Combine(windowsDirectory, "Sysnative", "msiexec.exe");
+        return Path.Combine(Environment.SystemDirectory, "msiexec.exe");
+    }
+
+    private static string FindLatestOfficialMsi(string indexHtml, string architecture)
+    {
+        var matches = OfficialMsiLinkRegex.Matches(indexHtml)
+            .Cast<Match>()
+            .Where(match => string.Equals(match.Groups["arch"].Value, architecture, StringComparison.OrdinalIgnoreCase))
+            .Select(match => new
+            {
+                FileName = match.Groups["file"].Value,
+                Version = Version.TryParse(match.Groups["version"].Value, out var version) ? version : null
+            })
+            .Where(item => item.Version is not null)
+            .OrderByDescending(item => item.Version)
+            .ToArray();
+        return matches.FirstOrDefault()?.FileName ??
+            throw new InvalidDataException("The official WireGuard download index did not list an MSI for this Windows architecture.");
+    }
+
+    /// <summary>
+    /// Installs the normal, official WireGuard for Windows MSI for the host OS
+    /// architecture. The MSI is downloaded from WireGuard's official index,
+    /// Authenticode-verified, and installed silently with DO_NOT_LAUNCH=1 so
+    /// LifeLink remains the only user-facing VPN interface.
+    /// </summary>
     public static async Task EnsureOfficialInstallationAsync(CancellationToken cancellationToken)
     {
         if (!OperatingSystem.IsWindows())
@@ -127,44 +172,51 @@ internal static class WindowsWireGuardTunnelService
         if (File.Exists(OfficialWireGuardExe))
             return;
 
-        var installerPath = Path.Combine(Path.GetTempPath(), "wireguard-installer-" + Guid.NewGuid().ToString("N") + ".exe");
+        var architecture = GetOfficialMsiArchitecture();
+        var indexHtml = await InstallerHttpClient.GetStringAsync(InstallerIndexUrl, cancellationToken)
+            .ConfigureAwait(false);
+        var msiName = FindLatestOfficialMsi(indexHtml, architecture);
+        var msiUri = new Uri(new Uri(InstallerIndexUrl), msiName);
+        var msiPath = Path.Combine(Path.GetTempPath(),
+            "lifelink-wireguard-" + Guid.NewGuid().ToString("N") + ".msi");
         try
         {
             using var response = await InstallerHttpClient.GetAsync(
-                "https://download.wireguard.com/windows-client/wireguard-installer.exe",
-                HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
+                msiUri, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
             response.EnsureSuccessStatusCode();
-            if (response.Content.Headers.ContentLength is > 16 * 1024 * 1024)
-                throw new InvalidDataException("The official WireGuard installer exceeded the expected download size.");
+            if (response.Content.Headers.ContentLength is > 64 * 1024 * 1024)
+                throw new InvalidDataException("The official WireGuard MSI exceeded the expected download size.");
             var bytes = await response.Content.ReadAsByteArrayAsync(cancellationToken).ConfigureAwait(false);
-            if (bytes.Length is < 1024 or > 16 * 1024 * 1024)
-                throw new InvalidDataException("The official WireGuard installer download was empty or unexpectedly large.");
-            await File.WriteAllBytesAsync(installerPath, bytes, cancellationToken).ConfigureAwait(false);
+            if (bytes.Length is < 1024 or > 64 * 1024 * 1024)
+                throw new InvalidDataException("The official WireGuard MSI download was empty or unexpectedly large.");
+            await File.WriteAllBytesAsync(msiPath, bytes, cancellationToken).ConfigureAwait(false);
 
             var signatureScript = "$ErrorActionPreference='Stop'; $s=Get-AuthenticodeSignature -LiteralPath " +
-                PowerShellLiteral(installerPath) +
-                "; if($s.Status -ne 'Valid' -or $s.SignerCertificate.Subject -notmatch 'WireGuard'){ throw 'The downloaded installer does not have a valid WireGuard publisher signature.' }; exit 0";
+                PowerShellLiteral(msiPath) +
+                "; if($s.Status -ne 'Valid' -or $s.SignerCertificate.Subject -notmatch 'WireGuard'){ throw 'The downloaded MSI does not have a valid WireGuard publisher signature.' }; exit 0";
             var signature = await RunPowerShellRawAsync(signatureScript, cancellationToken).ConfigureAwait(false);
             if (signature.ExitCode != 0)
-                throw new UnauthorizedAccessException("LifeLink refused to run the downloaded installer because its WireGuard publisher signature could not be verified.");
+                throw new UnauthorizedAccessException("LifeLink refused to install the MSI because its WireGuard publisher signature could not be verified.");
 
+            var msiexec = GetNativeMsiExecPath();
             using var installer = Process.Start(new ProcessStartInfo
             {
-                FileName = installerPath,
+                FileName = msiexec,
+                Arguments = "/i \"" + msiPath + "\" /qn /norestart DO_NOT_LAUNCH=1",
                 UseShellExecute = true,
                 Verb = "runas"
-            }) ?? throw new IOException("Windows could not start the official WireGuard installer.");
+            }) ?? throw new IOException("Windows could not start the official WireGuard MSI installer.");
             await installer.WaitForExitAsync(cancellationToken).ConfigureAwait(false);
-            if (installer.ExitCode != 0 || !File.Exists(OfficialWireGuardExe))
-                throw new IOException("The official WireGuard installer did not complete successfully. Open the official installation page and retry: https://www.wireguard.com/install/.");
+            if (installer.ExitCode is not (0 or 3010) || !File.Exists(OfficialWireGuardExe))
+                throw new IOException("The official WireGuard MSI did not complete successfully. Open https://www.wireguard.com/install/ and retry.");
         }
         catch (System.ComponentModel.Win32Exception ex) when (ex.NativeErrorCode == 1223)
         {
-            throw new UnauthorizedAccessException("Windows administrator approval was cancelled. LifeLink cannot install WireGuard without the official installer approval.", ex);
+            throw new UnauthorizedAccessException("Windows administrator approval was cancelled. LifeLink cannot install WireGuard without official MSI approval.", ex);
         }
         finally
         {
-            try { File.Delete(installerPath); } catch { }
+            try { File.Delete(msiPath); } catch { }
         }
     }
 
