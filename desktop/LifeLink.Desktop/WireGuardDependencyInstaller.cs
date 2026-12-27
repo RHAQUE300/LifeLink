@@ -32,9 +32,13 @@ internal static class WireGuardDependencyInstaller
         };
         var executable = FindWireGuardExecutable();
         var installedVersion = GetVersion(executable);
-        if (installedVersion is not null && installedVersion >= Version.Parse(RequiredVersion))
+        var wgExecutable = executable is null
+            ? null
+            : Path.Combine(Path.GetDirectoryName(executable)!, "wg.exe");
+        var hasWgCli = !string.IsNullOrWhiteSpace(wgExecutable) && File.Exists(wgExecutable);
+        if (installedVersion is not null && installedVersion >= Version.Parse(RequiredVersion) && hasWgCli)
         {
-            StartupDiagnostics.Write($"WireGuard for Windows {installedVersion} is already installed.");
+            StartupDiagnostics.Write($"WireGuard for Windows {installedVersion} is already installed with its official wg.exe CLI.");
             return;
         }
 
@@ -76,15 +80,18 @@ internal static class WireGuardDependencyInstaller
         var logPath = Path.Combine(logDirectory, "wireguard-dependency-install.log");
         var msiexec = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System), "msiexec.exe");
 
+        var repairArguments = installedVersion is not null && installedVersion >= Version.Parse(RequiredVersion)
+            ? " REINSTALL=ALL REINSTALLMODE=vomus"
+            : string.Empty;
         StartupDiagnostics.Write(
-            $"WireGuard for Windows update required. Installed={installedVersion?.ToString() ?? "not detected"}; required={RequiredVersion}; architecture={architecture}. Requesting Windows administrator approval.");
+            $"WireGuard for Windows install/repair required. Installed={installedVersion?.ToString() ?? "not detected"}; wg.exe present={hasWgCli}; required={RequiredVersion}; architecture={architecture}. Requesting Windows administrator approval.");
 
         try
         {
             using var process = Process.Start(new ProcessStartInfo
             {
                 FileName = msiexec,
-                Arguments = $"/i \"{msiPath}\" DO_NOT_LAUNCH=1 /qn /norestart /L*v \"{logPath}\"",
+                Arguments = $"/i \"{msiPath}\" DO_NOT_LAUNCH=1 /qn /norestart{repairArguments} /L*v \"{logPath}\"",
                 UseShellExecute = true,
                 Verb = "runas",
                 WindowStyle = ProcessWindowStyle.Hidden
