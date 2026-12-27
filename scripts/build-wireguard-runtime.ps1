@@ -7,9 +7,24 @@ $ErrorActionPreference = "Stop"
 $sourceRoot = (Resolve-Path -LiteralPath $WireGuardWindowsRoot).Path
 $serviceDirectory = Join-Path $sourceRoot "embeddable-dll-service"
 $buildScript = Join-Path $serviceDirectory "build.bat"
-if (-not (Test-Path -LiteralPath $buildScript -PathType Leaf)) {
-    throw "The pinned WireGuard Windows source checkout is missing embeddable-dll-service/build.bat."
+$parentBuildScript = Join-Path $sourceRoot "build.bat"
+if (-not (Test-Path -LiteralPath $buildScript -PathType Leaf) -or
+    -not (Test-Path -LiteralPath $parentBuildScript -PathType Leaf)) {
+    throw "The pinned WireGuard Windows source checkout is missing its official build scripts."
 }
+
+# The pinned upstream build uses curl without retries for its official
+# git.zx2c4.com wireguard-tools snapshot. Transient 5xx responses (observed in
+# hosted CI) should be retried; the upstream SHA-256 check remains unchanged.
+$parentBuildContents = [System.IO.File]::ReadAllText($parentBuildScript)
+$curlCommand = "curl -#fLo %1 %2 || exit /b 1"
+$retryCurlCommand = "curl --retry 5 --retry-all-errors --retry-delay 2 -#fLo %1 %2 || exit /b 1"
+if (-not $parentBuildContents.Contains($curlCommand, [StringComparison]::Ordinal)) {
+    throw "The pinned WireGuard parent build download helper changed; review it before applying retry support."
+}
+$parentBuildContents = $parentBuildContents.Replace($curlCommand, $retryCurlCommand)
+[System.IO.File]::WriteAllText($parentBuildScript, $parentBuildContents, [System.Text.UTF8Encoding]::new($false))
+
 Push-Location $serviceDirectory
 try {
     & $env:ComSpec /d /c "build.bat"
