@@ -288,12 +288,18 @@
       '<p class="sub">LifeLink uses the official WireGuard for Windows installation and tunnel service. The official GUI is not launched by LifeLink; connection state and controls stay in the LifeLink interface. Portable copies require the official WireGuard installation to be present before connecting.</p>' +
       '<p class="sub">Provider profiles supply the peer endpoint, keys, DNS and keepalive settings. LifeLink validates the profile locally, pins the public endpoint for the firewall exception, and requires a full-tunnel route. Split-tunnel profiles and multi-peer configurations are not supported by this importer.</p>' +
       '<p class="sub">The private key is kept on this device. Session history stores only profile name, timestamps, result and diagnostic message—not configuration contents or secrets.</p></details>';
+    const primaryAction = ['connected', 'error', 'connecting'].includes(state.connectionStatus)
+      ? '<button type="button" class="btn" data-vpn-action="disconnect">' +
+        (state.connectionStatus === 'connecting' ? 'Cancel connection' : 'Disconnect LifeLink VPN') + '</button>'
+      : state.connectionStatus === 'disconnecting'
+        ? '<button type="button" class="btn" disabled>Disconnecting…</button>'
+        : '<button type="button" class="btn pri" data-vpn-action="import-wireguard">Import WireGuard profile (.conf)</button>';
     panel.innerHTML = [
       '<section class="glass card" style="grid-column:1/-1;padding:20px">',
       '<div class="row" style="justify-content:space-between;gap:12px;flex-wrap:wrap;border:0;padding-top:0">',
       '<div><h2 style="margin:0">LifeLink VPN</h2><p class="sub" style="margin:4px 0 0">Official WireGuard tunnel service · provider configuration stays on this device</p></div>',
       '<span class="tag low">WireGuard</span></div>',
-      '<div class="row" style="gap:8px;flex-wrap:wrap"><button type="button" class="btn pri" data-vpn-action="import-wireguard" ' + (sessionActive ? 'disabled ' : '') + '>Import WireGuard profile (.conf)</button></div>',
+      '<div class="row" style="gap:8px;flex-wrap:wrap">' + primaryAction + '</div>',
       '<p class="sub" style="margin:14px 0">Import a configuration file supplied by your VPN provider to connect. The installed per-machine LifeLink build installs the official WireGuard MSI on first use, then manages its tunnel service without launching the WireGuard GUI. Portable copies require WireGuard for Windows to be installed separately. LifeLink does not create VPN servers or generate provider credentials.</p>',
       '<div class="row" style="border-top:1px solid var(--gb);margin-top:14px;padding-top:14px;gap:8px;flex-wrap:wrap"><span class="sub" style="margin:0">' + escapeHtml(state.connectionMessage || 'WireGuard profile required.') + '</span></div>',
       activityHtml,
@@ -413,8 +419,7 @@
       } else if (action === 'import-wireguard') {
         if (!isVpnSessionActive(state.connectionStatus)) importWireGuardProfile();
       } else if (action === 'disconnect') {
-        if (nativeBridge && typeof nativeBridge.postMessage === 'function')
-          nativeBridge.postMessage({ type: 'lifelink.vpn.disconnect' });
+        toggleConnection();
       }
     });
     if (nativeBridge && typeof nativeBridge.postMessage === 'function') {
