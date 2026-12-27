@@ -136,7 +136,7 @@ assert.ok(app.includes('SetCurrentProcessExplicitAppUserModelID'));
 assert.match(installDocs, /Windows Start menu/);
 assert.match(installDocs, /official WireGuard for Windows MSI/);
 assert.match(installDocs, /DO_NOT_LAUNCH=1/);
-assert.match(installDocs, /wireguard\\.exe \/installtunnelservice/);
+assert.ok(installDocs.includes('wireguard.exe /installtunnelservice'));
 assert.match(installDocs, /does not host a replacement service/);
 assert.match(installDocs, /Import WireGuard \.conf/);
 assert.match(release, /LifeLink-Installer-\$rid\.msi/);
