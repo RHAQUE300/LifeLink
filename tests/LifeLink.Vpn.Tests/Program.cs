@@ -74,6 +74,32 @@ ExpectWireGuardParseFailure(validWireGuardConfig.Replace("PersistentKeepalive = 
     "WireGuard profiles containing executable hooks must be rejected");
 ExpectWireGuardParseFailure(validWireGuardConfig.Replace("PrivateKey = " + wireGuardPrivateKey, "PrivateKey = not-base64", StringComparison.Ordinal),
     "malformed WireGuard private keys must be rejected");
+
+var whitespaceKeyConfig = validWireGuardConfig.Replace(
+    "PrivateKey = " + wireGuardPrivateKey,
+    "PrivateKey = " + wireGuardPrivateKey.Insert(8, " "),
+    StringComparison.Ordinal);
+var whitespaceKeyProfile = (IDisposable)parseWireGuard.Invoke(null, new object?[] { whitespaceKeyConfig })!;
+try
+{
+    var normalizedPinned = (byte[])whitespaceKeyProfile.GetType().GetMethod("CreatePinnedConfiguration")!
+        .Invoke(whitespaceKeyProfile, new object[] { IPAddress.Parse("1.1.1.1") })!;
+    try
+    {
+        var normalizedText = System.Text.Encoding.UTF8.GetString(normalizedPinned);
+        Check(normalizedText.Contains("PrivateKey = " + wireGuardPrivateKey, StringComparison.Ordinal) &&
+              !normalizedText.Contains("PrivateKey = " + wireGuardPrivateKey.Insert(8, " "), StringComparison.Ordinal),
+            "WireGuard key whitespace must be normalized before the official runtime parses the profile");
+    }
+    finally { System.Security.Cryptography.CryptographicOperations.ZeroMemory(normalizedPinned); }
+}
+finally { whitespaceKeyProfile.Dispose(); }
+ExpectWireGuardParseFailure(validWireGuardConfig.Replace(
+    "AllowedIPs = 0.0.0.0/0, ::/0", "AllowedIPs = 0.0.0.0/0,, ::/0", StringComparison.Ordinal),
+    "empty WireGuard comma-separated route entries must be rejected");
+ExpectWireGuardParseFailure(validWireGuardConfig.Replace(
+    "DNS = 1.1.1.1, 2606:4700:4700::1111", "DNS = 1.1.1.1,, 2606:4700:4700::1111", StringComparison.Ordinal),
+    "empty WireGuard comma-separated DNS entries must be rejected");
 ExpectWireGuardParseFailure(validWireGuardConfig + "\n[Peer]\nPublicKey = " + wireGuardPublicKey + "\nEndpoint = wg2.example.net:51820\nAllowedIPs = 0.0.0.0/0",
     "multi-peer WireGuard profiles must be rejected until the native route lifecycle supports them");
 ExpectWireGuardParseFailure(validWireGuardConfig.Replace("wg.example.net:51820", "[2001:db8::1]:51820", StringComparison.Ordinal),
