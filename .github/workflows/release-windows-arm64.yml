@@ -41,33 +41,6 @@ jobs:
         with:
           ref: ${{ github.sha }}
 
-      - name: Check out pinned WireGuard Windows source
-        uses: actions/checkout@v4
-        with:
-          repository: WireGuard/wireguard-windows
-          ref: 6ece77bc487c8aa697e3c092197621c4f3e5ccb8
-          path: third_party/wireguard-windows
-          sparse-checkout: |
-            .overlay
-            conf
-            driver
-            elevate
-            l18n
-            embeddable-dll-service
-            ringlogger
-            services
-            tunnel
-            version
-            build.bat
-            go.mod
-            go.sum
-          sparse-checkout-cone-mode: true
-
-      - name: Build official WireGuard tunnel runtimes
-        shell: pwsh
-        run: |
-          ./scripts/build-wireguard-runtime.ps1 -WireGuardWindowsRoot third_party/wireguard-windows -OutputRoot artifacts/wireguard-runtime
-
       - name: Calculate the next three-part LifeLink release version
         id: version
         shell: pwsh
@@ -116,6 +89,8 @@ jobs:
           node tests/lifelink-workspace-search.test.js
           node tests/lifelink-deferred-features.test.js
           node tests/lifelink-desktop-updater.test.js
+          node --check lifelink-network.js
+          node tests/lifelink-network.test.js
           node --check lifelink-page-intelligence.js
           node --check lifelink-integrations.js
           node --check cloudflare-worker.js
@@ -181,13 +156,6 @@ jobs:
 
             dotnet publish desktop/LifeLink.Desktop/LifeLink.Desktop.csproj --configuration Release --runtime $rid --self-contained true -p:Version=$env:LIFELINK_VERSION --output $output
             if ($LASTEXITCODE -ne 0) { throw "Desktop publish failed for $rid." }
-
-            $wireGuardRuntime = Join-Path "artifacts/wireguard-runtime" $rid
-            foreach ($runtimeFile in @("tunnel.dll", "wireguard.dll")) {
-              $source = Join-Path $wireGuardRuntime $runtimeFile
-              if (-not (Test-Path -LiteralPath $source -PathType Leaf)) { throw "WireGuard runtime is missing $runtimeFile for $rid." }
-              Copy-Item -LiteralPath $source -Destination $output -Force
-            }
 
             $agentPackageDir = Join-Path $output "BackgroundAgent"
             New-Item -ItemType Directory -Force -Path $agentPackageDir | Out-Null
