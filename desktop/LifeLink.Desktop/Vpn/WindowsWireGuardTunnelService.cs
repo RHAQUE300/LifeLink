@@ -212,7 +212,7 @@ internal static class WindowsWireGuardTunnelService
                 var bytes = capacity;
                 if (GetWireGuardConfiguration(adapter, buffer, ref bytes))
                 {
-                    bytesReturned = checked((int)bytes);
+                    bytesReturned = bytes > 0 && bytes <= capacity ? checked((int)bytes) : buffer.Length;
                     break;
                 }
 
@@ -220,6 +220,8 @@ internal static class WindowsWireGuardTunnelService
                 if (error != 234 || bytes <= capacity)
                     throw new Win32Exception(error,
                         "Windows could not read authenticated WireGuard peer statistics.");
+                CryptographicOperations.ZeroMemory(buffer);
+                buffer = null;
                 capacity = bytes;
             }
 
