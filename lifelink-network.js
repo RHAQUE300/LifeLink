@@ -290,9 +290,9 @@
 
   function detectImportedProfileType(profileText) {
     const source = String(profileText || '');
-    if (/^\\s*\\[Interface\\]\\s*$/mi.test(source) && /^\\s*\\[Peer\\]\\s*$/mi.test(source))
+    if (/^\s*\[Interface\]\s*$/mi.test(source) && /^\s*\[Peer\]\s*$/mi.test(source))
       return 'wireguard';
-    if (/^\\s*remote\\s+\\S+/mi.test(source) && /^\\s*(?:client|tls-client)\\s*$/mi.test(source))
+    if (/^\s*remote\s+\S+/mi.test(source) && /^\s*(?:client|tls-client)\s*$/mi.test(source))
       return 'openvpn';
     return null;
   }
@@ -587,7 +587,7 @@
         if (!state.importedProfileBase64 || isVpnSessionActive(state.connectionStatus) || state.connectionStatus === 'error') return;
         const profileType = state.importedProfileType === 'wireguard' ? 'wireguard' : 'openvpn';
         const protocolName = profileType === 'wireguard' ? 'WireGuard' : 'OpenVPN';
-        const profileName = String(state.importedProfileName || ('Imported ' + protocolName + ' profile')).replace(/\\.(?:ovpn|conf)$/i, '').slice(0, 120);
+        const profileName = String(state.importedProfileName || ('Imported ' + protocolName + ' profile')).replace(/\.(?:ovpn|conf)$/i, '').slice(0, 120);
         state.mode = 'manual';
         state.activeProfileName = profileName;
         state.activeProfileType = profileType;
@@ -675,7 +675,7 @@
           update();
           return;
         }
-        if (!/\\.(?:ovpn|conf)$/i.test(file.name || '')) {
+        if (!/\.(?:ovpn|conf)$/i.test(file.name || '')) {
           state.connectionMessage = 'Choose an .ovpn or .conf VPN profile.';
           update();
           return;
