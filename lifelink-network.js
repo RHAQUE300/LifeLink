@@ -191,7 +191,7 @@
             ...activeVpnState.activeSession,
             endedAt,
             durationMs,
-            result: next === 'disconnected' && previous === 'connected' ? 'disconnected' : 'failed',
+            result: next === 'disconnected' ? (previous === 'connected' ? 'disconnected' : 'cancelled') : (previous === 'connected' ? 'interrupted' : 'failed'),
             message: activeVpnState.connectionMessage
           });
           activeVpnState.activeSession = null;
