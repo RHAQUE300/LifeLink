@@ -5,7 +5,7 @@ The current user-facing LifeLink VPN workspace is WireGuard-only. Imported provi
 ## Current implementation
 
 - Canonical endpoint and connection-profile models, with credentials separated from public endpoint metadata.
-- Explicit protocol catalogue: WireGuard, SoftEther, IKEv2/IPsec, SSTP, and L2TP/IPsec. Only registered connector implementations can be selected.
+- The current UI exposes only the imported WireGuard connector. The older multi-protocol catalogue is retained as internal compatibility code and is not selectable from the current workspace.
 - Provider-to-canonical-profile normalisation with endpoint, port, credential and authentication-type validation.
 - Multi-directory discovery abstraction that isolates source failures and filters out protocols without a compatible connector.
 - Official VPN Gate HTML discovery for SSTP and L2TP/IPsec. A row is included only when its own official entry explicitly advertises that protocol; SSTP TLS hostnames/custom ports and published relay IPs are preserved.
