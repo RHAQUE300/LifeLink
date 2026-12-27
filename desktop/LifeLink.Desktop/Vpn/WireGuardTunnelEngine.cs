@@ -117,7 +117,7 @@ internal sealed class WireGuardTunnelEngine : IDisposable
         byte[]? decodedBytes = null;
         byte[]? pinnedConfiguration = null;
         var profileWritten = false;
-        var serviceInstallAttempted = false;
+        var serviceInstallSucceeded = false;
 
         try
         {
@@ -190,9 +190,14 @@ internal sealed class WireGuardTunnelEngine : IDisposable
             await WriteProtectedProfileAsync(pinnedConfiguration).ConfigureAwait(false);
             profileWritten = true;
 
+            // Recheck as close as possible to service creation; never take over
+            // a tunnel another application created after the earlier validation.
+            if (await ServiceExistsAsync().ConfigureAwait(false))
+                throw new WireGuardRecoveryRequiredException("A WireGuard tunnel service appeared during setup. LifeLink left it untouched and retained its firewall lock; use Disconnect to recover safely.");
+
             _connectStartedUnixSeconds = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
-            serviceInstallAttempted = true;
             await RunElevatedAsync(wireguard, ["/installtunnelservice", _configPath], TimeSpan.FromSeconds(60)).ConfigureAwait(false);
+            serviceInstallSucceeded = true;
             await WaitForServiceStateAsync(running: true, TimeSpan.FromSeconds(25)).ConfigureAwait(false);
 
             var wgPath = FindWgExecutable(wireguard);
@@ -226,12 +231,12 @@ internal sealed class WireGuardTunnelEngine : IDisposable
                 var existingService = await ServiceExistsAsync().ConfigureAwait(false);
                 if (existingService)
                 {
-                    if (!serviceInstallAttempted || wireguard is null)
-                        throw new IOException("A WireGuard service exists but is not owned by this connection attempt. Its profile and firewall lock were preserved.");
+                    if (!serviceInstallSucceeded || wireguard is null)
+                        throw new IOException("A WireGuard service exists but LifeLink cannot prove that this connection attempt created it. Its profile and firewall lock were preserved.");
                     await RunElevatedAsync(wireguard, ["/uninstalltunnelservice", TunnelName], TimeSpan.FromSeconds(60)).ConfigureAwait(false);
                 }
 
-                if (serviceInstallAttempted)
+                if (serviceInstallSucceeded)
                     await WaitForServiceStateAsync(running: false, TimeSpan.FromSeconds(20)).ConfigureAwait(false);
 
                 if (profileWritten && File.Exists(_configPath))
