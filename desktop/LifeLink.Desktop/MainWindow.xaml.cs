@@ -2861,7 +2861,11 @@ public partial class MainWindow : Window
         catch (Exception ex)
         {
             StartupDiagnostics.Write("LifeLink WireGuard profile import failed: " + ex.Message);
-            SendVpnStatus("error", ex.Message, false);
+            var currentVpn = _lifeLinkVpnEngine?.Snapshot();
+            if (currentVpn?.Status == "connected")
+                SendVpnStatus("connected", currentVpn.Value.Message, true);
+            else
+                SendVpnStatus("error", ex.Message, false);
         }
     }
 
