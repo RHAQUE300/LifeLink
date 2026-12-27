@@ -318,9 +318,7 @@
       ['disconnecting'].includes(state.connectionStatus);
     const connectLabel = sessionActive || state.connectionStatus === 'error'
       ? 'Disconnect VPN'
-      : state.importedProfileBase64
-        ? 'Connect imported WireGuard profile'
-        : 'Connect' + (selected ? ' to ' + escapeHtml(selected.country) : '');
+      : 'Connect' + (selected ? ' to ' + escapeHtml(selected.country) : '');
     const importedProfileLabel = state.importedProfileName
       ? escapeHtml(state.importedProfileName) + ' · ' + Math.ceil((state.importedProfileBytes || 0) / 1024) + ' KB'
       : state.activeProfileName && state.activeProfileType === 'wireguard'
