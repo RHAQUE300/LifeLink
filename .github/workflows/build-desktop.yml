@@ -29,6 +29,7 @@ jobs:
             driver
             elevate
             embeddable-dll-service
+            l18n
             ringlogger
             services
             tunnel
