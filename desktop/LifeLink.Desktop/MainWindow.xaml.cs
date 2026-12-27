@@ -124,6 +124,7 @@ public partial class MainWindow : Window
     private bool _startupSoundPlayed;
     private bool _shutdownSoundStarted;
     private LifeLinkVpnEngine? _lifeLinkVpnEngine;
+    private WireGuardTunnelEngine? _wireGuardEngine;
 
     public MainWindow()
     {
@@ -145,6 +146,10 @@ public partial class MainWindow : Window
         _profileRecoveryMarker = Path.Combine(_appDataDirectory, "use-recovery-profile");
         _lifeLinkVpnEngine = new LifeLinkVpnEngine();
         _lifeLinkVpnEngine.StatusChanged += LifeLinkVpnEngine_StatusChanged;
+        _wireGuardEngine = new WireGuardTunnelEngine(_appDataDirectory, _lifeLinkVpnEngine.KillSwitch);
+        _wireGuardEngine.StatusChanged += WireGuardEngine_StatusChanged;
+        _wireGuardEngine.TelemetryChanged += WireGuardEngine_TelemetryChanged;
+        _wireGuardEngine.DetectExistingTunnel();
         _backgroundAgentBridge = new BackgroundAgentBridge(_appDataDirectory, AppContext.BaseDirectory);
         _backgroundAgentBridge.BrowserProfilesChanged += BackgroundAgent_BrowserProfilesChanged;
         _backgroundAgentBridge.DownloadedExportsChanged += BackgroundAgent_DownloadedExportsChanged;
@@ -2023,6 +2028,10 @@ public partial class MainWindow : Window
                     _ = ConnectVpnAsync(root.Clone());
                     break;
 
+                case "lifelink.vpn.connectProfile":
+                    _ = ConnectVpnProfileAsync(root.Clone());
+                    break;
+
                 case "lifelink.vpn.disconnect":
 
                     _ = DisconnectVpnAsync();
@@ -2830,16 +2839,43 @@ public partial class MainWindow : Window
         }
     }
 
+    private async Task ConnectVpnProfileAsync(JsonElement message)
+    {
+        try
+        {
+            if (!string.Equals(GetString(message, "profileType"), "wireguard", StringComparison.OrdinalIgnoreCase))
+                throw new NotSupportedException("LifeLink currently accepts WireGuard .conf provider profiles in this importer.");
+            if (_wireGuardEngine is null) throw new InvalidOperationException("LifeLink WireGuard engine is unavailable.");
+
+            // The MSI is bundled with full Windows packages and is installed
+            // only when the user first connects a WireGuard provider.
+            await Task.Run(WireGuardDependencyInstaller.EnsureInstalled);
+            await _wireGuardEngine.ConnectProfileAsync(
+                GetString(message, "configBase64"),
+                GetString(message, "profileName"));
+        }
+        catch (Exception ex)
+        {
+            StartupDiagnostics.Write("LifeLink WireGuard provider connection request failed.", ex);
+            SendVpnStatus("error", ex.Message, false);
+        }
+    }
+
     private async Task DisconnectVpnAsync()
     {
         try
         {
+            if (_wireGuardEngine?.HasConnectionOrRecoveryState == true)
+            {
+                await _wireGuardEngine.DisconnectAsync();
+                return;
+            }
             if (_lifeLinkVpnEngine is null) throw new InvalidOperationException("LifeLink VPN engine is unavailable.");
             await _lifeLinkVpnEngine.DisconnectAsync();
         }
         catch (Exception ex)
         {
-            StartupDiagnostics.Write("LifeLink native VPN disconnect request failed.", ex);
+            StartupDiagnostics.Write("LifeLink VPN disconnect request failed.", ex);
             SendVpnStatus("error", ex.Message, false);
         }
     }
@@ -2847,10 +2883,38 @@ public partial class MainWindow : Window
     private void LifeLinkVpnEngine_StatusChanged(string status, string message, bool connected) =>
         SendVpnStatus(status, message, connected);
 
+    private void WireGuardEngine_StatusChanged(string status, string message, bool connected) =>
+        SendVpnStatus(status, message, connected);
+
+    private void WireGuardEngine_TelemetryChanged(OpenVpnManagementEvent item)
+    {
+        var payload = JsonSerializer.Serialize(new
+        {
+            type = "lifelink.vpnTelemetry",
+            sequence = item.Sequence,
+            kind = item.Kind,
+            timestampUtc = item.TimestampUtc.ToString("O"),
+            message = item.Message,
+            state = item.State,
+            bytesReceived = item.BytesReceived,
+            bytesSent = item.BytesSent
+        });
+        void Publish()
+        {
+            try { LifeLinkView.CoreWebView2?.PostWebMessageAsJson(payload); }
+            catch (Exception ex) { StartupDiagnostics.Write("Could not publish WireGuard transfer counters to LifeLink.", ex); }
+        }
+        if (Dispatcher.CheckAccess()) Publish();
+        else Dispatcher.BeginInvoke(new Action(Publish));
+    }
+
     private void PublishVpnStatus()
     {
-        var snapshot = _lifeLinkVpnEngine?.Snapshot() ??
-            ("unavailable", "LifeLink native VPN engine is unavailable.", false);
+        var useWireGuard = _wireGuardEngine?.HasConnectionOrRecoveryState == true;
+        var snapshot = useWireGuard
+            ? _wireGuardEngine!.Snapshot()
+            : _lifeLinkVpnEngine?.Snapshot() ??
+              ("unavailable", "LifeLink native VPN engine is unavailable.", false);
         SendVpnStatus(snapshot.Item1, snapshot.Item2, snapshot.Item3);
     }
 
@@ -4019,7 +4083,8 @@ public partial class MainWindow : Window
     private void MainWindow_Closing(object? sender, System.ComponentModel.CancelEventArgs e)
     {
         var vpnState = _lifeLinkVpnEngine?.Snapshot().Status;
-        if (vpnState is "connecting" or "connected" or "disconnecting" or "error")
+        var wireGuardNeedsShutdown = _wireGuardEngine?.HasConnectionOrRecoveryState == true;
+        if (wireGuardNeedsShutdown || vpnState is "connecting" or "connected" or "disconnecting" or "error")
         {
             e.Cancel = true;
             IsEnabled = false;
@@ -4067,8 +4132,12 @@ public partial class MainWindow : Window
         try
         {
             SendVpnStatus("disconnecting", "LifeLink is closing and safely disconnecting the VPN tunnel…", false);
-            if (_lifeLinkVpnEngine is not null)
+            if (_wireGuardEngine?.HasConnectionOrRecoveryState == true)
+                await _wireGuardEngine.DisconnectAsync();
+            if (_lifeLinkVpnEngine is not null &&
+                _lifeLinkVpnEngine.Snapshot().Status is "connecting" or "connected" or "disconnecting" or "error")
                 await _lifeLinkVpnEngine.DisconnectAsync();
+            _wireGuardEngine?.Dispose();
             _lifeLinkVpnEngine?.Dispose();
             Dispatcher.BeginInvoke(new Action(Close));
         }
@@ -4095,6 +4164,7 @@ public partial class MainWindow : Window
             _appRailHideTimer.Stop();
             _homeBarHideTimer.Stop();
             _appRailClickSuppressionTimer.Stop();
+            _wireGuardEngine?.Dispose();
             _lifeLinkVpnEngine?.Dispose();
             _backgroundAgentBridge?.Dispose();
             foreach (var pane in _workspacePanes)
