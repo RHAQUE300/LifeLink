@@ -40,9 +40,9 @@ To update a portable copy, download the newer ZIP for the same architecture and 
 
 ## Disconnect before uninstalling
 
-Before removing LifeLink through Windows Settings, open LifeLink, select **Disconnect** on the Network page, wait until the status is disconnected, and close the application normally. Normal app closing verifies tunnel teardown before the app exits, and in-app updates use that same safe close path.
+LifeLink's Velopack **before-uninstall** and **before-update** hooks now invoke the same verified VPN disconnect path used by the Network page. If machine-wide cleanup is required, Windows may request administrator approval so LifeLink can stop its SYSTEM-owned WireGuard service and remove its firewall policy before files are replaced or removed.
 
-Do not forcibly terminate LifeLink or uninstall the MSI while a VPN connection is active. The MSI uninstall path cannot currently guarantee elevated cleanup of the SYSTEM-owned WireGuard tunnel service and firewall policy. If an external uninstall is forced while connected, the firewall lock may remain after the application files are removed. Reinstall the same desktop package and use **Disconnect** to remove the retained session and firewall rules safely. This is a known pre-release limitation.
+Still disconnect manually before uninstalling whenever possible: open LifeLink, select **Disconnect** on the Network page, wait until the status is disconnected, and close the application normally. Velopack's per-machine lifecycle hook is not itself an elevated Windows Installer custom action. If administrator approval is cancelled, the hook times out, or the app is forcibly terminated, cleanup cannot be guaranteed and the fail-closed firewall policy may remain. Reinstall the same desktop package and use **Disconnect** to recover. This limitation remains a release gate until the MSI lifecycle is validated on real Windows installations.
 
 ## Updates and user data
 
