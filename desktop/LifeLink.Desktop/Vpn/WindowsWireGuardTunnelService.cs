@@ -80,7 +80,7 @@ internal static class WindowsWireGuardTunnelService
             throw new IOException("The official WireGuard utility could not read the tunnel handshake state.");
 
         long latest = 0;
-        foreach (var line in process.StandardOutput.ReadToEnd().Split(new[] { '\\r', '\\n' }, StringSplitOptions.RemoveEmptyEntries))
+        foreach (var line in process.StandardOutput.ReadToEnd().Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries))
         {
             var fields = line.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
             if (fields.Length < 2 || !long.TryParse(fields[^1], NumberStyles.None, CultureInfo.InvariantCulture, out var timestamp))
