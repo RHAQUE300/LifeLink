@@ -40,10 +40,14 @@ internal static class WireGuardDependencyInstaller
 
         // Only use the bundled vendor MSI from LifeLink's protected per-machine
         // installation. Never elevate an installer from a user-writable folder.
-        var programFiles = Path.GetFullPath(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles));
-        var programFilesPrefix = programFiles.TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
         var appDirectory = Path.GetFullPath(AppContext.BaseDirectory);
-        if (!appDirectory.StartsWith(programFilesPrefix, StringComparison.OrdinalIgnoreCase))
+        var protectedProgramFilesRoots = new[]
+        {
+            Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),
+            Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86)
+        }.Where(path => !string.IsNullOrWhiteSpace(path))
+         .Select(path => Path.GetFullPath(path).TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar);
+        if (!protectedProgramFilesRoots.Any(prefix => appDirectory.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)))
             throw new UnauthorizedAccessException(
                 "The official WireGuard MSI can be installed automatically only from a per-machine LifeLink installation under Program Files. Install WireGuard for Windows separately before using WireGuard from a portable copy.");
 
