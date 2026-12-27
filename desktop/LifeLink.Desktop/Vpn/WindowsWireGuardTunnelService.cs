@@ -193,7 +193,7 @@ internal static class WindowsWireGuardTunnelService
 
             var signatureScript = "$ErrorActionPreference='Stop'; $s=Get-AuthenticodeSignature -LiteralPath " +
                 PowerShellLiteral(msiPath) +
-                "; if($s.Status -ne 'Valid' -or $s.SignerCertificate.Subject -notmatch 'WireGuard'){ throw 'The downloaded MSI does not have a valid WireGuard publisher signature.' }; exit 0";
+                "; if($s.Status -ne 'Valid' -or $s.SignerCertificate.Subject -notmatch 'WireGuard LLC'){ throw 'The downloaded MSI does not have a valid WireGuard publisher signature.' }; exit 0";
             var signature = await RunPowerShellRawAsync(signatureScript, cancellationToken).ConfigureAwait(false);
             if (signature.ExitCode != 0)
                 throw new UnauthorizedAccessException("LifeLink refused to install the MSI because its WireGuard publisher signature could not be verified.");
@@ -243,7 +243,7 @@ internal static class WindowsWireGuardTunnelService
         builder.AppendLine("try {");
         builder.AppendLine("  if (-not (Test-Path -LiteralPath $wireguard -PathType Leaf)) { throw 'The official WireGuard for Windows application is not installed. Install it from https://www.wireguard.com/install/ and retry.' }");
         builder.AppendLine("  $signature = Get-AuthenticodeSignature -LiteralPath $wireguard");
-        builder.AppendLine("  if ($signature.Status -ne 'Valid' -or $signature.SignerCertificate.Subject -notmatch 'WireGuard') { throw 'The installed WireGuard executable does not have a valid WireGuard publisher signature.' }");
+        builder.AppendLine("  if ($signature.Status -ne 'Valid' -or $signature.SignerCertificate.Subject -notmatch 'WireGuard LLC') { throw 'The installed WireGuard executable does not have a valid WireGuard publisher signature.' }");
         builder.AppendLine("  if (-not (Test-Path -LiteralPath $staging -PathType Leaf)) { throw 'The staged WireGuard profile is missing.' }");
         builder.AppendLine("  $item = Get-Item -LiteralPath $staging -Force");
         builder.AppendLine("  if (($item.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0) { throw 'The staged profile cannot be a reparse point.' }");
@@ -299,7 +299,7 @@ internal static class WindowsWireGuardTunnelService
         builder.AppendLine("  if ($null -ne $service) {");
         builder.AppendLine("    if (-not (Test-Path -LiteralPath $wireguard -PathType Leaf)) { throw 'The official WireGuard application is missing; the tunnel cannot be safely stopped through its supported interface.' }");
         builder.AppendLine("    $signature = Get-AuthenticodeSignature -LiteralPath $wireguard");
-        builder.AppendLine("    if ($signature.Status -ne 'Valid' -or $signature.SignerCertificate.Subject -notmatch 'WireGuard') { throw 'The WireGuard executable publisher signature could not be verified.' }");
+        builder.AppendLine("    if ($signature.Status -ne 'Valid' -or $signature.SignerCertificate.Subject -notmatch 'WireGuard LLC') { throw 'The WireGuard executable publisher signature could not be verified.' }");
         builder.AppendLine("    $process = Start-Process -FilePath $wireguard -ArgumentList @('/uninstalltunnelservice','LifeLink') -Wait -PassThru -WindowStyle Hidden");
         builder.AppendLine("    if ($process.ExitCode -ne 0) { throw 'The official WireGuard tunnel service uninstall command failed.' }");
         builder.AppendLine("  }");
