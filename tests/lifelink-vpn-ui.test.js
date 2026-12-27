@@ -54,6 +54,26 @@ const network = require('../lifelink-network.js');
 }
 
 {
+  const panel = { innerHTML: '' };
+  network.render(panel, {
+    connectionStatus: 'connected',
+    connectionMessage: 'Official WireGuard tunnel connected.',
+    activeProfileName: 'Example Provider',
+    lastProfileName: 'Example Provider',
+    connectedSinceUtc: Date.now() - 1000,
+    bytesReceived: 0,
+    bytesSent: 0,
+    managementEvents: [],
+    managementState: 'CONNECTED',
+    sessionHistory: [],
+    activeSession: null,
+    diagnosticHistory: []
+  });
+  assert.match(panel.innerHTML, /data-vpn-action="disconnect"/,
+    'the dedicated VPN page must expose a disconnect control while connected');
+}
+
+{
   const values = new Map();
   const storage = {
     localStorage: {
