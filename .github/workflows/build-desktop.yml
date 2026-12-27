@@ -51,7 +51,13 @@ jobs:
             $parseErrors = $null
             [System.Management.Automation.Language.Parser]::ParseFile($script.FullName, [ref]$tokens, [ref]$parseErrors) | Out-Null
             if ($parseErrors.Count -gt 0) {
-              $parseErrors | ForEach-Object { Write-Error $_.Message }
+              foreach ($parseError in $parseErrors) {
+                Write-Host "PowerShell parse error in $($script.Name) at line $($parseError.Extent.StartLineNumber), column $($parseError.Extent.StartColumnNumber): $($parseError.Message)"
+                Write-Host "Offending text: $($parseError.Extent.Text)"
+                $sourceLines = Get-Content -LiteralPath $script.FullName
+                $lineIndex = [Math]::Max(0, $parseError.Extent.StartLineNumber - 1)
+                if ($lineIndex -lt $sourceLines.Count) { Write-Host $sourceLines[$lineIndex] }
+              }
               throw "Generated LifeLink VPN firewall script failed PowerShell syntax validation: $($script.Name)."
             }
           }
