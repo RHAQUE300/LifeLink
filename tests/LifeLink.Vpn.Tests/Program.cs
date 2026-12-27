@@ -210,7 +210,7 @@ var mainWindowSource = File.ReadAllText(Path.Combine(
 var wireGuardParserType = assembly.GetType("LifeLink.Desktop.Vpn.WireGuardProfileParser", throwOnError: true)!;
 var parseWireGuardProfile = wireGuardParserType.GetMethod("Parse", BindingFlags.Public | BindingFlags.Static)!;
 var testWireGuardKey = Convert.ToBase64String(Enumerable.Repeat((byte)0x5A, 32).ToArray());
-var validWireGuardProfile = string.Join("\\n", new[]
+var validWireGuardProfile = string.Join("\n", new[]
 {
     "[Interface]",
     "PrivateKey = " + testWireGuardKey,
@@ -223,7 +223,7 @@ var validWireGuardProfile = string.Join("\\n", new[]
     "AllowedIPs = 0.0.0.0/0, ::/0",
     "PersistentKeepalive = 25"
 });
-var parsedWireGuardProfile = parseWireGuardProfile.Invoke(null, new object[] { "\\uFEFF" + validWireGuardProfile })!;
+var parsedWireGuardProfile = parseWireGuardProfile.Invoke(null, new object[] { "\uFEFF" + validWireGuardProfile })!;
 try
 {
     var parsedType = parsedWireGuardProfile.GetType();
@@ -254,8 +254,8 @@ try
 {
     parseWireGuardProfile.Invoke(null, new object[]
     {
-        validWireGuardProfile + "\\n[Peer]\\nPublicKey = " + testWireGuardKey +
-        "\\nEndpoint = vpn-two.example.net:51820\\nAllowedIPs = 0.0.0.0/0"
+        validWireGuardProfile + "\n[Peer]\nPublicKey = " + testWireGuardKey +
+        "\nEndpoint = vpn-two.example.net:51820\nAllowedIPs = 0.0.0.0/0"
     });
 }
 catch (TargetInvocationException ex) { multiplePeers = ex.InnerException; }
