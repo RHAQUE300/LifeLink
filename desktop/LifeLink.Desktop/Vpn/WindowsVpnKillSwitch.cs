@@ -367,15 +367,21 @@ internal sealed class WindowsVpnKillSwitch
         builder.AppendLine("  foreach ($interfaceType in $physicalTypes) {");
         builder.AppendLine("    $ipv4Rule = @(Get-NetFirewallRule -PolicyStore ActiveStore -Name ('LifeLinkVpnKillSwitchIPv4' + $interfaceType) -ErrorAction Stop)");
         builder.AppendLine("    $ipv4AddressFilter = @(Get-NetFirewallAddressFilter -AssociatedNetFirewallRule $ipv4Rule[0] -ErrorAction Stop)");
+        builder.AppendLine("    $ipv4InterfaceFilter = @(Get-NetFirewallInterfaceTypeFilter -AssociatedNetFirewallRule $ipv4Rule[0] -ErrorAction Stop)");
+        builder.AppendLine("    if ($ipv4Rule.Count -ne 1 -or $ipv4InterfaceFilter.Count -ne 1 -or [string]$ipv4InterfaceFilter[0].InterfaceType -ne $interfaceType) { throw ('The IPv4 interface scope is incorrect: ' + $interfaceType) }");
         builder.AppendLine("    $actualIpv4Ranges = @($ipv4AddressFilter[0].RemoteAddress | ForEach-Object { [string]$_ } | Sort-Object)");
         builder.AppendLine("    $expectedIpv4Ranges = @($blockedIpv4 | ForEach-Object { [string]$_ } | Sort-Object)");
         builder.AppendLine("    if ($ipv4Rule.Count -ne 1 -or $ipv4AddressFilter.Count -ne 1 -or $actualIpv4Ranges.Count -ne $expectedIpv4Ranges.Count -or @(Compare-Object $actualIpv4Ranges $expectedIpv4Ranges).Count -gt 0) { throw ('The IPv4 address filter is incomplete: ' + $interfaceType) }");
         builder.AppendLine("    $ipv6Rule = @(Get-NetFirewallRule -PolicyStore ActiveStore -Name ('LifeLinkVpnKillSwitchIPv6' + $interfaceType) -ErrorAction Stop)");
         builder.AppendLine("    $ipv6AddressFilter = @(Get-NetFirewallAddressFilter -AssociatedNetFirewallRule $ipv6Rule[0] -ErrorAction Stop)");
+        builder.AppendLine("    $ipv6InterfaceFilter = @(Get-NetFirewallInterfaceTypeFilter -AssociatedNetFirewallRule $ipv6Rule[0] -ErrorAction Stop)");
+        builder.AppendLine("    if ($ipv6Rule.Count -ne 1 -or $ipv6InterfaceFilter.Count -ne 1 -or [string]$ipv6InterfaceFilter[0].InterfaceType -ne $interfaceType) { throw ('The IPv6 interface scope is incorrect: ' + $interfaceType) }");
         builder.AppendLine("    if ($ipv6Rule.Count -ne 1 -or $ipv6AddressFilter.Count -ne 1 -or [string]$ipv6AddressFilter[0].RemoteAddress -ne '::/0') { throw ('The IPv6 address filter is incomplete: ' + $interfaceType) }");
         builder.AppendLine("    foreach ($dnsSuffix in @('Udp','Tcp')) {");
         builder.AppendLine("      $dnsRule = @(Get-NetFirewallRule -PolicyStore ActiveStore -Name ('LifeLinkVpnKillSwitchDns' + $dnsSuffix + $interfaceType) -ErrorAction Stop)");
         builder.AppendLine("      $dnsAddressFilter = @(Get-NetFirewallAddressFilter -AssociatedNetFirewallRule $dnsRule[0] -ErrorAction Stop)");
+        builder.AppendLine("      $dnsInterfaceFilter = @(Get-NetFirewallInterfaceTypeFilter -AssociatedNetFirewallRule $dnsRule[0] -ErrorAction Stop)");
+        builder.AppendLine("      if ($dnsRule.Count -ne 1 -or $dnsInterfaceFilter.Count -ne 1 -or [string]$dnsInterfaceFilter[0].InterfaceType -ne $interfaceType) { throw ('The DNS interface scope is incorrect: ' + $interfaceType) }");
         builder.AppendLine("      $actualDnsAddresses = @($dnsAddressFilter[0].RemoteAddress | ForEach-Object { [string]$_ } | Sort-Object)");
         builder.AppendLine("      $expectedDns = @($dnsBlockedAddresses | ForEach-Object { [string]$_ } | Sort-Object)");
         builder.AppendLine("      if ($dnsRule.Count -ne 1 -or $dnsAddressFilter.Count -ne 1 -or $actualDnsAddresses.Count -ne $expectedDns.Count -or @(Compare-Object $actualDnsAddresses $expectedDns).Count -gt 0) { throw ('The DNS address filter is not pinned away from the selected relay: ' + $interfaceType) }");
@@ -460,15 +466,21 @@ internal sealed class WindowsVpnKillSwitch
               foreach ($interfaceType in @('Wired','Wireless')) {
                 $ipv4Rule = @(Get-NetFirewallRule -PolicyStore ActiveStore -Name ('LifeLinkVpnKillSwitchIPv4' + $interfaceType) -ErrorAction Stop)
                 $ipv4Filter = @(Get-NetFirewallAddressFilter -AssociatedNetFirewallRule $ipv4Rule[0] -ErrorAction Stop)
+                $ipv4Interface = @(Get-NetFirewallInterfaceTypeFilter -AssociatedNetFirewallRule $ipv4Rule[0] -ErrorAction Stop)
+                if ($ipv4Interface.Count -ne 1 -or [string]$ipv4Interface[0].InterfaceType -ne $interfaceType) { exit 15 }
                 $actualIpv4 = @($ipv4Filter[0].RemoteAddress | ForEach-Object { [string]$_ } | Sort-Object)
                 $wantedIpv4 = @($ipv4Blocked | ForEach-Object { [string]$_ } | Sort-Object)
                 if ($ipv4Rule.Count -ne 1 -or $ipv4Filter.Count -ne 1 -or $actualIpv4.Count -ne $wantedIpv4.Count -or @(Compare-Object $actualIpv4 $wantedIpv4).Count -gt 0) { exit 11 }
                 $ipv6Rule = @(Get-NetFirewallRule -PolicyStore ActiveStore -Name ('LifeLinkVpnKillSwitchIPv6' + $interfaceType) -ErrorAction Stop)
                 $ipv6Filter = @(Get-NetFirewallAddressFilter -AssociatedNetFirewallRule $ipv6Rule[0] -ErrorAction Stop)
+                $ipv6Interface = @(Get-NetFirewallInterfaceTypeFilter -AssociatedNetFirewallRule $ipv6Rule[0] -ErrorAction Stop)
+                if ($ipv6Interface.Count -ne 1 -or [string]$ipv6Interface[0].InterfaceType -ne $interfaceType) { exit 16 }
                 if ($ipv6Rule.Count -ne 1 -or $ipv6Filter.Count -ne 1 -or [string]$ipv6Filter[0].RemoteAddress -ne '::/0') { exit 12 }
                 foreach ($dnsSuffix in @('Udp','Tcp')) {
                   $dnsRule = @(Get-NetFirewallRule -PolicyStore ActiveStore -Name ('LifeLinkVpnKillSwitchDns' + $dnsSuffix + $interfaceType) -ErrorAction Stop)
                   $dnsFilter = @(Get-NetFirewallAddressFilter -AssociatedNetFirewallRule $dnsRule[0] -ErrorAction Stop)
+                  $dnsInterface = @(Get-NetFirewallInterfaceTypeFilter -AssociatedNetFirewallRule $dnsRule[0] -ErrorAction Stop)
+                  if ($dnsInterface.Count -ne 1 -or [string]$dnsInterface[0].InterfaceType -ne $interfaceType) { exit 17 }
                   $actualDns = @($dnsFilter[0].RemoteAddress | ForEach-Object { [string]$_ } | Sort-Object)
                   $wantedDns = @($dnsBlockedAddresses | ForEach-Object { [string]$_ } | Sort-Object)
                   if ($dnsRule.Count -ne 1 -or $dnsFilter.Count -ne 1 -or $actualDns.Count -ne $wantedDns.Count -or @(Compare-Object $actualDns $wantedDns).Count -gt 0) { exit 13 }

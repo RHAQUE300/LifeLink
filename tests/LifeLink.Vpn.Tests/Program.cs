@@ -467,8 +467,11 @@ Check(enableScript.Contains("LifeLinkVpnKillSwitchRelayTcp", StringComparison.Or
     "TCP and UDP traffic to the relay must be blocked outside the exact SSTP transport port");
 Check(enableScript.Contains("Get-NetFirewallAddressFilter -AssociatedNetFirewallRule", StringComparison.Ordinal) &&
       enableScript.Contains("Get-NetFirewallPortFilter -AssociatedNetFirewallRule", StringComparison.Ordinal) &&
-      enableScript.Contains("Get-NetFirewallInterfaceTypeFilter -AssociatedNetFirewallRule", StringComparison.Ordinal),
-    "the effective relay address, transport and interface filters must be checked, not only rule names");
+      enableScript.Contains("Get-NetFirewallInterfaceTypeFilter -AssociatedNetFirewallRule", StringComparison.Ordinal) &&
+      enableScript.Contains("$ipv4InterfaceFilter[0].InterfaceType -ne $interfaceType", StringComparison.Ordinal) &&
+      enableScript.Contains("$ipv6InterfaceFilter[0].InterfaceType -ne $interfaceType", StringComparison.Ordinal) &&
+      enableScript.Contains("$dnsInterfaceFilter[0].InterfaceType -ne $interfaceType", StringComparison.Ordinal),
+    "install-time verification must pin IPv4, IPv6, DNS and relay firewall rules to their intended wired/wireless interface");
 var complementPorts = (string[])killSwitchType.GetMethod("BuildComplementPortRanges", BindingFlags.NonPublic | BindingFlags.Static)!
     .Invoke(null, new object[] { new[] { 8443 } })!;
 Check(complementPorts.SequenceEqual(new[] { "0-8442", "8444-65535" }),
@@ -493,8 +496,11 @@ Check(wireGuardEnableScript.Contains("RelayProtocol50", StringComparison.Ordinal
 Check(verifyScript.Contains("Get-NetFirewallAddressFilter -AssociatedNetFirewallRule", StringComparison.Ordinal) &&
       verifyScript.Contains("$dnsBlockedAddresses", StringComparison.Ordinal) &&
       verifyScript.Contains("Get-NetFirewallPortFilter -AssociatedNetFirewallRule", StringComparison.Ordinal) &&
-      verifyScript.Contains("Get-NetFirewallInterfaceTypeFilter -AssociatedNetFirewallRule", StringComparison.Ordinal),
-    "periodic kill-switch verification must inspect relay address, protocol, port and interface filters");
+      verifyScript.Contains("Get-NetFirewallInterfaceTypeFilter -AssociatedNetFirewallRule", StringComparison.Ordinal) &&
+      verifyScript.Contains("$ipv4Interface[0].InterfaceType -ne $interfaceType", StringComparison.Ordinal) &&
+      verifyScript.Contains("$ipv6Interface[0].InterfaceType -ne $interfaceType", StringComparison.Ordinal) &&
+      verifyScript.Contains("$dnsInterface[0].InterfaceType -ne $interfaceType", StringComparison.Ordinal),
+    "periodic verification must inspect the base and relay address, protocol, port and interface filters");
 Check(enableScript.Contains("-RemotePort @('53','853','5353','5355','137')", StringComparison.Ordinal) &&
       enableScript.Contains("-RemotePort @('53','853','5355')", StringComparison.Ordinal),
     "DNS, DNS-over-TLS, mDNS, LLMNR and NetBIOS name-resolution ports must be blocked outside the VPN");
