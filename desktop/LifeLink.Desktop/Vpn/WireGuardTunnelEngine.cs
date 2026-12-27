@@ -10,6 +10,15 @@ using LifeLink.Desktop;
 
 namespace LifeLink.Desktop.Vpn;
 
+internal sealed record WireGuardTransferEvent(
+    long Sequence,
+    string Kind,
+    DateTime TimestampUtc,
+    string Message,
+    string State,
+    long BytesReceived,
+    long BytesSent);
+
 /// <summary>
 /// LifeLink control plane for provider-supplied WireGuard profiles. The official
 /// signed WireGuard tunnel service provides the Windows WireGuardNT dataplane;
@@ -47,7 +56,7 @@ internal sealed class WireGuardTunnelEngine : IDisposable
     }
 
     public event Action<string, string, bool>? StatusChanged;
-    public event Action<OpenVpnManagementEvent>? TelemetryChanged;
+    public event Action<WireGuardTransferEvent>? TelemetryChanged;
 
     public WireGuardTunnelEngine(string appDataDirectory, WindowsVpnKillSwitch killSwitch)
     {
@@ -668,7 +677,7 @@ internal sealed class WireGuardTunnelEngine : IDisposable
     {
         long sequence, received, sent;
         lock (_gate) { sequence = ++_sequence; received = _received; sent = _sent; }
-        TelemetryChanged?.Invoke(new OpenVpnManagementEvent(
+        TelemetryChanged?.Invoke(new WireGuardTransferEvent(
             sequence, "bytecount", DateTime.UtcNow, "WireGuard peer transfer counters updated.",
             "WireGuard", received, sent));
     }
