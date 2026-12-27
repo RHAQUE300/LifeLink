@@ -404,7 +404,7 @@ internal sealed class LifeLinkVpnEngine : IDisposable
     public (string Status, string Message, bool Connected) Snapshot() =>
         (_status, _message, _status == "connected");
 
-    public async Task ConnectAsync(string host, string country, string protocol = "auto")
+    public async Task ConnectAsync(string host, string country, string protocol = "auto", CancellationToken cancellationToken = default)
     {
         ThrowIfDisposed();
         if (!OperatingSystem.IsWindows())
@@ -412,10 +412,10 @@ internal sealed class LifeLinkVpnEngine : IDisposable
         if (!VpnConnectorRegistry.IsSafePublicEndpoint(host, 443))
             throw new ArgumentException("The selected public VPN server address is invalid.", nameof(host));
 
-        await _connectionLock.WaitAsync(CancellationToken.None).ConfigureAwait(false);
-        using var connectCancellation = new CancellationTokenSource();
+        await _connectionLock.WaitAsync(cancellationToken).ConfigureAwait(false);
+        using var connectCancellation = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         _activeConnectCancellation = connectCancellation;
-        var cancellationToken = connectCancellation.Token;
+        cancellationToken = connectCancellation.Token;
         Set("connecting", "LifeLink is selecting a compatible native Windows VPN protocol for " + country + "…");
         try
         {
@@ -443,7 +443,7 @@ internal sealed class LifeLinkVpnEngine : IDisposable
                 throw new UnauthorizedAccessException("The selected relay is not currently advertising a supported protocol in the official VPN Gate directory.");
 
             if (_activeConnector is not null)
-                await DisconnectActiveConnectorUnderLockAsync().ConfigureAwait(false);
+                await DisconnectActiveConnectorUnderLockAsync(cancellationToken).ConfigureAwait(false);
 
             var requestedProtocols = protocol.Trim().ToLowerInvariant() switch
             {
@@ -584,7 +584,7 @@ internal sealed class LifeLinkVpnEngine : IDisposable
     }
 
     /// <summary>Connects a user-imported, single-peer WireGuard profile.</summary>
-    public async Task ConnectWireGuardAsync(string configuration)
+    public async Task ConnectWireGuardAsync(string configuration, CancellationToken cancellationToken = default)
     {
         ThrowIfDisposed();
         if (!OperatingSystem.IsWindows())
@@ -592,9 +592,9 @@ internal sealed class LifeLinkVpnEngine : IDisposable
 
         using var parsed = WireGuardProfileParser.Parse(configuration);
         await _connectionLock.WaitAsync(cancellationToken).ConfigureAwait(false);
-        using var connectCancellation = new CancellationTokenSource();
+        using var connectCancellation = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         _activeConnectCancellation = connectCancellation;
-        var cancellationToken = connectCancellation.Token;
+        cancellationToken = connectCancellation.Token;
         WindowsWireGuardConnector? connector = null;
         byte[]? pinnedConfiguration = null;
         var wireGuardSetupAttempted = false;
@@ -638,7 +638,7 @@ internal sealed class LifeLinkVpnEngine : IDisposable
             if (_activeConnector is not null)
             {
                 previousConnectorDisconnectAttempted = true;
-                await DisconnectActiveConnectorUnderLockAsync().ConfigureAwait(false);
+                await DisconnectActiveConnectorUnderLockAsync(cancellationToken).ConfigureAwait(false);
                 previousConnectorDisconnected = true;
             }
 
@@ -725,7 +725,7 @@ internal sealed class LifeLinkVpnEngine : IDisposable
         }
     }
 
-    private async Task DisconnectActiveConnectorUnderLockAsync()
+    private async Task DisconnectActiveConnectorUnderLockAsync(CancellationToken cancellationToken)
     {
         await StopRouteMonitorAsync().ConfigureAwait(false);
         if (_activeConnector is WindowsWireGuardConnector)
