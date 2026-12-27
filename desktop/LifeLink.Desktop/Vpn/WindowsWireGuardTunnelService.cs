@@ -26,7 +26,7 @@ internal static class WindowsWireGuardTunnelService
 
     [DllImport("tunnel.dll", EntryPoint = "WireGuardTunnelService",
         CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
-    [return: MarshalAs(UnmanagedType.I1)]
+    [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool RunTunnelService([MarshalAs(UnmanagedType.LPWStr)] string configurationPath);
 
     [DllImport("wireguard.dll", EntryPoint = "WireGuardOpenAdapter",
