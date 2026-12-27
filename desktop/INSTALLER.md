@@ -46,11 +46,11 @@ Your LifeLink account, browser profile, settings and local data remain under `%L
 
 ## Importing a WireGuard profile
 
-In the LifeLink VPN page, select **Import WireGuard .conf** and choose the configuration file supplied by your VPN provider. LifeLink validates the profile, pins its public IPv4 endpoint, stores the configuration under `%LOCALAPPDATA%\LifeLink\Vpn\WireGuard` with restricted access, and starts a LifeLink-managed Windows tunnel service.
+In the LifeLink VPN page, select **Import WireGuard .conf** and choose the configuration file supplied by your VPN provider. LifeLink validates the profile, pins its public IPv4 endpoint, and copies it from a temporary staging file into `%ProgramData%\RHAQUE300\LifeLink\Vpn\WireGuard`. That directory is owned by Local System and Administrators; the signed-in user has read-only access. The temporary `%LOCALAPPDATA%\LifeLink\Vpn\WireGuard\LifeLink.staging.conf` copy is removed after setup. The tunnel service and its status/log files remain in the protected ProgramData directory, rather than writing into a user-writable folder.
 
 The initial importer supports one peer with full-tunnel IPv4 routing and optional full-tunnel IPv6 routing. Split-tunnel profiles, multiple peers, executable hooks, IPv6 outer endpoints and unsupported options are rejected. LifeLink does not provide WireGuard server keys or credentials; you must obtain a valid profile from a provider. WireGuard is not currently available as an automatically discovered VPN Gate free relay.
 
-Use **Disconnect** to stop the Windows tunnel service. LifeLink retains its firewall lock unless Windows confirms the service, adapter and default routes are down; only then is the local configuration removed and the lock released.
+Use **Disconnect** to stop the Windows tunnel service. LifeLink retains its firewall lock unless Windows confirms the service, adapter and default routes are down; only then are the protected ProgramData profile/status files removed and the lock released.
 
 ## VPN firewall protection
 
