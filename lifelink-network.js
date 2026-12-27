@@ -14,6 +14,7 @@
   const VPN_LAST_RELAY_STORAGE_KEY = 'lifelink.vpn.lastRelay.v1';
   const VPN_SESSION_HISTORY_STORAGE_KEY = 'lifelink.vpn.sessions.v1';
   const VPN_ACTIVE_SESSION_STORAGE_KEY = 'lifelink.vpn.activeSession.v1';
+  const VPN_PREFERENCES_STORAGE_KEY = 'lifelink.vpn.preferences.v1';
   const MAX_MANAGEMENT_EVENTS = 100;
   let activeVpnQuickPanel = null;
   let activeVpnQuickUpdate = null;
@@ -102,6 +103,25 @@
     const retained = history.slice(-10);
     try { target.localStorage.setItem(VPN_SESSION_HISTORY_STORAGE_KEY, JSON.stringify(retained)); } catch {}
     return retained;
+  }
+
+  function loadVpnPreferences(target) {
+    try {
+      const parsed = JSON.parse(target.localStorage.getItem(VPN_PREFERENCES_STORAGE_KEY) || '{}');
+      return {
+        protocolPreference: ['auto', 'sstp', 'l2tp'].includes(String(parsed.protocolPreference)) ? String(parsed.protocolPreference) : 'auto',
+        maxRetries: [1, 2, 3, 5].includes(Number(parsed.maxRetries)) ? Number(parsed.maxRetries) : 3
+      };
+    } catch { return { protocolPreference: 'auto', maxRetries: 3 }; }
+  }
+
+  function saveVpnPreferences(target, state) {
+    const safe = {
+      protocolPreference: ['auto', 'sstp', 'l2tp'].includes(String(state.protocolPreference)) ? String(state.protocolPreference) : 'auto',
+      maxRetries: [1, 2, 3, 5].includes(Number(state.maxRetries)) ? Number(state.maxRetries) : 3
+    };
+    try { target.localStorage.setItem(VPN_PREFERENCES_STORAGE_KEY, JSON.stringify(safe)); } catch {}
+    return safe;
   }
 
   function loadActiveVpnSession(target) {
@@ -436,7 +456,8 @@
   }
 
   function mount(panel) {
-    const state = activeVpnState || { mode: 'automatic', country: 'all', servers: [], selectedId: '', status: 'Searching the free VPN directory…', loading: false, connectionStatus: 'disconnected', connectionMessage: 'Checking native VPN engine…', connectedSinceUtc: null, bytesReceived: 0, bytesSent: 0, protocolPreference: 'auto', maxRetries: 3, managementEvents: [], managementState: 'Waiting for LifeLink native VPN', sessionHistory: loadVpnSessionHistory(root), activeSession: loadActiveVpnSession(root), failedServerIds: [], retryCount: 0, diagnosticHistory: loadVpnDiagnostics(root), lastRelay: loadLastRelay(root) };
+    const preferences = loadVpnPreferences(root);
+    const state = activeVpnState || { mode: 'automatic', country: 'all', servers: [], selectedId: '', status: 'Searching the free VPN directory…', loading: false, connectionStatus: 'disconnected', connectionMessage: 'Checking native VPN engine…', connectedSinceUtc: null, bytesReceived: 0, bytesSent: 0, protocolPreference: preferences.protocolPreference, maxRetries: preferences.maxRetries, managementEvents: [], managementState: 'Waiting for LifeLink native VPN', sessionHistory: loadVpnSessionHistory(root), activeSession: loadActiveVpnSession(root), failedServerIds: [], retryCount: 0, diagnosticHistory: loadVpnDiagnostics(root), lastRelay: loadLastRelay(root) };
     activeVpnState = state;
     activeVpnManualPanel = panel;
     const update = () => {
@@ -694,12 +715,14 @@
       if (event.target.matches('[data-vpn-action="protocol"]')) {
         const value = String(event.target.value || 'auto').toLowerCase();
         state.protocolPreference = ['auto', 'sstp', 'l2tp'].includes(value) ? value : 'auto';
+        saveVpnPreferences(root, state);
         update();
         return;
       }
       if (event.target.matches('[data-vpn-action="retries"]')) {
         const value = Number(event.target.value);
         state.maxRetries = [1, 2, 3, 5].includes(value) ? value : 3;
+        saveVpnPreferences(root, state);
         update();
       }
     });
@@ -761,7 +784,7 @@
     };
   }
 
-  const api = { parseCsvLine, parseServerDirectory, rankServers, loadServers, isVpnSessionActive, hasNativeMacVpnBridge, loadVpnDiagnostics, saveVpnDiagnostic, formatBytes, formatDuration, normaliseManagementEvent, loadLastRelay, saveLastRelay, loadVpnSessionHistory, saveVpnSessionHistory, loadActiveVpnSession, saveActiveVpnSession, render, renderQuickIsland, mountQuickIsland, mount };
+  const api = { parseCsvLine, parseServerDirectory, rankServers, loadServers, isVpnSessionActive, hasNativeMacVpnBridge, loadVpnDiagnostics, saveVpnDiagnostic, formatBytes, formatDuration, normaliseManagementEvent, loadLastRelay, saveLastRelay, loadVpnSessionHistory, saveVpnSessionHistory, loadActiveVpnSession, saveActiveVpnSession, loadVpnPreferences, saveVpnPreferences, render, renderQuickIsland, mountQuickIsland, mount };
   if (root) root.LifeLinkNetwork = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);
