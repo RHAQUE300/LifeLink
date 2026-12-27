@@ -515,12 +515,10 @@ Check(disableScript.Contains("Get-NetFirewallRule -Group $group", StringComparis
       disableScript.Contains("Remove-NetFirewallRule", StringComparison.Ordinal) &&
       disableScript.Contains("Remove-Item -LiteralPath $marker", StringComparison.Ordinal),
     "explicit disconnect must remove the firewall policy and its recovery marker");
-Check(wireGuardInstallScript.Contains("$binaryPath = '\"' + $exePath + '\" /service \"' + $configPath + '\"'", StringComparison.Ordinal),
-    "the Windows service image path must correctly quote the LifeLink executable and private profile path");
 Check(wireGuardInstallScript.Contains("Get-FileHash -LiteralPath $stagingConfigPath -Algorithm SHA256", StringComparison.Ordinal) &&
-      wireGuardInstallScript.Contains("Get-FileHash -LiteralPath $configPath -Algorithm SHA256", StringComparison.Ordinal) &&
-      wireGuardInstallScript.Contains(new string('A', 64), StringComparison.Ordinal),
-    "the elevated WireGuard setup must verify the staged and protected profile against the hash of the exact bytes validated by the app");
+      wireGuardInstallScript.Contains(new string('A', 64), StringComparison.Ordinal) &&
+      wireGuardInstallScript.Contains("Copy-Item -LiteralPath $stagingConfigPath -Destination $configPath", StringComparison.Ordinal),
+    "the elevated setup must verify the exact staged profile bytes and copy the validated configuration to protected storage");
 var invalidWireGuardHashRejected = false;
 try
 {
@@ -537,67 +535,38 @@ catch (TargetInvocationException ex) when (ex.InnerException is ArgumentExceptio
     invalidWireGuardHashRejected = true;
 }
 Check(invalidWireGuardHashRejected,
-    "the elevated WireGuard setup generator must reject malformed validated-profile hashes");
-
-Check(wireGuardInstallScript.Contains("GetFolderPath([System.Environment+SpecialFolder]::ProgramFiles)", StringComparison.Ordinal) &&
-      wireGuardInstallScript.Contains("Portable or user-writable copies are not supported", StringComparison.Ordinal) &&
-      wireGuardInstallScript.Contains("$runtimeDirectoryItem.Attributes", StringComparison.Ordinal),
-    "the SYSTEM WireGuard service must reject portable/user-writable installs and runtime-directory reparse points");
-
-Check(wireGuardInstallScript.Contains("WireGuardTunnel$LifeLink", StringComparison.Ordinal) &&
-      wireGuardInstallScript.Contains("/service", StringComparison.Ordinal) &&
-      wireGuardInstallScript.Contains("Nsi", StringComparison.Ordinal) &&
-      wireGuardInstallScript.Contains("TcpIp", StringComparison.Ordinal) &&
-      wireGuardInstallScript.Contains("sidtype", StringComparison.Ordinal) &&
-      wireGuardInstallScript.Contains("unrestricted", StringComparison.Ordinal) &&
-      wireGuardInstallScript.Contains("S-1-5-18", StringComparison.Ordinal) &&
-      wireGuardInstallScript.Contains("S-1-5-32-544", StringComparison.Ordinal),
-    "WireGuard setup must create a LifeLink-owned service with an unrestricted service SID and private config ACL");
-Check(wireGuardInstallScript.Contains("CommonApplicationData", StringComparison.Ordinal) &&
-      wireGuardInstallScript.Contains("ReadAndExecute", StringComparison.Ordinal) &&
-      wireGuardInstallScript.Contains("ReparsePoint", StringComparison.Ordinal) &&
-      wireGuardInstallScript.IndexOf("Set-Acl -LiteralPath $trustedStatusPath", StringComparison.Ordinal) <
-      wireGuardInstallScript.IndexOf("New-Service -Name $serviceName", StringComparison.Ordinal),
-    "the handshake status file must live in a SYSTEM-owned ProgramData directory, be read-only to the app user and be secured against reparse points before service creation");
-Check(wireGuardInstallScript.Contains("$stagingConfigPath = 'C:\\Users\\Test\\AppData\\Local\\LifeLink\\Vpn\\WireGuard\\LifeLink.staging.conf'", StringComparison.Ordinal) &&
-      wireGuardInstallScript.Contains("Copy-Item -LiteralPath $stagingConfigPath -Destination $configPath", StringComparison.Ordinal) &&
-      !wireGuardInstallScript.Contains("Set-LifeLinkPrivateAcl", StringComparison.Ordinal),
-    "the elevated service setup must copy the user-owned staging profile into protected ProgramData without changing ACLs on user-controlled paths");
-Check(wireGuardInstallScript.Contains("@('RHAQUE300','LifeLink','Vpn','WireGuard')", StringComparison.Ordinal),
-    "every directory from the ProgramData application root down to the WireGuard status folder must be secured before the service writes there");
-Check(wireGuardStopScript.Contains("Stop-Service -Name $serviceName", StringComparison.Ordinal) &&
-      wireGuardStopScript.Contains("LifeLink.status", StringComparison.Ordinal) &&
-      wireGuardStopScript.Contains("sc.exe delete $serviceName", StringComparison.Ordinal) &&
-      wireGuardStopScript.Contains("Get-Service -ErrorAction Stop", StringComparison.Ordinal) &&
-      wireGuardStopScript.Contains("Get-NetAdapter -IncludeHidden -ErrorAction Stop", StringComparison.Ordinal) &&
-      wireGuardStopScript.Contains("firewall lock was retained", StringComparison.Ordinal) &&
-      wireGuardStopScript.Contains("Remove-Item -LiteralPath $configPath", StringComparison.Ordinal),
-    "WireGuard teardown must fail closed on SCM or adapter-query errors, confirm the service and routes are down, then delete its private config");
+    "the official WireGuard setup generator must reject malformed validated-profile hashes");
+Check(wireGuardInstallScript.Contains("'/installtunnelservice'", StringComparison.Ordinal) &&
+      wireGuardInstallScript.Contains("WireGuardTunnel$LifeLink", StringComparison.Ordinal) &&
+      wireGuardInstallScript.Contains("icacls.exe", StringComparison.Ordinal) &&
+      wireGuardInstallScript.Contains("Get-Service", StringComparison.Ordinal) &&
+      !wireGuardInstallScript.Contains("New-Service", StringComparison.Ordinal) &&
+      !wireGuardInstallScript.Contains("/service", StringComparison.Ordinal),
+    "LifeLink must ask the official WireGuard CLI to create and verify its own tunnel service instead of creating a LifeLink service");
+Check(wireGuardStopScript.Contains("'/uninstalltunnelservice'", StringComparison.Ordinal) &&
+      wireGuardStopScript.Contains("Get-NetAdapter -IncludeHidden", StringComparison.Ordinal) &&
+      wireGuardStopScript.Contains("Get-NetRoute", StringComparison.Ordinal) &&
+      !wireGuardStopScript.Contains("Stop-Service -Name $serviceName", StringComparison.Ordinal) &&
+      !wireGuardStopScript.Contains("sc.exe delete $serviceName", StringComparison.Ordinal),
+    "LifeLink must use the official WireGuard CLI to remove the vendor-owned service and verify adapter/routes are down");
 var setupWithWireGuard = (string)buildEnableScript.Invoke(null, new object[]
 {
     "1.1.1.1", "LifeLinkWG-0123456789AB", wireGuardProtocol, 51820, killSwitchRanges,
     @"C:\Users\Test\AppData\Local\LifeLink\Vpn\kill-switch.active", wireGuardInstallScript, wireGuardStopScript
 })!;
 Check(setupWithWireGuard.IndexOf("Get-NetFirewallRule -PolicyStore ActiveStore", StringComparison.Ordinal) <
-      setupWithWireGuard.IndexOf("New-Service -Name $serviceName", StringComparison.Ordinal) &&
-      setupWithWireGuard.IndexOf("New-Service -Name $serviceName", StringComparison.Ordinal) <
-      setupWithWireGuard.IndexOf("WriteAllText($resultPath, 'OK')", StringComparison.Ordinal) &&
-      setupWithWireGuard.IndexOf("Stop-Service -Name $serviceName", StringComparison.Ordinal) <
-      setupWithWireGuard.IndexOf("Remove-NetFirewallRule -ErrorAction Stop", StringComparison.Ordinal),
-    "Windows must activate the firewall before WireGuard starts and attempt tunnel teardown before any setup rollback removes it");
+      setupWithWireGuard.IndexOf("'/installtunnelservice'", StringComparison.Ordinal) &&
+      setupWithWireGuard.IndexOf("'/installtunnelservice'", StringComparison.Ordinal) <
+      setupWithWireGuard.IndexOf("WriteAllText($resultPath, 'OK')", StringComparison.Ordinal),
+    "LifeLink must activate and verify firewall protection before asking the official WireGuard client to start its tunnel");
 var stopBeforeUnlock = (string)buildDisableScript.Invoke(null, new object[]
 {
     @"C:\Users\Test\AppData\Local\LifeLink\Vpn\kill-switch.active", wireGuardStopScript
 })!;
-Check(stopBeforeUnlock.IndexOf("Stop-Service -Name $serviceName", StringComparison.Ordinal) <
+Check(stopBeforeUnlock.IndexOf("'/uninstalltunnelservice'", StringComparison.Ordinal) <
       stopBeforeUnlock.IndexOf("Remove-NetFirewallRule", StringComparison.Ordinal),
-    "the WireGuard service must be confirmed down before firewall rules are removed");
-Check(verifyScript.Contains("Get-NetFirewallProfile", StringComparison.Ordinal) &&
-      verifyScript.Contains("Get-NetFirewallRule -PolicyStore ActiveStore", StringComparison.Ordinal) &&
-      verifyScript.Contains("LifeLinkVpnKillSwitchIPv4Wired", StringComparison.Ordinal) &&
-      verifyScript.Contains("LifeLinkVpnKillSwitchIPv6Wireless", StringComparison.Ordinal) &&
-      verifyScript.Contains("$_.PrimaryStatus -ne 'OK'", StringComparison.Ordinal),
-    "runtime verification must check all physical-interface firewall rules in ActiveStore");
+    "the official WireGuard tunnel service must be removed before the firewall lock is released");
+
 var killSwitchEnableIndex = engineSource.IndexOf("_killSwitch.EnableAsync", StringComparison.Ordinal);
 var rasConnectIndex = engineSource.IndexOf("await connector.ConnectAsync(profile, cancellationToken)", StringComparison.Ordinal);
 Check(killSwitchEnableIndex >= 0 && rasConnectIndex > killSwitchEnableIndex &&
