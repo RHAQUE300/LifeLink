@@ -597,6 +597,7 @@ internal sealed class LifeLinkVpnEngine : IDisposable
                 finally { CryptographicOperations.ZeroMemory(bytes); }
                 var endpoint = OpenVpnEngine.GetSingleImportedProfileEndpoint(source);
                 var relayIp = await ResolveSinglePublicIpv4Async(endpoint.Host, endpoint.Port, CancellationToken.None).ConfigureAwait(false);
+                await Task.Run(OpenVpnDependencyInstaller.EnsureInstalled).ConfigureAwait(false);
                 var connectionName = CreateProfileConnectionIdentity();
                 await _killSwitch.EnableAsync(relayIp.ToString(), connectionName, CancellationToken.None, "openvpn").ConfigureAwait(false);
                 _activeProfileEngine = "openvpn";
@@ -611,6 +612,7 @@ internal sealed class LifeLinkVpnEngine : IDisposable
                 finally { CryptographicOperations.ZeroMemory(bytes); }
                 using var parsed = WireGuardProfileParser.Parse(source);
                 var relayIp = await ResolveSinglePublicIpv4Async(parsed.EndpointHost, parsed.EndpointPort, CancellationToken.None).ConfigureAwait(false);
+                await Task.Run(WireGuardDependencyInstaller.EnsureInstalled).ConfigureAwait(false);
                 var pinnedConfiguration = parsed.CreatePinnedConfiguration(relayIp);
                 string pinnedBase64;
                 try { pinnedBase64 = Convert.ToBase64String(pinnedConfiguration); }
