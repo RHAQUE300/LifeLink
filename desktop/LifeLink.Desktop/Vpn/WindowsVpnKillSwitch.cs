@@ -39,13 +39,25 @@ internal sealed class WindowsVpnKillSwitch
     {
         try
         {
-            var state = File.ReadAllText(_markerPath);
-            var separator = state.IndexOf('|');
-            if (separator < 0 || !state.StartsWith("active:", StringComparison.Ordinal)) return null;
-            var name = state[(separator + 1)..].Trim();
+            var fields = File.ReadAllText(_markerPath).Split('|');
+            if (fields.Length < 2 || !fields[0].StartsWith("active:", StringComparison.Ordinal)) return null;
+            var name = fields[1].Trim();
             return IsLifeLinkConnectionName(name) ? name : null;
         }
         catch { return null; }
+    }
+
+    public string GetPersistedEngineKind()
+    {
+        try
+        {
+            var fields = File.ReadAllText(_markerPath).Split('|');
+            if (fields.Length < 2 || !fields[0].StartsWith("active:", StringComparison.Ordinal)) return "ras";
+            if (fields.Length < 3) return "ras";
+            var kind = fields[2].Trim().ToLowerInvariant();
+            return kind is "ras" or "openvpn" or "wireguard" ? kind : "unknown";
+        }
+        catch { return "unknown"; }
     }
 
     private string? GetPersistedRelayIp()
@@ -72,20 +84,23 @@ internal sealed class WindowsVpnKillSwitch
         return result.ExitCode == 0;
     }
 
-    public async Task EnableAsync(string relayIp, string connectionName, CancellationToken cancellationToken)
+    public async Task EnableAsync(string relayIp, string connectionName, CancellationToken cancellationToken, string engineKind = "ras")
     {
         if (!OperatingSystem.IsWindows())
             throw new PlatformNotSupportedException("The LifeLink kill switch requires Windows Defender Firewall.");
         if (!IsLifeLinkConnectionName(connectionName))
-            throw new ArgumentException("The LifeLink VPN phonebook name is invalid.", nameof(connectionName));
+            throw new ArgumentException("The LifeLink VPN connection identity is invalid.", nameof(connectionName));
+        if (engineKind is not ("ras" or "openvpn" or "wireguard"))
+            throw new ArgumentException("The LifeLink VPN engine identity is invalid.", nameof(engineKind));
 
         var blockedIpv4 = BuildPublicIpv4BlockRanges(relayIp);
         var canonicalRelay = IPAddress.Parse(relayIp).ToString();
         if (IsActive)
         {
             if (!string.Equals(GetPersistedRelayIp(), canonicalRelay, StringComparison.OrdinalIgnoreCase) ||
-                !string.Equals(GetPersistedConnectionName(), connectionName, StringComparison.Ordinal))
-                throw new IOException("An active LifeLink firewall policy belongs to a different relay or RAS profile. Disconnect it before changing relay.");
+                !string.Equals(GetPersistedConnectionName(), connectionName, StringComparison.Ordinal) ||
+                !string.Equals(GetPersistedEngineKind(), engineKind, StringComparison.Ordinal))
+                throw new IOException("An active LifeLink firewall policy belongs to a different relay or VPN engine. Disconnect it before changing relay.");
             if (!await VerifyProtectionAsync(cancellationToken).ConfigureAwait(false))
                 throw new IOException("The existing LifeLink firewall policy is no longer fully active.");
             return;
@@ -188,7 +203,7 @@ internal sealed class WindowsVpnKillSwitch
 
         var marker = PowerShellLiteral(markerPath);
         var group = PowerShellLiteral(FirewallGroup);
-        var stateValue = PowerShellLiteral("active:" + relay.ToString() + "|" + connectionName);
+        var stateValue = PowerShellLiteral("active:" + relay.ToString() + "|" + connectionName + "|" + engineKind);
         var ranges = "@(" + string.Join(",", blockedIpv4.Select(PowerShellLiteral)) + ")";
         var builder = new StringBuilder();
         builder.AppendLine("$ErrorActionPreference = 'Stop'");
