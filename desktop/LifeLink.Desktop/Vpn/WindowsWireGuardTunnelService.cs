@@ -1,6 +1,9 @@
+using System.Buffers.Binary;
+using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
 using System.Net;
+using System.Net.NetworkInformation;
 using System.Security.Cryptography;
 using System.Security.Principal;
 using System.Text;
@@ -25,6 +28,20 @@ internal static class WindowsWireGuardTunnelService
         CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
     [return: MarshalAs(UnmanagedType.I1)]
     private static extern bool RunTunnelService([MarshalAs(UnmanagedType.LPWStr)] string configurationPath);
+
+    [DllImport("wireguard.dll", EntryPoint = "WireGuardOpenAdapter",
+        CallingConvention = CallingConvention.StdCall, SetLastError = true, ExactSpelling = true)]
+    private static extern IntPtr OpenWireGuardAdapter([MarshalAs(UnmanagedType.LPWStr)] string name);
+
+    [DllImport("wireguard.dll", EntryPoint = "WireGuardCloseAdapter",
+        CallingConvention = CallingConvention.StdCall, ExactSpelling = true)]
+    private static extern void CloseWireGuardAdapter(IntPtr adapter);
+
+    [DllImport("wireguard.dll", EntryPoint = "WireGuardGetConfiguration",
+        CallingConvention = CallingConvention.StdCall, SetLastError = true, ExactSpelling = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool GetWireGuardConfiguration(
+        IntPtr adapter, [Out] byte[] interfaceConfiguration, ref uint bytes);
 
     /// <summary>
     /// SCM launches the same LifeLink.exe with /service and the private config
@@ -67,6 +84,133 @@ internal static class WindowsWireGuardTunnelService
         using var stream = new FileStream(ActiveConfigPath, FileMode.Create, FileAccess.Write, FileShare.None);
         stream.Write(configuration);
         stream.Flush(flushToDisk: true);
+    }
+
+
+    /// <summary>
+    /// Reads the kernel's authenticated peer statistics through the official
+    /// WireGuardNT API. The returned configuration buffer contains key material
+    /// and is always zeroed before this method returns.
+    /// </summary>
+    public static DateTime? GetLastPeerHandshakeTimeUtc()
+    {
+        if (!OperatingSystem.IsWindows())
+            throw new PlatformNotSupportedException("WireGuard peer statistics require Windows.");
+
+        var adapter = OpenWireGuardAdapter(AdapterName);
+        if (adapter == IntPtr.Zero)
+            throw new Win32Exception(Marshal.GetLastWin32Error(),
+                "Windows could not open the LifeLink WireGuard adapter to verify its peer handshake.");
+
+        byte[]? buffer = null;
+        try
+        {
+            uint capacity = 1024;
+            var bytesReturned = 0;
+            for (var attempt = 0; attempt < 4; attempt++)
+            {
+                if (capacity is < 80 or > 1_048_576)
+                    throw new IOException("WireGuard returned an invalid configuration-buffer size.");
+                buffer = new byte[(int)capacity];
+                var bytes = capacity;
+                if (GetWireGuardConfiguration(adapter, buffer, ref bytes))
+                {
+                    bytesReturned = checked((int)bytes);
+                    break;
+                }
+
+                var error = Marshal.GetLastWin32Error();
+                if (error != 234 || bytes <= capacity)
+                    throw new Win32Exception(error,
+                        "Windows could not read authenticated WireGuard peer statistics.");
+                capacity = bytes;
+            }
+
+            if (buffer is null || bytesReturned == 0)
+                throw new IOException("WireGuard did not return peer statistics within the supported buffer limit.");
+            return ParsePeerLastHandshakeTimeUtc(buffer, bytesReturned);
+        }
+        finally
+        {
+            if (buffer is not null)
+                CryptographicOperations.ZeroMemory(buffer);
+            CloseWireGuardAdapter(adapter);
+        }
+    }
+
+    /// <summary>
+    /// Parses the stable WireGuardNT IOCTL layout used by the official
+    /// WireGuard Windows C# embedding example: 80-byte interface header,
+    /// followed by 136-byte peer records and 24-byte AllowedIP records.
+    /// </summary>
+    internal static DateTime? ParsePeerLastHandshakeTimeUtc(byte[] buffer, int bytesReturned)
+    {
+        ArgumentNullException.ThrowIfNull(buffer);
+        const int interfaceHeaderBytes = 80;
+        const int peerBytes = 136;
+        const int peerLastHandshakeOffset = 120;
+        const int peerAllowedIpCountOffset = 128;
+        const int allowedIpBytes = 24;
+
+        if (bytesReturned < interfaceHeaderBytes || bytesReturned > buffer.Length)
+            throw new InvalidDataException("WireGuard returned a truncated interface configuration.");
+
+        var peerCount = BinaryPrimitives.ReadUInt32LittleEndian(buffer.AsSpan(72, 4));
+        if (peerCount != 1)
+            throw new InvalidDataException("LifeLink expected exactly one WireGuard peer in the active imported profile.");
+
+        var offset = interfaceHeaderBytes;
+        ulong lastHandshakeFileTime = 0;
+        for (uint index = 0; index < peerCount; index++)
+        {
+            if (offset > bytesReturned - peerBytes)
+                throw new InvalidDataException("WireGuard returned a truncated peer configuration.");
+
+            var handshake = BinaryPrimitives.ReadUInt64LittleEndian(
+                buffer.AsSpan(offset + peerLastHandshakeOffset, 8));
+            if (handshake > lastHandshakeFileTime)
+                lastHandshakeFileTime = handshake;
+
+            var allowedIpCount = BinaryPrimitives.ReadUInt32LittleEndian(
+                buffer.AsSpan(offset + peerAllowedIpCountOffset, 4));
+            if (allowedIpCount > 128)
+                throw new InvalidDataException("WireGuard returned an excessive AllowedIPs record count.");
+
+            var nextOffset = checked((long)offset + peerBytes + (long)allowedIpCount * allowedIpBytes);
+            if (nextOffset > bytesReturned)
+                throw new InvalidDataException("WireGuard returned a truncated AllowedIPs list.");
+            offset = checked((int)nextOffset);
+        }
+
+        if (lastHandshakeFileTime == 0)
+            return null;
+        if (lastHandshakeFileTime > long.MaxValue)
+            throw new InvalidDataException("WireGuard returned an invalid peer handshake timestamp.");
+        return DateTime.FromFileTimeUtc((long)lastHandshakeFileTime);
+    }
+
+    private static async Task TriggerInitialHandshakeAsync(CancellationToken cancellationToken)
+    {
+        // A single outbound probe causes WireGuard to initiate its Noise
+        // handshake even when the machine has no other traffic immediately
+        // after its default route changes. The kernel timestamp, not the ping
+        // reply, is the success criterion.
+        try
+        {
+            using var ping = new Ping();
+            await ping.SendPingAsync(IPAddress.Parse("1.1.1.1"), 1000)
+                .WaitAsync(cancellationToken).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch
+        {
+            // ICMP replies may be filtered. Sending the packet is sufficient
+            // to trigger the peer handshake; the authenticated timestamp is
+            // checked independently below.
+        }
     }
 
     public static string BuildInstallScript(string executablePath, string configurationPath, string userSid)
@@ -292,17 +436,34 @@ internal sealed class WindowsWireGuardConnector : IVpnProtocolConnector
             !string.Equals(configPath, WindowsWireGuardTunnelService.ActiveConfigPath, StringComparison.OrdinalIgnoreCase))
             throw new UnauthorizedAccessException("The imported WireGuard profile is not bound to LifeLink's private configuration path.");
 
-        var deadline = DateTime.UtcNow.AddSeconds(180);
+        var connectionStartedUtc = DateTime.UtcNow;
+        var deadline = connectionStartedUtc.AddSeconds(180);
+        var handshakeProbeSent = false;
         while (DateTime.UtcNow < deadline)
         {
             cancellationToken.ThrowIfCancellationRequested();
             var state = await WindowsWireGuardTunnelService.GetConnectionStateAsync(_requireIpv6DefaultRoute, cancellationToken).ConfigureAwait(false);
-            if (state == 0) return;
             if (state is 2 or 3)
                 throw new IOException("Windows could not establish the LifeLink WireGuard tunnel or verify its full-tunnel routes.");
+
+            if (state == 0)
+            {
+                if (!handshakeProbeSent)
+                {
+                    handshakeProbeSent = true;
+                    await WindowsWireGuardTunnelService.TriggerInitialHandshakeAsync(cancellationToken).ConfigureAwait(false);
+                }
+
+                var handshakeUtc = WindowsWireGuardTunnelService.GetLastPeerHandshakeTimeUtc();
+                if (handshakeUtc.HasValue &&
+                    handshakeUtc.Value >= connectionStartedUtc.AddSeconds(-5) &&
+                    handshakeUtc.Value <= DateTime.UtcNow.AddSeconds(5))
+                    return;
+            }
+
             await Task.Delay(TimeSpan.FromSeconds(1), cancellationToken).ConfigureAwait(false);
         }
-        throw new TimeoutException("The LifeLink WireGuard service did not install its verified full-tunnel routes within 180 seconds.");
+        throw new TimeoutException("The LifeLink WireGuard service installed its routes but did not complete a fresh authenticated peer handshake within 180 seconds. Check the provider profile and endpoint availability; the firewall lock remains active until safe teardown is confirmed.");
     }
 
     public async Task DisconnectAsync(CancellationToken cancellationToken)
