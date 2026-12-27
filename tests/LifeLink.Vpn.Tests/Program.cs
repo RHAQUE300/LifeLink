@@ -382,6 +382,8 @@ var tunnelBoolMarshal = (MarshalAsAttribute?)Attribute.GetCustomAttribute(
 Check(tunnelBoolMarshal?.Value == UnmanagedType.I1,
     "the embeddable WireGuard DLL's C bool return must use one-byte marshalling");
 var killSwitchRanges = ((IEnumerable<string>)buildBlockRanges.Invoke(null, new object[] { "1.1.1.1" })!).ToArray();
+var buildDnsAddresses = killSwitchType.GetMethod("BuildDnsBlockedAddresses", BindingFlags.NonPublic | BindingFlags.Static)!;
+var dnsBlockedAddresses = ((IEnumerable<string>)buildDnsAddresses.Invoke(null, new object[] { "1.1.1.1" })!).ToArray();
 static uint ToIpv4Number(string value) =>
     System.Buffers.Binary.BinaryPrimitives.ReadUInt32BigEndian(IPAddress.Parse(value).GetAddressBytes());
 static bool RangeContains(IEnumerable<string> ranges, string target) =>
@@ -396,6 +398,11 @@ static bool RangeContains(IEnumerable<string> ranges, string target) =>
 Check(killSwitchRanges.Length > 10, "the public IPv4 block list must cover the public address space in bounded ranges");
 Check(!RangeContains(killSwitchRanges, "1.1.1.1"),
     "the selected VPN relay must be the only public IPv4 address excluded from the kill-switch block list");
+Check(!dnsBlockedAddresses.Any(address => address.Contains("1.1.1.1", StringComparison.Ordinal)) &&
+      dnsBlockedAddresses.Contains("::/0") &&
+      dnsBlockedAddresses.Any(address => address.Contains("192.168.1.1", StringComparison.Ordinal)) &&
+      dnsBlockedAddresses.Any(address => address.Contains("8.8.8.8", StringComparison.Ordinal)),
+    "DNS filtering must exclude only the selected outer relay while blocking every other IPv4 and all IPv6 DNS destinations");
 Check(RangeContains(killSwitchRanges, "8.8.8.8"),
     "ordinary public IPv4 destinations must be blocked outside the VPN interface");
 Check(!RangeContains(killSwitchRanges, "10.1.2.3") &&
@@ -451,6 +458,7 @@ Check(enableScript.Contains("Get-NetFirewallRule -PolicyStore ActiveStore -Name 
     "the kill switch must confirm every block rule is enabled, outbound, blocking and healthy in Windows' effective firewall policy before reporting success");
 Check(enableScript.Contains("LifeLinkVpnKillSwitchRelayTcp", StringComparison.Ordinal) &&
       enableScript.Contains("LifeLinkVpnKillSwitchRelayUdp", StringComparison.Ordinal) &&
+      enableScript.Contains("-RemoteAddress $dnsBlockedAddresses", StringComparison.Ordinal) &&
       enableScript.Contains("-RemoteAddress $relayIp", StringComparison.Ordinal) &&
       enableScript.Contains("-RemotePort $relayTcpBlockedPorts", StringComparison.Ordinal) &&
       enableScript.Contains("-RemotePort $relayUdpBlockedPorts", StringComparison.Ordinal),
@@ -481,6 +489,7 @@ Check(wireGuardEnableScript.Contains("RelayProtocol50", StringComparison.Ordinal
       wireGuardEnableScript.Contains("@('0-51819','51821-65535')", StringComparison.Ordinal),
     "WireGuard must block unrelated relay traffic and allow only its configured UDP endpoint port");
 Check(verifyScript.Contains("Get-NetFirewallAddressFilter -AssociatedNetFirewallRule", StringComparison.Ordinal) &&
+      verifyScript.Contains("$dnsBlockedAddresses", StringComparison.Ordinal) &&
       verifyScript.Contains("Get-NetFirewallPortFilter -AssociatedNetFirewallRule", StringComparison.Ordinal) &&
       verifyScript.Contains("Get-NetFirewallInterfaceTypeFilter -AssociatedNetFirewallRule", StringComparison.Ordinal),
     "periodic kill-switch verification must inspect relay address, protocol, port and interface filters");

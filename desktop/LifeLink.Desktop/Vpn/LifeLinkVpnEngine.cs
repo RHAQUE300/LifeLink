@@ -483,7 +483,7 @@ internal sealed class LifeLinkVpnEngine : IDisposable
                     StartRouteMonitor(connector, country);
                     Set("connected", "Windows confirmed LifeLink's native " +
                         (candidate == VpnProtocol.Sstp ? "SSTP" : "L2TP/IPsec") +
-                        " tunnel to " + country + ". Full IPv4 route verified; Windows firewall blocks public IPv4 (except the selected relay), off-tunnel IPv6 and conventional DNS on wired/wireless interfaces only. Other adapters and full DNS leak protection are not verified.");
+                        " tunnel to " + country + ". Full IPv4 route verified; Windows firewall blocks public IPv4 and off-tunnel IPv6 on wired/wireless interfaces, and permits traffic to the selected relay only on this SSTP/L2TP outer transport; DNS is blocked to all other destinations. Other adapters and full DNS leak protection are not verified.");
                     return;
                 }
                 catch (Exception ex)
@@ -642,7 +642,7 @@ internal sealed class LifeLinkVpnEngine : IDisposable
             StartRouteMonitor(connector, "imported WireGuard profile");
             Set("connected",
                 "LifeLink's native WireGuard tunnel completed an authenticated peer handshake and its full-tunnel routes are active. The endpoint is pinned to " +
-                pinnedAddress + "; Windows firewall protection remains scoped to wired/wireless adapters, and full DNS leak protection is not yet independently verified.");
+                pinnedAddress + "; Windows firewall protection remains scoped to wired/wireless adapters and limits the relay exception to the configured WireGuard UDP port; full DNS leak protection is not yet independently packet-verified.");
         }
         catch (Exception ex)
         {
@@ -806,7 +806,7 @@ internal sealed class LifeLinkVpnEngine : IDisposable
                 consecutiveRouteFailures++;
                 if (consecutiveRouteFailures < 2) continue;
                 Set("error", "LifeLink detected that the native VPN tunnel's verified IPv4 default route was lost for " +
-                    country + ". Its Windows firewall kill-switch policy remains installed: public IPv4 traffic except the selected relay, all off-tunnel IPv6, and conventional DNS are blocked on wired/wireless interfaces. Use Disconnect to remove the policy after the tunnel is down.");
+                    country + ". Its Windows firewall kill-switch policy remains installed: public IPv4 traffic except the selected relay's permitted VPN transport, all off-tunnel IPv6, and DNS to every other destination are blocked on wired/wireless interfaces. Use Disconnect to remove the policy after the tunnel is down.");
                 return;
             }
         }
