@@ -398,7 +398,7 @@ static bool RangeContains(IEnumerable<string> ranges, string target) =>
 Check(killSwitchRanges.Length > 10, "the public IPv4 block list must cover the public address space in bounded ranges");
 Check(!RangeContains(killSwitchRanges, "1.1.1.1"),
     "the selected VPN relay must be the only public IPv4 address excluded from the kill-switch block list");
-var dnsIpv4Ranges = dnsBlockedAddresses.Where(address => address.Contains('.', StringComparison.Ordinal)).ToArray();
+var dnsIpv4Ranges = dnsBlockedAddresses.Where(address => address.Contains('.')).ToArray();
 Check(!RangeContains(dnsIpv4Ranges, "1.1.1.1") &&
       dnsBlockedAddresses.Contains("::/0") &&
       RangeContains(dnsIpv4Ranges, "192.168.1.1") &&
