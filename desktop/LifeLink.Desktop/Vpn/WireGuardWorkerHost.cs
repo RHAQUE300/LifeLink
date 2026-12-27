@@ -4,6 +4,7 @@ using System.IO.Pipes;
 using System.Net;
 using System.Runtime.InteropServices;
 using System.Security.Principal;
+using System.Security.Cryptography;
 using System.Text;
 
 namespace LifeLink.Desktop.Vpn;
@@ -81,7 +82,8 @@ internal static class WireGuardWorkerHost
                 {
                     try
                     {
-                        api.GetAdapterState(adapter);
+                        if (api.GetAdapterState(adapter) != WireGuardApi.AdapterStateUp)
+                            throw new IOException("WireGuardNT reports that the LifeLink adapter is down.");
                         var current = await VerifyNetworkAsync(
                             request.AdapterName,
                             request.IncludesIpv6DefaultRoute,
@@ -324,7 +326,7 @@ internal static class WireGuardWorkerHost
         return clean.Length <= 1200 ? clean : clean[..1200];
     }
 
-    private static string[] ReadStringArray(BinaryReader reader, int maximumCount, int maximumLength, bool validate)
+    private static string[] ReadStringArray(BinaryReader reader, int maximumCount, int maximumLength)
     {
         var count = reader.ReadInt32();
         if (count is < 0 || count > maximumCount)
