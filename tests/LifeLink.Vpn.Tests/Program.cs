@@ -322,14 +322,17 @@ var buildEnableScript = killSwitchType.GetMethod("BuildEnableScript", BindingFla
 var buildVerifyScript = killSwitchType.GetMethod("BuildVerifyScript", BindingFlags.NonPublic | BindingFlags.Static)!;
 var buildDisableScript = killSwitchType.GetMethod("BuildDisableScript", BindingFlags.NonPublic | BindingFlags.Static)!;
 var runtimeBuildScript = File.ReadAllText(Path.Combine("scripts", "build-wireguard-runtime.ps1"));
-Check(runtimeBuildScript.Contains("go1.27.1.windows-amd64.zip", StringComparison.Ordinal) &&
+var buildWorkflow = File.ReadAllText(Path.Combine(".github", "workflows", "build-desktop.yml"));
+Check(buildWorkflow.Contains("            l18n", StringComparison.Ordinal) &&
+      runtimeBuildScript.Contains("localizationDirectory", StringComparison.Ordinal) &&
+      runtimeBuildScript.Contains("go1.27.1.windows-amd64.zip", StringComparison.Ordinal) &&
       runtimeBuildScript.Contains("llvm-mingw-20260311-ucrt-x86_64.zip", StringComparison.Ordinal) &&
       runtimeBuildScript.Contains("wireguard-nt-1.1.zip", StringComparison.Ordinal) &&
       runtimeBuildScript.Contains("Get-PeMachine", StringComparison.Ordinal) &&
       !runtimeBuildScript.Contains("imagemagick.zip", StringComparison.OrdinalIgnoreCase) &&
       !runtimeBuildScript.Contains("make.zip", StringComparison.OrdinalIgnoreCase) &&
       !runtimeBuildScript.Contains("wireguard-tools.zip", StringComparison.OrdinalIgnoreCase),
-    "the WireGuard runtime build must download only pinned essential toolchains/runtime dependencies and verify each DLL architecture, not build the full desktop client");
+    "the minimal runtime checkout must include the service's localization package and only download pinned essential dependencies, verifying all output DLL architectures");
 
 var wireGuardServiceType = assembly.GetType("LifeLink.Desktop.Vpn.WindowsWireGuardTunnelService", throwOnError: true)!;
 
