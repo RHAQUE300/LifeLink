@@ -26,8 +26,19 @@ internal static class WindowsWireGuardTunnelService
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
         "LifeLink", "Vpn", "WireGuard", "LifeLink.staging.conf");
 
-    private static string OfficialInstallDirectory => Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "WireGuard");
+    private static string OfficialInstallDirectory
+    {
+        get
+        {
+            // ProgramFiles resolves to Program Files (x86) inside a 32-bit LifeLink
+            // process on 64-bit Windows. WireGuard's bootstrapper installs the
+            // native 64-bit package, so prefer the OS-provided ProgramW6432 path.
+            var programFiles = Environment.GetEnvironmentVariable("ProgramW6432");
+            if (string.IsNullOrWhiteSpace(programFiles))
+                programFiles = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles);
+            return Path.Combine(programFiles, "WireGuard");
+        }
+    }
     private static string OfficialWireGuardExe => Path.Combine(OfficialInstallDirectory, "wireguard.exe");
     private static string OfficialWgExe => Path.Combine(OfficialInstallDirectory, "wg.exe");
 
