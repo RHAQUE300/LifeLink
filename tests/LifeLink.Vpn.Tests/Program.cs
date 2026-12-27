@@ -505,7 +505,7 @@ Check(disableScript.Contains("Get-NetFirewallRule -Group $group", StringComparis
     "explicit disconnect must remove the firewall policy and its recovery marker");
 Check(wireGuardInstallScript.Contains("https://www.wireguard.com/install/", StringComparison.Ordinal) &&
       wireGuardInstallScript.Contains("Get-AuthenticodeSignature", StringComparison.Ordinal) &&
-      wireGuardInstallScript.Contains("SignerCertificate.Subject -notmatch 'WireGuard'", StringComparison.Ordinal),
+      wireGuardInstallScript.Contains("SignerCertificate.Subject -notmatch 'WireGuard LLC'", StringComparison.Ordinal),
     "LifeLink must require the normally installed official WireGuard application and verify its publisher signature");
 Check(wireGuardInstallScript.Contains("'/installtunnelservice'", StringComparison.Ordinal) &&
       wireGuardInstallScript.Contains("WireGuardTunnel$LifeLink", StringComparison.Ordinal) &&
