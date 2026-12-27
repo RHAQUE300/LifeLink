@@ -364,6 +364,35 @@ internal sealed class LifeLinkVpnEngine : IDisposable
             Set("error", "A previous LifeLink session left the Windows firewall kill switch active. Disconnect to remove that policy safely before reconnecting.");
     }
 
+    /// <summary>
+    /// Velopack invokes these fast lifecycle hooks before replacing or removing
+    /// the per-machine application. The hook process is short-lived and may be
+    /// unelevated, so the normal disconnect path requests elevation for machine
+    /// firewall and WireGuard service cleanup.
+    /// </summary>
+    internal static void CleanupForInstallerLifecycle(string operation)
+    {
+        if (!OperatingSystem.IsWindows())
+            return;
+
+        var engine = new LifeLinkVpnEngine();
+        try
+        {
+            engine.DisconnectAsync().GetAwaiter().GetResult();
+        }
+        catch (Exception ex)
+        {
+            StartupDiagnostics.Write(
+                "LifeLink VPN cleanup before installer " + operation + " did not complete. " +
+                "The Windows firewall lock is intentionally retained; reinstall LifeLink and use Disconnect to recover.",
+                ex);
+        }
+        finally
+        {
+            engine.Dispose();
+        }
+    }
+
     public event Action<string, string, bool>? StatusChanged;
 
     public (string Status, string Message, bool Connected) Snapshot() =>
