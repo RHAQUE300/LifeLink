@@ -93,6 +93,25 @@ $architectures = @(
 New-Item -ItemType Directory -Force -Path $OutputRoot | Out-Null
 $manifest = [System.Collections.Generic.List[object]]::new()
 
+function Get-PeMachine {
+    param([Parameter(Mandatory = $true)][string]$Path)
+    $stream = [System.IO.File]::OpenRead($Path)
+    try {
+        $reader = [System.IO.BinaryReader]::new($stream)
+        $stream.Position = 0x3C
+        $peOffset = $reader.ReadInt32()
+        if ($peOffset -lt 64 -or $peOffset -gt ($stream.Length - 6)) {
+            throw "Invalid PE header offset in $Path."
+        }
+        $stream.Position = $peOffset
+        if ($reader.ReadUInt32() -ne 0x00004550) {
+            throw "Invalid PE signature in $Path."
+        }
+        return [int]$reader.ReadUInt16()
+    }
+    finally { $stream.Dispose() }
+}
+
 foreach ($architecture in $architectures) {
     $env:GOARCH = $architecture.GoArch
     $env:CC = $architecture.Compiler + "-w64-mingw32-gcc"
@@ -115,6 +134,21 @@ foreach ($architecture in $architectures) {
     }
     Copy-Item -LiteralPath $sourceTunnel -Destination (Join-Path $ridDirectory "tunnel.dll") -Force
     Copy-Item -LiteralPath $wireGuardSource -Destination (Join-Path $ridDirectory "wireguard.dll") -Force
+
+    $expectedMachine = switch ($architecture.GoArch) {
+        "386" { 0x014c }
+        "amd64" { 0x8664 }
+        "arm64" { 0xAA64 }
+        default { throw "Unsupported WireGuard runtime architecture: $($architecture.GoArch)" }
+    }
+    foreach ($runtimeFile in @("tunnel.dll", "wireguard.dll")) {
+        $runtimePath = Join-Path $ridDirectory $runtimeFile
+        $machine = Get-PeMachine -Path $runtimePath
+        if ($machine -ne $expectedMachine) {
+            throw "$runtimeFile for $($architecture.Rid) has PE machine 0x$('{0:X4}' -f $machine), expected 0x$('{0:X4}' -f $expectedMachine)."
+        }
+    }
+
     foreach ($file in @("tunnel.dll", "wireguard.dll")) {
         $destination = Join-Path $ridDirectory $file
         $manifest.Add([pscustomobject]@{
