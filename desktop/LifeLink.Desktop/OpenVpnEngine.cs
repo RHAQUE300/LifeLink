@@ -1178,8 +1178,28 @@ internal sealed class OpenVpnEngine : IDisposable
                 throw new InvalidOperationException("LifeLink currently requires one simple OpenVPN remote endpoint.");
             var host = parts[1].Trim('"');
             var port = 1194;
-            if (parts.Length >= 3 && !int.TryParse(parts[2], NumberStyles.None, CultureInfo.InvariantCulture, out port))
-                throw new InvalidOperationException("The OpenVPN remote endpoint contains an invalid port.");
+            var supportedTransport = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+            {
+                "udp", "udp4", "tcp", "tcp-client", "tcp4", "tcp4-client"
+            };
+            if (parts.Length >= 3)
+            {
+                if (int.TryParse(parts[2], NumberStyles.None, CultureInfo.InvariantCulture, out var parsedPort))
+                {
+                    port = parsedPort;
+                    if (parts.Length == 4 && !supportedTransport.Contains(parts[3]))
+                        throw new NotSupportedException("The OpenVPN remote endpoint uses an unsupported transport protocol.");
+                }
+                else if (parts.Length == 3 && supportedTransport.Contains(parts[2]))
+                {
+                    // OpenVPN permits a protocol token without an explicit port.
+                    port = 1194;
+                }
+                else
+                {
+                    throw new InvalidOperationException("The OpenVPN remote endpoint contains an invalid port or transport protocol.");
+                }
+            }
             if (port is < 1 or > 65535 || !IsValidRemoteHost(host))
                 throw new InvalidOperationException("The OpenVPN remote endpoint is invalid.");
             remotes.Add((host, port));
