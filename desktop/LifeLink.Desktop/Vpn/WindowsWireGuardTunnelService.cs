@@ -342,7 +342,13 @@ internal static class WindowsWireGuardTunnelService
         builder.AppendLine("$expectedConfigSha256 = " + PowerShellLiteral(expectedConfigSha256.ToUpperInvariant()));
         builder.AppendLine("$userSid = [System.Security.Principal.SecurityIdentifier]::new(" + sid + ")");
         builder.AppendLine("try {");
+        builder.AppendLine("  $programFilesRoot = [System.IO.Path]::GetFullPath([System.Environment]::GetFolderPath([System.Environment+SpecialFolder]::ProgramFiles))");
+        builder.AppendLine("  $programFilesPrefix = $programFilesRoot + [System.IO.Path]::DirectorySeparatorChar");
+        builder.AppendLine("  $fullExecutablePath = [System.IO.Path]::GetFullPath($exePath)");
+        builder.AppendLine("  if (-not $fullExecutablePath.StartsWith($programFilesPrefix, [System.StringComparison]::OrdinalIgnoreCase)) { throw 'The privileged WireGuard tunnel service requires LifeLink to be installed per-machine under Program Files. Portable or user-writable copies are not supported.' }");
         builder.AppendLine("  $runtimeDirectory = Split-Path -Parent $exePath");
+        builder.AppendLine("  $runtimeDirectoryItem = Get-Item -LiteralPath $runtimeDirectory -Force -ErrorAction Stop");
+        builder.AppendLine("  if (($runtimeDirectoryItem.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) { throw 'The protected LifeLink runtime directory cannot be a reparse point.' }");
         builder.AppendLine("  foreach ($runtimeFile in @('tunnel.dll','wireguard.dll')) {");
         builder.AppendLine("    if (-not (Test-Path -LiteralPath (Join-Path $runtimeDirectory $runtimeFile) -PathType Leaf)) { throw ('The LifeLink WireGuard runtime is missing ' + $runtimeFile + '.') }");
         builder.AppendLine("  }");
