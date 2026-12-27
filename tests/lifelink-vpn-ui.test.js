@@ -120,6 +120,8 @@ const network = require('../lifelink-network.js');
   assert.match(dependencyInstaller, /\/qn/);
   assert.match(dependencyInstaller, /Verb = "runas"/);
   assert.match(dependencyInstaller, /WireGuard/);
+  assert.match(dependencyInstaller, /wg\.exe/);
+  assert.match(dependencyInstaller, /REINSTALL=ALL REINSTALLMODE=vomus/);
   assert.match(serviceSource, /\/installtunnelservice/);
   assert.match(serviceSource, /\/uninstalltunnelservice/);
 }
