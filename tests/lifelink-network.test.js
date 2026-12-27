@@ -8,6 +8,10 @@ const {
   hasNativeMacVpnBridge,
   loadVpnDiagnostics,
   saveVpnDiagnostic,
+  loadVpnSessionHistory,
+  saveVpnSessionHistory,
+  loadActiveVpnSession,
+  saveActiveVpnSession,
   formatBytes,
   formatDuration,
   render,
@@ -40,6 +44,7 @@ assert.equal(formatDuration(3661000), '01:01:01');
   assert.match(panel.innerHTML, /Security and kill-switch coverage/, 'the workspace explains its actual protection scope');
   assert.match(panel.innerHTML, /Protocol preference/, 'the workspace exposes supported protocol selection');
   assert.match(panel.innerHTML, /Automatic failover attempts/, 'the workspace exposes automatic failover settings');
+  assert.match(panel.innerHTML, /Automatic \(SSTP \/ L2TP-IPsec\)/, 'the protocol selector exposes only implemented native protocols');
 }
 
 {
@@ -62,6 +67,38 @@ assert.equal(normaliseManagementEvent({ sequence: 0, kind: 'log' }), null,
   'the UI rejects event entries without a positive sequence number');
 assert.equal(normaliseManagementEvent({ sequence: 4, kind: 'unexpected' }), null,
   'the UI rejects unrecognised management event kinds');
+const bytecount = normaliseManagementEvent({ sequence: 5, kind: 'bytecount', bytesReceived: 2048, bytesSent: 1024 });
+assert.equal(bytecount.bytesReceived, 2048, 'native adapter receive counters are normalised');
+assert.equal(bytecount.bytesSent, 1024, 'native adapter transmit counters are normalised');
+
+{
+  let sessions = null;
+  let active = null;
+  const storage = {
+    getItem(key) {
+      if (key === 'lifelink.vpn.sessions.v1') return sessions;
+      if (key === 'lifelink.vpn.activeSession.v1') return active;
+      return null;
+    },
+    setItem(key, value) {
+      if (key === 'lifelink.vpn.sessions.v1') sessions = value;
+      if (key === 'lifelink.vpn.activeSession.v1') active = value;
+    },
+    removeItem(key) {
+      if (key === 'lifelink.vpn.activeSession.v1') active = null;
+    }
+  };
+  const target = { localStorage: storage };
+  assert.deepEqual(loadVpnSessionHistory(target), [], 'session history starts empty');
+  const session = { startedAt: '2026-12-27T00:00:00.000Z', endedAt: '2026-12-27T00:10:00.000Z', relay: 'Japan · 198.51.100.10', durationMs: 600000, result: 'disconnected' };
+  assert.deepEqual(saveVpnSessionHistory(target, session), [session], 'completed sessions are persisted');
+  assert.deepEqual(loadVpnSessionHistory(target), [session], 'session history survives a new page mount');
+  const activeSession = { startedAt: '2026-12-27T01:00:00.000Z', relay: 'United States · 203.0.113.10' };
+  saveActiveVpnSession(target, activeSession);
+  assert.deepEqual(loadActiveVpnSession(target), activeSession, 'active session metadata survives a page refresh');
+  saveActiveVpnSession(target, null);
+  assert.equal(loadActiveVpnSession(target), null, 'active session metadata is cleared after disconnect');
+}
 
 {
   let stored = null;
