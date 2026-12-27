@@ -437,7 +437,7 @@
     const actionText = connected || status === 'error' ? 'Disconnect LifeLink VPN' :
       status === 'connecting' || status === 'disconnecting' ? 'Connection in progress' : 'Import WireGuard profile';
     const profileText = state.activeProfileName || state.lastProfileName || 'WireGuard · provider profile required';
-    const durationMs = connected && Number.isFinite(Number(state.connectedSinceUtc))
+    const durationMs = connected && state.connectedSinceUtc != null && Number.isFinite(Number(state.connectedSinceUtc))
       ? Math.max(0, Date.now() - Number(state.connectedSinceUtc)) : null;
     panel.innerHTML = '<div class="ll-vpn-quick">' +
       '<button type="button" class="ll-vpn-power' + (connected ? ' is-connected' : '') + (status === 'connecting' ? ' is-connecting' : '') + '" data-vpn-quick-action="power" aria-label="' + escapeHtml(actionText) + '" title="' + escapeHtml(actionText) + '"' +
