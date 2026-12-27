@@ -2,6 +2,7 @@ using System.IO;
 using System.Reflection;
 using System.Net;
 using System.Buffers.Binary;
+using System.Runtime.InteropServices;
 
 var assembly = Assembly.Load("LifeLink");
 var registryType = assembly.GetType("LifeLink.Desktop.Vpn.VpnConnectorRegistry", throwOnError: true)!;
@@ -375,6 +376,11 @@ Check(wireGuardServiceType.GetMethod("GetLastPeerHandshakeTimeUtc", BindingFlags
       wireGuardServiceType.GetMethod("ReadPublishedPeerHandshakeTimeUtc", BindingFlags.NonPublic | BindingFlags.Static) is not null &&
       wireGuardServiceType.GetMethod("TriggerInitialHandshakeAsync", BindingFlags.NonPublic | BindingFlags.Static) is not null,
     "the elevated tunnel service must publish authenticated peer statistics for the unelevated desktop connector");
+var runTunnelService = wireGuardServiceType.GetMethod("RunTunnelService", BindingFlags.NonPublic | BindingFlags.Static)!;
+var tunnelBoolMarshal = (MarshalAsAttribute?)Attribute.GetCustomAttribute(
+    runTunnelService.ReturnParameter, typeof(MarshalAsAttribute));
+Check(tunnelBoolMarshal?.Value == UnmanagedType.I1,
+    "the embeddable WireGuard DLL's C bool return must use one-byte marshalling");
 var killSwitchRanges = ((IEnumerable<string>)buildBlockRanges.Invoke(null, new object[] { "1.1.1.1" })!).ToArray();
 static uint ToIpv4Number(string value) =>
     System.Buffers.Binary.BinaryPrimitives.ReadUInt32BigEndian(IPAddress.Parse(value).GetAddressBytes());
