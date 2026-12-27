@@ -160,6 +160,8 @@ jobs:
 
             dotnet publish desktop/LifeLink.Desktop/LifeLink.Desktop.csproj --configuration Release --runtime $rid --self-contained true -p:Version=$env:LIFELINK_VERSION --output $output
             if ($LASTEXITCODE -ne 0) { throw "Desktop publish failed for $rid." }
+            $licenseNotice = Join-Path $output "ThirdPartyNotices/WireGuard-MIT.txt"
+            if (-not (Test-Path -LiteralPath $licenseNotice -PathType Leaf)) { throw "The WireGuard MIT notice is missing from the $rid desktop package." }
 
             $agentPackageDir = Join-Path $output "BackgroundAgent"
             New-Item -ItemType Directory -Force -Path $agentPackageDir | Out-Null
