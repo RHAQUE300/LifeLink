@@ -561,6 +561,9 @@ internal sealed class LifeLinkVpnEngine : IDisposable
         WindowsWireGuardConnector? connector = null;
         byte[]? pinnedConfiguration = null;
         var wireGuardSetupAttempted = false;
+        var wireGuardProfileWritten = false;
+        var previousConnectorDisconnected = false;
+        var previousStatus = _status;
         try
         {
             Set("connecting", "LifeLink is validating and importing the WireGuard profile, then preparing its protected native tunnel.");
@@ -595,9 +598,13 @@ internal sealed class LifeLinkVpnEngine : IDisposable
             pinnedConfiguration = parsed.CreatePinnedConfiguration(pinnedAddress);
 
             if (_activeConnector is not null)
+            {
                 await DisconnectActiveConnectorUnderLockAsync().ConfigureAwait(false);
+                previousConnectorDisconnected = true;
+            }
 
             WindowsWireGuardTunnelService.WriteProfile(pinnedConfiguration);
+            wireGuardProfileWritten = true;
             var userSid = WindowsIdentity.GetCurrent().User?.Value;
             if (string.IsNullOrWhiteSpace(userSid))
                 throw new UnauthorizedAccessException("Windows did not provide the current user's SID for secure WireGuard profile storage.");
@@ -651,10 +658,20 @@ internal sealed class LifeLinkVpnEngine : IDisposable
             }
             else
             {
-                _activeConnector = null;
-                try { File.Delete(WindowsWireGuardTunnelService.ActiveConfigPath); } catch { }
+                if (previousConnectorDisconnected || wireGuardProfileWritten)
+                    _activeConnector = null;
+                if (wireGuardProfileWritten)
+                {
+                    try { File.Delete(WindowsWireGuardTunnelService.ActiveConfigPath); } catch { }
+                }
             }
-            Set("error", "LifeLink could not connect the imported WireGuard profile: " + ex.Message);
+
+            var previousConnectionStillActive =
+                !previousConnectorDisconnected && !wireGuardProfileWritten && _activeConnector is not null;
+            Set(previousConnectionStillActive ? previousStatus : "error",
+                previousConnectionStillActive
+                    ? "The new WireGuard profile could not be imported; the existing VPN connection was left unchanged. " + ex.Message
+                    : "LifeLink could not connect the imported WireGuard profile: " + ex.Message);
             throw;
         }
         finally
