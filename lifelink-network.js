@@ -653,7 +653,7 @@
         if (isVpnSessionActive(state.connectionStatus)) return;
         const file = event.target.files && event.target.files[0];
         if (!file) return;
-        if (!/\\.conf$/i.test(file.name || '') || file.size <= 0 || file.size > 32768) {
+        if (!/\.conf$/i.test(file.name || '') || file.size <= 0 || file.size > 32768) {
           state.importedProfileBase64 = '';
           state.importedProfileName = '';
           state.importedProfileBytes = 0;
