@@ -3,6 +3,7 @@ const fs = require('node:fs');
 
 const project = fs.readFileSync('desktop/LifeLink.Desktop/LifeLink.Desktop.csproj', 'utf8');
 const app = fs.readFileSync('desktop/LifeLink.Desktop/App.xaml.cs', 'utf8');
+const vpnEngine = fs.readFileSync('desktop/LifeLink.Desktop/Vpn/LifeLinkVpnEngine.cs', 'utf8');
 const window = fs.readFileSync('desktop/LifeLink.Desktop/MainWindow.xaml.cs', 'utf8');
 const windowXaml = fs.readFileSync('desktop/LifeLink.Desktop/MainWindow.xaml', 'utf8');
 const agentBridge = fs.readFileSync('desktop/LifeLink.Desktop/BackgroundAgentBridge.cs', 'utf8');
@@ -26,6 +27,10 @@ assert.ok(app.includes('.OnBeforeUpdateFastCallback(_ => LifeLinkVpnEngine.Clean
   'updates must disconnect the privileged tunnel before replacing the executable');
 assert.ok(app.includes('CleanupForInstallerLifecycle'),
   'installer lifecycle cleanup must be implemented by the native VPN engine');
+assert.match(vpnEngine, /DisconnectAsync\(CancellationToken cancellationToken\)/,
+  'installer lifecycle teardown must support a bounded cancellation token');
+assert.match(vpnEngine, /TimeSpan\.FromSeconds\(24\)/,
+  'installer lifecycle cleanup must finish within Velopack’s 30-second hook limit');
 assert.ok(app.includes('DesktopProtocolRouter.GetSupportedLaunchUri(_startupArguments)'),
   'the custom entry point must preserve LifeLink protocol launch arguments');
 assert.ok(window.includes('new GithubSource("https://github.com/RHAQUE300/LifeLink", null, false)'));
