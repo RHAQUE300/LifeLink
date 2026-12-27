@@ -102,7 +102,7 @@ const network = require('../lifelink-network.js');
     'automatic mode must let the native engine select only protocols advertised by the official relay directory');
   assert.match(networkSource, /data-vpn-profile-file/,
     'the Windows workspace must expose a file picker for imported provider profiles');
-  assert.match(networkSource, /\\.ovpn[\\s\\S]*?\\.conf|accept="\\.ovpn,\\.conf/,
+  assert.match(networkSource, /\.ovpn[\s\S]*?\.conf|accept="\.ovpn,\.conf/,
     'the import surface must support both OpenVPN and WireGuard profile file extensions');
   assert.match(networkSource, /lifelink\\.vpn\\.connectProfile/,
     'imported provider profiles must be handed to the native desktop engine rather than an external app');
