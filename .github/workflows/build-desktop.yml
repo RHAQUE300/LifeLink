@@ -23,7 +23,21 @@ jobs:
           repository: WireGuard/wireguard-windows
           ref: 6ece77bc487c8aa697e3c092197621c4f3e5ccb8
           path: third_party/wireguard-windows
-      - name: Build official x86, x64 and ARM64 embeddable service DLLs
+          sparse-checkout: |
+            .overlay
+            conf
+            driver
+            elevate
+            embeddable-dll-service
+            ringlogger
+            services
+            tunnel
+            version
+            build.bat
+            go.mod
+            go.sum
+          sparse-checkout-cone-mode: true
+      - name: Build only the minimal official x86, x64 and ARM64 embeddable runtime
         shell: pwsh
         run: |
           ./scripts/build-wireguard-runtime.ps1 -WireGuardWindowsRoot third_party/wireguard-windows -OutputRoot artifacts/wireguard-runtime
