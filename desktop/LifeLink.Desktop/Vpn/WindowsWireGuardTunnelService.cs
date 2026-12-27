@@ -551,7 +551,7 @@ internal sealed class WindowsWireGuardConnector : IVpnProtocolConnector
                     await WindowsWireGuardTunnelService.TriggerInitialHandshakeAsync(cancellationToken).ConfigureAwait(false);
                 }
 
-                var handshakeUtc = WindowsWireGuardTunnelService.GetLastPeerHandshakeTimeUtc();
+                var handshakeUtc = WindowsWireGuardTunnelService.ReadPublishedPeerHandshakeTimeUtc();
                 if (handshakeUtc.HasValue &&
                     handshakeUtc.Value >= connectionStartedUtc.AddSeconds(-5) &&
                     handshakeUtc.Value <= DateTime.UtcNow.AddSeconds(5))
