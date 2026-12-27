@@ -18,7 +18,7 @@ On Windows on ARM, prefer the native ARM64 setup.
 2. Approve the Windows administrator prompt for the machine-wide LifeLink installation.
 3. Launch LifeLink from the Windows Start menu.
 
-The setup EXE is an offline WiX bundle containing the LifeLink MSI. It does not download, install or configure any third-party VPN application or runtime. LifeLink's initial VPN connector uses the networking stack already included with Windows.
+The setup EXE is an offline WiX bundle containing the LifeLink MSI. The MSI includes cryptographically verified official OpenVPN Community and WireGuard for Windows runtime installers for the matching architecture. LifeLink installs or repairs the relevant runtime on demand only when you import a profile for that protocol; normal app installation does not install either runtime. The VPN Gate SSTP/L2TP connector uses the networking stack already included with Windows. LifeLink controls the provider engines from its own workspace and does not launch a separate VPN GUI or tray application.
 
 The default destination is `C:\Program Files\RHAQUE300\LifeLink`. The Windows setup bundle is not currently signed with a LifeLink code-signing certificate, so SmartScreen or an unknown-publisher prompt may appear.
 
