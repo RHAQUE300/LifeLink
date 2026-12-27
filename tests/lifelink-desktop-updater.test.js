@@ -18,8 +18,14 @@ assert.match(project, /<PackageReference Include="Velopack" Version="1\.2\.161" 
 assert.match(project, /<ApplicationDefinition Remove="App\.xaml" \/>/);
 assert.match(project, /<Page Include="App\.xaml" \/>/);
 assert.match(project, /<StartupObject>LifeLink\.Desktop\.App<\/StartupObject>/);
-assert.ok(app.indexOf('VelopackApp.Build().Run();') < app.indexOf('app.InitializeComponent();'),
+assert.ok(app.indexOf('VelopackApp.Build()') < app.indexOf('app.InitializeComponent();'),
   'Velopack hooks must execute before WPF initialization');
+assert.ok(app.includes('.OnBeforeUninstallFastCallback(_ => LifeLinkVpnEngine.CleanupForInstallerLifecycle("uninstall"))'),
+  'uninstall must invoke LifeLink’s verified VPN disconnect path before application files are removed');
+assert.ok(app.includes('.OnBeforeUpdateFastCallback(_ => LifeLinkVpnEngine.CleanupForInstallerLifecycle("update"))'),
+  'updates must disconnect the privileged tunnel before replacing the executable');
+assert.ok(app.includes('CleanupForInstallerLifecycle'),
+  'installer lifecycle cleanup must be implemented by the native VPN engine');
 assert.ok(app.includes('DesktopProtocolRouter.GetSupportedLaunchUri(_startupArguments)'),
   'the custom entry point must preserve LifeLink protocol launch arguments');
 assert.ok(window.includes('new GithubSource("https://github.com/RHAQUE300/LifeLink", null, false)'));
@@ -102,7 +108,8 @@ assert.ok(vpnDisconnectHandler.includes('await _lifeLinkVpnEngine.DisconnectAsyn
 assert.ok(window.includes('manager.WaitExitThenApplyUpdates(pending, silent: false, restart: false)'),
   'the in-app update is applied from the post-disconnect normal closing path');
 assert.match(installDocs, /Disconnect before uninstalling/i);
-assert.match(desktopDocs, /Reliable elevated teardown on external MSI uninstall remains a pre-release engineering gate/);
+assert.match(desktopDocs, /OnBeforeUninstallFastCallback/);
+assert.match(desktopDocs, /administrator approval/);
 assert.match(release, /branches:\s*\n\s*- main/);
 assert.match(release, /Calculate the next three-part LifeLink release version/);
 assert.match(release, /\$patch -ge 100/);
