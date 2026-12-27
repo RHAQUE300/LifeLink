@@ -9,6 +9,8 @@ const {
   loadVpnDiagnostics,
   saveVpnDiagnostic,
   formatBytes,
+  formatDuration,
+  renderQuickIsland,
   normaliseManagementEvent
 } = require('../lifelink-network.js');
 
@@ -18,6 +20,20 @@ const vm = require('node:vm');
 assert.equal(formatBytes(0), '0 B');
 assert.equal(formatBytes(1024), '1.00 KB');
 assert.equal(formatBytes(1024 * 1024), '1.00 MB');
+assert.equal(formatDuration(0), '00:00:00');
+assert.equal(formatDuration(3661000), '01:01:01');
+{
+  const panel = { innerHTML: '' };
+  renderQuickIsland(panel, {
+    connectionStatus: 'connected', selectedId: 'jp',
+    servers: [{ id: 'jp', country: 'Japan', ip: '198.51.100.10' }],
+    connectedSinceUtc: Date.now() - 3661000,
+    bytesReceived: 1048576, bytesSent: 2048,
+    connectionMessage: 'Tunnel established.'
+  });
+  assert.match(panel.innerHTML, /Connected for 01:01:01/, 'the VPN island shows the live connected duration');
+  assert.match(panel.innerHTML, /↓ 1\.00 MB · ↑ 2\.00 KB/, 'the VPN island shows native tunnel traffic counters');
+}
 assert.equal(normaliseManagementEvent({
   sequence: 3, kind: 'state', timestampUtc: '2026-12-25T00:00:00.000Z',
   message: 'CONNECTED · SUCCESS', state: 'CONNECTED'
