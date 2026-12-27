@@ -682,13 +682,24 @@
       }
     });
     panel.addEventListener('change', event => {
+      if (isVpnSessionActive(state.connectionStatus)) return;
       if (event.target.matches('[data-vpn-action="country"]')) {
-        if (isVpnSessionActive(state.connectionStatus)) return;
         state.country = event.target.value;
         const first = state.servers.find(server => state.country === 'all' || server.country === state.country);
         if (first) state.selectedId = first.id;
         update();
         return;
+      }
+      if (event.target.matches('[data-vpn-action="protocol"]')) {
+        const value = String(event.target.value || 'auto').toLowerCase();
+        state.protocolPreference = ['auto', 'sstp', 'l2tp'].includes(value) ? value : 'auto';
+        update();
+        return;
+      }
+      if (event.target.matches('[data-vpn-action="retries"]')) {
+        const value = Number(event.target.value);
+        state.maxRetries = [1, 2, 3, 5].includes(value) ? value : 3;
+        update();
       }
     });
     update();
