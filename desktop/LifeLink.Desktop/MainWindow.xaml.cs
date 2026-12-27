@@ -2861,17 +2861,32 @@ public partial class MainWindow : Window
         }
     }
 
+    private bool HasRasVpnRecoveryLock() =>
+        _lifeLinkVpnEngine?.KillSwitch.GetPersistedConnectionName() is not null;
+
     private async Task DisconnectVpnAsync()
     {
         try
         {
+            if (_lifeLinkVpnEngine is null)
+                throw new InvalidOperationException("LifeLink VPN engine is unavailable.");
+
+            // The shared firewall marker identifies which provider owns the
+            // machine-wide lock. If it is a RAS profile, tear that tunnel down
+            // first; a stale WireGuard config must never cause the wrong engine
+            // to try removing another provider's lock.
+            var rasOwnsLock = HasRasVpnRecoveryLock();
+            if (rasOwnsLock)
+                await _lifeLinkVpnEngine.DisconnectAsync();
+
             if (_wireGuardEngine?.HasConnectionOrRecoveryState == true)
             {
                 await _wireGuardEngine.DisconnectAsync();
                 return;
             }
-            if (_lifeLinkVpnEngine is null) throw new InvalidOperationException("LifeLink VPN engine is unavailable.");
-            await _lifeLinkVpnEngine.DisconnectAsync();
+
+            if (!rasOwnsLock)
+                await _lifeLinkVpnEngine.DisconnectAsync();
         }
         catch (Exception ex)
         {
@@ -2910,7 +2925,11 @@ public partial class MainWindow : Window
 
     private void PublishVpnStatus()
     {
-        var useWireGuard = _wireGuardEngine?.HasConnectionOrRecoveryState == true;
+        // The persisted firewall marker is the authoritative provider owner on
+        // startup. A stale WireGuard profile file must not hide an active RAS
+        // tunnel or send the UI down the wrong recovery path.
+        var useWireGuard = !HasRasVpnRecoveryLock() &&
+            _wireGuardEngine?.HasConnectionOrRecoveryState == true;
         var snapshot = useWireGuard
             ? _wireGuardEngine!.Snapshot()
             : _lifeLinkVpnEngine?.Snapshot() ??
@@ -4083,7 +4102,8 @@ public partial class MainWindow : Window
     private void MainWindow_Closing(object? sender, System.ComponentModel.CancelEventArgs e)
     {
         var vpnState = _lifeLinkVpnEngine?.Snapshot().Status;
-        var wireGuardNeedsShutdown = _wireGuardEngine?.HasConnectionOrRecoveryState == true;
+        var wireGuardNeedsShutdown = !HasRasVpnRecoveryLock() &&
+            _wireGuardEngine?.HasConnectionOrRecoveryState == true;
         if (wireGuardNeedsShutdown || vpnState is "connecting" or "connected" or "disconnecting" or "error")
         {
             e.Cancel = true;
@@ -4132,6 +4152,8 @@ public partial class MainWindow : Window
         try
         {
             SendVpnStatus("disconnecting", "LifeLink is closing and safely disconnecting the VPN tunnel…", false);
+            if (HasRasVpnRecoveryLock() && _lifeLinkVpnEngine is not null)
+                await _lifeLinkVpnEngine.DisconnectAsync();
             if (_wireGuardEngine?.HasConnectionOrRecoveryState == true)
                 await _wireGuardEngine.DisconnectAsync();
             if (_lifeLinkVpnEngine is not null &&
