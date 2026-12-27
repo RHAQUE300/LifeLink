@@ -20,8 +20,8 @@ const network = require('../lifelink-network.js');
     'quick VPN controls must render inside the existing floating island');
   assert.match(panel.innerHTML, /data-vpn-quick-action="power"/,
     'quick VPN island must expose a real power action');
-  assert.match(panel.innerHTML, /Connect automatically/,
-    'disconnected quick control must offer automatic connection');
+  assert.match(panel.innerHTML, /Import WireGuard profile/,
+    'disconnected quick control must launch the native WireGuard profile importer');
   assert.match(panel.innerHTML, /Ready to connect\./,
     'quick island must surface the live connection message');
 }
