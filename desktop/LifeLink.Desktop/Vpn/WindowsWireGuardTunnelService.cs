@@ -123,7 +123,7 @@ internal static class WindowsWireGuardTunnelService
     /// </summary>
     private const string InstallerIndexUrl = "https://download.wireguard.com/windows-client/";
     private static readonly Regex OfficialMsiLinkRegex = new(
-        @"href\s*=\s*[""'](?<file>wireguard-(?<arch>amd64|arm64|x86)-(?<version>\d+(?:\.\d+){1,3})\.msi)[""']",
+        @"href\s*=\s*[""'](?:[^""']*/)?(?<file>wireguard-(?<arch>amd64|arm64|x86)-(?<version>\d+(?:\.\d+){1,3})\.msi)[""']",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.Compiled);
 
     private static string GetOfficialMsiArchitecture() => RuntimeInformation.OSArchitecture switch
