@@ -426,6 +426,7 @@
       '</select></div><p class="sub" style="margin:8px 0 0">WireGuard profiles are imported separately. Unsupported protocols are never silently converted or selected.</p></details>';
     const securityState = state.connectionStatus === 'connected' ? 'Verified active for this tunnel on wired and wireless interfaces.' :
       state.connectionStatus === 'connecting' ? 'Being installed and verified before the tunnel is reported connected.' :
+      state.connectionStatus === 'disconnecting' ? 'Teardown is in progress; the firewall lock remains until shutdown is confirmed.' :
       state.connectionStatus === 'error' ? 'Needs attention. A fail-closed firewall lock may still be active; use Disconnect to recover.' :
       'Not active because no VPN tunnel is connected.';
     const securityHtml = '<details style="margin-top:12px;padding:12px;border:1px solid var(--gb);border-radius:12px">' +
