@@ -192,6 +192,7 @@ internal static class WindowsWireGuardTunnelService
         builder.AppendLine("  foreach ($account in @('SYSTEM','BUILTIN\\Administrators')) { $rule = [System.Security.AccessControl.FileSystemAccessRule]::new($account,'FullControl','ContainerInherit,ObjectInherit','None','Allow'); $acl.AddAccessRule($rule) }");
         builder.AppendLine("  Set-Acl -LiteralPath $directory -AclObject $acl");
         builder.AppendLine("  Copy-Item -LiteralPath $staging -Destination $config -Force");
+        builder.AppendLine("  if ((Get-FileHash -LiteralPath $config -Algorithm SHA256).Hash -ne $expectedHash) { throw 'The protected profile copy failed hash verification.' }");
         builder.AppendLine("  $configAcl = Get-Acl -LiteralPath $config");
         builder.AppendLine("  $configAcl.SetAccessRuleProtection($true, $false)");
         builder.AppendLine("  foreach ($account in @('SYSTEM','BUILTIN\\Administrators')) { $rule = [System.Security.AccessControl.FileSystemAccessRule]::new($account,'FullControl','Allow'); $configAcl.AddAccessRule($rule) }");
