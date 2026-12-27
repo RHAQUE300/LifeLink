@@ -246,6 +246,20 @@ Check(mainWindowSource.Contains("lifelink.vpn.connectProfile", StringComparison.
       mainWindowSource.Contains("WireGuardEngine_StatusChanged", StringComparison.Ordinal),
     "LifeLink Desktop must receive the WireGuard profile request, install its matching runtime and publish tunnel status");
 
+Check(wireGuardEngineSource.Contains("WireGuardTransferEvent", StringComparison.Ordinal) &&
+      !wireGuardEngineSource.Contains("OpenVpnManagementEvent", StringComparison.Ordinal) &&
+      mainWindowSource.Contains("WireGuardTransferEvent", StringComparison.Ordinal),
+    "WireGuard transfer telemetry must use a native LifeLink event contract rather than the removed OpenVPN management event model");
+var desktopProjectSource = File.ReadAllText(Path.Combine(
+    "desktop", "LifeLink.Desktop", "LifeLink.Desktop.csproj"));
+var wireGuardLicenseSource = File.ReadAllText(Path.Combine(
+    "desktop", "LifeLink.Desktop", "ThirdPartyNotices", "WireGuard-MIT.txt"));
+Check(desktopProjectSource.Contains("ThirdPartyNotices", StringComparison.Ordinal) &&
+      desktopProjectSource.Contains("CopyToPublishDirectory", StringComparison.Ordinal) &&
+      wireGuardLicenseSource.Contains("Copyright (C) 2018-2026 WireGuard LLC", StringComparison.Ordinal) &&
+      wireGuardLicenseSource.Contains("Permission is hereby granted", StringComparison.Ordinal),
+    "the full Windows application package must ship the WireGuard MIT notice with the redistributed tunnel runtime");
+
 var engineSource = File.ReadAllText(Path.Combine(
     "desktop", "LifeLink.Desktop", "Vpn", "LifeLinkVpnEngine.cs"));
 var rasStateCheckStart = engineSource.IndexOf("private async Task<bool> IsRasConnectedAsync", StringComparison.Ordinal);
