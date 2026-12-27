@@ -172,7 +172,7 @@ assert.match(installDocs, /LifeLink-Installer-win-arm64\.msi/);
 assert.match(installDocs, /C:\\Program Files\\RHAQUE300\\LifeLink/);
 assert.doesNotMatch(installDocs, /No Desktop or Start menu shortcut/);
 assert.match(installDocs, /portable ZIP/i);
-assert.match(installDocs, /portable ZIP contains the self-contained app and BackgroundAgent files\. It does not register a Start menu entry or self-update/i);
+assert.match(installDocs, /portable ZIP contains the self-contained app and BackgroundAgent files\. It does not register a Start menu entry, self-update or carry the WireGuard MSI/i);
 assert.match(desktopDocs, /LifeLink-Installer-win-arm64\.msi/);
 assert.match(desktopDocs, /LifeLink-Portable-win-arm64\.zip/);
 assert.match(desktopDocs, /checks the public GitHub release feed every time the desktop app opens/);
