@@ -284,9 +284,9 @@
   function isWireGuardProfileText(profileText) {
     const source = String(profileText || '');
     return source.length > 0 && source.length <= 32768 &&
-      !source.includes('\\0') &&
-      /^\\s*\\[Interface\\]\\s*$/mi.test(source) &&
-      /^\\s*\\[Peer\\]\\s*$/mi.test(source);
+      !source.includes('\0') &&
+      /^\s*\[Interface\]\s*$/mi.test(source) &&
+      /^\s*\[Peer\]\s*$/mi.test(source);
   }
 
   function isVpnSessionActive(status) {
