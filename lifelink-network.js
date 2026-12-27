@@ -12,6 +12,8 @@
   let activeVpnFailover = null;
   const VPN_DIAGNOSTICS_STORAGE_KEY = 'lifelink.vpn.diagnostics.v1';
   const VPN_LAST_RELAY_STORAGE_KEY = 'lifelink.vpn.lastRelay.v1';
+  const VPN_SESSION_HISTORY_STORAGE_KEY = 'lifelink.vpn.sessions.v1';
+  const VPN_ACTIVE_SESSION_STORAGE_KEY = 'lifelink.vpn.activeSession.v1';
   const MAX_MANAGEMENT_EVENTS = 100;
   let activeVpnQuickPanel = null;
   let activeVpnQuickUpdate = null;
@@ -87,6 +89,36 @@
     return safe;
   }
 
+  function loadVpnSessionHistory(target) {
+    try {
+      const parsed = JSON.parse(target.localStorage.getItem(VPN_SESSION_HISTORY_STORAGE_KEY) || '[]');
+      return Array.isArray(parsed) ? parsed.filter(item => item && typeof item.startedAt === 'string').slice(-10) : [];
+    } catch { return []; }
+  }
+
+  function saveVpnSessionHistory(target, entry) {
+    const history = loadVpnSessionHistory(target);
+    history.push(entry);
+    const retained = history.slice(-10);
+    try { target.localStorage.setItem(VPN_SESSION_HISTORY_STORAGE_KEY, JSON.stringify(retained)); } catch {}
+    return retained;
+  }
+
+  function loadActiveVpnSession(target) {
+    try {
+      const item = JSON.parse(target.localStorage.getItem(VPN_ACTIVE_SESSION_STORAGE_KEY) || 'null');
+      if (!item || typeof item.startedAt !== 'string') return null;
+      return item;
+    } catch { return null; }
+  }
+
+  function saveActiveVpnSession(target, session) {
+    try {
+      if (session) target.localStorage.setItem(VPN_ACTIVE_SESSION_STORAGE_KEY, JSON.stringify(session));
+      else target.localStorage.removeItem(VPN_ACTIVE_SESSION_STORAGE_KEY);
+    } catch {}
+  }
+
   if (root && root.addEventListener && !root.__lifeLinkVpnTelemetryListener) {
     root.__lifeLinkVpnTelemetryListener = event => {
       if (!activeVpnState || !event.detail) return;
@@ -114,8 +146,36 @@
         const suppliedStart = Date.parse(String(event.detail.connectedSinceUtc || ''));
         if (Number.isFinite(suppliedStart)) activeVpnState.connectedSinceUtc = suppliedStart;
         else if (previous !== 'connected' || !activeVpnState.connectedSinceUtc) activeVpnState.connectedSinceUtc = Date.now();
+        if (!activeVpnState.activeSession) {
+          const relay = activeVpnState.servers.find(server => server.id === activeVpnState.selectedId);
+          activeVpnState.activeSession = {
+            startedAt: new Date(activeVpnState.connectedSinceUtc).toISOString(),
+            connectedAt: new Date(activeVpnState.connectedSinceUtc).toISOString(),
+            relay: relay ? relay.country + ' · ' + relay.ip : (activeVpnState.activeProfileName || activeVpnState.lastRelay?.label || 'LifeLink VPN'),
+            protocol: activeVpnState.protocolPreference || 'auto',
+            mode: activeVpnState.mode || 'automatic'
+          };
+        } else if (!activeVpnState.activeSession.connectedAt) {
+          activeVpnState.activeSession.connectedAt = new Date(activeVpnState.connectedSinceUtc).toISOString();
+        }
+        saveActiveVpnSession(root, activeVpnState.activeSession);
       } else if (next === 'disconnected' || next === 'error') {
         activeVpnState.connectedSinceUtc = null;
+        if (activeVpnState.activeSession) {
+          const endedAt = new Date().toISOString();
+          const connectedAt = Date.parse(String(activeVpnState.activeSession.connectedAt || ''));
+          const startedAt = Date.parse(String(activeVpnState.activeSession.startedAt || endedAt));
+          const durationMs = Number.isFinite(connectedAt) ? Math.max(0, Date.parse(endedAt) - connectedAt) : 0;
+          activeVpnState.sessionHistory = saveVpnSessionHistory(root, {
+            ...activeVpnState.activeSession,
+            endedAt,
+            durationMs,
+            result: next === 'disconnected' && previous === 'connected' ? 'disconnected' : 'failed',
+            message: activeVpnState.connectionMessage
+          });
+          activeVpnState.activeSession = null;
+          saveActiveVpnSession(root, null);
+        }
       }
       if (['error', 'disconnected'].includes(next) &&
           ['connecting', 'connected'].includes(previous)) {
@@ -337,7 +397,7 @@
   }
 
   function mount(panel) {
-    const state = activeVpnState || { mode: 'automatic', country: 'all', servers: [], selectedId: '', status: 'Searching the free VPN directory…', loading: false, connectionStatus: 'disconnected', connectionMessage: 'Checking native VPN engine…', connectedSinceUtc: null, bytesReceived: 0, bytesSent: 0, failedServerIds: [], retryCount: 0, diagnosticHistory: loadVpnDiagnostics(root), lastRelay: loadLastRelay(root) };
+    const state = activeVpnState || { mode: 'automatic', country: 'all', servers: [], selectedId: '', status: 'Searching the free VPN directory…', loading: false, connectionStatus: 'disconnected', connectionMessage: 'Checking native VPN engine…', connectedSinceUtc: null, bytesReceived: 0, bytesSent: 0, protocolPreference: 'auto', maxRetries: 3, managementEvents: [], managementState: 'Waiting for LifeLink native VPN', sessionHistory: loadVpnSessionHistory(root), activeSession: loadActiveVpnSession(root), failedServerIds: [], retryCount: 0, diagnosticHistory: loadVpnDiagnostics(root), lastRelay: loadLastRelay(root) };
     activeVpnState = state;
     activeVpnManualPanel = panel;
     const update = () => {
@@ -359,10 +419,12 @@
       state.bytesSent = 0;
       state.connectionStatus = 'connecting';
       state.connectedSinceUtc = null;
+      state.activeSession = { startedAt: new Date().toISOString(), connectedAt: null, relay: chosen.country + ' · ' + chosen.ip, protocol: state.protocolPreference || 'auto', mode: state.mode || 'automatic' };
+      saveActiveVpnSession(root, state.activeSession);
       state.connectionMessage = 'Connecting to the free ' + chosen.country + ' relay using LifeLink adaptive native VPN protocols…';
       update();
       try {
-        nativeBridge.postMessage({ type: 'lifelink.vpn.connect', host: chosen.host || chosen.hostName || chosen.ip, ip: chosen.ip, protocol: 'auto', country: chosen.country });
+        nativeBridge.postMessage({ type: 'lifelink.vpn.connect', host: chosen.host || chosen.hostName || chosen.ip, ip: chosen.ip, protocol: state.protocolPreference || 'auto', country: chosen.country });
       } catch (error) {
         state.connectionStatus = 'error';
         state.connectionMessage = 'LifeLink could not send the VPN connection request to the desktop engine: ' + String(error && error.message || error);
@@ -379,7 +441,7 @@
     };
     activeVpnFailover = () => {
       cancelPendingFailover();
-      if (state.mode !== 'automatic' || state.retryCount >= 3) {
+      if (state.mode !== 'automatic' || state.retryCount >= state.maxRetries) {
         state.connectionStatus = 'error';
         state.connectionMessage = 'The free relay disconnected and automatic retry limit was reached. No paid server will be used.';
         update();
@@ -394,7 +456,7 @@
         return;
       }
       state.retryCount += 1;
-      state.connectionMessage = 'The previous free relay failed. Its full error is saved below; trying another free relay in 8 seconds (' + state.retryCount + '/3)…';
+      state.connectionMessage = 'The previous free relay failed. Its full error is saved below; trying another free relay in 8 seconds (' + state.retryCount + '/' + state.maxRetries + ')…';
       update();
       const failedAttempt = connectionAttempt;
       pendingFailoverTimer = setTimeout(() => {
