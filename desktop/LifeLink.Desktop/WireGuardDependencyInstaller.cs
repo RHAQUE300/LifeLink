@@ -32,7 +32,9 @@ internal static class WireGuardDependencyInstaller
         var installedVersion = GetVersion(executable);
         if (installedVersion is not null && installedVersion >= Version.Parse(RequiredVersion))
         {
-            StartupDiagnostics.Write("WireGuard for Windows " + installedVersion + " is already installed.");
+            if (!VerifyAuthenticodeSignature(executable!))
+                throw new UnauthorizedAccessException("The installed WireGuard tunnel runtime did not pass Authenticode verification.");
+            StartupDiagnostics.Write("WireGuard for Windows " + installedVersion + " is already installed and its signature is valid.");
             return;
         }
 
@@ -76,7 +78,9 @@ internal static class WireGuardDependencyInstaller
                 throw new TimeoutException("WireGuard for Windows installation did not finish within four minutes.");
             }
 
-            if (process.ExitCode is not (0 or 3010))
+            if (process.ExitCode == 3010)
+                throw new InvalidOperationException("WireGuard for Windows was installed, but Windows requires a restart before its tunnel driver can be used. Restart Windows, then reconnect from LifeLink.");
+            if (process.ExitCode != 0)
                 throw new IOException("WireGuard for Windows installation failed with Windows Installer exit code " + process.ExitCode + ". See " + logPath);
         }
         catch (System.ComponentModel.Win32Exception ex) when (ex.NativeErrorCode == 1223)
@@ -96,8 +100,10 @@ internal static class WireGuardDependencyInstaller
             throw new IOException(
                 "WireGuard for Windows " + RequiredVersion + " could not be verified after installation. Detected: " +
                 (verifiedVersion?.ToString() ?? "not installed") + ". See " + logPath);
+        if (!VerifyAuthenticodeSignature(executable!))
+            throw new UnauthorizedAccessException("The installed WireGuard executable did not pass Authenticode verification.");
 
-        StartupDiagnostics.Write("WireGuard for Windows " + verifiedVersion + " is installed. The vendor tray manager was not launched.");
+        StartupDiagnostics.Write("WireGuard for Windows " + verifiedVersion + " is installed and its signature is valid. The vendor tray manager was not launched.");
     }
 
     private static bool VerifyAuthenticodeSignature(string path)
