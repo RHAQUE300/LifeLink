@@ -111,6 +111,21 @@ jobs:
           dotnet run --project tests/LifeLink.Vpn.Tests/LifeLink.Vpn.Tests.csproj --configuration Release
           if ($LASTEXITCODE -ne 0) { throw "LifeLink VPN compatibility tests failed." }
 
+      - name: Validate generated VPN firewall scripts with PowerShell
+        shell: pwsh
+        run: |
+          $killSwitchScripts = @(Get-ChildItem "artifacts/vpn-killswitch-generated" -Filter "*.ps1" -File)
+          if ($killSwitchScripts.Count -ne 4) { throw "Expected generated LifeLink VPN firewall scripts including WireGuard; found $($killSwitchScripts.Count)." }
+          foreach ($script in $killSwitchScripts) {
+            $tokens = $null
+            $parseErrors = $null
+            [System.Management.Automation.Language.Parser]::ParseFile($script.FullName, [ref]$tokens, [ref]$parseErrors) | Out-Null
+            if ($parseErrors.Count -gt 0) {
+              $parseErrors | ForEach-Object { Write-Error $_.Message }
+              throw "Generated LifeLink VPN firewall script failed PowerShell syntax validation: $($script.Name)."
+            }
+          }
+
       - name: Install pinned Velopack and WiX packagers
         shell: pwsh
         run: |
