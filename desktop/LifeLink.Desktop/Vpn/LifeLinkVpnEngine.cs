@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.IO;
 using System.Security.Cryptography;
+using System.Security.Principal;
 using System.Text;
 
 namespace LifeLink.Desktop.Vpn;
@@ -352,6 +353,8 @@ internal sealed class LifeLinkVpnEngine : IDisposable
         {
             _connectors.Register(VpnProtocol.Sstp, endpoint => new WindowsRasVpnConnector(endpoint));
             _connectors.Register(VpnProtocol.L2tpIpsec, endpoint => new WindowsRasVpnConnector(endpoint));
+            _connectors.Register(VpnProtocol.WireGuard, endpoint =>
+                new WindowsWireGuardConnector(endpoint, requireIpv6DefaultRoute: false));
         }
         _serverDirectory = new VpnServerDirectory(
             new IVpnServerDirectory[] { new VpnGateSstpDirectory() },
@@ -404,13 +407,7 @@ internal sealed class LifeLinkVpnEngine : IDisposable
                 throw new UnauthorizedAccessException("The selected relay is not currently advertising a supported protocol in the official VPN Gate directory.");
 
             if (_activeConnector is not null)
-            {
-                await StopRouteMonitorAsync().ConfigureAwait(false);
-                await _activeConnector.DisconnectAsync(CancellationToken.None).ConfigureAwait(false);
-                _activeConnector = null;
-                if (_killSwitch.IsActive)
-                    await _killSwitch.DisableAsync(CancellationToken.None).ConfigureAwait(false);
-            }
+                await DisconnectActiveConnectorUnderLockAsync().ConfigureAwait(false);
 
             var requestedProtocols = protocol.Trim().ToLowerInvariant() switch
             {
@@ -549,6 +546,121 @@ internal sealed class LifeLinkVpnEngine : IDisposable
         }
     }
 
+    /// <summary>Connects a user-imported, single-peer WireGuard profile.</summary>
+    public async Task ConnectWireGuardAsync(string configuration)
+    {
+        ThrowIfDisposed();
+        if (!OperatingSystem.IsWindows())
+            throw new PlatformNotSupportedException("Imported native WireGuard profiles are currently supported on Windows.");
+
+        using var parsed = WireGuardProfileParser.Parse(configuration);
+        var answers = await System.Net.Dns.GetHostAddressesAsync(parsed.EndpointHost).ConfigureAwait(false);
+        if (answers.Length == 0 || answers.Any(address =>
+            !VpnConnectorRegistry.IsSafePublicEndpoint(address.ToString(), parsed.EndpointPort)))
+            throw new UnauthorizedAccessException("The WireGuard endpoint resolved to a non-public or unsupported address.");
+        var pinnedAddress = answers
+            .Where(address => address.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork)
+            .OrderBy(address => Convert.ToHexString(address.GetAddressBytes()), StringComparer.Ordinal)
+            .FirstOrDefault();
+        if (pinnedAddress is null)
+            throw new NotSupportedException("LifeLink's current firewall exception supports a public IPv4 WireGuard endpoint; this profile has no public IPv4 DNS answer.");
+
+        var pinnedConfiguration = parsed.CreatePinnedConfiguration(pinnedAddress);
+        await _connectionLock.WaitAsync(CancellationToken.None).ConfigureAwait(false);
+        using var connectCancellation = new CancellationTokenSource();
+        _activeConnectCancellation = connectCancellation;
+        var cancellationToken = connectCancellation.Token;
+        WindowsWireGuardConnector? connector = null;
+        try
+        {
+            if (_killSwitch.IsActive && _activeConnector is null)
+                throw new InvalidOperationException("A previous LifeLink firewall lock is still active. Use Disconnect to recover it before importing another profile.");
+            if (_activeConnector is not null)
+                await DisconnectActiveConnectorUnderLockAsync().ConfigureAwait(false);
+
+            WindowsWireGuardTunnelService.WriteProfile(pinnedConfiguration);
+            var userSid = WindowsIdentity.GetCurrent().User?.Value;
+            if (string.IsNullOrWhiteSpace(userSid))
+                throw new UnauthorizedAccessException("Windows did not provide the current user's SID for secure WireGuard profile storage.");
+
+            var parameters = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+            {
+                ["wireGuardConfigPath"] = WindowsWireGuardTunnelService.ActiveConfigPath,
+                ["requireIpv6DefaultRoute"] = parsed.IncludesIpv6DefaultRoute ? "true" : "false"
+            };
+            var profile = VpnProfileTranslator.Normalize(
+                "WireGuard", pinnedAddress.ToString(), parsed.EndpointPort,
+                "Imported WireGuard profile", parameters,
+                VpnCredentialKind.PublicKey, country: "Imported profile",
+                isFree: false, ipAddress: pinnedAddress.ToString());
+            connector = new WindowsWireGuardConnector(
+                profile.Endpoint, parsed.IncludesIpv6DefaultRoute);
+            _activeConnector = connector;
+
+            var executablePath = Environment.ProcessPath;
+            if (string.IsNullOrWhiteSpace(executablePath))
+                throw new IOException("Windows did not provide the LifeLink executable path required by the WireGuard service.");
+            var installScript = WindowsWireGuardTunnelService.BuildInstallScript(
+                executablePath, WindowsWireGuardTunnelService.ActiveConfigPath, userSid);
+            await _killSwitch.EnableAsync(
+                pinnedAddress.ToString(), connector.ConnectionName, cancellationToken, installScript).ConfigureAwait(false);
+
+            await connector.ConnectAsync(profile, cancellationToken).ConfigureAwait(false);
+            StartRouteMonitor(connector, "imported WireGuard profile");
+            Set("connected",
+                "LifeLink's native WireGuard tunnel is active for the imported profile. The endpoint is pinned to " +
+                pinnedAddress + "; Windows firewall protection remains scoped to wired/wireless adapters, and full DNS leak protection is not yet verified.");
+        }
+        catch (Exception ex)
+        {
+            if (_killSwitch.IsActive)
+            {
+                try
+                {
+                    await _killSwitch.DisableAsync(
+                        CancellationToken.None, WindowsWireGuardTunnelService.BuildStopScript()).ConfigureAwait(false);
+                    _activeConnector = null;
+                }
+                catch (Exception cleanupError)
+                {
+                    _activeConnector = connector;
+                    Set("error", "WireGuard setup failed and safe tunnel teardown could not be confirmed. The firewall lock remains active; use Disconnect to recover. " + cleanupError.Message);
+                    throw new AggregateException("LifeLink retained the WireGuard firewall lock because tunnel teardown could not be verified.", ex, cleanupError);
+                }
+            }
+            else
+            {
+                _activeConnector = null;
+                try { File.Delete(WindowsWireGuardTunnelService.ActiveConfigPath); } catch { }
+            }
+            Set("error", "LifeLink could not connect the imported WireGuard profile: " + ex.Message);
+            throw;
+        }
+        finally
+        {
+            CryptographicOperations.ZeroMemory(pinnedConfiguration);
+            _activeConnectCancellation = null;
+            _connectionLock.Release();
+        }
+    }
+
+    private async Task DisconnectActiveConnectorUnderLockAsync()
+    {
+        await StopRouteMonitorAsync().ConfigureAwait(false);
+        if (_activeConnector is WindowsWireGuardConnector)
+        {
+            await _killSwitch.DisableAsync(
+                CancellationToken.None, WindowsWireGuardTunnelService.BuildStopScript()).ConfigureAwait(false);
+            _activeConnector = null;
+            return;
+        }
+
+        await _activeConnector!.DisconnectAsync(CancellationToken.None).ConfigureAwait(false);
+        _activeConnector = null;
+        if (_killSwitch.IsActive)
+            await _killSwitch.DisableAsync(CancellationToken.None).ConfigureAwait(false);
+    }
+
     public async Task DisconnectAsync()
     {
         ThrowIfDisposed();
@@ -567,18 +679,34 @@ internal sealed class LifeLinkVpnEngine : IDisposable
                 ? "LifeLink is removing a previously retained Windows firewall kill-switch policy…"
                 : "LifeLink is asking Windows to disconnect the native VPN tunnel…");
             await StopRouteMonitorAsync().ConfigureAwait(false);
-            if (_activeConnector is not null)
+            if (_activeConnector is WindowsWireGuardConnector)
+            {
+                await _killSwitch.DisableAsync(
+                    CancellationToken.None, WindowsWireGuardTunnelService.BuildStopScript()).ConfigureAwait(false);
+                _activeConnector = null;
+            }
+            else if (_activeConnector is not null)
             {
                 await _activeConnector.DisconnectAsync(CancellationToken.None).ConfigureAwait(false);
                 _activeConnector = null;
+                if (_killSwitch.IsActive)
+                    await _killSwitch.DisableAsync(CancellationToken.None).ConfigureAwait(false);
             }
             else if (_killSwitch.IsActive)
             {
                 var orphanedConnectionName = _killSwitch.GetPersistedConnectionName();
                 if (string.IsNullOrWhiteSpace(orphanedConnectionName))
-                    throw new IOException("The retained firewall lock does not contain a valid LifeLink RAS profile name. The kill switch was left installed for manual recovery.");
-                await WindowsRasVpnConnector.DisconnectNamedConnectionAsync(
-                    orphanedConnectionName, CancellationToken.None).ConfigureAwait(false);
+                    throw new IOException("The retained firewall lock does not contain a valid LifeLink VPN profile name. The kill switch was left installed for manual recovery.");
+                if (orphanedConnectionName.StartsWith("LifeLinkWG-", StringComparison.Ordinal))
+                    await _killSwitch.DisableAsync(
+                        CancellationToken.None, WindowsWireGuardTunnelService.BuildStopScript()).ConfigureAwait(false);
+                else
+                {
+                    await WindowsRasVpnConnector.DisconnectNamedConnectionAsync(
+                        orphanedConnectionName, CancellationToken.None).ConfigureAwait(false);
+                    if (_killSwitch.IsActive)
+                        await _killSwitch.DisableAsync(CancellationToken.None).ConfigureAwait(false);
+                }
             }
             if (_killSwitch.IsActive)
                 await _killSwitch.DisableAsync(CancellationToken.None).ConfigureAwait(false);

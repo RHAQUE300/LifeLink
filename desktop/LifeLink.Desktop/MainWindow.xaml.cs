@@ -16,6 +16,7 @@ using System.Windows.Media.Animation;
 using System.Windows.Threading;
 using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.Wpf;
+using Microsoft.Win32;
 using System.Runtime.InteropServices;
 using Velopack;
 using Velopack.Sources;
@@ -2023,6 +2024,10 @@ public partial class MainWindow : Window
                     _ = ConnectVpnAsync(root.Clone());
                     break;
 
+                case "lifelink.vpn.importWireGuard":
+                    _ = ImportWireGuardVpnAsync();
+                    break;
+
                 case "lifelink.vpn.disconnect":
 
                     _ = DisconnectVpnAsync();
@@ -2826,6 +2831,36 @@ public partial class MainWindow : Window
         catch (Exception ex)
         {
             StartupDiagnostics.Write("LifeLink native VPN connection request failed.", ex);
+            SendVpnStatus("error", ex.Message, false);
+        }
+    }
+
+    private async Task ImportWireGuardVpnAsync()
+    {
+        try
+        {
+            if (_lifeLinkVpnEngine is null)
+                throw new InvalidOperationException("LifeLink VPN engine is unavailable.");
+
+            var dialog = new OpenFileDialog
+            {
+                Title = "Import WireGuard profile",
+                Filter = "WireGuard configuration (*.conf)|*.conf",
+                DefaultExt = ".conf",
+                CheckFileExists = true,
+                Multiselect = false
+            };
+            if (dialog.ShowDialog(this) != true) return;
+
+            var fileInfo = new FileInfo(dialog.FileName);
+            if (!fileInfo.Exists || fileInfo.Length is < 1 or > 32 * 1024)
+                throw new InvalidDataException("The WireGuard profile must be between 1 byte and 32 KiB.");
+            var configuration = await File.ReadAllTextAsync(dialog.FileName, Encoding.UTF8);
+            await _lifeLinkVpnEngine.ConnectWireGuardAsync(configuration);
+        }
+        catch (Exception ex)
+        {
+            StartupDiagnostics.Write("LifeLink WireGuard profile import failed: " + ex.Message);
             SendVpnStatus("error", ex.Message, false);
         }
     }

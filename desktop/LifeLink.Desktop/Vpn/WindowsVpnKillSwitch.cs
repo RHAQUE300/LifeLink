@@ -342,7 +342,7 @@ internal sealed class WindowsVpnKillSwitch
         }
     }
 
-    private static async Task RunElevatedScriptAsync(string script, CancellationToken cancellationToken)
+    internal static async Task RunElevatedScriptAsync(string script, CancellationToken cancellationToken)
     {
         var temporaryDirectory = Path.Combine(Path.GetTempPath(), "LifeLink-Vpn-Firewall");
         Directory.CreateDirectory(temporaryDirectory);
