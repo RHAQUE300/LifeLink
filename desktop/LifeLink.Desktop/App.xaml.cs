@@ -42,7 +42,10 @@ public partial class App : Application
 
         try
         {
-            VelopackApp.Build().Run();
+            VelopackApp.Build()
+                .OnBeforeUninstallFastCallback(_ => LifeLinkVpnEngine.CleanupForInstallerLifecycle("uninstall"))
+                .OnBeforeUpdateFastCallback(_ => LifeLinkVpnEngine.CleanupForInstallerLifecycle("update"))
+                .Run();
             StartupDiagnostics.Write("Velopack startup hooks completed.");
         }
         catch (Exception ex)
