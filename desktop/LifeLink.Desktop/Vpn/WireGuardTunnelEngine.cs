@@ -116,7 +116,6 @@ internal sealed class WireGuardTunnelEngine : IDisposable
         ParsedWireGuardProfile? parsed = null;
         byte[]? decodedBytes = null;
         byte[]? pinnedConfiguration = null;
-        var lockInstalled = false;
         var profileWritten = false;
         var serviceInstallAttempted = false;
 
@@ -180,7 +179,6 @@ internal sealed class WireGuardTunnelEngine : IDisposable
             // Create the OS firewall lock before a tunnel interface or route is
             // opened. The public peer IP is the only public IPv4 exception.
             await _killSwitch.EnableWireGuardAsync(publicIpv4.ToString(), TunnelName, CancellationToken.None).ConfigureAwait(false);
-            lockInstalled = true;
             lock (_gate)
             {
                 _hasRecoveryState = true;
@@ -611,6 +609,17 @@ internal sealed class WireGuardTunnelEngine : IDisposable
         }
         if (process.ExitCode != 0)
             throw new IOException("WireGuard rejected the tunnel service operation (exit code " + process.ExitCode + ").");
+    }
+
+    private static string SafeOutput(string value)
+    {
+        var sanitized = Regex.Replace(
+            value ?? string.Empty,
+            @"(?im)(PrivateKey\\s*=\\s*)[^\\r\\n]+",
+            "$1[redacted]");
+        return sanitized.Length > MaximumCommandOutputChars
+            ? sanitized[..MaximumCommandOutputChars] + " [truncated]"
+            : sanitized.Trim();
     }
 
     private static string QuoteArgument(string value) =>
