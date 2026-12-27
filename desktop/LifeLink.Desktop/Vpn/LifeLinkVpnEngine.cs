@@ -554,29 +554,46 @@ internal sealed class LifeLinkVpnEngine : IDisposable
             throw new PlatformNotSupportedException("Imported native WireGuard profiles are currently supported on Windows.");
 
         using var parsed = WireGuardProfileParser.Parse(configuration);
-        var answers = await System.Net.Dns.GetHostAddressesAsync(parsed.EndpointHost).ConfigureAwait(false);
-        if (answers.Length == 0 || answers.Any(address =>
-            !VpnConnectorRegistry.IsSafePublicEndpoint(address.ToString(), parsed.EndpointPort)))
-            throw new UnauthorizedAccessException("The WireGuard endpoint resolved to a non-public or unsupported address.");
-        var pinnedAddress = answers
-            .Where(address => address.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork)
-            .OrderBy(address => Convert.ToHexString(address.GetAddressBytes()), StringComparer.Ordinal)
-            .FirstOrDefault();
-        if (pinnedAddress is null)
-            throw new NotSupportedException("LifeLink's current firewall exception supports a public IPv4 WireGuard endpoint; this profile has no public IPv4 DNS answer.");
-
-        var pinnedConfiguration = parsed.CreatePinnedConfiguration(pinnedAddress);
         await _connectionLock.WaitAsync(CancellationToken.None).ConfigureAwait(false);
         using var connectCancellation = new CancellationTokenSource();
         _activeConnectCancellation = connectCancellation;
         var cancellationToken = connectCancellation.Token;
         WindowsWireGuardConnector? connector = null;
+        byte[]? pinnedConfiguration = null;
         var wireGuardSetupAttempted = false;
         try
         {
             Set("connecting", "LifeLink is validating and importing the WireGuard profile, then preparing its protected native tunnel.");
             if (_killSwitch.IsActive && _activeConnector is null)
                 throw new InvalidOperationException("A previous LifeLink firewall lock is still active. Use Disconnect to recover it before importing another profile.");
+
+            // Resolve before installing the firewall lock, then pin the tunnel's
+            // outer UDP endpoint to one validated public IPv4 address.
+            using var dnsTimeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            dnsTimeout.CancelAfter(TimeSpan.FromSeconds(15));
+            IPAddress[] answers;
+            try
+            {
+                answers = await System.Net.Dns.GetHostAddressesAsync(parsed.EndpointHost, dnsTimeout.Token)
+                    .ConfigureAwait(false);
+            }
+            catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+            {
+                throw new TimeoutException("The WireGuard provider endpoint did not resolve within 15 seconds.");
+            }
+
+            if (answers.Length == 0 || answers.Any(address =>
+                !VpnConnectorRegistry.IsSafePublicEndpoint(address.ToString(), parsed.EndpointPort)))
+                throw new UnauthorizedAccessException("The WireGuard endpoint resolved to a non-public or unsupported address.");
+            var pinnedAddress = answers
+                .Where(address => address.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork)
+                .OrderBy(address => Convert.ToHexString(address.GetAddressBytes()), StringComparer.Ordinal)
+                .FirstOrDefault();
+            if (pinnedAddress is null)
+                throw new NotSupportedException("LifeLink's current firewall exception supports a public IPv4 WireGuard endpoint; this profile has no public IPv4 DNS answer.");
+
+            pinnedConfiguration = parsed.CreatePinnedConfiguration(pinnedAddress);
+
             if (_activeConnector is not null)
                 await DisconnectActiveConnectorUnderLockAsync().ConfigureAwait(false);
 
@@ -612,8 +629,8 @@ internal sealed class LifeLinkVpnEngine : IDisposable
             await connector.ConnectAsync(profile, cancellationToken).ConfigureAwait(false);
             StartRouteMonitor(connector, "imported WireGuard profile");
             Set("connected",
-                "LifeLink's native WireGuard tunnel is active for the imported profile. The endpoint is pinned to " +
-                pinnedAddress + "; Windows firewall protection remains scoped to wired/wireless adapters, and full DNS leak protection is not yet verified.");
+                "LifeLink's native WireGuard tunnel completed an authenticated peer handshake and its full-tunnel routes are active. The endpoint is pinned to " +
+                pinnedAddress + "; Windows firewall protection remains scoped to wired/wireless adapters, and full DNS leak protection is not yet independently verified.");
         }
         catch (Exception ex)
         {
@@ -632,7 +649,7 @@ internal sealed class LifeLinkVpnEngine : IDisposable
                     throw new AggregateException("LifeLink retained the WireGuard firewall lock because tunnel teardown could not be verified.", ex, cleanupError);
                 }
             }
-            else if (wireGuardSetupAttempted || !_killSwitch.IsActive)
+            else
             {
                 _activeConnector = null;
                 try { File.Delete(WindowsWireGuardTunnelService.ActiveConfigPath); } catch { }
@@ -642,7 +659,8 @@ internal sealed class LifeLinkVpnEngine : IDisposable
         }
         finally
         {
-            CryptographicOperations.ZeroMemory(pinnedConfiguration);
+            if (pinnedConfiguration is not null)
+                CryptographicOperations.ZeroMemory(pinnedConfiguration);
             _activeConnectCancellation = null;
             _connectionLock.Release();
         }
