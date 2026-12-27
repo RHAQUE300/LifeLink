@@ -344,6 +344,343 @@ internal sealed class WindowsVpnKillSwitch
         builder.AppendLine("  [System.IO.File]::WriteAllText($marker, " + stateValue + ")");
         builder.AppendLine("  $createdByThisRun = $true");
         builder.AppendLine("  $physicalTypes = @('Wired','Wireless')");
+        builder.AppendLine("  $protectedAdapters = @(Get-NetAdapter -IncludeHidden -ErrorAction Stop | Where-Object { $_.Status -eq 'Up' -and $_.Name -notmatch '^(?i:LifeLink|Loopback)
+        builder.AppendLine("  $blockedIpv4 = " + ranges);
+        builder.AppendLine("  $dnsBlockedAddresses = " + dnsAddresses);
+        builder.AppendLine("  $relayTcpBlockedPorts = " + tcpRanges);
+        builder.AppendLine("  $relayUdpBlockedPorts = " + udpRanges);
+        builder.AppendLine("  $relayBlockedProtocols = " + blockedProtocols);
+        builder.AppendLine("  $expectedRelayNames = " + relayNames);
+        builder.AppendLine("  if ($blockedIpv4.Count -lt 1 -or $relayTcpBlockedPorts.Count -lt 1 -or $relayUdpBlockedPorts.Count -lt 1) { throw 'A firewall block-list was empty.' }");
+        builder.AppendLine("  $profiles = @(Get-NetFirewallProfile -Profile Domain,Private,Public -ErrorAction Stop)");
+        builder.AppendLine("  if ($profiles.Count -ne 3 -or @($profiles | Where-Object { -not $_.Enabled }).Count -gt 0) { throw 'Windows Defender Firewall must be enabled for all network profiles before LifeLink can activate its kill switch.' }");
+        builder.AppendLine("  foreach ($interfaceType in $physicalTypes) {");
+        builder.AppendLine("    New-NetFirewallRule -Name ('LifeLinkVpnKillSwitchIPv4' + $interfaceType) -DisplayName ('LifeLink VPN Kill Switch - IPv4 - ' + $interfaceType) -Group $group -Direction Outbound -Action Block -Profile Any -InterfaceType $interfaceType -RemoteAddress $blockedIpv4 -Enabled True -ErrorAction Stop | Out-Null");
+        builder.AppendLine("    New-NetFirewallRule -Name ('LifeLinkVpnKillSwitchIPv6' + $interfaceType) -DisplayName ('LifeLink VPN Kill Switch - IPv6 - ' + $interfaceType) -Group $group -Direction Outbound -Action Block -Profile Any -InterfaceType $interfaceType -RemoteAddress '::/0' -Enabled True -ErrorAction Stop | Out-Null");
+        builder.AppendLine("    New-NetFirewallRule -Name ('LifeLinkVpnKillSwitchDnsUdp' + $interfaceType) -DisplayName ('LifeLink VPN Kill Switch - DNS UDP - ' + $interfaceType) -Group $group -Direction Outbound -Action Block -Profile Any -InterfaceType $interfaceType -Protocol UDP -RemotePort @('53','853','443','5353','5355','137') -RemoteAddress $dnsBlockedAddresses -Enabled True -ErrorAction Stop | Out-Null");
+        builder.AppendLine("    New-NetFirewallRule -Name ('LifeLinkVpnKillSwitchDnsTcp' + $interfaceType) -DisplayName ('LifeLink VPN Kill Switch - DNS TCP - ' + $interfaceType) -Group $group -Direction Outbound -Action Block -Profile Any -InterfaceType $interfaceType -Protocol TCP -RemotePort @('53','853','443','5355') -RemoteAddress $dnsBlockedAddresses -Enabled True -ErrorAction Stop | Out-Null");
+        builder.AppendLine("    New-NetFirewallRule -Name ('LifeLinkVpnKillSwitchRelayTcp' + $interfaceType) -DisplayName ('LifeLink VPN Kill Switch - Relay TCP ports - ' + $interfaceType) -Group $group -Direction Outbound -Action Block -Profile Any -InterfaceType $interfaceType -Protocol TCP -RemoteAddress $relayIp -RemotePort $relayTcpBlockedPorts -Enabled True -ErrorAction Stop | Out-Null");
+        builder.AppendLine("    New-NetFirewallRule -Name ('LifeLinkVpnKillSwitchRelayUdp' + $interfaceType) -DisplayName ('LifeLink VPN Kill Switch - Relay UDP ports - ' + $interfaceType) -Group $group -Direction Outbound -Action Block -Profile Any -InterfaceType $interfaceType -Protocol UDP -RemoteAddress $relayIp -RemotePort $relayUdpBlockedPorts -Enabled True -ErrorAction Stop | Out-Null");
+        builder.AppendLine("    foreach ($ipProtocol in $relayBlockedProtocols) {");
+        builder.AppendLine("      New-NetFirewallRule -Name ('LifeLinkVpnKillSwitchRelayProtocol' + $ipProtocol + $interfaceType) -DisplayName ('LifeLink VPN Kill Switch - Relay IP protocol ' + $ipProtocol + ' - ' + $interfaceType) -Group $group -Direction Outbound -Action Block -Profile Any -InterfaceType $interfaceType -Protocol ([string]$ipProtocol) -RemoteAddress $relayIp -Enabled True -ErrorAction Stop | Out-Null");
+        builder.AppendLine("    }");
+        builder.AppendLine("  }");
+        builder.AppendLine("  New-NetFirewallRule -Name 'LifeLinkVpnKillSwitchIPv4AllAdapters' -DisplayName 'LifeLink VPN Kill Switch - IPv4 - Active adapters' -Group $group -Direction Outbound -Action Block -Profile Any -InterfaceAlias $protectedAliases -RemoteAddress $blockedIpv4 -Enabled True -ErrorAction Stop | Out-Null");
+        builder.AppendLine("  New-NetFirewallRule -Name 'LifeLinkVpnKillSwitchIPv6AllAdapters' -DisplayName 'LifeLink VPN Kill Switch - IPv6 - Active adapters' -Group $group -Direction Outbound -Action Block -Profile Any -InterfaceAlias $protectedAliases -RemoteAddress '::/0' -Enabled True -ErrorAction Stop | Out-Null");
+        builder.AppendLine("  New-NetFirewallRule -Name 'LifeLinkVpnKillSwitchDnsUdpAllAdapters' -DisplayName 'LifeLink VPN Kill Switch - DNS and encrypted DNS UDP - Active adapters' -Group $group -Direction Outbound -Action Block -Profile Any -InterfaceAlias $protectedAliases -Protocol UDP -RemotePort @('53','853','443','5353','5355','137') -RemoteAddress $dnsBlockedAddresses -Enabled True -ErrorAction Stop | Out-Null");
+        builder.AppendLine("  New-NetFirewallRule -Name 'LifeLinkVpnKillSwitchDnsTcpAllAdapters' -DisplayName 'LifeLink VPN Kill Switch - DNS and encrypted DNS TCP - Active adapters' -Group $group -Direction Outbound -Action Block -Profile Any -InterfaceAlias $protectedAliases -Protocol TCP -RemotePort @('53','853','443','5355') -RemoteAddress $dnsBlockedAddresses -Enabled True -ErrorAction Stop | Out-Null");
+        builder.AppendLine("  New-NetFirewallRule -Name 'LifeLinkVpnKillSwitchRelayTcpAllAdapters' -DisplayName 'LifeLink VPN Kill Switch - Relay TCP ports - Active adapters' -Group $group -Direction Outbound -Action Block -Profile Any -InterfaceAlias $protectedAliases -Protocol TCP -RemoteAddress $relayIp -RemotePort $relayTcpBlockedPorts -Enabled True -ErrorAction Stop | Out-Null");
+        builder.AppendLine("  New-NetFirewallRule -Name 'LifeLinkVpnKillSwitchRelayUdpAllAdapters' -DisplayName 'LifeLink VPN Kill Switch - Relay UDP ports - Active adapters' -Group $group -Direction Outbound -Action Block -Profile Any -InterfaceAlias $protectedAliases -Protocol UDP -RemoteAddress $relayIp -RemotePort $relayUdpBlockedPorts -Enabled True -ErrorAction Stop | Out-Null");
+        builder.AppendLine("  foreach ($ipProtocol in $relayBlockedProtocols) { New-NetFirewallRule -Name ('LifeLinkVpnKillSwitchRelayProtocol' + $ipProtocol + 'AllAdapters') -DisplayName ('LifeLink VPN Kill Switch - Relay IP protocol ' + $ipProtocol + ' - Active adapters') -Group $group -Direction Outbound -Action Block -Profile Any -InterfaceAlias $protectedAliases -Protocol ([string]$ipProtocol) -RemoteAddress $relayIp -Enabled True -ErrorAction Stop | Out-Null }");
+        builder.AppendLine("  $expectedNames = @('LifeLinkVpnKillSwitchIPv4Wired','LifeLinkVpnKillSwitchIPv6Wired','LifeLinkVpnKillSwitchDnsUdpWired','LifeLinkVpnKillSwitchDnsTcpWired','LifeLinkVpnKillSwitchIPv4Wireless','LifeLinkVpnKillSwitchIPv6Wireless','LifeLinkVpnKillSwitchDnsUdpWireless','LifeLinkVpnKillSwitchDnsTcpWireless','LifeLinkVpnKillSwitchIPv4AllAdapters','LifeLinkVpnKillSwitchIPv6AllAdapters','LifeLinkVpnKillSwitchDnsUdpAllAdapters','LifeLinkVpnKillSwitchDnsTcpAllAdapters')");
+        builder.AppendLine("  $effectiveRules = @(Get-NetFirewallRule -PolicyStore ActiveStore -Name (@($expectedNames) + @($expectedRelayNames)) -ErrorAction Stop)");
+        builder.AppendLine("  if ($effectiveRules.Count -ne ($expectedNames.Count + $expectedRelayNames.Count) -or @($effectiveRules | Where-Object { -not $_.Enabled -or $_.Action -ne 'Block' -or $_.Direction -ne 'Outbound' -or $_.PrimaryStatus -ne 'OK' }).Count -gt 0) { throw 'Windows did not activate every LifeLink outbound block rule in the effective firewall policy.' }");
+        builder.AppendLine("  foreach ($interfaceType in $physicalTypes) {");
+        builder.AppendLine("    $ipv4Rule = @(Get-NetFirewallRule -PolicyStore ActiveStore -Name ('LifeLinkVpnKillSwitchIPv4' + $interfaceType) -ErrorAction Stop)");
+        builder.AppendLine("    $ipv4AddressFilter = @(Get-NetFirewallAddressFilter -AssociatedNetFirewallRule $ipv4Rule[0] -ErrorAction Stop)");
+        builder.AppendLine("    $ipv4InterfaceFilter = @(Get-NetFirewallInterfaceTypeFilter -AssociatedNetFirewallRule $ipv4Rule[0] -ErrorAction Stop)");
+        builder.AppendLine("    if ($ipv4Rule.Count -ne 1 -or $ipv4InterfaceFilter.Count -ne 1 -or [string]$ipv4InterfaceFilter[0].InterfaceType -ne $interfaceType) { throw ('The IPv4 interface scope is incorrect: ' + $interfaceType) }");
+        builder.AppendLine("    $actualIpv4Ranges = @($ipv4AddressFilter[0].RemoteAddress | ForEach-Object { [string]$_ } | Sort-Object)");
+        builder.AppendLine("    $expectedIpv4Ranges = @($blockedIpv4 | ForEach-Object { [string]$_ } | Sort-Object)");
+        builder.AppendLine("    if ($ipv4Rule.Count -ne 1 -or $ipv4AddressFilter.Count -ne 1 -or $actualIpv4Ranges.Count -ne $expectedIpv4Ranges.Count -or @(Compare-Object $actualIpv4Ranges $expectedIpv4Ranges).Count -gt 0) { throw ('The IPv4 address filter is incomplete: ' + $interfaceType) }");
+        builder.AppendLine("    $ipv6Rule = @(Get-NetFirewallRule -PolicyStore ActiveStore -Name ('LifeLinkVpnKillSwitchIPv6' + $interfaceType) -ErrorAction Stop)");
+        builder.AppendLine("    $ipv6AddressFilter = @(Get-NetFirewallAddressFilter -AssociatedNetFirewallRule $ipv6Rule[0] -ErrorAction Stop)");
+        builder.AppendLine("    $ipv6InterfaceFilter = @(Get-NetFirewallInterfaceTypeFilter -AssociatedNetFirewallRule $ipv6Rule[0] -ErrorAction Stop)");
+        builder.AppendLine("    if ($ipv6Rule.Count -ne 1 -or $ipv6InterfaceFilter.Count -ne 1 -or [string]$ipv6InterfaceFilter[0].InterfaceType -ne $interfaceType) { throw ('The IPv6 interface scope is incorrect: ' + $interfaceType) }");
+        builder.AppendLine("    if ($ipv6Rule.Count -ne 1 -or $ipv6AddressFilter.Count -ne 1 -or [string]$ipv6AddressFilter[0].RemoteAddress -ne '::/0') { throw ('The IPv6 address filter is incomplete: ' + $interfaceType) }");
+        builder.AppendLine("    foreach ($dnsSuffix in @('Udp','Tcp')) {");
+        builder.AppendLine("      $dnsRule = @(Get-NetFirewallRule -PolicyStore ActiveStore -Name ('LifeLinkVpnKillSwitchDns' + $dnsSuffix + $interfaceType) -ErrorAction Stop)");
+        builder.AppendLine("      $dnsAddressFilter = @(Get-NetFirewallAddressFilter -AssociatedNetFirewallRule $dnsRule[0] -ErrorAction Stop)");
+        builder.AppendLine("      $dnsInterfaceFilter = @(Get-NetFirewallInterfaceTypeFilter -AssociatedNetFirewallRule $dnsRule[0] -ErrorAction Stop)");
+        builder.AppendLine("      if ($dnsRule.Count -ne 1 -or $dnsInterfaceFilter.Count -ne 1 -or [string]$dnsInterfaceFilter[0].InterfaceType -ne $interfaceType) { throw ('The DNS interface scope is incorrect: ' + $interfaceType) }");
+        builder.AppendLine("      $actualDnsAddresses = @($dnsAddressFilter[0].RemoteAddress | ForEach-Object { [string]$_ } | Sort-Object)");
+        builder.AppendLine("      $expectedDns = @($dnsBlockedAddresses | ForEach-Object { [string]$_ } | Sort-Object)");
+        builder.AppendLine("      if ($dnsRule.Count -ne 1 -or $dnsAddressFilter.Count -ne 1 -or $actualDnsAddresses.Count -ne $expectedDns.Count -or @(Compare-Object $actualDnsAddresses $expectedDns).Count -gt 0) { throw ('The DNS address filter is not pinned away from the selected relay: ' + $interfaceType) }");
+        builder.AppendLine("      $dnsPortFilter = @(Get-NetFirewallPortFilter -AssociatedNetFirewallRule $dnsRule[0] -ErrorAction Stop)");
+        builder.AppendLine("      $expectedDnsProtocol = if ($dnsSuffix -eq 'Udp') { 'UDP' } else { 'TCP' }");
+        builder.AppendLine("      $expectedDnsPorts = if ($dnsSuffix -eq 'Udp') { @('53','853','443','5353','5355','137') } else { @('53','853','443','5355') }");
+        builder.AppendLine("      $actualDnsPorts = @($dnsPortFilter[0].RemotePort | ForEach-Object { [string]$_ } | Sort-Object)");
+        builder.AppendLine("      $expectedDnsPorts = @($expectedDnsPorts | Sort-Object)");
+        builder.AppendLine("      if ($dnsPortFilter.Count -ne 1 -or [string]$dnsPortFilter[0].Protocol -ne $expectedDnsProtocol -or $actualDnsPorts.Count -ne $expectedDnsPorts.Count -or @(Compare-Object $actualDnsPorts $expectedDnsPorts).Count -gt 0) { throw ('The DNS port filter is incomplete: ' + $interfaceType) }");
+        builder.AppendLine("    }");
+        builder.AppendLine("  }");
+        builder.AppendLine("  foreach ($relayRuleName in $expectedRelayNames) {");
+        builder.AppendLine("    $relayRule = @(Get-NetFirewallRule -PolicyStore ActiveStore -Name $relayRuleName -ErrorAction Stop)");
+        builder.AppendLine("    if ($relayRule.Count -ne 1) { throw ('The relay filter is missing or duplicated: ' + $relayRuleName) }");
+        builder.AppendLine("    $addressFilter = @(Get-NetFirewallAddressFilter -AssociatedNetFirewallRule $relayRule[0] -ErrorAction Stop)");
+        builder.AppendLine("    $remoteAddresses = @($addressFilter[0].RemoteAddress | ForEach-Object { [string]$_ })");
+        builder.AppendLine("    if ($addressFilter.Count -ne 1 -or $remoteAddresses.Count -ne 1 -or $remoteAddresses[0] -ne $relayIp) { throw ('The relay address filter is not pinned to the selected server: ' + $relayRuleName) }");
+        builder.AppendLine("    $interfaceFilter = @(Get-NetFirewallInterfaceTypeFilter -AssociatedNetFirewallRule $relayRule[0] -ErrorAction Stop)");
+        builder.AppendLine("    $expectedInterface = if ($relayRuleName.EndsWith('Wired', [System.StringComparison]::Ordinal)) { 'Wired' } else { 'Wireless' }");
+        builder.AppendLine("    if ($interfaceFilter.Count -ne 1 -or [string]$interfaceFilter[0].InterfaceType -ne $expectedInterface) { throw ('The relay interface scope is incorrect: ' + $relayRuleName) }");
+        builder.AppendLine("    $portFilter = @(Get-NetFirewallPortFilter -AssociatedNetFirewallRule $relayRule[0] -ErrorAction Stop)");
+        builder.AppendLine("    if ($portFilter.Count -ne 1) { throw ('The relay protocol filter is missing: ' + $relayRuleName) }");
+        builder.AppendLine("    if ($relayRuleName -match 'RelayTcp(Wired|Wireless)$') { $expectedProtocol = 'TCP'; $expectedPorts = $relayTcpBlockedPorts }");
+        builder.AppendLine("    elseif ($relayRuleName -match 'RelayUdp(Wired|Wireless)$') { $expectedProtocol = 'UDP'; $expectedPorts = $relayUdpBlockedPorts }");
+        builder.AppendLine("    else { $expectedProtocol = [regex]::Match($relayRuleName, 'RelayProtocol([0-9]+)').Groups[1].Value; $expectedPorts = @('Any') }");
+        builder.AppendLine("    if ([string]$portFilter[0].Protocol -ne $expectedProtocol) { throw ('The relay protocol filter was changed: ' + $relayRuleName) }");
+        builder.AppendLine("    if ($expectedProtocol -in @('TCP','UDP')) { $actualPorts = @($portFilter[0].RemotePort | ForEach-Object { [string]$_ } | Sort-Object); $wantedPorts = @($expectedPorts | ForEach-Object { [string]$_ } | Sort-Object); if ($actualPorts.Count -ne $wantedPorts.Count -or @(Compare-Object $actualPorts $wantedPorts).Count -ne 0) { throw ('The relay port filter was changed: ' + $relayRuleName) } }");
+        builder.AppendLine("  }");
+        if (!string.IsNullOrWhiteSpace(additionalSetupScript))
+        {
+            builder.AppendLine("  # Tunnel service setup runs only after every physical-interface firewall block is effective.");
+            builder.AppendLine(additionalSetupScript);
+        }
+        builder.AppendLine("  [System.IO.File]::WriteAllText($resultPath, 'OK')");
+        builder.AppendLine("  exit 0");
+        builder.AppendLine("} catch {");
+        builder.AppendLine("  $cleanupSucceeded = $true");
+        builder.AppendLine("  if ($createdByThisRun) {");
+        if (!string.IsNullOrWhiteSpace(additionalSetupScript))
+        {
+            builder.AppendLine("    # If service creation partially succeeded, stop it before rolling back the firewall lock.");
+            builder.AppendLine("    try {");
+            builder.AppendLine(additionalTeardownScript ?? string.Empty);
+            builder.AppendLine("    } catch { $cleanupSucceeded = $false }");
+        }
+        builder.AppendLine("    if ($cleanupSucceeded) { try { Get-NetFirewallRule -Group $group -ErrorAction Stop | Remove-NetFirewallRule -ErrorAction Stop } catch { $cleanupSucceeded = $false } }");
+        builder.AppendLine("    if ($cleanupSucceeded) { Remove-Item -LiteralPath $marker -Force -ErrorAction Stop }");
+        builder.AppendLine("  }");
+        builder.AppendLine("  [System.IO.File]::WriteAllText($resultPath, $_.Exception.ToString())");
+        builder.AppendLine("  exit 1");
+        builder.AppendLine("}");
+        return builder.ToString();
+    }
+
+
+    internal static string BuildVerifyScript(string relayIp, VpnProtocol protocol, int port)
+    {
+        var relay = IPAddress.Parse(relayIp);
+        if (relay.AddressFamily != System.Net.Sockets.AddressFamily.InterNetwork ||
+            !VpnConnectorRegistry.IsSafePublicEndpoint(relayIp, 443))
+            throw new ArgumentException("The verification relay must be a validated public IPv4 address.", nameof(relayIp));
+        var policy = BuildRelayTransportPolicy(protocol, port);
+        var ipv4Blocked = PowerShellArray(BuildPublicIpv4BlockRanges(relay.ToString()));
+        var dnsAddresses = PowerShellArray(BuildDnsBlockedAddresses(relay.ToString()));
+        var tcpBlocked = PowerShellArray(BuildComplementPortRanges(policy.AllowedTcpPorts));
+        var udpBlocked = PowerShellArray(BuildComplementPortRanges(policy.AllowedUdpPorts));
+        var relayNames = PowerShellArray(BuildRelayRuleNames(policy));
+        var script = """
+            $ErrorActionPreference = 'Stop'
+            try {
+              $profiles = @(Get-NetFirewallProfile -Profile Domain,Private,Public -ErrorAction Stop)
+              if ($profiles.Count -ne 3 -or @($profiles | Where-Object { -not $_.Enabled }).Count -gt 0) { exit 1 }
+              $expectedNames = @('LifeLinkVpnKillSwitchIPv4Wired','LifeLinkVpnKillSwitchIPv6Wired','LifeLinkVpnKillSwitchDnsUdpWired','LifeLinkVpnKillSwitchDnsTcpWired','LifeLinkVpnKillSwitchIPv4Wireless','LifeLinkVpnKillSwitchIPv6Wireless','LifeLinkVpnKillSwitchDnsUdpWireless','LifeLinkVpnKillSwitchDnsTcpWireless')
+              $effectiveRules = @(Get-NetFirewallRule -PolicyStore ActiveStore -Name $expectedNames -ErrorAction Stop)
+              if ($effectiveRules.Count -ne $expectedNames.Count -or @($effectiveRules | Where-Object { -not $_.Enabled -or $_.Action -ne 'Block' -or $_.Direction -ne 'Outbound' -or $_.PrimaryStatus -ne 'OK' }).Count -gt 0) { exit 2 }
+              $ipv4Blocked = __IPV4_BLOCKED__
+              $dnsBlockedAddresses = __DNS_ADDRESSES__
+              $relayIp = __RELAY__
+              $relayNames = __RELAY_NAMES__
+              $tcpBlockedPorts = __TCP_PORTS__
+              $udpBlockedPorts = __UDP_PORTS__
+              foreach ($interfaceType in @('Wired','Wireless')) {
+                $ipv4Rule = @(Get-NetFirewallRule -PolicyStore ActiveStore -Name ('LifeLinkVpnKillSwitchIPv4' + $interfaceType) -ErrorAction Stop)
+                $ipv4Filter = @(Get-NetFirewallAddressFilter -AssociatedNetFirewallRule $ipv4Rule[0] -ErrorAction Stop)
+                $ipv4Interface = @(Get-NetFirewallInterfaceTypeFilter -AssociatedNetFirewallRule $ipv4Rule[0] -ErrorAction Stop)
+                if ($ipv4Interface.Count -ne 1 -or [string]$ipv4Interface[0].InterfaceType -ne $interfaceType) { exit 15 }
+                $actualIpv4 = @($ipv4Filter[0].RemoteAddress | ForEach-Object { [string]$_ } | Sort-Object)
+                $wantedIpv4 = @($ipv4Blocked | ForEach-Object { [string]$_ } | Sort-Object)
+                if ($ipv4Rule.Count -ne 1 -or $ipv4Filter.Count -ne 1 -or $actualIpv4.Count -ne $wantedIpv4.Count -or @(Compare-Object $actualIpv4 $wantedIpv4).Count -gt 0) { exit 11 }
+                $ipv6Rule = @(Get-NetFirewallRule -PolicyStore ActiveStore -Name ('LifeLinkVpnKillSwitchIPv6' + $interfaceType) -ErrorAction Stop)
+                $ipv6Filter = @(Get-NetFirewallAddressFilter -AssociatedNetFirewallRule $ipv6Rule[0] -ErrorAction Stop)
+                $ipv6Interface = @(Get-NetFirewallInterfaceTypeFilter -AssociatedNetFirewallRule $ipv6Rule[0] -ErrorAction Stop)
+                if ($ipv6Interface.Count -ne 1 -or [string]$ipv6Interface[0].InterfaceType -ne $interfaceType) { exit 16 }
+                if ($ipv6Rule.Count -ne 1 -or $ipv6Filter.Count -ne 1 -or [string]$ipv6Filter[0].RemoteAddress -ne '::/0') { exit 12 }
+                foreach ($dnsSuffix in @('Udp','Tcp')) {
+                  $dnsRule = @(Get-NetFirewallRule -PolicyStore ActiveStore -Name ('LifeLinkVpnKillSwitchDns' + $dnsSuffix + $interfaceType) -ErrorAction Stop)
+                  $dnsFilter = @(Get-NetFirewallAddressFilter -AssociatedNetFirewallRule $dnsRule[0] -ErrorAction Stop)
+                  $dnsInterface = @(Get-NetFirewallInterfaceTypeFilter -AssociatedNetFirewallRule $dnsRule[0] -ErrorAction Stop)
+                  if ($dnsInterface.Count -ne 1 -or [string]$dnsInterface[0].InterfaceType -ne $interfaceType) { exit 17 }
+                  $actualDns = @($dnsFilter[0].RemoteAddress | ForEach-Object { [string]$_ } | Sort-Object)
+                  $wantedDns = @($dnsBlockedAddresses | ForEach-Object { [string]$_ } | Sort-Object)
+                  if ($dnsRule.Count -ne 1 -or $dnsFilter.Count -ne 1 -or $actualDns.Count -ne $wantedDns.Count -or @(Compare-Object $actualDns $wantedDns).Count -gt 0) { exit 13 }
+                  $dnsPorts = @(Get-NetFirewallPortFilter -AssociatedNetFirewallRule $dnsRule[0] -ErrorAction Stop)
+                  $wantedProtocol = if ($dnsSuffix -eq 'Udp') { 'UDP' } else { 'TCP' }
+                  $wantedPorts = if ($dnsSuffix -eq 'Udp') { @('53','853','443','5353','5355','137') } else { @('53','853','443','5355') }
+                  $actualPorts = @($dnsPorts[0].RemotePort | ForEach-Object { [string]$_ } | Sort-Object)
+                  $wantedPorts = @($wantedPorts | Sort-Object)
+                  if ($dnsPorts.Count -ne 1 -or [string]$dnsPorts[0].Protocol -ne $wantedProtocol -or $actualPorts.Count -ne $wantedPorts.Count -or @(Compare-Object $actualPorts $wantedPorts).Count -gt 0) { exit 14 }
+                }
+              }
+              foreach ($relayRuleName in $relayNames) {
+                $relayRule = @(Get-NetFirewallRule -PolicyStore ActiveStore -Name $relayRuleName -ErrorAction Stop)
+                if ($relayRule.Count -ne 1 -or -not $relayRule[0].Enabled -or $relayRule[0].Action -ne 'Block' -or $relayRule[0].Direction -ne 'Outbound' -or $relayRule[0].PrimaryStatus -ne 'OK') { exit 4 }
+                $addressFilter = @(Get-NetFirewallAddressFilter -AssociatedNetFirewallRule $relayRule[0] -ErrorAction Stop)
+                $remoteAddresses = @($addressFilter[0].RemoteAddress | ForEach-Object { [string]$_ })
+                if ($addressFilter.Count -ne 1 -or $remoteAddresses.Count -ne 1 -or $remoteAddresses[0] -ne $relayIp) { exit 5 }
+                $interfaceFilter = @(Get-NetFirewallInterfaceTypeFilter -AssociatedNetFirewallRule $relayRule[0] -ErrorAction Stop)
+                $expectedInterface = if ($relayRuleName.EndsWith('Wired', [System.StringComparison]::Ordinal)) { 'Wired' } else { 'Wireless' }
+                if ($interfaceFilter.Count -ne 1 -or [string]$interfaceFilter[0].InterfaceType -ne $expectedInterface) { exit 6 }
+                $portFilter = @(Get-NetFirewallPortFilter -AssociatedNetFirewallRule $relayRule[0] -ErrorAction Stop)
+                if ($portFilter.Count -ne 1) { exit 7 }
+                if ($relayRuleName -match 'RelayTcp(Wired|Wireless)$') { $expectedProtocol = 'TCP'; $expectedPorts = $tcpBlockedPorts }
+                elseif ($relayRuleName -match 'RelayUdp(Wired|Wireless)$') { $expectedProtocol = 'UDP'; $expectedPorts = $udpBlockedPorts }
+                else { $expectedProtocol = [regex]::Match($relayRuleName, 'RelayProtocol([0-9]+)').Groups[1].Value; $expectedPorts = @('Any') }
+                if ([string]$portFilter[0].Protocol -ne $expectedProtocol) { exit 8 }
+                if ($expectedProtocol -in @('TCP','UDP')) {
+                  $actualPorts = @($portFilter[0].RemotePort | ForEach-Object { [string]$_ } | Sort-Object)
+                  $wantedPorts = @($expectedPorts | ForEach-Object { [string]$_ } | Sort-Object)
+                  if ($actualPorts.Count -ne $wantedPorts.Count -or @(Compare-Object $actualPorts $wantedPorts).Count -ne 0) { exit 9 }
+                }
+              }
+              exit 0
+            } catch {
+              [Console]::Error.WriteLine($_.Exception.Message)
+              exit 10
+            }
+            """;
+        return script
+            .Replace("__IPV4_BLOCKED__", ipv4Blocked, StringComparison.Ordinal)
+            .Replace("__DNS_ADDRESSES__", dnsAddresses, StringComparison.Ordinal)
+            .Replace("__RELAY__", PowerShellLiteral(relay.ToString()), StringComparison.Ordinal)
+            .Replace("__RELAY_NAMES__", relayNames, StringComparison.Ordinal)
+            .Replace("__TCP_PORTS__", tcpBlocked, StringComparison.Ordinal)
+            .Replace("__UDP_PORTS__", udpBlocked, StringComparison.Ordinal);
+    }
+
+    internal static string BuildDisableScript(string markerPath, string? additionalTeardownScript = null)
+    {
+        var builder = new StringBuilder();
+        builder.AppendLine("$ErrorActionPreference = 'Stop'");
+        builder.AppendLine("$group = " + PowerShellLiteral(FirewallGroup));
+        builder.AppendLine("$marker = " + PowerShellLiteral(markerPath));
+        builder.AppendLine("try {");
+        if (!string.IsNullOrWhiteSpace(additionalTeardownScript))
+        {
+            builder.AppendLine("  # Never remove the firewall lock until the additional tunnel has been confirmed down.");
+            builder.AppendLine(additionalTeardownScript);
+        }
+        builder.AppendLine("  Get-NetFirewallRule -Group $group -ErrorAction SilentlyContinue | Remove-NetFirewallRule -ErrorAction Stop");
+        builder.AppendLine("  $remaining = @(Get-NetFirewallRule -Group $group -ErrorAction SilentlyContinue)");
+        builder.AppendLine("  if ($remaining.Count -gt 0) { throw 'LifeLink firewall rules remain installed.' }");
+        builder.AppendLine("  Remove-Item -LiteralPath $marker -Force -ErrorAction SilentlyContinue");
+        builder.AppendLine("  [System.IO.File]::WriteAllText($resultPath, 'OK')");
+        builder.AppendLine("  exit 0");
+        builder.AppendLine("} catch {");
+        builder.AppendLine("  [System.IO.File]::WriteAllText($resultPath, $_.Exception.ToString())");
+        builder.AppendLine("  exit 1");
+        builder.AppendLine("}");
+        return builder.ToString();
+    }
+
+    private static string FormatRange(ulong start, ulong end)
+    {
+        var first = ToAddress((uint)start);
+        return start == end ? first : first + "-" + ToAddress((uint)end);
+    }
+
+    private static string ToAddress(uint value)
+    {
+        Span<byte> bytes = stackalloc byte[4];
+        BinaryPrimitives.WriteUInt32BigEndian(bytes, value);
+        return new IPAddress(bytes).ToString();
+    }
+
+    private static bool IsLifeLinkConnectionName(string value)
+    {
+        var prefixLength = value.StartsWith("LifeLinkWG-", StringComparison.Ordinal) ? 11 :
+            value.StartsWith("LifeLink-", StringComparison.Ordinal) ? 9 : 0;
+        return prefixLength > 0 && value.Length == prefixLength + 12 &&
+               value.Skip(prefixLength).All(character => character is >= '0' and <= '9' or >= 'A' and <= 'F');
+    }
+
+    private static string PowerShellLiteral(string value) =>
+        "'" + value.Replace("'", "''", StringComparison.Ordinal) + "'";
+
+    private static async Task<(int ExitCode, string Output)> RunPowerShellQueryAsync(string script, CancellationToken cancellationToken)
+    {
+        var encoded = Convert.ToBase64String(Encoding.Unicode.GetBytes(script));
+        using var process = new Process
+        {
+            StartInfo = new ProcessStartInfo
+            {
+                FileName = Path.Combine(Environment.SystemDirectory, "WindowsPowerShell", "v1.0", "powershell.exe"),
+                UseShellExecute = false,
+                CreateNoWindow = true,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true
+            }
+        };
+        process.StartInfo.ArgumentList.Add("-NoLogo");
+        process.StartInfo.ArgumentList.Add("-NoProfile");
+        process.StartInfo.ArgumentList.Add("-NonInteractive");
+        process.StartInfo.ArgumentList.Add("-EncodedCommand");
+        process.StartInfo.ArgumentList.Add(encoded);
+        if (!process.Start())
+            throw new IOException("Windows could not start the firewall verification helper.");
+
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        timeout.CancelAfter(TimeSpan.FromSeconds(15));
+        try
+        {
+            var stdout = process.StandardOutput.ReadToEndAsync(timeout.Token);
+            var stderr = process.StandardError.ReadToEndAsync(timeout.Token);
+            await process.WaitForExitAsync(timeout.Token).ConfigureAwait(false);
+            return (process.ExitCode, (await stdout.ConfigureAwait(false)) + Environment.NewLine +
+                (await stderr.ConfigureAwait(false)));
+        }
+        catch (OperationCanceledException)
+        {
+            try { if (!process.HasExited) process.Kill(entireProcessTree: true); }
+            catch { /* The query may have exited during cancellation. */ }
+            if (cancellationToken.IsCancellationRequested) throw;
+            throw new TimeoutException("Windows firewall verification did not finish within 15 seconds.");
+        }
+    }
+
+    internal static async Task RunElevatedScriptAsync(string script, CancellationToken cancellationToken)
+    {
+        var temporaryDirectory = Path.Combine(Path.GetTempPath(), "LifeLink-Vpn-Firewall");
+        Directory.CreateDirectory(temporaryDirectory);
+        var resultPath = Path.Combine(temporaryDirectory, FirewallScriptName + "-" + Guid.NewGuid().ToString("N") + ".result");
+        var completeScript = "$resultPath = " + PowerShellLiteral(resultPath) + Environment.NewLine + script;
+        var encodedCommand = Convert.ToBase64String(Encoding.Unicode.GetBytes(completeScript));
+
+        using var process = new Process
+        {
+            StartInfo = new ProcessStartInfo
+            {
+                FileName = Path.Combine(Environment.SystemDirectory, "WindowsPowerShell", "v1.0", "powershell.exe"),
+                Arguments = "-NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -EncodedCommand " + encodedCommand,
+                UseShellExecute = true,
+                Verb = "runas",
+                WindowStyle = ProcessWindowStyle.Hidden
+            }
+        };
+
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        timeout.CancelAfter(TimeSpan.FromMinutes(2));
+        try
+        {
+            if (!process.Start())
+                throw new IOException("Windows could not start the elevated firewall policy helper.");
+            await process.WaitForExitAsync(timeout.Token).ConfigureAwait(false);
+            var output = File.Exists(resultPath) ? File.ReadAllText(resultPath) : string.Empty;
+            if (process.ExitCode != 0 || !output.Equals("OK", StringComparison.Ordinal))
+                throw new IOException("Windows could not apply the LifeLink VPN firewall policy. " +
+                    (string.IsNullOrWhiteSpace(output) ? "No administrator result was returned." : output.Trim()));
+        }
+        catch (Win32Exception ex) when (ex.NativeErrorCode == 1223)
+        {
+            throw new UnauthorizedAccessException("Administrator approval was cancelled. LifeLink did not report the VPN as protected.", ex);
+        }
+        catch (OperationCanceledException)
+        {
+            try { if (!process.HasExited) process.Kill(entireProcessTree: true); }
+            catch { /* The elevated helper may have exited while cancellation was requested. */ }
+            if (cancellationToken.IsCancellationRequested) throw;
+            throw new TimeoutException("The Windows firewall policy helper did not finish within two minutes.");
+        }
+        finally
+        {
+            try { File.Delete(resultPath); } catch { }
+        }
+    }
+}
+ -and $_.InterfaceDescription -notmatch '(?i:WAN Miniport|WireGuard|Loopback)' })");
+        builder.AppendLine("  $protectedAliases = @($protectedAdapters | Select-Object -ExpandProperty Name -Unique)");
+        builder.AppendLine("  if ($protectedAliases.Count -eq 0) { throw 'LifeLink could not identify an active non-tunnel network adapter to protect.' }");
         builder.AppendLine("  $relayIp = " + PowerShellLiteral(relay.ToString()));
         builder.AppendLine("  $blockedIpv4 = " + ranges);
         builder.AppendLine("  $dnsBlockedAddresses = " + dnsAddresses);
