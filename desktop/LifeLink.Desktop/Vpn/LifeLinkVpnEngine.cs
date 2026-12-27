@@ -731,16 +731,16 @@ internal sealed class LifeLinkVpnEngine : IDisposable
         if (_activeConnector is WindowsWireGuardConnector)
         {
             await _killSwitch.DisableAsync(
-                CancellationToken.None, WindowsWireGuardTunnelService.BuildStopScript()).ConfigureAwait(false);
+                cancellationToken, WindowsWireGuardTunnelService.BuildStopScript()).ConfigureAwait(false);
             WindowsWireGuardTunnelService.DeleteStagedProfile();
             _activeConnector = null;
             return;
         }
 
-        await _activeConnector!.DisconnectAsync(CancellationToken.None).ConfigureAwait(false);
+        await _activeConnector!.DisconnectAsync(cancellationToken).ConfigureAwait(false);
         _activeConnector = null;
         if (_killSwitch.IsActive)
-            await _killSwitch.DisableAsync(CancellationToken.None).ConfigureAwait(false);
+            await _killSwitch.DisableAsync(cancellationToken).ConfigureAwait(false);
     }
 
     public Task DisconnectAsync() => DisconnectAsync(CancellationToken.None);
