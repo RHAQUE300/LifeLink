@@ -47,6 +47,21 @@ jobs:
           repository: WireGuard/wireguard-windows
           ref: 6ece77bc487c8aa697e3c092197621c4f3e5ccb8
           path: third_party/wireguard-windows
+          sparse-checkout: |
+            .overlay
+            conf
+            driver
+            elevate
+            l18n
+            embeddable-dll-service
+            ringlogger
+            services
+            tunnel
+            version
+            build.bat
+            go.mod
+            go.sum
+          sparse-checkout-cone-mode: true
 
       - name: Build official WireGuard tunnel runtimes
         shell: pwsh
