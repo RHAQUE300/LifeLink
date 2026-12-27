@@ -174,6 +174,8 @@ internal static class WindowsWireGuardTunnelService
         builder.AppendLine("if (-not [string]::IsNullOrWhiteSpace($programFilesX86)) { $wireguardCandidates += (Join-Path $programFilesX86 'WireGuard\\wireguard.exe') }");
         builder.AppendLine("$wireguardExe = $wireguardCandidates | Where-Object { Test-Path -LiteralPath $_ -PathType Leaf } | Select-Object -First 1");
         builder.AppendLine("if (-not $wireguardExe) { throw 'The official WireGuard for Windows application is not installed.' }");
+        builder.AppendLine("$wireguardSignature = Get-AuthenticodeSignature -LiteralPath $wireguardExe -ErrorAction Stop");
+        builder.AppendLine("if ($wireguardSignature.Status -ne 'Valid' -or $null -eq $wireguardSignature.SignerCertificate -or $wireguardSignature.SignerCertificate.Subject -notmatch 'WireGuard LLC') { throw 'The installed WireGuard executable is not signed by the official WireGuard LLC publisher.' }");
         builder.AppendLine("if (-not (Test-Path -LiteralPath $stagingConfigPath -PathType Leaf)) { throw 'The staged WireGuard profile is missing.' }");
         builder.AppendLine("$stagingItem = Get-Item -LiteralPath $stagingConfigPath -Force -ErrorAction Stop");
         builder.AppendLine("if (($stagingItem.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) { throw 'The staged WireGuard profile cannot be a reparse point.' }");
@@ -225,6 +227,8 @@ internal static class WindowsWireGuardTunnelService
         builder.AppendLine("$service = Get-Service -Name $serviceName -ErrorAction SilentlyContinue");
         builder.AppendLine("if ($null -ne $service) {");
         builder.AppendLine("  if (-not $wireguardExe) { throw 'The official WireGuard executable is missing; LifeLink cannot safely remove its tunnel service.' }");
+        builder.AppendLine("  $wireguardSignature = Get-AuthenticodeSignature -LiteralPath $wireguardExe -ErrorAction Stop");
+        builder.AppendLine("  if ($wireguardSignature.Status -ne 'Valid' -or $null -eq $wireguardSignature.SignerCertificate -or $wireguardSignature.SignerCertificate.Subject -notmatch 'WireGuard LLC') { throw 'The installed WireGuard executable is not signed by the official WireGuard LLC publisher; the firewall lock was retained.' }");
         builder.AppendLine("  & $wireguardExe '/uninstalltunnelservice' 'LifeLink'");
         builder.AppendLine("  if ($LASTEXITCODE -ne 0) { throw ('The official WireGuard tunnel uninstaller failed with exit code ' + $LASTEXITCODE) }");
         builder.AppendLine("  $deadline = (Get-Date).AddSeconds(45)");
