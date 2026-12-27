@@ -56,7 +56,7 @@ In the LifeLink VPN page, select **Import WireGuard .conf** and choose the confi
 
 The initial importer supports one peer with full-tunnel IPv4 routing and optional full-tunnel IPv6 routing. Split-tunnel profiles, multiple peers, executable hooks, IPv6 outer endpoints and unsupported options are rejected. LifeLink does not provide WireGuard server keys or credentials; you must obtain a valid profile from a provider. WireGuard is not currently available as an automatically discovered VPN Gate free relay.
 
-Use **Disconnect** to invoke the official `wireguard.exe /uninstalltunnelservice LifeLink` command. LifeLink retains its firewall lock unless Windows confirms the official tunnel service is gone, the adapter is down and its default routes are removed. Disconnecting the tunnel does not uninstall the WireGuard application.
+Use **Disconnect** to invoke the official `wireguard.exe /uninstalltunnelservice LifeLink` command. LifeLink retains its firewall lock unless Windows confirms the official tunnel service is gone, the adapter is down and its default routes are removed. Disconnecting the tunnel does not uninstall the WireGuard application. Uninstalling LifeLink also leaves the independently installed official WireGuard package in place.
 
 ## VPN firewall protection
 
