@@ -571,8 +571,10 @@ internal sealed class LifeLinkVpnEngine : IDisposable
         _activeConnectCancellation = connectCancellation;
         var cancellationToken = connectCancellation.Token;
         WindowsWireGuardConnector? connector = null;
+        var wireGuardSetupAttempted = false;
         try
         {
+            Set("connecting", "LifeLink is validating and importing the WireGuard profile, then preparing its protected native tunnel.");
             if (_killSwitch.IsActive && _activeConnector is null)
                 throw new InvalidOperationException("A previous LifeLink firewall lock is still active. Use Disconnect to recover it before importing another profile.");
             if (_activeConnector is not null)
@@ -602,6 +604,7 @@ internal sealed class LifeLinkVpnEngine : IDisposable
                 throw new IOException("Windows did not provide the LifeLink executable path required by the WireGuard service.");
             var installScript = WindowsWireGuardTunnelService.BuildInstallScript(
                 executablePath, WindowsWireGuardTunnelService.ActiveConfigPath, userSid);
+            wireGuardSetupAttempted = true;
             await _killSwitch.EnableAsync(
                 pinnedAddress.ToString(), connector.ConnectionName, cancellationToken, installScript).ConfigureAwait(false);
 
@@ -613,7 +616,7 @@ internal sealed class LifeLinkVpnEngine : IDisposable
         }
         catch (Exception ex)
         {
-            if (_killSwitch.IsActive)
+            if (wireGuardSetupAttempted && _killSwitch.IsActive)
             {
                 try
                 {
@@ -628,7 +631,7 @@ internal sealed class LifeLinkVpnEngine : IDisposable
                     throw new AggregateException("LifeLink retained the WireGuard firewall lock because tunnel teardown could not be verified.", ex, cleanupError);
                 }
             }
-            else
+            else if (!wireGuardSetupAttempted && !_killSwitch.IsActive)
             {
                 _activeConnector = null;
                 try { File.Delete(WindowsWireGuardTunnelService.ActiveConfigPath); } catch { }
