@@ -21,13 +21,16 @@ internal static class WindowsWireGuardTunnelService
     public const string AdapterName = "LifeLink";
     public const string ServiceName = "WireGuardTunnel$LifeLink";
 
-    public static string ActiveConfigPath => Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-        "LifeLink", "Vpn", "WireGuard", "LifeLink.conf");
-
-    public static string ActiveStatusPath => Path.Combine(
+    public static string ActiveDirectory => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData),
-        "RHAQUE300", "LifeLink", "Vpn", "WireGuard", "LifeLink.status");
+        "RHAQUE300", "LifeLink", "Vpn", "WireGuard");
+
+    public static string ActiveConfigPath => Path.Combine(ActiveDirectory, "LifeLink.conf");
+    public static string ActiveStatusPath => Path.Combine(ActiveDirectory, "LifeLink.status");
+
+    public static string StagedConfigPath => Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+        "LifeLink", "Vpn", "WireGuard", "LifeLink.staging.conf");
 
     [DllImport("tunnel.dll", EntryPoint = "WireGuardTunnelService",
         CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
@@ -174,11 +177,17 @@ internal static class WindowsWireGuardTunnelService
         if (configuration.Length is < 1 or > 32 * 1024)
             throw new ArgumentException("The WireGuard configuration must be between 1 byte and 32 KiB.", nameof(configuration));
 
-        var directory = Path.GetDirectoryName(ActiveConfigPath)!;
+        var directory = Path.GetDirectoryName(StagedConfigPath)!;
         Directory.CreateDirectory(directory);
-        using var stream = new FileStream(ActiveConfigPath, FileMode.Create, FileAccess.Write, FileShare.None);
+        using var stream = new FileStream(StagedConfigPath, FileMode.Create, FileAccess.Write, FileShare.None);
         stream.Write(configuration);
         stream.Flush(flushToDisk: true);
+    }
+
+    public static void DeleteStagedProfile()
+    {
+        try { File.Delete(StagedConfigPath); }
+        catch { /* The staging copy is user-owned and must never delay safe tunnel teardown. */ }
     }
 
 
@@ -310,20 +319,22 @@ internal static class WindowsWireGuardTunnelService
         }
     }
 
-    public static string BuildInstallScript(string executablePath, string configurationPath, string userSid)
+    public static string BuildInstallScript(string executablePath, string stagingConfigurationPath, string userSid)
     {
-        if (!Path.IsPathFullyQualified(executablePath) || !Path.IsPathFullyQualified(configurationPath))
+        if (!Path.IsPathFullyQualified(executablePath) || !Path.IsPathFullyQualified(stagingConfigurationPath))
             throw new ArgumentException("WireGuard service paths must be absolute.");
         _ = new SecurityIdentifier(userSid);
 
         var exe = PowerShellLiteral(Path.GetFullPath(executablePath));
-        var config = PowerShellLiteral(Path.GetFullPath(configurationPath));
+        var stagingConfig = PowerShellLiteral(Path.GetFullPath(stagingConfigurationPath));
+        var config = PowerShellLiteral(Path.GetFullPath(ActiveConfigPath));
         var sid = PowerShellLiteral(userSid);
         var service = PowerShellLiteral(ServiceName);
         var builder = new StringBuilder();
         builder.AppendLine("$ErrorActionPreference = 'Stop'");
         builder.AppendLine("$serviceName = " + service);
         builder.AppendLine("$exePath = " + exe);
+        builder.AppendLine("$stagingConfigPath = " + stagingConfig);
         builder.AppendLine("$configPath = " + config);
         builder.AppendLine("$statusPath = " + PowerShellLiteral(ActiveStatusPath));
         builder.AppendLine("$userSid = [System.Security.Principal.SecurityIdentifier]::new(" + sid + ")");
@@ -332,30 +343,19 @@ internal static class WindowsWireGuardTunnelService
         builder.AppendLine("  foreach ($runtimeFile in @('tunnel.dll','wireguard.dll')) {");
         builder.AppendLine("    if (-not (Test-Path -LiteralPath (Join-Path $runtimeDirectory $runtimeFile) -PathType Leaf)) { throw ('The LifeLink WireGuard runtime is missing ' + $runtimeFile + '.') }");
         builder.AppendLine("  }");
-        builder.AppendLine("  if (-not (Test-Path -LiteralPath $configPath -PathType Leaf)) { throw 'The imported WireGuard profile is missing.' }");
-        builder.AppendLine("  $configDirectory = Split-Path -Parent $configPath");
-        builder.AppendLine("  function Set-LifeLinkPrivateAcl([string]$targetPath, [bool]$isDirectory) {");
-        builder.AppendLine("    $acl = Get-Acl -LiteralPath $targetPath -ErrorAction Stop");
-        builder.AppendLine("    $acl.SetAccessRuleProtection($true, $false)");
-        builder.AppendLine("    $acl.SetOwner($userSid)");
-        builder.AppendLine("    foreach ($existingRule in @($acl.Access)) { [void]$acl.RemoveAccessRuleSpecific($existingRule) }");
-        builder.AppendLine("    $inheritance = [System.Security.AccessControl.InheritanceFlags]::None");
-        builder.AppendLine("    if ($isDirectory) { $inheritance = [System.Security.AccessControl.InheritanceFlags]::ContainerInherit -bor [System.Security.AccessControl.InheritanceFlags]::ObjectInherit }");
-        builder.AppendLine("    $principals = @($userSid, [System.Security.Principal.SecurityIdentifier]::new('S-1-5-18'), [System.Security.Principal.SecurityIdentifier]::new('S-1-5-32-544'))");
-        builder.AppendLine("    foreach ($principal in $principals) {");
-        builder.AppendLine("      $rule = [System.Security.AccessControl.FileSystemAccessRule]::new($principal, [System.Security.AccessControl.FileSystemRights]::FullControl, $inheritance, [System.Security.AccessControl.PropagationFlags]::None, [System.Security.AccessControl.AccessControlType]::Allow)");
-        builder.AppendLine("      [void]$acl.AddAccessRule($rule)");
-        builder.AppendLine("    }");
-        builder.AppendLine("    Set-Acl -LiteralPath $targetPath -AclObject $acl -ErrorAction Stop");
-        builder.AppendLine("  }");
-        builder.AppendLine("  Set-LifeLinkPrivateAcl $configDirectory $true");
-        builder.AppendLine("  Set-LifeLinkPrivateAcl $configPath $false");
+        builder.AppendLine("  if (-not (Test-Path -LiteralPath $stagingConfigPath -PathType Leaf)) { throw 'The staged WireGuard profile is missing.' }");
+        builder.AppendLine("  $stagingItem = Get-Item -LiteralPath $stagingConfigPath -Force -ErrorAction Stop");
+        builder.AppendLine("  if (($stagingItem.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) { throw 'The staged WireGuard profile cannot be a reparse point.' }");
         builder.AppendLine("  $programData = [System.IO.Path]::GetFullPath([System.Environment]::GetFolderPath([System.Environment+SpecialFolder]::CommonApplicationData))");
         builder.AppendLine("  $trustedStatusPath = $programData");
         builder.AppendLine("  foreach ($segment in @('RHAQUE300','LifeLink','Vpn','WireGuard')) { $trustedStatusPath = Join-Path $trustedStatusPath $segment; if (-not (Test-Path -LiteralPath $trustedStatusPath)) { New-Item -ItemType Directory -Path $trustedStatusPath -ErrorAction Stop | Out-Null }; $directoryItem = Get-Item -LiteralPath $trustedStatusPath -Force -ErrorAction Stop; if (($directoryItem.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) { throw 'The protected WireGuard status path contains a reparse point.' }; $statusAcl = Get-Acl -LiteralPath $trustedStatusPath -ErrorAction Stop; $statusAcl.SetAccessRuleProtection($true, $false); $statusAcl.SetOwner([System.Security.Principal.SecurityIdentifier]::new('S-1-5-18')); foreach ($oldRule in @($statusAcl.Access)) { [void]$statusAcl.RemoveAccessRuleSpecific($oldRule) }; $inherit = [System.Security.AccessControl.InheritanceFlags]::ContainerInherit -bor [System.Security.AccessControl.InheritanceFlags]::ObjectInherit; foreach ($principal in @([System.Security.Principal.SecurityIdentifier]::new('S-1-5-18'), [System.Security.Principal.SecurityIdentifier]::new('S-1-5-32-544'))) { $rule = [System.Security.AccessControl.FileSystemAccessRule]::new($principal, [System.Security.AccessControl.FileSystemRights]::FullControl, $inherit, [System.Security.AccessControl.PropagationFlags]::None, [System.Security.AccessControl.AccessControlType]::Allow); [void]$statusAcl.AddAccessRule($rule) }; $readRule = [System.Security.AccessControl.FileSystemAccessRule]::new($userSid, [System.Security.AccessControl.FileSystemRights]::ReadAndExecute, $inherit, [System.Security.AccessControl.PropagationFlags]::None, [System.Security.AccessControl.AccessControlType]::Allow); [void]$statusAcl.AddAccessRule($readRule); Set-Acl -LiteralPath $trustedStatusPath -AclObject $statusAcl -ErrorAction Stop }");
         builder.AppendLine("  $statusDirectory = Split-Path -Parent $statusPath");
-        builder.AppendLine("  if (-not [string]::Equals([System.IO.Path]::GetFullPath($statusDirectory), [System.IO.Path]::GetFullPath($trustedStatusPath), [System.StringComparison]::OrdinalIgnoreCase)) { throw 'The configured WireGuard status path is outside its protected ProgramData directory.' }");
-        builder.AppendLine("  foreach ($statusFile in @($statusPath, ($statusPath + '.tmp'))) { if (Test-Path -LiteralPath $statusFile) { $statusItem = Get-Item -LiteralPath $statusFile -Force -ErrorAction Stop; if (($statusItem.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) { throw 'A WireGuard status file is a reparse point.' }; Remove-Item -LiteralPath $statusFile -Force -ErrorAction Stop } }");
+        builder.AppendLine("  $configDirectory = Split-Path -Parent $configPath");
+        builder.AppendLine("  if (-not [string]::Equals([System.IO.Path]::GetFullPath($statusDirectory), [System.IO.Path]::GetFullPath($trustedStatusPath), [System.StringComparison]::OrdinalIgnoreCase) -or -not [string]::Equals([System.IO.Path]::GetFullPath($configDirectory), [System.IO.Path]::GetFullPath($trustedStatusPath), [System.StringComparison]::OrdinalIgnoreCase)) { throw 'The configured WireGuard profile and status files must be inside the protected ProgramData directory.' }");
+        builder.AppendLine("  foreach ($protectedFile in @($statusPath, ($statusPath + '.tmp'), $configPath)) { if (Test-Path -LiteralPath $protectedFile) { $protectedItem = Get-Item -LiteralPath $protectedFile -Force -ErrorAction Stop; if (($protectedItem.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) { throw 'A protected WireGuard profile or status file is a reparse point.' }; Remove-Item -LiteralPath $protectedFile -Force -ErrorAction Stop } }");
+        builder.AppendLine("  Copy-Item -LiteralPath $stagingConfigPath -Destination $configPath -Force -ErrorAction Stop");
+        builder.AppendLine("  $activeConfigItem = Get-Item -LiteralPath $configPath -Force -ErrorAction Stop");
+        builder.AppendLine("  if (($activeConfigItem.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) { throw 'The active WireGuard profile cannot be a reparse point.' }");
         builder.AppendLine("  $existingService = Get-Service -Name $serviceName -ErrorAction SilentlyContinue");
         builder.AppendLine("  if ($null -ne $existingService) {");
         builder.AppendLine("    if ($existingService.Status -ne 'Stopped') { throw 'An existing LifeLink WireGuard service is not stopped. Use Disconnect to recover it safely.' }");
