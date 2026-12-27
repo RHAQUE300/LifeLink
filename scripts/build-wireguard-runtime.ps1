@@ -73,7 +73,7 @@ if (-not (Test-Path -LiteralPath $gccExe -PathType Leaf)) {
     Expand-VerifiedArchive -Uri "https://download.wireguard.com/windows-toolchain/distfiles/llvm-mingw-20260311-ucrt-x86_64.zip" -Sha256 "dd4c67d98959479c7be2fb6709ba074475991590848cb9d0eb2620be06b182e1" -Destination $dependencyRoot -StripTopDirectory
 }
 if (-not (Test-Path -LiteralPath (Join-Path $wireGuardNtBin "amd64/wireguard.dll") -PathType Leaf)) {
-    Expand-VerifiedArchive -Uri "https://download.wireguard.com/windows-toolchain/distfiles/wireguard-nt-1.1.zip" -Sha256 "dceb30a9bc4be48cce0f74160fc88a585a2c2627366e8f846fc6658f9038dace" -Destination $dependencyRoot
+    Expand-VerifiedArchive -Uri "https://download.wireguard.com/wireguard-nt/wireguard-nt-1.1.zip" -Sha256 "dceb30a9bc4be48cce0f74160fc88a585a2c2627366e8f846fc6658f9038dace" -Destination $dependencyRoot
 }
 
 $env:PATH = (Join-Path $goRoot "bin") + ";" + $compilerRoot + ";" + $env:PATH
