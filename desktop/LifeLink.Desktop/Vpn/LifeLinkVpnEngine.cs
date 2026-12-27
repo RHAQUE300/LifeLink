@@ -630,8 +630,10 @@ internal sealed class LifeLinkVpnEngine : IDisposable
             var executablePath = Environment.ProcessPath;
             if (string.IsNullOrWhiteSpace(executablePath))
                 throw new IOException("Windows did not provide the LifeLink executable path required by the WireGuard service.");
+            var expectedConfigSha256 = Convert.ToHexString(SHA256.HashData(pinnedConfiguration
+                ?? throw new InvalidOperationException("The pinned WireGuard configuration is unavailable.")));
             var installScript = WindowsWireGuardTunnelService.BuildInstallScript(
-                executablePath, WindowsWireGuardTunnelService.StagedConfigPath, userSid);
+                executablePath, WindowsWireGuardTunnelService.StagedConfigPath, userSid, expectedConfigSha256);
             wireGuardSetupAttempted = true;
             await _killSwitch.EnableAsync(
                 pinnedAddress.ToString(), connector.ConnectionName, VpnProtocol.WireGuard,
