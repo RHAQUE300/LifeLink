@@ -436,26 +436,24 @@
     }
     const connectAutomatic = async () => {
       if (!nativeBridge || typeof nativeBridge.postMessage !== 'function') {
-        state.connectionMessage = 'Open LifeLink Desktop to use the device-wide VPN engine.';
+        state.connectionMessage = 'Open LifeLink Desktop to import and connect a WireGuard profile.';
         update();
         return false;
       }
-      state.mode = 'automatic';
-      state.country = 'all';
-      if (!state.servers.length) await refresh();
-      // A user-initiated automatic reconnect starts a fresh candidate cycle;
-      // failover exclusions only apply within the current connection attempt.
-      state.failedServerIds = [];
-      state.retryCount = 0;
-      const chosen = rankServers(state.servers)[0];
-      if (!chosen) {
-        state.connectionMessage = 'No compatible free relay is currently available. Refresh the directory and try again.';
+      if (isVpnSessionActive(state.connectionStatus)) return false;
+      state.mode = 'wireguard';
+      state.connectionStatus = 'connecting';
+      state.connectionMessage = 'Choose your provider-issued WireGuard .conf file. Its private key stays on this device.';
+      update();
+      try {
+        nativeBridge.postMessage({ type: 'lifelink.vpn.importWireGuard' });
+        return true;
+      } catch (error) {
+        state.connectionStatus = 'error';
+        state.connectionMessage = 'LifeLink could not open the WireGuard profile picker: ' + String(error && error.message || error);
         update();
         return false;
       }
-      state.selectedId = chosen.id;
-      startServer(chosen);
-      return true;
     };
     const toggleConnection = async () => {
       if (['connected', 'connecting', 'error'].includes(state.connectionStatus)) {
@@ -592,7 +590,6 @@
       }
     });
     update();
-    void refresh();
     return { refresh, state };
   }
 
