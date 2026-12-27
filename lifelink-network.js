@@ -373,6 +373,40 @@
         '<pre style="white-space:pre-wrap;overflow-wrap:anywhere;max-height:260px;overflow:auto;font:12px/1.5 monospace;margin:6px 0">' + escapeHtml(latestDiagnostic.message) + '</pre>' +
         '<button type="button" class="btn" data-vpn-action="copy-diagnostics">Copy saved VPN diagnostics</button></details>'
       : '';
+    const liveEventsHtml = managementEvents.length
+      ? '<div style="display:grid;gap:6px;margin-top:8px">' + managementEvents.slice(-20).reverse().map(item =>
+          '<div style="padding:8px 10px;border:1px solid var(--gb);border-radius:9px"><small style="color:var(--mut)">' +
+          escapeHtml(item.timestampUtc) + ' · ' + escapeHtml(item.kind) + (item.state ? ' · ' + escapeHtml(item.state) : '') +
+          '</small><div style="overflow-wrap:anywhere">' + escapeHtml(item.message || item.state || 'VPN event') + '</div></div>').join('') + '</div>'
+      : '<p class="sub">Activity will appear here as LifeLink reports connection, route and tunnel state changes.</p>';
+    const activityHtml = '<details style="margin-top:12px;padding:12px;border:1px solid var(--gb);border-radius:12px">' +
+      '<summary style="cursor:pointer;font-weight:600">VPN activity · ' + managementEvents.length + ' events · ' + escapeHtml(managementState) + '</summary>' +
+      liveEventsHtml + '<button type="button" class="btn" data-vpn-action="copy-live-log" style="margin-top:8px">Copy activity log</button></details>';
+    const history = (state.sessionHistory || []).slice(-5).reverse();
+    const historyHtml = '<details style="margin-top:12px;padding:12px;border:1px solid var(--gb);border-radius:12px">' +
+      '<summary style="cursor:pointer;font-weight:600">Connection history · ' + (state.sessionHistory || []).length + ' saved sessions</summary>' +
+      (history.length ? '<div style="display:grid;gap:8px;margin-top:10px">' + history.map(item =>
+        '<div style="padding:8px 10px;border:1px solid var(--gb);border-radius:9px"><b>' + escapeHtml(item.relay || 'VPN relay') +
+        '</b><div class="sub">' + escapeHtml(item.startedAt || '') + ' · ' + escapeHtml(item.result || 'unknown') +
+        ' · ' + formatDuration(Number(item.durationMs) || 0) + '</div>' +
+        (item.message ? '<small>' + escapeHtml(item.message) + '</small>' : '') + '</div>').join('') + '</div>' :
+        '<p class="sub">Completed VPN sessions will be saved here on this device.</p>') + '</details>';
+    const advancedHtml = '<details style="margin-top:12px;padding:12px;border:1px solid var(--gb);border-radius:12px">' +
+      '<summary style="cursor:pointer;font-weight:600">Advanced connection settings</summary>' +
+      '<div class="row" style="gap:10px;flex-wrap:wrap;margin-top:10px">' +
+      '<label for="lifelink-vpn-protocol" style="font-size:12px;font-weight:600">Protocol preference</label>' +
+      '<select id="lifelink-vpn-protocol" data-vpn-action="protocol" ' + (sessionActive ? 'disabled ' : '') + '>' +
+      '<option value="auto"' + (state.protocolPreference === 'auto' ? ' selected' : '') + '>Automatic (SSTP / L2TP-IPsec)</option>' +
+      '<option value="sstp"' + (state.protocolPreference === 'sstp' ? ' selected' : '') + '>SSTP only</option>' +
+      '<option value="l2tp"' + (state.protocolPreference === 'l2tp' ? ' selected' : '') + '>L2TP/IPsec only</option></select>' +
+      '<label for="lifelink-vpn-retries" style="font-size:12px;font-weight:600">Automatic failover attempts</label>' +
+      '<select id="lifelink-vpn-retries" data-vpn-action="retries" ' + (sessionActive ? 'disabled ' : '') + '>' +
+      [1,2,3,5].map(value => '<option value="' + value + '"' + (Number(state.maxRetries) === value ? ' selected' : '') + '>' + value + '</option>').join('') +
+      '</select></div><p class="sub" style="margin:8px 0 0">WireGuard profiles are imported separately. Unsupported protocols are never silently converted or selected.</p></details>';
+    const securityHtml = '<details style="margin-top:12px;padding:12px;border:1px solid var(--gb);border-radius:12px">' +
+      '<summary style="cursor:pointer;font-weight:600">Security and kill-switch coverage</summary>' +
+      '<p class="sub">When connected, LifeLink verifies the Windows firewall policy and tunnel route before reporting success. The current policy blocks public IPv4 traffic except the selected VPN relay, off-tunnel IPv6, and common DNS, DoT, DoH, DoQ and local name-resolution ports on wired and wireless interfaces.</p>' +
+      '<p class="sub">Important limitation: other adapter classes, custom DNS transports and every possible leak path have not been independently verified. This is not yet an independently audited privacy VPN; do not rely on it for sensitive traffic until live packet-level testing is complete.</p></details>';
     const nativeBridge = root && root.chrome && root.chrome.webview || null;
     const connectDisabled = !nativeBridge || !selected ||
       ['disconnecting'].includes(state.connectionStatus);
@@ -391,6 +425,10 @@
       servers.length ? '' : '<p class="sub">No free VPN servers were returned. Refresh to try again.</p>',
       '<div class="row" style="border-top:1px solid var(--gb);margin-top:14px;padding-top:14px;gap:8px;flex-wrap:wrap"><button type="button" class="btn pri" data-vpn-action="connect" ' + (connectDisabled ? 'disabled' : '') + '>' + connectLabel + '</button><span class="sub" style="margin:0">' + escapeHtml(state.connectionMessage) + runtimeLink + '</span></div>',
       diagnosticHtml,
+      activityHtml,
+      historyHtml,
+      advancedHtml,
+      securityHtml,
       '<p class="sub" style="font-size:11px;margin:12px 0 0">These are volunteer-operated public relays, not audited commercial VPN servers. Availability and privacy practices vary. Do not use unknown relays for sensitive accounts. LifeLink never substitutes paid servers or paid trials.</p>',
       '</section>'
     ].join('');
