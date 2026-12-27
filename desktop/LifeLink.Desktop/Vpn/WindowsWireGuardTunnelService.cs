@@ -189,7 +189,7 @@ internal static class WindowsWireGuardTunnelService
         return DateTime.FromFileTimeUtc((long)lastHandshakeFileTime);
     }
 
-    private static async Task TriggerInitialHandshakeAsync(CancellationToken cancellationToken)
+    internal static async Task TriggerInitialHandshakeAsync(CancellationToken cancellationToken)
     {
         // A single outbound probe causes WireGuard to initiate its Noise
         // handshake even when the machine has no other traffic immediately
