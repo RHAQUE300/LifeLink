@@ -501,9 +501,9 @@ Check(verifyScript.Contains("Get-NetFirewallAddressFilter -AssociatedNetFirewall
       verifyScript.Contains("$ipv6Interface[0].InterfaceType -ne $interfaceType", StringComparison.Ordinal) &&
       verifyScript.Contains("$dnsInterface[0].InterfaceType -ne $interfaceType", StringComparison.Ordinal),
     "periodic verification must inspect the base and relay address, protocol, port and interface filters");
-Check(enableScript.Contains("-RemotePort @('53','853','5353','5355','137')", StringComparison.Ordinal) &&
-      enableScript.Contains("-RemotePort @('53','853','5355')", StringComparison.Ordinal),
-    "DNS, DNS-over-TLS, mDNS, LLMNR and NetBIOS name-resolution ports must be blocked outside the VPN");
+Check(enableScript.Contains("-RemotePort @('53','853','443','5353','5355','137')", StringComparison.Ordinal) &&
+      enableScript.Contains("-RemotePort @('53','853','443','5355')", StringComparison.Ordinal),
+    "DNS, DNS-over-TLS, DNS-over-HTTPS, DNS-over-QUIC, mDNS, LLMNR and NetBIOS ports must be blocked outside the VPN, including private/LAN resolver addresses");
 Check(enableScript.Contains("Get-NetFirewallProfile", StringComparison.Ordinal) &&
       enableScript.Contains("must be enabled for all network profiles", StringComparison.Ordinal) &&
       !enableScript.Contains("Set-NetFirewallProfile", StringComparison.Ordinal),
