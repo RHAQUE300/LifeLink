@@ -339,7 +339,9 @@
     });
   }
 
-  function attachResourceToBubble(state, resource, bubble) {
+  function attachResourceToBubble(state, resource, bubble, origin = "manual") {
+    if (!resource || !bubble) return false;
+    if (origin === "auto" && resource.bubbleLinkOverrides?.[bubble.id] === false) return false;
     let changed = false;
     if (!Array.isArray(resource.bubbleIds)) resource.bubbleIds = [];
     if (!resource.bubbleIds.includes(bubble.id)) {
@@ -352,6 +354,41 @@
       changed = true;
     }
     return changed;
+  }
+
+  function detachResourceFromBubble(resource, bubble) {
+    if (!resource || !bubble) return false;
+    if (!resource.bubbleLinkOverrides || typeof resource.bubbleLinkOverrides !== "object") resource.bubbleLinkOverrides = {};
+    resource.bubbleLinkOverrides[bubble.id] = false;
+    resource.bubbleIds = (Array.isArray(resource.bubbleIds) ? resource.bubbleIds : []).filter(id => id !== bubble.id);
+    bubble.resourceIds = (Array.isArray(bubble.resourceIds) ? bubble.resourceIds : []).filter(id => id !== resource.id);
+    return true;
+  }
+
+  function attachEventToBubble(state, event, bubble, origin = "auto") {
+    if (!event || !bubble) return false;
+    if (origin === "auto" && event.bubbleLinkOverrides?.[bubble.id] === false) return false;
+    let changed = false;
+    if (!Array.isArray(event.bubbleIds)) event.bubbleIds = [];
+    if (!event.bubbleIds.includes(bubble.id)) {
+      event.bubbleIds.push(bubble.id);
+      changed = true;
+    }
+    if (!Array.isArray(bubble.eventIds)) bubble.eventIds = [];
+    if (!bubble.eventIds.includes(event.id)) {
+      bubble.eventIds.push(event.id);
+      changed = true;
+    }
+    return changed;
+  }
+
+  function detachEventFromBubble(event, bubble) {
+    if (!event || !bubble) return false;
+    if (!event.bubbleLinkOverrides || typeof event.bubbleLinkOverrides !== "object") event.bubbleLinkOverrides = {};
+    event.bubbleLinkOverrides[bubble.id] = false;
+    event.bubbleIds = (Array.isArray(event.bubbleIds) ? event.bubbleIds : []).filter(id => id !== bubble.id);
+    bubble.eventIds = (Array.isArray(bubble.eventIds) ? bubble.eventIds : []).filter(id => id !== event.id);
+    return true;
   }
 
   function suggestResourceLink(state, resource, bubble, confidence, reason) {
@@ -371,7 +408,7 @@
   function reconcile(state) {
     if (!state || typeof state !== "object") return false;
     const before = JSON.stringify([
-      state.bubbles || [], state.resources || [], state.bubbleSuggestions || [],
+      state.bubbles || [], state.resources || [], state.events || [], state.bubbleSuggestions || [],
       (state.tasks || []).map(task => [task.id, task.autoBubbleId, task.bubbleIds])
     ]);
     ensureArrays(state);
@@ -382,7 +419,7 @@
       .slice(-300);
     if (state.p && state.p.automaticBubbles === false) {
       return before !== JSON.stringify([
-        state.bubbles, state.resources, state.bubbleSuggestions,
+        state.bubbles, state.resources, state.events || [], state.bubbleSuggestions,
         tasks.map(task => [task.id, task.autoBubbleId, task.bubbleIds])
       ]);
     }
@@ -425,6 +462,7 @@
       bubble.reason = cluster.reason;
       bubble.taskIds = unique(taskIds);
       if (!Array.isArray(bubble.resourceIds)) bubble.resourceIds = [];
+      if (!Array.isArray(bubble.eventIds)) bubble.eventIds = [];
       if (!Number.isFinite(Number(bubble.createdAt))) bubble.createdAt = now();
       if (oldTitle !== bubble.title || JSON.stringify(bubble.taskIds) !== JSON.stringify(taskIds)) bubble.updatedAt = now();
       assignedBubbles.push(bubble);
@@ -442,16 +480,15 @@
       cluster.tasks.forEach(task => {
         taskResourceIds(state, task.id).forEach(resourceId => {
           const resource = state.resources.find(item => item && item.id === resourceId);
-          if (resource) attachResourceToBubble(state, resource, bubble);
+          if (resource) attachResourceToBubble(state, resource, bubble, "auto");
         });
       });
     });
 
-    // A resource can be useful in several activity Bubbles. Attach it automatically
-    // only when its title strongly overlaps the activity; weaker matches are reviewable.
-    const pending = state.bubbleSuggestions.filter(item => item && item.status === "pending").length;
+    // Link resources automatically when their titles overlap the activity.
+    // Manual unlink decisions are stored on the resource and always win.
     state.resources.forEach(resource => {
-      const resourceTokens = tokens(resource.title || "");
+      const resourceTokens = tokens([resource.title, resource.description, resource.url].filter(Boolean).join(" "));
       if (!resourceTokens.length) return;
       assignedBubbles.forEach(bubble => {
         const bubbleTasks = tasks.filter(task => (bubble.taskIds || []).includes(String(task.id)));
@@ -459,17 +496,40 @@
         const shared = intersection(resourceTokens, activityTokens);
         if (!shared.length) return;
         const score = jaccard(resourceTokens, activityTokens);
-        if ((shared.length >= 2 && score >= 0.35) || shared.length >= 3) {
-          attachResourceToBubble(state, resource, bubble);
-        } else if (pending < 50 && score >= 0.18) {
-          suggestResourceLink(state, resource, bubble, Math.min(0.74, 0.35 + score), "Shares the topic “" + shared[0] + "”; confirm before linking.");
+        if ((shared.length >= 2 && score >= 0.35) || (shared.length >= 1 && score >= 0.18)) {
+          attachResourceToBubble(state, resource, bubble, "auto");
+          const legacy = state.bubbleSuggestions.find(item =>
+            item && item.status === "pending" && item.resourceId === resource.id && item.bubbleId === bubble.id
+          );
+          if (legacy) { legacy.status = "accepted"; legacy.decidedAt = now(); }
+        }
+      });
+    });
+
+    // Calendar events are first-class Bubble resources. Use titles, descriptions
+    // and locations so a Chemistry task can collect its relevant study sessions.
+    const events = Array.isArray(state.events) ? state.events : [];
+    events.forEach(event => {
+      if (!event || !event.id || event.status === "cancelled" || event.deleted === true) return;
+      const eventTokens = tokens([
+        event.title, event.summary, event.description, event.location
+      ].filter(Boolean).join(" "));
+      if (!eventTokens.length) return;
+      assignedBubbles.forEach(bubble => {
+        const bubbleTasks = tasks.filter(task => (bubble.taskIds || []).includes(String(task.id)));
+        const activityTokens = unique(bubbleTasks.flatMap(task => tokens(String(task.title || "") + " " + String(task.notes || ""))));
+        const shared = intersection(eventTokens, activityTokens);
+        if (!shared.length) return;
+        const score = jaccard(eventTokens, activityTokens);
+        if ((shared.length >= 2 && score >= 0.3) || (shared.length >= 1 && score >= 0.18)) {
+          attachEventToBubble(state, event, bubble, "auto");
         }
       });
     });
 
     state.bubbleEngine.lastReconciledAt = now();
     return before !== JSON.stringify([
-      state.bubbles, state.resources, state.bubbleSuggestions,
+      state.bubbles, state.resources, state.events || [], state.bubbleSuggestions,
       tasks.map(task => [task.id, task.autoBubbleId, task.bubbleIds])
     ]);
   }
@@ -500,31 +560,54 @@
     ).slice(0, 12);
   }
 
-  function suggestionsHtml() {
+  function eventsForBubble(bubbleId) {
     const state = window.__lifelinkBubbleState;
-    if (!state || !Array.isArray(state.bubbleSuggestions)) return "";
-    const ordered = state.bubbleSuggestions.filter(item => item && item.status === "pending").sort((a, b) => {
-      const ar = state.resources.find(resource => resource && resource.id === a.resourceId);
-      const br = state.resources.find(resource => resource && resource.id === b.resourceId);
-      return resourcePreferenceScore(state, br) - resourcePreferenceScore(state, ar) || (Number(b.confidence) || 0) - (Number(a.confidence) || 0);
-    });
-    const pending = ordered.slice(0, 5);
-    const exposureChanged = pending.some(markSuggestionSurfaced);
-    const ignoredChanged = learnIgnoredSuggestions(state);
-    if ((exposureChanged || ignoredChanged) && typeof save === "function") save();
-    if (!pending.length) return "";
-    const rows = pending.map(item => {
-      const resource = state.resources.find(entry => entry && entry.id === item.resourceId);
-      const bubble = state.bubbles.find(entry => entry && entry.id === item.bubbleId);
-      if (!resource || !bubble) return "";
-      return '<div class="row" style="align-items:center;gap:8px;flex-wrap:wrap;border:0;padding:8px 0">' +
-        '<div style="min-width:0;flex:1"><b>' + escapeHtml(resource.title) + '</b><div class="sub" style="font-size:11px;margin:2px 0">' +
-        escapeHtml(item.reason) + ' · ' + escapeHtml(bubble.title) + '</div></div>' +
-        '<button class="btn pri" data-a="bubbleSuggestionAccept" data-i="' + escapeHtml(item.id) + '">Link</button>' +
-        '<button class="btn" data-a="bubbleSuggestionDismiss" data-i="' + escapeHtml(item.id) + '">Not now</button></div>';
-    }).join("");
-    return '<section class="glass card" style="margin-top:10px;padding:12px"><div class="row" style="align-items:center;justify-content:space-between;border:0;padding:0 0 5px"><b>Suggested Bubble links</b><span class="tag">' + pending.length + '</span></div>' +
-      '<p class="sub" style="font-size:11px;margin:0">LifeLink found a possible connection. Nothing is linked until you approve it.</p>' + rows + '</section>';
+    if (!state || !Array.isArray(state.events)) return [];
+    return state.events.filter(event =>
+      event && Array.isArray(event.bubbleIds) && event.bubbleIds.includes(String(bubbleId))
+    ).slice(0, 20);
+  }
+
+  function linkResourceToBubble(resourceId, bubbleId) {
+    const state = window.__lifelinkBubbleState;
+    const resource = state?.resources?.find(item => item && item.id === String(resourceId));
+    const bubble = state?.bubbles?.find(item => item && item.id === String(bubbleId));
+    if (!resource || !bubble) return false;
+    if (!resource.bubbleLinkOverrides || typeof resource.bubbleLinkOverrides !== "object") resource.bubbleLinkOverrides = {};
+    resource.bubbleLinkOverrides[bubble.id] = true;
+    return attachResourceToBubble(state, resource, bubble, "manual");
+  }
+
+  function unlinkResourceFromBubble(resourceId, bubbleId) {
+    const state = window.__lifelinkBubbleState;
+    const resource = state?.resources?.find(item => item && item.id === String(resourceId));
+    const bubble = state?.bubbles?.find(item => item && item.id === String(bubbleId));
+    if (!resource || !bubble) return false;
+    return detachResourceFromBubble(resource, bubble);
+  }
+
+  function linkEventToBubble(eventId, bubbleId) {
+    const state = window.__lifelinkBubbleState;
+    const event = state?.events?.find(item => item && item.id === String(eventId));
+    const bubble = state?.bubbles?.find(item => item && item.id === String(bubbleId));
+    if (!event || !bubble) return false;
+    if (!event.bubbleLinkOverrides || typeof event.bubbleLinkOverrides !== "object") event.bubbleLinkOverrides = {};
+    event.bubbleLinkOverrides[bubble.id] = true;
+    return attachEventToBubble(state, event, bubble, "manual");
+  }
+
+  function unlinkEventFromBubble(eventId, bubbleId) {
+    const state = window.__lifelinkBubbleState;
+    const event = state?.events?.find(item => item && item.id === String(eventId));
+    const bubble = state?.bubbles?.find(item => item && item.id === String(bubbleId));
+    if (!event || !bubble) return false;
+    return detachEventFromBubble(event, bubble);
+  }
+
+  function suggestionsHtml() {
+    // Resource and calendar matches are linked automatically. This remains as a
+    // compatibility hook for older workspace renderers, but no approval queue is shown.
+    return "";
   }
 
   function acceptSuggestion(id) {
@@ -573,6 +656,11 @@
     bindState,
     taskGroups,
     resourcesForBubble,
+    eventsForBubble,
+    linkResourceToBubble,
+    unlinkResourceFromBubble,
+    linkEventToBubble,
+    unlinkEventFromBubble,
     resourcePreferenceKey,
     resourcePreferenceScore,
     recordResourceInteraction,
