@@ -13,7 +13,7 @@ LifeLink uses Windows Shell icons for installed desktop and packaged apps, and t
 - Back and Forward use the WebView2 history. When there is no earlier website entry, Back returns through website history and then to the workspace/search page that opened the website.
 - Address/search, refresh, bookmark, download handling and the existing LifeLink page-reading actions are available in the native toolbar.
 - WebView2 uses a persistent local profile at `%LOCALAPPDATA%\LifeLink\WebView2`. Its sessions are separate from your normal Edge profile; sign in to a website once in LifeLink.
-- Script-created `about:blank` popup requests are handled inside the originating WebView2 pane so links that request a new window do not unexpectedly create a second LifeLink window.
+- Script-created `about:blank` popup documents use an initialized WebView2 surface inside the LifeLink window. This preserves the opener relationship and lets the popup populate itself or navigate later without creating a separate native window. The workspace's four-pane limit still applies.
 - LifeLink does not rewrite websites or bypass authentication, provider policies, DRM, anti-bot checks or OAuth rules. Some providers may still refuse to run in an embedded WebView2.
 
 ## Apps tab handoff
