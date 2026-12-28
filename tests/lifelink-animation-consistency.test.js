@@ -76,8 +76,10 @@ assert.match(motion, /@media \(prefers-reduced-motion: reduce\) \{[\s\S]*?#ll-co
   'OS reduced motion must leave Collaboration Mode visible without its entrance keyframe');
 assert.match(motion, /html, body, \*, \*::before, \*::after\s*\{[\s\S]*?animation:\s*none\s*!important;[\s\S]*?transition:\s*none\s*!important;[\s\S]*?scroll-behavior:\s*auto\s*!important;/,
   'OS reduced motion must disable animation, transitions and smooth scrolling globally');
-assert.match(html, /lifelink-disclosure-stability-v1[\s\S]*?details::details-content[\s\S]*?block-size:auto!important[\s\S]*?transition:none!important/,
-  'all native disclosures must retain intrinsic height and avoid competing height animations');
+assert.match(html, /lifelink-disclosure-stability-v1[\s\S]*?details::details-content[\s\S]*?block-size:auto!important/,
+  'all native disclosures must retain intrinsic height rather than interpolate layout height');
+assert.doesNotMatch(html, /details::details-content[\s\S]{0,500}transition:[^;{}]*(?:block-size|height)/i,
+  'native disclosure transitions must never animate layout height');
 assert.match(html, /details::details-content\s*\{[\s\S]*?opacity:0;[\s\S]*?transform:translateY\(-4px\);[\s\S]*?content-visibility:hidden;[\s\S]*?opacity var\(--ll-motion-exit\)[\s\S]*?transform var\(--ll-motion-exit\)[\s\S]*?content-visibility var\(--ll-motion-exit\) allow-discrete/i,
   'native disclosures must fade and slide closed with a discrete visibility transition');
 assert.match(html, /details\[open\]::details-content\s*\{[\s\S]*?opacity:1;[\s\S]*?transform:translateY\(0\);[\s\S]*?content-visibility:visible;[\s\S]*?opacity var\(--ll-motion-enter\)[\s\S]*?transform var\(--ll-motion-enter\)[\s\S]*?content-visibility var\(--ll-motion-enter\) allow-discrete/i,
