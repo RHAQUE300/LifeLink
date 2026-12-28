@@ -1427,7 +1427,7 @@ public partial class MainWindow : Window
         _workspaceShowOnlyActivePane = false;
         if (_workspacePanes.Count >= MaxWorkspacePanes)
         {
-            StatusText.Text = "This workspace already has four independent windows. Close one before adding another.";
+            StatusText.Text = "This workspace already has sixteen independent windows. Close one before adding another.";
             return;
         }
 
@@ -1981,6 +1981,7 @@ public partial class MainWindow : Window
                     break;
 
                 case "lifelink.openWebApp":
+                {
                     var bubbleWindow = root.TryGetProperty("bubbleWindow", out var bubbleValue) &&
                                        bubbleValue.ValueKind == JsonValueKind.True;
                     var bubbleId = GetString(root, "bubbleId");
@@ -2006,6 +2007,7 @@ public partial class MainWindow : Window
                             GetString(root, "appId"));
                     }
                     break;
+                }
 
                 case "lifelink.openWebWorkspace":
                     _ = OpenWebWorkspaceAsync(root.Clone());
@@ -3820,13 +3822,14 @@ public partial class MainWindow : Window
         var shift = (Keyboard.Modifiers & ModifierKeys.Shift) != 0;
         if (control && e.Key == Key.W)
         {
-            if (_activeWorkspacePane?.IsBubbleWindow == true)
+            var activePane = _activeWorkspacePane;
+            if (activePane?.IsBubbleWindow == true)
             {
                 // Bubble windows are persistent switcher entries. Ctrl+W must
                 // not dismiss one; Ctrl+Shift+W closes only the active Bubble
                 // window and leaves every other Bubble/standalone pane intact.
                 if (shift)
-                    CloseWorkspacePane(_activeWorkspacePane);
+                    CloseWorkspacePane(activePane);
                 e.Handled = true;
                 return;
             }
