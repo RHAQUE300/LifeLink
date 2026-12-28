@@ -68,9 +68,10 @@ assert.match(host, /private void CloseWorkspacePane\(WorkspacePane pane\)/, 'eac
 assert.match(host, /private void ConfigureAppView\(WorkspacePane pane\)/, 'navigation must be configured per pane');
 assert.match(host, /private async void HandlePopupRequest\(WorkspacePane pane, CoreWebView2NewWindowRequestedEventArgs args\)/, 'popup requests must be handled asynchronously with a WebView2 deferral');
 assert.match(host, /args\.GetDeferral\(\)/, 'about:blank popups must wait for their new browser surface to initialise');
-assert.match(host, /args\.NewWindow = pane\.View\.CoreWebView2/, 'blank popup links must remain in the originating WebView2 window');
+assert.match(host, /args\.NewWindow = popupCore/, 'script-created blank popup documents must stay inside the LifeLink workspace window');
 assert.match(host, /SetToolbarVisible\(true\)/, 'the native browser toolbar must remain available after a pane is activated');
-assert.match(readme, /Script-created `about:blank` popup requests are handled inside the originating WebView2 pane/, 'desktop documentation must describe same-window popup handling');
+assert.match(host, /_toolbarHideTimer = new\(\) \{ Interval = TimeSpan\.FromMilliseconds\(5000\) \}/, 'the browser toolbar must not disappear immediately after navigation controls are used');
+assert.match(readme, /Script-created `about:blank` popup documents use an initialized WebView2 surface inside the LifeLink window/, 'desktop documentation must describe in-window popup handling');
 assert.match(host, /private void App_NavigationStarting\(WorkspacePane pane, CoreWebView2NavigationStartingEventArgs e\)/,
   'navigation interception must preserve pane identity');
 assert.match(host, /ActiveAppCore\?\.GoBack\(\)|ActiveAppCore!\.GoBack\(\)/,
