@@ -564,7 +564,20 @@ body:not(.rm) .af-note-menu[open]>.af-note-content,body:not(.rm) .ai-process[ope
 .todo-event-source{margin-left:auto}
 #note-ink-canvas{touch-action:pan-y;-ms-touch-action:pan-y}
 select{appearance:auto;-webkit-appearance:menulist;cursor:pointer;position:relative;z-index:1;pointer-events:auto}
-.todo-controls select{min-height:38px}
+.todo-controls select,.todo-style-select{min-height:38px}
+#modal-card .todo-style-select{
+ box-sizing:border-box;width:100%;min-height:40px;margin:4px 0 8px;padding:9px 38px 9px 12px;
+ border:1px solid var(--gb);border-radius:12px;
+ background-color:var(--g);color:var(--tx);font:inherit;
+ box-shadow:0 4px 14px rgba(50,70,120,.06);
+ appearance:none;-webkit-appearance:none;
+ background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23818da5' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+ background-repeat:no-repeat;background-position:right 12px center;
+ transition:border-color var(--ll-motion-normal) var(--ll-motion-ease),box-shadow var(--ll-motion-normal) var(--ll-motion-ease),background-color var(--ll-motion-normal) var(--ll-motion-ease);
+}
+#modal-card .todo-style-select:hover{border-color:var(--ac)}
+#modal-card .todo-style-select:focus-visible{outline:2px solid var(--ac);outline-offset:2px;box-shadow:0 0 0 4px rgba(79,124,255,.12)}
+[data-theme=dark] #modal-card .todo-style-select{background-color:rgba(255,255,255,.07);color:var(--tx)}
 .note-task-suggestions{display:grid;gap:8px;max-height:52vh;overflow:auto}
 .note-task-suggestion{display:flex;align-items:flex-start;gap:10px;padding:11px 12px;border:1px solid var(--gb);border-radius:12px;background:var(--g);cursor:pointer}
 .note-task-suggestion>span{display:grid;gap:3px;min-width:0}
@@ -2267,7 +2280,7 @@ function loadUserSession(){
   if(!S.recoveryPlan||typeof S.recoveryPlan!=='object'||Array.isArray(S.recoveryPlan)||!Array.isArray(S.recoveryPlan.steps)){S.recoveryPlan=null;}else{S.recoveryPlan.steps=S.recoveryPlan.steps.filter(x=>x&&typeof x==='object'&&!Array.isArray(x)).slice(0,80).map((x,i)=>({id:String(x.id||('recovery-'+i+'-'+Date.now())).slice(0,100),taskId:String(x.taskId||'').slice(0,100),title:String(x.title||'Recovery step').slice(0,180),detail:String(x.detail||'').slice(0,1200),estimate:String(x.estimate||'').slice(0,80),status:['pending','in_progress','blocked','done'].includes(x.status)?x.status:'pending',blocker:String(x.blocker||'').slice(0,800),blockedFrom:x.blockedFrom==='in_progress'?'in_progress':'pending',createdAt:Number(x.createdAt)||Date.now(),startedAt:Number(x.startedAt)||0,completedAt:Number(x.completedAt)||0}));if(!S.recoveryPlan.steps.length)S.recoveryPlan=null;else{S.recoveryPlan.id=String(S.recoveryPlan.id||uid()).slice(0,100);S.recoveryPlan.title=String(S.recoveryPlan.title||'Overdue task recovery').slice(0,120);S.recoveryPlan.rationale=String(S.recoveryPlan.rationale||'').slice(0,1800);S.recoveryPlan.createdAt=Number(S.recoveryPlan.createdAt)||Date.now();S.recoveryPlan.updatedAt=Number(S.recoveryPlan.updatedAt)||S.recoveryPlan.createdAt;}}
   if(!S.recoveryAlert||typeof S.recoveryAlert!=='object'||Array.isArray(S.recoveryAlert))S.recoveryAlert={seenTaskIds:[]};if(!Array.isArray(S.recoveryAlert.seenTaskIds))S.recoveryAlert.seenTaskIds=[];S.recoveryAlert.seenTaskIds=S.recoveryAlert.seenTaskIds.map(String).slice(-500);
   if(!S.recoveryMode||typeof S.recoveryMode!=='object'||Array.isArray(S.recoveryMode))S.recoveryMode={startedAt:0,until:0,date:'',essentialTaskIds:[]};
-  S.recoveryMode.startedAt=Number(S.recoveryMode.startedAt)||0;S.recoveryMode.until=Number(S.recoveryMode.until)||0;S.recoveryMode.date=/^\\d{4}-\\d{2}-\\d{2}$/.test(String(S.recoveryMode.date||''))?S.recoveryMode.date:'';S.recoveryMode.essentialTaskIds=Array.isArray(S.recoveryMode.essentialTaskIds)?S.recoveryMode.essentialTaskIds.map(String).slice(0,2):[];
+  S.recoveryMode.startedAt=Number(S.recoveryMode.startedAt)||0;S.recoveryMode.until=Number(S.recoveryMode.until)||0;S.recoveryMode.date=/^\d{4}-\d{2}-\d{2}$/.test(String(S.recoveryMode.date||''))?S.recoveryMode.date:'';S.recoveryMode.essentialTaskIds=Array.isArray(S.recoveryMode.essentialTaskIds)?S.recoveryMode.essentialTaskIds.map(String).slice(0,2):[];
   if(!S.oauth || typeof S.oauth!=='object') S.oauth = base.oauth;
   if(!S.oauth.connected || typeof S.oauth.connected!=='object') S.oauth.connected = {};
   if(!Array.isArray(S.googleServices))S.googleServices=[];
@@ -2819,7 +2832,7 @@ function checkTaskCalendarReminders(){
  }
  if(S.p?.nCal!==false){
   const local=(S.events||[]).map(event=>({id:'local:'+event.id,title:event.title,date:event.date,time:event.time,googleId:event.googleId,googleAccountId:event.googleAccountId,connector:'LifeLink Calendar'}));
-  const remote=(googleCalendarEvents||[]).map(event=>({id:'google:'+googleCalendarEventKey(event),title:event.summary,date:googleEventDay(event),time:googleEventTime(event),startAt:googleEventStart(event),googleId:event.id,googleAccountId:event._lifeLinkGoogleAccountId||'',connector:'Google Calendar',url:event.htmlLink}));
+  const remote=(googleCalendarEvents||[]).filter(event=>!calendarRemoteEventIsRepresented(event)).map(event=>({id:'google:'+googleCalendarEventKey(event),title:event.summary,date:googleEventDay(event),time:googleEventTime(event),startAt:googleEventStart(event),googleId:event.id,googleAccountId:event._lifeLinkGoogleAccountId||'',connector:'Google Calendar',url:event.htmlLink}));
   for(const event of [...local,...remote]){
    if(!event.id||!event.date||!isDate(String(event.date).slice(0,10)))continue;
    const date=String(event.date).slice(0,10);let start=null;
@@ -5245,7 +5258,7 @@ todo:()=>`<h1>To Do</h1><div class="glass card todo-hub"><div class="todo-contro
 calendar:()=>{const c=U.cm,y=c.getFullYear(),m=c.getMonth(),wk=U.cv=='Week',W=S.p.wk=='Mon'?1:0,st=wk?new Date(y,m,c.getDate()-(c.getDay()-W+7)%7):new Date(y,m,1-(new Date(y,m,1).getDay()-W+7)%7),td=ymd(new Date()),calendarOutcomes=taskOutcomeDataset();let cells='';
  for(let i=0;i<(wk?7:42);i++){const d=new Date(st);d.setDate(st.getDate()+i);const k=ymd(d);
   const local=S.events.filter(e=>e.date==k).sort((a,b)=>(a.time||'').localeCompare(b.time||'')).map(e=>`<span class="ev" data-a="evedit" data-i="${e.id}">${e.time||''} ${esc(e.title)}</span>`).join('');
-  const mappedGoogleIds=new Set((S.events||[]).filter(event=>event.googleId&&event.googleAccountId).map(event=>String(event.googleAccountId)+':'+String(event.googleId)));const remote=googleCalendarEvents.filter(e=>googleEventDay(e)==k&&!mappedGoogleIds.has(googleCalendarEventKey(e))).sort((a,b)=>(googleEventTime(a)||'').localeCompare(googleEventTime(b)||'')).map(e=>`<span class="google-calendar-event-row"><button type="button" class="ev gcal" data-a="gcaleventedit" data-i="${esc(googleCalendarEventKey(e))}" title="Edit Google Calendar event">${googleEventTime(e)||''} ▣ ${esc(e.summary||'Untitled event')}</button><button type="button" class="google-calendar-event-delete" data-a="gcaleventdelete" data-i="${esc(googleCalendarEventKey(e))}" aria-label="Delete Google Calendar event" title="Delete event">×</button></span>`).join('');
+  const remote=googleCalendarEvents.filter(e=>googleEventDay(e)==k&&!calendarRemoteEventIsRepresented(e)).sort((a,b)=>(googleEventTime(a)||'').localeCompare(googleEventTime(b)||'')).map(e=>`<span class="google-calendar-event-row"><button type="button" class="ev gcal" data-a="gcaleventedit" data-i="${esc(googleCalendarEventKey(e))}" title="Edit Google Calendar event">${googleEventTime(e)||''} ▣ ${esc(e.summary||'Untitled event')}</button><button type="button" class="google-calendar-event-delete" data-a="gcaleventdelete" data-i="${esc(googleCalendarEventKey(e))}" aria-label="Delete Google Calendar event" title="Delete event">×</button></span>`).join('');
   const completed=calendarOutcomes.filter(item=>item.completedAt&&ymd(new Date(item.completedAt))===k).map(item=>'<span class="ev done" title="Completed on '+k+'">✓ '+esc(item.title)+'</span>').join('');
   const dismissed=calendarOutcomes.filter(item=>item.dismissedAt&&ymd(new Date(item.dismissedAt))===k).map(item=>'<span class="ev dismissed" title="Dismissed on '+k+'">× '+esc(item.title)+'</span>').join('');
   const overdue=calendarOutcomes.filter(item=>item.missedDeadline&&item.dueAt===k).map(item=>{
@@ -5311,7 +5324,7 @@ function tl(){
  const tasks=(S.tasks||[]).filter(taskMatches).sort((a,b)=>(a.due||'9999-12-31').localeCompare(b.due||'9999-12-31')||String(a.title||'').localeCompare(String(b.title||'')));
  const local=(S.events||[]).filter(event=>!dismissedCalendarSources.has('lifelink:calendar:'+String(event.id))&&dateAllowed(String(event.date||''))&&(String(event.title||'')+' '+String(event.date||'')+' '+String(event.time||'')).toLowerCase().includes(q))
   .map(event=>({kind:'local',id:event.id,title:event.title||'Untitled event',date:event.date||'',time:event.time||'',source:'LifeLink calendar',event}));
- const remote=(googleCalendarEvents||[]).filter(event=>event.status!=='cancelled'&&!dismissedCalendarSources.has('google:calendar:'+googleCalendarEventKey(event))&&!dismissedCalendarSources.has('google:calendar:'+String(event.id))&&dateAllowed(googleEventDay(event))&&
+ const remote=(googleCalendarEvents||[]).filter(event=>event.status!=='cancelled'&&!calendarRemoteEventIsRepresented(event)&&!dismissedCalendarSources.has('google:calendar:'+googleCalendarEventKey(event))&&!dismissedCalendarSources.has('google:calendar:'+String(event.id))&&dateAllowed(googleEventDay(event))&&
   (String(event.summary||'')+' '+googleEventDay(event)+' '+(googleEventTime(event)||'')+' '+(event.location||'')).toLowerCase().includes(q))
   .map(event=>({kind:'google',id:event.id,title:event.summary||'Untitled event',date:googleEventDay(event),time:googleEventTime(event),source:'Google Calendar',event}));
  const eventItems=[...local,...remote].sort((a,b)=>(a.date+'T'+(a.time||'00:00')).localeCompare(b.date+'T'+(b.time||'00:00')));
@@ -5854,6 +5867,11 @@ function render(){
     window.LifeLinkUIState?.afterRender('auth');
     return;
   }
+
+  // Reconcile imported connector copies before any view reads the shared
+  // calendar collection, so Calendar, To Do, reminders and Bubbles share one
+  // canonical local event per external calendar item.
+  if(calendarMergeDuplicateExternalEvents())save();
 
   // Keep the shared navigation visible whenever the authenticated app renders.
   // This also covers sessions restored by bootAuth() after a page refresh.
@@ -8923,7 +8941,7 @@ function googleTaskRemoteDone(task){return String(task?.status||'').toLowerCase(
 function googleTaskPayload(task){
  const payload={title:String(task.title||'Untitled task').slice(0,1024),notes:String(task.notes||'').slice(0,8192),status:task.done?'completed':'needsAction'};
  const due=String(task.due||'').slice(0,10);
- payload.due=/^\\d{4}-\\d{2}-\\d{2}$/.test(due)?due+'T00:00:00.000Z':'';
+ payload.due=/^\d{4}-\d{2}-\d{2}$/.test(due)?due+'T00:00:00.000Z':'';
  return payload;
 }
 function googleTaskQueueDelete(task){
@@ -9248,13 +9266,13 @@ function googleEventTime(e){const v=googleEventStart(e);if(v.length<=10)return '
 function calendarExternalUid(event){return String(event?.calendarExternalUid||event?.iCalUID||event?.iCalUId||'').trim().toLocaleLowerCase()}
 function calendarExternalKey(uid,date,time=''){
  const identity=String(uid||'').trim().toLocaleLowerCase(),day=String(date||'').slice(0,10),clock=String(time||'').trim().slice(0,5);
- return identity&&/^\\d{4}-\\d{2}-\\d{2}$/.test(day)?identity+'|'+day+'|'+clock:'';
+ return identity&&/^\d{4}-\d{2}-\d{2}$/.test(day)?identity+'|'+day+'|'+clock:'';
 }
 function calendarEventIdentity(event){
  const uid=calendarExternalUid(event),key=calendarExternalKey(uid,event?.date,event?.time);
  if(key)return 'ical:'+key;
  if(event&&(event.googleImported===true||event.microsoft365Imported===true)){
-  const title=String(event.title||'').normalize('NFKC').toLowerCase().replace(/[^\\p{L}\\p{N}]+/gu,' ').trim();
+  const title=String(event.title||'').normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim();
   const date=String(event.date||'').slice(0,10),time=String(event.time||'').slice(0,5);
   if(title&&date)return 'imported:'+title+'|'+date+'|'+time;
  }
@@ -9428,7 +9446,7 @@ async function refreshGoogleCalendar(){
     }
     continue;
    }
-   if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(date))continue;
+   if(!/^\d{4}-\d{2}-\d{2}$/.test(date))continue;
    const localTime=time?(()=>{const parsed=new Date(remoteStart);return Number.isNaN(parsed.getTime())?time:String(parsed.getHours()).padStart(2,'0')+':'+String(parsed.getMinutes()).padStart(2,'0')})():'';
    const imported={id:uid(),title:String(remote.summary||'Untitled event').slice(0,180),date,time:localTime,location:String(remote.location||''),description:String(remote.description||''),calendarExternalUid:externalUid,googleImported:true,src:'Google Calendar',createdAt:Date.now(),updatedAt:Date.now()};
    S.events.push(imported);
@@ -9443,7 +9461,7 @@ async function refreshGoogleCalendar(){
   for(const account of accounts){
    const accountId=String(account.id);
    for(const local of (S.events||[])){
-    if(!local?.id||!/^\\d{4}-\\d{2}-\\d{2}$/.test(String(local.date||'').slice(0,10)))continue;
+    if(!local?.id||!/^\d{4}-\d{2}-\d{2}$/.test(String(local.date||'').slice(0,10)))continue;
     const unassignedLegacy=!!local.googleId&&!local.googleAccountId&&googleCalendarItemLinks(local).every(link=>!link.accountId);
     if(unassignedLegacy)continue;
     const link=googleCalendarItemLink(local,accountId);
@@ -10214,8 +10232,8 @@ function parseWhen(s){
   const mk=(mi,d)=>{if(d<1||d>31)return '';const n=new Date(),y=n.getFullYear();let dt=new Date(y,mi,d);if(dt.getMonth()!==mi)return '';
     if(dt<new Date(y,n.getMonth(),n.getDate()))dt=new Date(y+1,mi,d);return ymd(dt)};
   if(m=t.match(/\b(\d{4})-(\d{2})-(\d{2})\b/)){date=m[0];cut(m[0])}
-  else if(m=t.match(new RegExp('\\b(?:on\\s+|by\\s+|due\\s+)?'+MONRE+'\\.?\\s+(\\d{1,2})(?:st|nd|rd|th)?\\b','i'))){const d=mk(MON3.indexOf(m[1].slice(0,3).toLowerCase()),+m[2]);if(d){date=d;cut(m[0])}}
-  if(!date&&(m=t.match(new RegExp('\\b(?:on\\s+|by\\s+|due\\s+)?(\\d{1,2})(?:st|nd|rd|th)?\\s+(?:of\\s+)?'+MONRE+'\\b','i')))){const d=mk(MON3.indexOf(m[2].slice(0,3).toLowerCase()),+m[1]);if(d){date=d;cut(m[0])}}
+  else if(m=t.match(new RegExp('\\b(?:on\\s+|by\\s+|due\\s+)?'+MONRE+'\\.?\\s+(\d{1,2})(?:st|nd|rd|th)?\\b','i'))){const d=mk(MON3.indexOf(m[1].slice(0,3).toLowerCase()),+m[2]);if(d){date=d;cut(m[0])}}
+  if(!date&&(m=t.match(new RegExp('\\b(?:on\\s+|by\\s+|due\\s+)?(\d{1,2})(?:st|nd|rd|th)?\\s+(?:of\\s+)?'+MONRE+'\\b','i')))){const d=mk(MON3.indexOf(m[2].slice(0,3).toLowerCase()),+m[1]);if(d){date=d;cut(m[0])}}
   if(!date){
     if(m=t.match(/\bday after tomorrow\b/i)){date=add(2);cut(m[0])}
     else if(m=t.match(/\bin\s+(\d{1,3})\s+days?\b/i)){date=add(+m[1]);cut(m[0])}
@@ -11979,12 +11997,12 @@ async function aiExportMessage(index,format){
     if(format==="txt")file=blob(text,"text/plain;charset=utf-8");
     else if(format==="md")file=blob(text,"text/markdown;charset=utf-8");
     else if(format==="html")file=blob('<!doctype html><meta charset="utf-8"><title>LifeLink AI</title><article style="max-width:850px;margin:40px auto;font:16px/1.65 system-ui;white-space:pre-wrap">'+aiEscapeXml(text)+'</article>',"text/html;charset=utf-8");
-    else if(format==="rtf")file=blob("{\\rtf1\\ansi\\deff0 "+text.replace(/[\\{}]/g,ch=>"\\"+ch).replace(/\n/g,"\\par ")+"}","application/rtf");
+    else if(format==="rtf")file=blob("{\\rtf1\\ansi\deff0 "+text.replace(/[\\{}]/g,ch=>"\\"+ch).replace(/\n/g,"\par ")+"}","application/rtf");
     else if(format==="json")file=blob(JSON.stringify({application:"LifeLink",createdAt:new Date().toISOString(),content:text,verification:m.process||[]},null,2),"application/json");
     else if(format==="csv")file=blob("Line\r\n"+text.split(/\r?\n/).map(x=>'"'+x.replace(/"/g,'""')+'"').join("\r\n"),"text/csv;charset=utf-8");
     else if(format==="tsv")file=blob("Line\r\n"+text.split(/\r?\n/).map(x=>'"'+x.replace(/"/g,'""')+'"').join("\r\n"),"text/tab-separated-values;charset=utf-8");
     else if(format==="xml")file=blob('<?xml version="1.0" encoding="UTF-8"?><answer xmlns="https://lifelink.app/schema/answer"><content>'+aiEscapeXml(text)+'</content></answer>',"application/xml");
-    else if(format==="tex")file=blob("\\documentclass{article}\n\\usepackage[utf8]{inputenc}\n\\begin{document}\n"+text.replace(/([#$%&_{}])/g,"\\$1").replace(/\n/g,"\n\\par\n")+"\n\\end{document}","application/x-tex");
+    else if(format==="tex")file=blob("\documentclass{article}\n\\usepackage[utf8]{inputenc}\n\\begin{document}\n"+text.replace(/([#$%&_{}])/g,"\\$1").replace(/\n/g,"\n\par\n")+"\n\\end{document}","application/x-tex");
     else if(["svg","png","jpg","webp"].includes(format)){
       const svg=aiTextPoster(text);
       file=format==="svg"?blob(svg,"image/svg+xml"):await aiSvgToRaster(svg,format==="jpg"?"image/jpeg":format==="webp"?"image/webp":"image/png");
