@@ -9278,7 +9278,9 @@ function calendarExternalKey(uid,date,time=''){
 function calendarEventIdentity(event){
  const uid=calendarExternalUid(event),key=calendarExternalKey(uid,event?.date,event?.time);
  if(key)return 'ical:'+key;
- if(event&&(event.googleImported===true||event.microsoft365Imported===true)){
+ const connectorLinked=!!event&&(event.googleImported===true||event.microsoft365Imported===true||
+  !!event.googleId||!!event.microsoft365EventId||(event.googleEventLinks||[]).length>0||(event.microsoft365EventLinks||[]).length>0);
+ if(connectorLinked){
   const title=String(event.title||'').normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim();
   const date=String(event.date||'').slice(0,10),time=String(event.time||'').slice(0,5);
   if(title&&date)return 'imported:'+title+'|'+date+'|'+time;
@@ -9341,10 +9343,10 @@ function calendarFindExternalEvent(uid,date,time=''){
 function calendarRemoteEventIsRepresented(remote){
  if(!remote?.id)return false;
  const accountId=String(remote._lifeLinkGoogleAccountId||''),remoteStart=googleEventStart(remote);
- const externalKey=calendarExternalKey(String(remote.iCalUID||''),googleEventDay(remote),remoteStart.length>10?remoteStart.slice(11,16):'');
+ const remoteTime=remoteStart.length>10?remoteStart.slice(11,16):'';
  return (S.events||[]).some(local=>{
   if(googleCalendarItemLinks(local).some(link=>String(link.accountId||'')===accountId&&String(link.eventId||'')===String(remote.id)))return true;
-  return !!externalKey&&calendarExternalKey(calendarExternalUid(local),local.date,local.time)===externalKey;
+  return !!remote.iCalUID&&calendarFindExternalEvent(String(remote.iCalUID),googleEventDay(remote),remoteTime)?.id===local.id;
  });
 }
 function calendarMergeDuplicateExternalEvents(){
@@ -9437,8 +9439,9 @@ async function refreshGoogleCalendar(){
      updatedAt:remote.updated||existingLink?.updatedAt||''
     });
     const remoteUpdated=Date.parse(remote.updated||'')||0,lastRemote=Number(link.lastSyncedRemoteAt)||0;
-    const localUpdated=Number(link.lastSyncedLocalAt)||Number(linked.updatedAt)||Number(linked.createdAt)||0;
-    const localChanged=localUpdated>lastRemote&&Number(link.lastSyncedLocalAt)>0;
+    const syncedLocalAt=Number(link.lastSyncedLocalAt)||0;
+    const localUpdated=Number(linked.updatedAt)||Number(linked.createdAt)||syncedLocalAt;
+    const localChanged=syncedLocalAt>0&&localUpdated>syncedLocalAt;
     if(remoteUpdated>lastRemote&&(!localChanged||remoteUpdated>=localUpdated)){
      linked.title=String(remote.summary||linked.title||'Untitled event').slice(0,180);
      linked.date=date;
