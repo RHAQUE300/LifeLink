@@ -1764,7 +1764,7 @@ html,body,*{scrollbar-width:none!important;scrollbar-color:transparent transpare
 }
 </style>
 <link rel="stylesheet" href="./lifelink-motion.css" id="lifelink-motion-system">
-</head><body><div id="ll-startup-screen" role="status" aria-live="polite"><div class="ll-startup-inner"><div class="ll-startup-brand"><img src="./lifelink-logo.webp" alt=""><strong>LifeLink</strong></div><div class="ll-startup-status"><span id="ll-startup-label">Starting LifeLink…</span><div class="ll-startup-track"><i id="ll-startup-progress"></i></div></div></div></div>
+<style id="lifelink-island-exit-motion-v1">#island.closing{visibility:visible;pointer-events:none;opacity:0;transform:translateY(-14px) scale(.96)}#island.closing.google-manager-open{opacity:0;transform:translateY(-10px) scale(.985)}@media(prefers-reduced-motion:reduce){#island{transition:none!important}}</style></head><body><div id="ll-startup-screen" role="status" aria-live="polite"><div class="ll-startup-inner"><div class="ll-startup-brand"><img src="./lifelink-logo.webp" alt=""><strong>LifeLink</strong></div><div class="ll-startup-status"><span id="ll-startup-label">Starting LifeLink…</span><div class="ll-startup-track"><i id="ll-startup-progress"></i></div></div></div></div>
 
 <header class="glass" id="app-header" style="display:none">
   <a class="logo" href="#/home" aria-label="LifeLink home" aria-keyshortcuts="Alt+H" title="Home · Alt+H (Option+H on Mac; Ctrl+Alt+H on Chromebook)">
@@ -2690,6 +2690,7 @@ function notificationPreferenceKey(n){
  return [String(n.type||'Other'),notificationProvider(n),notificationSender(n),notificationEventType(n)].join('|').toLowerCase();
 }
 function notificationRuleKey(n){return 'rule:'+notificationPreferenceKey(n)}
+function notificationFamilyRuleKey(n){return 'rule:family:'+String(n.type||'Other').toLowerCase()+'|'+notificationProvider(n)+'|'+notificationSender(n)}
 function recordNotificationFeedback(n,action){
  if(!S||!n)return;
  if(!S.aiNotificationPrefs||typeof S.aiNotificationPrefs!=='object')S.aiNotificationPrefs={};
@@ -2700,8 +2701,14 @@ function recordNotificationFeedback(n,action){
  if(action==='open')entry.opened=(entry.opened||0)+1;
  if(action==='useful')entry.useful=(entry.useful||0)+1;
  entry.lastActionAt=Date.now();
- if(action==='notUseful'||action==='dismiss')S.aiNotificationPrefs[notificationRuleKey(n)]={bucket:'other',sender:notificationSender(n),eventType:notificationEventType(n),updatedAt:Date.now()};
- if(action==='useful')S.aiNotificationPrefs[notificationRuleKey(n)]={bucket:'useful',sender:notificationSender(n),eventType:notificationEventType(n),updatedAt:Date.now()};
+ if(action==='notUseful'||action==='dismiss'){
+  const rule={bucket:'other',sender:notificationSender(n),eventType:notificationEventType(n),updatedAt:Date.now()};
+  S.aiNotificationPrefs[notificationRuleKey(n)]=rule;S.aiNotificationPrefs[notificationFamilyRuleKey(n)]=rule;
+ }
+ if(action==='useful'){
+  const rule={bucket:'useful',sender:notificationSender(n),eventType:notificationEventType(n),updatedAt:Date.now()};
+  S.aiNotificationPrefs[notificationRuleKey(n)]=rule;S.aiNotificationPrefs[notificationFamilyRuleKey(n)]=rule;
+ }
  save();
 }
 function markNotificationUseful(id){
@@ -10419,6 +10426,13 @@ function aiStateText(){
   const recent=S.tasks.filter(t=>t.done).slice(-8).map(t=>`#${t.n} ${t.title}`).join('; ');
   const recovery=S.recoveryPlan&&Array.isArray(S.recoveryPlan.steps)?S.recoveryPlan.steps.map((x,i)=>(i+1)+'. '+x.title+' (task '+x.taskId+'; '+x.status+(x.blocker?'; blocker: '+clip(x.blocker,180):'')+')').join('; '):'(no saved recovery checklist)';
   const events=S.events.filter(e=>e.date>=add(-7)&&e.date<=add(90)).sort((a,b)=>(a.date+(a.time||'')).localeCompare(b.date+(b.time||''))).slice(0,60).map(e=>`[${e.id}] ${e.date}${e.time?' '+e.time:''} ${e.title}`).join('\n')||'(none)';
+  const bubbleEngine=window.LifeLinkBubbleEngine;
+  if(bubbleEngine)bubbleEngine.bindState(S);
+  const bubbles=bubbleEngine&&bubbleEngine.taskGroups?bubbleEngine.taskGroups(open).map(group=>{
+    const resources=bubbleEngine.resourcesForBubble(group.key).map(item=>`[${item.id}] ${item.title}`).join('; ')||'(none)';
+    const linkedEvents=bubbleEngine.eventsForBubble(group.key).map(item=>`[${item.id}] ${item.date||''} ${item.title}`).join('; ')||'(none)';
+    return `[bubbleId:${group.key}] ${group.source} · tasks: ${group.tasks.map(task=>'#'+task.n+' '+task.title).join('; ')} · resources: ${resources} · calendar events: ${linkedEvents}`;
+  }).join('\\n')||'(none)':'(Bubble engine unavailable)';
   const notes=[...S.notes].sort((a,b)=>b.ts-a.ts).slice(0,40).map((n,i)=>`[${n.id}] ${n.title||'Untitled'}${i<10&&n.body?': '+clip(n.body,500):''}`).join('\n')||'(none)';
   const links=S.links.map(l=>`${l.t} (${l.u})`).join(', ')||'(none)';
   const myApps=appShelfRecords().map(app=>app.name+' ['+app.id+']').join('; ')||'(none)';
@@ -10433,6 +10447,9 @@ ${tasks}
 
 Events (past week to next 90 days), as [id] date time title:
 ${events}
+
+Task Bubbles, with exact bubbleId, resource IDs and calendar event IDs:
+${bubbles}
 
 Notes, as [id] title: start of text:
 ${notes}
