@@ -27,7 +27,7 @@ assert.match(html, /<link rel="stylesheet" href="\.\/lifelink-motion\.css" id="l
   'the main application must load the shared motion stylesheet after its component styles');
 assert.match(serviceWorker, /new URL\("lifelink-motion\.css", APP_BASE\)\.href/,
   'the PWA shell must precache the shared motion stylesheet');
-assert.match(serviceWorker, /const VERSION = "v20-disclosure-stability"/,
+assert.match(serviceWorker, /const VERSION = "v21-safe-animations"/,
   'the PWA shell cache must be versioned for the motion-system release');
 
 for (const [token, value] of [
@@ -78,6 +78,10 @@ assert.match(motion, /html, body, \*, \*::before, \*::after\s*\{[\s\S]*?animatio
   'OS reduced motion must disable animation, transitions and smooth scrolling globally');
 assert.match(html, /lifelink-disclosure-stability-v1[\s\S]*?details::details-content[\s\S]*?block-size:auto!important[\s\S]*?transition:none!important/,
   'all native disclosures must retain intrinsic height and avoid competing height animations');
+assert.match(html, /details\[open\]::details-content\s*\{\s*animation:llDetailsContentEnter var\(--ll-motion-enter\) var\(--ll-motion-ease\) both!important/ ,
+  'native disclosures must restore a safe opening animation without interpolating layout height');
+assert.match(html, /@keyframes llDetailsContentEnter\s*\{\s*from\s*\{opacity:0;transform:translateY\(-4px\)\}\s*to\s*\{opacity:1;transform:translateY\(0\)\}\s*\}/,
+  'native disclosure entrance motion must animate only opacity and transform');
 assert.doesNotMatch(html, /details::details-content\s*\{[^}]*block-size:0!important/,
   'native disclosure bodies must never be forced to zero height by component overrides');
 assert.doesNotMatch(html, /interpolate-size:\s*allow-keywords/i,
