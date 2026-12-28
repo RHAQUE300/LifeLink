@@ -100,7 +100,7 @@ assert.match(motion, /\.ai-live-pulse, \.ll-connector-pulse[\s\S]*?--ll-motion-p
   'ongoing status indicators must use the shared pulse cadence');
 
 
-assert.match(motion, /body:not\(\.rm\) :is\(button, \.btn, \.ib, \.dk, \.ll-app-drawer-tab,[\s\S]*?\):not\(:disabled\):active\s*\{\s*transform:\s*scale\(\.975\) !important;/,
+assert.match(motion, /body:not\(\.rm\) :is\(\s*button, \.btn, \.ib, \.dk, \.ll-app-drawer-tab,[\s\S]*?\):not\(:disabled\):active\s*\{\s*transform:\s*scale\(\.975\) !important;/,
   'buttons and icon controls must have a deliberate press response');
 assert.match(motion, /body:not\(\.rm\) input\[type="checkbox"\]:checked[\s\S]*?animation:\s*llChoiceSelect/,
   'checkboxes and radio buttons must acknowledge selection with control-specific motion');
