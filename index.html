@@ -9360,10 +9360,12 @@ async function refreshGoogleCalendar(){
    }
    if(linked){
     linked.calendarExternalUid=externalUid||calendarExternalUid(linked);
-    const link=googleCalendarSaveItemLink(linked,accountId,{
-     eventId:String(remote.id),imported:link?.imported===true||linked.googleImported===true,
-     lastSyncedRemoteAt:Number(link?.lastSyncedRemoteAt)||0,lastSyncedLocalAt:Number(link?.lastSyncedLocalAt)||Number(linked.updatedAt)||0,
-     updatedAt:remote.updated||link?.updatedAt||''
+    const existingLink=googleCalendarItemLink(linked,accountId);
+   const link=googleCalendarSaveItemLink(linked,accountId,{
+     eventId:String(remote.id),imported:existingLink?.imported===true||linked.googleImported===true,
+     lastSyncedRemoteAt:Number(existingLink?.lastSyncedRemoteAt)||0,
+     lastSyncedLocalAt:Number(existingLink?.lastSyncedLocalAt)||Number(linked.updatedAt)||0,
+     updatedAt:remote.updated||existingLink?.updatedAt||''
     });
     const remoteUpdated=Date.parse(remote.updated||'')||0,lastRemote=Number(link.lastSyncedRemoteAt)||0;
     const localUpdated=Number(link.lastSyncedLocalAt)||Number(linked.updatedAt)||Number(linked.createdAt)||0;
