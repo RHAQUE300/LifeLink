@@ -27,7 +27,7 @@ assert.match(html, /<link rel="stylesheet" href="\.\/lifelink-motion\.css" id="l
   'the main application must load the shared motion stylesheet after its component styles');
 assert.match(serviceWorker, /new URL\("lifelink-motion\.css", APP_BASE\)\.href/,
   'the PWA shell must precache the shared motion stylesheet');
-assert.match(serviceWorker, /const VERSION = "v21-safe-animations"/,
+assert.match(serviceWorker, /const VERSION = "v22-bidirectional-disclosure-motion"/,
   'the PWA shell cache must be versioned for the motion-system release');
 
 for (const [token, value] of [
@@ -76,12 +76,16 @@ assert.match(motion, /@media \(prefers-reduced-motion: reduce\) \{[\s\S]*?#ll-co
   'OS reduced motion must leave Collaboration Mode visible without its entrance keyframe');
 assert.match(motion, /html, body, \*, \*::before, \*::after\s*\{[\s\S]*?animation:\s*none\s*!important;[\s\S]*?transition:\s*none\s*!important;[\s\S]*?scroll-behavior:\s*auto\s*!important;/,
   'OS reduced motion must disable animation, transitions and smooth scrolling globally');
-assert.match(html, /lifelink-disclosure-stability-v1[\s\S]*?details::details-content[\s\S]*?block-size:auto!important[\s\S]*?transition:none!important/,
-  'all native disclosures must retain intrinsic height and avoid competing height animations');
-assert.match(html, /details\[open\]::details-content\s*\{\s*animation:llDetailsContentEnter var\(--ll-motion-enter\) var\(--ll-motion-ease\) both!important/ ,
-  'native disclosures must restore a safe opening animation without interpolating layout height');
-assert.match(html, /@keyframes llDetailsContentEnter\s*\{\s*from\s*\{opacity:0;transform:translateY\(-4px\)\}\s*to\s*\{opacity:1;transform:translateY\(0\)\}\s*\}/,
-  'native disclosure entrance motion must animate only opacity and transform');
+assert.match(html, /lifelink-disclosure-stability-v1[\s\S]*?details::details-content[\s\S]*?block-size:auto!important/,
+  'all native disclosures must retain intrinsic height rather than interpolate layout height');
+assert.doesNotMatch(html, /details::details-content[\s\S]{0,500}transition:[^;{}]*(?:block-size|height)/i,
+  'native disclosure transitions must never animate layout height');
+assert.match(html, /details::details-content\s*\{[\s\S]*?opacity:0;[\s\S]*?transform:translateY\(-4px\);[\s\S]*?content-visibility:hidden;[\s\S]*?opacity var\(--ll-motion-exit\)[\s\S]*?transform var\(--ll-motion-exit\)[\s\S]*?content-visibility var\(--ll-motion-exit\) allow-discrete/i,
+  'native disclosures must fade and slide closed with a discrete visibility transition');
+assert.match(html, /details\[open\]::details-content\s*\{[\s\S]*?opacity:1;[\s\S]*?transform:translateY\(0\);[\s\S]*?content-visibility:visible;[\s\S]*?opacity var\(--ll-motion-enter\)[\s\S]*?transform var\(--ll-motion-enter\)[\s\S]*?content-visibility var\(--ll-motion-enter\) allow-discrete/i,
+  'native disclosures must fade and slide open with the shared entrance timing');
+assert.doesNotMatch(html, /llDetailsContentEnter/,
+  'native disclosure motion must use reversible transitions rather than an opening-only keyframe');
 assert.doesNotMatch(html, /details::details-content\s*\{[^}]*block-size:0!important/,
   'native disclosure bodies must never be forced to zero height by component overrides');
 assert.doesNotMatch(html, /interpolate-size:\s*allow-keywords/i,

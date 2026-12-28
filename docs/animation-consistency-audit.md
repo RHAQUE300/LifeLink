@@ -53,7 +53,7 @@ The selected LifeLink preference is sent to Windows Desktop over the existing, o
 Task, calendar and Task Bubble collection rows retain the existing interaction-stability rule that suppresses automatic row/section entrance keyframes during ordinary data updates. These lists can refresh as tasks, events or sync state changes; replaying an entrance animation for every refreshed row would create visual churn. Their active interaction motion remains: hover/press feedback where enabled, section and bubble disclosures, chevron movement, and the dedicated Focus/AI/notification interactions.
 
 Direct-manipulation surfaces also keep transitions suppressed while being dragged or resized, so the visual surface follows pointer input immediately instead of lagging behind it. These are intentional interaction constraints, not missing animation keyframes.
-Generic HTML disclosure widgets are not forced into Chromium block-size interpolation. Their content uses a short opacity/translate entrance animation while intrinsic height remains immediate; this avoids the unstable block-size interpolation that previously collapsed or reflowed menus. The app drawer and task/calendar disclosures retain their component-owned expansion behaviour.
+Generic HTML disclosure widgets are not forced into Chromium block-size interpolation. Their content uses reversible opacity/translate transitions and discrete content visibility on both open and close while intrinsic height remains immediate; this avoids the unstable block-size interpolation that previously collapsed or reflowed menus. The app drawer and task/calendar disclosures retain their component-owned expansion behaviour.
 
 ## Regression coverage
 

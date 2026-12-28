@@ -1018,19 +1018,27 @@ select{appearance:auto;-webkit-appearance:menulist;cursor:pointer;pointer-events
 <style id="lifelink-disclosure-stability-v1">
 /* Stable native disclosures: avoid browser block-size interpolation that can collapse/reflow menus during a toggle. */
 @supports selector(details::details-content){
-  /* Keep disclosure layout intrinsic: only animate composited paint properties. */
+  /* Keep layout height intrinsic; animate only paint and discrete visibility on both toggle directions. */
   body:not(.rm) details{interpolate-size:normal!important}
   body:not(.rm) details::details-content{
     block-size:auto!important;
-    transition:none!important;
+    opacity:0;
+    transform:translateY(-4px);
+    content-visibility:hidden;
+    transition:
+      opacity var(--ll-motion-exit) var(--ll-motion-ease),
+      transform var(--ll-motion-exit) var(--ll-motion-ease),
+      content-visibility var(--ll-motion-exit) allow-discrete!important;
   }
   body:not(.rm) details[open]::details-content{
-    animation:llDetailsContentEnter var(--ll-motion-enter) var(--ll-motion-ease) both!important;
+    opacity:1;
+    transform:translateY(0);
+    content-visibility:visible;
+    transition:
+      opacity var(--ll-motion-enter) var(--ll-motion-ease),
+      transform var(--ll-motion-enter) var(--ll-motion-ease),
+      content-visibility var(--ll-motion-enter) allow-discrete!important;
   }
-}
-@keyframes llDetailsContentEnter{
-  from{opacity:0;transform:translateY(-4px)}
-  to{opacity:1;transform:translateY(0)}
 }
 /* Use one predictable plus/minus control for every disclosure. Older per-component pseudo-icons
    competed with the global summary glyph and could overlap or change the summary's flex sizing. */
