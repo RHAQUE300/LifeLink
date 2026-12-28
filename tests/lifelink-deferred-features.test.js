@@ -174,7 +174,10 @@ assert.ok((bubbleState.resourcePreferences||{})[bubbleApi.resourcePreferenceKey(
 
 assert.ok(idxContent.includes('Launch web version ↗'),'desktop tiles must expose the web launch action when Desktop is primary');
 assert.ok(idxContent.includes('lifeLinkDesktopHostReady&&hasExactDesktop'),'a matching installed app should default to Desktop in the desktop runtime');
-assert.ok(idxContent.includes('bubbleSuggestionAccept'),'Bubble resource suggestions must be reviewable from the UI');
+const bubbleEngineSourceForUI = fs.readFileSync('lifelink-bubble-engine.js', 'utf8');
+assert.ok(bubbleEngineSourceForUI.includes('function reconcile(state)') && bubbleEngineSourceForUI.includes('attachResourceToBubble(state, resource, bubble, "auto")'), 'Related resources must be linked to Task Bubbles automatically without an approval prompt.');
+assert.ok(bubbleEngineSourceForUI.includes('function linkResourceToBubble') && bubbleEngineSourceForUI.includes('function unlinkResourceFromBubble'), 'Automatic resource links must retain manual link and unlink overrides.');
+assert.ok(!idxContent.includes('bubbleSuggestionAccept'), 'Automatic Bubble linking must not require manual suggestion approval.');
 
 // Connectors layout, multi-account Composio ingestion and guaranteed refresh cadence.
 const drawerCssStart = appSource.indexOf('<style id="lifelink-app-drawer-browser-layout-v1">');
