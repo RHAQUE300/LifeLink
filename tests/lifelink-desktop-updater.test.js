@@ -158,6 +158,17 @@ assert.match(desktopBuild, /Acquire-WireGuardMsi\.ps1/);
 assert.match(release, /Acquire-WireGuardMsi\.ps1/);
 assert.match(desktopBuild, /wireguard-\$wireGuardArchitecture-1\.1\.1\.msi/);
 assert.match(release, /wireguard-\$wireGuardArchitecture-1\.1\.1\.msi/);
+const releaseWireGuardCopy = release.indexOf('Copy-Item -LiteralPath $wireGuardMsi');
+const releasePortableZip = release.indexOf('Compress-Archive -Path "$output/*"');
+assert.ok(releaseWireGuardCopy >= 0 && releasePortableZip > releaseWireGuardCopy,
+  'the published portable download must be assembled after the signed WireGuard MSI is staged');
+const desktopBuildWireGuardCopy = desktopBuild.indexOf('Copy-Item -LiteralPath $wireGuardMsi');
+const desktopBuildPortableZip = desktopBuild.indexOf('Compress-Archive -Path "$desktopOutput/*"');
+assert.ok(desktopBuildWireGuardCopy >= 0 && desktopBuildPortableZip > desktopBuildWireGuardCopy,
+  'the CI portable artifact must include the staged WireGuard MSI');
+assert.match(release, /\$updateArchive\.Entries/);
+assert.match(desktopBuild, /\$updateArchive\.Entries/);
+assert.match(release, /gh release upload[^\n]*\$installerPath/);
 assert.doesNotMatch(desktopBuild, /third_party\/wireguard-windows|build-wireguard-runtime/,
   'desktop CI must package the official WireGuard MSI instead of building embedded runtime DLLs');
 assert.doesNotMatch(release, /third_party\/wireguard-windows|build-wireguard-runtime/,
@@ -172,10 +183,14 @@ assert.match(installDocs, /LifeLink-Installer-win-arm64\.msi/);
 assert.match(installDocs, /C:\\Program Files\\RHAQUE300\\LifeLink/);
 assert.doesNotMatch(installDocs, /No Desktop or Start menu shortcut/);
 assert.match(installDocs, /portable ZIP/i);
-assert.match(installDocs, /portable ZIP contains the self-contained app and BackgroundAgent files\. It does not register a Start menu entry, self-update or carry the WireGuard MSI/i);
+assert.match(installDocs, /portable ZIP contains the self-contained app, BackgroundAgent files and the architecture-matched, Authenticode-verified official WireGuard MSI/i);
+assert.match(installDocs, /user-writable/);
+assert.match(installDocs, /DO_NOT_LAUNCH=1/);
 assert.match(desktopDocs, /LifeLink-Installer-win-arm64\.msi/);
 assert.match(desktopDocs, /LifeLink-Portable-win-arm64\.zip/);
 assert.match(desktopDocs, /checks the public GitHub release feed every time the desktop app opens/);
+assert.match(desktopDocs, /All three Windows download formats carry the architecture-matched official WireGuard MSI/);
+assert.match(desktopDocs, /portable users must manually install the bundled vendor MSI with/);
 assert.match(desktopDocs, /Each full Windows Velopack update includes the architecture-matched/);
 assert.doesNotMatch(desktopDocs, /every six hours|six-hour/);
 assert.match(desktopDocs, /C:\\Program Files\\RHAQUE300\\LifeLink/);
