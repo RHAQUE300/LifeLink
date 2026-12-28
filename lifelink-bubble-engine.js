@@ -603,10 +603,13 @@
 
   function eventIsPast(event, at = now()) {
     if (!event || typeof event !== "object") return false;
-    const raw = event.dueDateTime?.dateTime || event.dueAt || event.dueDate || event.due ||
-      event.end?.dateTime || event.endDateTime || event.endDate ||
-      event.date || event.start?.dateTime || event.start?.date || "";
-    const value = String(raw || "").trim();
+    const explicitDateTime = event.dueDateTime?.dateTime || event.dueAt ||
+      event.end?.dateTime || event.endDateTime || event.start?.dateTime || "";
+    const dateOnly = event.dueDate || event.due || event.endDate || event.date || event.start?.date || "";
+    const clock = String(event.dueTime || event.time || event.startTime || "").trim();
+    const timedDate = dateOnly && /^\d{1,2}:\d{2}(?::\d{2})?$/.test(clock)
+      ? String(dateOnly).slice(0, 10) + "T" + clock : "";
+    const value = String(explicitDateTime || timedDate || dateOnly || "").trim();
     const match = value.match(/^(\d{4}-\d{2}-\d{2})(?:[T ](\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?))?/);
     if (!match) return false;
     const today = localDayKey(new Date(at));
