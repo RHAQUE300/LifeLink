@@ -1764,7 +1764,14 @@ html,body,*{scrollbar-width:none!important;scrollbar-color:transparent transpare
 }
 </style>
 <link rel="stylesheet" href="./lifelink-motion.css" id="lifelink-motion-system">
-</head><body><div id="ll-startup-screen" role="status" aria-live="polite"><div class="ll-startup-inner"><div class="ll-startup-brand"><img src="./lifelink-logo.webp" alt=""><strong>LifeLink</strong></div><div class="ll-startup-status"><span id="ll-startup-label">Starting LifeLink…</span><div class="ll-startup-track"><i id="ll-startup-progress"></i></div></div></div></div>
+<style id="lifelink-island-exit-motion-v1">#island.closing{visibility:visible;pointer-events:none;opacity:0;transform:translateY(-14px) scale(.96)}#island.closing.google-manager-open{opacity:0;transform:translateY(-10px) scale(.985)}@media(prefers-reduced-motion:reduce){#island{transition:none!important}}</style><style id="lifelink-task-bubble-linked-items-v1">
+.bubble-linked-panel{display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin:8px 0 3px;padding:9px 10px;border:1px solid var(--gb);border-radius:12px;background:rgba(120,130,150,.045)}
+.bubble-linked-panel>.sub{width:100%;font-size:10px;font-weight:650}
+.bubble-linked-item{display:inline-flex;align-items:center;gap:2px;max-width:100%}
+.bubble-linked-item>.btn{min-height:32px;padding:5px 9px;font-size:11px}
+.bubble-linked-item>.bubble-unlink{width:26px;min-width:26px;height:28px;min-height:28px;padding:0;border-radius:8px}
+@media(max-width:520px){.bubble-linked-panel{padding:8px}.bubble-linked-item{max-width:100%}.bubble-linked-item>.btn:first-child{max-width:calc(100vw - 105px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}}
+</style></head><body><div id="ll-startup-screen" role="status" aria-live="polite"><div class="ll-startup-inner"><div class="ll-startup-brand"><img src="./lifelink-logo.webp" alt=""><strong>LifeLink</strong></div><div class="ll-startup-status"><span id="ll-startup-label">Starting LifeLink…</span><div class="ll-startup-track"><i id="ll-startup-progress"></i></div></div></div></div>
 
 <header class="glass" id="app-header" style="display:none">
   <a class="logo" href="#/home" aria-label="LifeLink home" aria-keyshortcuts="Alt+H" title="Home · Alt+H (Option+H on Mac; Ctrl+Alt+H on Chromebook)">
@@ -2690,6 +2697,7 @@ function notificationPreferenceKey(n){
  return [String(n.type||'Other'),notificationProvider(n),notificationSender(n),notificationEventType(n)].join('|').toLowerCase();
 }
 function notificationRuleKey(n){return 'rule:'+notificationPreferenceKey(n)}
+function notificationFamilyRuleKey(n){return 'rule:family:'+String(n.type||'Other').toLowerCase()+'|'+notificationProvider(n)+'|'+notificationSender(n)}
 function recordNotificationFeedback(n,action){
  if(!S||!n)return;
  if(!S.aiNotificationPrefs||typeof S.aiNotificationPrefs!=='object')S.aiNotificationPrefs={};
@@ -2700,8 +2708,14 @@ function recordNotificationFeedback(n,action){
  if(action==='open')entry.opened=(entry.opened||0)+1;
  if(action==='useful')entry.useful=(entry.useful||0)+1;
  entry.lastActionAt=Date.now();
- if(action==='notUseful'||action==='dismiss')S.aiNotificationPrefs[notificationRuleKey(n)]={bucket:'other',sender:notificationSender(n),eventType:notificationEventType(n),updatedAt:Date.now()};
- if(action==='useful')S.aiNotificationPrefs[notificationRuleKey(n)]={bucket:'useful',sender:notificationSender(n),eventType:notificationEventType(n),updatedAt:Date.now()};
+ if(action==='notUseful'||action==='dismiss'){
+  const rule={bucket:'other',sender:notificationSender(n),eventType:notificationEventType(n),updatedAt:Date.now()};
+  S.aiNotificationPrefs[notificationRuleKey(n)]=rule;S.aiNotificationPrefs[notificationFamilyRuleKey(n)]=rule;
+ }
+ if(action==='useful'){
+  const rule={bucket:'useful',sender:notificationSender(n),eventType:notificationEventType(n),updatedAt:Date.now()};
+  S.aiNotificationPrefs[notificationRuleKey(n)]=rule;S.aiNotificationPrefs[notificationFamilyRuleKey(n)]=rule;
+ }
  save();
 }
 function markNotificationUseful(id){
@@ -2719,7 +2733,7 @@ function markNotificationNotUseful(id){
 let notificationAIReviewBusy=false;
 async function classifyNotificationsWithAI(){
  if(notificationAIReviewBusy||!S?.loggedIn)return;
- const pending=S.notifs.filter(n=>!notificationIsSystem(n)&&!n.aiBucket&&!n.userMarkedUseful&&!n.userMarkedNotUseful&&!S.aiNotificationPrefs?.[notificationRuleKey(n)]).slice(0,50);if(!pending.length)return;
+ const pending=S.notifs.filter(n=>!notificationIsSystem(n)&&!n.aiBucket&&!n.userMarkedUseful&&!n.userMarkedNotUseful&&!S.aiNotificationPrefs?.[notificationRuleKey(n)]&&!S.aiNotificationPrefs?.[notificationFamilyRuleKey(n)]).slice(0,50);if(!pending.length)return;
  notificationAIReviewBusy=true;
  try{
   const rows=pending.map(n=>({id:String(n.id),category:String(n.type||''),source:String(n.connector||n.service||n.provider||''),kind:notificationDetails(n).kind,summary:notificationDetails(n).content.slice(0,180)}));
@@ -2727,7 +2741,7 @@ async function classifyNotificationsWithAI(){
   const match=String(raw||'').match(/\{[\s\S]*\}/);if(!match)return;
   const parsed=JSON.parse(match[0]),byId=new Map(pending.map(n=>[String(n.id),n]));
   (Array.isArray(parsed.items)?parsed.items:[]).forEach(row=>{
-   const n=byId.get(String(row?.id||''));if(!n||n.userMarkedUseful||n.userMarkedNotUseful||S.aiNotificationPrefs?.[notificationRuleKey(n)]||!['useful','other'].includes(row.bucket))return;
+   const n=byId.get(String(row?.id||''));if(!n||n.userMarkedUseful||n.userMarkedNotUseful||S.aiNotificationPrefs?.[notificationRuleKey(n)]||S.aiNotificationPrefs?.[notificationFamilyRuleKey(n)]||!['useful','other'].includes(row.bucket))return;
    n.aiBucket=row.bucket;n.aiReason=String(row.reason||'').slice(0,160);
    if(row.bucket==='useful'&&!n.read&&!n.alertedAsUseful&&Date.now()-(Number(n.ts)||0)<120000)alertUsefulNotification(n);
   });
@@ -2735,8 +2749,8 @@ async function classifyNotificationsWithAI(){
  }catch(error){console.warn('LifeLink notification AI sorting unavailable:',error?.message||error)}
  finally{notificationAIReviewBusy=false}
 }
-function notificationUsefulScore(n){const rule=S.aiNotificationPrefs?.[notificationRuleKey(n)],p=(S.aiNotificationPrefs||{})[notificationPreferenceKey(n)]||{};if(rule?.bucket==='other')return -100;if(rule?.bucket==='useful')return 100;const learned=Number(p.kept||0)*1.5+Number(p.opened||0)*2+Number(p.useful||0)*4-Number(p.dismissed||0)-Number(p.fastDismissed||0)*2,text=(notificationDetails(n).kind+' '+notificationDetails(n).content).toLowerCase(),urgency=/due|overdue|deadline|urgent|failed|security|password|invitation|mention|reply|exam|class|meeting|payment|action required|starting soon/.test(text)?2:0,lowValue=/weekly summary|daily summary|tip of the day|recommendation|promotion|newsletter/.test(text)?-1:0;return learned+urgency+lowValue}
-function notificationIsUseful(n){if(!n)return false;if(n.userMarkedNotUseful||S.aiNotificationPrefs?.[notificationRuleKey(n)]?.bucket==='other')return false;if(n.userMarkedUseful||n.isReminder===true||n.priority==='useful')return true;if(n.aiBucket==='useful')return true;if(n.aiBucket==='other')return false;return notificationUsefulScore(n)>=2}
+function notificationUsefulScore(n){const rule=S.aiNotificationPrefs?.[notificationRuleKey(n)],familyRule=S.aiNotificationPrefs?.[notificationFamilyRuleKey(n)],providerRule=S.aiNotificationPrefs?.['rule:provider:'+notificationProvider(n)],p=(S.aiNotificationPrefs||{})[notificationPreferenceKey(n)]||{};if(rule?.bucket==='other'||familyRule?.bucket==='other'||providerRule?.bucket==='other')return -100;if(rule?.bucket==='useful'||familyRule?.bucket==='useful'||providerRule?.bucket==='useful')return 100;const learned=Number(p.kept||0)*1.5+Number(p.opened||0)*2+Number(p.useful||0)*4-Number(p.dismissed||0)-Number(p.fastDismissed||0)*2,text=(notificationDetails(n).kind+' '+notificationDetails(n).content).toLowerCase(),urgency=/due|overdue|deadline|urgent|failed|security|password|invitation|mention|reply|exam|class|meeting|payment|action required|starting soon/.test(text)?2:0,lowValue=/weekly summary|daily summary|tip of the day|recommendation|promotion|newsletter/.test(text)?-1:0;return learned+urgency+lowValue}
+function notificationIsUseful(n){if(!n)return false;const exactRule=S.aiNotificationPrefs?.[notificationRuleKey(n)],familyRule=S.aiNotificationPrefs?.[notificationFamilyRuleKey(n)],providerRule=S.aiNotificationPrefs?.['rule:provider:'+notificationProvider(n)];if(n.userMarkedNotUseful||exactRule?.bucket==='other'||familyRule?.bucket==='other'||providerRule?.bucket==='other')return false;if(n.userMarkedUseful||exactRule?.bucket==='useful'||familyRule?.bucket==='useful'||providerRule?.bucket==='useful'||n.isReminder===true||n.priority==='useful')return true;if(n.aiBucket==='useful')return true;if(n.aiBucket==='other')return false;return notificationUsefulScore(n)>=2}
 function alertUsefulNotification(n){if(!n||n.alertedAsUseful||!notificationIsUseful(n))return;n.alertedAsUseful=true;ringBell();playLifeLinkTone('notification');if(islandMode==='notifications')refreshIsland();else openIsland('notifications');}
 function renderNotificationList(){const list=S.notifs.filter(n=>!notificationIsSystem(n)&&(U.nf==='All'||n.type===U.nf)),sorted=list.slice().sort((a,b)=>notificationUsefulScore(b)-notificationUsefulScore(a)||(Number(b.ts)||0)-(Number(a.ts)||0)),useful=sorted.filter(notificationIsUseful),other=sorted.filter(n=>!useful.includes(n)),section=(title,items,open)=>'<section class="ll-notif-section"><details '+(open?'open':'')+'><summary><b>'+title+' · '+items.length+'</b></summary><div class="ll-notif-list">'+(items.length?items.map(notificationCard).join(''):empty('Nothing here yet'))+'</div></details></section>';return section('Useful',useful,true)+section('Other',other,false)}
 let notificationSwipe=null;
@@ -5058,12 +5072,17 @@ function bubbleGroup(group,index){
   if(!collapsed)tasks.forEach(task=>aiOrganiserMarkTaskSurfaced(task));
   const children=tasks.map(task=>'<div class="bub-task-row" style="display:flex;align-items:center;gap:6px"><a class="bub-task" data-task-id="'+esc(task.id)+'" href="#/task/'+encodeURIComponent(task.id)+'" style="flex:1;min-width:0"><span class="bub-task-title">'+esc(task.title)+'</span><span class="bub-task-meta">'+(task.due?esc(task.due):'No deadline')+'</span><span class="tag '+(PC[task.pri]||'')+'">'+esc(task.pri||'Medium')+'</span></a><button type="button" class="btn" data-a="del" data-i="'+esc(task.id)+'" title="Delete task" aria-label="Delete '+esc(task.title)+'">×</button></div>').join('');
   const engine=window.LifeLinkBubbleEngine;
+  if(engine&&typeof engine.bindState==='function')engine.bindState(S);
   const resources=engine&&typeof engine.resourcesForBubble==='function'?engine.resourcesForBubble(group.key):[];
-  const resourceRows=resources.map(resource=>'<button type="button" class="btn" style="min-height:34px;font-size:11px;padding:6px 10px" data-a="bubbleOpenResource" data-i="'+esc(resource.id)+'">↗ '+esc(resource.title||'Open resource')+'</button>').join('');
-  const resourcePanel=resourceRows?'<div style="display:flex;gap:6px;flex-wrap:wrap;margin:5px 0 2px"><span class="sub" style="width:100%;font-size:10px">Linked resources</span>'+resourceRows+'</div>':'';
+  const resourceRows=resources.map(resource=>'<span class="bubble-linked-item"><button type="button" class="btn" data-a="bubbleOpenResource" data-i="'+esc(resource.id)+'">↗ '+esc(resource.title||'Open resource')+'</button><button type="button" class="btn bubble-unlink" data-a="bubbleUnlinkResource" data-i="'+esc(resource.id)+'">×</button></span>').join('');
+  const events=engine&&typeof engine.eventsForBubble==='function'?engine.eventsForBubble(group.key):[];
+  const eventRows=events.map(event=>'<span class="bubble-linked-item"><button type="button" class="btn" data-a="bubbleOpenEvent" data-i="'+esc(event.id)+'">▦ '+esc(event.title||'Calendar event')+' · '+esc(event.date||'No date')+'</button><button type="button" class="btn bubble-unlink" data-a="bubbleUnlinkEvent" data-i="'+esc(event.id)+'">×</button></span>').join('');
+  const resourcePanel='<div class="bubble-linked-panel"><span class="sub">Linked resources</span>'+(resourceRows||'<span class="sub">None yet</span>')+'<button type="button" class="btn" data-a="bubbleLinkResource" data-i="'+encodeURIComponent(group.key)+'">＋ Link resource</button></div>';
+  const eventPanel='<div class="bubble-linked-panel"><span class="sub">Related calendar events</span>'+(eventRows||'<span class="sub">None yet</span>')+'<button type="button" class="btn" data-a="bubbleLinkEvent" data-i="'+encodeURIComponent(group.key)+'">＋ Link event</button></div>';
   const pages=taskBubblePageItems(tasks),launch=pages.length?'<button type="button" class="btn focus-bubble-launch" data-a="bubbleworkspace" data-i="'+encodeURIComponent(group.key)+'" title="Open linked pages side by side">Focus workspace</button>':'';
   const resourceCount=resources.length?' · '+resources.length+' resource'+(resources.length===1?'':'s'):'';
-  return '<div class="bub-group'+(collapsed?' is-collapsed':'')+'"><div class="bub-group-head-row"><button type="button" class="bub-group-toggle" data-a="bubblecollapse" data-i="'+encodeURIComponent(group.key)+'" aria-expanded="'+(!collapsed)+'"><span class="num">'+(index+1)+'</span><span class="bub-group-title">'+esc(group.source)+'</span><span class="bub-group-count">'+tasks.length+' task'+(tasks.length===1?'':'s')+resourceCount+'</span><span class="bub-group-chevron" aria-hidden="true"></span></button>'+launch+'</div><div class="bub-group-content"><div class="bub-group-content-inner">'+children+resourcePanel+'</div></div></div>';
+  const eventCount=events.length?' · '+events.length+' event'+(events.length===1?'':'s'):'';
+  return '<div class="bub-group'+(collapsed?' is-collapsed':'')+'"><div class="bub-group-head-row"><button type="button" class="bub-group-toggle" data-a="bubblecollapse" data-i="'+encodeURIComponent(group.key)+'" aria-expanded="'+(!collapsed)+'"><span class="num">'+(index+1)+'</span><span class="bub-group-title">'+esc(group.source)+'</span><span class="bub-group-count">'+tasks.length+' task'+(tasks.length===1?'':'s')+resourceCount+eventCount+'</span><span class="bub-group-chevron" aria-hidden="true"></span></button>'+launch+'</div><div class="bub-group-content"><div class="bub-group-content-inner">'+children+resourcePanel+eventPanel+'</div></div></div>';
 }
 function taskAiLogHtml(task){
  const history=(Array.isArray(task.aiChangeLog)?task.aiChangeLog:[]).slice(-30).reverse();
@@ -9462,7 +9481,7 @@ function openIsland(mode){
     tit.textContent='Notifications';exp.textContent='Show more';
     exp.onclick=()=>{location.hash='#/activity'};
     const closeButton=$('#island-close');
-    const useful=S.notifs.filter(n=>!notificationIsSystem(n)&&n.aiBucket==='useful').sort((a,b)=>(Number(b.ts)||0)-(Number(a.ts)||0));
+    const useful=S.notifs.filter(n=>!notificationIsSystem(n)&&notificationIsUseful(n)).sort((a,b)=>(Number(b.ts)||0)-(Number(a.ts)||0));
     if(closeButton)closeButton.style.display='inline-block';
     body.innerHTML='<div class="ll-notification-island-list">'+(useful.length?useful.map(notificationCard).join(''):empty('No AI-prioritised notifications right now.'))+'</div>';
   }
@@ -9517,9 +9536,10 @@ function closeIsland(force=false){
     },460);
     return;
   }
-  isl.classList.remove('open','closing');
-  document.body.classList.remove('google-manager-active');
-  islandMode=null;
+  if(!isl.classList.contains('open'))return;
+  const seq=++islandCloseSeq;clearTimeout(islandCloseTimer);
+  isl.classList.remove('open');isl.classList.add('closing');islandMode=null;
+  islandCloseTimer=setTimeout(()=>{if(seq!==islandCloseSeq||isl.classList.contains('open'))return;isl.classList.remove('closing');document.body.classList.remove('google-manager-active')},360);
 }
 
 function dismissNotif(id){
@@ -10187,6 +10207,26 @@ function runAIAction(a){
       const t=findTask(a.n,false),u=normUrl(a.url);if(!t||!u)return null;
       t.links.push({t:title||u,u});save();return `Added a link to task #${t.n}`;
     }
+    case 'link_resource_to_bubble':{
+      const engine=window.LifeLinkBubbleEngine;if(!engine)return 'Bubble linking is unavailable.';
+      engine.bindState(S);if(!engine.linkResourceToBubble(String(a.resourceId||''),String(a.bubbleId||'')))return 'Resource or Bubble not found.';
+      save();return 'Linked resource to Task Bubble.';
+    }
+    case 'unlink_resource_from_bubble':{
+      const engine=window.LifeLinkBubbleEngine;if(!engine)return 'Bubble linking is unavailable.';
+      engine.bindState(S);if(!engine.unlinkResourceFromBubble(String(a.resourceId||''),String(a.bubbleId||'')))return 'Resource or Bubble not found.';
+      save();return 'Unlinked resource; automatic matching will respect this choice.';
+    }
+    case 'link_event_to_bubble':{
+      const engine=window.LifeLinkBubbleEngine;if(!engine)return 'Bubble linking is unavailable.';
+      engine.bindState(S);if(!engine.linkEventToBubble(String(a.eventId||''),String(a.bubbleId||'')))return 'Calendar event or Bubble not found.';
+      save();return 'Linked calendar event to Task Bubble.';
+    }
+    case 'unlink_event_from_bubble':{
+      const engine=window.LifeLinkBubbleEngine;if(!engine)return 'Bubble linking is unavailable.';
+      engine.bindState(S);if(!engine.unlinkEventFromBubble(String(a.eventId||''),String(a.bubbleId||'')))return 'Calendar event or Bubble not found.';
+      save();return 'Unlinked calendar event; automatic matching will respect this choice.';
+    }
     /* ---- events ---- */
     case 'add_event':{
       if(!title||!isDate(a.date))return null;
@@ -10394,6 +10434,13 @@ function aiStateText(){
   const recent=S.tasks.filter(t=>t.done).slice(-8).map(t=>`#${t.n} ${t.title}`).join('; ');
   const recovery=S.recoveryPlan&&Array.isArray(S.recoveryPlan.steps)?S.recoveryPlan.steps.map((x,i)=>(i+1)+'. '+x.title+' (task '+x.taskId+'; '+x.status+(x.blocker?'; blocker: '+clip(x.blocker,180):'')+')').join('; '):'(no saved recovery checklist)';
   const events=S.events.filter(e=>e.date>=add(-7)&&e.date<=add(90)).sort((a,b)=>(a.date+(a.time||'')).localeCompare(b.date+(b.time||''))).slice(0,60).map(e=>`[${e.id}] ${e.date}${e.time?' '+e.time:''} ${e.title}`).join('\n')||'(none)';
+  const bubbleEngine=window.LifeLinkBubbleEngine;
+  if(bubbleEngine)bubbleEngine.bindState(S);
+  const bubbles=bubbleEngine&&bubbleEngine.taskGroups?bubbleEngine.taskGroups(open).map(group=>{
+    const resources=bubbleEngine.resourcesForBubble(group.key).map(item=>`[${item.id}] ${item.title}`).join('; ')||'(none)';
+    const linkedEvents=bubbleEngine.eventsForBubble(group.key).map(item=>`[${item.id}] ${item.date||''} ${item.title}`).join('; ')||'(none)';
+    return `[bubbleId:${group.key}] ${group.source} · tasks: ${group.tasks.map(task=>'#'+task.n+' '+task.title).join('; ')} · resources: ${resources} · calendar events: ${linkedEvents}`;
+  }).join('\\n')||'(none)':'(Bubble engine unavailable)';
   const notes=[...S.notes].sort((a,b)=>b.ts-a.ts).slice(0,40).map((n,i)=>`[${n.id}] ${n.title||'Untitled'}${i<10&&n.body?': '+clip(n.body,500):''}`).join('\n')||'(none)';
   const links=S.links.map(l=>`${l.t} (${l.u})`).join(', ')||'(none)';
   const myApps=appShelfRecords().map(app=>app.name+' ['+app.id+']').join('; ')||'(none)';
@@ -10408,6 +10455,9 @@ ${tasks}
 
 Events (past week to next 90 days), as [id] date time title:
 ${events}
+
+Task Bubbles, with exact bubbleId, resource IDs and calendar event IDs:
+${bubbles}
 
 Notes, as [id] title: start of text:
 ${notes}
@@ -10476,6 +10526,7 @@ Operations (fields marked ? are optional):
 - Recovery checklist: set_recovery_plan{title,rationale?,steps:[{taskId,title,detail?,estimate?}]} replaces the current checklist and must cover every overdue unfinished task with at least one step; update_recovery_step{stepId,status:pending|in_progress|blocked|done,blocker?} updates one saved step. Use exact task and step IDs from the workspace snapshot.
 
 - Tasks: add_task{title,due?,priority?,notes?} · update_task{n,title?,due?("" clears),priority?,progress?(0-100),notes?,append_notes?,done?} · complete_task{n} · dismiss_task{n,reason?} · reopen_task{n} · delete_task{id or n or match} · add_task_link{n,title?,url}
+- Bubble links: link_resource_to_bubble{resourceId,bubbleId} · unlink_resource_from_bubble{resourceId,bubbleId} · link_event_to_bubble{eventId,bubbleId} · unlink_event_from_bubble{eventId,bubbleId}. Use exact IDs from the workspace snapshot.
 - Events: add_event{title,date,time?} · update_event{id,title?,date?,time?} · delete_event{id}
 - Notes: add_note{title,body} · update_note{id,title?,body?,append?} · delete_note{id}
 - Quick links: add_link{title?,url} · delete_link{title}
@@ -10924,8 +10975,12 @@ const X=(i,b)=>{const taskId=String(i??''),t=S.tasks.find(x=>String(x.id)===task
  dismiss:()=>{if(!t||t.done)return;dismissTask(t)},
  bubbleworkspace:()=>openTaskFocusWorkspace(i),
  bubbleOpenResource:()=>{if(window.LifeLinkBubbleEngine){window.LifeLinkBubbleEngine.bindState(S);window.LifeLinkBubbleEngine.openResource(i)}},
- bubbleSuggestionAccept:()=>{if(window.LifeLinkBubbleEngine&&window.LifeLinkBubbleEngine.acceptSuggestion(i)){save();render();toast('Resource linked to Bubble')}},
- bubbleSuggestionDismiss:()=>{if(window.LifeLinkBubbleEngine&&window.LifeLinkBubbleEngine.dismissSuggestion(i)){save();render();}},
+ bubbleOpenEvent:()=>{const event=S.events.find(item=>String(item.id)===String(i));if(event){U.cm=new Date((event.date||ymd(new Date()))+'T00:00:00');location.hash='#/calendar'}},
+ bubbleLinkResource:()=>{let key;try{key=decodeURIComponent(i)}catch(error){return}const engine=window.LifeLinkBubbleEngine;if(!engine)return;engine.bindState(S);const options=S.resources.filter(item=>item&&item.url&&!((item.bubbleIds||[]).includes(key))).map(item=>String(item.id)+' · '+String(item.title||item.url).slice(0,80));if(!options.length){toast('No unlinked resources available');return}ask('Link resource to Bubble',[['resource','Resource','select',options]],{resource:options[0]},data=>{if(engine.linkResourceToBubble(String(data.resource||'').split(' · ')[0],key)){save();render()}})},
+ bubbleUnlinkResource:()=>{const key=b.closest('.bub-group')?.querySelector('.bub-group-toggle')?.dataset.i;if(!key)return;const engine=window.LifeLinkBubbleEngine;if(engine){engine.bindState(S);if(engine.unlinkResourceFromBubble(i,decodeURIComponent(key))){save();render()}}},
+ bubbleLinkEvent:()=>{let key;try{key=decodeURIComponent(i)}catch(error){return}const engine=window.LifeLinkBubbleEngine;if(!engine)return;engine.bindState(S);const options=S.events.filter(item=>item&&!((item.bubbleIds||[]).includes(key))).map(item=>String(item.id)+' · '+String(item.title||'Calendar event').slice(0,80)+' · '+String(item.date||''));if(!options.length){toast('No unlinked calendar events available');return}ask('Link calendar event to Bubble',[['event','Calendar event','select',options]],{event:options[0]},data=>{if(engine.linkEventToBubble(String(data.event||'').split(' · ')[0],key)){save();render()}})},
+ bubbleUnlinkEvent:()=>{const key=b.closest('.bub-group')?.querySelector('.bub-group-toggle')?.dataset.i;if(!key)return;const engine=window.LifeLinkBubbleEngine;if(engine){engine.bindState(S);if(engine.unlinkEventFromBubble(i,decodeURIComponent(key))){save();render()}}},
+
  bubblecollapse:()=>{let key;try{key=decodeURIComponent(i)}catch(error){return}const panel=b.closest('.bub-group'),body=panel&&panel.querySelector('.bub-group-content');if(!panel||!body)return;U.taskGroupsCollapsed=U.taskGroupsCollapsed||{};const collapsed=!panel.classList.contains('is-collapsed');U.taskGroupsCollapsed[key]=collapsed;b.setAttribute('aria-expanded',String(!collapsed));animateBubbleGroup(panel,body,collapsed)},
  todoSection:()=>{if(!['events','tasks'].includes(i))return;const panel=b.closest('.todo-section'),body=panel?.querySelector('.todo-section-body');if(!panel||!body)return;U.todoSections=U.todoSections||{};const collapsed=!panel.classList.contains('is-collapsed');U.todoSections[i]=collapsed;b.setAttribute('aria-expanded',String(!collapsed));animateTodoDisclosure(panel,body,collapsed)},
  todoEventGroup:()=>{let key;try{key=decodeURIComponent(i)}catch(error){return}const panel=b.closest('.todo-event-group'),body=panel?.querySelector('.todo-event-group-body');if(!panel||!body)return;U.todoEventGroups=U.todoEventGroups||{};const collapsed=!panel.classList.contains('is-collapsed');U.todoEventGroups[key]=collapsed;b.setAttribute('aria-expanded',String(!collapsed));animateTodoDisclosure(panel,body,collapsed)},

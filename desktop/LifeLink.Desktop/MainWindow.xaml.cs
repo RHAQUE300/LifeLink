@@ -107,7 +107,7 @@ public partial class MainWindow : Window
     private bool _shellReady;
     private bool _initializing;
     private string? _pendingDesktopDestination;
-    private readonly DispatcherTimer _toolbarHideTimer = new() { Interval = TimeSpan.FromMilliseconds(1500) };
+    private readonly DispatcherTimer _toolbarHideTimer = new() { Interval = TimeSpan.FromMilliseconds(5000) };
     private readonly DispatcherTimer _webViewMaintenanceTimer = new() { Interval = TimeSpan.FromMinutes(1) };
     private bool _webViewMaintenanceRunning;
     private bool _updateCheckInProgress;
@@ -1229,7 +1229,9 @@ public partial class MainWindow : Window
         if (_workspaceShowOnlyActivePane)
             RebuildWorkspaceLayout();
         pane.View.Focus();
-        SetToolbarVisible(false);
+        // Keep the native browser controls available after switching apps;
+        // navigation must not leave the user without Back/Forward/address actions.
+        SetToolbarVisible(true);
     }
 
     private void CloseWorkspacePane(WorkspacePane pane)
@@ -2765,6 +2767,9 @@ public partial class MainWindow : Window
             args.Handled = true;
             if (string.Equals(args.Uri, "about:blank", StringComparison.OrdinalIgnoreCase))
             {
+                // Keep script-created popup documents inside the LifeLink window.
+                // WebView2 requires a distinct initialized surface for about:blank
+                // so the opener relationship and later document.write/navigation work.
                 if (_workspacePanes.Count >= MaxWorkspacePanes)
                 {
                     if (ReferenceEquals(pane, _activeWorkspacePane))
@@ -2782,7 +2787,7 @@ public partial class MainWindow : Window
                     ?? throw new InvalidOperationException("The popup browser surface did not initialise.");
                 args.NewWindow = popupCore;
                 ActivateWorkspacePane(popupPane);
-                StatusText.Text = "Opened popup in a new LifeLink workspace pane.";
+                StatusText.Text = "Opened popup in the current LifeLink window.";
                 return;
             }
 
