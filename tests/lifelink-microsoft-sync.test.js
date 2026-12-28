@@ -62,13 +62,21 @@ assert.match(html,/microsoftSyncItemLink\(task,account,"task"\)/);
 assert.match(html,/microsoftSyncItemLink\(event,account,"event"\)/);
 assert.doesNotMatch(html,/const accountResults=await Promise\.allSettled\(accounts\.map/);
 assert.match(html, /data-a="microsoftsyncevents"/);
-assert.match(html, /if\(local\.googleId&&!local\.microsoft365Imported\)/);
+assert.match(html, /queueGoogleCalendarMirror\(local\)/,
+  'Outlook changes must mirror into every linked Google account, even for Outlook-originated events.');
 assert.match(html, /if\(e\.microsoft365PendingPush\)microsoftSyncQueueEvent\(e\)/);
 assert.doesNotMatch(html.slice(html.indexOf("function microsoftSyncApplyRemoteEvent"), html.indexOf("async function microsoftSyncPushEvent")), /microsoft365Imported=true/);
 assert.match(html, /microsoft365DurationMinutes/);
 assert.match(html, /microsoftSyncQueueEvent\(e\)/);
 assert.match(html, /microsoftSyncExecute\(account,"MICROSOFT_365_DELETE_CALENDAR_EVENT"/);
-assert.match(html, /if\(!e\.microsoft365Imported\)/);
+assert.match(html, /local\.calendarExternalUid=String\(remote\.iCalUId\|\|local\.calendarExternalUid\|\|''\)/,
+  'Outlook iCalUId must be preserved for cross-connector event identity.');
+assert.match(html, /calendarFindExternalEvent\(String\(remote\.iCalUId\)/,
+  'Outlook pulls must reuse the matching Google/ LifeLink event instead of importing a duplicate.');
+assert.match(html, /calendarMergeDuplicateExternalEvents\(\)/,
+  'all synced connector copies must be merged before the UI refreshes.');
+assert.match(html, /if\(googleConnectionStatus\?\.accounts\?\.length\|\|e\.googleId\|\|!e\.microsoft365Imported\)void syncLocalCalendarEventToGoogle\(e\)/,
+  'LifeLink event edits must be eligible for Google sync regardless of which connector originally imported them.');
 assert.match(html, /state\.lastWarning=skippedRemoteTasks/);
 assert.match(html, /o\.done!==true&&S\.tasks\.filter\(t=>!t\.done\)\.length>=25/);
 assert.match(html, /done&&!local\.historyLogged/);
