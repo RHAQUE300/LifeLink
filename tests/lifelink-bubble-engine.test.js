@@ -42,6 +42,8 @@ assert.equal(state.bubbleSuggestions.length, 0, 'resource links must not wait fo
 const chemistryBubble = state.bubbles.find(bubble => (bubble.taskIds || []).includes('t3'));
 assert.ok(chemistryBubble, 'chemistry task must receive its own Bubble');
 const chemistryEvent = state.events.find(event => event.id === 'e1');
+assert.ok(Array.isArray(chemistryEvent.bubbleIds) && chemistryEvent.bubbleIds.includes(chemistryBubble.id),
+  'calendar event records must persist their Bubble relationship');
 assert.ok(engine.eventsForBubble(chemistryBubble.id).some(event => event.id === chemistryEvent.id),
   'related calendar events must link automatically to the matching Bubble');
 assert.ok(!engine.eventsForBubble(chemistryBubble.id).some(event => event.id === 'e2'),
