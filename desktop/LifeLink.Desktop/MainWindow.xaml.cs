@@ -46,6 +46,8 @@ public partial class MainWindow : Window
         public string AppId { get; set; } = "";
         public string Name { get; set; } = "Website";
         public string Url { get; set; } = "";
+        public bool IsBubbleWindow { get; set; }
+        public string BubbleId { get; set; } = "";
         public string? FailedUrl { get; set; }
         public bool IsConfigured { get; set; }
         public int ActivationCount { get; set; }
@@ -54,7 +56,7 @@ public partial class MainWindow : Window
         public DateTime SnapshotCapturedUtc { get; set; } = DateTime.MinValue;
     }
 
-    private const int MaxWorkspacePanes = 4;
+    private const int MaxWorkspacePanes = 16;
     private const string WorkspaceAppDragFormat = "LifeLink.WebWorkspaceApp";
     private const string WorkspacePaneDragFormat = "LifeLink.WebWorkspacePane";
     private const string LifeLinkUrl = "https://rhaque300.github.io/LifeLink/";
@@ -88,6 +90,7 @@ public partial class MainWindow : Window
     private bool _appRailVisible;
     private bool _homeBarVisible;
     private bool _bottomBarVisible;
+    private int _bottomBarAnimationVersion;
     private bool _suppressNextAppRailClick;
     private bool _workspaceSplitHorizontally = true;
     private string? _paneDragStartId;
@@ -1535,9 +1538,21 @@ public partial class MainWindow : Window
             _ = RefreshLocalizedBackdropAsync();
         }
 
+        // Retarget from the current animated values. Clearing the previous
+        // clock first prevents a rapid hide/show from snapping back to an old
+        // keyframe or allowing an obsolete hide callback to collapse a visible bar.
+        var transition = ++_bottomBarAnimationVersion;
+        var currentY = motion.Y;
+        var currentOpacity = AppBottomBar.Opacity;
+        motion.BeginAnimation(TranslateTransform.YProperty, null);
+        AppBottomBar.BeginAnimation(UIElement.OpacityProperty, null);
+        motion.Y = currentY;
+        AppBottomBar.Opacity = currentOpacity;
+
         var duration = LifeLinkMotion.Slow;
         var slide = new DoubleAnimation
         {
+            From = currentY,
             To = visible ? 0 : 76,
             Duration = duration,
             EasingFunction = LifeLinkMotion.Easing(visible)
@@ -1545,13 +1560,16 @@ public partial class MainWindow : Window
         if (!visible)
             slide.Completed += (_, _) =>
             {
-                if (_bottomBarVisible) return;
+                if (transition != _bottomBarAnimationVersion || _bottomBarVisible) return;
+                motion.Y = 76;
+                AppBottomBar.Opacity = 0;
                 AppBottomBar.Visibility = Visibility.Collapsed;
                 AppBottomBar.IsHitTestVisible = false;
             };
         motion.BeginAnimation(TranslateTransform.YProperty, slide);
         AppBottomBar.BeginAnimation(UIElement.OpacityProperty, new DoubleAnimation
         {
+            From = currentOpacity,
             To = visible ? 1 : 0,
             Duration = duration,
             EasingFunction = LifeLinkMotion.Easing(visible)
@@ -1655,7 +1673,9 @@ public partial class MainWindow : Window
         string appId = "",
         bool createNewPane = false,
         int? insertIndex = null,
-        bool showAsSingleWindow = false)
+        bool showAsSingleWindow = false,
+        bool isBubbleWindow = false,
+        string bubbleId = "")
     {
         if (!TryGetSafeWebUri(rawUrl, out var target))
         {
@@ -1694,7 +1714,7 @@ public partial class MainWindow : Window
             {
                 if (_workspacePanes.Count >= MaxWorkspacePanes)
                 {
-                    StatusText.Text = "This workspace already has four independent windows. Close one before adding another.";
+                    StatusText.Text = "This workspace already has sixteen independent windows. Close one before adding another.";
                     return false;
                 }
 
@@ -1711,6 +1731,8 @@ public partial class MainWindow : Window
             pane.AppId = appId;
             pane.Name = displayName;
             pane.Url = target.AbsoluteUri;
+            pane.IsBubbleWindow = isBubbleWindow;
+            pane.BubbleId = isBubbleWindow ? bubbleId : "";
             pane.TitleText.Text = displayName;
             pane.AppId = RegisterWorkspaceApp(appId, displayName, target.AbsoluteUri);
             ActivateWorkspacePane(pane);
@@ -1959,11 +1981,30 @@ public partial class MainWindow : Window
                     break;
 
                 case "lifelink.openWebApp":
-                    OpenWebApp(
-                        GetString(root, "url"),
-                        GetString(root, "name"),
-                        GetString(root, "returnUrl"),
-                        GetString(root, "appId"));
+                    var bubbleWindow = root.TryGetProperty("bubbleWindow", out var bubbleValue) &&
+                                       bubbleValue.ValueKind == JsonValueKind.True;
+                    var bubbleId = GetString(root, "bubbleId");
+                    if (bubbleWindow)
+                    {
+                        _ = OpenWebAppAsync(
+                            GetString(root, "url"),
+                            GetString(root, "name"),
+                            GetString(root, "returnUrl"),
+                            GetString(root, "appId"),
+                            createNewPane: true,
+                            insertIndex: _workspacePanes.Count,
+                            showAsSingleWindow: true,
+                            isBubbleWindow: true,
+                            bubbleId: bubbleId);
+                    }
+                    else
+                    {
+                        OpenWebApp(
+                            GetString(root, "url"),
+                            GetString(root, "name"),
+                            GetString(root, "returnUrl"),
+                            GetString(root, "appId"));
+                    }
                     break;
 
                 case "lifelink.openWebWorkspace":
@@ -2773,7 +2814,7 @@ public partial class MainWindow : Window
                 if (_workspacePanes.Count >= MaxWorkspacePanes)
                 {
                     if (ReferenceEquals(pane, _activeWorkspacePane))
-                        StatusText.Text = "This workspace already has four windows. Close one before opening this popup.";
+                        StatusText.Text = "This workspace already has sixteen windows. Close one before opening this popup.";
                     return;
                 }
 
@@ -2783,6 +2824,8 @@ public partial class MainWindow : Window
                     "about:blank",
                     _workspacePanes.Count,
                     usePrimaryView: false);
+                popupPane.IsBubbleWindow = pane.IsBubbleWindow;
+                popupPane.BubbleId = pane.IsBubbleWindow ? pane.BubbleId : "";
                 var popupCore = popupPane.View.CoreWebView2
                     ?? throw new InvalidOperationException("The popup browser surface did not initialise.");
                 args.NewWindow = popupCore;
@@ -3254,6 +3297,8 @@ public partial class MainWindow : Window
 
     private async Task OpenBrowserHistoryAsync()
     {
+        var historyIsBubbleWindow = _activeWorkspacePane?.IsBubbleWindow == true;
+        var historyBubbleId = historyIsBubbleWindow ? _activeWorkspacePane?.BubbleId ?? "" : "";
         var shell = LifeLinkView.CoreWebView2;
         if (!_shellReady || shell is null)
         {
@@ -3348,7 +3393,28 @@ public partial class MainWindow : Window
                 {
                     if (TryGetSafeWebUri(entry.Url, out var target))
                     {
-                        ActiveAppCore?.Navigate(target.AbsoluteUri);
+                        if (historyIsBubbleWindow)
+                        {
+                            // A history item opened from a Bubble is a new,
+                            // persistent Bubble switcher entry, not a navigation
+                            // that replaces the currently open resource window.
+                            _ = OpenWebAppAsync(
+                                target.AbsoluteUri,
+                                entry.Title,
+                                LifeLinkUrl,
+                                "bubble-history:" + Guid.NewGuid().ToString("N"),
+                                createNewPane: true,
+                                insertIndex: _workspacePanes.Count,
+                                showAsSingleWindow: true,
+                                isBubbleWindow: true,
+                                bubbleId: historyBubbleId);
+                        }
+                        else
+                        {
+                            // Standalone WebView2 history keeps its established
+                            // in-place navigation behaviour.
+                            ActiveAppCore?.Navigate(target.AbsoluteUri);
+                        }
                         window.Close();
                         ActiveAppView.Focus();
                     }
@@ -3754,6 +3820,17 @@ public partial class MainWindow : Window
         var shift = (Keyboard.Modifiers & ModifierKeys.Shift) != 0;
         if (control && e.Key == Key.W)
         {
+            if (_activeWorkspacePane?.IsBubbleWindow == true)
+            {
+                // Bubble windows are persistent switcher entries. Ctrl+W must
+                // not dismiss one; Ctrl+Shift+W closes only the active Bubble
+                // window and leaves every other Bubble/standalone pane intact.
+                if (shift)
+                    CloseWorkspacePane(_activeWorkspacePane);
+                e.Handled = true;
+                return;
+            }
+
             if (shift)
             {
                 foreach (var pane in _workspacePanes.ToArray())
