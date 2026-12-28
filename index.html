@@ -1764,7 +1764,14 @@ html,body,*{scrollbar-width:none!important;scrollbar-color:transparent transpare
 }
 </style>
 <link rel="stylesheet" href="./lifelink-motion.css" id="lifelink-motion-system">
-<style id="lifelink-island-exit-motion-v1">#island.closing{visibility:visible;pointer-events:none;opacity:0;transform:translateY(-14px) scale(.96)}#island.closing.google-manager-open{opacity:0;transform:translateY(-10px) scale(.985)}@media(prefers-reduced-motion:reduce){#island{transition:none!important}}</style></head><body><div id="ll-startup-screen" role="status" aria-live="polite"><div class="ll-startup-inner"><div class="ll-startup-brand"><img src="./lifelink-logo.webp" alt=""><strong>LifeLink</strong></div><div class="ll-startup-status"><span id="ll-startup-label">Starting LifeLink…</span><div class="ll-startup-track"><i id="ll-startup-progress"></i></div></div></div></div>
+<style id="lifelink-island-exit-motion-v1">#island.closing{visibility:visible;pointer-events:none;opacity:0;transform:translateY(-14px) scale(.96)}#island.closing.google-manager-open{opacity:0;transform:translateY(-10px) scale(.985)}@media(prefers-reduced-motion:reduce){#island{transition:none!important}}</style><style id="lifelink-task-bubble-linked-items-v1">
+.bubble-linked-panel{display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin:8px 0 3px;padding:9px 10px;border:1px solid var(--gb);border-radius:12px;background:rgba(120,130,150,.045)}
+.bubble-linked-panel>.sub{width:100%;font-size:10px;font-weight:650}
+.bubble-linked-item{display:inline-flex;align-items:center;gap:2px;max-width:100%}
+.bubble-linked-item>.btn{min-height:32px;padding:5px 9px;font-size:11px}
+.bubble-linked-item>.bubble-unlink{width:26px;min-width:26px;height:28px;min-height:28px;padding:0;border-radius:8px}
+@media(max-width:520px){.bubble-linked-panel{padding:8px}.bubble-linked-item{max-width:100%}.bubble-linked-item>.btn:first-child{max-width:calc(100vw - 105px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}}
+</style></head><body><div id="ll-startup-screen" role="status" aria-live="polite"><div class="ll-startup-inner"><div class="ll-startup-brand"><img src="./lifelink-logo.webp" alt=""><strong>LifeLink</strong></div><div class="ll-startup-status"><span id="ll-startup-label">Starting LifeLink…</span><div class="ll-startup-track"><i id="ll-startup-progress"></i></div></div></div></div>
 
 <header class="glass" id="app-header" style="display:none">
   <a class="logo" href="#/home" aria-label="LifeLink home" aria-keyshortcuts="Alt+H" title="Home · Alt+H (Option+H on Mac; Ctrl+Alt+H on Chromebook)">
@@ -5065,6 +5072,7 @@ function bubbleGroup(group,index){
   if(!collapsed)tasks.forEach(task=>aiOrganiserMarkTaskSurfaced(task));
   const children=tasks.map(task=>'<div class="bub-task-row" style="display:flex;align-items:center;gap:6px"><a class="bub-task" data-task-id="'+esc(task.id)+'" href="#/task/'+encodeURIComponent(task.id)+'" style="flex:1;min-width:0"><span class="bub-task-title">'+esc(task.title)+'</span><span class="bub-task-meta">'+(task.due?esc(task.due):'No deadline')+'</span><span class="tag '+(PC[task.pri]||'')+'">'+esc(task.pri||'Medium')+'</span></a><button type="button" class="btn" data-a="del" data-i="'+esc(task.id)+'" title="Delete task" aria-label="Delete '+esc(task.title)+'">×</button></div>').join('');
   const engine=window.LifeLinkBubbleEngine;
+  if(engine&&typeof engine.bindState==='function')engine.bindState(S);
   const resources=engine&&typeof engine.resourcesForBubble==='function'?engine.resourcesForBubble(group.key):[];
   const resourceRows=resources.map(resource=>'<span class="bubble-linked-item"><button type="button" class="btn" data-a="bubbleOpenResource" data-i="'+esc(resource.id)+'">↗ '+esc(resource.title||'Open resource')+'</button><button type="button" class="btn bubble-unlink" data-a="bubbleUnlinkResource" data-i="'+esc(resource.id)+'">×</button></span>').join('');
   const events=engine&&typeof engine.eventsForBubble==='function'?engine.eventsForBubble(group.key):[];
