@@ -37,8 +37,8 @@ assert.ok(calendarStart >= 0 && calendarEnd > calendarStart);
 const calendar = html.slice(calendarStart, calendarEnd);
 assert.ok(calendar.includes("S.events.push(imported)"),
   "Google Calendar events must be imported into LifeLink.");
-assert.ok(calendar.includes("if(!remote)continue"),
-  "events outside the bounded sync window must not be mistaken for remote deletions.");
+assert.ok(calendar.includes("if(!remote?.id)continue"),
+  "invalid and out-of-window remote rows must be ignored without being treated as deleted local events.");
 assert.ok(calendar.includes("remote.status==='cancelled'"),
   "Google Calendar cancellations must be reflected locally.");
 assert.ok(calendar.includes("googleSyncedLocalAt"),
@@ -46,10 +46,15 @@ assert.ok(calendar.includes("googleSyncedLocalAt"),
 assert.ok(!calendar.includes("S.googleActiveAccountId||accounts[0]?.id"),
   "Legacy Google Calendar events must never be assigned to the currently selected or first account by guesswork.");
 assert.ok(calendar.includes("const matches=all.filter(remote=>String(remote.id)===String(local.googleId))") &&
-  calendar.includes("if(matches.length===1)local.googleAccountId=String(matches[0]._lifeLinkGoogleAccountId||'')"),
+  calendar.includes("googleCalendarSaveItemLink(local,String(matches[0]._lifeLinkGoogleAccountId||'')"),
   "Legacy Calendar event ownership must be resolved only when exactly one connected account returns that event ID.");
-assert.ok(calendar.includes("!event.googleId?(!event.googleAccountId||String(event.googleAccountId)===accountId):String(event.googleAccountId||'')===accountId"),
-  "An event with an unassigned existing Google ID must not be pushed into every connected account.");
+assert.ok(calendar.includes("googleCalendarItemLink(local,accountId)") &&
+  calendar.includes("const needsPush=!link?.eventId||local.googleSyncError||localUpdated>lastLocal"),
+  "each local event must retain a separate Google remote ID and sync watermark for every connected account.");
+assert.ok(calendar.includes("calendarExternalUid") && calendar.includes("calendarMergeDuplicateExternalEvents()"),
+  "Google and Microsoft event copies must reconcile through external calendar identity before rendering duplicates.");
+assert.ok(calendar.includes("googleCalendarSaveItemLink(linked,accountId"),
+  "remote updates must update the account-scoped link record instead of overwriting another account's ID.");
 const calendarEditStart=html.indexOf("async function editGoogleCalendarEvent(");
 const calendarDeleteStart=html.indexOf("async function deleteGoogleCalendarEvent(");
 const calendarEditSource=html.slice(calendarEditStart,calendarDeleteStart);
@@ -59,8 +64,18 @@ assert.ok(calendarEditSource.includes("await requestGoogleService('calendar.upda
   "Calendar edits and deletes must be sent to the event's owning Google account, not whichever account is currently selected.");
 assert.ok(html.includes('function googleCalendarEventKey(event)') && html.includes('function googleCalendarFindEvent(key)'),
   "The LifeLink Calendar must distinguish identical remote event IDs from different Google accounts.");
-assert.ok(html.includes("String(event.googleAccountId)+':'+String(event.googleId)"),
-  "Calendar deduplication must match a remote event to its owning account, not just the event ID.");
+assert.ok(html.includes("String(link.accountId||'')===accountId&&String(link.eventId||'')===String(remote.id)"),
+  "Calendar rendering must compare every account-scoped remote ID before showing an extra copy.");
+assert.ok(html.includes("function calendarRemoteEventIsRepresented(remote)"),
+  "To Do, Calendar and reminders must share the same canonical remote-event visibility check.");
+const googleMirrorStart=html.indexOf("async function syncLocalCalendarEventToGoogle(event){");
+const googleMirrorEnd=html.indexOf("\nfunction queueGoogleCalendarMirror",googleMirrorStart);
+const googleMirror=html.slice(googleMirrorStart,googleMirrorEnd);
+assert.ok(googleMirror.includes("for(const account of accounts)") &&
+  googleMirror.includes("googleCalendarItemLink(event,accountId)") &&
+  googleMirror.includes("requestGoogleService('calendar.update',{eventId:link.eventId,event:payload},accountId)") &&
+  googleMirror.includes("requestGoogleService('calendar.create',{localId:String(event.id),event:payload},accountId)"),
+  "local event edits must update or create one copy in each connected Google account.");
 
 assert.ok(html.includes("pushLifeLinkNotification({id:uid(),type:'Tasks',text:'New Google task:"),
   "new Google tasks must enter LifeLink notifications.");
