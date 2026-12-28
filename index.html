@@ -2280,7 +2280,7 @@ function loadUserSession(){
   if(!S.recoveryPlan||typeof S.recoveryPlan!=='object'||Array.isArray(S.recoveryPlan)||!Array.isArray(S.recoveryPlan.steps)){S.recoveryPlan=null;}else{S.recoveryPlan.steps=S.recoveryPlan.steps.filter(x=>x&&typeof x==='object'&&!Array.isArray(x)).slice(0,80).map((x,i)=>({id:String(x.id||('recovery-'+i+'-'+Date.now())).slice(0,100),taskId:String(x.taskId||'').slice(0,100),title:String(x.title||'Recovery step').slice(0,180),detail:String(x.detail||'').slice(0,1200),estimate:String(x.estimate||'').slice(0,80),status:['pending','in_progress','blocked','done'].includes(x.status)?x.status:'pending',blocker:String(x.blocker||'').slice(0,800),blockedFrom:x.blockedFrom==='in_progress'?'in_progress':'pending',createdAt:Number(x.createdAt)||Date.now(),startedAt:Number(x.startedAt)||0,completedAt:Number(x.completedAt)||0}));if(!S.recoveryPlan.steps.length)S.recoveryPlan=null;else{S.recoveryPlan.id=String(S.recoveryPlan.id||uid()).slice(0,100);S.recoveryPlan.title=String(S.recoveryPlan.title||'Overdue task recovery').slice(0,120);S.recoveryPlan.rationale=String(S.recoveryPlan.rationale||'').slice(0,1800);S.recoveryPlan.createdAt=Number(S.recoveryPlan.createdAt)||Date.now();S.recoveryPlan.updatedAt=Number(S.recoveryPlan.updatedAt)||S.recoveryPlan.createdAt;}}
   if(!S.recoveryAlert||typeof S.recoveryAlert!=='object'||Array.isArray(S.recoveryAlert))S.recoveryAlert={seenTaskIds:[]};if(!Array.isArray(S.recoveryAlert.seenTaskIds))S.recoveryAlert.seenTaskIds=[];S.recoveryAlert.seenTaskIds=S.recoveryAlert.seenTaskIds.map(String).slice(-500);
   if(!S.recoveryMode||typeof S.recoveryMode!=='object'||Array.isArray(S.recoveryMode))S.recoveryMode={startedAt:0,until:0,date:'',essentialTaskIds:[]};
-  S.recoveryMode.startedAt=Number(S.recoveryMode.startedAt)||0;S.recoveryMode.until=Number(S.recoveryMode.until)||0;S.recoveryMode.date=/^\d{4}-\d{2}-\d{2}$/.test(String(S.recoveryMode.date||''))?S.recoveryMode.date:'';S.recoveryMode.essentialTaskIds=Array.isArray(S.recoveryMode.essentialTaskIds)?S.recoveryMode.essentialTaskIds.map(String).slice(0,2):[];
+  S.recoveryMode.startedAt=Number(S.recoveryMode.startedAt)||0;S.recoveryMode.until=Number(S.recoveryMode.until)||0;S.recoveryMode.date=/^\\d{4}-\\d{2}-\\d{2}$/.test(String(S.recoveryMode.date||''))?S.recoveryMode.date:'';S.recoveryMode.essentialTaskIds=Array.isArray(S.recoveryMode.essentialTaskIds)?S.recoveryMode.essentialTaskIds.map(String).slice(0,2):[];
   if(!S.oauth || typeof S.oauth!=='object') S.oauth = base.oauth;
   if(!S.oauth.connected || typeof S.oauth.connected!=='object') S.oauth.connected = {};
   if(!Array.isArray(S.googleServices))S.googleServices=[];
@@ -8940,7 +8940,7 @@ function googleTaskRemoteDone(task){return String(task?.status||'').toLowerCase(
 function googleTaskPayload(task){
  const payload={title:String(task.title||'Untitled task').slice(0,1024),notes:String(task.notes||'').slice(0,8192),status:task.done?'completed':'needsAction'};
  const due=String(task.due||'').slice(0,10);
- payload.due=/^\d{4}-\d{2}-\d{2}$/.test(due)?due+'T00:00:00.000Z':'';
+ payload.due=/^\\d{4}-\\d{2}-\\d{2}$/.test(due)?due+'T00:00:00.000Z':'';
  return payload;
 }
 function googleTaskQueueDelete(task){
@@ -10242,8 +10242,8 @@ function parseWhen(s){
   const mk=(mi,d)=>{if(d<1||d>31)return '';const n=new Date(),y=n.getFullYear();let dt=new Date(y,mi,d);if(dt.getMonth()!==mi)return '';
     if(dt<new Date(y,n.getMonth(),n.getDate()))dt=new Date(y+1,mi,d);return ymd(dt)};
   if(m=t.match(/\b(\d{4})-(\d{2})-(\d{2})\b/)){date=m[0];cut(m[0])}
-  else if(m=t.match(new RegExp('\\b(?:on\\s+|by\\s+|due\\s+)?'+MONRE+'\\.?\\s+(\d{1,2})(?:st|nd|rd|th)?\\b','i'))){const d=mk(MON3.indexOf(m[1].slice(0,3).toLowerCase()),+m[2]);if(d){date=d;cut(m[0])}}
-  if(!date&&(m=t.match(new RegExp('\\b(?:on\\s+|by\\s+|due\\s+)?(\d{1,2})(?:st|nd|rd|th)?\\s+(?:of\\s+)?'+MONRE+'\\b','i')))){const d=mk(MON3.indexOf(m[2].slice(0,3).toLowerCase()),+m[1]);if(d){date=d;cut(m[0])}}
+  else if(m=t.match(new RegExp('\\b(?:on\\s+|by\\s+|due\\s+)?'+MONRE+'\\.?\\s+(\\d{1,2})(?:st|nd|rd|th)?\\b','i'))){const d=mk(MON3.indexOf(m[1].slice(0,3).toLowerCase()),+m[2]);if(d){date=d;cut(m[0])}}
+  if(!date&&(m=t.match(new RegExp('\\b(?:on\\s+|by\\s+|due\\s+)?(\\d{1,2})(?:st|nd|rd|th)?\\s+(?:of\\s+)?'+MONRE+'\\b','i')))){const d=mk(MON3.indexOf(m[2].slice(0,3).toLowerCase()),+m[1]);if(d){date=d;cut(m[0])}}
   if(!date){
     if(m=t.match(/\bday after tomorrow\b/i)){date=add(2);cut(m[0])}
     else if(m=t.match(/\bin\s+(\d{1,3})\s+days?\b/i)){date=add(+m[1]);cut(m[0])}
@@ -11195,8 +11195,7 @@ const X=(i,b)=>{const taskId=String(i??''),t=S.tasks.find(x=>String(x.id)===task
  bubbleUnlinkResource:()=>{const key=b.closest('.bub-group')?.querySelector('.bub-group-toggle')?.dataset.i;if(!key)return;const engine=window.LifeLinkBubbleEngine;if(engine){engine.bindState(S);if(engine.unlinkResourceFromBubble(i,decodeURIComponent(key))){save();render()}}},
  bubbleLinkEvent:()=>{let key;try{key=decodeURIComponent(i)}catch(error){toast('This Bubble could not be identified.');return}const engine=window.LifeLinkBubbleEngine;if(!engine){toast('The Bubble linking service is unavailable.');return}engine.bindState(S);engine.reconcile(S);engine.ensureBubble?.(key);const options=S.events.filter(item=>item&&!engine.eventIsPast(item)&&!((item.bubbleIds||[]).includes(key))).map(item=>({value:String(item.id),label:String(item.title||'Calendar event').slice(0,90)+' · '+String(item.date||'No date')}));if(!options.length){save();render();toast('There are no upcoming unlinked calendar events available.');return}ask('Link calendar event to Bubble',[['event','Calendar event','select',options]],{event:options[0].value},data=>{const id=String(data.event||'');if(engine.linkEventToBubble(id,key)){save();render();toast('Calendar event linked to Bubble.')}else toast('The calendar event could not be linked.')})},
  bubbleUnlinkEvent:()=>{const key=b.closest('.bub-group')?.querySelector('.bub-group-toggle')?.dataset.i;if(!key)return;const engine=window.LifeLinkBubbleEngine;if(engine){engine.bindState(S);if(engine.unlinkEventFromBubble(i,decodeURIComponent(key))){save();render()}}},
-
- bubblecollapse:()=>{let key;try{key=decodeURIComponent(i)}catch(error){return}const panel=b.closest('.bub-group'),body=panel&&panel.querySelector('.bub-group-content');if(!panel||!body)return;U.taskGroupsCollapsed=U.taskGroupsCollapsed||{};const collapsed=!panel.classList.contains('is-collapsed');U.taskGroupsCollapsed[key]=collapsed;b.setAttribute('aria-expanded',String(!collapsed));animateBubbleGroup(panel,body,collapsed)},
+  bubblecollapse:()=>{let key;try{key=decodeURIComponent(i)}catch(error){return}const panel=b.closest('.bub-group'),body=panel&&panel.querySelector('.bub-group-content');if(!panel||!body)return;U.taskGroupsCollapsed=U.taskGroupsCollapsed||{};const collapsed=!panel.classList.contains('is-collapsed');U.taskGroupsCollapsed[key]=collapsed;b.setAttribute('aria-expanded',String(!collapsed));animateBubbleGroup(panel,body,collapsed)},
  todoSection:()=>{if(!['events','tasks'].includes(i))return;const panel=b.closest('.todo-section'),body=panel?.querySelector('.todo-section-body');if(!panel||!body)return;U.todoSections=U.todoSections||{};const collapsed=!panel.classList.contains('is-collapsed');U.todoSections[i]=collapsed;b.setAttribute('aria-expanded',String(!collapsed));animateTodoDisclosure(panel,body,collapsed)},
  todoEventGroup:()=>{let key;try{key=decodeURIComponent(i)}catch(error){return}const panel=b.closest('.todo-event-group'),body=panel?.querySelector('.todo-event-group-body');if(!panel||!body)return;U.todoEventGroups=U.todoEventGroups||{};const collapsed=!panel.classList.contains('is-collapsed');U.todoEventGroups[key]=collapsed;b.setAttribute('aria-expanded',String(!collapsed));animateTodoDisclosure(panel,body,collapsed)},
 
@@ -12007,12 +12006,12 @@ async function aiExportMessage(index,format){
     if(format==="txt")file=blob(text,"text/plain;charset=utf-8");
     else if(format==="md")file=blob(text,"text/markdown;charset=utf-8");
     else if(format==="html")file=blob('<!doctype html><meta charset="utf-8"><title>LifeLink AI</title><article style="max-width:850px;margin:40px auto;font:16px/1.65 system-ui;white-space:pre-wrap">'+aiEscapeXml(text)+'</article>',"text/html;charset=utf-8");
-    else if(format==="rtf")file=blob("{\\rtf1\\ansi\deff0 "+text.replace(/[\\{}]/g,ch=>"\\"+ch).replace(/\n/g,"\par ")+"}","application/rtf");
+    else if(format==="rtf")file=blob("{\\rtf1\\ansi\\deff0 "+text.replace(/[\\{}]/g,ch=>"\\"+ch).replace(/\n/g,"\\par ")+"}","application/rtf");
     else if(format==="json")file=blob(JSON.stringify({application:"LifeLink",createdAt:new Date().toISOString(),content:text,verification:m.process||[]},null,2),"application/json");
     else if(format==="csv")file=blob("Line\r\n"+text.split(/\r?\n/).map(x=>'"'+x.replace(/"/g,'""')+'"').join("\r\n"),"text/csv;charset=utf-8");
     else if(format==="tsv")file=blob("Line\r\n"+text.split(/\r?\n/).map(x=>'"'+x.replace(/"/g,'""')+'"').join("\r\n"),"text/tab-separated-values;charset=utf-8");
     else if(format==="xml")file=blob('<?xml version="1.0" encoding="UTF-8"?><answer xmlns="https://lifelink.app/schema/answer"><content>'+aiEscapeXml(text)+'</content></answer>',"application/xml");
-    else if(format==="tex")file=blob("\documentclass{article}\n\\usepackage[utf8]{inputenc}\n\\begin{document}\n"+text.replace(/([#$%&_{}])/g,"\\$1").replace(/\n/g,"\n\par\n")+"\n\\end{document}","application/x-tex");
+    else if(format==="tex")file=blob("\\documentclass{article}\n\\usepackage[utf8]{inputenc}\n\\begin{document}\n"+text.replace(/([#$%&_{}])/g,"\\$1").replace(/\n/g,"\n\\par\n")+"\n\\end{document}","application/x-tex");
     else if(["svg","png","jpg","webp"].includes(format)){
       const svg=aiTextPoster(text);
       file=format==="svg"?blob(svg,"image/svg+xml"):await aiSvgToRaster(svg,format==="jpg"?"image/jpeg":format==="webp"?"image/webp":"image/png");
