@@ -108,4 +108,27 @@ assert.ok(manualGroup, 'a task group must remain visible when automatic Bubble g
 assert.equal(engine.linkEventToBubble('manual-event', manualGroup.key), true,
   'manual linking must create the missing Bubble record when a visible group has no persisted record');
 
-console.log('LifeLink Task Bubble Engine tests passed.');
+const appHtml = fs.readFileSync('index.html', 'utf8');
+assert.ok(appHtml.includes("bubbleLinkResource:()=>") && appHtml.includes("engine.reconcile(S);engine.ensureBubble?.(key)"),
+  'the Bubble Link resource action must reconcile and materialise its visible Bubble before showing choices');
+assert.ok(appHtml.includes("bubbleLinkEvent:()=>") && appHtml.includes("!engine.eventIsPast(item)"),
+  'the Bubble Link event action must filter expired events before offering them');
+assert.ok(appHtml.includes("value:String(item.id),label:String(item.title||item.url)") &&
+  appHtml.includes("const id=String(data.resource||'')"),
+  'manual Bubble resource links must submit a stable resource ID rather than parsing a display label');
+assert.ok(appHtml.includes("const id=String(data.event||'')") &&
+  appHtml.includes("engine.linkEventToBubble(id,key)"),
+  'manual Bubble event links must submit a stable event ID');
+assert.ok(appHtml.includes("bubbleWindow:selectedApp.bubbleWindow===true") &&
+  appHtml.includes("bubbleId:String(selectedApp.bubbleId||'')"),
+  'Bubble resource opens must carry their Bubble identity into the native WebView2 host');
+assert.ok(appHtml.includes("function calendarMergeDuplicateExternalEvents()") &&
+  appHtml.includes("if(calendarMergeDuplicateExternalEvents())save();"),
+  'connector duplicates must be reconciled before any authenticated view renders');
+assert.ok(appHtml.includes("calendarRemoteEventIsRepresented(e)") &&
+  appHtml.includes("calendarRemoteEventIsRepresented(event)"),
+  'Calendar and To Do must hide remote connector copies already represented by one LifeLink event');
+assert.ok(appHtml.includes("class=\"todo-style-select\"") &&
+  appHtml.includes("#modal-card .todo-style-select"),
+  'modal dropdowns must use the To Do select styling');
+console.log('LifeLink Task Bubble Engine and Bubble UI tests passed.');
