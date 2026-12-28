@@ -28,7 +28,7 @@ const state = {
     { id: 'e1', title: 'Chemistry revision session', date: '2026-12-30', description: 'Review chemistry notes' },
     { id: 'e2', title: 'Dentist appointment', date: '2026-12-31', description: 'Routine check-up' }
   ],
-  links: [{ id: 'l1', t: 'Science portal', u: 'https://school.example/science' }],
+  links: [{ id: 'l1', t: 'Science portal', u: 'https://school.example/science' }, { id: 'l2', t: 'Chemistry revision notes', u: 'https://school.example/chemistry-notes' }],
   pageProgress: [], customApps: [], apps: [],
   bubbles: [], resources: [], bubbleSuggestions: [], resourcePreferences: {},
   bubbleEngine: { version: 1, lastReconciledAt: 0 }
@@ -46,10 +46,10 @@ assert.ok(engine.eventsForBubble(chemistryBubble.id).some(event => event.id === 
   'related calendar events must link automatically to the matching Bubble');
 assert.ok(!engine.eventsForBubble(chemistryBubble.id).some(event => event.id === 'e2'),
   'unrelated calendar events must not be linked');
-const resource = state.resources.find(item => item.title === 'Science portal');
+const resource = state.resources.find(item => item.title === 'Chemistry revision notes');
 assert.ok(resource, 'quick links must be indexed as resources');
-assert.ok(engine.resourcesForBubble(chemistryBubble.id).some(item => item.id === resource.id) === false,
-  'unrelated resources must not be linked to chemistry');
+assert.ok(engine.resourcesForBubble(chemistryBubble.id).some(item => item.id === resource.id),
+  'related resources must be linked automatically to the matching Bubble');
 assert.equal(engine.linkEventToBubble('e2', chemistryBubble.id), true, 'manual event linking must be available');
 assert.equal(engine.unlinkEventFromBubble('e2', chemistryBubble.id), true, 'manual event unlinking must be available');
 engine.reconcile(state);
