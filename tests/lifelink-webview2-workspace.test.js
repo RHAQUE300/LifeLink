@@ -112,7 +112,7 @@ assert.match(host, /private void BottomBarHide_Click/, 'Hide must retract the co
 assert.ok(host.includes("control && e.Key == Key.W"), 'Ctrl+W must remain handled by the native workspace');
 assert.ok(host.includes("public bool IsBubbleWindow { get; set; }"), 'Bubble windows must carry an explicit identity separate from normal WebView2 panes');
 assert.ok(host.includes("public string BubbleId { get; set; } = \"\";"), 'Bubble panes must retain the owning Bubble identifier');
-assert.ok(host.includes("bubbleWindow: selectedApp.bubbleWindow===true"), 'Bubble context must be sent through the JavaScript/native WebView2 bridge');
+assert.ok(app.includes("bubbleWindow: selectedApp.bubbleWindow===true"), 'Bubble context must be sent through the JavaScript/native WebView2 bridge');
 assert.ok(host.includes("createNewPane: true") && host.includes("isBubbleWindow: true") && host.includes("bubbleId: bubbleId"),
   'Bubble launches must always create a separate persistent switcher pane');
 const bubbleCloseStart = host.indexOf("if (control && e.Key == Key.W)");
