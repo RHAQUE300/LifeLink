@@ -9210,84 +9210,225 @@ function googleCalendarFindEvent(key){const value=String(key||'');return (google
 function googleEventStart(e){const start=e?.start;return typeof start==='string'?start:String(start?.dateTime||start?.date||'')}
 function googleEventDay(e){return googleEventStart(e).slice(0,10)}
 function googleEventTime(e){const v=googleEventStart(e);if(v.length<=10)return '';try{return new Date(v).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'})}catch{return ''}}
+function calendarExternalUid(event){return String(event?.calendarExternalUid||event?.iCalUID||event?.iCalUId||'').trim().toLocaleLowerCase()}
+function calendarExternalKey(uid,date,time=''){
+ const identity=String(uid||'').trim().toLocaleLowerCase(),day=String(date||'').slice(0,10),clock=String(time||'').trim().slice(0,5);
+ return identity&&/^\\d{4}-\\d{2}-\\d{2}$/.test(day)?identity+'|'+day+'|'+clock:'';
+}
+function calendarEventIdentity(event){
+ const uid=calendarExternalUid(event),key=calendarExternalKey(uid,event?.date,event?.time);
+ if(key)return 'ical:'+key;
+ if(event&&(event.googleImported===true||event.microsoft365Imported===true)){
+  const title=String(event.title||'').normalize('NFKC').toLowerCase().replace(/[^\\p{L}\\p{N}]+/gu,' ').trim();
+  const date=String(event.date||'').slice(0,10),time=String(event.time||'').slice(0,5);
+  if(title&&date)return 'imported:'+title+'|'+date+'|'+time;
+ }
+ return '';
+}
+function googleCalendarItemLinks(event){
+ if(!event||typeof event!=='object')return [];
+ if(!Array.isArray(event.googleEventLinks))event.googleEventLinks=[];
+ const legacyId=String(event.googleId||''),legacyAccount=String(event.googleAccountId||'');
+ if(legacyId&&!event.googleEventLinks.some(link=>String(link.accountId||'')===legacyAccount&&String(link.eventId||'')===legacyId)){
+  event.googleEventLinks.push({accountId:legacyAccount,eventId:legacyId,imported:event.googleImported===true,lastSyncedRemoteAt:Date.parse(event.googleUpdatedAt||'')||0,lastSyncedLocalAt:Number(event.googleSyncedLocalAt)||0,syncError:String(event.googleSyncError||'')});
+ }
+ return event.googleEventLinks;
+}
+function googleCalendarItemLink(event,accountId){
+ const links=googleCalendarItemLinks(event),id=String(accountId||'');
+ let link=links.find(item=>String(item.accountId||'')===id)||null;
+ if(!link){
+  const unassigned=links.filter(item=>!item.accountId&&item.eventId);
+  const accounts=(googleConnectionStatus?.accounts||[]).filter(item=>String(item.status||'').toUpperCase()==='ACTIVE');
+  if(unassigned.length===1&&accounts.length===1){unassigned[0].accountId=id;link=unassigned[0]}
+ }
+ return link;
+}
+function googleCalendarSaveItemLink(event,accountId,values){
+ const id=String(accountId||''),links=googleCalendarItemLinks(event);
+ let link=links.find(item=>String(item.accountId||'')===id)||null;
+ if(!link){link={accountId:id};links.push(link)}
+ Object.assign(link,values||{},{accountId:id});
+ const primary=links.find(item=>item.eventId)||link;
+ event.googleId=String(primary.eventId||'');
+ event.googleAccountId=String(primary.accountId||'');
+ event.googleUpdatedAt=String(primary.updatedAt||event.googleUpdatedAt||'');
+ event.googleSyncedLocalAt=Number(primary.lastSyncedLocalAt)||Number(event.googleSyncedLocalAt)||0;
+ event.googleSyncError=String(primary.syncError||'');
+ event.googleImported=links.some(item=>item.imported===true);
+ return link;
+}
+function googleCalendarRemoveItemLink(event,accountId){
+ const id=String(accountId||''),links=googleCalendarItemLinks(event);
+ event.googleEventLinks=links.filter(item=>String(item.accountId||'')!==id);
+ const primary=event.googleEventLinks.find(item=>item.eventId);
+ event.googleId=String(primary?.eventId||'');
+ event.googleAccountId=String(primary?.accountId||'');
+ event.googleUpdatedAt=String(primary?.updatedAt||'');
+ event.googleSyncedLocalAt=Number(primary?.lastSyncedLocalAt)||0;
+ event.googleSyncError=String(primary?.syncError||'');
+ event.googleImported=event.googleEventLinks.some(item=>item.imported===true);
+}
+function calendarFindExternalEvent(uid,date,time=''){
+ const exact=calendarExternalKey(uid,date,time);
+ if(!exact)return null;
+ const exactMatch=(S.events||[]).find(event=>calendarExternalKey(calendarExternalUid(event),event.date,event.time)===exact);
+ if(exactMatch)return exactMatch;
+ const dayPrefix=String(uid||'').trim().toLocaleLowerCase()+'|'+String(date||'').slice(0,10)+'|';
+ const sameDay=(S.events||[]).filter(event=>calendarExternalKey(calendarExternalUid(event),event.date,event.time).startsWith(dayPrefix));
+ return sameDay.length===1?sameDay[0]:null;
+}
+function calendarMergeDuplicateExternalEvents(){
+ if(!S||!Array.isArray(S.events))return false;
+ const keep=[],byIdentity=new Map();let changed=false;
+ for(const event of S.events){
+  if(!event||typeof event!=='object'){keep.push(event);continue}
+  const key=calendarEventIdentity(event);
+  if(!key||!byIdentity.has(key)){keep.push(event);if(key)byIdentity.set(key,event);continue}
+  const primary=byIdentity.get(key);changed=true;
+  const googleLinks=[...googleCalendarItemLinks(primary),...googleCalendarItemLinks(event)];
+  const googleMap=new Map();
+  googleLinks.forEach(link=>{if(link?.eventId){const linkKey=String(link.accountId||'')+'|'+String(link.eventId);if(!googleMap.has(linkKey))googleMap.set(linkKey,{...link})}});
+  primary.googleEventLinks=[...googleMap.values()];
+  const mainGoogle=primary.googleEventLinks.find(link=>link.eventId);
+  if(mainGoogle){primary.googleId=String(mainGoogle.eventId);primary.googleAccountId=String(mainGoogle.accountId||'');primary.googleUpdatedAt=String(mainGoogle.updatedAt||primary.googleUpdatedAt||'');primary.googleSyncedLocalAt=Number(mainGoogle.lastSyncedLocalAt)||Number(primary.googleSyncedLocalAt)||0}
+  const microsoftLinks=[...microsoftSyncItemLinks(primary,'event'),...microsoftSyncItemLinks(event,'event')],microsoftMap=new Map();
+  microsoftLinks.forEach(link=>{if(link?.eventId){const linkKey=String(link.accountId||'')+'|'+String(link.eventId);if(!microsoftMap.has(linkKey))microsoftMap.set(linkKey,{...link})}});
+  primary.microsoft365EventLinks=[...microsoftMap.values()];
+  const mainMicrosoft=primary.microsoft365EventLinks[0];
+  if(mainMicrosoft){primary.microsoft365AccountId=String(mainMicrosoft.accountId||'');primary.microsoft365EventId=String(mainMicrosoft.eventId||'');primary.microsoft365Imported=primary.microsoft365EventLinks.some(link=>link.imported===true)}
+  if(!primary.calendarExternalUid)primary.calendarExternalUid=calendarExternalUid(event);
+  if(Number(event.updatedAt)>Number(primary.updatedAt)){
+   ['title','date','time','location','description','updatedAt'].forEach(field=>{if(event[field]!==undefined)primary[field]=event[field]});
+  }
+  primary.googleEventLinks=primary.googleEventLinks;
+  primary.bubbleIds=[...new Set([...(primary.bubbleIds||[]),...(event.bubbleIds||[])].map(String))];
+  primary.bubbleLinkOverrides={...(event.bubbleLinkOverrides||{}),...(primary.bubbleLinkOverrides||{})};
+  if(event.microsoft365PendingPush===true)primary.microsoft365PendingPush=true;
+  primary.microsoft365PendingAccountIds=[...new Set([...(primary.microsoft365PendingAccountIds||[]),...(event.microsoft365PendingAccountIds||[])].map(String))];
+  (S.bubbles||[]).forEach(bubble=>{
+   if(!Array.isArray(bubble.eventIds))return;
+   bubble.eventIds=[...new Set(bubble.eventIds.map(id=>String(id)===String(event.id)?String(primary.id):String(id)))];
+  });
+ }
+ if(changed)S.events=keep;
+ return changed;
+}
 async function refreshGoogleCalendar(){
  if(!S?.loggedIn)return;
- googleCalendarSyncing=true;googleCalendarError='';googleCalendarLastAttempt=Date.now();if(location.hash==='#/calendar')render();
+ googleCalendarSyncing=true;googleCalendarError='';googleCalendarLastAttempt=Date.now();
+ if(['calendar','todo'].includes((location.hash.slice(2)||'').split('/')[0]))render();
  try{
-  await ensureGoogleCalendarAccount();
   if(googleConnectionStatus===null)await refreshGoogleConnectionStatus();
   const accounts=(googleConnectionStatus?.accounts||[]).filter(account=>String(account.status||'').toUpperCase()==='ACTIVE');
   if(!accounts.length)throw new Error('Connect at least one Google account to sync calendars.');
   const now=new Date(),from=new Date(now.getFullYear(),now.getMonth()-2,1),to=new Date(now.getFullYear(),now.getMonth()+13,1);
   const all=[];
   for(const account of accounts){
-   const accountId=String(account.id);
-   const pendingLocal=(S.events||[]).filter(event=>event&&!event.microsoft365Imported&&
-    (!event.googleId?(!event.googleAccountId||String(event.googleAccountId)===accountId):String(event.googleAccountId||'')===accountId)&&
-    (!event.googleId||event.googleSyncError||(Number(event.updatedAt)||0)>(Number(event.googleSyncedLocalAt)||Date.parse(event.googleUpdatedAt||'')||0)));
-   for(const local of pendingLocal){
-    try{
-     const payload=localGoogleEventPayload(local);
-     const result=local.googleId
-      ?await requestGoogleService('calendar.update',{eventId:local.googleId,event:payload},accountId)
-      :await requestGoogleService('calendar.create',{localId:String(local.id),event:payload},accountId);
-     if(!result?.event?.id)throw new Error('Google Calendar did not return the saved event ID.');
-     local.googleId=result.event.id;local.googleAccountId=accountId;local.googleUpdatedAt=result.event.updated||new Date().toISOString();local.googleSyncedLocalAt=Number(local.updatedAt)||Date.now();local.googleSyncError='';
-    }catch(error){local.googleSyncError=String(error?.message||error).slice(0,240)}
-   }
-   let pageToken=null,pages=0;
+   const accountId=String(account.id);let pageToken=null,pages=0;
    do{
     const data=await requestGoogleService('calendar.list',{maxResults:250,timeMin:from.toISOString(),timeMax:to.toISOString(),...(pageToken?{pageToken}:{})},accountId);
     all.push(...(Array.isArray(data.events)?data.events.map(event=>({...event,_lifeLinkGoogleAccountId:accountId})):[]));
     pageToken=data.nextPageToken||null;pages++;
    }while(pageToken&&pages<8);
   }
-  // Older imported events may predate per-account identity. Resolve only when
-  // exactly one connected account returns that event ID; never guess the active
-  // account or push an unassigned remote ID into every connected calendar.
-  for(const local of (S.events||[]).filter(event=>event?.googleId&&!event.googleAccountId)){
-   const matches=all.filter(remote=>String(remote.id)===String(local.googleId));
-   if(matches.length===1)local.googleAccountId=String(matches[0]._lifeLinkGoogleAccountId||'');
-  }
   googleCalendarEvents=all;googleCalendarLastSync=Date.now();googleCalendarLoaded=true;
   const byId=new Map(all.map(event=>[String(event._lifeLinkGoogleAccountId)+':'+String(event.id),event]));
+  // Resolve old records that stored a Google event ID without its account ID.
+  for(const local of (S.events||[]).filter(event=>event?.googleId&&!event.googleAccountId)){
+   const matches=all.filter(remote=>String(remote.id)===String(local.googleId));
+   if(matches.length===1)googleCalendarSaveItemLink(local,String(matches[0]._lifeLinkGoogleAccountId||''),{
+    eventId:String(matches[0].id),imported:local.googleImported===true,
+    lastSyncedRemoteAt:Date.parse(matches[0].updated||'')||0,lastSyncedLocalAt:Number(local.googleSyncedLocalAt)||0
+   });
+  }
   for(const remote of all){
    if(!remote?.id)continue;
-   const accountId=String(remote._lifeLinkGoogleAccountId||'');
-   const linked=(S.events||[]).find(event=>String(event.googleAccountId||'')===accountId&&String(event.googleId||'')===String(remote.id));
+   const accountId=String(remote._lifeLinkGoogleAccountId||''),remoteStart=googleEventStart(remote);
+   const date=googleEventDay(remote),time=remoteStart.length>10?remoteStart.slice(11,16):'',externalUid=String(remote.iCalUID||'');
+   let linked=(S.events||[]).find(event=>String(googleCalendarItemLink(event,accountId)?.eventId||'')===String(remote.id));
+   if(!linked&&externalUid)linked=calendarFindExternalEvent(externalUid,date,time);
    if(remote.status==='cancelled'){
-    if(linked){S.events=S.events.filter(event=>event.id!==linked.id);if(microsoftSyncState().calendarEnabled)microsoftSyncQueueEvent(linked)}
+    if(linked){
+     googleCalendarRemoveItemLink(linked,accountId);
+     const otherGoogle=googleCalendarItemLinks(linked).some(link=>link.eventId);
+     const otherMicrosoft=microsoftSyncItemLinks(linked,'event').some(link=>link.eventId);
+     if(linked.googleImported&&!otherGoogle&&!otherMicrosoft)S.events=S.events.filter(event=>event.id!==linked.id);
+     else if(microsoftSyncState().calendarEnabled&&otherMicrosoft)microsoftSyncQueueEvent(linked);
+    }
     continue;
    }
-   if(linked)continue;
-   const start=String(remote.start||''),date=start.slice(0,10);
+   if(linked){
+    linked.calendarExternalUid=externalUid||calendarExternalUid(linked);
+    const link=googleCalendarSaveItemLink(linked,accountId,{
+     eventId:String(remote.id),imported:link?.imported===true||linked.googleImported===true,
+     lastSyncedRemoteAt:Number(link?.lastSyncedRemoteAt)||0,lastSyncedLocalAt:Number(link?.lastSyncedLocalAt)||Number(linked.updatedAt)||0,
+     updatedAt:remote.updated||link?.updatedAt||''
+    });
+    const remoteUpdated=Date.parse(remote.updated||'')||0,lastRemote=Number(link.lastSyncedRemoteAt)||0;
+    const localUpdated=Number(link.lastSyncedLocalAt)||Number(linked.updatedAt)||Number(linked.createdAt)||0;
+    const localChanged=localUpdated>lastRemote&&Number(link.lastSyncedLocalAt)>0;
+    if(remoteUpdated>lastRemote&&(!localChanged||remoteUpdated>=localUpdated)){
+     linked.title=String(remote.summary||linked.title||'Untitled event').slice(0,180);
+     linked.date=date;
+     linked.time=time?(()=>{const parsed=new Date(remoteStart);return Number.isNaN(parsed.getTime())?time:String(parsed.getHours()).padStart(2,'0')+':'+String(parsed.getMinutes()).padStart(2,'0')})():'';
+     linked.location=String(remote.location||linked.location||'');
+     linked.description=String(remote.description||linked.description||'');
+     linked.updatedAt=Date.now();
+     googleCalendarSaveItemLink(linked,accountId,{eventId:String(remote.id),imported:link.imported===true,lastSyncedRemoteAt:remoteUpdated,lastSyncedLocalAt:linked.updatedAt,updatedAt:remote.updated||'',syncError:''});
+     if(microsoftSyncItemLinks(linked,'event').some(item=>item.eventId))microsoftSyncQueueEvent(linked);
+     const eventKind=String(remote.eventType||remote.eventTypeId||'default');
+     pushLifeLinkNotification({id:uid(),type:'Calendar',notificationType:'Google Calendar '+eventKind,text:'Google Calendar event updated: '+String(linked.title||'Event')+' · '+linked.date,organizer:remote.organizer?.email||remote.organizer?.displayName||'',eventType:eventKind,ts:Date.now(),read:false,dismissable:true,action:'calendar',googleEventId:String(remote.id),accountId,calendarTitle:linked.title,calendarDate:linked.date,calendarTime:linked.time,compilationKey:calendarNotificationCompilationKey(linked.title,linked.date,linked.time)},'google:calendar:updated:'+accountId+':'+String(remote.id)+':'+String(remote.updated||''));
+    }
+    continue;
+   }
    if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(date))continue;
-   const time=start.length>10?(()=>{const d=new Date(start);return Number.isNaN(d.getTime())?'':String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')})():'';
-   const imported={id:uid(),title:String(remote.summary||'Untitled event').slice(0,180),date,time,location:String(remote.location||''),description:String(remote.description||''),googleId:String(remote.id),googleAccountId:accountId,googleUpdatedAt:remote.updated||new Date().toISOString(),googleSyncedLocalAt:Date.now(),googleImported:true,src:'Google Calendar',createdAt:Date.now(),updatedAt:Date.now()};
+   const localTime=time?(()=>{const parsed=new Date(remoteStart);return Number.isNaN(parsed.getTime())?time:String(parsed.getHours()).padStart(2,'0')+':'+String(parsed.getMinutes()).padStart(2,'0')})():'';
+   const imported={id:uid(),title:String(remote.summary||'Untitled event').slice(0,180),date,time:localTime,location:String(remote.location||''),description:String(remote.description||''),calendarExternalUid:externalUid,googleImported:true,src:'Google Calendar',createdAt:Date.now(),updatedAt:Date.now()};
    S.events.push(imported);
+   googleCalendarSaveItemLink(imported,accountId,{eventId:String(remote.id),imported:true,lastSyncedRemoteAt:Date.parse(remote.updated||'')||0,lastSyncedLocalAt:imported.updatedAt,updatedAt:remote.updated||''});
    const eventKind=String(remote.eventType||remote.eventTypeId||'default');
    pushLifeLinkNotification({id:uid(),type:'Calendar',connector:'Google Calendar',notificationType:'Google Calendar '+eventKind,text:'New Google Calendar event: '+imported.title+' · '+imported.date,organizer:remote.organizer?.email||remote.organizer?.displayName||'',eventType:eventKind,ts:Date.now(),read:false,dismissable:true,action:'calendar',googleEventId:String(remote.id),accountId,calendarTitle:imported.title,calendarDate:imported.date,calendarTime:imported.time,compilationKey:calendarNotificationCompilationKey(imported.title,imported.date,imported.time)},'google:calendar:new:'+accountId+':'+String(remote.id)+':'+String(remote.updated||''));
    if(microsoftSyncState().calendarEnabled)microsoftSyncQueueEvent(imported);
   }
-  for(const local of (S.events||[]).filter(event=>event.googleId&&event.googleAccountId)){
-   const remote=byId.get(String(local.googleAccountId)+':'+String(local.googleId));
-   if(!remote)continue;
-   const remoteUpdated=Date.parse(remote.updated||'')||0,localUpdated=Date.parse(local.googleUpdatedAt||'')||0;
-   if(remoteUpdated>localUpdated){
-    local.title=remote.summary||local.title;local.date=googleEventDay(remote);
-    const start=String(remote.start||'');
-    local.time=start.length>10?(()=>{const d=new Date(start);return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')})():'';
-    local.googleUpdatedAt=remote.updated||local.googleUpdatedAt;local.updatedAt=Date.now();local.googleSyncedLocalAt=local.updatedAt;
-    local.location=String(remote.location||local.location||'');local.description=String(remote.description||local.description||'');
-    const eventKind=String(remote.eventType||remote.eventTypeId||'default');
-    pushLifeLinkNotification({id:uid(),type:'Calendar',notificationType:'Google Calendar '+eventKind,text:'Google Calendar event updated: '+String(local.title||'Event')+' · '+local.date,organizer:remote.organizer?.email||remote.organizer?.displayName||'',eventType:eventKind,ts:Date.now(),read:false,dismissable:true,action:'calendar',googleEventId:String(remote.id),accountId:String(local.googleAccountId),calendarTitle:local.title,calendarDate:local.date,calendarTime:local.time,compilationKey:calendarNotificationCompilationKey(local.title,local.date,local.time)},'google:calendar:updated:'+String(local.googleAccountId)+':'+String(remote.id)+':'+String(remote.updated||''));
-    if(microsoftSyncItemLinks(local,"event").some(link=>link.eventId))microsoftSyncQueueEvent(local);
+  calendarMergeDuplicateExternalEvents();
+  // Mirror local and cross-provider calendar changes to every active Google
+  // account. Existing account links are updated, missing links are created once.
+  for(const account of accounts){
+   const accountId=String(account.id);
+   for(const local of (S.events||[])){
+    if(!local?.id||!/^\\d{4}-\\d{2}-\\d{2}$/.test(String(local.date||'').slice(0,10)))continue;
+    const unassignedLegacy=!!local.googleId&&!local.googleAccountId&&googleCalendarItemLinks(local).every(link=>!link.accountId);
+    if(unassignedLegacy)continue;
+    const link=googleCalendarItemLink(local,accountId);
+    const localUpdated=Number(local.updatedAt)||Number(local.createdAt)||Date.now();
+    const lastLocal=Number(link?.lastSyncedLocalAt)||0;
+    const needsPush=!link?.eventId||local.googleSyncError||localUpdated>lastLocal;
+    if(!needsPush)continue;
+    try{
+     const payload=localGoogleEventPayload(local);
+     const result=link?.eventId
+      ?await requestGoogleService('calendar.update',{eventId:link.eventId,event:payload},accountId)
+      :await requestGoogleService('calendar.create',{localId:String(local.id),event:payload},accountId);
+     if(!result?.event?.id)throw new Error('Google Calendar did not return the saved event ID.');
+     googleCalendarSaveItemLink(local,accountId,{eventId:String(result.event.id),imported:link?.imported===true,lastSyncedRemoteAt:Date.parse(result.event.updated||'')||Date.now(),lastSyncedLocalAt:localUpdated,updatedAt:result.event.updated||new Date().toISOString(),syncError:''});
+     if(result.event.iCalUID)local.calendarExternalUid=String(result.event.iCalUID);
+    }catch(error){
+     const current=googleCalendarItemLink(local,accountId);
+     if(current)current.syncError=String(error?.message||error).slice(0,240);
+     local.googleSyncError=String(error?.message||error).slice(0,240);
+    }
    }
   }
+  calendarMergeDuplicateExternalEvents();
   save();checkTaskCalendarReminders();
  }catch(err){googleCalendarError=String(err?.message||err||'Google Calendar sync failed')}
- finally{googleCalendarSyncing=false;if(location.hash==='#/calendar')render()}
+ finally{
+  googleCalendarSyncing=false;
+  if(['calendar','todo'].includes((location.hash.slice(2)||'').split('/')[0]))render();
+ }
 }
+
 async function pollGoogleMail(){
  if(!S?.loggedIn||googleMailPolling)return;
  googleMailPolling=true;
