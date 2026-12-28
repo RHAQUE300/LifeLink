@@ -192,6 +192,221 @@
   }
 }
 
+
+
+/* Component-specific coverage for the full LifeLink workspace.
+   Keep each effect tied to the interaction that causes it; never animate
+   arbitrary DOM updates or direct pointer manipulation. */
+@media (prefers-reduced-motion: no-preference) {
+  /* Physical control feedback: a brief press, without moving surrounding layout. */
+  body:not(.rm) :is(
+    button, .btn, .ib, .dk, .ll-app-drawer-tab,
+    .ll-notif-action, .quick-link-delete, .smart-break-close
+  ):not(:disabled):active {
+    transform: scale(.975) !important;
+  }
+
+  body:not(.rm) :is(
+    button, .btn, .ib, .dk, .ll-app-drawer-tab,
+    .ll-notif-action, .quick-link-delete, .smart-break-close
+  ):focus-visible {
+    transition:
+      outline-color var(--ll-motion-fast) var(--ll-motion-ease),
+      box-shadow var(--ll-motion-fast) var(--ll-motion-ease) !important;
+  }
+
+  /* Native choice controls and range sliders get control-specific feedback. */
+  body:not(.rm) input[type="checkbox"]:checked,
+  body:not(.rm) input[type="radio"]:checked {
+    animation: llChoiceSelect var(--ll-motion-fast) var(--ll-motion-spring);
+  }
+  body:not(.rm) input[type="range"]::-webkit-slider-thumb {
+    transition: transform var(--ll-motion-fast) var(--ll-motion-spring),
+      box-shadow var(--ll-motion-fast) var(--ll-motion-ease);
+  }
+  body:not(.rm) input[type="range"]::-moz-range-thumb {
+    transition: transform var(--ll-motion-fast) var(--ll-motion-spring),
+      box-shadow var(--ll-motion-fast) var(--ll-motion-ease);
+  }
+  body:not(.rm) input[type="range"]:hover::-webkit-slider-thumb,
+  body:not(.rm) input[type="range"]:focus-visible::-webkit-slider-thumb {
+    transform: scale(1.12);
+  }
+  body:not(.rm) input[type="range"]:hover::-moz-range-thumb,
+  body:not(.rm) input[type="range"]:focus-visible::-moz-range-thumb {
+    transform: scale(1.12);
+  }
+
+  /* App drawer: the selected destination gets a short icon acknowledgement. */
+  body:not(.rm) .ll-app-drawer-tab.is-active > span,
+  body:not(.rm) [role="tab"][aria-selected="true"] .tab-icon {
+    animation: llTabActivate 260ms var(--ll-motion-spring);
+  }
+
+  /* Quick Links lift; Recent items only gain depth so their text/layout stays still. */
+  body:not(.rm) .quick-link-tile {
+    transition-property: transform, box-shadow, border-color, background-color !important;
+    transition-duration: var(--ll-motion-normal) !important;
+    transition-timing-function: var(--ll-motion-ease) !important;
+  }
+  body:not(.rm) .quick-link-tile:hover {
+    transform: translateY(-2px) scale(1.012);
+    box-shadow: 0 8px 20px rgba(45, 65, 105, .12);
+  }
+  body:not(.rm) .quick-link-tile:active {
+    transform: translateY(0) scale(.985);
+  }
+  body:not(.rm) .quick-link-delete {
+    transition: transform var(--ll-motion-fast) var(--ll-motion-spring),
+      color var(--ll-motion-fast) var(--ll-motion-ease),
+      border-color var(--ll-motion-fast) var(--ll-motion-ease) !important;
+  }
+  body:not(.rm) .quick-link-delete:hover {
+    transform: scale(1.1);
+  }
+  body:not(.rm) .recent-open-item {
+    transition-property: box-shadow, opacity !important;
+    transition-duration: var(--ll-motion-normal) !important;
+    transition-timing-function: var(--ll-motion-ease) !important;
+  }
+  body:not(.rm) .recent-open-item:hover {
+    box-shadow: 0 6px 18px rgba(45, 65, 105, .1);
+  }
+  body:not(.rm) details.recent-open-disclosure > .recent-open-summary
+    .recent-open-strip .recent-open-item {
+    transition-property: box-shadow, opacity !important;
+    transition-duration: var(--ll-motion-normal) !important;
+    transition-timing-function: var(--ll-motion-ease) !important;
+  }
+  body:not(.rm) details.recent-open-disclosure > .recent-open-summary
+    .recent-open-strip .recent-open-item:is(:hover, :focus-visible) {
+    box-shadow: 0 6px 18px rgba(45, 65, 105, .1) !important;
+  }
+
+  /* Outcome metrics respond as cards, while preserving their existing text styling. */
+  body:not(.rm) details.task-outcomes-disclosure > .task-outcomes-summary .task-outcome-metric {
+    transition-property: transform, box-shadow, border-color !important;
+    transition-duration: var(--ll-motion-normal) !important;
+    transition-timing-function: var(--ll-motion-ease) !important;
+  }
+  body:not(.rm) details.task-outcomes-disclosure > .task-outcomes-summary:hover .task-outcome-metric {
+    box-shadow: 0 5px 16px rgba(45, 65, 105, .085);
+  }
+
+  /* Page-level regions and feature views enter as a unit on route changes. */
+  body:not(.rm) main.in :is(
+    .ll-auth-card, .ll-vpn-page, .ll-connectors-layout, .notes-layout,
+    .ll-browser-tab-grid, .google-app-layout, .gmail-workspace,
+    .task-outcomes-card, .todo-hub
+  ) {
+    animation: llFeaturePanelEnter var(--ll-motion-enter) var(--ll-motion-ease) both;
+  }
+
+  /* Task sections were previously suppressed to avoid replay on sync refresh.
+     Re-enable them only during an actual page transition, not on data updates. */
+  body:not(.rm) main.in :is(
+    .todo-section, .todo-event-group, .bub-group, .todo-event-single
+  ) {
+    animation: llCardArrive var(--ll-motion-enter) var(--ll-motion-ease) both !important;
+  }
+  body:not(.rm) main.in :is(.todo-section, .todo-event-group, .bub-group):nth-child(2) {
+    animation-delay: 35ms !important;
+  }
+  body:not(.rm) main.in :is(.todo-section, .todo-event-group, .bub-group):nth-child(3) {
+    animation-delay: 70ms !important;
+  }
+  body:not(.rm) main.in :is(.todo-section, .todo-event-group, .bub-group):nth-child(n+4) {
+    animation-delay: 105ms !important;
+  }
+  body:not(.rm) main.in :is(.todo-task-item, .todo-event-occurrence) {
+    animation: llRowArrive var(--ll-motion-enter) var(--ll-motion-ease) both;
+  }
+  body:not(.rm) main.in :is(.todo-task-item, .todo-event-occurrence):nth-child(2) {
+    animation-delay: 35ms;
+  }
+  body:not(.rm) main.in :is(.todo-task-item, .todo-event-occurrence):nth-child(3) {
+    animation-delay: 70ms;
+  }
+  body:not(.rm) main.in :is(.todo-task-item, .todo-event-occurrence):nth-child(4) {
+    animation-delay: 105ms;
+  }
+  body:not(.rm) main.in :is(.todo-task-item, .todo-event-occurrence):nth-child(n+5) {
+    animation-delay: 140ms;
+  }
+
+  /* Embedded PWA notice: unlike the floating notice, this sits in document flow. */
+  body:not(.rm) #notification-install-slot #pwa-install-notice:not([hidden]) {
+    animation: llInlineNoticeEnter var(--ll-motion-enter) var(--ll-motion-ease) both !important;
+  }
+
+  /* Browser modal uses the same fade-and-lift on both opening and closing. */
+  body:not(.rm) #browser-modal {
+    transform: translateY(9px) scale(.992);
+    transition-property: opacity, transform, visibility, background-color,
+      box-shadow, border-color !important;
+    transition-duration: var(--ll-motion-enter) !important;
+    transition-timing-function: var(--ll-motion-ease) !important;
+  }
+  body:not(.rm) #browser-modal.open {
+    transform: translateY(0) scale(1);
+  }
+
+  /* New notifications arrive from the edge of their containing island. */
+  body:not(.rm) #island.open .ll-notification-island-list > .ll-notif-swipe-shell {
+    animation: llNotificationEnter var(--ll-motion-enter) var(--ll-motion-ease) both;
+  }
+  body:not(.rm) #island.open .ll-notification-island-list > .ll-notif-swipe-shell:nth-child(2) {
+    animation-delay: 35ms;
+  }
+  body:not(.rm) #island.open .ll-notification-island-list > .ll-notif-swipe-shell:nth-child(3) {
+    animation-delay: 70ms;
+  }
+
+  /* Successful state changes acknowledge the new state, not the whole component. */
+  body:not(.rm) :is(.todo-task-item, .todo-event-occurrence).is-done .todo-task-index,
+  body:not(.rm) .ll-browser-runtime-state.is-ready,
+  body:not(.rm) .ll-vpn-quick-dot.is-connected {
+    animation: llStateAcknowledge 260ms var(--ll-motion-spring);
+  }
+
+  /* Startup brand and workspace launcher get distinct entry/exit feedback. */
+  body:not(.rm) #ll-startup-screen:not(.is-done) .ll-startup-brand {
+    animation: llFeaturePanelEnter var(--ll-motion-slow) var(--ll-motion-ease) both;
+  }
+  body:not(.rm) #ll-startup-screen:not(.is-done) .ll-startup-status {
+    animation: llFeaturePanelEnter var(--ll-motion-normal) var(--ll-motion-ease) 80ms both;
+  }
+}
+
+@keyframes llTabActivate {
+  0% { transform: scale(.9); }
+  68% { transform: scale(1.08); }
+  100% { transform: scale(1); }
+}
+@keyframes llChoiceSelect {
+  0% { transform: scale(.88); }
+  70% { transform: scale(1.08); }
+  100% { transform: scale(1); }
+}
+@keyframes llFeaturePanelEnter {
+  from { opacity: 0; transform: translateY(8px) scale(.995); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes llInlineNoticeEnter {
+  from { opacity: 0; transform: translateY(8px) scale(.985); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes llNotificationEnter {
+  from { opacity: 0; transform: translateX(12px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+@keyframes llStateAcknowledge {
+  0% { opacity: .72; transform: scale(.92); }
+  70% { opacity: 1; transform: scale(1.09); }
+  100% { opacity: 1; transform: scale(1); }
+}
+
+
 /* A user-selected reduced-motion setting applies to the whole embedded app. */
 body.rm,
 body.rm *,
