@@ -68,8 +68,8 @@ assert.match(host, /private void CloseWorkspacePane\(WorkspacePane pane\)/, 'eac
 assert.match(host, /private void ConfigureAppView\(WorkspacePane pane\)/, 'navigation must be configured per pane');
 assert.match(host, /private async void HandlePopupRequest\(WorkspacePane pane, CoreWebView2NewWindowRequestedEventArgs args\)/, 'popup requests must be handled asynchronously with a WebView2 deferral');
 assert.match(host, /args\.GetDeferral\(\)/, 'about:blank popups must wait for their new browser surface to initialise');
-assert.match(host, /args\.NewWindow = popupCore/, 'script-created popups must receive a distinct in-workspace WebView2 instance');
-assert.match(host, /usePrimaryView: false/, 'popup windows must not steal the primary LifeLink shell browser');
+assert.match(host, /args\.NewWindow = pane\.View\.CoreWebView2/, 'blank popup links must remain in the originating WebView2 window');
+assert.match(host, /SetToolbarVisible\(true\)/, 'the native browser toolbar must remain available after a pane is activated');
 assert.match(readme, /Script-created `about:blank` popups are assigned their own initialized WebView2 surface/, 'desktop documentation must describe the popup implementation');
 assert.match(host, /private void App_NavigationStarting\(WorkspacePane pane, CoreWebView2NavigationStartingEventArgs e\)/,
   'navigation interception must preserve pane identity');
