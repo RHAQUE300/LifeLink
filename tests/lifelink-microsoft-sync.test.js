@@ -75,8 +75,11 @@ assert.ok(html.includes("calendarFindExternalEvent(String(remote.iCalUId)"),
   'Outlook pulls must reuse the matching Google/LifeLink event instead of importing a duplicate.');
 assert.ok(html.includes("calendarMergeDuplicateExternalEvents()"),
   'all synced connector copies must be merged before the UI refreshes.');
-assert.ok(html.includes("if(googleConnectionStatus?.accounts?.length||e.googleId||!e.microsoft365Imported)void syncLocalCalendarEventToGoogle(e)"),
-  'LifeLink event edits must be eligible for Google sync regardless of which connector originally imported them.');
+const saveEventStart=html.indexOf("function saveEv(e,o){");
+const saveEventEnd=html.indexOf("\\nfunction tick()",saveEventStart);
+const saveEventSource=html.slice(saveEventStart,saveEventEnd);
+assert.ok(saveEventSource.includes("queueGoogleCalendarMirror(e);"),
+  'every LifeLink calendar event edit must check the shared Google sync queue regardless of which connector originally imported it.');
 assert.match(html, /state\.lastWarning=skippedRemoteTasks/);
 assert.match(html, /o\.done!==true&&S\.tasks\.filter\(t=>!t\.done\)\.length>=25/);
 assert.match(html, /done&&!local\.historyLogged/);
