@@ -575,7 +575,9 @@
     if (!resource || !bubble) return false;
     if (!resource.bubbleLinkOverrides || typeof resource.bubbleLinkOverrides !== "object") resource.bubbleLinkOverrides = {};
     resource.bubbleLinkOverrides[bubble.id] = true;
-    return attachResourceToBubble(state, resource, bubble, "manual");
+    return attachResourceToBubble(state, resource, bubble, "manual") ||
+      (Array.isArray(resource.bubbleIds) && resource.bubbleIds.includes(bubble.id) &&
+       Array.isArray(bubble.resourceIds) && bubble.resourceIds.includes(resource.id));
   }
 
   function unlinkResourceFromBubble(resourceId, bubbleId) {
@@ -593,7 +595,9 @@
     if (!event || !bubble) return false;
     if (!event.bubbleLinkOverrides || typeof event.bubbleLinkOverrides !== "object") event.bubbleLinkOverrides = {};
     event.bubbleLinkOverrides[bubble.id] = true;
-    return attachEventToBubble(state, event, bubble, "manual");
+    return attachEventToBubble(state, event, bubble, "manual") ||
+      (Array.isArray(event.bubbleIds) && event.bubbleIds.includes(bubble.id) &&
+       Array.isArray(bubble.eventIds) && bubble.eventIds.includes(event.id));
   }
 
   function unlinkEventFromBubble(eventId, bubbleId) {
