@@ -485,18 +485,21 @@
       });
     });
 
-    // Link resources automatically when their titles overlap the activity.
-    // Manual unlink decisions are stored on the resource and always win.
+    // Link every resource that has a meaningful topic match. Direct title
+    // overlap is intentionally stronger than unrelated URL/description text,
+    // so a Bubble can collect several useful links without waiting for approval.
     state.resources.forEach(resource => {
+      const titleTokens = tokens(resource.title || "");
       const resourceTokens = tokens([resource.title, resource.description, resource.url].filter(Boolean).join(" "));
       if (!resourceTokens.length) return;
       assignedBubbles.forEach(bubble => {
         const bubbleTasks = tasks.filter(task => (bubble.taskIds || []).includes(String(task.id)));
+        const activityTitleTokens = unique(bubbleTasks.flatMap(task => tokens(String(task.title || ""))));
         const activityTokens = unique(bubbleTasks.flatMap(task => tokens(String(task.title || "") + " " + String(task.notes || ""))));
+        const titleShared = intersection(titleTokens, activityTitleTokens);
         const shared = intersection(resourceTokens, activityTokens);
-        if (!shared.length) return;
         const score = jaccard(resourceTokens, activityTokens);
-        if ((shared.length >= 2 && score >= 0.35) || (shared.length >= 1 && score >= 0.18)) {
+        if (shared.length && (titleShared.length > 0 || (shared.length >= 2 && score >= 0.2))) {
           attachResourceToBubble(state, resource, bubble, "auto");
           const legacy = state.bubbleSuggestions.find(item =>
             item && item.status === "pending" && item.resourceId === resource.id && item.bubbleId === bubble.id
@@ -506,22 +509,33 @@
       });
     });
 
-    // Calendar events are first-class Bubble resources. Use titles, descriptions
-    // and locations so a Chemistry task can collect its relevant study sessions.
+    // Calendar events are first-class Bubble resources. Each relevant future
+    // event may belong to several Bubbles; expired events are detached and can
+    // be re-linked automatically if their date is moved into the future.
     const events = Array.isArray(state.events) ? state.events : [];
     events.forEach(event => {
-      if (!event || !event.id || event.status === "cancelled" || event.deleted === true) return;
-      const eventTokens = tokens([
-        event.title, event.summary, event.description, event.location
-      ].filter(Boolean).join(" "));
+      if (!event || !event.id) return;
+      if (eventIsPast(event) || event.status === "cancelled" || event.deleted === true) {
+        const linkedIds = new Set(Array.isArray(event.bubbleIds) ? event.bubbleIds.map(String) : []);
+        (state.bubbles || []).forEach(bubble => {
+          if (linkedIds.has(String(bubble.id)) || (Array.isArray(bubble.eventIds) && bubble.eventIds.includes(event.id))) {
+            bubble.eventIds = (Array.isArray(bubble.eventIds) ? bubble.eventIds : []).filter(id => String(id) !== String(event.id));
+          }
+        });
+        event.bubbleIds = [];
+        return;
+      }
+      const eventTitleTokens = tokens(event.title || event.summary || "");
+      const eventTokens = tokens([event.title, event.summary, event.description, event.location].filter(Boolean).join(" "));
       if (!eventTokens.length) return;
       assignedBubbles.forEach(bubble => {
         const bubbleTasks = tasks.filter(task => (bubble.taskIds || []).includes(String(task.id)));
+        const activityTitleTokens = unique(bubbleTasks.flatMap(task => tokens(String(task.title || ""))));
         const activityTokens = unique(bubbleTasks.flatMap(task => tokens(String(task.title || "") + " " + String(task.notes || ""))));
+        const titleShared = intersection(eventTitleTokens, activityTitleTokens);
         const shared = intersection(eventTokens, activityTokens);
-        if (!shared.length) return;
         const score = jaccard(eventTokens, activityTokens);
-        if ((shared.length >= 2 && score >= 0.3) || (shared.length >= 1 && score >= 0.18)) {
+        if (shared.length && (titleShared.length > 0 || (shared.length >= 2 && score >= 0.2))) {
           attachEventToBubble(state, event, bubble, "auto");
         }
       });
@@ -552,26 +566,78 @@
     window.__lifelinkBubbleState = state;
   }
 
+  function ensureBubbleRecord(state, bubbleId) {
+    if (!state || !bubbleId) return null;
+    if (!Array.isArray(state.bubbles)) state.bubbles = [];
+    let bubble = state.bubbles.find(item => item && String(item.id) === String(bubbleId));
+    if (bubble) return bubble;
+    const tasks = (Array.isArray(state.tasks) ? state.tasks : []).filter(task => {
+      if (!task || !task.id) return false;
+      const assigned = String(task.autoBubbleId || (Array.isArray(task.bubbleIds) ? task.bubbleIds.find(Boolean) : "") || "bubble:auto:" + hash(task.id));
+      return assigned === String(bubbleId);
+    });
+    if (!tasks.length) return null;
+    const taskIds = tasks.map(task => String(task.id));
+    bubble = {
+      id: String(bubbleId),
+      title: asText(tasks[0].title, 100) || "Focus Bubble",
+      autoGenerated: true,
+      taskIds,
+      resourceIds: [],
+      eventIds: [],
+      createdAt: now(),
+      updatedAt: now()
+    };
+    state.bubbles.push(bubble);
+    tasks.forEach(task => {
+      task.autoBubbleId = bubble.id;
+      if (!Array.isArray(task.bubbleIds)) task.bubbleIds = [];
+      if (!task.bubbleIds.includes(bubble.id)) task.bubbleIds.push(bubble.id);
+    });
+    return bubble;
+  }
+
+  function localDayKey(date = new Date()) {
+    return date.getFullYear() + "-" + String(date.getMonth() + 1).padStart(2, "0") + "-" + String(date.getDate()).padStart(2, "0");
+  }
+
+  function eventIsPast(event, at = now()) {
+    if (!event || typeof event !== "object") return false;
+    const raw = event.dueDateTime?.dateTime || event.dueAt || event.dueDate || event.due ||
+      event.end?.dateTime || event.endDateTime || event.endDate ||
+      event.date || event.start?.dateTime || event.start?.date || "";
+    const value = String(raw || "").trim();
+    const match = value.match(/^(\d{4}-\d{2}-\d{2})(?:[T ](\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?))?/);
+    if (!match) return false;
+    const today = localDayKey(new Date(at));
+    if (match[1] < today) return true;
+    if (match[1] > today || !match[2]) return false;
+    const timestamp = Date.parse(value);
+    return Number.isFinite(timestamp) && timestamp < Number(at);
+  }
+
   function resourcesForBubble(bubbleId) {
     const state = window.__lifelinkBubbleState;
     if (!state || !Array.isArray(state.resources)) return [];
     return state.resources.filter(resource =>
       resource && Array.isArray(resource.bubbleIds) && resource.bubbleIds.includes(String(bubbleId))
-    ).slice(0, 12);
+    );
   }
 
   function eventsForBubble(bubbleId) {
     const state = window.__lifelinkBubbleState;
     if (!state || !Array.isArray(state.events)) return [];
     return state.events.filter(event =>
-      event && Array.isArray(event.bubbleIds) && event.bubbleIds.includes(String(bubbleId))
-    ).slice(0, 20);
+      event && !eventIsPast(event) && Array.isArray(event.bubbleIds) && event.bubbleIds.includes(String(bubbleId))
+    );
   }
 
   function linkResourceToBubble(resourceId, bubbleId) {
     const state = window.__lifelinkBubbleState;
-    const resource = state?.resources?.find(item => item && item.id === String(resourceId));
-    const bubble = state?.bubbles?.find(item => item && item.id === String(bubbleId));
+    if (!state) return false;
+    collectResources(state);
+    const resource = state.resources?.find(item => item && item.id === String(resourceId));
+    const bubble = ensureBubbleRecord(state, String(bubbleId));
     if (!resource || !bubble) return false;
     if (!resource.bubbleLinkOverrides || typeof resource.bubbleLinkOverrides !== "object") resource.bubbleLinkOverrides = {};
     resource.bubbleLinkOverrides[bubble.id] = true;
@@ -591,8 +657,8 @@
   function linkEventToBubble(eventId, bubbleId) {
     const state = window.__lifelinkBubbleState;
     const event = state?.events?.find(item => item && item.id === String(eventId));
-    const bubble = state?.bubbles?.find(item => item && item.id === String(bubbleId));
-    if (!event || !bubble) return false;
+    const bubble = ensureBubbleRecord(state, String(bubbleId));
+    if (!event || eventIsPast(event) || !bubble) return false;
     if (!event.bubbleLinkOverrides || typeof event.bubbleLinkOverrides !== "object") event.bubbleLinkOverrides = {};
     event.bubbleLinkOverrides[bubble.id] = true;
     return attachEventToBubble(state, event, bubble, "manual") ||
@@ -643,7 +709,7 @@
     return true;
   }
 
-  function openResource(id) {
+  function openResource(id, options = {}) {
     const state = window.__lifelinkBubbleState;
     const resource = state?.resources?.find(item => item && item.id === String(id));
     if (!resource || !safeUrl(resource.url)) {
@@ -651,7 +717,15 @@
       return false;
     }
     recordResourceInteraction(resource.id, "opened");
-    const app = { id: "bubble-resource:" + resource.id, name: resource.title || "Bubble resource", url: resource.url, category: "Bubble resource" };
+    const bubbleId = String(options?.bubbleId || (resource.bubbleIds || [])[0] || "");
+    const app = {
+      id: "bubble-resource:" + resource.id,
+      name: resource.title || "Bubble resource",
+      url: resource.url,
+      category: "Bubble resource",
+      bubbleWindow: !!bubbleId,
+      bubbleId
+    };
     if (typeof openBrowser === "function") {
       openBrowser(resource.url, app);
       return true;
@@ -666,6 +740,8 @@
     taskGroups,
     resourcesForBubble,
     eventsForBubble,
+    eventIsPast,
+    ensureBubble: bubbleId => ensureBubbleRecord(window.__lifelinkBubbleState, String(bubbleId)),
     linkResourceToBubble,
     unlinkResourceFromBubble,
     linkEventToBubble,
