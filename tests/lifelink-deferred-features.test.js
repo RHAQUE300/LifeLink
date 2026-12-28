@@ -68,7 +68,8 @@ assert.ok(taskStatsSource.includes('task-outcomes-disclosure'), 'Overall Task Ou
 assert.ok(taskStatsSource.includes('Open / on track'), 'The Open / on track figure must remain in the summary.');
 assert.ok(taskStatsSource.includes('taskCalendarActivitiesHtml()'), 'Calendar activities must be contained in the Task Outcomes dropdown.');
 assert.ok(!taskStatsSource.includes('task-outcomes-summary::before'), 'Task Outcomes must not show a plus/minus indicator.');
-assert.ok(appSource.includes('U.taskStatsExpanded&&window.LifeLinkBubbleEngine?window.LifeLinkBubbleEngine.suggestionsHtml()'), 'Collapsed recommendations must not be counted as ignored before the user can see them.');
+const bubbleSource = fs.readFileSync('lifelink-bubble-engine.js', 'utf8');
+assert.ok(appSource.includes("if(disclosure.open&&slot&&window.LifeLinkBubbleEngine)slot.innerHTML=window.LifeLinkBubbleEngine.suggestionsHtml();") && bubbleSource.includes('const exposureChanged = pending.some(markSuggestionSurfaced);') && bubbleSource.includes('const ignoredChanged = learnIgnoredSuggestions(state);'), 'Collapsed recommendations must not be surfaced or counted as ignored until the user opens Task Outcomes.');
 assert.ok(appSource.includes("(U.taskStatsExpanded?' open':'')"), 'Task Outcomes expanded state must survive homepage rerenders.');
 assert.ok(appSource.includes("disclosure.querySelector('#task-bubble-suggestions')") && appSource.includes('slot.innerHTML=window.LifeLinkBubbleEngine.suggestionsHtml()'), 'Recommendations must only be surfaced after the user opens Task Outcomes.');
 assert.ok(appSource.includes('recentlyOpenedHtml()') && appSource.includes('recentopen:()=>openRecentItem(i)'), 'Home Recents must list and reopen recently used items.');
