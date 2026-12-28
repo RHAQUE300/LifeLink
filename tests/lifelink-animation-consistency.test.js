@@ -27,7 +27,7 @@ assert.match(html, /<link rel="stylesheet" href="\.\/lifelink-motion\.css" id="l
   'the main application must load the shared motion stylesheet after its component styles');
 assert.match(serviceWorker, /new URL\("lifelink-motion\.css", APP_BASE\)\.href/,
   'the PWA shell must precache the shared motion stylesheet');
-assert.match(serviceWorker, /const VERSION = "v23-consistent-disclosure-motion"/,
+assert.match(serviceWorker, /const VERSION = "v24-component-wide-motion"/,
   'the PWA shell cache must be versioned for the motion-system release');
 
 for (const [token, value] of [
@@ -98,6 +98,32 @@ assert.match(motion, /\.browser-spinner, \.smart-break-loading i[\s\S]*?--ll-mot
   'busy indicators must use the shared spinner cadence');
 assert.match(motion, /\.ai-live-pulse, \.ll-connector-pulse[\s\S]*?--ll-motion-pulse/,
   'ongoing status indicators must use the shared pulse cadence');
+
+
+assert.match(motion, /body:not\(\.rm\) :is\(button, \.btn, \.ib, \.dk, \.ll-app-drawer-tab,[\s\S]*?\):not\(:disabled\):active\s*\{\s*transform:\s*scale\(\.975\) !important;/,
+  'buttons and icon controls must have a deliberate press response');
+assert.match(motion, /body:not\(\.rm\) input\[type="checkbox"\]:checked[\s\S]*?animation:\s*llChoiceSelect/,
+  'checkboxes and radio buttons must acknowledge selection with control-specific motion');
+assert.match(motion, /body:not\(\.rm\) \.quick-link-tile\s*\{[\s\S]*?transition-property:\s*transform, box-shadow, border-color, background-color/,
+  'Quick Links must animate their lift and surface feedback');
+assert.match(motion, /body:not\(\.rm\) main\.in :is\([\s\S]*?\.todo-section, \.todo-event-group, \.bub-group, \.todo-event-single[\s\S]*?animation:\s*llCardArrive[\s\S]*?!important/,
+  'task sections must animate on route entry without replaying on routine data refreshes');
+assert.match(motion, /body:not\(\.rm\) #browser-modal\s*\{[\s\S]*?transform:\s*translateY\(9px\) scale\(\.992\)[\s\S]*?transition-property:\s*opacity, transform, visibility/,
+  'the Browser workspace must use a reversible fade-and-lift modal transition');
+assert.match(motion, /body:not\(\.rm\) #notification-install-slot #pwa-install-notice:not\(\[hidden\]\)\s*\{[\s\S]*?animation:\s*llInlineNoticeEnter/,
+  'the embedded install notice must have its own inline entrance');
+assert.match(motion, /body:not\(\.rm\) #island\.open \.ll-notification-island-list[\s\S]*?animation:\s*llNotificationEnter/,
+  'notification cards must enter with an edge-specific motion');
+assert.match(motion, /body:not\(\.rm\) \.ll-app-drawer-tab\.is-active > span[\s\S]*?animation:\s*llTabActivate/,
+  'the active app-drawer destination must acknowledge selection');
+assert.match(motion, /@keyframes llFeaturePanelEnter[\s\S]*?@keyframes llInlineNoticeEnter[\s\S]*?@keyframes llNotificationEnter[\s\S]*?@keyframes llStateAcknowledge/,
+  'feature panels, inline notices, notifications and successful states must use distinct keyframes');
+assert.match(motion, /body:not\(\.rm\) :is\(\.todo-task-item, \.todo-event-occurrence\)\.is-done[\s\S]*?animation:\s*llStateAcknowledge/,
+  'task completion must animate the completion indicator rather than the entire row');
+assert.match(motion, /body:not\(\.rm\) :is\(\.dragging, \.is-dragging, \.resizing\)\s*\{\s*transition-property:\s*none !important;/,
+  'direct pointer manipulation must remain immediate');
+assert.match(motion, /body\.rm,[\s\S]*?animation:\s*none !important;[\s\S]*?transition:\s*none !important;/,
+  'the LifeLink reduced-motion preference must still suppress every animation and transition');
 
 function extractKeyframes(source) {
   return [...source.matchAll(/@(?:-webkit-)?keyframes\s+([\w-]+)/g)].map(match => match[1]);
