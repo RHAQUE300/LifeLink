@@ -605,9 +605,30 @@
   }
 
   function suggestionsHtml() {
-    // Resource and calendar matches are linked automatically. This remains as a
-    // compatibility hook for older workspace renderers, but no approval queue is shown.
-    return "";
+    const state = window.__lifelinkBubbleState;
+    if (!state || !Array.isArray(state.bubbleSuggestions)) return "";
+    const ordered = state.bubbleSuggestions.filter(item => item && item.status === "pending").sort((a, b) => {
+      const ar = state.resources.find(resource => resource && resource.id === a.resourceId);
+      const br = state.resources.find(resource => resource && resource.id === b.resourceId);
+      return resourcePreferenceScore(state, br) - resourcePreferenceScore(state, ar) || (Number(b.confidence) || 0) - (Number(a.confidence) || 0);
+    });
+    const pending = ordered.slice(0, 5);
+    const exposureChanged = pending.some(markSuggestionSurfaced);
+    const ignoredChanged = learnIgnoredSuggestions(state);
+    if ((exposureChanged || ignoredChanged) && typeof save === "function") save();
+    if (!pending.length) return "";
+    const rows = pending.map(item => {
+      const resource = state.resources.find(entry => entry && entry.id === item.resourceId);
+      const bubble = state.bubbles.find(entry => entry && entry.id === item.bubbleId);
+      if (!resource || !bubble) return "";
+      return '<div class="row" style="align-items:center;gap:8px;flex-wrap:wrap;border:0;padding:8px 0">' +
+        '<div style="min-width:0;flex:1"><b>' + escapeHtml(resource.title) + '</b><div class="sub" style="font-size:11px;margin:2px 0">' +
+        escapeHtml(item.reason) + ' · ' + escapeHtml(bubble.title) + '</div></div>' +
+        '<button class="btn pri" data-a="bubbleSuggestionAccept" data-i="' + escapeHtml(item.id) + '">Link</button>' +
+        '<button class="btn" data-a="bubbleSuggestionDismiss" data-i="' + escapeHtml(item.id) + '">Not now</button></div>';
+    }).join("");
+    return '<section class="glass card" style="margin-top:10px;padding:12px"><div class="row" style="align-items:center;justify-content:space-between;border:0;padding:0 0 5px"><b>Suggested Bubble links</b><span class="tag">' + pending.length + '</span></div>' +
+      '<p class="sub" style="font-size:11px;margin:0">LifeLink found a possible connection. Nothing is linked until you approve it.</p>' + rows + '</section>';
   }
 
   function acceptSuggestion(id) {
