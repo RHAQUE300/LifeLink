@@ -178,6 +178,20 @@ for (const match of doubleAnimations) {
   assert.match(initializer, /EasingFunction\s*=\s*LifeLinkMotion\.Easing/,
     'every WPF DoubleAnimation must use the shared easing policy');
 }
+
+const bottomBarStart = desktop.indexOf('private void SetBottomBarVisible(bool visible)');
+const bottomBarEnd = desktop.indexOf('private void BottomBarApps_Click', bottomBarStart);
+const bottomBarMotion = desktop.slice(bottomBarStart, bottomBarEnd);
+assert.match(bottomBarMotion, /var transition = \\+\\+_bottomBarAnimationVersion/,
+  'bottom bar transitions must have a generation token so stale hide completions cannot win');
+assert.match(bottomBarMotion, /var currentY = motion\\.Y/);
+assert.match(bottomBarMotion, /var currentOpacity = AppBottomBar\\.Opacity/);
+assert.match(bottomBarMotion, /BeginAnimation\\(TranslateTransform\\.YProperty, null\\)/,
+  'reversing a bottom bar transition must stop the previous animation clock');
+assert.match(bottomBarMotion, /From = currentY/,
+  'show and hide animations must retarget from the current visible position');
+assert.match(bottomBarMotion, /transition != _bottomBarAnimationVersion/,
+  'an old hide callback must not collapse the bar after it has been shown again');
 assert.match(desktopMotion, /!SystemParameters\.ClientAreaAnimation/,
   'Windows system animation accessibility settings must disable native motion');
 assert.match(desktopMotion, /SetUserReducedMotion/,
