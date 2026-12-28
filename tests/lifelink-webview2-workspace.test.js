@@ -48,6 +48,16 @@ assert.match(xaml, /x:Name="AppBottomBar"[^>]*IsHitTestVisible="False"[^>]*Visib
   'the bottom bar overlay must start hidden and become interactive only when revealed');
 assert.match(host, /private void SetBottomBarVisible\(bool visible\)/, 'the bottom dock must animate into and out of view');
 assert.match(host, /var duration = LifeLinkMotion\.Slow/, 'the bottom dock must use the shared native motion duration');
+const bottomBarStart = host.indexOf('private void SetBottomBarVisible(bool visible)');
+const bottomBarEnd = host.indexOf('private void BottomBarApps_Click', bottomBarStart);
+const bottomBarMotion = host.slice(bottomBarStart, bottomBarEnd);
+assert.match(bottomBarMotion, /var transition = \+\+_bottomBarAnimationVersion/);
+assert.match(bottomBarMotion, /var currentY = motion\.Y/);
+assert.match(bottomBarMotion, /motion\.BeginAnimation\(TranslateTransform\.YProperty, null\)/);
+assert.match(bottomBarMotion, /AppBottomBar\.BeginAnimation\(UIElement\.OpacityProperty, null\)/);
+assert.match(bottomBarMotion, /From = currentY/);
+assert.match(bottomBarMotion, /transition != _bottomBarAnimationVersion/,
+  'a stale hide animation must never collapse a newly shown bottom bar');
 assert.match(host, /AppBottomBar.IsHitTestVisible = true/, 'the revealed bottom dock must be interactive above WebView2');
 assert.match(xaml, /x:Name="AppBottomBarBlurImage"/, 'the bottom overlay must use its own localized blur crop');
 assert.match(xaml, /x:Name="AppRailBlurImage"/, 'the rail must use its own localized blur crop');
@@ -55,7 +65,7 @@ assert.match(xaml, /x:Name="AppToolbarBlurImage"/, 'the toolbar must use a local
 assert.match(xaml, /<Grid\.ColumnDefinitions>[\s\S]*?<Image x:Name="AppToolbarBlurImage"/,
   'toolbar grid property elements must be declared before visual children');
 
-assert.match(host, /private const int MaxWorkspacePanes = 4;/, 'the native workspace pane cap must be explicit');
+assert.match(host, /private const int MaxWorkspacePanes = 16;/, 'the native workspace must support a larger live-window set for Bubble resources');
 assert.match(host, /new WebView2CompositionControl\s*\{/, 'split panes must create independent WebView2 controls');
 assert.match(host, /private async Task<WorkspacePane> CreateWorkspacePaneAsync/, 'pane creation must initialize independent controls');
 assert.match(host, /private WorkspacePane CreateWorkspacePaneShell/, 'native workspace panes must have a dedicated content shell');
@@ -99,7 +109,24 @@ assert.doesNotMatch(xaml, /Content="☑  To Do"|Content="▦  Calendar"|Content=
   'the WebView2 bottom dock must not expose the full LifeLink navigation set');
 assert.match(host, /private void BottomBarApps_Click/, 'Apps must open the My Apps overlay from the compact bottom dock');
 assert.match(host, /private void BottomBarHide_Click/, 'Hide must retract the compact bottom dock');
-assert.match(host, /control && e\.Key == Key\.W/, 'Ctrl+W must close the active WebView2 pane');
+assert.match(host, /control && e\.Key == Key\.W/, 'Ctrl+W must remain handled by the native workspace');
+assert.match(host, /public bool IsBubbleWindow \{ get; set; \}/, 'Bubble windows must carry an explicit identity separate from normal WebView2 panes');
+assert.match(host, /public string BubbleId \{ get; set; \} = "";/, 'Bubble panes must retain the owning Bubble identifier');
+assert.match(host, /bubbleWindow: selectedApp\.bubbleWindow===true/, 'Bubble context must be sent through the JavaScript/native WebView2 bridge');
+assert.match(host, /createNewPane: true,[\s\S]*?isBubbleWindow: true,[\s\S]*?bubbleId: bubbleId/, 'Bubble launches must always create a separate persistent switcher pane');
+const bubbleCloseStart = host.indexOf('if (control && e.Key == Key.W)');
+const bubbleCloseEnd = host.indexOf('if (e.Key == Key.Escape)', bubbleCloseStart);
+const bubbleClose = host.slice(bubbleCloseStart, bubbleCloseEnd);
+assert.match(bubbleClose, /if \(activePane\?\.IsBubbleWindow == true\)[\s\S]*?if \(shift\)\s*CloseWorkspacePane\(activePane\)/,
+  'Ctrl+Shift+W must close one active Bubble window while Ctrl+W is swallowed for Bubble panes');
+assert.match(bubbleClose, /Bubble windows are persistent switcher entries/,
+  'Bubble keyboard handling must be isolated from standalone WebView2 shortcuts');
+assert.match(host, /popupPane\.IsBubbleWindow = pane\.IsBubbleWindow/,
+  'script-created popups must inherit Bubble identity only from Bubble parent panes');
+assert.match(host, /historyIsBubbleWindow[\s\S]*?bubble-history:[\s\S]*?createNewPane: true/,
+  'history opened from a Bubble must create a new window-switcher entry');
+assert.match(host, /ActiveAppCore\?\.Navigate\(target\.AbsoluteUri\)/,
+  'standalone browser history must retain its existing in-place navigation path');
 assert.match(host, /control && e\.Key == Key\.W[\s\S]*?if \(shift\)[\s\S]*?CloseWorkspacePane\(pane, returnToHomeWhenEmpty: false\)/,
   'Ctrl+Shift+W must close all WebView2 panes');
 assert.match(host, /AppView\.CoreWebView2\?\.Navigate\("about:blank"\)/,
