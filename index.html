@@ -2726,7 +2726,7 @@ function markNotificationNotUseful(id){
 let notificationAIReviewBusy=false;
 async function classifyNotificationsWithAI(){
  if(notificationAIReviewBusy||!S?.loggedIn)return;
- const pending=S.notifs.filter(n=>!notificationIsSystem(n)&&!n.aiBucket&&!n.userMarkedUseful&&!n.userMarkedNotUseful&&!S.aiNotificationPrefs?.[notificationRuleKey(n)]).slice(0,50);if(!pending.length)return;
+ const pending=S.notifs.filter(n=>!notificationIsSystem(n)&&!n.aiBucket&&!n.userMarkedUseful&&!n.userMarkedNotUseful&&!S.aiNotificationPrefs?.[notificationRuleKey(n)]&&!S.aiNotificationPrefs?.[notificationFamilyRuleKey(n)]).slice(0,50);if(!pending.length)return;
  notificationAIReviewBusy=true;
  try{
   const rows=pending.map(n=>({id:String(n.id),category:String(n.type||''),source:String(n.connector||n.service||n.provider||''),kind:notificationDetails(n).kind,summary:notificationDetails(n).content.slice(0,180)}));
@@ -2734,7 +2734,7 @@ async function classifyNotificationsWithAI(){
   const match=String(raw||'').match(/\{[\s\S]*\}/);if(!match)return;
   const parsed=JSON.parse(match[0]),byId=new Map(pending.map(n=>[String(n.id),n]));
   (Array.isArray(parsed.items)?parsed.items:[]).forEach(row=>{
-   const n=byId.get(String(row?.id||''));if(!n||n.userMarkedUseful||n.userMarkedNotUseful||S.aiNotificationPrefs?.[notificationRuleKey(n)]||!['useful','other'].includes(row.bucket))return;
+   const n=byId.get(String(row?.id||''));if(!n||n.userMarkedUseful||n.userMarkedNotUseful||S.aiNotificationPrefs?.[notificationRuleKey(n)]||S.aiNotificationPrefs?.[notificationFamilyRuleKey(n)]||!['useful','other'].includes(row.bucket))return;
    n.aiBucket=row.bucket;n.aiReason=String(row.reason||'').slice(0,160);
    if(row.bucket==='useful'&&!n.read&&!n.alertedAsUseful&&Date.now()-(Number(n.ts)||0)<120000)alertUsefulNotification(n);
   });
