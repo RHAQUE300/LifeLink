@@ -2832,7 +2832,15 @@ function checkTaskCalendarReminders(){
  }
  if(S.p?.nCal!==false){
   const local=(S.events||[]).map(event=>({id:'local:'+event.id,title:event.title,date:event.date,time:event.time,googleId:event.googleId,googleAccountId:event.googleAccountId,connector:'LifeLink Calendar'}));
-  const remote=(googleCalendarEvents||[]).filter(event=>!calendarRemoteEventIsRepresented(event)).map(event=>({id:'google:'+googleCalendarEventKey(event),title:event.summary,date:googleEventDay(event),time:googleEventTime(event),startAt:googleEventStart(event),googleId:event.id,googleAccountId:event._lifeLinkGoogleAccountId||'',connector:'Google Calendar',url:event.htmlLink}));
+  const remote=(googleCalendarEvents||[]).filter(event=>!((S.events||[]).some(local=>{
+   const accountId=String(event._lifeLinkGoogleAccountId||''),remoteId=String(event.id||''),uid=String(event.iCalUID||'').toLowerCase();
+   const rawStart=String(googleEventStart(event)||''),parsed=new Date(rawStart);
+   const remoteTime=rawStart.includes('T')&&!Number.isNaN(parsed.getTime())?String(parsed.getHours()).padStart(2,'0')+':'+String(parsed.getMinutes()).padStart(2,'0'):'';
+   const exact=(String(local.googleAccountId||'')===accountId&&String(local.googleId||'')===remoteId)||
+    (Array.isArray(local.googleEventLinks)&&local.googleEventLinks.some(link=>String(link.accountId||'')===accountId&&String(link.eventId||'')===remoteId));
+   const sameCalendarEvent=!!uid&&String(local.calendarExternalUid||'').toLowerCase()===uid&&String(local.date||'').slice(0,10)===googleEventDay(event)&&(!remoteTime||String(local.time||'').slice(0,5)===remoteTime);
+   return exact||sameCalendarEvent;
+  }))).map(event=>({id:'google:'+googleCalendarEventKey(event),title:event.summary,date:googleEventDay(event),time:googleEventTime(event),startAt:googleEventStart(event),googleId:event.id,googleAccountId:event._lifeLinkGoogleAccountId||'',connector:'Google Calendar',url:event.htmlLink}));
   for(const event of [...local,...remote]){
    if(!event.id||!event.date||!isDate(String(event.date).slice(0,10)))continue;
    const date=String(event.date).slice(0,10);let start=null;
