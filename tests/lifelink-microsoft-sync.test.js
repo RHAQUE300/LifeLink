@@ -76,7 +76,7 @@ assert.ok(html.includes("calendarFindExternalEvent(String(remote.iCalUId)"),
 assert.ok(html.includes("calendarMergeDuplicateExternalEvents()"),
   'all synced connector copies must be merged before the UI refreshes.');
 const saveEventStart=html.indexOf("function saveEv(e,o){");
-const saveEventEnd=html.indexOf("\\nfunction tick()",saveEventStart);
+const saveEventEnd=html.indexOf("\nfunction tick()",saveEventStart);
 const saveEventSource=html.slice(saveEventStart,saveEventEnd);
 assert.ok(saveEventSource.includes("queueGoogleCalendarMirror(e);"),
   'every LifeLink calendar event edit must check the shared Google sync queue regardless of which connector originally imported it.');
