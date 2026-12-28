@@ -5914,8 +5914,7 @@ function saveEv(e,o){
  calendarMergeDuplicateExternalEvents();
  note('Calendar','Event saved: '+e.title,true,'event:saved:'+e.id+':'+e.date+':'+e.time);
  save();render();
- if(googleConnectionStatus?.accounts?.length||e.googleId||!e.microsoft365Imported)void syncLocalCalendarEventToGoogle(e);
- else refreshGoogleConnectionStatus().then(()=>{if(googleConnectionStatus?.accounts?.length)syncLocalCalendarEventToGoogle(e)}).catch(error=>console.warn('Google Calendar account refresh failed:',error));
+ queueGoogleCalendarMirror(e);
  if(e.microsoft365PendingPush)microsoftSyncQueueEvent(e);
 }
 
@@ -9271,6 +9270,12 @@ function googleEventStart(e){const start=e?.start;return typeof start==='string'
 function googleEventDay(e){return googleEventStart(e).slice(0,10)}
 function googleEventTime(e){const v=googleEventStart(e);if(v.length<=10)return '';try{return new Date(v).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'})}catch{return ''}}
 function calendarExternalUid(event){return String(event?.calendarExternalUid||event?.iCalUID||event?.iCalUId||'').trim().toLocaleLowerCase()}
+function calendarRemoteLocalTime(value){
+ const raw=String(value||'');
+ if(raw.length<=10)return '';
+ const date=new Date(raw);
+ return Number.isNaN(date.getTime())?raw.slice(11,16):String(date.getHours()).padStart(2,'0')+':'+String(date.getMinutes()).padStart(2,'0');
+}
 function calendarExternalKey(uid,date,time=''){
  const identity=String(uid||'').trim().toLocaleLowerCase(),day=String(date||'').slice(0,10),clock=String(time||'').trim().slice(0,5);
  return identity&&/^\d{4}-\d{2}-\d{2}$/.test(day)?identity+'|'+day+'|'+clock:'';
@@ -9343,7 +9348,7 @@ function calendarFindExternalEvent(uid,date,time=''){
 function calendarRemoteEventIsRepresented(remote){
  if(!remote?.id)return false;
  const accountId=String(remote._lifeLinkGoogleAccountId||''),remoteStart=googleEventStart(remote);
- const remoteTime=remoteStart.length>10?remoteStart.slice(11,16):'';
+ const remoteTime=calendarRemoteLocalTime(remoteStart);
  return (S.events||[]).some(local=>{
   if(googleCalendarItemLinks(local).some(link=>String(link.accountId||'')===accountId&&String(link.eventId||'')===String(remote.id)))return true;
   return !!remote.iCalUID&&calendarFindExternalEvent(String(remote.iCalUID),googleEventDay(remote),remoteTime)?.id===local.id;
@@ -9416,7 +9421,7 @@ async function refreshGoogleCalendar(){
   for(const remote of all){
    if(!remote?.id)continue;
    const accountId=String(remote._lifeLinkGoogleAccountId||''),remoteStart=googleEventStart(remote);
-   const date=googleEventDay(remote),time=remoteStart.length>10?remoteStart.slice(11,16):'',externalUid=String(remote.iCalUID||'');
+   const date=googleEventDay(remote),time=calendarRemoteLocalTime(remoteStart),externalUid=String(remote.iCalUID||'');
    let linked=(S.events||[]).find(event=>String(googleCalendarItemLink(event,accountId)?.eventId||'')===String(remote.id));
    if(!linked&&externalUid)linked=calendarFindExternalEvent(externalUid,date,time);
    if(remote.status==='cancelled'){
@@ -9445,7 +9450,7 @@ async function refreshGoogleCalendar(){
     if(remoteUpdated>lastRemote&&(!localChanged||remoteUpdated>=localUpdated)){
      linked.title=String(remote.summary||linked.title||'Untitled event').slice(0,180);
      linked.date=date;
-     linked.time=time?(()=>{const parsed=new Date(remoteStart);return Number.isNaN(parsed.getTime())?time:String(parsed.getHours()).padStart(2,'0')+':'+String(parsed.getMinutes()).padStart(2,'0')})():'';
+     linked.time=time;
      linked.location=String(remote.location||linked.location||'');
      linked.description=String(remote.description||linked.description||'');
      linked.updatedAt=Date.now();
@@ -9457,7 +9462,7 @@ async function refreshGoogleCalendar(){
     continue;
    }
    if(!/^\d{4}-\d{2}-\d{2}$/.test(date))continue;
-   const localTime=time?(()=>{const parsed=new Date(remoteStart);return Number.isNaN(parsed.getTime())?time:String(parsed.getHours()).padStart(2,'0')+':'+String(parsed.getMinutes()).padStart(2,'0')})():'';
+   const localTime=time;
    const imported={id:uid(),title:String(remote.summary||'Untitled event').slice(0,180),date,time:localTime,location:String(remote.location||''),description:String(remote.description||''),calendarExternalUid:externalUid,googleImported:true,src:'Google Calendar',createdAt:Date.now(),updatedAt:Date.now()};
    S.events.push(imported);
    googleCalendarSaveItemLink(imported,accountId,{eventId:String(remote.id),imported:true,lastSyncedRemoteAt:Date.parse(remote.updated||'')||0,lastSyncedLocalAt:imported.updatedAt,updatedAt:remote.updated||''});
