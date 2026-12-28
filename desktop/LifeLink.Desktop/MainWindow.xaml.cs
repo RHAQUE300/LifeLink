@@ -107,7 +107,7 @@ public partial class MainWindow : Window
     private bool _shellReady;
     private bool _initializing;
     private string? _pendingDesktopDestination;
-    private readonly DispatcherTimer _toolbarHideTimer = new() { Interval = TimeSpan.FromMilliseconds(1500) };
+    private readonly DispatcherTimer _toolbarHideTimer = new() { Interval = TimeSpan.FromMilliseconds(5000) };
     private readonly DispatcherTimer _webViewMaintenanceTimer = new() { Interval = TimeSpan.FromMinutes(1) };
     private bool _webViewMaintenanceRunning;
     private bool _updateCheckInProgress;
@@ -2767,13 +2767,27 @@ public partial class MainWindow : Window
             args.Handled = true;
             if (string.Equals(args.Uri, "about:blank", StringComparison.OrdinalIgnoreCase))
             {
-                // The requested behavior is a single in-place browser window:
-                // let scripts populate their blank popup document in this pane
-                // instead of creating a second pane or losing the opener flow.
-                args.NewWindow = pane.View.CoreWebView2
-                    ?? throw new InvalidOperationException("The active browser surface is unavailable.");
-                if (ReferenceEquals(pane, _activeWorkspacePane))
-                    StatusText.Text = "Opened popup in the current LifeLink browser window.";
+                // Keep script-created popup documents inside the LifeLink window.
+                // WebView2 requires a distinct initialized surface for about:blank
+                // so the opener relationship and later document.write/navigation work.
+                if (_workspacePanes.Count >= MaxWorkspacePanes)
+                {
+                    if (ReferenceEquals(pane, _activeWorkspacePane))
+                        StatusText.Text = "This workspace already has four windows. Close one before opening this popup.";
+                    return;
+                }
+
+                var popupPane = await CreateWorkspacePaneAsync(
+                    "popup:" + Guid.NewGuid().ToString("N"),
+                    "Popup",
+                    "about:blank",
+                    _workspacePanes.Count,
+                    usePrimaryView: false);
+                var popupCore = popupPane.View.CoreWebView2
+                    ?? throw new InvalidOperationException("The popup browser surface did not initialise.");
+                args.NewWindow = popupCore;
+                ActivateWorkspacePane(popupPane);
+                StatusText.Text = "Opened popup in the current LifeLink window.";
                 return;
             }
 
