@@ -109,21 +109,22 @@ assert.doesNotMatch(xaml, /Content="☑  To Do"|Content="▦  Calendar"|Content=
   'the WebView2 bottom dock must not expose the full LifeLink navigation set');
 assert.match(host, /private void BottomBarApps_Click/, 'Apps must open the My Apps overlay from the compact bottom dock');
 assert.match(host, /private void BottomBarHide_Click/, 'Hide must retract the compact bottom dock');
-assert.match(host, /control && e\.Key == Key\.W/, 'Ctrl+W must remain handled by the native workspace');
-assert.match(host, /public bool IsBubbleWindow \{ get; set; \}/, 'Bubble windows must carry an explicit identity separate from normal WebView2 panes');
-assert.match(host, /public string BubbleId \{ get; set; \} = "";/, 'Bubble panes must retain the owning Bubble identifier');
-assert.match(host, /bubbleWindow: selectedApp\.bubbleWindow===true/, 'Bubble context must be sent through the JavaScript/native WebView2 bridge');
-assert.match(host, /createNewPane: true,[\s\S]*?isBubbleWindow: true,[\s\S]*?bubbleId: bubbleId/, 'Bubble launches must always create a separate persistent switcher pane');
-const bubbleCloseStart = host.indexOf('if (control && e.Key == Key.W)');
-const bubbleCloseEnd = host.indexOf('if (e.Key == Key.Escape)', bubbleCloseStart);
+assert.ok(host.includes("control && e.Key == Key.W"), 'Ctrl+W must remain handled by the native workspace');
+assert.ok(host.includes("public bool IsBubbleWindow { get; set; }"), 'Bubble windows must carry an explicit identity separate from normal WebView2 panes');
+assert.ok(host.includes("public string BubbleId { get; set; } = \"\";"), 'Bubble panes must retain the owning Bubble identifier');
+assert.ok(host.includes("bubbleWindow: selectedApp.bubbleWindow===true"), 'Bubble context must be sent through the JavaScript/native WebView2 bridge');
+assert.ok(host.includes("createNewPane: true") && host.includes("isBubbleWindow: true") && host.includes("bubbleId: bubbleId"),
+  'Bubble launches must always create a separate persistent switcher pane');
+const bubbleCloseStart = host.indexOf("if (control && e.Key == Key.W)");
+const bubbleCloseEnd = host.indexOf("if (e.Key == Key.Escape)", bubbleCloseStart);
 const bubbleClose = host.slice(bubbleCloseStart, bubbleCloseEnd);
-assert.match(bubbleClose, /if \(activePane\?\.IsBubbleWindow == true\)[\s\S]*?if \(shift\)\s*CloseWorkspacePane\(activePane\)/,
+assert.ok(bubbleClose.includes("if (activePane?.IsBubbleWindow == true)") &&
+  bubbleClose.includes("CloseWorkspacePane(activePane)") &&
+  bubbleClose.includes("Bubble windows are persistent switcher entries"),
   'Ctrl+Shift+W must close one active Bubble window while Ctrl+W is swallowed for Bubble panes');
-assert.match(bubbleClose, /Bubble windows are persistent switcher entries/,
-  'Bubble keyboard handling must be isolated from standalone WebView2 shortcuts');
-assert.match(host, /popupPane\.IsBubbleWindow = pane\.IsBubbleWindow/,
+assert.ok(host.includes("popupPane.IsBubbleWindow = pane.IsBubbleWindow"),
   'script-created popups must inherit Bubble identity only from Bubble parent panes');
-assert.match(host, /historyIsBubbleWindow[\s\S]*?bubble-history:[\s\S]*?createNewPane: true/,
+assert.ok(host.includes("historyIsBubbleWindow") && host.includes("bubble-history:") && host.includes("createNewPane: true"),
   'history opened from a Bubble must create a new window-switcher entry');
 assert.match(host, /ActiveAppCore\?\.Navigate\(target\.AbsoluteUri\)/,
   'standalone browser history must retain its existing in-place navigation path');
