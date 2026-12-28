@@ -1229,7 +1229,9 @@ public partial class MainWindow : Window
         if (_workspaceShowOnlyActivePane)
             RebuildWorkspaceLayout();
         pane.View.Focus();
-        SetToolbarVisible(false);
+        // Keep the native browser controls available after switching apps;
+        // navigation must not leave the user without Back/Forward/address actions.
+        SetToolbarVisible(true);
     }
 
     private void CloseWorkspacePane(WorkspacePane pane)
@@ -2765,24 +2767,13 @@ public partial class MainWindow : Window
             args.Handled = true;
             if (string.Equals(args.Uri, "about:blank", StringComparison.OrdinalIgnoreCase))
             {
-                if (_workspacePanes.Count >= MaxWorkspacePanes)
-                {
-                    if (ReferenceEquals(pane, _activeWorkspacePane))
-                        StatusText.Text = "This workspace already has four windows. Close one before opening this popup.";
-                    return;
-                }
-
-                var popupPane = await CreateWorkspacePaneAsync(
-                    "popup:" + Guid.NewGuid().ToString("N"),
-                    "Popup",
-                    "about:blank",
-                    _workspacePanes.Count,
-                    usePrimaryView: false);
-                var popupCore = popupPane.View.CoreWebView2
-                    ?? throw new InvalidOperationException("The popup browser surface did not initialise.");
-                args.NewWindow = popupCore;
-                ActivateWorkspacePane(popupPane);
-                StatusText.Text = "Opened popup in a new LifeLink workspace pane.";
+                // The requested behavior is a single in-place browser window:
+                // let scripts populate their blank popup document in this pane
+                // instead of creating a second pane or losing the opener flow.
+                args.NewWindow = pane.View.CoreWebView2
+                    ?? throw new InvalidOperationException("The active browser surface is unavailable.");
+                if (ReferenceEquals(pane, _activeWorkspacePane))
+                    StatusText.Text = "Opened popup in the current LifeLink browser window.";
                 return;
             }
 
