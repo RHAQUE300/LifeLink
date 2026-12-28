@@ -21,7 +21,12 @@ const state = {
   p: { automaticBubbles: true },
   tasks: [
     { id: 't1', title: 'Submit science project', sid: 'same-source', createdAt: now - 1000, links: [] },
-    { id: 't2', title: 'Prepare science project draft', sid: 'same-source', createdAt: now - 500, links: [] }
+    { id: 't2', title: 'Prepare science project draft', sid: 'same-source', createdAt: now - 500, links: [] },
+    { id: 't3', title: 'Study chemistry', createdAt: now - 250, links: [] }
+  ],
+  events: [
+    { id: 'e1', title: 'Chemistry revision session', date: '2026-12-30', description: 'Review chemistry notes' },
+    { id: 'e2', title: 'Dentist appointment', date: '2026-12-31', description: 'Routine check-up' }
   ],
   links: [{ id: 'l1', t: 'Science portal', u: 'https://school.example/science' }],
   pageProgress: [], customApps: [], apps: [],
@@ -33,17 +38,28 @@ assert.equal(engine.reconcile(state), true);
 assert.equal(state.bubbles.length, 1, 'tasks with the same source activity must share one Task Bubble');
 assert.equal(state.tasks[0].autoBubbleId, state.tasks[1].autoBubbleId);
 assert.equal(engine.taskGroups(state.tasks).length, 1);
-assert.equal(state.bubbleSuggestions.length, 1, 'weak resource matches must become reviewable suggestions, not automatic links');
-
-const suggestion = state.bubbleSuggestions[0];
-suggestion.createdAt = now - 8 * 86400000;
-suggestion.surfaceDays = ['2026-12-14', '2026-12-16', '2026-12-18'];
-suggestion.lastShownDay = new Date().toISOString().slice(0, 10);
-engine.suggestionsHtml();
-const resource = state.resources.find(item => item.id === suggestion.resourceId);
-assert.ok(suggestion.ignoredLearnedAt, 'repeatedly surfaced suggestions must record weak non-engagement learning');
-assert.equal(state.resourcePreferences[engine.resourcePreferenceKey(resource)].ignored, 1);
-assert.ok(engine.resourcePreferenceScore(state, resource) < 0, 'ignored resources must be ranked lower in future suggestions');
+assert.equal(state.bubbleSuggestions.length, 0, 'resource links must not wait for manual approval');
+const chemistryBubble = state.bubbles.find(bubble => (bubble.taskIds || []).includes('t3'));
+assert.ok(chemistryBubble, 'chemistry task must receive its own Bubble');
+const chemistryEvent = state.events.find(event => event.id === 'e1');
+assert.ok(engine.eventsForBubble(chemistryBubble.id).some(event => event.id === chemistryEvent.id),
+  'related calendar events must link automatically to the matching Bubble');
+assert.ok(!engine.eventsForBubble(chemistryBubble.id).some(event => event.id === 'e2'),
+  'unrelated calendar events must not be linked');
+const resource = state.resources.find(item => item.title === 'Science portal');
+assert.ok(resource, 'quick links must be indexed as resources');
+assert.ok(engine.resourcesForBubble(chemistryBubble.id).some(item => item.id === resource.id) === false,
+  'unrelated resources must not be linked to chemistry');
+assert.equal(engine.linkEventToBubble('e2', chemistryBubble.id), true, 'manual event linking must be available');
+assert.equal(engine.unlinkEventFromBubble('e2', chemistryBubble.id), true, 'manual event unlinking must be available');
+engine.reconcile(state);
+assert.ok(!engine.eventsForBubble(chemistryBubble.id).some(event => event.id === 'e2'),
+  'automatic reconciliation must respect manual unlink overrides');
+assert.equal(engine.linkResourceToBubble(resource.id, chemistryBubble.id), true, 'manual resource linking must be available');
+assert.equal(engine.unlinkResourceFromBubble(resource.id, chemistryBubble.id), true, 'manual resource unlinking must be available');
+engine.reconcile(state);
+assert.ok(!engine.resourcesForBubble(chemistryBubble.id).some(item => item.id === resource.id),
+  'automatic reconciliation must respect manual resource unlink overrides');
 
 assert.equal(engine.recordResourceInteraction(resource.id, 'opened'), true);
 assert.equal(engine.recordResourceInteraction(resource.id, 'accepted'), true);
