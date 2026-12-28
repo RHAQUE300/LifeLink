@@ -70,7 +70,7 @@ assert.match(host, /private async void HandlePopupRequest\(WorkspacePane pane, C
 assert.match(host, /args\.GetDeferral\(\)/, 'about:blank popups must wait for their new browser surface to initialise');
 assert.match(host, /args\.NewWindow = pane\.View\.CoreWebView2/, 'blank popup links must remain in the originating WebView2 window');
 assert.match(host, /SetToolbarVisible\(true\)/, 'the native browser toolbar must remain available after a pane is activated');
-assert.match(readme, /Script-created `about:blank` popups are assigned their own initialized WebView2 surface/, 'desktop documentation must describe the popup implementation');
+assert.match(readme, /Script-created `about:blank` popup requests are handled inside the originating WebView2 pane/, 'desktop documentation must describe same-window popup handling');
 assert.match(host, /private void App_NavigationStarting\(WorkspacePane pane, CoreWebView2NavigationStartingEventArgs e\)/,
   'navigation interception must preserve pane identity');
 assert.match(host, /ActiveAppCore\?\.GoBack\(\)|ActiveAppCore!\.GoBack\(\)/,
