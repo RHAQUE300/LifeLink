@@ -1,6 +1,6 @@
 # LifeLink animation and motion consistency audit
 
-Date: 26 December 2026
+Date: 29 December 2026
 
 ## Scope
 
@@ -71,3 +71,13 @@ The existing rendering-consistency regression suite is also run by CI. The Windo
 ## Verification boundary
 
 Automated source-level regression checks and CI validate declarations, wiring and native compilation. They do not replace screenshot or interactive testing on every physical display, refresh rate, Windows accessibility configuration or macOS device. No claim of pixel-by-pixel certification is made for those environments.
+
+
+## Full-workspace component motion coverage
+
+The shared stylesheet now explicitly covers the interactions that were previously static or inconsistent: press feedback for controls, choice/range input feedback, app-drawer tab selection, Quick Links and Recent-item hover depth, route-entry motion for task and feature panels, the embedded PWA notice, Browser modal open/close, notification-island arrivals, and task-completion/status acknowledgements. Each effect uses the shared duration/easing tokens and its own keyframe only where a state change needs an entrance or acknowledgement.
+
+Task sections and rows animate only as part of a route transition. Routine task/calendar refreshes do not replay entrance animations, so live sync does not create visual churn. Native disclosures keep the same 300 ms open and close timing with intrinsic height; Browser modal movement is a composited fade/lift; notification cards enter from the island edge; and completion feedback is confined to the status indicator.
+
+Direct manipulation remains immediate while dragging or resizing, including the floating island, notification swipes and resize handles. Both LifeLink's Reduced motion preference and the operating-system reduced-motion setting continue to suppress all animation and transition effects.
+
