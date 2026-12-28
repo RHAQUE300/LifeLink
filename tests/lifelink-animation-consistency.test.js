@@ -27,7 +27,7 @@ assert.match(html, /<link rel="stylesheet" href="\.\/lifelink-motion\.css" id="l
   'the main application must load the shared motion stylesheet after its component styles');
 assert.match(serviceWorker, /new URL\("lifelink-motion\.css", APP_BASE\)\.href/,
   'the PWA shell must precache the shared motion stylesheet');
-assert.match(serviceWorker, /const VERSION = "v22-bidirectional-disclosure-motion"/,
+assert.match(serviceWorker, /const VERSION = "v23-consistent-disclosure-motion"/,
   'the PWA shell cache must be versioned for the motion-system release');
 
 for (const [token, value] of [
@@ -80,8 +80,8 @@ assert.match(html, /lifelink-disclosure-stability-v1[\s\S]*?details::details-con
   'all native disclosures must retain intrinsic height rather than interpolate layout height');
 assert.doesNotMatch(html, /details::details-content[\s\S]{0,500}transition:[^;{}]*(?:block-size|height)/i,
   'native disclosure transitions must never animate layout height');
-assert.match(html, /details::details-content\s*\{[\s\S]*?opacity:0;[\s\S]*?transform:translateY\(-4px\);[\s\S]*?content-visibility:hidden;[\s\S]*?opacity var\(--ll-motion-exit\)[\s\S]*?transform var\(--ll-motion-exit\)[\s\S]*?content-visibility var\(--ll-motion-exit\) allow-discrete/i,
-  'native disclosures must fade and slide closed with a discrete visibility transition');
+assert.match(html, /details::details-content\s*\{[\s\S]*?opacity:0;[\s\S]*?transform:translateY\(-4px\);[\s\S]*?content-visibility:hidden;[\s\S]*?opacity var\(--ll-motion-enter\)[\s\S]*?transform var\(--ll-motion-enter\)[\s\S]*?content-visibility var\(--ll-motion-enter\) allow-discrete/i,
+  'native disclosures must fade and slide closed using the same duration and easing as opening');
 assert.match(html, /details\[open\]::details-content\s*\{[\s\S]*?opacity:1;[\s\S]*?transform:translateY\(0\);[\s\S]*?content-visibility:visible;[\s\S]*?opacity var\(--ll-motion-enter\)[\s\S]*?transform var\(--ll-motion-enter\)[\s\S]*?content-visibility var\(--ll-motion-enter\) allow-discrete/i,
   'native disclosures must fade and slide open with the shared entrance timing');
 assert.doesNotMatch(html, /llDetailsContentEnter/,
