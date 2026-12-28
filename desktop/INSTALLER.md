@@ -31,7 +31,7 @@ The default destination is `C:\Program Files\RHAQUE300\LifeLink`. The Windows se
 | x86 | `LifeLink-Installer-win-x86.msi` |
 | ARM64 | `LifeLink-Installer-win-arm64.msi` |
 
-The portable ZIP contains the self-contained app and BackgroundAgent files. It does not register a Start menu entry, self-update or carry the WireGuard MSI. To import a WireGuard profile from a portable copy, install the official WireGuard for Windows package separately first.
+The portable ZIP contains the self-contained app, BackgroundAgent files and the architecture-matched, Authenticode-verified official WireGuard MSI under `WireGuard\`. It does not register a Start menu entry or self-update. Because a portable folder is user-writable, LifeLink will not automatically elevate an installer from it. To use WireGuard from a portable copy, install the bundled vendor MSI manually first, passing `DO_NOT_LAUNCH=1` (for example, x64: `msiexec.exe /i "WireGuard\wireguard-amd64-1.1.1.msi" DO_NOT_LAUNCH=1`; use the matching `x86` or `arm64` filename for that Windows architecture).
 
 1. Download the matching portable ZIP.
 2. Extract it to a folder you can write to.

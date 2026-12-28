@@ -91,10 +91,6 @@ jobs:
           wix extension add -g WixToolset.BootstrapperApplications.wixext/6.0.2
           if ($LASTEXITCODE -ne 0) { throw "WiX Bootstrapper Applications extension installation failed." }
 
-          $portableZip = "artifacts/LifeLink-Portable-$rid.zip"
-          Compress-Archive -Path "$desktopOutput/*" -DestinationPath $portableZip -Force
-          if (-not (Test-Path $portableZip)) { throw "The $rid portable ZIP was not produced." }
-
           # Bundle the official, architecture-matched WireGuard MSI with the installed
           # LifeLink package. It is installed on demand only when a user imports
           # a WireGuard profile; DO_NOT_LAUNCH keeps the vendor tray UI closed.
@@ -115,8 +111,37 @@ jobs:
           Copy-Item -LiteralPath $wireGuardMsi -Destination (Join-Path $wireGuardPayloadDirectory $wireGuardMsiName) -Force
           if (-not (Test-Path -LiteralPath (Join-Path $wireGuardPayloadDirectory $wireGuardMsiName) -PathType Leaf)) { throw "Official WireGuard MSI was not staged into the LifeLink package for $rid." }
 
+          # Include the signed vendor MSI in the portable download too. Portable
+          # copies do not auto-elevate from user-writable folders; install this MSI
+          # manually with DO_NOT_LAUNCH=1 before importing a profile.
+          $portableZip = "artifacts/LifeLink-Portable-$rid.zip"
+          Compress-Archive -Path "$desktopOutput/*" -DestinationPath $portableZip -Force
+          if (-not (Test-Path $portableZip)) { throw "The $rid portable ZIP was not produced." }
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          $portableArchive = [System.IO.Compression.ZipFile]::OpenRead($portableZip)
+          try {
+            $portableWireGuardEntry = $portableArchive.Entries | Where-Object { $_.FullName -eq "WireGuard/$wireGuardMsiName" }
+            if (-not $portableWireGuardEntry) { throw "The $rid portable ZIP does not contain its official WireGuard MSI." }
+          } finally {
+            $portableArchive.Dispose()
+          }
+
           vpk pack --packId RHAQUE300.LifeLink --packTitle LifeLink --packAuthors RHAQUE300 --packVersion $version --msiVersion 1.0.0.0 --packDir $desktopOutput --mainExe LifeLink.exe --icon desktop/LifeLink.Desktop/Assets/lifelink.ico --runtime $rid --channel $rid --noPortable --shortcuts StartMenuRoot --msi --instLocation PerMachine --outputDir $packageOutput
           if ($LASTEXITCODE -ne 0) { throw "Per-machine MSI packaging failed for $rid." }
+
+          # Existing users receive this Velopack package from the in-app updater.
+          # Assert that the update itself contains the official WireGuard MSI.
+          $updatePackages = @(Get-ChildItem $packageOutput -Filter "*.nupkg" -File)
+          if ($updatePackages.Count -eq 0) { throw "No Velopack update package was produced for $rid." }
+          foreach ($updatePackage in $updatePackages) {
+            $updateArchive = [System.IO.Compression.ZipFile]::OpenRead($updatePackage.FullName)
+            try {
+              $updateWireGuardEntry = $updateArchive.Entries | Where-Object { $_.FullName -match "(^|/)WireGuard/$([regex]::Escape($wireGuardMsiName))$" }
+              if (-not $updateWireGuardEntry) { throw "The $rid Velopack update package $($updatePackage.Name) does not contain the official WireGuard MSI." }
+            } finally {
+              $updateArchive.Dispose()
+            }
+          }
 
           $msi = @(Get-ChildItem $packageOutput -Filter "*.msi" -File)
           if ($msi.Count -ne 1) { throw "Expected exactly one per-machine LifeLink MSI for $rid; found $($msi.Count)." }
