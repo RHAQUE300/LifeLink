@@ -35,9 +35,9 @@ const state = {
 };
 engine.bindState(state);
 assert.equal(engine.reconcile(state), true);
-assert.equal(state.bubbles.length, 1, 'tasks with the same source activity must share one Task Bubble');
+assert.equal(state.bubbles.length, 2, 'each distinct activity must receive its own Task Bubble');
 assert.equal(state.tasks[0].autoBubbleId, state.tasks[1].autoBubbleId);
-assert.equal(engine.taskGroups(state.tasks).length, 1);
+assert.equal(engine.taskGroups(state.tasks).length, 2);
 assert.equal(state.bubbleSuggestions.length, 0, 'resource links must not wait for manual approval');
 const chemistryBubble = state.bubbles.find(bubble => (bubble.taskIds || []).includes('t3'));
 assert.ok(chemistryBubble, 'chemistry task must receive its own Bubble');
