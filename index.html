@@ -5460,10 +5460,29 @@ function taskBubblePageItems(tasks){
   if(!safe||seen.has(safe))return;
   seen.add(safe);items.push({title:String(title||new URL(safe).hostname).slice(0,120),url:safe});
  };
+ const addTextUrls=(title,value)=>{
+  const matches=String(value||'').match(/https?:\/\/[^\s<>"')\]]+/gi)||[];
+  matches.forEach(url=>add(title,String(url).replace(/[.,;:!?]+$/,'')));
+ };
  (tasks||[]).forEach(task=>{
   (S.pageProgress||[]).filter(page=>String(page.taskId||"")===String(task.id)).forEach(page=>add(page.title||task.title,page.url));
   (Array.isArray(task.links)?task.links:[]).forEach(link=>add(link&&(link.t||link.title)||task.title,link&&(link.u||link.url||link.href)));
+  addTextUrls(task.title,task.notes||task.description);
  });
+ const engine=window.LifeLinkBubbleEngine;
+ if(engine){
+  engine.bindState(S);
+  const group=bubbleGroups().find(item=>(item.tasks||[]).some(task=>(tasks||[]).some(target=>String(target.id)===String(task.id))));
+  const bubbleId=String(group?.key||(tasks||[])[0]?.autoBubbleId||(tasks||[])[0]?.id||'');
+  if(bubbleId){
+   engine.resourcesForBubble(bubbleId).forEach(resource=>add(resource.title,resource.url));
+   engine.eventsForBubble(bubbleId).forEach(event=>{
+    add(event.title,event.url||event.webLink||event.htmlLink||event.onlineMeetingUrl||event.joinUrl);
+    (Array.isArray(event.links)?event.links:[]).forEach(link=>add(event.title,link?.url||link?.u||link?.href));
+    addTextUrls(event.title,[event.description,event.notes,event.body?.content].filter(Boolean).join(' '));
+   });
+  }
+ }
  return items.slice(0,16);
 }
 
