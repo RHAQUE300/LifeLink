@@ -78,6 +78,8 @@ assert.equal(engine.eventIsPast({ date: dayOffset(0), time: pastTime }), true,
   'same-day calendar events must stop linking after their scheduled time, not only at midnight');
 const resource = state.resources.find(item => item.title === 'Chemistry revision notes');
 assert.ok(resource, 'quick links must be indexed as resources');
+assert.ok(Array.isArray(resource.sourceObservations) && resource.sourceObservations.some(item => item.status === 'present'),
+  'Bubble Engine resource collection must persist a source observation in the shared Resource Index');
 assert.ok(engine.resourcesForBubble(chemistryBubble.id).some(item => item.id === resource.id),
   'related resources must be linked automatically to the matching Bubble');
 assert.equal(engine.resourcesForBubble(chemistryBubble.id).length, 15,
