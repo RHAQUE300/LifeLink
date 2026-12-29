@@ -50,6 +50,10 @@ for (const slug of [
 assert.match(html, /calendarEnabled:true/);
 assert.match(html, /data-msync="calendarEnabled"/);
 assert.match(html, /item\.microsoft365EventId=String\(primary\.eventId\|\|""\)/);
+assert.ok(html.includes('"isOnlineMeeting","onlineMeeting","onlineMeetingProvider"') &&
+  html.includes('local.onlineMeetingUrl=String(remote.onlineMeeting?.joinUrl') &&
+  html.includes('if(Array.isArray(remote.attachments)&&remote.attachments.length)local.attachments=remote.attachments'),
+  "Outlook Calendar sync must preserve web and online-meeting URLs, plus attachment URLs when the provider response includes them");
 assert.match(html, /remoteChanged=remoteUpdated>lastRemote/);
 assert.match(html, /localChanged=localUpdated>lastLocal/);
 assert.match(html, /Promise\.allSettled\(\[microsoftSyncTasks\(account\),microsoftSyncCalendar\(account\)\]\)/);
@@ -62,6 +66,11 @@ assert.match(html,/microsoftSyncItemLink\(task,account,"task"\)/);
 assert.match(html,/microsoftSyncItemLink\(event,account,"event"\)/);
 assert.doesNotMatch(html,/const accountResults=await Promise\.allSettled\(accounts\.map/);
 assert.match(html, /data-a="microsoftsyncevents"/);
+assert.ok(html.includes("Automatic two-way sync currently covers LifeLink tasks") &&
+  html.includes("not yet continuously mirrored both ways"),
+  "the Microsoft sync UI must clearly distinguish active task/calendar sync from connector-only services");
+assert.ok(html.includes("No active Microsoft 365 connection is available"),
+  "a missing unified Microsoft 365 account must be surfaced as an actionable sync error");
 assert.ok(html.includes("queueGoogleCalendarMirror(local)"),
   'Outlook changes must mirror into every linked Google account, even for Outlook-originated events.');
 assert.match(html, /if\(e\.microsoft365PendingPush\)microsoftSyncQueueEvent\(e\)/);
@@ -85,6 +94,13 @@ assert.match(html, /o\.done!==true&&S\.tasks\.filter\(t=>!t\.done\)\.length>=25/
 assert.match(html, /done&&!local\.historyLogged/);
 assert.match(html, /state\.dismissedTaskIds\.includes\(key\)/);
 assert.match(html, /state\.dismissedTaskIds\.push\(key\)/);
+const dismissalStart=html.indexOf("function commitTaskDismissal(task,reason=''){");
+const dismissalEnd=html.indexOf("\nfunction dismissTask(task,reason){",dismissalStart);
+const dismissalSource=html.slice(dismissalStart,dismissalEnd);
+assert.ok(dismissalSource.includes('state.pendingDeletes.push({taskId:String(link.taskId),listId:String(link.listId),accountId:String(link.accountId||"")})'),
+  "dismissing a linked LifeLink task must queue its Microsoft To Do copy for deletion");
+assert.ok(dismissalSource.includes("microsoftSyncNow({silent:true})"),
+  "dismissal must trigger automatic Microsoft deletion reconciliation");
 assert.match(html, /item\.microsoft365AccountId=String\(primary\.accountId\|\|""\)/);
 assert.match(html,/"microsoft365TaskLinks"/);
 assert.match(html,/"microsoft365EventLinks"/);

@@ -213,7 +213,18 @@ assert.ok(desktop.includes('type = "lifelink.browserProfilesRefreshed"'));
 assert.ok(desktop.includes('var requestId = GetString(message, "requestId");'));
 assert.ok(desktop.includes('type = "lifelink.browserImportResult", requestId'));
 assert.ok(desktop.includes('private async void HandlePopupRequest(WorkspacePane pane'));
-assert.ok(desktop.includes('Dispatcher.BeginInvoke(() => pane.View.CoreWebView2?.Navigate(target.AbsoluteUri)'));
+assert.ok(desktop.includes('var popupPane = await CreateWorkspacePaneAsync('));
+assert.ok(desktop.includes('popupPane.View.CoreWebView2'));
+assert.ok(desktop.includes('args.NewWindow = popupCore'));
+assert.ok(desktop.includes('ActivateWorkspacePane(popupPane)'));
+assert.ok(desktop.includes('case "lifelink.openExternalBrowser"'));
+assert.ok(desktop.includes('UseShellExecute = true'));
+assert.ok(desktop.includes('externalTarget.AbsoluteUri'),
+  'an explicit external-link request must use the system-registered browser');
+assert.ok(html.includes('openExternal:!!(event.ctrlKey&&event.shiftKey)'),
+  'Ctrl+Shift-click on ordinary links must bypass the LifeLink WebView2 pane');
+assert.ok(html.includes('openExternal:!!(clickEvent?.ctrlKey&&clickEvent?.shiftKey)'),
+  'Ctrl+Shift-click on saved and Bubble links must bypass the LifeLink WebView2 pane');
 assert.ok(desktop.includes('ReturnToLifeLink()'));
 assert.ok(desktop.includes('private void Bookmark_Click'));
 assert.ok(desktop.includes('DesktopProtocolRouter.IsSupportedLaunchUri'));

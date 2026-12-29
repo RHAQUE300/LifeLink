@@ -4461,12 +4461,25 @@ async function openBrowser(u,app=null){
  catch(error){toast('Enter a valid website URL');return}
  const selectedApp={...(app&&typeof app==='object'?app:{}),name:String(app?.name||new URL(target).hostname.replace(/^www\./,'')),url:target,kind:app?.kind||'web'};
  activeBrowserApp=selectedApp;recordRecentlyOpened({type:'web',id:selectedApp.id||target,name:selectedApp.name,url:target});$('#browser-url').value=target;
+ // Ctrl+Shift-click is the deliberate escape hatch to the system browser.
+ // All ordinary LifeLink links stay inside the native WebView2 workspace.
+ if(selectedApp.openExternal===true){
+  if(lifeLinkDesktopHostReady&&lifeLinkDesktopNativeWebsiteViewer){
+   if(!lifeLinkDesktopSend({type:'lifelink.openExternalBrowser',url:target}))
+    toast('The system browser could not be opened from LifeLink.');
+  }else{
+   const opened=window.open(target,'_blank');
+   if(opened)opened.opener=null;
+   else toast('The external browser window was blocked. Allow pop-ups for LifeLink.');
+  }
+  return;
+ }
  // Native WebView2 is the only desktop website surface. Do not create the
  // legacy Page Engine reader/modal behind it; that produced a second overlapping window.
  if(lifeLinkDesktopHostReady&&lifeLinkDesktopNativeWebsiteViewer){
   const panel=$('#lpe-native-view');if(panel)panel.style.display='none';
   $('#browser-modal')?.classList.remove('open');
-  if(!lifeLinkDesktopSend({type:'lifelink.openWebApp',url:target,name:selectedApp.name,appId:String(selectedApp.id||''),returnUrl:location.href,bubbleWindow:selectedApp.bubbleWindow===true,bubbleId:String(selectedApp.bubbleId||'')}))
+  if(!lifeLinkDesktopSend({type:'lifelink.openWebApp',url:target,name:selectedApp.name,appId:String(selectedApp.id||''),returnUrl:location.href,bubbleWindow:selectedApp.bubbleWindow===true,bubbleId:String(selectedApp.bubbleId||''),openInNewPane:selectedApp.openInNewPane===true}))
    toast('The native LifeLink browser is not responding. Reopen the website from My Apps.');
   return;
  }
@@ -4719,19 +4732,28 @@ function removeTask(task,reason='Deleted'){
 }
 
 function commitTaskDismissal(task,reason=''){
-  if(!task||task.done)return false;
-  task.dismissed_at=Date.now();task.dismissedAt=task.dismissed_at;
-  googleTaskQueueDelete(task);
-  (S.pageProgress||[]).forEach(page=>{if(String(page.taskId)===String(task.id)){page.status='dismissed';page.dismissedAt=task.dismissed_at;page.updatedAt=Date.now()}});
-  archiveTaskOutcome(task,'dismissed',reason||'');
-  const state=microsoftSyncState();
-  for(const link of microsoftSyncItemLinks(task,"task")){
-    if(!link.taskId||!link.listId)continue;
-    const key=String(link.accountId||"")+":"+String(link.listId)+":"+String(link.taskId);
-    if(!state.dismissedTaskIds.includes(key))state.dismissedTaskIds.push(key);
-  }
-  state.dismissedTaskIds=state.dismissedTaskIds.slice(-1000);
-  S.tasks=S.tasks.filter(item=>item.id!==task.id);note('Tasks','Dismissed: '+task.title,true,'task:dismissed:'+task.id);save();render();return true;
+ if(!task||task.done)return false;
+ task.dismissed_at=Date.now();task.dismissedAt=task.dismissed_at;
+ googleTaskQueueDelete(task);
+ (S.pageProgress||[]).forEach(page=>{if(String(page.taskId)===String(task.id)){page.status='dismissed';page.dismissedAt=task.dismissed_at;page.updatedAt=Date.now()}});
+ archiveTaskOutcome(task,'dismissed',reason||'');
+ const state=microsoftSyncState();
+ for(const link of microsoftSyncItemLinks(task,"task")){
+  if(!link.taskId||!link.listId)continue;
+  const key=String(link.accountId||"")+":"+String(link.listId)+":"+String(link.taskId);
+  if(!state.dismissedTaskIds.includes(key))state.dismissedTaskIds.push(key);
+  const exists=state.pendingDeletes.some(item=>String(item.taskId)===String(link.taskId)&&String(item.listId)===String(link.listId)&&String(item.accountId||"")===String(link.accountId||""));
+  if(!exists)state.pendingDeletes.push({taskId:String(link.taskId),listId:String(link.listId),accountId:String(link.accountId||"")});
+ }
+ state.dismissedTaskIds=state.dismissedTaskIds.slice(-1000);
+ S.tasks=S.tasks.filter(item=>item.id!==task.id);
+ note('Tasks','Dismissed: '+task.title,true,'task:dismissed:'+task.id);
+ save();render();
+ if(state.pendingDeletes.length){
+  clearTimeout(microsoftSyncDebounce);
+  microsoftSyncDebounce=setTimeout(()=>microsoftSyncNow({silent:true}).catch(error=>console.warn("Microsoft task dismissal sync retry:",error)),900);
+ }
+ return true;
 }
 
 function dismissTask(task,reason){
@@ -5102,7 +5124,7 @@ function bubbleGroup(group,index){
   const eventRows=events.map(event=>'<span class="bubble-linked-item"><button type="button" class="btn" data-a="bubbleOpenEvent" data-i="'+esc(event.id)+'">▦ '+esc(event.title||'Calendar event')+' · '+esc(event.date||'No date')+'</button><button type="button" class="btn bubble-unlink" data-a="bubbleUnlinkEvent" data-i="'+esc(event.id)+'">×</button></span>').join('');
   const resourcePanel='<div class="bubble-linked-panel"><span class="sub">Linked resources</span>'+(resourceRows||'<span class="sub">None yet</span>')+'<button type="button" class="btn" data-a="bubbleLinkResource" data-i="'+encodeURIComponent(group.key)+'">＋ Link resource</button></div>';
   const eventPanel='<div class="bubble-linked-panel"><span class="sub">Related calendar events</span>'+(eventRows||'<span class="sub">None yet</span>')+'<button type="button" class="btn" data-a="bubbleLinkEvent" data-i="'+encodeURIComponent(group.key)+'">＋ Link event</button></div>';
-  const pages=taskBubblePageItems(tasks),launch=pages.length?'<button type="button" class="btn focus-bubble-launch" data-a="bubbleworkspace" data-i="'+encodeURIComponent(group.key)+'" title="Open linked pages side by side">Focus workspace</button>':'';
+  const pages=taskBubblePageItems(tasks,resources,events),launch=pages.length?'<button type="button" class="btn focus-bubble-launch" data-a="bubbleworkspace" data-i="'+encodeURIComponent(group.key)+'" title="Open linked pages side by side">Focus workspace</button>':'';
   const resourceCount=resources.length?' · '+resources.length+' resource'+(resources.length===1?'':'s'):'';
   const eventCount=events.length?' · '+events.length+' event'+(events.length===1?'':'s'):'';
   return '<div class="bub-group'+(collapsed?' is-collapsed':'')+'"><div class="bub-group-head-row"><button type="button" class="bub-group-toggle" data-a="bubblecollapse" data-i="'+encodeURIComponent(group.key)+'" aria-expanded="'+(!collapsed)+'"><span class="num">'+(index+1)+'</span><span class="bub-group-title">'+esc(group.source)+'</span><span class="bub-group-count">'+tasks.length+' task'+(tasks.length===1?'':'s')+resourceCount+eventCount+'</span><span class="bub-group-chevron" aria-hidden="true"></span></button>'+launch+'</div><div class="bub-group-content"><div class="bub-group-content-inner">'+children+resourcePanel+eventPanel+'</div></div></div>';
@@ -5419,7 +5441,8 @@ function localBookmarkBubblesHtml(){
  return '<section class="local-bookmark-bubbles"><div class="task-daily-heading" style="margin-top:18px"><div><h3>Imported browser library</h3><p class="sub">Bookmarks and recent history from selected device profiles · saved locally per LifeLink account</p></div><span class="tag">'+bookmarks.length+' links</span></div>'+Array.from(groups.entries()).map(([folder,items])=>'<details class="local-bookmark-group"><summary><b>'+esc(folder)+'</b><span>'+items.length+' links</span></summary><div class="local-bookmark-list">'+items.slice(0,20).map(item=>'<a href="#" data-a="localbookmarkopen" data-i="'+esc(item.id)+'"><span>↗</span><b>'+esc(item.title)+'</b><small>'+esc(new URL(item.url).hostname.replace(/^www\./,''))+'</small></a>').join('')+'</div><button class="btn pri" data-a="bookmarkworkspace" data-i="'+esc(folder)+'">Open focus workspace</button></details>').join('')+'</section>';
 }
 function renderFocusWorkspace(titleText,items){
- const valid=(Array.isArray(items)?items:[]).filter(item=>item&&/^https?:\/\//i.test(String(item.url||""))).slice(0,4);
+ const maxItems=lifeLinkDesktopHostReady&&lifeLinkDesktopNativeWebsiteViewer?16:4;
+ const valid=(Array.isArray(items)?items:[]).filter(item=>item&&/^https?:\/\//i.test(String(item.url||""))).slice(0,maxItems);
  if(!valid.length){toast("No linked pages are available in this Focus Bubble yet.");return}
  // Desktop WebView2 workspaces host each page in a separate native browser control.
  // Keep the existing preview grid for ordinary browser/PWA sessions.
@@ -5453,32 +5476,63 @@ function renderFocusWorkspace(titleText,items){
  const items=readLocalBookmarks().filter(item=>item.folder===folder).slice(0,4);
  renderFocusWorkspace(folder,items);
 }
-function taskBubblePageItems(tasks){
+function taskBubbleIdForTask(task){
+ if(!task)return '';
+ const group=bubbleGroups().find(item=>item.tasks.some(entry=>String(entry.id)===String(task.id)));
+ return String(group?.key||task.autoBubbleId||(Array.isArray(task.bubbleIds)?task.bubbleIds.find(Boolean):'')||'');
+}
+function taskBubbleEventLinks(event){
+ const links=[],seen=new Set();
+ const add=(title,value)=>{
+  const raw=String(value||'').trim();
+  if(!/^https?:\/\//i.test(raw))return;
+  const safe=lpeSafePageUrl(raw);if(!safe||seen.has(safe))return;
+  seen.add(safe);let host='Website';try{host=new URL(safe).hostname.replace(/^www\./i,'').toLowerCase()}catch(error){}
+  links.push({title:String(title||'Open '+host).slice(0,140),url:safe});
+ };
+ [
+  ['Open event',event?.webLink],['Open event',event?.htmlLink],['Open event',event?.url],
+  ['Join meeting',event?.onlineMeeting?.joinUrl],['Join meeting',event?.onlineMeetingUrl],
+  ['Join meeting',event?.joinUrl],['Join meeting',event?.hangoutLink],
+  ['Open location',event?.locationUrl]
+ ].forEach(([title,url])=>add(title,url));
+ (Array.isArray(event?.conferenceData?.entryPoints)?event.conferenceData.entryPoints:[]).forEach(item=>add(item.entryPointType==='video'?'Join meeting':'Open event',item.uri));
+ (Array.isArray(event?.attachments)?event.attachments:[]).forEach(item=>add(item.title||item.name||'Event attachment',item.webUrl||item.url));
+ (Array.isArray(event?.links)?event.links:[]).forEach(item=>add(item.title||item.name||'Event link',typeof item==='string'?item:(item.url||item.href||item.webUrl)));
+ const text=[event?.description,event?.body?.content,event?.notes].filter(Boolean).join(' ');
+ const matches=text.match(/https?:\/\/[^\s<>"'\x60]+/gi)||[];
+ matches.forEach(url=>add('Calendar link',url.replace(/[),.;!?]+$/g,'')));
+ return links;
+}
+function taskBubblePageItems(tasks,resources=[],events=[]){
  const items=[],seen=new Set();
  const add=(title,url)=>{
-  const safe=lpeSafePageUrl(String(url||""));
+  const safe=lpeSafePageUrl(String(url||''));
   if(!safe||seen.has(safe))return;
   seen.add(safe);items.push({title:String(title||new URL(safe).hostname).slice(0,120),url:safe});
  };
- (tasks||[]).forEach(task=>{
-  (S.pageProgress||[]).filter(page=>String(page.taskId||"")===String(task.id)).forEach(page=>add(page.title||task.title,page.url));
-  (Array.isArray(task.links)?task.links:[]).forEach(link=>add(link&&(link.t||link.title)||task.title,link&&(link.u||link.url||link.href)));
- });
- return items.slice(0,4);
-}
-
-function taskBubblePageLinkGroups(tasks,resources){
- const entries=[],seen=new Set();
- const add=(title,url,resourceId='')=>{
-  const safe=lpeSafePageUrl(String(url||''));if(!safe||seen.has(safe))return;
-  seen.add(safe);let host='Website';try{host=new URL(safe).hostname.replace(/^www\\./i,'').toLowerCase()}catch(error){}
-  entries.push({title:String(title||host).slice(0,140),url:safe,host,resourceId:String(resourceId||'')});
- };
- (resources||[]).forEach(item=>add(item.title,item.url,item.id));
+ (resources||[]).forEach(item=>add(item.title,item.url));
  (tasks||[]).forEach(task=>{
   (S.pageProgress||[]).filter(page=>String(page.taskId||'')===String(task.id)).forEach(page=>add(page.title||task.title,page.url));
   (Array.isArray(task.links)?task.links:[]).forEach(link=>add(link&&(link.t||link.title)||task.title,link&&(link.u||link.url||link.href)));
  });
+ (events||[]).forEach(event=>taskBubbleEventLinks(event).forEach(link=>add(link.title,link.url)));
+ return items;
+}
+
+function taskBubblePageLinkGroups(tasks,resources,events=[]){
+ const entries=[],seen=new Set();
+ const add=(title,url,resourceId='',source='')=>{
+  const safe=lpeSafePageUrl(String(url||''));if(!safe||seen.has(safe))return;
+  seen.add(safe);let host='Website';try{host=new URL(safe).hostname.replace(/^www\./i,'').toLowerCase()}catch(error){}
+  entries.push({title:String(title||host).slice(0,140),url:safe,host,resourceId:String(resourceId||''),source});
+ };
+ (resources||[]).forEach(item=>add(item.title,item.url,item.id,'resource'));
+ (tasks||[]).forEach(task=>{
+  (S.pageProgress||[]).filter(page=>String(page.taskId||"")===String(task.id)).forEach(page=>add(page.title||task.title,page.url,'','page'));
+  (Array.isArray(task.links)?task.links:[]).forEach(link=>add(link&&(link.t||link.title)||task.title,link&&(link.u||link.url||link.href),'','task'));
+ });
+ (events||[]).forEach(event=>taskBubbleEventLinks(event).forEach(link=>add(link.title,link.url,'','calendar')));
  const groups=new Map();
  entries.forEach(item=>{if(!groups.has(item.host))groups.set(item.host,[]);groups.get(item.host).push(item)});
  return Array.from(groups.entries()).map(([host,items])=>({host,items}));
@@ -5491,14 +5545,14 @@ function renderTaskBubblePage(taskId){
  const group=bubbleGroups().find(item=>item.tasks.some(entry=>String(entry.id)===String(task.id)));
  const tasks=group?.tasks||[task],bubbleId=String(group?.key||task.autoBubbleId||task.id),title=String(group?.source||task.title||'Task Bubble');
  const resources=engine&&typeof engine.resourcesForBubble==='function'?engine.resourcesForBubble(bubbleId):[];
- const linkGroups=taskBubblePageLinkGroups(tasks,resources);
+ const events=engine&&typeof engine.eventsForBubble==='function'?engine.eventsForBubble(bubbleId):[];
+ const linkGroups=taskBubblePageLinkGroups(tasks,resources,events);
  const linkCount=linkGroups.reduce((sum,item)=>sum+item.items.length,0);
  const linkRows=linkGroups.map(linkGroup=>{
   const rows=linkGroup.items.map(item=>'<div class="task-bubble-link-row"><button type="button" data-a="taskBubbleOpenLink" data-i="'+esc(encodeURIComponent(item.url))+'" data-bubble-id="'+esc(bubbleId)+'" data-link-title="'+esc(item.title)+'">↗ '+esc(item.title)+'<small>'+esc(item.url)+'</small></button>'+(item.resourceId?'<button type="button" class="btn bubble-unlink" data-a="bubbleUnlinkResource" data-i="'+esc(item.resourceId)+'" data-bubble-id="'+esc(bubbleId)+'" aria-label="Unlink '+esc(item.title)+'">×</button>':'')+'</div>').join('');
   return linkGroup.items.length>1?'<details class="task-bubble-link-group"><summary>'+esc(linkGroup.host)+'<span class="task-bubble-link-count">'+linkGroup.items.length+' links</span></summary><div class="task-bubble-link-items">'+rows+'</div></details>':rows;
  }).join('');
  const taskRows=tasks.map(item=>'<article class="task-bubble-task-row"><span class="num">✓</span><a href="#/task/'+encodeURIComponent(item.id)+'"><b>'+esc(item.title||'Untitled task')+'</b><small>'+(item.due?'Due '+esc(item.due):'No deadline')+' · '+esc(item.pri||'Medium')+(item.done?' · Completed':'')+'</small></a><button type="button" class="btn" data-a="edit" data-i="'+esc(item.id)+'">Edit</button></article>').join('');
- const events=engine&&typeof engine.eventsForBubble==='function'?engine.eventsForBubble(bubbleId):[];
  const eventHtml=events.length?'<section class="task-bubble-page-section"><div class="task-bubble-page-section-head"><h2>Calendar</h2><span class="tag">'+events.length+' linked</span></div>'+events.map(event=>'<div class="task-bubble-task-row"><span>▦</span><div style="flex:1;min-width:0"><b>'+esc(event.title||'Calendar event')+'</b><small>'+esc(event.date||'No date')+(event.time?' · '+esc(event.time):'')+'</small></div></div>').join('')+'</section>':'';
  return '<div class="task-bubble-page"><div class="task-bubble-page-head"><div class="task-bubble-page-head-copy"><div class="task-bubble-page-kicker">Task Bubble</div><h1>'+esc(title)+'</h1><p class="sub">'+tasks.length+' task'+(tasks.length===1?'':'s')+' · '+linkCount+' linked link'+(linkCount===1?'':'s')+'</p></div><div class="task-bubble-page-actions"><a class="btn" href="#/todo">← To Do</a><button type="button" class="btn pri" data-a="bubbleworkspace" data-i="'+esc(encodeURIComponent(bubbleId))+'">Open Focus workspace</button></div></div><section class="task-bubble-page-section"><div class="task-bubble-page-section-head"><h2>Tasks</h2><span class="tag">'+tasks.length+'</span></div><div class="task-bubble-task-list">'+taskRows+'</div></section><section class="task-bubble-page-section"><div class="task-bubble-page-section-head"><h2>Links</h2><span class="tag">'+linkCount+'</span></div><div class="task-bubble-link-list">'+(linkRows||'<div class="task-bubble-link-empty">No links are connected to this Bubble yet.</div>')+'</div></section>'+eventHtml+'</div>';
 }
@@ -5507,7 +5561,10 @@ function openTaskFocusWorkspace(encodedKey){
  let key=String(encodedKey||"");try{key=decodeURIComponent(key)}catch(error){}
  const group=bubbleGroups().find(item=>item.key===key);
  if(!group){toast("This Focus Bubble is no longer available.");return}
- renderFocusWorkspace(group.source,taskBubblePageItems(group.tasks));
+ const engine=window.LifeLinkBubbleEngine;if(engine)engine.bindState(S);
+ const resources=engine&&typeof engine.resourcesForBubble==='function'?engine.resourcesForBubble(key):[];
+ const events=engine&&typeof engine.eventsForBubble==='function'?engine.eventsForBubble(key):[];
+ renderFocusWorkspace(group.source,taskBubblePageItems(group.tasks,resources,events));
 }
 function smartNudgeHtml(kind){
  const content=kind==='notes'?{title:'',body:'',action:'newnote',label:'＋ Write a note'}:kind==='tasks'?{title:'Nothing on your task list yet',body:'Add one small next action. You can set a deadline later and let Focus Bubbles organise related work.',action:'newtask',label:'＋ Create a task'}:{title:'Make this space yours',body:'Add a website, or import a browser bookmarks export to create local Focus Bubbles on this device.',action:'apptab',label:'Explore apps'};
@@ -7681,6 +7738,10 @@ function microsoftSyncApplyRemoteEvent(local,remote,account){
     local.time=allDay||startValue.length<=10?"":startValue.slice(11,16);
     local.location=String(remote.location?.displayName||remote.location||"").slice(0,500);
     local.description=String(remote.body?.content||local.description||"").slice(0,4000);
+    local.webLink=String(remote.webLink||local.webLink||"");
+    if(remote.onlineMeeting)local.onlineMeeting=remote.onlineMeeting;
+    local.onlineMeetingUrl=String(remote.onlineMeeting?.joinUrl||remote.onlineMeetingUrl||local.onlineMeetingUrl||"");
+    if(Array.isArray(remote.attachments)&&remote.attachments.length)local.attachments=remote.attachments;
     const remoteStart=Date.parse(start.dateTime||""),remoteEnd=Date.parse(end.dateTime||"");
     local.microsoft365DurationMinutes=allDay?1440:remoteStart&&remoteEnd>remoteStart?Math.max(15,Math.min(10080,Math.round((remoteEnd-remoteStart)/60000))):60;
     const startDay=Date.parse(String(start.date||start.dateTime||"").slice(0,10)+"T00:00:00Z"),endDay=Date.parse(String(end.date||end.dateTime||"").slice(0,10)+"T00:00:00Z");
@@ -7731,7 +7792,7 @@ async function microsoftSyncCalendar(account){
   const listed=await aiOrganiserMicrosoftPages(account,"MICROSOFT_365_GET_CALENDAR_VIEW",{
     start_datetime:from.toISOString(),end_datetime:to.toISOString(),top:250,
     timezone:Intl.DateTimeFormat().resolvedOptions().timeZone||"UTC",
-    select:["id","subject","start","end","isAllDay","location","body","lastModifiedDateTime","webLink","iCalUId","isCancelled"]
+    select:["id","subject","start","end","isAllDay","location","body","lastModifiedDateTime","webLink","iCalUId","isCancelled","isOnlineMeeting","onlineMeeting","onlineMeetingProvider"]
   },["events","value","items"],20,4000,"page_token");
   if(listed.hasMore)throw new Error("Outlook returned more than 4,000 calendar events in the sync window; sync stopped to avoid incomplete reconciliation.");
   const seen=new Set();
@@ -7814,7 +7875,13 @@ async function microsoftSyncNow(options={}){
   try{
     if(!microsoftConnectionStatus)await refreshMicrosoftConnectionStatus();
     const accounts=microsoftSyncAccounts();
-    if(!accounts.length){if(!silent)toast("Connect at least one Microsoft 365 account in Settings before syncing.");return false}
+    if(!accounts.length){
+      state.lastError=microsoftConnectionError||
+        "No active Microsoft 365 connection is available. Connect the unified Microsoft 365 account in Apps → Connectors.";
+      save();renderMicrosoftSyncManager();
+      if(!silent)toast(state.lastError);
+      return false;
+    }
     state.lastWarning="";
     for(const task of (S.tasks||[])){
       if(task.microsoft365PendingPush===true&&(!Array.isArray(task.microsoft365PendingAccountIds)||!task.microsoft365PendingAccountIds.length))task.microsoft365PendingAccountIds=accounts.map(account=>String(account.id));
@@ -7861,15 +7928,14 @@ function microsoftSyncQueueExistingTasks(){
 }
 
 function microsoftSyncMarkup(){
-  const state=microsoftSyncState(),account=microsoftSyncAccount();
+  const state=microsoftSyncState(),account=microsoftSyncAccount(),accountCount=microsoftSyncAccounts().length;
   const last=state.lastSyncAt?new Date(state.lastSyncAt).toLocaleString():"Not synced yet";
-  return '<div class="row" style="align-items:center;flex-wrap:wrap"><div style="flex:1;min-width:180px"><b>'+(account?"Microsoft 365 sync ready":"Connect Microsoft 365 first")+'</b><p class="sub" style="margin:4px 0 0">LifeLink tasks sync both ways with Microsoft To Do, and LifeLink calendar events sync both ways with Outlook Calendar.</p></div><button class="btn pri" data-a="microsoftsyncnow" '+(account?"":'disabled')+'>Sync all Microsoft accounts</button></div>'+
+  return '<div class="row" style="align-items:center;flex-wrap:wrap"><div style="flex:1;min-width:180px"><b>'+(accountCount?accountCount+' Microsoft 365 account(s) ready':"Connect Microsoft 365 first")+'</b><p class="sub" style="margin:4px 0 0">Automatic two-way sync currently covers LifeLink tasks ↔ Microsoft To Do and LifeLink events ↔ Outlook Calendar.</p><p class="sub" style="margin:4px 0 0">Outlook mail, OneDrive, Excel, Teams and SharePoint are connector/AI-accessible where permissions allow; they are not yet continuously mirrored both ways.</p></div><button class="btn pri" data-a="microsoftsyncnow" '+(accountCount?"":'disabled')+'>Sync all Microsoft accounts</button></div>'+
     '<div class="row" style="align-items:center"><label for="microsoft-sync-tasks" style="flex:1">Enable two-way Microsoft To Do task sync</label><input id="microsoft-sync-tasks" type="checkbox" data-msync="tasksEnabled" style="width:auto" '+(state.tasksEnabled?'checked':'')+'></div>'+
     '<div class="row" style="align-items:center"><label for="microsoft-sync-calendar" style="flex:1">Enable two-way Outlook Calendar sync</label><input id="microsoft-sync-calendar" type="checkbox" data-msync="calendarEnabled" style="width:auto" '+(state.calendarEnabled?'checked':'')+'></div>'+
     '<div class="sub" style="font-size:12px">Last sync: '+esc(last)+(state.lastError?' · <span style="color:var(--red)">'+esc(state.lastError)+'</span>':'')+(state.lastWarning?' · '+esc(state.lastWarning):'')+'</div>'+
-    '<div class="row" style="border:0;flex-wrap:wrap"><button class="btn" data-a="microsoftsyncall" '+(account&&state.tasksEnabled?"":'disabled')+'>Sync existing LifeLink tasks to Microsoft To Do</button><button class="btn" data-a="microsoftsyncevents" '+(account&&state.calendarEnabled?"":'disabled')+'>Sync existing LifeLink events to Outlook</button></div>';
+    '<div class="row" style="border:0;flex-wrap:wrap"><button class="btn" data-a="microsoftsyncall" '+(accountCount&&state.tasksEnabled?"":'disabled')+'>Sync existing LifeLink tasks to Microsoft To Do</button><button class="btn" data-a="microsoftsyncevents" '+(accountCount&&state.calendarEnabled?"":'disabled')+'>Sync existing LifeLink events to Outlook</button></div>';
 }
-function renderMicrosoftSyncManager(){const markup=microsoftSyncMarkup(),settings=$("#settings-microsoft-sync"),apps=$("#app-microsoft-sync");lifeLinkSetManagerMarkup(settings,markup);lifeLinkSetManagerMarkup(apps,markup)}
 let microsoftNotificationBusy=false;
 function microsoftNotificationSeen(key){
  try{const raw=localStorage.getItem(key);return raw?JSON.parse(raw):null}catch{return null}
@@ -9493,6 +9559,10 @@ async function refreshGoogleCalendar(){
      linked.time=time;
      linked.location=String(remote.location||linked.location||'');
      linked.description=String(remote.description||linked.description||'');
+     linked.webLink=String(remote.htmlLink||linked.webLink||'');
+     linked.hangoutLink=String(remote.hangoutLink||linked.hangoutLink||'');
+     if(remote.conferenceData)linked.conferenceData=remote.conferenceData;
+     if(Array.isArray(remote.attachments)&&remote.attachments.length)linked.attachments=remote.attachments;
      linked.updatedAt=Date.now();
      googleCalendarSaveItemLink(linked,accountId,{eventId:String(remote.id),imported:link.imported===true,lastSyncedRemoteAt:remoteUpdated,lastSyncedLocalAt:linked.updatedAt,updatedAt:remote.updated||'',syncError:''});
      if(microsoftSyncItemLinks(linked,'event').some(item=>item.eventId))microsoftSyncQueueEvent(linked);
@@ -9503,7 +9573,7 @@ async function refreshGoogleCalendar(){
    }
    if(!/^\d{4}-\d{2}-\d{2}$/.test(date))continue;
    const localTime=time;
-   const imported={id:uid(),title:String(remote.summary||'Untitled event').slice(0,180),date,time:localTime,location:String(remote.location||''),description:String(remote.description||''),calendarExternalUid:externalUid,googleAccountId:accountId,googleImported:true,src:'Google Calendar',createdAt:Date.now(),updatedAt:Date.now()};
+   const imported={id:uid(),title:String(remote.summary||'Untitled event').slice(0,180),date,time:localTime,location:String(remote.location||''),description:String(remote.description||''),webLink:String(remote.htmlLink||''),hangoutLink:String(remote.hangoutLink||''),conferenceData:remote.conferenceData||null,attachments:Array.isArray(remote.attachments)?remote.attachments:[],calendarExternalUid:externalUid,googleAccountId:accountId,googleImported:true,src:'Google Calendar',createdAt:Date.now(),updatedAt:Date.now()};
    S.events.push(imported);
    googleCalendarSaveItemLink(imported,accountId,{eventId:String(remote.id),imported:true,lastSyncedRemoteAt:Date.parse(remote.updated||'')||0,lastSyncedLocalAt:imported.updatedAt,updatedAt:remote.updated||''});
    const eventKind=String(remote.eventType||remote.eventTypeId||'default');
@@ -11192,7 +11262,7 @@ const stopIslandDrag=e=>{
 };
 document.addEventListener('pointerup',stopIslandDrag);document.addEventListener('pointercancel',stopIslandDrag);
 
-const X=(i,b)=>{const taskId=String(i??''),t=S.tasks.find(x=>String(x.id)===taskId),delT=()=>{const current=S.tasks.find(x=>String(x.id)===taskId);if(!current){toast('This task is no longer available.');return}if(removeTask(current,'Deleted by user')){save();render();toast('Task deleted.')}};return{
+const X=(i,b,clickEvent)=>{const taskId=String(i??''),t=S.tasks.find(x=>String(x.id)===taskId),delT=()=>{const current=S.tasks.find(x=>String(x.id)===taskId);if(!current){toast('This task is no longer available.');return}if(removeTask(current,'Deleted by user')){save();render();toast('Task deleted.')}};return{
  recentopen:()=>openRecentItem(i),
  workspaceSearchOpen:()=>{const id=String(i||''),[kind,...rest]=id.split(':'),recordId=rest.join(':'),found=quickCommandSearchCorpus().find(item=>item.id===id);if(!found){toast('That workspace item is no longer available.');return}if(kind==='task'){location.hash='#/task/'+encodeURIComponent(recordId);return}if(kind==='note'){U.nid=recordId;location.hash='#/notes';render();return}if(kind==='event'||kind==='google-event'){U.cm=new Date();location.hash='#/calendar';render();return}toast('This result cannot be opened directly yet.')},
  lpeNavigate:()=>{let url='';try{url=decodeURIComponent(String(i||''))}catch(error){return}if(lpeSafePageUrl(url,lpeCurrentUrl()))openBrowser(url)},
@@ -11227,8 +11297,8 @@ const X=(i,b)=>{const taskId=String(i??''),t=S.tasks.find(x=>String(x.id)===task
  recoveryTaskComplete:()=>{const task=S.tasks.find(x=>x.id===i);if(!task||task.done)return;const related=S.recoveryPlan&&S.recoveryPlan.steps.filter(x=>x.taskId===task.id);if(!related||!related.length||!related.every(x=>x.status==='done')){toast('Complete every recovery step for this task first.');return}askConfirm('Complete task','Mark "'+task.title+'" as completed?',()=>{completeTask(task);save();render();toast('Task completed')})},
  dismiss:()=>{if(!t||t.done)return;dismissTask(t)},
  bubbleworkspace:()=>openTaskFocusWorkspace(i),
- bubbleOpenResource:()=>{if(window.LifeLinkBubbleEngine){window.LifeLinkBubbleEngine.bindState(S);window.LifeLinkBubbleEngine.openResource(i,{bubbleId:String(b.dataset.bubbleId||'')})}},
- taskBubbleOpenLink:()=>{let url;try{url=decodeURIComponent(String(i||''))}catch(error){toast('This Bubble link is invalid.');return}const safe=lpeSafePageUrl(url);if(!safe){toast('This Bubble link is no longer available.');return}const bubbleId=String(b.dataset.bubbleId||'');openBrowser(safe,{id:'bubble-page-link:'+safe,name:String(b.dataset.linkTitle||new URL(safe).hostname),url:safe,kind:'bubble-resource',bubbleWindow:!!bubbleId,bubbleId})},
+ bubbleOpenResource:()=>{if(window.LifeLinkBubbleEngine){window.LifeLinkBubbleEngine.bindState(S);window.LifeLinkBubbleEngine.openResource(i,{bubbleId:String(b.dataset.bubbleId||''),openExternal:!!(clickEvent?.ctrlKey&&clickEvent?.shiftKey)})}},
+ taskBubbleOpenLink:()=>{let url;try{url=decodeURIComponent(String(i||''))}catch(error){toast('This Bubble link is invalid.');return}const safe=lpeSafePageUrl(url);if(!safe){toast('This Bubble link is no longer available.');return}const bubbleId=String(b.dataset.bubbleId||'');openBrowser(safe,{id:'bubble-page-link:'+safe,name:String(b.dataset.linkTitle||new URL(safe).hostname),url:safe,kind:'bubble-resource',openInNewPane:true,bubbleWindow:!!bubbleId,bubbleId,openExternal:!!(clickEvent?.ctrlKey&&clickEvent?.shiftKey)})},
  bubbleOpenEvent:()=>{const event=S.events.find(item=>String(item.id)===String(i));if(event){U.cm=new Date((event.date||ymd(new Date()))+'T00:00:00');location.hash='#/calendar'}},
  bubbleLinkResource:()=>{let key;try{key=decodeURIComponent(i)}catch(error){toast('This Bubble could not be identified.');return}const engine=window.LifeLinkBubbleEngine;if(!engine){toast('The Bubble linking service is unavailable.');return}engine.bindState(S);engine.reconcile(S);engine.ensureBubble?.(key);const options=S.resources.filter(item=>item&&item.url&&!((item.bubbleIds||[]).includes(key))).map(item=>({value:String(item.id),label:String(item.title||item.url).slice(0,110)}));if(!options.length){save();render();toast('There are no unlinked resources available.');return}ask('Link resource to Bubble',[['resource','Resource','select',options]],{resource:options[0].value},data=>{const id=String(data.resource||'');if(engine.linkResourceToBubble(id,key)){save();render();toast('Resource linked to Bubble.')}else toast('The resource could not be linked. Please try again.')})},
  bubbleUnlinkResource:()=>{const key=b.dataset.bubbleId||b.closest('.bub-group')?.querySelector('.bub-group-toggle')?.dataset.i;if(!key)return;const engine=window.LifeLinkBubbleEngine;if(engine){engine.bindState(S);if(engine.unlinkResourceFromBubble(i,decodeURIComponent(key))){save();render()}}},
@@ -11242,8 +11312,8 @@ const X=(i,b)=>{const taskId=String(i??''),t=S.tasks.find(x=>String(x.id)===task
 
  edit:()=>ask('Edit task',F,t,o=>{if(t.aiManaged&&o.pri!==t.pri)t.priorityManual=true;if(t.aiManaged&&o.due!==t.due)t.dueManual=true;const previousDue=String(t.due||''),nextDue=String(o.due||'');if(previousDue!==nextDue){if(previousDue&&isDate(previousDue)&&previousDue<ymd(new Date()))t.missed_due_at=t.missed_due_at||t.due_at||previousDue;else if(!t.missed_due_at)t.due_at=nextDue}Object.assign(t,o);microsoftSyncQueueTask(t);googleSyncQueueTask(t);save();render()},delT),
  del:()=>{if(S.p.confirmDel)askConfirm('Delete task',`Remove "${t.title}" permanently?`,delT);else delT()},
- addlink:()=>ask('Add link',[['t','Label*','text'],['u','URL*','text']],{},o=>{t.links.push({t:o.t,u:/^https?:\/\//i.test(o.u)?o.u:'https://'+o.u});save();render()}),
- addlinkhome:()=>ask('Add Quick Link',[['t','Label*','text'],['u','URL*','text']],{},o=>{S.links.push({t:o.t,u:/^https?:\/\//i.test(o.u)?o.u:'https://'+o.u});save();render()}),
+ addlink:()=>ask('Add link',[['t','Label*','text'],['u','URL*','text']],{},o=>{if(!t)return;const url=/^https?:\/\//i.test(o.u)?o.u:'https://'+o.u,link={id:uid(),t:o.t,u:url};t.links.push(link);save();render();const bubbleId=taskBubbleIdForTask(t);openBrowser(url,{id:'task-link:'+link.id,name:o.t||new URL(url).hostname,url,kind:'web-link',openInNewPane:true,bubbleWindow:!!bubbleId,bubbleId})}),
+ addlinkhome:()=>ask('Add Quick Link',[['t','Label*','text'],['u','URL*','text']],{},o=>{const url=/^https?:\/\//i.test(o.u)?o.u:'https://'+o.u,link={id:uid(),t:o.t,u:url};S.links.push(link);save();render();openBrowser(url,{id:'quicklink:'+link.id,name:o.t||new URL(url).hostname,url,kind:'web-link',openInNewPane:true})}),
  newnote:()=>{const n={id:uid(),title:'Untitled',body:'',inkStrokes:[],ts:Date.now()};S.notes.push(n);U.nid=n.id;U.noteInkTool='draw';save();render()},
  pick:()=>{U.nid=i;U.noteEditorMode='type';U.noteInkTool='draw';render()},
  noteEditorMode:()=>{U.noteEditorMode=i==='ink'?'ink':'type';render()},noteInkTool:()=>{U.noteInkTool=['draw','scribble','erase'].includes(i)?i:'draw';render()},
@@ -11282,7 +11352,7 @@ const X=(i,b)=>{const taskId=String(i??''),t=S.tasks.find(x=>String(x.id)===task
  aifeedback:()=>{const rating=b.dataset.k;if(rating==='up')recordAIFeedback(i,'up');else ask('Improve this response',[['reason','What should LifeLink change or learn?','text']],{},d=>recordAIFeedback(i,'down',d.reason||''));},
  aimemdel:()=>{S.aiLearning.memories=S.aiLearning.memories.filter(m=>m.id!==i);save();render()},aimemclear:()=>clearAILearning(),
  aiundo:()=>{const sn=aiUndo[i];if(!sn){toast('Undo is no longer available for this change.');return}delete aiUndo[i];aiRestore(sn);toast('Undone ✓')},
- openlink:()=>{const arr=b.dataset.k==='home'?S.links:((S.tasks.find(x=>x.id==U.tid)||{}).links||[]);const l=arr[+i];if(l)openBrowser(l.u)},
+ openlink:()=>{const home=b.dataset.k==='home',task=home?null:(S.tasks.find(x=>String(x.id)===String(U.tid))||null),arr=home?S.links:(task?.links||[]),l=arr[+i];if(!l)return;const url=l.u||l.url||l.href;if(!url)return;const bubbleId=task?taskBubbleIdForTask(task):'';openBrowser(url,{id:'saved-link:'+String(l.id||url),name:String(l.t||l.title||new URL(url,location.href).hostname),url,kind:'web-link',openInNewPane:true,bubbleWindow:!!bubbleId,bubbleId,openExternal:!!(clickEvent?.ctrlKey&&clickEvent?.shiftKey)})},
  nologo:()=>{S.logo='';save();applyPrefs();updateAvatar();if(islandMode=='account')refreshIsland();toast('Profile picture reset')},
  connectoraccounttoggle:()=>setConnectorAccountEnabled(b.dataset.k,i,!connectorAccountIsEnabled(b.dataset.k,i)),connectoraccountrefresh:()=>b.dataset.k==="google"?refreshGoogleConnectionStatus():refreshMicrosoftConnectionStatus(),microsoftconnect:()=>startMicrosoftConnect(b.dataset.k||"work"),microsoftrefresh:()=>refreshMicrosoftConnectionStatus(),microsoftdisconnect:()=>disconnectMicrosoft(i),microsoftsyncnow:()=>microsoftSyncNow({silent:false}),microsoftsyncall:()=>microsoftSyncQueueExistingTasks(),microsoftsyncevents:()=>microsoftSyncQueueExistingEvents(),ghconn:()=>startGitHubConnect(),ghdisc:()=>disconnectGitHub(),googlepopup:()=>{closeIsland();location.hash='#/settings'},googleconn:()=>startGoogleConnect(true),googleworkspaceconn:()=>startGoogleConnect(true,[], '', 'workspace'),googleswitch:()=>showGoogleAccountSwitcher(),googleaccountselect:()=>{S.googleActiveAccountId=i;save();closeModal();googleServiceData=null;refreshGoogleService();},googleaccountadd:()=>{closeModal();startGoogleConnect(true)},gmailcompose:()=>googleCompose(),gmailtrash:()=>googleMessageAction(i,'trash'),gmailarchive:()=>googleMessageAction(i,'archive'),gmailread:()=>googleMessageAction(i,b.dataset.k||'unread'),gmailstar:()=>googleMessageAction(i,b.dataset.k||'star'),gmailreply:()=>{const m=googleServiceData?.message;if(m)ask('Reply to email',[['to','To','email'],['subject','Subject','text'],['message','Message*','text']],{to:m.from,subject:'Re: '+(m.subject||''),message:''},d=>googleWrite('gmail.send',d).catch(e=>toast(e.message)))},gcalcreate:()=>googleCalendarCreate(null),gcaledit:()=>{const ev=(googleServiceData?.events||[]).find(x=>x.id===i);if(ev)googleCalendarCreate(ev)},drivecreatefolder:()=>googleDriveCreateFolder(),drivepreview:()=>{const f=(googleServiceData?.files||[]).find(x=>x.id===i);if(f)googleDrivePreviewFile(f)},driverename:()=>{const f=(googleServiceData?.files||[]).find(x=>x.id===i);if(f)googleDriveRename(f)},drivestar:()=>{const f=(googleServiceData?.files||[]).find(x=>x.id===i);if(f)googleDriveAction(f,b.dataset.k==='star'?'star':'unstar')},drivetrash:()=>{const f=(googleServiceData?.files||[]).find(x=>x.id===i);if(f)googleDriveAction(f,'trash')},googleopen:()=>openGoogleService(i),googlehome:()=>openIsland('google'),googleexternal:()=>openGoogleOfficialApp(),googleauthservice:()=>requestGoogleServiceAccess(activeGoogleService),googletasknewlist:()=>googleTaskCreateList(),googletaskcreate:()=>googleTaskCreate(),googletasklist:()=>{googleSelectedTaskListId=i;refreshGoogleService()},googletasktoggle:()=>{const task=(googleServiceData?.tasks||[]).find(item=>item.id===i);if(task)googleTaskToggle(task)},googletaskdelete:()=>{const task=(googleServiceData?.tasks||[]).find(item=>item.id===i);if(task)googleTaskDelete(task)},googlecontactcreate:()=>googleContactCreate(),googlecontactdelete:()=>{const person=(googleServiceData?.people||[]).find(item=>item.resourceName===i);if(person)googleContactDelete(person)},googlerefreshapp:()=>refreshGoogleService(),googlesearch:()=>{googleServiceQuery=$('#google-app-search')?.value?.trim()||'';refreshGoogleService(googleServiceQuery)},googlemsg:()=>openGoogleMessage(i),gmailto:()=>openGmailNotificationInMyApps(i),gmailfolder:()=>{googleMailFolder=i;googleMailFolderName=b.dataset.k||'Inbox';googleServiceQuery='';googleMessageOpen=null;refreshGoogleService('')},driveview:()=>{googleDriveView=i;googleDriveFolderId='';googleDriveFolderName='';googleServiceQuery='';refreshGoogleService('')},drivefolder:()=>{googleDriveFolderId=i;googleDriveFolderName=b.dataset.k||'Folder';googleServiceQuery='';refreshGoogleService('')},gcalprev:()=>{googleCalendarViewDate=new Date(googleCalendarViewDate.getFullYear(),googleCalendarViewDate.getMonth()-1,1);googleCalendarSelectedEventId='';refreshGoogleService()},gcalnext:()=>{googleCalendarViewDate=new Date(googleCalendarViewDate.getFullYear(),googleCalendarViewDate.getMonth()+1,1);googleCalendarSelectedEventId='';refreshGoogleService()},gcalnow:()=>{googleCalendarViewDate=new Date();googleCalendarSelectedEventId='';refreshGoogleService()},gcalview:()=>{googleCalendarView=i;renderGoogleService()},gcalevent:()=>{googleCalendarSelectedEventId=i;renderGoogleService()},gcaleventclose:()=>{googleCalendarSelectedEventId='';renderGoogleService()},gcalrefresh:()=>refreshGoogleCalendar(),gcaleventedit:()=>editGoogleCalendarEvent(i),gcaleventdelete:()=>deleteGoogleCalendarEvent(i),gcalopen:()=>{const ev=googleCalendarEvents.find(e=>e.id===i);if(ev?.htmlLink)openBrowser(ev.htmlLink,{name:ev.summary||'Google Calendar event',url:ev.htmlLink,kind:'google-calendar-event'});else openGoogleService('calendar')},googleback:()=>{googleMessageOpen=null;refreshGoogleService('')},googleservice:()=>setGoogleService(i,b.dataset.k==='add'),googleserviceremove:()=>setGoogleService(i,false),googlerefresh:()=>{googleConnectionStatus=null;googleConnectionError='';refreshGoogleConnectionStatus()},googleuse:()=>{S.googleActiveAccountId=i;save();renderGoogleManager();if(location.hash.includes('/apps'))al()},googledisc:()=>disconnectGoogleAccount(i),
  apptab:()=>{U.appTab=['mine','discover','connectors','browser','device'].includes(i)?i:'mine';if(U.appTab==='mine')U.aq='';al()},
@@ -11391,7 +11461,7 @@ document.addEventListener('click',e=>{
   if(!lifeLinkAppsAreAvailable()&&/^(?:apptab|appadd|appremove|appopen|appweb|appcustom|deviceappadd|deviceimportall|devicerescan|desktopopen)$/.test(b.dataset.a||''))return;
   const a=e.target.closest('a[href]');if(a&&a!==b)return;   // a real link inside a clickable card: let the link win
   if(b.tagName==='A')e.preventDefault();
-  const f=X(b.dataset.i,b)[b.dataset.a];if(f)f();
+  const f=X(b.dataset.i,b,e)[b.dataset.a];if(f)f();
 });
 document.addEventListener('click',event=>{
  const link=event.target instanceof Element?event.target.closest('a[href]'):null;
@@ -11402,7 +11472,7 @@ document.addEventListener('click',event=>{
  if(!S?.loggedIn)return;
  event.preventDefault();
  const label=String(link.textContent||'').replace(/\s+/g,' ').trim().slice(0,90)||url.hostname.replace(/^www\./,'');
- openBrowser(url.href,{name:label,url:url.href,kind:'web-link'});
+ openBrowser(url.href,{name:label,url:url.href,kind:'web-link',openExternal:!!(event.ctrlKey&&event.shiftKey)});
 },true);
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target?.id==='google-app-search'&&S?.loggedIn){e.preventDefault();googleServiceQuery=e.target.value.trim();refreshGoogleService(googleServiceQuery)}});
 document.addEventListener('input',e=>{if(!S.loggedIn)return;const el=e.target;if(el instanceof HTMLSelectElement)return;const id=el.id,v=el.value,t=S.tasks.find(x=>x.id==U.tid),n=S.notes.find(x=>x.id==U.nid);
