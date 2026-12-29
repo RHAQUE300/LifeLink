@@ -1772,6 +1772,7 @@ html,body,*{scrollbar-width:none!important;scrollbar-color:transparent transpare
 .ll-resource-index-actions .btn{font-size:11px;padding:6px 11px}
 @media(max-width:560px){.ll-resource-index-actions .btn{flex:1}}
 </style>
+<style id="lifelink-resource-graph-ui-v1">.ll-resource-graph-suggestions{display:grid;gap:8px;padding:12px;margin:8px 0 14px;border:1px solid var(--gb);border-radius:12px}.ll-resource-graph-suggestions>p{margin:0;font-size:11px}.ll-resource-graph-suggestion{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 0;border-top:1px solid var(--gb)}.ll-resource-graph-suggestion span{font-size:12px;flex:1;min-width:180px}.ll-resource-graph-suggestion small{font-size:10px;color:var(--mut);flex-basis:100%}.ll-resource-graph-suggestion .btn{font-size:10px;padding:5px 9px}</style>
 <style id="lifelink-task-bubble-page-v1">
 .task-bubble-page{display:grid;gap:14px;max-width:1120px;margin:0 auto}
 .task-bubble-page-head{display:flex;align-items:flex-start;gap:12px;flex-wrap:wrap}
@@ -5964,7 +5965,7 @@ function al(){
  if(U.appTab==='resources'){
   tools.innerHTML='<div class="row" style="border:0;gap:8px;flex-wrap:wrap"><input id="resource-index-search" type="search" placeholder="Search indexed resources…" autocomplete="off" value="'+esc(U.resourceQuery||'')+'" style="flex:1;min-width:220px"><select id="resource-index-availability" style="width:auto;min-width:145px" aria-label="Resource availability"><option value="all">All availability</option><option value="available">Available</option><option value="not-detected">Not detected</option><option value="source-unavailable">Source unavailable</option></select><button class="btn" data-a="resourcefilter">Search</button><button class="btn pri" data-a="resourceadd">＋ Add resource</button><span class="tag" id="resource-index-count"></span></div><p class="sub" style="margin:0 0 10px">A unified inventory of saved links, bookmarks, quicklinks, tracked pages, calendar links and installed web apps. Browser passwords, cookies and sign-in data are never imported.</p>';
   grid.classList.remove('ll-browser-tab-grid');const index=window.LifeLinkResourceIndex,engine=window.LifeLinkBubbleEngine;
-  if(index&&lifeLinkSyncResourceIndexSources(index))save();if(engine){engine.bindState(S);if(engine.reconcile(S))save()}
+  if(index&&lifeLinkSyncResourceIndexSources(index))save();const graph=window.LifeLinkResourceGraph;if(graph&&graph.reconcile(S).changed)save();if(engine){engine.bindState(S);if(engine.reconcile(S))save()}
   const query=U.resourceQuery||'',availability=U.resourceAvailability||'all',allRecords=index&&typeof index.list==='function'?index.list(S,{query}):[],records=allRecords.filter(resource=>availability==='all'||String(resource.availability||'available')===availability);
   const suggestions=(Array.isArray(S.bubbleSuggestions)?S.bubbleSuggestions:[]).filter(item=>item&&item.status==='pending'&&item.type==='resource-to-bubble');
   if(suggestions.length){
@@ -5979,6 +5980,8 @@ function al(){
     grid.appendChild(card);
    });
   }
+  const suggestions=graph?graph.suggestions(S):[];
+  if(suggestions.length){const panel=document.createElement('section');panel.className='ll-resource-graph-suggestions';const heading=document.createElement('b');heading.textContent='Related-resource suggestions';panel.appendChild(heading);const note=document.createElement('p');note.className='sub';note.textContent='LifeLink only suggests relationships when resources share meaningful activity or content evidence. Passive browsing never creates tasks.';panel.appendChild(note);suggestions.slice(0,12).forEach(item=>{const row=document.createElement('div');row.className='ll-resource-graph-suggestion';const names=document.createElement('span');names.textContent=item.resources.map(r=>r.title||r.url).join(' ↔ ');row.appendChild(names);const reasons=document.createElement('small');reasons.textContent=item.relation.reasons.join(' · ');row.appendChild(reasons);[['Accept','resourcerelationaccept'],['Dismiss','resourcerelationdismiss']].forEach(([label,action])=>{const button=document.createElement('button');button.type='button';button.className='btn';button.textContent=label;button.dataset.a=action;button.dataset.i=item.relation.id;row.appendChild(button)});panel.appendChild(row)});grid.appendChild(panel)}
   if(!records.length){const empty=document.createElement('div');empty.className='ll-browser-empty';empty.textContent=(S.resources||[]).length?'No resources match this search or availability filter.':'No resources have been indexed yet. Add a link, import approved bookmarks, or track a page.';grid.appendChild(empty);return}
   records.slice().sort((a,b)=>Number(b.lastOpenedAt||b.updatedAt||0)-Number(a.lastOpenedAt||a.updatedAt||0)).forEach(resource=>{
    const card=document.createElement('article');card.className='glass card ll-resource-index-card';card.style.padding='14px';card.style.minWidth='0';
@@ -5988,8 +5991,10 @@ function al(){
    const bubbles=(S.bubbles||[]).filter(bubble=>bubble&&(resource.bubbleIds||[]).includes(bubble.id));
    const meta=document.createElement('p');meta.className='sub';meta.style.fontSize='11px';meta.textContent=(resource.availability||'available')+' · '+present+' active source'+(present===1?'':'s')+' · '+types.join(', ')+' · '+bubbles.length+' Bubble links';card.appendChild(meta);
    if(bubbles.length){const linked=document.createElement('div');linked.className='ll-resource-index-links';bubbles.forEach(bubble=>{const row=document.createElement('span');row.className='ll-resource-index-link';row.textContent=String(bubble.title||'Focus Bubble');const unlink=document.createElement('button');unlink.type='button';unlink.textContent='×';unlink.title='Unlink from '+row.textContent;unlink.dataset.a='resourceunlink';unlink.dataset.i=String(resource.id);unlink.dataset.k=String(bubble.id);row.appendChild(unlink);linked.appendChild(row)});card.appendChild(linked)}
+   const related=graph?graph.relatedTo(S,resource.id):[];
+   if(related.length){const relatedBox=document.createElement('div');relatedBox.className='ll-resource-index-links';related.forEach(item=>{const row=document.createElement('span');row.className='ll-resource-index-link';row.textContent='Related: '+String(item.resource.title||'Resource');const unlink=document.createElement('button');unlink.type='button';unlink.textContent='×';unlink.title='Remove related-resource link';unlink.dataset.a='resourcerelationremove';unlink.dataset.i=String(item.relation.id);row.appendChild(unlink);relatedBox.appendChild(row)});card.appendChild(relatedBox)}
    const actions=document.createElement('div');actions.className='ll-resource-index-actions';
-   [['Open ↗','resourceopen','pri'],['Link to Bubble','resourcelink',''],['Rename','resourcerename','']].forEach(([label,action,cls])=>{const button=document.createElement('button');button.type='button';button.className='btn '+cls;button.textContent=label;button.dataset.a=action;button.dataset.i=String(resource.id||'');actions.appendChild(button)});
+   [['Open ↗','resourceopen','pri'],['Link to Bubble','resourcelink',''],['Link related','resourcerelationadd',''],['Rename','resourcerename','']].forEach(([label,action,cls])=>{const button=document.createElement('button');button.type='button';button.className='btn '+cls;button.textContent=label;button.dataset.a=action;button.dataset.i=String(resource.id||'');actions.appendChild(button)});
    card.appendChild(actions);grid.appendChild(card);
   });return;
  }
@@ -11701,6 +11706,10 @@ const X=(i,b,clickEvent)=>{const taskId=String(i??''),t=S.tasks.find(x=>String(x
  resourceopen:()=>{const engine=window.LifeLinkBubbleEngine,resource=window.LifeLinkResourceIndex?.list(S).find(item=>String(item.id)===String(i));if(!resource||!resource.url){toast('This resource is no longer available.');return}if(engine){engine.bindState(S);engine.openResource(i)}else openBrowser(resource.url,{id:String(resource.id),name:String(resource.title||'Resource'),url:resource.url,kind:'resource-index'})},
  resourcelink:()=>{const engine=window.LifeLinkBubbleEngine,resource=(S.resources||[]).find(item=>String(item.id)===String(i));if(!engine||!resource)return;engine.bindState(S);engine.reconcile(S);const options=(S.bubbles||[]).filter(item=>item&&item.id).map(item=>({value:item.id,label:String(item.title||'Focus Bubble')+' · '+(item.taskIds||[]).length+' tasks'}));if(!options.length){toast('Create a task first; LifeLink will organise related tasks into Focus Bubbles.');return}ask('Link resource to a Bubble',[['bubbleId','Choose a Bubble','select',options]],{bubbleId:options[0].value},data=>{if(engine.linkResourceToBubble(i,data.bubbleId)){save();al();toast('Resource linked to Bubble.')}else toast('That Bubble is no longer available.')})},
  resourceunlink:()=>{const engine=window.LifeLinkBubbleEngine;if(!engine)return;engine.bindState(S);if(engine.unlinkResourceFromBubble(i,b.dataset.k||'')){save();al();toast('Resource unlinked from Bubble.')}else toast('Resource link could not be removed.')},
+ resourcerelationadd:()=>{const graph=window.LifeLinkResourceGraph;if(!graph)return;const options=(S.resources||[]).filter(r=>r&&String(r.id)!==String(i)).map(r=>({value:r.id,label:String(r.title||r.url||'Resource')}));if(!options.length){toast('Add another resource first.');return}ask('Link related resource',[['resourceId','Choose a related resource','select',options]],{resourceId:options[0].value},data=>{if(graph.link(S,i,data.resourceId)){save();al();toast('Resources linked.')}else toast('Those resources could not be linked.')})},
+ resourcerelationremove:()=>{const graph=window.LifeLinkResourceGraph;if(graph&&graph.unlink(S,i)){save();al();toast('Related-resource link removed.')}},
+ resourcerelationaccept:()=>{const graph=window.LifeLinkResourceGraph;if(graph&&graph.accept(S,i)){save();al();toast('Resource relationship accepted.')}},
+ resourcerelationdismiss:()=>{const graph=window.LifeLinkResourceGraph;if(graph&&graph.dismiss(S,i)){save();al();toast('Suggestion dismissed.')}},
  resourcerename:()=>{const resource=(S.resources||[]).find(item=>String(item.id)===String(i));if(!resource)return;ask('Rename resource',[['title','Resource title*','text']],{title:resource.title||''},data=>{const title=String(data.title||'').trim().slice(0,180);if(!title){toast('Enter a resource title.');return}resource.title=title;resource.userEditedTitle=true;resource.updatedAt=Date.now();save();al();toast('Resource renamed.')})},
   deviceimportall:()=>lifeLinkRequestBrowserImport(),
   devicerescan:()=>{if(!lifeLinkDesktopSend({type:'lifelink.refreshDeviceInventory'}))toast('The desktop companion is not connected')},
@@ -11804,7 +11813,7 @@ document.addEventListener('change',e=>{
 });
 document.addEventListener('click',e=>{
   const b=e.target.closest('[data-a]');if(!b||!S||!S.loggedIn)return;
-  if(!lifeLinkAppsAreAvailable()&&/^(?:apptab|appadd|appremove|appopen|appweb|appcustom|deviceappadd|deviceimportall|devicerescan|desktopopen|resourcefilter|resourceopen|resourceadd|resourcelink|resourceunlink|resourcerename|resourcesuggestionaccept|resourcesuggestiondismiss)$/.test(b.dataset.a||''))return;
+  if(!lifeLinkAppsAreAvailable()&&/^(?:apptab|appadd|appremove|appopen|appweb|appcustom|deviceappadd|deviceimportall|devicerescan|desktopopen|resourcefilter|resourceopen|resourceadd|resourcelink|resourceunlink|resourcerename|resourcesuggestionaccept|resourcesuggestiondismiss|resourcerelationadd|resourcerelationremove|resourcerelationaccept|resourcerelationdismiss)$/.test(b.dataset.a||''))return;
   const a=e.target.closest('a[href]');if(a&&a!==b)return;   // a real link inside a clickable card: let the link win
   if(b.tagName==='A')e.preventDefault();
   const f=X(b.dataset.i,b,e)[b.dataset.a];if(f)f();
@@ -12809,6 +12818,7 @@ window.loadCollaborationMode = async function(button) {
 <script src="./lifelink-native-overlay.js"></script>
 <script src="./lifelink-browser-vault.js"></script>
 <script src="./lifelink-resource-index.js"></script>
+<script src="./lifelink-resource-graph.js"></script>
 <script src="./lifelink-bubble-engine.js"></script>
 <script src="./lifelink-page-intelligence.js"></script>
 <script src="./lifelink-integrations.js"></script>
