@@ -12,7 +12,7 @@ This snapshot supersedes the older 25 December status table below in the histori
 |---|---|---|
 | Core task outcomes | Implemented | Complete, Dismiss, overdue classification, outcome history and legacy migration have regression coverage. |
 | Reality vs. Intention and calendar history | Implemented | Outcome summaries, immutable deadline markers and continuous weekly/monthly buckets are covered by regression tests. |
-| Page Progress | Partially implemented | Persisted page steps, editable checklists and task/daily-progress linkage exist; richer navigation-to-progress binding still needs product-level validation. |
+| Page Progress | Partially implemented | Persisted page records, editable checklists, task/daily-progress linkage, stable step IDs and completion state matched by normalised text/section across reorder and refresh are covered by regression tests; richer navigation-to-progress binding still needs product-level validation. |
 | Semantic Page Engine | Implemented baseline | Structured-page analysis, conservative step extraction and safe native content reconstruction work where the page content is accessible. This is not a universal website clone. |
 | Windows Original browser runtime | Implemented baseline | WebView2 hosts original sites in independent, resizable panes with popup handling, browser controls and a persistent local profile. Provider policies and site-specific behaviour still apply. |
 | Task Bubbles and workspace links | Implemented baseline | Website resources, task links and Calendar event/meeting links can be grouped; Bubble workspaces carry their Bubble identity into native panes, reveal the Open Windows rail and use per-pane snapshot updates. |
@@ -28,8 +28,10 @@ This snapshot supersedes the older 25 December status table below in the histori
 
 ### Validation and known boundaries
 
-- PR #149, PR #151 and PR #152 are merged into `main`; PR #152's JavaScript and all three Windows architecture checks passed before merge.
-- The post-merge GitHub Pages build/deployment and JavaScript regression workflow passed for the current main checkpoint. Windows packaging/release workflows must be checked separately for each new main commit.
+- PRs #149, #151, #152, #153, #155, #156 and #157 are merged into `main`; PR #154 was superseded by #155 and was not merged.
+- The latest merge commit in this snapshot is `39a03ec4d63ea45ab65df73301235830a9793d17`.
+- The JavaScript regression workflow passed on the #156 merge commit (52 steps) and the #157 PR head (53 steps). The #157 Windows package matrix passed x64 and was completing x86/ARM64 artifact uploads at the time this record was updated; the immediately preceding mainline Windows package matrix passed all three architectures.
+- GitHub Pages build and deployment passed on the #156 merge commit. Windows release publishing is tracked separately from the PR desktop build; do not describe a pending release run as completed.
 - The current GitHub release contains Windows ARM64, x64 and x86 Setup EXEs, standalone MSIs, portable ZIPs and Velopack update feeds.
 - The Windows ARM64 package has not been manually exercised on the Surface Pro 11 in this repository validation pass. CI compile/package success is not a substitute for checking real WebView2 interaction, performance, sign-in, popup and app-launch behaviour.
 - Personal Microsoft consent and service coverage have not been confirmed against a live personal account in this pass. School/work tenant restrictions cannot be changed by LifeLink.
