@@ -20,7 +20,6 @@ using Microsoft.Win32;
 using System.Runtime.InteropServices;
 using Velopack;
 using Velopack.Sources;
-using LifeLink.Desktop.Vpn;
 
 namespace LifeLink.Desktop;
 
@@ -127,9 +126,6 @@ public partial class MainWindow : Window
     private bool _systemSoundsEnabled = true;
     private bool _startupSoundPlayed;
     private bool _shutdownSoundStarted;
-    private LifeLinkVpnEngine? _lifeLinkVpnEngine;
-    private long _vpnTelemetrySequence;
-    private string? _activeVpnProfileName;
 
     public MainWindow()
     {
@@ -149,9 +145,6 @@ public partial class MainWindow : Window
         _profileDirectory = Path.Combine(_appDataDirectory, "WebView2");
         _recoveryProfileDirectory = Path.Combine(_appDataDirectory, "WebView2-Recovery");
         _profileRecoveryMarker = Path.Combine(_appDataDirectory, "use-recovery-profile");
-        _lifeLinkVpnEngine = new LifeLinkVpnEngine();
-        _lifeLinkVpnEngine.StatusChanged += LifeLinkVpnEngine_StatusChanged;
-        _lifeLinkVpnEngine.TrafficUpdated += LifeLinkVpnEngine_TrafficUpdated;
         _backgroundAgentBridge = new BackgroundAgentBridge(_appDataDirectory, AppContext.BaseDirectory);
         _backgroundAgentBridge.BrowserProfilesChanged += BackgroundAgent_BrowserProfilesChanged;
         _backgroundAgentBridge.DownloadedExportsChanged += BackgroundAgent_DownloadedExportsChanged;
@@ -2068,24 +2061,6 @@ public partial class MainWindow : Window
                     _ = HandleConnectorApiRequestAsync(root.Clone());
                     break;
 
-                case "lifelink.vpn.connect":
-                    _ = ConnectVpnAsync(root.Clone());
-                    break;
-
-                case "lifelink.vpn.importWireGuard":
-                    _ = ImportWireGuardVpnAsync();
-                    break;
-
-                case "lifelink.vpn.disconnect":
-
-                    _ = DisconnectVpnAsync();
-                    break;
-
-                case "lifelink.vpn.getStatus":
-                    PublishVpnStatus();
-                    break;
-
-
                 case "lifelink.launchLocalApp":
                     LaunchLocalApp(GetString(root, "appId"));
                     break;
@@ -2870,139 +2845,6 @@ public partial class MainWindow : Window
             ? CoreWebView2PermissionState.Allow
             : CoreWebView2PermissionState.Deny;
         e.Handled = true;
-    }
-
-    private async Task ConnectVpnAsync(JsonElement message)
-    {
-        try
-        {
-            if (_lifeLinkVpnEngine is null) throw new InvalidOperationException("LifeLink VPN engine is unavailable.");
-            var host = GetString(message, "host");
-            if (string.IsNullOrWhiteSpace(host)) host = GetString(message, "ip");
-            await _lifeLinkVpnEngine.ConnectAsync(host, GetString(message, "country"), GetString(message, "protocol"));
-        }
-        catch (Exception ex)
-        {
-            StartupDiagnostics.Write("LifeLink native VPN connection request failed.", ex);
-            SendVpnStatus("error", ex.Message, false);
-        }
-    }
-
-    private async Task ImportWireGuardVpnAsync()
-    {
-        try
-        {
-            if (_lifeLinkVpnEngine is null)
-                throw new InvalidOperationException("LifeLink VPN engine is unavailable.");
-
-            var dialog = new OpenFileDialog
-            {
-                Title = "Import WireGuard profile",
-                Filter = "WireGuard configuration (*.conf)|*.conf",
-                DefaultExt = ".conf",
-                CheckFileExists = true,
-                Multiselect = false
-            };
-            if (dialog.ShowDialog(this) != true) return;
-
-            var fileInfo = new FileInfo(dialog.FileName);
-            if (!fileInfo.Exists || fileInfo.Length is < 1 or > 32 * 1024)
-                throw new InvalidDataException("The WireGuard profile must be between 1 byte and 32 KiB.");
-            _activeVpnProfileName = Path.GetFileNameWithoutExtension(dialog.FileName);
-            var configuration = await File.ReadAllTextAsync(dialog.FileName, Encoding.UTF8);
-            await _lifeLinkVpnEngine.ConnectWireGuardAsync(configuration);
-        }
-        catch (Exception ex)
-        {
-            StartupDiagnostics.Write("LifeLink WireGuard profile import failed: " + ex.Message);
-            var currentVpn = _lifeLinkVpnEngine?.Snapshot();
-            if (currentVpn?.Status == "connected")
-                SendVpnStatus("connected", currentVpn.Value.Message, true);
-            else
-                SendVpnStatus("error", ex.Message, false);
-        }
-    }
-
-    private async Task DisconnectVpnAsync()
-    {
-        try
-        {
-            if (_lifeLinkVpnEngine is null) throw new InvalidOperationException("LifeLink VPN engine is unavailable.");
-            await _lifeLinkVpnEngine.DisconnectAsync();
-        }
-        catch (Exception ex)
-        {
-            StartupDiagnostics.Write("LifeLink native VPN disconnect request failed.", ex);
-            SendVpnStatus("error", ex.Message, false);
-        }
-    }
-
-    private void LifeLinkVpnEngine_StatusChanged(string status, string message, bool connected) =>
-        SendVpnStatus(status, message, connected);
-
-    private void LifeLinkVpnEngine_TrafficUpdated(long bytesReceived, long bytesSent)
-    {
-        var payload = JsonSerializer.Serialize(new
-        {
-            type = "lifelink.vpnTelemetry",
-            sequence = System.Threading.Interlocked.Increment(ref _vpnTelemetrySequence),
-            kind = "bytecount",
-            state = _lifeLinkVpnEngine?.Snapshot().Status ?? "unknown",
-            message = "Live official WireGuard adapter counters.",
-            bytesReceived,
-            bytesSent,
-            timestampUtc = DateTime.UtcNow.ToString("O")
-        });
-        void Publish()
-        {
-            try { LifeLinkView.CoreWebView2?.PostWebMessageAsJson(payload); }
-            catch (Exception ex) { StartupDiagnostics.Write("Could not publish VPN traffic telemetry to LifeLink.", ex); }
-        }
-        if (Dispatcher.CheckAccess()) Publish();
-        else Dispatcher.BeginInvoke(new Action(Publish));
-    }
-
-    private void PublishVpnStatus()
-    {
-        var snapshot = _lifeLinkVpnEngine?.Snapshot() ??
-            ("unavailable", "LifeLink native VPN engine is unavailable.", false);
-        SendVpnStatus(snapshot.Item1, snapshot.Item2, snapshot.Item3);
-    }
-
-    private void SendVpnStatus(string status, string message, bool connected)
-    {
-        var connectedSinceUtc = _lifeLinkVpnEngine?.ConnectedSinceUtc?.ToString("O");
-        var payload = JsonSerializer.Serialize(new
-        {
-            type = "lifelink.vpnStatus",
-            status,
-            message,
-            connected,
-            connectedSinceUtc,
-            profileName = _activeVpnProfileName
-        });
-        var telemetryPayload = JsonSerializer.Serialize(new
-        {
-            type = "lifelink.vpnTelemetry",
-            sequence = System.Threading.Interlocked.Increment(ref _vpnTelemetrySequence),
-            kind = "state",
-            state = status.ToUpperInvariant(),
-            message,
-            timestampUtc = DateTime.UtcNow.ToString("O"),
-            bytesReceived = (long?)null,
-            bytesSent = (long?)null
-        });
-        void Publish()
-        {
-            try
-            {
-                LifeLinkView.CoreWebView2?.PostWebMessageAsJson(payload);
-                LifeLinkView.CoreWebView2?.PostWebMessageAsJson(telemetryPayload);
-            }
-            catch (Exception ex) { StartupDiagnostics.Write("Could not publish VPN status to LifeLink.", ex); }
-        }
-        if (Dispatcher.CheckAccess()) Publish();
-        else Dispatcher.BeginInvoke(new Action(Publish));
     }
 
     private void OpenDesktopProgramFolder()
@@ -4192,15 +4034,6 @@ public partial class MainWindow : Window
 
     private void MainWindow_Closing(object? sender, System.ComponentModel.CancelEventArgs e)
     {
-        var vpnState = _lifeLinkVpnEngine?.Snapshot().Status;
-        if (vpnState is "connecting" or "connected" or "disconnecting" or "error")
-        {
-            e.Cancel = true;
-            IsEnabled = false;
-            _ = CloseAfterVpnDisconnectAsync();
-            return;
-        }
-
         if (!_shutdownSoundStarted && _systemSoundsEnabled && _soundVolume > 0)
         {
             e.Cancel = true;
@@ -4236,32 +4069,6 @@ public partial class MainWindow : Window
         }
     }
 
-    private async Task CloseAfterVpnDisconnectAsync()
-    {
-        try
-        {
-            SendVpnStatus("disconnecting", "LifeLink is closing and safely disconnecting the VPN tunnel…", false);
-            if (_lifeLinkVpnEngine is not null)
-                await _lifeLinkVpnEngine.DisconnectAsync();
-            if (_lifeLinkVpnEngine is not null)
-                _lifeLinkVpnEngine.TrafficUpdated -= LifeLinkVpnEngine_TrafficUpdated;
-            _lifeLinkVpnEngine?.Dispose();
-            Dispatcher.BeginInvoke(new Action(Close));
-        }
-        catch (Exception ex)
-        {
-            Dispatcher.BeginInvoke(new Action(() =>
-            {
-                IsEnabled = true;
-                MessageBox.Show(
-                    "LifeLink did not close because it could not confirm VPN shutdown. The tunnel may still be active. Disconnect it from the Network tab before exiting.\n\n" + ex.Message,
-                    "VPN still active",
-                    MessageBoxButton.OK,
-                    MessageBoxImage.Warning);
-            }));
-        }
-    }
-
     private void MainWindow_Closed(object? sender, EventArgs e)
     {
         _webViewMaintenanceTimer.Stop();
@@ -4271,9 +4078,6 @@ public partial class MainWindow : Window
             _appRailHideTimer.Stop();
             _homeBarHideTimer.Stop();
             _appRailClickSuppressionTimer.Stop();
-            if (_lifeLinkVpnEngine is not null)
-                _lifeLinkVpnEngine.TrafficUpdated -= LifeLinkVpnEngine_TrafficUpdated;
-            _lifeLinkVpnEngine?.Dispose();
             _backgroundAgentBridge?.Dispose();
             foreach (var pane in _workspacePanes)
                 if (pane.View != AppView)
