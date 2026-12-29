@@ -112,6 +112,20 @@ assert.ok(manualGroup, 'a task group must remain visible when automatic Bubble g
 assert.equal(engine.linkEventToBubble('manual-event', manualGroup.key), true,
   'manual linking must create the missing Bubble record when a visible group has no persisted record');
 
+const recentOnlyState = {
+  p: { automaticBubbles: true },
+  tasks: [{ id: 'recent-task', title: 'Revise chemistry for HSC', notes: 'Review chemistry concepts', createdAt: now, links: [] }],
+  events: [], links: [], pageProgress: [],
+  recentlyOpened: [{ id: 'recent-1', name: 'Chemistry revision notes', url: 'https://chemistry.example/revision' }],
+  customApps: [], apps: [], bubbles: [], resources: [], bubbleSuggestions: [],
+  resourcePreferences: {}, bubbleEngine: { version: 1, lastReconciledAt: 0 }
+};
+engine.bindState(recentOnlyState);
+assert.equal(engine.reconcile(recentOnlyState), true, 'recent websites must enter the Resource Index during Bubble reconciliation');
+const recentBubble = engine.taskGroups(recentOnlyState.tasks)[0];
+assert.ok(engine.resourcesForBubble(recentBubble.key).some(item => item.url === 'https://chemistry.example/revision'),
+  'a relevant recently opened website must attach to an existing Bubble');
+
 const appHtml = fs.readFileSync('index.html', 'utf8');
 assert.ok(appHtml.includes("bubbleLinkResource:()=>") && appHtml.includes("engine.reconcile(S);engine.ensureBubble?.(key)"),
   'the Bubble Link resource action must reconcile and materialise its visible Bubble before showing choices');
@@ -138,10 +152,17 @@ assert.ok(appHtml.includes("class=\"todo-style-select\"") &&
 
 assert.ok(appHtml.includes("task:(id)=>renderTaskBubblePage(id)"),
   'task links from Bubbles must open the dedicated Task Bubble detail page');
-assert.ok(appHtml.includes("function taskBubblePageLinkGroups(tasks,resources)") &&
+assert.ok(appHtml.includes("function taskBubblePageLinkGroups(tasks,resources,events=[]") &&
+  appHtml.includes("function taskBubbleEventLinks(event)") &&
   appHtml.includes('class="task-bubble-link-group"') &&
   appHtml.includes('data-a="taskBubbleOpenLink"'),
-  'the Bubble Links section must group repeated website links into collapsible lists and open them through the Bubble-aware browser action');
+  'the Bubble Links section must group task, website and Calendar links into collapsible host groups'); 
+assert.ok(appHtml.includes("event?.onlineMeeting?.joinUrl") && appHtml.includes("event?.webLink") &&
+  appHtml.includes("taskBubblePageLinkGroups(tasks,resources,events)"),
+  'Calendar web links, meeting links and attachments must be represented in the Bubble Links section');
+assert.ok(appHtml.includes("openInNewPane:true") &&
+  appHtml.includes("function taskBubbleIdForTask(task)"),
+  'old and newly added task links must open in an independent Bubble-aware WebView2 pane');
 assert.ok(appHtml.includes("function renderTaskBubblePage(taskId)") &&
   appHtml.includes("const linkCount=linkGroups.reduce"),
   'the Task Bubble page must show its full linked resource list');
