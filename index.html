@@ -5487,6 +5487,7 @@ function taskBubblePageLinkGroups(tasks,resources,events=[]){
   (S.pageProgress||[]).filter(page=>String(page.taskId||'')===String(task.id)).forEach(page=>add(page.title||task.title,page.url));
   (Array.isArray(task.links)?task.links:[]).forEach(link=>add(link&&(link.t||link.title)||task.title,link&&(link.u||link.url||link.href)));
   const taskNotes=String(task.notes||task.description||'');
+  (taskNotes.match(/https?:\/\/[^\s<>"')\]]+/gi)||[]).forEach(url=>add(task.title,String(url).replace(/[.,;:!?]+$/,'')));
   (taskNotes.match(/https?:\\/\\/[^\\s<>"')\\]]+/gi)||[]).forEach(url=>add(task.title,String(url).replace(/[.,;:!?]+$/,'')));
  });
  (events||[]).forEach(addEventLinks);
