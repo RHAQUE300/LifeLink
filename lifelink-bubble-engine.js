@@ -745,6 +745,7 @@
       url: resource.url,
       category: "Bubble resource",
       openInNewPane: true,
+      openExternal: options?.openExternal === true,
       bubbleWindow: !!bubbleId,
       bubbleId
     };
