@@ -10,7 +10,9 @@ const tokenStart = html.indexOf('function aiOrganiserFindPageToken(value,depth=0
 const tokenEnd = html.indexOf('async function aiOrganiserMicrosoftPages', tokenStart);
 assert.ok(tokenStart >= 0 && tokenEnd > tokenStart, 'Microsoft pagination token helper must remain testable');
 const tokenHelper = html.slice(tokenStart, tokenEnd);
-const findPageToken = vm.runInNewContext(tokenHelper + '\nthis.findPageToken=aiOrganiserFindPageToken;').findPageToken;
+const tokenContext = {};
+vm.runInNewContext(tokenHelper + '\nthis.findPageToken=aiOrganiserFindPageToken;', tokenContext);
+const findPageToken = tokenContext.findPageToken;
 assert.equal(findPageToken({ data: { '@odata.nextLink': 'https://graph.microsoft.com/v1.0/me/onenote/notebooks?$skip=8' } }),
   'https://graph.microsoft.com/v1.0/me/onenote/notebooks?$skip=8',
   'OneNote Graph continuation URLs must be read without reconstructing or editing them');
