@@ -6032,7 +6032,7 @@ function al(){
   if(!results.length&&!isUrl){const none=document.createElement('p');none.className='sub';none.textContent='No new catalogue matches. Search for another service or add a website by URL.';grid.appendChild(none)}
   return;
  }
- tools.innerHTML='<div class="row" style="border:0;gap:8px;flex-wrap:wrap"><button class="btn pri" data-a="apporganise">✦ Smart organise</button><button class="btn" data-a="apporganiseundo" '+((S.appShelfAudit||[]).some(item=>item&&item.action==='ai-organise'&&!item.undoneAt)?'':'disabled')+'>Undo last</button><button class="btn" data-a="apporganisehistory">'+(U.appHistoryOpen?'Hide history':'History')+'</button></div><p class="sub" style="margin:0 0 10px">AI suggestions are previewed before applying. Only app names, categories and short descriptions are shared; app URLs, credentials and connected account contents are excluded.</p>';
+ tools.innerHTML='<div class="row" style="border:0;gap:8px;flex-wrap:wrap"><button class="btn pri" data-a="apporganise">✦ Smart organise</button><button class="btn" data-a="apporganiseundo" '+((Array.isArray(S.appShelfAudit)?S.appShelfAudit:[]).some(item=>item&&item.action==='ai-organise'&&!item.undoneAt)?'':'disabled')+'>Undo last</button><button class="btn" data-a="apporganisehistory">'+(U.appHistoryOpen?'Hide history':'History')+'</button></div><p class="sub" style="margin:0 0 10px">AI suggestions are previewed before applying. Only app names, categories and short descriptions are shared; app URLs, credentials and connected account contents are excluded.</p>';
  const entries=appShelfRecords();
  lifeLinkPublishDesktopAppCatalog();
  const groups=new Map();entries.forEach(app=>{const category=String(app.category||'Other');if(!groups.has(category))groups.set(category,[]);groups.get(category).push(app)});
@@ -6593,14 +6593,15 @@ function lifeLinkAppShelfParsePlan(raw,apps){
  const source=String(raw||''),match=source.match(/\{[\s\S]*\}/);if(!match)throw new Error('The AI organiser did not return a JSON layout.');
  const parsed=JSON.parse(match[0]),items=Array.isArray(parsed.apps)?parsed.apps:Array.isArray(parsed.layout)?parsed.layout:[];
  if(items.length!==apps.length)throw new Error('The AI layout did not include every app exactly once.');
- const allowed=new Set(LIFE_LINK_APP_SHELF_CATEGORIES),known=new Set(apps.map(app=>String(app.id))),seen=new Set(),plan=[];
+ const allowed=new Set(LIFE_LINK_APP_SHELF_CATEGORIES),known=new Set(apps.map(app=>String(app.id))),seen=new Set(),orders=new Set(),plan=[];
  for(const item of items){
   const id=String(item?.id||''),category=String(item?.category||'').trim(),order=Number(item?.order);
-  if(!known.has(id)||seen.has(id)||!allowed.has(category)||!Number.isInteger(order)||order<0||order>apps.length*4)throw new Error('The AI layout contained an invalid app, category or order. No changes were applied.');
-  seen.add(id);plan.push({id,category,order});
+  if(!known.has(id)||seen.has(id)||!allowed.has(category)||!Number.isInteger(order)||order<0||order>=apps.length||orders.has(order))throw new Error('The AI layout contained an invalid app, category or order. No changes were applied.');
+  seen.add(id);orders.add(order);plan.push({id,category,order});
  }
- if(seen.size!==apps.length)throw new Error('The AI layout omitted one or more apps. No changes were applied.');
- return plan.sort((a,b)=>a.order-b.order);
+ if(seen.size!==apps.length||orders.size!==apps.length)throw new Error('The AI layout omitted or duplicated an app position. No changes were applied.');
+ const ordered=plan.sort((a,b)=>a.order-b.order);if(ordered.some((item,index)=>item.order!==index))throw new Error('The AI layout order must be contiguous. No changes were applied.');
+ return ordered;
 }
 async function lifeLinkAppShelfOrganise(){
  const apps=appShelfRecords();if(!apps.length){toast('Add some apps before organising your shelf.');return}
