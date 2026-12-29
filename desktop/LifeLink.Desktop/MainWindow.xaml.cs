@@ -3019,6 +3019,7 @@ public partial class MainWindow : Window
         {
             var oldest = _pendingWebNotifications.First();
             _pendingWebNotifications.Remove(oldest.Key);
+            PostWebNotificationMessage(new { type = "lifelink.webNotificationDetached", id = oldest.Key });
             try { oldest.Value.Notification.ReportClosed(); } catch { }
         }
 
@@ -3049,6 +3050,7 @@ public partial class MainWindow : Window
         catch (Exception ex)
         {
             _pendingWebNotifications.Remove(id);
+            PostWebNotificationMessage(new { type = "lifelink.webNotificationDetached", id });
             StartupDiagnostics.Write("Could not acknowledge a WebView2 notification as displayed.", ex);
         }
     }
@@ -3081,7 +3083,7 @@ public partial class MainWindow : Window
             .ToArray())
         {
             _pendingWebNotifications.Remove(entry.Key);
-            PostWebNotificationMessage(new { type = "lifelink.webNotificationClosed", id = entry.Key });
+            PostWebNotificationMessage(new { type = "lifelink.webNotificationDetached", id = entry.Key });
             try { entry.Value.Notification.ReportClosed(); }
             catch (Exception ex)
             {
