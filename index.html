@@ -11730,7 +11730,7 @@ document.addEventListener('change',e=>{
 });
 document.addEventListener('click',e=>{
   const b=e.target.closest('[data-a]');if(!b||!S||!S.loggedIn)return;
-  if(!lifeLinkAppsAreAvailable()&&/^(?:apptab|appadd|appremove|appopen|appweb|appcustom|deviceappadd|deviceimportall|devicerescan|desktopopen)$/.test(b.dataset.a||''))return;
+  if(!lifeLinkAppsAreAvailable()&&/^(?:apptab|appadd|appremove|appopen|appweb|appcustom|deviceappadd|deviceimportall|devicerescan|desktopopen|resourcefilter|resourceopen)$/.test(b.dataset.a||''))return;
   const a=e.target.closest('a[href]');if(a&&a!==b)return;   // a real link inside a clickable card: let the link win
   if(b.tagName==='A')e.preventDefault();
   const f=X(b.dataset.i,b,e)[b.dataset.a];if(f)f();
