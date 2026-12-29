@@ -35,7 +35,7 @@ These are delegated permissions for the signed-in account. The connection does n
 - OneNote notebooks, sections and pages
 - Microsoft To Do tasks and lists
 
-Availability of individual Graph operations still depends on the account type, Microsoft API support, Composio toolkit coverage and the user's Microsoft product entitlements. A shared OAuth grant does not mean every service has a full local sync implementation.
+Availability of individual Graph operations still depends on the account type, Microsoft API support, Composio toolkit coverage and the user's Microsoft product entitlements. Excel workbook endpoints are not uniform: some operations explicitly support personal accounts while others (for example workbook recalculation) are documented as work/school-only. OneNote permissions are listed for personal accounts, but some personal-account OneNote Graph calls have been reported to fail token validation; treat OneNote as best-effort until verified against a real consumer account. A shared OAuth grant does not mean every service has a full local sync implementation.
 
 LifeLink's continuous two-way mirror remains focused on **Outlook Calendar events and Microsoft To Do tasks**. Other authorised services can be used by connector and AI workflows where implemented; they are not silently represented as full local bidirectional mirrors.
 
