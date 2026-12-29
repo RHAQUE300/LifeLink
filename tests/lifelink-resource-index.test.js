@@ -12,4 +12,10 @@ index.syncSource(state,'manual-apps','app',[{id:'pwa',title:'School Portal',url:
 assert.equal(index.list(state,{sourceId:'manual-apps'}).length,1);assert.equal(index.list(state,{query:'assignment'}).length,1);
 assert.equal(index.removeSourceObservation(state,'manual-apps','pwa'),true);assert.equal(state.resources.length,2);assert.equal(portal.availability,'not-detected');
 assert.equal(index.safeUrl('javascript:alert(1)'),'');assert.equal(index.safeUrl('https://u:p@school.example/'),'');assert.equal(index.safeUrl('https://school.example/home#x'),'https://school.example/home');
+const legacyState={resources:[{id:'legacy-resource-42',url:'https://legacy.example/guide',title:'Saved guide',bubbleIds:['bubble-old'],taskIds:['task-old']}],bubbles:[]};
+const legacy=index.upsert(legacyState,{sourceId:'task-links',sourceItemId:'task-old-link',type:'task-link',title:'Updated guide',url:'https://legacy.example/guide'});
+assert.equal(legacy.resource.id,'legacy-resource-42','URL reconciliation must preserve a pre-index resource ID');
+assert.equal(legacyState.resources.length,1,'legacy URL matches must update the existing resource instead of creating a duplicate');
+assert.deepEqual(Array.from(legacy.resource.bubbleIds),['bubble-old'],'legacy Bubble relationships must survive source reconciliation');
+assert.deepEqual(Array.from(legacy.resource.taskIds),['task-old'],'legacy task relationships must survive source reconciliation');
 console.log('LifeLink Resource Index reconciliation tests passed.');
