@@ -3754,7 +3754,7 @@ function lifeLinkDesktopMessage(event){
  }else if(message.type==='lifelink.desktopUpdateStatus'){
   const status=$('#lifelink-desktop-update-status');
   if(status)status.textContent=String(message.message||'LifeLink update status unavailable.');
-else if(message.type==='lifelink.launchResult'){
+ }else if(message.type==='lifelink.launchResult'){
   const result=String(message.message||'Local app launch requested');
   if(message.success)toast(result);else toast('Could not launch app: '+result);
  }
