@@ -5111,7 +5111,7 @@ function bubbleGroup(group,index){
   const eventRows=events.map(event=>'<span class="bubble-linked-item"><button type="button" class="btn" data-a="bubbleOpenEvent" data-i="'+esc(event.id)+'">▦ '+esc(event.title||'Calendar event')+' · '+esc(event.date||'No date')+'</button><button type="button" class="btn bubble-unlink" data-a="bubbleUnlinkEvent" data-i="'+esc(event.id)+'">×</button></span>').join('');
   const resourcePanel='<div class="bubble-linked-panel"><span class="sub">Linked resources</span>'+(resourceRows||'<span class="sub">None yet</span>')+'<button type="button" class="btn" data-a="bubbleLinkResource" data-i="'+encodeURIComponent(group.key)+'">＋ Link resource</button></div>';
   const eventPanel='<div class="bubble-linked-panel"><span class="sub">Related calendar events</span>'+(eventRows||'<span class="sub">None yet</span>')+'<button type="button" class="btn" data-a="bubbleLinkEvent" data-i="'+encodeURIComponent(group.key)+'">＋ Link event</button></div>';
-  const pages=taskBubblePageItems(tasks),launch=pages.length?'<button type="button" class="btn focus-bubble-launch" data-a="bubbleworkspace" data-i="'+encodeURIComponent(group.key)+'" title="Open linked pages side by side">Focus workspace</button>':'';
+  const pages=taskBubblePageItems(tasks,resources,events),launch=pages.length?'<button type="button" class="btn focus-bubble-launch" data-a="bubbleworkspace" data-i="'+encodeURIComponent(group.key)+'" title="Open linked pages side by side">Focus workspace</button>':'';
   const resourceCount=resources.length?' · '+resources.length+' resource'+(resources.length===1?'':'s'):'';
   const eventCount=events.length?' · '+events.length+' event'+(events.length===1?'':'s'):'';
   return '<div class="bub-group'+(collapsed?' is-collapsed':'')+'"><div class="bub-group-head-row"><button type="button" class="bub-group-toggle" data-a="bubblecollapse" data-i="'+encodeURIComponent(group.key)+'" aria-expanded="'+(!collapsed)+'"><span class="num">'+(index+1)+'</span><span class="bub-group-title">'+esc(group.source)+'</span><span class="bub-group-count">'+tasks.length+' task'+(tasks.length===1?'':'s')+resourceCount+eventCount+'</span><span class="bub-group-chevron" aria-hidden="true"></span></button>'+launch+'</div><div class="bub-group-content"><div class="bub-group-content-inner">'+children+resourcePanel+eventPanel+'</div></div></div>';
@@ -5428,7 +5428,8 @@ function localBookmarkBubblesHtml(){
  return '<section class="local-bookmark-bubbles"><div class="task-daily-heading" style="margin-top:18px"><div><h3>Imported browser library</h3><p class="sub">Bookmarks and recent history from selected device profiles · saved locally per LifeLink account</p></div><span class="tag">'+bookmarks.length+' links</span></div>'+Array.from(groups.entries()).map(([folder,items])=>'<details class="local-bookmark-group"><summary><b>'+esc(folder)+'</b><span>'+items.length+' links</span></summary><div class="local-bookmark-list">'+items.slice(0,20).map(item=>'<a href="#" data-a="localbookmarkopen" data-i="'+esc(item.id)+'"><span>↗</span><b>'+esc(item.title)+'</b><small>'+esc(new URL(item.url).hostname.replace(/^www\./,''))+'</small></a>').join('')+'</div><button class="btn pri" data-a="bookmarkworkspace" data-i="'+esc(folder)+'">Open focus workspace</button></details>').join('')+'</section>';
 }
 function renderFocusWorkspace(titleText,items){
- const valid=(Array.isArray(items)?items:[]).filter(item=>item&&/^https?:\/\//i.test(String(item.url||""))).slice(0,4);
+ const maxItems=lifeLinkDesktopHostReady&&lifeLinkDesktopNativeWebsiteViewer?16:4;
+ const valid=(Array.isArray(items)?items:[]).filter(item=>item&&/^https?:\/\//i.test(String(item.url||""))).slice(0,maxItems);
  if(!valid.length){toast("No linked pages are available in this Focus Bubble yet.");return}
  // Desktop WebView2 workspaces host each page in a separate native browser control.
  // Keep the existing preview grid for ordinary browser/PWA sessions.
@@ -7724,6 +7725,10 @@ function microsoftSyncApplyRemoteEvent(local,remote,account){
     local.time=allDay||startValue.length<=10?"":startValue.slice(11,16);
     local.location=String(remote.location?.displayName||remote.location||"").slice(0,500);
     local.description=String(remote.body?.content||local.description||"").slice(0,4000);
+    local.webLink=String(remote.webLink||local.webLink||"");
+    if(remote.onlineMeeting)local.onlineMeeting=remote.onlineMeeting;
+    local.onlineMeetingUrl=String(remote.onlineMeeting?.joinUrl||remote.onlineMeetingUrl||local.onlineMeetingUrl||"");
+    if(Array.isArray(remote.attachments)&&remote.attachments.length)local.attachments=remote.attachments;
     const remoteStart=Date.parse(start.dateTime||""),remoteEnd=Date.parse(end.dateTime||"");
     local.microsoft365DurationMinutes=allDay?1440:remoteStart&&remoteEnd>remoteStart?Math.max(15,Math.min(10080,Math.round((remoteEnd-remoteStart)/60000))):60;
     const startDay=Date.parse(String(start.date||start.dateTime||"").slice(0,10)+"T00:00:00Z"),endDay=Date.parse(String(end.date||end.dateTime||"").slice(0,10)+"T00:00:00Z");
@@ -7774,7 +7779,7 @@ async function microsoftSyncCalendar(account){
   const listed=await aiOrganiserMicrosoftPages(account,"MICROSOFT_365_GET_CALENDAR_VIEW",{
     start_datetime:from.toISOString(),end_datetime:to.toISOString(),top:250,
     timezone:Intl.DateTimeFormat().resolvedOptions().timeZone||"UTC",
-    select:["id","subject","start","end","isAllDay","location","body","lastModifiedDateTime","webLink","iCalUId","isCancelled"]
+    select:["id","subject","start","end","isAllDay","location","body","lastModifiedDateTime","webLink","iCalUId","isCancelled","isOnlineMeeting","onlineMeeting","onlineMeetingProvider","attachments"]
   },["events","value","items"],20,4000,"page_token");
   if(listed.hasMore)throw new Error("Outlook returned more than 4,000 calendar events in the sync window; sync stopped to avoid incomplete reconciliation.");
   const seen=new Set();
@@ -9541,6 +9546,10 @@ async function refreshGoogleCalendar(){
      linked.time=time;
      linked.location=String(remote.location||linked.location||'');
      linked.description=String(remote.description||linked.description||'');
+     linked.webLink=String(remote.htmlLink||linked.webLink||'');
+     linked.hangoutLink=String(remote.hangoutLink||linked.hangoutLink||'');
+     if(remote.conferenceData)linked.conferenceData=remote.conferenceData;
+     if(Array.isArray(remote.attachments)&&remote.attachments.length)linked.attachments=remote.attachments;
      linked.updatedAt=Date.now();
      googleCalendarSaveItemLink(linked,accountId,{eventId:String(remote.id),imported:link.imported===true,lastSyncedRemoteAt:remoteUpdated,lastSyncedLocalAt:linked.updatedAt,updatedAt:remote.updated||'',syncError:''});
      if(microsoftSyncItemLinks(linked,'event').some(item=>item.eventId))microsoftSyncQueueEvent(linked);
@@ -9551,7 +9560,7 @@ async function refreshGoogleCalendar(){
    }
    if(!/^\d{4}-\d{2}-\d{2}$/.test(date))continue;
    const localTime=time;
-   const imported={id:uid(),title:String(remote.summary||'Untitled event').slice(0,180),date,time:localTime,location:String(remote.location||''),description:String(remote.description||''),calendarExternalUid:externalUid,googleAccountId:accountId,googleImported:true,src:'Google Calendar',createdAt:Date.now(),updatedAt:Date.now()};
+   const imported={id:uid(),title:String(remote.summary||'Untitled event').slice(0,180),date,time:localTime,location:String(remote.location||''),description:String(remote.description||''),webLink:String(remote.htmlLink||''),hangoutLink:String(remote.hangoutLink||''),conferenceData:remote.conferenceData||null,attachments:Array.isArray(remote.attachments)?remote.attachments:[],calendarExternalUid:externalUid,googleAccountId:accountId,googleImported:true,src:'Google Calendar',createdAt:Date.now(),updatedAt:Date.now()};
    S.events.push(imported);
    googleCalendarSaveItemLink(imported,accountId,{eventId:String(remote.id),imported:true,lastSyncedRemoteAt:Date.parse(remote.updated||'')||0,lastSyncedLocalAt:imported.updatedAt,updatedAt:remote.updated||''});
    const eventKind=String(remote.eventType||remote.eventTypeId||'default');
