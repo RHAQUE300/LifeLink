@@ -12,6 +12,8 @@ const context = {
   console
 };
 window.window = window;
+const resourceIndexSource = fs.readFileSync('lifelink-resource-index.js', 'utf8');
+vm.runInNewContext(resourceIndexSource, context);
 const engineSource = fs.readFileSync('lifelink-bubble-engine.js', 'utf8');
 vm.runInNewContext(engineSource, context);
 const engine = window.LifeLinkBubbleEngine;
@@ -187,5 +189,26 @@ assert.ok(appHtml.includes("data-bubble-name=\"'+esc(title)+'\"") &&
   'individual Bubble link controls must preserve their Bubble label into the side pane');
 assert.match(engineSource, /bubbleName:\s*String\(options\?\.bubbleName\s*\|\|\s*"Task Bubble"\)/,
   'resource opens must preserve the human-readable Bubble name as well as its ID');
+
+const legacyResourceState = {
+  p: { automaticBubbles: false },
+  tasks: [{ id: 'legacy-task', title: 'Legacy chemistry guide', links: [
+    { id: 'legacy-link', t: 'Legacy chemistry guide', u: 'https://legacy.example/chemistry' }
+  ] }],
+  events: [], links: [], pageProgress: [], customApps: [], apps: [],
+  bubbles: [], resources: [{
+    id: 'legacy-resource-id', url: 'https://legacy.example/chemistry',
+    title: 'Legacy chemistry guide', bubbleIds: ['legacy-bubble'], taskIds: ['legacy-task']
+  }],
+  bubbleSuggestions: [], resourcePreferences: {}, bubbleEngine: { version: 1, lastReconciledAt: 0 }
+};
+engine.bindState(legacyResourceState);
+engine.reconcile(legacyResourceState);
+assert.equal(legacyResourceState.resources.length, 1,
+  'Bubble reconciliation must not duplicate a legacy resource when its URL is already indexed');
+assert.equal(legacyResourceState.resources[0].id, 'legacy-resource-id',
+  'Bubble reconciliation must preserve the original resource identity');
+assert.deepEqual(Array.from(legacyResourceState.resources[0].bubbleIds), ['legacy-bubble'],
+  'legacy Bubble links must survive Resource Index reconciliation');
 
 console.log('LifeLink Task Bubble Engine and Bubble UI tests passed.');
