@@ -6596,7 +6596,7 @@ function lifeLinkAppShelfParsePlan(raw,apps){
  const allowed=new Set(LIFE_LINK_APP_SHELF_CATEGORIES),known=new Set(apps.map(app=>String(app.id))),seen=new Set(),orders=new Set(),plan=[];
  for(const item of items){
   const id=String(item?.id||''),category=String(item?.category||'').trim(),order=Number(item?.order);
-  if(!known.has(id)||seen.has(id)||!allowed.has(category)||!Number.isInteger(order)||order<0||order>=apps.length||orders.has(order))throw new Error('The AI layout contained an invalid app, category or order. No changes were applied.');
+  if(!known.has(id)||seen.has(id)||!allowed.has(category)||!Number.isInteger(order)||order<0||order>apps.length*4||orders.has(order))throw new Error('The AI layout contained an invalid app, category or order. No changes were applied.');
   seen.add(id);orders.add(order);plan.push({id,category,order});
  }
  if(seen.size!==apps.length||orders.size!==apps.length)throw new Error('The AI layout omitted or duplicated an app position. No changes were applied.');
