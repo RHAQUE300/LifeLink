@@ -2515,14 +2515,14 @@ document.addEventListener('change',event=>{
 },true);
 document.addEventListener('submit',event=>{const form=event.target;if(form instanceof HTMLFormElement&&!form.querySelector(':disabled'))playLifeLinkInteractionSound('select')},true);
 function desktopNotificationStatus(){
-  if(lifeLinkDesktopHostReady)return 'Website notifications are routed into the LifeLink notification centre in LifeLink Desktop.';
+  if(lifeLinkDesktopHostReady)return 'Supported WebView2 notifications are routed into the LifeLink notification centre in LifeLink Desktop.';
   if(!('Notification' in window))return 'This browser does not support desktop notifications.';
   if(Notification.permission==='granted')return 'Allowed · desktop alerts can appear when LifeLink is in the background.';
   if(Notification.permission==='denied')return 'Blocked by your browser. Change site notification permissions in browser settings.';
   return 'Not enabled yet · allow notifications to receive alerts outside the LifeLink tab.';
 }
 async function enableDesktopNotifications(){
-  if(lifeLinkDesktopHostReady){toast('LifeLink Desktop routes notifications into the LifeLink notification centre instead of showing separate browser pop-ups.');return}
+  if(lifeLinkDesktopHostReady){toast('LifeLink Desktop routes supported WebView2 notifications into the LifeLink notification centre instead of showing separate browser pop-ups.');return}
   if(!('Notification' in window)){toast('This browser does not support desktop notifications.');return}
   try{
     const permission=await Notification.requestPermission();
