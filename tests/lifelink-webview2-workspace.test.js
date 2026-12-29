@@ -286,5 +286,13 @@ assert.match(host, /bubbleName: isBubbleWorkspace \? bubbleName : ""/,
   'Focus workspace pages must inherit their Bubble name');
 assert.match(host, /popupPane\.BubbleName = pane\.IsBubbleWindow \? pane\.BubbleName : ""/,
   'popup tabs opened from Bubble links must remain inside the same Bubble group');
+assert.ok(host.includes("private bool HasOpenBubblePanes => _workspacePanes.Any(pane =>"),
+  'the side rail must detect when Bubble panes are still open');
+assert.ok(host.includes("if (HasOpenBubblePanes) return;") &&
+  host.includes("if (HasOpenBubblePanes && _appRailVisible)"),
+  'the Bubble link side rail must stay visible while Bubble panes remain open');
+assert.ok(host.includes("if (visible) _appRailHideTimer.Stop();"),
+  'reopening an already-visible Bubble rail must cancel an old hide timer');
+
 
 console.log('WebView2 workspace, multi-overlay compositor and storage-maintenance regressions passed.');
