@@ -4719,19 +4719,28 @@ function removeTask(task,reason='Deleted'){
 }
 
 function commitTaskDismissal(task,reason=''){
-  if(!task||task.done)return false;
-  task.dismissed_at=Date.now();task.dismissedAt=task.dismissed_at;
-  googleTaskQueueDelete(task);
-  (S.pageProgress||[]).forEach(page=>{if(String(page.taskId)===String(task.id)){page.status='dismissed';page.dismissedAt=task.dismissed_at;page.updatedAt=Date.now()}});
-  archiveTaskOutcome(task,'dismissed',reason||'');
-  const state=microsoftSyncState();
-  for(const link of microsoftSyncItemLinks(task,"task")){
-    if(!link.taskId||!link.listId)continue;
-    const key=String(link.accountId||"")+":"+String(link.listId)+":"+String(link.taskId);
-    if(!state.dismissedTaskIds.includes(key))state.dismissedTaskIds.push(key);
-  }
-  state.dismissedTaskIds=state.dismissedTaskIds.slice(-1000);
-  S.tasks=S.tasks.filter(item=>item.id!==task.id);note('Tasks','Dismissed: '+task.title,true,'task:dismissed:'+task.id);save();render();return true;
+ if(!task||task.done)return false;
+ task.dismissed_at=Date.now();task.dismissedAt=task.dismissed_at;
+ googleTaskQueueDelete(task);
+ (S.pageProgress||[]).forEach(page=>{if(String(page.taskId)===String(task.id)){page.status='dismissed';page.dismissedAt=task.dismissed_at;page.updatedAt=Date.now()}});
+ archiveTaskOutcome(task,'dismissed',reason||'');
+ const state=microsoftSyncState();
+ for(const link of microsoftSyncItemLinks(task,"task")){
+  if(!link.taskId||!link.listId)continue;
+  const key=String(link.accountId||"")+":"+String(link.listId)+":"+String(link.taskId);
+  if(!state.dismissedTaskIds.includes(key))state.dismissedTaskIds.push(key);
+  const exists=state.pendingDeletes.some(item=>String(item.taskId)===String(link.taskId)&&String(item.listId)===String(link.listId)&&String(item.accountId||"")===String(link.accountId||""));
+  if(!exists)state.pendingDeletes.push({taskId:String(link.taskId),listId:String(link.listId),accountId:String(link.accountId||"")});
+ }
+ state.dismissedTaskIds=state.dismissedTaskIds.slice(-1000);
+ S.tasks=S.tasks.filter(item=>item.id!==task.id);
+ note('Tasks','Dismissed: '+task.title,true,'task:dismissed:'+task.id);
+ save();render();
+ if(state.pendingDeletes.length){
+  clearTimeout(microsoftSyncDebounce);
+  microsoftSyncDebounce=setTimeout(()=>microsoftSyncNow({silent:true}).catch(error=>console.warn("Microsoft task dismissal sync retry:",error)),900);
+ }
+ return true;
 }
 
 function dismissTask(task,reason){
@@ -7848,7 +7857,13 @@ async function microsoftSyncNow(options={}){
   try{
     if(!microsoftConnectionStatus)await refreshMicrosoftConnectionStatus();
     const accounts=microsoftSyncAccounts();
-    if(!accounts.length){if(!silent)toast("Connect at least one Microsoft 365 account in Settings before syncing.");return false}
+    if(!accounts.length){
+      state.lastError=microsoftConnectionError||
+        "No active Microsoft 365 connection is available. Connect the unified Microsoft 365 account in Apps → Connectors.";
+      save();renderMicrosoftSyncManager();
+      if(!silent)toast(state.lastError);
+      return false;
+    }
     state.lastWarning="";
     for(const task of (S.tasks||[])){
       if(task.microsoft365PendingPush===true&&(!Array.isArray(task.microsoft365PendingAccountIds)||!task.microsoft365PendingAccountIds.length))task.microsoft365PendingAccountIds=accounts.map(account=>String(account.id));
@@ -7895,15 +7910,14 @@ function microsoftSyncQueueExistingTasks(){
 }
 
 function microsoftSyncMarkup(){
-  const state=microsoftSyncState(),account=microsoftSyncAccount();
+  const state=microsoftSyncState(),account=microsoftSyncAccount(),accountCount=microsoftSyncAccounts().length;
   const last=state.lastSyncAt?new Date(state.lastSyncAt).toLocaleString():"Not synced yet";
-  return '<div class="row" style="align-items:center;flex-wrap:wrap"><div style="flex:1;min-width:180px"><b>'+(account?"Microsoft 365 sync ready":"Connect Microsoft 365 first")+'</b><p class="sub" style="margin:4px 0 0">LifeLink tasks sync both ways with Microsoft To Do, and LifeLink calendar events sync both ways with Outlook Calendar.</p></div><button class="btn pri" data-a="microsoftsyncnow" '+(account?"":'disabled')+'>Sync all Microsoft accounts</button></div>'+
+  return '<div class="row" style="align-items:center;flex-wrap:wrap"><div style="flex:1;min-width:180px"><b>'+(accountCount?accountCount+' Microsoft 365 account(s) ready':"Connect Microsoft 365 first")+'</b><p class="sub" style="margin:4px 0 0">Automatic two-way sync currently covers LifeLink tasks ↔ Microsoft To Do and LifeLink events ↔ Outlook Calendar.</p><p class="sub" style="margin:4px 0 0">Outlook mail, OneDrive, Excel, Teams and SharePoint are connector/AI-accessible where permissions allow; they are not yet continuously mirrored both ways.</p></div><button class="btn pri" data-a="microsoftsyncnow" '+(accountCount?"":'disabled')+'>Sync all Microsoft accounts</button></div>'+
     '<div class="row" style="align-items:center"><label for="microsoft-sync-tasks" style="flex:1">Enable two-way Microsoft To Do task sync</label><input id="microsoft-sync-tasks" type="checkbox" data-msync="tasksEnabled" style="width:auto" '+(state.tasksEnabled?'checked':'')+'></div>'+
     '<div class="row" style="align-items:center"><label for="microsoft-sync-calendar" style="flex:1">Enable two-way Outlook Calendar sync</label><input id="microsoft-sync-calendar" type="checkbox" data-msync="calendarEnabled" style="width:auto" '+(state.calendarEnabled?'checked':'')+'></div>'+
     '<div class="sub" style="font-size:12px">Last sync: '+esc(last)+(state.lastError?' · <span style="color:var(--red)">'+esc(state.lastError)+'</span>':'')+(state.lastWarning?' · '+esc(state.lastWarning):'')+'</div>'+
-    '<div class="row" style="border:0;flex-wrap:wrap"><button class="btn" data-a="microsoftsyncall" '+(account&&state.tasksEnabled?"":'disabled')+'>Sync existing LifeLink tasks to Microsoft To Do</button><button class="btn" data-a="microsoftsyncevents" '+(account&&state.calendarEnabled?"":'disabled')+'>Sync existing LifeLink events to Outlook</button></div>';
+    '<div class="row" style="border:0;flex-wrap:wrap"><button class="btn" data-a="microsoftsyncall" '+(accountCount&&state.tasksEnabled?"":'disabled')+'>Sync existing LifeLink tasks to Microsoft To Do</button><button class="btn" data-a="microsoftsyncevents" '+(accountCount&&state.calendarEnabled?"":'disabled')+'>Sync existing LifeLink events to Outlook</button></div>';
 }
-function renderMicrosoftSyncManager(){const markup=microsoftSyncMarkup(),settings=$("#settings-microsoft-sync"),apps=$("#app-microsoft-sync");lifeLinkSetManagerMarkup(settings,markup);lifeLinkSetManagerMarkup(apps,markup)}
 let microsoftNotificationBusy=false;
 function microsoftNotificationSeen(key){
  try{const raw=localStorage.getItem(key);return raw?JSON.parse(raw):null}catch{return null}
