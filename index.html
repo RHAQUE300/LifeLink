@@ -5472,6 +5472,7 @@ function taskBubblePageItems(tasks){
  const engine=window.LifeLinkBubbleEngine;
  if(engine){
   engine.bindState(S);
+  if(engine.reconcile(S))save();
   const group=bubbleGroups().find(item=>(item.tasks||[]).some(task=>(tasks||[]).some(target=>String(target.id)===String(task.id))));
   const bubbleId=String(group?.key||(tasks||[])[0]?.autoBubbleId||(tasks||[])[0]?.id||'');
   if(bubbleId){
