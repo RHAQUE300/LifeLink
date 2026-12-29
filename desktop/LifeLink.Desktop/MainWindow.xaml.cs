@@ -53,6 +53,7 @@ public partial class MainWindow : Window
         public DateTime LastActivatedUtc { get; set; } = DateTime.UtcNow;
         public BitmapSource? Snapshot { get; set; }
         public DateTime SnapshotCapturedUtc { get; set; } = DateTime.MinValue;
+        public bool IsCapturingSnapshot { get; set; }
     }
 
     private const int MaxWorkspacePanes = 16;
@@ -695,83 +696,148 @@ public partial class MainWindow : Window
             _workspaceShowOnlyActivePane && _activeWorkspacePane is { } focusedPane
                 ? new[] { focusedPane }
                 : _workspacePanes;
-        var paneColumns = visiblePanes.Count == 1 ? 1 :
-            visiblePanes.Count == 2 && !_workspaceSplitHorizontally ? 1 : 2;
-        var paneRows = visiblePanes.Count <= 1 ? 1 :
-            visiblePanes.Count == 2 && _workspaceSplitHorizontally ? 1 : 2;
-        var columns = paneColumns == 2 ? 3 : 1;
-        var rows = paneRows == 2 ? 3 : 1;
 
-        for (var column = 0; column < columns; column++)
+        if (visiblePanes.Count == 1)
         {
-            var isSplitter = paneColumns == 2 && column == 1;
-            BrowserWorkspaceGrid.ColumnDefinitions.Add(new ColumnDefinition
-            {
-                Width = isSplitter ? new GridLength(8) : new GridLength(1, GridUnitType.Star),
-                MinWidth = isSplitter ? 8 : 180
-            });
-        }
-        for (var row = 0; row < rows; row++)
-        {
-            var isSplitter = paneRows == 2 && row == 1;
-            BrowserWorkspaceGrid.RowDefinitions.Add(new RowDefinition
-            {
-                Height = isSplitter ? new GridLength(8) : new GridLength(1, GridUnitType.Star),
-                MinHeight = isSplitter ? 8 : 150
-            });
+            BrowserWorkspaceGrid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+            BrowserWorkspaceGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            PlaceWorkspacePane(visiblePanes[0], 0, 0, 1, 1);
+            return;
         }
 
+        // Three panes use an L-shaped composition. All three browser surfaces
+        // occupy visible space; there is no unused fourth quadrant/placeholder.
+        if (visiblePanes.Count == 3)
+        {
+            AddWorkspaceGridDefinitions(3, 3);
+            if (_workspaceSplitHorizontally)
+            {
+                PlaceWorkspacePane(visiblePanes[0], 0, 0, 3, 1);
+                PlaceWorkspacePane(visiblePanes[1], 0, 2, 1, 1);
+                PlaceWorkspacePane(visiblePanes[2], 2, 2, 1, 1);
+                AddVerticalWorkspaceSplitter(0, 3);
+                AddHorizontalWorkspaceSplitter(1, 2, 1);
+            }
+            else
+            {
+                PlaceWorkspacePane(visiblePanes[0], 0, 0, 1, 3);
+                PlaceWorkspacePane(visiblePanes[1], 2, 0, 1, 1);
+                PlaceWorkspacePane(visiblePanes[2], 2, 2, 1, 1);
+                AddHorizontalWorkspaceSplitter(1, 0, 3);
+                AddVerticalWorkspaceSplitter(2, 1);
+            }
+            return;
+        }
+
+        if (visiblePanes.Count == 2)
+        {
+            var sideBySide = _workspaceSplitHorizontally;
+            AddWorkspaceGridDefinitions(sideBySide ? 1 : 3, sideBySide ? 3 : 1);
+            if (sideBySide)
+            {
+                PlaceWorkspacePane(visiblePanes[0], 0, 0, 1, 1);
+                PlaceWorkspacePane(visiblePanes[1], 0, 2, 1, 1);
+                AddVerticalWorkspaceSplitter(0, 1);
+            }
+            else
+            {
+                PlaceWorkspacePane(visiblePanes[0], 0, 0, 1, 1);
+                PlaceWorkspacePane(visiblePanes[1], 2, 0, 1, 1);
+                AddHorizontalWorkspaceSplitter(1, 0, 1);
+            }
+            return;
+        }
+
+        // Four or more panes use a two-column grid. An odd final pane spans
+        // both columns, so larger layouts never create a dangling empty cell.
+        var paneRowCount = (visiblePanes.Count + 1) / 2;
+        AddWorkspaceGridDefinitions(paneRowCount * 2 - 1, 3);
         for (var index = 0; index < visiblePanes.Count; index++)
         {
-            var pane = visiblePanes[index];
-            pane.View.Visibility = Visibility.Visible;
-            var row = paneRows == 1 ? 0 : (index / 2) * 2;
-            var column = paneColumns == 1 ? 0 : (index % 2) * 2;
-            Grid.SetRow(pane.Frame, row);
-            Grid.SetColumn(pane.Frame, column);
-            pane.Frame.Margin = visiblePanes.Count > 1 ? new Thickness(4) : new Thickness(0);
-            BrowserWorkspaceGrid.Children.Add(pane.Frame);
+            var row = (index / 2) * 2;
+            var isLastUnpairedPane = index == visiblePanes.Count - 1 && visiblePanes.Count % 2 == 1;
+            PlaceWorkspacePane(visiblePanes[index], row, isLastUnpairedPane ? 0 : (index % 2) * 2,
+                1, isLastUnpairedPane ? 3 : 1);
+            if (index % 2 == 0 && !isLastUnpairedPane && index + 1 < visiblePanes.Count)
+                AddVerticalWorkspaceSplitter(row, 1);
         }
+        for (var row = 1; row < paneRowCount * 2 - 1; row += 2)
+            AddHorizontalWorkspaceSplitter(row, 0, 3);
+    }
 
-        if (paneColumns == 2)
+    private void AddWorkspaceGridDefinitions(int rowCount, int columnCount)
+    {
+        for (var column = 0; column < columnCount; column++)
         {
-            var verticalSplitter = new GridSplitter
+            var splitter = columnCount == 3 && column == 1;
+            BrowserWorkspaceGrid.ColumnDefinitions.Add(new ColumnDefinition
             {
-                Width = 8,
-                HorizontalAlignment = HorizontalAlignment.Stretch,
-                VerticalAlignment = VerticalAlignment.Stretch,
-                ResizeDirection = GridResizeDirection.Columns,
-                ResizeBehavior = GridResizeBehavior.PreviousAndNext,
-                ShowsPreview = true,
-                Background = new SolidColorBrush(Color.FromRgb(205, 216, 232)),
-                Cursor = Cursors.SizeWE,
-                Focusable = false,
-                IsTabStop = false
-            };
-            Grid.SetColumn(verticalSplitter, 1);
-            Grid.SetRowSpan(verticalSplitter, rows);
-            BrowserWorkspaceGrid.Children.Add(verticalSplitter);
+                Width = splitter ? new GridLength(8) : new GridLength(1, GridUnitType.Star),
+                MinWidth = splitter ? 8 : 180
+            });
         }
+        for (var row = 0; row < rowCount; row++)
+        {
+            var splitter = rowCount > 1 && row % 2 == 1;
+            BrowserWorkspaceGrid.RowDefinitions.Add(new RowDefinition
+            {
+                Height = splitter ? new GridLength(8) : new GridLength(1, GridUnitType.Star),
+                MinHeight = splitter ? 8 : 150
+            });
+        }
+    }
 
-        if (paneRows == 2)
+    private void PlaceWorkspacePane(WorkspacePane pane, int row, int column, int rowSpan, int columnSpan)
+    {
+        pane.View.Visibility = Visibility.Visible;
+        Grid.SetRow(pane.Frame, row);
+        Grid.SetColumn(pane.Frame, column);
+        Grid.SetRowSpan(pane.Frame, rowSpan);
+        Grid.SetColumnSpan(pane.Frame, columnSpan);
+        pane.Frame.Margin = _workspacePanes.Count > 1 ? new Thickness(4) : new Thickness(0);
+        BrowserWorkspaceGrid.Children.Add(pane.Frame);
+    }
+
+    private void AddVerticalWorkspaceSplitter(int row, int rowSpan)
+    {
+        var splitter = new GridSplitter
         {
-            var horizontalSplitter = new GridSplitter
-            {
-                Height = 8,
-                HorizontalAlignment = HorizontalAlignment.Stretch,
-                VerticalAlignment = VerticalAlignment.Stretch,
-                ResizeDirection = GridResizeDirection.Rows,
-                ResizeBehavior = GridResizeBehavior.PreviousAndNext,
-                ShowsPreview = true,
-                Background = new SolidColorBrush(Color.FromRgb(205, 216, 232)),
-                Cursor = Cursors.SizeNS,
-                Focusable = false,
-                IsTabStop = false
-            };
-            Grid.SetRow(horizontalSplitter, 1);
-            Grid.SetColumnSpan(horizontalSplitter, columns);
-            BrowserWorkspaceGrid.Children.Add(horizontalSplitter);
-        }
+            Width = 8,
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            VerticalAlignment = VerticalAlignment.Stretch,
+            ResizeDirection = GridResizeDirection.Columns,
+            ResizeBehavior = GridResizeBehavior.PreviousAndNext,
+            ShowsPreview = true,
+            Background = new SolidColorBrush(Color.FromRgb(205, 216, 232)),
+            Cursor = Cursors.SizeWE,
+            Focusable = false,
+            IsTabStop = false
+        };
+        Grid.SetColumn(splitter, 1);
+        Grid.SetRow(splitter, row);
+        Grid.SetRowSpan(splitter, rowSpan);
+        BrowserWorkspaceGrid.Children.Add(splitter);
+    }
+
+    private void AddHorizontalWorkspaceSplitter(int row, int column, int columnSpan)
+    {
+        var splitter = new GridSplitter
+        {
+            Height = 8,
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            VerticalAlignment = VerticalAlignment.Stretch,
+            ResizeDirection = GridResizeDirection.Rows,
+            ResizeBehavior = GridResizeBehavior.PreviousAndNext,
+            ShowsPreview = true,
+            Background = new SolidColorBrush(Color.FromRgb(205, 216, 232)),
+            Cursor = Cursors.SizeNS,
+            Focusable = false,
+            IsTabStop = false
+        };
+        Grid.SetRow(splitter, row);
+        Grid.SetColumn(splitter, column);
+        Grid.SetColumnSpan(splitter, columnSpan);
+        BrowserWorkspaceGrid.Children.Add(splitter);
     }
 
     private void ImportWorkspaceAppCatalog(JsonElement message)
@@ -975,30 +1041,36 @@ public partial class MainWindow : Window
     private async Task CaptureWorkspacePaneSnapshotAsync(WorkspacePane pane)
     {
         var core = pane.View.CoreWebView2;
-        if (core is null || !_workspacePanes.Contains(pane) ||
-            DateTime.UtcNow - pane.SnapshotCapturedUtc < TimeSpan.FromSeconds(5))
+        if (core is null || !_workspacePanes.Contains(pane) || !_appRailVisible ||
+            pane.IsCapturingSnapshot ||
+            DateTime.UtcNow - pane.SnapshotCapturedUtc < TimeSpan.FromSeconds(10))
             return;
 
+        pane.IsCapturingSnapshot = true;
         pane.SnapshotCapturedUtc = DateTime.UtcNow;
         try
         {
             using var stream = new MemoryStream();
-            await core.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png, stream);
+            await core.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Jpeg, stream);
             if (stream.Length == 0 || !_workspacePanes.Contains(pane)) return;
             stream.Position = 0;
             var bitmap = new BitmapImage();
             bitmap.BeginInit();
             bitmap.CacheOption = BitmapCacheOption.OnLoad;
             bitmap.StreamSource = stream;
-            bitmap.DecodePixelWidth = 320;
+            bitmap.DecodePixelWidth = 256;
             bitmap.EndInit();
             bitmap.Freeze();
             pane.Snapshot = bitmap;
-            RefreshAppRail();
+            if (_appRailVisible) RefreshAppRail();
         }
         catch (Exception ex)
         {
             StartupDiagnostics.Write("Could not capture a WebView2 window snapshot for Open Windows.", ex);
+        }
+        finally
+        {
+            pane.IsCapturingSnapshot = false;
         }
     }
 
@@ -1434,6 +1506,7 @@ public partial class MainWindow : Window
         if (visible)
         {
             _appRailHideTimer.Stop();
+            RefreshAppRail();
             _ = RefreshLocalizedBackdropAsync();
         }
         var transform = AppRailPanel.RenderTransform as TranslateTransform;
@@ -1597,13 +1670,14 @@ public partial class MainWindow : Window
         try
         {
             using var stream = new MemoryStream();
-            await core.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png, stream);
+            await core.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Jpeg, stream);
             if (stream.Length == 0) return;
             stream.Position = 0;
             var bitmap = new BitmapImage();
             bitmap.BeginInit();
             bitmap.CacheOption = BitmapCacheOption.OnLoad;
             bitmap.StreamSource = stream;
+            bitmap.DecodePixelWidth = 1440;
             bitmap.EndInit();
             bitmap.Freeze();
             _lifeLinkBackdrop = bitmap;
@@ -1977,8 +2051,10 @@ public partial class MainWindow : Window
                 {
                     var bubbleWindow = root.TryGetProperty("bubbleWindow", out var bubbleValue) &&
                                        bubbleValue.ValueKind == JsonValueKind.True;
+                    var openInNewPane = root.TryGetProperty("openInNewPane", out var newPaneValue) &&
+                                        newPaneValue.ValueKind == JsonValueKind.True;
                     var bubbleId = GetString(root, "bubbleId");
-                    if (bubbleWindow)
+                    if (bubbleWindow || openInNewPane)
                     {
                         _ = OpenWebAppAsync(
                             GetString(root, "url"),
@@ -1987,9 +2063,9 @@ public partial class MainWindow : Window
                             GetString(root, "appId"),
                             createNewPane: true,
                             insertIndex: _workspacePanes.Count,
-                            showAsSingleWindow: true,
-                            isBubbleWindow: true,
-                            bubbleId: bubbleId);
+                            showAsSingleWindow: false,
+                            isBubbleWindow: bubbleWindow,
+                            bubbleId: bubbleWindow ? bubbleId : "");
                     }
                     else
                     {
@@ -2813,12 +2889,29 @@ public partial class MainWindow : Window
 
             if (TryGetSafeWebUri(args.Uri, out var target))
             {
-                if (ReferenceEquals(pane, _activeWorkspacePane))
-                    AddressBox.Text = target.AbsoluteUri;
-                Dispatcher.BeginInvoke(() => pane.View.CoreWebView2?.Navigate(target.AbsoluteUri),
-                    DispatcherPriority.Normal);
-                if (ReferenceEquals(pane, _activeWorkspacePane))
-                    StatusText.Text = "Opened link in the current LifeLink browser";
+                if (_workspacePanes.Count >= MaxWorkspacePanes)
+                {
+                    if (ReferenceEquals(pane, _activeWorkspacePane))
+                        StatusText.Text = "This workspace already has sixteen windows. Close one before opening this popup.";
+                    return;
+                }
+
+                // A website's target=_blank/window.open request gets its own
+                // independently managed WebView2 pane, not a navigation that
+                // replaces the page the user was working in.
+                var popupPane = await CreateWorkspacePaneAsync(
+                    "popup:" + Guid.NewGuid().ToString("N"),
+                    target.Host,
+                    target.AbsoluteUri,
+                    _workspacePanes.Count,
+                    usePrimaryView: false);
+                popupPane.IsBubbleWindow = pane.IsBubbleWindow;
+                popupPane.BubbleId = pane.IsBubbleWindow ? pane.BubbleId : "";
+                var popupCore = popupPane.View.CoreWebView2
+                    ?? throw new InvalidOperationException("The popup browser surface did not initialise.");
+                args.NewWindow = popupCore;
+                ActivateWorkspacePane(popupPane);
+                StatusText.Text = "Opened link in a new LifeLink browser window.";
             }
         }
         catch (Exception ex)
