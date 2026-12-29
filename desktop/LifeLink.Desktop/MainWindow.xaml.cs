@@ -46,6 +46,8 @@ public partial class MainWindow : Window
         public string Name { get; set; } = "Website";
         public string Url { get; set; } = "";
         public bool IsBubbleWindow { get; set; }
+        // Keep the requested resource identity separate from the live URL, which may redirect.
+        public string BubbleResourceUrl { get; set; } = "";
         public string BubbleId { get; set; } = "";
         public string BubbleName { get; set; } = "";
         public string? FailedUrl { get; set; }
@@ -1324,7 +1326,7 @@ public partial class MainWindow : Window
             parent.Children.Remove(pane.View);
         CloseWebNotificationsForPane(pane);
         if (pane.IsBubbleWindow)
-            PostBubblePaneState("lifelink.bubblePaneClosed", pane.BubbleId, pane.Url);
+            PostBubblePaneState("lifelink.bubblePaneClosed", pane.BubbleId, pane.BubbleResourceUrl);
         if (pane.View != AppView)
             pane.View.Dispose();
 
@@ -1748,6 +1750,7 @@ public partial class MainWindow : Window
             pane.Name = displayName;
             pane.Url = target.AbsoluteUri;
             pane.IsBubbleWindow = isBubbleWindow;
+            pane.BubbleResourceUrl = isBubbleWindow ? target.AbsoluteUri : "";
             pane.BubbleId = isBubbleWindow ? bubbleId : "";
             pane.BubbleName = isBubbleWindow ? (string.IsNullOrWhiteSpace(bubbleName) ? "Task Bubble" : bubbleName.Trim()[..Math.Min(bubbleName.Trim().Length, 80)]) : "";
             pane.TitleText.Text = displayName;
@@ -1827,7 +1830,8 @@ public partial class MainWindow : Window
                     existingBubblePane = _workspacePanes.FirstOrDefault(pane =>
                         pane.IsBubbleWindow &&
                         string.Equals(pane.BubbleId, bubbleId, StringComparison.Ordinal) &&
-                        (string.Equals(pane.Url, page.Url, StringComparison.OrdinalIgnoreCase) ||
+                        (string.Equals(pane.BubbleResourceUrl, page.Url, StringComparison.OrdinalIgnoreCase) ||
+                         string.Equals(pane.Url, page.Url, StringComparison.OrdinalIgnoreCase) ||
                          string.Equals(pane.View.CoreWebView2?.Source, page.Url, StringComparison.OrdinalIgnoreCase)));
                 }
 
@@ -2083,7 +2087,8 @@ public partial class MainWindow : Window
                             ? _workspacePanes.FirstOrDefault(pane =>
                                 pane.IsBubbleWindow &&
                                 string.Equals(pane.BubbleId, bubbleId, StringComparison.Ordinal) &&
-                                string.Equals(pane.Url, targetUrl, StringComparison.OrdinalIgnoreCase))
+                                (string.Equals(pane.BubbleResourceUrl, targetUrl, StringComparison.OrdinalIgnoreCase) ||
+                                 string.Equals(pane.Url, targetUrl, StringComparison.OrdinalIgnoreCase)))
                             : null;
                         if (existingBubblePane is not null)
                         {
