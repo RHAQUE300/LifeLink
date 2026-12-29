@@ -119,8 +119,11 @@ assert.ok(host.includes("control && e.Key == Key.W"), 'Ctrl+W must remain handle
 assert.ok(host.includes("public bool IsBubbleWindow { get; set; }"), 'Bubble windows must carry an explicit identity separate from normal WebView2 panes');
 assert.ok(host.includes("public string BubbleId { get; set; } = \"\";"), 'Bubble panes must retain the owning Bubble identifier');
 assert.ok(app.includes("bubbleWindow:selectedApp.bubbleWindow===true"), 'Bubble context must be sent through the JavaScript/native WebView2 bridge');
-assert.ok(host.includes("createNewPane: true") && host.includes("isBubbleWindow: true") && host.includes("bubbleId: bubbleId"),
-  'Bubble launches must always create a separate persistent switcher pane');
+assert.ok(host.includes("bubbleWindow || openInNewPane") &&
+  host.includes("createNewPane: true") &&
+  host.includes("isBubbleWindow: bubbleWindow") &&
+  host.includes('bubbleId: bubbleWindow ? bubbleId : ""'),
+  'Bubble launches and explicitly requested links must create a separate persistent switcher pane with Bubble identity');
 const bubbleCloseStart = host.indexOf("if (control && e.Key == Key.W)");
 const bubbleCloseEnd = host.indexOf("if (e.Key == Key.Escape)", bubbleCloseStart);
 const bubbleClose = host.slice(bubbleCloseStart, bubbleCloseEnd);
