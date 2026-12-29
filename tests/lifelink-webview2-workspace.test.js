@@ -371,7 +371,7 @@ assert.match(host, /core\.PermissionRequested \+= App_PermissionRequested/,
 // not proof that WebView2 created the pane. Closed/failed panes must be eligible
 // for automatic reopening the next time their Task Bubble is visited.
 assert.match(app, /function lifeLinkBubblePendingPageSet\(bubbleId\)/);
-assert.match(app, /pending\\.add\\(url\\);count\\+\\+/);
+assert.match(app, /pending\.add\(url\);count\+\+/);
 assert.match(app, /lifelink\\.bubblePaneOpened[\\s\\S]*?opened\\.add\\(safe\\)/);
 assert.match(app, /lifelink\\.bubblePaneClosed[\\s\\S]*?opened\\.delete\\(safe\\)/);
 assert.match(host, /PostBubblePaneState\\("lifelink\\.bubblePaneOpened", bubbleId, target\\.AbsoluteUri\\)/);
