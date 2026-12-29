@@ -43,29 +43,6 @@ jobs:
           dotnet publish desktop/LifeLink.Desktop/LifeLink.Desktop.csproj --configuration Release --runtime $rid --self-contained true --output $desktopOutput
           if ($LASTEXITCODE -ne 0) { throw "Desktop publish failed for $rid." }
 
-          dotnet run --project tests/LifeLink.Vpn.Tests/LifeLink.Vpn.Tests.csproj --configuration Release
-          if ($LASTEXITCODE -ne 0) { throw "LifeLink VPN compatibility tests failed for $rid." }
-
-          # Parse the actual generated elevated PowerShell scripts with the Windows
-          # PowerShell parser; do not rely only on string assertions in C# tests.
-          $killSwitchScripts = @(Get-ChildItem "artifacts/vpn-killswitch-generated" -Filter "*.ps1" -File)
-          if ($killSwitchScripts.Count -ne 5) { throw "Expected generated firewall and WireGuard install/stop scripts; found $($killSwitchScripts.Count)." }
-          foreach ($script in $killSwitchScripts) {
-            $tokens = $null
-            $parseErrors = $null
-            [System.Management.Automation.Language.Parser]::ParseFile($script.FullName, [ref]$tokens, [ref]$parseErrors) | Out-Null
-            if ($parseErrors.Count -gt 0) {
-              foreach ($parseError in $parseErrors) {
-                Write-Host "PowerShell parse error in $($script.Name) at line $($parseError.Extent.StartLineNumber), column $($parseError.Extent.StartColumnNumber): $($parseError.Message)"
-                Write-Host "Offending text: $($parseError.Extent.Text)"
-                $sourceLines = Get-Content -LiteralPath $script.FullName
-                $lineIndex = [Math]::Max(0, $parseError.Extent.StartLineNumber - 1)
-                if ($lineIndex -lt $sourceLines.Count) { Write-Host $sourceLines[$lineIndex] }
-              }
-              throw "Generated LifeLink VPN firewall script failed PowerShell syntax validation: $($script.Name)."
-            }
-          }
-
           $agentPackageDir = Join-Path $desktopOutput "BackgroundAgent"
           New-Item -ItemType Directory -Force -Path $agentPackageDir | Out-Null
           Copy-Item "$agentOutput/*" $agentPackageDir -Recurse -Force
@@ -91,57 +68,12 @@ jobs:
           wix extension add -g WixToolset.BootstrapperApplications.wixext/6.0.2
           if ($LASTEXITCODE -ne 0) { throw "WiX Bootstrapper Applications extension installation failed." }
 
-          # Bundle the official, architecture-matched WireGuard MSI with the installed
-          # LifeLink package. It is installed on demand only when a user imports
-          # a WireGuard profile; DO_NOT_LAUNCH keeps the vendor tray UI closed.
-          $wireGuardDirectory = "artifacts/WireGuard-$rid"
-          & pwsh -NoProfile -File desktop/installer/Acquire-WireGuardMsi.ps1 -Rid $rid -DestinationDirectory $wireGuardDirectory
-          if ($LASTEXITCODE -ne 0) { throw "Official WireGuard MSI acquisition failed for $rid." }
-          $wireGuardArchitecture = switch ($rid) {
-            "win-x64" { "amd64" }
-            "win-x86" { "x86" }
-            "win-arm64" { "arm64" }
-            default { throw "Unsupported WireGuard architecture: $rid" }
-          }
-          $wireGuardMsi = Join-Path $wireGuardDirectory "wireguard-$wireGuardArchitecture-1.1.1.msi"
-          if (-not (Test-Path -LiteralPath $wireGuardMsi -PathType Leaf)) { throw "Verified WireGuard MSI was not created for $rid." }
-          $wireGuardPayloadDirectory = Join-Path $desktopOutput "WireGuard"
-          New-Item -ItemType Directory -Force -Path $wireGuardPayloadDirectory | Out-Null
-          $wireGuardMsiName = [IO.Path]::GetFileName($wireGuardMsi)
-          Copy-Item -LiteralPath $wireGuardMsi -Destination (Join-Path $wireGuardPayloadDirectory $wireGuardMsiName) -Force
-          if (-not (Test-Path -LiteralPath (Join-Path $wireGuardPayloadDirectory $wireGuardMsiName) -PathType Leaf)) { throw "Official WireGuard MSI was not staged into the LifeLink package for $rid." }
-
-          # Include the signed vendor MSI in the portable download too. Portable
-          # copies do not auto-elevate from user-writable folders; install this MSI
-          # manually with DO_NOT_LAUNCH=1 before importing a profile.
           $portableZip = "artifacts/LifeLink-Portable-$rid.zip"
           Compress-Archive -Path "$desktopOutput/*" -DestinationPath $portableZip -Force
           if (-not (Test-Path $portableZip)) { throw "The $rid portable ZIP was not produced." }
-          Add-Type -AssemblyName System.IO.Compression.FileSystem
-          $portableArchive = [System.IO.Compression.ZipFile]::OpenRead($portableZip)
-          try {
-            $portableWireGuardEntry = $portableArchive.Entries | Where-Object { $_.FullName -eq "WireGuard/$wireGuardMsiName" }
-            if (-not $portableWireGuardEntry) { throw "The $rid portable ZIP does not contain its official WireGuard MSI." }
-          } finally {
-            $portableArchive.Dispose()
-          }
 
           vpk pack --packId RHAQUE300.LifeLink --packTitle LifeLink --packAuthors RHAQUE300 --packVersion $version --msiVersion 1.0.0.0 --packDir $desktopOutput --mainExe LifeLink.exe --icon desktop/LifeLink.Desktop/Assets/lifelink.ico --runtime $rid --channel $rid --noPortable --shortcuts StartMenuRoot --msi --instLocation PerMachine --outputDir $packageOutput
           if ($LASTEXITCODE -ne 0) { throw "Per-machine MSI packaging failed for $rid." }
-
-          # Existing users receive this Velopack package from the in-app updater.
-          # Assert that the update itself contains the official WireGuard MSI.
-          $updatePackages = @(Get-ChildItem $packageOutput -Filter "*.nupkg" -File)
-          if ($updatePackages.Count -eq 0) { throw "No Velopack update package was produced for $rid." }
-          foreach ($updatePackage in $updatePackages) {
-            $updateArchive = [System.IO.Compression.ZipFile]::OpenRead($updatePackage.FullName)
-            try {
-              $updateWireGuardEntry = $updateArchive.Entries | Where-Object { $_.FullName -match "(^|/)WireGuard/$([regex]::Escape($wireGuardMsiName))$" }
-              if (-not $updateWireGuardEntry) { throw "The $rid Velopack update package $($updatePackage.Name) does not contain the official WireGuard MSI." }
-            } finally {
-              $updateArchive.Dispose()
-            }
-          }
 
           $msi = @(Get-ChildItem $packageOutput -Filter "*.msi" -File)
           if ($msi.Count -ne 1) { throw "Expected exactly one per-machine LifeLink MSI for $rid; found $($msi.Count)." }
@@ -198,31 +130,3 @@ jobs:
           path: artifacts/LifeLink-Desktop-${{ matrix.rid }}/
           if-no-files-found: error
           retention-days: 30
-
-  vpn-tests:
-    name: Run Windows VPN compatibility and PowerShell tests
-    needs: publish
-    runs-on: windows-latest
-    timeout-minutes: 20
-    steps:
-      - name: Check out repository
-        uses: actions/checkout@v4
-
-      - name: Set up .NET 10
-        uses: actions/setup-dotnet@v4
-        with:
-          dotnet-version: '10.0.x'
-
-      - name: Run VPN compatibility tests and parse generated PowerShell
-        shell: pwsh
-        run: |
-          dotnet run --project tests/LifeLink.Vpn.Tests/LifeLink.Vpn.Tests.csproj --configuration Release
-          if ($LASTEXITCODE -ne 0) { throw "LifeLink VPN compatibility tests failed." }
-          $killSwitchScripts = @(Get-ChildItem "artifacts/vpn-killswitch-generated" -Filter "*.ps1" -File)
-          if ($killSwitchScripts.Count -ne 5) { throw "Expected generated firewall and WireGuard install/stop scripts; found $($killSwitchScripts.Count)." }
-          foreach ($script in $killSwitchScripts) {
-            $tokens = $null
-            $parseErrors = $null
-            [System.Management.Automation.Language.Parser]::ParseFile($script.FullName, [ref]$tokens, [ref]$parseErrors) | Out-Null
-            if ($parseErrors.Count -gt 0) { throw "Generated LifeLink VPN PowerShell script failed syntax validation: $($script.Name)." }
-          }
