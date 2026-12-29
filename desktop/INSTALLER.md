@@ -18,7 +18,7 @@ On Windows on ARM, prefer the native ARM64 setup.
 2. Approve the Windows administrator prompt for the machine-wide LifeLink installation.
 3. Launch LifeLink from the Windows Start menu.
 
-The setup EXE is an offline WiX bundle containing the LifeLink MSI. It installs LifeLink only and does not install, bundle, configure or manage a VPN client. Users who already have a VPN may continue using it independently.
+The setup EXE is an offline WiX bundle containing the LifeLink MSI. It installs LifeLink and its own desktop/background components.
 
 The default destination is `C:\Program Files\RHAQUE300\LifeLink`. The Windows setup bundle is not currently signed with a LifeLink code-signing certificate, so SmartScreen or an unknown-publisher prompt may appear.
 
