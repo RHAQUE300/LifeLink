@@ -376,7 +376,13 @@ assert.match(app, /lifelink\.bubblePaneOpened[\s\S]*?opened\.add\(safe\)/);
 assert.match(app, /lifelink\.bubblePaneClosed[\s\S]*?opened\.delete\(safe\)/);
 assert.match(host, /PostBubblePaneState\("lifelink\.bubblePaneOpened", bubbleId, target\.AbsoluteUri\)/);
 assert.match(host, /PostBubblePaneState\("lifelink\.bubblePaneOpenFailed", bubbleId, target\.AbsoluteUri\)/);
-assert.match(host, /PostBubblePaneState\("lifelink\.bubblePaneClosed", pane\.BubbleId, pane\.Url\)/);
+assert.match(host, /PostBubblePaneState\("lifelink\.bubblePaneClosed", pane\.BubbleId, pane\.BubbleResourceUrl\)/);
+assert.match(host, /public string BubbleResourceUrl \\{ get; set; \\} = "";/,
+  'the native pane must retain its original Bubble resource URL separately from redirect destinations');
+assert.match(host, /pane\\.BubbleResourceUrl, page\\.Url/,
+  're-entering a Bubble must reuse a pane even when the website redirected to another URL');
+assert.match(host, /pane\\.BubbleResourceUrl, targetUrl/,
+  'individual Bubble link opens must deduplicate against the original URL after redirects');
 // Closing a website pane must also retire its pending Notification API objects
 // so stale notification cards cannot point at disposed WebView2 instances.
 assert.match(host, /CloseWebNotificationsForPane\(pane\)/);
