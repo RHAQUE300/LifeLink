@@ -84,6 +84,10 @@ const resource = state.resources.find(item => item.title === 'Chemistry revision
 assert.ok(resource, 'quick links must be indexed as resources');
 assert.ok(Array.isArray(resource.sourceObservations) && resource.sourceObservations.some(item => item.status === 'present'),
   'Bubble Engine resource collection must persist a source observation in the shared Resource Index');
+assert.ok(state.resourceIndex.sources['lifelink:quicklinks'],
+  'quicklinks must share one stable source record instead of creating one source per individual link');
+assert.equal(Object.keys(state.resourceIndex.sources).filter(key => key.startsWith('quicklink:')).length, 0,
+  'individual quicklink IDs must remain source item identities, not proliferate source records');
 assert.ok(engine.resourcesForBubble(chemistryBubble.id).some(item => item.id === resource.id),
   'related resources must be linked automatically to the matching Bubble');
 assert.equal(engine.resourcesForBubble(chemistryBubble.id).length, 15,
