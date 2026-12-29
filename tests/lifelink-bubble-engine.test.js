@@ -138,7 +138,7 @@ assert.ok(appHtml.includes("class=\"todo-style-select\"") &&
 
 assert.ok(appHtml.includes("task:(id)=>renderTaskBubblePage(id)"),
   'task links from Bubbles must open the dedicated Task Bubble detail page');
-assert.ok(appHtml.includes("function taskBubblePageLinkGroups(tasks,resources)") &&
+assert.ok(appHtml.includes("function taskBubblePageLinkGroups(tasks,resources,events=[])") &&
   appHtml.includes('class="task-bubble-link-group"') &&
   appHtml.includes('data-a="taskBubbleOpenLink"'),
   'the Bubble Links section must group repeated website links into collapsible lists and open them through the Bubble-aware browser action');
@@ -147,3 +147,11 @@ assert.ok(appHtml.includes("function renderTaskBubblePage(taskId)") &&
   'the Task Bubble page must show its full linked resource list');
 
 console.log('LifeLink Task Bubble Engine and Bubble UI tests passed.');
+
+assert.ok(appHtml.includes("(events||[]).forEach(addEventLinks)") &&
+  appHtml.includes("event?.webLink") && appHtml.includes("event?.description"),
+  'calendar event URLs must join the same domain-grouped Bubble link collection');
+assert.ok(appHtml.includes("if(engine){engine.bindState(S);if(engine.reconcile(S))save()}"),
+  'opening an older Bubble must reconcile its existing task, resource and calendar relationships');
+assert.ok(appHtml.includes(".slice(0,16)") && appHtml.includes("bubbleWindow:true,bubbleId"),
+  'Focus workspaces must retain all supported links and Bubble links must open in native WebView2 windows');
