@@ -5486,6 +5486,8 @@ function taskBubblePageLinkGroups(tasks,resources,events=[]){
  (tasks||[]).forEach(task=>{
   (S.pageProgress||[]).filter(page=>String(page.taskId||'')===String(task.id)).forEach(page=>add(page.title||task.title,page.url));
   (Array.isArray(task.links)?task.links:[]).forEach(link=>add(link&&(link.t||link.title)||task.title,link&&(link.u||link.url||link.href)));
+  const taskNotes=String(task.notes||task.description||'');
+  (taskNotes.match(/https?:\\/\\/[^\\s<>"')\\]]+/gi)||[]).forEach(url=>add(task.title,String(url).replace(/[.,;:!?]+$/,'')));
  });
  (events||[]).forEach(addEventLinks);
  const groups=new Map();
@@ -7690,6 +7692,7 @@ function microsoftSyncApplyRemoteEvent(local,remote,account){
     local.time=allDay||startValue.length<=10?"":startValue.slice(11,16);
     local.location=String(remote.location?.displayName||remote.location||"").slice(0,500);
     local.description=String(remote.body?.content||local.description||"").slice(0,4000);
+    local.webLink=String(remote.webLink||local.webLink||"");
     const remoteStart=Date.parse(start.dateTime||""),remoteEnd=Date.parse(end.dateTime||"");
     local.microsoft365DurationMinutes=allDay?1440:remoteStart&&remoteEnd>remoteStart?Math.max(15,Math.min(10080,Math.round((remoteEnd-remoteStart)/60000))):60;
     const startDay=Date.parse(String(start.date||start.dateTime||"").slice(0,10)+"T00:00:00Z"),endDay=Date.parse(String(end.date||end.dateTime||"").slice(0,10)+"T00:00:00Z");
