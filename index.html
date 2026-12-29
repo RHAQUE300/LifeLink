@@ -3805,6 +3805,8 @@ function lifeLinkDesktopMessage(event){
   lifeLinkReceiveWebNotification(message);
  }else if(message.type==='lifelink.webNotificationClosed'){
   lifeLinkCloseWebNotification(message);
+ }else if(message.type==='lifelink.bubblePaneOpened'||message.type==='lifelink.bubblePaneClosed'||message.type==='lifelink.bubblePaneOpenFailed'){
+  lifeLinkHandleBubblePaneMessage(message);
  }else if(message.type==='lifelink.websiteClosed'){
   closeBrowser();
  }else if(message.type==='lifelink.websiteNavigation'){
@@ -5630,19 +5632,35 @@ function lifeLinkBubbleOpenedPageSet(bubbleId){
  if(!(opened instanceof Set)){opened=new Set();window.__lifelinkBubbleOpenedPages.set(id,opened)}
  return opened;
 }
+function lifeLinkBubblePendingPageSet(bubbleId){
+ const id=String(bubbleId||'');
+ if(!id)return null;
+ if(!(window.__lifelinkBubblePendingPages instanceof Map))window.__lifelinkBubblePendingPages=new Map();
+ let pending=window.__lifelinkBubblePendingPages.get(id);
+ if(!(pending instanceof Set)){pending=new Set();window.__lifelinkBubblePendingPages.set(id,pending)}
+ return pending;
+}
 function lifeLinkMarkBubblePageOpen(bubbleId,url){
- const opened=lifeLinkBubbleOpenedPageSet(bubbleId),safe=lpeSafePageUrl(url);
- if(opened&&safe)opened.add(safe);
+ const pending=lifeLinkBubblePendingPageSet(bubbleId),safe=lpeSafePageUrl(url);
+ if(pending&&safe)pending.add(safe);
+}
+function lifeLinkHandleBubblePaneMessage(message){
+ const bubbleId=String(message?.bubbleId||''),safe=lpeSafePageUrl(message?.url);
+ if(!bubbleId||!safe)return;
+ const opened=lifeLinkBubbleOpenedPageSet(bubbleId),pending=lifeLinkBubblePendingPageSet(bubbleId);
+ if(!opened||!pending)return;
+ if(message.type==='lifelink.bubblePaneOpened'){pending.delete(safe);opened.add(safe)}
+ else if(message.type==='lifelink.bubblePaneClosed'||message.type==='lifelink.bubblePaneOpenFailed'){pending.delete(safe);opened.delete(safe)}
 }
 function lifeLinkOpenTaskBubblePagesAutomatically(bubbleId,bubbleName,pages){
  const key=String(bubbleId||'');
  if(!key||!lifeLinkDesktopHostReady||!lifeLinkDesktopNativeWebsiteViewer)return 0;
- const opened=lifeLinkBubbleOpenedPageSet(key);
- if(!opened)return 0;
+ const opened=lifeLinkBubbleOpenedPageSet(key),pending=lifeLinkBubblePendingPageSet(key);
+ if(!opened||!pending)return 0;
  let count=0;
  for(const item of Array.isArray(pages)?pages:[]){
   const url=lpeSafePageUrl(item?.url);
-  if(!url||opened.has(url))continue;
+  if(!url||opened.has(url)||pending.has(url))continue;
   const name=String(item?.title||new URL(url).hostname).slice(0,120);
   const sent=lifeLinkDesktopSend({
    type:'lifelink.openWebApp',url,name,
@@ -5651,7 +5669,7 @@ function lifeLinkOpenTaskBubblePagesAutomatically(bubbleId,bubbleName,pages){
    openInNewPane:true
   });
   if(!sent)break;
-  opened.add(url);count++;
+  pending.add(url);count++;
  }
  return count;
 }
