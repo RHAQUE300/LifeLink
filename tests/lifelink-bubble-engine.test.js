@@ -139,7 +139,8 @@ assert.ok(appHtml.includes("const id=String(data.event||'')") &&
   appHtml.includes("engine.linkEventToBubble(id,key)"),
   'manual Bubble event links must submit a stable event ID');
 assert.ok(appHtml.includes("bubbleWindow:selectedApp.bubbleWindow===true") &&
-  appHtml.includes("bubbleId:String(selectedApp.bubbleId||'')"),
+  appHtml.includes("bubbleId:String(selectedApp.bubbleId||'')") &&
+  appHtml.includes("bubbleName:String(selectedApp.bubbleName||'')"),
   'Bubble resource opens must carry their Bubble identity into the native WebView2 host');
 assert.ok(appHtml.includes("function calendarMergeDuplicateExternalEvents()") &&
   appHtml.includes("if(calendarMergeDuplicateExternalEvents())save();"),
@@ -171,5 +172,18 @@ assert.match(engineSource, /openExternal:\s*options\?\.openExternal\s*===\s*true
 assert.ok(appHtml.includes("function renderTaskBubblePage(taskId)") &&
   appHtml.includes("const linkCount=linkGroups.reduce"),
   'the Task Bubble page must show its full linked resource list');
+
+
+assert.ok(appHtml.includes("engine.openResource(id,{bubbleId:key,bubbleName:taskBubbleNameForId(key)})") &&
+  appHtml.includes("Resource linked to Bubble and opened in WebView2."),
+  'a resource newly linked to a Bubble must immediately open in an independent native WebView2 pane');
+assert.ok(appHtml.includes("links.forEach((link,index)=>openBrowser(link.url") &&
+  appHtml.includes("Calendar event linked and its links opened in WebView2."),
+  'newly linked calendar meeting and event URLs must open in independent Bubble panes');
+assert.ok(appHtml.includes("data-bubble-name=\"'+esc(title)+'\"") &&
+  appHtml.includes("function taskBubbleNameForId(bubbleId)"),
+  'individual Bubble link controls must preserve their Bubble label into the side pane');
+assert.match(engineSource, /bubbleName:\s*String\(options\?\.bubbleName\s*\|\|\s*"Task Bubble"\)/,
+  'resource opens must preserve the human-readable Bubble name as well as its ID');
 
 console.log('LifeLink Task Bubble Engine and Bubble UI tests passed.');

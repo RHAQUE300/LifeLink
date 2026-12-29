@@ -747,7 +747,8 @@
       openInNewPane: true,
       openExternal: options?.openExternal === true,
       bubbleWindow: !!bubbleId,
-      bubbleId
+      bubbleId,
+      bubbleName: String(options?.bubbleName || "Task Bubble")
     };
     if (typeof openBrowser === "function") {
       openBrowser(resource.url, app);

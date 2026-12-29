@@ -17,7 +17,7 @@ assert.match(xaml, /x:Name="AppRailPanel"/, 'the scrollable app rail must exist'
 assert.match(xaml, /CornerRadius="28" ClipToBounds="True"/, 'the WebView2 pane must have visibly rounded outer corners');
 assert.match(xaml, /x:Name="AppDockLauncherButton"[^>]*Click="ToggleAppDock_Click"/, 'the Read button position must be replaced by the custom app dock launcher');
 assert.match(xaml, /x:Name="AppDockPanel" Width="640" Height="560"/, 'the app dock must size dynamically as a tall half-window launcher');
-assert.match(xaml, /x:Name="AppDockBlurImage"/, 'the app dock must use a subtle localized glass blur');
+assert.doesNotMatch(xaml, /x:Name="AppDockBlurImage"|BlurEffect|DropShadowEffect/, 'the app dock must retain its translucent tint without expensive live blur or shadow effects');
 assert.match(xaml, /Background="#BFEAF0F8"/, 'the app dock must retain a translucent glass tint');
 assert.match(xaml, /x:Name="AppDockItems" ItemWidth="140" ItemHeight="144"/, 'the app launcher must use a visual tile grid');
 assert.match(xaml, /TranslateTransform Y="-22"/, 'the app launcher must have an upward-origin entrance animation');
@@ -59,11 +59,8 @@ assert.match(bottomBarMotion, /From = currentY/);
 assert.match(bottomBarMotion, /transition != _bottomBarAnimationVersion/,
   'a stale hide animation must never collapse a newly shown bottom bar');
 assert.match(host, /AppBottomBar.IsHitTestVisible = true/, 'the revealed bottom dock must be interactive above WebView2');
-assert.match(xaml, /x:Name="AppBottomBarBlurImage"/, 'the bottom overlay must use its own localized blur crop');
-assert.match(xaml, /x:Name="AppRailBlurImage"/, 'the rail must use its own localized blur crop');
-assert.match(xaml, /x:Name="AppToolbarBlurImage"/, 'the toolbar must use a localized blur crop');
-assert.match(xaml, /<Grid\.ColumnDefinitions>[\s\S]*?<Image x:Name="AppToolbarBlurImage"/,
-  'toolbar grid property elements must be declared before visual children');
+assert.doesNotMatch(xaml, /App(?:Toolbar|Dock|Rail|HomeBar|BottomBar)BlurImage|BlurEffect|DropShadowEffect/,
+  'native browser overlays must not create expensive blur images or WPF drop shadows');
 
 assert.match(host, /private const int MaxWorkspacePanes = 16;/, 'the native workspace must support a larger live-window set for Bubble resources');
 assert.match(host, /new WebView2CompositionControl\s*\{/, 'split panes must create independent WebView2 controls');
@@ -107,7 +104,7 @@ assert.match(host, /AppBottomBar\.Clip = new RectangleGeometry/, 'the bottom nav
 assert.match(host, /AppDockPanel\.Clip = new RectangleGeometry/, 'the My Apps dock must be clipped to its rounded shape');
 assert.match(host, /AppDockPanel.Width = Math.Max\(360, \(AppPane.Width - 36\) \/ 2\)/, 'the app dock must occupy the left half of the WebView2 workspace');
 assert.match(host, /AppDockPanel.Height = Math.Max\(300, AppPane.Height - 94\)/, 'the app dock must extend through the available workspace height');
-assert.match(host, /SetLocalizedBlurCrop\(AppDockBlurImage/, 'the glass app dock must use a localized backdrop crop');
+assert.doesNotMatch(host, /SetLocalizedBlurCrop|RefreshLocalizedBackdropAsync|CaptureWorkspacePaneSnapshotAsync/, 'native overlay layout must not capture and crop WebView2 screenshots');
 
 assert.match(xaml, /Content="⊞  Apps" Click="BottomBarApps_Click"/, 'the compact bottom dock must expose only the Apps launcher');
 assert.match(xaml, /Content="⌄" Click="BottomBarHide_Click"/, 'the compact bottom dock must expose its Hide control');
@@ -157,10 +154,10 @@ assert.match(host, /_appRailDragStartPoint/,
   'dragging app entries must require a deliberate movement before opening a split');
 assert.match(host, /SuppressAppRailClickAfterDrop\(\)/,
   'dropping an app must not also trigger a click launch into the active pane');
-assert.match(host, /CapturePreviewAsync\(CoreWebView2CapturePreviewImageFormat\.Jpeg/,
-  'localized backdrop and window snapshots must use compressed JPEG captures');
-assert.match(host, /new CroppedBitmap\(_lifeLinkBackdrop, new Int32Rect/,
-  'overlay blur must use localized image crops');
+assert.match(host, /SendRecentWebsiteSnapshotAsync\(core, current\.AbsoluteUri, core\.DocumentTitle\)/,
+  'the optional recent-website snapshot feature must remain separate from the side-rail rendering path');
+assert.doesNotMatch(host, /new CroppedBitmap\(_lifeLinkBackdrop, new Int32Rect/,
+  'the native overlay must not capture and crop the full LifeLink page for visual blur');
 assert.doesNotMatch(host, /AppOverlayScrim\.Visibility\s*=\s*Visibility\.Visible/,
   'the full-screen dim scrim must not be shown');
 
@@ -203,12 +200,14 @@ assert.match(host, /MinHeight = splitter \? 8 : 150/,
   'stacked panes must retain a useful minimum height while resizing');
 assert.match(host, /pane\.Frame\.Margin = _workspacePanes\.Count > 1/,
   'split panes must have a consistent gutter instead of touching edge-to-edge');
-assert.match(host, /FromSeconds\(20\)/, 'open-window snapshots must be throttled to avoid repeated full WebView2 captures');
-assert.match(host, /_appRailVisible[\s\S]*?IsCapturingSnapshot/, 'open-window snapshots must be deferred and single-flight while the rail is hidden');
-assert.match(host, /DecodePixelWidth = 192/, 'open-window snapshots must be downsampled before display');
-assert.match(host, /DecodePixelWidth = 960/, 'the localized LifeLink backdrop must be downsampled before blur crops are generated');
-assert.match(host, /FromSeconds\(12\)/,
-  'localized backdrop screenshots must be throttled to reduce workspace interaction lag');
+assert.doesNotMatch(host, /CaptureWorkspacePaneSnapshotAsync|RefreshLocalizedBackdropAsync|UpdateLocalizedBlurImages/,
+  'side-rail snapshots and full-page backdrop captures must not run during browser navigation');
+assert.doesNotMatch(xaml, /BlurEffect|DropShadowEffect|App(?:Toolbar|Dock|Rail|HomeBar|BottomBar)BlurImage/,
+  'native browser chrome must avoid expensive live-blur and screenshot effects');
+assert.match(host, /lifelink-native-render-performance/,
+  'the LifeLink WebView2 document must receive its native rendering-performance stylesheet');
+assert.match(host, /backdrop-filter:blur\(8px\)/,
+  'the native LifeLink shell must reduce CSS backdrop blur work without flattening third-party sites');
 
 assert.match(app, /<script src="\.\/lifelink-native-overlay\.js"><\/script>/,
   'the shared native-overlay coordinator must load with the LifeLink shell');
@@ -271,9 +270,29 @@ assert.match(host, /if \(isBubbleWindow\) SetAppRailVisible\(true\)/,
   'opening an individual Bubble link must reveal the live WebView2 side rail');
 
 
-assert.match(host, /public Image\? SnapshotImage \{ get; set; \}/,
-  'each side-rail pane must retain its own snapshot image node');
-assert.match(host, /snapshotImage\.Source = bitmap;/,
-  'snapshot refreshes must update only the affected image instead of rebuilding the entire side rail');
+assert.doesNotMatch(host, /SnapshotImage|SnapshotCapturedUtc|IsCapturingSnapshot/,
+  'the live-window switcher must not capture thumbnail images from each WebView2 surface');
+
+
+assert.match(host, /GroupBy\(pane => pane\.BubbleId, StringComparer\.Ordinal\)/,
+  'open Bubble panes must be grouped by their owning Bubble identity');
+assert.match(host, /AddAppRailSectionHeading\(bubbleName, groupPanes\.Length, isBubble: true\)/,
+  'the side pane must label each Bubble group and show its open-link count');
+assert.match(host, /CreateAppRailPaneButton\(pane\)/,
+  'every open Bubble link must be represented by a selectable side-pane entry');
+assert.match(host, /public string BubbleName \{ get; set; \} = "";/,
+  'each WebView2 pane must retain the friendly Bubble name as well as its stable ID');
+assert.match(host, /bubbleName: isBubbleWorkspace \? bubbleName : ""/,
+  'Focus workspace pages must inherit their Bubble name');
+assert.match(host, /popupPane\.BubbleName = pane\.IsBubbleWindow \? pane\.BubbleName : ""/,
+  'popup tabs opened from Bubble links must remain inside the same Bubble group');
+assert.ok(host.includes("private bool HasOpenBubblePanes => _workspacePanes.Any(pane =>"),
+  'the side rail must detect when Bubble panes are still open');
+assert.ok(host.includes("if (HasOpenBubblePanes) return;") &&
+  host.includes("if (HasOpenBubblePanes && _appRailVisible)"),
+  'the Bubble link side rail must stay visible while Bubble panes remain open');
+assert.ok(host.includes("if (visible) _appRailHideTimer.Stop();"),
+  'reopening an already-visible Bubble rail must cancel an old hide timer');
+
 
 console.log('WebView2 workspace, multi-overlay compositor and storage-maintenance regressions passed.');
