@@ -35,9 +35,17 @@ These are delegated permissions for the signed-in account. The connection does n
 - OneNote notebooks, sections and pages
 - Microsoft To Do tasks and lists
 
-Availability of individual Graph operations still depends on the account type, Microsoft API support, Composio toolkit coverage and the user's Microsoft product entitlements. Excel workbook endpoints are not uniform: some operations explicitly support personal accounts while others (for example workbook recalculation) are documented as work/school-only. OneNote permissions are listed for personal accounts, but some personal-account OneNote Graph calls have been reported to fail token validation; treat OneNote as best-effort until verified against a real consumer account. A shared OAuth grant does not mean every service has a full local sync implementation.
+Availability of individual Graph operations still depends on the account type, Microsoft API support, Composio toolkit coverage and the user's Microsoft product entitlements. Excel workbook endpoints are not uniform: some operations explicitly support personal accounts while others (for example workbook recalculation) are documented as work/school-only. Microsoft documents delegated `Contacts.ReadWrite`, `Notes.Read` and `Notes.ReadWrite` as available for personal Microsoft accounts, and the OneNote Graph API supports personal or organisation accounts. The real consumer-account consent and operation flow still needs end-to-end validation against a connected personal account.
 
-LifeLink's continuous two-way mirror remains focused on **Outlook Calendar events and Microsoft To Do tasks**. Other authorised services can be used by connector and AI workflows where implemented; they are not silently represented as full local bidirectional mirrors.
+## AI Organizer context coverage
+
+When the AI Organizer is enabled and a Microsoft 365 account is active, its slower contextual scan also:
+- Reads up to 50 Outlook contacts, limited to display name, role, company and last-modified time. It does not copy contact email addresses, phone numbers or personal notes into the AI context.
+- Reads a bounded set of OneNote notebook/section metadata and the content of up to 10 recently modified OneNote pages per deep scan. Page HTML is sanitised before being added as AI context.
+
+This context is account-scoped and is not a local editable mirror. The AI Organizer can be disabled, or a Microsoft account can be deactivated in Connectors. A shared OAuth grant does not mean every service has a full local sync implementation.
+
+LifeLink's continuous two-way mirror remains focused on **Outlook Calendar events and Microsoft To Do tasks**. Contacts and OneNote are context sources for the AI Organizer in this implementation; they are not silently represented as fully bidirectional local mirrors.
 
 ## Work/school-only services
 
@@ -51,5 +59,7 @@ The implementation uses the existing Composio-managed OAuth connection and does 
 
 - [Composio Microsoft 365 toolkit](https://composio.dev/toolkits/microsoft_365)
 - [Microsoft Graph permissions reference](https://learn.microsoft.com/en-us/graph/permissions-reference)
+- [Microsoft Graph list notebooks (personal-account permissions)](https://learn.microsoft.com/en-us/graph/api/onenote-list-notebooks?view=graph-rest-1.0)
+- [Microsoft Graph create contact (personal-account permissions)](https://learn.microsoft.com/en-us/graph/api/user-post-contacts?view=graph-rest-1.0)
 - [Microsoft Graph To Do API](https://learn.microsoft.com/en-us/graph/api/resources/todo-overview?view=graph-rest-1.0)
 - [Microsoft Graph OneNote API](https://learn.microsoft.com/en-us/graph/api/resources/onenote-api-overview?view=graph-rest-1.0)
