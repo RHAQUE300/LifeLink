@@ -222,3 +222,33 @@ assert.ok(html.includes('S.appShelfOverrides=JSON.parse(JSON.stringify(entry.bef
 assert.ok(html.includes('S.appShelfOrder=Array.isArray(entry.before?.order)?entry.before.order.map(String):[]'),'undo must restore the exact prior app order');
 assert.ok(html.includes('function lifeLinkAppShelfHistoryPanel(grid)') && html.includes('data-a="apporganisehistory"'),'My Apps must expose a reviewable app-layout history');
 assert.ok(html.includes('override=S.appShelfOverrides?.[String(id)]||{}'),'the app shelf must apply only approved category overrides');
+
+
+// Execute the actual AI layout validator, not just a source-level presence check.
+const organiserStart = html.indexOf('const LIFE_LINK_APP_SHELF_CATEGORIES=');
+const organiserEnd = html.indexOf('async function lifeLinkAppShelfOrganise()', organiserStart);
+assert.ok(organiserStart >= 0 && organiserEnd > organiserStart, 'the app-shelf plan validator must be extractable');
+const organiserContext = {};
+vm.runInNewContext(html.slice(organiserStart, organiserEnd) + '\nglobalThis.parseAppShelfPlan=lifeLinkAppShelfParsePlan;', organiserContext);
+const organiserApps = [{id:'mail'},{id:'calendar'}];
+const validOrganiserPlan = organiserContext.parseAppShelfPlan(JSON.stringify({apps:[
+  {id:'mail',category:'Communication',order:0},
+  {id:'calendar',category:'Productivity',order:1}
+]}), organiserApps);
+assert.deepEqual(Array.from(validOrganiserPlan).map(item=>[item.id,item.category,item.order]),[
+  ['mail','Communication',0],['calendar','Productivity',1]
+]);
+assert.throws(()=>organiserContext.parseAppShelfPlan(JSON.stringify({apps:[
+  {id:'mail',category:'Communication',order:0},
+  {id:'calendar',category:'Productivity',order:0}
+]}),organiserApps),/invalid app, category or order|duplicated app position/,'duplicate positions must be rejected');
+assert.throws(()=>organiserContext.parseAppShelfPlan(JSON.stringify({apps:[
+  {id:'mail',category:'Communication',order:0},
+  {id:'calendar',category:'Productivity',order:2}
+]}),organiserApps),/contiguous/,'non-contiguous positions must be rejected');
+assert.throws(()=>organiserContext.parseAppShelfPlan(JSON.stringify({apps:[
+  {id:'mail',category:'Paid subscription',order:0},
+  {id:'calendar',category:'Productivity',order:1}
+]}),organiserApps),/invalid app, category or order/,'unknown categories must be rejected');
+assert.ok(html.includes("const safeApps=apps.map((app,index)=>({id:String(app.id),name:String(app.name||'App').slice(0,100),category:String(app.category||'Other').slice(0,80),description:String(app.detail||app.description||'').slice(0,160),currentOrder:index}))"),
+  'the AI organiser must send only app identity and short descriptive metadata, never URLs or account content');
