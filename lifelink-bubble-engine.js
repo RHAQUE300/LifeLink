@@ -744,6 +744,7 @@
       name: resource.title || "Bubble resource",
       url: resource.url,
       category: "Bubble resource",
+      openInNewPane: true,
       bubbleWindow: !!bubbleId,
       bubbleId
     };
