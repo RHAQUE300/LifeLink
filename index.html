@@ -2732,6 +2732,17 @@ function lifeLinkCloseWebNotification(message){
  if(islandMode==='notifications')refreshIsland();
  if(location.hash==='#/activity')render();
 }
+function lifeLinkDetachWebNotification(message){
+ const id=String(message?.id||'');
+ if(!id||!Array.isArray(S?.notifs))return;
+ const notification=S.notifs.find(item=>item.webViewNotification===true&&String(item.webViewNotificationId||'')===id);
+ if(!notification)return;
+ notification.webViewNotificationId='';
+ notification.webViewPaneId='';
+ save();
+ if(islandMode==='notifications')refreshIsland();
+ if(location.hash==='#/activity')render();
+}
 function recoveryOverdueTasks(){if(!S||!S.loggedIn||!Array.isArray(S.tasks))return [];const today=ymd(new Date());return S.tasks.filter(t=>t&&!t.done&&t.due&&isDate(t.due)&&t.due<today).sort((a,b)=>a.due.localeCompare(b.due))}
 function updateRecoveryButtonBadge(){const a=document.querySelector('.dk.go[href="#/recovery"]'),b=a&&a.querySelector('.recovery-count'),count=recoveryOverdueTasks().length,shortcut=lifeLinkAppsAreAvailable()?'Alt+5':'Alt+4',optionShortcut=lifeLinkAppsAreAvailable()?'Option+5':'Option+4',chromeShortcut=lifeLinkAppsAreAvailable()?'Ctrl+Alt+5':'Ctrl+Alt+4';if(b){b.textContent=count>99?'99+':String(count);b.style.display=count?'flex':'none'}if(a){a.title=count?'Recovery · '+count+' overdue task'+(count===1?'':'s')+' to review':'Recovery · '+shortcut+' ('+optionShortcut+' on Mac; '+chromeShortcut+' on Chromebook)';a.setAttribute('aria-keyshortcuts',shortcut);a.setAttribute('aria-label',count?'Recovery, '+count+' overdue task'+(count===1?'':'s'):'Recovery')}updateSmartBreakLauncher()}
 function checkRecoveryAlerts(){
@@ -3814,6 +3825,8 @@ function lifeLinkDesktopMessage(event){
   lifeLinkReceiveWebNotification(message);
  }else if(message.type==='lifelink.webNotificationClosed'){
   lifeLinkCloseWebNotification(message);
+ }else if(message.type==='lifelink.webNotificationDetached'){
+  lifeLinkDetachWebNotification(message);
  }else if(message.type==='lifelink.bubblePaneOpened'||message.type==='lifelink.bubblePaneClosed'||message.type==='lifelink.bubblePaneOpenFailed'){
   lifeLinkHandleBubblePaneMessage(message);
  }else if(message.type==='lifelink.websiteClosed'){
