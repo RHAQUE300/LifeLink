@@ -1499,7 +1499,11 @@ public partial class MainWindow : Window
 
     private void SetAppRailVisible(bool visible)
     {
-        if (_appRailVisible == visible) return;
+        if (_appRailVisible == visible)
+        {
+            if (visible) _appRailHideTimer.Stop();
+            return;
+        }
         _appRailVisible = visible;
         if (visible)
         {
@@ -1544,11 +1548,15 @@ public partial class MainWindow : Window
         if (!visible) _homeBarHideTimer.Stop();
     }
 
+    private bool HasOpenBubblePanes => _workspacePanes.Any(pane =>
+        pane.IsBubbleWindow && !string.IsNullOrWhiteSpace(pane.BubbleId));
+
     private void AppRail_MouseEnter(object sender, MouseEventArgs e) => _appRailHideTimer.Stop();
 
     private void AppRail_MouseLeave(object sender, MouseEventArgs e)
     {
         _appRailHideTimer.Stop();
+        if (HasOpenBubblePanes) return;
         _appRailHideTimer.Start();
     }
 
@@ -1563,6 +1571,11 @@ public partial class MainWindow : Window
     private void Window_PreviewMouseMove(object sender, MouseEventArgs e)
     {
         if (AppOverlayCanvas.Visibility != Visibility.Visible) return;
+        if (HasOpenBubblePanes && _appRailVisible)
+        {
+            _appRailHideTimer.Stop();
+            return;
+        }
         var point = e.GetPosition(this);
         // The real LifeLink header remains visible above the WebView2 pane;
         // do not reveal a second, synthetic title bar over it.
