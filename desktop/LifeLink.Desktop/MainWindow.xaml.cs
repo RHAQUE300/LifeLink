@@ -1785,38 +1785,66 @@ public partial class MainWindow : Window
                 return;
             }
 
-            var active = _activeWorkspacePane ?? _workspacePanes.FirstOrDefault();
-            foreach (var oldPane in _workspacePanes.ToArray())
-            {
-                if (ReferenceEquals(oldPane, active)) continue;
-                _workspacePanes.Remove(oldPane);
-                if (oldPane.View.Parent is Panel oldParent)
-                    oldParent.Children.Remove(oldPane.View);
-                if (oldPane.View != AppView)
-                    oldPane.View.Dispose();
-            }
-            _activeWorkspacePane = active;
-            RebuildWorkspaceLayout();
-
             var returnUrl = GetString(message, "returnUrl");
             if (!IsLifeLinkShellUri(returnUrl)) returnUrl = LifeLinkUrl;
             var bubbleId = GetString(message, "bubbleId");
             var bubbleName = GetString(message, "title");
             var isBubbleWorkspace = !string.IsNullOrWhiteSpace(bubbleId);
+
+            // A Focus workspace is another view over the user's open windows,
+            // not a destructive replacement of the current browser session.
+            // Keep every existing pane visible and reuse panes already opened
+            // automatically for this Bubble instead of navigating over them.
+            _workspaceShowOnlyActivePane = false;
+            RebuildWorkspaceLayout();
+
             var openedCount = 0;
-            for (var index = 0; index < validPages.Count; index++)
+            WorkspacePane? firstBubblePane = null;
+            foreach (var page in validPages)
             {
-                var page = validPages[index];
+                WorkspacePane? existingBubblePane = null;
+                if (isBubbleWorkspace)
+                {
+                    existingBubblePane = _workspacePanes.FirstOrDefault(pane =>
+                        pane.IsBubbleWindow &&
+                        string.Equals(pane.BubbleId, bubbleId, StringComparison.Ordinal) &&
+                        (string.Equals(pane.Url, page.Url, StringComparison.OrdinalIgnoreCase) ||
+                         string.Equals(pane.View.CoreWebView2?.Source, page.Url, StringComparison.OrdinalIgnoreCase)));
+                }
+
+                if (existingBubblePane is not null)
+                {
+                    firstBubblePane ??= existingBubblePane;
+                    ActivateWorkspacePane(existingBubblePane);
+                    openedCount++;
+                    continue;
+                }
+
                 var appId = "task-page:" + new Uri(page.Url).Host.ToLowerInvariant();
+                var createNewPane = _workspacePanes.Count > 0;
                 if (await OpenWebAppAsync(
                     page.Url, page.Name, returnUrl, appId,
-                    createNewPane: index > 0,
+                    createNewPane: createNewPane,
                     insertIndex: _workspacePanes.Count,
+                    showAsSingleWindow: false,
                     isBubbleWindow: isBubbleWorkspace,
                     bubbleId: isBubbleWorkspace ? bubbleId : "",
                     bubbleName: isBubbleWorkspace ? bubbleName : ""))
+                {
                     openedCount++;
+                    if (isBubbleWorkspace && firstBubblePane is null)
+                    {
+                        firstBubblePane = _workspacePanes.FirstOrDefault(pane =>
+                            pane.IsBubbleWindow &&
+                            string.Equals(pane.BubbleId, bubbleId, StringComparison.Ordinal) &&
+                            string.Equals(pane.Url, page.Url, StringComparison.OrdinalIgnoreCase));
+                    }
+                }
             }
+
+            if (firstBubblePane is not null)
+                ActivateWorkspacePane(firstBubblePane);
+
             StatusText.Text = openedCount == validPages.Count
                 ? "Focus workspace opened with " + openedCount + " independent WebView2 windows."
                 : "Focus workspace opened " + openedCount + " of " + validPages.Count + " requested windows.";
