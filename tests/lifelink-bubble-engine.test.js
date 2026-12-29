@@ -12,7 +12,8 @@ const context = {
   console
 };
 window.window = window;
-vm.runInNewContext(fs.readFileSync('lifelink-bubble-engine.js', 'utf8'), context);
+const engineSource = fs.readFileSync('lifelink-bubble-engine.js', 'utf8');
+vm.runInNewContext(engineSource, context);
 const engine = window.LifeLinkBubbleEngine;
 assert.ok(engine, 'Bubble Engine API must initialise');
 
