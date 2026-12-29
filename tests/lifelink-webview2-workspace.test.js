@@ -203,12 +203,14 @@ assert.match(host, /MinHeight = splitter \? 8 : 150/,
   'stacked panes must retain a useful minimum height while resizing');
 assert.match(host, /pane\.Frame\.Margin = _workspacePanes\.Count > 1/,
   'split panes must have a consistent gutter instead of touching edge-to-edge');
-assert.match(host, /FromSeconds\(20\)/, 'open-window snapshots must be throttled to avoid repeated full WebView2 captures');
-assert.match(host, /_appRailVisible[\s\S]*?IsCapturingSnapshot/, 'open-window snapshots must be deferred and single-flight while the rail is hidden');
-assert.match(host, /DecodePixelWidth = 192/, 'open-window snapshots must be downsampled before display');
-assert.match(host, /DecodePixelWidth = 960/, 'the localized LifeLink backdrop must be downsampled before blur crops are generated');
-assert.match(host, /FromSeconds\(12\)/,
-  'localized backdrop screenshots must be throttled to reduce workspace interaction lag');
+assert.doesNotMatch(host, /CaptureWorkspacePaneSnapshotAsync|RefreshLocalizedBackdropAsync|UpdateLocalizedBlurImages/,
+  'side-rail snapshots and full-page backdrop captures must not run during browser navigation');
+assert.doesNotMatch(xaml, /BlurEffect|DropShadowEffect|App(?:Toolbar|Dock|Rail|HomeBar|BottomBar)BlurImage/,
+  'native browser chrome must avoid expensive live-blur and screenshot effects');
+assert.match(host, /lifelink-native-render-performance/,
+  'the LifeLink WebView2 document must receive its native rendering-performance stylesheet');
+assert.match(host, /backdrop-filter:blur\(8px\)/,
+  'the native LifeLink shell must reduce CSS backdrop blur work without flattening third-party sites');
 
 assert.match(app, /<script src="\.\/lifelink-native-overlay\.js"><\/script>/,
   'the shared native-overlay coordinator must load with the LifeLink shell');
@@ -275,5 +277,19 @@ assert.match(host, /public Image\? SnapshotImage \{ get; set; \}/,
   'each side-rail pane must retain its own snapshot image node');
 assert.match(host, /snapshotImage\.Source = bitmap;/,
   'snapshot refreshes must update only the affected image instead of rebuilding the entire side rail');
+
+
+assert.match(host, /GroupBy\(pane => pane\.BubbleId, StringComparer\.Ordinal\)/,
+  'open Bubble panes must be grouped by their owning Bubble identity');
+assert.match(host, /AddAppRailSectionHeading\(bubbleName, groupPanes\.Length, isBubble: true\)/,
+  'the side pane must label each Bubble group and show its open-link count');
+assert.match(host, /CreateAppRailPaneButton\(pane\)/,
+  'every open Bubble link must be represented by a selectable side-pane entry');
+assert.match(host, /public string BubbleName \{ get; set; \} = "";/,
+  'each WebView2 pane must retain the friendly Bubble name as well as its stable ID');
+assert.match(host, /bubbleName: isBubbleWorkspace \? bubbleName : ""/,
+  'Focus workspace pages must inherit their Bubble name');
+assert.match(host, /popupPane\.BubbleName = pane\.IsBubbleWindow \? pane\.BubbleName : ""/,
+  'popup tabs opened from Bubble links must remain inside the same Bubble group');
 
 console.log('WebView2 workspace, multi-overlay compositor and storage-maintenance regressions passed.');
