@@ -3719,8 +3719,9 @@ function lifeLinkDesktopMessage(event){
  if(typeof message==='string'){try{message=JSON.parse(message)}catch(error){return}}
  if(!message||typeof message!=='object')return;
  if(message.type==='lifelink.hostReady'){
-  lifeLinkDesktopHostReady=true;lifeLinkUpdateAppsNavigation();
+  lifeLinkDesktopHostReady=true;
   lifeLinkDesktopNativeWebsiteViewer=message.nativeWebsiteViewer===true;
+  lifeLinkUpdateAppsNavigation();
   try{
    window.chrome?.webview?.postMessage({type:'lifelink.soundPreferences',volume:lifeLinkSoundLevel(),systemEnabled:S?.p?.systemSounds!==false});
    window.chrome?.webview?.postMessage({type:'lifelink.motionPreferences',reduced:S?.p?.motion==='reduced'});
@@ -5210,6 +5211,7 @@ function enterApp(msg){
   applyLifeLinkUiLayout();
   $('#app-header').style.display='flex';
   $('#dock').style.display='flex';
+  lifeLinkUpdateAppsNavigation();
   location.hash='#/home';
   render();badge();checkRecoveryAlerts();
   if(msg)toast(msg);
@@ -5440,7 +5442,7 @@ function localBookmarkBubblesHtml(){
  const groups=new Map();bookmarks.forEach(item=>{const key=item.folder||'Bookmarks';if(!groups.has(key))groups.set(key,[]);groups.get(key).push(item)});
  return '<section class="local-bookmark-bubbles"><div class="task-daily-heading" style="margin-top:18px"><div><h3>Imported browser library</h3><p class="sub">Bookmarks and recent history from selected device profiles · saved locally per LifeLink account</p></div><span class="tag">'+bookmarks.length+' links</span></div>'+Array.from(groups.entries()).map(([folder,items])=>'<details class="local-bookmark-group"><summary><b>'+esc(folder)+'</b><span>'+items.length+' links</span></summary><div class="local-bookmark-list">'+items.slice(0,20).map(item=>'<a href="#" data-a="localbookmarkopen" data-i="'+esc(item.id)+'"><span>↗</span><b>'+esc(item.title)+'</b><small>'+esc(new URL(item.url).hostname.replace(/^www\./,''))+'</small></a>').join('')+'</div><button class="btn pri" data-a="bookmarkworkspace" data-i="'+esc(folder)+'">Open focus workspace</button></details>').join('')+'</section>';
 }
-function renderFocusWorkspace(titleText,items){
+function renderFocusWorkspace(titleText,items,bubbleId=''){
  const maxItems=lifeLinkDesktopHostReady&&lifeLinkDesktopNativeWebsiteViewer?16:4;
  const valid=(Array.isArray(items)?items:[]).filter(item=>item&&/^https?:\/\//i.test(String(item.url||""))).slice(0,maxItems);
  if(!valid.length){toast("No linked pages are available in this Focus Bubble yet.");return}
@@ -5448,7 +5450,7 @@ function renderFocusWorkspace(titleText,items){
  // Keep the existing preview grid for ordinary browser/PWA sessions.
  if(lifeLinkDesktopHostReady&&lifeLinkDesktopNativeWebsiteViewer){
   const pages=valid.map(item=>({title:String(item.title||item.name||"Website").slice(0,120),url:lpeSafePageUrl(item.url)})).filter(item=>item.url);
-  if(pages.length&&lifeLinkDesktopSend({type:"lifelink.openWebWorkspace",title:String(titleText||"Focus").slice(0,120),returnUrl:location.href,pages}))return;
+  if(pages.length&&lifeLinkDesktopSend({type:"lifelink.openWebWorkspace",title:String(titleText||"Focus").slice(0,120),returnUrl:location.href,bubbleId:String(bubbleId||''),pages}))return;
  }
  const previous=$("lifelink-focus-workspace");if(previous)previous.remove();
  const overlay=document.createElement("div");overlay.className="focus-workspace-overlay";overlay.id="lifelink-focus-workspace";
@@ -5564,7 +5566,7 @@ function openTaskFocusWorkspace(encodedKey){
  const engine=window.LifeLinkBubbleEngine;if(engine)engine.bindState(S);
  const resources=engine&&typeof engine.resourcesForBubble==='function'?engine.resourcesForBubble(key):[];
  const events=engine&&typeof engine.eventsForBubble==='function'?engine.eventsForBubble(key):[];
- renderFocusWorkspace(group.source,taskBubblePageItems(group.tasks,resources,events));
+ renderFocusWorkspace(group.source,taskBubblePageItems(group.tasks,resources,events),key);
 }
 function smartNudgeHtml(kind){
  const content=kind==='notes'?{title:'',body:'',action:'newnote',label:'＋ Write a note'}:kind==='tasks'?{title:'Nothing on your task list yet',body:'Add one small next action. You can set a deadline later and let Focus Bubbles organise related work.',action:'newtask',label:'＋ Create a task'}:{title:'Make this space yours',body:'Add a website, or import a browser bookmarks export to create local Focus Bubbles on this device.',action:'apptab',label:'Explore apps'};
