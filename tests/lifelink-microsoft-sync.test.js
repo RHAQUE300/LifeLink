@@ -50,6 +50,9 @@ for (const slug of [
 assert.match(html, /calendarEnabled:true/);
 assert.match(html, /data-msync="calendarEnabled"/);
 assert.match(html, /item\.microsoft365EventId=String\(primary\.eventId\|\|""\)/);
+assert.ok(html.includes('"isOnlineMeeting","onlineMeeting","onlineMeetingProvider","attachments"') &&
+  html.includes('local.onlineMeetingUrl=String(remote.onlineMeeting?.joinUrl'),
+  "Outlook Calendar sync must preserve web, online-meeting and attachment URLs for Bubble grouping");
 assert.match(html, /remoteChanged=remoteUpdated>lastRemote/);
 assert.match(html, /localChanged=localUpdated>lastLocal/);
 assert.match(html, /Promise\.allSettled\(\[microsoftSyncTasks\(account\),microsoftSyncCalendar\(account\)\]\)/);
