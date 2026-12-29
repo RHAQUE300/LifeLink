@@ -7779,7 +7779,7 @@ async function microsoftSyncCalendar(account){
   const listed=await aiOrganiserMicrosoftPages(account,"MICROSOFT_365_GET_CALENDAR_VIEW",{
     start_datetime:from.toISOString(),end_datetime:to.toISOString(),top:250,
     timezone:Intl.DateTimeFormat().resolvedOptions().timeZone||"UTC",
-    select:["id","subject","start","end","isAllDay","location","body","lastModifiedDateTime","webLink","iCalUId","isCancelled","isOnlineMeeting","onlineMeeting","onlineMeetingProvider","attachments"]
+    select:["id","subject","start","end","isAllDay","location","body","lastModifiedDateTime","webLink","iCalUId","isCancelled","isOnlineMeeting","onlineMeeting","onlineMeetingProvider"]
   },["events","value","items"],20,4000,"page_token");
   if(listed.hasMore)throw new Error("Outlook returned more than 4,000 calendar events in the sync window; sync stopped to avoid incomplete reconciliation.");
   const seen=new Set();
