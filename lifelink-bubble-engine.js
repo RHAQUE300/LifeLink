@@ -555,6 +555,9 @@
             item && item.status === "pending" && item.resourceId === resource.id && item.bubbleId === bubble.id
           );
           if (legacy) { legacy.status = "accepted"; legacy.decidedAt = now(); }
+        } else if (shared.length && score >= 0.12) {
+          // Ambiguous one-topic matches are reviewable, never silently linked.
+          suggestResourceLink(state, resource, bubble, Math.min(0.79, 0.42 + score), "Shares the topic " + shared.slice(0, 2).join(", ") + " with this activity.");
         }
       });
     });
