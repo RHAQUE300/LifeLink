@@ -2047,6 +2047,30 @@ public partial class MainWindow : Window
                     }
                     break;
 
+                case "lifelink.openExternalBrowser":
+                {
+                    if (!TryGetSafeWebUri(GetString(root, "url"), out var externalTarget))
+                    {
+                        StatusText.Text = "LifeLink rejected that external URL. Only normal HTTP and HTTPS websites can open here.";
+                        break;
+                    }
+                    try
+                    {
+                        Process.Start(new ProcessStartInfo
+                        {
+                            FileName = externalTarget.AbsoluteUri,
+                            UseShellExecute = true
+                        });
+                        StatusText.Text = "Opened " + externalTarget.Host + " in your default browser.";
+                    }
+                    catch (Exception ex)
+                    {
+                        StatusText.Text = "Could not open the system browser: " + ex.Message;
+                        StartupDiagnostics.Write("Could not open an external website from LifeLink.", ex);
+                    }
+                    break;
+                }
+
                 case "lifelink.openWebApp":
                 {
                     var bubbleWindow = root.TryGetProperty("bubbleWindow", out var bubbleValue) &&
