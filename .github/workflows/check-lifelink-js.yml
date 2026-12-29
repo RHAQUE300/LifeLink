@@ -125,6 +125,8 @@ jobs:
         run: node tests/lifelink-microsoft-connection.test.js
       - name: Run Microsoft Contacts and OneNote context regressions
         run: node tests/lifelink-microsoft-context.test.js
+      - name: Run Microsoft Contacts and OneNote workspace regressions
+        run: node tests/lifelink-microsoft-workspace.test.js
       - name: Run Microsoft To Do bidirectional sync regression tests
         run: node tests/lifelink-microsoft-sync.test.js
       - name: Run Google sync and connected-service notification regressions

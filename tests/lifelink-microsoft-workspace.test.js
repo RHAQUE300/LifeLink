@@ -1,0 +1,15 @@
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const vm=require('node:vm');
+const source=fs.readFileSync('lifelink-microsoft-workspace.js','utf8');
+const window={};vm.runInNewContext(source,{window,URL,Date,Math,String,Number,Array,Set,Object,Map});
+const workspace=window.LifeLinkMicrosoftWorkspace;assert.ok(workspace);
+assert.deepEqual(Array.from(workspace.helpers.normaliseEmails('A@Example.com; b@example.com')).map(x=>x.address),['a@example.com','b@example.com']);
+assert.deepEqual(Array.from(workspace.helpers.normalisePhones('+61 400; +61 401')),['+61 400','+61 401']);
+assert.deepEqual(Array.from(workspace.helpers.findArray({data:{value:[{id:'x'}]}},['value'])).map(x=>x.id),['x']);
+assert.equal(workspace.helpers.findToken({data:{'@odata.nextLink':'https://graph.microsoft.com/next'}}),'https://graph.microsoft.com/next');
+assert.equal(workspace.helpers.escapeHtml('<script>'),'&lt;script&gt;');
+for(const tool of ['MICROSOFT_365_LIST_USER_CONTACTS','MICROSOFT_365_CREATE_CONTACT','MICROSOFT_365_UPDATE_CONTACT','MICROSOFT_365_DELETE_CONTACT'])assert.ok(source.includes(tool),'missing Outlook Contacts action '+tool);
+for(const tool of ['MICROSOFT_365_LIST_USER_NOTEBOOKS','MICROSOFT_365_LIST_USER_NOTEBOOK_SECTIONS','MICROSOFT_365_LIST_ME_SECTIONS_PAGES4','MICROSOFT_365_CREATE_ME_SECTIONS_PAGES','MICROSOFT_365_UPDATE_ME_PAGE_CONTENT','MICROSOFT_365_DELETE_USER_SECTIONS_PAGES'])assert.ok(source.includes(tool),'missing OneNote action '+tool);
+assert.ok(source.includes('data-a="microsoftworkspace"'),'Microsoft workspace actions must be wired into the app action dispatcher');
+console.log('LifeLink Microsoft Contacts and OneNote workspace tests passed.');
