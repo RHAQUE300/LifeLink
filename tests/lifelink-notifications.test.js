@@ -132,7 +132,7 @@ assert.match(html, /webViewNotificationId:id/,
   "website notification records must retain the native callback identity.");
 assert.match(html, /pushLifeLinkNotification\(notification,'webview:'\+id\)/,
   "each native notification event must receive a unique LifeLink identity so re-used website tags do not suppress future alerts.");
-assert.match(html, /webViewNotification===true\)setTimeout\(\(\)=>classifyNotificationsWithAI\(\)/,
+assert.match(html, /if\(!notificationIsSystem\(n\)&&n\.webViewNotification!==true\)setTimeout\(\(\)=>classifyNotificationsWithAI\(\)/,
   "raw website notification contents must not be sent to the AI classifier automatically.");
 assert.match(html, /notificationIsUseful\(n\)\|\|n\.webViewNotification===true/,
   "website notifications must appear in the LifeLink notification island without AI classification.");
