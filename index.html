@@ -1772,6 +1772,7 @@ html,body,*{scrollbar-width:none!important;scrollbar-color:transparent transpare
 .ll-resource-index-actions .btn{font-size:11px;padding:6px 11px}
 @media(max-width:560px){.ll-resource-index-actions .btn{flex:1}}
 </style>
+<style id="lifelink-app-shelf-organiser-v1">.ll-app-shelf-category{font-size:14px;margin:14px 0 2px;padding:0 2px;color:var(--mut)}.ll-app-shelf-history{padding:13px;margin-top:12px}.ll-app-shelf-history-row{display:grid;gap:3px;padding:9px 0;border-top:1px solid var(--gb);font-size:11px}.ll-app-shelf-history-row small{font-size:10px;color:var(--mut)}.ll-app-shelf-history-row span{font-weight:600}</style>
 <style id="lifelink-resource-graph-ui-v1">.ll-resource-graph-suggestions{display:grid;gap:8px;padding:12px;margin:8px 0 14px;border:1px solid var(--gb);border-radius:12px}.ll-resource-graph-suggestions>p{margin:0;font-size:11px}.ll-resource-graph-suggestion{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 0;border-top:1px solid var(--gb)}.ll-resource-graph-suggestion span{font-size:12px;flex:1;min-width:180px}.ll-resource-graph-suggestion small{font-size:10px;color:var(--mut);flex-basis:100%}.ll-resource-graph-suggestion .btn{font-size:10px;padding:5px 9px}</style>
 <style id="lifelink-task-bubble-page-v1">
 .task-bubble-page{display:grid;gap:14px;max-width:1120px;margin:0 auto}
@@ -6031,10 +6032,12 @@ function al(){
   if(!results.length&&!isUrl){const none=document.createElement('p');none.className='sub';none.textContent='No new catalogue matches. Search for another service or add a website by URL.';grid.appendChild(none)}
   return;
  }
- tools.replaceChildren();
+ tools.innerHTML='<div class="row" style="border:0;gap:8px;flex-wrap:wrap"><button class="btn pri" data-a="apporganise">✦ Smart organise</button><button class="btn" data-a="apporganiseundo" '+((S.appShelfAudit||[]).some(item=>item&&item.action==='ai-organise'&&!item.undoneAt)?'':'disabled')+'>Undo last</button><button class="btn" data-a="apporganisehistory">'+(U.appHistoryOpen?'Hide history':'History')+'</button></div><p class="sub" style="margin:0 0 10px">AI suggestions are previewed before applying. Only app names, categories and short descriptions are shared; app URLs, credentials and connected account contents are excluded.</p>';
  const entries=appShelfRecords();
  lifeLinkPublishDesktopAppCatalog();
- entries.forEach(app=>grid.appendChild(appCardNode(app,'mine','Added to My apps','Open app ↗','appopen',app.id,{name:'appremove',id:app.id,label:'Remove from My apps'})));
+ const groups=new Map();entries.forEach(app=>{const category=String(app.category||'Other');if(!groups.has(category))groups.set(category,[]);groups.get(category).push(app)});
+ groups.forEach((items,category)=>{const heading=document.createElement('h2');heading.className='ll-app-shelf-category';heading.textContent=category;heading.style.gridColumn='1/-1';grid.appendChild(heading);items.forEach(app=>grid.appendChild(appCardNode(app,'mine','Added to My apps','Open app ↗','appopen',app.id,{name:'appremove',id:app.id,label:'Remove from My apps'})))});
+ if(U.appHistoryOpen)lifeLinkAppShelfHistoryPanel(grid);
  if(!entries.length){const empty=document.createElement('div');empty.className='glass card smart-nudge';empty.style.padding='20px';empty.style.gridColumn='1/-1';const title=document.createElement('b');title.textContent='Your app shelf is empty';empty.appendChild(title);const text=document.createElement('p');text.className='sub';text.textContent='Add a desktop app from On device, a website from Discover, or a discovered site/PWA from Browser.';empty.appendChild(text);const button=document.createElement('button');button.className='btn pri';button.textContent='Explore apps';button.dataset.a='apptab';button.dataset.i='discover';empty.appendChild(button);grid.appendChild(empty)}
 }
 
@@ -6569,14 +6572,83 @@ function openGmailNotificationInMyApps(messageId){
 }
 function appShelfRecords(){
  const selected=Array.isArray(S.apps)?S.apps:[];
- return selected.map(id=>{
+ const records=selected.map(id=>{
   const app=(S.customApps||[]).find(item=>item.id===id)||(S.deviceApps||[]).find(item=>item.id===id)||APP_DISCOVERY_CATALOG.find(item=>item.id===id);
   if(!app)return null;
-  const saved=S.appLaunchPreferences?.[String(id)]||{};
-  return saved.url?{...app,url:saved.url}:app;
- }).filter(app=>app&&!String(app.id||'').startsWith('never-device:'))
-  .sort((a,b)=>String(a.name||'').localeCompare(String(b.name||''),undefined,{sensitivity:'base',numeric:true}));
+  const saved=S.appLaunchPreferences?.[String(id)]||{},override=S.appShelfOverrides?.[String(id)]||{};
+  return {...app,...(saved.url?{url:saved.url}:{}),...(override.category?{category:override.category}:{})};
+ }).filter(app=>app&&!String(app.id||'').startsWith('never-device:'));
+ const order=Array.isArray(S.appShelfOrder)?S.appShelfOrder.map(String):[];
+ return records.sort((a,b)=>{
+  const ai=order.indexOf(String(a.id)),bi=order.indexOf(String(b.id));
+  if(ai>=0||bi>=0){if(ai<0)return 1;if(bi<0)return-1;if(ai!==bi)return ai-bi}
+  return String(a.name||'').localeCompare(String(b.name||''),undefined,{sensitivity:'base',numeric:true});
+ });
 }
+const LIFE_LINK_APP_SHELF_CATEGORIES=['Productivity','Communication','Research & Learning','Creative','Development','Utilities','Entertainment','Other'];
+function lifeLinkAppShelfSnapshot(){
+ return{overrides:JSON.parse(JSON.stringify(S.appShelfOverrides||{})),order:Array.isArray(S.appShelfOrder)?S.appShelfOrder.map(String):[]};
+}
+function lifeLinkAppShelfParsePlan(raw,apps){
+ const source=String(raw||''),match=source.match(/\{[\s\S]*\}/);if(!match)throw new Error('The AI organiser did not return a JSON layout.');
+ const parsed=JSON.parse(match[0]),items=Array.isArray(parsed.apps)?parsed.apps:Array.isArray(parsed.layout)?parsed.layout:[];
+ if(items.length!==apps.length)throw new Error('The AI layout did not include every app exactly once.');
+ const allowed=new Set(LIFE_LINK_APP_SHELF_CATEGORIES),known=new Set(apps.map(app=>String(app.id))),seen=new Set(),plan=[];
+ for(const item of items){
+  const id=String(item?.id||''),category=String(item?.category||'').trim(),order=Number(item?.order);
+  if(!known.has(id)||seen.has(id)||!allowed.has(category)||!Number.isInteger(order)||order<0||order>apps.length*4)throw new Error('The AI layout contained an invalid app, category or order. No changes were applied.');
+  seen.add(id);plan.push({id,category,order});
+ }
+ if(seen.size!==apps.length)throw new Error('The AI layout omitted one or more apps. No changes were applied.');
+ return plan.sort((a,b)=>a.order-b.order);
+}
+async function lifeLinkAppShelfOrganise(){
+ const apps=appShelfRecords();if(!apps.length){toast('Add some apps before organising your shelf.');return}
+ const safeApps=apps.map((app,index)=>({id:String(app.id),name:String(app.name||'App').slice(0,100),category:String(app.category||'Other').slice(0,80),description:String(app.detail||app.description||'').slice(0,160),currentOrder:index}));
+ const consent='LifeLink will send only these app names, current categories and short descriptions to the free AI model selected in LifeLink. It will not send website URLs, app credentials, files, messages or account contents. AI will only suggest categories and order; nothing changes until you review and approve the preview.';
+ askConfirm('Smart Organise My Apps',consent,async()=>{
+  try{
+   const prompt='Organise this app shelf into clear, useful groups. Return JSON only in this exact shape: {"apps":[{"id":"exact supplied id","category":"one allowed category","order":0}]}. Include every supplied app exactly once. Allowed categories: '+LIFE_LINK_APP_SHELF_CATEGORIES.join(', ')+'. Use a contiguous order starting at 0. Do not invent apps, remove apps, rename apps, change URLs, change launch modes, or modify permissions. Prefer practical grouping by purpose, not generic categories. Apps: '+JSON.stringify(safeApps);
+   const raw=await callLLM([{role:'user',text:prompt}],{sys:'You are LifeLink Smart Organise. Produce a minimal, valid JSON layout only. You may classify and order app tiles, but may not change app identity, URLs, permissions, account connections or launch preferences.',webSearch:false,timeout:45000});
+   const plan=lifeLinkAppShelfParsePlan(raw,apps),byId=new Map(apps.map(app=>[String(app.id),app]));
+   const changes=plan.map((item,index)=>{const app=byId.get(item.id);return{id:item.id,name:String(app.name||'App'),from:String(app.category||'Other'),to:item.category,fromOrder:apps.findIndex(x=>String(x.id)===item.id),toOrder:index}}).filter(item=>item.from!==item.to||item.fromOrder!==item.toOrder);
+   if(!changes.length){toast('Your app shelf is already organised.');return}
+   const preview=changes.slice(0,14).map(item=>item.name+': '+item.from+' → '+item.to+(item.fromOrder!==item.toOrder?' · position '+(item.toOrder+1):'')).join('\n');
+   const summary='Review the proposed changes. '+changes.length+' app tile(s) will be regrouped/reordered. No app will be removed and no URL, permission, account or launch preference will change.\n\n'+preview+(changes.length>14?'\n…and '+(changes.length-14)+' more.':'');
+   askConfirm('Review app layout',summary,()=>{
+    const before=lifeLinkAppShelfSnapshot(),overrides={...(S.appShelfOverrides||{})};
+    plan.forEach(item=>{overrides[item.id]={...(overrides[item.id]||{}),category:item.category}});
+    S.appShelfOverrides=overrides;S.appShelfOrder=plan.map(item=>item.id);
+    if(!Array.isArray(S.appShelfAudit))S.appShelfAudit=[];
+    S.appShelfAudit.push({id:'app-layout-'+Date.now().toString(36),at:Date.now(),action:'ai-organise',provider:String(S.aiLastProvider||'free AI model'),before,after:lifeLinkAppShelfSnapshot(),changes,undoneAt:0});
+    S.appShelfAudit=S.appShelfAudit.slice(-30);save();U.appHistoryOpen=false;al();toast('App layout updated. You can undo it from My Apps → History.');
+   },()=>{});
+  }catch(error){toast('Smart Organise could not prepare a safe layout: '+String(error?.message||error).slice(0,220))}
+ },()=>{});
+}
+function lifeLinkAppShelfUndo(){
+ const audit=Array.isArray(S.appShelfAudit)?S.appShelfAudit:[],entry=[...audit].reverse().find(item=>item&&item.action==='ai-organise'&&!item.undoneAt);
+ if(!entry){toast('There is no app layout change to undo.');return}
+ askConfirm('Undo app layout','Restore the previous app categories and order from '+new Date(entry.at).toLocaleString()+'? Apps, URLs, permissions and account connections will remain untouched.',()=>{
+  S.appShelfOverrides=JSON.parse(JSON.stringify(entry.before?.overrides||{}));
+  S.appShelfOrder=Array.isArray(entry.before?.order)?entry.before.order.map(String):[];
+  entry.undoneAt=Date.now();save();al();toast('Previous app layout restored.');
+ },()=>{});
+}
+function lifeLinkAppShelfHistoryPanel(grid){
+ const audit=Array.isArray(S.appShelfAudit)?S.appShelfAudit.slice(-8).reverse():[];
+ const panel=document.createElement('section');panel.className='ll-app-shelf-history glass card';panel.style.gridColumn='1/-1';
+ const heading=document.createElement('b');heading.textContent='App layout history';panel.appendChild(heading);
+ if(!audit.length){const empty=document.createElement('p');empty.className='sub';empty.textContent='No app layout changes have been recorded yet.';panel.appendChild(empty)}
+ audit.forEach(entry=>{
+  const row=document.createElement('div');row.className='ll-app-shelf-history-row';
+  const summary=document.createElement('span');summary.textContent=new Date(entry.at).toLocaleString()+' · '+(entry.changes||[]).length+' app change(s) · '+(entry.undoneAt?'Undone':'Applied');row.appendChild(summary);
+  const detail=document.createElement('small');detail.textContent=(entry.changes||[]).slice(0,4).map(change=>change.name+': '+change.from+' → '+change.to).join(' · ');row.appendChild(detail);
+  panel.appendChild(row);
+ });
+ grid.appendChild(panel);
+}
+
 function lifeLinkBrowserCanonicalSite(value){
  try{const parsed=new URL(String(value||''));if(!['http:','https:'].includes(parsed.protocol)||parsed.username||parsed.password)return '';return parsed.hostname.toLowerCase().replace(/^www\./,'').replace(/\.$/,'')}catch{return ''}
 }
@@ -11713,6 +11785,9 @@ const X=(i,b,clickEvent)=>{const taskId=String(i??''),t=S.tasks.find(x=>String(x
  resourcerename:()=>{const resource=(S.resources||[]).find(item=>String(item.id)===String(i));if(!resource)return;ask('Rename resource',[['title','Resource title*','text']],{title:resource.title||''},data=>{const title=String(data.title||'').trim().slice(0,180);if(!title){toast('Enter a resource title.');return}resource.title=title;resource.userEditedTitle=true;resource.updatedAt=Date.now();save();al();toast('Resource renamed.')})},
   deviceimportall:()=>lifeLinkRequestBrowserImport(),
   devicerescan:()=>{if(!lifeLinkDesktopSend({type:'lifelink.refreshDeviceInventory'}))toast('The desktop companion is not connected')},
+ apporganise:()=>lifeLinkAppShelfOrganise(),
+ apporganiseundo:()=>lifeLinkAppShelfUndo(),
+ apporganisehistory:()=>{U.appHistoryOpen=!U.appHistoryOpen;al()},
  appadd:()=>addAppToShelf(i),
  appremove:()=>removeAppFromShelf(i),
  appopen:()=>{
@@ -11813,7 +11888,7 @@ document.addEventListener('change',e=>{
 });
 document.addEventListener('click',e=>{
   const b=e.target.closest('[data-a]');if(!b||!S||!S.loggedIn)return;
-  if(!lifeLinkAppsAreAvailable()&&/^(?:apptab|appadd|appremove|appopen|appweb|appcustom|deviceappadd|deviceimportall|devicerescan|desktopopen|resourcefilter|resourceopen|resourceadd|resourcelink|resourceunlink|resourcerename|resourcesuggestionaccept|resourcesuggestiondismiss|resourcerelationadd|resourcerelationremove|resourcerelationaccept|resourcerelationdismiss)$/.test(b.dataset.a||''))return;
+  if(!lifeLinkAppsAreAvailable()&&/^(?:apptab|appadd|appremove|appopen|appweb|appcustom|apporganise|apporganiseundo|apporganisehistory|deviceappadd|deviceimportall|devicerescan|desktopopen|resourcefilter|resourceopen|resourceadd|resourcelink|resourceunlink|resourcerename|resourcesuggestionaccept|resourcesuggestiondismiss|resourcerelationadd|resourcerelationremove|resourcerelationaccept|resourcerelationdismiss)$/.test(b.dataset.a||''))return;
   const a=e.target.closest('a[href]');if(a&&a!==b)return;   // a real link inside a clickable card: let the link win
   if(b.tagName==='A')e.preventDefault();
   const f=X(b.dataset.i,b,e)[b.dataset.a];if(f)f();
