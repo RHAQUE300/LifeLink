@@ -5,6 +5,7 @@ using System.Security.Cryptography;
 using Microsoft.Win32;
 using System.Text;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 
 namespace LifeLink.Desktop;
 
