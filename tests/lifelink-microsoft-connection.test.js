@@ -67,7 +67,7 @@ assert.match(worker, /accountType === "workspace"/,
   "Google Workspace sign-in must use the dedicated account path.");
 assert.match(html, /googleworkspaceconn:.*'workspace'/,
   "Google manager must expose a dedicated Workspace connection path.");
-assert.match(html, /＋ Work or school/);
+assert.match(html, /School or work account/);
 assert.match(worker, /authConfigId = await composioGoogleAuthConfig\(env\)/,
   "Personal Google connections must continue using the existing managed auth config.");
 assert.match(manager, /data-a="connectoraccounttoggle"/);
