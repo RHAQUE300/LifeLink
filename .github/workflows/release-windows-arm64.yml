@@ -88,6 +88,7 @@ jobs:
           node tests/lifelink-browser-background.test.js
           node tests/lifelink-workspace-search.test.js
           node tests/lifelink-deferred-features.test.js
+          node tests/lifelink-microsoft-context.test.js
           node --check lifelink-page-intelligence.js
           node --check lifelink-integrations.js
           node --check cloudflare-worker.js
