@@ -214,6 +214,13 @@ assert.match(host, /args\.IsSuccess && ReferenceEquals\(pane, _activeWorkspacePa
   'only the active pane may capture an explicitly enabled Recents snapshot');
 assert.match(app, /dockChildrenObserver\.observe\(dockContent,\{childList:true\}\)/,
   'Apps navigation inserted after the native handshake must trigger a fresh dock-width measurement');
+const bubbleOpenStart = host.indexOf('private async Task<bool> OpenWebAppAsync(');
+const bubbleOpenEnd = host.indexOf('private async void OpenWebApp(', bubbleOpenStart);
+const bubbleOpenSource = host.slice(bubbleOpenStart, bubbleOpenEnd);
+const shellRedirect = bubbleOpenSource.indexOf('if (IsLifeLinkShellUri(target))');
+assert.ok(shellRedirect >= 0 && bubbleOpenSource.indexOf('lifelink.bubblePaneOpenFailed', shellRedirect) < bubbleOpenSource.indexOf('ReturnToLifeLink(target.AbsoluteUri)', shellRedirect),
+  'LifeLink-internal Bubble URLs must clear their pending pane state instead of remaining permanently pending');
+
 assert.match(app, /lifeLinkBubbleOpenedPageSet/,
   'Task Bubble automatic pane opening must be tracked per Bubble to prevent refresh duplicates');
 assert.match(app, /lifeLinkOpenTaskBubblePagesAutomatically\(bubbleId,title,pages\)/,
