@@ -112,7 +112,7 @@ assert.ok(html.includes("if(U.appTab==='resources')") &&
   'the Resource Index tab must render indexed resources, support searching and filter availability');
 assert.ok(html.includes("resourceopen:()=>") && html.includes("openBrowser(resource.url"),
   'a resource entry must open its original destination through the shared Workspace Runtime');
-assert.ok(html.includes("resourcefilter:()=>") && html.includes("resource.sourceObservations"),
+assert.ok(html.includes("resourcefilter:()=>") && html.includes("resource.sourceObservations") && html.includes("resourceadd:()=>") && html.includes("resourcelink:()=>") && html.includes("resourceunlink:()=>") && html.includes("resourcerename:()=>"),
   'resource search and source-availability metadata must be visible in the Apps Resource Index');
 
 console.log('LifeLink app shelf, Resource Index and shared icon tests passed.');
