@@ -147,19 +147,24 @@
   function upsertResource(state, input) {
     // Keep the existing Bubble resource model in sync with the durable source-observation index.
     // Reuse the index's resolved record: legacy records may have a stable non-hash ID.
+    const sourceGroups = {
+      "task-link": "lifelink:tasks",
+      "tracked-page": "lifelink:page-progress",
+      "quicklink": "lifelink:quicklinks",
+      "recent-website": "lifelink:recently-opened",
+      "app": "lifelink:apps"
+    };
+    const sourceId = asText(input.sourceId || sourceGroups[input.type] || "lifelink-local", 180);
+    const sourceItemId = asText(input.sourceItemId || input.sourceRef || input.url, 240);
+    // Resource Index sourceRefs are canonical sourceId:itemId keys. Keep the
+    // Bubble Engine's legacy array on that same identity format as well.
+    const sourceRef = asText(sourceId + ":" + sourceItemId, 430);
     let indexedResource = null;
     if (window.LifeLinkResourceIndex && typeof window.LifeLinkResourceIndex.upsert === "function") {
-      const sourceGroups = {
-        "task-link": "lifelink:tasks",
-        "tracked-page": "lifelink:page-progress",
-        "quicklink": "lifelink:quicklinks",
-        "recent-website": "lifelink:recently-opened",
-        "app": "lifelink:apps"
-      };
       const indexed = window.LifeLinkResourceIndex.upsert(state, {
         ...input,
-        sourceId: input.sourceId || sourceGroups[input.type] || "lifelink-local",
-        sourceItemId: input.sourceItemId || input.sourceRef || input.url
+        sourceId,
+        sourceItemId
       });
       indexedResource = indexed?.resource || null;
     }
@@ -168,7 +173,6 @@
     const id = "resource:" + hash(url);
     let resource = indexedResource || state.resources.find(item => item &&
       (item.id === id || safeUrl(item.url) === url));
-    const sourceRef = asText(input.sourceRef, 240);
     const taskId = asText(input.taskId, 120);
     let changed = false;
     if (!resource) {
