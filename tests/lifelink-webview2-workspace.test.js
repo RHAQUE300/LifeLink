@@ -366,4 +366,20 @@ assert.match(host, /pending\.Notification\.ReportClosed\(\)/,
 assert.match(host, /core\.PermissionRequested \+= App_PermissionRequested/,
   'the LifeLink shell must use native website permission handling for notification permission requests');
 
+
+// Native pane lifecycle must be authoritative: a bridge post is only a request,
+// not proof that WebView2 created the pane. Closed/failed panes must be eligible
+// for automatic reopening the next time their Task Bubble is visited.
+assert.match(app, /function lifeLinkBubblePendingPageSet\\(bubbleId\\)/);
+assert.match(app, /pending\\.add\\(url\\);count\\+\\+/);
+assert.match(app, /lifelink\\.bubblePaneOpened[\\s\\S]*?opened\\.add\\(safe\\)/);
+assert.match(app, /lifelink\\.bubblePaneClosed[\\s\\S]*?opened\\.delete\\(safe\\)/);
+assert.match(host, /PostBubblePaneState\\("lifelink\\.bubblePaneOpened", bubbleId, target\\.AbsoluteUri\\)/);
+assert.match(host, /PostBubblePaneState\\("lifelink\\.bubblePaneOpenFailed", bubbleId, target\\.AbsoluteUri\\)/);
+assert.match(host, /PostBubblePaneState\\("lifelink\\.bubblePaneClosed", pane\\.BubbleId, pane\\.Url\\)/);
+// Closing a website pane must also retire its pending Notification API objects
+// so stale notification cards cannot point at disposed WebView2 instances.
+assert.match(host, /CloseWebNotificationsForPane\\(pane\\)/);
+assert.match(host, /PostWebNotificationMessage\\(new \\{ type = "lifelink\\.webNotificationClosed", id = entry\\.Key \\}\\)/);
+
 console.log('WebView2 workspace, multi-overlay compositor and storage-maintenance regressions passed.');
