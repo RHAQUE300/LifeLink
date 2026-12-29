@@ -1322,6 +1322,9 @@ public partial class MainWindow : Window
         if (!_workspacePanes.Remove(pane)) return;
         if (pane.View.Parent is Panel parent)
             parent.Children.Remove(pane.View);
+        CloseWebNotificationsForPane(pane);
+        if (pane.IsBubbleWindow)
+            PostBubblePaneState("lifelink.bubblePaneClosed", pane.BubbleId, pane.Url);
         if (pane.View != AppView)
             pane.View.Dispose();
 
@@ -1727,6 +1730,7 @@ public partial class MainWindow : Window
                 if (_workspacePanes.Count >= MaxWorkspacePanes)
                 {
                     StatusText.Text = "This workspace already has sixteen independent windows. Close one before adding another.";
+                    if (isBubbleWindow) PostBubblePaneState("lifelink.bubblePaneOpenFailed", bubbleId, target.AbsoluteUri);
                     return false;
                 }
 
@@ -1754,12 +1758,15 @@ public partial class MainWindow : Window
             UpdateNavigationButtons();
             SetToolbarVisible(false);
             pane.View.CoreWebView2?.Navigate(target.AbsoluteUri);
+            if (isBubbleWindow)
+                PostBubblePaneState("lifelink.bubblePaneOpened", bubbleId, target.AbsoluteUri);
             StatusText.Text = "Running " + displayName + " in an independent LifeLink WebView2 window…";
             return true;
         }
         catch (Exception ex)
         {
             StatusText.Text = "The native website surface could not open " + displayName + ": " + ex.Message;
+            if (isBubbleWindow) PostBubblePaneState("lifelink.bubblePaneOpenFailed", bubbleId, target.AbsoluteUri);
             if (_workspacePanes.Count == 0)
                 CollapseAppPaneImmediately();
             return false;
@@ -2082,6 +2089,7 @@ public partial class MainWindow : Window
                         {
                             ActivateWorkspacePane(existingBubblePane);
                             SetAppRailVisible(true);
+                            PostBubblePaneState("lifelink.bubblePaneOpened", bubbleId, targetUrl);
                             break;
                         }
                         _ = OpenWebAppAsync(
@@ -3037,6 +3045,43 @@ public partial class MainWindow : Window
         {
             _pendingWebNotifications.Remove(id);
             StartupDiagnostics.Write("Could not acknowledge a WebView2 notification as displayed.", ex);
+        }
+    }
+
+    private void PostBubblePaneState(string type, string bubbleId, string url)
+    {
+        if (string.IsNullOrWhiteSpace(bubbleId) || !TryGetSafeWebUri(url, out var safeUrl) ||
+            LifeLinkView.CoreWebView2 is null)
+            return;
+
+        try
+        {
+            LifeLinkView.CoreWebView2.PostWebMessageAsJson(JsonSerializer.Serialize(new
+            {
+                type,
+                bubbleId,
+                url = safeUrl.AbsoluteUri
+            }));
+        }
+        catch (Exception ex)
+        {
+            StartupDiagnostics.Write("Could not reconcile a Task Bubble WebView2 pane with the LifeLink UI.", ex);
+        }
+    }
+
+    private void CloseWebNotificationsForPane(WorkspacePane pane)
+    {
+        foreach (var entry in _pendingWebNotifications
+            .Where(item => ReferenceEquals(item.Value.Pane, pane))
+            .ToArray())
+        {
+            _pendingWebNotifications.Remove(entry.Key);
+            PostWebNotificationMessage(new { type = "lifelink.webNotificationClosed", id = entry.Key });
+            try { entry.Value.Notification.ReportClosed(); }
+            catch (Exception ex)
+            {
+                StartupDiagnostics.Write("Could not close a website notification when its WebView2 pane closed.", ex);
+            }
         }
     }
 
