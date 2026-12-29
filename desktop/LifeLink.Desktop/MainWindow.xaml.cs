@@ -59,6 +59,7 @@ public partial class MainWindow : Window
         public required CoreWebView2Notification Notification { get; init; }
         public WorkspacePane? Pane { get; init; }
         public required string Origin { get; init; }
+        public required string PageUrl { get; init; }
     }
 
     private const int MaxWorkspacePanes = 16;
@@ -2996,7 +2997,7 @@ public partial class MainWindow : Window
         var origin = args.SenderOrigin ?? "";
         var pageUrl = pane?.View.CoreWebView2?.Source;
         if (!TryGetSafeWebUri(pageUrl, out _)) pageUrl = origin;
-        var pending = new PendingWebNotification { Notification = notification, Pane = pane, Origin = origin };
+        var pending = new PendingWebNotification { Notification = notification, Pane = pane, Origin = origin, PageUrl = pageUrl };
         _pendingWebNotifications[id] = pending;
 
         // Keep native notification objects bounded; LifeLink's persisted notification
@@ -3057,13 +3058,15 @@ public partial class MainWindow : Window
             StartupDiagnostics.Write("Could not report a WebView2 notification interaction.", ex);
         }
 
-        if (string.Equals(action, "click", StringComparison.OrdinalIgnoreCase) &&
-            pending.Pane is not null && _workspacePanes.Contains(pending.Pane))
+        if (string.Equals(action, "click", StringComparison.OrdinalIgnoreCase))
         {
             if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
             Show();
             Activate();
-            ActivateWorkspacePane(pending.Pane);
+            if (pending.Pane is not null && _workspacePanes.Contains(pending.Pane))
+                ActivateWorkspacePane(pending.Pane);
+            else if (TryGetSafeWebUri(pending.PageUrl, out var target))
+                OpenWebApp(target.AbsoluteUri, target.Host, LifeLinkUrl);
         }
     }
 
