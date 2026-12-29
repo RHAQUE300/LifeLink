@@ -4466,7 +4466,7 @@ async function openBrowser(u,app=null){
  if(lifeLinkDesktopHostReady&&lifeLinkDesktopNativeWebsiteViewer){
   const panel=$('#lpe-native-view');if(panel)panel.style.display='none';
   $('#browser-modal')?.classList.remove('open');
-  if(!lifeLinkDesktopSend({type:'lifelink.openWebApp',url:target,name:selectedApp.name,appId:String(selectedApp.id||''),returnUrl:location.href,bubbleWindow:selectedApp.bubbleWindow===true,bubbleId:String(selectedApp.bubbleId||'')}))
+  if(!lifeLinkDesktopSend({type:'lifelink.openWebApp',url:target,name:selectedApp.name,appId:String(selectedApp.id||''),returnUrl:location.href,bubbleWindow:selectedApp.bubbleWindow===true,bubbleId:String(selectedApp.bubbleId||''),openInNewPane:selectedApp.openInNewPane===true}))
    toast('The native LifeLink browser is not responding. Reopen the website from My Apps.');
   return;
  }
@@ -5453,32 +5453,63 @@ function renderFocusWorkspace(titleText,items){
  const items=readLocalBookmarks().filter(item=>item.folder===folder).slice(0,4);
  renderFocusWorkspace(folder,items);
 }
-function taskBubblePageItems(tasks){
+function taskBubbleIdForTask(task){
+ if(!task)return '';
+ const group=bubbleGroups().find(item=>item.tasks.some(entry=>String(entry.id)===String(task.id)));
+ return String(group?.key||task.autoBubbleId||(Array.isArray(task.bubbleIds)?task.bubbleIds.find(Boolean):'')||'');
+}
+function taskBubbleEventLinks(event){
+ const links=[],seen=new Set();
+ const add=(title,value)=>{
+  const raw=String(value||'').trim();
+  if(!/^https?:\/\//i.test(raw))return;
+  const safe=lpeSafePageUrl(raw);if(!safe||seen.has(safe))return;
+  seen.add(safe);let host='Website';try{host=new URL(safe).hostname.replace(/^www\./i,'').toLowerCase()}catch(error){}
+  links.push({title:String(title||'Open '+host).slice(0,140),url:safe});
+ };
+ [
+  ['Open event',event?.webLink],['Open event',event?.htmlLink],['Open event',event?.url],
+  ['Join meeting',event?.onlineMeeting?.joinUrl],['Join meeting',event?.onlineMeetingUrl],
+  ['Join meeting',event?.joinUrl],['Join meeting',event?.hangoutLink],
+  ['Open location',event?.locationUrl]
+ ].forEach(([title,url])=>add(title,url));
+ (Array.isArray(event?.conferenceData?.entryPoints)?event.conferenceData.entryPoints:[]).forEach(item=>add(item.entryPointType==='video'?'Join meeting':'Open event',item.uri));
+ (Array.isArray(event?.attachments)?event.attachments:[]).forEach(item=>add(item.title||item.name||'Event attachment',item.webUrl||item.url));
+ (Array.isArray(event?.links)?event.links:[]).forEach(item=>add(item.title||item.name||'Event link',typeof item==='string'?item:(item.url||item.href||item.webUrl)));
+ const text=[event?.description,event?.body?.content,event?.notes].filter(Boolean).join(' ');
+ const matches=text.match(/https?:\/\/[^\s<>"'\x60]+/gi)||[];
+ matches.forEach(url=>add('Calendar link',url.replace(/[),.;!?]+$/g,'')));
+ return links;
+}
+function taskBubblePageItems(tasks,resources=[],events=[]){
  const items=[],seen=new Set();
  const add=(title,url)=>{
-  const safe=lpeSafePageUrl(String(url||""));
+  const safe=lpeSafePageUrl(String(url||''));
   if(!safe||seen.has(safe))return;
   seen.add(safe);items.push({title:String(title||new URL(safe).hostname).slice(0,120),url:safe});
  };
- (tasks||[]).forEach(task=>{
-  (S.pageProgress||[]).filter(page=>String(page.taskId||"")===String(task.id)).forEach(page=>add(page.title||task.title,page.url));
-  (Array.isArray(task.links)?task.links:[]).forEach(link=>add(link&&(link.t||link.title)||task.title,link&&(link.u||link.url||link.href)));
- });
- return items.slice(0,4);
-}
-
-function taskBubblePageLinkGroups(tasks,resources){
- const entries=[],seen=new Set();
- const add=(title,url,resourceId='')=>{
-  const safe=lpeSafePageUrl(String(url||''));if(!safe||seen.has(safe))return;
-  seen.add(safe);let host='Website';try{host=new URL(safe).hostname.replace(/^www\\./i,'').toLowerCase()}catch(error){}
-  entries.push({title:String(title||host).slice(0,140),url:safe,host,resourceId:String(resourceId||'')});
- };
- (resources||[]).forEach(item=>add(item.title,item.url,item.id));
+ (resources||[]).forEach(item=>add(item.title,item.url));
  (tasks||[]).forEach(task=>{
   (S.pageProgress||[]).filter(page=>String(page.taskId||'')===String(task.id)).forEach(page=>add(page.title||task.title,page.url));
   (Array.isArray(task.links)?task.links:[]).forEach(link=>add(link&&(link.t||link.title)||task.title,link&&(link.u||link.url||link.href)));
  });
+ (events||[]).forEach(event=>taskBubbleEventLinks(event).forEach(link=>add(link.title,link.url)));
+ return items;
+}
+
+function taskBubblePageLinkGroups(tasks,resources,events=[]){
+ const entries=[],seen=new Set();
+ const add=(title,url,resourceId='',source='')=>{
+  const safe=lpeSafePageUrl(String(url||''));if(!safe||seen.has(safe))return;
+  seen.add(safe);let host='Website';try{host=new URL(safe).hostname.replace(/^www\./i,'').toLowerCase()}catch(error){}
+  entries.push({title:String(title||host).slice(0,140),url:safe,host,resourceId:String(resourceId||''),source});
+ };
+ (resources||[]).forEach(item=>add(item.title,item.url,item.id,'resource'));
+ (tasks||[]).forEach(task=>{
+  (S.pageProgress||[]).filter(page=>String(page.taskId||"")===String(task.id)).forEach(page=>add(page.title||task.title,page.url,'','page'));
+  (Array.isArray(task.links)?task.links:[]).forEach(link=>add(link&&(link.t||link.title)||task.title,link&&(link.u||link.url||link.href),'','task'));
+ });
+ (events||[]).forEach(event=>taskBubbleEventLinks(event).forEach(link=>add(link.title,link.url,'','calendar')));
  const groups=new Map();
  entries.forEach(item=>{if(!groups.has(item.host))groups.set(item.host,[]);groups.get(item.host).push(item)});
  return Array.from(groups.entries()).map(([host,items])=>({host,items}));
@@ -5491,14 +5522,14 @@ function renderTaskBubblePage(taskId){
  const group=bubbleGroups().find(item=>item.tasks.some(entry=>String(entry.id)===String(task.id)));
  const tasks=group?.tasks||[task],bubbleId=String(group?.key||task.autoBubbleId||task.id),title=String(group?.source||task.title||'Task Bubble');
  const resources=engine&&typeof engine.resourcesForBubble==='function'?engine.resourcesForBubble(bubbleId):[];
- const linkGroups=taskBubblePageLinkGroups(tasks,resources);
+ const events=engine&&typeof engine.eventsForBubble==='function'?engine.eventsForBubble(bubbleId):[];
+ const linkGroups=taskBubblePageLinkGroups(tasks,resources,events);
  const linkCount=linkGroups.reduce((sum,item)=>sum+item.items.length,0);
  const linkRows=linkGroups.map(linkGroup=>{
   const rows=linkGroup.items.map(item=>'<div class="task-bubble-link-row"><button type="button" data-a="taskBubbleOpenLink" data-i="'+esc(encodeURIComponent(item.url))+'" data-bubble-id="'+esc(bubbleId)+'" data-link-title="'+esc(item.title)+'">↗ '+esc(item.title)+'<small>'+esc(item.url)+'</small></button>'+(item.resourceId?'<button type="button" class="btn bubble-unlink" data-a="bubbleUnlinkResource" data-i="'+esc(item.resourceId)+'" data-bubble-id="'+esc(bubbleId)+'" aria-label="Unlink '+esc(item.title)+'">×</button>':'')+'</div>').join('');
   return linkGroup.items.length>1?'<details class="task-bubble-link-group"><summary>'+esc(linkGroup.host)+'<span class="task-bubble-link-count">'+linkGroup.items.length+' links</span></summary><div class="task-bubble-link-items">'+rows+'</div></details>':rows;
  }).join('');
  const taskRows=tasks.map(item=>'<article class="task-bubble-task-row"><span class="num">✓</span><a href="#/task/'+encodeURIComponent(item.id)+'"><b>'+esc(item.title||'Untitled task')+'</b><small>'+(item.due?'Due '+esc(item.due):'No deadline')+' · '+esc(item.pri||'Medium')+(item.done?' · Completed':'')+'</small></a><button type="button" class="btn" data-a="edit" data-i="'+esc(item.id)+'">Edit</button></article>').join('');
- const events=engine&&typeof engine.eventsForBubble==='function'?engine.eventsForBubble(bubbleId):[];
  const eventHtml=events.length?'<section class="task-bubble-page-section"><div class="task-bubble-page-section-head"><h2>Calendar</h2><span class="tag">'+events.length+' linked</span></div>'+events.map(event=>'<div class="task-bubble-task-row"><span>▦</span><div style="flex:1;min-width:0"><b>'+esc(event.title||'Calendar event')+'</b><small>'+esc(event.date||'No date')+(event.time?' · '+esc(event.time):'')+'</small></div></div>').join('')+'</section>':'';
  return '<div class="task-bubble-page"><div class="task-bubble-page-head"><div class="task-bubble-page-head-copy"><div class="task-bubble-page-kicker">Task Bubble</div><h1>'+esc(title)+'</h1><p class="sub">'+tasks.length+' task'+(tasks.length===1?'':'s')+' · '+linkCount+' linked link'+(linkCount===1?'':'s')+'</p></div><div class="task-bubble-page-actions"><a class="btn" href="#/todo">← To Do</a><button type="button" class="btn pri" data-a="bubbleworkspace" data-i="'+esc(encodeURIComponent(bubbleId))+'">Open Focus workspace</button></div></div><section class="task-bubble-page-section"><div class="task-bubble-page-section-head"><h2>Tasks</h2><span class="tag">'+tasks.length+'</span></div><div class="task-bubble-task-list">'+taskRows+'</div></section><section class="task-bubble-page-section"><div class="task-bubble-page-section-head"><h2>Links</h2><span class="tag">'+linkCount+'</span></div><div class="task-bubble-link-list">'+(linkRows||'<div class="task-bubble-link-empty">No links are connected to this Bubble yet.</div>')+'</div></section>'+eventHtml+'</div>';
 }
@@ -5507,7 +5538,10 @@ function openTaskFocusWorkspace(encodedKey){
  let key=String(encodedKey||"");try{key=decodeURIComponent(key)}catch(error){}
  const group=bubbleGroups().find(item=>item.key===key);
  if(!group){toast("This Focus Bubble is no longer available.");return}
- renderFocusWorkspace(group.source,taskBubblePageItems(group.tasks));
+ const engine=window.LifeLinkBubbleEngine;if(engine)engine.bindState(S);
+ const resources=engine&&typeof engine.resourcesForBubble==='function'?engine.resourcesForBubble(key):[];
+ const events=engine&&typeof engine.eventsForBubble==='function'?engine.eventsForBubble(key):[];
+ renderFocusWorkspace(group.source,taskBubblePageItems(group.tasks,resources,events));
 }
 function smartNudgeHtml(kind){
  const content=kind==='notes'?{title:'',body:'',action:'newnote',label:'＋ Write a note'}:kind==='tasks'?{title:'Nothing on your task list yet',body:'Add one small next action. You can set a deadline later and let Focus Bubbles organise related work.',action:'newtask',label:'＋ Create a task'}:{title:'Make this space yours',body:'Add a website, or import a browser bookmarks export to create local Focus Bubbles on this device.',action:'apptab',label:'Explore apps'};
@@ -11228,7 +11262,7 @@ const X=(i,b)=>{const taskId=String(i??''),t=S.tasks.find(x=>String(x.id)===task
  dismiss:()=>{if(!t||t.done)return;dismissTask(t)},
  bubbleworkspace:()=>openTaskFocusWorkspace(i),
  bubbleOpenResource:()=>{if(window.LifeLinkBubbleEngine){window.LifeLinkBubbleEngine.bindState(S);window.LifeLinkBubbleEngine.openResource(i,{bubbleId:String(b.dataset.bubbleId||'')})}},
- taskBubbleOpenLink:()=>{let url;try{url=decodeURIComponent(String(i||''))}catch(error){toast('This Bubble link is invalid.');return}const safe=lpeSafePageUrl(url);if(!safe){toast('This Bubble link is no longer available.');return}const bubbleId=String(b.dataset.bubbleId||'');openBrowser(safe,{id:'bubble-page-link:'+safe,name:String(b.dataset.linkTitle||new URL(safe).hostname),url:safe,kind:'bubble-resource',bubbleWindow:!!bubbleId,bubbleId})},
+ taskBubbleOpenLink:()=>{let url;try{url=decodeURIComponent(String(i||''))}catch(error){toast('This Bubble link is invalid.');return}const safe=lpeSafePageUrl(url);if(!safe){toast('This Bubble link is no longer available.');return}const bubbleId=String(b.dataset.bubbleId||'');openBrowser(safe,{id:'bubble-page-link:'+safe,name:String(b.dataset.linkTitle||new URL(safe).hostname),url:safe,kind:'bubble-resource',openInNewPane:true,bubbleWindow:!!bubbleId,bubbleId})},
  bubbleOpenEvent:()=>{const event=S.events.find(item=>String(item.id)===String(i));if(event){U.cm=new Date((event.date||ymd(new Date()))+'T00:00:00');location.hash='#/calendar'}},
  bubbleLinkResource:()=>{let key;try{key=decodeURIComponent(i)}catch(error){toast('This Bubble could not be identified.');return}const engine=window.LifeLinkBubbleEngine;if(!engine){toast('The Bubble linking service is unavailable.');return}engine.bindState(S);engine.reconcile(S);engine.ensureBubble?.(key);const options=S.resources.filter(item=>item&&item.url&&!((item.bubbleIds||[]).includes(key))).map(item=>({value:String(item.id),label:String(item.title||item.url).slice(0,110)}));if(!options.length){save();render();toast('There are no unlinked resources available.');return}ask('Link resource to Bubble',[['resource','Resource','select',options]],{resource:options[0].value},data=>{const id=String(data.resource||'');if(engine.linkResourceToBubble(id,key)){save();render();toast('Resource linked to Bubble.')}else toast('The resource could not be linked. Please try again.')})},
  bubbleUnlinkResource:()=>{const key=b.dataset.bubbleId||b.closest('.bub-group')?.querySelector('.bub-group-toggle')?.dataset.i;if(!key)return;const engine=window.LifeLinkBubbleEngine;if(engine){engine.bindState(S);if(engine.unlinkResourceFromBubble(i,decodeURIComponent(key))){save();render()}}},
@@ -11242,8 +11276,8 @@ const X=(i,b)=>{const taskId=String(i??''),t=S.tasks.find(x=>String(x.id)===task
 
  edit:()=>ask('Edit task',F,t,o=>{if(t.aiManaged&&o.pri!==t.pri)t.priorityManual=true;if(t.aiManaged&&o.due!==t.due)t.dueManual=true;const previousDue=String(t.due||''),nextDue=String(o.due||'');if(previousDue!==nextDue){if(previousDue&&isDate(previousDue)&&previousDue<ymd(new Date()))t.missed_due_at=t.missed_due_at||t.due_at||previousDue;else if(!t.missed_due_at)t.due_at=nextDue}Object.assign(t,o);microsoftSyncQueueTask(t);googleSyncQueueTask(t);save();render()},delT),
  del:()=>{if(S.p.confirmDel)askConfirm('Delete task',`Remove "${t.title}" permanently?`,delT);else delT()},
- addlink:()=>ask('Add link',[['t','Label*','text'],['u','URL*','text']],{},o=>{t.links.push({t:o.t,u:/^https?:\/\//i.test(o.u)?o.u:'https://'+o.u});save();render()}),
- addlinkhome:()=>ask('Add Quick Link',[['t','Label*','text'],['u','URL*','text']],{},o=>{S.links.push({t:o.t,u:/^https?:\/\//i.test(o.u)?o.u:'https://'+o.u});save();render()}),
+ addlink:()=>ask('Add link',[['t','Label*','text'],['u','URL*','text']],{},o=>{if(!t)return;const url=/^https?:\/\//i.test(o.u)?o.u:'https://'+o.u,link={id:uid(),t:o.t,u:url};t.links.push(link);save();render();const bubbleId=taskBubbleIdForTask(t);openBrowser(url,{id:'task-link:'+link.id,name:o.t||new URL(url).hostname,url,kind:'web-link',openInNewPane:true,bubbleWindow:!!bubbleId,bubbleId})}),
+ addlinkhome:()=>ask('Add Quick Link',[['t','Label*','text'],['u','URL*','text']],{},o=>{const url=/^https?:\/\//i.test(o.u)?o.u:'https://'+o.u,link={id:uid(),t:o.t,u:url};S.links.push(link);save();render();openBrowser(url,{id:'quicklink:'+link.id,name:o.t||new URL(url).hostname,url,kind:'web-link',openInNewPane:true})}),
  newnote:()=>{const n={id:uid(),title:'Untitled',body:'',inkStrokes:[],ts:Date.now()};S.notes.push(n);U.nid=n.id;U.noteInkTool='draw';save();render()},
  pick:()=>{U.nid=i;U.noteEditorMode='type';U.noteInkTool='draw';render()},
  noteEditorMode:()=>{U.noteEditorMode=i==='ink'?'ink':'type';render()},noteInkTool:()=>{U.noteInkTool=['draw','scribble','erase'].includes(i)?i:'draw';render()},
@@ -11282,7 +11316,7 @@ const X=(i,b)=>{const taskId=String(i??''),t=S.tasks.find(x=>String(x.id)===task
  aifeedback:()=>{const rating=b.dataset.k;if(rating==='up')recordAIFeedback(i,'up');else ask('Improve this response',[['reason','What should LifeLink change or learn?','text']],{},d=>recordAIFeedback(i,'down',d.reason||''));},
  aimemdel:()=>{S.aiLearning.memories=S.aiLearning.memories.filter(m=>m.id!==i);save();render()},aimemclear:()=>clearAILearning(),
  aiundo:()=>{const sn=aiUndo[i];if(!sn){toast('Undo is no longer available for this change.');return}delete aiUndo[i];aiRestore(sn);toast('Undone ✓')},
- openlink:()=>{const arr=b.dataset.k==='home'?S.links:((S.tasks.find(x=>x.id==U.tid)||{}).links||[]);const l=arr[+i];if(l)openBrowser(l.u)},
+ openlink:()=>{const home=b.dataset.k==='home',task=home?null:(S.tasks.find(x=>String(x.id)===String(U.tid))||null),arr=home?S.links:(task?.links||[]),l=arr[+i];if(!l)return;const url=l.u||l.url||l.href;if(!url)return;const bubbleId=task?taskBubbleIdForTask(task):'';openBrowser(url,{id:'saved-link:'+String(l.id||url),name:String(l.t||l.title||new URL(url,location.href).hostname),url,kind:'web-link',openInNewPane:true,bubbleWindow:!!bubbleId,bubbleId})},
  nologo:()=>{S.logo='';save();applyPrefs();updateAvatar();if(islandMode=='account')refreshIsland();toast('Profile picture reset')},
  connectoraccounttoggle:()=>setConnectorAccountEnabled(b.dataset.k,i,!connectorAccountIsEnabled(b.dataset.k,i)),connectoraccountrefresh:()=>b.dataset.k==="google"?refreshGoogleConnectionStatus():refreshMicrosoftConnectionStatus(),microsoftconnect:()=>startMicrosoftConnect(b.dataset.k||"work"),microsoftrefresh:()=>refreshMicrosoftConnectionStatus(),microsoftdisconnect:()=>disconnectMicrosoft(i),microsoftsyncnow:()=>microsoftSyncNow({silent:false}),microsoftsyncall:()=>microsoftSyncQueueExistingTasks(),microsoftsyncevents:()=>microsoftSyncQueueExistingEvents(),ghconn:()=>startGitHubConnect(),ghdisc:()=>disconnectGitHub(),googlepopup:()=>{closeIsland();location.hash='#/settings'},googleconn:()=>startGoogleConnect(true),googleworkspaceconn:()=>startGoogleConnect(true,[], '', 'workspace'),googleswitch:()=>showGoogleAccountSwitcher(),googleaccountselect:()=>{S.googleActiveAccountId=i;save();closeModal();googleServiceData=null;refreshGoogleService();},googleaccountadd:()=>{closeModal();startGoogleConnect(true)},gmailcompose:()=>googleCompose(),gmailtrash:()=>googleMessageAction(i,'trash'),gmailarchive:()=>googleMessageAction(i,'archive'),gmailread:()=>googleMessageAction(i,b.dataset.k||'unread'),gmailstar:()=>googleMessageAction(i,b.dataset.k||'star'),gmailreply:()=>{const m=googleServiceData?.message;if(m)ask('Reply to email',[['to','To','email'],['subject','Subject','text'],['message','Message*','text']],{to:m.from,subject:'Re: '+(m.subject||''),message:''},d=>googleWrite('gmail.send',d).catch(e=>toast(e.message)))},gcalcreate:()=>googleCalendarCreate(null),gcaledit:()=>{const ev=(googleServiceData?.events||[]).find(x=>x.id===i);if(ev)googleCalendarCreate(ev)},drivecreatefolder:()=>googleDriveCreateFolder(),drivepreview:()=>{const f=(googleServiceData?.files||[]).find(x=>x.id===i);if(f)googleDrivePreviewFile(f)},driverename:()=>{const f=(googleServiceData?.files||[]).find(x=>x.id===i);if(f)googleDriveRename(f)},drivestar:()=>{const f=(googleServiceData?.files||[]).find(x=>x.id===i);if(f)googleDriveAction(f,b.dataset.k==='star'?'star':'unstar')},drivetrash:()=>{const f=(googleServiceData?.files||[]).find(x=>x.id===i);if(f)googleDriveAction(f,'trash')},googleopen:()=>openGoogleService(i),googlehome:()=>openIsland('google'),googleexternal:()=>openGoogleOfficialApp(),googleauthservice:()=>requestGoogleServiceAccess(activeGoogleService),googletasknewlist:()=>googleTaskCreateList(),googletaskcreate:()=>googleTaskCreate(),googletasklist:()=>{googleSelectedTaskListId=i;refreshGoogleService()},googletasktoggle:()=>{const task=(googleServiceData?.tasks||[]).find(item=>item.id===i);if(task)googleTaskToggle(task)},googletaskdelete:()=>{const task=(googleServiceData?.tasks||[]).find(item=>item.id===i);if(task)googleTaskDelete(task)},googlecontactcreate:()=>googleContactCreate(),googlecontactdelete:()=>{const person=(googleServiceData?.people||[]).find(item=>item.resourceName===i);if(person)googleContactDelete(person)},googlerefreshapp:()=>refreshGoogleService(),googlesearch:()=>{googleServiceQuery=$('#google-app-search')?.value?.trim()||'';refreshGoogleService(googleServiceQuery)},googlemsg:()=>openGoogleMessage(i),gmailto:()=>openGmailNotificationInMyApps(i),gmailfolder:()=>{googleMailFolder=i;googleMailFolderName=b.dataset.k||'Inbox';googleServiceQuery='';googleMessageOpen=null;refreshGoogleService('')},driveview:()=>{googleDriveView=i;googleDriveFolderId='';googleDriveFolderName='';googleServiceQuery='';refreshGoogleService('')},drivefolder:()=>{googleDriveFolderId=i;googleDriveFolderName=b.dataset.k||'Folder';googleServiceQuery='';refreshGoogleService('')},gcalprev:()=>{googleCalendarViewDate=new Date(googleCalendarViewDate.getFullYear(),googleCalendarViewDate.getMonth()-1,1);googleCalendarSelectedEventId='';refreshGoogleService()},gcalnext:()=>{googleCalendarViewDate=new Date(googleCalendarViewDate.getFullYear(),googleCalendarViewDate.getMonth()+1,1);googleCalendarSelectedEventId='';refreshGoogleService()},gcalnow:()=>{googleCalendarViewDate=new Date();googleCalendarSelectedEventId='';refreshGoogleService()},gcalview:()=>{googleCalendarView=i;renderGoogleService()},gcalevent:()=>{googleCalendarSelectedEventId=i;renderGoogleService()},gcaleventclose:()=>{googleCalendarSelectedEventId='';renderGoogleService()},gcalrefresh:()=>refreshGoogleCalendar(),gcaleventedit:()=>editGoogleCalendarEvent(i),gcaleventdelete:()=>deleteGoogleCalendarEvent(i),gcalopen:()=>{const ev=googleCalendarEvents.find(e=>e.id===i);if(ev?.htmlLink)openBrowser(ev.htmlLink,{name:ev.summary||'Google Calendar event',url:ev.htmlLink,kind:'google-calendar-event'});else openGoogleService('calendar')},googleback:()=>{googleMessageOpen=null;refreshGoogleService('')},googleservice:()=>setGoogleService(i,b.dataset.k==='add'),googleserviceremove:()=>setGoogleService(i,false),googlerefresh:()=>{googleConnectionStatus=null;googleConnectionError='';refreshGoogleConnectionStatus()},googleuse:()=>{S.googleActiveAccountId=i;save();renderGoogleManager();if(location.hash.includes('/apps'))al()},googledisc:()=>disconnectGoogleAccount(i),
  apptab:()=>{U.appTab=['mine','discover','connectors','browser','device'].includes(i)?i:'mine';if(U.appTab==='mine')U.aq='';al()},
