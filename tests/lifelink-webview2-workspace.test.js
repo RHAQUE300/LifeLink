@@ -173,6 +173,13 @@ assert.match(app, /type:'lifelink\.webAppCatalog'/, 'My Apps and Recents must po
 const openAppStart = host.indexOf('private async Task<bool> OpenWebAppAsync(');
 const openAppEnd = host.indexOf('private async void OpenWebApp(', openAppStart);
 const openAppSource = host.slice(openAppStart, openAppEnd);
+assert.ok(openAppSource.indexOf('_workspacePaneCreationGate.WaitAsync()') < openAppSource.indexOf('var existingBubblePane = isBubbleWindow') &&
+  openAppSource.indexOf('var existingBubblePane = isBubbleWindow') < openAppSource.indexOf('CreateWorkspacePaneAsync('),
+  'Bubble pane deduplication must be rechecked inside the serialized creation gate to prevent simultaneous duplicate requests');
+assert.ok(openAppSource.includes('if (reusedExistingBubblePane)') &&
+  openAppSource.includes('PostBubblePaneState("lifelink.bubblePaneOpened", bubbleId, target.AbsoluteUri)'),
+  'a concurrent duplicate Bubble request must focus and acknowledge the existing pane without navigating it again');
+
 assert.ok(openAppSource.indexOf('_workspaceShowOnlyActivePane = showAsSingleWindow') <
   openAppSource.indexOf('CreateWorkspacePaneAsync('),
   'single-click mode must be applied before a new pane triggers its first layout');
