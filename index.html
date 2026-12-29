@@ -4468,8 +4468,9 @@ async function openBrowser(u,app=null){
    if(!lifeLinkDesktopSend({type:'lifelink.openExternalBrowser',url:target}))
     toast('The system browser could not be opened from LifeLink.');
   }else{
-   const opened=window.open(target,'_blank','noopener,noreferrer');
-   if(!opened)toast('The external browser window was blocked. Allow pop-ups for LifeLink.');
+   const opened=window.open(target,'_blank');
+   if(opened)opened.opener=null;
+   else toast('The external browser window was blocked. Allow pop-ups for LifeLink.');
   }
   return;
  }
