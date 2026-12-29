@@ -382,6 +382,10 @@ assert.ok(app.includes("window.addEventListener('hashchange',()=>{window.__lifel
   'leaving and re-entering a Bubble route must allow its linked panes to reopen');
 assert.match(host, /PostBubblePaneState\("lifelink\.bubblePaneOpened", bubbleId, target\.AbsoluteUri\)/);
 assert.match(host, /PostBubblePaneState\("lifelink\.bubblePaneOpenFailed", bubbleId, target\.AbsoluteUri\)/);
+assert.ok(host.includes('SemaphoreSlim _workspacePaneCreationGate') &&
+  host.includes('await _workspacePaneCreationGate.WaitAsync()') &&
+  host.includes('_workspacePaneCreationGate.Release()'),
+  'burst-opened Bubble resources must create WebView2 panes serially to prevent activation and primary-view races');
 assert.match(host, /PostBubblePaneState\("lifelink\.bubblePaneClosed", pane\.BubbleId, pane\.BubbleResourceUrl\)/);
 assert.ok(host.includes('public string BubbleResourceUrl { get; set; } = "";'),
   'the native pane must retain its original Bubble resource URL separately from redirect destinations');
