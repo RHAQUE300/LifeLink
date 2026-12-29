@@ -1705,6 +1705,10 @@ public partial class MainWindow : Window
 
         if (IsLifeLinkShellUri(target))
         {
+            // This is a LifeLink route, not an independent website pane. Clear the
+            // JavaScript pending-open state so the resource cannot remain stuck.
+            if (isBubbleWindow)
+                PostBubblePaneState("lifelink.bubblePaneOpenFailed", bubbleId, target.AbsoluteUri);
             ReturnToLifeLink(target.AbsoluteUri);
             return true;
         }
