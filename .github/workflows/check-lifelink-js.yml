@@ -98,6 +98,8 @@ jobs:
         run: node tests/lifelink-native-overlay.test.js
       - name: Run native WebView2 workspace regression tests
         run: node tests/lifelink-webview2-workspace.test.js
+      - name: Run Page Progress step identity regressions
+        run: node tests/lifelink-page-progress.test.js
       - name: Run Windows installer, updater and VPN-removal regression tests
         run: node tests/lifelink-desktop-updater.test.js
       - name: Run rendering consistency regressions

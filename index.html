@@ -4183,7 +4183,19 @@ function lpeSavePageProgress(title,rawSteps,pageIntelligence=null){
  if(!steps.length){toast('Add at least one actionable step');return false}
  const existing=lpeCurrentPage();
  if(existing){
-  existing.steps=steps.map((item,index)=>({id:existing.steps[index]?.id||uid(),text:String(item.text).trim().slice(0,500),section:String(item.section||'').slice(0,180),checked:!!existing.steps[index]?.checked,completedAt:Number(existing.steps[index]?.completedAt)||0}));
+  const identity=value=>String(value||'').trim().toLowerCase().replace(/\s+/g,' ');
+  const previousSteps=new Map();
+  (Array.isArray(existing.steps)?existing.steps:[]).forEach(step=>{
+   const key=JSON.stringify([identity(step.section),identity(step.text)]);
+   const matches=previousSteps.get(key)||[];
+   matches.push(step);previousSteps.set(key,matches);
+  });
+  existing.steps=steps.map(item=>{
+   const text=String(item.text).trim().slice(0,500),section=String(item.section||'').slice(0,180);
+   const key=JSON.stringify([identity(section),identity(text)]);
+   const matches=previousSteps.get(key)||[],previous=matches.shift();
+   return {id:previous?.id||uid(),text,section,checked:!!previous?.checked,completedAt:Number(previous?.completedAt)||0};
+  });
   const intelligence=lpeSanitisePageIntelligence(pageIntelligence);if(intelligence)existing.intelligence=intelligence;
   existing.updatedAt=Date.now();save();lpeRenderProgressPanel();lpeRenderNativeView();render();toast('Page checklist updated');return true;
  }
