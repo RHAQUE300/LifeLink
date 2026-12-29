@@ -5464,14 +5464,14 @@ function taskBubblePageItems(tasks){
   (S.pageProgress||[]).filter(page=>String(page.taskId||"")===String(task.id)).forEach(page=>add(page.title||task.title,page.url));
   (Array.isArray(task.links)?task.links:[]).forEach(link=>add(link&&(link.t||link.title)||task.title,link&&(link.u||link.url||link.href)));
  });
- return items.slice(0,4);
+ return items.slice(0,16);
 }
 
 function taskBubblePageLinkGroups(tasks,resources,events=[]){
  const entries=[],seen=new Set();
  const add=(title,url,resourceId='')=>{
   const safe=lpeSafePageUrl(String(url||''));if(!safe||seen.has(safe))return;
-  seen.add(safe);let host='Website';try{host=new URL(safe).hostname.replace(/^www\\./i,'').toLowerCase()}catch(error){}
+  seen.add(safe);let host='Website';try{host=new URL(safe).hostname.replace(/^www\./i,'').toLowerCase()}catch(error){}
   entries.push({title:String(title||host).slice(0,140),url:safe,host,resourceId:String(resourceId||'')});
  };
  const addEventLinks=event=>{
