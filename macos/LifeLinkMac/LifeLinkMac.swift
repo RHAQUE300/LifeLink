@@ -25,7 +25,7 @@ final class LifeLinkAppDelegate: NSObject, NSApplicationDelegate, WKNavigationDe
 
         let configuration = WKWebViewConfiguration()
         let nativeRuntimeScript = WKUserScript(
-            source: "window.__LIFELINK_NATIVE_MAC__ = true; window.__LIFELINK_NATIVE_MAC_VPN__ = false;",
+            source: "window.__LIFELINK_NATIVE_MAC__ = true;",
             injectionTime: .atDocumentStart,
             forMainFrameOnly: true
         )
@@ -158,27 +158,7 @@ final class LifeLinkAppDelegate: NSObject, NSApplicationDelegate, WKNavigationDe
               let body = message.body as? [String: Any],
               let type = body["type"] as? String else { return }
 
-        switch type {
-        case "lifelink.vpn.getStatus", "lifelink.vpn.connect", "lifelink.vpn.disconnect":
-            publishVpnStatus(
-                "unsupported",
-                "LifeLink's independent native VPN connector is currently available on Windows only. No third-party VPN application is required or launched."
-            )
-        default:
-            break
-        }
-    }
-
-    private func publishVpnStatus(_ status: String, _ message: String) {
-        let payload: [String: String] = ["status": status, "message": message]
-        guard
-            let data = try? JSONSerialization.data(withJSONObject: payload),
-            let json = String(data: data, encoding: .utf8)
-        else { return }
-        webView?.evaluateJavaScript(
-            "window.dispatchEvent(new CustomEvent('lifelink.vpnStatus', { detail: \(json) }));",
-            completionHandler: nil
-        )
+        // No VPN bridge is exposed by the LifeLink macOS shell.
     }
 
     private func makeNavigationButton(symbol: String, label: String, action: Selector) -> NSButton {
