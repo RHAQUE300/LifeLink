@@ -159,3 +159,8 @@ assert.ok(appHtml.includes(".slice(0,16)") && appHtml.includes("bubbleWindow:tru
 assert.ok(appHtml.includes("local.webLink=String(remote.webLink||local.webLink||\"\")") &&
   appHtml.includes("const taskNotes=String(task.notes||task.description||'')"),
   'Microsoft calendar links and task-note URLs must remain available to Bubble link grouping');
+
+assert.ok(fs.readFileSync('lifelink-bubble-engine.js','utf8').includes('bubbleWindow: true'),
+  'opening a linked Bubble resource must always request its own native WebView2 pane');
+assert.ok(appHtml.includes('return items.slice(0,16)') && appHtml.includes('.slice(0,16)'),
+  'Bubble Focus workspace collection and rendering must both preserve the full 16-pane allowance');
