@@ -187,3 +187,25 @@ assert.ok(html.includes('.ll-browser-profiles-panel.ll-browser-profiles-entered 
 assert.ok(html.includes('prefers-reduced-motion:reduce') &&
   html.includes('ll-browser-profiles-panel.ll-browser-profiles-entered .ll-browser-profile-stack'),
   'the Browser shelf animation must respect reduced motion.');
+
+
+// Installed Chromium PWAs must expose their verified manifest start URL so
+// LifeLink can open the exact installed web app in its native WebView2 surface.
+const pwaInventorySource = fs.readFileSync('desktop/LifeLink.Desktop/DeviceInventory.cs','utf8');
+const pwaLauncherSource = fs.readFileSync('desktop/LifeLink.Desktop/LocalAppLauncher.cs','utf8');
+assert.ok(pwaInventorySource.includes('ResolveInstalledPwaStartUrl'),
+  'installed PWA discovery must resolve a verified web launch URL');
+assert.ok(pwaInventorySource.includes('Web Applications') && pwaInventorySource.includes('start_url'),
+  'PWA resolution must read the installed browser manifest, not guess from an app name');
+assert.ok(pwaInventorySource.includes('IsSafeHttpUrl(resolved.AbsoluteUri)'),
+  'resolved PWA destinations must be restricted to safe HTTP(S) URLs');
+assert.ok(pwaInventorySource.includes('GetString(entry, "AppId")') && pwaInventorySource.includes('GetString(entry, "StartUrl")'),
+  'PWA shortcut identity and explicit app URL must be retained');
+assert.ok(pwaLauncherSource.includes('JsonPropertyName("startUrl")'),
+  'the native app catalogue must expose the resolved URL to the web app');
+assert.ok(html.includes("startUrl:String(app.startUrl||app.StartUrl||'')"),
+  'the LifeLink app catalogue must retain the native PWA start URL');
+assert.ok(html.includes("url:local.startUrl||web?.url||'',startUrl:local.startUrl||''"),
+  'a PWA tile must retain its installed start URL as its web destination');
+assert.ok(html.includes("setAppLaunchPreference(tile.id,{mode:tile.url?'web':'desktop'"),
+  'a PWA with a verified web destination must default to its embedded web launch mode');
