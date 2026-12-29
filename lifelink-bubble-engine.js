@@ -149,9 +149,16 @@
     // Reuse the index's resolved record: legacy records may have a stable non-hash ID.
     let indexedResource = null;
     if (window.LifeLinkResourceIndex && typeof window.LifeLinkResourceIndex.upsert === "function") {
+      const sourceGroups = {
+        "task-link": "lifelink:tasks",
+        "tracked-page": "lifelink:page-progress",
+        "quicklink": "lifelink:quicklinks",
+        "recent-website": "lifelink:recently-opened",
+        "app": "lifelink:apps"
+      };
       const indexed = window.LifeLinkResourceIndex.upsert(state, {
         ...input,
-        sourceId: input.sourceId || input.sourceRef || "lifelink-local",
+        sourceId: input.sourceId || sourceGroups[input.type] || "lifelink-local",
         sourceItemId: input.sourceItemId || input.sourceRef || input.url
       });
       indexedResource = indexed?.resource || null;
