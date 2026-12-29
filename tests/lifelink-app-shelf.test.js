@@ -54,8 +54,10 @@ const shelfFunctionEnd = html.indexOf('function lifeLinkBrowserCanonicalSite', s
 assert.ok(shelfFunctionStart >= 0 && shelfFunctionEnd > shelfFunctionStart,
   'the My apps shelf record function must exist');
 const shelfFunctionSource = html.slice(shelfFunctionStart, shelfFunctionEnd);
-assert.ok(shelfFunctionSource.includes(".sort((a,b)=>String(a.name||'').localeCompare(String(b.name||''),undefined,{sensitivity:'base',numeric:true}))"),
-  'My apps records must be sorted alphabetically, case-insensitively, with natural number ordering');
+assert.ok(shelfFunctionSource.includes("return String(a.name||'').localeCompare(String(b.name||''),undefined,{sensitivity:'base',numeric:true});"),
+  'My apps records must retain alphabetical, case-insensitive natural ordering when no approved layout order exists');
+assert.ok(shelfFunctionSource.includes("const ai=order.indexOf(String(a.id)),bi=order.indexOf(String(b.id));"),
+  'approved app-shelf ordering must override the default alphabetical order without changing app identities');
 const shelfMotionStart = html.indexOf('<style id="lifelink-app-shelf-motion-v1">');
 assert.ok(shelfMotionStart >= 0, 'smooth app shelf disclosure motion styles must exist');
 const shelfMotionEnd = html.indexOf('</style>', shelfMotionStart);
