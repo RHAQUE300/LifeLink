@@ -138,6 +138,11 @@ assert.ok(!html.includes('data-r="apps" href="#/apps"'),
   'the Apps dock link must not be present in the shared web markup');
 assert.ok(html.includes("link.dataset.r='apps'") && html.includes('lifeLinkUpdateAppsNavigation()'),
   'the Apps dock link must be added dynamically only where Apps are available');
+const enterAppBlock = html.match(/function enterApp\\(msg\\)\\s*\\{[\\s\\S]*?\\n\\}/)?.[0] || '';
+assert.ok(enterAppBlock.includes('lifeLinkUpdateAppsNavigation();'),
+  'the Apps dock entry must be restored after login and session entry');
+assert.ok((html.match(/lifeLinkUpdateAppsNavigation\\(\\);/g) || []).length >= 3,
+  'the Apps dock entry must be reconciled at host-ready, login and authenticated render');
 assert.ok(html.includes("const appsRouteBlocked=r==='apps'&&!lifeLinkAppsAreAvailable()"),
   'the Apps route must redirect only where Apps are unavailable');
 assert.ok(/function al\(\)\s*\{\s*if\(!lifeLinkAppsAreAvailable\(\)\)return;/.test(html),
