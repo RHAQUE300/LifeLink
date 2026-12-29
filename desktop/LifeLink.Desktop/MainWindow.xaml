@@ -128,16 +128,13 @@
                     CornerRadius="15" Background="Transparent" BorderBrush="#FFFFFF" BorderThickness="1"
                     Panel.ZIndex="19" MouseEnter="AppToolbar_MouseEnter" MouseLeave="AppToolbar_MouseLeave">
               <Border.RenderTransform><TranslateTransform Y="-58" /></Border.RenderTransform>
-              <Border.Effect><DropShadowEffect BlurRadius="18" ShadowDepth="3" Opacity="0.18" Color="#17243B" /></Border.Effect>
+
               <Grid Margin="8,0" ClipToBounds="True">
                 <Grid.ColumnDefinitions>
                   <ColumnDefinition Width="40" /><ColumnDefinition Width="40" /><ColumnDefinition Width="40" />
                   <ColumnDefinition Width="10" /><ColumnDefinition Width="42" /><ColumnDefinition Width="58" /><ColumnDefinition Width="52" /><ColumnDefinition Width="42" /><ColumnDefinition Width="*" /><ColumnDefinition Width="42" />
                 </Grid.ColumnDefinitions>
-                <Image x:Name="AppToolbarBlurImage" Stretch="Fill" Opacity="0.9" IsHitTestVisible="False">
-                  <Image.Effect><BlurEffect Radius="13" /></Image.Effect>
-                </Image>
-                <Border Background="#BFFFFFFF" CornerRadius="15" IsHitTestVisible="False" />
+<Border Background="#BFFFFFFF" CornerRadius="15" IsHitTestVisible="False" />
                 <Button x:Name="BackButton" Grid.Column="0" Content="‹" Click="Back_Click" ToolTip="Back (Alt+Left)" Style="{StaticResource ViewerRoundButton}" />
                 <Button x:Name="ForwardButton" Grid.Column="1" Content="›" Click="Forward_Click" ToolTip="Forward (Alt+Right)" Style="{StaticResource ViewerRoundButton}" />
                 <Button x:Name="RefreshButton" Grid.Column="2" Content="↻" Click="Refresh_Click" ToolTip="Refresh (F5 or Ctrl+R)" Style="{StaticResource ViewerRoundButton}" />
@@ -184,12 +181,9 @@
                     BorderThickness="1" Padding="18" Panel.ZIndex="24"
                     Visibility="Collapsed" Opacity="0" ClipToBounds="True">
               <Border.RenderTransform><TranslateTransform Y="-22" /></Border.RenderTransform>
-              <Border.Effect><DropShadowEffect BlurRadius="26" ShadowDepth="7" Opacity="0.16" Color="#17243B" /></Border.Effect>
+
               <Grid ClipToBounds="True">
-                <Image x:Name="AppDockBlurImage" Stretch="Fill" Opacity="0.78" IsHitTestVisible="False">
-                  <Image.Effect><BlurEffect Radius="18" /></Image.Effect>
-                </Image>
-                <Border Background="#BFEAF0F8" IsHitTestVisible="False" />
+<Border Background="#BFEAF0F8" IsHitTestVisible="False" />
                 <DockPanel Margin="18,16,18,16">
                   <Grid DockPanel.Dock="Top" Margin="2,0,2,14">
                     <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
@@ -214,14 +208,11 @@
                 Panel.ZIndex="30" ClipToBounds="True" MouseEnter="AppRail_MouseEnter" MouseLeave="AppRail_MouseLeave">
           <Border.RenderTransform><TranslateTransform X="-290" /></Border.RenderTransform>
           <Grid ClipToBounds="True">
-            <Image x:Name="AppRailBlurImage" Stretch="Fill" Opacity="0.92" IsHitTestVisible="False">
-              <Image.Effect><BlurEffect Radius="15" /></Image.Effect>
-            </Image>
-            <Border Background="#BFEFF3F8" IsHitTestVisible="False" />
+<Border Background="#BFEFF3F8" IsHitTestVisible="False" />
             <DockPanel Margin="14,16,12,12">
               <StackPanel DockPanel.Dock="Top" Margin="2,0,2,12">
                 <TextBlock Text="Open Windows" FontSize="17" FontWeight="SemiBold" Foreground="#202938" />
-                <TextBlock Text="Recent snapshots · select to switch · drag to arrange" Margin="0,4,0,0" FontSize="10" Foreground="#64748B" />
+                <TextBlock Text="Open links · select to switch · drag to arrange" Margin="0,4,0,0" FontSize="10" Foreground="#64748B" />
               </StackPanel>
               <ScrollViewer VerticalScrollBarVisibility="Hidden" HorizontalScrollBarVisibility="Disabled">
                 <StackPanel x:Name="AppRailItems" />
@@ -235,10 +226,7 @@
                 Panel.ZIndex="40" Visibility="Collapsed" ClipToBounds="True" MouseEnter="AppHomeBar_MouseEnter" MouseLeave="AppHomeBar_MouseLeave">
           <Border.RenderTransform><TranslateTransform Y="-58" /></Border.RenderTransform>
           <Grid ClipToBounds="True">
-            <Image x:Name="AppHomeBarBlurImage" Stretch="Fill" Opacity="0.95" IsHitTestVisible="False">
-              <Image.Effect><BlurEffect Radius="14" /></Image.Effect>
-            </Image>
-            <Border Background="#C8F5F7FA" IsHitTestVisible="False" />
+<Border Background="#C8F5F7FA" IsHitTestVisible="False" />
             <Grid Margin="13,0">
               <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*" />
@@ -277,12 +265,9 @@
                 CornerRadius="99" Background="#EFFFFFFF" BorderBrush="#DCE4EF" BorderThickness="1"
                 Panel.ZIndex="50" ClipToBounds="True" IsHitTestVisible="False" Visibility="Collapsed" Opacity="0">
           <Border.RenderTransform><TranslateTransform Y="76" /></Border.RenderTransform>
-          <Border.Effect><DropShadowEffect BlurRadius="24" ShadowDepth="6" Opacity="0.14" Color="#3C508C" /></Border.Effect>
+
           <Grid ClipToBounds="True">
-            <Image x:Name="AppBottomBarBlurImage" Stretch="Fill" Opacity="0.95" IsHitTestVisible="False">
-              <Image.Effect><BlurEffect Radius="15" /></Image.Effect>
-            </Image>
-            <Border Background="#E8F5F7FA" IsHitTestVisible="False" />
+<Border Background="#E8F5F7FA" IsHitTestVisible="False" />
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
             <Button Content="⊞  Apps" Click="BottomBarApps_Click" Style="{StaticResource LifeLinkDockActionButton}"
                     ToolTip="Open the My Apps dock" />

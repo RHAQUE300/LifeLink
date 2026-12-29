@@ -47,14 +47,11 @@ public partial class MainWindow : Window
         public string Url { get; set; } = "";
         public bool IsBubbleWindow { get; set; }
         public string BubbleId { get; set; } = "";
+        public string BubbleName { get; set; } = "";
         public string? FailedUrl { get; set; }
         public bool IsConfigured { get; set; }
         public int ActivationCount { get; set; }
         public DateTime LastActivatedUtc { get; set; } = DateTime.UtcNow;
-        public BitmapSource? Snapshot { get; set; }
-        public Image? SnapshotImage { get; set; }
-        public DateTime SnapshotCapturedUtc { get; set; } = DateTime.MinValue;
-        public bool IsCapturingSnapshot { get; set; }
     }
 
     private const int MaxWorkspacePanes = 16;
@@ -85,9 +82,6 @@ public partial class MainWindow : Window
     private readonly DispatcherTimer _appRailHideTimer = new() { Interval = TimeSpan.FromMilliseconds(520) };
     private readonly DispatcherTimer _homeBarHideTimer = new() { Interval = TimeSpan.FromMilliseconds(1350) };
     private readonly DispatcherTimer _appRailClickSuppressionTimer = new() { Interval = TimeSpan.FromMilliseconds(500) };
-    private BitmapSource? _lifeLinkBackdrop;
-    private DateTime _lastBackdropCaptureUtc = DateTime.MinValue;
-    private bool _capturingBackdrop;
     private bool _appRailVisible;
     private bool _homeBarVisible;
     private bool _bottomBarVisible;
@@ -512,6 +506,19 @@ public partial class MainWindow : Window
     {
         var core = LifeLinkView.CoreWebView2;
         ConfigureCommonSettings(core, enableBridge: true);
+        _ = core.AddScriptToExecuteOnDocumentCreatedAsync(@"(() => {
+            const root = document.documentElement;
+            if (!root || root.classList.contains('lifelink-native-desktop')) return;
+            root.classList.add('lifelink-native-desktop');
+            const id = 'lifelink-native-render-performance';
+            if (document.getElementById(id)) return;
+            const style = document.createElement('style');
+            style.id = id;
+            style.textContent =
+                'html.lifelink-native-desktop body{background-attachment:scroll!important}' +
+                'html.lifelink-native-desktop .glass{backdrop-filter:blur(8px) saturate(1.15)!important;-webkit-backdrop-filter:blur(8px) saturate(1.15)!important}';
+            (document.head || root).appendChild(style);
+        })();");
         core.WebMessageReceived += LifeLink_WebMessageReceived;
         core.NavigationStarting += LifeLink_NavigationStarting;
         core.NavigationCompleted += async (_, args) =>
@@ -951,89 +958,40 @@ public partial class MainWindow : Window
         if (AppRailItems is null) return;
         AppRailItems.Children.Clear();
 
-        // Open Windows is a live-window switcher, not an app catalogue or browser history.
-        foreach (var pane in _workspacePanes
-            .OrderByDescending(item => item.LastActivatedUtc)
-            .Take(40))
+        var panes = _workspacePanes.OrderByDescending(item => item.LastActivatedUtc).ToArray();
+        var bubbleGroups = panes
+            .Where(pane => pane.IsBubbleWindow && !string.IsNullOrWhiteSpace(pane.BubbleId))
+            .GroupBy(pane => pane.BubbleId, StringComparer.Ordinal)
+            .OrderByDescending(group => group.Max(pane => pane.LastActivatedUtc))
+            .ToArray();
+
+        // Task Bubble pages are shown under their owning Bubble rather than
+        // appearing as unrelated windows in a flat list.
+        foreach (var group in bubbleGroups)
         {
-            var host = Uri.TryCreate(pane.Url, UriKind.Absolute, out var uri) ? uri.Host : pane.Url;
-            var card = new StackPanel { Margin = new Thickness(0) };
-            var snapshotImage = new Image
-            {
-                Source = pane.Snapshot,
-                Stretch = Stretch.UniformToFill
-            };
-            pane.SnapshotImage = snapshotImage;
-            var preview = new Border
-            {
-                Height = 86,
-                CornerRadius = new CornerRadius(13),
-                Background = new SolidColorBrush(Color.FromRgb(225, 232, 241)),
-                ClipToBounds = true,
-                Child = snapshotImage
-            };
-            card.Children.Add(preview);
-            card.Children.Add(new TextBlock
-            {
-                Text = pane.Name,
-                FontSize = 12,
-                FontWeight = FontWeights.SemiBold,
-                Foreground = new SolidColorBrush(Color.FromRgb(32, 41, 56)),
-                Margin = new Thickness(1, 7, 1, 0),
-                TextTrimming = TextTrimming.CharacterEllipsis
-            });
-            card.Children.Add(new TextBlock
-            {
-                Text = host,
-                FontSize = 10,
-                Margin = new Thickness(1, 2, 1, 0),
-                Foreground = new SolidColorBrush(Color.FromRgb(101, 116, 139)),
-                TextTrimming = TextTrimming.CharacterEllipsis
-            });
-
-            var isActive = ReferenceEquals(pane, _activeWorkspacePane);
-            var button = new Button
-            {
-                Tag = pane.Id,
-                Content = card,
-                Style = (Style)FindResource("OpenWindowCardButton"),
-                Background = new SolidColorBrush(Color.FromArgb(226, 255, 255, 255)),
-                BorderBrush = new SolidColorBrush(isActive
-                    ? Color.FromRgb(55, 112, 190)
-                    : Color.FromRgb(225, 231, 239)),
-                BorderThickness = new Thickness(isActive ? 2 : 1),
-                ToolTip = pane.Name + Environment.NewLine + pane.Url
-            };
-            button.Click += (_, _) =>
-            {
-                if (_suppressNextAppRailClick)
-                {
-                    _suppressNextAppRailClick = false;
-                    return;
-                }
-                ActivateWorkspacePane(pane);
-            };
-            button.PreviewMouseLeftButtonDown += (_, e) =>
-            {
-                _appRailDragStartId = pane.Id;
-                _appRailDragStartPoint = e.GetPosition(button);
-            };
-            button.PreviewMouseLeftButtonUp += (_, _) =>
-            {
-                if (_appRailDragStartId == pane.Id)
-                    _appRailDragStartId = null;
-            };
-            button.PreviewMouseMove += AppRailItem_PreviewMouseMove;
-            AppRailItems.Children.Add(button);
-
-            if (pane.Snapshot is null)
-                _ = CaptureWorkspacePaneSnapshotAsync(pane);
+            var groupPanes = group.OrderByDescending(pane => pane.LastActivatedUtc).ToArray();
+            var bubbleName = groupPanes.Select(pane => pane.BubbleName)
+                .FirstOrDefault(value => !string.IsNullOrWhiteSpace(value)) ?? "Task Bubble";
+            AddAppRailSectionHeading(bubbleName, groupPanes.Length, isBubble: true);
+            foreach (var pane in groupPanes)
+                AppRailItems.Children.Add(CreateAppRailPaneButton(pane));
         }
 
-        if (_workspacePanes.Count == 0)
+        var otherPanes = panes
+            .Where(pane => !pane.IsBubbleWindow || string.IsNullOrWhiteSpace(pane.BubbleId))
+            .ToArray();
+        if (otherPanes.Length > 0)
+        {
+            if (bubbleGroups.Length > 0)
+                AddAppRailSectionHeading("Other windows", otherPanes.Length, isBubble: false);
+            foreach (var pane in otherPanes)
+                AppRailItems.Children.Add(CreateAppRailPaneButton(pane));
+        }
+
+        if (panes.Length == 0)
             AppRailItems.Children.Add(new TextBlock
             {
-                Text = "Windows you open from the Apps launcher will appear here as snapshots.",
+                Text = "WebView2 pages you open will appear here. Task Bubble links are grouped by Bubble.",
                 TextWrapping = TextWrapping.Wrap,
                 Margin = new Thickness(5, 8, 5, 8),
                 FontSize = 11,
@@ -1041,41 +999,77 @@ public partial class MainWindow : Window
             });
     }
 
-    private async Task CaptureWorkspacePaneSnapshotAsync(WorkspacePane pane)
+    private void AddAppRailSectionHeading(string title, int count, bool isBubble)
     {
-        var core = pane.View.CoreWebView2;
-        if (core is null || !_workspacePanes.Contains(pane) || !_appRailVisible ||
-            pane.IsCapturingSnapshot ||
-            DateTime.UtcNow - pane.SnapshotCapturedUtc < TimeSpan.FromSeconds(20))
-            return;
+        AppRailItems.Children.Add(new TextBlock
+        {
+            Text = (isBubble ? "●  " : "") + title + "  ·  " + count,
+            FontSize = 10,
+            FontWeight = FontWeights.Bold,
+            Foreground = new SolidColorBrush(isBubble
+                ? Color.FromRgb(65, 100, 165)
+                : Color.FromRgb(100, 116, 139)),
+            Margin = new Thickness(4, 10, 4, 5),
+            TextTrimming = TextTrimming.CharacterEllipsis,
+            ToolTip = title
+        });
+    }
 
-        pane.IsCapturingSnapshot = true;
-        pane.SnapshotCapturedUtc = DateTime.UtcNow;
-        try
+    private Button CreateAppRailPaneButton(WorkspacePane pane)
+    {
+        var host = Uri.TryCreate(pane.Url, UriKind.Absolute, out var uri) ? uri.Host : pane.Url;
+        var card = new StackPanel { Margin = new Thickness(0) };
+        card.Children.Add(new TextBlock
         {
-            using var stream = new MemoryStream();
-            await core.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Jpeg, stream);
-            if (stream.Length == 0 || !_workspacePanes.Contains(pane)) return;
-            stream.Position = 0;
-            var bitmap = new BitmapImage();
-            bitmap.BeginInit();
-            bitmap.CacheOption = BitmapCacheOption.OnLoad;
-            bitmap.StreamSource = stream;
-            bitmap.DecodePixelWidth = 192;
-            bitmap.EndInit();
-            bitmap.Freeze();
-            pane.Snapshot = bitmap;
-            if (pane.SnapshotImage is { } snapshotImage)
-                snapshotImage.Source = bitmap;
-        }
-        catch (Exception ex)
+            Text = pane.Name,
+            FontSize = 12,
+            FontWeight = FontWeights.SemiBold,
+            Foreground = new SolidColorBrush(Color.FromRgb(32, 41, 56)),
+            TextTrimming = TextTrimming.CharacterEllipsis
+        });
+        card.Children.Add(new TextBlock
         {
-            StartupDiagnostics.Write("Could not capture a WebView2 window snapshot for Open Windows.", ex);
-        }
-        finally
+            Text = host,
+            FontSize = 10,
+            Margin = new Thickness(1, 3, 1, 0),
+            Foreground = new SolidColorBrush(Color.FromRgb(101, 116, 139)),
+            TextTrimming = TextTrimming.CharacterEllipsis
+        });
+
+        var isActive = ReferenceEquals(pane, _activeWorkspacePane);
+        var button = new Button
         {
-            pane.IsCapturingSnapshot = false;
-        }
+            Tag = pane.Id,
+            Content = card,
+            Style = (Style)FindResource("OpenWindowCardButton"),
+            Background = new SolidColorBrush(Color.FromArgb(242, 255, 255, 255)),
+            BorderBrush = new SolidColorBrush(isActive
+                ? Color.FromRgb(55, 112, 190)
+                : Color.FromRgb(225, 231, 239)),
+            BorderThickness = new Thickness(isActive ? 2 : 1),
+            ToolTip = pane.Name + Environment.NewLine + pane.Url
+        };
+        button.Click += (_, _) =>
+        {
+            if (_suppressNextAppRailClick)
+            {
+                _suppressNextAppRailClick = false;
+                return;
+            }
+            ActivateWorkspacePane(pane);
+        };
+        button.PreviewMouseLeftButtonDown += (_, e) =>
+        {
+            _appRailDragStartId = pane.Id;
+            _appRailDragStartPoint = e.GetPosition(button);
+        };
+        button.PreviewMouseLeftButtonUp += (_, _) =>
+        {
+            if (_appRailDragStartId == pane.Id)
+                _appRailDragStartId = null;
+        };
+        button.PreviewMouseMove += AppRailItem_PreviewMouseMove;
+        return button;
     }
 
     private void RefreshAppDock()
@@ -1505,13 +1499,16 @@ public partial class MainWindow : Window
 
     private void SetAppRailVisible(bool visible)
     {
-        if (_appRailVisible == visible) return;
+        if (_appRailVisible == visible)
+        {
+            if (visible) _appRailHideTimer.Stop();
+            return;
+        }
         _appRailVisible = visible;
         if (visible)
         {
             _appRailHideTimer.Stop();
             RefreshAppRail();
-            _ = RefreshLocalizedBackdropAsync();
         }
         var transform = AppRailPanel.RenderTransform as TranslateTransform;
         if (transform is null)
@@ -1535,7 +1532,6 @@ public partial class MainWindow : Window
         if (visible)
         {
             _homeBarHideTimer.Stop();
-            _ = RefreshLocalizedBackdropAsync();
         }
         var transform = AppHomeBar.RenderTransform as TranslateTransform;
         if (transform is null)
@@ -1552,11 +1548,15 @@ public partial class MainWindow : Window
         if (!visible) _homeBarHideTimer.Stop();
     }
 
+    private bool HasOpenBubblePanes => _workspacePanes.Any(pane =>
+        pane.IsBubbleWindow && !string.IsNullOrWhiteSpace(pane.BubbleId));
+
     private void AppRail_MouseEnter(object sender, MouseEventArgs e) => _appRailHideTimer.Stop();
 
     private void AppRail_MouseLeave(object sender, MouseEventArgs e)
     {
         _appRailHideTimer.Stop();
+        if (HasOpenBubblePanes) return;
         _appRailHideTimer.Start();
     }
 
@@ -1571,6 +1571,11 @@ public partial class MainWindow : Window
     private void Window_PreviewMouseMove(object sender, MouseEventArgs e)
     {
         if (AppOverlayCanvas.Visibility != Visibility.Visible) return;
+        if (HasOpenBubblePanes && _appRailVisible)
+        {
+            _appRailHideTimer.Stop();
+            return;
+        }
         var point = e.GetPosition(this);
         // The real LifeLink header remains visible above the WebView2 pane;
         // do not reveal a second, synthetic title bar over it.
@@ -1605,7 +1610,6 @@ public partial class MainWindow : Window
         {
             AppBottomBar.Visibility = Visibility.Visible;
             AppBottomBar.IsHitTestVisible = true;
-            _ = RefreshLocalizedBackdropAsync();
         }
 
         // Retarget from the current animated values. Clearing the previous
@@ -1661,82 +1665,6 @@ public partial class MainWindow : Window
         ReturnToLifeLink(LifeLinkUrl + route);
     }
 
-    private async Task RefreshLocalizedBackdropAsync()
-    {
-        if (_capturingBackdrop || LifeLinkView.CoreWebView2 is not { } core ||
-            DateTime.UtcNow - _lastBackdropCaptureUtc < TimeSpan.FromSeconds(12))
-        {
-            UpdateLocalizedBlurImages();
-            return;
-        }
-
-        _capturingBackdrop = true;
-        try
-        {
-            using var stream = new MemoryStream();
-            await core.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Jpeg, stream);
-            if (stream.Length == 0) return;
-            stream.Position = 0;
-            var bitmap = new BitmapImage();
-            bitmap.BeginInit();
-            bitmap.CacheOption = BitmapCacheOption.OnLoad;
-            bitmap.StreamSource = stream;
-            bitmap.DecodePixelWidth = 960;
-            bitmap.EndInit();
-            bitmap.Freeze();
-            _lifeLinkBackdrop = bitmap;
-            _lastBackdropCaptureUtc = DateTime.UtcNow;
-            UpdateLocalizedBlurImages();
-        }
-        catch (Exception ex)
-        {
-            StartupDiagnostics.Write("Could not capture the local LifeLink backdrop for workspace glass surfaces.", ex);
-        }
-        finally
-        {
-            _capturingBackdrop = false;
-        }
-    }
-
-    private void SetLocalizedBlurCrop(Image image, double left, double top, double width, double height)
-    {
-        if (_lifeLinkBackdrop is null || ActualWidth <= 0 || ActualHeight <= 0 || width <= 0 || height <= 0)
-        {
-            image.Source = null;
-            return;
-        }
-
-        var scaleX = _lifeLinkBackdrop.PixelWidth / ActualWidth;
-        var scaleY = _lifeLinkBackdrop.PixelHeight / ActualHeight;
-        var x = Math.Clamp((int)Math.Round(left * scaleX), 0, _lifeLinkBackdrop.PixelWidth - 1);
-        var y = Math.Clamp((int)Math.Round(top * scaleY), 0, _lifeLinkBackdrop.PixelHeight - 1);
-        var cropWidth = Math.Clamp((int)Math.Round(width * scaleX), 1, _lifeLinkBackdrop.PixelWidth - x);
-        var cropHeight = Math.Clamp((int)Math.Round(height * scaleY), 1, _lifeLinkBackdrop.PixelHeight - y);
-        var crop = new CroppedBitmap(_lifeLinkBackdrop, new Int32Rect(x, y, cropWidth, cropHeight));
-        crop.Freeze();
-        image.Source = crop;
-    }
-
-    private void UpdateLocalizedBlurImages()
-    {
-        if (_lifeLinkBackdrop is null) return;
-        var paneLeft = Canvas.GetLeft(AppPane);
-        var paneTop = Canvas.GetTop(AppPane);
-        SetLocalizedBlurCrop(AppRailBlurImage, Canvas.GetLeft(AppRailPanel), Canvas.GetTop(AppRailPanel),
-            AppRailPanel.Width, AppRailPanel.Height);
-        SetLocalizedBlurCrop(AppHomeBarBlurImage, Canvas.GetLeft(AppHomeBar), Canvas.GetTop(AppHomeBar),
-            AppHomeBar.Width, AppHomeBar.Height);
-        SetLocalizedBlurCrop(AppDockBlurImage,
-            paneLeft + AppDockPanel.Margin.Left, paneTop + AppDockPanel.Margin.Top,
-            AppDockPanel.Width, AppDockPanel.Height);
-        if (_bottomBarVisible)
-            SetLocalizedBlurCrop(AppBottomBarBlurImage, Canvas.GetLeft(AppBottomBar), Canvas.GetTop(AppBottomBar),
-                AppBottomBar.Width, AppBottomBar.Height);
-        SetLocalizedBlurCrop(AppToolbarBlurImage, paneLeft + AppToolbar.Margin.Left, paneTop + AppToolbar.Margin.Top,
-            Math.Max(1, AppPane.ActualWidth - AppToolbar.Margin.Left - AppToolbar.Margin.Right),
-            AppToolbar.ActualHeight);
-    }
-
     private async Task<bool> OpenWebAppAsync(
         string rawUrl,
         string name,
@@ -1746,7 +1674,8 @@ public partial class MainWindow : Window
         int? insertIndex = null,
         bool showAsSingleWindow = false,
         bool isBubbleWindow = false,
-        string bubbleId = "")
+        string bubbleId = "",
+        string bubbleName = "")
     {
         if (!TryGetSafeWebUri(rawUrl, out var target))
         {
@@ -1804,6 +1733,7 @@ public partial class MainWindow : Window
             pane.Url = target.AbsoluteUri;
             pane.IsBubbleWindow = isBubbleWindow;
             pane.BubbleId = isBubbleWindow ? bubbleId : "";
+            pane.BubbleName = isBubbleWindow ? (string.IsNullOrWhiteSpace(bubbleName) ? "Task Bubble" : bubbleName.Trim()[..Math.Min(bubbleName.Trim().Length, 80)]) : "";
             pane.TitleText.Text = displayName;
             pane.AppId = RegisterWorkspaceApp(appId, displayName, target.AbsoluteUri);
             ActivateWorkspacePane(pane);
@@ -1871,6 +1801,7 @@ public partial class MainWindow : Window
             var returnUrl = GetString(message, "returnUrl");
             if (!IsLifeLinkShellUri(returnUrl)) returnUrl = LifeLinkUrl;
             var bubbleId = GetString(message, "bubbleId");
+            var bubbleName = GetString(message, "title");
             var isBubbleWorkspace = !string.IsNullOrWhiteSpace(bubbleId);
             var openedCount = 0;
             for (var index = 0; index < validPages.Count; index++)
@@ -1882,7 +1813,8 @@ public partial class MainWindow : Window
                     createNewPane: index > 0,
                     insertIndex: _workspacePanes.Count,
                     isBubbleWindow: isBubbleWorkspace,
-                    bubbleId: isBubbleWorkspace ? bubbleId : ""))
+                    bubbleId: isBubbleWorkspace ? bubbleId : "",
+                    bubbleName: isBubbleWorkspace ? bubbleName : ""))
                     openedCount++;
             }
             StatusText.Text = openedCount == validPages.Count
@@ -1926,7 +1858,6 @@ public partial class MainWindow : Window
             {
                 pane.Url = current.AbsoluteUri;
                 TouchWorkspaceApp(pane, current);
-                _ = CaptureWorkspacePaneSnapshotAsync(pane);
                 if (ReferenceEquals(pane, _activeWorkspacePane))
                 {
                     AddressBox.Text = current.AbsoluteUri;
@@ -2088,6 +2019,7 @@ public partial class MainWindow : Window
                     var openInNewPane = root.TryGetProperty("openInNewPane", out var newPaneValue) &&
                                         newPaneValue.ValueKind == JsonValueKind.True;
                     var bubbleId = GetString(root, "bubbleId");
+                    var bubbleName = GetString(root, "bubbleName");
                     if (bubbleWindow || openInNewPane)
                     {
                         _ = OpenWebAppAsync(
@@ -2099,7 +2031,8 @@ public partial class MainWindow : Window
                             insertIndex: _workspacePanes.Count,
                             showAsSingleWindow: false,
                             isBubbleWindow: bubbleWindow,
-                            bubbleId: bubbleWindow ? bubbleId : "");
+                            bubbleId: bubbleWindow ? bubbleId : "",
+                            bubbleName: bubbleWindow ? bubbleName : "");
                     }
                     else
                     {
@@ -2913,6 +2846,7 @@ public partial class MainWindow : Window
                     usePrimaryView: false);
                 popupPane.IsBubbleWindow = pane.IsBubbleWindow;
                 popupPane.BubbleId = pane.IsBubbleWindow ? pane.BubbleId : "";
+                popupPane.BubbleName = pane.IsBubbleWindow ? pane.BubbleName : "";
                 var popupCore = popupPane.View.CoreWebView2
                     ?? throw new InvalidOperationException("The popup browser surface did not initialise.");
                 args.NewWindow = popupCore;
@@ -2941,6 +2875,7 @@ public partial class MainWindow : Window
                     usePrimaryView: false);
                 popupPane.IsBubbleWindow = pane.IsBubbleWindow;
                 popupPane.BubbleId = pane.IsBubbleWindow ? pane.BubbleId : "";
+                popupPane.BubbleName = pane.IsBubbleWindow ? pane.BubbleName : "";
                 var popupCore = popupPane.View.CoreWebView2
                     ?? throw new InvalidOperationException("The popup browser surface did not initialise.");
                 args.NewWindow = popupCore;
@@ -3885,7 +3820,6 @@ public partial class MainWindow : Window
             AppView.Visibility = Visibility.Visible;
 
         PositionAppPane(center: false);
-        _ = RefreshLocalizedBackdropAsync();
 
         var slide = new DoubleAnimation
         {
@@ -4071,7 +4005,6 @@ public partial class MainWindow : Window
         AppRailPanel.Height = height;
         AppRailEdgeZone.Height = height;
         PositionAppPane(center: false);
-        UpdateLocalizedBlurImages();
     }
 
     private void PositionAppPane(bool center)
@@ -4103,7 +4036,6 @@ public partial class MainWindow : Window
         AppBottomBar.Height = 56;
         Canvas.SetLeft(AppBottomBar, Math.Max(8, (width - AppBottomBar.Width) / 2));
         Canvas.SetTop(AppBottomBar, Math.Max(0, height - 74));
-        UpdateLocalizedBlurImages();
     }
 
     private void Return_Click(object sender, RoutedEventArgs e) => ReturnToLifeLink();
