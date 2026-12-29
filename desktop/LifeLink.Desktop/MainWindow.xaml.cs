@@ -721,14 +721,23 @@ public partial class MainWindow : Window
             });
         }
 
+        var threePaneLayout = visiblePanes.Count == 3;
         for (var index = 0; index < visiblePanes.Count; index++)
         {
             var pane = visiblePanes[index];
             pane.View.Visibility = Visibility.Visible;
-            var row = paneRows == 1 ? 0 : (index / 2) * 2;
-            var column = paneColumns == 1 ? 0 : (index % 2) * 2;
+            // Three panes use one full-height left pane and two stacked right
+            // panes, so every cell is intentional and no fourth placeholder appears.
+            var row = threePaneLayout
+                ? (index == 0 ? 0 : (index - 1) * 2)
+                : paneRows == 1 ? 0 : (index / 2) * 2;
+            var column = threePaneLayout
+                ? (index == 0 ? 0 : 2)
+                : paneColumns == 1 ? 0 : (index % 2) * 2;
             Grid.SetRow(pane.Frame, row);
             Grid.SetColumn(pane.Frame, column);
+            Grid.SetRowSpan(pane.Frame, threePaneLayout && index == 0 ? rows : 1);
+            Grid.SetColumnSpan(pane.Frame, 1);
             pane.Frame.Margin = visiblePanes.Count > 1 ? new Thickness(4) : new Thickness(0);
             BrowserWorkspaceGrid.Children.Add(pane.Frame);
         }
@@ -769,7 +778,10 @@ public partial class MainWindow : Window
                 IsTabStop = false
             };
             Grid.SetRow(horizontalSplitter, 1);
-            Grid.SetColumnSpan(horizontalSplitter, columns);
+            if (threePaneLayout)
+                Grid.SetColumn(horizontalSplitter, 2);
+            else
+                Grid.SetColumnSpan(horizontalSplitter, columns);
             BrowserWorkspaceGrid.Children.Add(horizontalSplitter);
         }
     }
