@@ -102,7 +102,16 @@ assert.ok(iconExtractor.includes('SHGetFileInfo') && iconExtractor.includes('SHP
 assert.ok(desktopWindow.includes('iconDataUri = app.IconDataUri'),
   'the desktop bridge must provide native app icons to the shared UI');
 
-console.log('LifeLink app shelf and shared icon tests passed.');
+
+assert.ok(html.includes('data-i="resources" id="app-tab-resources"'), 'Apps must expose the Resource Index as a first-class tab');
+assert.ok(html.includes("if(U.appTab==='resources')") && html.includes("LifeLinkResourceIndex.list(S,{query:U.resourceQuery||''})"),
+  'the Resource Index tab must render indexed resources and support searching');
+assert.ok(html.includes("resourceopen:()=>") && html.includes("openBrowser(resource.url"),
+  'a resource entry must open its original destination through the shared Workspace Runtime');
+assert.ok(html.includes("resourcefilter:()=>") && html.includes("resource.sourceObservations"),
+  'resource search and source-availability metadata must be visible in the Apps Resource Index');
+
+console.log('LifeLink app shelf, Resource Index and shared icon tests passed.');
 
 assert.ok(html.includes("ll-app-tile-mode-'+(mode==='discover'?'discover':'compact')"), 'app tiles must distinguish Discover from compact shelf tiles');
 assert.ok(html.includes("if(mode==='discover'){const subtitle"), 'only Discover app tiles may render description subtitles');
