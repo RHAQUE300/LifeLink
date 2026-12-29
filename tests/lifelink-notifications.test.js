@@ -124,6 +124,12 @@ assert.match(html, /function alertUsefulNotification\(n\)\{if\(!n\|\|n\.alertedA
   "the floating notification alert must respect the final Useful filter, including learned rules.");
 
 
+assert.match(html, /function lifeLinkDetachWebNotification\(message\)/,
+  "closing a WebView2 pane must detach its notification callback without deleting its LifeLink history card.");
+assert.match(html, /notification\.webViewNotificationId='';[\s\S]*?notification\.webViewPaneId='';/,
+  "detached website notification cards must retain their saved page URL but stop targeting a disposed native pane.");
+assert.match(html, /message\.type==='lifelink\.webNotificationDetached'[\s\S]*?lifeLinkDetachWebNotification\(message\)/,
+  "native pane disposal must preserve the notification in LifeLink while removing the stale native callback identity.");
 assert.match(html, /function lifeLinkReceiveWebNotification\(message\)/,
   "native WebView2 notifications must be converted into LifeLink notification records.");
 assert.match(html, /type:'Websites',connector:host,notificationType:title/,
