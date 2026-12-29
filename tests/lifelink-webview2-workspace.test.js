@@ -346,4 +346,24 @@ assert.ok(focusWorkspaceSource.includes('createNewPane: createNewPane'),
 assert.ok(focusWorkspaceSource.includes('firstBubblePane ??= existingBubblePane'),
   'the first requested Bubble link must remain the selected pane after the workspace is assembled');
 
+
+assert.match(host, /core\.NotificationReceived \+= \(_, args\) => HandleWebNotificationReceived\(args, null\)/,
+  'LifeLink shell WebView2 notifications must be intercepted by the native host');
+assert.match(host, /core\.NotificationReceived \+= \(_, args\) => HandleWebNotificationReceived\(args, pane\)/,
+  'every independent website pane must forward WebView2 notifications into LifeLink');
+assert.match(host, /args\.Handled = true[\s\S]*?PostWebNotificationMessage/,
+  'handled website notifications must be suppressed from WebView2 default popups and routed to LifeLink');
+assert.match(host, /notification\.ReportShown\(\)/,
+  'the native host must acknowledge notifications after forwarding them to LifeLink');
+assert.match(host, /notification\.CloseRequested/,
+  'website-initiated notification.close() must remove the corresponding LifeLink notification');
+assert.match(host, /case "lifelink\.webNotificationAction":/,
+  'LifeLink notification interactions must reach the originating WebView2 notification object');
+assert.match(host, /pending\.Notification\.ReportClicked\(\)/,
+  'opening a website notification must dispatch its click event back to the originating page');
+assert.match(host, /pending\.Notification\.ReportClosed\(\)/,
+  'dismissing a website notification must dispatch its close event back to the originating page');
+assert.match(host, /core\.PermissionRequested \+= App_PermissionRequested/,
+  'the LifeLink shell must use native website permission handling for notification permission requests');
+
 console.log('WebView2 workspace, multi-overlay compositor and storage-maintenance regressions passed.');
