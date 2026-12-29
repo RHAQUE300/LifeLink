@@ -1,56 +1,49 @@
 # LifeLink Implementation Plan
 
-**Status:** Approved build sequence with implementation addendum  
-**Updated:** 25 December 2026  
+**Status:** Active implementation and verification record  
+**Updated:** 30 December 2026  
 **Companion:** [Architecture](ARCHITECTURE.md)
 
-## Current build status — 25 December 2026 (repository and CI snapshot)
+## Current build status — 30 December 2026 (main branch)
 
-The following changes have been committed to `index.html`:
+This snapshot supersedes the older 25 December status table below in the historical phase notes. It reflects the merged Windows workspace and account-connection work, not a claim that every provider or platform has been manually validated.
 
-| Area | Status | What is in the current build |
+| Area | Current status | Evidence / boundary |
 |---|---|---|
-| Task outcomes | Implemented | Explicit Complete/Dismiss timestamps; dismiss controls in task detail and task rows; deleting is no longer silently recorded as dismissal; reopening clears the active terminal outcome |
-| Legacy data migration | Implemented | Existing task/history records are normalised to `due_at`, `completed_at`, and `dismissed_at` while retaining compatibility fields |
-| Reality vs. Intention | Implemented | Overview counts and percentages for Completed, Dismissed, Overdue, and Open/on track |
-| Calendar history | Implemented | Green completion, purple dismissal, and red missed-deadline markers are rendered from historical outcome records, using the preserved deadline anchor |
-| Continuous analytics | Implemented | Weekly and monthly charts emit all 7/12 buckets, including quiet periods at zero and future buckets at a labelled provisional zero |
-| Page progress | Partially implemented | Persistent PageProgress records, editable step lists, task-bound checkboxes, daily/global progress integration, parent-task double-count prevention, and checklist activation/closure tied to Complete, Dismiss and Reopen |
-| Native page analysis/rendering | Implemented baseline + semantic layer | CORS-permitted HTML fetch and desktop DOM snapshot, safe Div reconstruction, schema.org classification/facts, headings/outline, conservative action extraction, and user-created PageProgress checklist; blocked sources use an honest fallback |
-| Hybrid viewer | Implemented baseline | Native LifeLink action strip and safe Div content renderer; complex controls remain in the isolated desktop WebView2 runtime. The native renderer does not use an iframe fallback |
-| External link routing | Implemented | Desktop-hosted LifeLink opens web apps as top-level WebView2 pages; a normal PWA opens the original site in a separate browser tab instead of pretending every site works in an iframe |
-| Smart Nudge | Partially implemented | Blank/login/actionable-content heuristics, a one-click quick setup, a Not now control, and per-origin 12-hour cooldown |
-| Browser sign-in continuity | Platform-dependent | Desktop WebView2 has a persistent local profile separate from normal Edge; provider OAuth policies and site cookie/session rules still apply; no passwords are stored by LifeLink |
-| Desktop Original runtime | Split-workspace WebView2 integration implemented; physical-device validation pending | WPF/WebView2 host keeps the LifeLink PWA live in one control and opens original websites in independent, resizable workspace panes with a persistent isolated profile, LifeLink-only native bridge, browser controls, URL navigation hand-back, and Windows/Waydroid launch adapter; CI builds Windows ARM64, x64 and x86 packages |
-| Universal Native/Hybrid compositor | Not yet complete | The web build cannot bypass browser security; page reading/checklists remain separate from original application execution, and arbitrary Android/Windows windows are not composited into the LifeLink surface |
+| Core task outcomes | Implemented | Complete, Dismiss, overdue classification, outcome history and legacy migration have regression coverage. |
+| Reality vs. Intention and calendar history | Implemented | Outcome summaries, immutable deadline markers and continuous weekly/monthly buckets are covered by regression tests. |
+| Page Progress | Partially implemented | Persisted page steps, editable checklists and task/daily-progress linkage exist; richer navigation-to-progress binding still needs product-level validation. |
+| Semantic Page Engine | Implemented baseline | Structured-page analysis, conservative step extraction and safe native content reconstruction work where the page content is accessible. This is not a universal website clone. |
+| Windows Original browser runtime | Implemented baseline | WebView2 hosts original sites in independent, resizable panes with popup handling, browser controls and a persistent local profile. Provider policies and site-specific behaviour still apply. |
+| Task Bubbles and workspace links | Implemented baseline | Website resources, task links and Calendar event/meeting links can be grouped; Bubble workspaces carry their Bubble identity into native panes, reveal the Open Windows rail and use per-pane snapshot updates. |
+| Apps navigation | Implemented | Native Apps navigation is restored after host capability readiness and on signed-in workspace entry. |
+| Google connections and sync | Implemented for supported services | Multi-account connection, account-scoped Task sync and supported Calendar/Drive context are covered by existing integration tests; provider permissions still govern availability. |
+| Microsoft 365 connections | Implemented connection foundation | Personal, family-managed and school/work account paths coexist; personal uses one unified consumer Microsoft 365 connection, with an explicit account-type picker. Live consent still needs a real personal account. |
+| Microsoft synchronisation | Partial by design | Continuous two-way mirroring is implemented for Microsoft To Do and Outlook Calendar. Other M365 services are connector/AI data sources where implemented, not full local bidirectional mirrors. |
+| Windows packaging and updater | Implemented in CI | MSI, bundled Setup EXE, portable ZIP and architecture-specific feeds are built for ARM64, x64 and x86. Automated builds do not prove physical-device behaviour. |
+| VPN functionality | Removed | No VPN client, runtime, connector or tunnel-management feature is intended to ship. Obsolete source/test references are removed and guarded by regression checks. |
+| macOS application | Deferred | Windows ARM64 remains the priority until the Windows desktop experience is physically tested and accepted. |
+| Hosted PWA constraints | By design | Browser CORS, same-origin, framing, OAuth and permission policies are not bypassed. Blocked sites use an honest browser fallback. |
 
-### Validation performed
+### Validation and known boundaries
 
-- The `main` branch at audit time includes PR #108. The JavaScript regression workflow and Windows desktop build passed for the merged commit; the Windows release assets for v1.1.20 include ARM64, x64 and x86 installers/portable packages.
-- The standalone macOS packaging workflow for that commit ended with a cancelled build job (workflow conclusion: failure); this is not evidence of a Swift compile failure. The v1.1.20 GitHub release consequently contains no macOS DMG or portable ZIP. The combined release workflow had not yet completed its macOS publishing job at the time of this audit. Treat macOS distribution as unverified until both assets are attached to a release and checked.
-- The Windows build and JavaScript checks are CI evidence only. They do not establish that the WebView2 UI has been exercised on a physical Surface device.
+- PR #149, PR #151 and PR #152 are merged into `main`; PR #152's JavaScript and all three Windows architecture checks passed before merge.
+- The post-merge GitHub Pages build/deployment and JavaScript regression workflow passed for the current main checkpoint. Windows packaging/release workflows must be checked separately for each new main commit.
+- The current GitHub release contains Windows ARM64, x64 and x86 Setup EXEs, standalone MSIs, portable ZIPs and Velopack update feeds.
+- The Windows ARM64 package has not been manually exercised on the Surface Pro 11 in this repository validation pass. CI compile/package success is not a substitute for checking real WebView2 interaction, performance, sign-in, popup and app-launch behaviour.
+- Personal Microsoft consent and service coverage have not been confirmed against a live personal account in this pass. School/work tenant restrictions cannot be changed by LifeLink.
+- The current Windows packages are not signed with a LifeLink code-signing certificate; Windows SmartScreen/unknown-publisher prompts may appear.
+- No claim is made that every website can be embedded, reconstructed, authenticated or kept signed in. Browser and provider security boundaries remain in force.
 
-- All four inline JavaScript blocks in the current `index.html` passed JavaScript syntax compilation after the changes.
-- Isolated tests passed for legacy timestamp migration, Complete/Dismiss/Delete/Reopen transitions, late completion and late dismissal classification, immutable missed-deadline anchoring, weekly 7-point and monthly 12-point chart continuity, PageProgress persistence/update, Native renderer sanitisation/step extraction/checkbox restoration, Native loader success, Original fallback on a CORS failure, and Smart Nudge cooldown.
-- Native page acquisition uses CORS and does not forward cross-origin cookies. Source scripts and source CSS are not executed or injected in Native Mode.
-- The LifeLink Desktop build workflow successfully published both `win-arm64` and `win-x64` artifacts. This confirms restore, compile and publish; it is not a physical-device test.
-- The desktop bridge accepts commands only from the LifeLink Pages origin, and the original website WebView has no LifeLink message bridge.
-- Desktop web apps now open in a resizable split view: the LifeLink PWA stays live on the left and the original app runs in a separate WebView2 surface on the right. This is the reliable desktop inline-style experience; it does not depend on iframe permission or unsafe DOM injection.
-- These checks do **not** replace testing the deployed application in a real browser or on the Surface. No claim is made that every site can be embedded, signed in, or kept authenticated: same-origin policy, CORS, framing policy, OAuth provider rules, third-party-cookie restrictions and site behaviour still apply.
+### Remaining work that requires external validation or further product implementation
 
-### Remaining work before calling the Page Engine first-class
-
-1. Run the ARM64 desktop artifact on the Surface Pro 11 and smoke-test the integrated split view: LifeLink remains usable on the left, the app works on the right, divider resizing, close/return, navigation, popup handling, persistent site data, permissions, and the preconfigured Edge/Play Store Waydroid launchers.
-2. Add a controlled system-browser handoff for provider sign-in flows that prohibit embedded user agents; do not scrape or transfer OAuth cookies/tokens back into LifeLink.
-3. Connect desktop navigation events to the shared PageProgress/action-binding model so task link, Complete/Dismiss, and Track Progress can be used from the desktop browser chrome without giving website scripts privileged access.
-4. Extend Native reconstruction into a richer per-component Page Model/compositor; the current web renderer is a safe article-focused reconstruction, not a universal pixel-perfect clone.
-5. Add automated browser tests for real DOM interactions, task actions, historical calendar states, chart rendering, PageProgress, Smart Nudge, session persistence, Android app launch failures and Drive-preview regression.
-6. Perform a manual desktop and cross-browser pass, including mobile layout, accessibility, reduced motion, permission handling, cookie/session clearing, and site-specific sign-in/embedding behaviour.
-
-The iframe and Google Drive preview paths remain compatibility/preview mechanisms; they are not the default app runner. The regular PWA opens original sites in separate browser tabs, while the desktop companion provides the local browser runtime.
-
-
-This plan adds the Reality vs. Intention task model and the action-bound LifeLink Page Engine to the existing LifeLink implementation. Work is incremental: preserve current behaviour, migrate existing records safely, and ship testable slices. Do not replace the application shell or remove the iframe fallback before its successor is usable.
+1. **Surface Pro 11 acceptance:** install the ARM64 Setup EXE and test startup, WebView2 responsiveness, three-pane layout, Bubble grouping/opening, side-rail behaviour, navigation, popup handling, session persistence, permissions and Waydroid/app launch.
+2. **Live Microsoft personal account:** complete the personal OAuth consent flow and verify Outlook, Calendar, To Do, Contacts and OneDrive. Test Excel and OneNote per operation because consumer API coverage differs. Do not assume that granting one scope proves every endpoint works.
+3. **Broader M365 parity:** only extend write-back/synchronisation after defining service-specific conflict, deletion, throttling and recovery semantics. Do not label connector/AI ingestion as full sync.
+4. **Page Engine completion:** connect more desktop navigation actions to the shared PageProgress/action model, enrich component-level rendering where the source is available, and add browser-driven tests for actual DOM interactions.
+5. **Compatibility and accessibility:** perform manual keyboard, screen-reader, reduced-motion, small-screen and browser-profile/session-clearing checks on supported environments.
+6. **Windows distribution:** code signing requires a real certificate and owner-controlled secret; verify update installation/rollback behaviour on the installed ARM64 app.
+7. **macOS:** keep deferred until Windows is finished and accepted; do not let macOS packaging block Windows work.
 
 ## Build order at a glance
 
@@ -286,7 +279,7 @@ Tasks:
 
 A phase is not complete until its acceptance scenarios pass on existing data, and all earlier gates still pass. Each change should be narrowly scoped, tested, and committed independently where practical. Keep a short migration/rollback note for any persisted schema change.
 
-**Immediate next build steps:** start with Phase 1's idempotent task-history migration, then Phase 2's explicit actions and dashboard. Phase 3 and Phase 4 follow before starting new Page Engine UI. This order gives the current LifeLink task/calendar experience a trustworthy data foundation that the Page Engine can reuse.
+**Current sequencing:** phases 1–4 are treated as implemented and regression-covered. Continue with the first-class Page Engine and desktop action binding after the Windows ARM64 acceptance and live-provider validation gates above. Keep platform-specific work behind the shared data and navigation contracts.
 
 
 ## Implementation addendum — 4 December 2026
