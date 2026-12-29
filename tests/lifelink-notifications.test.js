@@ -148,7 +148,7 @@ assert.match(html, /action:'click'\}\)\)return/,
   "opening a website notification must activate its original WebView2 pane rather than opening a duplicate browser.");
 assert.match(html, /\['All','Tasks','Messages','Websites','Education','Files','Calendar'\]/,
   "website notifications must have their own Activity filter.");
-assert.match(html, /if\(lifeLinkDesktopHostReady\)return;[\s\S]*?showDesktopNotification/,
+assert.match(html, /function showDesktopNotification\(notification\)\{\s*if\(lifeLinkDesktopHostReady\)return;/,
   "LifeLink Desktop must not create duplicate OS popups for notifications already in its own UI.");
 
 console.log("Notification panel, duplicate suppression, learned filtering, Gmail routing and swipe regression tests passed.");
