@@ -104,7 +104,7 @@ assert.ok(desktopWindow.includes('iconDataUri = app.IconDataUri'),
 
 
 assert.ok(html.includes('data-i="resources" id="app-tab-resources"'), 'Apps must expose the Resource Index as a first-class tab');
-assert.ok(html.includes("if(U.appTab==='resources')") && html.includes("LifeLinkResourceIndex.list(S,{query:U.resourceQuery||''})"),
+assert.ok(html.includes("if(U.appTab==='resources')") && html.includes("index.list(S,{query:U.resourceQuery||''})") && html.includes('const index=window.LifeLinkResourceIndex'),
   'the Resource Index tab must render indexed resources and support searching');
 assert.ok(html.includes("resourceopen:()=>") && html.includes("openBrowser(resource.url"),
   'a resource entry must open its original destination through the shared Workspace Runtime');
