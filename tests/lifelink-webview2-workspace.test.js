@@ -311,4 +311,22 @@ assert.ok(host.includes("if (visible) _appRailHideTimer.Stop();"),
   'reopening an already-visible Bubble rail must cancel an old hide timer');
 
 
+const focusWorkspaceStart = host.indexOf('private async Task OpenWebWorkspaceAsync(JsonElement message)');
+const focusWorkspaceEnd = host.indexOf('private void ConfigureAppView(WorkspacePane pane)', focusWorkspaceStart);
+const focusWorkspaceSource = host.slice(focusWorkspaceStart, focusWorkspaceEnd);
+assert.ok(focusWorkspaceStart >= 0 && focusWorkspaceEnd > focusWorkspaceStart,
+  'the Focus workspace implementation must remain directly testable');
+assert.doesNotMatch(focusWorkspaceSource, /_workspacePanes\\.Remove\\(oldPane\\)/,
+  'opening another Focus workspace must not close unrelated WebView2 windows');
+assert.match(focusWorkspaceSource, /_workspaceShowOnlyActivePane = false/,
+  'opening a multi-page Focus workspace must reveal all retained panes');
+assert.match(focusWorkspaceSource, /pane\\.BubbleId, bubbleId[\\s\\S]*?pane\\.Url, page\\.Url/,
+  'an already-open pane for the same Bubble URL must be recognised and reused');
+assert.match(focusWorkspaceSource, /ActivateWorkspacePane\\(existingBubblePane\\)/,
+  'opening a Focus workspace must activate an existing matching Bubble pane rather than duplicate it');
+assert.match(focusWorkspaceSource, /createNewPane: createNewPane/,
+  'only missing Focus workspace resources should create additional panes without replacing the active page');
+assert.match(focusWorkspaceSource, /firstBubblePane \\?\\?= existingBubblePane/,
+  'the first requested Bubble link must remain the selected pane after the workspace is assembled');
+
 console.log('WebView2 workspace, multi-overlay compositor and storage-maintenance regressions passed.');
