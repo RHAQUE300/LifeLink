@@ -270,4 +270,10 @@ assert.match(host, /if \(isBubbleWorkspace\) SetAppRailVisible\(true\)/,
 assert.match(host, /if \(isBubbleWindow\) SetAppRailVisible\(true\)/,
   'opening an individual Bubble link must reveal the live WebView2 side rail');
 
+
+assert.match(host, /public Image\? SnapshotImage \{ get; set; \}/,
+  'each side-rail pane must retain its own snapshot image node');
+assert.match(host, /snapshotImage\.Source = bitmap;/,
+  'snapshot refreshes must update only the affected image instead of rebuilding the entire side rail');
+
 console.log('WebView2 workspace, multi-overlay compositor and storage-maintenance regressions passed.');
