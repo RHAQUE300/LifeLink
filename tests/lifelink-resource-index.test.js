@@ -10,7 +10,8 @@ assert.equal(result.missing,1);assert.equal(state.resources.length,2);assert.equ
 index.markSourceUnavailable(state,'edge-profile-1','disconnected');assert.equal(portal.availability,'source-unavailable');
 index.syncSource(state,'manual-apps','app',[{id:'pwa',title:'School Portal',url:'https://school.example/home'}]);assert.equal(portal.availability,'available');
 assert.equal(index.list(state,{sourceId:'manual-apps'}).length,1);assert.equal(index.list(state,{query:'assignment'}).length,1);
-assert.equal(index.removeSourceObservation(state,'manual-apps','pwa'),true);assert.equal(state.resources.length,2);assert.equal(portal.availability,'not-detected');
+assert.equal(index.removeSourceObservation(state,'manual-apps','pwa'),true);assert.equal(state.resources.length,2);assert.equal(portal.availability,'source-unavailable','one disconnected source must not be hidden by removing the last live observation from another source');
+index.syncSource(state,'edge-profile-1','bookmark',[]);assert.equal(portal.availability,'not-detected','a resource becomes not-detected only after every source is known absent');
 assert.equal(index.safeUrl('javascript:alert(1)'),'');assert.equal(index.safeUrl('https://u:p@school.example/'),'');assert.equal(index.safeUrl('https://school.example/home#x'),'https://school.example/home');
 const legacyState={resources:[{id:'legacy-resource-42',url:'https://legacy.example/guide',title:'Saved guide',bubbleIds:['bubble-old'],taskIds:['task-old']}],bubbles:[]};
 const legacy=index.upsert(legacyState,{sourceId:'task-links',sourceItemId:'task-old-link',type:'task-link',title:'Updated guide',url:'https://legacy.example/guide'});
