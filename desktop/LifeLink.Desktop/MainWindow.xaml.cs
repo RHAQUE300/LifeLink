@@ -54,6 +54,13 @@ public partial class MainWindow : Window
         public DateTime LastActivatedUtc { get; set; } = DateTime.UtcNow;
     }
 
+    private sealed class PendingWebNotification
+    {
+        public required CoreWebView2Notification Notification { get; init; }
+        public WorkspacePane? Pane { get; init; }
+        public required string Origin { get; init; }
+    }
+
     private const int MaxWorkspacePanes = 16;
     private const string WorkspaceAppDragFormat = "LifeLink.WebWorkspaceApp";
     private const string WorkspacePaneDragFormat = "LifeLink.WebWorkspacePane";
@@ -77,6 +84,8 @@ public partial class MainWindow : Window
     private IReadOnlyList<LocalAppCard> _localApps = Array.Empty<LocalAppCard>();
     private readonly List<WorkspacePane> _workspacePanes = new();
     private readonly Dictionary<string, WorkspaceAppEntry> _workspaceApps = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, PendingWebNotification> _pendingWebNotifications = new(StringComparer.Ordinal);
+    private readonly Queue<string> _pendingWebNotificationMessages = new();
     private WorkspacePane? _activeWorkspacePane;
     private WorkspacePane? _primaryWorkspacePane;
     private readonly DispatcherTimer _appRailHideTimer = new() { Interval = TimeSpan.FromMilliseconds(520) };
@@ -520,6 +529,8 @@ public partial class MainWindow : Window
             (document.head || root).appendChild(style);
         })();");
         core.WebMessageReceived += LifeLink_WebMessageReceived;
+        core.PermissionRequested += App_PermissionRequested;
+        core.NotificationReceived += (_, args) => HandleWebNotificationReceived(args, null);
         core.NavigationStarting += LifeLink_NavigationStarting;
         core.NavigationCompleted += async (_, args) =>
         {
@@ -1916,6 +1927,7 @@ public partial class MainWindow : Window
         };
         core.NewWindowRequested += (_, args) => HandlePopupRequest(pane, args);
         core.PermissionRequested += App_PermissionRequested;
+        core.NotificationReceived += (_, args) => HandleWebNotificationReceived(args, pane);
         core.DownloadStarting += (_, args) =>
         {
             var operation = args.DownloadOperation;
@@ -1982,6 +1994,10 @@ public partial class MainWindow : Window
                     if (root.TryGetProperty("reduced", out var reducedMotion) &&
                         (reducedMotion.ValueKind == JsonValueKind.True || reducedMotion.ValueKind == JsonValueKind.False))
                         LifeLinkMotion.SetUserReducedMotion(reducedMotion.GetBoolean());
+                    break;
+
+                case "lifelink.webNotificationAction":
+                    HandleWebNotificationAction(root);
                     break;
 
                 case "lifelink.soundPreferences":
@@ -2199,6 +2215,8 @@ public partial class MainWindow : Window
             })
         });
         LifeLinkView.CoreWebView2.PostWebMessageAsJson(payload);
+        while (_pendingWebNotificationMessages.Count > 0)
+            LifeLinkView.CoreWebView2.PostWebMessageAsJson(_pendingWebNotificationMessages.Dequeue());
         NotifyBrowserExportsDetectedIfPending();
     }
 
@@ -2938,6 +2956,121 @@ public partial class MainWindow : Window
         {
             deferral.Complete();
         }
+    }
+
+    private void PostWebNotificationMessage(object message)
+    {
+        var payload = JsonSerializer.Serialize(message);
+        if (!_shellReady || LifeLinkView.CoreWebView2 is null)
+        {
+            if (_pendingWebNotificationMessages.Count >= 100)
+                _pendingWebNotificationMessages.Dequeue();
+            _pendingWebNotificationMessages.Enqueue(payload);
+            return;
+        }
+
+        try { LifeLinkView.CoreWebView2.PostWebMessageAsJson(payload); }
+        catch (Exception ex)
+        {
+            StartupDiagnostics.Write("Could not forward a WebView2 notification to the LifeLink notification centre.", ex);
+        }
+    }
+
+    private void HandleWebNotificationReceived(
+        CoreWebView2NotificationReceivedEventArgs args,
+        WorkspacePane? pane)
+    {
+        var notification = args.Notification;
+        // LifeLink already owns and displays its own notifications in the shell.
+        // Suppress its legacy Notification() popups to avoid a duplicate OS alert.
+        if (IsLifeLinkShellUri(args.SenderOrigin))
+        {
+            args.Handled = true;
+            try { notification.ReportShown(); notification.ReportClosed(); }
+            catch (Exception ex) { StartupDiagnostics.Write("Could not acknowledge an internal LifeLink notification.", ex); }
+            return;
+        }
+
+        args.Handled = true;
+        var id = Guid.NewGuid().ToString("N");
+        var origin = args.SenderOrigin ?? "";
+        var pageUrl = pane?.View.CoreWebView2?.Source ?? origin;
+        var pending = new PendingWebNotification { Notification = notification, Pane = pane, Origin = origin };
+        _pendingWebNotifications[id] = pending;
+
+        // Keep native notification objects bounded; LifeLink's persisted notification
+        // record remains available even after the WebView2 callback is retired.
+        while (_pendingWebNotifications.Count > 100)
+        {
+            var oldest = _pendingWebNotifications.First();
+            _pendingWebNotifications.Remove(oldest.Key);
+            try { oldest.Value.Notification.ReportClosed(); } catch { }
+        }
+
+        notification.CloseRequested += (_, _) => Dispatcher.BeginInvoke(new Action(() =>
+        {
+            if (!_pendingWebNotifications.Remove(id)) return;
+            PostWebNotificationMessage(new { type = "lifelink.webNotificationClosed", id });
+        }));
+
+        PostWebNotificationMessage(new
+        {
+            type = "lifelink.webNotification",
+            id,
+            origin,
+            url = pageUrl,
+            paneId = pane?.Id ?? "",
+            title = notification.Title ?? "",
+            body = notification.Body ?? "",
+            tag = notification.Tag ?? "",
+            timestamp = notification.Timestamp > 0
+                ? (long)notification.Timestamp
+                : DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
+            requiresInteraction = notification.RequiresInteraction,
+            silent = notification.IsSilent
+        });
+
+        try { notification.ReportShown(); }
+        catch (Exception ex)
+        {
+            _pendingWebNotifications.Remove(id);
+            StartupDiagnostics.Write("Could not acknowledge a WebView2 notification as displayed.", ex);
+        }
+    }
+
+    private void HandleWebNotificationAction(JsonElement message)
+    {
+        var id = GetString(message, "id");
+        var action = GetString(message, "action");
+        if (string.IsNullOrWhiteSpace(id) || !_pendingWebNotifications.Remove(id, out var pending))
+            return;
+
+        try
+        {
+            if (string.Equals(action, "click", StringComparison.OrdinalIgnoreCase))
+                pending.Notification.ReportClicked();
+            pending.Notification.ReportClosed();
+        }
+        catch (Exception ex)
+        {
+            StartupDiagnostics.Write("Could not report a WebView2 notification interaction.", ex);
+        }
+
+        if (string.Equals(action, "click", StringComparison.OrdinalIgnoreCase) &&
+            pending.Pane is not null && _workspacePanes.Contains(pending.Pane))
+        {
+            if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
+            Show();
+            Activate();
+            ActivateWorkspacePane(pending.Pane);
+        }
+    }
+
+    private void CloseWebNotification(string id)
+    {
+        if (!_pendingWebNotifications.Remove(id, out var pending)) return;
+        try { pending.Notification.ReportClosed(); }
+        catch (Exception ex) { StartupDiagnostics.Write("Could not close a WebView2 notification.", ex); }
     }
 
     private void App_PermissionRequested(object? sender, CoreWebView2PermissionRequestedEventArgs e)
