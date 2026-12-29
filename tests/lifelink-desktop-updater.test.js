@@ -54,7 +54,8 @@ assert.equal((updater.match(/manager\.DownloadUpdatesAsync\(update/g) || []).len
   'only the newest compatible update target may be downloaded');
 assert.ok(updater.includes('update.TargetFullRelease.Version'));
 assert.ok(updater.includes('manager.UpdatePendingRestart'));
-assert.ok(updater.includes('SendDesktopUpdateStatus("ready"'));
+assert.match(updater, /SendDesktopUpdateStatus\(\s*"ready"/,
+  'a successfully downloaded update must report its staged state');
 assert.ok(updater.includes('SendDesktopUpdateStatus("error"'));
 assert.ok(window.includes('new GithubSource("https://github.com/RHAQUE300/LifeLink", null, false)'));
 assert.ok(window.includes('_ = CheckForDesktopUpdatesAsync();'));
@@ -97,7 +98,7 @@ assert.match(installDocs, /does not move or delete this data/);
 assert.match(desktopDocs, /LifeLink-Setup-win-arm64\.exe/);
 assert.match(desktopDocs, /LifeLink-Portable-win-arm64\.zip/);
 assert.match(desktopDocs, /persistent local profile at/);
-assert.match(desktopDocs, /checks GitHub when the desktop app starts/);
+assert.match(desktopDocs, /checks the public GitHub release feed every time the desktop app opens/);
 assert.ok(notices.trim().length > 0);
 
 const codePaths = [];
