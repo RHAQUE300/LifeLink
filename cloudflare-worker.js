@@ -681,6 +681,10 @@ const COMPOSIO_MICROSOFT_TOOLKITS = ["microsoft_365", "outlook", "one_drive", "e
 
 // These personal-account configs omit organisation-only permissions.
 const COMPOSIO_PERSONAL_SCOPES = Object.freeze({
+  // One delegated OAuth grant for the consumer-compatible Microsoft Graph services.
+  // Do not add Teams, SharePoint, Bookings, or organisation-only scopes here.
+  microsoft_365: "Calendars.ReadWrite,Contacts.ReadWrite,Files.ReadWrite,Mail.ReadWrite,Mail.Send,Notes.ReadWrite,Tasks.ReadWrite,User.Read,offline_access",
+  // Retained for compatibility with previously-created standalone personal connections.
   outlook: "Calendars.Read,Calendars.ReadWrite,Contacts.ReadWrite,Mail.Read,Mail.ReadWrite,Mail.Send,offline_access,User.Read",
   one_drive: "Files.ReadWrite,offline_access",
   excel: "Files.ReadWrite,offline_access,User.Read",
@@ -689,7 +693,7 @@ const COMPOSIO_PERSONAL_SCOPES = Object.freeze({
 const COMPOSIO_MICROSOFT_CONNECT_OPTIONS = Object.freeze({
   work: { toolkit: "microsoft_365", alias: "LifeLink Microsoft 365" },
   family: { toolkit: "outlook", alias: "LifeLink Family Microsoft" },
-  personal: { toolkit: "outlook", alias: "LifeLink Personal Outlook" },
+  personal: { toolkit: "microsoft_365", alias: "LifeLink Personal Microsoft 365" },
   personal_outlook: { toolkit: "outlook", alias: "LifeLink Personal Outlook" },
   personal_onedrive: { toolkit: "one_drive", alias: "LifeLink Personal OneDrive" },
   personal_excel: { toolkit: "excel", alias: "LifeLink Personal Excel" },
@@ -748,18 +752,24 @@ function composioMicrosoftAccountAlias(accountType = "work") {
   // Family-managed child accounts use the consumer Outlook flow, separately labelled
   // from ordinary personal accounts; organisational accounts use Microsoft 365.
   const labels = {
-    personal: "LifeLink Personal Outlook ",
+    personal: "LifeLink Personal Microsoft 365 ",
     family: "LifeLink Family Microsoft ",
     work: "LifeLink Microsoft 365 "
   };
   return (labels[accountType] || labels.work) + Date.now().toString(36) + "-" + crypto.randomUUID().slice(0, 8);
 }
 
-async function composioMicrosoftAuthConfig(toolkitSlug, env) {
+async function composioMicrosoftAuthConfig(toolkitSlug, env, accountType = "work") {
   if (!COMPOSIO_MICROSOFT_TOOLKITS.includes(toolkitSlug)) throw new Error("Unsupported Microsoft toolkit.");
   const key = composioProjectApiKey(env);
   if (!env.GOOGLE_TOKENS) throw new Error("Worker KV storage is required to initialise the Microsoft connection.");
-  const scopes = COMPOSIO_PERSONAL_SCOPES[toolkitSlug] || "";
+
+  const personalUnified = accountType === "personal" && toolkitSlug === "microsoft_365";
+  const scopes = personalUnified
+    ? COMPOSIO_PERSONAL_SCOPES.microsoft_365
+    : accountType === "family" ? (COMPOSIO_PERSONAL_SCOPES[toolkitSlug] || "") : "";
+  // Use Composio-managed OAuth and the consumer issuer on the connection link.
+  // This avoids requiring LifeLink operators to deploy a second client secret.
   const digestInput = scopes ? key + "\n" + toolkitSlug + "\n" + scopes : key;
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(digestInput));
   const fingerprint = Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, "0")).join("").slice(0, 24);
@@ -767,16 +777,15 @@ async function composioMicrosoftAuthConfig(toolkitSlug, env) {
   const cached = await env.GOOGLE_TOKENS.get(cacheKey);
   if (cached && /^ac_[A-Za-z0-9_-]+$/.test(cached)) return cached;
 
+  const authConfig = {
+    type: "use_composio_managed_auth",
+    credentials: scopes ? { scopes } : {},
+    restrict_to_following_tools: []
+  };
+
   const created = await composioRequest("/auth_configs", env, {
     method: "POST",
-    body: {
-      toolkit: { slug: toolkitSlug },
-      auth_config: {
-        type: "use_composio_managed_auth",
-        credentials: scopes ? { scopes } : {},
-        restrict_to_following_tools: []
-      }
-    }
+    body: { toolkit: { slug: toolkitSlug }, auth_config: authConfig }
   });
   const authConfigId = created?.auth_config?.id || created?.auth_config_id || created?.id;
   if (typeof authConfigId !== "string" || !/^ac_[A-Za-z0-9_-]+$/.test(authConfigId)) {
@@ -865,7 +874,7 @@ async function composioMicrosoftRoute(request, env, url, user) {
         return json({ error: "Choose a personal Microsoft account, a family-managed child account, or a work or school account." }, 400);
       }
       const alias = composioMicrosoftAccountAlias(connectType);
-      const authConfigId = await composioMicrosoftAuthConfig(selection.toolkit, env);
+      const authConfigId = await composioMicrosoftAuthConfig(selection.toolkit, env, connectType);
       const selectedConnection = { toolkit: selection.toolkit, alias };
       const link = await composioRequest("/connected_accounts/link", env, {
         method: "POST",

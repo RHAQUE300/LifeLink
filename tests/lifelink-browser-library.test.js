@@ -218,7 +218,7 @@ async function runGoogleComposioBridgeTests(){
   ];
   assert.equal(new Set(microsoftAliases).size,4,'each Microsoft connection must receive a unique Composio alias');
   assert.ok(microsoftAliases.slice(0,2).every(alias=>alias.startsWith('LifeLink Microsoft 365 ')),'work/school aliases must remain recognisable in the account manager');
-  assert.ok(microsoftAliases.slice(2).every(alias=>alias.startsWith('LifeLink Personal Outlook ')),'personal Outlook aliases must remain recognisable in the account manager');
+  assert.ok(microsoftAliases.slice(2).every(alias=>alias.startsWith('LifeLink Personal Microsoft 365 ')),'personal Outlook aliases must remain recognisable in the account manager');
   assert.match(worker,/const alias = composioMicrosoftAccountAlias\(connectType\)/,'the selected Microsoft account type must determine its connection alias');
   assert.match(worker,/alias: selectedConnection\.alias/,'the Microsoft connect route must send the generated alias for each linked account');
   assert.ok(worker.includes('const COMPOSIO_GOOGLE_TOOLKIT = "googlesuper"'),'Google must use the unified Google Super toolkit');

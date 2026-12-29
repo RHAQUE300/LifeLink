@@ -24,17 +24,18 @@ assert.match(worker, /String\(item\.toolkit_slug \|\| item\.toolkit\?\.slug \|\|
 assert.match(worker, /apiVersion: "v3\.1"/);
 
 const manager = html.slice(html.indexOf("function microsoftManagerMarkup"), html.indexOf("function renderMicrosoftManager"));
-assert.match(manager, /data-k="personal"/);
-assert.match(manager, /data-k="work"/);
-assert.match(manager, /aria-label="Choose Microsoft account type"/);
-assert.match(manager, /data-a="microsoftconnect" data-k="personal"/);
-assert.match(manager, /data-a="microsoftconnect" data-k="work"/);
+assert.match(manager, /data-a="microsoftadd"/, "The Microsoft manager must expose one Add account entry point.");
+assert.match(html, /function showMicrosoftAccountTypePicker\(\)/);
+assert.match(html, /aria-label="Choose Microsoft account type"/);
+assert.match(html, /data-a="microsoftconnect" data-k="personal"/);
+assert.match(html, /data-a="microsoftconnect" data-k="work"/);
+assert.match(html, /Personal Microsoft account/);
 assert.doesNotMatch(manager, />＋ Add<\/button>/, "Microsoft must not show a generic Add account button.");
 assert.match(html, /\.ll-connectors-layout\{grid-column:1\/-1;width:100%;min-width:0/);
-assert.match(worker, /personal: \{ toolkit: "outlook", alias: "LifeLink Personal Outlook" \}/);
+assert.match(worker, /personal: \{ toolkit: "microsoft_365", alias: "LifeLink Personal Microsoft 365" \}/);
 assert.match(worker, /work: \{ toolkit: "microsoft_365", alias: "LifeLink Microsoft 365" \}/);
 assert.match(worker, /const connectType = requestedType === "microsoft_365" \? "work" : requestedType/);
-assert.match(worker, /composioMicrosoftAuthConfig\(selection\.toolkit, env\)/);
+assert.match(worker, /composioMicrosoftAuthConfig\(selection\.toolkit, env, connectType\)/);
 assert.match(worker, /COMPOSIO_PERSONAL_SCOPES/);
 assert.match(worker, /connectType === "personal" \|\| connectType === "family"[\s\S]{0,150}issuer: "consumers"/,
   "Personal and family-managed Microsoft accounts must use the consumer identity authority.");
@@ -42,10 +43,17 @@ assert.match(worker, /issuer: "organizations"/,
   "Work and school Microsoft accounts must use the organisational Entra authority.");
 assert.match(worker, /family: \{ toolkit: "outlook"/,
   "Family-managed Microsoft accounts must use the consumer Outlook toolkit.");
-assert.match(manager, /data-k="family"/,
-  "Microsoft manager must expose a family-managed account path.");
+assert.match(html, /data-k="family"/,
+  "Microsoft account picker must expose a family-managed account path.");
 assert.match(worker, /LifeLink Family Microsoft/,
   "Family-managed Microsoft accounts must have a distinct alias.");
+assert.match(worker, /microsoft_365: "Calendars\.ReadWrite,Contacts\.ReadWrite,Files\.ReadWrite,Mail\.ReadWrite,Mail\.Send,Notes\.ReadWrite,Tasks\.ReadWrite,User\.Read,offline_access"/,
+  "Personal Microsoft 365 must request the smallest delegated set needed by supported consumer services.");
+assert.match(worker, /type: "use_composio_managed_auth"/, "Personal Microsoft 365 must use the existing Composio-managed OAuth flow.");
+assert.match(worker, /credentials: scopes \? \{ scopes \} : \{\}/);
+assert.match(worker, /connection_data: \{ issuer: "consumers" \}/);
+assert.doesNotMatch(worker.match(/microsoft_365: "([^"]+)"/)?.[1]||"", /Chat\.Read|ChannelMessage|Sites\.Read|Bookings|Team\.Read/,
+  "Personal Microsoft scopes must not request organisation-only services.");
 assert.match(worker, /outlook: "Calendars\.Read,Calendars\.ReadWrite,Contacts\.ReadWrite,Mail\.Read,Mail\.ReadWrite,Mail\.Send,offline_access,User\.Read"/,
   "Personal Outlook must request only delegated scopes supported by personal accounts.");
 assert.doesNotMatch(worker.slice(worker.indexOf('outlook: "Calendars.'), worker.indexOf('one_drive:')),
@@ -59,7 +67,7 @@ assert.match(worker, /accountType === "workspace"/,
   "Google Workspace sign-in must use the dedicated account path.");
 assert.match(html, /googleworkspaceconn:.*'workspace'/,
   "Google manager must expose a dedicated Workspace connection path.");
-assert.match(html, /＋ Work or school/);
+assert.match(html, /School or work account/);
 assert.match(worker, /authConfigId = await composioGoogleAuthConfig\(env\)/,
   "Personal Google connections must continue using the existing managed auth config.");
 assert.match(manager, /data-a="connectoraccounttoggle"/);
@@ -85,7 +93,8 @@ assert.match(organiser, /MICROSOFT_365_EXCEL_SEARCH_FILES/);
 assert.match(organiser, /MICROSOFT_365_LIST_WORKSHEETS/);
 assert.match(organiser, /MICROSOFT_365_GET_WORKBOOK_USED_RANGE/);
 assert.match(organiser, /2,100,"skiptoken"/);
-assert.match(html, /if\(toolkit==="microsoft_365"&&fullScan\)\{\s*try\{await aiOrganiserCollectTeams/);
+assert.match(html, /if\(toolkit==="microsoft_365"&&fullScan&&microsoftAccountSupportsOrganisationServices\(account\)\)/);
+assert.match(html, /function microsoftAccountSupportsOrganisationServices\(account\)/);
 
 
 assert.match(worker,/params\.append\("cursor", cursor\)/,'Microsoft connected account listing must follow Composio cursors');
