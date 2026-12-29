@@ -46,7 +46,7 @@ function syncSource(state,sourceId,type,items){
  const before=new Set(state.resources.map(r=>r&&r.id).filter(Boolean)),seen=new Set();let accepted=0;
  items.forEach((item,i)=>{if(!item||!safeUrl(item.url||item.href))return;const itemId=text(item.sourceItemId||item.id||item.url||item.href||String(i),240);const result=upsert(state,{...item,url:item.url||item.href,sourceId:id,sourceItemId:itemId,type:text(item.type||type||'web',40)});if(result){seen.add(id+':'+itemId);accepted++;}});
  let missing=0,now=Date.now();
- state.resources.forEach(r=>{if(!r||!Array.isArray(r.sourceObservations))return;r.sourceObservations.forEach(o=>{if(o&&o.sourceId===id&&o.status==='present'&&!seen.has(o.key)){o.status='absent';o.lastAbsentAt=now;r.updatedAt=now;missing++;}});r.availability=availability(r);});
+ state.resources.forEach(r=>{if(!r||!Array.isArray(r.sourceObservations))return;r.sourceObservations.forEach(o=>{if(o&&o.sourceId===id&&['present','source-unavailable'].includes(o.status)&&!seen.has(o.key)){o.status='absent';o.lastAbsentAt=now;r.updatedAt=now;missing++;}});r.availability=availability(r);});
  const source=state.resourceIndex.sources[id]||(state.resourceIndex.sources[id]={id});source.type=text(type||source.type||'web',40);source.status='connected';source.lastSyncAt=now;source.lastSuccessAt=now;source.itemCount=accepted;
  const added=state.resources.filter(r=>r&&!before.has(r.id)).length;
  return{ok:true,added,updated:Math.max(0,accepted-added),missing};
