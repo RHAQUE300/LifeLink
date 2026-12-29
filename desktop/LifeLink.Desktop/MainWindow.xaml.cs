@@ -1043,7 +1043,7 @@ public partial class MainWindow : Window
         var core = pane.View.CoreWebView2;
         if (core is null || !_workspacePanes.Contains(pane) || !_appRailVisible ||
             pane.IsCapturingSnapshot ||
-            DateTime.UtcNow - pane.SnapshotCapturedUtc < TimeSpan.FromSeconds(10))
+            DateTime.UtcNow - pane.SnapshotCapturedUtc < TimeSpan.FromSeconds(20))
             return;
 
         pane.IsCapturingSnapshot = true;
@@ -1058,7 +1058,7 @@ public partial class MainWindow : Window
             bitmap.BeginInit();
             bitmap.CacheOption = BitmapCacheOption.OnLoad;
             bitmap.StreamSource = stream;
-            bitmap.DecodePixelWidth = 256;
+            bitmap.DecodePixelWidth = 192;
             bitmap.EndInit();
             bitmap.Freeze();
             pane.Snapshot = bitmap;
@@ -1660,7 +1660,7 @@ public partial class MainWindow : Window
     private async Task RefreshLocalizedBackdropAsync()
     {
         if (_capturingBackdrop || LifeLinkView.CoreWebView2 is not { } core ||
-            DateTime.UtcNow - _lastBackdropCaptureUtc < TimeSpan.FromSeconds(3))
+            DateTime.UtcNow - _lastBackdropCaptureUtc < TimeSpan.FromSeconds(12))
         {
             UpdateLocalizedBlurImages();
             return;
@@ -1677,7 +1677,7 @@ public partial class MainWindow : Window
             bitmap.BeginInit();
             bitmap.CacheOption = BitmapCacheOption.OnLoad;
             bitmap.StreamSource = stream;
-            bitmap.DecodePixelWidth = 1440;
+            bitmap.DecodePixelWidth = 960;
             bitmap.EndInit();
             bitmap.Freeze();
             _lifeLinkBackdrop = bitmap;
@@ -1803,6 +1803,7 @@ public partial class MainWindow : Window
             pane.TitleText.Text = displayName;
             pane.AppId = RegisterWorkspaceApp(appId, displayName, target.AbsoluteUri);
             ActivateWorkspacePane(pane);
+            if (isBubbleWindow) SetAppRailVisible(true);
             AddressBox.Text = target.AbsoluteUri;
             UpdateNavigationButtons();
             SetToolbarVisible(false);
@@ -1865,6 +1866,8 @@ public partial class MainWindow : Window
 
             var returnUrl = GetString(message, "returnUrl");
             if (!IsLifeLinkShellUri(returnUrl)) returnUrl = LifeLinkUrl;
+            var bubbleId = GetString(message, "bubbleId");
+            var isBubbleWorkspace = !string.IsNullOrWhiteSpace(bubbleId);
             var openedCount = 0;
             for (var index = 0; index < validPages.Count; index++)
             {
@@ -1873,13 +1876,16 @@ public partial class MainWindow : Window
                 if (await OpenWebAppAsync(
                     page.Url, page.Name, returnUrl, appId,
                     createNewPane: index > 0,
-                    insertIndex: _workspacePanes.Count))
+                    insertIndex: _workspacePanes.Count,
+                    isBubbleWindow: isBubbleWorkspace,
+                    bubbleId: isBubbleWorkspace ? bubbleId : ""))
                     openedCount++;
             }
             StatusText.Text = openedCount == validPages.Count
                 ? "Focus workspace opened with " + openedCount + " independent WebView2 windows."
                 : "Focus workspace opened " + openedCount + " of " + validPages.Count + " requested windows.";
             RefreshAppRail();
+            if (isBubbleWorkspace) SetAppRailVisible(true);
         }
         catch (Exception ex)
         {
