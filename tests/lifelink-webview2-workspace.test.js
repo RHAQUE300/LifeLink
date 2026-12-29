@@ -392,6 +392,6 @@ assert.ok(host.includes('pane.BubbleResourceUrl, targetUrl'),
 // Closing a website pane must also retire its pending Notification API objects
 // so stale notification cards cannot point at disposed WebView2 instances.
 assert.match(host, /CloseWebNotificationsForPane\(pane\)/);
-assert.match(host, /PostWebNotificationMessage\(new \{ type = "lifelink\.webNotificationClosed", id = entry\.Key \}\)/);
+assert.match(host, /PostWebNotificationMessage\(new \{ type = "lifelink\.webNotificationDetached", id = entry\.Key \}\)/);
 
 console.log('WebView2 workspace, multi-overlay compositor and storage-maintenance regressions passed.');
