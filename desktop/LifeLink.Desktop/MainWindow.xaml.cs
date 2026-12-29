@@ -3059,8 +3059,8 @@ public partial class MainWindow : Window
             title = notification.Title ?? "",
             body = notification.Body ?? "",
             tag = notification.Tag ?? "",
-            timestamp = notification.Timestamp > 0
-                ? (long)notification.Timestamp
+            timestamp = notification.Timestamp > DateTime.MinValue
+                ? new DateTimeOffset(notification.Timestamp.ToUniversalTime()).ToUnixTimeMilliseconds()
                 : DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
             requiresInteraction = notification.RequiresInteraction,
             silent = notification.IsSilent
