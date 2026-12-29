@@ -135,4 +135,15 @@ assert.ok(appHtml.includes("calendarRemoteEventIsRepresented(e)") &&
 assert.ok(appHtml.includes("class=\"todo-style-select\"") &&
   appHtml.includes("#modal-card .todo-style-select"),
   'modal dropdowns must use the To Do select styling');
+
+assert.ok(appHtml.includes("task:(id)=>renderTaskBubblePage(id)"),
+  'task links from Bubbles must open the dedicated Task Bubble detail page');
+assert.ok(appHtml.includes("function taskBubblePageLinkGroups(tasks,resources)") &&
+  appHtml.includes('class="task-bubble-link-group"') &&
+  appHtml.includes('data-a="taskBubbleOpenLink"'),
+  'the Bubble Links section must group repeated website links into collapsible lists and open them through the Bubble-aware browser action');
+assert.ok(appHtml.includes("function renderTaskBubblePage(taskId)") &&
+  appHtml.includes("const linkCount=linkGroups.reduce"),
+  'the Task Bubble page must show its full linked resource list');
+
 console.log('LifeLink Task Bubble Engine and Bubble UI tests passed.');

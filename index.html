@@ -1762,6 +1762,33 @@ html,body,*{scrollbar-width:none!important;scrollbar-color:transparent transpare
 .bubble-linked-item>.btn{min-height:32px;padding:5px 9px;font-size:11px}
 .bubble-linked-item>.bubble-unlink{width:26px;min-width:26px;height:28px;min-height:28px;padding:0;border-radius:8px}
 @media(max-width:520px){.bubble-linked-panel{padding:8px}.bubble-linked-item{max-width:100%}.bubble-linked-item>.btn:first-child{max-width:calc(100vw - 105px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}}
+
+<style id="lifelink-task-bubble-page-v1">
+.task-bubble-page{display:grid;gap:14px;max-width:1120px;margin:0 auto}
+.task-bubble-page-head{display:flex;align-items:flex-start;gap:12px;flex-wrap:wrap}
+.task-bubble-page-head-copy{flex:1;min-width:220px}
+.task-bubble-page-kicker{font-size:11px;font-weight:750;letter-spacing:.08em;text-transform:uppercase;color:var(--mut);margin-bottom:4px}
+.task-bubble-page-head h1{overflow-wrap:anywhere}
+.task-bubble-page-actions{display:flex;gap:7px;flex-wrap:wrap}
+.task-bubble-page-section{padding:16px;border:1px solid var(--gb);border-radius:17px;background:rgba(255,255,255,.42)}
+.task-bubble-page-section-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:9px}
+.task-bubble-page-section-head h2{margin:0}
+.task-bubble-task-list,.task-bubble-link-list{display:grid;gap:7px}
+.task-bubble-task-row{display:flex;align-items:center;gap:9px;padding:10px;border:1px solid var(--gb);border-radius:12px;background:rgba(255,255,255,.42);min-width:0}
+.task-bubble-task-row>a{flex:1;min-width:0;overflow-wrap:anywhere}
+.task-bubble-task-row small{display:block;color:var(--mut);font-size:11px;margin-top:2px}
+.task-bubble-link-group{border:1px solid var(--gb);border-radius:12px;overflow:hidden;background:rgba(255,255,255,.35)}
+.task-bubble-link-group>summary{display:flex;align-items:center;gap:9px;padding:11px 13px;cursor:pointer;list-style:none;font-size:13px;font-weight:700}
+.task-bubble-link-group>summary::-webkit-details-marker{display:none}
+.task-bubble-link-group>summary:before{content:'+';font-size:17px;line-height:1;color:var(--mut);font-weight:500}
+.task-bubble-link-group[open]>summary:before{content:'−'}
+.task-bubble-link-count{margin-left:auto;font-size:11px;font-weight:650;color:var(--mut)}
+.task-bubble-link-items{display:grid;gap:5px;padding:0 9px 9px}
+.task-bubble-link-row{display:flex;align-items:center;gap:9px;min-width:0;padding:9px 10px;border-radius:9px;background:rgba(120,130,150,.055)}
+.task-bubble-link-row button{flex:1;min-width:0;padding:0;border:0;background:transparent;text-align:left;cursor:pointer;color:var(--ink);overflow-wrap:anywhere}
+.task-bubble-link-row small{display:block;color:var(--mut);font-size:10px;overflow-wrap:anywhere}
+.task-bubble-link-empty{padding:12px;border:1px dashed var(--gb);border-radius:12px;color:var(--mut);font-size:13px}
+@media(max-width:560px){.task-bubble-page-section{padding:12px}.task-bubble-link-row{align-items:flex-start}}
 </style></head><body><div id="ll-startup-screen" role="status" aria-live="polite"><div class="ll-startup-inner"><div class="ll-startup-brand"><img src="./lifelink-logo.webp" alt=""><strong>LifeLink</strong></div><div class="ll-startup-status"><span id="ll-startup-label">Starting LifeLink…</span><div class="ll-startup-track"><i id="ll-startup-progress"></i></div></div></div></div>
 
 <header class="glass" id="app-header" style="display:none">
@@ -5237,6 +5264,7 @@ home:()=>{refreshRecentlyOpenedDaily();const h=new Date().getHours();
 <div class="glass card quick-links-card"><div style="display:flex;align-items:center;justify-content:space-between"><h2>Quick Links</h2><button class="btn" data-a="addlinkhome" style="font-size:12px;padding:2px 10px">+ Add Link</button></div><div class="quick-links-grid">${S.links.map((l,idx)=>`<div class="quick-link-item"><a class="quick-link-tile" href="#" data-a="openlink" data-k="home" data-i="${idx}" title="${esc(l.t)}">${esc(l.t)}</a><button type="button" class="quick-link-delete" onclick="S.links.splice(${idx},1);save();render()" aria-label="Remove ${esc(l.t)}" title="Remove">×</button></div>`).join('')}</div></div>
 </div>
 </div>`},
+task:(id)=>renderTaskBubblePage(id),
 todo:()=>`<h1>To Do</h1><div class="glass card todo-hub"><div class="todo-controls"><input id="q" type="search" placeholder="Search tasks and events…" value="${esc(U.q)}" aria-label="Search tasks and events"><div class="todo-control-actions"><select id="todo-range" aria-label="Date range" style="width:auto"><option value="upcoming"${U.todoRange==='upcoming'?' selected':''}>Upcoming</option><option value="today"${U.todoRange==='today'?' selected':''}>Today</option><option value="all"${U.todoRange==='all'?' selected':''}>All dates</option></select><select id="f" aria-label="Task status" style="width:auto">${['All','Open','Done'].map(x=>`<option${U.f==x?' selected':''}>${x}</option>`).join('')}</select><button class="btn pri" data-a="newtask">＋ Add task</button><button class="btn" data-a="evnew" data-i="${ymd(new Date())}">＋ Add event</button></div></div><div class="todo-progress"><div class="todo-progress-copy"><b>Overall progress</b><span id="pg" class="sub"></span></div><div class="bar"><i id="pb"></i></div></div><div id="tl" class="todo-sections"></div></div>`,
 calendar:()=>{const c=U.cm,y=c.getFullYear(),m=c.getMonth(),wk=U.cv=='Week',W=S.p.wk=='Mon'?1:0,st=wk?new Date(y,m,c.getDate()-(c.getDay()-W+7)%7):new Date(y,m,1-(new Date(y,m,1).getDay()-W+7)%7),td=ymd(new Date()),calendarOutcomes=taskOutcomeDataset();let cells='';
  for(let i=0;i<(wk?7:42);i++){const d=new Date(st);d.setDate(st.getDate()+i);const k=ymd(d);
@@ -5438,6 +5466,43 @@ function taskBubblePageItems(tasks){
  });
  return items.slice(0,4);
 }
+
+function taskBubblePageLinkGroups(tasks,resources){
+ const entries=[],seen=new Set();
+ const add=(title,url,resourceId='')=>{
+  const safe=lpeSafePageUrl(String(url||''));if(!safe||seen.has(safe))return;
+  seen.add(safe);let host='Website';try{host=new URL(safe).hostname.replace(/^www\\./i,'').toLowerCase()}catch(error){}
+  entries.push({title:String(title||host).slice(0,140),url:safe,host,resourceId:String(resourceId||'')});
+ };
+ (resources||[]).forEach(item=>add(item.title,item.url,item.id));
+ (tasks||[]).forEach(task=>{
+  (S.pageProgress||[]).filter(page=>String(page.taskId||'')===String(task.id)).forEach(page=>add(page.title||task.title,page.url));
+  (Array.isArray(task.links)?task.links:[]).forEach(link=>add(link&&(link.t||link.title)||task.title,link&&(link.u||link.url||link.href)));
+ });
+ const groups=new Map();
+ entries.forEach(item=>{if(!groups.has(item.host))groups.set(item.host,[]);groups.get(item.host).push(item)});
+ return Array.from(groups.entries()).map(([host,items])=>({host,items}));
+}
+function renderTaskBubblePage(taskId){
+ const task=(S.tasks||[]).find(item=>String(item.id)===String(taskId||''));
+ if(!task)return '<section class="glass card"><h1>Task not found</h1><p class="sub">This task may have been deleted or is no longer available.</p><a class="btn" href="#/todo">Back to To Do</a></section>';
+ const engine=window.LifeLinkBubbleEngine;
+ if(engine)engine.bindState(S);
+ const group=bubbleGroups().find(item=>item.tasks.some(entry=>String(entry.id)===String(task.id)));
+ const tasks=group?.tasks||[task],bubbleId=String(group?.key||task.autoBubbleId||task.id),title=String(group?.source||task.title||'Task Bubble');
+ const resources=engine&&typeof engine.resourcesForBubble==='function'?engine.resourcesForBubble(bubbleId):[];
+ const linkGroups=taskBubblePageLinkGroups(tasks,resources);
+ const linkCount=linkGroups.reduce((sum,item)=>sum+item.items.length,0);
+ const linkRows=linkGroups.map(linkGroup=>{
+  const rows=linkGroup.items.map(item=>'<div class="task-bubble-link-row"><button type="button" data-a="taskBubbleOpenLink" data-i="'+esc(encodeURIComponent(item.url))+'" data-bubble-id="'+esc(bubbleId)+'" data-link-title="'+esc(item.title)+'">↗ '+esc(item.title)+'<small>'+esc(item.url)+'</small></button>'+(item.resourceId?'<button type="button" class="btn bubble-unlink" data-a="bubbleUnlinkResource" data-i="'+esc(item.resourceId)+'" data-bubble-id="'+esc(bubbleId)+'" aria-label="Unlink '+esc(item.title)+'">×</button>':'')+'</div>').join('');
+  return linkGroup.items.length>1?'<details class="task-bubble-link-group"><summary>'+esc(linkGroup.host)+'<span class="task-bubble-link-count">'+linkGroup.items.length+' links</span></summary><div class="task-bubble-link-items">'+rows+'</div></details>':rows;
+ }).join('');
+ const taskRows=tasks.map(item=>'<article class="task-bubble-task-row"><span class="num">✓</span><a href="#/task/'+encodeURIComponent(item.id)+'"><b>'+esc(item.title||'Untitled task')+'</b><small>'+(item.due?'Due '+esc(item.due):'No deadline')+' · '+esc(item.pri||'Medium')+(item.done?' · Completed':'')+'</small></a><button type="button" class="btn" data-a="edit" data-i="'+esc(item.id)+'">Edit</button></article>').join('');
+ const events=engine&&typeof engine.eventsForBubble==='function'?engine.eventsForBubble(bubbleId):[];
+ const eventHtml=events.length?'<section class="task-bubble-page-section"><div class="task-bubble-page-section-head"><h2>Calendar</h2><span class="tag">'+events.length+' linked</span></div>'+events.map(event=>'<div class="task-bubble-task-row"><span>▦</span><div style="flex:1;min-width:0"><b>'+esc(event.title||'Calendar event')+'</b><small>'+esc(event.date||'No date')+(event.time?' · '+esc(event.time):'')+'</small></div></div>').join('')+'</section>':'';
+ return '<div class="task-bubble-page"><div class="task-bubble-page-head"><div class="task-bubble-page-head-copy"><div class="task-bubble-page-kicker">Task Bubble</div><h1>'+esc(title)+'</h1><p class="sub">'+tasks.length+' task'+(tasks.length===1?'':'s')+' · '+linkCount+' linked link'+(linkCount===1?'':'s')+'</p></div><div class="task-bubble-page-actions"><a class="btn" href="#/todo">← To Do</a><button type="button" class="btn pri" data-a="bubbleworkspace" data-i="'+esc(encodeURIComponent(bubbleId))+'">Open Focus workspace</button></div></div><section class="task-bubble-page-section"><div class="task-bubble-page-section-head"><h2>Tasks</h2><span class="tag">'+tasks.length+'</span></div><div class="task-bubble-task-list">'+taskRows+'</div></section><section class="task-bubble-page-section"><div class="task-bubble-page-section-head"><h2>Links</h2><span class="tag">'+linkCount+'</span></div><div class="task-bubble-link-list">'+(linkRows||'<div class="task-bubble-link-empty">No links are connected to this Bubble yet.</div>')+'</div></section>'+eventHtml+'</div>';
+}
+
 function openTaskFocusWorkspace(encodedKey){
  let key=String(encodedKey||"");try{key=decodeURIComponent(key)}catch(error){}
  const group=bubbleGroups().find(item=>item.key===key);
@@ -11163,9 +11228,10 @@ const X=(i,b)=>{const taskId=String(i??''),t=S.tasks.find(x=>String(x.id)===task
  dismiss:()=>{if(!t||t.done)return;dismissTask(t)},
  bubbleworkspace:()=>openTaskFocusWorkspace(i),
  bubbleOpenResource:()=>{if(window.LifeLinkBubbleEngine){window.LifeLinkBubbleEngine.bindState(S);window.LifeLinkBubbleEngine.openResource(i,{bubbleId:String(b.dataset.bubbleId||'')})}},
+ taskBubbleOpenLink:()=>{let url;try{url=decodeURIComponent(String(i||''))}catch(error){toast('This Bubble link is invalid.');return}const safe=lpeSafePageUrl(url);if(!safe){toast('This Bubble link is no longer available.');return}const bubbleId=String(b.dataset.bubbleId||'');openBrowser(safe,{id:'bubble-page-link:'+safe,name:String(b.dataset.linkTitle||new URL(safe).hostname),url:safe,kind:'bubble-resource',bubbleWindow:!!bubbleId,bubbleId})},
  bubbleOpenEvent:()=>{const event=S.events.find(item=>String(item.id)===String(i));if(event){U.cm=new Date((event.date||ymd(new Date()))+'T00:00:00');location.hash='#/calendar'}},
  bubbleLinkResource:()=>{let key;try{key=decodeURIComponent(i)}catch(error){toast('This Bubble could not be identified.');return}const engine=window.LifeLinkBubbleEngine;if(!engine){toast('The Bubble linking service is unavailable.');return}engine.bindState(S);engine.reconcile(S);engine.ensureBubble?.(key);const options=S.resources.filter(item=>item&&item.url&&!((item.bubbleIds||[]).includes(key))).map(item=>({value:String(item.id),label:String(item.title||item.url).slice(0,110)}));if(!options.length){save();render();toast('There are no unlinked resources available.');return}ask('Link resource to Bubble',[['resource','Resource','select',options]],{resource:options[0].value},data=>{const id=String(data.resource||'');if(engine.linkResourceToBubble(id,key)){save();render();toast('Resource linked to Bubble.')}else toast('The resource could not be linked. Please try again.')})},
- bubbleUnlinkResource:()=>{const key=b.closest('.bub-group')?.querySelector('.bub-group-toggle')?.dataset.i;if(!key)return;const engine=window.LifeLinkBubbleEngine;if(engine){engine.bindState(S);if(engine.unlinkResourceFromBubble(i,decodeURIComponent(key))){save();render()}}},
+ bubbleUnlinkResource:()=>{const key=b.dataset.bubbleId||b.closest('.bub-group')?.querySelector('.bub-group-toggle')?.dataset.i;if(!key)return;const engine=window.LifeLinkBubbleEngine;if(engine){engine.bindState(S);if(engine.unlinkResourceFromBubble(i,decodeURIComponent(key))){save();render()}}},
  bubbleLinkEvent:()=>{let key;try{key=decodeURIComponent(i)}catch(error){toast('This Bubble could not be identified.');return}const engine=window.LifeLinkBubbleEngine;if(!engine){toast('The Bubble linking service is unavailable.');return}engine.bindState(S);engine.reconcile(S);engine.ensureBubble?.(key);const options=S.events.filter(item=>item&&!engine.eventIsPast(item)&&!((item.bubbleIds||[]).includes(key))).map(item=>({value:String(item.id),label:String(item.title||'Calendar event').slice(0,90)+' · '+String(item.date||'No date')}));if(!options.length){save();render();toast('There are no upcoming unlinked calendar events available.');return}ask('Link calendar event to Bubble',[['event','Calendar event','select',options]],{event:options[0].value},data=>{const id=String(data.event||'');if(engine.linkEventToBubble(id,key)){save();render();toast('Calendar event linked to Bubble.')}else toast('The calendar event could not be linked.')})},
  bubbleUnlinkEvent:()=>{const key=b.closest('.bub-group')?.querySelector('.bub-group-toggle')?.dataset.i;if(!key)return;const engine=window.LifeLinkBubbleEngine;if(engine){engine.bindState(S);if(engine.unlinkEventFromBubble(i,decodeURIComponent(key))){save();render()}}},
   bubblecollapse:()=>{let key;try{key=decodeURIComponent(i)}catch(error){return}const panel=b.closest('.bub-group'),body=panel&&panel.querySelector('.bub-group-content');if(!panel||!body)return;U.taskGroupsCollapsed=U.taskGroupsCollapsed||{};const collapsed=!panel.classList.contains('is-collapsed');U.taskGroupsCollapsed[key]=collapsed;b.setAttribute('aria-expanded',String(!collapsed));animateBubbleGroup(panel,body,collapsed)},
