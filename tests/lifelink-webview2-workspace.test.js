@@ -242,3 +242,14 @@ assert.match(host, /RunScheduledWebViewMaintenanceAsync/, 'the native WebView2 h
 assert.match(host, /_webViewMaintenanceTimer\.Start\(\)/, 'maintenance scheduler must start after the WebView2 profile is initialized');
 assert.match(host, /_webViewMaintenanceTimer\.Stop\(\)/, 'maintenance scheduler must stop when the desktop window closes');
 console.log('WebView2 workspace, multi-overlay compositor and storage-maintenance regressions passed.');
+
+assert.match(host, /var threePaneLayout = visiblePanes.Count == 3;/,
+  'three panes must use an intentional three-cell layout instead of an empty fourth quadrant');
+assert.match(host, /Grid.SetRowSpan\(pane.Frame, threePaneLayout && index == 0 \? rows : 1\)/,
+  'the first pane must span the full left side in a three-pane workspace');
+assert.match(host, /if \(threePaneLayout\)\s*Grid.SetColumn\(horizontalSplitter, 2\)/,
+  'the horizontal splitter must divide only the right-hand panes in a three-pane workspace');
+assert.match(host, /createNewPane: true,[\s\S]*?isBubbleWindow: true/,
+  'Bubble windows must be independent native WebView2 panes');
+assert.match(host, /if \(shift\)\s*CloseWorkspacePane\(activePane\)/,
+  'Ctrl+Shift+W must close only the active Bubble window');
