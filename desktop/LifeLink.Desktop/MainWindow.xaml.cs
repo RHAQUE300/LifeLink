@@ -1734,14 +1734,31 @@ public partial class MainWindow : Window
 
             AnimateAppPaneIn();
             WorkspacePane pane;
+            var reusedExistingBubblePane = false;
             if (createNewPane || _workspacePanes.Count == 0)
             {
                 await _workspacePaneCreationGate.WaitAsync();
                 try
                 {
+                    // Requests can arrive together before the first pane has been
+                    // registered. Recheck Bubble identity inside the creation gate,
+                    // not only in the message handler before entering this method.
+                    var existingBubblePane = isBubbleWindow && !string.IsNullOrWhiteSpace(bubbleId)
+                        ? _workspacePanes.FirstOrDefault(candidate =>
+                            candidate.IsBubbleWindow &&
+                            string.Equals(candidate.BubbleId, bubbleId, StringComparison.Ordinal) &&
+                            (string.Equals(candidate.BubbleResourceUrl, target.AbsoluteUri, StringComparison.OrdinalIgnoreCase) ||
+                             string.Equals(candidate.Url, target.AbsoluteUri, StringComparison.OrdinalIgnoreCase) ||
+                             string.Equals(candidate.View.CoreWebView2?.Source, target.AbsoluteUri, StringComparison.OrdinalIgnoreCase)))
+                        : null;
+                    if (existingBubblePane is not null)
+                    {
+                        pane = existingBubblePane;
+                        reusedExistingBubblePane = true;
+                    }
                     // A non-new-window request may have become redundant while it
                     // waited for another pane to finish initialising.
-                    if (!createNewPane && _workspacePanes.Count > 0)
+                    else if (!createNewPane && _workspacePanes.Count > 0)
                     {
                         pane = _activeWorkspacePane ?? _workspacePanes[0];
                     }
@@ -1768,6 +1785,14 @@ public partial class MainWindow : Window
             else
             {
                 pane = _activeWorkspacePane ?? _workspacePanes[0];
+            }
+
+            if (reusedExistingBubblePane)
+            {
+                ActivateWorkspacePane(pane);
+                SetAppRailVisible(true);
+                PostBubblePaneState("lifelink.bubblePaneOpened", bubbleId, target.AbsoluteUri);
+                return true;
             }
 
             pane.AppId = appId;
