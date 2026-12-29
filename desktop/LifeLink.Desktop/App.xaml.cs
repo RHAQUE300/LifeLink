@@ -4,7 +4,6 @@ using System.Threading;
 using System.Threading.Tasks;
 using System.Runtime.InteropServices;
 using Velopack;
-using LifeLink.Desktop.Vpn;
 
 namespace LifeLink.Desktop;
 
@@ -37,8 +36,6 @@ public partial class App : Application
         try
         {
             VelopackApp.Build()
-                .OnBeforeUninstallFastCallback(_ => LifeLinkVpnEngine.CleanupForInstallerLifecycle("uninstall"))
-                .OnBeforeUpdateFastCallback(_ => LifeLinkVpnEngine.CleanupForInstallerLifecycle("update"))
                 .Run();
             StartupDiagnostics.Write("Velopack startup hooks completed.");
         }

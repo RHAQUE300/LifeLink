@@ -74,16 +74,6 @@ Automatic maintenance deliberately does **not** clear service-worker registratio
 
 The WebView2 public browsing-data API exposes disk-cache and history cleanup, but not an independent Code Cache cleanup operation. LifeLink therefore does not delete Chromium profile directories or manipulate open browser databases directly. Service Worker and Code Cache storage may remain substantial; reducing those safely requires separate profiling and targeted app/site changes rather than blanket deletion. Each scheduled run also records the measured sizes of the Disk Cache, Code Cache, Service Worker (including CacheStorage, ScriptCache, and Database subfolders), IndexedDB, and Local Storage directories before and after cleanup. This makes it possible to verify which stores are growing without modifying protected data.
 
-## VPN uninstall safety
-
-LifeLink's Velopack before-uninstall and before-update hooks invoke the normal verified VPN disconnect path. Machine-wide cleanup may request administrator approval to ask the official WireGuard client to stop its SYSTEM-owned tunnel service and remove the firewall policy. Disconnect manually before uninstalling whenever possible. If elevation is cancelled, the hook times out, or the process is forcibly terminated, cleanup is not guaranteed and the fail-closed firewall policy may remain. Reinstall the same package and use **Disconnect** to recover. Validate this lifecycle on real Windows installations before production release.
-## Native LifeLink VPN
-
-LifeLink's current user-facing VPN workspace is WireGuard-only. Imported provider profiles use the official WireGuard for Windows installation and its documented `wireguard.exe` and `wg.exe` command-line tools. WireGuard owns its driver and tunnel service; LifeLink provides the integrated controls, status, telemetry, activity history and diagnostics in its own VPN workspace and suppresses the vendor tray UI during installation. The official WireGuard package remains installed if LifeLink is later removed. Legacy Windows RAS SSTP/L2TP connectors and VPN Gate directory adapters remain internal compatibility code, but the current UI does not expose them, does not fetch the relay directory, and does not use them as automatic fallback paths.
-
-The current VPN page accepts provider-issued WireGuard profiles only. Imports support one peer with full-tunnel IPv4 and optional full-tunnel IPv6 routing; split-tunnel, multi-peer, hook-based and IPv6 outer-endpoint profiles are rejected. LifeLink does not supply WireGuard server keys or credentials and does not discover free public relays. The legacy SSTP/L2TP RAS and VPN Gate directory code is not reachable from this UI and is not attempted when WireGuard fails. A failed WireGuard handshake fails closed rather than switching protocols.
-
-This is an early implementation, not a substitute for an audited commercial VPN service. Before a native Windows tunnel starts, LifeLink requests administrator approval to install persistent Windows Defender Firewall rules on wired and Wi-Fi interfaces. Those rules block off-tunnel public IPv4 traffic except the selected relay, block off-tunnel IPv6, and block common DNS/name-resolution ports. The policy remains installed if LifeLink exits unexpectedly and is removed only after tunnel teardown is confirmed. Protection is deliberately described as limited: other network adapters and full DNS leak protection are not verified. Live DNS/IPv6 leak testing, route-loss testing on real Windows hardware, independent security review and relay trust assessment remain outstanding. Do not use unknown volunteer relays for sensitive traffic.
 
 ## Local apps
 
@@ -97,7 +87,6 @@ Native Windows and Android apps launch as their own windows. They are not compos
 ## Boundaries and remaining work
 
 - The integrated WebView2 browser, Apps handoff and Browser Data Library are the first implementation stage.
-- Per-website Direct → Proxy → VPN fallback, pre-flight compatibility assessment and automated connection recommendations are not implemented in this stage. The native LifeLink VPN subsystem is implemented in the desktop host, using Windows RAS for SSTP/L2TP and the official WireGuard for Windows tunnel service for imported profiles.
 - External browsers' live open tabs, saved passwords databases, cookie stores, autofill secrets and payment stores are not bulk-decrypted. Use supported explicit exports where available.
 - The hosted PWA cannot host the native WebView2 surface. It hands browser/app actions to LifeLink Desktop or offers the desktop download workflow.
 - WebView2 permissions such as camera, microphone and location are requested per website.
@@ -110,14 +99,8 @@ The normal LifeLink website remains usable in Edge, mobile browsers and as an in
 
 ## Windows installation and updates
 
-The recommended Windows download is an architecture-specific offline Setup EXE. It embeds the LifeLink MSI, which carries the architecture-matched official WireGuard MSI for on-demand installation when a WireGuard profile is imported. The official WireGuard package is installed normally, but its tray UI is suppressed; LifeLink displays and controls the tunnel from its own Network workspace.
+The recommended Windows download is an architecture-specific offline Setup EXE. It embeds the LifeLink MSI and installs LifeLink only. No VPN client or VPN runtime is bundled or installed; users can continue using a VPN they already have independently.
 
-| Architecture | Recommended setup | Standalone MSI | Portable ZIP |
-| --- | --- | --- | --- |
-| x64 | `LifeLink-Setup-win-x64.exe` | `LifeLink-Installer-win-x64.msi` | `LifeLink-Portable-win-x64.zip` |
-| x86 | `LifeLink-Setup-win-x86.exe` | `LifeLink-Installer-win-x86.msi` | `LifeLink-Portable-win-x86.zip` |
-| ARM64 | `LifeLink-Setup-win-arm64.exe` | `LifeLink-Installer-win-arm64.msi` | `LifeLink-Portable-win-arm64.zip` |
-
-The default installation location is `C:\Program Files\RHAQUE300\LifeLink`. All three Windows download formats carry the architecture-matched official WireGuard MSI: the Setup EXE embeds the LifeLink MSI, the standalone LifeLink MSI contains the same dependency, and the portable ZIP stores it under `WireGuard\`. The portable ZIP does not register a Start menu entry or self-update. Because portable folders are user-writable, LifeLink only auto-installs the dependency from a protected Program Files installation; portable users must manually install the bundled vendor MSI with `DO_NOT_LAUNCH=1` before importing a profile.
+The default installation location is `C:\Program Files\RHAQUE300\LifeLink`. All three Windows download formats contain only LifeLink and its own application components.
 
 MSI-installed LifeLink checks the public GitHub release feed every time the desktop app opens. Settings also provides **Check for updates**. Each full Windows Velopack update includes the architecture-matched LifeLink application payload and is applied after LifeLink closes, with administrator approval when Windows requires it. User data remains under `%LOCALAPPDATA%\LifeLink`, separate from the application folder.

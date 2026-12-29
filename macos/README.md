@@ -19,13 +19,10 @@ LifeLink Browser Companion can be installed separately in supported browser prof
 
 This macOS application does not read another browser's protected profile, extract browser encryption keys, bypass App-Bound Encryption, or transfer cookies between browser profiles. Saved passwords, autofill profiles and payment-card records are not exposed by the public browser extension APIs. The WebKit profile is not silently merged with Safari or Chrome.
 
-## Native VPN availability
-
-The independent LifeLink VPN connector is currently implemented for Windows using the operating system's built-in networking stack. The macOS shell does not hand profiles to third-party VPN applications and does not claim to establish or monitor a VPN tunnel. A native macOS connector will require a separate Network Extension implementation and the appropriate Apple entitlements.
 
 ## Platform scope
 
-The macOS app provides the hosted LifeLink web experience in a native shell. Native VPN support for macOS is future parity work and will use Apple's Network Extension APIs. It is not yet a port of the Windows WPF desktop host. Windows-only capabilities—including the Windows background agent, Windows registry/protocol integration, local Windows/Waydroid app launcher and native Windows browser-profile reader—remain Windows-specific. macOS-specific native browser import and native application-launch integrations are future parity work.
+The macOS app provides the hosted LifeLink web experience in a native shell. It is not yet a port of the Windows WPF desktop host. Windows-only capabilities—including the Windows background agent, Windows registry/protocol integration, local Windows/Waydroid app launcher and native Windows browser-profile reader—remain Windows-specific. macOS-specific native browser import and native application-launch integrations are future parity work.
 
 The web workspace, account-backed features, chart controls and browser-extension workflow are shared where their underlying browser APIs support them. Web platform security restrictions remain in force.
 

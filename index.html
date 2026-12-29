@@ -1726,28 +1726,6 @@ html,body,*{scrollbar-width:none!important;scrollbar-color:transparent transpare
 .ll-browser-vault-browser-disclosure>.ll-browser-profiles-actions{padding:0 18px 12px;max-width:none;justify-content:flex-start}
 .ll-browser-vault-browser-disclosure>.ll-browser-runtime-body{padding:0 18px 18px}
 
-/* LifeLink VPN: compact quick-control island and dedicated full-page workspace. */
-.ll-vpn-quick{display:grid;grid-template-columns:92px minmax(0,1fr);align-items:center;gap:14px;min-height:104px}
-.ll-vpn-quick-copy{min-width:0;display:grid;gap:5px}
-.ll-vpn-quick-copy strong{font-size:14px;line-height:1.3}
-.ll-vpn-quick-copy .sub{font-size:11px;margin:0;overflow-wrap:anywhere}
-.ll-vpn-power{width:82px;height:82px;border-radius:50%;display:grid;place-items:center;border:1px solid rgba(79,124,255,.35);background:radial-gradient(circle at 35% 25%,rgba(255,255,255,.96),rgba(79,124,255,.13));color:var(--ac);box-shadow:0 8px 24px rgba(79,124,255,.16),inset 0 1px 0 rgba(255,255,255,.9);cursor:pointer;transition:transform var(--ll-motion-normal),box-shadow var(--ll-motion-normal),background var(--ll-motion-normal)}
-.ll-vpn-power:hover{transform:translateY(-2px) scale(1.025);box-shadow:0 12px 30px rgba(79,124,255,.23)}
-.ll-vpn-power:disabled{cursor:wait;opacity:.75}
-.ll-vpn-power.is-connected{background:radial-gradient(circle at 35% 25%,rgba(255,255,255,.96),rgba(16,185,129,.18));border-color:rgba(16,185,129,.55);color:#0b9a69;box-shadow:0 8px 24px rgba(16,185,129,.17)}
-.ll-vpn-power.is-connecting{animation:ll-vpn-pulse var(--ll-motion-pulse) var(--ll-motion-ease) infinite}
-.ll-vpn-power svg{width:34px;height:34px}
-.ll-vpn-quick-status{display:flex;align-items:center;gap:7px;font-size:11px;color:var(--mut)}
-.ll-vpn-quick-dot{width:8px;height:8px;border-radius:50%;background:#9aa3b2;flex:none}
-.ll-vpn-quick-dot.is-connected{background:#10b981;box-shadow:0 0 0 4px rgba(16,185,129,.12)}
-.ll-vpn-quick-dot.is-connecting{background:#f59e0b;box-shadow:0 0 0 4px rgba(245,158,11,.12)}
-.ll-vpn-quick-meta{font-size:11px;color:var(--mut);overflow-wrap:anywhere}
-.ll-vpn-page{max-width:1120px;margin:0 auto}
-.ll-vpn-page-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;flex-wrap:wrap;margin-bottom:14px}
-.ll-vpn-page-heading h1{margin-bottom:3px}
-@keyframes ll-vpn-pulse{50%{transform:scale(.96);box-shadow:0 0 0 7px rgba(79,124,255,.08)}}
-@media(max-width:520px){.ll-vpn-quick{grid-template-columns:76px minmax(0,1fr);gap:10px}.ll-vpn-power{width:70px;height:70px}.ll-vpn-power svg{width:29px;height:29px}}
-@media(prefers-reduced-motion:reduce){.ll-vpn-power,.ll-vpn-power.is-connecting{animation:none;transition:none}}
 @media(max-width:620px){.ll-browser-vault-browser-disclosure>.ll-browser-profiles-heading{align-items:flex-start;padding:14px!important}.ll-browser-vault-browser-disclosure>.ll-browser-profiles-actions{padding:0 14px 12px}.ll-browser-vault-browser-disclosure>.ll-browser-runtime-body{padding:0 14px 14px}}
 </style><script src="./lifelink-ui-state.js"></script>
 
@@ -1793,7 +1771,6 @@ html,body,*{scrollbar-width:none!important;scrollbar-color:transparent transpare
   </a>
   <span class="sp"></span>
   <button class="ib" onclick="openIsland('ai')" title="AI assistant · Alt+A (Option+A on Mac; Ctrl+Alt+A on Chromebook)" aria-label="AI assistant" aria-keyshortcuts="Alt+A">✦</button>
-  <button class="ib" id="network-header-launcher" onclick="openIsland('vpn')" title="LifeLink VPN · automatic protection and manual server selection" aria-label="LifeLink VPN"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2v10"/><path d="M6.2 5.8a8 8 0 1 0 11.6 0"/></svg></button>
   <button class="ib smart-break-launcher" id="smart-break-launcher" onclick="openSmartBreak()" title="Smart break · calculated from your active LifeLink work" aria-label="Take an AI-calculated break"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h13v8a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4V8Z"/><path d="M17 10h1.5a2.5 2.5 0 0 1 0 5H17M8 3c0 1 1 1 1 2M12 3c0 1 1 1 1 2"/></svg></button>
   <button class="ib" id="dev-mode-launcher" hidden onclick="loadDeveloperMode(this)" title="Developer Mode · open coding workspace" aria-label="Developer Mode" aria-keyshortcuts="Alt+D"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m8 8-4 4 4 4M16 8l4 4-4 4M14 4l-4 16"/></svg></button>
   <button class="ib" id="collaboration-mode-launcher" hidden onclick="loadCollaborationMode(this)" title="Collaboration Mode · host a shared workspace or join an invite" aria-label="Collaboration Mode"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3"/><path d="M3 20v-1a6 6 0 0 1 12 0v1M16 5.5a3 3 0 0 1 0 5.8M18 14a5 5 0 0 1 3 4.6V20"/></svg></button>
@@ -3777,8 +3754,6 @@ function lifeLinkDesktopMessage(event){
  }else if(message.type==='lifelink.desktopUpdateStatus'){
   const status=$('#lifelink-desktop-update-status');
   if(status)status.textContent=String(message.message||'LifeLink update status unavailable.');
- }else if(message.type==='lifelink.vpnStatus'){
-  window.dispatchEvent(new CustomEvent('lifelink.vpnStatus',{detail:message}));
  }else if(message.type==='lifelink.launchResult'){
   const result=String(message.message||'Local app launch requested');
   if(message.success)toast(result);else toast('Could not launch app: '+result);
@@ -5286,7 +5261,6 @@ calendar:()=>{const c=U.cm,y=c.getFullYear(),m=c.getMonth(),wk=U.cv=='Week',W=S.
  return '<div class="notes-heading"><div><h1>Notes</h1></div><button class="btn pri" data-a="newnote">＋ New note</button></div><div class="notes-layout"><aside class="glass card notes-list-card"><input id="nq" placeholder="Search notes" value="'+esc(U.nq||'')+'"><div id="nl"></div></aside><section class="glass card notes-editor-card">'+editor+'</section></div>';
 },
 apps:()=>`<h1 id="apps-page-title">Apps</h1><p id="apps-page-description" class="sub" hidden></p><div id="app-tabs"></div><div id="app-tools"></div><div id="al" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:12px"></div>`,
-  vpn:()=>`<section class="ll-vpn-page"><div class="ll-vpn-page-heading"><div><h1>LifeLink VPN</h1><p class="sub">Automatic relay selection, native connection management and adaptive VPN diagnostics.</p></div><button class="btn" type="button" onclick="openIsland('vpn')">Quick controls</button></div><div id="lifelink-vpn-full"></div></section>`,
 
  activity:()=>{const normal=S.notifs.filter(n=>!notificationIsSystem(n)),unread=normal.filter(n=>!n.read).length,allRead=unread===0;return `<h1>Notifications</h1><p class="sub">${unread} unread · ${normal.length} regular notifications · system notices are in the corner bubble</p><div class="row" style="border:0;flex-wrap:wrap">${['All','Tasks','Messages','Education','Files','Calendar'].map(f=>`<button class="btn${U.nf==f?' pri':''}" data-a="nf" data-i="${f}">${f}</button>`).join('')}<button class="btn" data-a="readall" style="margin-left:auto">${allRead?'Mark all as unread':'Mark all as read'}</button><button class="btn" data-a="dismissall">Dismiss all</button></div>${renderNotificationList()}`},
 recovery:()=>{const today=ymd(new Date()),allLate=S.tasks.filter(t=>!t.done&&t.due&&t.due<today).sort((a,b)=>a.due.localeCompare(b.due)),late=recoveryModeIsActive()?allLate.filter(task=>recoveryModeTaskIds().includes(String(task.id))):allLate,full=T.brk?S.p.bLen*60:T.len*60,tot=(S.sessions||[]).reduce((a,x)=>a+x.min,0),td=(S.sessions||[]).filter(x=>new Date(x.ts).toDateString()==new Date().toDateString()).reduce((a,x)=>a+x.min,0);
@@ -5651,14 +5625,13 @@ function al(){
   '<button class="ll-app-drawer-tab" data-a="apptab" data-i="browser" id="app-tab-browser" aria-label="Browser" title="Browser"><span aria-hidden="true">◉</span><small>Browser</small></button>'+
   '<button class="ll-app-drawer-tab" data-a="apptab" data-i="device" id="app-tab-device" aria-label="On device" title="On device"><span aria-hidden="true">▣</span><small>On device</small></button>'+
   '</div><div class="ll-app-drawer-tools"><span class="tag" id="app-count"></span></div></nav>';
- const mine=$('#app-tab-mine'),discover=$('#app-tab-discover'),connectors=$('#app-tab-connectors'),browser=$('#app-tab-browser'),network=$('#app-tab-network'),device=$('#app-tab-device'),count=$('#app-count');
+ 
  const drawerNav=tabs.querySelector('.ll-app-drawer-nav');
  if(drawerNav)drawerNav.classList.toggle('is-browser',U.appTab==='browser');
  if(mine){mine.classList.toggle('is-active',U.appTab==='mine');mine.setAttribute('aria-pressed',String(U.appTab==='mine'))}
  if(discover){discover.classList.toggle('is-active',U.appTab==='discover');discover.setAttribute('aria-pressed',String(U.appTab==='discover'))}
  if(connectors){connectors.classList.toggle('is-active',U.appTab==='connectors');connectors.setAttribute('aria-pressed',String(U.appTab==='connectors'))}
  if(browser){browser.classList.toggle('is-active',U.appTab==='browser');browser.setAttribute('aria-pressed',String(U.appTab==='browser'))}
- if(network){network.classList.toggle('is-active',U.appTab==='network');network.setAttribute('aria-pressed',String(U.appTab==='network'))}
  if(device){device.classList.toggle('is-active',U.appTab==='device');device.setAttribute('aria-pressed',String(U.appTab==='device'))}
  if(count)count.textContent=appShelfRecords().length+' in My apps';
  grid.replaceChildren();
@@ -5671,12 +5644,6 @@ function al(){
    '</section>';
   renderGoogleManager();renderMicrosoftManager();
   if(S?.loggedIn&&microsoftConnectionStatus===null)refreshMicrosoftConnectionStatus();
-  return;
- }
- if(U.appTab==='network'){
-  // VPN is a first-class LifeLink destination, not an Apps drawer item.
-  U.appTab='mine';
-  location.hash='#/vpn';
   return;
  }
  if(U.appTab==='device'){
@@ -5902,7 +5869,7 @@ function render(){
   updateAvatar();
   applyLanguage(document.body);
   badge();checkRecoveryAlerts();
-  if(rt==='activity')setTimeout(()=>classifyNotificationsWithAI(),180);if(rt=='todo')tl();if(rt=='notes')nl();if(rt=='apps')al();if(rt==='vpn'&&window.LifeLinkNetwork)window.LifeLinkNetwork.mount($('#lifelink-vpn-full'));if(rt=='settings'&&googleConnectionStatus===null)refreshGoogleConnectionStatus();if(rt==='calendar'&&S.loggedIn&&!googleCalendarSyncing&&(!googleCalendarLastAttempt||Date.now()-googleCalendarLastAttempt>600000))refreshGoogleCalendar();
+  if(rt==='activity')setTimeout(()=>classifyNotificationsWithAI(),180);if(rt=='todo')tl();if(rt=='notes')nl();if(rt=='apps')al();if(rt=='settings'&&googleConnectionStatus===null)refreshGoogleConnectionStatus();if(rt==='calendar'&&S.loggedIn&&!googleCalendarSyncing&&(!googleCalendarLastAttempt||Date.now()-googleCalendarLastAttempt>600000))refreshGoogleCalendar();
 }
 function nav(k){const c=U.cm;U.cm=U.cv=='Week'?new Date(c.getFullYear(),c.getMonth(),c.getDate()+7*k):new Date(c.getFullYear(),c.getMonth()+k,1)}
 function saveEv(e,o){
@@ -9713,13 +9680,6 @@ function openIsland(mode){
     if(closeButton)closeButton.style.display='inline-block';
     body.innerHTML='<div class="ll-notification-island-list">'+(useful.length?useful.map(notificationCard).join(''):empty('No AI-prioritised notifications right now.'))+'</div>';
   }
-  else if(mode=='vpn'){
-    tit.textContent='LifeLink VPN';exp.textContent='Show more';
-    exp.onclick=()=>{closeIsland();location.hash='#/vpn'};
-    body.innerHTML='<div id="lifelink-vpn-quick"></div>';
-    if(window.LifeLinkNetwork)window.LifeLinkNetwork.mountQuickIsland($('#lifelink-vpn-quick'));
-    else body.textContent='The LifeLink VPN interface is unavailable. Reload LifeLink to try again.';
-  }
     else if(mode=='settings'){
     tit.textContent='Settings';exp.textContent='Show more';
     exp.onclick=()=>{closeIsland();location.hash='#/settings'};
@@ -11259,7 +11219,7 @@ const X=(i,b)=>{const taskId=String(i??''),t=S.tasks.find(x=>String(x.id)===task
  openlink:()=>{const arr=b.dataset.k==='home'?S.links:((S.tasks.find(x=>x.id==U.tid)||{}).links||[]);const l=arr[+i];if(l)openBrowser(l.u)},
  nologo:()=>{S.logo='';save();applyPrefs();updateAvatar();if(islandMode=='account')refreshIsland();toast('Profile picture reset')},
  connectoraccounttoggle:()=>setConnectorAccountEnabled(b.dataset.k,i,!connectorAccountIsEnabled(b.dataset.k,i)),connectoraccountrefresh:()=>b.dataset.k==="google"?refreshGoogleConnectionStatus():refreshMicrosoftConnectionStatus(),microsoftconnect:()=>startMicrosoftConnect(b.dataset.k||"work"),microsoftrefresh:()=>refreshMicrosoftConnectionStatus(),microsoftdisconnect:()=>disconnectMicrosoft(i),microsoftsyncnow:()=>microsoftSyncNow({silent:false}),microsoftsyncall:()=>microsoftSyncQueueExistingTasks(),microsoftsyncevents:()=>microsoftSyncQueueExistingEvents(),ghconn:()=>startGitHubConnect(),ghdisc:()=>disconnectGitHub(),googlepopup:()=>{closeIsland();location.hash='#/settings'},googleconn:()=>startGoogleConnect(true),googleworkspaceconn:()=>startGoogleConnect(true,[], '', 'workspace'),googleswitch:()=>showGoogleAccountSwitcher(),googleaccountselect:()=>{S.googleActiveAccountId=i;save();closeModal();googleServiceData=null;refreshGoogleService();},googleaccountadd:()=>{closeModal();startGoogleConnect(true)},gmailcompose:()=>googleCompose(),gmailtrash:()=>googleMessageAction(i,'trash'),gmailarchive:()=>googleMessageAction(i,'archive'),gmailread:()=>googleMessageAction(i,b.dataset.k||'unread'),gmailstar:()=>googleMessageAction(i,b.dataset.k||'star'),gmailreply:()=>{const m=googleServiceData?.message;if(m)ask('Reply to email',[['to','To','email'],['subject','Subject','text'],['message','Message*','text']],{to:m.from,subject:'Re: '+(m.subject||''),message:''},d=>googleWrite('gmail.send',d).catch(e=>toast(e.message)))},gcalcreate:()=>googleCalendarCreate(null),gcaledit:()=>{const ev=(googleServiceData?.events||[]).find(x=>x.id===i);if(ev)googleCalendarCreate(ev)},drivecreatefolder:()=>googleDriveCreateFolder(),drivepreview:()=>{const f=(googleServiceData?.files||[]).find(x=>x.id===i);if(f)googleDrivePreviewFile(f)},driverename:()=>{const f=(googleServiceData?.files||[]).find(x=>x.id===i);if(f)googleDriveRename(f)},drivestar:()=>{const f=(googleServiceData?.files||[]).find(x=>x.id===i);if(f)googleDriveAction(f,b.dataset.k==='star'?'star':'unstar')},drivetrash:()=>{const f=(googleServiceData?.files||[]).find(x=>x.id===i);if(f)googleDriveAction(f,'trash')},googleopen:()=>openGoogleService(i),googlehome:()=>openIsland('google'),googleexternal:()=>openGoogleOfficialApp(),googleauthservice:()=>requestGoogleServiceAccess(activeGoogleService),googletasknewlist:()=>googleTaskCreateList(),googletaskcreate:()=>googleTaskCreate(),googletasklist:()=>{googleSelectedTaskListId=i;refreshGoogleService()},googletasktoggle:()=>{const task=(googleServiceData?.tasks||[]).find(item=>item.id===i);if(task)googleTaskToggle(task)},googletaskdelete:()=>{const task=(googleServiceData?.tasks||[]).find(item=>item.id===i);if(task)googleTaskDelete(task)},googlecontactcreate:()=>googleContactCreate(),googlecontactdelete:()=>{const person=(googleServiceData?.people||[]).find(item=>item.resourceName===i);if(person)googleContactDelete(person)},googlerefreshapp:()=>refreshGoogleService(),googlesearch:()=>{googleServiceQuery=$('#google-app-search')?.value?.trim()||'';refreshGoogleService(googleServiceQuery)},googlemsg:()=>openGoogleMessage(i),gmailto:()=>openGmailNotificationInMyApps(i),gmailfolder:()=>{googleMailFolder=i;googleMailFolderName=b.dataset.k||'Inbox';googleServiceQuery='';googleMessageOpen=null;refreshGoogleService('')},driveview:()=>{googleDriveView=i;googleDriveFolderId='';googleDriveFolderName='';googleServiceQuery='';refreshGoogleService('')},drivefolder:()=>{googleDriveFolderId=i;googleDriveFolderName=b.dataset.k||'Folder';googleServiceQuery='';refreshGoogleService('')},gcalprev:()=>{googleCalendarViewDate=new Date(googleCalendarViewDate.getFullYear(),googleCalendarViewDate.getMonth()-1,1);googleCalendarSelectedEventId='';refreshGoogleService()},gcalnext:()=>{googleCalendarViewDate=new Date(googleCalendarViewDate.getFullYear(),googleCalendarViewDate.getMonth()+1,1);googleCalendarSelectedEventId='';refreshGoogleService()},gcalnow:()=>{googleCalendarViewDate=new Date();googleCalendarSelectedEventId='';refreshGoogleService()},gcalview:()=>{googleCalendarView=i;renderGoogleService()},gcalevent:()=>{googleCalendarSelectedEventId=i;renderGoogleService()},gcaleventclose:()=>{googleCalendarSelectedEventId='';renderGoogleService()},gcalrefresh:()=>refreshGoogleCalendar(),gcaleventedit:()=>editGoogleCalendarEvent(i),gcaleventdelete:()=>deleteGoogleCalendarEvent(i),gcalopen:()=>{const ev=googleCalendarEvents.find(e=>e.id===i);if(ev?.htmlLink)openBrowser(ev.htmlLink,{name:ev.summary||'Google Calendar event',url:ev.htmlLink,kind:'google-calendar-event'});else openGoogleService('calendar')},googleback:()=>{googleMessageOpen=null;refreshGoogleService('')},googleservice:()=>setGoogleService(i,b.dataset.k==='add'),googleserviceremove:()=>setGoogleService(i,false),googlerefresh:()=>{googleConnectionStatus=null;googleConnectionError='';refreshGoogleConnectionStatus()},googleuse:()=>{S.googleActiveAccountId=i;save();renderGoogleManager();if(location.hash.includes('/apps'))al()},googledisc:()=>disconnectGoogleAccount(i),
- apptab:()=>{U.appTab=['discover','browser','network','device','connectors'].includes(i)?i:'mine';if(U.appTab==='mine')U.aq='';al()},
+ apptab:()=>{U.appTab=['mine','discover','connectors','browser','device'].includes(i)?i:'mine';if(U.appTab==='mine')U.aq='';al()},
   deviceimportall:()=>lifeLinkRequestBrowserImport(),
   devicerescan:()=>{if(!lifeLinkDesktopSend({type:'lifelink.refreshDeviceInventory'}))toast('The desktop companion is not connected')},
  appadd:()=>addAppToShelf(i),
@@ -12357,10 +12317,8 @@ window.loadCollaborationMode = async function(button) {
   window.addEventListener('online',()=>notify('Connection restored.'));
 })();</script>
 <script src="./lifelink-native-overlay.js"></script>
-<script src="./lifelink-network.js"></script>
 <script src="./lifelink-browser-vault.js"></script>
 <script src="./lifelink-bubble-engine.js"></script>
 <script src="./lifelink-page-intelligence.js"></script>
 <script src="./lifelink-integrations.js"></script>
-<script>if(location.hash==='#/vpn')render()</script>
 </body></html>

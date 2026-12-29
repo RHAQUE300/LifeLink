@@ -2,7 +2,7 @@ import AppKit
 import WebKit
 
 @MainActor
-final class LifeLinkAppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUIDelegate, WKDownloadDelegate, WKScriptMessageHandler {
+final class LifeLinkAppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUIDelegate, WKDownloadDelegate {
     private let startURL = URL(string: "https://rhaque300.github.io/LifeLink/")!
     private let externalSchemes: Set<String> = [
         "mailto", "tel", "sms", "facetime", "maps",
@@ -25,12 +25,11 @@ final class LifeLinkAppDelegate: NSObject, NSApplicationDelegate, WKNavigationDe
 
         let configuration = WKWebViewConfiguration()
         let nativeRuntimeScript = WKUserScript(
-            source: "window.__LIFELINK_NATIVE_MAC__ = true; window.__LIFELINK_NATIVE_MAC_VPN__ = false;",
+            source: "window.__LIFELINK_NATIVE_MAC__ = true;",
             injectionTime: .atDocumentStart,
             forMainFrameOnly: true
         )
         configuration.userContentController.addUserScript(nativeRuntimeScript)
-        configuration.userContentController.add(self, name: "lifelinkNative")
         // Keep website sessions in WebKit's persistent, app-scoped data store.
         // It is separate from Safari and other browsers' profiles.
         configuration.websiteDataStore = .default()
@@ -149,37 +148,6 @@ final class LifeLinkAppDelegate: NSObject, NSApplicationDelegate, WKNavigationDe
         true
     }
 
-
-    func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
-        guard message.name == "lifelinkNative",
-              message.frameInfo.isMainFrame,
-              message.frameInfo.securityOrigin.protocol == "https",
-              message.frameInfo.securityOrigin.host == "rhaque300.github.io",
-              let body = message.body as? [String: Any],
-              let type = body["type"] as? String else { return }
-
-        switch type {
-        case "lifelink.vpn.getStatus", "lifelink.vpn.connect", "lifelink.vpn.disconnect":
-            publishVpnStatus(
-                "unsupported",
-                "LifeLink's independent native VPN connector is currently available on Windows only. No third-party VPN application is required or launched."
-            )
-        default:
-            break
-        }
-    }
-
-    private func publishVpnStatus(_ status: String, _ message: String) {
-        let payload: [String: String] = ["status": status, "message": message]
-        guard
-            let data = try? JSONSerialization.data(withJSONObject: payload),
-            let json = String(data: data, encoding: .utf8)
-        else { return }
-        webView?.evaluateJavaScript(
-            "window.dispatchEvent(new CustomEvent('lifelink.vpnStatus', { detail: \(json) }));",
-            completionHandler: nil
-        )
-    }
 
     private func makeNavigationButton(symbol: String, label: String, action: Selector) -> NSButton {
         let image = NSImage(

@@ -32,7 +32,7 @@
     .todo-event-group, summary, .ai-chip, .ai-copy-btn, .ai-file-pill,
     .ll-notif-card, .google-nav-item, .google-workspace-item,
     .google-service-card, .google-manager-account, .device-app-mode,
-    .app-library-card, .ll-vpn-power, .dev-pane-hide, .dev-panel-reopen
+    .app-library-card, .dev-pane-hide, .dev-panel-reopen
   ) {
     transition-property: transform, box-shadow, background-color,
       border-color, color, opacity, filter !important;
@@ -178,7 +178,7 @@
     animation-duration: var(--ll-motion-spinner) !important;
   }
   body:not(.rm) :is(.ai-live-pulse, .ll-connector-pulse,
-    .ll-vpn-power.is-connecting, #af-input.is-sending #af-send) {
+    #af-input.is-sending #af-send) {
     animation-duration: var(--ll-motion-pulse) !important;
   }
   body:not(.rm) #dev-status[data-state="pending"]::before {
@@ -295,7 +295,7 @@
 
   /* Page-level regions and feature views enter as a unit on route changes. */
   body:not(.rm) main.in :is(
-    .ll-auth-card, .ll-vpn-page, .ll-connectors-layout, .notes-layout,
+    .ll-auth-card, .ll-connectors-layout, .notes-layout,
     .ll-browser-tab-grid, .google-app-layout, .gmail-workspace,
     .task-outcomes-card, .todo-hub
   ) {
