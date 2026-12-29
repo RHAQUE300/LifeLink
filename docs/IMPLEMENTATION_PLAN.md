@@ -30,7 +30,7 @@ This snapshot supersedes the older 25 December status table below in the histori
 
 - PRs #149, #151, #152, #153, #155, #156 and #157 are merged into `main`; PR #154 was superseded by #155 and was not merged.
 - The latest merge commit in this snapshot is `39a03ec4d63ea45ab65df73301235830a9793d17`.
-- The JavaScript regression workflow passed on the #156 merge commit (52 steps) and the #157 PR head (53 steps). The #157 Windows package matrix passed x64 and was completing x86/ARM64 artifact uploads at the time this record was updated; the immediately preceding mainline Windows package matrix passed all three architectures.
+- The JavaScript regression workflow passed on the #156 merge commit (52 steps) and the #157 PR head (53 steps). The #157 Windows package matrix passed x64, x86 and ARM64; the immediately preceding mainline Windows package matrix also passed all three architectures.
 - GitHub Pages build and deployment passed on the #156 merge commit. Windows release publishing is tracked separately from the PR desktop build; do not describe a pending release run as completed.
 - The current GitHub release contains Windows ARM64, x64 and x86 Setup EXEs, standalone MSIs, portable ZIPs and Velopack update feeds.
 - The Windows ARM64 package has not been manually exercised on the Surface Pro 11 in this repository validation pass. CI compile/package success is not a substitute for checking real WebView2 interaction, performance, sign-in, popup and app-launch behaviour.
