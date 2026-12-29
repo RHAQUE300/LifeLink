@@ -118,3 +118,28 @@ This file records user-requested changes merged into `main`. Keep each entry ide
 - Respects LifeLink's 25-active-task limit; overflow remains in Microsoft To Do.
 - All required PR checks passed: JavaScript regression workflow, Windows Desktop build, and macOS DMG/portable ZIP build.
 - Merge commit: `53b37c7a0451bf10ce205ee6e4ef7db59628b683`.
+
+
+## 2026-12-29 — PR #149: Windows ARM64 workspace, Bubble links and Microsoft sync hardening
+- Hardened WebView2 snapshot capture and decode sizing, preserved the three-pane L layout, and removed the phantom fourth pane.
+- Kept website links, task resources and Calendar event/meeting links associated with their Task Bubbles; normal clicks open independent LifeLink WebView2 panes and Ctrl+Shift-click is the explicit external-browser gesture.
+- Preserved Google/Outlook Calendar link metadata and corrected Microsoft To Do deletion propagation.
+- Kept continuous two-way Microsoft synchronisation scoped to To Do and Outlook Calendar rather than implying every Microsoft 365 service is fully mirrored.
+- All required Windows and JavaScript checks passed.
+- Merge commit: `8b5fd1e19095db749b2cf7d95f9247f3447f0ccc`.
+
+## 2026-12-29 — PR #151: Unified personal Microsoft 365 account connection
+- Added one Microsoft **Add account** entry point and an account-type picker for Personal, School or work, and Family-managed accounts.
+- Added one unified Composio Microsoft 365 connection for personal consumer accounts with delegated Graph scopes; existing work/school and family-managed paths remain separate and multiple accounts can coexist.
+- Prevented the personal account's AI-organiser scan from attempting organisation-only Teams resources.
+- Documented supported-service boundaries: continuous two-way sync remains Microsoft To Do and Outlook Calendar; other services are available only where their APIs, tools and account entitlements permit.
+- JavaScript regressions and Windows x64, x86 and ARM64 packaging checks passed.
+- Merge commit: `f4ff857933131e5c2b278df09501cb66cee42b31`.
+
+## 2026-12-29 — PR #152: WebView2 responsiveness, Task Bubble panes and Apps navigation
+- Restored Apps navigation after the native host capability handshake and when entering the signed-in workspace.
+- Carried the owning Bubble ID through Focus workspace requests so all opened WebView2 panes retain the correct Bubble association.
+- Revealed the Open Windows side rail when a Bubble workspace or Bubble link opens.
+- Reduced backdrop and pane snapshot capture frequency/size; updated only the affected snapshot image instead of rebuilding the full side rail.
+- JavaScript regression checks and Windows x64, x86 and ARM64 packaging checks passed.
+- Merge commit: `247e35a986ed18720a03c734887effaa5d085b38`.

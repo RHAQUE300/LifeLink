@@ -4,7 +4,7 @@ Date: 26 December 2026
 
 ## Surfaces reviewed
 
-- Main web workspace: startup and authentication shell, navigation, Home, Recents and Quick Links, task management, calendar, Notes and whiteboard, AI and focus surfaces, notifications, settings, Recovery, Apps, Browser and Vault, Connectors, Google service views, Microsoft connection surfaces, and VPN.
+- Main web workspace: startup and authentication shell, navigation, Home, Recents and Quick Links, task management, calendar, Notes and whiteboard, AI and focus surfaces, notifications, settings, Recovery, Apps, Browser and Vault, Connectors, Google service views and Microsoft connection surfaces.
 - Companion interfaces: Developer Mode, Collaboration Mode, browser-extension popup, extension feature styles, and the offline PWA page.
 - Native shells: Windows WPF/WebView2 overlay sizing and macOS WKWebView navigation/layout constraints.
 

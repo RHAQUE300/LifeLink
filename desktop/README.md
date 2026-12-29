@@ -99,7 +99,7 @@ The normal LifeLink website remains usable in Edge, mobile browsers and as an in
 
 ## Windows installation and updates
 
-The recommended Windows download is an architecture-specific offline Setup EXE. It embeds the LifeLink MSI and installs LifeLink only. No VPN client or VPN runtime is bundled or installed; users can continue using a VPN they already have independently.
+The recommended Windows download is an architecture-specific offline Setup EXE. It embeds the LifeLink MSI and installs LifeLink with its own desktop and background components.
 
 The default installation location is `C:\Program Files\RHAQUE300\LifeLink`. All three Windows download formats contain only LifeLink and its own application components.
 

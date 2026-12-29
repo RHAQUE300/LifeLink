@@ -364,8 +364,7 @@
 
   /* Successful state changes acknowledge the new state, not the whole component. */
   body:not(.rm) :is(.todo-task-item, .todo-event-occurrence).is-done .todo-task-index,
-  body:not(.rm) .ll-browser-runtime-state.is-ready,
-  body:not(.rm) .ll-vpn-quick-dot.is-connected {
+  body:not(.rm) .ll-browser-runtime-state.is-ready {
     animation: llStateAcknowledge 260ms var(--ll-motion-spring);
   }
 
