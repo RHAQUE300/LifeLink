@@ -3,12 +3,14 @@ const fs = require('node:fs');
 const vm = require('node:vm');
 
 let saves = 0;
+let browserLibraryRecords = [];
 const window = {};
 const context = {
   window, URL, Date, Math, JSON, String, Number, Array, Set, Map, Object,
   save: () => { saves++; },
   toast: () => {},
   openBrowser: () => true,
+  lifeLinkBrowserLibraryRecords: () => browserLibraryRecords,
   console
 };
 window.window = window;
@@ -210,5 +212,23 @@ assert.equal(legacyResourceState.resources[0].id, 'legacy-resource-id',
   'Bubble reconciliation must preserve the original resource identity');
 assert.deepEqual(Array.from(legacyResourceState.resources[0].bubbleIds), ['legacy-bubble'],
   'legacy Bubble links must survive Resource Index reconciliation');
+
+
+const browserOnlyState = {
+  p: { automaticBubbles: true },
+  tasks: [{ id: 'browser-task', title: 'Revise chemistry concepts for HSC', notes: 'Chemistry revision' }],
+  events: [], links: [], pageProgress: [], recentlyOpened: [], customApps: [], apps: [],
+  bubbles: [], resources: [], bubbleSuggestions: [], resourcePreferences: {}, bubbleEngine: { version: 1, lastReconciledAt: 0 }
+};
+browserLibraryRecords = [
+  { id: 'browser-bookmark-1', kind: 'bookmark', title: 'Chemistry revision notes', url: 'https://study.example/chemistry-revision', sourceBrowser: 'Edge', sourceProfile: 'Personal' },
+  { id: 'browser-secret-1', kind: 'credential', title: 'Chemistry login', url: 'https://study.example/login', sourceBrowser: 'Edge', sourceProfile: 'Personal' }
+];
+engine.bindState(browserOnlyState);
+engine.reconcile(browserOnlyState);
+assert.ok(browserOnlyState.resources.some(item => item.url === 'https://study.example/chemistry-revision'),
+  'imported browser bookmarks must enter the shared Resource Index and attach to matching activity Bubbles');
+assert.ok(!browserOnlyState.resources.some(item => item.url === 'https://study.example/login'),
+  'credentials and protected browser records must never enter the Resource Index');
 
 console.log('LifeLink Task Bubble Engine and Bubble UI tests passed.');
