@@ -12,7 +12,7 @@ function ensure(state){
  if(!state.resourceIndex.sources||typeof state.resourceIndex.sources!=='object'||Array.isArray(state.resourceIndex.sources))state.resourceIndex.sources={};
  state.resourceIndex.version=1;return true;
 }
-function find(state,url){const id='resource:'+hash(url);return state.resources.find(r=>r&&r.id===id&&(r.canonicalUrl===url||safeUrl(r.url)===url))||state.resources.find(r=>r&&r.canonicalUrl===url)||null;}
+function find(state,url){return state.resources.find(r=>r&&(r.canonicalUrl===url||safeUrl(r.url)===url))||null;}
 function upsert(state,input){
  if(!ensure(state)||!input)return null;
  const url=safeUrl(input.url||input.href);if(!url)return null;
