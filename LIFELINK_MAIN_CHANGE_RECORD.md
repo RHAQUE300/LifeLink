@@ -151,3 +151,35 @@ This file records user-requested changes merged into `main`. Keep each entry ide
 - Contact context includes only display name, role, company and last-modified time; email addresses, phone numbers and personal contact notes are not copied into AI context.
 - OneNote HTML is sanitised before it is added as AI context. Both sources remain read-only context, not local two-way sync.
 - Added mocked regression coverage and wired it into JavaScript CI and Windows release validation.
+
+
+## 2026-12-30 — PR #153: Windows installer regression coverage and completion status
+- Replaced the stale VPN-era Windows updater test with regression coverage for the current Velopack/WiX installer, background agent, updater and x64/x86/ARM64 package matrix.
+- Added the regression to the normal JavaScript workflow and Windows release validation.
+- Removed obsolete WireGuard-era installer tests, VPN motion selectors and stale installer/audit references.
+- Refreshed the implementation plan with current feature boundaries and explicit physical-device/provider validation gates.
+- The final PR JavaScript and Windows architecture checks passed; mainline Windows x64/x86/ARM64 package build passed after merge.
+- Merge commit: `b7afe94a35da23130d97b9dd59b88acb6d650ed3`.
+
+## 2026-12-30 — PR #155: Task Bubble WebView2 grouping and native navigation
+- Rebased the final Bubble/WebView2 performance and navigation changes onto the current mainline after PR #154's base moved.
+- Kept Bubble identity attached to native panes, ensured the Open Windows rail appears for Bubble workspaces, and retained the capture-free native dock/overlay design.
+- Corrected a stale WebView2 regression assertion to match the no-thumbnail, no-WPF-drop-shadow overlay design.
+- JavaScript regressions and Windows x64/x86/ARM64 package checks passed.
+- Merge commit: `7726ad68601185a1dd4996e31f3c42ab48c3b242`.
+
+## 2026-12-30 — PR #156: Personal Microsoft Contacts and OneNote AI context
+- Added account-scoped Microsoft Graph collection for Outlook Contacts and OneNote pages through the unified personal Microsoft 365 connection.
+- Added opaque OData continuation URL support and bounded deep scans: up to 50 contact summaries and up to 10 recently modified OneNote page bodies.
+- Contact context excludes email addresses, phone numbers and personal contact notes; OneNote HTML is sanitised before becoming AI context.
+- Added mocked regression coverage for pagination, account isolation, privacy minimisation, recent-page selection and content sanitisation.
+- Contacts and OneNote remain read-only AI context sources, not local two-way sync; continuous mirroring remains To Do and Outlook Calendar.
+- JavaScript workflow passed 52 steps on the final PR head; mainline Windows x64/x86/ARM64 package build and Pages deployment passed after merge.
+- Merge commit: `07def46bb1ff9ab52623d1b76849ae90e8fe8bac`.
+
+## 2026-12-30 — PR #157: Stable Page Progress step identity
+- Fixed checklist refreshes to match previous progress by normalised step text and section instead of array index.
+- Reordered steps now retain their own stable IDs, checked state and completion timestamps; new or materially changed steps start unchecked.
+- Added regression coverage for reorder, insertion and modified step text; wired it into JavaScript CI and Windows release validation.
+- JavaScript workflow passed 53 steps; Windows x64 package build passed, with ARM64/x86 artifact uploads checked separately.
+- Merge commit: `39a03ec4d63ea45ab65df73301235830a9793d17`.
