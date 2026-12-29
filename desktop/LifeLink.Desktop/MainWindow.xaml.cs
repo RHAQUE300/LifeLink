@@ -109,7 +109,7 @@ public partial class MainWindow : Window
     private readonly DispatcherTimer _webViewMaintenanceTimer = new() { Interval = TimeSpan.FromMinutes(1) };
     private bool _webViewMaintenanceRunning;
     private bool _updateCheckInProgress;
-    private bool _recentSnapshotsEnabled = true;
+    private bool _recentSnapshotsEnabled = false;
     private int _recentSnapshotCaptureSequence;
     private bool _toolbarVisible;
     private string? _failedWebsiteUrl;
@@ -516,7 +516,7 @@ public partial class MainWindow : Window
             style.id = id;
             style.textContent =
                 'html.lifelink-native-desktop body{background-attachment:scroll!important}' +
-                'html.lifelink-native-desktop .glass{backdrop-filter:blur(8px) saturate(1.15)!important;-webkit-backdrop-filter:blur(8px) saturate(1.15)!important}';
+                'html.lifelink-native-desktop .glass{backdrop-filter:blur(3px) saturate(1.05)!important;-webkit-backdrop-filter:blur(3px) saturate(1.05)!important}';
             (document.head || root).appendChild(style);
         })();");
         core.WebMessageReceived += LifeLink_WebMessageReceived;
@@ -1882,7 +1882,7 @@ public partial class MainWindow : Window
                 // independent history/preview snapshots.
                 if (ReferenceEquals(pane, _activeWorkspacePane))
                     SendWebsiteNavigation(current.AbsoluteUri, args.IsSuccess, core.DocumentTitle);
-                if (args.IsSuccess)
+                if (args.IsSuccess && ReferenceEquals(pane, _activeWorkspacePane) && _recentSnapshotsEnabled)
                     _ = SendRecentWebsiteSnapshotAsync(core, current.AbsoluteUri, core.DocumentTitle);
             }
         };
@@ -2022,8 +2022,25 @@ public partial class MainWindow : Window
                     var bubbleName = GetString(root, "bubbleName");
                     if (bubbleWindow || openInNewPane)
                     {
+                        var targetUrl = GetString(root, "url");
+                        // Do not create duplicate side-rail entries when the same
+                        // Bubble link is re-requested during a refresh/re-render.
+                        // Explicit user clicks still create a new pane when the
+                        // source is not already represented by that Bubble.
+                        var existingBubblePane = bubbleWindow && !string.IsNullOrWhiteSpace(bubbleId)
+                            ? _workspacePanes.FirstOrDefault(pane =>
+                                pane.IsBubbleWindow &&
+                                string.Equals(pane.BubbleId, bubbleId, StringComparison.Ordinal) &&
+                                string.Equals(pane.Url, targetUrl, StringComparison.OrdinalIgnoreCase))
+                            : null;
+                        if (existingBubblePane is not null)
+                        {
+                            ActivateWorkspacePane(existingBubblePane);
+                            SetAppRailVisible(true);
+                            break;
+                        }
                         _ = OpenWebAppAsync(
-                            GetString(root, "url"),
+                            targetUrl,
                             GetString(root, "name"),
                             GetString(root, "returnUrl"),
                             GetString(root, "appId"),
