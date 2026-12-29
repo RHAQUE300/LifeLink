@@ -2704,8 +2704,8 @@ function lifeLinkReceiveWebNotification(message){
   webViewOrigin:origin,url:sourceUrl,sender:host
  };
  const tag=String(message.tag||'').trim().slice(0,180);
- const dedupeKey=tag?'webview:'+origin+':'+tag:'webview:'+id;
- const added=pushLifeLinkNotification(notification,dedupeKey);
+ notification.webViewTag=tag;
+ const added=pushLifeLinkNotification(notification,'webview:'+id);
  if(added){
   ringBell();
   if(islandMode==='notifications')refreshIsland();
