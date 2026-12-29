@@ -8243,9 +8243,6 @@ async function aiOrganiserCollectGoogle(sources,warnings,fullScan=false){
 }
 
 
-function microsoftAccountSupportsOrganisationServices(account){
-  return !String(account?.alias||"").toLowerCase().startsWith("lifelink personal microsoft 365");
-}
 async function aiOrganiserCollectTeams(account,sources,warnings,since){
   const sinceMs=Date.parse(since)||Date.now()-14*86400000;
   const [chatsResult,teamsResult]=await Promise.allSettled([
@@ -8360,6 +8357,9 @@ async function aiOrganiserCollectTeams(account,sources,warnings,since){
       url:webUrl
     });
   }
+}
+function microsoftAccountSupportsOrganisationServices(account){
+  return !String(account?.alias||"").toLowerCase().startsWith("lifelink personal microsoft 365");
 }
 async function aiOrganiserCollectMicrosoft(sources,warnings,fullScan=false){
   await refreshMicrosoftConnectionStatus();
