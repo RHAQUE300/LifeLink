@@ -2983,7 +2983,7 @@ public partial class MainWindow : Window
         var notification = args.Notification;
         // LifeLink already owns and displays its own notifications in the shell.
         // Suppress its legacy Notification() popups to avoid a duplicate OS alert.
-        if (IsLifeLinkShellUri(args.SenderOrigin))
+        if (IsLifeLinkShellOrigin(args.SenderOrigin))
         {
             args.Handled = true;
             try { notification.ReportShown(); notification.ReportClosed(); }
@@ -3064,13 +3064,6 @@ public partial class MainWindow : Window
             Activate();
             ActivateWorkspacePane(pending.Pane);
         }
-    }
-
-    private void CloseWebNotification(string id)
-    {
-        if (!_pendingWebNotifications.Remove(id, out var pending)) return;
-        try { pending.Notification.ReportClosed(); }
-        catch (Exception ex) { StartupDiagnostics.Write("Could not close a WebView2 notification.", ex); }
     }
 
     private void App_PermissionRequested(object? sender, CoreWebView2PermissionRequestedEventArgs e)
@@ -4231,6 +4224,13 @@ public partial class MainWindow : Window
 
         target = null!;
         return false;
+    }
+
+    private static bool IsLifeLinkShellOrigin(string? raw)
+    {
+        return Uri.TryCreate(raw, UriKind.Absolute, out var uri) &&
+            uri.Scheme.Equals(Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase) &&
+            uri.Host.Equals(LifeLinkRoot.Host, StringComparison.OrdinalIgnoreCase);
     }
 
     private static bool IsLifeLinkShellUri(string? raw)
