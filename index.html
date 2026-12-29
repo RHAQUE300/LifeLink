@@ -2918,8 +2918,11 @@ function lifeLinkUpdateAppsNavigation(){
   const dockContent=document.querySelector('#dock .it');
   if(!dockContent)return;
   let link=dockContent.querySelector('.dk[data-r="apps"]');
-  if(!lifeLinkAppsAreAvailable()){if(link)link.remove();return}
-  if(link)return;
+  if(!lifeLinkAppsAreAvailable()){
+    if(link){link.remove();if(typeof syncDockContentWidth==='function')syncDockContentWidth()}
+    return;
+  }
+  if(link){if(typeof syncDockContentWidth==='function')syncDockContentWidth();return}
   link=document.createElement('a');
   link.className='dk';link.dataset.r='apps';link.href='#/apps';
   link.setAttribute('aria-label','Apps');link.setAttribute('aria-keyshortcuts','Alt+4');
@@ -2927,6 +2930,9 @@ function lifeLinkUpdateAppsNavigation(){
   link.innerHTML='⊞ <span>Apps</span>';
   const recoveryLink=dockContent.querySelector('.dk.go[href="#/recovery"]');
   if(recoveryLink)dockContent.insertBefore(link,recoveryLink);else dockContent.appendChild(link);
+  // The dock is width-constrained. Re-measure immediately after injecting a
+  // native-only item so the new tab cannot be clipped outside the visible dock.
+  if(typeof syncDockContentWidth==='function')syncDockContentWidth();
 }
 const LIFELINK_DEVICE_AUTO_IMPORT_KEY='lifelink.device-browser-auto-import.v1.';
 let lifeLinkBrowserVaultKey=null,lifeLinkBrowserVaultRecords=[],lifeLinkBrowserVaultBusy=false,lifeLinkBrowserVaultLastCloudSync=false;
@@ -3728,7 +3734,10 @@ function lifeLinkDesktopMessage(event){
   }catch{}
   lifeLinkDesktopApps=Array.isArray(message.localApps)?message.localApps.filter(app=>app&&typeof app.id==='string'&&typeof app.name==='string').map(app=>({id:app.id,name:app.name,category:String(app.category||'Local app'),detail:String(app.detail||''),kind:String(app.kind||'windows'),iconDataUri:typeof app.iconDataUri==='string'?app.iconDataUri:'',isPwa:app.isPwa===true||String(app.kind||'').toLowerCase()==='pwa'})):[];
   lifeLinkDesktopBrowserProfiles=Array.isArray(message.browserProfiles)?message.browserProfiles.filter(profile=>profile&&typeof profile.id==='string').map(profile=>({id:profile.id,browser:String(profile.browser||'Browser'),profile:String(profile.profile||'Profile'),account:String(profile.account||''),email:String(profile.email||''),bookmarks:Number(profile.bookmarkCount),historyAvailable:!!profile.hasHistory,nativeLaunchable:profile.canLaunch===true,adapter:String(profile.adapter||'discovery-only')})):[];
-  if(location.hash.startsWith('#/apps')&&S?.loggedIn)al();
+  if(S?.loggedIn){
+   if(location.hash.startsWith('#/apps'))al();
+   else if(/^#\/task\//.test(location.hash))render();
+  }
   lifeLinkPublishDesktopAppCatalog();
   if(S?.loggedIn)lifeLinkDesktopSend({type:'lifelink.recentSnapshotsPreference',enabled:S.p?.recentSnapshotsEnabled!==false});
   if(S?.loggedIn)lifeLinkMaybeAutoImportBrowserData();
@@ -4344,7 +4353,7 @@ function pruneRecentWebsiteSnapshots(){
  }catch(error){return {removed:0,remaining:0,error:String(error?.message||error)}}
 }
 function recentSnapshotFor(item){
- if(!lifeLinkRecentsAreAvailable()||S?.p?.recentSnapshotsEnabled===false||item?.type!=='web'||!item?.url)return '';
+ if(!lifeLinkRecentsAreAvailable()||S?.p?.recentSnapshotsEnabled!==true||item?.type!=='web'||!item?.url)return '';
  const key=recentSafeUrl(item.url),store=readRecentSnapshotStore();
  const snapshot=key?store[key]:null;
  return snapshot&&typeof snapshot.dataUrl==='string'?snapshot.dataUrl:'';
@@ -4359,13 +4368,13 @@ function setRecentSnapshotsEnabled(enabled){
  toast(enabled?'Recent webpage snapshots enabled':'Recents will show links only');
 }
 async function persistRecentWebsiteSnapshot(message){
- if(!lifeLinkRecentsAreAvailable()||!S?.loggedIn||S.p?.recentSnapshotsEnabled===false||!message)return;
+ if(!lifeLinkRecentsAreAvailable()||!S?.loggedIn||S.p?.recentSnapshotsEnabled!==true||!message)return;
  const url=recentSafeUrl(message.url),encoded=String(message.imageJpegBase64||'');
  if(!url||!encoded||encoded.length>3500000)return;
  try{
   const image=new Image();image.src='data:image/jpeg;base64,'+encoded;
   await image.decode();
-  if(S.p?.recentSnapshotsEnabled===false)return;
+  if(S.p?.recentSnapshotsEnabled!==true)return;
   const scale=Math.min(1,640/image.naturalWidth,360/image.naturalHeight);
   const canvas=document.createElement('canvas');
   canvas.width=Math.max(1,Math.round(image.naturalWidth*scale));
@@ -4492,8 +4501,9 @@ async function openBrowser(u,app=null){
  if(lifeLinkDesktopHostReady&&lifeLinkDesktopNativeWebsiteViewer){
   const panel=$('#lpe-native-view');if(panel)panel.style.display='none';
   $('#browser-modal')?.classList.remove('open');
-  if(!lifeLinkDesktopSend({type:'lifelink.openWebApp',url:target,name:selectedApp.name,appId:String(selectedApp.id||''),returnUrl:location.href,bubbleWindow:selectedApp.bubbleWindow===true,bubbleId:String(selectedApp.bubbleId||''),openInNewPane:selectedApp.openInNewPane===true,bubbleName:String(selectedApp.bubbleName||'')}))
-   toast('The native LifeLink browser is not responding. Reopen the website from My Apps.');
+  const sent=lifeLinkDesktopSend({type:'lifelink.openWebApp',url:target,name:selectedApp.name,appId:String(selectedApp.id||''),returnUrl:location.href,bubbleWindow:selectedApp.bubbleWindow===true,bubbleId:String(selectedApp.bubbleId||''),openInNewPane:selectedApp.openInNewPane===true,bubbleName:String(selectedApp.bubbleName||'')});
+  if(sent&&selectedApp.bubbleWindow===true&&selectedApp.bubbleId)lifeLinkMarkBubblePageOpen(selectedApp.bubbleId,target);
+  if(!sent)toast('The native LifeLink browser is not responding. Reopen the website from My Apps.');
   return;
  }
  clearTimeout(browserCloseTimer);clearTimeout(browserStatusTimer);
@@ -5329,7 +5339,7 @@ apps:()=>`<h1 id="apps-page-title">Apps</h1><p id="apps-page-description" class=
  activity:()=>{const normal=S.notifs.filter(n=>!notificationIsSystem(n)),unread=normal.filter(n=>!n.read).length,allRead=unread===0;return `<h1>Notifications</h1><p class="sub">${unread} unread · ${normal.length} regular notifications · system notices are in the corner bubble</p><div class="row" style="border:0;flex-wrap:wrap">${['All','Tasks','Messages','Education','Files','Calendar'].map(f=>`<button class="btn${U.nf==f?' pri':''}" data-a="nf" data-i="${f}">${f}</button>`).join('')}<button class="btn" data-a="readall" style="margin-left:auto">${allRead?'Mark all as unread':'Mark all as read'}</button><button class="btn" data-a="dismissall">Dismiss all</button></div>${renderNotificationList()}`},
 recovery:()=>{const today=ymd(new Date()),allLate=S.tasks.filter(t=>!t.done&&t.due&&t.due<today).sort((a,b)=>a.due.localeCompare(b.due)),late=recoveryModeIsActive()?allLate.filter(task=>recoveryModeTaskIds().includes(String(task.id))):allLate,full=T.brk?S.p.bLen*60:T.len*60,tot=(S.sessions||[]).reduce((a,x)=>a+x.min,0),td=(S.sessions||[]).filter(x=>new Date(x.ts).toDateString()==new Date().toDateString()).reduce((a,x)=>a+x.min,0);
  return `<h1>Task Recovery</h1>${recoveryModeIsActive()?'<div class="recovery-mode-banner"><span>Recovery Mode active · '+Math.max(0,Math.ceil((S.recoveryMode.until-Date.now())/3600000))+'h remaining</span><b>Penalties paused · '+late.length+' essential tasks selected</b></div>':''}<div class="glass card" style="margin-bottom:14px"><div class="row" style="align-items:center;border:0;flex-wrap:wrap"><div style="flex:1;min-width:180px"><h2 style="margin:0">Overdue tasks</h2>${late.length?'<p class="sub" style="margin:4px 0 0">'+late.length+' unfinished task'+(late.length===1?'':'s')+' past their due date</p>':''}</div><span class="tag">${late.length?'Needs attention':'All caught up'}</span></div>${late.length?late.map((t,i)=>`<div class="row" style="align-items:center;gap:10px"><span class="tag">${esc(t.due)}</span><a href="#/task/${t.id}" style="flex:1;min-width:0">${esc(t.title)}</a><span class="sub" style="margin:0">${t.pri?esc(t.pri):''}</span><button class="btn" data-a="recoverytask" data-i="${t.id}">Get help</button></div>`).join(''):'<p class="sub">There are no overdue unfinished tasks. Recovery will become available when a task passes its due date.</p>'}<div class="row" style="border:0;margin-top:12px"><button class="btn pri" data-a="recoveryplan" ${late.length?'':'disabled'}>✦ ${S.recoveryPlan&&S.recoveryPlan.steps&&S.recoveryPlan.steps.length?'Rebuild recovery sequence':'Build my recovery sequence'}</button><a class="btn" href="#/todo">View all tasks</a></div></div>${recoveryChecklistHtml()}<div class="glass card focus-timer-card"><h2>Focus timer</h2><p class="sub">Use a focused session while working through your recovery sequence.</p><div id="tm" style="font-size:64px;font-weight:300;letter-spacing:2px;text-align:center;margin:8px 0">${fmt(T.left)}</div><div class="row" style="justify-content:center;border:0">${[25,45,60].map(m=>`<button class="btn${T.len==m?' pri':''}" data-a="tset" data-i="${m}">${m} min</button>`).join('')}<button class="btn" data-a="tcus">Custom</button><button class="btn pri" data-a="tgo">${T.run?'Pause':T.left<full?'Resume':'Start focus'}</button><button class="btn" data-a="trs">Reset</button></div></div>`},
-settings:()=>`<h1>Settings</h1><p class="sub">Account: <b>${esc(currentEmail)}</b></p><div class="col"><div class="glass card"><h2>LifeLink updates</h2><p class="sub" style="font-size:13px">Check GitHub Releases for the latest LifeLink Desktop version. Updates download in the background and are applied after you close LifeLink.</p><div class="row" style="border:0;flex-wrap:wrap"><button class="btn pri" type="button" onclick="lifeLinkRequestDesktopUpdate()">↻ Check for updates</button><span id="lifelink-desktop-update-status" class="sub" style="margin:0">Checks the official LifeLink GitHub release feed.</span></div></div><div id="lifelink-recents-settings-card" class="glass card" style="${lifeLinkRecentsAreAvailable()?'':'display:none'}"><h2>Recents</h2><p class="sub" style="font-size:13px">Keep a small, device-local screenshot preview for recently opened webpages. Turn this off to show links only and remove saved screenshots from this device.</p><div class="row"><label for="lifelink-recent-snapshots" style="flex:1">Show webpage snapshots in Recents</label><input id="lifelink-recent-snapshots" type="checkbox" ${S.p?.recentSnapshotsEnabled!==false?'checked':''} style="width:auto"></div></div><div class="glass card"><h2>Language</h2><p class="sub" style="font-size:13px">Choose the language used across the LifeLink interface. Your choice is saved to this account.</p><select id="lifelink-language" aria-label="Interface language" style="max-width:320px"><option value="en" ${((S.p||{}).language||"en")==="en"?"selected":""}>English</option><option value="es" ${S.p.language==="es"?"selected":""}>Español</option><option value="fr" ${S.p.language==="fr"?"selected":""}>Français</option><option value="de" ${S.p.language==="de"?"selected":""}>Deutsch</option><option value="ar" ${S.p.language==="ar"?"selected":""}>العربية</option><option value="hi" ${S.p.language==="hi"?"selected":""}>हिन्दी</option></select></div><div class="glass card"><h2>Developer Mode</h2><p class="sub" style="font-size:13px">Enable the in-app coding workspace and its toolbar button. When disabled, the launcher is hidden and the Alt+D shortcut is inactive.</p><div class="row"><label for="lifelink-dev-mode" style="flex:1">Enable Developer Mode</label><input id="lifelink-dev-mode" type="checkbox" ${S.p?.developerModeEnabled===true?'checked':''} style="width:auto"></div><p class="sub" style="font-size:12px;margin-top:5px">Developer Mode loads only when opened. Your workspace files remain stored locally in this browser.</p></div><div class="glass card"><h2>Profile</h2><input id="settings-profile-name" value="${esc(S.name)}" aria-label="Display name"><p class="sub" style="margin:10px 0 0">Data synced exclusively to account: <code>${esc(currentEmail)}</code></p><button class="btn" data-a="logout" style="margin-top:12px;color:#d6335c">Sign Out</button></div><div class="glass card"><h2>Uninstall LifeLink</h2><p class="sub" style="font-size:13px">Remove the installed app from this device. Your LifeLink account and cloud-synced workspace are not deleted.</p><button class="btn" data-a="uninstallHelp">Show uninstall steps</button></div><div class="glass card"><h2>Backup &amp; restore</h2><p class="sub" style="font-size:13px">Export this browser’s LifeLink workspace to a JSON file, or restore a previous LifeLink backup. The file stays on your device unless you choose to share it.</p><div class="row" style="border:0;flex-wrap:wrap;gap:8px"><button class="btn pri" data-a="exportbackup">↓ Export JSON</button><button class="btn" data-a="importbackup">↑ Import JSON</button><input id="lifelink-backup-file" type="file" accept="application/json,.json" hidden></div><p class="sub" style="font-size:11px;margin-top:7px">Includes tasks, history, calendar items, notes, preferences, Page Engine checklists and local links. Does not include external account passwords or OAuth tokens.</p></div><div class="glass card"><h2>Local bookmarks &amp; tab groups</h2><p class="sub" style="font-size:13px">Import a browser bookmarks HTML export or a tab-group JSON file. These links are stored only in this browser and can seed your Focus Bubbles.</p><button class="btn" data-a="importbookmarks">＋ Import bookmarks / tab groups</button><p class="sub" style="font-size:11px;margin-top:7px">No upload, server sync or AI processing. You can remove imported links from the local Focus Bubbles.</p></div><div class="glass card"><h2>AI Organiser</h2><p class="sub" style="font-size:13px">Connected Gmail, Outlook and task lists are checked every 10 seconds while LifeLink is open. Calendar, Drive, Teams and other supporting sources receive a broader scan every five minutes. Actionable information is added to your existing LifeLink task bubbles.</p><div class="row"><label for="ai-org-enabled" style="flex:1">Automatic organisation</label><input id="ai-org-enabled" type="checkbox" ${S.aiOrganizer?.enabled!==false?'checked':''} style="width:auto"></div><p class="sub" style="font-size:12px;margin:0 0 10px">Automatic refresh · every 10 seconds</p><label for="ai-org-priorities">Your priorities and rules</label><textarea id="ai-org-priorities" rows="4" placeholder="Example: Work deadlines come first. University assignments are important. Messages from my manager should be treated as urgent. Keep personal errands below work commitments.">${esc(S.aiOrganizer?.preferences||'')}</textarea><p class="sub" style="font-size:12px;margin:6px 0 0">Your instructions guide the AI. It may adapt priorities from context, but it will not silently override a priority you set manually.</p><p class="sub" style="font-size:12px;margin:6px 0 0">Last account refresh: ${S.aiOrganizer?.connectorLastRefresh?ago(S.aiOrganizer.connectorLastRefresh):'Waiting for first refresh'} · Last AI analysis: ${S.aiOrganizer?.lastChecked?ago(S.aiOrganizer.lastChecked):'Waiting'}.</p></div><div class="glass card"><h2>Security</h2><p class="sub" style="font-size:13px;margin-bottom:10px">Want a new password? We’ll email your current one to <b>${esc(currentEmail)}</b>. Enter it to continue, then you can choose a new one.</p><button class="btn" data-a="pwreset">Reset password</button></div><div class="glass card settings-google-card"><p class="sub">Google and Microsoft accounts are managed together in Apps → Connectors.</p></div>`
+settings:()=>`<h1>Settings</h1><p class="sub">Account: <b>${esc(currentEmail)}</b></p><div class="col"><div class="glass card"><h2>LifeLink updates</h2><p class="sub" style="font-size:13px">Check GitHub Releases for the latest LifeLink Desktop version. Updates download in the background and are applied after you close LifeLink.</p><div class="row" style="border:0;flex-wrap:wrap"><button class="btn pri" type="button" onclick="lifeLinkRequestDesktopUpdate()">↻ Check for updates</button><span id="lifelink-desktop-update-status" class="sub" style="margin:0">Checks the official LifeLink GitHub release feed.</span></div></div><div id="lifelink-recents-settings-card" class="glass card" style="${lifeLinkRecentsAreAvailable()?'':'display:none'}"><h2>Recents</h2><p class="sub" style="font-size:13px">Optional device-local webpage screenshots for Recents. Disabled by default to keep multi-pane browsing responsive; enable only when you prefer previews over the lightest browsing workload.</p><div class="row"><label for="lifelink-recent-snapshots" style="flex:1">Show webpage snapshots in Recents</label><input id="lifelink-recent-snapshots" type="checkbox" ${S.p?.recentSnapshotsEnabled===true?'checked':''} style="width:auto"></div></div><div class="glass card"><h2>Language</h2><p class="sub" style="font-size:13px">Choose the language used across the LifeLink interface. Your choice is saved to this account.</p><select id="lifelink-language" aria-label="Interface language" style="max-width:320px"><option value="en" ${((S.p||{}).language||"en")==="en"?"selected":""}>English</option><option value="es" ${S.p.language==="es"?"selected":""}>Español</option><option value="fr" ${S.p.language==="fr"?"selected":""}>Français</option><option value="de" ${S.p.language==="de"?"selected":""}>Deutsch</option><option value="ar" ${S.p.language==="ar"?"selected":""}>العربية</option><option value="hi" ${S.p.language==="hi"?"selected":""}>हिन्दी</option></select></div><div class="glass card"><h2>Developer Mode</h2><p class="sub" style="font-size:13px">Enable the in-app coding workspace and its toolbar button. When disabled, the launcher is hidden and the Alt+D shortcut is inactive.</p><div class="row"><label for="lifelink-dev-mode" style="flex:1">Enable Developer Mode</label><input id="lifelink-dev-mode" type="checkbox" ${S.p?.developerModeEnabled===true?'checked':''} style="width:auto"></div><p class="sub" style="font-size:12px;margin-top:5px">Developer Mode loads only when opened. Your workspace files remain stored locally in this browser.</p></div><div class="glass card"><h2>Profile</h2><input id="settings-profile-name" value="${esc(S.name)}" aria-label="Display name"><p class="sub" style="margin:10px 0 0">Data synced exclusively to account: <code>${esc(currentEmail)}</code></p><button class="btn" data-a="logout" style="margin-top:12px;color:#d6335c">Sign Out</button></div><div class="glass card"><h2>Uninstall LifeLink</h2><p class="sub" style="font-size:13px">Remove the installed app from this device. Your LifeLink account and cloud-synced workspace are not deleted.</p><button class="btn" data-a="uninstallHelp">Show uninstall steps</button></div><div class="glass card"><h2>Backup &amp; restore</h2><p class="sub" style="font-size:13px">Export this browser’s LifeLink workspace to a JSON file, or restore a previous LifeLink backup. The file stays on your device unless you choose to share it.</p><div class="row" style="border:0;flex-wrap:wrap;gap:8px"><button class="btn pri" data-a="exportbackup">↓ Export JSON</button><button class="btn" data-a="importbackup">↑ Import JSON</button><input id="lifelink-backup-file" type="file" accept="application/json,.json" hidden></div><p class="sub" style="font-size:11px;margin-top:7px">Includes tasks, history, calendar items, notes, preferences, Page Engine checklists and local links. Does not include external account passwords or OAuth tokens.</p></div><div class="glass card"><h2>Local bookmarks &amp; tab groups</h2><p class="sub" style="font-size:13px">Import a browser bookmarks HTML export or a tab-group JSON file. These links are stored only in this browser and can seed your Focus Bubbles.</p><button class="btn" data-a="importbookmarks">＋ Import bookmarks / tab groups</button><p class="sub" style="font-size:11px;margin-top:7px">No upload, server sync or AI processing. You can remove imported links from the local Focus Bubbles.</p></div><div class="glass card"><h2>AI Organiser</h2><p class="sub" style="font-size:13px">Connected Gmail, Outlook and task lists are checked every 10 seconds while LifeLink is open. Calendar, Drive, Teams and other supporting sources receive a broader scan every five minutes. Actionable information is added to your existing LifeLink task bubbles.</p><div class="row"><label for="ai-org-enabled" style="flex:1">Automatic organisation</label><input id="ai-org-enabled" type="checkbox" ${S.aiOrganizer?.enabled!==false?'checked':''} style="width:auto"></div><p class="sub" style="font-size:12px;margin:0 0 10px">Automatic refresh · every 10 seconds</p><label for="ai-org-priorities">Your priorities and rules</label><textarea id="ai-org-priorities" rows="4" placeholder="Example: Work deadlines come first. University assignments are important. Messages from my manager should be treated as urgent. Keep personal errands below work commitments.">${esc(S.aiOrganizer?.preferences||'')}</textarea><p class="sub" style="font-size:12px;margin:6px 0 0">Your instructions guide the AI. It may adapt priorities from context, but it will not silently override a priority you set manually.</p><p class="sub" style="font-size:12px;margin:6px 0 0">Last account refresh: ${S.aiOrganizer?.connectorLastRefresh?ago(S.aiOrganizer.connectorLastRefresh):'Waiting for first refresh'} · Last AI analysis: ${S.aiOrganizer?.lastChecked?ago(S.aiOrganizer.lastChecked):'Waiting'}.</p></div><div class="glass card"><h2>Security</h2><p class="sub" style="font-size:13px;margin-bottom:10px">Want a new password? We’ll email your current one to <b>${esc(currentEmail)}</b>. Enter it to continue, then you can choose a new one.</p><button class="btn" data-a="pwreset">Reset password</button></div><div class="glass card settings-google-card"><p class="sub">Google and Microsoft accounts are managed together in Apps → Connectors.</p></div>`
  +SET.map(([h,f])=>`<div class="glass card"><h2>${h}</h2>${f.map(([k,l,t,o])=>`<div class="row"><label for="s_${k}" style="flex:1">${l}</label>${ctl(k,t,o)}</div>`).join('')}${h=='Appearance'?'<div class="row"><span style="flex:1">Profile icon / Custom picture (supports large MB images)</span><label class="btn">Upload<input id="settings-profile-image" type="file" accept="image/*" hidden></label><button class="btn" data-a="nologo">Reset</button></div>':''}${h=='Notifications & sounds'?'<p class="sub" style="font-size:12px;margin-bottom:12px">Calm, understated interaction sounds designed to stay out of the way while you work.</p><div class="row" style="flex-wrap:wrap"><label for="s_soundVolume" style="flex:1;min-width:145px">LifeLink sound volume</label><input id="s_soundVolume" data-s="soundVolume" type="range" min="0" max="100" step="1" value="'+Math.round(Number(S.p.soundVolume??72))+'" style="width:min(260px,48%)"><span id="s_soundVolume_value" class="tag">'+Math.round(Number(S.p.soundVolume??72))+'%</span></div><p class="sub" style="font-size:12px;margin:0 0 10px">This slider controls LifeLink interaction sounds and ambience only. Windows/device volume remains separate and is controlled by your device’s hardware buttons.</p><div class="glass card" style="padding:12px;margin:0 0 12px"><div style="font-weight:600;margin-bottom:4px">Focus ambience</div><p class="sub" style="font-size:12px;margin-bottom:9px">Optional background soundscapes. They never start automatically and use the LifeLink volume slider above.</p><div class="row" style="border:0;padding:0;flex-wrap:wrap"><label for="s_ambientSound" style="flex:1;min-width:130px">Soundscape</label><select id="s_ambientSound" data-s="ambientSound" style="width:auto;min-width:150px"><option value="brown"'+((S.p.ambientSound||'brown')==='brown'?' selected':'')+'>Brown noise</option><option value="white"'+(S.p.ambientSound==='white'?' selected':'')+'>White noise</option><option value="rain"'+(S.p.ambientSound==='rain'?' selected':'')+'>Gentle rain</option><option value="forest"'+(S.p.ambientSound==='forest'?' selected':'')+'>Forest breeze</option><option value="stream"'+(S.p.ambientSound==='stream'?' selected':'')+'>Flowing stream</option></select><button class="btn" id="toggle-lifelink-ambience" type="button" onclick="toggleLifeLinkAmbience()">Start ambience</button></div><p id="lifelink-ambience-status" class="sub" style="font-size:11px;margin:7px 0 0">Stopped · starts only when you choose</p></div><div class="row" style="border:0;flex-wrap:wrap"><span id="desktop-notification-status" class="sub" style="flex:1;min-width:180px">'+desktopNotificationStatus()+'</span><button class="btn" id="test-lifelink-sounds" type="button" onclick="previewLifeLinkSounds()">Test sounds</button><button class="btn pri" id="request-desktop-notifications" type="button" onclick="enableDesktopNotifications()">Enable desktop alerts</button></div>':''}</div>`).join('')
 +`<div class="glass card">
   <h2>AI model</h2>
@@ -5559,6 +5569,39 @@ function taskBubblePageLinkGroups(tasks,resources,events=[]){
  entries.forEach(item=>{if(!groups.has(item.host))groups.set(item.host,[]);groups.get(item.host).push(item)});
  return Array.from(groups.entries()).map(([host,items])=>({host,items}));
 }
+function lifeLinkBubbleOpenedPageSet(bubbleId){
+ const id=String(bubbleId||'');
+ if(!id)return null;
+ if(!(window.__lifelinkBubbleOpenedPages instanceof Map))window.__lifelinkBubbleOpenedPages=new Map();
+ let opened=window.__lifelinkBubbleOpenedPages.get(id);
+ if(!(opened instanceof Set)){opened=new Set();window.__lifelinkBubbleOpenedPages.set(id,opened)}
+ return opened;
+}
+function lifeLinkMarkBubblePageOpen(bubbleId,url){
+ const opened=lifeLinkBubbleOpenedPageSet(bubbleId),safe=lpeSafePageUrl(url);
+ if(opened&&safe)opened.add(safe);
+}
+function lifeLinkOpenTaskBubblePagesAutomatically(bubbleId,bubbleName,pages){
+ const key=String(bubbleId||'');
+ if(!key||!lifeLinkDesktopHostReady||!lifeLinkDesktopNativeWebsiteViewer)return 0;
+ const opened=lifeLinkBubbleOpenedPageSet(key);
+ if(!opened)return 0;
+ let count=0;
+ for(const item of Array.isArray(pages)?pages:[]){
+  const url=lpeSafePageUrl(item?.url);
+  if(!url||opened.has(url))continue;
+  const name=String(item?.title||new URL(url).hostname).slice(0,120);
+  const sent=lifeLinkDesktopSend({
+   type:'lifelink.openWebApp',url,name,
+   appId:'bubble-auto:'+key+':'+url,returnUrl:location.href,
+   bubbleWindow:true,bubbleId:key,bubbleName:String(bubbleName||'Task Bubble'),
+   openInNewPane:true
+  });
+  if(!sent)break;
+  opened.add(url);count++;
+ }
+ return count;
+}
 function renderTaskBubblePage(taskId){
  const task=(S.tasks||[]).find(item=>String(item.id)===String(taskId||''));
  if(!task)return '<section class="glass card"><h1>Task not found</h1><p class="sub">This task may have been deleted or is no longer available.</p><a class="btn" href="#/todo">Back to To Do</a></section>';
@@ -5570,6 +5613,13 @@ function renderTaskBubblePage(taskId){
  const events=engine&&typeof engine.eventsForBubble==='function'?engine.eventsForBubble(bubbleId):[];
  const linkGroups=taskBubblePageLinkGroups(tasks,resources,events);
  const linkCount=linkGroups.reduce((sum,item)=>sum+item.items.length,0);
+ // A Task Bubble is a workspace, not just a bookmark list: open its linked
+ // resources as independent native WebView2 panes on first entry. This is
+ // session-deduplicated, so ordinary renders never reopen the same links.
+ if(linkCount&&lifeLinkDesktopHostReady&&lifeLinkDesktopNativeWebsiteViewer){
+  const pages=linkGroups.flatMap(linkGroup=>linkGroup.items);
+  Promise.resolve().then(()=>lifeLinkOpenTaskBubblePagesAutomatically(bubbleId,title,pages));
+ }
  const linkRows=linkGroups.map(linkGroup=>{
   const rows=linkGroup.items.map(item=>'<div class="task-bubble-link-row"><button type="button" data-a="taskBubbleOpenLink" data-i="'+esc(encodeURIComponent(item.url))+'" data-bubble-id="'+esc(bubbleId)+'" data-bubble-name="'+esc(title)+'" data-link-title="'+esc(item.title)+'">↗ '+esc(item.title)+'<small>'+esc(item.url)+'</small></button>'+(item.resourceId?'<button type="button" class="btn bubble-unlink" data-a="bubbleUnlinkResource" data-i="'+esc(item.resourceId)+'" data-bubble-id="'+esc(bubbleId)+'" aria-label="Unlink '+esc(item.title)+'">×</button>':'')+'</div>').join('');
   return linkGroup.items.length>1?'<details class="task-bubble-link-group"><summary>'+esc(linkGroup.host)+'<span class="task-bubble-link-count">'+linkGroup.items.length+' links</span></summary><div class="task-bubble-link-items">'+rows+'</div></details>':rows;
@@ -11690,11 +11740,22 @@ function syncDockContentWidth(){
   dock.style.setProperty('--dock-open-width',Math.ceil(openWidth)+'px');
 }
 if(dockContent){
+  let dockContentObserver=null;
   syncDockContentWidth();
   if(typeof ResizeObserver==='function'){
-    const dockContentObserver=new ResizeObserver(syncDockContentWidth);
+    dockContentObserver=new ResizeObserver(syncDockContentWidth);
     dockContentObserver.observe(dockToggle);
     Array.from(dockContent.children).forEach(child=>dockContentObserver.observe(child));
+  }
+  // Apps is injected only after the native WebView2 handshake. Watch child
+  // additions as well as size changes; the old observer only watched the
+  // original four links and left the Apps tab outside the measured dock width.
+  if(typeof MutationObserver==='function'){
+    const dockChildrenObserver=new MutationObserver(()=>{
+      if(dockContentObserver)Array.from(dockContent.children).forEach(child=>dockContentObserver.observe(child));
+      syncDockContentWidth();
+    });
+    dockChildrenObserver.observe(dockContent,{childList:true});
   }
   addEventListener('resize',syncDockContentWidth,{passive:true});
   if(document.fonts?.ready)document.fonts.ready.then(syncDockContentWidth);
