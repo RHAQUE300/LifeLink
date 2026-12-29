@@ -3768,6 +3768,10 @@ function lifeLinkDesktopMessage(event){
  if(message.type==='lifelink.hostReady'){
   lifeLinkDesktopHostReady=true;
   lifeLinkDesktopNativeWebsiteViewer=message.nativeWebsiteViewer===true;
+  const desktopNotificationButton=$('#request-desktop-notifications');
+  if(desktopNotificationButton)desktopNotificationButton.hidden=true;
+  const desktopNotificationLabel=$('#desktop-notification-status');
+  if(desktopNotificationLabel)desktopNotificationLabel.textContent=desktopNotificationStatus();
   lifeLinkUpdateAppsNavigation();
   try{
    window.chrome?.webview?.postMessage({type:'lifelink.soundPreferences',volume:lifeLinkSoundLevel(),systemEnabled:S?.p?.systemSounds!==false});
