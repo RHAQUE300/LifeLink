@@ -28,11 +28,11 @@ function reconcile(state){
   const [a,b]=p.resourceIds.map(id=>resources.find(r=>String(r.id)===id));if(!a||!b)continue;
   const taskEvidence=overlap(a.taskIds,b.taskIds).common,eventEvidence=overlap(a.eventIds,b.eventIds).common,bubbleEvidence=overlap(a.bubbleIds,b.bubbleIds).common;
   const similarity=overlap(words(a),words(b)).score;
-  let hostA='',hostB='';try{hostA=new URL(a.url).hostname.toLowerCase().replace(/^www\\./,'')}catch(_){}try{hostB=new URL(b.url).hostname.toLowerCase().replace(/^www\\./,'')}catch(_){}
+  let hostA='',hostB='';try{hostA=new URL(a.url).hostname.toLowerCase().replace(/^www\./,'')}catch(_){}try{hostB=new URL(b.url).hostname.toLowerCase().replace(/^www\\./,'')}catch(_){}
   if(taskEvidence.length)p.reasons.push('Linked to the same task');
   if(eventEvidence.length)p.reasons.push('Linked to the same calendar event');
   if(bubbleEvidence.length)p.reasons.push('Already attached to the same Focus Bubble');
-  let score=Math.max(p.score,taskEvidence.length?.95:0,eventEvidence.length?.94:0,bubbleEvidence.length?.82:0);
+  let score=Math.max(p.score,taskEvidence.length ? 0.95 : 0,eventEvidence.length ? 0.94 : 0,bubbleEvidence.length ? 0.82 : 0);
   if(!score&&similarity>=.42&&hostA&&hostA===hostB){score=.68;p.reasons.push('Similar titles and paths on the same website')}
   else if(!score&&similarity>=.58){score=.66;p.reasons.push('Similar resource titles and paths')}
   if(score<.65)continue;
