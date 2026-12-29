@@ -164,3 +164,10 @@ assert.ok(fs.readFileSync('lifelink-bubble-engine.js','utf8').includes('bubbleWi
   'opening a linked Bubble resource must always request its own native WebView2 pane');
 assert.ok(appHtml.includes('return items.slice(0,16)') && appHtml.includes('.slice(0,16)'),
   'Bubble Focus workspace collection and rendering must both preserve the full 16-pane allowance');
+
+assert.ok(appHtml.includes("engine.resourcesForBubble(bubbleId).forEach") &&
+  appHtml.includes("engine.eventsForBubble(bubbleId).forEach") &&
+  appHtml.includes("const addTextUrls=(title,value)=>"),
+  'Focus workspace launch must include website resources, calendar-linked URLs and task-note URLs');
+assert.ok(fs.readFileSync('lifelink-bubble-engine.js','utf8').includes('bubbleWindow: true'),
+  'opening a linked Bubble resource must always request its own native WebView2 pane');
