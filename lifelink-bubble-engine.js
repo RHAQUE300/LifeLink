@@ -179,6 +179,12 @@
       resource.taskIds.push(taskId);
       changed = true;
     }
+    if (!Array.isArray(resource.eventIds)) resource.eventIds = [];
+    const eventId = asText(input.eventId, 120);
+    if (eventId && !resource.eventIds.includes(eventId)) {
+      resource.eventIds.push(eventId);
+      changed = true;
+    }
     if (input.title && !resource.userEditedTitle && (!resource.title || resource.title === new URL(url).hostname)) {
       const title = asText(input.title, 180);
       if (title && title !== resource.title) {
@@ -230,6 +236,18 @@
         title: link.t || link.title || link.name,
         url: link.u || link.url || link.href,
         sourceRef: "quicklink:" + (link.id || index)
+      });
+    });
+
+    // Recent websites are useful Bubble resources too. The later topic matcher
+    // links them only when their title/URL meaningfully overlaps an activity.
+    (Array.isArray(state.recentlyOpened) ? state.recentlyOpened : []).forEach((item, index) => {
+      if (!item) return;
+      add({
+        type: "recent-website",
+        title: item.name || item.title || item.url,
+        url: item.url || item.href,
+        sourceRef: "recently-opened:" + (item.id || hash(item.url || String(index)))
       });
     });
 
