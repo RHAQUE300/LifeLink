@@ -136,6 +136,10 @@ jobs:
         run: node --check cloudflare-worker.js
       - name: Check LifeLink Developer Mode JavaScript
         run: node --check dev-mode.js
+      - name: Check LifeLink Resource Index JavaScript
+        run: node --check lifelink-resource-index.js
+      - name: Run Resource Index reconciliation regressions
+        run: node tests/lifelink-resource-index.test.js
       - name: Check LifeLink Task Bubble Engine JavaScript
         run: node --check lifelink-bubble-engine.js
       - name: Run Task Bubble Engine regression tests
