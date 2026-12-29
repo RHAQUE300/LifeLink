@@ -155,3 +155,7 @@ assert.ok(appHtml.includes("if(engine){engine.bindState(S);if(engine.reconcile(S
   'opening an older Bubble must reconcile its existing task, resource and calendar relationships');
 assert.ok(appHtml.includes(".slice(0,16)") && appHtml.includes("bubbleWindow:true,bubbleId"),
   'Focus workspaces must retain all supported links and Bubble links must open in native WebView2 windows');
+
+assert.ok(appHtml.includes("local.webLink=String(remote.webLink||local.webLink||\"\")") &&
+  appHtml.includes("const taskNotes=String(task.notes||task.description||'')"),
+  'Microsoft calendar links and task-note URLs must remain available to Bubble link grouping');
