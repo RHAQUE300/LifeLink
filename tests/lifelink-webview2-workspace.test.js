@@ -206,8 +206,24 @@ assert.doesNotMatch(xaml, /BlurEffect|DropShadowEffect|App(?:Toolbar|Dock|Rail|H
   'native browser chrome must avoid expensive live-blur and screenshot effects');
 assert.match(host, /lifelink-native-render-performance/,
   'the LifeLink WebView2 document must receive its native rendering-performance stylesheet');
-assert.match(host, /backdrop-filter:blur\(8px\)/,
-  'the native LifeLink shell must reduce CSS backdrop blur work without flattening third-party sites');
+assert.match(host, /backdrop-filter:blur\(3px\)/,
+  'the native LifeLink shell must use a low-cost glass blur without flattening third-party sites');
+assert.match(host, /private bool _recentSnapshotsEnabled = false;/,
+  'WebView2 screenshot capture must be opt-in so multi-pane browsing is not slowed by default');
+assert.match(host, /args\.IsSuccess && ReferenceEquals\(pane, _activeWorkspacePane\) && _recentSnapshotsEnabled/,
+  'only the active pane may capture an explicitly enabled Recents snapshot');
+assert.match(app, /dockChildrenObserver\.observe\(dockContent,\{childList:true\}\)/,
+  'Apps navigation inserted after the native handshake must trigger a fresh dock-width measurement');
+assert.match(app, /lifeLinkBubbleOpenedPageSet/,
+  'Task Bubble automatic pane opening must be tracked per Bubble to prevent refresh duplicates');
+assert.match(app, /lifeLinkOpenTaskBubblePagesAutomatically\(bubbleId,title,pages\)/,
+  'opening a Task Bubble page must automatically launch its linked resources into native WebView2 panes');
+assert.match(app, /openInNewPane:true/,
+  'automatically opened Bubble resources must each request a new WebView2 pane');
+assert.match(host, /existingBubblePane = bubbleWindow && !string\.IsNullOrWhiteSpace\(bubbleId\)/,
+  'the native host must deduplicate a Bubble resource already represented in the side rail');
+assert.match(app, /S\?\.p\?\.recentSnapshotsEnabled!==true/,
+  'Recents snapshots must remain disabled unless the user explicitly enables them');
 
 assert.match(app, /<script src="\.\/lifelink-native-overlay\.js"><\/script>/,
   'the shared native-overlay coordinator must load with the LifeLink shell');
