@@ -334,12 +334,14 @@ assert.ok(html.includes('Imported \'+received.length+\' browser records'), 'brow
 
 
 
-assert.ok(desktop.includes('foreach (var pane in _workspacePanes'), 'Open Windows must be populated from live WebView2 panes');
-assert.ok(desktop.includes('CaptureWorkspacePaneSnapshotAsync(pane)'), 'Open Windows entries must use real WebView2 snapshots');
-assert.ok(desktop.includes('ActivateWorkspacePane(pane)'), 'selecting an Open Windows snapshot must switch to that live pane');
-assert.ok(desktop.includes('new DataObject(WorkspacePaneDragFormat, paneId)'), 'dragging an Open Windows snapshot must move/arrange an existing pane');
+assert.ok(desktop.includes('var panes = _workspacePanes.OrderByDescending(item => item.LastActivatedUtc).ToArray();'), 'Open Windows must list live WebView2 panes without capturing a screenshot from each surface');
+assert.ok(desktop.includes('GroupBy(pane => pane.BubbleId, StringComparer.Ordinal)'), 'Open Windows must group Task Bubble pages under their owning Bubble');
+assert.ok(desktop.includes('CreateAppRailPaneButton(pane)'), 'each open pane must have a selectable live-pane entry');
+assert.ok(!desktop.includes('CaptureWorkspacePaneSnapshotAsync'), 'Open Windows must not trigger expensive WebView2 thumbnail captures');
+assert.ok(desktop.includes('ActivateWorkspacePane(pane)'), 'selecting an Open Windows entry must switch to that live pane');
+assert.ok(desktop.includes('new DataObject(WorkspacePaneDragFormat, paneId)'), 'dragging an Open Windows entry must move/arrange an existing pane');
 assert.equal(desktop.includes('foreach (var app in _workspaceApps.Values.OrderByDescending(GetWorkspaceAppPriority)'), false, 'the Open Windows rail must not display the Apps launcher catalogue');
 assert.ok(desktopXaml.includes('Text="Open Windows"'), 'the side rail must be labelled Open Windows');
-assert.ok(desktopXaml.includes('Recent snapshots'), 'the side rail must describe its Recents-style snapshot content');
+assert.ok(desktopXaml.includes('Open links · select to switch · drag to arrange'), 'the side rail must describe its live link list and pane-switching actions');
 
 console.log('LifeLink native browser runtime and data library regression tests passed.');
