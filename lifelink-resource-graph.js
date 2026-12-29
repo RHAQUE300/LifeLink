@@ -28,7 +28,7 @@ function reconcile(state){
   const [a,b]=p.resourceIds.map(id=>resources.find(r=>String(r.id)===id));if(!a||!b)continue;
   const taskEvidence=overlap(a.taskIds,b.taskIds).common,eventEvidence=overlap(a.eventIds,b.eventIds).common,bubbleEvidence=overlap(a.bubbleIds,b.bubbleIds).common;
   const similarity=overlap(words(a),words(b)).score;
-  let hostA='',hostB='';try{hostA=new URL(a.url).hostname.toLowerCase().replace(/^www\./,'')}catch(_){}try{hostB=new URL(b.url).hostname.toLowerCase().replace(/^www\\./,'')}catch(_){}
+  let hostA='',hostB='';try{hostA=new URL(a.url).hostname.toLowerCase().replace(/^www\./,'')}catch(_){}try{hostB=new URL(b.url).hostname.toLowerCase().replace(/^www\./,'')}catch(_){}
   if(taskEvidence.length)p.reasons.push('Linked to the same task');
   if(eventEvidence.length)p.reasons.push('Linked to the same calendar event');
   if(bubbleEvidence.length)p.reasons.push('Already attached to the same Focus Bubble');
