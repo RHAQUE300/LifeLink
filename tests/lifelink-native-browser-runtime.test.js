@@ -270,7 +270,7 @@ assert.ok(html.includes("title.textContent='Browser'"), 'the top-level Vault acc
 assert.ok(html.includes('id="apps-page-title"') && html.includes("pageTitle.textContent='Apps'") && !html.includes('Apps · Browser'), 'Browser tab must keep the Apps heading without a Browser suffix');
 assert.ok(html.includes('id="apps-page-description" class="sub" hidden') && html.includes("if(pageDescription)pageDescription.hidden=true"), 'the generic Apps introduction must remain absent from every Apps subtab');
 assert.ok(desktopBuildWorkflow.includes('  pull_request:') && !desktopBuildWorkflow.includes('    paths:'), 'Windows package matrix must run for every PR and main-branch fix');
-assert.ok(desktopBuildWorkflow.includes('rid: [win-arm64, win-x64, win-x86]'), 'Windows builds must include ARM64, x64 and x86');
+assert.ok(desktopBuildWorkflow.includes('rid: [win-arm64]'), 'the Windows desktop validation matrix must focus exclusively on ARM64 during the current quality sprint');
 assert.ok(desktopBuildWorkflow.includes('LifeLink-Desktop-${{ matrix.rid }}'), 'each Windows architecture must publish a separate runtime artifact');
 assert.ok(macBuildWorkflow.includes('  workflow_dispatch:') && !macBuildWorkflow.includes('  pull_request:'), 'macOS DMG packaging must be manually dispatched so hosted Mac queue delays cannot block PRs');
 assert.ok(macBuildWorkflow.includes('runs-on: macos-15'), 'macOS package must use a macOS runner');
