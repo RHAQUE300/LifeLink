@@ -1,0 +1,15 @@
+const assert=require('node:assert/strict');const fs=require('node:fs');const vm=require('node:vm');
+const window={};vm.runInNewContext(fs.readFileSync('lifelink-resource-index.js','utf8'),{window,URL,Date,Math,String,Number,Array,Set,Object});
+const index=window.LifeLinkResourceIndex;assert.ok(index);
+const state={resources:[],bubbles:[{id:'b1'}]};
+let result=index.syncSource(state,'edge-profile-1','bookmark',[{id:'a',title:'School Portal',url:'https://school.example/home#top'},{id:'b',title:'Assignment',url:'https://school.example/assignment?id=4'}]);
+assert.equal(result.ok,true);assert.equal(result.added,2);
+const portal=state.resources.find(r=>r.title==='School Portal');portal.bubbleIds.push('b1');portal.taskIds.push('t1');
+result=index.syncSource(state,'edge-profile-1','bookmark',[{id:'a',title:'Portal refreshed',url:'https://school.example/home'}]);
+assert.equal(result.missing,1);assert.equal(state.resources.length,2);assert.equal(portal.availability,'available');assert.deepEqual(Array.from(portal.bubbleIds),['b1']);assert.deepEqual(Array.from(portal.taskIds),['t1']);assert.equal(portal.title,'School Portal');
+index.markSourceUnavailable(state,'edge-profile-1','disconnected');assert.equal(portal.availability,'source-unavailable');
+index.syncSource(state,'manual-apps','app',[{id:'pwa',title:'School Portal',url:'https://school.example/home'}]);assert.equal(portal.availability,'available');
+assert.equal(index.list(state,{sourceId:'manual-apps'}).length,1);assert.equal(index.list(state,{query:'assignment'}).length,1);
+assert.equal(index.removeSourceObservation(state,'manual-apps','pwa'),true);assert.equal(state.resources.length,2);assert.equal(portal.availability,'source-unavailable');
+assert.equal(index.safeUrl('javascript:alert(1)'),'');assert.equal(index.safeUrl('https://u:p@school.example/'),'');assert.equal(index.safeUrl('https://school.example/home#x'),'https://school.example/home');
+console.log('LifeLink Resource Index reconciliation tests passed.');
