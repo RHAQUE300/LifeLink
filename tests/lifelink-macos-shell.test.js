@@ -17,12 +17,7 @@ for (const [needle, label] of [
   ['runOpenPanelWith', 'native file chooser'],
   ['decideDestinationUsing', 'native download destination'],
   ['applicationShouldTerminateAfterLastWindowClosed', 'normal macOS window lifecycle'],
-  ['url.user == nil', 'credential-free URL validation'],
-  ['WKScriptMessageHandler', 'native JavaScript message bridge'],
-  ['lifelinkNative', 'LifeLink VPN message handler registration'],
-  ['message.frameInfo.isMainFrame', 'main-frame-only VPN bridge access'],
-  ['securityOrigin.host == "rhaque300.github.io"', 'LifeLink-origin-only VPN bridge access'],
-  ["LifeLink's independent native VPN connector is currently available on Windows only.", 'honest native VPN platform status']
+  ['url.user == nil', 'credential-free URL validation']
 ]) {
   assert.ok(swift.includes(needle), 'macOS shell is missing ' + label);
 }
@@ -45,7 +40,7 @@ assert.ok(readme.includes('LifeLink-macOS-Universal.dmg'),
 assert.ok(readme.includes('LifeLink-macOS-Universal-Portable.zip'),
   'the README must identify the portable recovery archive');
 assert.ok(readme.includes('notarised'), 'distribution signing limitations must be documented');
-assert.ok(readme.includes('Network Extension'), 'the native macOS VPN implementation requirements must be documented');
-assert.doesNotMatch(swift, /writeVpnProfile|openExternalVpn|externalVpnHandoff/, 'the macOS shell must not hand VPN work to an external application');
+assert.doesNotMatch(readme, /VPN|WireGuard|Network Extension/i, 'the macOS guide must not advertise or document built-in VPN functionality');
+assert.doesNotMatch(swift, /VPN|WireGuard|writeVpnProfile|openExternalVpn|externalVpnHandoff/i, 'the macOS shell must contain no VPN functionality or handoff');
 
 console.log('LifeLink macOS shell and universal packaging regression tests passed.');
