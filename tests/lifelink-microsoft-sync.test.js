@@ -131,3 +131,8 @@ assert.equal(linkContext.syncItemLink(legacyTask,accountA,"task").taskId,"legacy
 assert.equal(linkContext.syncItemLink(legacyTask,accountB,"task"),null,"a legacy remote ID must never be reused for a different Microsoft account");
 
 console.log("Microsoft To Do and Outlook Calendar multi-account bidirectional sync regression tests passed.");
+
+assert.match(html, /local\.webLink=String\(remote\.webLink\|\|local\.webLink\|\|\"\"\)/,
+  'Outlook web links must be retained on local events for Bubble link grouping');
+assert.match(html, /function taskBubblePageLinkGroups\(tasks,resources,events=\[\]\)/,
+  'calendar event links must be included in Bubble link grouping');
