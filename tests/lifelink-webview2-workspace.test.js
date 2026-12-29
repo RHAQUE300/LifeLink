@@ -17,7 +17,7 @@ assert.match(xaml, /x:Name="AppRailPanel"/, 'the scrollable app rail must exist'
 assert.match(xaml, /CornerRadius="28" ClipToBounds="True"/, 'the WebView2 pane must have visibly rounded outer corners');
 assert.match(xaml, /x:Name="AppDockLauncherButton"[^>]*Click="ToggleAppDock_Click"/, 'the Read button position must be replaced by the custom app dock launcher');
 assert.match(xaml, /x:Name="AppDockPanel" Width="640" Height="560"/, 'the app dock must size dynamically as a tall half-window launcher');
-assert.match(xaml, /x:Name="AppDockBlurImage"/, 'the app dock must use a subtle localized glass blur');
+assert.doesNotMatch(xaml, /x:Name="AppDockBlurImage"|BlurEffect|DropShadowEffect/, 'the app dock must retain its translucent tint without expensive live blur or shadow effects');
 assert.match(xaml, /Background="#BFEAF0F8"/, 'the app dock must retain a translucent glass tint');
 assert.match(xaml, /x:Name="AppDockItems" ItemWidth="140" ItemHeight="144"/, 'the app launcher must use a visual tile grid');
 assert.match(xaml, /TranslateTransform Y="-22"/, 'the app launcher must have an upward-origin entrance animation');
