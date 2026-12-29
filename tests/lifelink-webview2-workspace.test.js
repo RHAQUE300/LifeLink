@@ -59,11 +59,8 @@ assert.match(bottomBarMotion, /From = currentY/);
 assert.match(bottomBarMotion, /transition != _bottomBarAnimationVersion/,
   'a stale hide animation must never collapse a newly shown bottom bar');
 assert.match(host, /AppBottomBar.IsHitTestVisible = true/, 'the revealed bottom dock must be interactive above WebView2');
-assert.match(xaml, /x:Name="AppBottomBarBlurImage"/, 'the bottom overlay must use its own localized blur crop');
-assert.match(xaml, /x:Name="AppRailBlurImage"/, 'the rail must use its own localized blur crop');
-assert.match(xaml, /x:Name="AppToolbarBlurImage"/, 'the toolbar must use a localized blur crop');
-assert.match(xaml, /<Grid\.ColumnDefinitions>[\s\S]*?<Image x:Name="AppToolbarBlurImage"/,
-  'toolbar grid property elements must be declared before visual children');
+assert.doesNotMatch(xaml, /App(?:Toolbar|Dock|Rail|HomeBar|BottomBar)BlurImage|BlurEffect|DropShadowEffect/,
+  'native browser overlays must not create expensive blur images or WPF drop shadows');
 
 assert.match(host, /private const int MaxWorkspacePanes = 16;/, 'the native workspace must support a larger live-window set for Bubble resources');
 assert.match(host, /new WebView2CompositionControl\s*\{/, 'split panes must create independent WebView2 controls');
@@ -107,7 +104,7 @@ assert.match(host, /AppBottomBar\.Clip = new RectangleGeometry/, 'the bottom nav
 assert.match(host, /AppDockPanel\.Clip = new RectangleGeometry/, 'the My Apps dock must be clipped to its rounded shape');
 assert.match(host, /AppDockPanel.Width = Math.Max\(360, \(AppPane.Width - 36\) \/ 2\)/, 'the app dock must occupy the left half of the WebView2 workspace');
 assert.match(host, /AppDockPanel.Height = Math.Max\(300, AppPane.Height - 94\)/, 'the app dock must extend through the available workspace height');
-assert.match(host, /SetLocalizedBlurCrop\(AppDockBlurImage/, 'the glass app dock must use a localized backdrop crop');
+assert.doesNotMatch(host, /SetLocalizedBlurCrop|RefreshLocalizedBackdropAsync|CaptureWorkspacePaneSnapshotAsync/, 'native overlay layout must not capture and crop WebView2 screenshots');
 
 assert.match(xaml, /Content="⊞  Apps" Click="BottomBarApps_Click"/, 'the compact bottom dock must expose only the Apps launcher');
 assert.match(xaml, /Content="⌄" Click="BottomBarHide_Click"/, 'the compact bottom dock must expose its Hide control');
