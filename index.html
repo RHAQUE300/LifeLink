@@ -8117,7 +8117,7 @@ async function aiOrganiserMicrosoft(account,toolSlug,args){
 }
 function aiOrganiserFindPageToken(value,depth=0){
   if(!value||typeof value!=="object"||depth>7)return "";
-  for(const key of ["next_page_token","nextPageToken","next_cursor","nextCursor"]){
+  for(const key of ["next_page_token","nextPageToken","next_cursor","nextCursor","@odata.nextLink","next_link","nextLink"]){
     const token=value[key];
     if(typeof token==="string"&&token.trim())return token;
   }
@@ -8371,6 +8371,103 @@ async function aiOrganiserCollectTeams(account,sources,warnings,since){
 function microsoftAccountSupportsOrganisationServices(account){
   return !String(account?.alias||"").toLowerCase().startsWith("lifelink personal microsoft 365");
 }
+async function aiOrganiserCollectMicrosoftContactsAndOneNote(account,sources,warnings){
+  const accountLabel=String(account.alias||"Microsoft 365 account");
+  try{
+    const result=await aiOrganiserMicrosoftPages(account,"MICROSOFT_365_LIST_USER_CONTACTS",{
+      user_id:"me",top:40,
+      select:["id","displayName","givenName","surname","jobTitle","companyName","lastModifiedDateTime"],
+      orderby:["displayName asc"]
+    },["value","contacts","items"],2,50,"page_token");
+    result.items.forEach(contact=>{
+      const id=String(contact.id||"");if(!id)return;
+      const name=String(contact.displayName||[contact.givenName,contact.surname].filter(Boolean).join(" ")||"Microsoft contact");
+      const details=[
+        "Account: "+accountLabel,
+        "Contact: "+name,
+        contact.jobTitle?"Role: "+String(contact.jobTitle):"",
+        contact.companyName?"Company: "+String(contact.companyName):"",
+        contact.lastModifiedDateTime?"Last modified: "+String(contact.lastModifiedDateTime):""
+      ].filter(Boolean).join("\n");
+      aiOrganiserAddSource(sources,{
+        id:"microsoft:"+account.id+":contact:"+id,
+        service:"Microsoft Outlook Contacts",kind:"contact",
+        title:name,when:contact.lastModifiedDateTime||"",text:details
+      });
+    });
+  }catch(error){
+    warnings.push("Microsoft Contacts ("+accountLabel+"): "+String(error?.message||error).slice(0,140));
+  }
+
+  const pageCandidates=[];
+  try{
+    const notebooks=await aiOrganiserMicrosoftPages(account,"MICROSOFT_365_LIST_USER_NOTEBOOKS",{
+      user_id:"me",page_size:8,
+      select:["id","displayName","lastModifiedDateTime","links"]
+    },["notebooks","value","items"],2,12,"next_link");
+    for(const notebook of notebooks.items.slice(0,4)){
+      if(!notebook.id)continue;
+      try{
+        const sections=await aiOrganiserMicrosoftPages(account,"MICROSOFT_365_LIST_USER_NOTEBOOK_SECTIONS",{
+          user_id:"me",notebook_id:String(notebook.id),top:6,
+          select:["id","displayName","createdDateTime","lastModifiedDateTime","links"],
+          orderby:["lastModifiedDateTime desc"]
+        },["sections","value","items"],1,6,"next_link");
+        for(const section of sections.items.slice(0,3)){
+          if(!section.id)continue;
+          try{
+            const pages=await aiOrganiserMicrosoftPages(account,"MICROSOFT_365_LIST_ME_SECTIONS_PAGES4",{
+              section_id:String(section.id),page_size:6,
+              select:["id","title","createdDateTime","lastModifiedDateTime","links","contentUrl","parentSection","parentNotebook"],
+              orderby:["lastModifiedDateTime desc"]
+            },["pages","value","items"],1,6,"next_link");
+            pages.items.forEach(page=>pageCandidates.push({page,notebook,section}));
+          }catch(error){
+            warnings.push("OneNote pages ("+String(section.displayName||"section").slice(0,60)+"): "+String(error?.message||error).slice(0,100));
+          }
+        }
+      }catch(error){
+        warnings.push("OneNote sections ("+String(notebook.displayName||"notebook").slice(0,60)+"): "+String(error?.message||error).slice(0,100));
+      }
+    }
+  }catch(error){
+    warnings.push("OneNote notebooks ("+accountLabel+"): "+String(error?.message||error).slice(0,140));
+  }
+
+  const recentPages=pageCandidates.sort((a,b)=>
+    (Date.parse(b.page.lastModifiedDateTime||"")||0)-(Date.parse(a.page.lastModifiedDateTime||"")||0)
+  ).slice(0,10);
+  const contentResults=await Promise.allSettled(recentPages.map(async item=>{
+    const page=item.page;
+    const result=page.content
+      ? {content:page.content}
+      : await aiOrganiserMicrosoft(account,"MICROSOFT_365_GET_ME_SECTION_PAGE_CONTENT",{
+          page_id:String(page.id),include_ids:false
+        });
+    const rawContent=result?.data?.content||result?.content||result?.result?.data?.content||result?.result?.content||"";
+    const content=aiOrganiserClean(rawContent,3600);
+    const pageId=String(page.id||"");if(!pageId||!content)return null;
+    const title=String(page.title||"OneNote page");
+    const notebookName=String(item.notebook.displayName||"OneNote");
+    const sectionName=String(item.section.displayName||"Section");
+    const url=page.links?.oneNoteWebUrl?.href||page.links?.oneNoteClientUrl?.href||"";
+    return {
+      id:"microsoft:"+account.id+":onenote:"+pageId,
+      service:"Microsoft OneNote",kind:"note",title:title+" · "+notebookName,
+      when:page.lastModifiedDateTime||page.createdDateTime||"",
+      text:"Account: "+accountLabel+"\nNotebook: "+notebookName+"\nSection: "+sectionName+
+        "\nPage: "+title+"\nContent:\n"+content,
+      url
+    };
+  }));
+  contentResults.forEach(result=>{
+    if(result.status==="fulfilled"){
+      if(result.value)aiOrganiserAddSource(sources,result.value);
+    }else{
+      warnings.push("OneNote page content: "+String(result.reason?.message||result.reason).slice(0,120));
+    }
+  });
+}
 async function aiOrganiserCollectMicrosoft(sources,warnings,fullScan=false){
   await refreshMicrosoftConnectionStatus();
   const accounts=(Array.isArray(microsoftConnectionStatus&&microsoftConnectionStatus.accounts)?microsoftConnectionStatus.accounts:[])
@@ -8546,6 +8643,9 @@ async function aiOrganiserCollectMicrosoft(sources,warnings,fullScan=false){
           }
         }catch(error){warnings.push("Excel workbook "+(file.name||"")+": "+String(error&&error.message||error).slice(0,120))}
       }
+    }
+    if(toolkit==="microsoft_365"&&fullScan){
+      await aiOrganiserCollectMicrosoftContactsAndOneNote(account,sources,warnings);
     }
   }
 }

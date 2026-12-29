@@ -143,3 +143,11 @@ This file records user-requested changes merged into `main`. Keep each entry ide
 - Reduced backdrop and pane snapshot capture frequency/size; updated only the affected snapshot image instead of rebuilding the full side rail.
 - JavaScript regression checks and Windows x64, x86 and ARM64 packaging checks passed.
 - Merge commit: `247e35a986ed18720a03c734887effaa5d085b38`.
+
+
+## 2026-12-30 — Personal Microsoft Contacts and OneNote AI context
+- Added account-scoped Microsoft Graph ingestion for Outlook Contacts and OneNote pages through the unified Microsoft 365 connection.
+- Added support for opaque OData continuation URLs and kept the deep scan bounded to 50 contact summaries and 10 recently modified OneNote page bodies.
+- Contact context includes only display name, role, company and last-modified time; email addresses, phone numbers and personal contact notes are not copied into AI context.
+- OneNote HTML is sanitised before it is added as AI context. Both sources remain read-only context, not local two-way sync.
+- Added mocked regression coverage and wired it into JavaScript CI and Windows release validation.
