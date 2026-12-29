@@ -43,16 +43,14 @@ assert.match(worker, /issuer: "organizations"/,
   "Work and school Microsoft accounts must use the organisational Entra authority.");
 assert.match(worker, /family: \{ toolkit: "outlook"/,
   "Family-managed Microsoft accounts must use the consumer Outlook toolkit.");
-assert.match(manager, /data-k="family"/,
-  "Microsoft manager must expose a family-managed account path.");
+assert.match(html, /data-k="family"/,
+  "Microsoft account picker must expose a family-managed account path.");
 assert.match(worker, /LifeLink Family Microsoft/,
   "Family-managed Microsoft accounts must have a distinct alias.");
 assert.match(worker, /microsoft_365: "Calendars\.ReadWrite,Contacts\.ReadWrite,Files\.ReadWrite,Mail\.ReadWrite,Mail\.Send,Notes\.ReadWrite,Tasks\.ReadWrite,User\.Read,offline_access"/,
   "Personal Microsoft 365 must request the smallest delegated set needed by supported consumer services.");
-assert.match(worker, /type: "use_custom_auth"/, "Personal Microsoft 365 must use the registered consumer-capable Entra OAuth app.");
-assert.match(worker, /authScheme: "OAUTH2"/);
-assert.match(worker, /env\.MICROSOFT_365_CLIENT_ID/);
-assert.match(worker, /env\.MICROSOFT_365_CLIENT_SECRET/);
+assert.match(worker, /type: "use_composio_managed_auth"/, "Personal Microsoft 365 must use the existing Composio-managed OAuth flow.");
+assert.match(worker, /credentials: scopes \? \{ scopes \} : \{\}/);
 assert.match(worker, /connection_data: \{ issuer: "consumers" \}/);
 assert.doesNotMatch(worker.match(/microsoft_365: "([^"]+)"/)?.[1]||"", /Chat\.Read|ChannelMessage|Sites\.Read|Bookings|Team\.Read/,
   "Personal Microsoft scopes must not request organisation-only services.");

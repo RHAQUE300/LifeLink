@@ -1,36 +1,31 @@
-# Personal Microsoft 365 account setup
+# Personal Microsoft 365 account connection
 
-LifeLink uses one Composio **Microsoft 365** connection for a personal Microsoft account. The same linked account can expose the consumer-supported Microsoft Graph services granted in the one consent screen; LifeLink does not create separate Outlook, OneDrive and Excel sign-ins.
+LifeLink uses one Composio **Microsoft 365** connection for a personal Microsoft account. The same linked account is used for compatible Microsoft Graph services rather than creating separate Outlook, OneDrive and Excel sign-ins.
 
-## One-time developer setup
+## Connection flow
 
-Personal Microsoft accounts need an OAuth app registration that explicitly accepts consumer identities. This is separate from the user signing into LifeLink.
+1. Open LifeLink Settings → Connectors → Microsoft.
+2. Select **Add account**, then **Personal Microsoft account**.
+3. Complete the Microsoft consumer sign-in and consent flow.
+4. LifeLink stores one Composio connected account and uses it for all supported Microsoft 365 actions.
 
-1. In Microsoft Entra, create an app registration.
-2. Under **Supported account types**, select **Personal Microsoft accounts only**. The app is used by LifeLink's personal-account route, which sends the consumer identity authority.
-3. Add a **Web** redirect URI:
-   `https://backend.composio.dev/api/v1/auth-apps/add`
-4. Create a client secret and record its value securely. Set a reminder to rotate it before it expires.
-5. Under **API permissions → Microsoft Graph → Delegated permissions**, add:
-   - `User.Read`
-   - `Mail.ReadWrite`
-   - `Mail.Send`
-   - `Calendars.ReadWrite`
-   - `Contacts.ReadWrite`
-   - `Files.ReadWrite`
-   - `Tasks.ReadWrite`
-   - `Notes.ReadWrite`
-6. In the production Cloudflare Worker, add these secrets:
-   - `MICROSOFT_365_CLIENT_ID` — the app registration's Application (client) ID.
-   - `MICROSOFT_365_CLIENT_SECRET` — the secret **value**, not its identifier.
-   - `MICROSOFT_365_REDIRECT_URI` — optional; defaults to the redirect URI above.
-7. Deploy the Worker. LifeLink creates and caches the corresponding Composio custom Microsoft 365 auth config automatically when the first personal account is added.
+The Worker creates and caches a Composio-managed Microsoft 365 auth config with delegated scopes for the personal account. The connect request selects the Microsoft consumer identity issuer. No additional Entra client secret is required for LifeLink's current Composio-managed flow.
 
-Do not put the client secret in `index.html`, source control, or a user-facing setting. Keep it only in the Worker secret store. Existing work/school connections continue to use their current Composio-managed auth configuration.
+## Personal-account delegated permissions
 
-## Personal-account coverage
+The unified connection requests:
+- `User.Read`
+- `Mail.ReadWrite` and `Mail.Send`
+- `Calendars.ReadWrite`
+- `Contacts.ReadWrite`
+- `Files.ReadWrite`
+- `Tasks.ReadWrite`
+- `Notes.ReadWrite`
+- `offline_access`
 
-The unified personal grant is intended for:
+These are delegated permissions for the signed-in account. The connection does not request application-wide tenant permissions.
+
+## Intended personal service coverage
 
 - Outlook Mail and Calendar
 - Outlook Contacts
@@ -40,17 +35,21 @@ The unified personal grant is intended for:
 - OneNote notebooks, sections and pages
 - Microsoft To Do tasks and lists
 
-The current LifeLink continuous two-way mirror remains focused on **Outlook Calendar events and Microsoft To Do tasks**. Other Microsoft 365 services are available to the connector/AI workflows where their APIs and account entitlements permit; they are not silently represented as full local bidirectional mirrors.
+Availability of individual Graph operations still depends on the account type, Microsoft API support, Composio toolkit coverage and the user's Microsoft product entitlements. A shared OAuth grant does not mean every service has a full local sync implementation.
 
-## Account-type limitations
+LifeLink's continuous two-way mirror remains focused on **Outlook Calendar events and Microsoft To Do tasks**. Other authorised services can be used by connector and AI workflows where implemented; they are not silently represented as full local bidirectional mirrors.
 
-Microsoft documents Teams, SharePoint and Bookings APIs as requiring a work or school account; personal Microsoft accounts are not supported for those services. Planner and other tenant/group-oriented functions are also not included in the personal grant. Keep those features behind the work/school account path.
+## Work/school-only services
 
-Access is delegated and limited to the signed-in personal account. No application-wide tenant permissions are requested. The app registration and delegated OAuth approach do not require LifeLink to purchase a Microsoft 365 licence, but access to a specific Microsoft product can still depend on the user's Microsoft account entitlement. Composio free-plan usage quotas and Microsoft service limits still apply; this implementation does not silently opt into a paid service.
+Teams, SharePoint and Bookings are kept on the work/school connection path. Planner and other tenant/group-oriented features are also not included in the personal grant. LifeLink skips its Teams collector for the unified personal account rather than repeatedly requesting organisation-only resources.
+
+## Cost and limits
+
+The implementation uses the existing Composio-managed OAuth connection and does not require LifeLink to purchase a Microsoft 365 licence. Composio free-plan quotas and Microsoft service limits still apply, and access to a particular product may depend on the user's account entitlement.
 
 ## References
 
-- [Composio: Connect Microsoft 365 using your own OAuth app](https://composio.dev/auth/microsoft-365)
+- [Composio Microsoft 365 toolkit](https://composio.dev/toolkits/microsoft_365)
 - [Microsoft Graph permissions reference](https://learn.microsoft.com/en-us/graph/permissions-reference)
 - [Microsoft Graph To Do API](https://learn.microsoft.com/en-us/graph/api/resources/todo-overview?view=graph-rest-1.0)
 - [Microsoft Graph OneNote API](https://learn.microsoft.com/en-us/graph/api/resources/onenote-api-overview?view=graph-rest-1.0)

@@ -768,48 +768,20 @@ async function composioMicrosoftAuthConfig(toolkitSlug, env, accountType = "work
   const scopes = personalUnified
     ? COMPOSIO_PERSONAL_SCOPES.microsoft_365
     : accountType === "family" ? (COMPOSIO_PERSONAL_SCOPES[toolkitSlug] || "") : "";
-  const clientId = personalUnified ? String(env.MICROSOFT_365_CLIENT_ID || "").trim() : "";
-  const clientSecret = personalUnified ? String(env.MICROSOFT_365_CLIENT_SECRET || "").trim() : "";
-  const redirectUri = String(env.MICROSOFT_365_REDIRECT_URI || "https://backend.composio.dev/api/v1/auth-apps/add").trim();
-
-  if (personalUnified && (!clientId || !clientSecret)) {
-    throw new Error("Personal Microsoft 365 needs a free Microsoft Entra app registration first. Add MICROSOFT_365_CLIENT_ID and MICROSOFT_365_CLIENT_SECRET as Cloudflare Worker secrets; see docs/microsoft-personal-account-setup.md.");
-  }
-  if (personalUnified && (!redirectUri.startsWith("https://") || redirectUri.length > 500)) {
-    throw new Error("MICROSOFT_365_REDIRECT_URI must be a valid HTTPS Composio callback URL.");
-  }
-
-  // Consumer Microsoft accounts need an OAuth app registration that explicitly
-  // accepts personal Microsoft accounts. A single custom M365 auth config keeps
-  // Outlook, Calendar, Contacts, OneDrive, Excel, Word, PowerPoint, OneNote and
-  // To Do under one linked account and one consent flow.
-  const digestInput = personalUnified
-    ? [key, toolkitSlug, accountType, clientId, clientSecret, redirectUri, scopes].join("\n")
-    : scopes ? key + "\n" + toolkitSlug + "\n" + scopes : key;
+  // Use Composio-managed OAuth and the consumer issuer on the connection link.
+  // This avoids requiring LifeLink operators to deploy a second client secret.
+  const digestInput = scopes ? key + "\n" + toolkitSlug + "\n" + scopes : key;
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(digestInput));
   const fingerprint = Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, "0")).join("").slice(0, 24);
-  const cacheKey = "composio:auth-config:" + toolkitSlug + ":" + (personalUnified ? "personal:" : "") + fingerprint;
+  const cacheKey = "composio:auth-config:" + toolkitSlug + ":" + fingerprint;
   const cached = await env.GOOGLE_TOKENS.get(cacheKey);
   if (cached && /^ac_[A-Za-z0-9_-]+$/.test(cached)) return cached;
 
-  const authConfig = personalUnified
-    ? {
-        type: "use_custom_auth",
-        authScheme: "OAUTH2",
-        name: "LifeLink Microsoft 365 Personal",
-        credentials: {
-          client_id: clientId,
-          client_secret: clientSecret,
-          oauth_redirect_uri: redirectUri,
-          scopes
-        },
-        restrict_to_following_tools: []
-      }
-    : {
-        type: "use_composio_managed_auth",
-        credentials: scopes ? { scopes } : {},
-        restrict_to_following_tools: []
-      };
+  const authConfig = {
+    type: "use_composio_managed_auth",
+    credentials: scopes ? { scopes } : {},
+    restrict_to_following_tools: []
+  };
 
   const created = await composioRequest("/auth_configs", env, {
     method: "POST",
