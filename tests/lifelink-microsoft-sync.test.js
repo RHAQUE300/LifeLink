@@ -97,7 +97,7 @@ assert.match(html, /state\.dismissedTaskIds\.push\(key\)/);
 const dismissalStart=html.indexOf("function commitTaskDismissal(task,reason=''){");
 const dismissalEnd=html.indexOf("\nfunction dismissTask(task,reason){",dismissalStart);
 const dismissalSource=html.slice(dismissalStart,dismissalEnd);
-assert.ok(dismissalSource.includes("state.pendingDeletes.push({taskId:String(link.taskId),listId:String(link.listId),accountId:String(link.accountId||'')})"),
+assert.ok(dismissalSource.includes('state.pendingDeletes.push({taskId:String(link.taskId),listId:String(link.listId),accountId:String(link.accountId||"")})'),
   "dismissing a linked LifeLink task must queue its Microsoft To Do copy for deletion");
 assert.ok(dismissalSource.includes("microsoftSyncNow({silent:true})"),
   "dismissal must trigger automatic Microsoft deletion reconciliation");
