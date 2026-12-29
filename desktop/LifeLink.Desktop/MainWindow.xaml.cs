@@ -52,6 +52,7 @@ public partial class MainWindow : Window
         public int ActivationCount { get; set; }
         public DateTime LastActivatedUtc { get; set; } = DateTime.UtcNow;
         public BitmapSource? Snapshot { get; set; }
+        public Image? SnapshotImage { get; set; }
         public DateTime SnapshotCapturedUtc { get; set; } = DateTime.MinValue;
         public bool IsCapturingSnapshot { get; set; }
     }
@@ -957,17 +958,19 @@ public partial class MainWindow : Window
         {
             var host = Uri.TryCreate(pane.Url, UriKind.Absolute, out var uri) ? uri.Host : pane.Url;
             var card = new StackPanel { Margin = new Thickness(0) };
+            var snapshotImage = new Image
+            {
+                Source = pane.Snapshot,
+                Stretch = Stretch.UniformToFill
+            };
+            pane.SnapshotImage = snapshotImage;
             var preview = new Border
             {
                 Height = 86,
                 CornerRadius = new CornerRadius(13),
                 Background = new SolidColorBrush(Color.FromRgb(225, 232, 241)),
                 ClipToBounds = true,
-                Child = new Image
-                {
-                    Source = pane.Snapshot,
-                    Stretch = Stretch.UniformToFill
-                }
+                Child = snapshotImage
             };
             card.Children.Add(preview);
             card.Children.Add(new TextBlock
@@ -1062,7 +1065,8 @@ public partial class MainWindow : Window
             bitmap.EndInit();
             bitmap.Freeze();
             pane.Snapshot = bitmap;
-            if (_appRailVisible) RefreshAppRail();
+            if (pane.SnapshotImage is { } snapshotImage)
+                snapshotImage.Source = bitmap;
         }
         catch (Exception ex)
         {
