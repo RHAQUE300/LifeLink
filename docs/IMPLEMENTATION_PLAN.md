@@ -26,25 +26,6 @@ This snapshot supersedes the older 25 December status table below in the histori
 | macOS application | Deferred | Windows ARM64 remains the priority until the Windows desktop experience is physically tested and accepted. |
 | Hosted PWA constraints | By design | Browser CORS, same-origin, framing, OAuth and permission policies are not bypassed. Blocked sites use an honest browser fallback. |
 
-### Pending Windows reliability consolidation — PR #159
-
-The following fixes are implemented on the open branch `fix/windows-webview-bubble-apps-performance` and are **not part of main until PR #159 is merged**:
-
-- Keep the native Apps dock item correctly measured when it is inserted, removed, or restored after the desktop bridge handshake.
-- Re-render an already-open Task Bubble route after the native host becomes ready, then open its linked website and calendar resources as independent WebView2 panes.
-- Keep each pane associated with the Bubble that owns it; show the Bubble name and pane count in the native Open Windows side rail.
-- Make an individual Bubble-link click request its own WebView2 pane. Reuse an existing pane for the same Bubble URL instead of creating a duplicate.
-- Preserve unrelated open windows when another Focus workspace is opened; reuse matching Bubble panes and retain the requested Bubble pane as the selected page.
-- Route WebView2 non-persistent website notifications from every native browser pane into LifeLink's existing notification centre, unread badge and Activity page; return click/close interactions to the originating page.
-- Suppress duplicate WebView2 default notification popups for notifications handled by LifeLink Desktop and avoid automatically sending raw website notification text to the AI classifier.
-- Disable Recents screenshots by default, capture only the active pane when the user opts in, and reduce native shell blur to lower composition cost.
-- Add the shared Resource Index module to the offline shell cache and preserve source IDs while reconciling imported resource observations.
-- Keep regression coverage for Apps sizing, Bubble link routing, pane preservation, notification routing, resource-index source reconciliation, side-rail visibility, duplicate prevention, and performance defaults.
-
-**Notification API boundary:** Microsoft's WebView2 `NotificationReceived` event is documented for non-persistent notifications. Persistent service-worker notifications and custom banners rendered inside a website's own DOM are not guaranteed to be exposed by this event. The current implementation documents this boundary rather than claiming universal interception.
-
-The PR's live GitHub checks are the source of truth for the final JavaScript and Windows x64/x86/ARM64 CI results. CI does not measure actual frame pacing, GPU composition, sign-in or input responsiveness on the Surface Pro 11.
-
 ### Validation and known boundaries
 
 - PRs #149, #151, #152, #153, #155, #156 and #157 are merged into `main`; PR #154 was superseded by #155 and was not merged.
