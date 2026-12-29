@@ -2994,7 +2994,8 @@ public partial class MainWindow : Window
         args.Handled = true;
         var id = Guid.NewGuid().ToString("N");
         var origin = args.SenderOrigin ?? "";
-        var pageUrl = pane?.View.CoreWebView2?.Source ?? origin;
+        var pageUrl = pane?.View.CoreWebView2?.Source;
+        if (!TryGetSafeWebUri(pageUrl, out _)) pageUrl = origin;
         var pending = new PendingWebNotification { Notification = notification, Pane = pane, Origin = origin };
         _pendingWebNotifications[id] = pending;
 
