@@ -146,17 +146,21 @@
 
   function upsertResource(state, input) {
     // Keep the existing Bubble resource model in sync with the durable source-observation index.
+    // Reuse the index's resolved record: legacy records may have a stable non-hash ID.
+    let indexedResource = null;
     if (window.LifeLinkResourceIndex && typeof window.LifeLinkResourceIndex.upsert === "function") {
-      window.LifeLinkResourceIndex.upsert(state, {
+      const indexed = window.LifeLinkResourceIndex.upsert(state, {
         ...input,
         sourceId: input.sourceId || input.sourceRef || "lifelink-local",
         sourceItemId: input.sourceItemId || input.sourceRef || input.url
       });
+      indexedResource = indexed?.resource || null;
     }
     const url = safeUrl(input.url);
     if (!url) return null;
     const id = "resource:" + hash(url);
-    let resource = state.resources.find(item => item && item.id === id);
+    let resource = indexedResource || state.resources.find(item => item &&
+      (item.id === id || safeUrl(item.url) === url));
     const sourceRef = asText(input.sourceRef, 240);
     const taskId = asText(input.taskId, 120);
     let changed = false;
