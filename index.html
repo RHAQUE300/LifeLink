@@ -5419,7 +5419,7 @@ function localBookmarkBubblesHtml(){
  return '<section class="local-bookmark-bubbles"><div class="task-daily-heading" style="margin-top:18px"><div><h3>Imported browser library</h3><p class="sub">Bookmarks and recent history from selected device profiles · saved locally per LifeLink account</p></div><span class="tag">'+bookmarks.length+' links</span></div>'+Array.from(groups.entries()).map(([folder,items])=>'<details class="local-bookmark-group"><summary><b>'+esc(folder)+'</b><span>'+items.length+' links</span></summary><div class="local-bookmark-list">'+items.slice(0,20).map(item=>'<a href="#" data-a="localbookmarkopen" data-i="'+esc(item.id)+'"><span>↗</span><b>'+esc(item.title)+'</b><small>'+esc(new URL(item.url).hostname.replace(/^www\./,''))+'</small></a>').join('')+'</div><button class="btn pri" data-a="bookmarkworkspace" data-i="'+esc(folder)+'">Open focus workspace</button></details>').join('')+'</section>';
 }
 function renderFocusWorkspace(titleText,items){
- const valid=(Array.isArray(items)?items:[]).filter(item=>item&&/^https?:\/\//i.test(String(item.url||""))).slice(0,4);
+ const valid=(Array.isArray(items)?items:[]).filter(item=>item&&/^https?:\/\//i.test(String(item.url||""))).slice(0,16);
  if(!valid.length){toast("No linked pages are available in this Focus Bubble yet.");return}
  // Desktop WebView2 workspaces host each page in a separate native browser control.
  // Keep the existing preview grid for ordinary browser/PWA sessions.
@@ -5479,7 +5479,7 @@ function taskBubblePageLinkGroups(tasks,resources,events=[]){
   const candidates=[event?.url,event?.webLink,event?.htmlLink,event?.onlineMeetingUrl,event?.joinUrl];
   (Array.isArray(event?.links)?event.links:[]).forEach(link=>candidates.push(link?.url||link?.u||link?.href));
   const body=[event?.description,event?.notes,event?.body?.content].filter(Boolean).join(' ');
-  const matches=body.match(/https?:\\/\\/[^\\s<>"')\\]]+/gi)||[];
+  const matches=body.match(/https?:\/\/[^\s<>"')\]]+/gi)||[];
   candidates.concat(matches).forEach(value=>add(title,String(value||'').replace(/[.,;:!?]+$/,'')));
  };
  (resources||[]).forEach(item=>add(item.title,item.url,item.id));
