@@ -20,6 +20,7 @@ on:
       - 'lifelink-collaboration.js'
       - 'lifelink-collaboration.css'
       - 'lifelink-bubble-engine.js'
+      - 'lifelink-resource-index.js'
       - 'cloudflare-worker.js'
       - 'service-worker.js'
       - 'browser-extension/**'
