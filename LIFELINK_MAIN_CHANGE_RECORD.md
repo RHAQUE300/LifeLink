@@ -181,5 +181,5 @@ This file records user-requested changes merged into `main`. Keep each entry ide
 - Fixed checklist refreshes to match previous progress by normalised step text and section instead of array index.
 - Reordered steps now retain their own stable IDs, checked state and completion timestamps; new or materially changed steps start unchecked.
 - Added regression coverage for reorder, insertion and modified step text; wired it into JavaScript CI and Windows release validation.
-- JavaScript workflow passed 53 steps; Windows x64 package build passed, with ARM64/x86 artifact uploads checked separately.
+- JavaScript workflow passed 53 steps; Windows x64, x86 and ARM64 package builds and artifact uploads all passed.
 - Merge commit: `39a03ec4d63ea45ab65df73301235830a9793d17`.
