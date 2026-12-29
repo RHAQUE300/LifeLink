@@ -374,11 +374,11 @@ assert.match(app, /function lifeLinkBubblePendingPageSet\(bubbleId\)/);
 assert.match(app, /pending\.add\(url\);count\+\+/);
 assert.match(app, /lifelink\.bubblePaneOpened[\s\S]*?opened\.add\(safe\)/);
 assert.match(app, /lifelink\.bubblePaneClosed[\s\S]*?opened\.delete\(safe\)/);
-assert.match(app, /lifelink\\.bubblePaneClosed[\\s\\S]*?closed\\.add\\(safe\\)/,
+assert.ok(app.includes("else if(message.type==='lifelink.bubblePaneClosed'){pending.delete(safe);opened.delete(safe);closed.add(safe)}"),
   'a user-closed Bubble pane must not be reopened by an unrelated rerender');
-assert.match(app, /closed\\.has\\(url\\)/,
+assert.ok(app.includes('closed.has(url)'),
   'automatic Bubble opening must respect deliberate closes during the current route visit');
-assert.match(app, /addEventListener\\('hashchange',[\\s\\S]*?__lifelinkBubbleClosedPages=new Map\\(\\)/,
+assert.ok(app.includes("window.addEventListener('hashchange',()=>{window.__lifelinkBubbleClosedPages=new Map()})"),
   'leaving and re-entering a Bubble route must allow its linked panes to reopen');
 assert.match(host, /PostBubblePaneState\("lifelink\.bubblePaneOpened", bubbleId, target\.AbsoluteUri\)/);
 assert.match(host, /PostBubblePaneState\("lifelink\.bubblePaneOpenFailed", bubbleId, target\.AbsoluteUri\)/);
