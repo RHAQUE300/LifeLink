@@ -163,7 +163,7 @@ assert.ok(html.includes("lifeLinkAppsAreAvailable()&&llShortcut('Digit5','5')"),
   'Alt+5 must remain a Recovery shortcut only on native desktop where Apps uses Alt+4');
 assert.ok(html.includes("shortcut=lifeLinkAppsAreAvailable()?'Alt+5':'Alt+4'"),
   'the Recovery dock tooltip and accessibility shortcut must match the active runtime');
-assert.ok(html.includes("!lifeLinkAppsAreAvailable()&&/^(?:apptab|appadd|appremove|appopen|appweb|appcustom|deviceappadd|deviceimportall|devicerescan|desktopopen)$/"),
+assert.ok(html.includes("!lifeLinkAppsAreAvailable()&&/^(?:apptab|appadd|appremove|appopen|appweb|appcustom|deviceappadd|deviceimportall|devicerescan|desktopopen|resourcefilter|resourceopen)$/"),
   'app shelf actions must be rejected outside the native desktop runtime');
 const macShell = fs.readFileSync('macos/LifeLinkMac/LifeLinkMac.swift', 'utf8');
 assert.ok(macShell.includes('window.__LIFELINK_NATIVE_MAC__ = true;'),
