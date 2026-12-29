@@ -157,10 +157,10 @@ assert.match(host, /_appRailDragStartPoint/,
   'dragging app entries must require a deliberate movement before opening a split');
 assert.match(host, /SuppressAppRailClickAfterDrop\(\)/,
   'dropping an app must not also trigger a click launch into the active pane');
-assert.match(host, /CapturePreviewAsync\(CoreWebView2CapturePreviewImageFormat\.Jpeg/,
-  'localized backdrop and window snapshots must use compressed JPEG captures');
-assert.match(host, /new CroppedBitmap\(_lifeLinkBackdrop, new Int32Rect/,
-  'overlay blur must use localized image crops');
+assert.match(host, /SendRecentWebsiteSnapshotAsync\(core, current\.AbsoluteUri, core\.DocumentTitle\)/,
+  'the optional recent-website snapshot feature must remain separate from the side-rail rendering path');
+assert.doesNotMatch(host, /new CroppedBitmap\(_lifeLinkBackdrop, new Int32Rect/,
+  'the native overlay must not capture and crop the full LifeLink page for visual blur');
 assert.doesNotMatch(host, /AppOverlayScrim\.Visibility\s*=\s*Visibility\.Visible/,
   'the full-screen dim scrim must not be shown');
 
@@ -273,10 +273,8 @@ assert.match(host, /if \(isBubbleWindow\) SetAppRailVisible\(true\)/,
   'opening an individual Bubble link must reveal the live WebView2 side rail');
 
 
-assert.match(host, /public Image\? SnapshotImage \{ get; set; \}/,
-  'each side-rail pane must retain its own snapshot image node');
-assert.match(host, /snapshotImage\.Source = bitmap;/,
-  'snapshot refreshes must update only the affected image instead of rebuilding the entire side rail');
+assert.doesNotMatch(host, /SnapshotImage|SnapshotCapturedUtc|IsCapturingSnapshot/,
+  'the live-window switcher must not capture thumbnail images from each WebView2 surface');
 
 
 assert.match(host, /GroupBy\(pane => pane\.BubbleId, StringComparer\.Ordinal\)/,
