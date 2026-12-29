@@ -37,6 +37,13 @@ assert.ok(calendarStart >= 0 && calendarEnd > calendarStart);
 const calendar = html.slice(calendarStart, calendarEnd);
 assert.ok(calendar.includes("S.events.push(imported)"),
   "Google Calendar events must be imported into LifeLink.");
+assert.ok(calendar.includes("webLink:String(remote.htmlLink||'')") &&
+  calendar.includes("hangoutLink:String(remote.hangoutLink||'')") &&
+  calendar.includes("conferenceData:remote.conferenceData||null"),
+  "Google Calendar imports must preserve event and meeting URLs for Task Bubble link grouping.");
+assert.ok(calendar.includes("linked.webLink=String(remote.htmlLink||linked.webLink||'')") &&
+  calendar.includes("if(remote.conferenceData)linked.conferenceData=remote.conferenceData"),
+  "Google Calendar updates must refresh stored meeting link details on existing LifeLink events.");
 assert.ok(calendar.includes("if(!remote?.id)continue"),
   "invalid and out-of-window remote rows must be ignored without being treated as deleted local events.");
 assert.ok(calendar.includes("remote.status==='cancelled'"),
