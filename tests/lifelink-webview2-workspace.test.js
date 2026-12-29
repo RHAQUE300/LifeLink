@@ -355,6 +355,8 @@ assert.match(host, /args\.Handled = true[\s\S]*?PostWebNotificationMessage/,
   'handled website notifications must be suppressed from WebView2 default popups and routed to LifeLink');
 assert.match(host, /notification\.ReportShown\(\)/,
   'the native host must acknowledge notifications after forwarding them to LifeLink');
+assert.match(host, /notification\.Timestamp > DateTime\.MinValue[\s\S]*?ToUnixTimeMilliseconds\(\)/,
+  'WebView2 DateTime notification timestamps must be converted safely for LifeLink history.');
 assert.match(host, /notification\.CloseRequested/,
   'website-initiated notification.close() must remove the corresponding LifeLink notification');
 assert.match(host, /case "lifelink\.webNotificationAction":/,
