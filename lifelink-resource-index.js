@@ -13,6 +13,12 @@ function ensure(state){
  state.resourceIndex.version=1;return true;
 }
 function find(state,url){return state.resources.find(r=>r&&(r.canonicalUrl===url||safeUrl(r.url)===url))||null;}
+function availability(resource){
+ const observations=Array.isArray(resource?.sourceObservations)?resource.sourceObservations:[];
+ if(observations.some(item=>item&&item.status==='present'))return 'available';
+ if(observations.some(item=>item&&item.status==='source-unavailable'))return 'source-unavailable';
+ return 'not-detected';
+}
 function upsert(state,input){
  if(!ensure(state)||!input)return null;
  const url=safeUrl(input.url||input.href);if(!url)return null;
@@ -40,7 +46,7 @@ function syncSource(state,sourceId,type,items){
  const before=new Set(state.resources.map(r=>r&&r.id).filter(Boolean)),seen=new Set();let accepted=0;
  items.forEach((item,i)=>{if(!item||!safeUrl(item.url||item.href))return;const itemId=text(item.sourceItemId||item.id||item.url||item.href||String(i),240);const result=upsert(state,{...item,url:item.url||item.href,sourceId:id,sourceItemId:itemId,type:text(item.type||type||'web',40)});if(result){seen.add(id+':'+itemId);accepted++;}});
  let missing=0,now=Date.now();
- state.resources.forEach(r=>{if(!r||!Array.isArray(r.sourceObservations))return;r.sourceObservations.forEach(o=>{if(o&&o.sourceId===id&&o.status==='present'&&!seen.has(o.key)){o.status='absent';o.lastAbsentAt=now;r.updatedAt=now;missing++;}});r.availability=r.sourceObservations.some(o=>o&&o.status==='present')?'available':'not-detected';});
+ state.resources.forEach(r=>{if(!r||!Array.isArray(r.sourceObservations))return;r.sourceObservations.forEach(o=>{if(o&&o.sourceId===id&&o.status==='present'&&!seen.has(o.key)){o.status='absent';o.lastAbsentAt=now;r.updatedAt=now;missing++;}});r.availability=availability(r);});
  const source=state.resourceIndex.sources[id]||(state.resourceIndex.sources[id]={id});source.type=text(type||source.type||'web',40);source.status='connected';source.lastSyncAt=now;source.lastSuccessAt=now;source.itemCount=accepted;
  const added=state.resources.filter(r=>r&&!before.has(r.id)).length;
  return{ok:true,added,updated:Math.max(0,accepted-added),missing};
@@ -53,7 +59,7 @@ function markSourceUnavailable(state,sourceId,reason){
 }
 function removeSourceObservation(state,sourceId,itemId){
  if(!ensure(state)||!sourceId||!itemId)return false;const key=text(sourceId,180)+':'+text(itemId,240);let changed=false,now=Date.now();
- state.resources.forEach(r=>{if(!r||!Array.isArray(r.sourceObservations))return;const o=r.sourceObservations.find(x=>x&&x.key===key);if(!o)return;o.status='absent';o.lastAbsentAt=now;r.availability=r.sourceObservations.some(x=>x&&x.status==='present')?'available':'not-detected';r.updatedAt=now;changed=true;});
+ state.resources.forEach(r=>{if(!r||!Array.isArray(r.sourceObservations))return;const o=r.sourceObservations.find(x=>x&&x.key===key);if(!o)return;o.status='absent';o.lastAbsentAt=now;r.availability=availability(r);r.updatedAt=now;changed=true;});
  return changed;
 }
 function list(state,options){if(!state||!Array.isArray(state.resources))return[];const o=options||{};return state.resources.filter(r=>{if(!r)return false;if(o.availability&&r.availability!==o.availability)return false;if(o.sourceId&&!(r.sourceObservations||[]).some(x=>x&&x.sourceId===o.sourceId))return false;if(o.query&&!(String(r.title||'')+' '+String(r.url||'')).toLowerCase().includes(text(o.query,160).toLowerCase()))return false;return true;});}
