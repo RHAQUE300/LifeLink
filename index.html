@@ -1217,7 +1217,7 @@ details>summary{gap:8px!important}
 <style id="lifelink-app-drawer-browser-layout-v1">
 /* App drawer: compact circular navigation inspired by the Browser layout sketch. */
 .ll-app-drawer-nav{display:flex;align-items:center;justify-content:flex-start;gap:12px;width:100%;min-width:0;padding:12px 8px 18px;border:0;background:transparent}
-.ll-app-drawer-tabs{display:grid;grid-template-columns:repeat(5,66px);align-items:center;gap:clamp(10px,2vw,22px);flex:0 0 auto;min-width:0}
+.ll-app-drawer-tabs{display:grid;grid-template-columns:repeat(6,66px);align-items:center;gap:clamp(6px,1.4vw,14px);flex:0 0 auto;min-width:0}
 .ll-app-drawer-tools{display:flex;align-items:center;justify-content:flex-end;gap:12px;flex:0 1 auto;min-width:0;margin-left:auto}
 .ll-app-drawer-nav.is-browser .ll-app-drawer-tools{display:none!important}
 .ll-app-drawer-tab{appearance:none;box-sizing:border-box;width:66px;height:66px;flex:0 0 66px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;border:1px solid var(--gb);border-radius:50%;background:var(--g);color:var(--mut);cursor:pointer;transition:transform var(--ll-motion-normal) var(--ll-motion-ease),border-color var(--ll-motion-normal) var(--ll-motion-ease),background var(--ll-motion-normal) var(--ll-motion-ease),color var(--ll-motion-normal) var(--ll-motion-ease),box-shadow var(--ll-motion-normal) var(--ll-motion-ease)}
@@ -1255,11 +1255,11 @@ details>summary{gap:8px!important}
 @media(max-width:767px){
  .ll-app-drawer-nav{padding:9px 2px 15px;flex-wrap:nowrap}
  .ll-app-drawer-tools{display:none!important}
- .ll-app-drawer-tabs{grid-template-columns:repeat(5,minmax(0,1fr));gap:clamp(4px,1.6vw,9px);width:100%;max-width:420px}
+ .ll-app-drawer-tabs{grid-template-columns:repeat(6,minmax(0,1fr));gap:clamp(4px,1.2vw,8px);width:100%;max-width:500px}
  .ll-app-drawer-tab{width:100%;height:auto;aspect-ratio:1;flex-basis:auto;min-width:0}
 }
 @media(max-width:620px){
- .ll-app-drawer-tabs{grid-template-columns:repeat(5,minmax(0,1fr));gap:5px;width:100%}
+ .ll-app-drawer-tabs{grid-template-columns:repeat(6,minmax(0,1fr));gap:4px;width:100%}
  .ll-app-drawer-tab{width:100%;height:auto;aspect-ratio:1;flex-basis:auto;min-width:0}
  .ll-app-drawer-tools{display:none!important}
  .ll-app-drawer-tab>span{font-size:22px}
