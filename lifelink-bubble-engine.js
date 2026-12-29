@@ -251,6 +251,26 @@
       });
     });
 
+    // Imported browser bookmarks and tabs are first-class resources too. Only public
+    // navigation metadata is indexed; credentials, cookies and protected Vault records
+    // are deliberately excluded from this path.
+    try {
+      const browserRecords = typeof lifeLinkBrowserLibraryRecords === "function" ? lifeLinkBrowserLibraryRecords() : [];
+      (Array.isArray(browserRecords) ? browserRecords : []).forEach((item, index) => {
+        if (!item || !["bookmark", "tab"].includes(String(item.kind || "").toLowerCase())) return;
+        const sourceBrowser = asText(item.sourceBrowser || item.browser || "Browser", 80);
+        const sourceProfile = asText(item.sourceProfile || item.profile || "Default", 100);
+        add({
+          type: item.kind === "bookmark" ? "browser-bookmark" : "browser-tab",
+          title: item.title || item.name || item.url,
+          url: item.url || item.href,
+          sourceRef: "browser:" + sourceBrowser + ":" + sourceProfile + ":" + (item.id || hash(item.url || String(index)))
+        });
+      });
+    } catch (_) {
+      // A locked/unavailable browser Vault must not block task or Bubble loading.
+    }
+
     // Recent websites are useful Bubble resources too. The later topic matcher
     // links them only when their title/URL meaningfully overlaps an activity.
     (Array.isArray(state.recentlyOpened) ? state.recentlyOpened : []).forEach((item, index) => {
