@@ -203,11 +203,11 @@ assert.match(host, /MinHeight = splitter \? 8 : 150/,
   'stacked panes must retain a useful minimum height while resizing');
 assert.match(host, /pane\.Frame\.Margin = _workspacePanes\.Count > 1/,
   'split panes must have a consistent gutter instead of touching edge-to-edge');
-assert.match(host, /FromSeconds\(10\)/, 'open-window snapshots must be throttled to avoid repeated full WebView2 captures');
+assert.match(host, /FromSeconds\(20\)/, 'open-window snapshots must be throttled to avoid repeated full WebView2 captures');
 assert.match(host, /_appRailVisible[\s\S]*?IsCapturingSnapshot/, 'open-window snapshots must be deferred and single-flight while the rail is hidden');
-assert.match(host, /DecodePixelWidth = 256/, 'open-window snapshots must be downsampled before display');
-assert.match(host, /DecodePixelWidth = 1440/, 'the localized LifeLink backdrop must be downsampled before blur crops are generated');
-assert.match(host, /FromSeconds\(3\)/,
+assert.match(host, /DecodePixelWidth = 192/, 'open-window snapshots must be downsampled before display');
+assert.match(host, /DecodePixelWidth = 960/, 'the localized LifeLink backdrop must be downsampled before blur crops are generated');
+assert.match(host, /FromSeconds\(12\)/,
   'localized backdrop screenshots must be throttled to reduce workspace interaction lag');
 
 assert.match(app, /<script src="\.\/lifelink-native-overlay\.js"><\/script>/,
@@ -254,4 +254,26 @@ assert.match(host, /AppOverlayCanvas\.Visibility == Visibility\.Visible/, 'maint
 assert.match(host, /RunScheduledWebViewMaintenanceAsync/, 'the native WebView2 host must execute scheduled maintenance');
 assert.match(host, /_webViewMaintenanceTimer\.Start\(\)/, 'maintenance scheduler must start after the WebView2 profile is initialized');
 assert.match(host, /_webViewMaintenanceTimer\.Stop\(\)/, 'maintenance scheduler must stop when the desktop window closes');
+
+assert.match(app, /function renderFocusWorkspace\(titleText,items,bubbleId=''/,
+  'Focus workspace must carry the owning Bubble identity to the native host');
+assert.match(app, /bubbleId:String\(bubbleId\|\|''\)/,
+  'the native Focus workspace request must include its Bubble identity');
+assert.match(app, /renderFocusWorkspace\(group\.source,taskBubblePageItems\(group\.tasks,resources,events\),key\)/,
+  'opening a Task Bubble must send its actual group key to the native workspace');
+assert.match(host, /var isBubbleWorkspace = !string\.IsNullOrWhiteSpace\(bubbleId\)/,
+  'the native host must recognise Bubble workspaces');
+assert.match(host, /isBubbleWindow: isBubbleWorkspace/,
+  'every page opened from a Bubble Focus workspace must be identified as a Bubble pane');
+assert.match(host, /if \(isBubbleWorkspace\) SetAppRailVisible\(true\)/,
+  'the side rail must become visible when a Bubble workspace opens');
+assert.match(host, /if \(isBubbleWindow\) SetAppRailVisible\(true\)/,
+  'opening an individual Bubble link must reveal the live WebView2 side rail');
+
+
+assert.match(host, /public Image\? SnapshotImage \{ get; set; \}/,
+  'each side-rail pane must retain its own snapshot image node');
+assert.match(host, /snapshotImage\.Source = bitmap;/,
+  'snapshot refreshes must update only the affected image instead of rebuilding the entire side rail');
+
 console.log('WebView2 workspace, multi-overlay compositor and storage-maintenance regressions passed.');
