@@ -3801,7 +3801,7 @@ function lifeLinkDesktopMessage(event){
    window.chrome?.webview?.postMessage({type:'lifelink.soundPreferences',volume:lifeLinkSoundLevel(),systemEnabled:S?.p?.systemSounds!==false});
    window.chrome?.webview?.postMessage({type:'lifelink.motionPreferences',reduced:S?.p?.motion==='reduced'});
   }catch{}
-  lifeLinkDesktopApps=Array.isArray(message.localApps)?message.localApps.filter(app=>app&&typeof app.id==='string'&&typeof app.name==='string').map(app=>({id:app.id,name:app.name,category:String(app.category||'Local app'),detail:String(app.detail||''),kind:String(app.kind||'windows'),iconDataUri:typeof app.iconDataUri==='string'?app.iconDataUri:'',isPwa:app.isPwa===true||String(app.kind||'').toLowerCase()==='pwa'})):[];
+  lifeLinkDesktopApps=Array.isArray(message.localApps)?message.localApps.filter(app=>app&&typeof app.id==='string'&&typeof app.name==='string').map(app=>({id:app.id,name:app.name,category:String(app.category||'Local app'),detail:String(app.detail||''),kind:String(app.kind||'windows'),iconDataUri:typeof app.iconDataUri==='string'?app.iconDataUri:'',startUrl:String(app.startUrl||app.StartUrl||''),isPwa:app.isPwa===true||String(app.kind||'').toLowerCase()==='pwa'})):[];
   lifeLinkDesktopBrowserProfiles=Array.isArray(message.browserProfiles)?message.browserProfiles.filter(profile=>profile&&typeof profile.id==='string').map(profile=>({id:profile.id,browser:String(profile.browser||'Browser'),profile:String(profile.profile||'Profile'),account:String(profile.account||''),email:String(profile.email||''),bookmarks:Number(profile.bookmarkCount),historyAvailable:!!profile.hasHistory,nativeLaunchable:profile.canLaunch===true,adapter:String(profile.adapter||'discovery-only')})):[];
   if(S?.loggedIn){
    if(location.hash.startsWith('#/apps'))al();
@@ -5918,7 +5918,7 @@ function lifeLinkSyncResourceIndexSources(index=window.LifeLinkResourceIndex){
  }
  const quicklinks=(Array.isArray(S.links)?S.links:[]).filter(link=>link&&(link.u||link.url||link.href)).map((link,index)=>({id:String(link.id||link.u||link.url||index),title:link.t||link.title||link.name||'Quicklink',url:link.u||link.url||link.href,type:'quicklink'}));
  snapshots.set('lifelink:quicklinks',{type:'quicklink',items:quicklinks});
- if(lifeLinkDesktopHostReady&&Array.isArray(lifeLinkDesktopApps)){const pwas=lifeLinkDesktopApps.filter(app=>app&&app.isPwa&&app.url).map(app=>({id:String(app.id),title:app.name||'Installed PWA',url:app.url,type:'pwa',description:app.browser||''}));snapshots.set('windows:installed-pwas',{type:'pwa',items:pwas});}
+ if(lifeLinkDesktopHostReady&&Array.isArray(lifeLinkDesktopApps)){const pwas=lifeLinkDesktopApps.filter(app=>app&&app.isPwa&&app.url).map(app=>({id:String(app.id),title:app.name||'Installed PWA',url:app.startUrl||app.url,type:'pwa',description:app.browser||''}));snapshots.set('windows:installed-pwas',{type:'pwa',items:pwas});}
  snapshots.forEach((snapshot,sourceId)=>index.syncSource(S,sourceId,snapshot.type,snapshot.items));
  return before!==JSON.stringify([S.resources,S.resourceIndex]);
 }
@@ -7354,11 +7354,11 @@ function addDeviceAppToShelf(appId){
  if(!tile){
   const normalise=value=>String(value||'').toLowerCase().replace(/[^a-z0-9]/g,'');
   const web=APP_DISCOVERY_CATALOG.find(item=>normalise(item.name)===normalise(local.name));
-  tile={id:'device:'+appId,localAppId:appId,name:local.name,category:local.isPwa?'Installed PWA':(local.category||'Desktop app'),detail:local.detail||'Installed on this device',url:web?.url||'',webAppId:web?.id||'',kind:local.isPwa?'pwa':'device',isPwa:local.isPwa===true};
+  tile={id:'device:'+appId,localAppId:appId,name:local.name,category:local.isPwa?'Installed PWA':(local.category||'Desktop app'),detail:local.detail||'Installed on this device',url:local.startUrl||web?.url||'',startUrl:local.startUrl||'',webAppId:web?.id||'',kind:local.isPwa?'pwa':'device',isPwa:local.isPwa===true};
   S.deviceApps.push(tile);
  }
  if(!S.apps.includes(tile.id))S.apps.push(tile.id);
- setAppLaunchPreference(tile.id,{mode:local.isPwa?'desktop':(tile.url?'web':'desktop'),desktopAppId:appId});
+ setAppLaunchPreference(tile.id,{mode:tile.url?'web':'desktop',desktopAppId:appId,url:tile.url||''});
  save();lifeLinkPublishDesktopAppCatalog();U.appTab='mine';al();toast(local.name+' added to My apps');
 }
 
