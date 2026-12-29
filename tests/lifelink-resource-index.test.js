@@ -19,3 +19,12 @@ assert.equal(legacyState.resources.length,1,'legacy URL matches must update the 
 assert.deepEqual(Array.from(legacy.resource.bubbleIds),['bubble-old'],'legacy Bubble relationships must survive source reconciliation');
 assert.deepEqual(Array.from(legacy.resource.taskIds),['task-old'],'legacy task relationships must survive source reconciliation');
 console.log('LifeLink Resource Index reconciliation tests passed.');
+const appHtml = fs.readFileSync('index.html','utf8');
+assert.ok(appHtml.includes("if(U.appTab==='resources')"),'Apps must expose a first-class Resource Index tab');
+assert.ok(appHtml.includes('resourceadd:()=>'),'users must be able to add resources manually');
+assert.ok(appHtml.includes('resourcelink:()=>') && appHtml.includes('resourceunlink:()=>'),'users must be able to manage resource-to-Bubble links');
+assert.ok(appHtml.includes('resourcerename:()=>'),'users must be able to rename indexed resources');
+assert.ok(appHtml.includes('function lifeLinkSyncResourceIndexSources('),'Resource Index must reconcile approved browser bookmarks/history, quicklinks and installed PWA sources');
+assert.ok(appHtml.includes('index.syncSource(S,sourceId,snapshot.type,snapshot.items)'),'source snapshots must use non-destructive reconciliation');
+assert.ok(appHtml.includes('lifeLinkBrowserVaultIsUnlocked()'),'locked Browser Vault must not be treated as an empty source snapshot');
+console.log('LifeLink Resource Index in-app management regressions passed.');

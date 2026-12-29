@@ -1763,6 +1763,15 @@ html,body,*{scrollbar-width:none!important;scrollbar-color:transparent transpare
 .bubble-linked-item>.bubble-unlink{width:26px;min-width:26px;height:28px;min-height:28px;padding:0;border-radius:8px}
 @media(max-width:520px){.bubble-linked-panel{padding:8px}.bubble-linked-item{max-width:100%}.bubble-linked-item>.btn:first-child{max-width:calc(100vw - 105px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}}
 
+<style id="lifelink-resource-index-ui-v1">
+.ll-resource-index-card{display:grid;gap:10px;margin-bottom:10px}
+.ll-resource-index-links{display:flex;gap:6px;flex-wrap:wrap}
+.ll-resource-index-link{display:inline-flex;align-items:center;gap:5px;padding:3px 7px;border-radius:99px;background:rgba(79,124,255,.1);color:var(--ac);font-size:10px}
+.ll-resource-index-link button{border:0;background:transparent;color:inherit;padding:0 2px;cursor:pointer;font-size:13px}
+.ll-resource-index-actions{display:flex;gap:7px;flex-wrap:wrap}
+.ll-resource-index-actions .btn{font-size:11px;padding:6px 11px}
+@media(max-width:560px){.ll-resource-index-actions .btn{flex:1}}
+</style>
 <style id="lifelink-task-bubble-page-v1">
 .task-bubble-page{display:grid;gap:14px;max-width:1120px;margin:0 auto}
 .task-bubble-page-head{display:flex;align-items:flex-start;gap:12px;flex-wrap:wrap}
@@ -5872,6 +5881,24 @@ function lifeLinkRequestDesktopUpdate(){
  if(status)status.textContent='Checking GitHub Releases…';
  window.chrome.webview.postMessage({type:'lifelink.checkForUpdates'});
 }
+
+function lifeLinkSyncResourceIndexSources(index=window.LifeLinkResourceIndex){
+ if(!index||!S?.loggedIn)return false;index.ensure(S);const before=JSON.stringify([S.resources,S.resourceIndex]);const snapshots=new Map();
+ const add=(sourceId,type,item)=>{if(!snapshots.has(sourceId))snapshots.set(sourceId,{type,items:[]});snapshots.get(sourceId).items.push(item)};
+ if(typeof lifeLinkBrowserVaultIsUnlocked==='function'&&lifeLinkBrowserVaultIsUnlocked()&&typeof lifeLinkBrowserLibraryRecords==='function'){
+  lifeLinkBrowserLibraryRecords().filter(item=>item&&['bookmark','history'].includes(item.kind)).forEach(record=>{
+   const browser=String(record.sourceBrowser||'browser').toLowerCase().replace(/[^a-z0-9_-]+/g,'-'),profile=String(record.sourceProfile||'default').toLowerCase().replace(/[^a-z0-9_-]+/g,'-');
+   add('browser-library:'+browser+':'+profile+':'+record.kind,record.kind,{id:String(record.id||record.url||''),title:record.title||record.url,url:record.url,type:record.kind,description:record.folder||''});
+  });
+  Object.keys(S.resourceIndex.sources||{}).filter(id=>id.startsWith('browser-library:')&&!snapshots.has(id)).forEach(id=>snapshots.set(id,{type:'browser-library',items:[]}));
+ }
+ const quicklinks=(Array.isArray(S.links)?S.links:[]).filter(link=>link&&(link.u||link.url||link.href)).map((link,index)=>({id:String(link.id||link.u||link.url||index),title:link.t||link.title||link.name||'Quicklink',url:link.u||link.url||link.href,type:'quicklink'}));
+ snapshots.set('lifelink:quicklinks',{type:'quicklink',items:quicklinks});
+ if(lifeLinkDesktopHostReady&&Array.isArray(lifeLinkDesktopApps)){const pwas=lifeLinkDesktopApps.filter(app=>app&&app.isPwa&&app.url).map(app=>({id:String(app.id),title:app.name||'Installed PWA',url:app.url,type:'pwa',description:app.browser||''}));snapshots.set('windows:installed-pwas',{type:'pwa',items:pwas});}
+ snapshots.forEach((snapshot,sourceId)=>index.syncSource(S,sourceId,snapshot.type,snapshot.items));
+ return before!==JSON.stringify([S.resources,S.resourceIndex]);
+}
+
 function al(){
  if(!lifeLinkAppsAreAvailable())return;
  if(S?.loggedIn&&googleConnectionStatus===null)refreshGoogleConnectionStatus();
@@ -5911,20 +5938,24 @@ function al(){
   return;
  }
  if(U.appTab==='resources'){
-  tools.innerHTML='<div class="row" style="border:0;gap:8px;flex-wrap:wrap"><input id="resource-index-search" type="search" placeholder="Search indexed resources…" autocomplete="off" value="'+esc(U.resourceQuery||'')+'" style="flex:1;min-width:220px"><button class="btn" data-a="resourcefilter">Search</button><span class="tag" id="resource-index-count"></span></div><p class="sub" style="margin:0 0 10px">A unified view of links LifeLink has discovered from your tasks, tracked pages, quicklinks and app shelf. Missing browser sources never delete saved resources or Bubble links.</p>';
-  grid.classList.remove('ll-browser-tab-grid');
-  const index=window.LifeLinkResourceIndex;
-  const records=index&&typeof index.list==='function'?index.list(S,{query:U.resourceQuery||''}):[];
-  const count=$('#resource-index-count');if(count)count.textContent=records.length+' resources';
-  if(!records.length){const empty=document.createElement('div');empty.className='ll-browser-empty';empty.textContent=(S.resources||[]).length?'No resources match this search.':'No resources have been indexed yet. Add links to tasks, track pages or add websites to My apps.';grid.appendChild(empty);return}
-  records.slice().sort((a,b)=>Number(b.updatedAt||0)-Number(a.updatedAt||0)).forEach(resource=>{
-   const card=document.createElement('article');card.className='glass card';card.style.padding='14px';card.style.minWidth='0';
+  tools.innerHTML='<div class="row" style="border:0;gap:8px;flex-wrap:wrap"><input id="resource-index-search" type="search" placeholder="Search indexed resources…" autocomplete="off" value="'+esc(U.resourceQuery||'')+'" style="flex:1;min-width:220px"><select id="resource-index-availability" style="width:auto;min-width:145px" aria-label="Resource availability"><option value="all">All availability</option><option value="available">Available</option><option value="not-detected">Not detected</option><option value="source-unavailable">Source unavailable</option></select><button class="btn" data-a="resourcefilter">Search</button><button class="btn pri" data-a="resourceadd">＋ Add resource</button><span class="tag" id="resource-index-count"></span></div><p class="sub" style="margin:0 0 10px">A unified inventory of saved links, bookmarks, quicklinks, tracked pages, calendar links and installed web apps. Browser passwords, cookies and sign-in data are never imported.</p>';
+  grid.classList.remove('ll-browser-tab-grid');const index=window.LifeLinkResourceIndex,engine=window.LifeLinkBubbleEngine;
+  if(index&&lifeLinkSyncResourceIndexSources(index))save();if(engine){engine.bindState(S);if(engine.reconcile(S))save()}
+  const query=U.resourceQuery||'',availability=U.resourceAvailability||'all',allRecords=index&&typeof index.list==='function'?index.list(S,{query}):[],records=allRecords.filter(resource=>availability==='all'||String(resource.availability||'available')===availability);
+  const count=$('#resource-index-count');if(count)count.textContent=records.length+' resources';const filter=$('#resource-index-availability');if(filter)filter.value=availability;
+  if(!records.length){const empty=document.createElement('div');empty.className='ll-browser-empty';empty.textContent=(S.resources||[]).length?'No resources match this search or availability filter.':'No resources have been indexed yet. Add a link, import approved bookmarks, or track a page.';grid.appendChild(empty);return}
+  records.slice().sort((a,b)=>Number(b.lastOpenedAt||b.updatedAt||0)-Number(a.lastOpenedAt||a.updatedAt||0)).forEach(resource=>{
+   const card=document.createElement('article');card.className='glass card ll-resource-index-card';card.style.padding='14px';card.style.minWidth='0';
    const title=document.createElement('b');title.textContent=String(resource.title||'Untitled resource');title.style.display='block';title.style.overflowWrap='anywhere';card.appendChild(title);
    const url=document.createElement('div');url.className='sub';url.textContent=String(resource.url||'');url.style.overflowWrap='anywhere';url.style.fontSize='12px';card.appendChild(url);
-   const meta=document.createElement('p');meta.className='sub';meta.style.fontSize='11px';const observations=Array.isArray(resource.sourceObservations)?resource.sourceObservations:[];const present=observations.filter(item=>item&&item.status==='present').length;meta.textContent=(resource.availability||'available')+' · '+present+' active source'+(present===1?'':'s')+' · '+(resource.bubbleIds||[]).length+' Bubble links';card.appendChild(meta);
-   const open=document.createElement('button');open.className='btn pri';open.type='button';open.textContent='Open resource ↗';open.dataset.a='resourceopen';open.dataset.i=String(resource.id||'');card.appendChild(open);grid.appendChild(card);
-  });
-  return;
+   const observations=Array.isArray(resource.sourceObservations)?resource.sourceObservations:[],present=observations.filter(item=>item&&item.status==='present').length,types=Array.isArray(resource.sourceTypes)?resource.sourceTypes:[resource.type||'web'];
+   const bubbles=(S.bubbles||[]).filter(bubble=>bubble&&(resource.bubbleIds||[]).includes(bubble.id));
+   const meta=document.createElement('p');meta.className='sub';meta.style.fontSize='11px';meta.textContent=(resource.availability||'available')+' · '+present+' active source'+(present===1?'':'s')+' · '+types.join(', ')+' · '+bubbles.length+' Bubble links';card.appendChild(meta);
+   if(bubbles.length){const linked=document.createElement('div');linked.className='ll-resource-index-links';bubbles.forEach(bubble=>{const row=document.createElement('span');row.className='ll-resource-index-link';row.textContent=String(bubble.title||'Focus Bubble');const unlink=document.createElement('button');unlink.type='button';unlink.textContent='×';unlink.title='Unlink from '+row.textContent;unlink.dataset.a='resourceunlink';unlink.dataset.i=String(resource.id);unlink.dataset.k=String(bubble.id);row.appendChild(unlink);linked.appendChild(row)});card.appendChild(linked)}
+   const actions=document.createElement('div');actions.className='ll-resource-index-actions';
+   [['Open ↗','resourceopen','pri'],['Link to Bubble','resourcelink',''],['Rename','resourcerename','']].forEach(([label,action,cls])=>{const button=document.createElement('button');button.type='button';button.className='btn '+cls;button.textContent=label;button.dataset.a=action;button.dataset.i=String(resource.id||'');actions.appendChild(button)});
+   card.appendChild(actions);grid.appendChild(card);
+  });return;
  }
  if(U.appTab==='device'){
   tools.innerHTML='<div class="row" style="border:0;justify-content:flex-end"><button class="btn" data-a="devicerescan">↻ Rescan device</button></div>';
@@ -11626,8 +11657,12 @@ const X=(i,b,clickEvent)=>{const taskId=String(i??''),t=S.tasks.find(x=>String(x
  nologo:()=>{S.logo='';save();applyPrefs();updateAvatar();if(islandMode=='account')refreshIsland();toast('Profile picture reset')},
  connectoraccounttoggle:()=>setConnectorAccountEnabled(b.dataset.k,i,!connectorAccountIsEnabled(b.dataset.k,i)),connectoraccountrefresh:()=>b.dataset.k==="google"?refreshGoogleConnectionStatus():refreshMicrosoftConnectionStatus(),microsoftadd:()=>showMicrosoftAccountTypePicker(),microsoftchooserclose:()=>closeModal(),microsoftconnect:()=>{closeModal();startMicrosoftConnect(b.dataset.k||"work")},microsoftrefresh:()=>refreshMicrosoftConnectionStatus(),microsoftdisconnect:()=>disconnectMicrosoft(i),microsoftsyncnow:()=>microsoftSyncNow({silent:false}),microsoftsyncall:()=>microsoftSyncQueueExistingTasks(),microsoftsyncevents:()=>microsoftSyncQueueExistingEvents(),ghconn:()=>startGitHubConnect(),ghdisc:()=>disconnectGitHub(),googlepopup:()=>{closeIsland();location.hash='#/settings'},googleconn:()=>startGoogleConnect(true),googleworkspaceconn:()=>startGoogleConnect(true,[], '', 'workspace'),googleswitch:()=>showGoogleAccountSwitcher(),googleaccountselect:()=>{S.googleActiveAccountId=i;save();closeModal();googleServiceData=null;refreshGoogleService();},googleaccountadd:()=>{closeModal();startGoogleConnect(true)},gmailcompose:()=>googleCompose(),gmailtrash:()=>googleMessageAction(i,'trash'),gmailarchive:()=>googleMessageAction(i,'archive'),gmailread:()=>googleMessageAction(i,b.dataset.k||'unread'),gmailstar:()=>googleMessageAction(i,b.dataset.k||'star'),gmailreply:()=>{const m=googleServiceData?.message;if(m)ask('Reply to email',[['to','To','email'],['subject','Subject','text'],['message','Message*','text']],{to:m.from,subject:'Re: '+(m.subject||''),message:''},d=>googleWrite('gmail.send',d).catch(e=>toast(e.message)))},gcalcreate:()=>googleCalendarCreate(null),gcaledit:()=>{const ev=(googleServiceData?.events||[]).find(x=>x.id===i);if(ev)googleCalendarCreate(ev)},drivecreatefolder:()=>googleDriveCreateFolder(),drivepreview:()=>{const f=(googleServiceData?.files||[]).find(x=>x.id===i);if(f)googleDrivePreviewFile(f)},driverename:()=>{const f=(googleServiceData?.files||[]).find(x=>x.id===i);if(f)googleDriveRename(f)},drivestar:()=>{const f=(googleServiceData?.files||[]).find(x=>x.id===i);if(f)googleDriveAction(f,b.dataset.k==='star'?'star':'unstar')},drivetrash:()=>{const f=(googleServiceData?.files||[]).find(x=>x.id===i);if(f)googleDriveAction(f,'trash')},googleopen:()=>openGoogleService(i),googlehome:()=>openIsland('google'),googleexternal:()=>openGoogleOfficialApp(),googleauthservice:()=>requestGoogleServiceAccess(activeGoogleService),googletasknewlist:()=>googleTaskCreateList(),googletaskcreate:()=>googleTaskCreate(),googletasklist:()=>{googleSelectedTaskListId=i;refreshGoogleService()},googletasktoggle:()=>{const task=(googleServiceData?.tasks||[]).find(item=>item.id===i);if(task)googleTaskToggle(task)},googletaskdelete:()=>{const task=(googleServiceData?.tasks||[]).find(item=>item.id===i);if(task)googleTaskDelete(task)},googlecontactcreate:()=>googleContactCreate(),googlecontactdelete:()=>{const person=(googleServiceData?.people||[]).find(item=>item.resourceName===i);if(person)googleContactDelete(person)},googlerefreshapp:()=>refreshGoogleService(),googlesearch:()=>{googleServiceQuery=$('#google-app-search')?.value?.trim()||'';refreshGoogleService(googleServiceQuery)},googlemsg:()=>openGoogleMessage(i),gmailto:()=>openGmailNotificationInMyApps(i),gmailfolder:()=>{googleMailFolder=i;googleMailFolderName=b.dataset.k||'Inbox';googleServiceQuery='';googleMessageOpen=null;refreshGoogleService('')},driveview:()=>{googleDriveView=i;googleDriveFolderId='';googleDriveFolderName='';googleServiceQuery='';refreshGoogleService('')},drivefolder:()=>{googleDriveFolderId=i;googleDriveFolderName=b.dataset.k||'Folder';googleServiceQuery='';refreshGoogleService('')},gcalprev:()=>{googleCalendarViewDate=new Date(googleCalendarViewDate.getFullYear(),googleCalendarViewDate.getMonth()-1,1);googleCalendarSelectedEventId='';refreshGoogleService()},gcalnext:()=>{googleCalendarViewDate=new Date(googleCalendarViewDate.getFullYear(),googleCalendarViewDate.getMonth()+1,1);googleCalendarSelectedEventId='';refreshGoogleService()},gcalnow:()=>{googleCalendarViewDate=new Date();googleCalendarSelectedEventId='';refreshGoogleService()},gcalview:()=>{googleCalendarView=i;renderGoogleService()},gcalevent:()=>{googleCalendarSelectedEventId=i;renderGoogleService()},gcaleventclose:()=>{googleCalendarSelectedEventId='';renderGoogleService()},gcalrefresh:()=>refreshGoogleCalendar(),gcaleventedit:()=>editGoogleCalendarEvent(i),gcaleventdelete:()=>deleteGoogleCalendarEvent(i),gcalopen:()=>{const ev=googleCalendarEvents.find(e=>e.id===i);if(ev?.htmlLink)openBrowser(ev.htmlLink,{name:ev.summary||'Google Calendar event',url:ev.htmlLink,kind:'google-calendar-event'});else openGoogleService('calendar')},googleback:()=>{googleMessageOpen=null;refreshGoogleService('')},googleservice:()=>setGoogleService(i,b.dataset.k==='add'),googleserviceremove:()=>setGoogleService(i,false),googlerefresh:()=>{googleConnectionStatus=null;googleConnectionError='';refreshGoogleConnectionStatus()},googleuse:()=>{S.googleActiveAccountId=i;save();renderGoogleManager();if(location.hash.includes('/apps'))al()},googledisc:()=>disconnectGoogleAccount(i),
  apptab:()=>{U.appTab=['mine','discover','connectors','browser','device','resources'].includes(i)?i:'mine';if(U.appTab==='mine')U.aq='';al()},
- resourcefilter:()=>{U.resourceQuery=$('#resource-index-search')?.value?.trim()||'';al()},
- resourceopen:()=>{const resource=window.LifeLinkResourceIndex?.list(S).find(item=>String(item.id)===String(i));if(!resource||!resource.url){toast('This resource is no longer available.');return}openBrowser(resource.url,{id:String(resource.id),name:String(resource.title||'Resource'),url:resource.url,kind:'resource-index'})},
+ resourcefilter:()=>{U.resourceQuery=$('#resource-index-search')?.value?.trim()||'';U.resourceAvailability=$('#resource-index-availability')?.value||'all';al()},
+ resourceadd:()=>ask('Add a resource',[['title','Title','text'],['url','Website URL*','url']],{title:'',url:''},data=>{const index=window.LifeLinkResourceIndex;if(!index){toast('Resource Index is unavailable.');return}index.ensure(S);const url=String(data.url||'').trim(),title=String(data.title||'').trim().slice(0,180),result=index.upsert(S,{sourceId:'lifelink:manual-resources',sourceItemId:url,type:'manual',title,url,acquisition:'user-added'});if(!result){toast('Enter a valid HTTP or HTTPS URL.');return}if(title){result.resource.title=title;result.resource.userEditedTitle=true;result.resource.acquisition='user-added';result.resource.updatedAt=Date.now()}save();U.appTab='resources';al();toast('Resource saved to your index.')}),
+ resourceopen:()=>{const engine=window.LifeLinkBubbleEngine,resource=window.LifeLinkResourceIndex?.list(S).find(item=>String(item.id)===String(i));if(!resource||!resource.url){toast('This resource is no longer available.');return}if(engine){engine.bindState(S);engine.openResource(i)}else openBrowser(resource.url,{id:String(resource.id),name:String(resource.title||'Resource'),url:resource.url,kind:'resource-index'})},
+ resourcelink:()=>{const engine=window.LifeLinkBubbleEngine,resource=(S.resources||[]).find(item=>String(item.id)===String(i));if(!engine||!resource)return;engine.bindState(S);engine.reconcile(S);const options=(S.bubbles||[]).filter(item=>item&&item.id).map(item=>({value:item.id,label:String(item.title||'Focus Bubble')+' · '+(item.taskIds||[]).length+' tasks'}));if(!options.length){toast('Create a task first; LifeLink will organise related tasks into Focus Bubbles.');return}ask('Link resource to a Bubble',[['bubbleId','Choose a Bubble','select',options]],{bubbleId:options[0].value},data=>{if(engine.linkResourceToBubble(i,data.bubbleId)){save();al();toast('Resource linked to Bubble.')}else toast('That Bubble is no longer available.')})},
+ resourceunlink:()=>{const engine=window.LifeLinkBubbleEngine;if(!engine)return;engine.bindState(S);if(engine.unlinkResourceFromBubble(i,b.dataset.k||'')){save();al();toast('Resource unlinked from Bubble.')}else toast('Resource link could not be removed.')},
+ resourcerename:()=>{const resource=(S.resources||[]).find(item=>String(item.id)===String(i));if(!resource)return;ask('Rename resource',[['title','Resource title*','text']],{title:resource.title||''},data=>{const title=String(data.title||'').trim().slice(0,180);if(!title){toast('Enter a resource title.');return}resource.title=title;resource.userEditedTitle=true;resource.updatedAt=Date.now();save();al();toast('Resource renamed.')})},
   deviceimportall:()=>lifeLinkRequestBrowserImport(),
   devicerescan:()=>{if(!lifeLinkDesktopSend({type:'lifelink.refreshDeviceInventory'}))toast('The desktop companion is not connected')},
  appadd:()=>addAppToShelf(i),
@@ -11730,7 +11765,7 @@ document.addEventListener('change',e=>{
 });
 document.addEventListener('click',e=>{
   const b=e.target.closest('[data-a]');if(!b||!S||!S.loggedIn)return;
-  if(!lifeLinkAppsAreAvailable()&&/^(?:apptab|appadd|appremove|appopen|appweb|appcustom|deviceappadd|deviceimportall|devicerescan|desktopopen|resourcefilter|resourceopen)$/.test(b.dataset.a||''))return;
+  if(!lifeLinkAppsAreAvailable()&&/^(?:apptab|appadd|appremove|appopen|appweb|appcustom|deviceappadd|deviceimportall|devicerescan|desktopopen|resourcefilter|resourceopen|resourceadd|resourcelink|resourceunlink|resourcerename)$/.test(b.dataset.a||''))return;
   const a=e.target.closest('a[href]');if(a&&a!==b)return;   // a real link inside a clickable card: let the link win
   if(b.tagName==='A')e.preventDefault();
   const f=X(b.dataset.i,b,e)[b.dataset.a];if(f)f();
