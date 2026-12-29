@@ -235,4 +235,24 @@ assert.ok(browserOnlyState.resources.some(item => item.url === 'https://study.ex
 assert.ok(!browserOnlyState.resources.some(item => item.url === 'https://study.example/login'),
   'credentials and protected browser records must never enter the Resource Index');
 
+
+const ambiguousState = {
+  p: { automaticBubbles: true },
+  tasks: [{ id: 'ambiguous-task', title: 'Prepare chemistry assignment', notes: '' }],
+  events: [], links: [{ id: 'ambiguous-link', t: 'Study guide', u: 'https://resources.example/chemistry-overview' }],
+  pageProgress: [], recentlyOpened: [], customApps: [], apps: [],
+  bubbles: [], resources: [], bubbleSuggestions: [], resourcePreferences: {}, bubbleEngine: { version: 1, lastReconciledAt: 0 }
+};
+engine.bindState(ambiguousState);
+engine.reconcile(ambiguousState);
+assert.equal(ambiguousState.bubbleSuggestions.length, 1,
+  'a low-confidence one-topic resource match must become a reviewable Bubble suggestion rather than an automatic link');
+const pendingSuggestion = ambiguousState.bubbleSuggestions[0];
+assert.equal(pendingSuggestion.status, 'pending');
+assert.equal(engine.acceptSuggestion(pendingSuggestion.id), true,
+  'the user must be able to accept a suggested resource-to-Bubble relationship');
+assert.equal(pendingSuggestion.status, 'accepted');
+assert.ok(engine.resourcesForBubble(pendingSuggestion.bubbleId).some(item => item.id === pendingSuggestion.resourceId),
+  'accepting a suggestion must persist the many-to-many resource/Bubble link');
+
 console.log('LifeLink Task Bubble Engine and Bubble UI tests passed.');
