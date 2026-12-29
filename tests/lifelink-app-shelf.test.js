@@ -212,13 +212,13 @@ assert.ok(html.includes("url:local.startUrl||web?.url||'',startUrl:local.startUr
 assert.ok(html.includes("setAppLaunchPreference(tile.id,{mode:tile.url?'web':'desktop'"),
   'a PWA with a verified web destination must default to its embedded web launch mode');
 
-assert.ok(appSource.includes('async function lifeLinkAppShelfOrganise()'),'My Apps must provide a user-triggered AI organiser');
-assert.ok(appSource.includes("webSearch:false,timeout:45000"),'App organisation must use the existing free-only LifeLink AI route without web search');
-assert.ok(appSource.includes("askConfirm('Smart Organise My Apps'"),'app metadata must be permission-gated before AI analysis');
-assert.ok(appSource.includes("askConfirm('Review app layout'"),'AI layout changes must be previewed and approved before applying');
-assert.ok(appSource.includes('function lifeLinkAppShelfParsePlan(raw,apps)') && appSource.includes('The AI layout did not include every app exactly once.'),'AI plans must be validated against the exact existing app IDs before applying');
-assert.ok(appSource.includes('S.appShelfAudit.push(') && appSource.includes('function lifeLinkAppShelfUndo()'),'app layout changes must be auditable and undoable');
-assert.ok(appSource.includes('S.appShelfOverrides=JSON.parse(JSON.stringify(entry.before?.overrides||{}))'),'undo must restore the exact prior category overrides');
-assert.ok(appSource.includes('S.appShelfOrder=Array.isArray(entry.before?.order)?entry.before.order.map(String):[]'),'undo must restore the exact prior app order');
-assert.ok(appSource.includes('function lifeLinkAppShelfHistoryPanel(grid)') && appSource.includes('data-a="apporganisehistory"'),'My Apps must expose a reviewable app-layout history');
-assert.ok(appSource.includes('override=S.appShelfOverrides?.[String(id)]||{}'),'the app shelf must apply only approved category overrides');
+assert.ok(html.includes('async function lifeLinkAppShelfOrganise()'),'My Apps must provide a user-triggered AI organiser');
+assert.ok(html.includes("webSearch:false,timeout:45000"),'App organisation must use the existing free-only LifeLink AI route without web search');
+assert.ok(html.includes("askConfirm('Smart Organise My Apps'"),'app metadata must be permission-gated before AI analysis');
+assert.ok(html.includes("askConfirm('Review app layout'"),'AI layout changes must be previewed and approved before applying');
+assert.ok(html.includes('function lifeLinkAppShelfParsePlan(raw,apps)') && html.includes('The AI layout did not include every app exactly once.'),'AI plans must be validated against the exact existing app IDs before applying');
+assert.ok(html.includes('S.appShelfAudit.push(') && html.includes('function lifeLinkAppShelfUndo()'),'app layout changes must be auditable and undoable');
+assert.ok(html.includes('S.appShelfOverrides=JSON.parse(JSON.stringify(entry.before?.overrides||{}))'),'undo must restore the exact prior category overrides');
+assert.ok(html.includes('S.appShelfOrder=Array.isArray(entry.before?.order)?entry.before.order.map(String):[]'),'undo must restore the exact prior app order');
+assert.ok(html.includes('function lifeLinkAppShelfHistoryPanel(grid)') && html.includes('data-a="apporganisehistory"'),'My Apps must expose a reviewable app-layout history');
+assert.ok(html.includes('override=S.appShelfOverrides?.[String(id)]||{}'),'the app shelf must apply only approved category overrides');
