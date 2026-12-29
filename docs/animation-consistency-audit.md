@@ -4,7 +4,7 @@ Date: 29 December 2026
 
 ## Scope
 
-This pass establishes one motion policy across the LifeLink main workspace, route and modal surfaces, task/calendar disclosures, Browser/Vault, AI assistant, connectors, VPN, Developer Mode, Collaboration Mode, Windows WPF/WebView2 chrome, browser companion popup and offline recovery page.
+This pass establishes one motion policy across the LifeLink main workspace, route and modal surfaces, task/calendar disclosures, Browser/Vault, AI assistant, connectors, Developer Mode, Collaboration Mode, Windows WPF/WebView2 chrome, browser companion popup and offline recovery page.
 
 Component-specific keyframes remain in place where they describe distinct interactions, but their durations and easing now reference shared motion tokens. Transition properties and delays remain component-owned so interaction semantics, including delayed visibility and direct manipulation, are preserved.
 
