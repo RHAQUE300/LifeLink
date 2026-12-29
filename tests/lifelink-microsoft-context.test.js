@@ -4,6 +4,8 @@ const vm = require('node:vm');
 
 const html = fs.readFileSync('index.html', 'utf8');
 
+async function main(){
+
 const tokenStart = html.indexOf('function aiOrganiserFindPageToken(value,depth=0){');
 const tokenEnd = html.indexOf('async function aiOrganiserMicrosoftPages', tokenStart);
 assert.ok(tokenStart >= 0 && tokenEnd > tokenStart, 'Microsoft pagination token helper must remain testable');
@@ -114,3 +116,6 @@ assert.ok(html.includes('if(toolkit==="microsoft_365"&&fullScan){\n      await a
   'Contacts and OneNote must run only during the deep scan for a unified Microsoft 365 account');
 
 console.log('Microsoft personal Contacts and OneNote context regressions passed.');
+
+}
+main().catch(error=>{console.error(error);process.exitCode=1});
