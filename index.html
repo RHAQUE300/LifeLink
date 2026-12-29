@@ -5467,18 +5467,27 @@ function taskBubblePageItems(tasks){
  return items.slice(0,4);
 }
 
-function taskBubblePageLinkGroups(tasks,resources){
+function taskBubblePageLinkGroups(tasks,resources,events=[]){
  const entries=[],seen=new Set();
  const add=(title,url,resourceId='')=>{
   const safe=lpeSafePageUrl(String(url||''));if(!safe||seen.has(safe))return;
   seen.add(safe);let host='Website';try{host=new URL(safe).hostname.replace(/^www\\./i,'').toLowerCase()}catch(error){}
   entries.push({title:String(title||host).slice(0,140),url:safe,host,resourceId:String(resourceId||'')});
  };
+ const addEventLinks=event=>{
+  const title=String(event?.title||'Calendar event');
+  const candidates=[event?.url,event?.webLink,event?.htmlLink,event?.onlineMeetingUrl,event?.joinUrl];
+  (Array.isArray(event?.links)?event.links:[]).forEach(link=>candidates.push(link?.url||link?.u||link?.href));
+  const body=[event?.description,event?.notes,event?.body?.content].filter(Boolean).join(' ');
+  const matches=body.match(/https?:\\/\\/[^\\s<>"')\\]]+/gi)||[];
+  candidates.concat(matches).forEach(value=>add(title,String(value||'').replace(/[.,;:!?]+$/,'')));
+ };
  (resources||[]).forEach(item=>add(item.title,item.url,item.id));
  (tasks||[]).forEach(task=>{
   (S.pageProgress||[]).filter(page=>String(page.taskId||'')===String(task.id)).forEach(page=>add(page.title||task.title,page.url));
   (Array.isArray(task.links)?task.links:[]).forEach(link=>add(link&&(link.t||link.title)||task.title,link&&(link.u||link.url||link.href)));
  });
+ (events||[]).forEach(addEventLinks);
  const groups=new Map();
  entries.forEach(item=>{if(!groups.has(item.host))groups.set(item.host,[]);groups.get(item.host).push(item)});
  return Array.from(groups.entries()).map(([host,items])=>({host,items}));
@@ -5487,18 +5496,18 @@ function renderTaskBubblePage(taskId){
  const task=(S.tasks||[]).find(item=>String(item.id)===String(taskId||''));
  if(!task)return '<section class="glass card"><h1>Task not found</h1><p class="sub">This task may have been deleted or is no longer available.</p><a class="btn" href="#/todo">Back to To Do</a></section>';
  const engine=window.LifeLinkBubbleEngine;
- if(engine)engine.bindState(S);
+ if(engine){engine.bindState(S);if(engine.reconcile(S))save()}
  const group=bubbleGroups().find(item=>item.tasks.some(entry=>String(entry.id)===String(task.id)));
  const tasks=group?.tasks||[task],bubbleId=String(group?.key||task.autoBubbleId||task.id),title=String(group?.source||task.title||'Task Bubble');
  const resources=engine&&typeof engine.resourcesForBubble==='function'?engine.resourcesForBubble(bubbleId):[];
- const linkGroups=taskBubblePageLinkGroups(tasks,resources);
+ const events=engine&&typeof engine.eventsForBubble==='function'?engine.eventsForBubble(bubbleId):[];
+ const linkGroups=taskBubblePageLinkGroups(tasks,resources,events);
  const linkCount=linkGroups.reduce((sum,item)=>sum+item.items.length,0);
  const linkRows=linkGroups.map(linkGroup=>{
   const rows=linkGroup.items.map(item=>'<div class="task-bubble-link-row"><button type="button" data-a="taskBubbleOpenLink" data-i="'+esc(encodeURIComponent(item.url))+'" data-bubble-id="'+esc(bubbleId)+'" data-link-title="'+esc(item.title)+'">↗ '+esc(item.title)+'<small>'+esc(item.url)+'</small></button>'+(item.resourceId?'<button type="button" class="btn bubble-unlink" data-a="bubbleUnlinkResource" data-i="'+esc(item.resourceId)+'" data-bubble-id="'+esc(bubbleId)+'" aria-label="Unlink '+esc(item.title)+'">×</button>':'')+'</div>').join('');
   return linkGroup.items.length>1?'<details class="task-bubble-link-group"><summary>'+esc(linkGroup.host)+'<span class="task-bubble-link-count">'+linkGroup.items.length+' links</span></summary><div class="task-bubble-link-items">'+rows+'</div></details>':rows;
  }).join('');
  const taskRows=tasks.map(item=>'<article class="task-bubble-task-row"><span class="num">✓</span><a href="#/task/'+encodeURIComponent(item.id)+'"><b>'+esc(item.title||'Untitled task')+'</b><small>'+(item.due?'Due '+esc(item.due):'No deadline')+' · '+esc(item.pri||'Medium')+(item.done?' · Completed':'')+'</small></a><button type="button" class="btn" data-a="edit" data-i="'+esc(item.id)+'">Edit</button></article>').join('');
- const events=engine&&typeof engine.eventsForBubble==='function'?engine.eventsForBubble(bubbleId):[];
  const eventHtml=events.length?'<section class="task-bubble-page-section"><div class="task-bubble-page-section-head"><h2>Calendar</h2><span class="tag">'+events.length+' linked</span></div>'+events.map(event=>'<div class="task-bubble-task-row"><span>▦</span><div style="flex:1;min-width:0"><b>'+esc(event.title||'Calendar event')+'</b><small>'+esc(event.date||'No date')+(event.time?' · '+esc(event.time):'')+'</small></div></div>').join('')+'</section>':'';
  return '<div class="task-bubble-page"><div class="task-bubble-page-head"><div class="task-bubble-page-head-copy"><div class="task-bubble-page-kicker">Task Bubble</div><h1>'+esc(title)+'</h1><p class="sub">'+tasks.length+' task'+(tasks.length===1?'':'s')+' · '+linkCount+' linked link'+(linkCount===1?'':'s')+'</p></div><div class="task-bubble-page-actions"><a class="btn" href="#/todo">← To Do</a><button type="button" class="btn pri" data-a="bubbleworkspace" data-i="'+esc(encodeURIComponent(bubbleId))+'">Open Focus workspace</button></div></div><section class="task-bubble-page-section"><div class="task-bubble-page-section-head"><h2>Tasks</h2><span class="tag">'+tasks.length+'</span></div><div class="task-bubble-task-list">'+taskRows+'</div></section><section class="task-bubble-page-section"><div class="task-bubble-page-section-head"><h2>Links</h2><span class="tag">'+linkCount+'</span></div><div class="task-bubble-link-list">'+(linkRows||'<div class="task-bubble-link-empty">No links are connected to this Bubble yet.</div>')+'</div></section>'+eventHtml+'</div>';
 }
@@ -11228,7 +11237,7 @@ const X=(i,b)=>{const taskId=String(i??''),t=S.tasks.find(x=>String(x.id)===task
  dismiss:()=>{if(!t||t.done)return;dismissTask(t)},
  bubbleworkspace:()=>openTaskFocusWorkspace(i),
  bubbleOpenResource:()=>{if(window.LifeLinkBubbleEngine){window.LifeLinkBubbleEngine.bindState(S);window.LifeLinkBubbleEngine.openResource(i,{bubbleId:String(b.dataset.bubbleId||'')})}},
- taskBubbleOpenLink:()=>{let url;try{url=decodeURIComponent(String(i||''))}catch(error){toast('This Bubble link is invalid.');return}const safe=lpeSafePageUrl(url);if(!safe){toast('This Bubble link is no longer available.');return}const bubbleId=String(b.dataset.bubbleId||'');openBrowser(safe,{id:'bubble-page-link:'+safe,name:String(b.dataset.linkTitle||new URL(safe).hostname),url:safe,kind:'bubble-resource',bubbleWindow:!!bubbleId,bubbleId})},
+ taskBubbleOpenLink:()=>{let url;try{url=decodeURIComponent(String(i||''))}catch(error){toast('This Bubble link is invalid.');return}const safe=lpeSafePageUrl(url);if(!safe){toast('This Bubble link is no longer available.');return}const bubbleId=String(b.dataset.bubbleId||'');openBrowser(safe,{id:'bubble-page-link:'+safe,name:String(b.dataset.linkTitle||new URL(safe).hostname),url:safe,kind:'bubble-resource',bubbleWindow:true,bubbleId})},
  bubbleOpenEvent:()=>{const event=S.events.find(item=>String(item.id)===String(i));if(event){U.cm=new Date((event.date||ymd(new Date()))+'T00:00:00');location.hash='#/calendar'}},
  bubbleLinkResource:()=>{let key;try{key=decodeURIComponent(i)}catch(error){toast('This Bubble could not be identified.');return}const engine=window.LifeLinkBubbleEngine;if(!engine){toast('The Bubble linking service is unavailable.');return}engine.bindState(S);engine.reconcile(S);engine.ensureBubble?.(key);const options=S.resources.filter(item=>item&&item.url&&!((item.bubbleIds||[]).includes(key))).map(item=>({value:String(item.id),label:String(item.title||item.url).slice(0,110)}));if(!options.length){save();render();toast('There are no unlinked resources available.');return}ask('Link resource to Bubble',[['resource','Resource','select',options]],{resource:options[0].value},data=>{const id=String(data.resource||'');if(engine.linkResourceToBubble(id,key)){save();render();toast('Resource linked to Bubble.')}else toast('The resource could not be linked. Please try again.')})},
  bubbleUnlinkResource:()=>{const key=b.dataset.bubbleId||b.closest('.bub-group')?.querySelector('.bub-group-toggle')?.dataset.i;if(!key)return;const engine=window.LifeLinkBubbleEngine;if(engine){engine.bindState(S);if(engine.unlinkResourceFromBubble(i,decodeURIComponent(key))){save();render()}}},
