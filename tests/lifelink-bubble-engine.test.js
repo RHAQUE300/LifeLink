@@ -166,6 +166,8 @@ assert.ok(appHtml.includes("openInNewPane:true") &&
   'old and newly added task links must open in an independent Bubble-aware WebView2 pane');
 assert.match(engineSource, /openInNewPane:\s*true/,
   'resource opens from the collapsed Bubble card must use the same independent WebView2 pane path');
+assert.match(engineSource, /openExternal:\s*options\?\.openExternal\s*===\s*true/,
+  'Bubble resource opens must preserve the explicit Ctrl+Shift external-browser override');
 assert.ok(appHtml.includes("function renderTaskBubblePage(taskId)") &&
   appHtml.includes("const linkCount=linkGroups.reduce"),
   'the Task Bubble page must show its full linked resource list');
