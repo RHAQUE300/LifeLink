@@ -2717,7 +2717,11 @@ function lifeLinkCloseWebNotification(message){
  const id=String(message?.id||'');
  if(!id||!Array.isArray(S?.notifs))return;
  const notification=S.notifs.find(item=>item.webViewNotification===true&&String(item.webViewNotificationId||'')===id);
- if(notification)dismissNotif(notification.id,false);
+ if(!notification)return;
+ S.notifs=S.notifs.filter(item=>item.id!==notification.id);
+ save();badge();
+ if(islandMode==='notifications')refreshIsland();
+ if(location.hash==='#/activity')render();
 }
 function recoveryOverdueTasks(){if(!S||!S.loggedIn||!Array.isArray(S.tasks))return [];const today=ymd(new Date());return S.tasks.filter(t=>t&&!t.done&&t.due&&isDate(t.due)&&t.due<today).sort((a,b)=>a.due.localeCompare(b.due))}
 function updateRecoveryButtonBadge(){const a=document.querySelector('.dk.go[href="#/recovery"]'),b=a&&a.querySelector('.recovery-count'),count=recoveryOverdueTasks().length,shortcut=lifeLinkAppsAreAvailable()?'Alt+5':'Alt+4',optionShortcut=lifeLinkAppsAreAvailable()?'Option+5':'Option+4',chromeShortcut=lifeLinkAppsAreAvailable()?'Ctrl+Alt+5':'Ctrl+Alt+4';if(b){b.textContent=count>99?'99+':String(count);b.style.display=count?'flex':'none'}if(a){a.title=count?'Recovery · '+count+' overdue task'+(count===1?'':'s')+' to review':'Recovery · '+shortcut+' ('+optionShortcut+' on Mac; '+chromeShortcut+' on Chromebook)';a.setAttribute('aria-keyshortcuts',shortcut);a.setAttribute('aria-label',count?'Recovery, '+count+' overdue task'+(count===1?'':'s'):'Recovery')}updateSmartBreakLauncher()}
@@ -10094,10 +10098,10 @@ function closeIsland(force=false){
   islandCloseTimer=setTimeout(()=>{if(seq!==islandCloseSeq||isl.classList.contains('open'))return;isl.classList.remove('closing');document.body.classList.remove('google-manager-active')},360);
 }
 
-function dismissNotif(id,notifyWebView=true){
+function dismissNotif(id){
   const dismissed=S.notifs.find(n=>n.id===id);
   if(dismissed){
-   if(notifyWebView&&dismissed.webViewNotificationId)lifeLinkDesktopSend({type:'lifelink.webNotificationAction',id:String(dismissed.webViewNotificationId),action:'close'});
+   if(dismissed.webViewNotificationId)lifeLinkDesktopSend({type:'lifelink.webNotificationAction',id:String(dismissed.webViewNotificationId),action:'close'});
    const key=notificationTombstoneKey(dismissed);
    if(key){if(!S.notificationTombstones||typeof S.notificationTombstones!=='object')S.notificationTombstones={};S.notificationTombstones[key]=Date.now()+45*86400000}
   }
