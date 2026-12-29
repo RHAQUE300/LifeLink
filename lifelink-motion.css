@@ -365,9 +365,6 @@
   /* Successful state changes acknowledge the new state, not the whole component. */
   body:not(.rm) :is(.todo-task-item, .todo-event-occurrence).is-done .todo-task-index,
   body:not(.rm) .ll-browser-runtime-state.is-ready,
-  body:not(.rm) .ll-vpn-quick-dot.is-connected {
-    animation: llStateAcknowledge 260ms var(--ll-motion-spring);
-  }
 
   /* Startup brand and workspace launcher get distinct entry/exit feedback. */
   body:not(.rm) #ll-startup-screen:not(.is-done) .ll-startup-brand {
