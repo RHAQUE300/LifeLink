@@ -311,6 +311,22 @@ assert.ok(host.includes("if (visible) _appRailHideTimer.Stop();"),
   'reopening an already-visible Bubble rail must cancel an old hide timer');
 
 
+
+const bubbleLinkStart = app.indexOf('taskBubbleOpenLink:()=>');
+const bubbleLinkEnd = app.indexOf('bubbleOpenEvent:', bubbleLinkStart);
+const bubbleLinkSource = app.slice(bubbleLinkStart, bubbleLinkEnd);
+assert.ok(bubbleLinkStart >= 0 && bubbleLinkEnd > bubbleLinkStart,
+  'the individual Task Bubble link click handler must remain directly testable');
+assert.ok(bubbleLinkSource.includes('openInNewPane:true') &&
+  bubbleLinkSource.includes('bubbleWindow:!!bubbleId') &&
+  bubbleLinkSource.includes('bubbleId,bubbleName:'),
+  'clicking an individual Bubble link must open a separate native pane with its owning Bubble identity');
+assert.ok(bubbleLinkSource.includes('openExternal:!!(clickEvent?.ctrlKey&&clickEvent?.shiftKey)'),
+  'Ctrl+Shift-click must remain the explicit system-browser override for a Bubble link');
+assert.ok(host.includes('ActivateWorkspacePane(existingBubblePane)') &&
+  host.includes('SetAppRailVisible(true)'),
+  'reopening an already-open Bubble URL must activate its pane and keep the grouped side rail visible');
+
 const focusWorkspaceStart = host.indexOf('private async Task OpenWebWorkspaceAsync(JsonElement message)');
 const focusWorkspaceEnd = host.indexOf('private void ConfigureAppView(WorkspacePane pane)', focusWorkspaceStart);
 const focusWorkspaceSource = host.slice(focusWorkspaceStart, focusWorkspaceEnd);
