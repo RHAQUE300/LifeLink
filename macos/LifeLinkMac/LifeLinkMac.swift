@@ -2,7 +2,7 @@ import AppKit
 import WebKit
 
 @MainActor
-final class LifeLinkAppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUIDelegate, WKDownloadDelegate, WKScriptMessageHandler {
+final class LifeLinkAppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUIDelegate, WKDownloadDelegate {
     private let startURL = URL(string: "https://rhaque300.github.io/LifeLink/")!
     private let externalSchemes: Set<String> = [
         "mailto", "tel", "sms", "facetime", "maps",
@@ -30,7 +30,6 @@ final class LifeLinkAppDelegate: NSObject, NSApplicationDelegate, WKNavigationDe
             forMainFrameOnly: true
         )
         configuration.userContentController.addUserScript(nativeRuntimeScript)
-        configuration.userContentController.add(self, name: "lifelinkNative")
         // Keep website sessions in WebKit's persistent, app-scoped data store.
         // It is separate from Safari and other browsers' profiles.
         configuration.websiteDataStore = .default()
@@ -149,17 +148,6 @@ final class LifeLinkAppDelegate: NSObject, NSApplicationDelegate, WKNavigationDe
         true
     }
 
-
-    func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
-        guard message.name == "lifelinkNative",
-              message.frameInfo.isMainFrame,
-              message.frameInfo.securityOrigin.protocol == "https",
-              message.frameInfo.securityOrigin.host == "rhaque300.github.io",
-              let body = message.body as? [String: Any],
-              let type = body["type"] as? String else { return }
-
-        // No VPN bridge is exposed by the LifeLink macOS shell.
-    }
 
     private func makeNavigationButton(symbol: String, label: String, action: Selector) -> NSButton {
         let image = NSImage(
