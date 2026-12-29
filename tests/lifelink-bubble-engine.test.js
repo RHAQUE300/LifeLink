@@ -86,6 +86,10 @@ assert.ok(Array.isArray(resource.sourceObservations) && resource.sourceObservati
   'Bubble Engine resource collection must persist a source observation in the shared Resource Index');
 assert.ok(state.resourceIndex.sources['lifelink:quicklinks'],
   'quicklinks must share one stable source record instead of creating one source per individual link');
+assert.ok(resource.sourceRefs.includes('lifelink:quicklinks:quicklink:l2'),
+  'Bubble Engine sourceRefs must use the same canonical sourceId:itemId identity as Resource Index observations');
+assert.ok(!resource.sourceRefs.includes('quicklink:l2'),
+  'new Bubble Engine resource records must not mix raw item IDs with canonical source observation keys');
 assert.equal(Object.keys(state.resourceIndex.sources).filter(key => key.startsWith('quicklink:')).length, 0,
   'individual quicklink IDs must remain source item identities, not proliferate source records');
 assert.ok(engine.resourcesForBubble(chemistryBubble.id).some(item => item.id === resource.id),
