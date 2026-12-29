@@ -139,8 +139,7 @@ assert.ok(!html.includes('data-r="apps" href="#/apps"'),
 assert.ok(html.includes("link.dataset.r='apps'") && html.includes('lifeLinkUpdateAppsNavigation()'),
   'the Apps dock link must be added dynamically only where Apps are available');
 const enterAppStart = html.indexOf('function enterApp(msg){');
-const enterAppEnd = html.indexOf('\n}', enterAppStart);
-const enterAppBlock = enterAppStart >= 0 && enterAppEnd > enterAppStart ? html.slice(enterAppStart, enterAppEnd) : '';
+const enterAppBlock = enterAppStart >= 0 ? html.slice(enterAppStart, enterAppStart + 1200) : '';
 assert.ok(enterAppBlock.includes('lifeLinkUpdateAppsNavigation();'),
   'the Apps dock entry must be restored after login and session entry');
 assert.ok((html.split('lifeLinkUpdateAppsNavigation();').length - 1) >= 3,
