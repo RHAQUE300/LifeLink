@@ -726,7 +726,10 @@
       name: resource.title || "Bubble resource",
       url: resource.url,
       category: "Bubble resource",
-      bubbleWindow: !!bubbleId,
+      // A resource opened from a Bubble is always a dedicated native browser
+      // pane. An empty legacy Bubble ID must not silently fall back to the
+      // ordinary in-place browser tab.
+      bubbleWindow: true,
       bubbleId
     };
     if (typeof openBrowser === "function") {
