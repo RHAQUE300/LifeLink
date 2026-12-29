@@ -20,7 +20,11 @@ The PR consolidates the current user-reported Windows desktop regressions:
 - Preserve unrelated open WebView2 windows when another Focus workspace is opened; reuse already-open pages for the same Bubble.
 - Keep the Bubble side rail visible while Bubble panes remain open.
 - Reduce rendering overhead by making Recents screenshots opt-in, limiting snapshots to the active pane, and reducing native shell blur.
-- Add focused regression assertions for Apps sizing, automatic and manual Bubble navigation, pane preservation, deduplication, and performance defaults.
+- Capture WebView2 non-persistent website notifications from the LifeLink shell and independent website panes, route them into the LifeLink notification centre and Activity page, and return click/close events to the source page.
+- Keep the offline PWA shell cache aligned with the new shared Resource Index module and preserve source identities during resource reconciliation.
+- Add focused regression assertions for Apps sizing, automatic and manual Bubble navigation, pane preservation, notification forwarding, Resource Index source reconciliation, deduplication, and performance defaults.
+
+WebView2's `NotificationReceived` event covers non-persistent notifications. Persistent service-worker notifications and custom in-page website banners are not guaranteed to be exposed through this API; this boundary is documented and remains a separate support item.
 
 The PR remains separate from `main` until merged. Its live GitHub Actions status is authoritative for the exact current head.
 
