@@ -5966,7 +5966,7 @@ function al(){
  if(U.appTab==='resources'){
   tools.innerHTML='<div class="row" style="border:0;gap:8px;flex-wrap:wrap"><input id="resource-index-search" type="search" placeholder="Search indexed resources…" autocomplete="off" value="'+esc(U.resourceQuery||'')+'" style="flex:1;min-width:220px"><select id="resource-index-availability" style="width:auto;min-width:145px" aria-label="Resource availability"><option value="all">All availability</option><option value="available">Available</option><option value="not-detected">Not detected</option><option value="source-unavailable">Source unavailable</option></select><button class="btn" data-a="resourcefilter">Search</button><button class="btn pri" data-a="resourceadd">＋ Add resource</button><span class="tag" id="resource-index-count"></span></div><p class="sub" style="margin:0 0 10px">A unified inventory of saved links, bookmarks, quicklinks, tracked pages, calendar links and installed web apps. Browser passwords, cookies and sign-in data are never imported.</p>';
   grid.classList.remove('ll-browser-tab-grid');const index=window.LifeLinkResourceIndex,engine=window.LifeLinkBubbleEngine;
-  if(index&&lifeLinkSyncResourceIndexSources(index))save();const graph=window.LifeLinkResourceGraph;if(graph&&graph.reconcile(S).changed)save();if(engine){engine.bindState(S);if(engine.reconcile(S))save()}
+  if(index&&lifeLinkSyncResourceIndexSources(index))save();if(engine){engine.bindState(S);if(engine.reconcile(S))save()}const graph=window.LifeLinkResourceGraph;if(graph&&graph.reconcile(S).changed)save();
   const query=U.resourceQuery||'',availability=U.resourceAvailability||'all',allRecords=index&&typeof index.list==='function'?index.list(S,{query}):[],records=allRecords.filter(resource=>availability==='all'||String(resource.availability||'available')===availability);
   const suggestions=(Array.isArray(S.bubbleSuggestions)?S.bubbleSuggestions:[]).filter(item=>item&&item.status==='pending'&&item.type==='resource-to-bubble');
   if(suggestions.length){
@@ -11888,7 +11888,7 @@ document.addEventListener('change',e=>{
 });
 document.addEventListener('click',e=>{
   const b=e.target.closest('[data-a]');if(!b||!S||!S.loggedIn)return;
-  if(!lifeLinkAppsAreAvailable()&&/^(?:apptab|appadd|appremove|appopen|appweb|appcustom|apporganise|apporganiseundo|apporganisehistory|deviceappadd|deviceimportall|devicerescan|desktopopen|resourcefilter|resourceopen|resourceadd|resourcelink|resourceunlink|resourcerename|resourcesuggestionaccept|resourcesuggestiondismiss|resourcerelationadd|resourcerelationremove|resourcerelationaccept|resourcerelationdismiss)$/.test(b.dataset.a||''))return;
+  if(!lifeLinkAppsAreAvailable()&&/^(?:apptab|appadd|appremove|appopen|appweb|appcustom|apporganise|apporganiseundo|apporganisehistory|deviceappadd|deviceimportall|devicerescan|desktopopen|resourcefilter|resourceopen|resourceadd|resourcelink|resourceunlink|resourcerename|resourcesuggestionaccept|resourcesuggestiondismiss|resourcerelationadd|resourcerelationremove|resourcerelationaccept|resourcerelationdismiss|apporganise|apporganiseundo|apporganisehistory)$/.test(b.dataset.a||''))return;
   const a=e.target.closest('a[href]');if(a&&a!==b)return;   // a real link inside a clickable card: let the link win
   if(b.tagName==='A')e.preventDefault();
   const f=X(b.dataset.i,b,e)[b.dataset.a];if(f)f();
