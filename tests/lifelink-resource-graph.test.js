@@ -17,5 +17,5 @@ assert.equal(graph.accept(state,suggestion.relation.id),true);assert.ok(graph.re
 assert.equal(graph.dismiss(state,suggestion.relation.id),true);
 const manualState={resources:[{id:'a',title:'A',url:'https://a.example'},{id:'b',title:'B',url:'https://b.example'}],resourceIndex:{sources:{}}};
 assert.equal(graph.link(manualState,'a','b'),true);assert.equal(graph.relatedTo(manualState,'a').length,1);
-const manualRelation=manualState.resourceIndex.relations[0];assert.equal(graph.unlink(manualState,manualRelation.id),true);assert.equal(graph.relatedTo(manualState,'a').length,0);
+const manualRelation=manualState.resourceIndex.relations[0];assert.equal(graph.unlink(manualState,manualRelation.id),true);assert.equal(graph.relatedTo(manualState,'a').length,0);manualState.resources[0].title='A changed title';graph.reconcile(manualState);assert.equal(graph.relatedTo(manualState,'a').length,0,'a manually removed relation must not silently reappear during reconciliation');
 console.log('LifeLink Resource Graph tests passed.');
