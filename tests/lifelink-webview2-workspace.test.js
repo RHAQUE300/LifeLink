@@ -77,6 +77,12 @@ assert.match(host, /frame\.MouseMove \+= WorkspacePaneHeader_MouseMove/, 'pane d
 assert.match(host, /private void CloseWorkspacePane\(WorkspacePane pane\)/, 'each pane must have an independent close path');
 assert.match(host, /private void ConfigureAppView\(WorkspacePane pane\)/, 'navigation must be configured per pane');
 assert.match(host, /private async void HandlePopupRequest\(WorkspacePane pane, CoreWebView2NewWindowRequestedEventArgs args\)/, 'popup requests must be handled asynchronously with a WebView2 deferral');
+assert.match(host, /var popupPane = await CreateWorkspacePaneAsync\([\s\S]*?target\.AbsoluteUri[\s\S]*?args\.NewWindow = popupCore/, 'website popup URLs must create independent WebView2 panes rather than replacing the current page');
+assert.match(host, /Grid\.SetRowSpan\(pane\.Frame, rowSpan\)/, 'pane layout must support a pane spanning an adjacent row');
+assert.match(host, /Grid\.SetColumnSpan\(pane\.Frame, columnSpan\)/, 'pane layout must support a pane spanning an adjacent column');
+assert.match(host, /visiblePanes\.Count == 3[\s\S]*?PlaceWorkspacePane\(visiblePanes\[0\], 0, 0, 3, 1\)/, 'three panes must use a complete L-shaped layout with no phantom fourth cell');
+assert.match(host, /isLastUnpairedPane[\s\S]*?isLastUnpairedPane \? 3 : 1/, 'odd layouts with four or more panes must span the final pane across both columns');
+assert.match(host, /openInNewPane = root\.TryGetProperty\("openInNewPane"/, 'the native bridge must distinguish a new pane from the active-pane navigation path');
 assert.match(host, /args\.GetDeferral\(\)/, 'about:blank popups must wait for their new browser surface to initialise');
 assert.match(host, /args\.NewWindow = popupCore/, 'script-created blank popup documents must stay inside the LifeLink workspace window');
 assert.match(host, /SetToolbarVisible\(true\)/, 'the native browser toolbar must remain available after a pane is activated');
@@ -148,8 +154,8 @@ assert.match(host, /_appRailDragStartPoint/,
   'dragging app entries must require a deliberate movement before opening a split');
 assert.match(host, /SuppressAppRailClickAfterDrop\(\)/,
   'dropping an app must not also trigger a click launch into the active pane');
-assert.match(host, /CapturePreviewAsync\(CoreWebView2CapturePreviewImageFormat\.Png/,
-  'local backdrop crops must be captured from the LifeLink view');
+assert.match(host, /CapturePreviewAsync\(CoreWebView2CapturePreviewImageFormat\.Jpeg/,
+  'localized backdrop and window snapshots must use compressed JPEG captures');
 assert.match(host, /new CroppedBitmap\(_lifeLinkBackdrop, new Int32Rect/,
   'overlay blur must use localized image crops');
 assert.doesNotMatch(host, /AppOverlayScrim\.Visibility\s*=\s*Visibility\.Visible/,
@@ -158,6 +164,8 @@ assert.doesNotMatch(host, /AppOverlayScrim\.Visibility\s*=\s*Visibility\.Visible
 assert.match(host, /case "lifelink\.openWebWorkspace":/, 'the native task-workspace bridge must be handled');
 assert.match(host, /case "lifelink\.webAppCatalog":/, 'the native app-rail catalog bridge must be handled');
 assert.match(app, /type:"lifelink\.openWebWorkspace"/, 'Task Bubble Focus workspace must launch native WebView2 panes');
+assert.match(app, /openInNewPane:true/, 'saved and newly added links must open in their own native WebView2 pane');
+assert.match(app, /openInNewPane:selectedApp\.openInNewPane===true/, 'the desktop bridge must carry new-pane intent for all saved links');
 assert.match(app, /type:'lifelink\.webAppCatalog'/, 'My Apps and Recents must populate the native rail');
 
 // Single-click launches must select the single-pane presentation before the
@@ -192,8 +200,10 @@ assert.match(host, /MinHeight = isSplitter \? 8 : 150/,
   'stacked panes must retain a useful minimum height while resizing');
 assert.match(host, /pane\.Frame\.Margin = visiblePanes\.Count > 1/,
   'split panes must have a consistent gutter instead of touching edge-to-edge');
-assert.match(host, /FromSeconds\(5\)/, 'open-window snapshots must be throttled to avoid repeated full WebView2 captures');
-assert.match(host, /DecodePixelWidth = 320/, 'open-window snapshots must be downsampled before display');
+assert.match(host, /FromSeconds\(10\)/, 'open-window snapshots must be throttled to avoid repeated full WebView2 captures');
+assert.match(host, /_appRailVisible[\s\S]*?IsCapturingSnapshot/, 'open-window snapshots must be deferred and single-flight while the rail is hidden');
+assert.match(host, /DecodePixelWidth = 256/, 'open-window snapshots must be downsampled before display');
+assert.match(host, /DecodePixelWidth = 1440/, 'the localized LifeLink backdrop must be downsampled before blur crops are generated');
 assert.match(host, /FromSeconds\(3\)/,
   'localized backdrop screenshots must be throttled to reduce workspace interaction lag');
 
