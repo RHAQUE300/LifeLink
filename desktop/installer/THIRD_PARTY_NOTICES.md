@@ -1,12 +1,5 @@
 # Third-party notices — LifeLink Windows
 
+The current Windows installers and portable archives contain the LifeLink desktop application, its dedicated background agent, and the application dependencies declared by the project. They do not redistribute a third-party VPN client, tunnel service, or separate networking runtime.
 
-
-
-
-## Windows networking components
-
-The SSTP and L2TP/IPsec connectors use the Remote Access Service and networking components included with Windows. Windows remains responsible for its operating-system networking components and applicable Microsoft terms.
-
-## Distribution and source availability
-
+The installed application uses networking APIs provided by the Windows operating system.
