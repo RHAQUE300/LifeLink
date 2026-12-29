@@ -145,6 +145,14 @@
   }
 
   function upsertResource(state, input) {
+    // Keep the existing Bubble resource model in sync with the durable source-observation index.
+    if (window.LifeLinkResourceIndex && typeof window.LifeLinkResourceIndex.upsert === "function") {
+      window.LifeLinkResourceIndex.upsert(state, {
+        ...input,
+        sourceId: input.sourceId || input.sourceRef || "lifelink-local",
+        sourceItemId: input.sourceItemId || input.sourceRef || input.url
+      });
+    }
     const url = safeUrl(input.url);
     if (!url) return null;
     const id = "resource:" + hash(url);
