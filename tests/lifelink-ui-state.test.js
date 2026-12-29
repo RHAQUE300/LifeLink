@@ -643,5 +643,8 @@ assert.ok(uiModule.includes("'#af-main'"));
 
 const worker = fs.readFileSync('service-worker.js', 'utf8');
 assert.ok(worker.includes('lifelink-ui-state.js'));
-assert.ok(worker.includes('v24-component-wide-motion'));
+assert.ok(worker.includes('lifelink-resource-index.js'),
+  'the offline shell must precache the shared Resource Index module.');
+assert.ok(worker.includes('v25-resource-index-source-reconciliation'),
+  'the shell cache version must advance when the Resource Index module is added.');
 
