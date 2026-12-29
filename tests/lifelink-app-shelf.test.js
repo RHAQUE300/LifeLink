@@ -115,6 +115,9 @@ assert.ok(html.includes("resourceopen:()=>") && html.includes("openBrowser(resou
 assert.ok(html.includes("resourcefilter:()=>") && html.includes("resource.sourceObservations") && html.includes("resourceadd:()=>") && html.includes("resourcelink:()=>") && html.includes("resourceunlink:()=>") && html.includes("resourcerename:()=>"),
   'resource search and source-availability metadata must be visible in the Apps Resource Index');
 
+
+assert.ok(html.includes("Suggested Bubble links") && html.includes("resourcesuggestionaccept:()=>") && html.includes("resourcesuggestiondismiss:()=>"),
+  'ambiguous Resource Index matches must be reviewable and reversible from the Apps UI');
 console.log('LifeLink app shelf, Resource Index and shared icon tests passed.');
 
 assert.ok(html.includes("ll-app-tile-mode-'+(mode==='discover'?'discover':'compact')"), 'app tiles must distinguish Discover from compact shelf tiles');
