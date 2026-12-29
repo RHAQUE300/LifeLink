@@ -207,7 +207,7 @@ assert.ok(pwaLauncherSource.includes('JsonPropertyName("startUrl")'),
   'the native app catalogue must expose the resolved URL to the web app');
 assert.ok(html.includes("startUrl:String(app.startUrl||app.StartUrl||'')"),
   'the LifeLink app catalogue must retain the native PWA start URL');
-assert.ok(html.includes("url:local.startUrl||web?.url||'',startUrl:local.startUrl||''"),
+assert.ok(html.includes("url:local.startUrl||(local.isPwa?'':(web?.url||'')),startUrl:local.startUrl||''"),
   'a PWA tile must retain its installed start URL as its web destination');
 assert.ok(html.includes("setAppLaunchPreference(tile.id,{mode:tile.url?'web':'desktop'"),
   'a PWA with a verified web destination must default to its embedded web launch mode');

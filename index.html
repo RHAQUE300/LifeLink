@@ -7432,7 +7432,7 @@ function addDeviceAppToShelf(appId){
  if(!tile){
   const normalise=value=>String(value||'').toLowerCase().replace(/[^a-z0-9]/g,'');
   const web=APP_DISCOVERY_CATALOG.find(item=>normalise(item.name)===normalise(local.name));
-  tile={id:'device:'+appId,localAppId:appId,name:local.name,category:local.isPwa?'Installed PWA':(local.category||'Desktop app'),detail:local.detail||'Installed on this device',url:local.startUrl||web?.url||'',startUrl:local.startUrl||'',webAppId:web?.id||'',kind:local.isPwa?'pwa':'device',isPwa:local.isPwa===true};
+  tile={id:'device:'+appId,localAppId:appId,name:local.name,category:local.isPwa?'Installed PWA':(local.category||'Desktop app'),detail:local.detail||'Installed on this device',url:local.startUrl||(local.isPwa?'':(web?.url||'')),startUrl:local.startUrl||'',webAppId:web?.id||'',kind:local.isPwa?'pwa':'device',isPwa:local.isPwa===true};
   S.deviceApps.push(tile);
  }
  if(!S.apps.includes(tile.id))S.apps.push(tile.id);
