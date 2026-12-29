@@ -86,6 +86,9 @@ public partial class MainWindow : Window
     private CoreWebView2Environment? _environment;
     private IReadOnlyList<LocalAppCard> _localApps = Array.Empty<LocalAppCard>();
     private readonly List<WorkspacePane> _workspacePanes = new();
+    // Multiple Task Bubble links can arrive in one burst. Serialize pane creation
+    // so WebView2 initialization and activation cannot race each other.
+    private readonly System.Threading.SemaphoreSlim _workspacePaneCreationGate = new(1, 1);
     private readonly Dictionary<string, WorkspaceAppEntry> _workspaceApps = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, PendingWebNotification> _pendingWebNotifications = new(StringComparer.Ordinal);
     private readonly Queue<string> _pendingWebNotificationMessages = new();
@@ -1729,17 +1732,34 @@ public partial class MainWindow : Window
             WorkspacePane pane;
             if (createNewPane || _workspacePanes.Count == 0)
             {
-                if (_workspacePanes.Count >= MaxWorkspacePanes)
+                await _workspacePaneCreationGate.WaitAsync();
+                try
                 {
-                    StatusText.Text = "This workspace already has sixteen independent windows. Close one before adding another.";
-                    if (isBubbleWindow) PostBubblePaneState("lifelink.bubblePaneOpenFailed", bubbleId, target.AbsoluteUri);
-                    return false;
-                }
+                    // A non-new-window request may have become redundant while it
+                    // waited for another pane to finish initialising.
+                    if (!createNewPane && _workspacePanes.Count > 0)
+                    {
+                        pane = _activeWorkspacePane ?? _workspacePanes[0];
+                    }
+                    else
+                    {
+                        if (_workspacePanes.Count >= MaxWorkspacePanes)
+                        {
+                            StatusText.Text = "This workspace already has sixteen independent windows. Close one before adding another.";
+                            if (isBubbleWindow) PostBubblePaneState("lifelink.bubblePaneOpenFailed", bubbleId, target.AbsoluteUri);
+                            return false;
+                        }
 
-                pane = await CreateWorkspacePaneAsync(
-                    appId, displayName, target.AbsoluteUri,
-                    insertIndex ?? _workspacePanes.Count,
-                    usePrimaryView: _workspacePanes.Count == 0);
+                        pane = await CreateWorkspacePaneAsync(
+                            appId, displayName, target.AbsoluteUri,
+                            insertIndex ?? _workspacePanes.Count,
+                            usePrimaryView: _workspacePanes.Count == 0);
+                    }
+                }
+                finally
+                {
+                    _workspacePaneCreationGate.Release();
+                }
             }
             else
             {
