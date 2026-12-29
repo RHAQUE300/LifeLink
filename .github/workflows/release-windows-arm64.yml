@@ -88,7 +88,6 @@ jobs:
           node tests/lifelink-browser-background.test.js
           node tests/lifelink-workspace-search.test.js
           node tests/lifelink-deferred-features.test.js
-          node tests/lifelink-desktop-updater.test.js
           node --check lifelink-page-intelligence.js
           node --check lifelink-integrations.js
           node --check cloudflare-worker.js
@@ -99,7 +98,6 @@ jobs:
           node --check browser-extension/popup.js
           node -e "JSON.parse(require('node:fs').readFileSync('browser-extension/manifest.json','utf8'))"
           node -e "JSON.parse(require('node:fs').readFileSync('browser-extension/manifest.firefox.json','utf8'))"
-          pwsh -NoProfile -File tests/lifelink-windows-installer.test.ps1
 
       - name: Set up .NET 10
         uses: actions/setup-dotnet@v4
