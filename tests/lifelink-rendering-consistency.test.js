@@ -108,8 +108,7 @@ assert.ok(collaborationCss.includes('.ll-collab-head h1{font-size:22px;margin:4p
   'long unbroken room names must wrap instead of pushing actions off-screen');
 assert.ok(collaborationCss.includes('.ll-collab-head-actions{flex:0 0 auto;min-width:0}'),
   'header actions must retain their own layout space beside long room names');
-const islandRule = html.match(/#island\\s*\\{([^}]*)\\}/)?.[1] || '';
-assert.ok(islandRule.replace(/\\s/g,'').includes('max-height:min(82vh,calc(100vh - 96px))'),
+assert.ok(html.includes('top:80px;right:24px;width:400px;max-height:min(82vh,calc(100vh - 96px));z-index:50;'),
   'the AI Island must cap its height to the viewport remaining below its fixed top offset');
 assert.match(popupHtml, /@media\(prefers-color-scheme:dark\)/, 'the browser companion popup must retain its dark appearance');
 assert.match(popupHtml, /body\{width:380px/, 'the browser companion popup must retain its supported fixed popup width');
