@@ -24,6 +24,14 @@ assert.equal(index.list(state,{sourceId:'manual-apps'}).length,1);assert.equal(i
 assert.equal(index.removeSourceObservation(state,'manual-apps','pwa'),true);assert.equal(state.resources.length,2);assert.equal(portal.availability,'source-unavailable','one disconnected source must not be hidden by removing the last live observation from another source');
 index.syncSource(state,'edge-profile-1','bookmark',[]);assert.equal(portal.availability,'not-detected','a resource becomes not-detected only after every source is known absent');
 assert.equal(index.safeUrl('javascript:alert(1)'),'');assert.equal(index.safeUrl('https://u:p@school.example/'),'');assert.equal(index.safeUrl('https://school.example/home#x'),'https://school.example/home');
+const refreshIsolationState={resources:[
+ {id:'legacy-untracked',url:'https://legacy.example/saved',title:'Saved before source indexing',availability:'available',sourceObservations:[]},
+ {id:'other-source-resource',url:'https://other.example/saved',title:'Other source saved item',availability:'available',sourceObservations:[{key:'other-source:item',sourceId:'other-source',status:'present'}]}
+],resourceIndex:{sources:{}}};
+index.syncSource(refreshIsolationState,'edge-profile-1','bookmark',[{id:'edge-item',title:'Edge bookmark',url:'https://edge.example/bookmark'}]);
+assert.equal(refreshIsolationState.resources[0].availability,'available','refreshing one source must not mark legacy resources with no source observations as not detected');
+assert.equal(refreshIsolationState.resources[1].availability,'available','refreshing one source must not alter resources observed only by another source');
+
 const legacyState={resources:[{id:'legacy-resource-42',url:'https://legacy.example/guide',title:'Saved guide',bubbleIds:['bubble-old'],taskIds:['task-old']}],bubbles:[]};
 const legacy=index.upsert(legacyState,{sourceId:'task-links',sourceItemId:'task-old-link',type:'task-link',title:'Updated guide',url:'https://legacy.example/guide'});
 assert.equal(legacy.resource.id,'legacy-resource-42','URL reconciliation must preserve a pre-index resource ID');
