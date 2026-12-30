@@ -7927,11 +7927,19 @@ function microsoftSyncFindRecord(value,keys,depth=0){
   for(const key of keys){const nested=value[key];if(nested&&typeof nested==="object"){if(Array.isArray(nested)){const found=nested.find(item=>item&&typeof item==="object"&&(item.id||item.taskId||item.task_id||item.eventId||item.event_id));if(found)return found}else{const found=microsoftSyncFindRecord(nested,keys,depth+1);if(found)return found}}}
   return null;
 }
-function microsoftSyncUtcInstant(value){
-  const raw=String(value?.dateTime||(typeof value==="string"?value:""));
-  const utc=/z$/i.test(raw)||/^(etc\/)?(utc|gmt)$/i.test(String(value?.timeZone||""));
-  if(!utc||!raw.includes("T")||/T00:00(:00(\.0+)?)?z?$/i.test(raw))return null;
-  const instant=new Date(raw.replace(/z$/i,"")+"Z");
+function microsoftSyncUtcInstant(value,preserveUtcMidnight=true){
+  const raw=String(value?.dateTime||(typeof value==="string"?value:"")).trim();
+  const timeZone=String(value?.timeZone||"").trim();
+  const hasZulu=/z$/i.test(raw);
+  const offsetMatch=raw.match(/([+-])(\\d{2}):(\\d{2})$/);
+  const hasExplicitOffset=!!offsetMatch;
+  const utcZone=/^(etc\\/)?(utc|gmt)$/i.test(timeZone);
+  const utc=hasZulu||hasExplicitOffset||utcZone;
+  if(!utc||!raw.includes("T"))return null;
+  const isUtcMidnight=/T00:00(?::00(?:\\.0+)?)?(?:Z|[+-]00:00)?$/i.test(raw);
+  if(preserveUtcMidnight&&isUtcMidnight&&(hasZulu||utcZone||/\\+00:00$/.test(raw)))return null;
+  const normalized=hasZulu?raw.slice(0,-1)+"Z":hasExplicitOffset?raw:raw+"Z";
+  const instant=new Date(normalized);
   return Number.isNaN(instant.getTime())?null:instant;
 }
 function microsoftSyncTaskDueAsWritten(task){
