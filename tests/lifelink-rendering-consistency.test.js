@@ -102,11 +102,11 @@ for (const declaration of ['position:relative','top:auto','left:auto','right:aut
 }
 assert.match(html, /lifelink-collaboration\.css\?v=1\.0\.1/,
   'updated lazy-loaded Collaboration Mode CSS must use a fresh cache key');
-assert.match(collaborationCss, /\\.ll-collab-head>div:first-child\\{[^}]*min-width:0/,
+assert.ok(collaborationCss.includes('.ll-collab-head>div:first-child{flex:1 1 auto;min-width:0}'),
   'long Collaboration Space names must be allowed to shrink within the header');
-assert.match(collaborationCss, /\\.ll-collab-head h1\\{[^}]*overflow-wrap:anywhere/,
+assert.ok(collaborationCss.includes('.ll-collab-head h1{font-size:22px;margin:4px 0;min-width:0;overflow-wrap:anywhere}'),
   'long unbroken room names must wrap instead of pushing actions off-screen');
-assert.match(collaborationCss, /\\.ll-collab-head-actions\\{[^}]*flex:0 0 auto/,
+assert.ok(collaborationCss.includes('.ll-collab-head-actions{flex:0 0 auto;min-width:0}'),
   'header actions must retain their own layout space beside long room names');
 assert.match(popupHtml, /@media\(prefers-color-scheme:dark\)/, 'the browser companion popup must retain its dark appearance');
 assert.match(popupHtml, /body\{width:380px/, 'the browser companion popup must retain its supported fixed popup width');
