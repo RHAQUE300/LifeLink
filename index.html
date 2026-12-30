@@ -4230,7 +4230,7 @@ function lpeBuildPageModel(source,target,sourceKind='browser-fetch',captureInfo=
 function lpeAutoTrackReadPage(model){
  if(!model||!S?.loggedIn||!Array.isArray(model.steps)||model.steps.length<2)return false;
  const currentUrl=lpePageProgressKey(model.finalUrl||model.url);if(!currentUrl)return false;
- if(activeBrowserApp)activeBrowserApp.url=currentUrl;
+ if(activeBrowserApp)activeBrowserApp.url=lpeSafePageUrl(model.finalUrl||model.url,location.href)||currentUrl;
  const existing=(S.pageProgress||[]).find(page=>lpePageProgressKey(page.url)===currentUrl);
  if(existing){
   const intelligence=lpeSanitisePageIntelligence(model.intelligence);
