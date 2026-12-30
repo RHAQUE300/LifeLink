@@ -49,7 +49,7 @@ assert.ok(worker.includes('env.GOOGLE_TOKENS.delete(name)'));
 assert.ok(companion.includes('latestData.browserVaultDeletedAt'));
 assert.ok(companion.includes('LIFELINK_BROWSER_VAULT_DELETED'));
 assert.ok(companion.includes('forgetDeletedBrowserVaultSession'));
-assert.ok(chromeManifest.version === '1.6.1');
-assert.ok(firefoxManifest.version === '1.6.1');
+assert.ok(chromeManifest.version === '1.6.2');
+assert.ok(firefoxManifest.version === '1.6.2');
 
 console.log('LifeLink Browser Vault delete/reset and interface regression tests passed.');
