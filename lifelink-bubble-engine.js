@@ -262,7 +262,7 @@
         type: "quicklink",
         title: link.t || link.title || link.name,
         url: link.u || link.url || link.href,
-        sourceItemId: String(link.id || link.u || link.url || link.href || index)
+        sourceItemId: String(link.id || link.u || link.url || index)
       });
     });
 
