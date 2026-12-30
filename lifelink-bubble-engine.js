@@ -794,26 +794,47 @@
       const task = state.tasks.find(item => String(item.id) === taskId);
       if (!task) return;
       const previousPrimary = String(task.autoBubbleId || (task.bubbleIds || [])[0] || "");
-      const previousBubble = state.bubbles.find(item => item && String(item.id) === previousPrimary);
+      const previousBubble = state.bubbles.find(item => item && item.id === previousPrimary);
+      let remainingTaskIds = [];
       if (previousBubble && previousBubble.id !== groupId) {
         previousBubble.taskIds = (previousBubble.taskIds || []).map(String).filter(id => id !== taskId);
+        remainingTaskIds = previousBubble.taskIds.map(String);
         previousBubble.updatedAt = now();
       }
+
+      // Move task-specific resources to the new Bubble. Keep a resource linked
+      // to the old Bubble when at least one task left there still uses it.
+      taskResourceIds(state, taskId).forEach(resourceId => {
+        const resource = state.resources.find(item => item && String(item.id) === String(resourceId));
+        if (!resource) return;
+        if (previousBubble && previousBubble.id !== groupId &&
+            (resource.bubbleIds || []).map(String).includes(previousBubble.id)) {
+          const stillUsedByPreviousBubble = (Array.isArray(resource.taskIds) ? resource.taskIds : [])
+            .some(id => remainingTaskIds.includes(String(id)));
+          if (!stillUsedByPreviousBubble) detachResourceFromBubble(resource, previousBubble);
+        }
+        attachResourceToBubble(state, resource, bubble, "manual");
+      });
+
+      // Calendar events follow the same rule: move an event only when none
+      // of the tasks remaining in the previous Bubble still references it.
+      (state.events || []).forEach(event => {
+        const relatedTasks = unique([event?.taskId, ...(Array.isArray(event?.taskIds) ? event.taskIds : [])].filter(Boolean).map(String));
+        if (!relatedTasks.includes(taskId)) return;
+        if (previousBubble && previousBubble.id !== groupId &&
+            (event.bubbleIds || []).map(String).includes(previousBubble.id)) {
+          const stillUsedByPreviousBubble = relatedTasks.some(id => remainingTaskIds.includes(id));
+          if (!stillUsedByPreviousBubble) detachEventFromBubble(event, previousBubble);
+        }
+        attachEventToBubble(state, event, bubble, "manual");
+      });
+
       state.bubbleEngine.manualTaskAssignments[taskId] = groupId;
       task.autoBubbleId = groupId;
       task.bubbleIds = unique((task.bubbleIds || []).map(String).filter(id => id !== previousPrimary).concat([groupId]));
-      taskResourceIds(state, taskId).forEach(resourceId => {
-        const resource = state.resources.find(item => item && String(item.id) === String(resourceId));
-        if (resource) attachResourceToBubble(state, resource, bubble, "manual");
-      });
-      (state.events || []).forEach(event => {
-        const relatedTasks = unique([event?.taskId, ...(Array.isArray(event?.taskIds) ? event.taskIds : [])].filter(Boolean).map(String));
-        if (relatedTasks.includes(taskId)) attachEventToBubble(state, event, bubble, "manual");
-      });
     });
     return groupId;
   }
-
   function renameBubble(bubbleId, title) {
     const state = window.__lifelinkBubbleState;
     const bubble = state?.bubbles?.find(item => item && String(item.id) === String(bubbleId));
