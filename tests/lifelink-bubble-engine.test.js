@@ -292,6 +292,16 @@ const sharedResource = {
   id: 'manual-resource-shared', title: 'Maths course outline', url: 'https://manual.example/course',
   taskIds: ['manual-one', 'manual-two'], bubbleIds: [mathsBubble.id]
 };
+const soloEvent = {
+  id: 'manual-event-solo', title: 'Maths worksheet review', date: dayOffset(3),
+  taskId: 'manual-two', bubbleIds: [mathsBubble.id]
+};
+const sharedEvent = {
+  id: 'manual-event-shared', title: 'Maths assignment planning', date: dayOffset(4),
+  taskIds: ['manual-one', 'manual-two'], bubbleIds: [mathsBubble.id]
+};
+manualState.events.push(soloEvent, sharedEvent);
+mathsBubble.eventIds = [soloEvent.id, sharedEvent.id];
 manualState.resources.push(soloResource, sharedResource);
 mathsBubble.resourceIds = [soloResource.id, sharedResource.id];
 assert.equal(engine.renameBubble(mathsBubble.id, 'Maths focus'), true,
@@ -307,9 +317,15 @@ assert.deepEqual(Array.from(soloResource.bubbleIds), [splitId],
   'a resource used only by the separated task must move with that task');
 assert.deepEqual(Array.from(sharedResource.bubbleIds).sort(), [mathsBubble.id, splitId].sort(),
   'a resource shared with tasks left behind must remain linked to both Bubbles');
+assert.deepEqual(Array.from(soloEvent.bubbleIds), [splitId],
+  'a Calendar event used only by the separated task must move to its new Bubble');
+assert.deepEqual(Array.from(sharedEvent.bubbleIds).sort(), [mathsBubble.id, splitId].sort(),
+  'a Calendar event shared with remaining tasks must remain linked to both Bubbles');
 engine.reconcile(manualState);
 assert.ok(manualState.bubbles.some(item => item.id === splitId),
   'manual split assignments must survive automatic reconciliation');
+assert.deepEqual(Array.from(soloEvent.bubbleIds), [splitId],
+  'Calendar event assignments must survive reconciliation without returning to the old Bubble');
 assert.equal(engine.mergeBubbles(splitId, historyBubble.id), true,
   'users must be able to merge one Bubble into another');
 assert.ok(!manualState.bubbles.some(item => item.id === splitId),
