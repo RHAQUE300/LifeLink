@@ -238,13 +238,11 @@ assert.match(visualAuditStyles[1], /@media\(max-width:620px\)[\s\S]*?#af-head[\s
   'the full-screen AI header must use a bounded two-row layout on narrow screens');
 assert.match(visualAuditStyles[1], /#af-head>#af-model[\s\S]*?min-width:0/,
   'the AI model selector must shrink within the available phone width');
-assert.match(html, /function setIslandViewportPosition\(island,left,top\)/,
+assert.match(html, /function clampLifeLinkIslandPosition\(island,viewportWidth=innerWidth,viewportHeight=innerHeight\)/,
   'floating AI Island movement must be constrained to the visible viewport');
-assert.match(html, /function constrainIslandToViewport\(\)/,
-  'saved AI Island positions must be re-constrained after viewport changes');
-assert.match(html, /classList\.contains\('google-manager-open'\)\)return/,
-  'the maximised Google manager must not be moved by the floating-island drag handler');
-assert.match(html, /window\.addEventListener\('resize',[\s\S]*?constrainIslandToViewport\(\)/,
+assert.match(html, /function clampLifeLinkIslandPosition[\\s\\S]*?classList\\?\.contains\\('google-manager-open'\\)\\)return false/,
+  'the expanded Google manager must remain fixed rather than being dragged with the floating Island');
+assert.match(html, /window\\.addEventListener\\('resize',\\(\\)=>clampLifeLinkIslandPosition\\(isl\\)\\)/,
   'a resized window must bring a previously positioned AI Island back into view');
 for (const name of [
   'AppToolbarBackdrop','AppDockBackdrop','AppRailBackdrop','AppHomeBackdrop','AppBottomBackdrop',
