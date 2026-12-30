@@ -12410,7 +12410,12 @@ function lifeLinkBubbleCancelProviderDeletes(task,outcome){
     const key=String(link.accountId||'')+':'+String(link.listId||'')+':'+String(link.taskId||'');
     if(link.taskId&&!wasPending.has(key)){link.taskId='';link.remoteDeleted=true;}
    });
-   if(links.length&&!links.some(link=>link.taskId))task.microsoft365TaskId='';
+   const primaryLink=links[0]||null;
+   if(primaryLink){
+    task.microsoft365TaskId=String(primaryLink.taskId||'');
+    task.microsoft365TaskListId=String(primaryLink.listId||'');
+    task.microsoft365RemoteDeleted=primaryLink.remoteDeleted===true;
+   }else task.microsoft365TaskId='';
   }
   clearTimeout(microsoftSyncDebounce);
  }catch(error){console.warn('Could not clear queued Microsoft deletion while undoing Bubble action:',error)}
