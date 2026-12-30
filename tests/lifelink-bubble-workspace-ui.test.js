@@ -60,7 +60,7 @@ assert.ok(html.includes("bubbleDeleteUndoTask:()=>lifeLinkBubbleDeleteUndoTask")
   "archived Home and expanded task rows must expose permanent deletion");
 assert.ok(html.includes("lifeLinkBubblePrepareProviderUndo(snapshot,entry.outcome)"),
   "Undo must prepare provider-specific task restoration before queueing the restored task");
-assert.ok(html.includes("Preserve Google pendingDeletes intact") && html.includes("Preserve Microsoft pendingDeletes as well"),
+assert.ok(html.includes("Keep Google pendingDeletes intact") && html.includes("Preserve Microsoft pendingDeletes as well"),
   "Undo must preserve provider delete queues so the old remote task is deleted before a restored task is recreated");
 assert.ok(html.includes("link.taskId='';link.remoteDeleted=true;"),
   "Undo after a dismissal must clear deleted provider IDs so restored tasks are created under fresh remote IDs");
