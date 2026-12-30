@@ -45,3 +45,7 @@ Regression coverage now asserts the AI header's narrow-screen structure, viewpor
 ## Follow-up verification boundary
 
 These changes are source-driven and covered by the repository's regression suite and Windows compilation workflow. No attached live LifeLink session, running WebView2 window, or physical phone/Windows display was available for screenshot comparison in this pass. The audit therefore does not claim pixel-by-pixel visual certification or device-specific font rasterisation testing.
+
+## Microsoft To Do time-zone parsing follow-up — 30 December 2026
+
+Microsoft Graph `dateTimeTimeZone` due values may carry Windows time-zone identifiers. LifeLink now maps common Windows zones to IANA zones and converts their wall-clock values using the zone's date-specific daylight-saving rules. Explicit UTC offsets remain handled by the existing UTC parser; unknown/custom zones and values without a declared zone preserve the provider-written calendar date rather than being guessed.
