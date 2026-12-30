@@ -10339,6 +10339,29 @@ function clampLifeLinkIslandPosition(island,viewportWidth=innerWidth,viewportHei
   island.style.right='auto';
   return true;
 }
+function setIslandViewportPosition(island,left,top){
+  if(!island||island.classList.contains('google-manager-open'))return;
+  const margin=12,rect=island.getBoundingClientRect();
+  const width=Math.min(island.offsetWidth||rect.width,Math.max(0,window.innerWidth-margin*2));
+  const height=Math.min(island.offsetHeight||rect.height,Math.max(0,window.innerHeight-margin*2));
+  const maxLeft=Math.max(margin,window.innerWidth-width-margin);
+  const maxTop=Math.max(margin,window.innerHeight-height-margin);
+  const safeLeft=Number.isFinite(left)?left:island.offsetLeft;
+  const safeTop=Number.isFinite(top)?top:island.offsetTop;
+  island.style.left=Math.min(maxLeft,Math.max(margin,safeLeft))+'px';
+  island.style.top=Math.min(maxTop,Math.max(margin,safeTop))+'px';
+  island.style.right='auto';
+}
+function constrainIslandToViewport(){
+  const island=$('#island');
+  if(!island||island.classList.contains('google-manager-open'))return;
+  if(!island.style.left&&!island.style.top)return;
+  setIslandViewportPosition(
+    island,
+    island.style.left?Number.parseFloat(island.style.left):island.offsetLeft,
+    island.style.top?Number.parseFloat(island.style.top):island.offsetTop
+  );
+}
 function applyLifeLinkUiLayout(){
   if(!S?.loggedIn)return;
   const layout=S.uiLayout&&typeof S.uiLayout==='object'?S.uiLayout:{};
@@ -10352,6 +10375,7 @@ function applyLifeLinkUiLayout(){
   }
   if(typeof layout.dockOpenWidth==='string'&&/^\d+(?:\.\d+)?px$/.test(layout.dockOpenWidth))
     document.documentElement.style.setProperty('--dock-open-width',layout.dockOpenWidth);
+  constrainIslandToViewport();
 }
 function openIsland(mode){
   const isl=$('#island'),tit=$('#island-title'),body=$('#island-body'),exp=$('#island-expand');
@@ -11838,12 +11862,9 @@ ish.onpointerdown=e=>{
 };
 document.addEventListener('pointermove',e=>{
   if(!isDragging||e.pointerId!==dragPointerId)return;
-  isl.style.left=(initialX+(e.clientX-startX))+'px';
-  isl.style.top=(initialY+(e.clientY-startY))+'px';
-  isl.style.right='auto';
-  clampLifeLinkIslandPosition(isl);
+  setIslandViewportPosition(isl,initialX+(e.clientX-startX),initialY+(e.clientY-startY));
 });
-window.addEventListener('resize',()=>clampLifeLinkIslandPosition(isl));
+window.addEventListener('resize',()=>constrainIslandToViewport());
 const stopIslandDrag=e=>{
   if(isDragging&&(e.pointerId===undefined||e.pointerId===dragPointerId)){
     isDragging=false;dragPointerId=null;isl.classList.remove('dragging');
