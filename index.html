@@ -936,6 +936,52 @@ header .smart-break-launcher{display:inline-grid;place-items:center;flex:0 0 38p
 .focus-workspace-overlay{animation:llCardArrive var(--ll-motion-enter) var(--ll-motion-ease),var(--ll-motion-ease)}
 @media(max-width:480px){.bub-group-head-row{align-items:stretch;flex-wrap:wrap}.bub-group-head-row>.bub-group-toggle{flex-basis:100%}.focus-bubble-launch{margin-left:auto}}
 </style>
+<style id="lifelink-bubble-header-layout-v1">
+/* Keep Bubble titles readable when the count and Focus workspace action share a row. */
+.bub-group-head-row{
+ display:grid;
+ grid-template-columns:minmax(0,1fr) auto;
+ align-items:start;
+ gap:8px;
+ min-width:0;
+}
+.bub-group-head-row>.bub-group-toggle{
+ display:grid;
+ grid-template-columns:30px minmax(0,1fr) 24px;
+ grid-template-rows:auto auto;
+ align-items:center;
+ gap:3px 9px;
+ width:100%;
+ min-width:0;
+}
+.bub-group-head-row>.bub-group-toggle>.num{grid-column:1;grid-row:1/3}
+.bub-group-head-row>.bub-group-toggle>.bub-group-title{
+ grid-column:2;grid-row:1;
+ min-width:0;
+ white-space:normal;
+ overflow-wrap:anywhere;
+}
+.bub-group-head-row>.bub-group-toggle>.bub-group-count{
+ grid-column:2;grid-row:2;
+ min-width:0;
+ max-width:100%;
+ white-space:normal;
+ overflow-wrap:normal;
+ line-height:1.3;
+}
+.bub-group-head-row>.bub-group-toggle>.bub-group-chevron{grid-column:3;grid-row:1/3}
+.bub-group-head-row>.focus-bubble-launch{grid-column:2;grid-row:1;justify-self:end;align-self:start}
+@media(max-width:760px){
+ .bub-group-head-row{grid-template-columns:minmax(0,1fr)}
+ .bub-group-head-row>.bub-group-toggle{grid-column:1}
+ .bub-group-head-row>.focus-bubble-launch{grid-column:1;grid-row:auto;justify-self:end}
+}
+@media(max-width:480px){
+ .bub-group-head-row{align-items:stretch;flex-wrap:wrap}
+ .bub-group-head-row>.bub-group-toggle{grid-template-columns:30px minmax(0,1fr) 24px}
+ .bub-group-head-row>.focus-bubble-launch{margin-left:auto}
+}
+</style>
 <style id="lifelink-smart-break-and-bubble-motion">
 .smart-break-backdrop{position:fixed;inset:0;z-index:9998;background:rgba(5,8,16,.76);backdrop-filter:blur(8px) saturate(.68);-webkit-backdrop-filter:blur(8px) saturate(.68);animation:smartBreakBackdropIn var(--ll-motion-enter) var(--ll-motion-ease) both}
 .smart-break-backdrop[hidden]{display:none!important}
