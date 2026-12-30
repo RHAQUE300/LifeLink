@@ -4,24 +4,26 @@
 **Updated:** 30 December 2026  
 **Companion:** [Architecture](ARCHITECTURE.md)
 
-## Current build status — 30 December 2026 (main branch)
+## Current build status — 30 December 2026 (Windows ARM64 development branch / PR #159)
 
-This snapshot supersedes the older 25 December status table below in the historical phase notes. It reflects the merged Windows workspace and account-connection work, not a claim that every provider or platform has been manually validated.
+This snapshot records the merged mainline baseline plus the additional product implementation in the active Windows-first PR #159 branch. The PR branch is not yet merged. Automated checks cover source-level and build behaviour; they do not replace Surface Pro 11 acceptance or live provider-account testing.
 
 | Area | Current status | Evidence / boundary |
 |---|---|---|
 | Core task outcomes | Implemented | Complete, Dismiss, overdue classification, outcome history and legacy migration have regression coverage. |
 | Reality vs. Intention and calendar history | Implemented | Outcome summaries, immutable deadline markers and continuous weekly/monthly buckets are covered by regression tests. |
-| Page Progress | Partially implemented | Persisted page records, editable checklists, task/daily-progress linkage, stable step IDs and completion state matched by normalised text/section across reorder and refresh are covered by regression tests; richer navigation-to-progress binding still needs product-level validation. |
+| Page Progress | Implemented baseline | Persisted page records, editable checklists, task/daily-progress linkage, stable step IDs and completion state matched by normalised text/section across reorder and refresh are regression-covered. Successful WebView2 navigation updates active page identity, invalidates stale reader state and rebinds checklist controls without creating a task. Browser-driven DOM/action acceptance remains external validation. |
 | Semantic Page Engine | Implemented baseline | Structured-page analysis, conservative step extraction and safe native content reconstruction work where the page content is accessible. This is not a universal website clone. |
-| Windows Original browser runtime | Implemented baseline | WebView2 hosts original sites in independent, resizable panes with popup handling, browser controls and a persistent local profile. Provider policies and site-specific behaviour still apply. |
-| Task Bubbles and workspace links | Implemented baseline | Website resources, task links and Calendar event/meeting links can be grouped; Bubble workspaces carry their Bubble identity into native panes, reveal the Open Windows rail and use per-pane snapshot updates. |
-| Apps navigation | Implemented | Native Apps navigation is restored after host capability readiness and on signed-in workspace entry. |
+| Windows Original browser runtime | Implemented baseline | WebView2 hosts original sites in independent, resizable panes with popup handling, browser controls and a persistent local profile. Successful navigation is reported back to the web shell; provider policies and site-specific behaviour still apply. |
+| Installed Windows PWAs | Implemented baseline | Chromium Start Menu PWA shortcuts retain app identity and attempt to resolve the installed manifest start URL using safe HTTP(S) URLs. A verified destination is carried into the Apps tile for WebView2 launch; unresolved PWAs retain their native launch path instead of guessing a URL. |
+| Task Bubbles and workspace links | Implemented baseline with user controls | Automatic task grouping, resource/event links, low-confidence suggestions, related-resource intelligence, selected-task Bubble creation, and user-managed rename/merge/split are implemented. Manual changes persist through reconciliation; task-only and shared resource/calendar links are preserved. WebView2 panes retain Bubble identity and per-pane snapshots. |
+| Resource Index and source sync | Implemented baseline | Stable resource identity, conservative deduplication and non-destructive source observations cover approved Browser Vault bookmarks/history while unlocked, LifeLink quicklinks, installed-PWA metadata, manual additions, search/filter and availability reporting. Locked/unavailable sources are not treated as empty and do not delete durable resources. |
+| Apps navigation | Implemented | Native Apps navigation is restored after host capability readiness and on signed-in workspace entry. My Apps includes consent-gated Smart Organise with preview, audit history and undo; Resources exposes search, availability, source observations and Bubble links. |
 | Google connections and sync | Implemented for supported services | Multi-account connection, account-scoped Task sync and supported Calendar/Drive context are covered by existing integration tests; provider permissions still govern availability. |
 | Microsoft 365 connections | Implemented connection foundation | Personal, family-managed and school/work account paths coexist; personal uses one unified consumer Microsoft 365 connection, with an explicit account-type picker. Live consent still needs a real personal account. |
 | Microsoft AI context | Implemented bounded coverage | The deep scan reads up to 50 contact summaries (name/role/company only) and up to 10 recent OneNote page bodies (sanitised), with account-scoped sources and opaque OData pagination. |
-| Microsoft synchronisation | Partial by design | Continuous two-way mirroring is implemented for Microsoft To Do and Outlook Calendar. Contacts and OneNote are read-only AI context sources in this implementation; other M365 services are connector/AI sources where implemented, not full local bidirectional mirrors. |
-| Windows packaging and updater | Implemented in CI | MSI, bundled Setup EXE, portable ZIP and architecture-specific feeds are built for ARM64, x64 and x86. Automated builds do not prove physical-device behaviour. |
+| Microsoft synchronisation | Partial by design | Continuous two-way mirroring is implemented for Microsoft To Do and Outlook Calendar. Contacts and OneNote now have account-scoped in-app management surfaces: Outlook contact create/read/update/delete and OneNote notebook/page browse/read/create/append/replace/delete. These direct writes are not a continuously mirrored local cache; live personal-account permissions and endpoint behaviour still need verification. |
+| Windows packaging and updater | Implemented baseline | CI builds ARM64, x64 and x86 runtimes, MSIs, bundled Setup EXEs, portable ZIPs and Velopack feeds. The desktop host checks the compatible GitHub release feed, stages the newest update, reports progress/readiness and applies it on exit. Release signing and installed-device rollback acceptance remain external. |
 | VPN functionality | Removed | No VPN client, runtime, connector or tunnel-management feature is intended to ship. Obsolete source/test references are removed and guarded by regression checks. |
 | macOS application | Deferred | Windows ARM64 remains the priority until the Windows desktop experience is physically tested and accepted. |
 | Hosted PWA constraints | By design | Browser CORS, same-origin, framing, OAuth and permission policies are not bypassed. Blocked sites use an honest browser fallback. |
@@ -38,15 +40,14 @@ This snapshot supersedes the older 25 December status table below in the histori
 - The current Windows packages are not signed with a LifeLink code-signing certificate; Windows SmartScreen/unknown-publisher prompts may appear.
 - No claim is made that every website can be embedded, reconstructed, authenticated or kept signed in. Browser and provider security boundaries remain in force.
 
-### Remaining work that requires external validation or further product implementation
+### Remaining work that requires external validation or owner-controlled credentials
 
-1. **Surface Pro 11 acceptance:** install the ARM64 Setup EXE and test startup, WebView2 responsiveness, three-pane layout, Bubble grouping/opening, side-rail behaviour, navigation, popup handling, session persistence, permissions and Waydroid/app launch.
-2. **Live Microsoft personal account:** complete the personal OAuth consent flow and verify Outlook, Calendar, To Do, Contacts, OneDrive and OneNote with the real consumer account. Test Excel workbook operations separately because consumer API coverage differs. Do not assume that granting one scope proves every endpoint works.
-3. **Broader M365 parity:** implement contact and OneNote write-back only after adding the native user-facing service surfaces and defining service-specific conflict, deletion, throttling and recovery semantics. Do not label connector/AI ingestion as full sync.
-4. **Page Engine completion:** connect more desktop navigation actions to the shared PageProgress/action model, enrich component-level rendering where the source is available, and add browser-driven tests for actual DOM interactions.
-5. **Compatibility and accessibility:** perform manual keyboard, screen-reader, reduced-motion, small-screen and browser-profile/session-clearing checks on supported environments.
-6. **Windows distribution:** code signing requires a real certificate and owner-controlled secret; verify update installation/rollback behaviour on the installed ARM64 app.
-7. **macOS:** keep deferred until Windows is finished and accepted; do not let macOS packaging block Windows work.
+1. **Surface Pro 11 acceptance:** install the ARM64 Setup EXE and test startup, real WebView2 responsiveness, three-pane layout, Bubble grouping and manual controls, side-rail behaviour, navigation, popup handling, session persistence, permissions and Waydroid/app launch.
+2. **Live Microsoft account:** complete the consumer OAuth consent flow and verify Contacts, OneNote, Outlook, Calendar and To Do against a real personal account. School/work tenant policy and service-specific permissions can restrict endpoints; CI cannot validate those account settings.
+3. **Page Engine browser acceptance:** run interactive tests on actual supported sites for component extraction, checklist actions, authentication/session behaviour, downloads, popup and permission handling. The navigation-to-PageProgress bridge is implemented and regression-tested, but arbitrary site DOM behaviour is not universal.
+4. **Compatibility and accessibility:** perform manual keyboard, screen-reader, reduced-motion, small-screen and browser-profile/session-clearing checks on supported environments.
+5. **Windows distribution:** code signing requires a real certificate and owner-controlled secret. Verify staged update installation and rollback on an installed ARM64 device; the build workflow alone cannot validate the owner’s certificate or machine state.
+6. **macOS:** keep deferred until Windows is finished and accepted; do not let macOS packaging block Windows work.
 
 ## Build order at a glance
 
@@ -326,14 +327,12 @@ The next architecture phase is defined in [WEB_FIRST_OS_ARCHITECTURE.md](./WEB_F
 - Fix the seven-point weekly chart: the long line-drawing dash offset previously used for weekly paths could leave them invisible. Monthly and weekly charts must both explicitly render their lines.
 - Keep regression tests for the chart renderer and disclosure CSS.
 
-### Architecture work
+### Architecture work — current Windows branch status
 
-1. Make Apps the unified application and browser-resource inventory, with opt-in incremental sync for supported bookmarks, quicklinks, history and connected-service resources.
-2. Introduce a stable Resource Index and conservative deduplication.
-3. Build Resource Intelligence and a Bubble Engine that distinguishes actual activities from passive browsing/bookmark discovery.
-4. Attach resources to Bubbles through a many-to-many relationship and open the original resource from the web-first Workspace Runtime.
-5. Preserve existing task states, calendar date anchoring, analytics, checklists and user-authored decisions.
-6. Keep passwords, cookies, autofill values and authentication tokens out of LifeLink's resource/account data. Reuse browser/OS password managers and persistent browser profiles without extracting secrets.
-7. Design the installer Update Manager now, but implement native installation/update execution with the desktop installer. Verify signed release manifests and artifacts, preserve user data, and support rollback.
-
-The immediate UI/chart fixes are implemented in the current branch. The resource graph, automatic Bubble generation, expanded browser quicklink sync and native installer updater remain planned implementation phases rather than being represented as finished functionality.
+1. **Apps and Resource Index:** implemented baseline for approved Browser Vault bookmarks/history (only while unlocked), LifeLink quicklinks, installed-PWA metadata and user-added resources. Source observations are timestamped and non-destructive; locked or disconnected sources are reported unavailable rather than treated as empty.
+2. **Resource Intelligence:** implemented conservative URL deduplication and explainable resource relationships using shared task, event, Bubble and content evidence. Lower-confidence matches are reviewable suggestions; passive browsing does not create tasks.
+3. **Bubble Engine:** automatic task grouping, resource/event relationships, selected-task manual Bubble creation, rename, merge, split, and persistence of user overrides through reconciliation are regression-covered.
+4. **Workspace Runtime:** the Windows host opens original sites in persistent WebView2 panes, preserves Bubble identity, handles popups, and reports successful navigation back to the Page Engine so Page Progress rebinds to the active page without creating tasks.
+5. **User data and credentials:** existing task states, calendar date anchoring, analytics, checklists and user decisions remain preserved. Passwords, cookies, autofill values and authentication tokens remain outside LifeLink's resource/account data.
+6. **Windows Update Manager:** the desktop host uses the Velopack GitHub release feed to check once for the newest compatible release, stage that update, report progress and apply it on exit. Signature/certificate ownership and physical install/rollback acceptance remain external.
+7. **Remaining scope:** extend only where additional supported browser/provider APIs expose safe metadata; validate actual site DOM interactions, live Microsoft account permissions, accessibility, device performance and the installed update/rollback path.
