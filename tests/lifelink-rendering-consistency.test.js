@@ -283,4 +283,16 @@ assert.match(railResize[1], /AppOverlayCanvas\.ActualHeight - AppWorkspaceTopIns
 
 assert.match(html, /justify-content:space-between;margin-bottom:8px;gap:6px;flex-wrap:wrap[\s\S]*?white-space:nowrap;flex:0 0 auto/,
   'the compact AI Island header must wrap its action group instead of splitting New chat/Open full chat labels across lines');
+
+const sharedIslandSurface = html.match(/<style id="lifelink-shared-island-webview2-surface-v1">([\\s\\S]*?)<\\/style>/);
+assert.ok(sharedIslandSurface, 'all top-bar Island modes must use the shared WebView2-safe surface rules');
+assert.match(sharedIslandSurface[1], /#island\\{[\\s\\S]*?isolation:isolate[\\s\\S]*?contain:paint[\\s\\S]*?background:rgb\\(248,250,255\\)!important[\\s\\S]*?backdrop-filter:none!important/,
+  'the shared Island shell must paint an opaque isolated surface instead of sampling the desktop through glass transparency');
+assert.match(sharedIslandSurface[1], /#island-body\\{[\\s\\S]*?min-width:0[\\s\\S]*?min-height:0[\\s\\S]*?overscroll-behavior:contain/,
+  'every Island body must be shrinkable and independently scrollable inside the shared host');
+assert.match(sharedIslandSurface[1], /\\[data-theme=dark\\] #island\\{[\\s\\S]*?background:rgb\\(18,20,26\\)!important/,
+  'the shared opaque Island surface must also retain a dark-mode backing');
+assert.match(html, /function openIsland\\(mode\\)[\\s\\S]*?isl\\.classList\\.add\\('open'\\)/,
+  'AI, notifications, settings, account and Google panels must continue to open through the shared Island shell');
+
 console.log('LifeLink rendering consistency, responsive AI Island, native theme, CSS integrity, and desktop layout regressions passed.');
