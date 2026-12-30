@@ -49,3 +49,13 @@ These changes are source-driven and covered by the repository's regression suite
 ## Microsoft To Do time-zone parsing follow-up — 30 December 2026
 
 Microsoft Graph `dateTimeTimeZone` due values may carry Windows time-zone identifiers. LifeLink now maps common Windows zones to IANA zones and converts their wall-clock values using the zone's date-specific daylight-saving rules. Explicit UTC offsets remain handled by the existing UTC parser; unknown/custom zones and values without a declared zone preserve the provider-written calendar date rather than being guessed.
+
+
+## Shared top-bar Island WebView2 rendering follow-up — 30 December 2026
+
+- All AI, notification, settings, account/profile and Google panels share the same top-bar Island shell. Its backing is now explicitly opaque and isolated so WebView2 composition does not expose the native desktop surface through translucent glass pixels.
+- The shared header and body are shrinkable, clipped and independently scrollable; controls and media are constrained to the available width.
+- Light and dark themes receive explicit opaque surfaces, with compact viewport sizing for narrow windows.
+- The PWA shell cache advances to `v31-shared-island-webview2-surface` so installed clients receive the shared-surface update.
+
+Automated regression coverage verifies the shared open path, opaque light/dark surfaces and constrained body layout. A live Windows WebView2 visual retest remains necessary to confirm the screenshot symptom is gone on-device.
