@@ -2,7 +2,16 @@
 (function(root){
 'use strict';
 const text=(v,n=500)=>String(v==null?'':v).replace(/\s+/g,' ').trim().slice(0,n);
-const safeUrl=value=>{try{const u=new URL(String(value||'').trim());if(!['http:','https:'].includes(u.protocol)||u.username||u.password)return '';const f=u.hash;const isRoute=/^#!|[\\/=]/.test(f)&&!f.startsWith('#:~:');const hasSecret=/(token|secret|password|passwd|session|signature|key|code|auth)[^=&\\/]*=/i.test(f);if(!isRoute||hasSecret)u.hash='';return u.href;}catch(_){return '';}};
+const decodeFragment=value=>{try{return decodeURIComponent(String(value||''));}catch(_){return String(value||'');}};
+const sensitiveFragment=value=>{
+ const decoded=decodeFragment(value).replace(/\+/g,' ');
+ return decoded.split(/[&;]/).some(part=>{
+  const key=decodeFragment(part.split('=')[0]).split('?').pop().split('/').pop().trim().toLowerCase();
+  return /^(?:access[_-]?token|id[_-]?token|refresh[_-]?token|oauth[_-]?token|token|secret|client[_-]?secret|password|passwd|session|sessionid|signature|sig|key|api[_-]?key|code|auth|authorization|auth_token)$/i.test(key);
+ });
+};
+const routeFragment=value=>{const decoded=decodeFragment(value);return decoded.startsWith('!')||decoded.includes('/')||decoded.includes('=');};
+const safeUrl=value=>{try{const u=new URL(String(value||'').trim());if(!['http:','https:'].includes(u.protocol)||u.username||u.password)return '';const fragment=u.hash.slice(1);if(!fragment||sensitiveFragment(fragment)||!routeFragment(fragment))u.hash='';return u.href;}catch(_){return '';}};
 const hash=value=>{let h=2166136261;for(const c of String(value)){h^=c.charCodeAt(0);h=Math.imul(h,16777619);}return(h>>>0).toString(36);};
 const unique=values=>Array.from(new Set((Array.isArray(values)?values:[]).filter(Boolean).map(String)));
 function ensure(state){
@@ -24,6 +33,7 @@ function upsert(state,input){
  const url=safeUrl(input.url||input.href);if(!url)return null;
  const sourceId=text(input.sourceId||input.sourceRef||'manual',180),itemId=text(input.sourceItemId||input.id||url,240),key=sourceId+':'+itemId;
  let r=find(state,url),changed=false,now=Date.now();
+ if(r?.supersededByRoute){delete r.supersededByRoute;changed=true;}
  if(!r){r={id:'resource:'+hash(url),canonicalUrl:url,url,title:text(input.title,180)||new URL(url).hostname,type:text(input.type||'web',40),sourceRefs:[],sourceTypes:[],sourceObservations:[],taskIds:[],eventIds:[],bubbleIds:[],availability:'available',createdAt:now,updatedAt:now,acquisition:text(input.acquisition||'local-metadata',60)};state.resources.push(r);changed=true;}
  for(const k of ['sourceRefs','sourceTypes','sourceObservations','taskIds','eventIds','bubbleIds'])if(!Array.isArray(r[k]))r[k]=[];
  if(!r.sourceRefs.includes(key)){r.sourceRefs.push(key);changed=true;}
@@ -80,6 +90,6 @@ function removeSourceObservation(state,sourceId,itemId){
  state.resources.forEach(r=>{if(!r||!Array.isArray(r.sourceObservations))return;const o=r.sourceObservations.find(x=>x&&x.key===key);if(!o)return;o.status='absent';o.lastAbsentAt=now;r.availability=availability(r);r.updatedAt=now;changed=true;});
  return changed;
 }
-function list(state,options){if(!state||!Array.isArray(state.resources))return[];const o=options||{};return state.resources.filter(r=>{if(!r)return false;if(o.availability&&r.availability!==o.availability)return false;if(o.sourceId&&!(r.sourceObservations||[]).some(x=>x&&x.sourceId===o.sourceId))return false;if(o.query&&!(String(r.title||'')+' '+String(r.url||'')).toLowerCase().includes(text(o.query,160).toLowerCase()))return false;return true;});}
+function list(state,options){if(!state||!Array.isArray(state.resources))return[];const o=options||{};return state.resources.filter(r=>{if(!r)return false;if(r.supersededByRoute&&!o.includeSuperseded)return false;if(o.availability&&r.availability!==o.availability)return false;if(o.sourceId&&!(r.sourceObservations||[]).some(x=>x&&x.sourceId===o.sourceId))return false;if(o.query&&!(String(r.title||'')+' '+String(r.url||'')).toLowerCase().includes(text(o.query,160).toLowerCase()))return false;return true;});}
 root.LifeLinkResourceIndex={ensure,safeUrl,upsert,syncSource,markSourceUnavailable,removeSourceObservation,list};
 })(typeof window!=='undefined'?window:globalThis);
