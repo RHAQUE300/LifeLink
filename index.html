@@ -95,7 +95,7 @@ input,select,textarea{border:1px solid rgba(0,0,0,.1);background:rgba(255,255,25
 #toast.open{opacity:1;transform:translateY(0) scale(1);pointer-events:auto;visibility:visible}
 
 #island{
-  position:fixed;top:80px;right:24px;width:400px;max-height:82vh;z-index:50;
+  position:fixed;top:80px;right:24px;width:400px;max-height:min(82vh,calc(100vh - 96px));z-index:50;
   display:flex;flex-direction:column;
   box-shadow:0 16px 48px rgba(30,40,90,.22);overflow:hidden;
   opacity:0;transform:translateY(-14px) scale(0.96);pointer-events:none;visibility:hidden;
