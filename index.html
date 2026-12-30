@@ -3852,6 +3852,8 @@ function lifeLinkDesktopMessage(event){
    activeBrowserApp.url=navigated;
    const address=$('#browser-url');if(address)address.value=navigated;
    if(previousKey!==nextKey){
+    // Do not carry the previous page's task binding onto a different URL.
+    activeBrowserApp.linkedTaskId='';
     lpeFetchToken++;
     activeLPEModel=null;
     const panel=$('#lpe-native-view');
