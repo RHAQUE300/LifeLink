@@ -189,6 +189,13 @@ const manyPages = vaultScope.LifeLinkBrowserVault.cleanRecords(Array.from({ leng
 assert.equal(manyPages.length, 80, 'page captures must be capped at the 80 most recently updated pages');
 assert.equal(manyPages.some(item => item.id === 'page-cap-0'), false);
 assert.equal(manyPages.some(item => item.id === 'page-cap-80'), true);
+const mergedPages = vaultScope.LifeLinkBrowserVault.mergeRecords(
+  Array.from({ length: 80 }, (_, i) => ({ id: 'left-page-' + i, kind: 'page', url: 'https://left.example/' + i, updatedAt: i + 1 })),
+  Array.from({ length: 80 }, (_, i) => ({ id: 'right-page-' + i, kind: 'page', url: 'https://right.example/' + i, updatedAt: i + 81 }))
+);
+assert.equal(mergedPages.length, 80, 'merging two individually capped vaults must still retain only 80 pages');
+assert.equal(mergedPages.every(item => item.id.startsWith('right-page-')), true,
+  'merged page retention must keep the 80 most recently updated captures across both vaults');
 const unknownKind = vaultScope.LifeLinkBrowserVault.mergeRecords([
   { kind: 'secret', url: 'https://example.com/item', title: 'Unknown' }
 ], []);
