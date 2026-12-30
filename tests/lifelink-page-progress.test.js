@@ -183,5 +183,16 @@ assert.ok(html.includes("attributes+=' data-step-id=\"'+esc(stored.id)+'\"'"),
 assert.ok(html.includes('lpeTrackSuggestedProgress:()=>lpeTrackProgress(true)'),
   'low-confidence extraction must expose a user-reviewed checklist action');
 
-console.log('LifeLink Page Progress URL identity, reordered native DOM interactions and confidence-gated tracking tests passed.');
+
+const navigationHandlerStart = html.indexOf("if(message.type==='lifelink.websiteNavigated')");
+const navigationHandlerEnd = html.indexOf("}else if(message.type==='lifelink.websiteBookmark')", navigationHandlerStart);
+assert.ok(navigationHandlerStart >= 0 && navigationHandlerEnd > navigationHandlerStart,
+  'native WebView2 navigation must be reconciled by the desktop message handler');
+const navigationHandler = html.slice(navigationHandlerStart, navigationHandlerEnd);
+assert.match(navigationHandler, /if\(previousKey!==nextKey\)\{[\s\S]*?activeBrowserApp\.linkedTaskId='';/,
+  'changing page identity must clear the previous page task binding');
+assert.match(navigationHandler, /previousKey=lpePageProgressKey[\s\S]*?nextKey=lpePageProgressKey/,
+  'fragment-only navigation must keep the same canonical Page Progress identity');
+
+console.log('LifeLink Page Progress navigation, URL identity, native DOM interactions and confidence-gated tracking tests passed.');
 
