@@ -21,9 +21,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Check out repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
       - name: Set up Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: 22
       - name: Validate both companion manifests and JavaScript
@@ -46,7 +46,7 @@ jobs:
           cp browser-extension/vault.js browser-extension/service-worker.js browser-extension/content.js browser-extension/popup.html browser-extension/popup.js browser-extension/README.md artifacts/firefox/
           (cd artifacts/firefox && zip -qr ../LifeLink-Browser-Companion-Firefox.zip .)
       - name: Upload browser companion packages
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: LifeLink-Browser-Companions
           path: artifacts/*.zip
