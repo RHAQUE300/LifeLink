@@ -28,4 +28,6 @@ assert.ok(appHtml.includes('resourcerename:()=>'),'users must be able to rename 
 assert.ok(appHtml.includes('function lifeLinkSyncResourceIndexSources('),'Resource Index must reconcile approved browser bookmarks/history, quicklinks and installed PWA sources');
 assert.ok(appHtml.includes('index.syncSource(S,sourceId,snapshot.type,snapshot.items)'),'source snapshots must use non-destructive reconciliation');
 assert.ok(appHtml.includes('lifeLinkBrowserVaultIsUnlocked()'),'locked Browser Vault must not be treated as an empty source snapshot');
+assert.ok(appHtml.includes("index.markSourceUnavailable(S,id,'vault-locked')"),'locking the Browser Vault must mark imported browser observations unavailable without clearing resources');
+assert.ok(appHtml.includes('app.isPwa&&(app.startUrl||app.url)'),'installed PWAs must be indexed from their native startUrl field');
 console.log('LifeLink Resource Index in-app management regressions passed.');
