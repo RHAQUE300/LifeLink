@@ -38,7 +38,7 @@ assert.ok(html.includes('lifeLinkSoundCategoryKeys'), 'sound categories must be 
 assert.ok(html.includes("playLifeLinkSound('task-complete','feedback')"), 'task completion must use the sonic identity');
 assert.ok(html.includes("type:'lifelink.soundPreferences'"), 'desktop host must receive current lifecycle sound preferences');
 const shellVersion = worker.match(/^const VERSION = "([^"]+)";$/m);
-assert.ok(shellVersion && /^v\\d+-[a-z0-9-]+$/i.test(shellVersion[1]),
+assert.ok(shellVersion && /^v[0-9]+-[a-z0-9-]+$/i.test(shellVersion[1]),
   'PWA shell cache must use an explicit version so offline asset changes invalidate previous caches');
 assert.notEqual(shellVersion[1], 'v26-resource-graph-microsoft-workspace-offline',
   'PWA shell cache must advance beyond the older Resource Index cache version');
