@@ -294,4 +294,20 @@ assert.match(sharedIslandSurface[1], /\[data-theme=dark\] #island\{[\s\S]*?backg
 assert.match(html, /function openIsland\(mode\)[\s\S]*?isl\.classList\.add\('open'\)/,
   'AI, notifications, settings, account and Google panels must continue to open through the shared Island shell');
 
+
+const sharedIslandSurface = html.match(/<style id="lifelink-shared-island-webview2-surface-v1">([\\s\\S]*?)<\\/style>/);
+assert.ok(sharedIslandSurface, 'all top-bar Island modes must use the shared WebView2-safe surface rules');
+assert.match(sharedIslandSurface[1], /body\\.lifelink-native-host #island\\{[\\s\\S]*?background:rgb\\(248,250,255\\)!important[\\s\\S]*?backdrop-filter:none!important/,
+  'the native Island shell must paint an opaque isolated surface instead of sampling desktop pixels through glass transparency');
+assert.match(sharedIslandSurface[1], /html\\[data-theme=dark\\] body\\.lifelink-native-host #island\\{[\\s\\S]*?background:rgb\\(18,20,26\\)!important/,
+  'the native Island shell must retain an opaque dark-mode backing');
+assert.match(sharedIslandSurface[1], /#island-body\\{[\\s\\S]*?min-width:0[\\s\\S]*?min-height:0[\\s\\S]*?overscroll-behavior:contain/,
+  'the shared Island body must remain shrinkable and scrollable within its host');
+assert.match(html, /lifeLinkDesktopHostReady=true;[\\s\\S]*?document\\.body\\.classList\\.add\\('lifelink-native-host'\\)/,
+  'the opaque backing must be enabled after the native host handshake');
+assert.ok(html.includes("if(window.__LIFELINK_NATIVE_MAC__===true||typeof window.chrome?.webview?.postMessage==='function')document.body.classList.add('lifelink-native-host');"),
+  'WebView2 and native Mac hosts must receive the native-safe Island backing before the first paint');
+assert.match(html, /function openIsland\\(mode\\)[\\s\\S]*?isl\\.classList\\.add\\('open'\\)/,
+  'AI, notifications, settings, account and Google panels must continue to share the same Island shell');
+
 console.log('LifeLink rendering consistency, responsive AI Island, native theme, CSS integrity, and desktop layout regressions passed.');
