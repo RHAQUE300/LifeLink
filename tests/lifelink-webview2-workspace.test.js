@@ -83,7 +83,8 @@ assert.match(host, /private WorkspacePane CreateWorkspacePaneShell/, 'native wor
 const paneShell = host.slice(host.indexOf('private WorkspacePane CreateWorkspacePaneShell'), host.indexOf('private async Task<WorkspacePane> CreateWorkspacePaneAsync'));
 assert.doesNotMatch(paneShell, /Close this website window|close\.Click|header\.Children\.Add/, 'each website pane must not create a second window titlebar or close strip');
 assert.match(paneShell, /CornerRadius = new CornerRadius\(18\)/, 'website pane clipping must remain softly rounded');
-assert.match(host, /const double top = 88;/, 'the WebView2 pane must have a uniform gap below the LifeLink homepage header');
+assert.match(host, /private const double AppWorkspaceTopInset = 88d;/, 'the WebView2 pane must retain the shared 88px gap below the LifeLink homepage header');
+assert.match(host, /const double top = AppWorkspaceTopInset;/, 'WebView2 pane and Open Windows rail positioning must use the same top inset');
 assert.match(host, /frame\.MouseMove \+= WorkspacePaneHeader_MouseMove/, 'pane drag-to-arrange must remain available without a separate titlebar');
 assert.match(host, /private void CloseWorkspacePane\(WorkspacePane pane\)/, 'each pane must have an independent close path');
 assert.match(host, /private void ConfigureAppView\(WorkspacePane pane\)/, 'navigation must be configured per pane');
