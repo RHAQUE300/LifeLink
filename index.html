@@ -3835,13 +3835,13 @@ function lifeLinkDesktopMessage(event){
   closeBrowser();
  }else if(message.type==='lifelink.websiteNavigation'){
   const navigated=lpeSafePageUrl(message.url,location.href);
-  if(navigated)lifeLinkDesktopWebsiteUrl=navigated;
   const status=$('#browser-status');
   if(message.succeeded===false){
    if(status)status.textContent='Website navigation failed';
    return;
   }
   if(!navigated)return;
+  lifeLinkDesktopWebsiteUrl=navigated;
   lifeLinkBrowserRecordHistory(navigated,message.title||'');
   lifeLinkBrowserRecordActiveTab(navigated,message.title||'');
   const safe=recentSafeUrl(navigated);
