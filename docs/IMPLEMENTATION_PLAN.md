@@ -6,7 +6,7 @@
 
 ## Current build status — 30 December 2026 (merged Windows-first baseline)
 
-This snapshot reflects PR #159 merged into `main` at `bf93aac751a72e719481b25eb2627f282d7f762d` on 30 December 2026. The JavaScript regression workflow, Windows desktop build matrix, and Windows release workflow all completed successfully for that merge commit. These checks establish source-level, build, and packaging success; they do not replace Surface Pro 11 acceptance or live provider-account testing.
+This snapshot reflects PR #159 and PR #160 merged into `main` on 30 December 2026. The latest merge is `ed4208035f82d9cc4664337ec0678115e30b538f` (PR #160). The full JavaScript regression workflow passed on that merge. The Windows desktop build matrix and Windows release workflow passed on the preceding PR #159 merge; the post-PR #160 Windows release workflow is tracked separately and must finish before its packaging result is called green. Automated checks do not replace Surface Pro 11 acceptance or live provider-account testing.
 
 | Area | Current status | Evidence / boundary |
 |---|---|---|
@@ -30,12 +30,13 @@ This snapshot reflects PR #159 merged into `main` at `bf93aac751a72e719481b25eb2
 
 ### Validation and known boundaries
 
-- PRs #149, #151, #152, #153, #155, #156, #157 and #159 are merged into `main`; PR #154 was superseded by #155 and was not merged.
-- The latest verified merge commit is `bf93aac751a72e719481b25eb2627f282d7f762d` (PR #159).
-- On that exact merge commit, `Check LifeLink JavaScript` (run `52679088237`), `Build LifeLink Desktop` (run `52679088294`), and `Release LifeLink Desktop (Windows)` (run `52679088200`) all completed successfully. The release workflow's x64/x86/ARM64 package-and-release job passed every step and retained the `LifeLink-Windows-Installers-and-Portable-Fallbacks` artifact.
+- PRs #149, #151, #152, #153, #155, #156, #157, #159 and #160 are merged into `main`; PR #154 was superseded by #155 and was not merged.
+- The latest verified merge commit is `ed4208035f82d9cc4664337ec0678115e30b538f` (PR #160).
+- On the PR #160 merge commit, the full `Check LifeLink JavaScript` workflow passed (run `52682477523`). The PR-head run `52682270606` also passed the complete syntax/regression job, including the new route-fragment, Bubble migration and Microsoft To Do cases.
+- On the preceding PR #159 merge commit `bf93aac751a72e719481b25eb2627f282d7f762d`, `Check LifeLink JavaScript` (run `52679088237`), `Build LifeLink Desktop` (run `52679088294`), and `Release LifeLink Desktop (Windows)` (run `52679088200`) all completed successfully. The release workflow's x64/x86/ARM64 package-and-release job passed every step and retained the `LifeLink-Windows-Installers-and-Portable-Fallbacks` artifact.
 - The PR #159 pull-request checks also passed before merge: JavaScript regression run `52670623848` and Windows desktop build run `52670623865`.
-- GitHub Pages build and deployment passed on the #156 merge commit. The latest #159 merge validation additionally confirms the Windows release workflow completed successfully.
-- The release workflow packages Windows ARM64, x64 and x86 installers, portable fallbacks and update feeds. A successful CI release workflow is not a substitute for installing and exercising those packages on the target Surface Pro 11.
+- The post-PR #160 Windows release workflow is run `52682477616`; it was still running at this snapshot. Its result is not represented as passed until GitHub reports completion.
+- GitHub Pages build and deployment passed on the #156 merge commit. The Windows release workflow packages ARM64, x64 and x86 installers, portable fallbacks and update feeds. CI packaging does not substitute for installing and exercising those packages on the target Surface Pro 11.
 - The Windows ARM64 package has not been manually exercised on the Surface Pro 11 in this repository validation pass. CI compile/package success is not a substitute for checking real WebView2 interaction, performance, sign-in, popup and app-launch behaviour.
 - Personal Microsoft consent and service coverage have not been confirmed against a live personal account in this pass. School/work tenant restrictions cannot be changed by LifeLink.
 - The current Windows packages are not signed with a LifeLink code-signing certificate; Windows SmartScreen/unknown-publisher prompts may appear.
