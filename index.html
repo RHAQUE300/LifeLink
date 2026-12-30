@@ -7954,14 +7954,68 @@ function microsoftSyncTaskDueAsWritten(task){
   const value=task?.dueDateTime||task?.due_date_time;
   return String(value?.dateTime||(typeof value==="string"?value:"")).slice(0,10);
 }
-function microsoftSyncTaskDue(task){
-  const instant=microsoftSyncUtcInstant(task?.dueDateTime||task?.due_date_time);
-  if(!instant)return microsoftSyncTaskDueAsWritten(task);
-  return instant.getFullYear()+"-"+String(instant.getMonth()+1).padStart(2,"0")+"-"+String(instant.getDate()).padStart(2,"0");
+function microsoftSyncDateTimeInstant(value,sourceTimeZone){
+  const raw=String(value||"").trim();
+  if(!raw)return NaN;
+  if(/(?:Z|[+-]\d{2}:?\d{2})$/i.test(raw))return Date.parse(raw);
+  const match=raw.match(/^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})(?::(\d{2})(?:\.(\d{1,7}))?)?$/);
+  if(!match)return Date.parse(raw);
+  const milliseconds=Number(String(match[7]||"").padEnd(3,"0").slice(0,3)||0);
+  const wallClockUtc=Date.UTC(Number(match[1]),Number(match[2])-1,Number(match[3]),Number(match[4]),Number(match[5]),Number(match[6]||0),milliseconds);
+  const zone=microsoftSyncSourceTimeZone(sourceTimeZone);
+  if(!zone||/^(UTC|GMT|Z|ETC\/UTC|ETC\/GMT)$/i.test(zone))return wallClockUtc;
+  try{
+    const formatter=new Intl.DateTimeFormat("en-US",{timeZone:zone,year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",second:"2-digit",hourCycle:"h23"});
+    let candidate=wallClockUtc;
+    for(let attempt=0;attempt<4;attempt++){
+      const parts={};formatter.formatToParts(new Date(candidate)).forEach(part=>{if(part.type!=="literal")parts[part.type]=part.value});
+      const represented=Date.UTC(Number(parts.year),Number(parts.month)-1,Number(parts.day),Number(parts.hour),Number(parts.minute),Number(parts.second));
+      const next=wallClockUtc-(represented-candidate);
+      if(next===candidate)break;
+      candidate=next;
+    }
+    return candidate;
+  }catch(_){return NaN;}
 }
-function microsoftSyncTaskCompletedAt(task){
-  const instant=microsoftSyncUtcInstant(task?.completedDateTime,false);
-  return instant?instant.getTime():Date.parse(task?.completedDateTime?.dateTime||"")||0;
+function microsoftSyncTaskDue(task,localTimeZone){
+  const raw=task?.dueDateTime||task?.due_date_time||"";
+  const value=raw&&typeof raw==="object"?(raw.dateTime||raw.date_time||""):raw;
+  const textValue=String(value||"").trim();
+  if(!textValue)return "";
+  const dateOnly=textValue.match(/^(\d{4}-\d{2}-\d{2})$/);
+  if(dateOnly)return dateOnly[1];
+  const dateTime=textValue.match(/^(\d{4}-\d{2}-\d{2})[T ](\d{2}):(\d{2})(?::(\d{2})(?:\.\d+)?)?(Z|[+-]\d{2}:?\d{2})?$/i);
+  if(!dateTime)return (textValue.match(/^(\d{4}-\d{2}-\d{2})/)||[])[1]||"";
+  const sourceZone=raw&&typeof raw==="object"?(raw.timeZone||raw.timezone||""):"";
+  const sourceIsUtc=/^(UTC|GMT|Z|ETC\/UTC|ETC\/GMT)$/i.test(String(sourceZone||"").trim());
+  const explicitUtc=/Z$|[+-]00:?00$/i.test(textValue);
+  const midnight=dateTime[2]==="00"&&dateTime[3]==="00"&&(!dateTime[4]||dateTime[4]==="00")&&
+    (!/\.([1-9])/i.test(textValue))&&(sourceIsUtc||explicitUtc);
+  // Microsoft To Do uses UTC midnight for date-only due dates. Preserve that calendar date
+  // instead of shifting it into the previous day in time zones west of UTC.
+  if(midnight)return dateTime[1];
+  const instant=microsoftSyncDateTimeInstant(textValue,sourceZone);
+  if(!Number.isFinite(instant))return dateTime[1];
+  const targetZone=String(localTimeZone||Intl.DateTimeFormat().resolvedOptions().timeZone||"UTC");
+  try{
+    const parts={};new Intl.DateTimeFormat("en-CA",{timeZone:targetZone,year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(new Date(instant)).forEach(part=>{if(part.type!=="literal")parts[part.type]=part.value});
+    return String(parts.year)+"-"+String(parts.month).padStart(2,"0")+"-"+String(parts.day).padStart(2,"0");
+  }catch(_){const date=new Date(instant);return date.getFullYear()+"-"+String(date.getMonth()+1).padStart(2,"0")+"-"+String(date.getDate()).padStart(2,"0");}
+}
+function microsoftSyncRepairImportedTaskDue(local,remote,link,localUpdated,lastLocal){
+  if(!local||!remote||link?.imported!==true)return false;
+  const raw=remote?.dueDateTime||remote?.due_date_time||"";
+  const rawValue=raw&&typeof raw==="object"?(raw.dateTime||raw.date_time||""):raw;
+  const legacyDate=String(rawValue||"").slice(0,10);
+  const correctedDate=microsoftSyncTaskDue(remote);
+  const currentValue=Object.prototype.hasOwnProperty.call(local,"due")?local.due:local.due_at;
+  const currentDate=String(currentValue||"").slice(0,10);
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(legacyDate)||!correctedDate||correctedDate===legacyDate||currentDate!==legacyDate)return false;
+  if(Number(localUpdated||0)>Number(lastLocal||0))return false;
+  const previousApplying=microsoftSyncApplyingRemote;
+  microsoftSyncApplyingRemote=true;
+  try{local.due=correctedDate;local.due_at=correctedDate;}finally{microsoftSyncApplyingRemote=previousApplying;}
+  return true;
 }
 function microsoftSyncTaskStatus(task){return String(task?.status||"").toLowerCase()==="completed"}
 function microsoftSyncTaskImportance(task){const value=String(task?.importance||"normal").toLowerCase();return value==="high"?"High":value==="low"?"Low":"Medium"}
@@ -8094,6 +8148,7 @@ async function microsoftSyncTasks(account){
       const link=microsoftSyncItemLink(local,account,"task")||{};
       const remoteUpdated=microsoftSyncTaskUpdated(remote),lastRemote=Number(link.lastSyncedRemoteAt)||0;
       const localUpdated=Number(local.updatedAt)||Number(local.createdAt)||0,lastLocal=Number(link.lastSyncedLocalAt)||0;
+      microsoftSyncRepairImportedTaskDue(local,remote,link,localUpdated,lastLocal);
       const remoteChanged=remoteUpdated>lastRemote,localChanged=localUpdated>lastLocal;
       if(remoteChanged&&(!localChanged||remoteUpdated>=localUpdated)){
         microsoftSyncApplyRemoteTask(local,remote,listId,account);
