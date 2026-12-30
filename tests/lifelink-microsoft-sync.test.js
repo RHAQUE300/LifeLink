@@ -28,6 +28,43 @@ assert.match(html, /next_page_token.*nextPageToken.*next_cursor.*nextCursor/s);
 assert.match(html, /remoteChanged=remoteUpdated>lastRemote/);
 assert.match(html, /localChanged=localUpdated>lastLocal/);
 assert.match(html, /remoteUpdated>=localUpdated/);
+
+assert.match(html, /microsoftSyncRepairImportedTaskDue\\(local,remote,link,localUpdated,lastLocal\\)/);
+const dueStart = html.indexOf("function microsoftSyncDateTimeInstant(value,sourceTimeZone){");
+const dueEnd = html.indexOf("function microsoftSyncTaskStatus(task)", dueStart);
+assert.ok(dueStart >= 0 && dueEnd > dueStart, "the timezone-aware Microsoft due-date helpers must exist");
+const dueContext = vm.createContext({ Date, Intl, String, Number, Object, RegExp });
+vm.runInContext(html.slice(dueStart, dueEnd) + "\\nthis.readDue=microsoftSyncTaskDue;this.repairDue=microsoftSyncRepairImportedTaskDue;", dueContext);
+assert.equal(dueContext.readDue({dueDateTime:{dateTime:"2026-12-30T17:30:00Z",timeZone:"UTC"}},"Australia/Sydney"),"2026-12-31",
+  "UTC timestamps must convert to the device's local calendar date");
+assert.equal(dueContext.readDue({dueDateTime:{dateTime:"2026-12-30T17:30:00",timeZone:"UTC"}},"Australia/Sydney"),"2026-12-31",
+  "offsetless UTC dateTimeTimeZone values must be interpreted in their declared source zone");
+assert.equal(dueContext.readDue({dueDateTime:{dateTime:"2026-12-30T18:00:00+00:00",timeZone:"UTC"}},"Australia/Sydney"),"2026-12-31",
+  "timestamps with an explicit +00:00 offset must remain parseable and convert locally");
+assert.equal(dueContext.readDue({dueDateTime:{dateTime:"2026-12-30T18:00:00Z",timeZone:"UTC"}},"Australia/Sydney"),"2026-12-31",
+  "timestamps ending in Z must convert using the local calendar date");
+assert.equal(dueContext.readDue({dueDateTime:{dateTime:"2026-12-30T00:00:00",timeZone:"UTC"}},"America/Los_Angeles"),"2026-12-30",
+  "an exact UTC-midnight all-day due date must not shift to the prior local day");
+assert.equal(dueContext.readDue({dueDateTime:{dateTime:"2026-12-30",timeZone:"UTC"}},"America/Los_Angeles"),"2026-12-30",
+  "date-only due values must retain their stored calendar date");
+assert.equal(dueContext.readDue({due_date_time:"2026-12-30T00:00:00Z"},"Australia/Sydney"),"2026-12-30",
+  "snake-case provider timestamps must remain supported");
+const repairLocal={due:"2026-12-30",due_at:"2026-12-30"};
+assert.equal(dueContext.repairDue(repairLocal,{dueDateTime:{dateTime:"2026-12-30T17:30:00Z",timeZone:"UTC"}},{imported:true},100,100),true,
+  "a previously imported due date must be repaired when it still exactly matches the old naive date");
+assert.equal(repairLocal.due,"2026-12-31");
+const editedLocal={due:"2026-12-28",due_at:"2026-12-28"};
+assert.equal(dueContext.repairDue(editedLocal,{dueDateTime:{dateTime:"2026-12-30T17:30:00Z",timeZone:"UTC"}},{imported:true},200,100),false,
+  "a user-edited due date must not be overwritten by timezone repair");
+assert.equal(editedLocal.due,"2026-12-28");
+const clearedLocal={due:"",due_at:""};
+assert.equal(dueContext.repairDue(clearedLocal,{dueDateTime:{dateTime:"2026-12-30T17:30:00Z",timeZone:"UTC"}},{imported:true},100,100),false,
+  "a deliberately cleared due date must not be restored by timezone repair");
+const newerLocal={due:"2026-12-30",due_at:"2026-12-30"};
+assert.equal(dueContext.repairDue(newerLocal,{dueDateTime:{dateTime:"2026-12-30T17:30:00Z",timeZone:"UTC"}},{imported:true},101,100),false,
+  "a local edit newer than the last sync must never be changed by repair");
+assert.match(html,/completedAt=Date\\.parse\\(remote\\.completedDateTime/);
+
 assert.match(html, /state\.pendingDeletes\.push/);
 assert.match(html, /microsoft365PendingPush=true/);
 assert.match(html, /remoteDeleted:true/);
