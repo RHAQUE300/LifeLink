@@ -7952,7 +7952,7 @@ function microsoftSyncTaskDue(task){
   return instant.getFullYear()+"-"+String(instant.getMonth()+1).padStart(2,"0")+"-"+String(instant.getDate()).padStart(2,"0");
 }
 function microsoftSyncTaskCompletedAt(task){
-  const instant=microsoftSyncUtcInstant(task?.completedDateTime);
+  const instant=microsoftSyncUtcInstant(task?.completedDateTime,false);
   return instant?instant.getTime():Date.parse(task?.completedDateTime?.dateTime||"")||0;
 }
 function microsoftSyncTaskStatus(task){return String(task?.status||"").toLowerCase()==="completed"}
