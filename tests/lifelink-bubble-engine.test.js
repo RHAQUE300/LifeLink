@@ -42,7 +42,7 @@ assert.ok(indexedQuicklink, 'LifeLink quicklinks must enter the shared Resource 
 assert.equal(indexedQuicklink.sourceObservations.filter(item => item.sourceId === 'lifelink:quicklinks').length, 1,
   'Bubble Engine and Resource Index must use the same quicklink source identity');
 window.LifeLinkResourceIndex.syncSource(quicklinkState, 'lifelink:quicklinks', 'quicklink', [
-  { id: 'quicklink-1', title: 'School portal', url: 'https://school.example/portal' }
+  { id: 'quicklink:quicklink-1', title: 'School portal', url: 'https://school.example/portal' }
 ]);
 assert.equal(indexedQuicklink.sourceObservations.filter(item => item.sourceId === 'lifelink:quicklinks').length, 1,
   'a full quicklink snapshot must update the existing observation instead of creating an oscillating duplicate');
