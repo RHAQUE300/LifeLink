@@ -13,9 +13,9 @@ for(const tool of ['MICROSOFT_365_LIST_USER_CONTACTS','MICROSOFT_365_CREATE_CONT
 for(const tool of ['MICROSOFT_365_LIST_USER_NOTEBOOKS','MICROSOFT_365_LIST_USER_NOTEBOOK_SECTIONS','MICROSOFT_365_LIST_ME_SECTIONS_PAGES4','MICROSOFT_365_CREATE_ME_SECTIONS_PAGES','MICROSOFT_365_UPDATE_ME_PAGE_CONTENT','MICROSOFT_365_DELETE_USER_SECTIONS_PAGES'])assert.ok(source.includes(tool),'missing OneNote action '+tool);
 assert.ok(source.includes('data-a="microsoftworkspace"'),'Microsoft workspace actions must be wired into the app action dispatcher');
 console.log('LifeLink Microsoft Contacts and OneNote workspace tests passed.');
-assert.ok(source.includes("const content='<p>'") && source.includes('page_title:data.title') &&
+assert.ok(source.includes("const content=textToHtml(data.body)") && source.includes('page_title:data.title') &&
   source.includes("'MICROSOFT_365_CREATE_ME_SECTIONS_PAGES',{section_id:state.selectedSectionId,page_title:data.title,html_content:content}"),
-  'OneNote page creation must pass an HTML body fragment and title separately because the connector wraps the fragment in a complete document');
+  'OneNote page creation must pass sanitized HTML body content and its title separately to the connector');
 assert.ok(source.includes("const display=name||emails[0].address||'New contact'"),'email-only Outlook contacts must receive a usable display name');
 assert.match(source,/const v=\{given,surname,display,emails,mobile:/,'Outlook contact create and update payloads must retain normalized email addresses');
 assert.match(source,/email_addresses:v\.emails/,'Outlook contact update must send the retained email address list');
