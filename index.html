@@ -10390,9 +10390,9 @@ function openIsland(mode){
     tit.innerHTML=`✦ AI <span class="tag" style="margin-left:6px;font-size:10px">${esc(activeProvider)}</span>`;exp.textContent='Show more';
     exp.onclick=()=>{const rect=$('#island').getBoundingClientRect();closeIsland();openAIFull(rect)};
     body.innerHTML=`
-      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;gap:6px">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;gap:6px;flex-wrap:wrap">
         <span class="sub" style="margin:0;font-size:11.5px">Auto · responses are checked before display</span>
-        <span style="display:flex;gap:4px"><button class="btn" onclick="clearAI()" style="padding:3px 10px;font-size:11px">New chat</button><button class="btn" onclick="openAIFull()" style="padding:3px 10px;font-size:11px">Open full chat</button></span>
+        <span style="display:flex;gap:4px;flex-wrap:wrap"><button class="btn" onclick="clearAI()" style="padding:3px 10px;font-size:11px;white-space:nowrap;flex:0 0 auto">New chat</button><button class="btn" onclick="openAIFull()" style="padding:3px 10px;font-size:11px;white-space:nowrap;flex:0 0 auto">Open full chat</button></span>
       </div>
       <div id="ai-chips" style="margin-bottom:8px">
         <span class="ai-chip" onclick="sendAI('Add task Review physics notes due tomorrow high priority')">+ Add task</span>
