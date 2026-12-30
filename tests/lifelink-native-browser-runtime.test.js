@@ -280,7 +280,18 @@ assert.ok(html.includes('monitored in the background, with periodic checks to re
 assert.ok(html.includes("title.textContent='Browser'"), 'the top-level Vault accordion must be labelled Browser');
 assert.ok(html.includes('id="apps-page-title"') && html.includes("pageTitle.textContent='Apps'") && !html.includes('Apps · Browser'), 'Browser tab must keep the Apps heading without a Browser suffix');
 assert.ok(html.includes('id="apps-page-description" class="sub" hidden') && html.includes("if(pageDescription)pageDescription.hidden=true"), 'the generic Apps introduction must remain absent from every Apps subtab');
-assert.ok(desktopBuildWorkflow.includes('  pull_request:') && !desktopBuildWorkflow.includes('    paths:'), 'Windows package matrix must run for every PR and main-branch fix');
+const desktopBuildTriggers = [
+  '  pull_request:\n    paths:',
+  '  push:\n    branches:\n      - main\n    paths:'
+];
+const desktopBuildInputs = [
+  "'desktop/**'", "'assets/sounds/**'", "'lifelink-icon-192.png'", "'global.json'",
+  "'NuGet.config'", "'Directory.Build.*'", "'Directory.Packages.props'",
+  "'.github/workflows/build-desktop.yml'"
+];
+assert.ok(desktopBuildTriggers.every(trigger => desktopBuildWorkflow.includes(trigger)) &&
+  desktopBuildInputs.every(input => desktopBuildWorkflow.includes(input)),
+  'Windows packaging must run for PRs and main pushes whenever desktop or packaging inputs change');
 assert.ok(desktopBuildWorkflow.includes('rid: [win-arm64, win-x64, win-x86]'), 'Windows builds must include ARM64, x64 and x86');
 assert.ok(desktopBuildWorkflow.includes('LifeLink-Desktop-${{ matrix.rid }}'), 'each Windows architecture must publish a separate runtime artifact');
 assert.ok(macBuildWorkflow.includes('  workflow_dispatch:') && !macBuildWorkflow.includes('  pull_request:'), 'macOS DMG packaging must be manually dispatched so hosted Mac queue delays cannot block PRs');
