@@ -5974,7 +5974,7 @@ function lifeLinkSyncResourceIndexSources(index=window.LifeLinkResourceIndex){
  }
  const quicklinks=(Array.isArray(S.links)?S.links:[]).filter(link=>link&&(link.u||link.url||link.href)).map((link,index)=>({id:String(link.id||link.u||link.url||index),title:link.t||link.title||link.name||'Quicklink',url:link.u||link.url||link.href,type:'quicklink'}));
  snapshots.set('lifelink:quicklinks',{type:'quicklink',items:quicklinks});
- if(lifeLinkDesktopHostReady&&Array.isArray(lifeLinkDesktopApps)){const pwas=lifeLinkDesktopApps.filter(app=>app&&app.isPwa&&(app.startUrl||app.url)).map(app=>({id:String(app.id),title:app.name||'Installed PWA',url:app.startUrl||app.url,type:'pwa',description:app.browser||''}));snapshots.set('windows:installed-pwas',{type:'pwa',items:pwas});}
+ if(lifeLinkDesktopHostReady&&Array.isArray(lifeLinkDesktopApps)){const pwas=lifeLinkDesktopApps.filter(app=>app&&app.isPwa&&(app.startUrl||app.url)).map(app=>({id:String(app.id),title:app.name||'Installed PWA',url:app.startUrl||app.url,type:'pwa',description:app.browser||''}));snapshots.set('windows:installed-pwas',{type:'pwa',items:pwas});}else if(S.resourceIndex.sources?.['windows:installed-pwas'])index.markSourceUnavailable(S,'windows:installed-pwas','desktop-unavailable');
  snapshots.forEach((snapshot,sourceId)=>index.syncSource(S,sourceId,snapshot.type,snapshot.items));
  return before!==JSON.stringify([S.resources,S.resourceIndex]);
 }
