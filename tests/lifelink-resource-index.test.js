@@ -24,6 +24,18 @@ assert.equal(index.list(state,{sourceId:'manual-apps'}).length,1);assert.equal(i
 assert.equal(index.removeSourceObservation(state,'manual-apps','pwa'),true);assert.equal(state.resources.length,2);assert.equal(portal.availability,'source-unavailable','one disconnected source must not be hidden by removing the last live observation from another source');
 index.syncSource(state,'edge-profile-1','bookmark',[]);assert.equal(portal.availability,'not-detected','a resource becomes not-detected only after every source is known absent');
 assert.equal(index.safeUrl('javascript:alert(1)'),'');assert.equal(index.safeUrl('https://u:p@school.example/'),'');assert.equal(index.safeUrl('https://school.example/home#x'),'https://school.example/home');
+assert.equal(index.safeUrl('https://mail.google.com/mail/u/0/#inbox/THREAD-1'),'https://mail.google.com/mail/u/0/#inbox/THREAD-1','Gmail route fragments retain resource identity');
+assert.equal(index.safeUrl('https://mail.google.com/mail/u/0/#!inbox/THREAD-2'),'https://mail.google.com/mail/u/0/#!inbox/THREAD-2','hashbang routes retain resource identity');
+assert.equal(index.safeUrl('https://example.test/callback#%61ccess_token=secret'),'https://example.test/callback','encoded credential names are stripped');
+assert.equal(index.safeUrl('https://example.test/callback#/route?%61ccess_token=secret'),'https://example.test/callback','encoded credentials inside route fragments are stripped');
+const supersededState={resources:[
+ {id:'legacy-route',url:'https://mail.example/',supersededByRoute:true},
+ {id:'routed-message',url:'https://mail.example/#inbox/THREAD-1'}
+]};
+assert.equal(index.list(supersededState).length,1,'superseded base aliases are hidden by default');
+assert.equal(index.list(supersededState,{includeSuperseded:true}).length,2,'superseded aliases remain inspectable');
+const reactivated=index.upsert(supersededState,{sourceId:'lifelink:quicklinks',sourceItemId:'saved-base',type:'quicklink',url:'https://mail.example/'});
+assert.equal(reactivated.resource.supersededByRoute,undefined,'a new independent source reactivates a legacy base resource');
 const refreshIsolationState={resources:[
  {id:'legacy-untracked',url:'https://legacy.example/saved',title:'Saved before source indexing',availability:'available',sourceObservations:[]},
  {id:'other-source-resource',url:'https://other.example/saved',title:'Other source saved item',availability:'available',sourceObservations:[{key:'other-source:item',sourceId:'other-source',status:'present'}]}
