@@ -10,8 +10,10 @@ const app = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
 const readme = fs.readFileSync(path.join(root, 'desktop/README.md'), 'utf8');
 const nativeOverlay = fs.readFileSync(path.join(root, 'lifelink-native-overlay.js'), 'utf8');
 
-assert.match(host, /await LoadDeviceInventoryAsync\(notifyHost: false\)/,
-  'initial Windows app discovery must be awaited asynchronously rather than running on the WPF startup dispatcher');
+assert.match(host, /_initialDeviceInventoryTask = Task\.Run\(\(\) => LocalAppLauncher\.Load\(_appDataDirectory\)\)/,
+  'initial Windows app discovery must start in the background without delaying WebView2 startup');
+assert.match(host, /await Task\.WhenAll\(browserProfilesTask, initialInventoryTask\)/,
+  'the native hostReady handshake must await the background inventory and browser-profile scans concurrently');
 assert.match(host, /private async Task LoadDeviceInventoryAsync\(bool notifyHost\)[\s\S]*?Task\.Run\(\(\) => LocalAppLauncher\.Load\(_appDataDirectory\)\)/,
   'PowerShell, registry and PWA inventory scans must run on a worker thread');
 assert.match(host, /case "lifelink\.refreshDeviceInventory":[\s\S]*?_ = RefreshDeviceInventoryAsync\(\);/,
