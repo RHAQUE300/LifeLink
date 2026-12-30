@@ -651,6 +651,8 @@ assert.ok(worker.includes('lifelink-microsoft-workspace.js'),
   'the offline shell must precache the Microsoft workspace module.');
 assert.ok(worker.includes('lifelink-resource-graph.js'),
   'the offline shell must precache the shared Resource Graph module.');
+assert.ok(worker.includes('lifelink-collaboration.css'),
+  'the offline shell must precache the Collaboration Mode stylesheet.');
 assert.ok(worker.includes('lifelink-microsoft-workspace.js'),
   'the offline shell must precache the Microsoft workspace module.');
 assert.ok(worker.includes('v28-routed-resources-and-visual-consistency'),
