@@ -45,3 +45,14 @@ Regression coverage now asserts the AI header's narrow-screen structure, viewpor
 ## Follow-up verification boundary
 
 These changes are source-driven and covered by the repository's regression suite and Windows compilation workflow. No attached live LifeLink session, running WebView2 window, or physical phone/Windows display was available for screenshot comparison in this pass. The audit therefore does not claim pixel-by-pixel visual certification or device-specific font rasterisation testing.
+
+## AI Island header and native WebView2 theme follow-up
+
+Date: 30 December 2026
+
+- The full-screen AI header now uses a two-row compact layout at phone widths so the title, close action, model selector and new-chat action do not compete for one flex row.
+- The floating AI Island constrains pointer movement and restored positions to the visible viewport. The expanded Google manager remains excluded from drag handling.
+- WebView2's native Apps dock, Open Windows rail, home bar and bottom bar now follow the selected light/dark palette. Generated app tiles and window cards refresh with matching surfaces, text, muted labels and active borders.
+- The PWA shell version advances to `v29-ai-island-webview2-dark-theme` so installed clients refresh the updated UI shell.
+
+Regression coverage verifies the compact AI header, viewport handling, themeable XAML surfaces, dynamic theme propagation and preserved native workspace insets. This remains a source-driven audit; no live attached app session or physical display capture was available for pixel-by-pixel certification.

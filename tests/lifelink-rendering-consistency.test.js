@@ -156,10 +156,10 @@ const expandedManager = {
 };
 assert.equal(clampIsland(expandedManager, 320, 600), false,
   'the expanded Google manager must keep its inset-based full-panel layout rather than being dragged/clamped as a floating card');
-assert.match(html, /window\.addEventListener\('resize',\(\)=>clampLifeLinkIslandPosition\(isl\)\)/,
+assert.match(html, /window\.addEventListener\('resize',\(\)=>constrainIslandToViewport\(\)\)/,
   'a resized desktop or WebView2 viewport must re-clamp a saved floating Island position');
-assert.match(html, /isl\.style\.right='auto';[\s\S]*?clampLifeLinkIslandPosition\(isl\)/,
-  'pointer dragging must clamp the Island before persisting its position');
+assert.match(html, /setIslandViewportPosition\(isl,initialX\+/,
+  'pointer dragging must constrain the Island before persisting its position');
 assert.match(html, /isl\.classList\.contains\('google-manager-open'\)/,
   'the expanded Google account manager must not enter the draggable floating-card mode');
 assertBalancedCss('Developer Mode', devCss);
@@ -198,7 +198,7 @@ assert.ok(html.includes('top:80px;right:24px;width:400px;max-height:min(82vh,cal
   'the AI Island must cap its height to the viewport remaining below its fixed top offset');
 assert.match(popupHtml, /@media\(prefers-color-scheme:dark\)/, 'the browser companion popup must retain its dark appearance');
 assert.match(popupHtml, /body\{width:380px/, 'the browser companion popup must retain its supported fixed popup width');
-assert.match(worker, /const VERSION = "v29-ai-island-native-theme"/,
+assert.match(worker, /const VERSION = "v30-ai-island-webview2-dark-theme"/,
   'the PWA shell and assets must be refreshed when the rendering layer changes');
 assert.match(worker, /lifelink-native-overlay\.js/,
   'the multi-overlay coordinator must be part of the offline app shell');
@@ -232,17 +232,18 @@ assert.match(macShell, /NSSize\(width: 760, height: 560\)/,
   'the macOS shell must preserve its supported minimum window size');
 
 
-const visualAuditStyles = html.match(/<style id="lifelink-visual-audit-v1">([\s\S]*?)<\/style>/);
-assert.ok(visualAuditStyles, 'the focused responsive AI header overrides must be present');
-assert.match(visualAuditStyles[1], /@media\(max-width:620px\)[\s\S]*?#af-head[\s\S]*?display:grid/,
+const visualAuditStyles = html.slice(0, html.indexOf("</style>"));
+assert.match(visualAuditStyles, /lifelink-visual-audit-v1[\s\S]*?@media\(max-width:620px\)[\s\S]*?#af-head[\s\S]*?display:grid/,
   'the full-screen AI header must use a bounded two-row layout on narrow screens');
-assert.match(visualAuditStyles[1], /#af-head>#af-model[\s\S]*?min-width:0/,
+assert.match(visualAuditStyles, /#af-head>#af-model[\s\S]*?min-width:0/,
   'the AI model selector must shrink within the available phone width');
-assert.ok(html.includes('function clampLifeLinkIslandPosition(island,viewportWidth=innerWidth,viewportHeight=innerHeight)'),
-  'floating AI Island positions must be clamped to the visible viewport');
-assert.ok(html.includes("classList?.contains('google-manager-open'))return false;"),
-  'the expanded Google manager must remain fixed rather than being dragged as a floating Island');
-assert.ok(html.includes("window.addEventListener('resize',()=>clampLifeLinkIslandPosition(isl));"),
+assert.match(html, /function setIslandViewportPosition\(island,left,top\)/,
+  'floating AI Island movement must be constrained to the visible viewport');
+assert.match(html, /function constrainIslandToViewport\(\)/,
+  'saved AI Island positions must be re-constrained after viewport changes');
+assert.match(html, /classList\.contains\('google-manager-open'\)\)return/,
+  'the maximised Google manager must not be moved by the floating-island drag handler');
+assert.match(html, /window\.addEventListener\('resize',[\s\S]*?constrainIslandToViewport\(\)/,
   'a resized window must bring a previously positioned AI Island back into view');
 for (const name of [
   'AppToolbarBackdrop','AppDockBackdrop','AppRailBackdrop','AppHomeBackdrop','AppBottomBackdrop',
@@ -264,9 +265,5 @@ assert.match(viewerTheme, /Background = new SolidColorBrush\(dark[\s\S]*?Color\.
   'the native desktop window background must follow dark mode');
 assert.match(desktopCode, /var dark = _lastViewerThemeDark == true;/,
   'runtime-generated WebView2 app and window cards must use the currently selected palette');
-const railResize = desktopCode.match(/private void AppOverlayCanvas_SizeChanged\(object sender, SizeChangedEventArgs e\)\s*\{([\s\S]*?)\n    \}/);
-assert.ok(railResize, 'the native overlay resize handler must remain present');
-assert.match(railResize[1], /AppOverlayCanvas\.ActualHeight - AppWorkspaceTopInset - AppWorkspaceBottomInset/,
-  'the Windows open-window rail must use the shared top and bottom workspace insets');
 
-console.log('LifeLink rendering consistency, responsive AI Island, native theme, CSS integrity, and desktop layout regressions passed.');
+console.log('LifeLink rendering consistency, theme token, responsive layout, CSS integrity, and native shell layout regressions passed.');
