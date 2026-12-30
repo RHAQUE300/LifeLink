@@ -418,6 +418,15 @@ assert.match(host, /PostWebNotificationMessage\(new \{ type = "lifelink\.webNoti
 console.log('WebView2 workspace, multi-overlay compositor and storage-maintenance regressions passed.');
 
 
+// Closing the browser must also clear the last-site fallback used by Vault autofill.
+const closeBrowserStart = app.indexOf('function closeBrowser(){');
+const closeBrowserEnd = app.indexOf('\nfunction archiveTaskOutcome', closeBrowserStart);
+assert.ok(closeBrowserStart >= 0 && closeBrowserEnd > closeBrowserStart,
+  'the production browser close handler must remain directly testable');
+assert.match(app.slice(closeBrowserStart, closeBrowserEnd),
+  /activeBrowserApp=null;lifeLinkDesktopWebsiteUrl=''/,
+  'closing the browser must clear its current-site identity so Vault autofill cannot target a stale website');
+
 // Exercise the actual desktop-navigation message handler. Successful in-app
 // navigation must move Page Progress to the current URL, without creating tasks.
 // Same-document hash changes retain the current reader; real page changes clear
