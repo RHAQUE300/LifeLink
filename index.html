@@ -6143,11 +6143,15 @@ function renderTaskBubblePage(taskId){
  if(!tasks.length)tasks.push(task);
  const bubbleId=initialBubbleId;
  const title=String(bubbleRecord?.title||group?.source||task.title||'Task Bubble');
- const activeTasks=tasks.filter(item=>!item.done&&String(item.status||'')!=='dismissed'&&!Number(item.dismissed_at||item.dismissedAt));
+ const undoTaskIds=new Set((Array.isArray(latestUndo?.tasks)?latestUndo.tasks:[]).map(item=>String(item.id)));
+ const completedUndoIds=new Set(latestUndo?.outcome==='completed'?Array.from(undoTaskIds):[]);
+ const dismissedUndoIds=new Set(latestUndo?.outcome==='dismissed'?Array.from(undoTaskIds):[]);
+ const activeTasks=tasks.filter(item=>!item.done&&!undoTaskIds.has(String(item.id))&&String(item.status||'')!=='dismissed'&&!Number(item.dismissed_at||item.dismissedAt));
+ const progressTasks=tasks.filter(item=>!dismissedUndoIds.has(String(item.id))).map(item=>completedUndoIds.has(String(item.id))?Object.assign({},item,{done:true}):item);
  const resources=engine&&typeof engine.resourcesForBubble==='function'?engine.resourcesForBubble(bubbleId):[];
  const events=engine&&typeof engine.eventsForBubble==='function'?engine.eventsForBubble(bubbleId):[];
  const summary=workspace?.summary?workspace.summary(tasks,resources,events):{priority:'Medium',due:'',taskCount:tasks.length,resourceCount:resources.length,eventCount:events.length};
- const progress=workspace?.progress?workspace.progress(S,bubbleId,tasks,resources,events):{percent:0,total:tasks.length+resources.length+events.length,completed:tasks.filter(item=>item.done).length};
+ const progress=workspace?.progress?workspace.progress(S,bubbleId,progressTasks,resources,events):{percent:0,total:tasks.length+resources.length+events.length,completed:tasks.filter(item=>item.done).length};
  const existingBubbleNote=(S.notes||[]).find(item=>String(item.bubbleId||'')===bubbleId);
  const noteRecord=workspace?.ensureNote?workspace.ensureNote(S,bubbleId,title,tasks.map(item=>item.id),uid):(()=>{let note=existingBubbleNote;if(!note){note={id:uid(),title:title+' · Notes',body:'',inkStrokes:[],ts:Date.now(),bubbleId,taskIds:tasks.map(item=>String(item.id))};S.notes.push(note)}return note})();
  if(!existingBubbleNote&&noteRecord)save({silent:true});
@@ -6157,8 +6161,10 @@ function renderTaskBubblePage(taskId){
  U.tid=(activeTasks[0]||tasks[0])?.id||routeId;
  const dateText=summary.due||'No due date';
  const taskRows=tasks.map(item=>{
-  const isActive=!item.done&&!String(item.status||'').startsWith('completed_');
-  return '<article class="task-bubble-task-row'+(item.done?' is-done':'')+(String(item.id)===routeId?' is-active':'')+'"><input type="checkbox" '+(item.done?'checked':'')+' '+(!isActive?'disabled':'')+' data-a="bubbleTaskToggle" data-bubble-id="'+esc(bubbleId)+'" data-i="'+esc(item.id)+'" aria-label="Complete '+esc(item.title||'task')+'"><a href="#/task/'+encodeURIComponent(item.id)+'"><b>'+esc(item.title||'Untitled task')+'</b><small>'+(item.due?'Due '+esc(item.due):'No deadline')+' · '+esc(item.pri||'Medium')+(item.done?' · Completed':'')+'</small></a><button type="button" class="btn" data-a="edit" data-i="'+esc(item.id)+'">Edit</button></article>';
+  const id=String(item.id),archived=undoTaskIds.has(id),completed=!!item.done||completedUndoIds.has(id),dismissed=dismissedUndoIds.has(id)||String(item.status||'')==='dismissed';
+  const isActive=!archived&&!item.done&&!dismissed&&!String(item.status||'').startsWith('completed_');
+  const status=completed?'Completed':dismissed?'Dismissed':'Active';
+  return '<article class="task-bubble-task-row'+(completed?' is-done':'')+(id===routeId?' is-active':'')+'"><input type="checkbox" '+(completed?'checked':'')+' '+(!isActive?'disabled':'')+' data-a="bubbleTaskToggle" data-bubble-id="'+esc(bubbleId)+'" data-i="'+esc(item.id)+'" aria-label="Complete '+esc(item.title||'task')+'"><a href="#/task/'+encodeURIComponent(item.id)+'"><b>'+esc(item.title||'Untitled task')+'</b><small>'+(item.due?'Due '+esc(item.due):'No deadline')+' · '+esc(item.pri||'Medium')+' · '+status+'</small></a><button type="button" class="btn" data-a="edit" data-i="'+esc(item.id)+'" '+(!isActive?'disabled':'')+'>Edit</button></article>';
  }).join('');
  const linkGroups=taskBubblePageLinkGroups(tasks,resources,events);
  const linkCount=linkGroups.reduce((sum,item)=>sum+item.items.length,0);
@@ -6170,7 +6176,7 @@ function renderTaskBubblePage(taskId){
   const checked=workspace?.isChecked?workspace.isChecked(S,bubbleId,'event',event.id):false;
   return '<div class="task-bubble-resource-row"><input type="checkbox" data-a="bubbleToggleItem" data-kind="event" data-bubble-id="'+esc(bubbleId)+'" data-i="'+esc(event.id)+'" '+(checked?'checked':'')+' aria-label="Check '+esc(event.title||'calendar event')+'"><button type="button" class="bubble-home-open task-bubble-resource-title" data-a="bubbleOpenEvent" data-bubble-id="'+esc(bubbleId)+'" data-i="'+esc(event.id)+'">'+esc(event.title||'Calendar event')+'<small>'+esc(event.date||'No date')+(event.time?' · '+esc(event.time):'')+'</small></button><button type="button" class="btn" data-a="bubbleReplaceEvent" data-bubble-id="'+esc(bubbleId)+'" data-i="'+esc(event.id)+'">Replace</button><button type="button" class="btn" data-a="bubbleUnlinkEvent" data-bubble-id="'+esc(bubbleId)+'" data-i="'+esc(event.id)+'" aria-label="Remove calendar event">×</button></div>';
  }).join('');
- const taskSwitches=tasks.filter(item=>!item.done).slice(0,4).map(item=>'<button type="button" class="btn '+(String(item.id)===routeId?'pri':'')+'" data-a="bubbleSwitchTask" data-i="'+esc(item.id)+'"><span>'+esc(item.title||'Untitled task')+'</span><small>'+esc(item.pri||'Medium')+(item.due?' · '+esc(item.due):'')+'</small></button>').join('');
+ const taskSwitches=activeTasks.slice(0,4).map(item=>'<button type="button" class="btn '+(String(item.id)===routeId?'pri':'')+'" data-a="bubbleSwitchTask" data-i="'+esc(item.id)+'"><span>'+esc(item.title||'Untitled task')+'</span><small>'+esc(item.pri||'Medium')+(item.due?' · '+esc(item.due):'')+'</small></button>').join('');
  const otherTasks=(S.tasks||[]).filter(item=>!item.done&&!tasks.some(current=>String(current.id)===String(item.id))).sort((a,b)=>String(a.due||'9999').localeCompare(String(b.due||'9999'))).slice(0,Math.max(0,4-Math.min(4,activeTasks.length)));
  const extraSwitches=otherTasks.map(item=>'<button type="button" class="btn" data-a="bubbleSwitchTask" data-i="'+esc(item.id)+'"><span>'+esc(item.title||'Untitled task')+'</span><small>'+esc(item.pri||'Medium')+(item.due?' · '+esc(item.due):'')+'</small></button>').join('');
  const noteEditor=noteMode==='type'
