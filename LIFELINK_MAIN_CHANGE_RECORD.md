@@ -202,3 +202,14 @@ This file records user-requested changes merged into `main`. Keep each entry ide
 - Added behavioural regression tests for route-fragment ownership, URL sanitisation, time-zone conversion, date repair, cleared dates, status preservation and subsequent remote edits.
 - Full JavaScript syntax/regression workflow passed on the PR head and again after merge. The post-merge Windows release workflow is tracked separately in `docs/IMPLEMENTATION_PLAN.md`.
 - Merge commit: `ed4208035f82d9cc4664337ec0678115e30b538f`.
+
+
+## 2026-12-30 — PR #167: Repository-wide UI layout and rendering consistency
+- Repaired a missing closing `</style>` boundary that caused the Resource Index component stylesheet to be swallowed by the preceding Task Bubble style block.
+- Fixed mobile AI history rail children retaining a desktop minimum width that clipped the drawer on narrow phones.
+- Clamped saved/dragged floating AI Island coordinates to the current viewport, including after resize, so the panel remains reachable.
+- Prevented persisted floating Island inline coordinates and drag behaviour from overriding the expanded Google account manager's full-panel desktop and mobile insets.
+- Aligned the Windows WebView2 Open Windows rail and edge-zone height with the same 88px top and 18px bottom insets used by the app pane, removing an 8px canvas overflow.
+- Reworked rendering style validation to parse real HTML style elements rather than matching style-like text inside scripts; added checks for style boundaries/IDs, CSS balance, AI drawer/Island geometry, and native WebView2 pane/rail bounds.
+- JavaScript regression workflow passed all 58 steps. Windows x64, x86 and ARM64 desktop publish/package/upload jobs all passed.
+- Merge commit: `14d84145365ba8f0262c475a8f2ab6e79d1ff2bc`.
