@@ -45,3 +45,12 @@ Regression coverage now asserts the AI header's narrow-screen structure, viewpor
 ## Follow-up verification boundary
 
 These changes are source-driven and covered by the repository's regression suite and Windows compilation workflow. No attached live LifeLink session, running WebView2 window, or physical phone/Windows display was available for screenshot comparison in this pass. The audit therefore does not claim pixel-by-pixel visual certification or device-specific font rasterisation testing.
+
+## AI Island viewport follow-up — 30 December 2026
+
+- Floating AI Island pointer movement now clamps both axes against the visible viewport, including oversized-window bounds and a consistent 12px safety margin.
+- Restored saved positions are constrained again after layout restoration, and the Island is re-constrained when the desktop/WebView2 viewport resizes.
+- The expanded Google account manager remains excluded from floating-card movement and keeps its fixed inset-based layout.
+- The PWA shell cache advances to `v30-ai-island-webview2-dark-theme` so installed clients receive the updated viewport behaviour.
+
+Regression tests cover the drag handler, resize path, restored-position handling and Google manager exclusion. Existing narrow-screen AI header and native WebView2 theme work on main is retained unchanged. This remains a source-driven verification pass; no attached live app session or physical device capture was available for pixel-by-pixel certification.
