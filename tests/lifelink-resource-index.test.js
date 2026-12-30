@@ -23,7 +23,20 @@ index.syncSource(state,'manual-apps','app',[{id:'pwa',title:'School Portal',url:
 assert.equal(index.list(state,{sourceId:'manual-apps'}).length,1);assert.equal(index.list(state,{query:'assignment'}).length,1);
 assert.equal(index.removeSourceObservation(state,'manual-apps','pwa'),true);assert.equal(state.resources.length,2);assert.equal(portal.availability,'source-unavailable','one disconnected source must not be hidden by removing the last live observation from another source');
 index.syncSource(state,'edge-profile-1','bookmark',[]);assert.equal(portal.availability,'not-detected','a resource becomes not-detected only after every source is known absent');
-assert.equal(index.safeUrl('javascript:alert(1)'),'');assert.equal(index.safeUrl('https://u:p@school.example/'),'');assert.equal(index.safeUrl('https://school.example/home#x'),'https://school.example/home');
+assert.equal(index.safeUrl('javascript:alert(1)'),'');assert.equal(index.safeUrl('https://u:p@school.example/'),'');
+assert.equal(index.safeUrl('https://school.example/home#x'),'https://school.example/home','ordinary in-page anchors must not change resource identity');
+assert.equal(index.safeUrl('https://mail.google.com/mail/u/0/#inbox/THREAD-1'),'https://mail.google.com/mail/u/0/#inbox/THREAD-1','Gmail route fragments must remain part of resource identity');
+assert.equal(index.safeUrl('https://mail.google.com/mail/u/0/#!inbox/THREAD-2'),'https://mail.google.com/mail/u/0/#!inbox/THREAD-2','hashbang routes must remain part of resource identity');
+assert.equal(index.safeUrl('https://example.test/callback#access_token=secret'),'https://example.test/callback','credential fragments must be removed');
+assert.equal(index.safeUrl('https://example.test/callback#%61ccess_token=secret'),'https://example.test/callback','percent-encoded credential parameter names must also be removed');
+assert.equal(index.safeUrl('https://example.test/callback#/route?access_token=secret'),'https://example.test/callback','credentials embedded in route query fragments must also be removed');
+const routeState={resources:[]};
+index.syncSource(routeState,'gmail-profile','tab',[
+ {id:'message-1',url:'https://mail.google.com/mail/u/0/#inbox/THREAD-1'},
+ {id:'message-2',url:'https://mail.google.com/mail/u/0/#inbox/THREAD-2'}
+]);
+assert.equal(routeState.resources.length,2,'different client-side routes must not collapse into one base URL resource');
+assert.notEqual(routeState.resources[0].id,routeState.resources[1].id);
 const refreshIsolationState={resources:[
  {id:'legacy-untracked',url:'https://legacy.example/saved',title:'Saved before source indexing',availability:'available',sourceObservations:[]},
  {id:'other-source-resource',url:'https://other.example/saved',title:'Other source saved item',availability:'available',sourceObservations:[{key:'other-source:item',sourceId:'other-source',status:'present'}]}
