@@ -176,6 +176,17 @@ console.log("Microsoft To Do and Outlook Calendar multi-account bidirectional sy
     process.env.TZ = "America/New_York";
     assert.equal(context.microsoftSyncTaskDue(due("2026-12-31T05:00:00")), "2026-12-31");
     assert.equal(context.microsoftSyncTaskDue(due("2026-12-31T00:00:00")), "2026-12-31");
+    assert.equal(context.microsoftSyncTaskDue({ dueDateTime: { dateTime: "2026-12-30T13:00:00+00:00" } }), "2026-12-31",
+      "an explicit UTC offset must be parsed instead of appending a second Z");
+    assert.equal(context.microsoftSyncTaskDue({ dueDateTime: { dateTime: "2026-12-30T13:00:00Z" } }), "2026-12-31",
+      "an explicit Zulu timestamp must be converted to the user's local date");
+    assert.equal(context.microsoftSyncTaskDue({ dueDateTime: { dateTime: "2026-12-31T00:00:00.0000000+00:00" } }), "2026-12-31",
+      "an explicit UTC-midnight date-only value must keep its written calendar date");
+    assert.equal(
+      context.microsoftSyncTaskCompletedAt({ completedDateTime: { dateTime: "2026-12-30T00:00:00.0000000", timeZone: "UTC" } }),
+      Date.parse("2026-12-30T00:00:00Z"),
+      "a UTC-midnight completion is an instant, not a date-only due value"
+    );
 
     process.env.TZ = "Australia/Sydney";
     remote = [{ id: "r1", title: "Pay rent", lastModifiedDateTime: "2026-12-01T00:00:00Z", ...due("2026-12-30T13:00:00") }];
