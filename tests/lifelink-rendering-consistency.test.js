@@ -97,7 +97,7 @@ assert.match(collaborationCss, /@media\(max-width:900px\)/, 'Collaboration Mode 
 assert.match(collaborationCss, /@media\(max-width:620px\)/, 'Collaboration Mode must stack its workspace cards on phones');
 assert.match(popupHtml, /@media\(prefers-color-scheme:dark\)/, 'the browser companion popup must retain its dark appearance');
 assert.match(popupHtml, /body\{width:380px/, 'the browser companion popup must retain its supported fixed popup width');
-assert.match(worker, /const VERSION = "v26-resource-graph-microsoft-workspace-offline"/,
+assert.match(worker, /const VERSION = "v27-visual-consistency-audit"/,
   'the PWA shell and assets must be refreshed when the rendering layer changes');
 assert.match(worker, /lifelink-native-overlay\.js/,
   'the multi-overlay coordinator must be part of the offline app shell');
@@ -122,4 +122,44 @@ assert.match(desktopXaml, /SizeChanged="AppOverlayCanvas_SizeChanged"/,
 assert.match(macShell, /NSSize\(width: 760, height: 560\)/,
   'the macOS shell must preserve its supported minimum window size');
 
-console.log('LifeLink rendering consistency, theme token, responsive layout, CSS integrity, and native shell layout regressions passed.');
+
+const visualAuditStyles = html.match(/<style id="lifelink-visual-audit-v1">([\s\S]*?)<\/style>/);
+assert.ok(visualAuditStyles, 'the focused responsive AI header overrides must be present');
+assert.match(visualAuditStyles[1], /@media\(max-width:620px\)[\s\S]*?#af-head[\s\S]*?display:grid/,
+  'the full-screen AI header must use a bounded two-row layout on narrow screens');
+assert.match(visualAuditStyles[1], /#af-head>#af-model[\s\S]*?min-width:0/,
+  'the AI model selector must shrink within the available phone width');
+assert.match(html, /function setIslandViewportPosition\(island,left,top\)/,
+  'floating AI Island movement must be constrained to the visible viewport');
+assert.match(html, /function constrainIslandToViewport\(\)/,
+  'saved AI Island positions must be re-constrained after viewport changes');
+assert.match(html, /classList\.contains\('google-manager-open'\)\)return/,
+  'the maximised Google manager must not be moved by the floating-island drag handler');
+assert.match(html, /window\.addEventListener\('resize',[\s\S]*?constrainIslandToViewport\(\)/,
+  'a resized window must bring a previously positioned AI Island back into view');
+for (const name of [
+  'AppToolbarBackdrop','AppDockBackdrop','AppRailBackdrop','AppHomeBackdrop','AppBottomBackdrop',
+  'AppDockTitle','AppDockSubtitle','AppRailTitle','AppRailSubtitle','AppHomeBrand',
+  'AppDockCloseButton','AppHomeReturnButton','BottomBarAppsButton','BottomBarHideButton',
+  'ToggleBottomBarEyePupil'
+]) assert.match(desktopXaml, new RegExp('x:Name="' + name + '"'),
+  'the native ' + name + ' visual must be directly themeable');
+const themeStart = desktopCode.indexOf('private void ApplyViewerTheme(bool dark)');
+const themeEnd = desktopCode.indexOf('private void UpdateNavigationButtons()', themeStart);
+assert.ok(themeStart >= 0 && themeEnd > themeStart, 'the native WebView2 theme method must remain independently testable');
+const viewerTheme = desktopCode.slice(themeStart, themeEnd);
+for (const property of [
+  'AppDockPanel.Background','AppDockBackdrop.Background','AppRailPanel.Background','AppRailBackdrop.Background',
+  'AppHomeBar.Background','AppHomeBackdrop.Background','AppBottomBar.Background','AppBottomBackdrop.Background',
+  'AppDockTitle.Foreground','AppRailTitle.Foreground','AppHomeBrand.Foreground','RefreshAppRail();','RefreshAppDock();'
+]) assert.ok(viewerTheme.includes(property), 'native light/dark theme must update ' + property);
+assert.match(viewerTheme, /Background = new SolidColorBrush\(dark[\s\S]*?Color\.FromRgb\(9, 10, 13\)/,
+  'the native desktop window background must follow dark mode');
+assert.match(desktopCode, /var dark = _lastViewerThemeDark == true;/,
+  'runtime-generated WebView2 app and window cards must use the currently selected palette');
+const railResize = desktopCode.match(/private void AppOverlayCanvas_SizeChanged\(object sender, SizeChangedEventArgs e\)\s*\{([\s\S]*?)\n    \}/);
+assert.ok(railResize, 'the native overlay resize handler must remain present');
+assert.match(railResize[1], /AppOverlayCanvas\.ActualHeight - 106/,
+  'the Windows open-window rail must preserve its 88px top and 18px bottom spacing');
+
+console.log('LifeLink rendering consistency, responsive AI Island, native theme, CSS integrity, and desktop layout regressions passed.');
