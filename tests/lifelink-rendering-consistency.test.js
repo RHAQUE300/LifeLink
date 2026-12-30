@@ -156,10 +156,10 @@ const expandedManager = {
 };
 assert.equal(clampIsland(expandedManager, 320, 600), false,
   'the expanded Google manager must keep its inset-based full-panel layout rather than being dragged/clamped as a floating card');
-assert.match(html, /window\.addEventListener\('resize',\(\)=>clampLifeLinkIslandPosition\(isl\)\)/,
+assert.match(html, /window\.addEventListener\('resize',\(\)=>constrainIslandToViewport\(\)\)/,
   'a resized desktop or WebView2 viewport must re-clamp a saved floating Island position');
-assert.match(html, /isl\.style\.right='auto';[\s\S]*?clampLifeLinkIslandPosition\(isl\)/,
-  'pointer dragging must clamp the Island before persisting its position');
+assert.match(html, /setIslandViewportPosition\(isl,initialX\+/,
+  'pointer dragging must constrain the Island before persisting its position');
 assert.match(html, /isl\.classList\.contains\('google-manager-open'\)/,
   'the expanded Google account manager must not enter the draggable floating-card mode');
 assertBalancedCss('Developer Mode', devCss);
