@@ -19,3 +19,14 @@ assert.ok(source.includes("const content='<p>'") && source.includes('page_title:
 assert.ok(source.includes("const display=name||emails[0].address||'New contact'"),'email-only Outlook contacts must receive a usable display name');
 assert.match(source,/const v=\{given,surname,display,emails,mobile:/,'Outlook contact create and update payloads must retain normalized email addresses');
 assert.match(source,/email_addresses:v\.emails/,'Outlook contact update must send the retained email address list');
+
+assert.equal(workspace.helpers.textToHtml('One <script>alert(1)</script>\nSecond line'),
+  '<p>One &lt;script&gt;alert(1)&lt;/script&gt;<br>Second line</p>',
+  'OneNote text replacement must escape markup before constructing page HTML');
+assert.ok(source.includes("data-k=\"pageedit\""),'the OneNote page preview must expose an edit action');
+assert.ok(source.includes("commands:[{action:'replace',target:'body',content:textToHtml(data.body)}]"),
+  'OneNote edit must use the connector page-content replace action');
+assert.ok(source.includes("Existing rich formatting, images and embedded objects in the page body may be removed."),
+  'the page editor must warn before replacing rich content');
+assert.ok(source.includes("if(action==='pageopen')return openPage(id);if(action==='pagenew')return createPage();if(action==='pageedit')return editPage(id)"),
+  'the OneNote edit control must be connected to the Microsoft workspace dispatcher');
