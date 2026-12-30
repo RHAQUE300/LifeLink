@@ -11,9 +11,9 @@ jobs:
     runs-on: windows-latest
     steps:
       - name: Check out repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
       - name: Set up .NET 10
-        uses: actions/setup-dotnet@v4
+        uses: actions/setup-dotnet@v6
         with:
           dotnet-version: '10.0.x'
       - name: Publish background agent ARM64
@@ -31,7 +31,7 @@ jobs:
           --self-contained true
           --output artifacts/LifeLink-Desktop-win-arm64
       - name: Upload ARM64 desktop runtime
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: LifeLink-Desktop-win-arm64
           path: artifacts/LifeLink-Desktop-win-arm64/

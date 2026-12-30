@@ -24,7 +24,7 @@ jobs:
     runs-on: macos-15
     steps:
       - name: Check out repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Validate app metadata
         run: plutil -lint macos/LifeLinkMac/Info.plist
@@ -111,7 +111,7 @@ jobs:
           test -s "artifacts/LifeLink-macOS-Universal-Portable.zip"
 
       - name: Upload macOS installer and portable fallback
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: LifeLink-macOS-Universal-Packages
           path: |
