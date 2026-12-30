@@ -87,8 +87,7 @@
             </Border>
             <ControlTemplate.Triggers>
               <Trigger Property="IsMouseOver" Value="True">
-                <Setter TargetName="CardSurface" Property="Background" Value="#F5FFFFFF" />
-                <Setter TargetName="CardSurface" Property="BorderBrush" Value="#B8CBE5" />
+                <Setter TargetName="CardSurface" Property="Opacity" Value="0.92" />
               </Trigger>
               <Trigger Property="IsPressed" Value="True">
                 <Setter TargetName="CardSurface" Property="Opacity" Value="0.78" />
@@ -134,7 +133,7 @@
                   <ColumnDefinition Width="40" /><ColumnDefinition Width="40" /><ColumnDefinition Width="40" />
                   <ColumnDefinition Width="10" /><ColumnDefinition Width="42" /><ColumnDefinition Width="58" /><ColumnDefinition Width="52" /><ColumnDefinition Width="42" /><ColumnDefinition Width="*" /><ColumnDefinition Width="42" />
                 </Grid.ColumnDefinitions>
-<Border Background="#BFFFFFFF" CornerRadius="15" IsHitTestVisible="False" />
+<Border x:Name="AppToolbarBackdrop" Background="#BFFFFFFF" CornerRadius="15" IsHitTestVisible="False" />
                 <Button x:Name="BackButton" Grid.Column="0" Content="‹" Click="Back_Click" ToolTip="Back (Alt+Left)" Style="{StaticResource ViewerRoundButton}" />
                 <Button x:Name="ForwardButton" Grid.Column="1" Content="›" Click="Forward_Click" ToolTip="Forward (Alt+Right)" Style="{StaticResource ViewerRoundButton}" />
                 <Button x:Name="RefreshButton" Grid.Column="2" Content="↻" Click="Refresh_Click" ToolTip="Refresh (F5 or Ctrl+R)" Style="{StaticResource ViewerRoundButton}" />
@@ -183,15 +182,15 @@
               <Border.RenderTransform><TranslateTransform Y="-22" /></Border.RenderTransform>
 
               <Grid ClipToBounds="True">
-<Border Background="#BFEAF0F8" IsHitTestVisible="False" />
+<Border x:Name="AppDockBackdrop" Background="#BFEAF0F8" IsHitTestVisible="False" />
                 <DockPanel Margin="18,16,18,16">
                   <Grid DockPanel.Dock="Top" Margin="2,0,2,14">
                     <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
                     <StackPanel>
-                      <TextBlock Text="Apps" FontSize="17" FontWeight="SemiBold" Foreground="#202938" />
-                      <TextBlock Text="Click to open a window · drag into the workspace to split" FontSize="10" Foreground="#64748B" Margin="0,3,0,0" />
+                      <TextBlock x:Name="AppDockTitle" Text="Apps" FontSize="17" FontWeight="SemiBold" Foreground="#202938" />
+                      <TextBlock x:Name="AppDockSubtitle" Text="Click to open a window · drag into the workspace to split" FontSize="10" Foreground="#64748B" Margin="0,3,0,0" />
                     </StackPanel>
-                    <Button Grid.Column="1" Content="×" Width="30" Height="30" FontSize="18"
+                    <Button x:Name="AppDockCloseButton" Grid.Column="1" Content="×" Width="30" Height="30" FontSize="18"
                             Style="{StaticResource ViewerRoundButton}" Click="CloseAppDock_Click" />
                   </Grid>
                   <ScrollViewer VerticalScrollBarVisibility="Hidden" HorizontalScrollBarVisibility="Disabled">
@@ -208,11 +207,11 @@
                 Panel.ZIndex="30" ClipToBounds="True" MouseEnter="AppRail_MouseEnter" MouseLeave="AppRail_MouseLeave">
           <Border.RenderTransform><TranslateTransform X="-290" /></Border.RenderTransform>
           <Grid ClipToBounds="True">
-<Border Background="#BFEFF3F8" IsHitTestVisible="False" />
+<Border x:Name="AppRailBackdrop" Background="#BFEFF3F8" IsHitTestVisible="False" />
             <DockPanel Margin="14,16,12,12">
               <StackPanel DockPanel.Dock="Top" Margin="2,0,2,12">
-                <TextBlock Text="Open Windows" FontSize="17" FontWeight="SemiBold" Foreground="#202938" />
-                <TextBlock Text="Open links · select to switch · drag to arrange" Margin="0,4,0,0" FontSize="10" Foreground="#64748B" />
+                <TextBlock x:Name="AppRailTitle" Text="Open Windows" FontSize="17" FontWeight="SemiBold" Foreground="#202938" />
+                <TextBlock x:Name="AppRailSubtitle" Text="Open links · select to switch · drag to arrange" Margin="0,4,0,0" FontSize="10" Foreground="#64748B" />
               </StackPanel>
               <ScrollViewer VerticalScrollBarVisibility="Hidden" HorizontalScrollBarVisibility="Disabled">
                 <StackPanel x:Name="AppRailItems" />
@@ -226,14 +225,14 @@
                 Panel.ZIndex="40" Visibility="Collapsed" ClipToBounds="True" MouseEnter="AppHomeBar_MouseEnter" MouseLeave="AppHomeBar_MouseLeave">
           <Border.RenderTransform><TranslateTransform Y="-58" /></Border.RenderTransform>
           <Grid ClipToBounds="True">
-<Border Background="#C8F5F7FA" IsHitTestVisible="False" />
+<Border x:Name="AppHomeBackdrop" Background="#C8F5F7FA" IsHitTestVisible="False" />
             <Grid Margin="13,0">
               <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="*" />
               </Grid.ColumnDefinitions>
-              <TextBlock Grid.Column="0" Text="LifeLink" VerticalAlignment="Center"
+              <TextBlock x:Name="AppHomeBrand" Grid.Column="0" Text="LifeLink" VerticalAlignment="Center"
                          HorizontalAlignment="Left" FontSize="13" FontWeight="SemiBold" Foreground="#202938" />
               <Button x:Name="ToggleBottomBarButton" Grid.Column="1" Width="36" Height="32"
                       Padding="0" ToolTip="Show or hide the LifeLink bottom bar"
@@ -243,7 +242,7 @@
                     <Path x:Name="ToggleBottomBarEyeIcon"
                           Data="M1,12 C4,6.7 7.7,4 12,4 C16.3,4 20,6.7 23,12 C20,17.3 16.3,20 12,20 C7.7,20 4,17.3 1,12 Z"
                           Stroke="#202938" StrokeThickness="1.8" Fill="Transparent" />
-                    <Ellipse Canvas.Left="9" Canvas.Top="9" Width="6" Height="6"
+                    <Ellipse x:Name="ToggleBottomBarEyePupil" Canvas.Left="9" Canvas.Top="9" Width="6" Height="6"
                              Stroke="#202938" StrokeThickness="1.8" Fill="Transparent" />
                     <Line x:Name="ToggleBottomBarEyeSlash" X1="3" Y1="3" X2="21" Y2="21"
                           Stroke="#202938" StrokeThickness="1.8" StrokeStartLineCap="Round"
@@ -251,7 +250,7 @@
                   </Canvas>
                 </Viewbox>
               </Button>
-              <Button Grid.Column="2" Content="⌂" Width="36" Height="32" Padding="0" FontSize="19"
+              <Button x:Name="AppHomeReturnButton" Grid.Column="2" Content="⌂" Width="36" Height="32" Padding="0" FontSize="19"
                       HorizontalAlignment="Right" ToolTip="Return to LifeLink home" Click="Return_Click"
                       Style="{StaticResource ViewerRoundButton}" />
             </Grid>
@@ -267,11 +266,11 @@
           <Border.RenderTransform><TranslateTransform Y="76" /></Border.RenderTransform>
 
           <Grid ClipToBounds="True">
-<Border Background="#E8F5F7FA" IsHitTestVisible="False" />
+<Border x:Name="AppBottomBackdrop" Background="#E8F5F7FA" IsHitTestVisible="False" />
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
-            <Button Content="⊞  Apps" Click="BottomBarApps_Click" Style="{StaticResource LifeLinkDockActionButton}"
+            <Button x:Name="BottomBarAppsButton" Content="⊞  Apps" Click="BottomBarApps_Click" Style="{StaticResource LifeLinkDockActionButton}"
                     ToolTip="Open the My Apps dock" />
-            <Button Content="⌄" Click="BottomBarHide_Click" Style="{StaticResource LifeLinkDockActionButton}"
+            <Button x:Name="BottomBarHideButton" Content="⌄" Click="BottomBarHide_Click" Style="{StaticResource LifeLinkDockActionButton}"
                     Padding="10,8" FontSize="18" ToolTip="Hide the bottom bar" />
             </StackPanel>
           </Grid>
