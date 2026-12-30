@@ -68,7 +68,8 @@ on:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
+  # Keep the active full regression suite running when another PR commit arrives.
+  cancel-in-progress: false
 
 permissions:
   contents: read
