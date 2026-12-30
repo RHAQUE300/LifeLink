@@ -231,4 +231,6 @@ assert.match(desktopXaml, /SizeChanged="AppOverlayCanvas_SizeChanged"/,
 assert.match(macShell, /NSSize\(width: 760, height: 560\)/,
   'the macOS shell must preserve its supported minimum window size');
 
+assert.match(html, /justify-content:space-between;margin-bottom:8px;gap:6px;flex-wrap:wrap[\s\S]*?white-space:nowrap;flex:0 0 auto/,
+  'the compact AI Island header must wrap its action group instead of splitting New chat/Open full chat labels across lines');
 console.log('LifeLink rendering consistency, theme token, responsive layout, CSS integrity, and native shell layout regressions passed.');
