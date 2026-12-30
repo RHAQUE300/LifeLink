@@ -18,7 +18,10 @@ const fmtTime = value => {
 };
 const number = value => Number(value || 0).toLocaleString();
 
-function showStats(stats) {
+let topSitesPermissionGranted = false;
+
+function showStats(stats, permissionState) {
+  if (Array.isArray(permissionState?.permissions)) topSitesPermissionGranted = permissionState.permissions.includes('topSites');
   $('connectPanel').classList.add('hidden');
   $('statsPanel').classList.remove('hidden');
   const connected = stats.state === 'connected' || stats.state === 'connected-degraded';
@@ -34,6 +37,8 @@ function showStats(stats) {
   $('nextSync').textContent = fmtTime(stats.nextSyncAt);
   const counts = stats.lastBatchCounts || {};
   $('bookmarkHistory').textContent = number(counts.bookmarks) + ' · ' + number(counts.history);
+  $('quicklinksCount').textContent = topSitesPermissionGranted ? number(counts.quicklinks) + ' imported' : 'Not enabled';
+  $('quicklinksOptIn').classList.toggle('hidden', topSitesPermissionGranted);
   $('cookieDownloads').textContent = number(counts.cookies) + ' · ' + number(counts.downloads) + ' · ' + number(counts.tabs);
   $('cloudWrite').textContent = stats.cloudWrite ? 'Updated LifeLink cloud vault' : 'No new records to transfer';
   if (stats.lastError) say(stats.lastError, true);
@@ -49,7 +54,7 @@ async function refresh() {
     if (status.connected && status.vaultUnlocked && status.stats?.state) {
       $('connectPanel').classList.add('hidden');
       $('unlockPanel').classList.add('hidden');
-      showStats(status.stats);
+      showStats(status.stats, status.permissions);
       $('account').textContent = status.accountEmail || status.stats.accountEmail || '—';
     } else if (status.connected) {
       $('connectPanel').classList.add('hidden');
@@ -114,6 +119,20 @@ $('unlockVault').addEventListener('click', async () => {
     $('unlockPassphrase').value = '';
     say('Library unlocked. Background import has resumed.');
     await refresh();
+  } catch (error) { say(error.message, true); }
+  finally { button.disabled = false; }
+});
+
+$('enableQuicklinks').addEventListener('click', async () => {
+  const button = $('enableQuicklinks'); button.disabled = true;
+  say('Requesting optional New Tab quicklink access…');
+  try {
+    const granted = await chrome.permissions.request({ permissions: ['topSites'] });
+    if (!granted) { say('New Tab quicklinks were not enabled. All other browser imports will continue.'); return; }
+    topSitesPermissionGranted = true;
+    await request('sync.run');
+    await refresh();
+    say('New Tab quicklinks are enabled. LifeLink imported the URLs exposed by this browser.');
   } catch (error) { say(error.message, true); }
   finally { button.disabled = false; }
 });
