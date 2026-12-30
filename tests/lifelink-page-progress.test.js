@@ -4,7 +4,7 @@ const vm = require('node:vm');
 
 const html = fs.readFileSync('index.html', 'utf8');
 const start = html.indexOf('function lpeSavePageProgress(title,rawSteps,pageIntelligence=null){');
-const end = html.indexOf('\nfunction lpeTrackProgress()', start);
+const end = html.indexOf('\nfunction lpeTrackProgress(', start);
 assert.ok(start >= 0 && end > start, 'Page Progress save/update function must remain testable');
 
 const page = {
@@ -172,7 +172,7 @@ assert.equal(automaticCreates, 1);
 assert.equal(autoContext.activeBrowserApp.url,'https://example.test/verified#step',
   'automatic tracking must preserve the live page fragment while deduplicating by page identity');
 
-assert.ok(html.includes('data-step-id="'+"'"+'\"+esc(stored.id)+\"'"+'"'),
+assert.ok(html.includes("attributes+=' data-step-id=\"'+esc(stored.id)+'\"'"),
   'native page checkboxes must carry the stable saved step ID');
 assert.ok(html.includes('lpeTrackSuggestedProgress:()=>lpeTrackProgress(true)'),
   'low-confidence extraction must expose a user-reviewed checklist action');
