@@ -25,14 +25,35 @@
     }
     return (result >>> 0).toString(36);
   };
+  const decodeFragment = value => {
+    let decoded = String(value || "");
+    for (let i = 0; i < 2; i++) {
+      try {
+        const next = decodeURIComponent(decoded);
+        if (next === decoded) break;
+        decoded = next;
+      } catch (_) { break; }
+    }
+    return decoded.replace(/\+/g, " ");
+  };
+  const fragmentHasCredential = value => {
+    const fragment = decodeFragment(value);
+    return fragment.split(/[&;]/).some(part => {
+      const key = part.split("=")[0].split("?").pop().split("/").pop().replace(/^!+/, "").trim().toLowerCase();
+      return /^(?:access[_-]?token|id[_-]?token|refresh[_-]?token|oauth[_-]?token|token|secret|client[_-]?secret|password|passwd|session|sessionid|signature|sig|key|api[_-]?key|code|auth|authorization|auth_token)$/i.test(key);
+    });
+  };
+  const routeFragment = value => {
+    const fragment = decodeFragment(value);
+    return !fragment.startsWith(":~:") &&
+      (fragment.startsWith("!") || fragment.includes("/") || fragment.includes("="));
+  };
   const safeUrl = value => {
     try {
       const url = new URL(String(value || "").trim());
       if (!["http:", "https:"].includes(url.protocol) || url.username || url.password) return "";
-      const fragment = url.hash;
-      const isRoute = /^#!|[\/=]/.test(fragment) && !fragment.startsWith("#:~:");
-      const hasSecret = /(token|secret|password|passwd|session|signature|key|code|auth)[^=&\/]*=/i.test(fragment);
-      if (!isRoute || hasSecret) url.hash = "";
+      const fragment = url.hash.slice(1);
+      if (!fragment || fragmentHasCredential(fragment) || !routeFragment(fragment)) url.hash = "";
       return url.href;
     } catch (_) {
       return "";
