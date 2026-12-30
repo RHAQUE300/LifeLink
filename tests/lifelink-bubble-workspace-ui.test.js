@@ -54,6 +54,16 @@ for (const action of [
 assert.match(moduleSource, /function progress\(/, 'the shared module must compute Bubble progress');
 assert.match(moduleSource, /function ensureNote\(/, 'Bubble notes must be created and reused through shared state');
 assert.match(moduleSource, /function recordUndo\(/, 'group actions must capture an undo snapshot');
+assert.ok(html.includes("function lifeLinkBubbleDeleteUndoTask(taskId,bubbleId)"),
+  "dismissed tasks must have an explicit permanent-delete path");
+assert.ok(html.includes("bubbleDeleteUndoTask:()=>lifeLinkBubbleDeleteUndoTask"),
+  "archived Home and expanded task rows must expose permanent deletion");
+assert.ok(html.includes("lifeLinkBubbleCancelProviderDeletes(snapshot,entry.outcome)"),
+  "Undo must distinguish completed tasks from dismissed tasks when cancelling provider deletes");
+assert.ok(html.includes("if(outcome==='dismissed')links.forEach") && html.includes("link.taskId='';link.remoteDeleted=true;"),
+  "Undo after a provider delete has completed must create a replacement remote task rather than update a deleted remote ID");
+assert.ok(html.includes("Linked Resources:"),
+  "the Home Bubble card must show the shared Linked Resources container");
 assert.match(html, /workspace\.recordUndo\(S,key,'completed'/,
   'Bubble completion must create an undo snapshot before mutating tasks');
 assert.match(html, /workspace\.recordUndo\(S,key,'dismissed'/,
