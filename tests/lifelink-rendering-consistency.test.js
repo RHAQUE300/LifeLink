@@ -286,12 +286,18 @@ assert.match(html, /justify-content:space-between;margin-bottom:8px;gap:6px;flex
 
 const sharedIslandSurface = html.match(/<style id="lifelink-shared-island-webview2-surface-v1">([\s\S]*?)<\/style>/);
 assert.ok(sharedIslandSurface, 'all top-bar Island modes must use the shared WebView2-safe surface rules');
-assert.match(sharedIslandSurface[1], /#island\{[\s\S]*?isolation:isolate[\s\S]*?contain:paint[\s\S]*?background:rgb\(248,250,255\)!important[\s\S]*?backdrop-filter:none!important/,
+assert.match(sharedIslandSurface[1], /body\.lifelink-native-host #island\{[\s\S]*?background:rgb\(248,250,255\)!important[\s\S]*?backdrop-filter:none!important/,
   'the shared Island shell must paint an opaque isolated surface instead of sampling the desktop through glass transparency');
 assert.match(sharedIslandSurface[1], /#island-body\{[\s\S]*?min-width:0[\s\S]*?min-height:0[\s\S]*?overscroll-behavior:contain/,
   'every Island body must be shrinkable and independently scrollable inside the shared host');
-assert.match(sharedIslandSurface[1], /\[data-theme=dark\] #island\{[\s\S]*?background:rgb\(18,20,26\)!important/,
+assert.match(sharedIslandSurface[1], /html\[data-theme=dark\] body\.lifelink-native-host #island\{[\s\S]*?background:rgb\(18,20,26\)!important/,
   'the shared opaque Island surface must also retain a dark-mode backing');
+assert.match(html, /lifeLinkDesktopHostReady=true;[\s\S]*?document\.body\.classList\.add\('lifelink-native-host'\)/,
+  'the opaque Island backing must be enabled only after the native host handshake');
+assert.match(html, /window\.__LIFELINK_NATIVE_MAC__===true\)document\.body\.classList\.add\('lifelink-native-host'\)/,
+  'the native Mac host must also receive the WebView-safe Island surface');
+assert.doesNotMatch(sharedIslandSurface[1], /(?<!body\\.lifelink-native-host )#island\\{[^}]*background:/,
+  'the opaque WebView2 backing must not remove the browser/PWA glass appearance');
 assert.match(html, /function openIsland\(mode\)[\s\S]*?isl\.classList\.add\('open'\)/,
   'AI, notifications, settings, account and Google panels must continue to open through the shared Island shell');
 
