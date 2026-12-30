@@ -147,3 +147,68 @@ assert.equal(linkContext.syncItemLink(legacyTask,accountA,"task").taskId,"legacy
 assert.equal(linkContext.syncItemLink(legacyTask,accountB,"task"),null,"a legacy remote ID must never be reused for a different Microsoft account");
 
 console.log("Microsoft To Do and Outlook Calendar multi-account bidirectional sync regression tests passed.");
+
+
+// Behavioural checks: run the real To Do sync code against UTC responses.
+(async () => {
+  const vm = require("node:vm");
+  const source = html.slice(html.indexOf("function microsoftSyncState("), html.indexOf("function microsoftSyncQueueEvent("));
+  const originalZone = process.env.TZ;
+  const due = dateTime => ({ dueDateTime: { dateTime, timeZone: "UTC" } });
+  const account = { id: "acc" };
+  let remote = [];
+  const context = {
+    S: { tasks: [] }, console, Intl, Date,
+    microsoftSyncApplyingRemote: false,
+    microsoftConnectionStatus: { accounts: [{ id: "acc", toolkit: "microsoft_365", status: "ACTIVE" }] },
+    connectorAccountIsEnabled: () => true,
+    aiOrganiserMicrosoftPages: async (_, slug) => ({ items: slug === "MICROSOFT_365_LIST_TASK_LISTS" ? [{ id: "list" }] : remote }),
+    archiveTaskOutcome() {}, pushLifeLinkNotification() {}, uid: () => "n",
+    addTask: input => { const task = { id: "local" + context.S.tasks.length, createdAt: 1, ...input }; context.S.tasks.push(task); return task; }
+  };
+  vm.runInNewContext(source, context);
+  try {
+    process.env.TZ = "Australia/Sydney";
+    assert.equal(context.microsoftSyncTaskDue(due("2026-12-30T13:00:00.0000000")), "2026-12-31");
+    assert.equal(context.microsoftSyncTaskDue(due("2026-12-31T00:00:00.0000000")), "2026-12-31");
+    process.env.TZ = "Pacific/Auckland";
+    assert.equal(context.microsoftSyncTaskDue(due("2026-12-30T11:00:00")), "2026-12-31");
+    process.env.TZ = "America/New_York";
+    assert.equal(context.microsoftSyncTaskDue(due("2026-12-31T05:00:00")), "2026-12-31");
+    assert.equal(context.microsoftSyncTaskDue(due("2026-12-31T00:00:00")), "2026-12-31");
+
+    process.env.TZ = "Australia/Sydney";
+    remote = [{ id: "r1", title: "Pay rent", lastModifiedDateTime: "2026-12-01T00:00:00Z", ...due("2026-12-30T13:00:00") }];
+    await context.microsoftSyncTasks(account);
+    const [task] = context.S.tasks;
+    assert.equal(task.due, "2026-12-31", "an imported task keeps its calendar date");
+    task.due = task.due_at = "2026-12-30";
+    const stamp = task.updatedAt;
+    await context.microsoftSyncTasks(account);
+    assert.equal(task.due, "2026-12-31", "a wrongly imported date is repaired");
+    assert.equal(task.updatedAt, stamp, "the repair is not a local edit");
+    task.due = task.due_at = "";
+    await context.microsoftSyncTasks(account);
+    assert.equal(task.due, "", "a date the user cleared stays cleared");
+
+    const sent = [];
+    context.microsoftApi = async (_, method, body) => {
+      sent.push(body);
+      return { result: { data: { id: "r1", lastModifiedDateTime: "2026-12-02T00:00:00Z" } } };
+    };
+    remote = [{ id: "r1", title: "Pay rent", status: "inProgress", lastModifiedDateTime: "2026-12-01T12:00:00Z" }];
+    await context.microsoftSyncTasks(account);
+    task.title = "Pay the rent";
+    await new Promise(resolve => setTimeout(resolve, 5));
+    task.updatedAt = Date.now();
+    await new Promise(resolve => setTimeout(resolve, 5));
+    await context.microsoftSyncTasks(account);
+    assert.equal(sent.at(-1).arguments.status, "inProgress", "a local edit keeps the remote progress status");
+    remote = [{ id: "r1", title: "Pay rent today", status: "inProgress", lastModifiedDateTime: "2026-12-03T00:00:00Z" }];
+    await context.microsoftSyncTasks(account);
+    assert.equal(task.title, "Pay rent today", "an edit made after the push is received");
+  } finally {
+    if (originalZone === undefined) delete process.env.TZ; else process.env.TZ = originalZone;
+  }
+  console.log("Microsoft To Do time zone regressions passed.");
+})().catch(error => { console.error(error); process.exitCode = 1; });
