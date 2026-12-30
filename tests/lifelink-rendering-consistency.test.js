@@ -1,6 +1,7 @@
 'use strict';
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
+const vm = require('node:vm');
 
 const html = fs.readFileSync('index.html', 'utf8');
 const devCss = fs.readFileSync('dev-mode.css', 'utf8');
@@ -130,6 +131,33 @@ const aiSidebarFitStyle = mainStyles.find(block => block.id === 'lifelink-ai-sid
 assert.ok(aiSidebarFitStyle, 'the narrow-screen AI history rail fit correction must be present');
 assert.match(aiSidebarFitStyle.css, /@media\s*\(max-width:\s*760px\)[\s\S]*?#af-side \.af-side-h,\s*#af-list\s*\{\s*min-width:\s*0/,
   'the AI history rail heading and list must be allowed to shrink below their desktop minimum on phones');
+assert.match(html, /#island\.google-manager-open\{inset:40px!important/,
+  'the expanded Google account manager must keep its full-panel inset even when the floating Island has saved inline coordinates');
+assert.match(html, /@media\(max-width:560px\)\{#island\.google-manager-open\{inset:12px!important/,
+  'the expanded Google account manager must retain its compact phone inset');
+
+const islandClampMatch = html.match(/function clampLifeLinkIslandPosition\([\s\S]*?\n\}/);
+assert.ok(islandClampMatch, 'the floating Island must have a viewport-clamping helper');
+const clampIsland = vm.runInNewContext('(' + islandClampMatch[0] + ')');
+const floatingIsland = {
+  classList: { contains: () => false },
+  style: { left: '-900px', top: '9999px', right: 'auto' },
+  offsetWidth: 296,
+  offsetHeight: 500,
+  getBoundingClientRect: () => ({ left: -900, top: 9999, width: 296, height: 500 })
+};
+assert.equal(clampIsland(floatingIsland, 320, 600), true, 'saved Island coordinates must be clamped to a phone viewport');
+assert.equal(floatingIsland.style.left, '8px');
+assert.equal(floatingIsland.style.top, '92px');
+const expandedManager = {
+  classList: { contains: name => name === 'google-manager-open' },
+  style: { left: '220px', top: '180px', right: 'auto' },
+  offsetWidth: 90,
+  offsetHeight: 90,
+  getBoundingClientRect: () => ({ left: 220, top: 180, width: 90, height: 90 })
+};
+assert.equal(clampIsland(expandedManager, 320, 600), false,
+  'the expanded Google manager must keep its inset-based full-panel layout rather than being dragged/clamped as a floating card');
 assertBalancedCss('Developer Mode', devCss);
 assertBalancedCss('Collaboration Mode', collaborationCss);
 assertBalancedCss('Extension feature styles', extensionCss);
