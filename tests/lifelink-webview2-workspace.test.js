@@ -457,6 +457,7 @@ navigationContext.dispatchDesktopMessage({ data: {
 }});
 assert.equal(navigationContext.activeBrowserApp.url, 'https://example.test/guide/next');
 assert.equal(navigationNodes['browser-url'].value, 'https://example.test/guide/next');
+assert.equal(navigationContext.lifeLinkDesktopWebsiteUrl, 'https://example.test/guide/next', 'the Browser Vault autofill site identity must follow successful navigation');
 assert.equal(navigationContext.activeLPEModel, null, 'a different page must not retain the previous page-reader model');
 assert.equal(navigationContext.lpeFetchToken, 11, 'in-flight old-page reads must be invalidated after navigation');
 assert.equal(progressRefreshes, 1, 'Page Progress controls must rebind to the newly active page');
@@ -474,9 +475,11 @@ assert.equal(navigationContext.lpeFetchToken, 11, 'hash-only movement must not i
 assert.equal(navigationContext.activeBrowserApp.url, 'https://example.test/guide/next#section-two');
 
 const lastGoodUrl = navigationContext.activeBrowserApp.url;
+const lastGoodDesktopUrl = navigationContext.lifeLinkDesktopWebsiteUrl;
 navigationContext.dispatchDesktopMessage({ data: {
   type: 'lifelink.websiteNavigation', url: 'https://example.test/unavailable', title: 'Unavailable', succeeded: false
 }});
 assert.equal(navigationContext.activeBrowserApp.url, lastGoodUrl, 'failed navigation must not replace the current Page Progress identity');
+assert.equal(navigationContext.lifeLinkDesktopWebsiteUrl, lastGoodDesktopUrl, 'failed navigation must not change the Browser Vault autofill site identity');
 assert.equal(navigationHistory, 2, 'failed navigation must not become browser history');
 assert.match(navigationNodes['browser-status'].textContent, /failed/i);
