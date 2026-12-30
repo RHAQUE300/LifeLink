@@ -27,6 +27,25 @@ const dayOffset = days => {
   date.setDate(date.getDate() + days);
   return date.getFullYear() + '-' + String(date.getMonth() + 1).padStart(2, '0') + '-' + String(date.getDate()).padStart(2, '0');
 };
+
+const quicklinkState = {
+  p: { automaticBubbles: false }, tasks: [], events: [],
+  links: [{ id: 'quicklink-1', t: 'School portal', u: 'https://school.example/portal' }],
+  pageProgress: [], recentlyOpened: [], customApps: [], apps: [], bubbles: [],
+  resources: [], bubbleSuggestions: [], resourcePreferences: {},
+  bubbleEngine: { version: 1, lastReconciledAt: 0 }
+};
+engine.bindState(quicklinkState);
+engine.reconcile(quicklinkState);
+const indexedQuicklink = quicklinkState.resources.find(item => item.url === 'https://school.example/portal');
+assert.ok(indexedQuicklink, 'LifeLink quicklinks must enter the shared Resource Index');
+assert.equal(indexedQuicklink.sourceObservations.filter(item => item.sourceId === 'lifelink:quicklinks').length, 1,
+  'Bubble Engine and Resource Index must use the same quicklink source identity');
+window.LifeLinkResourceIndex.syncSource(quicklinkState, 'lifelink:quicklinks', 'quicklink', [
+  { id: 'quicklink-1', title: 'School portal', url: 'https://school.example/portal' }
+]);
+assert.equal(indexedQuicklink.sourceObservations.filter(item => item.sourceId === 'lifelink:quicklinks').length, 1,
+  'a full quicklink snapshot must update the existing observation instead of creating an oscillating duplicate');
 const state = {
   p: { automaticBubbles: true },
   tasks: [
