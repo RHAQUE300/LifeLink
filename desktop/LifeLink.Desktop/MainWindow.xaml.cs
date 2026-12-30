@@ -570,7 +570,11 @@ public partial class MainWindow : Window
         })();");
         core.WebMessageReceived += LifeLink_WebMessageReceived;
         core.PermissionRequested += App_PermissionRequested;
-        core.NotificationReceived += (_, args) => HandleWebNotificationReceived(args, null);
+        // AppView is reused for both the LifeLink shell and the primary website pane.
+        // Resolve its current pane at event time so website notifications retain their
+        // owning page and only one handler is registered for this WebView2 control.
+        core.NotificationReceived += (_, args) => HandleWebNotificationReceived(args,
+            _workspacePanes.FirstOrDefault(pane => ReferenceEquals(pane.View.CoreWebView2, core)));
         core.NavigationStarting += LifeLink_NavigationStarting;
         core.NavigationCompleted += async (_, args) =>
         {
@@ -2022,7 +2026,10 @@ public partial class MainWindow : Window
         };
         core.NewWindowRequested += (_, args) => HandlePopupRequest(pane, args);
         core.PermissionRequested += App_PermissionRequested;
-        core.NotificationReceived += (_, args) => HandleWebNotificationReceived(args, pane);
+        // ConfigureLifeLinkView already owns the dynamic handler for AppView.
+        // Additional independent WebView2 controls need a pane-bound handler.
+        if (!ReferenceEquals(pane.View, AppView))
+            core.NotificationReceived += (_, args) => HandleWebNotificationReceived(args, pane);
         core.DownloadStarting += (_, args) =>
         {
             var operation = args.DownloadOperation;
