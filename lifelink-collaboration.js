@@ -11,7 +11,7 @@
   const MAX_PEERS = 8, MAX_MESSAGE = 180000, HEARTBEAT_MS = 30000;
   let rootEl = null, channel = null, room = null, user = null, host = false;
   let peers = new Map(), localStream = null, remoteStreams = new Map(), heartbeat = null, closed = true;
-  let lastSent = '', pendingOffer = new Set(), uiBusy = false;
+  let lastSent = '', pendingOffer = new Set(), uiBusy = false, workspaceEventsBound = false;
 
   function accountKey() {
     return 'lifelink.collaboration.v1.' + cleanEmail(typeof currentEmail !== 'undefined' ? currentEmail : 'local');
@@ -334,19 +334,43 @@
     if (send) for (const id of peers.keys()) sendData(id, { type: 'chat', text: message.text, name: message.name });
     saveRoom();
   }
-  function renderWorkspace() {
-    if (!rootEl || !room) return;
+  function workspaceRows() {
     const workspace = room.workspace || { tasks: [], events: [], notes: [] };
     const tasks = workspace.tasks || [], events = workspace.events || [], notes = workspace.notes || [];
-    const taskRows = tasks.map(task => '<label class="ll-collab-task' + (task.done ? ' done' : '') + '"><input type="checkbox" data-collab-task="' + esc(task.id) + '"' + (task.done ? ' checked' : '') + '><span>' + esc(task.title) + '</span><small>' + esc(task.priority || 'Medium') + (task.due ? ' · ' + esc(task.due) : '') + '</small></label>').join('') || '<p class="ll-collab-empty">Shared tasks will appear here.</p>';
-    const eventRows = events.map(event => '<article class="ll-collab-event"><b>' + esc(event.title) + '</b><span>' + esc(event.date || 'Date not set') + (event.time ? ' · ' + esc(event.time) : '') + '</span></article>').join('') || '<p class="ll-collab-empty">Shared calendar items will appear here.</p>';
-    const noteRows = notes.map(note => '<article class="ll-collab-note"><b>' + esc(note.title) + '</b><p>' + esc(note.body) + '</p></article>').join('') || '<p class="ll-collab-empty">Shared notes will appear here.</p>';
-    const people = participantList().map(person => '<span class="ll-collab-person">' + esc(person.name) + (person.host ? ' · Host' : '') + '</span>').join('');
-    rootEl.innerHTML = '<div id="ll-collab-shell"><header class="ll-collab-head"><div><span class="ll-collab-eyebrow">LIFELINK · LIVE SPACE</span><h1>' + esc(room.name || 'Collaboration Space') + '</h1><p id="ll-collab-status">Connecting…</p></div><div class="ll-collab-head-actions"><button type="button" data-collab="share-screen">Share screen</button><button type="button" data-collab="invite">Invite</button><button type="button" data-collab="leave">Leave</button></div></header><div class="ll-collab-main"><section class="ll-collab-work"><div class="ll-collab-section-head"><div><h2>Shared workspace</h2><p>Changes are saved to each participant’s own LifeLink account.</p></div><span class="ll-collab-sync">Account sync on</span></div><div class="ll-collab-columns"><section><h3>Tasks</h3><div id="ll-collab-tasks">' + taskRows + '</div><form data-collab-form="task"><input name="title" maxlength="180" placeholder="Add a shared task…" required><button type="submit">Add</button></form></section><section><h3>Calendar</h3><div id="ll-collab-events">' + eventRows + '</div><form data-collab-form="event"><input name="title" maxlength="180" placeholder="Event title" required><input name="date" type="date"><button type="submit">Add event</button></form></section><section><h3>Notes</h3><div id="ll-collab-notes">' + noteRows + '</div><form data-collab-form="note"><input name="title" maxlength="180" placeholder="Note title" required><textarea name="body" maxlength="12000" placeholder="Write a shared note…"></textarea><button type="submit">Add note</button></form></section></div></section><aside class="ll-collab-side"><section><h2>People here</h2><div id="ll-collab-people">' + (people || '<p class="ll-collab-empty">Waiting for participants…</p>') + '</div></section><section><h2>Screen sharing</h2><div id="ll-collab-videos"><p class="ll-collab-empty">Shared screens appear here when someone starts sharing.</p></div></section><section><h2>Conversation</h2><div id="ll-collab-chat-list">' + (room.chat || []).map(item => '<div class="ll-collab-chat-item"><b>' + esc(item.name) + '</b><p>' + esc(item.text) + '</p></div>').join('') + '</div><form data-collab-form="chat"><input name="text" maxlength="1200" placeholder="Message everyone…" required><button type="submit">Send</button></form></section></aside></div></div>';
-    bindWorkspace();
+    return {
+      taskRows: tasks.map(task => '<label class="ll-collab-task' + (task.done ? ' done' : '') + '"><input type="checkbox" data-collab-task="' + esc(task.id) + '"' + (task.done ? ' checked' : '') + '><span>' + esc(task.title) + '</span><small>' + esc(task.priority || 'Medium') + (task.due ? ' · ' + esc(task.due) : '') + '</small></label>').join('') || '<p class="ll-collab-empty">Shared tasks will appear here.</p>',
+      eventRows: events.map(event => '<article class="ll-collab-event"><b>' + esc(event.title) + '</b><span>' + esc(event.date || 'Date not set') + (event.time ? ' · ' + esc(event.time) : '') + '</span></article>').join('') || '<p class="ll-collab-empty">Shared calendar items will appear here.</p>',
+      noteRows: notes.map(note => '<article class="ll-collab-note"><b>' + esc(note.title) + '</b><p>' + esc(note.body) + '</p></article>').join('') || '<p class="ll-collab-empty">Shared notes will appear here.</p>',
+      people: participantList().map(person => '<span class="ll-collab-person">' + esc(person.name) + (person.host ? ' · Host' : '') + '</span>').join('')
+    };
+  }
+  function paintWorkspaceLists() {
+    const rows = workspaceRows();
+    const tasks = $('#ll-collab-tasks', rootEl);
+    const events = $('#ll-collab-events', rootEl);
+    const notes = $('#ll-collab-notes', rootEl);
+    if (tasks) tasks.innerHTML = rows.taskRows;
+    if (events) events.innerHTML = rows.eventRows;
+    if (notes) notes.innerHTML = rows.noteRows;
+    return rows;
+  }
+  function renderWorkspace() {
+    if (!rootEl || !room) return;
+    // Later syncs only refresh the task, calendar and note lists. Rebuilding
+    // the shell stacked a new submit/change/click listener on every update and
+    // destroyed live screen-share tiles, chat and in-progress form input.
+    if (!$('#ll-collab-shell', rootEl)) {
+      const rows = workspaceRows();
+      rootEl.innerHTML = '<div id="ll-collab-shell"><header class="ll-collab-head"><div><span class="ll-collab-eyebrow">LIFELINK · LIVE SPACE</span><h1>' + esc(room.name || 'Collaboration Space') + '</h1><p id="ll-collab-status">Connecting…</p></div><div class="ll-collab-head-actions"><button type="button" data-collab="share-screen">Share screen</button><button type="button" data-collab="invite">Invite</button><button type="button" data-collab="leave">Leave</button></div></header><div class="ll-collab-main"><section class="ll-collab-work"><div class="ll-collab-section-head"><div><h2>Shared workspace</h2><p>Changes are saved to each participant’s own LifeLink account.</p></div><span class="ll-collab-sync">Account sync on</span></div><div class="ll-collab-columns"><section><h3>Tasks</h3><div id="ll-collab-tasks">' + rows.taskRows + '</div><form data-collab-form="task"><input name="title" maxlength="180" placeholder="Add a shared task…" required><button type="submit">Add</button></form></section><section><h3>Calendar</h3><div id="ll-collab-events">' + rows.eventRows + '</div><form data-collab-form="event"><input name="title" maxlength="180" placeholder="Event title" required><input name="date" type="date"><button type="submit">Add event</button></form></section><section><h3>Notes</h3><div id="ll-collab-notes">' + rows.noteRows + '</div><form data-collab-form="note"><input name="title" maxlength="180" placeholder="Note title" required><textarea name="body" maxlength="12000" placeholder="Write a shared note…"></textarea><button type="submit">Add note</button></form></section></div></section><aside class="ll-collab-side"><section><h2>People here</h2><div id="ll-collab-people">' + (rows.people || '<p class="ll-collab-empty">Waiting for participants…</p>') + '</div></section><section><h2>Screen sharing</h2><div id="ll-collab-videos"><p class="ll-collab-empty">Shared screens appear here when someone starts sharing.</p></div></section><section><h2>Conversation</h2><div id="ll-collab-chat-list">' + (room.chat || []).map(item => '<div class="ll-collab-chat-item"><b>' + esc(item.name) + '</b><p>' + esc(item.text) + '</p></div>').join('') + '</div><form data-collab-form="chat"><input name="text" maxlength="1200" placeholder="Message everyone…" required><button type="submit">Send</button></form></section></aside></div></div>';
+      bindWorkspace();
+    } else {
+      paintWorkspaceLists();
+    }
     updateStatus();
   }
   function bindWorkspace() {
+    if (workspaceEventsBound || !rootEl) return;
+    workspaceEventsBound = true;
     rootEl.addEventListener('submit', event => {
       const form = event.target.closest('form[data-collab-form]'); if (!form) return;
       event.preventDefault();
@@ -501,6 +525,7 @@
   }
   async function close() {
     closed = true;
+    workspaceEventsBound = false;
     if (heartbeat) clearInterval(heartbeat); heartbeat = null;
     if (localStream) localStream.getTracks().forEach(track => track.stop()); localStream = null;
     for (const peerId of peers.keys()) { if (channel) { const message = { type: 'bye', room: code(), from: user && user.id, to: peerId, payload: {}, at: Date.now() }; try { channel.send({ type: 'broadcast', event: 'signal', payload: message }); } catch (_) {} } removePeer(peerId); }

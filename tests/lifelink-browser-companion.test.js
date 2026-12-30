@@ -107,9 +107,9 @@ assert.ok(readme.includes('10-second interval'));
 assert.ok(readme.includes('30-second alarm interval'));
 assert.ok(readme.includes('Install and connect the Companion separately in each profile'));
 
-// Shared vault format must preserve all eight browser-library record types,
+// Shared vault format preserves browser-library records and read-page captures,
 // including cookie partition keys and existing personal/payment data.
-for (const kind of ['bookmark','history','credential','cookie','tab','download','autofill','payment']) {
+for (const kind of ['bookmark','history','credential','cookie','tab','download','autofill','payment','page']) {
   assert.ok(vault.includes("'" + kind + "'"), 'shared vault format omits ' + kind);
 }
 assert.ok(vault.includes('item.partitionKey'));
@@ -170,3 +170,33 @@ assert.ok(protocol.includes('lifelink://open/apps'));
 assert.ok(protocol.includes('NamedPipeServerStream'));
 
 console.log('LifeLink account-linked background browser importer regression tests passed.');
+
+const vm = require('node:vm');
+const { TextEncoder, TextDecoder } = require('node:util');
+const vaultScope = { TextEncoder, TextDecoder, URL, btoa, atob, Date, String, Number, Map, Math, Object, Array, JSON, console };
+vaultScope.window = vaultScope;
+vaultScope.globalThis = vaultScope;
+vm.runInNewContext(vault, vaultScope);
+const preservedPage = vaultScope.LifeLinkBrowserVault.mergeRecords([
+  { id: 'page-1', kind: 'page', title: 'Docs', url: 'https://docs.example/guide#section', pageText: 'Read this page.', metadata: { siteName: 'Docs', headings: ['Guide'] } }
+], []);
+assert.equal(preservedPage.length, 1);
+assert.equal(preservedPage[0].kind, 'page', 'companion sync must not rewrite a saved page capture into a bookmark');
+assert.equal(preservedPage[0].url, 'https://docs.example/guide#section', 'page captures must keep their in-page fragment');
+assert.equal(preservedPage[0].pageText, 'Read this page.');
+assert.equal(preservedPage[0].metadata.siteName, 'Docs');
+const manyPages = vaultScope.LifeLinkBrowserVault.cleanRecords(Array.from({ length: 81 }, (_, i) => ({ id: 'page-cap-' + i, kind: 'page', url: 'https://docs.example/' + i, updatedAt: i + 1 })));
+assert.equal(manyPages.length, 80, 'page captures must be capped at the 80 most recently updated pages');
+assert.equal(manyPages.some(item => item.id === 'page-cap-0'), false);
+assert.equal(manyPages.some(item => item.id === 'page-cap-80'), true);
+const mergedPages = vaultScope.LifeLinkBrowserVault.mergeRecords(
+  Array.from({ length: 80 }, (_, i) => ({ id: 'left-page-' + i, kind: 'page', url: 'https://left.example/' + i, updatedAt: i + 1 })),
+  Array.from({ length: 80 }, (_, i) => ({ id: 'right-page-' + i, kind: 'page', url: 'https://right.example/' + i, updatedAt: i + 81 }))
+);
+assert.equal(mergedPages.length, 80, 'merging two individually capped vaults must still retain only 80 pages');
+assert.equal(mergedPages.every(item => item.id.startsWith('right-page-')), true,
+  'merged page retention must keep the 80 most recently updated captures across both vaults');
+const unknownKind = vaultScope.LifeLinkBrowserVault.mergeRecords([
+  { kind: 'secret', url: 'https://example.com/item', title: 'Unknown' }
+], []);
+assert.equal(unknownKind[0].kind, 'bookmark', 'unsupported vault kinds must still be stored as bookmarks');
