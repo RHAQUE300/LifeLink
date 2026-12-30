@@ -2286,24 +2286,34 @@ public partial class MainWindow : Window
         IReadOnlyList<BrowserProfileCard> browserProfiles;
         var initialInventoryTask = _initialDeviceInventoryTask;
         var browserProfilesTask = Task.Run(DeviceInventory.DiscoverBrowserProfiles);
+
+        // Run both expensive discovery passes concurrently, but isolate their failures:
+        // a broken local-app registry entry must not hide otherwise valid browser profiles.
+        if (initialInventoryTask is not null)
+        {
+            try { await Task.WhenAll(browserProfilesTask, initialInventoryTask); }
+            catch (Exception ex) { Debug.WriteLine("LifeLink device inventory discovery failed: " + ex.Message); }
+        }
+        else
+        {
+            try { await browserProfilesTask; }
+            catch (Exception ex) { Debug.WriteLine("LifeLink browser profile discovery failed: " + ex.Message); }
+        }
+
+        try { browserProfiles = await browserProfilesTask; }
+        catch
+        {
+            browserProfiles = Array.Empty<BrowserProfileCard>();
+        }
+
         try
         {
-            // Start Menu, installed-PWA and registry discovery runs alongside the
-            // browser-profile scan. The shell remains responsive and hostReady carries
-            // a complete catalog without making WebView2 startup wait for discovery.
-            if (initialInventoryTask is not null)
-                await Task.WhenAll(browserProfilesTask, initialInventoryTask);
-            else
-                await browserProfilesTask;
-
-            browserProfiles = await browserProfilesTask;
             if (initialInventoryTask is not null)
                 _localApps = await initialInventoryTask;
         }
         catch (Exception ex)
         {
-            Debug.WriteLine("LifeLink device or browser profile discovery failed: " + ex.Message);
-            browserProfiles = Array.Empty<BrowserProfileCard>();
+            Debug.WriteLine("LifeLink local app discovery failed: " + ex.Message);
         }
         finally
         {
