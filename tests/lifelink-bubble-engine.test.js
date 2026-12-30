@@ -327,4 +327,67 @@ assert.equal(engine.renameBubble(historyBubble.id, 'Combined work'), true,
   'merged Bubbles must remain renameable');
 assert.equal(historyBubble.title, 'Combined work');
 
+
+const userGroupEvent = {
+  id: 'manual-group-event',
+  title: 'Chemistry revision session',
+  date: dayOffset(2),
+  taskIds: ['group-task-one']
+};
+const userGroupResource = {
+  id: 'manual-group-resource',
+  title: 'Chemistry worksheet',
+  url: 'https://group.example/chemistry',
+  taskIds: ['group-task-one'],
+  bubbleIds: []
+};
+const userGroupState = {
+  p: { automaticBubbles: false },
+  tasks: [
+    { id: 'group-task-one', title: 'Revise chemistry notes', links: [] },
+    { id: 'group-task-two', title: 'Complete chemistry worksheet', links: [] },
+    { id: 'group-task-three', title: 'Write history paragraph', links: [] }
+  ],
+  events: [userGroupEvent],
+  links: [], pageProgress: [], recentlyOpened: [], customApps: [], apps: [],
+  bubbles: [], resources: [userGroupResource], bubbleSuggestions: [], resourcePreferences: {},
+  bubbleEngine: { version: 1, lastReconciledAt: 0, manualTaskAssignments: {} }
+};
+engine.bindState(userGroupState);
+const userGroupId = engine.createManualGroup('Chemistry study', ['group-task-one', 'group-task-two', 'missing-task']);
+assert.ok(userGroupId.startsWith('bubble:manual:'),
+  'the user must be able to create a named, durable Bubble from selected tasks');
+assert.equal(userGroupState.bubbles.length, 1,
+  'manual grouping must not create unrelated automatic Bubbles while automatic grouping is disabled');
+assert.deepEqual(Array.from(userGroupState.bubbles[0].taskIds).sort(),
+  ['group-task-one', 'group-task-two'],
+  'only existing selected tasks must be added to the user-created Bubble');
+assert.ok(userGroupState.tasks.filter(task => ['group-task-one','group-task-two'].includes(task.id))
+  .every(task => task.autoBubbleId === userGroupId),
+  'each selected task must persist its user-managed Bubble assignment');
+assert.ok(userGroupResource.bubbleIds.includes(userGroupId),
+  'resources belonging to a selected task must follow it into the newly created Bubble');
+assert.ok(userGroupEvent.bubbleIds.includes(userGroupId),
+  'calendar events belonging to a selected task must follow it into the newly created Bubble');
+engine.reconcile(userGroupState);
+assert.equal(userGroupState.bubbles.length, 1,
+  'user-created groups must survive reconciliation while automatic grouping is disabled');
+assert.ok(engine.resourcesForBubble(userGroupId).some(resource => resource.id === userGroupResource.id));
+assert.ok(engine.eventsForBubble(userGroupId).some(event => event.id === userGroupEvent.id));
+assert.equal(engine.taskGroups(userGroupState.tasks).filter(group => group.key === userGroupId).length, 1,
+  'the new manual Bubble must be used by the shared Task Bubble grouping renderer');
+assert.equal(engine.createManualGroup('One task is not a group', ['group-task-three']), '',
+  'creating a Bubble from fewer than two tasks must be rejected');
+assert.equal(engine.renameBubble(userGroupId, 'Chemistry revision'), true);
+assert.equal(userGroupState.bubbles[0].title, 'Chemistry revision');
+
+assert.ok(appHtml.includes('data-a="bubbleSelectTask"') &&
+  appHtml.includes('data-a="bubbleCreateGroup"') &&
+  appHtml.includes('bubbleCreateGroup:()=>') &&
+  appHtml.includes('engine.createManualGroup(name,ids)'),
+  'the task workspace must expose selection and creation controls for user-managed Focus Bubbles');
+assert.ok(appHtml.includes('data-a="bubbleClearSelection"') &&
+  appHtml.includes('bubbleClearSelection:()=>'),
+  'users must be able to clear their current Bubble selection');
+
 console.log('LifeLink Task Bubble Engine and Bubble UI tests passed.');
