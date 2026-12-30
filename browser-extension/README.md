@@ -1,4 +1,4 @@
-# LifeLink Browser Companion 1.6.0
+# LifeLink Browser Companion 1.6.2
 
 LifeLink Browser Companion is a read-only, account-linked importer. It scans the browser profile that owns the extension and silently synchronises supported browser records into that LifeLink account's encrypted Browser Data Library.
 
@@ -10,14 +10,14 @@ LifeLink Browser Companion is a read-only, account-linked importer. It scans the
 4. Enable **Developer mode**, choose **Load unpacked**, and select the extracted folder containing `manifest.json`.
 5. Open the extension popup and sign in with the LifeLink account email and password.
 6. Enter the same Browser Data Library passphrase used by LifeLink. The extension uses it to locate and unlock that account's encrypted library.
-7. Approve the read-only browser permissions and HTTP/HTTPS site access requested by the extension.
+7. Approve the read-only browser permissions and HTTP/HTTPS site access requested by the extension. New Tab quicklinks are a separate optional permission; enable them later from the extension status panel only if you want browser-provided New Tab suggestions imported.
 
 The account password is exchanged with Supabase authentication and is not persisted. The extension retains the account refresh session in that browser profile. The Browser Data Library passphrase is kept in extension session storage, not persistent storage. After Edge restarts, the extension asks only for the library passphrase; it does not require the account password again unless the account session expires or is revoked.
 
 ## Automatic import behaviour
 
 - The importer starts after the account is connected and the Browser Data Library is unlocked.
-- It reads all supported data by default. There are no per-category import switches, per-site capture actions, restore actions or scheduled user prompts.
+- It reads all supported data exposed by permissions already granted. New Tab quicklinks use a separate optional `topSites` permission, so the initial setup does not silently widen browsing-metadata access.
 - While the authenticated background WebSocket is connected, the extension scans and synchronises changes on a 10-second interval. Data is merged into the account's existing encrypted vault; unchanged records are not re-written.
 - When the WebSocket cannot be maintained, Chrome's minimum 30-second alarm interval is used as a recovery fallback. The ten-second interval requires the updated LifeLink Cloudflare Worker endpoint `/api/browser-sync/keepalive` to be deployed.
 - The popup shows sync status and statistics only: account, profile, last successful sync, next expected sync, records scanned, category counts and errors.
@@ -29,13 +29,14 @@ The account password is exchanged with Supabase authentication and is not persis
 The Companion imports data exposed by the browser's public read APIs:
 
 - **Bookmarks:** bookmark tree and folder paths.
+- **New Tab quicklinks (optional):** browser-provided frequently visited sites, and Firefox pinned New Tab sites where supported. These are saved in the `New Tab Quicklinks` folder using the encrypted bookmark record format. Chrome's public `topSites` API does not expose user-customised shortcut tiles, so those are not claimed as imported ([Chrome API](https://developer.chrome.com/docs/extensions/reference/api/topSites), [Firefox API](https://developer.mozilla.org/en-US/docs/Mozilla/Add-ons/WebExtensions/API/topSites/get)).
 - **History:** HTTP/HTTPS visit URLs, titles, timestamps and visit counts (up to 50,000 results per scan).
 - **Cookies:** values and cookie attributes exposed by `chrome.cookies`, including HttpOnly cookies. The browser's `cookies` permission and host access are required.
 - **Partitioned cookies:** partition contexts associated with open top-level tabs are queried using the browser's partition-key API. Closed/inactive top-level partition contexts cannot be exhaustively enumerated through the public API.
 - **Downloads:** download metadata and URL references (up to 1,000 results per scan). Downloaded file contents are not read.
 - **Open tabs:** current HTTP/HTTPS tab URLs, titles and basic state. The current tab snapshot replaces the prior snapshot for that extension profile.
 
-The public Edge extension API does not expose saved browser passwords, browser autofill profiles or payment-card records. LifeLink Desktop's native importer may separately import certain profile records when the operating system/browser provides a supported decrypting path. App-Bound v20 protected values are not decrypted or bypassed by this extension.
+Chrome's public `topSites` API returns frequently visited New Tab sites but excludes user-customised shortcut tiles. Firefox can include pinned New Tab sites through its `topSites` API. Browser-specific custom tiles not exposed through these APIs are not imported. The public Edge extension API does not expose saved browser passwords, browser autofill profiles or payment-card records. LifeLink Desktop's native importer may separately import certain profile records when the operating system/browser provides a supported decrypting path. App-Bound v20 protected values are not decrypted or bypassed by this extension.
 
 ## Security and profile isolation
 
