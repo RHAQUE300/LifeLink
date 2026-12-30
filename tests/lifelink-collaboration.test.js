@@ -50,4 +50,22 @@ assert.ok(source.includes('room.invitedEmails'), 'Host invitations must be check
 assert.match(appSource, /await refreshConnectedAccountSources\(fullScan\);[\s\S]{0,180}await runAIOrganiser\(\)/, 'Task discovery must analyse only after the all-account ingestion pass completes');
 assert.doesNotMatch(appSource.slice(appSource.indexOf('function startAIOrganiserLoop(){'), appSource.indexOf('function googleServiceMarkup(){')), /const ingestion=refreshConnectedAccountSources\(fullScan\);[\s\S]{0,300}runAIOrganiser\(\)[\s\S]{0,180}ingestion\.then/, 'Task discovery must not launch duplicate parallel analyses against stale connector data');
 
+const renderStart = source.indexOf('function renderWorkspace()');
+const renderEnd = source.indexOf('function bindWorkspace()', renderStart);
+assert.ok(renderStart >= 0 && renderEnd > renderStart);
+const renderSource = source.slice(renderStart, renderEnd);
+assert.ok(renderSource.includes("if (!$('#ll-collab-shell', rootEl))"),
+  'collaboration must build the shell once and then update lists in place');
+assert.ok(renderSource.includes('paintWorkspaceLists()'),
+  'workspace sync must refresh tasks, events and notes without rebuilding screen share or chat');
+assert.ok(source.includes('let lastSent = \'\', pendingOffer = new Set(), uiBusy = false, workspaceEventsBound = false;'));
+const bindStart = source.indexOf('function bindWorkspace()');
+const bindEnd = source.indexOf('function broadcastWorkspace()', bindStart);
+const bindSource = source.slice(bindStart, bindEnd);
+assert.ok(bindSource.includes('if (workspaceEventsBound || !rootEl) return;') && bindSource.includes('workspaceEventsBound = true;'),
+  'collaboration shell listeners must be attached once so each sync does not duplicate tasks or leave clicks');
+const closeStart = source.indexOf('async function close()');
+assert.ok(source.slice(closeStart, closeStart + 180).includes('workspaceEventsBound = false;'),
+  'leaving a collaboration space must allow the next session to bind its own shell');
+
 console.log('LifeLink Collaboration Mode tests passed.');
