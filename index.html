@@ -5526,13 +5526,35 @@ function bubbleGroupInfo(task,tasks){
 }
 function bubbleGroups(){
  const tasks=bubbleTasks(),engine=window.LifeLinkBubbleEngine;
+ let groups=[];
  if(engine&&typeof engine.taskGroups==='function'){
   engine.bindState(S);
-  return engine.taskGroups(tasks);
+  groups=engine.taskGroups(tasks);
+ }else{
+  const map=new Map();
+  tasks.forEach(task=>{const info=bubbleGroupInfo(task,tasks);if(!map.has(info.key))map.set(info.key,{key:info.key,tasks:[],source:info.label});map.get(info.key).tasks.push(task)});
+  groups=Array.from(map.values());
  }
- const groups=new Map();
- tasks.forEach(task=>{const info=bubbleGroupInfo(task,tasks);if(!groups.has(info.key))groups.set(info.key,{key:info.key,tasks:[],source:info.label});groups.get(info.key).tasks.push(task)});
- return Array.from(groups.values());
+ const latestByBubble=new Map();
+ [...(Array.isArray(S.bubbleUndo)?S.bubbleUndo:[])].reverse().forEach(entry=>{
+  const key=String(entry?.bubbleId||'');
+  if(key&&!latestByBubble.has(key)&&Array.isArray(entry.tasks)&&entry.tasks.length)
+   latestByBubble.set(key,entry);
+ });
+ latestByBubble.forEach((entry,key)=>{
+  const current=groups.find(group=>String(group.key)===key);
+  const snapshots=entry.tasks.filter(task=>task&&task.id);
+  if(current){
+   const combined=new Map((current.tasks||[]).map(task=>[String(task.id),task]));
+   snapshots.forEach(task=>{if(!combined.has(String(task.id)))combined.set(String(task.id),task)});
+   current.tasks=Array.from(combined.values());
+   current.undoEntry=entry;
+  }else{
+   const record=(S.bubbles||[]).find(item=>String(item?.id||'')===key);
+   groups.push({key,tasks:snapshots,source:String(record?.title||entry.bubbleTitle||snapshots[0]?.bubbleName||snapshots[0]?.title||'Focus Bubble'),undoEntry:entry,undoOnly:true});
+  }
+ });
+ return groups;
 }
 function aiOrganiserMarkTaskSurfaced(task,at=Date.now()){
  if(!task||task.aiManaged!==true||task.done||task.dismissed_at||task.dismissedAt)return false;
