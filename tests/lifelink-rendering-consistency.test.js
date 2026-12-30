@@ -102,6 +102,12 @@ for (const declaration of ['position:relative','top:auto','left:auto','right:aut
 }
 assert.match(html, /lifelink-collaboration\.css\?v=1\.0\.1/,
   'updated lazy-loaded Collaboration Mode CSS must use a fresh cache key');
+assert.match(collaborationCss, /\\.ll-collab-head>div:first-child\\{[^}]*min-width:0/,
+  'long Collaboration Space names must be allowed to shrink within the header');
+assert.match(collaborationCss, /\\.ll-collab-head h1\\{[^}]*overflow-wrap:anywhere/,
+  'long unbroken room names must wrap instead of pushing actions off-screen');
+assert.match(collaborationCss, /\\.ll-collab-head-actions\\{[^}]*flex:0 0 auto/,
+  'header actions must retain their own layout space beside long room names');
 assert.match(popupHtml, /@media\(prefers-color-scheme:dark\)/, 'the browser companion popup must retain its dark appearance');
 assert.match(popupHtml, /body\{width:380px/, 'the browser companion popup must retain its supported fixed popup width');
 assert.match(worker, /const VERSION = "v27-route-resource-safety-and-collaboration-rendering"/,
