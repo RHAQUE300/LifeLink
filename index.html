@@ -1860,7 +1860,8 @@ html,body,*{scrollbar-width:none!important;scrollbar-color:transparent transpare
 .bub-group-toggle{border:0;background:transparent;padding:0;color:inherit;text-align:left;min-width:0;cursor:pointer}
 .bub-group-head-row>.focus-bubble-launch{border-radius:999px;white-space:nowrap}
 .bub-group-content{padding:0 12px 12px}
-.bubble-home-linked{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.bubble-home-linked{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
+.bubble-home-linked-title{font-size:12px;margin:0 0 7px;font-weight:750}
 .bubble-home-panel{min-width:0;border:1px solid var(--gb);border-radius:13px;padding:10px;background:rgba(255,255,255,.25)}
 .bubble-home-panel h3{font-size:11px;letter-spacing:.04em;margin:0 0 7px;color:var(--mut);text-transform:uppercase}
 .bubble-home-rows{display:grid;gap:6px}
@@ -5650,10 +5651,10 @@ function bubbleGroup(group,index){
    '<div class="bub-group-date"><small>Due date</small>'+esc(due)+'</div>'+
   '</div>'+
   '<div class="bub-group-content"><div class="bub-group-content-inner">'+
-   '<div class="bubble-home-linked">'+
-    '<section class="bubble-home-panel"><h3>Linked resources · Links &amp; Apps</h3><div class="bubble-home-rows">'+(resourceRows||'<div class="bubble-home-empty">No links connected yet.</div>')+'</div><div class="bubble-home-add-actions"><button type="button" class="btn" data-a="bubbleLinkResource" data-i="'+encodeURIComponent(group.key)+'">Link existing</button><button type="button" class="btn" data-a="bubbleAddResource" data-bubble-id="'+esc(group.key)+'">＋ New link</button></div></section>'+
+   '<section class="bubble-home-linked-container"><h3 class="bubble-home-linked-title">Linked Resources:</h3><div class="bubble-home-linked">'+
+    '<section class="bubble-home-panel"><h3>Links</h3><div class="bubble-home-rows">'+(resourceRows||'<div class="bubble-home-empty">No links connected yet.</div>')+'</div><div class="bubble-home-add-actions"><button type="button" class="btn" data-a="bubbleLinkResource" data-i="'+encodeURIComponent(group.key)+'">Link existing</button><button type="button" class="btn" data-a="bubbleAddResource" data-bubble-id="'+esc(group.key)+'">＋ New link</button></div></section>'+
     '<section class="bubble-home-panel"><h3>Calendar Events</h3><div class="bubble-home-rows">'+(eventRows||'<div class="bubble-home-empty">No calendar events linked yet.</div>')+'</div></section>'+
-   '</div>'+
+   '</div></section>'+
    '<div class="bubble-home-actions">'+(undoEntry?'<button type="button" class="btn" data-a="bubbleUndoGroup" data-bubble-id="'+esc(group.key)+'">Undo</button>':'<button type="button" class="btn" data-a="bubbleDismissGroup" data-bubble-id="'+esc(group.key)+'">Dismiss</button>')+'<button type="button" class="btn pri bubble-home-ai" data-a="bubbleAIOrganise" data-bubble-id="'+esc(group.key)+'" '+(!activeTasks.length?'disabled':'')+'><span>✦ AI Organise</span><small>Also runs automatically</small></button><button type="button" class="btn" data-a="bubbleLinkEvent" data-i="'+encodeURIComponent(group.key)+'">Link Events</button></div>'+
    '<div class="task-bubble-task-list">'+taskRows+'</div>'+
   '</div></div>'+
