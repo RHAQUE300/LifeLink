@@ -4833,7 +4833,7 @@ function closeBrowser(){
   clearTimeout(browserStatusTimer);clearTimeout(browserCloseTimer);lpeFetchToken++;activeLPEModel=null;
   const nativeView=$('#lpe-native-view');
   if(nativeView){nativeView.style.display='none';nativeView.innerHTML='';nativeView.onscroll=null}
-  activeBrowserApp=null;
+  activeBrowserApp=null;lifeLinkDesktopWebsiteUrl='';
   $('#browser-modal').classList.remove('open');clearBrowserLoading();
   browserCloseTimer=setTimeout(()=>{if(!$('#browser-modal').classList.contains('open'))hideBrowserDiagnostics()},420);
 }
