@@ -28,6 +28,12 @@ assert.ok(extension.includes('new Map()') && extension.includes('mergedProfiles'
 for (const permission of ['bookmarks', 'history', 'downloads', 'cookies', 'tabs']) {
   assert.ok(chromium.optional_permissions.includes(permission), 'missing read permission: ' + permission);
 }
+assert.ok(chromium.optional_permissions.includes('topSites'), 'Chromium New Tab quicklinks must use an optional permission');
+assert.ok(firefox.optional_permissions.includes('topSites'), 'Firefox New Tab quicklinks must use an optional permission');
+assert.equal(chromium.version, '1.6.2');
+assert.equal(firefox.version, '1.6.2');
+assert.equal(chromium.permissions.includes('topSites'), false, 'quicklinks must not widen first-run required permissions');
+assert.equal(firefox.permissions.includes('topSites'), false, 'quicklinks must remain separately optional in Firefox');
 assert.ok(chromium.optional_host_permissions.includes('https://*/*'));
 assert.ok(chromium.host_permissions.some(value => value.includes('supabase.co')));
 assert.ok(chromium.host_permissions.some(value => value.includes('workers.dev')));
@@ -46,6 +52,15 @@ assert.ok(extension.includes('chrome.storage.session'));
 assert.ok(extension.includes('lifelinkAccount'));
 assert.ok(popup.includes("request('account.connect'"));
 assert.ok(popup.includes("request('account.unlock'"));
+assert.ok(popup.includes("chrome.permissions.request({ permissions: ['topSites'] })"),
+  'New Tab quicklink access must require a separate user-initiated optional permission request');
+assert.ok(popup.includes("request('sync.run')"),
+  'granting New Tab quicklink permission must immediately refresh the encrypted Browser Data Library');
+assert.ok(popupHtml.includes('id="enableQuicklinks"') && popupHtml.includes('id="quicklinksOptIn"') &&
+  popupHtml.includes('id="quicklinksCount"'),
+  'the extension must explain and display the optional quicklink import state');
+assert.ok(popup.includes("showStats(status.stats, status.permissions)"),
+  'the popup must show the New Tab permission state from the browser runtime');
 assert.ok(popupHtml.includes('id="email"'));
 assert.ok(popupHtml.includes('id="password"'));
 assert.ok(popupHtml.includes('id="passphrase"'));
@@ -59,6 +74,11 @@ for (const token of [
   'chrome.cookies.getPartitionKey',
   'chrome.downloads.search(',
   'chrome.tabs.query({})',
+  "permissions: ['topSites']",
+  'chrome.topSites.get()',
+  'browser.topSites.get({ includePinned: true, limit: 100 })',
+  "folder: 'New Tab Quicklinks'",
+  "const quicklinkCount = flattenTopSites(topSiteItems, profile, records)",
   'LifeLinkBrowserVault.mergeRecords',
   'LifeLinkBrowserVault.seal',
   'sourceBrowser: profile.browser',
@@ -104,6 +124,10 @@ for (const obsolete of ['captureSiteData', 'cookies.capture', 'cookies.restore',
 assert.ok(popupHtml.includes('Import-only mode'));
 assert.ok(popupHtml.includes('Sign out of extension'));
 assert.ok(readme.includes('10-second interval'));
+assert.ok(readme.includes('New Tab quicklinks (optional)'));
+assert.ok(readme.includes("Chrome's public `topSites` API returns frequently visited New Tab sites"));
+assert.ok(readme.includes('user-customised shortcut tiles'));
+assert.ok(readme.includes('New Tab Quicklinks'));
 assert.ok(readme.includes('30-second alarm interval'));
 assert.ok(readme.includes('Install and connect the Companion separately in each profile'));
 
@@ -172,6 +196,54 @@ assert.ok(protocol.includes('NamedPipeServerStream'));
 console.log('LifeLink account-linked background browser importer regression tests passed.');
 
 const vm = require('node:vm');
+
+// Execute the production New Tab quicklink mapper, including the same URL
+// validation used by the browser importer.
+const safeUrlStart = extension.indexOf('const safeUrl = value => {');
+const safeUrlEnd = extension.indexOf('};', safeUrlStart) + 2;
+const topSitesStart = extension.indexOf('function flattenTopSites(items, profile, out) {');
+const topSitesEnd = extension.indexOf('\nasync function collectAllBrowserData', topSitesStart);
+assert.ok(safeUrlStart >= 0 && safeUrlEnd > safeUrlStart &&
+  topSitesStart >= 0 && topSitesEnd > topSitesStart,
+  'production URL validation and New Tab quicklink mapper must remain independently testable');
+const topSitesContext = { URL, Date, String, Array, Set, Math, Object };
+vm.runInNewContext(
+  extension.slice(safeUrlStart, safeUrlEnd) + '\n' +
+  extension.slice(topSitesStart, topSitesEnd) + '\n' +
+  'globalThis.flattenTopSites=flattenTopSites;',
+  topSitesContext
+);
+const quicklinks = [];
+const quicklinkCount = topSitesContext.flattenTopSites([
+  { title: 'School Portal', url: 'https://school.example/' },
+  { title: 'Same site with fragment', url: 'https://school.example/#home' },
+  { title: 'Assignment Portal', url: 'https://assignments.example/start' },
+  { title: 'Unsafe destination', url: 'javascript:alert(1)' },
+  { title: 'Credential URL', url: 'https://user:pass@private.example/' }
+], { browser: 'Microsoft Edge', name: 'Personal' }, quicklinks);
+assert.equal(quicklinkCount, 2, 'valid unique HTTPS destinations should be imported; duplicate and unsafe URLs must be ignored');
+assert.deepEqual(Array.from(quicklinks, item => item.url), [
+  'https://school.example/', 'https://assignments.example/start'
+]);
+assert.ok(quicklinks.every(item => item.kind === 'bookmark' && item.folder === 'New Tab Quicklinks'),
+  'quicklinks must use the existing encrypted bookmark record schema');
+assert.ok(quicklinks.every(item => item.sourceBrowser === 'Microsoft Edge' && item.sourceProfile === 'Personal'),
+  'source browser/profile identities must be retained');
+assert.ok(quicklinks.every(item => item.id.startsWith('top-site-')),
+  'quicklink identities must be stable and URL-derived rather than tied to display order');
+const reordered = [];
+topSitesContext.flattenTopSites([
+  { title: 'Assignment Portal', url: 'https://assignments.example/start' },
+  { title: 'School Portal', url: 'https://school.example/' }
+], { browser: 'Microsoft Edge', name: 'Personal' }, reordered);
+assert.equal(
+  reordered.find(item => item.url === 'https://school.example/').id,
+  quicklinks.find(item => item.url === 'https://school.example/').id,
+  'reordering New Tab sites must preserve their source item IDs'
+);
+assert.ok(!extension.includes("const missing = ['bookmarks', 'history', 'downloads', 'cookies', 'tabs', 'topSites']"),
+  'the initial mandatory permission check must not require optional New Tab access');
+
 const { TextEncoder, TextDecoder } = require('node:util');
 const vaultScope = { TextEncoder, TextDecoder, URL, btoa, atob, Date, String, Number, Map, Math, Object, Array, JSON, console };
 vaultScope.window = vaultScope;
