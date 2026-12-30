@@ -52,9 +52,16 @@ function syncSource(state,sourceId,type,items){
  return{ok:true,added,updated:Math.max(0,accepted-added),missing};
 }
 function markSourceUnavailable(state,sourceId,reason){
- if(!ensure(state)||!sourceId)return false;const id=text(sourceId,180),now=Date.now();
+ if(!ensure(state)||!sourceId)return false;const id=text(sourceId,180),now=Date.now();if(!id)return false;
  const source=state.resourceIndex.sources[id]||(state.resourceIndex.sources[id]={id});source.status=text(reason||'disconnected',40);source.lastCheckedAt=now;
- state.resources.forEach(r=>{if(!r||!Array.isArray(r.sourceObservations))return;r.sourceObservations.forEach(o=>{if(o&&o.sourceId===id&&o.status==='present'){o.status='source-unavailable';o.lastCheckedAt=now;r.updatedAt=now;}});if(!r.sourceObservations.some(o=>o&&o.status==='present'))r.availability='source-unavailable';});
+ state.resources.forEach(r=>{
+  if(!r||!Array.isArray(r.sourceObservations))return;
+  let affected=false;
+  r.sourceObservations.forEach(o=>{if(o&&o.sourceId===id){affected=true;if(o.status==='present'){o.status='source-unavailable';o.lastCheckedAt=now;r.updatedAt=now;}}});
+  // A source outage must never change the availability of unrelated resources.
+  // Recalculate only resources that actually have an observation from this source.
+  if(affected)r.availability=availability(r);
+ });
  return true;
 }
 function removeSourceObservation(state,sourceId,itemId){
