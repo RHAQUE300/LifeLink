@@ -58,10 +58,12 @@ assert.ok(html.includes("function lifeLinkBubbleDeleteUndoTask(taskId,bubbleId)"
   "dismissed tasks must have an explicit permanent-delete path");
 assert.ok(html.includes("bubbleDeleteUndoTask:()=>lifeLinkBubbleDeleteUndoTask"),
   "archived Home and expanded task rows must expose permanent deletion");
-assert.ok(html.includes("lifeLinkBubbleCancelProviderDeletes(snapshot,entry.outcome)"),
-  "Undo must distinguish completed tasks from dismissed tasks when cancelling provider deletes");
-assert.ok(html.includes("if(outcome==='dismissed')links.forEach") && html.includes("link.taskId='';link.remoteDeleted=true;"),
-  "Undo after a provider delete has completed must create a replacement remote task rather than update a deleted remote ID");
+assert.ok(html.includes("lifeLinkBubblePrepareProviderUndo(snapshot,entry.outcome)"),
+  "Undo must prepare provider-specific task restoration before queueing the restored task");
+assert.ok(html.includes("Preserve Google pendingDeletes intact") && html.includes("Preserve Microsoft pendingDeletes as well"),
+  "Undo must preserve provider delete queues so the old remote task is deleted before a restored task is recreated");
+assert.ok(html.includes("link.taskId='';link.remoteDeleted=true;"),
+  "Undo after a dismissal must clear deleted provider IDs so restored tasks are created under fresh remote IDs");
 assert.ok(html.includes("Linked Resources:"),
   "the Home Bubble card must show the shared Linked Resources container");
 assert.match(html, /workspace\.recordUndo\(S,key,'completed'/,
