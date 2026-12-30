@@ -198,7 +198,7 @@ assert.ok(html.includes('top:80px;right:24px;width:400px;max-height:min(82vh,cal
   'the AI Island must cap its height to the viewport remaining below its fixed top offset');
 assert.match(popupHtml, /@media\(prefers-color-scheme:dark\)/, 'the browser companion popup must retain its dark appearance');
 assert.match(popupHtml, /body\{width:380px/, 'the browser companion popup must retain its supported fixed popup width');
-assert.match(worker, /const VERSION = "v29-ai-island-webview2-dark-theme"/,
+assert.match(worker, /const VERSION = "v30-ai-island-webview2-dark-theme"/,
   'the PWA shell and assets must be refreshed when the rendering layer changes');
 assert.match(worker, /lifelink-native-overlay\.js/,
   'the multi-overlay coordinator must be part of the offline app shell');
