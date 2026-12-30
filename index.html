@@ -1830,10 +1830,6 @@ html,body,*{scrollbar-width:none!important;scrollbar-color:transparent transpare
 .task-bubble-page-section{padding:16px;border:1px solid var(--gb);border-radius:17px;background:rgba(255,255,255,.42)}
 .task-bubble-page-section-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:9px}
 .task-bubble-page-section-head h2{margin:0}
-.task-bubble-task-list,.task-bubble-link-list{display:grid;gap:7px}
-.task-bubble-task-row{display:flex;align-items:center;gap:9px;padding:10px;border:1px solid var(--gb);border-radius:12px;background:rgba(255,255,255,.42);min-width:0}
-.task-bubble-task-row>a{flex:1;min-width:0;overflow-wrap:anywhere}
-.task-bubble-task-row small{display:block;color:var(--mut);font-size:11px;margin-top:2px}
 .task-bubble-link-group{border:1px solid var(--gb);border-radius:12px;overflow:hidden;background:rgba(255,255,255,.35)}
 .task-bubble-link-group>summary{display:flex;align-items:center;gap:9px;padding:11px 13px;cursor:pointer;list-style:none;font-size:13px;font-weight:700}
 .task-bubble-link-group>summary::-webkit-details-marker{display:none}
@@ -1850,7 +1846,7 @@ html,body,*{scrollbar-width:none!important;scrollbar-color:transparent transpare
 <style id="lifelink-bubble-workspace-v2">
 /* Bubble cards are shared by the Home renderer and the expanded workspace. */
 .bub-group{border:1px solid var(--gb);border-radius:19px;overflow:hidden;min-width:0;background:rgba(255,255,255,.24);box-shadow:0 8px 24px rgba(20,35,60,.045)}
-.bub-group-head-row{display:grid;grid-template-columns:30px 34px minmax(0,1fr) auto auto;align-items:center;gap:9px;padding:13px 14px;border:1px dashed color-mix(in srgb,var(--mut) 55%,transparent);border-radius:15px;margin:10px;background:rgba(255,255,255,.22);min-width:0}
+.bub-group-head-row{display:grid;grid-template-columns:30px 34px minmax(0,1fr) auto auto;align-items:center;gap:9px;padding:13px 14px;border:0;border-bottom:1px solid var(--gb);border-radius:0;margin:0;background:transparent;min-width:0}
 .bub-group-head-row>.bub-group-title-link{min-width:0;text-decoration:none;color:inherit}
 .bub-group-head-row .bub-group-title{display:block;min-width:0;font-weight:760;font-size:15px;line-height:1.3;overflow-wrap:anywhere}
 .bub-group-head-row .bub-group-count{display:block;color:var(--mut);font-size:11px;margin-top:3px;white-space:normal;overflow-wrap:anywhere}
@@ -1923,9 +1919,6 @@ html,body,*{scrollbar-width:none!important;scrollbar-color:transparent transpare
 .task-bubble-switch-list{display:grid;gap:6px}
 .task-bubble-switch-list .btn{min-width:0;text-align:left;white-space:normal;overflow-wrap:anywhere;display:grid;gap:2px}
 .task-bubble-switch-list small{font-size:10px;color:var(--mut);font-weight:500}
-.task-bubble-task-row.is-active{border-color:var(--ac);box-shadow:inset 3px 0 0 var(--ac)}
-.task-bubble-task-row.is-done{opacity:.72}
-.task-bubble-task-row>input{width:16px;height:16px;accent-color:var(--ac)}
 .task-bubble-task-row .btn{flex:0 0 auto}
 .task-bubble-link-actions{display:flex;gap:6px;flex-wrap:wrap}
 .task-bubble-link-actions .btn{font-size:10px;padding:5px 8px}
@@ -1948,8 +1941,6 @@ html,body,*{scrollbar-width:none!important;scrollbar-color:transparent transpare
  .task-bubble-section-note{line-height:1.4}
  .task-bubble-resource-row{grid-template-columns:auto minmax(0,1fr) auto}
  .task-bubble-resource-row .bubble-replace{grid-column:2/4;justify-self:end}
- .task-bubble-task-row{align-items:flex-start;flex-wrap:wrap}
- .task-bubble-task-row>a{flex-basis:calc(100% - 40px)}
 }
 </style>
 <style id="lifelink-ai-sidebar-fit-v1">
@@ -5607,7 +5598,6 @@ function bubbleGroup(group,index){
  const events=engine&&typeof engine.eventsForBubble==='function'?engine.eventsForBubble(group.key):[];
  const stats=workspace?.summary?workspace.summary(tasks,resources,events):{taskCount:tasks.length,resourceCount:resources.length,eventCount:events.length,due:'',priority:'Medium'};
  const due=stats.due||'No due date';
- const selectedIds=new Set((Array.isArray(U.bubbleGroupSelection)?U.bubbleGroupSelection:[]).map(String));
  const groupByName=(items,kind)=>{
   const map=new Map();
   (Array.isArray(items)?items:[]).forEach(item=>{
@@ -5635,16 +5625,9 @@ function bubbleGroup(group,index){
   }).join('');
   return '<details class="bubble-home-group" open><summary><span>'+esc(entry.label)+'</span><span>'+entry.items.length+'</span></summary><div class="bubble-home-group-body">'+rows+'</div></details>';
  }).join('');
- const taskRows=tasks.map(task=>{
-  const archivedEntry=undoByTaskId.get(String(task.id)),archived=!!archivedEntry,status=archived?(archivedEntry.outcome==='completed'?'Completed':'Dismissed'):(task.done?'Completed':'Active');
-  const selector=archived?'':'<input type="checkbox" data-a="bubbleSelectTask" data-i="'+esc(task.id)+'" aria-label="Select '+esc(task.title)+' for a Focus Bubble" '+(selectedIds.has(String(task.id))?'checked':'')+'>';
-  const isLive=(S.tasks||[]).some(item=>String(item.id)===String(task.id));
-  const deleteAction=isLive?'<button type="button" class="btn" data-a="del" data-i="'+esc(task.id)+'" title="Delete task" aria-label="Delete '+esc(task.title||'task')+'">Delete</button>':archived?'<button type="button" class="btn" data-a="bubbleDeleteUndoTask" data-bubble-id="'+esc(group.key)+'" data-i="'+esc(task.id)+'" title="Delete task permanently">Delete</button>':'';
-  return '<div class="bub-task-row" style="display:flex;align-items:center;gap:7px;min-width:0">'+selector+'<a class="bub-task" data-task-id="'+esc(task.id)+'" href="#/task/'+encodeURIComponent(task.id)+'" style="flex:1;min-width:0"><span class="bub-task-title">'+esc(task.title||'Untitled task')+'</span><span class="bub-task-meta">'+(task.due?esc(task.due):'No deadline')+' · '+status+'</span><span class="tag '+(PC[task.pri]||'')+'">'+esc(task.pri||'Medium')+'</span></a>'+deleteAction+'</div>';
- }).join('');
  const pages=taskBubblePageItems(tasks,resources,events);
  return '<article class="bub-group'+(collapsed?' is-collapsed':'')+'" data-bubble-id="'+esc(group.key)+'">'+
-  '<div class="bub-group-head-row" data-a="bubblecollapse" data-i="'+encodeURIComponent(group.key)+'" role="group" aria-expanded="'+(!collapsed)+'" aria-label="Bubble header. Click the dotted header area to expand or collapse." title="Click inside the dotted header to expand or collapse">'+
+  '<div class="bub-group-head-row" data-a="bubblecollapse" data-i="'+encodeURIComponent(group.key)+'" role="group" aria-expanded="'+(!collapsed)+'" aria-label="Bubble header. Click to expand or collapse." title="Expand or collapse Bubble">'+
    '<input class="bub-group-check" type="checkbox" data-a="bubbleCompleteGroup" data-bubble-id="'+esc(group.key)+'" '+(allCompleted?'checked':'')+' '+(!activeTasks.length?'disabled':'')+' aria-label="Complete all tasks in '+esc(group.source)+'">'+
    '<span class="bub-related-ai" aria-label="Related AI">✦</span>'+
    '<div class="bub-group-title-link"><a href="#/task/'+encodeURIComponent(tasks[0]?.id||'')+'" data-a="bubbleOpen" data-i="'+esc(tasks[0]?.id||'')+'"><span class="bub-group-title">'+esc(group.source||'Focus Bubble')+'</span></a><span class="bub-group-count">'+stats.taskCount+' task'+(stats.taskCount===1?'':'s')+' · '+stats.resourceCount+' resources · '+stats.eventCount+' events'+(undoEntries.length?' · '+(undoEntry.outcome==='completed'?'Completed':'Dismissed')+' · '+undoEntries.length+' Undo step'+(undoEntries.length===1?'':'s'):'')+'</span></div>'+
@@ -5657,7 +5640,6 @@ function bubbleGroup(group,index){
     '<section class="bubble-home-panel"><h3>Calendar Events</h3><div class="bubble-home-rows">'+(eventRows||'<div class="bubble-home-empty">No calendar events linked yet.</div>')+'</div></section>'+
    '</div></section>'+
    '<div class="bubble-home-actions">'+(undoEntry?'<button type="button" class="btn" data-a="bubbleUndoGroup" data-bubble-id="'+esc(group.key)+'">Undo</button>':'<button type="button" class="btn" data-a="bubbleDismissGroup" data-bubble-id="'+esc(group.key)+'">Dismiss</button>')+'<button type="button" class="btn pri bubble-home-ai" data-a="bubbleAIOrganise" data-bubble-id="'+esc(group.key)+'" '+(!activeTasks.length?'disabled':'')+'><span>✦ AI Organise</span><small>Also runs automatically</small></button><button type="button" class="btn" data-a="bubbleLinkEvent" data-i="'+encodeURIComponent(group.key)+'">Link Events</button></div>'+
-   '<div class="task-bubble-task-list">'+taskRows+'</div>'+
   '</div></div>'+
  '</article>';
 }
@@ -6192,14 +6174,6 @@ function renderTaskBubblePage(taskId){
  const noteMode=U.bubbleNoteMode==='write'?'write':'type';
  U.tid=(activeTasks[0]||tasks[0])?.id||routeId;
  const dateText=summary.due||'No due date';
- const taskRows=tasks.map(item=>{
-  const id=String(item.id),archived=undoTaskIds.has(id),completed=!!item.done||completedUndoIds.has(id),dismissed=dismissedUndoIds.has(id)||String(item.status||'')==='dismissed';
-  const isActive=!archived&&!item.done&&!dismissed&&!String(item.status||'').startsWith('completed_');
-  const status=completed?'Completed':dismissed?'Dismissed':'Active';
-  const isLive=(S.tasks||[]).some(live=>String(live.id)===id);
-  const deleteAction=isLive?'<button type="button" class="btn" data-a="del" data-i="'+esc(id)+'" title="Delete task">Delete</button>':archived?'<button type="button" class="btn" data-a="bubbleDeleteUndoTask" data-bubble-id="'+esc(bubbleId)+'" data-i="'+esc(id)+'" title="Delete task permanently">Delete</button>':'';
-  return '<article class="task-bubble-task-row'+(completed?' is-done':'')+(id===routeId?' is-active':'')+'"><input type="checkbox" '+(completed?'checked':'')+' '+(!isActive?'disabled':'')+' data-a="bubbleTaskToggle" data-bubble-id="'+esc(bubbleId)+'" data-i="'+esc(item.id)+'" aria-label="Complete '+esc(item.title||'task')+'"><a href="#/task/'+encodeURIComponent(item.id)+'"><b>'+esc(item.title||'Untitled task')+'</b><small>'+(item.due?'Due '+esc(item.due):'No deadline')+' · '+esc(item.pri||'Medium')+' · '+status+'</small></a><button type="button" class="btn" data-a="edit" data-i="'+esc(item.id)+'" '+(!isActive?'disabled':'')+'>Edit</button>'+deleteAction+(tasks.length>1&&isActive?'<button type="button" class="btn" data-a="bubbleSplitTask" data-bubble-id="'+esc(bubbleId)+'" data-i="'+esc(item.id)+'">Split</button>':'')+'</article>';
- }).join('');
  const linkGroups=taskBubblePageLinkGroups(tasks,resources,events);
  const linkCount=linkGroups.reduce((sum,item)=>sum+item.items.length,0);
  const linkItems=linkGroups.map(group=>{
@@ -6235,7 +6209,6 @@ function renderTaskBubblePage(taskId){
    '<section class="task-bubble-page-section"><div class="task-bubble-page-section-head"><h2>Progress</h2><span class="tag">Automatic bar</span></div><div class="task-bubble-progress"><div class="task-bubble-progress-meta"><span>'+progress.completed+' of '+progress.total+' linked items complete</span><strong>'+progress.percent+'%</strong></div><div class="task-bubble-progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+progress.percent+'"><div class="task-bubble-progress-fill" style="width:'+progress.percent+'%"></div></div><div class="task-bubble-progress-meta"><span>'+activeTasks.length+' active tasks · '+resources.length+' links/apps · '+events.length+' events</span><button type="button" class="btn pri" data-a="bubbleAIOrganise" data-bubble-id="'+esc(bubbleId)+'">✦ To-do link for floating Island</button></div><p class="task-bubble-section-note">AI can organise your next steps here. You review proposed changes before they affect your tasks.</p></div></section>'+
    '<section class="task-bubble-page-section"><div class="task-bubble-page-section-head"><h2>Notes <span class="sub">(Syncs with Notes tab)</span></h2><div class="task-bubble-notes-toolbar"><button type="button" class="btn '+(noteMode==='type'?'pri':'')+'" data-a="bubbleNoteMode" data-i="type" data-bubble-id="'+esc(bubbleId)+'" data-note-id="'+esc(noteRecord.id)+'">Type</button><button type="button" class="btn '+(noteMode==='write'?'pri':'')+'" data-a="bubbleNoteMode" data-i="write" data-bubble-id="'+esc(bubbleId)+'" data-note-id="'+esc(noteRecord.id)+'">Write</button></div></div><div class="task-bubble-note-editor">'+(noteMode==='type'?'<input id="bubble-note-title" data-note-id="'+esc(noteRecord.id)+'" aria-label="Bubble note title" value="'+esc(noteRecord.title||title+' · Notes')+'" placeholder="Note title">':'')+noteEditor+'</div></section>'+
    '<section class="task-bubble-page-section"><div class="task-bubble-page-section-head"><h2>Resources</h2><span class="sub">Can add, replace &amp; remove · Checkable</span></div><div class="task-bubble-resources-grid"><section class="task-bubble-resource-panel"><header><h3>Links &amp; Apps</h3><div class="bubble-home-add-actions"><button type="button" class="btn" data-a="bubbleLinkResource" data-i="'+encodeURIComponent(bubbleId)+'">Link</button><button type="button" class="btn" data-a="bubbleAddResource" data-bubble-id="'+esc(bubbleId)+'">＋ New</button></div></header>'+(linkItems||'<div class="task-bubble-link-empty">No links or apps linked yet.</div>')+'</section><section class="task-bubble-resource-panel"><header><h3>Calendar</h3><div class="bubble-home-add-actions"><button type="button" class="btn" data-a="bubbleLinkEvent" data-i="'+encodeURIComponent(bubbleId)+'">Link</button><button type="button" class="btn" data-a="bubbleCreateEvent" data-bubble-id="'+esc(bubbleId)+'">＋ New</button></div></header>'+(eventItems||'<div class="task-bubble-link-empty">No upcoming events linked yet.</div>')+'</section></div><div class="task-bubble-link-actions">'+focusButton+'<a class="btn" href="#/notes">Open Notes tab</a></div></section>'+
-   '<section class="task-bubble-page-section"><div class="task-bubble-page-section-head"><h2>Tasks in this Bubble</h2><span class="tag">'+tasks.length+'</span></div><div class="task-bubble-task-list">'+taskRows+'</div></section>'+
   '</main><aside class="task-bubble-switcher"><h2>Switch Tasks</h2><div class="task-bubble-switch-list">'+(taskSwitches+extraSwitches||'<span class="sub">No other active tasks</span>')+'</div><p class="task-bubble-section-note">Switch without leaving your current Bubble.</p></aside></div></div>';
 }
 
