@@ -67,3 +67,115 @@ assert.equal(saves, 2);
 assert.equal(renders, 2);
 
 console.log('LifeLink Page Progress stable step identity regressions passed.');
+
+const identityStart = html.indexOf('function lpePageProgressKey(value){');
+const identityEnd = html.indexOf('\nfunction lpeCurrentPage()', identityStart);
+const toggleStart = html.indexOf('function lpeToggleNativePageStep(');
+const toggleEnd = html.indexOf('\nfunction lpeShowLiveView()', toggleStart);
+const autoStart = html.indexOf('function lpeAutoTrackReadPage(model){');
+const autoEnd = html.indexOf('\nasync function lpeLoadPage(', autoStart);
+assert.ok(identityStart >= 0 && identityEnd > identityStart, 'canonical page identity and stable step binding helpers must exist');
+assert.ok(toggleStart >= 0 && toggleEnd > toggleStart, 'native checklist interaction must be independently testable');
+assert.ok(autoStart >= 0 && autoEnd > autoStart, 'automatic Page Progress tracking must be testable');
+
+const savedPage = {
+  id: 'page-stable',
+  url: 'https://example.test/guide',
+  steps: [
+    { id: 'step-brief', text: 'Read the assignment brief', section: 'Plan', checked: true, completedAt: 100 },
+    { id: 'step-q1', text: 'Solve question one', section: 'Work', checked: false, completedAt: 0 },
+    { id: 'step-q2', text: 'Solve question two', section: 'Work', checked: true, completedAt: 200 }
+  ]
+};
+const nativeModel = {
+  title: 'Study guide',
+  finalUrl: 'https://example.test/guide#section-two',
+  steps: [
+    { text: 'Solve question one', section: 'Work', confidence: .94 },
+    { text: 'Read the assignment brief', section: 'Plan', confidence: .94 }
+  ]
+};
+let nativeSaves = 0, nativeRenders = 0;
+let automaticCreates = 0;
+const progressContext = {
+  activeLPEModel: nativeModel,
+  page: savedPage,
+  lpeCurrentPage: () => savedPage,
+  lpeSavePageProgress: () => true,
+  save: () => { nativeSaves++; },
+  lpeRenderNativeView: () => {},
+  render: () => { nativeRenders++; },
+  toast: () => {},
+  lpeSanitisePageIntelligence: value => value,
+  lpeSafePageUrl: value => new URL(value).href,
+  lpeSaveForAuto: () => { automaticCreates++; return true; },
+  S: { loggedIn: true, pageProgress: [] },
+  activeBrowserApp: { url: 'https://example.test/guide#section-two' },
+  location: { href: 'https://lifelink.example/' },
+  Date,
+  URL
+};
+vm.createContext(progressContext);
+vm.runInContext(
+  html.slice(identityStart, identityEnd) + '\n' +
+  html.slice(toggleStart, toggleEnd) + '\n' +
+  html.slice(autoStart, autoEnd) + '\n' +
+  'this.pageKey=lpePageProgressKey;this.bindSteps=lpeBindPageSteps;this.stepsAreHighConfidence=lpePageStepsAreHighConfidence;this.toggleNativeStep=lpeToggleNativePageStep;this.autoTrack=lpeAutoTrackReadPage;',
+  progressContext
+);
+
+assert.equal(progressContext.pageKey('https://Example.test/guide#section-one'), 'https://example.test/guide',
+  'Page Progress identity must ignore in-page fragments while preserving the page path');
+assert.notEqual(progressContext.pageKey('https://example.test/guide?unit=1'), progressContext.pageKey('https://example.test/guide?unit=2'),
+  'distinct query-backed resources must remain separate Page Progress records');
+
+const bindings = progressContext.bindSteps(nativeModel.steps, savedPage.steps);
+assert.deepEqual(Array.from(bindings, step => step && step.id), ['step-q1', 'step-brief'],
+  'rendered native step slots must bind to stable saved IDs by text and section, not array position');
+assert.deepEqual(Array.from(bindings, step => !!step?.checked), [false, true],
+  'reordered native steps must display the checked state of the matching saved step');
+assert.equal(progressContext.stepsAreHighConfidence(nativeModel.steps), true);
+assert.equal(progressContext.stepsAreHighConfidence([{text:'Maybe read this paragraph',confidence:.68},{text:'Another inferred action',confidence:.68}]), false,
+  'low-confidence paragraph heuristics must require user review');
+
+assert.equal(progressContext.toggleNativeStep(1, 'step-brief', false), true,
+  'native DOM checkboxes must resolve their saved step by stable ID');
+assert.equal(savedPage.steps.find(step => step.id === 'step-brief').checked, false);
+assert.equal(savedPage.steps.find(step => step.id === 'step-q1').checked, false,
+  'toggling a reordered step must not change the record that happens to occupy the same index');
+assert.equal(progressContext.toggleNativeStep(0, 'step-q1', true), true);
+assert.equal(savedPage.steps.find(step => step.id === 'step-q1').checked, true);
+assert.equal(nativeSaves, 2);
+assert.equal(nativeRenders, 2);
+
+const autoContext = {
+  S: {loggedIn:true,pageProgress:[]},
+  activeBrowserApp: {url:''},
+  location: {href:'https://lifelink.example/'},
+  lpePageProgressKey: progressContext.pageKey,
+  lpeSafePageUrl: value => new URL(value).href,
+  lpeSanitisePageIntelligence: value => value,
+  lpeSavePageProgress: () => { automaticCreates++; return true; },
+  toast: () => {},
+  Date, URL
+};
+vm.createContext(autoContext);
+vm.runInContext(html.slice(autoStart, autoEnd) + '\nthis.autoTrack=lpeAutoTrackReadPage;', autoContext);
+assert.equal(autoContext.autoTrack({title:'Possible guide',url:'https://example.test/possible',steps:[
+  {text:'Maybe step one',confidence:.68},{text:'Maybe step two',confidence:.68}
+]}), false, 'low-confidence extraction must not silently create a task or Bubble');
+assert.equal(automaticCreates, 0);
+assert.equal(autoContext.autoTrack({title:'Verified guide',url:'https://example.test/verified#step',steps:[
+  {text:'Install the package',confidence:.94},{text:'Run the tests',confidence:.94}
+]}), true, 'high-confidence procedural steps may enter Page Progress automatically');
+assert.equal(automaticCreates, 1);
+assert.equal(autoContext.activeBrowserApp.url,'https://example.test/verified#step',
+  'automatic tracking must preserve the live page fragment while deduplicating by page identity');
+
+assert.ok(html.includes('data-step-id="'+"'"+'\"+esc(stored.id)+\"'"+'"'),
+  'native page checkboxes must carry the stable saved step ID');
+assert.ok(html.includes('lpeTrackSuggestedProgress:()=>lpeTrackProgress(true)'),
+  'low-confidence extraction must expose a user-reviewed checklist action');
+
+console.log('LifeLink Page Progress URL identity, reordered native DOM interactions and confidence-gated tracking tests passed.');
+
