@@ -12905,7 +12905,7 @@ window.loadCollaborationMode = async function(button) {
   const loadStyle = new Promise((resolve, reject) => {
     if (document.querySelector('link[data-lifelink-collab-css]')) { resolve(); return; }
     const link = document.createElement('link');
-    link.rel = 'stylesheet'; link.href = 'lifelink-collaboration.css?v=1.0.0';
+    link.rel = 'stylesheet'; link.href = 'lifelink-collaboration.css?v=1.0.1';
     link.dataset.lifelinkCollabCss = 'true'; link.onload = resolve;
     link.onerror = () => reject(new Error('Collaboration Mode styles could not be loaded.'));
     document.head.appendChild(link);

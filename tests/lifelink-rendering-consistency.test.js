@@ -95,9 +95,16 @@ assert.match(devCss, /@media\(max-width:900px\)/, 'Developer Mode must retain it
 assert.match(devCss, /@media\(max-width:620px\)/, 'Developer Mode must retain its phone layout');
 assert.match(collaborationCss, /@media\(max-width:900px\)/, 'Collaboration Mode must collapse its side panel at tablet widths');
 assert.match(collaborationCss, /@media\(max-width:620px\)/, 'Collaboration Mode must stack its workspace cards on phones');
+const collaborationHeadRule = collaborationCss.match(/\.ll-collab-head\{([^}]*)\}/)?.[1] || '';
+for (const declaration of ['position:relative','top:auto','left:auto','right:auto','bottom:auto','transform:none','width:100%','max-width:none','z-index:auto','border-radius:0']) {
+  assert.ok(collaborationHeadRule.replace(/\s/g,'').includes(declaration),
+    'Collaboration Mode header must reset the global fixed navigation rule: missing ' + declaration);
+}
+assert.match(html, /lifelink-collaboration\.css\?v=1\.0\.1/,
+  'updated lazy-loaded Collaboration Mode CSS must use a fresh cache key');
 assert.match(popupHtml, /@media\(prefers-color-scheme:dark\)/, 'the browser companion popup must retain its dark appearance');
 assert.match(popupHtml, /body\{width:380px/, 'the browser companion popup must retain its supported fixed popup width');
-assert.match(worker, /const VERSION = "v26-resource-graph-microsoft-workspace-offline"/,
+assert.match(worker, /const VERSION = "v27-route-resource-safety-and-collaboration-rendering"/,
   'the PWA shell and assets must be refreshed when the rendering layer changes');
 assert.match(worker, /lifelink-native-overlay\.js/,
   'the multi-overlay coordinator must be part of the offline app shell');
