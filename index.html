@@ -12324,7 +12324,7 @@ function lifeLinkBubbleCompleteGroup(bubbleId){
  const key=String(bubbleId||''),tasks=lifeLinkBubbleTasksForAction(key,true);
  if(!key||!tasks.length){toast('There are no active tasks to complete in this Bubble.');return}
  const workspace=window.LifeLinkBubbleWorkspace;
- if(workspace)workspace.recordUndo(S,key,'completed',tasks);
+ if(workspace){const undo=workspace.recordUndo(S,key,'completed',tasks);if(undo)undo.bubbleTitle=taskBubbleNameForId(key)}
  tasks.forEach(task=>completeTask(task));
  const engine=window.LifeLinkBubbleEngine;if(engine){engine.bindState(S);const record=engine.ensureBubble?.(key);if(record)record.taskIds=Array.from(new Set([...(record.taskIds||[]),...tasks.map(task=>String(task.id))]));}
  save();render();toast('Bubble tasks completed · Undo is available in the expanded Bubble.');
@@ -12334,7 +12334,7 @@ function lifeLinkBubbleDismissGroup(bubbleId){
  if(!key||!tasks.length){toast('There are no active tasks to dismiss in this Bubble.');return}
  askConfirm('Dismiss Bubble tasks','Dismiss '+tasks.length+' active task'+(tasks.length===1?'':'s')+' from this Bubble? You can undo this from the Bubble until those tasks are deleted.',()=>{
   const workspace=window.LifeLinkBubbleWorkspace;
-  if(workspace)workspace.recordUndo(S,key,'dismissed',tasks);
+  if(workspace){const undo=workspace.recordUndo(S,key,'dismissed',tasks);if(undo)undo.bubbleTitle=taskBubbleNameForId(key)}
   tasks.forEach(task=>commitTaskDismissal(task,'Dismissed from Focus Bubble'));
   save();render();toast('Bubble tasks dismissed · Undo is available in the expanded Bubble.');
  });
@@ -12447,7 +12447,7 @@ const X=(i,b,clickEvent)=>{const taskId=String(i??''),t=S.tasks.find(x=>String(x
  bubbleUndoGroup:()=>lifeLinkBubbleUndoGroup(String(b.dataset.bubbleId||i||'')),
  bubbleAIOrganise:()=>lifeLinkBubbleAIOrganise(String(b.dataset.bubbleId||i||'')),
  bubbleSwitchTask:()=>{const id=String(i||'');if(id)location.hash='#/task/'+encodeURIComponent(id)},
- bubbleTaskToggle:()=>{const task=S.tasks.find(item=>String(item.id)===String(i));if(!task)return;const key=String(b.dataset.bubbleId||task.autoBubbleId||'');if(b.checked){if(window.LifeLinkBubbleWorkspace)window.LifeLinkBubbleWorkspace.recordUndo(S,key,'completed',[task]);if(completeTask(task)){save();render()}}else{if(reopenTask(task)){window.LifeLinkBubbleWorkspace?.discardUndoForTask(S,task.id);save();render()}}},
+ bubbleTaskToggle:()=>{const task=S.tasks.find(item=>String(item.id)===String(i));if(!task)return;const key=String(b.dataset.bubbleId||task.autoBubbleId||'');if(b.checked){if(window.LifeLinkBubbleWorkspace){const undo=window.LifeLinkBubbleWorkspace.recordUndo(S,key,'completed',[task]);if(undo)undo.bubbleTitle=taskBubbleNameForId(key)};if(completeTask(task)){save();render()}}else{if(reopenTask(task)){window.LifeLinkBubbleWorkspace?.discardUndoForTask(S,task.id);save();render()}}},
  bubbleToggleItem:()=>{const key=String(b.dataset.bubbleId||''),kind=String(b.dataset.kind||'resource'),workspace=window.LifeLinkBubbleWorkspace;if(!workspace||!key||!workspace.setChecked(S,key,kind,i,b.checked))return;save();render()},
  bubbleNoteMode:()=>{U.bubbleNoteMode=i==='write'?'write':'type';U.bubbleNoteId=String(b.dataset.noteId||U.bubbleNoteId||'');if(U.bubbleNoteMode==='write')U.noteInkTool=U.noteInkTool||'draw';render()},
  bubbleNoteInkUndo:()=>{const note=S.notes.find(item=>String(item.id)===String(i));if(!note||!Array.isArray(note.inkStrokes)||!note.inkStrokes.length)return;note.inkStrokes.pop();save();render()},
