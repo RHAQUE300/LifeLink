@@ -435,6 +435,7 @@ assert.deepEqual(Array.from(moveSoloEvent.bubbleIds), [movedGroupId],
 
 assert.equal(engine.createManualGroup('One task is not a group', ['group-task-three']), '',
   'creating a Bubble from fewer than two tasks must be rejected');
+engine.bindState(userGroupState);
 assert.equal(engine.renameBubble(userGroupId, 'Chemistry revision'), true);
 assert.equal(userGroupState.bubbles[0].title, 'Chemistry revision');
 
