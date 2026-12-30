@@ -3,6 +3,30 @@ const fs = require('node:fs');
 const vm = require('node:vm');
 
 const html = fs.readFileSync('index.html', 'utf8');
+
+// The Apps renderer must bind its controls from the newly-created drawer.
+// Referencing bare mine/discover/connectors/browser/device/count identifiers
+// throws before any app cards or tab content can render.
+const appsRendererStart = html.indexOf('function al(){');
+const appsRendererEnd = html.indexOf('\nfunction ', appsRendererStart + 12);
+assert.ok(appsRendererStart >= 0 && appsRendererEnd > appsRendererStart,
+  'the Apps shelf renderer must remain a separately inspectable function');
+const appsRenderer = html.slice(appsRendererStart, appsRendererEnd);
+assert.match(appsRenderer, /tabs\.querySelectorAll\('\.ll-app-drawer-tab\[data-i\]'\)/,
+  'Apps tabs must be resolved from the drawer after its markup is rendered');
+assert.match(appsRenderer, /const count=tabs\.querySelector\('#app-count'\)/,
+  'the My Apps count must be resolved from the current drawer');
+for (const staleReference of [
+  /if\(mine\)/, /if\(discover\)/, /if\(connectors\)/,
+  /if\(browser\)/, /if\(device\)/
+]) assert.doesNotMatch(appsRenderer, staleReference,
+  'the Apps renderer must not depend on undeclared tab/count globals');
+const bubbleHeaderStyle = html.match(/<style id="lifelink-bubble-header-layout-v1">([\s\S]*?)<\/style>/);
+assert.ok(bubbleHeaderStyle, 'Bubble headers must have an explicit resilient layout');
+assert.match(bubbleHeaderStyle[1], /grid-template-columns:30px minmax\(0,1fr\) 24px/,
+  'Bubble titles must retain a flexible readable column instead of collapsing to one character');
+assert.match(bubbleHeaderStyle[1], /\.bub-group-count[\s\S]*?white-space:normal/,
+  'Bubble counts must wrap without stealing the title column');
 const match = html.match(/function lifeLinkUnaddedDeviceApps\([\s\S]*?\n\}/);
 assert.ok(match, 'the shared installed-app filter must exist');
 const filter = vm.runInNewContext('(()=>{' + match[0] + ';return lifeLinkUnaddedDeviceApps})()');

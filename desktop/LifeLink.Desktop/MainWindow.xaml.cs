@@ -226,6 +226,9 @@ public partial class MainWindow : Window
             StartupDiagnostics.Write("WebView2 browser environment initialized. Recovery profile=" + _usingRecoveryProfile);
 
             StatusText.Text = "Connecting the LifeLink workspace…";
+            // Keep website pixels opaque. Transparent WebView2 surfaces reveal
+            // the WPF host (including desktop wallpaper) through pages such as Gmail.
+            LifeLinkView.DefaultBackgroundColor = System.Drawing.Color.White;
             await LifeLinkView.EnsureCoreWebView2Async(_environment)
                 .WaitAsync(TimeSpan.FromSeconds(BrowserInitializationTimeoutSeconds));
             StartupDiagnostics.Write("LifeLink WebView2 control initialized.");
@@ -725,6 +728,9 @@ public partial class MainWindow : Window
         RebuildWorkspaceLayout();
         try
         {
+            // Apply before controller creation so every Bubble and ordinary
+            // browser pane starts with an opaque browser backing surface.
+            view.DefaultBackgroundColor = System.Drawing.Color.White;
             await view.EnsureCoreWebView2Async(_environment)
                 .WaitAsync(TimeSpan.FromSeconds(BrowserInitializationTimeoutSeconds));
             ConfigureAppView(pane);
