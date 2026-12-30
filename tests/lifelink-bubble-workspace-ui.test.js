@@ -55,7 +55,7 @@ assert.match(html, /workspace\.recordUndo\(S,key,'completed'/,
   'Bubble completion must create an undo snapshot before mutating tasks');
 assert.match(html, /workspace\.recordUndo\(S,key,'dismissed'/,
   'Bubble dismissal must create an undo snapshot before removing tasks');
-assert.match(html, /workspace\?\.discardUndoForTask\(S,taskId\)/,
+assert.match(html, /LifeLinkBubbleWorkspace\?\.discardUndoForTask\(S,taskId\)/,
   'permanent task deletion must remove that task from all Bubble undo snapshots');
 assert.match(html, /workspace\.ensureNote\(S,bubbleId,title/,
   'Bubble notes must be real Notes-tab records associated by Bubble ID');
