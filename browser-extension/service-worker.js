@@ -278,7 +278,7 @@ async function collectAllBrowserData(profile) {
     if (topSitesApi && typeof topSitesApi.get === 'function') {
       try {
         topSiteItems = firefoxTopSites
-          ? await topSitesApi.get({ includePinned: true, limit: 100 })
+          ? await topSitesApi.get({ includePinned: true })
           : await topSitesApi.get();
       } catch (_) {
         topSitesError = 'The browser granted New Tab quicklink access but could not return its current quicklink list.';
