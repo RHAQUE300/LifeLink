@@ -37,8 +37,13 @@ assert.ok(html.includes('function playLifeLinkSound('), 'UI must play the shared
 assert.ok(html.includes('lifeLinkSoundCategoryKeys'), 'sound categories must be independently configurable');
 assert.ok(html.includes("playLifeLinkSound('task-complete','feedback')"), 'task completion must use the sonic identity');
 assert.ok(html.includes("type:'lifelink.soundPreferences'"), 'desktop host must receive current lifecycle sound preferences');
-assert.match(worker, /const VERSION = "v26-resource-graph-microsoft-workspace-offline"/,
-  'PWA cache must be versioned after adding the Resource Index to the offline shell');
+const shellVersion = worker.match(/^const VERSION = "([^"]+)";$/m);
+assert.ok(shellVersion && /^v\\d+-[a-z0-9-]+$/i.test(shellVersion[1]),
+  'PWA shell cache must use an explicit version so offline asset changes invalidate previous caches');
+assert.notEqual(shellVersion[1], 'v26-resource-graph-microsoft-workspace-offline',
+  'PWA shell cache must advance beyond the older Resource Index cache version');
+assert.ok(worker.includes('new URL("lifelink-resource-index.js", APP_BASE).href'),
+  'the current shell cache must include the Resource Index module');
 assert.ok(worker.includes('assets/sounds/startup.wav') && worker.includes('assets/sounds/motif-master.wav'),
   'PWA must precache signature and lifecycle assets for offline playback');
 assert.ok(worker.includes('|wav|'), 'PWA static asset caching must include WAV files');
