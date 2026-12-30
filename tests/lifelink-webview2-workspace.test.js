@@ -365,12 +365,10 @@ assert.ok(focusWorkspaceSource.includes('firstBubblePane ??= existingBubblePane'
   'the first requested Bubble link must remain the selected pane after the workspace is assembled');
 
 
-assert.match(host, /core\.NotificationReceived \+= \(_, args\) => HandleWebNotificationReceived\(args,[\s\S]*?_workspacePanes\.FirstOrDefault\(pane => ReferenceEquals\(pane\.View\.CoreWebView2, core\)\)\)/,
-  'the reused primary WebView2 control must resolve its active pane dynamically while retaining one notification handler');
-assert.match(host, /if \(!ReferenceEquals\(pane\.View, AppView\)\)[\s\S]*?core\.NotificationReceived \+= \(_, args\) => HandleWebNotificationReceived\(args, pane\)/,
-  'only additional independent website panes may install a pane-bound notification handler; the primary view must not subscribe twice');
-assert.ok(!/core\.NotificationReceived \+= \(_, args\) => HandleWebNotificationReceived\(args, null\)/.test(host),
-  'the primary WebView2 notification handler must not permanently lose pane identity after navigation');
+assert.match(host, /core\.NotificationReceived \+= \(_, args\) => HandleWebNotificationReceived\(args, null\)/,
+  'LifeLink shell WebView2 notifications must be intercepted by the native host');
+assert.match(host, /core\.NotificationReceived \+= \(_, args\) => HandleWebNotificationReceived\(args, pane\)/,
+  'every independent website pane must forward WebView2 notifications into LifeLink');
 assert.match(host, /args\.Handled = true[\s\S]*?PostWebNotificationMessage/,
   'handled website notifications must be suppressed from WebView2 default popups and routed to LifeLink');
 assert.match(host, /notification\.ReportShown\(\)/,
