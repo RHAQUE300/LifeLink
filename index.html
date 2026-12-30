@@ -7954,6 +7954,52 @@ function microsoftSyncTaskDueAsWritten(task){
   const value=task?.dueDateTime||task?.due_date_time;
   return String(value?.dateTime||(typeof value==="string"?value:"")).slice(0,10);
 }
+function microsoftSyncSourceTimeZone(value){
+  const zone=String(value||"").trim();
+  if(!zone)return "";
+  const windowsZones={
+    "AUS Eastern Standard Time":"Australia/Sydney",
+    "E. Australia Standard Time":"Australia/Brisbane",
+    "Tasmania Standard Time":"Australia/Hobart",
+    "Cen. Australia Standard Time":"Australia/Adelaide",
+    "AUS Central Standard Time":"Australia/Darwin",
+    "W. Australia Standard Time":"Australia/Perth",
+    "Lord Howe Standard Time":"Australia/Lord_Howe",
+    "New Zealand Standard Time":"Pacific/Auckland",
+    "Pacific Standard Time":"America/Los_Angeles",
+    "Pacific Standard Time (Mexico)":"America/Tijuana",
+    "US Mountain Standard Time":"America/Phoenix",
+    "Mountain Standard Time":"America/Denver",
+    "Mountain Standard Time (Mexico)":"America/Chihuahua",
+    "Central Standard Time":"America/Chicago",
+    "Central Standard Time (Mexico)":"America/Mexico_City",
+    "Eastern Standard Time":"America/New_York",
+    "Atlantic Standard Time":"America/Halifax",
+    "Newfoundland Standard Time":"America/St_Johns",
+    "SA Pacific Standard Time":"America/Bogota",
+    "Argentina Standard Time":"America/Argentina/Buenos_Aires",
+    "GMT Standard Time":"Europe/London",
+    "W. Europe Standard Time":"Europe/Berlin",
+    "Central Europe Standard Time":"Europe/Budapest",
+    "Romance Standard Time":"Europe/Paris",
+    "Turkey Standard Time":"Europe/Istanbul",
+    "Russian Standard Time":"Europe/Moscow",
+    "India Standard Time":"Asia/Kolkata",
+    "China Standard Time":"Asia/Shanghai",
+    "Tokyo Standard Time":"Asia/Tokyo",
+    "Korea Standard Time":"Asia/Seoul",
+    "Singapore Standard Time":"Asia/Singapore",
+    "SE Asia Standard Time":"Asia/Bangkok",
+    "Arabian Standard Time":"Asia/Dubai",
+    "Arab Standard Time":"Asia/Riyadh",
+    "Israel Standard Time":"Asia/Jerusalem",
+    "Egypt Standard Time":"Africa/Cairo",
+    "South Africa Standard Time":"Africa/Johannesburg",
+    "E. Africa Standard Time":"Africa/Nairobi"
+  };
+  const key=Object.keys(windowsZones).find(name=>name.toLowerCase()===zone.toLowerCase());
+  return key?windowsZones[key]:zone;
+}
 function microsoftSyncDateTimeInstant(value,sourceTimeZone){
   const raw=String(value||"").trim();
   if(!raw)return NaN;
@@ -7963,7 +8009,8 @@ function microsoftSyncDateTimeInstant(value,sourceTimeZone){
   const milliseconds=Number(String(match[7]||"").padEnd(3,"0").slice(0,3)||0);
   const wallClockUtc=Date.UTC(Number(match[1]),Number(match[2])-1,Number(match[3]),Number(match[4]),Number(match[5]),Number(match[6]||0),milliseconds);
   const zone=microsoftSyncSourceTimeZone(sourceTimeZone);
-  if(!zone||/^(UTC|GMT|Z|ETC\/UTC|ETC\/GMT)$/i.test(zone))return wallClockUtc;
+  if(!zone)return NaN;
+  if(/^(UTC|GMT|Z|ETC\/UTC|ETC\/GMT)$/i.test(zone))return wallClockUtc;
   try{
     const formatter=new Intl.DateTimeFormat("en-US",{timeZone:zone,year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",second:"2-digit",hourCycle:"h23"});
     let candidate=wallClockUtc;
