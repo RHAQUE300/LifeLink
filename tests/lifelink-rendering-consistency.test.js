@@ -232,19 +232,19 @@ assert.match(macShell, /NSSize\(width: 760, height: 560\)/,
   'the macOS shell must preserve its supported minimum window size');
 
 
-const visualAuditStyles = html.match(/<style id="lifelink-visual-audit-v1">([\\s\\S]*?)<\\/style>/);
+const visualAuditStyles = html.match(/<style id="lifelink-visual-audit-v1">([\s\S]*?)<\/style>/);
 assert.ok(visualAuditStyles, 'the focused responsive AI header overrides must be present');
-assert.match(visualAuditStyles[1], /@media\\(max-width:620px\\)[\\s\\S]*?#af-head[\\s\\S]*?display:grid/,
+assert.match(visualAuditStyles[1], /@media\(max-width:620px\)[\s\S]*?#af-head[\s\S]*?display:grid/,
   'the full-screen AI header must use a bounded two-row layout on narrow screens');
-assert.match(visualAuditStyles[1], /#af-head>#af-model[\\s\\S]*?min-width:0/,
+assert.match(visualAuditStyles[1], /#af-head>#af-model[\s\S]*?min-width:0/,
   'the AI model selector must shrink within the available phone width');
-assert.match(html, /function setIslandViewportPosition\\(island,left,top\\)/,
+assert.match(html, /function setIslandViewportPosition\(island,left,top\)/,
   'floating AI Island movement must be constrained to the visible viewport');
-assert.match(html, /function constrainIslandToViewport\\(\\)/,
+assert.match(html, /function constrainIslandToViewport\(\)/,
   'saved AI Island positions must be re-constrained after viewport changes');
-assert.match(html, /classList\\.contains\\('google-manager-open'\\)\\)return/,
+assert.match(html, /classList\.contains\('google-manager-open'\)\)return/,
   'the maximised Google manager must not be moved by the floating-island drag handler');
-assert.match(html, /window\\.addEventListener\\('resize',[\\s\\S]*?constrainIslandToViewport\\(\\)/,
+assert.match(html, /window\.addEventListener\('resize',[\s\S]*?constrainIslandToViewport\(\)/,
   'a resized window must bring a previously positioned AI Island back into view');
 for (const name of [
   'AppToolbarBackdrop','AppDockBackdrop','AppRailBackdrop','AppHomeBackdrop','AppBottomBackdrop',
@@ -262,7 +262,7 @@ for (const property of [
   'AppHomeBar.Background','AppHomeBackdrop.Background','AppBottomBar.Background','AppBottomBackdrop.Background',
   'AppDockTitle.Foreground','AppRailTitle.Foreground','AppHomeBrand.Foreground','RefreshAppRail();','RefreshAppDock();'
 ]) assert.ok(viewerTheme.includes(property), 'native light/dark theme must update ' + property);
-assert.match(viewerTheme, /Background = new SolidColorBrush\\(dark[\\s\\S]*?Color\\.FromRgb\\(9, 10, 13\\)/,
+assert.match(viewerTheme, /Background = new SolidColorBrush\(dark[\s\S]*?Color\.FromRgb\(9, 10, 13\)/,
   'the native desktop window background must follow dark mode');
 assert.match(desktopCode, /var dark = _lastViewerThemeDark == true;/,
   'runtime-generated WebView2 app and window cards must use the currently selected palette');
