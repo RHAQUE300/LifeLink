@@ -123,4 +123,32 @@ assert.match(html, /recordNotificationFeedback\(n,'dismiss'\)/,
 assert.match(html, /function alertUsefulNotification\(n\)\{if\(!n\|\|n\.alertedAsUseful\|\|!notificationIsUseful\(n\)\)return;/,
   "the floating notification alert must respect the final Useful filter, including learned rules.");
 
+
+assert.match(html, /function lifeLinkDetachWebNotification\(message\)/,
+  "closing a WebView2 pane must detach its notification callback without deleting its LifeLink history card.");
+assert.match(html, /notification\.webViewNotificationId='';[\s\S]*?notification\.webViewPaneId='';/,
+  "detached website notification cards must retain their saved page URL but stop targeting a disposed native pane.");
+assert.match(html, /message\.type==='lifelink\.webNotificationDetached'[\s\S]*?lifeLinkDetachWebNotification\(message\)/,
+  "native pane disposal must preserve the notification in LifeLink while removing the stale native callback identity.");
+assert.match(html, /function lifeLinkReceiveWebNotification\(message\)/,
+  "native WebView2 notifications must be converted into LifeLink notification records.");
+assert.match(html, /type:'Websites',connector:host,notificationType:title/,
+  "website alerts must retain their source website and original notification title.");
+assert.match(html, /webViewNotificationId:id/,
+  "website notification records must retain the native callback identity.");
+assert.match(html, /pushLifeLinkNotification\(notification,'webview:'\+id\)/,
+  "each native notification event must receive a unique LifeLink identity so re-used website tags do not suppress future alerts.");
+assert.match(html, /if\(!notificationIsSystem\(n\)&&n\.webViewNotification!==true\)setTimeout\(\(\)=>classifyNotificationsWithAI\(\)/,
+  "raw website notification contents must not be sent to the AI classifier automatically.");
+assert.match(html, /notificationIsUseful\(n\)\|\|n\.webViewNotification===true/,
+  "website notifications must appear in the LifeLink notification island without AI classification.");
+assert.match(html, /type:'lifelink\.webNotificationAction'[\s\S]*?action:'close'/,
+  "dismissing a website notification must close its native WebView2 notification.");
+assert.match(html, /action:'click'\}\)\)return/,
+  "opening a website notification must activate its original WebView2 pane rather than opening a duplicate browser.");
+assert.match(html, /\['All','Tasks','Messages','Websites','Education','Files','Calendar'\]/,
+  "website notifications must have their own Activity filter.");
+assert.match(html, /function showDesktopNotification\(notification\)\{\s*if\(lifeLinkDesktopHostReady\)return;/,
+  "LifeLink Desktop must not create duplicate OS popups for notifications already in its own UI.");
+
 console.log("Notification panel, duplicate suppression, learned filtering, Gmail routing and swipe regression tests passed.");

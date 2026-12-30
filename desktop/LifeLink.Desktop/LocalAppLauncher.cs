@@ -6,7 +6,7 @@ using System.Text.RegularExpressions;
 
 namespace LifeLink.Desktop;
 
-public sealed record LocalAppCard(string Id, string Name, string Category, string Detail, string Kind = "windows", bool IsPwa = false, string IconDataUri = "");
+public sealed record LocalAppCard(string Id, string Name, string Category, string Detail, string Kind = "windows", bool IsPwa = false, string IconDataUri = "", [property: JsonPropertyName("startUrl")] string StartUrl = "");
 
 internal sealed class LocalAppConfiguration
 {

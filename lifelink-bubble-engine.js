@@ -141,15 +141,47 @@
       state.bubbleEngine.version = 1;
       changed = true;
     }
+    if (!state.bubbleEngine.manualTaskAssignments || typeof state.bubbleEngine.manualTaskAssignments !== "object" || Array.isArray(state.bubbleEngine.manualTaskAssignments)) {
+      state.bubbleEngine.manualTaskAssignments = {};
+      changed = true;
+    }
     return changed;
   }
 
   function upsertResource(state, input) {
+    // Keep the existing Bubble resource model in sync with the durable source-observation index.
+    // Reuse the index's resolved record: legacy records may have a stable non-hash ID.
+    const sourceGroups = {
+      "task-link": "lifelink:tasks",
+      "tracked-page": "lifelink:page-progress",
+      "quicklink": "lifelink:quicklinks",
+      "recent-website": "lifelink:recently-opened",
+      "app": "lifelink:apps"
+    };
+    const sourceId = asText(input.sourceId || sourceGroups[input.type] || "lifelink-local", 180);
+    const sourceItemId = asText(input.sourceItemId || input.sourceRef || input.url, 240);
+    let indexedResource = null;
+    if (window.LifeLinkResourceIndex && typeof window.LifeLinkResourceIndex.upsert === "function") {
+      const indexed = window.LifeLinkResourceIndex.upsert(state, {
+        ...input,
+        sourceId,
+        sourceItemId
+      });
+      indexedResource = indexed?.resource || null;
+    }
+    // The Resource Index owns canonical source observation keys. Reuse the key
+    // it actually persisted so legacy refs and newer source records cannot drift.
+    const sourceRef = asText(
+      indexedResource?.sourceObservations?.find(item =>
+        item && item.sourceId === sourceId && item.sourceItemId === sourceItemId
+      )?.key || sourceId + ":" + sourceItemId,
+      430
+    );
     const url = safeUrl(input.url);
     if (!url) return null;
     const id = "resource:" + hash(url);
-    let resource = state.resources.find(item => item && item.id === id);
-    const sourceRef = asText(input.sourceRef, 240);
+    let resource = indexedResource || state.resources.find(item => item &&
+      (item.id === id || safeUrl(item.url) === url));
     const taskId = asText(input.taskId, 120);
     let changed = false;
     if (!resource) {
@@ -235,9 +267,29 @@
         type: "quicklink",
         title: link.t || link.title || link.name,
         url: link.u || link.url || link.href,
-        sourceRef: "quicklink:" + (link.id || index)
+        sourceItemId: String(link.id || link.u || link.url || index)
       });
     });
+
+    // Imported browser bookmarks and tabs are first-class resources too. Only public
+    // navigation metadata is indexed; credentials, cookies and protected Vault records
+    // are deliberately excluded from this path.
+    try {
+      const browserRecords = typeof lifeLinkBrowserLibraryRecords === "function" ? lifeLinkBrowserLibraryRecords() : [];
+      (Array.isArray(browserRecords) ? browserRecords : []).forEach((item, index) => {
+        if (!item || !["bookmark", "tab"].includes(String(item.kind || "").toLowerCase())) return;
+        const sourceBrowser = asText(item.sourceBrowser || item.browser || "Browser", 80);
+        const sourceProfile = asText(item.sourceProfile || item.profile || "Default", 100);
+        add({
+          type: item.kind === "bookmark" ? "browser-bookmark" : "browser-tab",
+          title: item.title || item.name || item.url,
+          url: item.url || item.href,
+          sourceRef: "browser:" + sourceBrowser + ":" + sourceProfile + ":" + (item.id || hash(item.url || String(index)))
+        });
+      });
+    } catch (_) {
+      // A locked/unavailable browser Vault must not block task or Bubble loading.
+    }
 
     // Recent websites are useful Bubble resources too. The later topic matcher
     // links them only when their title/URL meaningfully overlaps an activity.
@@ -423,10 +475,42 @@
     return true;
   }
 
+  function applyManualTaskAssignments(clusters, state, allTasks = []) {
+    const assignments = state.bubbleEngine.manualTaskAssignments || {};
+    const manualGroups = new Map();
+    const automaticClusters = [];
+    const seenTasks = new Set();
+    const addManualTask = task => {
+      const taskId = String(task?.id || "");
+      const bubbleId = String(assignments[taskId] || "");
+      if (!taskId || !bubbleId) return false;
+      if (!manualGroups.has(bubbleId)) manualGroups.set(bubbleId, []);
+      if (!seenTasks.has(taskId)) manualGroups.get(bubbleId).push(task);
+      seenTasks.add(taskId);
+      return true;
+    };
+    (Array.isArray(clusters) ? clusters : []).forEach(cluster => {
+      const remaining = [];
+      (Array.isArray(cluster.tasks) ? cluster.tasks : []).forEach(task => {
+        if (!addManualTask(task)) remaining.push(task);
+      });
+      if (remaining.length) automaticClusters.push({ ...cluster, tasks: remaining });
+    });
+    // Keep explicit user groups active even when automatic grouping is disabled.
+    (Array.isArray(allTasks) ? allTasks : []).forEach(addManualTask);
+    manualGroups.forEach((groupTasks, bubbleId) => {
+      if (groupTasks.length) automaticClusters.push({
+        tasks: groupTasks, reason: "manual-user-group", topic: "", manual: true, bubbleId
+      });
+    });
+    return automaticClusters;
+  }
+
   function reconcile(state) {
     if (!state || typeof state !== "object") return false;
     const before = JSON.stringify([
       state.bubbles || [], state.resources || [], state.events || [], state.bubbleSuggestions || [],
+      state.bubbleEngine?.manualTaskAssignments || {},
       (state.tasks || []).map(task => [task.id, task.autoBubbleId, task.bubbleIds])
     ]);
     ensureArrays(state);
@@ -435,39 +519,34 @@
     const tasks = (Array.isArray(state.tasks) ? state.tasks : [])
       .filter(task => task && task.id)
       .slice(-300);
-    if (state.p && state.p.automaticBubbles === false) {
-      return before !== JSON.stringify([
-        state.bubbles, state.resources, state.events || [], state.bubbleSuggestions,
-        tasks.map(task => [task.id, task.autoBubbleId, task.bubbleIds])
-      ]);
-    }
-
-    const clusters = buildClusters(tasks, state);
+    const automaticEnabled = !(state.p && state.p.automaticBubbles === false);
+    const clusters = applyManualTaskAssignments(
+      automaticEnabled ? buildClusters(tasks, state) : [],
+      state,
+      tasks
+    );
     const usedBubbleIds = new Set();
     const assignedBubbles = [];
     clusters.forEach(cluster => {
       const taskIds = cluster.tasks.map(task => String(task.id));
-      const oldCandidates = state.bubbles
+      const oldCandidates = cluster.manual ? [] : state.bubbles
         .filter(bubble => bubble && bubble.autoGenerated === true && !usedBubbleIds.has(bubble.id))
         .map(bubble => ({ bubble, overlap: intersection((bubble.taskIds || []).map(String), taskIds).length }))
         .filter(item => item.overlap > 0)
         .sort((a, b) => b.overlap - a.overlap);
-      let bubble = oldCandidates.length ? oldCandidates[0].bubble : null;
+      let bubble = cluster.manual
+        ? state.bubbles.find(item => item && String(item.id) === String(cluster.bubbleId)) || null
+        : (oldCandidates.length ? oldCandidates[0].bubble : null);
       if (!bubble) {
         const first = cluster.tasks.slice().sort((a, b) =>
           Number(a.createdAt || 0) - Number(b.createdAt || 0) || String(a.id).localeCompare(String(b.id))
         )[0];
         bubble = {
-          id: "bubble:auto:" + hash(first.id),
-          title: "",
-          type: "activity",
-          autoGenerated: true,
-          confidence: 1,
-          taskIds: [],
-          resourceIds: [],
-          createdAt: now(),
-          updatedAt: now(),
-          origin: "local-resource-intelligence"
+          id: cluster.manual ? String(cluster.bubbleId) : "bubble:auto:" + hash(first.id),
+          title: "", type: "activity", autoGenerated: !cluster.manual,
+          manualManaged: !!cluster.manual, confidence: 1, taskIds: [],
+          resourceIds: [], eventIds: [], createdAt: now(), updatedAt: now(),
+          origin: cluster.manual ? "user-managed" : "local-resource-intelligence"
         };
         state.bubbles.push(bubble);
       }
@@ -475,7 +554,8 @@
       const oldTitle = String(bubble.title || "");
       if (!bubble.titleManual) bubble.title = inferBubbleTitle(cluster.tasks, cluster.reason);
       bubble.type = "activity";
-      bubble.autoGenerated = true;
+      bubble.autoGenerated = !cluster.manual;
+      if (cluster.manual) bubble.manualManaged = true;
       bubble.confidence = 1;
       bubble.reason = cluster.reason;
       bubble.taskIds = unique(taskIds);
@@ -523,6 +603,9 @@
             item && item.status === "pending" && item.resourceId === resource.id && item.bubbleId === bubble.id
           );
           if (legacy) { legacy.status = "accepted"; legacy.decidedAt = now(); }
+        } else if (shared.length && score >= 0.12) {
+          // Ambiguous one-topic matches are reviewable, never silently linked.
+          suggestResourceLink(state, resource, bubble, Math.min(0.79, 0.42 + score), "Shares the topic " + shared.slice(0, 2).join(", ") + " with this activity.");
         }
       });
     });
@@ -562,6 +645,7 @@
     state.bubbleEngine.lastReconciledAt = now();
     return before !== JSON.stringify([
       state.bubbles, state.resources, state.events || [], state.bubbleSuggestions,
+      state.bubbleEngine.manualTaskAssignments,
       tasks.map(task => [task.id, task.autoBubbleId, task.bubbleIds])
     ]);
   }
@@ -695,6 +779,175 @@
     return detachEventFromBubble(event, bubble);
   }
 
+  function createManualGroup(title, taskIds) {
+    const state = window.__lifelinkBubbleState;
+    if (!state) return "";
+    ensureArrays(state);
+    const ids = unique((Array.isArray(taskIds) ? taskIds : []).map(value => String(value || "")))
+      .filter(id => state.tasks.some(task => task && String(task.id) === id));
+    const name = asText(title, 100);
+    if (ids.length < 2 || !name) return "";
+    const groupId = "bubble:manual:" + hash(ids.slice().sort().join("|") + "|" + now() + "|" + Math.random());
+    const bubble = {
+      id: groupId, title: name, titleManual: true, manualManaged: true,
+      autoGenerated: false, type: "activity", confidence: 1,
+      reason: "manual-user-group", taskIds: ids.slice(), resourceIds: [], eventIds: [],
+      createdAt: now(), updatedAt: now(), origin: "user-managed"
+    };
+    state.bubbles.push(bubble);
+    ids.forEach(taskId => {
+      const task = state.tasks.find(item => String(item.id) === taskId);
+      if (!task) return;
+      const previousPrimary = String(task.autoBubbleId || (task.bubbleIds || [])[0] || "");
+      const previousBubble = state.bubbles.find(item => item && item.id === previousPrimary);
+      let remainingTaskIds = [];
+      if (previousBubble && previousBubble.id !== groupId) {
+        previousBubble.taskIds = (previousBubble.taskIds || []).map(String).filter(id => id !== taskId);
+        remainingTaskIds = previousBubble.taskIds.map(String);
+        previousBubble.updatedAt = now();
+      }
+
+      // Move task-specific resources to the new Bubble. Keep a resource linked
+      // to the old Bubble when at least one task left there still uses it.
+      taskResourceIds(state, taskId).forEach(resourceId => {
+        const resource = state.resources.find(item => item && String(item.id) === String(resourceId));
+        if (!resource) return;
+        if (previousBubble && previousBubble.id !== groupId &&
+            (resource.bubbleIds || []).map(String).includes(previousBubble.id)) {
+          const stillUsedByPreviousBubble = (Array.isArray(resource.taskIds) ? resource.taskIds : [])
+            .some(id => remainingTaskIds.includes(String(id)));
+          if (!stillUsedByPreviousBubble) detachResourceFromBubble(resource, previousBubble);
+        }
+        attachResourceToBubble(state, resource, bubble, "manual");
+      });
+
+      // Calendar events follow the same rule: move an event only when none
+      // of the tasks remaining in the previous Bubble still references it.
+      (state.events || []).forEach(event => {
+        const relatedTasks = unique([event?.taskId, ...(Array.isArray(event?.taskIds) ? event.taskIds : [])].filter(Boolean).map(String));
+        if (!relatedTasks.includes(taskId)) return;
+        if (previousBubble && previousBubble.id !== groupId &&
+            (event.bubbleIds || []).map(String).includes(previousBubble.id)) {
+          const stillUsedByPreviousBubble = relatedTasks.some(id => remainingTaskIds.includes(id));
+          if (!stillUsedByPreviousBubble) detachEventFromBubble(event, previousBubble);
+        }
+        attachEventToBubble(state, event, bubble, "manual");
+      });
+
+      state.bubbleEngine.manualTaskAssignments[taskId] = groupId;
+      task.autoBubbleId = groupId;
+      task.bubbleIds = unique((task.bubbleIds || []).map(String).filter(id => id !== previousPrimary).concat([groupId]));
+    });
+    return groupId;
+  }
+  function renameBubble(bubbleId, title) {
+    const state = window.__lifelinkBubbleState;
+    const bubble = state?.bubbles?.find(item => item && String(item.id) === String(bubbleId));
+    const name = asText(title, 100);
+    if (!bubble || !name) return false;
+    if (bubble.title === name && bubble.titleManual === true) return false;
+    bubble.title = name;
+    bubble.titleManual = true;
+    bubble.updatedAt = now();
+    return true;
+  }
+
+  function bubbleTaskIds(state, bubbleId) {
+    const bubble = state?.bubbles?.find(item => item && String(item.id) === String(bubbleId));
+    const listed = Array.isArray(bubble?.taskIds) ? bubble.taskIds.map(String) : [];
+    const assigned = (Array.isArray(state?.tasks) ? state.tasks : [])
+      .filter(task => String(task.autoBubbleId || (task.bubbleIds || [])[0] || "") === String(bubbleId))
+      .map(task => String(task.id));
+    return unique(listed.concat(assigned)).filter(id => (state.tasks || []).some(task => String(task.id) === id));
+  }
+
+  function mergeBubbles(sourceId, targetId) {
+    const state = window.__lifelinkBubbleState;
+    const sourceKey = String(sourceId || ""), targetKey = String(targetId || "");
+    if (!state || !sourceKey || !targetKey || sourceKey === targetKey) return false;
+    ensureArrays(state);
+    const source = state.bubbles.find(item => item && String(item.id) === sourceKey);
+    const target = state.bubbles.find(item => item && String(item.id) === targetKey);
+    if (!source || !target) return false;
+    const taskIds = unique(bubbleTaskIds(state, sourceKey).concat(bubbleTaskIds(state, targetKey)));
+    if (!taskIds.length) return false;
+    taskIds.forEach(id => { state.bubbleEngine.manualTaskAssignments[id] = targetKey; });
+    target.manualManaged = true;
+    target.autoGenerated = false;
+    target.titleManual = true;
+    target.taskIds = taskIds;
+    target.updatedAt = now();
+    taskIds.forEach(id => {
+      const task = state.tasks.find(item => String(item.id) === id);
+      if (!task) return;
+      task.autoBubbleId = targetKey;
+      task.bubbleIds = unique((task.bubbleIds || []).map(String).filter(id => id !== sourceKey && id !== targetKey).concat([targetKey]));
+    });
+    (state.resources || []).forEach(resource => {
+      if (!resource || !(resource.bubbleIds || []).map(String).includes(sourceKey)) return;
+      detachResourceFromBubble(resource, source);
+      resource.bubbleLinkOverrides = resource.bubbleLinkOverrides || {};
+      resource.bubbleLinkOverrides[targetKey] = true;
+      attachResourceToBubble(state, resource, target, "manual");
+    });
+    (state.events || []).forEach(event => {
+      if (!event || !(event.bubbleIds || []).map(String).includes(sourceKey)) return;
+      detachEventFromBubble(event, source);
+      event.bubbleLinkOverrides = event.bubbleLinkOverrides || {};
+      event.bubbleLinkOverrides[targetKey] = true;
+      attachEventToBubble(state, event, target, "manual");
+    });
+    (state.bubbleSuggestions || []).forEach(item => {
+      if (item && item.status === "pending" && String(item.bubbleId) === sourceKey) item.bubbleId = targetKey;
+    });
+    state.bubbles = state.bubbles.filter(item => String(item.id) !== sourceKey);
+    return true;
+  }
+
+  function splitTaskFromBubble(bubbleId, taskId) {
+    const state = window.__lifelinkBubbleState;
+    const bubbleKey = String(bubbleId || ""), taskKey = String(taskId || "");
+    if (!state || !bubbleKey || !taskKey) return "";
+    ensureArrays(state);
+    const bubble = state.bubbles.find(item => item && String(item.id) === bubbleKey);
+    const task = state.tasks?.find(item => String(item.id) === taskKey);
+    const members = bubbleTaskIds(state, bubbleKey);
+    if (!bubble || !task || !members.includes(taskKey) || members.length < 2) return "";
+    const newId = "bubble:manual:split:" + hash(taskKey + "|" + now() + "|" + Math.random());
+    state.bubbleEngine.manualTaskAssignments[taskKey] = newId;
+    const newBubble = {
+      id: newId, title: asText(task.title, 100) || "Focus Bubble", titleManual: true,
+      manualManaged: true, autoGenerated: false, type: "activity", confidence: 1,
+      reason: "manual-user-split", taskIds: [taskKey], resourceIds: [], eventIds: [],
+      createdAt: now(), updatedAt: now(), origin: "user-managed"
+    };
+    state.bubbles.push(newBubble);
+    task.autoBubbleId = newId;
+    task.bubbleIds = unique((task.bubbleIds || []).map(String).filter(id => id !== bubbleKey).concat([newId]));
+    bubble.taskIds = members.filter(id => id !== taskKey);
+    bubble.updatedAt = now();
+    taskResourceIds(state, taskKey).forEach(resourceId => {
+      const resource = state.resources.find(item => item && String(item.id) === String(resourceId));
+      if (!resource) return;
+      const sharedWithRemainingTask = (Array.isArray(resource.taskIds) ? resource.taskIds : [])
+        .some(id => String(id) !== taskKey && members.includes(String(id)));
+      if (!sharedWithRemainingTask) detachResourceFromBubble(resource, bubble);
+      attachResourceToBubble(state, resource, newBubble, "manual");
+    });
+    (state.events || []).forEach(event => {
+      if (!event) return;
+      const relatedTasks = unique([event.taskId, ...(Array.isArray(event.taskIds) ? event.taskIds : [])]
+        .filter(Boolean).map(String));
+      if (!relatedTasks.includes(taskKey)) return;
+      const sharedWithRemainingTask = relatedTasks.some(id => id !== taskKey && members.includes(id));
+      if (!sharedWithRemainingTask && (event.bubbleIds || []).map(String).includes(bubbleKey)) {
+        detachEventFromBubble(event, bubble);
+      }
+      attachEventToBubble(state, event, newBubble, "manual");
+    });
+    return newId;
+  }
+
   function suggestionsHtml() {
     // Retain adaptive learning for legacy suggestions without showing manual approval UI.
     const state = window.__lifelinkBubbleState;
@@ -762,12 +1015,16 @@
     reconcile,
     bindState,
     taskGroups,
+    createManualGroup,
     resourcesForBubble,
     eventsForBubble,
     eventIsPast,
     ensureBubble: bubbleId => ensureBubbleRecord(window.__lifelinkBubbleState, String(bubbleId)),
     linkResourceToBubble,
     unlinkResourceFromBubble,
+    renameBubble,
+    mergeBubbles,
+    splitTaskFromBubble,
     linkEventToBubble,
     unlinkEventFromBubble,
     resourcePreferenceKey,

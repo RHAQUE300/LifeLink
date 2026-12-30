@@ -1,6 +1,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const assert = require('node:assert/strict');
+const vm = require('node:vm');
 
 const root = path.resolve(__dirname, '..');
 const xaml = fs.readFileSync(path.join(root, 'desktop/LifeLink.Desktop/MainWindow.xaml'), 'utf8');
@@ -8,6 +9,19 @@ const host = fs.readFileSync(path.join(root, 'desktop/LifeLink.Desktop/MainWindo
 const app = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
 const readme = fs.readFileSync(path.join(root, 'desktop/README.md'), 'utf8');
 const nativeOverlay = fs.readFileSync(path.join(root, 'lifelink-native-overlay.js'), 'utf8');
+
+assert.match(host, /_initialDeviceInventoryTask = Task\.Run\(\(\) => LocalAppLauncher\.Load\(_appDataDirectory\)\)/,
+  'initial Windows app discovery must start in the background without delaying WebView2 startup');
+assert.match(host, /await Task\.WhenAll\(browserProfilesTask, initialInventoryTask\)/,
+  'the native hostReady handshake must await the background inventory and browser-profile scans concurrently');
+assert.match(host, /private async Task LoadDeviceInventoryAsync\(bool notifyHost\)[\s\S]*?Task\.Run\(\(\) => LocalAppLauncher\.Load\(_appDataDirectory\)\)/,
+  'PowerShell, registry and PWA inventory scans must run on a worker thread');
+assert.match(host, /case "lifelink\.refreshDeviceInventory":[\s\S]*?_ = RefreshDeviceInventoryAsync\(\);/,
+  'the Apps refresh bridge must not perform device inventory scans synchronously on the WebView2 dispatcher');
+
+
+assert.match(host, /iconDataUri = app\.IconDataUri, startUrl = app\.StartUrl/,
+  'the native hostReady payload must expose the discovered installed-PWA start URL to the Apps catalogue and Resource Index');
 
 assert.match(xaml, /x:Name="LifeLinkView"/, 'the LifeLink shell WebView2 must remain mounted');
 assert.match(xaml, /x:Name="AppView"/, 'the primary website WebView2 must remain mounted');
@@ -173,6 +187,18 @@ assert.match(app, /type:'lifelink\.webAppCatalog'/, 'My Apps and Recents must po
 const openAppStart = host.indexOf('private async Task<bool> OpenWebAppAsync(');
 const openAppEnd = host.indexOf('private async void OpenWebApp(', openAppStart);
 const openAppSource = host.slice(openAppStart, openAppEnd);
+assert.ok(openAppSource.indexOf('_workspacePaneCreationGate.WaitAsync()') < openAppSource.indexOf('var existingBubblePane = isBubbleWindow') &&
+  openAppSource.indexOf('var existingBubblePane = isBubbleWindow') < openAppSource.indexOf('CreateWorkspacePaneAsync('),
+  'Bubble pane deduplication must be rechecked inside the serialized creation gate to prevent simultaneous duplicate requests');
+const bubbleRegistration = openAppSource.indexOf('pane.BubbleResourceUrl = target.AbsoluteUri');
+const creationGateRelease = openAppSource.indexOf('_workspacePaneCreationGate.Release()');
+assert.ok(bubbleRegistration >= 0 && creationGateRelease > bubbleRegistration &&
+  openAppSource.indexOf('pane.IsBubbleWindow = true') < creationGateRelease,
+  'a newly created Bubble pane must publish its Bubble ID and canonical resource URL before the creation gate is released, so a simultaneous request can deduplicate it');
+assert.ok(openAppSource.includes('if (reusedExistingBubblePane)') &&
+  openAppSource.includes('PostBubblePaneState("lifelink.bubblePaneOpened", bubbleId, target.AbsoluteUri)'),
+  'a concurrent duplicate Bubble request must focus and acknowledge the existing pane without navigating it again');
+
 assert.ok(openAppSource.indexOf('_workspaceShowOnlyActivePane = showAsSingleWindow') <
   openAppSource.indexOf('CreateWorkspacePaneAsync('),
   'single-click mode must be applied before a new pane triggers its first layout');
@@ -206,8 +232,31 @@ assert.doesNotMatch(xaml, /BlurEffect|DropShadowEffect|App(?:Toolbar|Dock|Rail|H
   'native browser chrome must avoid expensive live-blur and screenshot effects');
 assert.match(host, /lifelink-native-render-performance/,
   'the LifeLink WebView2 document must receive its native rendering-performance stylesheet');
-assert.match(host, /backdrop-filter:blur\(8px\)/,
-  'the native LifeLink shell must reduce CSS backdrop blur work without flattening third-party sites');
+assert.match(host, /backdrop-filter:blur\(3px\)/,
+  'the native LifeLink shell must use a low-cost glass blur without flattening third-party sites');
+assert.match(host, /private bool _recentSnapshotsEnabled = false;/,
+  'WebView2 screenshot capture must be opt-in so multi-pane browsing is not slowed by default');
+assert.match(host, /args\.IsSuccess && ReferenceEquals\(pane, _activeWorkspacePane\) && _recentSnapshotsEnabled/,
+  'only the active pane may capture an explicitly enabled Recents snapshot');
+assert.match(app, /dockChildrenObserver\.observe\(dockContent,\{childList:true\}\)/,
+  'Apps navigation inserted after the native handshake must trigger a fresh dock-width measurement');
+const bubbleOpenStart = host.indexOf('private async Task<bool> OpenWebAppAsync(');
+const bubbleOpenEnd = host.indexOf('private async void OpenWebApp(', bubbleOpenStart);
+const bubbleOpenSource = host.slice(bubbleOpenStart, bubbleOpenEnd);
+const shellRedirect = bubbleOpenSource.indexOf('if (IsLifeLinkShellUri(target))');
+assert.ok(shellRedirect >= 0 && bubbleOpenSource.indexOf('lifelink.bubblePaneOpenFailed', shellRedirect) < bubbleOpenSource.indexOf('ReturnToLifeLink(target.AbsoluteUri)', shellRedirect),
+  'LifeLink-internal Bubble URLs must clear their pending pane state instead of remaining permanently pending');
+
+assert.match(app, /lifeLinkBubbleOpenedPageSet/,
+  'Task Bubble automatic pane opening must be tracked per Bubble to prevent refresh duplicates');
+assert.match(app, /lifeLinkOpenTaskBubblePagesAutomatically\(bubbleId,title,pages\)/,
+  'opening a Task Bubble page must automatically launch its linked resources into native WebView2 panes');
+assert.match(app, /openInNewPane:true/,
+  'automatically opened Bubble resources must each request a new WebView2 pane');
+assert.match(host, /existingBubblePane = bubbleWindow && !string\.IsNullOrWhiteSpace\(bubbleId\)/,
+  'the native host must deduplicate a Bubble resource already represented in the side rail');
+assert.match(app, /S\?\.p\?\.recentSnapshotsEnabled!==true/,
+  'Recents snapshots must remain disabled unless the user explicitly enables them');
 
 assert.match(app, /<script src="\.\/lifelink-native-overlay\.js"><\/script>/,
   'the shared native-overlay coordinator must load with the LifeLink shell');
@@ -295,4 +344,171 @@ assert.ok(host.includes("if (visible) _appRailHideTimer.Stop();"),
   'reopening an already-visible Bubble rail must cancel an old hide timer');
 
 
+
+const bubbleLinkStart = app.indexOf('taskBubbleOpenLink:()=>');
+const bubbleLinkEnd = app.indexOf('bubbleOpenEvent:', bubbleLinkStart);
+const bubbleLinkSource = app.slice(bubbleLinkStart, bubbleLinkEnd);
+assert.ok(bubbleLinkStart >= 0 && bubbleLinkEnd > bubbleLinkStart,
+  'the individual Task Bubble link click handler must remain directly testable');
+assert.ok(bubbleLinkSource.includes('openInNewPane:true') &&
+  bubbleLinkSource.includes('bubbleWindow:!!bubbleId') &&
+  bubbleLinkSource.includes('bubbleId,bubbleName:'),
+  'clicking an individual Bubble link must open a separate native pane with its owning Bubble identity');
+assert.ok(bubbleLinkSource.includes('openExternal:!!(clickEvent?.ctrlKey&&clickEvent?.shiftKey)'),
+  'Ctrl+Shift-click must remain the explicit system-browser override for a Bubble link');
+assert.ok(host.includes('ActivateWorkspacePane(existingBubblePane)') &&
+  host.includes('SetAppRailVisible(true)'),
+  'reopening an already-open Bubble URL must activate its pane and keep the grouped side rail visible');
+
+const focusWorkspaceStart = host.indexOf('private async Task OpenWebWorkspaceAsync(JsonElement message)');
+const focusWorkspaceEnd = host.indexOf('private void ConfigureAppView(WorkspacePane pane)', focusWorkspaceStart);
+const focusWorkspaceSource = host.slice(focusWorkspaceStart, focusWorkspaceEnd);
+assert.ok(focusWorkspaceStart >= 0 && focusWorkspaceEnd > focusWorkspaceStart,
+  'the Focus workspace implementation must remain directly testable');
+assert.ok(!focusWorkspaceSource.includes('_workspacePanes.Remove(oldPane)'),
+  'opening another Focus workspace must not close unrelated WebView2 windows');
+assert.ok(focusWorkspaceSource.includes('_workspaceShowOnlyActivePane = false'),
+  'opening a multi-page Focus workspace must reveal all retained panes');
+assert.ok(focusWorkspaceSource.includes('pane.BubbleId, bubbleId') &&
+  focusWorkspaceSource.includes('pane.Url, page.Url'),
+  'an already-open pane for the same Bubble URL must be recognised and reused');
+assert.ok(focusWorkspaceSource.includes('ActivateWorkspacePane(existingBubblePane)'),
+  'opening a Focus workspace must activate an existing matching Bubble pane rather than duplicate it');
+assert.ok(focusWorkspaceSource.includes('createNewPane: createNewPane'),
+  'only missing Focus workspace resources should create additional panes without replacing the active page');
+assert.ok(focusWorkspaceSource.includes('firstBubblePane ??= existingBubblePane'),
+  'the first requested Bubble link must remain the selected pane after the workspace is assembled');
+
+
+assert.match(host, /core\.NotificationReceived \+= \(_, args\) => HandleWebNotificationReceived\(args,[\s\S]*?_workspacePanes\.FirstOrDefault\(pane => ReferenceEquals\(pane\.View\.CoreWebView2, core\)\)\)/,
+  'the reused primary WebView2 control must resolve its active pane dynamically while retaining one notification handler');
+assert.match(host, /if \(!ReferenceEquals\(pane\.View, AppView\)\)[\s\S]*?core\.NotificationReceived \+= \(_, args\) => HandleWebNotificationReceived\(args, pane\)/,
+  'only additional independent website panes may install a pane-bound notification handler; the primary view must not subscribe twice');
+assert.ok(!/core\.NotificationReceived \+= \(_, args\) => HandleWebNotificationReceived\(args, null\)/.test(host),
+  'the primary WebView2 notification handler must not permanently lose pane identity after navigation');
+assert.match(host, /args\.Handled = true[\s\S]*?PostWebNotificationMessage/,
+  'handled website notifications must be suppressed from WebView2 default popups and routed to LifeLink');
+assert.match(host, /notification\.ReportShown\(\)/,
+  'the native host must acknowledge notifications after forwarding them to LifeLink');
+assert.match(host, /notification\.Timestamp > DateTime\.MinValue[\s\S]*?ToUnixTimeMilliseconds\(\)/,
+  'WebView2 DateTime notification timestamps must be converted safely for LifeLink history.');
+assert.match(host, /notification\.CloseRequested/,
+  'website-initiated notification.close() must remove the corresponding LifeLink notification');
+assert.match(host, /case "lifelink\.webNotificationAction":/,
+  'LifeLink notification interactions must reach the originating WebView2 notification object');
+assert.match(host, /pending\.Notification\.ReportClicked\(\)/,
+  'opening a website notification must dispatch its click event back to the originating page');
+assert.match(host, /pending\.Notification\.ReportClosed\(\)/,
+  'dismissing a website notification must dispatch its close event back to the originating page');
+assert.match(host, /core\.PermissionRequested \+= App_PermissionRequested/,
+  'the LifeLink shell must use native website permission handling for notification permission requests');
+
+
+// Native pane lifecycle must be authoritative: a bridge post is only a request,
+// not proof that WebView2 created the pane. Closed/failed panes must be eligible
+// for automatic reopening the next time their Task Bubble is visited.
+assert.match(app, /function lifeLinkBubblePendingPageSet\(bubbleId\)/);
+assert.match(app, /pending\.add\(url\);count\+\+/);
+assert.match(app, /lifelink\.bubblePaneOpened[\s\S]*?opened\.add\(safe\)/);
+assert.match(app, /lifelink\.bubblePaneClosed[\s\S]*?opened\.delete\(safe\)/);
+assert.ok(app.includes("else if(message.type==='lifelink.bubblePaneClosed'){pending.delete(safe);opened.delete(safe);closed.add(safe)}"),
+  'a user-closed Bubble pane must not be reopened by an unrelated rerender');
+assert.ok(app.includes('closed.has(url)'),
+  'automatic Bubble opening must respect deliberate closes during the current route visit');
+assert.ok(app.includes("window.addEventListener('hashchange',()=>{window.__lifelinkBubbleClosedPages=new Map()})"),
+  'leaving and re-entering a Bubble route must allow its linked panes to reopen');
+assert.match(host, /PostBubblePaneState\("lifelink\.bubblePaneOpened", bubbleId, target\.AbsoluteUri\)/);
+assert.match(host, /PostBubblePaneState\("lifelink\.bubblePaneOpenFailed", bubbleId, target\.AbsoluteUri\)/);
+assert.ok(host.includes('SemaphoreSlim _workspacePaneCreationGate') &&
+  host.includes('await _workspacePaneCreationGate.WaitAsync()') &&
+  host.includes('_workspacePaneCreationGate.Release()'),
+  'burst-opened Bubble resources must create WebView2 panes serially to prevent activation and primary-view races');
+assert.match(host, /PostBubblePaneState\("lifelink\.bubblePaneClosed", pane\.BubbleId, pane\.BubbleResourceUrl\)/);
+assert.ok(host.includes('public string BubbleResourceUrl { get; set; } = "";'),
+  'the native pane must retain its original Bubble resource URL separately from redirect destinations');
+assert.ok(host.includes('pane.BubbleResourceUrl, page.Url'),
+  're-entering a Bubble must reuse a pane even when the website redirected to another URL');
+assert.ok(host.includes('pane.BubbleResourceUrl, targetUrl'),
+  'individual Bubble link opens must deduplicate against the original URL after redirects');
+// Closing a website pane must also retire its pending Notification API objects
+// so stale notification cards cannot point at disposed WebView2 instances.
+assert.match(host, /CloseWebNotificationsForPane\(pane\)/);
+assert.match(host, /PostWebNotificationMessage\(new \{ type = "lifelink\.webNotificationDetached", id = entry\.Key \}\)/);
+
 console.log('WebView2 workspace, multi-overlay compositor and storage-maintenance regressions passed.');
+
+
+// Closing the browser must also clear the last-site fallback used by Vault autofill.
+const closeBrowserStart = app.indexOf('function closeBrowser(){');
+const closeBrowserEnd = app.indexOf('\nfunction archiveTaskOutcome', closeBrowserStart);
+assert.ok(closeBrowserStart >= 0 && closeBrowserEnd > closeBrowserStart,
+  'the production browser close handler must remain directly testable');
+assert.match(app.slice(closeBrowserStart, closeBrowserEnd),
+  /activeBrowserApp=null;lifeLinkDesktopWebsiteUrl=''/,
+  'closing the browser must clear its current-site identity so Vault autofill cannot target a stale website');
+
+// Exercise the actual desktop-navigation message handler. Successful in-app
+// navigation must move Page Progress to the current URL, without creating tasks.
+// Same-document hash changes retain the current reader; real page changes clear
+// the old reader snapshot. Failed navigation must not overwrite the last good URL.
+const desktopHandlerStart = app.indexOf('function lifeLinkDesktopMessage(event){');
+const desktopHandlerEnd = app.indexOf('\n(function connectLifeLinkDesktopHost()', desktopHandlerStart);
+assert.ok(desktopHandlerStart >= 0 && desktopHandlerEnd > desktopHandlerStart,
+  'the production desktop message handler must remain independently testable');
+const navigationNodes = {
+  'browser-url': { value: 'https://example.test/guide' },
+  'browser-status': { textContent: '' },
+  'lpe-native-view': { style: { display: 'none' }, innerHTML: '' }
+};
+let navigationHistory = 0, navigationTabs = 0, navigationRecents = 0, progressRefreshes = 0;
+const navigationContext = {
+  location: { href: 'https://lifelink.example/' },
+  URL,
+  activeBrowserApp: { kind: 'web', url: 'https://example.test/guide' },
+  activeLPEModel: { strategy: 'native', finalUrl: 'https://example.test/guide', steps: [] },
+  lpeFetchToken: 10,
+  lifeLinkDesktopWebsiteUrl: '',
+  lpeSafePageUrl: value => { try { const url = new URL(String(value)); return ['http:','https:'].includes(url.protocol) ? url.href : ''; } catch { return ''; } },
+  lpePageProgressKey: value => { try { const url = new URL(String(value)); if (!['http:','https:'].includes(url.protocol)) return ''; url.hash=''; return url.href; } catch { return ''; } },
+  lifeLinkBrowserRecordHistory: () => { navigationHistory++; },
+  lifeLinkBrowserRecordActiveTab: () => { navigationTabs++; },
+  recentSafeUrl: value => { try { const url = new URL(String(value)); return ['http:','https:'].includes(url.protocol) ? url.href : ''; } catch { return ''; } },
+  recordRecentlyOpened: () => { navigationRecents++; },
+  lpeRenderProgressPanel: () => { progressRefreshes++; },
+  $: selector => navigationNodes[String(selector||'').replace(/^#/,'')] || null,
+  esc: value => String(value).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])),
+  console,
+};
+vm.createContext(navigationContext);
+vm.runInContext(app.slice(desktopHandlerStart, desktopHandlerEnd) + '\nglobalThis.dispatchDesktopMessage=lifeLinkDesktopMessage;', navigationContext);
+navigationContext.dispatchDesktopMessage({ data: {
+  type: 'lifelink.websiteNavigation', url: 'https://example.test/guide/next', title: 'Next guide', succeeded: true
+}});
+assert.equal(navigationContext.activeBrowserApp.url, 'https://example.test/guide/next');
+assert.equal(navigationNodes['browser-url'].value, 'https://example.test/guide/next');
+assert.equal(navigationContext.lifeLinkDesktopWebsiteUrl, 'https://example.test/guide/next', 'the Browser Vault autofill site identity must follow successful navigation');
+assert.equal(navigationContext.activeLPEModel, null, 'a different page must not retain the previous page-reader model');
+assert.equal(navigationContext.lpeFetchToken, 11, 'in-flight old-page reads must be invalidated after navigation');
+assert.equal(progressRefreshes, 1, 'Page Progress controls must rebind to the newly active page');
+assert.equal(navigationHistory, 1);
+assert.equal(navigationTabs, 1);
+assert.equal(navigationRecents, 1);
+assert.equal(navigationContext.S, undefined, 'navigation itself must not create or mutate task records');
+
+navigationContext.activeLPEModel = { strategy: 'native', finalUrl: 'https://example.test/guide/next', steps: [] };
+navigationContext.dispatchDesktopMessage({ data: {
+  type: 'lifelink.websiteNavigation', url: 'https://example.test/guide/next#section-two', title: 'Next guide', succeeded: true
+}});
+assert.ok(navigationContext.activeLPEModel, 'in-page hash navigation must preserve the same document reader');
+assert.equal(navigationContext.lpeFetchToken, 11, 'hash-only movement must not invalidate the current document');
+assert.equal(navigationContext.activeBrowserApp.url, 'https://example.test/guide/next#section-two');
+
+const lastGoodUrl = navigationContext.activeBrowserApp.url;
+const lastGoodDesktopUrl = navigationContext.lifeLinkDesktopWebsiteUrl;
+navigationContext.dispatchDesktopMessage({ data: {
+  type: 'lifelink.websiteNavigation', url: 'https://example.test/unavailable', title: 'Unavailable', succeeded: false
+}});
+assert.equal(navigationContext.activeBrowserApp.url, lastGoodUrl, 'failed navigation must not replace the current Page Progress identity');
+assert.equal(navigationContext.lifeLinkDesktopWebsiteUrl, lastGoodDesktopUrl, 'failed navigation must not change the Browser Vault autofill site identity');
+assert.equal(navigationHistory, 2, 'failed navigation must not become browser history');
+assert.match(navigationNodes['browser-status'].textContent, /failed/i);

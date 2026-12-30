@@ -643,5 +643,16 @@ assert.ok(uiModule.includes("'#af-main'"));
 
 const worker = fs.readFileSync('service-worker.js', 'utf8');
 assert.ok(worker.includes('lifelink-ui-state.js'));
-assert.ok(worker.includes('v24-component-wide-motion'));
+assert.ok(worker.includes('lifelink-resource-index.js'),
+  'the offline shell must precache the shared Resource Index module.');
+assert.ok(worker.includes('lifelink-resource-graph.js'),
+  'the offline shell must precache the Resource Graph module.');
+assert.ok(worker.includes('lifelink-microsoft-workspace.js'),
+  'the offline shell must precache the Microsoft workspace module.');
+assert.ok(worker.includes('lifelink-resource-graph.js'),
+  'the offline shell must precache the shared Resource Graph module.');
+assert.ok(worker.includes('lifelink-microsoft-workspace.js'),
+  'the offline shell must precache the Microsoft workspace module.');
+assert.ok(worker.includes('v26-resource-graph-microsoft-workspace-offline'),
+  'the shell cache version must advance when the Resource Index module is added.');
 

@@ -46,12 +46,22 @@ public partial class MainWindow : Window
         public string Name { get; set; } = "Website";
         public string Url { get; set; } = "";
         public bool IsBubbleWindow { get; set; }
+        // Keep the requested resource identity separate from the live URL, which may redirect.
+        public string BubbleResourceUrl { get; set; } = "";
         public string BubbleId { get; set; } = "";
         public string BubbleName { get; set; } = "";
         public string? FailedUrl { get; set; }
         public bool IsConfigured { get; set; }
         public int ActivationCount { get; set; }
         public DateTime LastActivatedUtc { get; set; } = DateTime.UtcNow;
+    }
+
+    private sealed class PendingWebNotification
+    {
+        public required CoreWebView2Notification Notification { get; init; }
+        public WorkspacePane? Pane { get; init; }
+        public required string Origin { get; init; }
+        public required string PageUrl { get; init; }
     }
 
     private const int MaxWorkspacePanes = 16;
@@ -75,8 +85,15 @@ public partial class MainWindow : Window
     private bool _usingRecoveryProfile;
     private CoreWebView2Environment? _environment;
     private IReadOnlyList<LocalAppCard> _localApps = Array.Empty<LocalAppCard>();
+    private Task<IReadOnlyList<LocalAppCard>>? _initialDeviceInventoryTask;
+    private readonly System.Threading.SemaphoreSlim _deviceInventoryLoadGate = new(1, 1);
     private readonly List<WorkspacePane> _workspacePanes = new();
+    // Multiple Task Bubble links can arrive in one burst. Serialize pane creation
+    // so WebView2 initialization and activation cannot race each other.
+    private readonly System.Threading.SemaphoreSlim _workspacePaneCreationGate = new(1, 1);
     private readonly Dictionary<string, WorkspaceAppEntry> _workspaceApps = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, PendingWebNotification> _pendingWebNotifications = new(StringComparer.Ordinal);
+    private readonly Queue<string> _pendingWebNotificationMessages = new();
     private WorkspacePane? _activeWorkspacePane;
     private WorkspacePane? _primaryWorkspacePane;
     private readonly DispatcherTimer _appRailHideTimer = new() { Interval = TimeSpan.FromMilliseconds(520) };
@@ -109,7 +126,7 @@ public partial class MainWindow : Window
     private readonly DispatcherTimer _webViewMaintenanceTimer = new() { Interval = TimeSpan.FromMinutes(1) };
     private bool _webViewMaintenanceRunning;
     private bool _updateCheckInProgress;
-    private bool _recentSnapshotsEnabled = true;
+    private bool _recentSnapshotsEnabled = false;
     private int _recentSnapshotCaptureSequence;
     private bool _toolbarVisible;
     private string? _failedWebsiteUrl;
@@ -192,7 +209,8 @@ public partial class MainWindow : Window
             Directory.CreateDirectory(_appDataDirectory);
             _backgroundAgentBridge?.Start();
             StartupDiagnostics.Write("Background-agent signal watcher attached.");
-            _localApps = LocalAppLauncher.Load(_appDataDirectory);
+            _initialDeviceInventoryTask = Task.Run(() => LocalAppLauncher.Load(_appDataDirectory));
+            StartupDiagnostics.Write("Windows device inventory discovery started in the background.");
             StartupDiagnostics.Write("Local app configuration loaded.");
 
             StatusText.Text = "Checking the Microsoft Edge browser runtime…";
@@ -244,6 +262,37 @@ public partial class MainWindow : Window
                 "LifeLink startup error",
                 MessageBoxButton.OK,
                 MessageBoxImage.Error);
+        }
+    }
+
+    private async Task LoadDeviceInventoryAsync(bool notifyHost)
+    {
+        await _deviceInventoryLoadGate.WaitAsync();
+        try
+        {
+            // PowerShell Start Menu/PWA discovery and registry enumeration can be slow.
+            // Keep all of that work off the WPF dispatcher so startup and Apps remain responsive.
+            var discoveredApps = await Task.Run(() => LocalAppLauncher.Load(_appDataDirectory));
+            _localApps = discoveredApps;
+            StartupDiagnostics.Write("Local app configuration and Windows device inventory loaded.");
+            if (notifyHost) SendHostReady();
+        }
+        finally
+        {
+            _deviceInventoryLoadGate.Release();
+        }
+    }
+
+    private async Task RefreshDeviceInventoryAsync()
+    {
+        try
+        {
+            await LoadDeviceInventoryAsync(notifyHost: true);
+        }
+        catch (Exception ex)
+        {
+            StartupDiagnostics.Write("Windows device inventory refresh failed.", ex);
+            StatusText.Text = "Could not refresh the Windows app inventory: " + ex.Message;
         }
     }
 
@@ -516,10 +565,16 @@ public partial class MainWindow : Window
             style.id = id;
             style.textContent =
                 'html.lifelink-native-desktop body{background-attachment:scroll!important}' +
-                'html.lifelink-native-desktop .glass{backdrop-filter:blur(8px) saturate(1.15)!important;-webkit-backdrop-filter:blur(8px) saturate(1.15)!important}';
+                'html.lifelink-native-desktop .glass{backdrop-filter:blur(3px) saturate(1.05)!important;-webkit-backdrop-filter:blur(3px) saturate(1.05)!important}';
             (document.head || root).appendChild(style);
         })();");
         core.WebMessageReceived += LifeLink_WebMessageReceived;
+        core.PermissionRequested += App_PermissionRequested;
+        // AppView is reused for both the LifeLink shell and the primary website pane.
+        // Resolve its current pane at event time so website notifications retain their
+        // owning page and only one handler is registered for this WebView2 control.
+        core.NotificationReceived += (_, args) => HandleWebNotificationReceived(args,
+            _workspacePanes.FirstOrDefault(pane => ReferenceEquals(pane.View.CoreWebView2, core)));
         core.NavigationStarting += LifeLink_NavigationStarting;
         core.NavigationCompleted += async (_, args) =>
         {
@@ -1310,6 +1365,9 @@ public partial class MainWindow : Window
         if (!_workspacePanes.Remove(pane)) return;
         if (pane.View.Parent is Panel parent)
             parent.Children.Remove(pane.View);
+        CloseWebNotificationsForPane(pane);
+        if (pane.IsBubbleWindow)
+            PostBubblePaneState("lifelink.bubblePaneClosed", pane.BubbleId, pane.BubbleResourceUrl);
         if (pane.View != AppView)
             pane.View.Dispose();
 
@@ -1685,6 +1743,10 @@ public partial class MainWindow : Window
 
         if (IsLifeLinkShellUri(target))
         {
+            // This is a LifeLink route, not an independent website pane. Clear the
+            // JavaScript pending-open state so the resource cannot remain stuck.
+            if (isBubbleWindow)
+                PostBubblePaneState("lifelink.bubblePaneOpenFailed", bubbleId, target.AbsoluteUri);
             ReturnToLifeLink(target.AbsoluteUri);
             return true;
         }
@@ -1710,28 +1772,85 @@ public partial class MainWindow : Window
 
             AnimateAppPaneIn();
             WorkspacePane pane;
+            var reusedExistingBubblePane = false;
             if (createNewPane || _workspacePanes.Count == 0)
             {
-                if (_workspacePanes.Count >= MaxWorkspacePanes)
+                await _workspacePaneCreationGate.WaitAsync();
+                try
                 {
-                    StatusText.Text = "This workspace already has sixteen independent windows. Close one before adding another.";
-                    return false;
-                }
+                    // Requests can arrive together before the first pane has been
+                    // registered. Recheck Bubble identity inside the creation gate,
+                    // not only in the message handler before entering this method.
+                    var existingBubblePane = isBubbleWindow && !string.IsNullOrWhiteSpace(bubbleId)
+                        ? _workspacePanes.FirstOrDefault(candidate =>
+                            candidate.IsBubbleWindow &&
+                            string.Equals(candidate.BubbleId, bubbleId, StringComparison.Ordinal) &&
+                            (string.Equals(candidate.BubbleResourceUrl, target.AbsoluteUri, StringComparison.OrdinalIgnoreCase) ||
+                             string.Equals(candidate.Url, target.AbsoluteUri, StringComparison.OrdinalIgnoreCase) ||
+                             string.Equals(candidate.View.CoreWebView2?.Source, target.AbsoluteUri, StringComparison.OrdinalIgnoreCase)))
+                        : null;
+                    if (existingBubblePane is not null)
+                    {
+                        pane = existingBubblePane;
+                        reusedExistingBubblePane = true;
+                    }
+                    // A non-new-window request may have become redundant while it
+                    // waited for another pane to finish initialising.
+                    else if (!createNewPane && _workspacePanes.Count > 0)
+                    {
+                        pane = _activeWorkspacePane ?? _workspacePanes[0];
+                    }
+                    else
+                    {
+                        if (_workspacePanes.Count >= MaxWorkspacePanes)
+                        {
+                            StatusText.Text = "This workspace already has sixteen independent windows. Close one before adding another.";
+                            if (isBubbleWindow) PostBubblePaneState("lifelink.bubblePaneOpenFailed", bubbleId, target.AbsoluteUri);
+                            return false;
+                        }
 
-                pane = await CreateWorkspacePaneAsync(
-                    appId, displayName, target.AbsoluteUri,
-                    insertIndex ?? _workspacePanes.Count,
-                    usePrimaryView: _workspacePanes.Count == 0);
+                        pane = await CreateWorkspacePaneAsync(
+                            appId, displayName, target.AbsoluteUri,
+                            insertIndex ?? _workspacePanes.Count,
+                            usePrimaryView: _workspacePanes.Count == 0);
+                    }
+
+                    // Publish Bubble identity before releasing the gate. A second
+                    // request can now deduplicate against this pane even if it arrives
+                    // before the first request finishes its navigation setup.
+                    if (!reusedExistingBubblePane && isBubbleWindow)
+                    {
+                        pane.IsBubbleWindow = true;
+                        pane.BubbleResourceUrl = target.AbsoluteUri;
+                        pane.BubbleId = bubbleId;
+                        pane.BubbleName = string.IsNullOrWhiteSpace(bubbleName)
+                            ? "Task Bubble"
+                            : bubbleName.Trim()[..Math.Min(bubbleName.Trim().Length, 80)];
+                    }
+                }
+                finally
+                {
+                    _workspacePaneCreationGate.Release();
+                }
             }
             else
             {
                 pane = _activeWorkspacePane ?? _workspacePanes[0];
             }
 
+            if (reusedExistingBubblePane)
+            {
+                ActivateWorkspacePane(pane);
+                SetAppRailVisible(true);
+                PostBubblePaneState("lifelink.bubblePaneOpened", bubbleId, target.AbsoluteUri);
+                return true;
+            }
+
             pane.AppId = appId;
             pane.Name = displayName;
             pane.Url = target.AbsoluteUri;
             pane.IsBubbleWindow = isBubbleWindow;
+            pane.BubbleResourceUrl = isBubbleWindow ? target.AbsoluteUri : "";
             pane.BubbleId = isBubbleWindow ? bubbleId : "";
             pane.BubbleName = isBubbleWindow ? (string.IsNullOrWhiteSpace(bubbleName) ? "Task Bubble" : bubbleName.Trim()[..Math.Min(bubbleName.Trim().Length, 80)]) : "";
             pane.TitleText.Text = displayName;
@@ -1742,12 +1861,15 @@ public partial class MainWindow : Window
             UpdateNavigationButtons();
             SetToolbarVisible(false);
             pane.View.CoreWebView2?.Navigate(target.AbsoluteUri);
+            if (isBubbleWindow)
+                PostBubblePaneState("lifelink.bubblePaneOpened", bubbleId, target.AbsoluteUri);
             StatusText.Text = "Running " + displayName + " in an independent LifeLink WebView2 window…";
             return true;
         }
         catch (Exception ex)
         {
             StatusText.Text = "The native website surface could not open " + displayName + ": " + ex.Message;
+            if (isBubbleWindow) PostBubblePaneState("lifelink.bubblePaneOpenFailed", bubbleId, target.AbsoluteUri);
             if (_workspacePanes.Count == 0)
                 CollapseAppPaneImmediately();
             return false;
@@ -1785,38 +1907,67 @@ public partial class MainWindow : Window
                 return;
             }
 
-            var active = _activeWorkspacePane ?? _workspacePanes.FirstOrDefault();
-            foreach (var oldPane in _workspacePanes.ToArray())
-            {
-                if (ReferenceEquals(oldPane, active)) continue;
-                _workspacePanes.Remove(oldPane);
-                if (oldPane.View.Parent is Panel oldParent)
-                    oldParent.Children.Remove(oldPane.View);
-                if (oldPane.View != AppView)
-                    oldPane.View.Dispose();
-            }
-            _activeWorkspacePane = active;
-            RebuildWorkspaceLayout();
-
             var returnUrl = GetString(message, "returnUrl");
             if (!IsLifeLinkShellUri(returnUrl)) returnUrl = LifeLinkUrl;
             var bubbleId = GetString(message, "bubbleId");
             var bubbleName = GetString(message, "title");
             var isBubbleWorkspace = !string.IsNullOrWhiteSpace(bubbleId);
+
+            // A Focus workspace is another view over the user's open windows,
+            // not a destructive replacement of the current browser session.
+            // Keep every existing pane visible and reuse panes already opened
+            // automatically for this Bubble instead of navigating over them.
+            _workspaceShowOnlyActivePane = false;
+            RebuildWorkspaceLayout();
+
             var openedCount = 0;
-            for (var index = 0; index < validPages.Count; index++)
+            WorkspacePane? firstBubblePane = null;
+            foreach (var page in validPages)
             {
-                var page = validPages[index];
+                WorkspacePane? existingBubblePane = null;
+                if (isBubbleWorkspace)
+                {
+                    existingBubblePane = _workspacePanes.FirstOrDefault(pane =>
+                        pane.IsBubbleWindow &&
+                        string.Equals(pane.BubbleId, bubbleId, StringComparison.Ordinal) &&
+                        (string.Equals(pane.BubbleResourceUrl, page.Url, StringComparison.OrdinalIgnoreCase) ||
+                         string.Equals(pane.Url, page.Url, StringComparison.OrdinalIgnoreCase) ||
+                         string.Equals(pane.View.CoreWebView2?.Source, page.Url, StringComparison.OrdinalIgnoreCase)));
+                }
+
+                if (existingBubblePane is not null)
+                {
+                    firstBubblePane ??= existingBubblePane;
+                    ActivateWorkspacePane(existingBubblePane);
+                    openedCount++;
+                    continue;
+                }
+
                 var appId = "task-page:" + new Uri(page.Url).Host.ToLowerInvariant();
+                var createNewPane = _workspacePanes.Count > 0;
                 if (await OpenWebAppAsync(
                     page.Url, page.Name, returnUrl, appId,
-                    createNewPane: index > 0,
+                    createNewPane: createNewPane,
                     insertIndex: _workspacePanes.Count,
+                    showAsSingleWindow: false,
                     isBubbleWindow: isBubbleWorkspace,
                     bubbleId: isBubbleWorkspace ? bubbleId : "",
                     bubbleName: isBubbleWorkspace ? bubbleName : ""))
+                {
                     openedCount++;
+                    if (isBubbleWorkspace && firstBubblePane is null)
+                    {
+                        firstBubblePane = _workspacePanes.FirstOrDefault(pane =>
+                            pane.IsBubbleWindow &&
+                            string.Equals(pane.BubbleId, bubbleId, StringComparison.Ordinal) &&
+                            string.Equals(pane.Url, page.Url, StringComparison.OrdinalIgnoreCase));
+                    }
+                }
             }
+
+            if (firstBubblePane is not null)
+                ActivateWorkspacePane(firstBubblePane);
+
             StatusText.Text = openedCount == validPages.Count
                 ? "Focus workspace opened with " + openedCount + " independent WebView2 windows."
                 : "Focus workspace opened " + openedCount + " of " + validPages.Count + " requested windows.";
@@ -1882,12 +2033,16 @@ public partial class MainWindow : Window
                 // independent history/preview snapshots.
                 if (ReferenceEquals(pane, _activeWorkspacePane))
                     SendWebsiteNavigation(current.AbsoluteUri, args.IsSuccess, core.DocumentTitle);
-                if (args.IsSuccess)
+                if (args.IsSuccess && ReferenceEquals(pane, _activeWorkspacePane) && _recentSnapshotsEnabled)
                     _ = SendRecentWebsiteSnapshotAsync(core, current.AbsoluteUri, core.DocumentTitle);
             }
         };
         core.NewWindowRequested += (_, args) => HandlePopupRequest(pane, args);
         core.PermissionRequested += App_PermissionRequested;
+        // ConfigureLifeLinkView already owns the dynamic handler for AppView.
+        // Additional independent WebView2 controls need a pane-bound handler.
+        if (!ReferenceEquals(pane.View, AppView))
+            core.NotificationReceived += (_, args) => HandleWebNotificationReceived(args, pane);
         core.DownloadStarting += (_, args) =>
         {
             var operation = args.DownloadOperation;
@@ -1956,6 +2111,10 @@ public partial class MainWindow : Window
                         LifeLinkMotion.SetUserReducedMotion(reducedMotion.GetBoolean());
                     break;
 
+                case "lifelink.webNotificationAction":
+                    HandleWebNotificationAction(root);
+                    break;
+
                 case "lifelink.soundPreferences":
                     if (root.TryGetProperty("volume", out var soundVolume) && soundVolume.TryGetDouble(out var parsedVolume))
                         _soundVolume = Math.Clamp(parsedVolume, 0d, 1d);
@@ -2022,8 +2181,27 @@ public partial class MainWindow : Window
                     var bubbleName = GetString(root, "bubbleName");
                     if (bubbleWindow || openInNewPane)
                     {
+                        var targetUrl = GetString(root, "url");
+                        // Do not create duplicate side-rail entries when the same
+                        // Bubble link is re-requested during a refresh/re-render.
+                        // Explicit user clicks still create a new pane when the
+                        // source is not already represented by that Bubble.
+                        var existingBubblePane = bubbleWindow && !string.IsNullOrWhiteSpace(bubbleId)
+                            ? _workspacePanes.FirstOrDefault(pane =>
+                                pane.IsBubbleWindow &&
+                                string.Equals(pane.BubbleId, bubbleId, StringComparison.Ordinal) &&
+                                (string.Equals(pane.BubbleResourceUrl, targetUrl, StringComparison.OrdinalIgnoreCase) ||
+                                 string.Equals(pane.Url, targetUrl, StringComparison.OrdinalIgnoreCase)))
+                            : null;
+                        if (existingBubblePane is not null)
+                        {
+                            ActivateWorkspacePane(existingBubblePane);
+                            SetAppRailVisible(true);
+                            PostBubblePaneState("lifelink.bubblePaneOpened", bubbleId, targetUrl);
+                            break;
+                        }
                         _ = OpenWebAppAsync(
-                            GetString(root, "url"),
+                            targetUrl,
                             GetString(root, "name"),
                             GetString(root, "returnUrl"),
                             GetString(root, "appId"),
@@ -2076,8 +2254,7 @@ public partial class MainWindow : Window
                     break;
 
                 case "lifelink.refreshDeviceInventory":
-                    _localApps = LocalAppLauncher.Load(_appDataDirectory);
-                    SendHostReady();
+                    _ = RefreshDeviceInventoryAsync();
                     break;
 
                 case "lifelink.refreshBrowserProfiles":
@@ -2127,11 +2304,41 @@ public partial class MainWindow : Window
     {
         if (!_shellReady || LifeLinkView.CoreWebView2 is null) return;
         IReadOnlyList<BrowserProfileCard> browserProfiles;
-        try { browserProfiles = await Task.Run(DeviceInventory.DiscoverBrowserProfiles); }
+        var initialInventoryTask = _initialDeviceInventoryTask;
+        var browserProfilesTask = Task.Run(DeviceInventory.DiscoverBrowserProfiles);
+
+        // Run both expensive discovery passes concurrently, but isolate their failures:
+        // a broken local-app registry entry must not hide otherwise valid browser profiles.
+        if (initialInventoryTask is not null)
+        {
+            try { await Task.WhenAll(browserProfilesTask, initialInventoryTask); }
+            catch (Exception ex) { Debug.WriteLine("LifeLink device inventory discovery failed: " + ex.Message); }
+        }
+        else
+        {
+            try { await browserProfilesTask; }
+            catch (Exception ex) { Debug.WriteLine("LifeLink browser profile discovery failed: " + ex.Message); }
+        }
+
+        try { browserProfiles = await browserProfilesTask; }
+        catch
+        {
+            browserProfiles = Array.Empty<BrowserProfileCard>();
+        }
+
+        try
+        {
+            if (initialInventoryTask is not null)
+                _localApps = await initialInventoryTask;
+        }
         catch (Exception ex)
         {
-            Debug.WriteLine("LifeLink browser profile discovery failed: " + ex.Message);
-            browserProfiles = Array.Empty<BrowserProfileCard>();
+            Debug.WriteLine("LifeLink local app discovery failed: " + ex.Message);
+        }
+        finally
+        {
+            if (ReferenceEquals(_initialDeviceInventoryTask, initialInventoryTask))
+                _initialDeviceInventoryTask = null;
         }
         if (!_shellReady || LifeLinkView.CoreWebView2 is null) return;
         var payload = JsonSerializer.Serialize(new
@@ -2142,7 +2349,7 @@ public partial class MainWindow : Window
             {
                 id = app.Id, name = app.Name, category = app.Category,
                 detail = app.Detail, kind = app.Kind, isPwa = app.IsPwa,
-                iconDataUri = app.IconDataUri
+                iconDataUri = app.IconDataUri, startUrl = app.StartUrl
             }),
             browserProfiles = browserProfiles.Select(profile => new
             {
@@ -2154,6 +2361,8 @@ public partial class MainWindow : Window
             })
         });
         LifeLinkView.CoreWebView2.PostWebMessageAsJson(payload);
+        while (_pendingWebNotificationMessages.Count > 0)
+            LifeLinkView.CoreWebView2.PostWebMessageAsJson(_pendingWebNotificationMessages.Dequeue());
         NotifyBrowserExportsDetectedIfPending();
     }
 
@@ -2892,6 +3101,156 @@ public partial class MainWindow : Window
         finally
         {
             deferral.Complete();
+        }
+    }
+
+    private void PostWebNotificationMessage(object message)
+    {
+        var payload = JsonSerializer.Serialize(message);
+        if (!_shellReady || LifeLinkView.CoreWebView2 is null)
+        {
+            if (_pendingWebNotificationMessages.Count >= 100)
+                _pendingWebNotificationMessages.Dequeue();
+            _pendingWebNotificationMessages.Enqueue(payload);
+            return;
+        }
+
+        try { LifeLinkView.CoreWebView2.PostWebMessageAsJson(payload); }
+        catch (Exception ex)
+        {
+            StartupDiagnostics.Write("Could not forward a WebView2 notification to the LifeLink notification centre.", ex);
+        }
+    }
+
+    private void HandleWebNotificationReceived(
+        CoreWebView2NotificationReceivedEventArgs args,
+        WorkspacePane? pane)
+    {
+        var notification = args.Notification;
+        // LifeLink already owns and displays its own notifications in the shell.
+        // Suppress its legacy Notification() popups to avoid a duplicate OS alert.
+        if (IsLifeLinkShellOrigin(args.SenderOrigin))
+        {
+            args.Handled = true;
+            try { notification.ReportShown(); notification.ReportClosed(); }
+            catch (Exception ex) { StartupDiagnostics.Write("Could not acknowledge an internal LifeLink notification.", ex); }
+            return;
+        }
+
+        args.Handled = true;
+        var id = Guid.NewGuid().ToString("N");
+        var origin = args.SenderOrigin ?? "";
+        var pageUrl = pane?.View.CoreWebView2?.Source ?? origin;
+        if (!TryGetSafeWebUri(pageUrl, out _)) pageUrl = origin;
+        var pending = new PendingWebNotification { Notification = notification, Pane = pane, Origin = origin, PageUrl = pageUrl };
+        _pendingWebNotifications[id] = pending;
+
+        // Keep native notification objects bounded; LifeLink's persisted notification
+        // record remains available even after the WebView2 callback is retired.
+        while (_pendingWebNotifications.Count > 100)
+        {
+            var oldest = _pendingWebNotifications.First();
+            _pendingWebNotifications.Remove(oldest.Key);
+            PostWebNotificationMessage(new { type = "lifelink.webNotificationDetached", id = oldest.Key });
+            try { oldest.Value.Notification.ReportClosed(); } catch { }
+        }
+
+        notification.CloseRequested += (_, _) => Dispatcher.BeginInvoke(new Action(() =>
+        {
+            if (!_pendingWebNotifications.Remove(id)) return;
+            PostWebNotificationMessage(new { type = "lifelink.webNotificationClosed", id });
+        }));
+
+        PostWebNotificationMessage(new
+        {
+            type = "lifelink.webNotification",
+            id,
+            origin,
+            url = pageUrl,
+            paneId = pane?.Id ?? "",
+            title = notification.Title ?? "",
+            body = notification.Body ?? "",
+            tag = notification.Tag ?? "",
+            timestamp = notification.Timestamp > DateTime.MinValue
+                ? new DateTimeOffset(notification.Timestamp.ToUniversalTime()).ToUnixTimeMilliseconds()
+                : DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
+            requiresInteraction = notification.RequiresInteraction,
+            silent = notification.IsSilent
+        });
+
+        try { notification.ReportShown(); }
+        catch (Exception ex)
+        {
+            _pendingWebNotifications.Remove(id);
+            PostWebNotificationMessage(new { type = "lifelink.webNotificationDetached", id });
+            StartupDiagnostics.Write("Could not acknowledge a WebView2 notification as displayed.", ex);
+        }
+    }
+
+    private void PostBubblePaneState(string type, string bubbleId, string url)
+    {
+        if (string.IsNullOrWhiteSpace(bubbleId) || !TryGetSafeWebUri(url, out var safeUrl) ||
+            LifeLinkView.CoreWebView2 is null)
+            return;
+
+        try
+        {
+            LifeLinkView.CoreWebView2.PostWebMessageAsJson(JsonSerializer.Serialize(new
+            {
+                type,
+                bubbleId,
+                url = safeUrl.AbsoluteUri
+            }));
+        }
+        catch (Exception ex)
+        {
+            StartupDiagnostics.Write("Could not reconcile a Task Bubble WebView2 pane with the LifeLink UI.", ex);
+        }
+    }
+
+    private void CloseWebNotificationsForPane(WorkspacePane pane)
+    {
+        foreach (var entry in _pendingWebNotifications
+            .Where(item => ReferenceEquals(item.Value.Pane, pane))
+            .ToArray())
+        {
+            _pendingWebNotifications.Remove(entry.Key);
+            PostWebNotificationMessage(new { type = "lifelink.webNotificationDetached", id = entry.Key });
+            try { entry.Value.Notification.ReportClosed(); }
+            catch (Exception ex)
+            {
+                StartupDiagnostics.Write("Could not close a website notification when its WebView2 pane closed.", ex);
+            }
+        }
+    }
+
+    private void HandleWebNotificationAction(JsonElement message)
+    {
+        var id = GetString(message, "id");
+        var action = GetString(message, "action");
+        if (string.IsNullOrWhiteSpace(id) || !_pendingWebNotifications.Remove(id, out var pending))
+            return;
+
+        try
+        {
+            if (string.Equals(action, "click", StringComparison.OrdinalIgnoreCase))
+                pending.Notification.ReportClicked();
+            pending.Notification.ReportClosed();
+        }
+        catch (Exception ex)
+        {
+            StartupDiagnostics.Write("Could not report a WebView2 notification interaction.", ex);
+        }
+
+        if (string.Equals(action, "click", StringComparison.OrdinalIgnoreCase))
+        {
+            if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
+            Show();
+            Activate();
+            if (pending.Pane is not null && _workspacePanes.Contains(pending.Pane))
+                ActivateWorkspacePane(pending.Pane);
+            else if (TryGetSafeWebUri(pending.PageUrl, out var target))
+                OpenWebApp(target.AbsoluteUri, target.Host, LifeLinkUrl);
         }
     }
 
@@ -4053,6 +4412,13 @@ public partial class MainWindow : Window
 
         target = null!;
         return false;
+    }
+
+    private static bool IsLifeLinkShellOrigin(string? raw)
+    {
+        return Uri.TryCreate(raw, UriKind.Absolute, out var uri) &&
+            uri.Scheme.Equals(Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase) &&
+            uri.Host.Equals(LifeLinkRoot.Host, StringComparison.OrdinalIgnoreCase);
     }
 
     private static bool IsLifeLinkShellUri(string? raw)

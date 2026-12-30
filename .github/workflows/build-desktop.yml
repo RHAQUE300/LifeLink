@@ -2,14 +2,33 @@ name: Build LifeLink Desktop
 
 on:
   pull_request:
+    paths:
+      - 'desktop/**'
+      - 'assets/sounds/**'
+      - 'lifelink-icon-192.png'
+      - 'global.json'
+      - 'NuGet.config'
+      - 'Directory.Build.*'
+      - 'Directory.Packages.props'
+      - '.github/workflows/build-desktop.yml'
   workflow_dispatch:
   push:
     branches:
       - main
+    paths:
+      - 'desktop/**'
+      - 'assets/sounds/**'
+      - 'lifelink-icon-192.png'
+      - 'global.json'
+      - 'NuGet.config'
+      - 'Directory.Build.*'
+      - 'Directory.Packages.props'
+      - '.github/workflows/build-desktop.yml'
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
+  # Do not kill a multi-architecture installer build when a new web-only PR commit arrives.
+  cancel-in-progress: false
 
 permissions:
   contents: read

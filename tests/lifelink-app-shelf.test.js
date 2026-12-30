@@ -54,8 +54,10 @@ const shelfFunctionEnd = html.indexOf('function lifeLinkBrowserCanonicalSite', s
 assert.ok(shelfFunctionStart >= 0 && shelfFunctionEnd > shelfFunctionStart,
   'the My apps shelf record function must exist');
 const shelfFunctionSource = html.slice(shelfFunctionStart, shelfFunctionEnd);
-assert.ok(shelfFunctionSource.includes(".sort((a,b)=>String(a.name||'').localeCompare(String(b.name||''),undefined,{sensitivity:'base',numeric:true}))"),
-  'My apps records must be sorted alphabetically, case-insensitively, with natural number ordering');
+assert.ok(shelfFunctionSource.includes("return String(a.name||'').localeCompare(String(b.name||''),undefined,{sensitivity:'base',numeric:true});"),
+  'My apps records must retain alphabetical, case-insensitive natural ordering when no approved layout order exists');
+assert.ok(shelfFunctionSource.includes("const ai=order.indexOf(String(a.id)),bi=order.indexOf(String(b.id));"),
+  'approved app-shelf ordering must override the default alphabetical order without changing app identities');
 const shelfMotionStart = html.indexOf('<style id="lifelink-app-shelf-motion-v1">');
 assert.ok(shelfMotionStart >= 0, 'smooth app shelf disclosure motion styles must exist');
 const shelfMotionEnd = html.indexOf('</style>', shelfMotionStart);
@@ -102,7 +104,23 @@ assert.ok(iconExtractor.includes('SHGetFileInfo') && iconExtractor.includes('SHP
 assert.ok(desktopWindow.includes('iconDataUri = app.IconDataUri'),
   'the desktop bridge must provide native app icons to the shared UI');
 
-console.log('LifeLink app shelf and shared icon tests passed.');
+
+assert.ok(html.includes('data-i="resources" id="app-tab-resources"'), 'Apps must expose the Resource Index as a first-class tab');
+assert.ok(html.includes('grid-template-columns:repeat(6,66px)') && html.includes('grid-template-columns:repeat(6,minmax(0,1fr))'), 'the six Apps tabs must fit desktop and responsive layouts');
+assert.ok(html.includes("if(U.appTab==='resources')") &&
+  html.includes('const index=window.LifeLinkResourceIndex') &&
+  html.includes("const query=U.resourceQuery||'',availability=U.resourceAvailability||'all'") &&
+  html.includes('index.list(S,{query})'),
+  'the Resource Index tab must render indexed resources, support searching and filter availability');
+assert.ok(html.includes("resourceopen:()=>") && html.includes("openBrowser(resource.url"),
+  'a resource entry must open its original destination through the shared Workspace Runtime');
+assert.ok(html.includes("resourcefilter:()=>") && html.includes("resource.sourceObservations") && html.includes("resourceadd:()=>") && html.includes("resourcelink:()=>") && html.includes("resourceunlink:()=>") && html.includes("resourcerename:()=>"),
+  'resource search and source-availability metadata must be visible in the Apps Resource Index');
+
+
+assert.ok(html.includes("Suggested Bubble links") && html.includes("resourcesuggestionaccept:()=>") && html.includes("resourcesuggestiondismiss:()=>"),
+  'ambiguous Resource Index matches must be reviewable and reversible from the Apps UI');
+console.log('LifeLink app shelf, Resource Index and shared icon tests passed.');
 
 assert.ok(html.includes("ll-app-tile-mode-'+(mode==='discover'?'discover':'compact')"), 'app tiles must distinguish Discover from compact shelf tiles');
 assert.ok(html.includes("if(mode==='discover'){const subtitle"), 'only Discover app tiles may render description subtitles');
@@ -154,7 +172,7 @@ assert.ok(html.includes("lifeLinkAppsAreAvailable()&&llShortcut('Digit5','5')"),
   'Alt+5 must remain a Recovery shortcut only on native desktop where Apps uses Alt+4');
 assert.ok(html.includes("shortcut=lifeLinkAppsAreAvailable()?'Alt+5':'Alt+4'"),
   'the Recovery dock tooltip and accessibility shortcut must match the active runtime');
-assert.ok(html.includes("!lifeLinkAppsAreAvailable()&&/^(?:apptab|appadd|appremove|appopen|appweb|appcustom|deviceappadd|deviceimportall|devicerescan|desktopopen)$/"),
+assert.ok(html.includes("!lifeLinkAppsAreAvailable()&&/^(?:apptab|appadd|appremove|appopen|appweb|appcustom|apporganise|apporganiseundo|apporganisehistory|deviceappadd|deviceimportall|devicerescan|desktopopen|resourcefilter|resourceopen|resourceadd|resourcelink|resourceunlink|resourcerename|resourcesuggestionaccept|resourcesuggestiondismiss|resourcerelationadd|resourcerelationremove|resourcerelationaccept|resourcerelationdismiss)$/"),
   'app shelf actions must be rejected outside the native desktop runtime');
 const macShell = fs.readFileSync('macos/LifeLinkMac/LifeLinkMac.swift', 'utf8');
 assert.ok(macShell.includes('window.__LIFELINK_NATIVE_MAC__ = true;'),
@@ -171,3 +189,66 @@ assert.ok(html.includes('.ll-browser-profiles-panel.ll-browser-profiles-entered 
 assert.ok(html.includes('prefers-reduced-motion:reduce') &&
   html.includes('ll-browser-profiles-panel.ll-browser-profiles-entered .ll-browser-profile-stack'),
   'the Browser shelf animation must respect reduced motion.');
+
+
+// Installed Chromium PWAs must expose their verified manifest start URL so
+// LifeLink can open the exact installed web app in its native WebView2 surface.
+const pwaInventorySource = fs.readFileSync('desktop/LifeLink.Desktop/DeviceInventory.cs','utf8');
+const pwaLauncherSource = fs.readFileSync('desktop/LifeLink.Desktop/LocalAppLauncher.cs','utf8');
+assert.ok(pwaInventorySource.includes('ResolveInstalledPwaStartUrl'),
+  'installed PWA discovery must resolve a verified web launch URL');
+assert.ok(pwaInventorySource.includes('Web Applications') && pwaInventorySource.includes('start_url'),
+  'PWA resolution must read the installed browser manifest, not guess from an app name');
+assert.ok(pwaInventorySource.includes('IsSafeHttpUrl(resolved.AbsoluteUri)'),
+  'resolved PWA destinations must be restricted to safe HTTP(S) URLs');
+assert.ok(pwaInventorySource.includes('GetString(entry, "AppId")') && pwaInventorySource.includes('GetString(entry, "StartUrl")'),
+  'PWA shortcut identity and explicit app URL must be retained');
+assert.ok(pwaLauncherSource.includes('JsonPropertyName("startUrl")'),
+  'the native app catalogue must expose the resolved URL to the web app');
+assert.ok(html.includes("startUrl:String(app.startUrl||app.StartUrl||'')"),
+  'the LifeLink app catalogue must retain the native PWA start URL');
+assert.ok(html.includes("url:local.startUrl||(local.isPwa?'':(web?.url||'')),startUrl:local.startUrl||''"),
+  'a PWA tile must retain its installed start URL as its web destination');
+assert.ok(html.includes("setAppLaunchPreference(tile.id,{mode:tile.url?'web':'desktop'"),
+  'a PWA with a verified web destination must default to its embedded web launch mode');
+
+assert.ok(html.includes('async function lifeLinkAppShelfOrganise()'),'My Apps must provide a user-triggered AI organiser');
+assert.ok(html.includes("webSearch:false,timeout:45000"),'App organisation must use the existing free-only LifeLink AI route without web search');
+assert.ok(html.includes("askConfirm('Smart Organise My Apps'"),'app metadata must be permission-gated before AI analysis');
+assert.ok(html.includes("askConfirm('Review app layout'"),'AI layout changes must be previewed and approved before applying');
+assert.ok(html.includes('function lifeLinkAppShelfParsePlan(raw,apps)') && html.includes('The AI layout did not include every app exactly once.'),'AI plans must be validated against the exact existing app IDs before applying');
+assert.ok(html.includes('S.appShelfAudit.push(') && html.includes('function lifeLinkAppShelfUndo()'),'app layout changes must be auditable and undoable');
+assert.ok(html.includes('S.appShelfOverrides=JSON.parse(JSON.stringify(entry.before?.overrides||{}))'),'undo must restore the exact prior category overrides');
+assert.ok(html.includes('S.appShelfOrder=Array.isArray(entry.before?.order)?entry.before.order.map(String):[]'),'undo must restore the exact prior app order');
+assert.ok(html.includes('function lifeLinkAppShelfHistoryPanel(grid)') && html.includes('data-a="apporganisehistory"'),'My Apps must expose a reviewable app-layout history');
+assert.ok(html.includes('override=S.appShelfOverrides?.[String(id)]||{}'),'the app shelf must apply only approved category overrides');
+
+
+// Execute the actual AI layout validator, not just a source-level presence check.
+const organiserStart = html.indexOf('const LIFE_LINK_APP_SHELF_CATEGORIES=');
+const organiserEnd = html.indexOf('async function lifeLinkAppShelfOrganise()', organiserStart);
+assert.ok(organiserStart >= 0 && organiserEnd > organiserStart, 'the app-shelf plan validator must be extractable');
+const organiserContext = {};
+vm.runInNewContext(html.slice(organiserStart, organiserEnd) + '\nglobalThis.parseAppShelfPlan=lifeLinkAppShelfParsePlan;', organiserContext);
+const organiserApps = [{id:'mail'},{id:'calendar'}];
+const validOrganiserPlan = organiserContext.parseAppShelfPlan(JSON.stringify({apps:[
+  {id:'mail',category:'Communication',order:0},
+  {id:'calendar',category:'Productivity',order:1}
+]}), organiserApps);
+assert.deepEqual(Array.from(validOrganiserPlan).map(item=>[item.id,item.category,item.order]),[
+  ['mail','Communication',0],['calendar','Productivity',1]
+]);
+assert.throws(()=>organiserContext.parseAppShelfPlan(JSON.stringify({apps:[
+  {id:'mail',category:'Communication',order:0},
+  {id:'calendar',category:'Productivity',order:0}
+]}),organiserApps),/invalid app, category or order|duplicated app position/,'duplicate positions must be rejected');
+assert.throws(()=>organiserContext.parseAppShelfPlan(JSON.stringify({apps:[
+  {id:'mail',category:'Communication',order:0},
+  {id:'calendar',category:'Productivity',order:2}
+]}),organiserApps),/contiguous/,'non-contiguous positions must be rejected');
+assert.throws(()=>organiserContext.parseAppShelfPlan(JSON.stringify({apps:[
+  {id:'mail',category:'Paid subscription',order:0},
+  {id:'calendar',category:'Productivity',order:1}
+]}),organiserApps),/invalid app, category or order/,'unknown categories must be rejected');
+assert.ok(html.includes("const safeApps=apps.map((app,index)=>({id:String(app.id),name:String(app.name||'App').slice(0,100),category:String(app.category||'Other').slice(0,80),description:String(app.detail||app.description||'').slice(0,160),currentOrder:index}))"),
+  'the AI organiser must send only app identity and short descriptive metadata, never URLs or account content');

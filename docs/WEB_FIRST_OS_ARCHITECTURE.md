@@ -54,7 +54,7 @@ The Apps area is the inventory and synchronisation centre, not merely a manually
 - Never infer that every installed program has a web version. Prefer a known official web URL only when it is verified or user-supplied.
 - Do not scan other Windows users' profiles or bypass operating-system permissions.
 
-The current desktop inventory already discovers supported installed applications and selected browser profiles, and can import bookmarks and recent HTTP(S) history with user approval. Automatic/incremental sync, broader quicklink support and resource-graph integration are subsequent work. The Windows companion now also inspects current-user and common Start Menu shortcuts for Chromium-style installed PWAs (Edge/Chrome proxy shortcuts with an app ID), classifies them separately, and launches the original installed shortcut. This discovery is best-effort and limited to supported Start Menu shortcuts; it does not read browser cookies or private profile databases, and it does not yet extract the PWA manifest start URL.
+The current Windows inventory discovers supported installed applications and selected browser profiles. The Resource Index synchronises approved Browser Vault bookmarks and recent HTTP(S) history only while the Vault is unlocked, LifeLink-managed quicklinks and installed-PWA source records; snapshots are deduplicated and missing items become absent source observations rather than destructive deletions. The desktop companion inspects supported current-user/common Start Menu Chromium PWA shortcuts, retains the app ID and attempts to resolve the installed manifest `start_url` from the matching browser profile. A verified safe HTTP(S) URL is carried into the Apps tile for WebView2 launch. If the manifest cannot be resolved, LifeLink keeps the native shortcut path and does not guess a website URL. Browser passwords, cookies, autofill and authentication state are not imported.
 
 ## 4. Credentials, cookies, autofill and authentication
 
@@ -139,7 +139,7 @@ Every durable app tile owns its own launch preference. This is not a global devi
 - Persist preferences per tile in the user's LifeLink data so they survive app rescans and are independent across tiles.
 - Discovery of a PWA or Windows app is separate from the user's launch choice. Installed PWA discovery can supply a desktop launch target while the same tile's Web choice continues to open its canonical URL inside LifeLink.
 
-The current Apps implementation adds a per-tile Web/Desktop preference, an explicit desktop target selector, a primary launch button that reflects the saved choice, and a path to add discovered local apps as durable My Apps tiles. Full installed-PWA start-URL resolution and source reconciliation remain follow-up work.
+The current Apps implementation adds a per-tile Web/Desktop preference, an explicit desktop target selector, a primary launch button that reflects the saved choice, and a path to add discovered local apps as durable My Apps tiles. Installed Chromium PWA manifest start-URL resolution is now part of native discovery; a resolved URL feeds the tile's Web launch while its desktop launch continues to use the installed shortcut.
 
 
 ## 8. Update Manager and future installer
@@ -152,7 +152,11 @@ GitHub Pages deployment and the service worker deliver web updates. The PWA may 
 
 ### Installed desktop application
 
-The future installer should use GitHub Releases and a versioned release manifest. The manifest should identify:
+The current Windows desktop host uses Velopack with the LifeLink GitHub release feed. It checks once for the newest compatible release, stages one update target, reports download progress and readiness, and applies the pending update when the user closes LifeLink. MSI, bundled Setup EXE, portable ZIP and architecture-specific feeds are produced by CI for ARM64, x64 and x86.
+
+Remaining release controls are owner-dependent: code-signing certificate and signing secrets, signed release metadata, and physical installed-device validation of update/rollback. The current implementation must not treat an unsigned branch head or arbitrary repository file as an installable release.
+
+The target release metadata should identify:
 
 - semantic version and release channel (stable/beta);
 - supported platform and architecture (including Windows ARM64 and x64);
@@ -181,32 +185,30 @@ Never trust a branch head or an unsigned manifest as an installable release. The
 - Fix weekly chart line visibility and retain the existing daily/weekly/monthly data model.
 - Add regression coverage for both issues.
 
-### Phase B — Apps and Resource Index
-- Define stable resource and source schemas, separating durable user-owned app tiles from ephemeral discovery-source observations.
-- Add opt-in browser quicklink/bookmark synchronisation.
-- Add incremental sync and deduplication while retaining app tiles when individual discovery sources disappear or apps are uninstalled.
-- Add AI-assisted, permission-aware tile management with reviewable changes, audit history and undo; destructive actions require explicit confirmation.
-- Keep credentials, cookies and autofill outside the import boundary.
-- Unify desktop application inventory and web-app entries in Apps.
+### Phase B — Apps and Resource Index (implemented baseline)
+- Stable resource/source records separate durable user-owned app tiles from ephemeral discovery observations.
+- Approved Browser Vault bookmarks/history, LifeLink quicklinks, installed-PWA metadata and manual additions reconcile into a searchable Resource Index.
+- Deduplication and availability tracking preserve a resource and its Bubble links when a source disappears or is locked.
+- Smart Organise uses explicit data-sharing consent, validates the complete AI layout, previews changes, records audit history and provides undo.
+- Remaining extension work is limited to additional supported source APIs and broader opt-in quicklink support where a browser exposes safe metadata.
 
-### Phase C — Bubble Engine
-- Add resource-to-resource relationships.
-- Detect high-confidence activities and create reviewable suggestions for ambiguous cases.
-- Add many-to-many Bubble/resource links and duplicate prevention.
-- Preserve existing task/calendar/analytics semantics.
+### Phase C — Bubble Engine (implemented baseline)
+- Resource Graph relates resources using task, event, Bubble and content evidence; ambiguous matches are reviewable and dismissible.
+- High-confidence task activity groups become Bubbles without turning passive browsing into tasks.
+- Many-to-many Bubble/resource/event links, duplicate prevention and user-managed create, rename, merge and split controls are implemented.
+- User choices persist across automatic reconciliation; task-only and shared resources/events move correctly.
 
-### Phase D — Web-first workspace
-- Resolve discovered installed PWAs, bookmarks, quicklinks and catalogue entries to one canonical web-app record and verified launch URL.
-- Open those original web apps as top-level embedded WebView2 surfaces in LifeLink Desktop, rather than launching a duplicate PWA window or rendering a substitute interface.
-- Improve WebView2 navigation, persistent profile, sign-in, popup/download/permission handling and site-data controls; do not copy cookies or sessions from other browsers.
-- Keep PWA browser handoff for the regular browser-only LifeLink build.
-- Add session/profile controls and clear site-data actions.
-- Keep native launch adapters as a fallback.
+### Phase D — Web-first workspace (implemented Windows baseline)
+- Installed Chromium PWAs can resolve a verified manifest start URL; bookmarks, quicklinks and app catalogue entries use the same resource identity where supported.
+- LifeLink Desktop opens original sites as top-level embedded WebView2 surfaces and preserves pane/Bubble identity.
+- Navigation success updates the active URL and PageProgress controls; a real page change invalidates stale reader/task bindings, while hash-only movement preserves page identity.
+- Popup handling, persistent local profile, native launch fallback and existing browser handoff remain in place. Provider policy and site-specific CORS, authentication and DOM limits still apply.
+- Remaining acceptance work is interactive validation against real sites, not an attempt to clone every website.
 
-### Phase E — installer and Update Manager
-- Finalise desktop packaging and release channels.
-- Publish signed ARM64/x64 artifacts and manifests.
-- Implement staged updates, verification, rollback and update history.
+### Phase E — installer and Update Manager (implemented baseline)
+- CI publishes architecture-specific ARM64/x64/x86 desktop runtimes, MSI, bundled Setup EXE, portable ZIP and Velopack feeds.
+- The Windows host checks the latest compatible GitHub release, downloads/stages the latest target and applies the pending update on exit.
+- Signing, owner-controlled release credentials and installed-device rollback acceptance remain outstanding.
 
 ## 10. Acceptance criteria
 

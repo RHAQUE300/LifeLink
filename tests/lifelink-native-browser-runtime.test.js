@@ -280,7 +280,18 @@ assert.ok(html.includes('monitored in the background, with periodic checks to re
 assert.ok(html.includes("title.textContent='Browser'"), 'the top-level Vault accordion must be labelled Browser');
 assert.ok(html.includes('id="apps-page-title"') && html.includes("pageTitle.textContent='Apps'") && !html.includes('Apps · Browser'), 'Browser tab must keep the Apps heading without a Browser suffix');
 assert.ok(html.includes('id="apps-page-description" class="sub" hidden') && html.includes("if(pageDescription)pageDescription.hidden=true"), 'the generic Apps introduction must remain absent from every Apps subtab');
-assert.ok(desktopBuildWorkflow.includes('  pull_request:') && !desktopBuildWorkflow.includes('    paths:'), 'Windows package matrix must run for every PR and main-branch fix');
+const desktopBuildTriggers = [
+  '  pull_request:\n    paths:',
+  '  push:\n    branches:\n      - main\n    paths:'
+];
+const desktopBuildInputs = [
+  "'desktop/**'", "'assets/sounds/**'", "'lifelink-icon-192.png'", "'global.json'",
+  "'NuGet.config'", "'Directory.Build.*'", "'Directory.Packages.props'",
+  "'.github/workflows/build-desktop.yml'"
+];
+assert.ok(desktopBuildTriggers.every(trigger => desktopBuildWorkflow.includes(trigger)) &&
+  desktopBuildInputs.every(input => desktopBuildWorkflow.includes(input)),
+  'Windows packaging must run for PRs and main pushes whenever desktop or packaging inputs change');
 assert.ok(desktopBuildWorkflow.includes('rid: [win-arm64, win-x64, win-x86]'), 'Windows builds must include ARM64, x64 and x86');
 assert.ok(desktopBuildWorkflow.includes('LifeLink-Desktop-${{ matrix.rid }}'), 'each Windows architecture must publish a separate runtime artifact');
 assert.ok(macBuildWorkflow.includes('  workflow_dispatch:') && !macBuildWorkflow.includes('  pull_request:'), 'macOS DMG packaging must be manually dispatched so hosted Mac queue delays cannot block PRs');
@@ -296,11 +307,11 @@ assert.ok(html.includes('profileSection.open=false'), 'each per-browser accordio
 assert.ok(html.includes('lifelink-browser-page-profiles-redesign-v1'), 'Browser page must load the full-width browser accordion layout styles');
 assert.ok(
   html.includes('.ll-app-drawer-nav{display:flex;align-items:center;justify-content:flex-start') &&
-  html.includes('.ll-app-drawer-tabs{display:grid;grid-template-columns:repeat(5,66px)') &&
+  html.includes('.ll-app-drawer-tabs{display:grid;grid-template-columns:repeat(6,66px)') &&
   html.includes('.ll-app-drawer-nav.is-browser .ll-app-drawer-tools{display:none!important}') &&
   html.includes('<div class="ll-app-drawer-tabs">') &&
   html.includes('<div class="ll-app-drawer-tools">'),
-  'Browser must hide its separate tools container without changing the fixed five-tab group'
+  'Browser must hide its separate tools container without changing the fixed six-tab group'
 );
 
 assert.ok(html.includes("Fill login on current website"), 'each saved password must expose an explicit fill action');

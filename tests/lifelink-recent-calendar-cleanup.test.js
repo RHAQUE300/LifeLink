@@ -41,7 +41,7 @@ assert.match(html, /function recentSnapshotStorageKey\(\)/, 'Snapshots must have
 assert.match(html, /localStorage\.removeItem\(recentSnapshotStorageKey\(\)\)/, 'Turning snapshots off must delete the local preview cache.');
 assert.match(desktop, /CapturePreviewAsync\(CoreWebView2CapturePreviewImageFormat\.Jpeg/, 'Desktop must capture the real WebView2 viewport.');
 assert.match(html, /lifelink\.recentWebsiteSnapshot/, 'The captured viewport must be routed to Recents.');
-assert.match(html, /lifeLinkBrowserRecordHistory\(message\.url,message\.title\|\|''\)/, 'Every successful WebView2 navigation must enter encrypted browser history when unlocked.');
+assert.match(html, /const navigated=lpeSafePageUrl\(message\.url,location\.href\);[\s\S]*?lifeLinkBrowserRecordHistory\(navigated,message\.title\|\|''\)/, 'Every successful and safe WebView2 navigation must enter encrypted browser history when unlocked.');
 assert.match(html, /let lifeLinkBrowserPendingHistory=\[\]/, 'Locked-session visits must be held in memory until the Vault can encrypt them.');
 assert.match(html, /lifeLinkBrowserPendingHistory\.push\(record\)/, 'Every WebView2 navigation must create a history record even while the Vault is locked.');
 assert.match(html, /async function lifeLinkBrowserFlushPendingHistory\(\)/, 'Pending visits must be flushed to the encrypted browser Vault.');

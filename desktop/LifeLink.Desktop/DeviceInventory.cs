@@ -5,6 +5,7 @@ using System.Security.Cryptography;
 using Microsoft.Win32;
 using System.Text;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 
 namespace LifeLink.Desktop;
 
@@ -34,8 +35,8 @@ internal sealed record BrowserDataImportResult(
 internal static class DeviceInventory
 {
     private sealed record BrowserRoot(string Name, string Path, bool Firefox = false);
-    private sealed record StartMenuApp(string Name, string AppId, string Id, string Kind = "windows", string ShortcutPath = "", string Browser = "");
-    private sealed record InstalledPwaShortcut(string Name, string Path, string Browser);
+    private sealed record StartMenuApp(string Name, string AppId, string Id, string Kind = "windows", string ShortcutPath = "", string Browser = "", string StartUrl = "");
+    private sealed record InstalledPwaShortcut(string Name, string Path, string Browser, string AppId, string StartUrl);
     private sealed record RegisteredApp(string Name, string Executable, string Id);
 
     private static readonly StringComparison IgnoreCase = StringComparison.OrdinalIgnoreCase;
@@ -59,7 +60,8 @@ internal static class DeviceInventory
                 app.Kind.Equals("pwa", StringComparison.OrdinalIgnoreCase),
                 app.Kind.Equals("pwa", StringComparison.OrdinalIgnoreCase)
                     ? FirstAvailableIcon(AppIconExtractor.FromPath(app.ShortcutPath), AppIconExtractor.FromAppId(app.AppId))
-                    : AppIconExtractor.FromAppId(app.AppId))).ToList();
+                    : AppIconExtractor.FromAppId(app.AppId),
+                app.StartUrl)).ToList();
 
         cards.AddRange(ReadRegisteredApplications().Select(app =>
             new LocalAppCard(app.Id, app.Name, "Windows application",
@@ -143,13 +145,15 @@ internal static class DeviceInventory
             var matchingIndex = result.FindIndex(item =>
                 NormaliseAppName(item.Name).Equals(NormaliseAppName(shortcut.Name), StringComparison.Ordinal));
             var id = matchingIndex >= 0 ? result[matchingIndex].Id : "pwa:" + ShortHash(shortcut.Path);
+            var startUrl = ResolveInstalledPwaStartUrl(shortcut.Browser, shortcut.AppId, shortcut.StartUrl);
             var app = new StartMenuApp(
                 shortcut.Name,
-                matchingIndex >= 0 ? result[matchingIndex].AppId : "",
+                shortcut.AppId,
                 id,
                 "pwa",
                 shortcut.Path,
-                shortcut.Browser);
+                shortcut.Browser,
+                startUrl);
             if (matchingIndex >= 0) result[matchingIndex] = app;
             else result.Add(app);
         }
@@ -186,7 +190,7 @@ internal static class DeviceInventory
                 if ($target -match '(?i)\\(msedge|chrome)_proxy\.exe$' -and
                     $arguments -match '(?i)(?:^|\s)--app-id=[a-p]{32}(?:\s|$)') {
                   $browser = if ($target -match '(?i)msedge_proxy\.exe$') { 'Microsoft Edge' } else { 'Google Chrome' }
-                  [pscustomobject]@{ Name = $file.BaseName; Path = $file.FullName; Browser = $browser }
+                  [pscustomobject]@{ Name = $file.BaseName; Path = $file.FullName; Browser = $browser; AppId = [regex]::Match($arguments, '(?i)--app-id=([a-p]{32})').Groups[1].Value; StartUrl = '' }
                 }
               } catch { }
             }
@@ -234,7 +238,9 @@ internal static class DeviceInventory
                 .Select(entry => new InstalledPwaShortcut(
                     GetString(entry, "Name").Trim(),
                     GetString(entry, "Path"),
-                    GetString(entry, "Browser")))
+                    GetString(entry, "Browser"),
+                    GetString(entry, "AppId"),
+                    GetString(entry, "StartUrl")))
                 .Where(item => !string.IsNullOrWhiteSpace(item.Name) &&
                     !string.IsNullOrWhiteSpace(item.Path) && File.Exists(item.Path) &&
                     IsUserFacingApp(item.Name))
@@ -248,6 +254,49 @@ internal static class DeviceInventory
             // PWA shortcut inspection is optional and must not block Windows app discovery.
             return [];
         }
+    }
+
+    private static string ResolveInstalledPwaStartUrl(string browser, string appId, string shortcutUrl)
+    {
+        if (IsSafeHttpUrl(shortcutUrl)) return new Uri(shortcutUrl).AbsoluteUri;
+        if (!Regex.IsMatch(appId ?? "", "^[a-p]{32}$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant))
+            return "";
+        var root = BrowserRoots().FirstOrDefault(item =>
+            !item.Firefox && item.Name.Equals(browser, StringComparison.OrdinalIgnoreCase));
+        if (root is null || !Directory.Exists(root.Path)) return "";
+        try
+        {
+            foreach (var profilePath in ProfileDirectories(root).Take(20))
+            {
+                var appDirectory = Path.Combine(profilePath, "Web Applications", "_crx_" + appId);
+                if (!Directory.Exists(appDirectory)) continue;
+                string[] manifests;
+                try { manifests = Directory.EnumerateFiles(appDirectory, "manifest.json", SearchOption.AllDirectories).Take(12).ToArray(); }
+                catch { continue; }
+                foreach (var manifestPath in manifests)
+                {
+                    try
+                    {
+                        using var manifest = JsonDocument.Parse(File.ReadAllText(manifestPath));
+                        var startUrl = GetString(manifest.RootElement, "start_url").Trim();
+                        if (string.IsNullOrWhiteSpace(startUrl)) continue;
+                        if (Uri.TryCreate(startUrl, UriKind.Absolute, out var absolute) && IsSafeHttpUrl(absolute.AbsoluteUri))
+                            return absolute.AbsoluteUri;
+                        var baseUrl = GetString(manifest.RootElement, "scope");
+                        if (!Uri.TryCreate(baseUrl, UriKind.Absolute, out var baseUri))
+                        {
+                            baseUrl = GetString(manifest.RootElement, "id");
+                            if (!Uri.TryCreate(baseUrl, UriKind.Absolute, out baseUri)) continue;
+                        }
+                        if (Uri.TryCreate(baseUri, startUrl, out var resolved) && IsSafeHttpUrl(resolved.AbsoluteUri))
+                            return resolved.AbsoluteUri;
+                    }
+                    catch { /* Ignore malformed or stale browser manifests. */ }
+                }
+            }
+        }
+        catch { /* Profile discovery is best-effort; keep the PWA desktop launcher available. */ }
+        return "";
     }
 
     private static bool IsUserFacingApp(string rawName)

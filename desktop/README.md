@@ -60,6 +60,14 @@ The existing LifeLink workspace save path remains separate from browser-library 
 - The destructive one-time global activity cleanup migration has been removed; the browser/runtime update does not clear notifications or recent activity.
 - Browser bookmarks are saved to the normal library and signed-in account data. Protected records remain in the encrypted library.
 
+## WebView2 notifications
+
+Website notifications raised through the WebView2 non-persistent Notification API are intercepted by the native desktop host and added to LifeLink's existing notification centre. They appear in the unread badge, Notifications island and Activity page under the Websites filter. Each record retains the source website, notification title/body and originating page. Opening a notification activates its original WebView2 pane; dismissing it reports the close event to the website.
+
+The native host marks captured notifications as handled so WebView2 does not show its separate default notification UI. Notification permission requests use the existing per-website native permission prompt. LifeLink's own notification records remain in LifeLink and are not duplicated as native browser popups in Desktop.
+
+**WebView2 API boundary:** Microsoft documents `CoreWebView2.NotificationReceived` as being raised for non-persistent web notifications. Persistent service-worker notifications (for example, `ServiceWorkerRegistration.showNotification()`) are not guaranteed to pass through this event. Custom notification banners implemented directly inside a website's own DOM are also website UI, not browser notifications, and cannot be generically extracted without site-specific integration. These cases require separate support and must not be represented as fully redirected by this implementation.
+
 ## WebView2 storage maintenance
 
 LifeLink Desktop maintains its persistent WebView2 profile conservatively. Once every seven days, when Windows has reported at least five minutes without keyboard or mouse input and the external WebView2 workspace is closed, the desktop host:

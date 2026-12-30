@@ -4,6 +4,10 @@ on:
   pull_request:
     paths:
       - 'index.html'
+      - 'lifelink-microsoft-workspace.js'
+      - 'lifelink-resource-graph.js'
+      - '.github/workflows/build-desktop.yml'
+      - '.github/workflows/build-macos.yml'
       - 'lifelink-ui-state.js'
       - 'lifelink-native-overlay.js'
       - 'lifelink-browser-vault.js'
@@ -20,6 +24,7 @@ on:
       - 'lifelink-collaboration.js'
       - 'lifelink-collaboration.css'
       - 'lifelink-bubble-engine.js'
+      - 'lifelink-resource-index.js'
       - 'cloudflare-worker.js'
       - 'service-worker.js'
       - 'browser-extension/**'
@@ -31,6 +36,14 @@ on:
       - main
     paths:
       - 'index.html'
+      - 'lifelink-collaboration.js'
+      - 'lifelink-collaboration.css'
+      - 'lifelink-bubble-engine.js'
+      - 'lifelink-microsoft-workspace.js'
+      - 'lifelink-resource-graph.js'
+      - 'lifelink-resource-index.js'
+      - '.github/workflows/build-desktop.yml'
+      - '.github/workflows/build-macos.yml'
       - 'lifelink-ui-state.js'
       - 'lifelink-native-overlay.js'
       - 'lifelink-browser-vault.js'
@@ -55,7 +68,8 @@ on:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
+  # Keep the active full regression suite running when another PR commit arrives.
+  cancel-in-progress: false
 
 permissions:
   contents: read
@@ -124,6 +138,8 @@ jobs:
         run: node tests/lifelink-microsoft-connection.test.js
       - name: Run Microsoft Contacts and OneNote context regressions
         run: node tests/lifelink-microsoft-context.test.js
+      - name: Run Microsoft Contacts and OneNote workspace regressions
+        run: node tests/lifelink-microsoft-workspace.test.js
       - name: Run Microsoft To Do bidirectional sync regression tests
         run: node tests/lifelink-microsoft-sync.test.js
       - name: Run Google sync and connected-service notification regressions
@@ -136,6 +152,14 @@ jobs:
         run: node --check cloudflare-worker.js
       - name: Check LifeLink Developer Mode JavaScript
         run: node --check dev-mode.js
+      - name: Check LifeLink Resource Index JavaScript
+        run: node --check lifelink-resource-index.js
+      - name: Run Resource Index reconciliation regressions
+        run: node tests/lifelink-resource-index.test.js
+      - name: Run Resource Graph engine regressions
+        run: node tests/lifelink-resource-graph.test.js
+      - name: Run Resource Graph UI regressions
+        run: node tests/lifelink-resource-graph-ui.test.js
       - name: Check LifeLink Task Bubble Engine JavaScript
         run: node --check lifelink-bubble-engine.js
       - name: Run Task Bubble Engine regression tests
