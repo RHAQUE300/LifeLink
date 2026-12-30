@@ -164,6 +164,12 @@ jobs:
         run: node --check lifelink-bubble-engine.js
       - name: Run Task Bubble Engine regression tests
         run: node tests/lifelink-bubble-engine.test.js
+      - name: Check LifeLink Bubble Workspace JavaScript
+        run: node --check lifelink-bubble-workspace.js
+      - name: Run Bubble Workspace regression tests
+        run: node tests/lifelink-bubble-workspace.test.js
+      - name: Run Home and expanded Bubble UI regression tests
+        run: node tests/lifelink-bubble-workspace-ui.test.js
       - name: Check LifeLink Collaboration Mode JavaScript
         run: node --check lifelink-collaboration.js
       - name: Run Collaboration Mode regression tests

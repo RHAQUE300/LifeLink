@@ -1847,6 +1847,111 @@ html,body,*{scrollbar-width:none!important;scrollbar-color:transparent transpare
 .task-bubble-link-empty{padding:12px;border:1px dashed var(--gb);border-radius:12px;color:var(--mut);font-size:13px}
 @media(max-width:560px){.task-bubble-page-section{padding:12px}.task-bubble-link-row{align-items:flex-start}}
 </style>
+<style id="lifelink-bubble-workspace-v2">
+/* Bubble cards are shared by the Home renderer and the expanded workspace. */
+.bub-group{border:1px solid var(--gb);border-radius:19px;overflow:hidden;min-width:0;background:rgba(255,255,255,.24);box-shadow:0 8px 24px rgba(20,35,60,.045)}
+.bub-group-head-row{display:grid;grid-template-columns:30px 34px minmax(0,1fr) auto auto;align-items:center;gap:9px;padding:13px 14px;border:1px dashed color-mix(in srgb,var(--mut) 55%,transparent);border-radius:15px;margin:10px;background:rgba(255,255,255,.22);min-width:0}
+.bub-group-head-row>.bub-group-title-link{min-width:0;text-decoration:none;color:inherit}
+.bub-group-head-row .bub-group-title{display:block;min-width:0;font-weight:760;font-size:15px;line-height:1.3;overflow-wrap:anywhere}
+.bub-group-head-row .bub-group-count{display:block;color:var(--mut);font-size:11px;margin-top:3px;white-space:normal;overflow-wrap:anywhere}
+.bub-related-ai{width:32px;height:32px;border:1px solid var(--gb);border-radius:10px;display:grid;place-items:center;color:var(--ac);background:rgba(90,130,255,.075);font-size:16px}
+.bub-group-date{border:1px solid var(--gb);border-radius:10px;padding:7px 9px;min-width:86px;text-align:center;font-size:11px;font-weight:700;background:rgba(255,255,255,.3)}
+.bub-group-date small{display:block;color:var(--mut);font-size:9px;font-weight:600;letter-spacing:.04em;text-transform:uppercase}
+.bub-group-toggle{border:0;background:transparent;padding:0;color:inherit;text-align:left;min-width:0;cursor:pointer}
+.bub-group-head-row>.focus-bubble-launch{border-radius:999px;white-space:nowrap}
+.bub-group-content{padding:0 12px 12px}
+.bubble-home-linked{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
+.bubble-home-linked-title{font-size:12px;margin:0 0 7px;font-weight:750}
+.bubble-home-panel{min-width:0;border:1px solid var(--gb);border-radius:13px;padding:10px;background:rgba(255,255,255,.25)}
+.bubble-home-panel h3{font-size:11px;letter-spacing:.04em;margin:0 0 7px;color:var(--mut);text-transform:uppercase}
+.bubble-home-rows{display:grid;gap:6px}
+.bubble-home-row{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;align-items:center;gap:6px;min-width:0;padding:6px 7px;border:1px solid var(--gb);border-radius:9px;background:rgba(255,255,255,.28)}
+.bubble-home-row>a,.bubble-home-row>button:first-of-type{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left}
+.bubble-home-row small{color:var(--mut);font-size:10px}
+.bubble-home-group{border-top:1px solid var(--gb);padding-top:6px;margin-top:5px}
+.bubble-home-group:first-child{border-top:0;padding-top:0;margin-top:0}
+.bubble-home-group>summary{display:flex;justify-content:space-between;gap:8px;cursor:pointer;font-size:11px;font-weight:700;min-width:0}
+.bubble-home-group>summary span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bubble-home-group-body{display:grid;gap:5px;padding-top:6px}
+.bubble-home-empty{font-size:11px;color:var(--mut);padding:5px 2px}
+.bubble-home-actions{display:grid;grid-template-columns:1fr 1.35fr 1fr;gap:8px;margin-top:11px}
+.bubble-home-actions .btn{width:100%;min-width:0}
+.bubble-home-add-actions{display:flex;gap:5px;flex-wrap:wrap}
+.bubble-home-add-actions .btn{font-size:10px;padding:5px 8px}
+.task-bubble-undo-note{font-size:9px;color:var(--mut);max-width:128px;line-height:1.2}
+
+.bubble-home-ai{display:grid;gap:3px}
+.bubble-home-ai small{font-size:9px;color:var(--mut);font-weight:500}
+.bub-group-check{width:17px;height:17px;accent-color:var(--ac);margin:0}
+.bub-group-empty-note{font-size:11px;color:var(--mut);padding:8px 2px}
+.task-bubble-page{max-width:1440px;gap:12px}
+.task-bubble-layout{display:grid;grid-template-columns:minmax(0,1fr) 238px;gap:14px;align-items:start}
+.task-bubble-main{display:grid;gap:12px;min-width:0}
+.task-bubble-page-head{align-items:center;padding:13px 15px;border:1px solid var(--gb);border-radius:17px;background:rgba(255,255,255,.28)}
+.task-bubble-page-head h1{font-size:clamp(21px,2.6vw,29px);margin:0}
+.task-bubble-priority{display:inline-flex;align-items:center;gap:5px;border:1px solid var(--gb);border-radius:999px;padding:4px 8px;font-size:10px;font-weight:700;color:var(--mut);margin:0 0 5px}
+.task-bubble-page-head-copy .sub{margin:4px 0 0}
+.task-bubble-page-actions{justify-content:flex-end}
+.task-bubble-undo-note{font-size:9px;color:var(--mut);max-width:128px;line-height:1.2}
+.task-bubble-page-section{padding:14px;border-radius:16px;background:rgba(255,255,255,.3)}
+.task-bubble-progress{display:grid;gap:8px}
+.task-bubble-progress-track{height:12px;border-radius:99px;overflow:hidden;background:rgba(120,130,150,.17);border:1px solid var(--gb)}
+.task-bubble-progress-fill{height:100%;border-radius:99px;background:linear-gradient(90deg,var(--ac),#42b7a1);transition:width .25s ease}
+.task-bubble-progress-meta{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:11px;color:var(--mut)}
+.task-bubble-progress-meta strong{font-size:14px;color:var(--ink)}
+.task-bubble-section-note{font-size:10px;color:var(--mut);margin:0}
+.task-bubble-notes-toolbar{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.task-bubble-note-editor{display:grid;gap:8px}
+.task-bubble-note-editor textarea{width:100%;min-height:155px;resize:vertical;border:1px solid var(--gb);border-radius:12px;background:rgba(255,255,255,.38);color:var(--ink);padding:11px;line-height:1.55}
+.task-bubble-note-editor .note-whiteboard{margin:0}
+.task-bubble-resources-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.task-bubble-resource-panel{display:grid;align-content:start;gap:7px;min-width:0;border:1px solid var(--gb);border-radius:13px;padding:10px;background:rgba(255,255,255,.22)}
+.task-bubble-resource-panel>header{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.task-bubble-link-group{border:1px solid var(--gb);border-radius:10px;padding:7px;background:rgba(255,255,255,.18)}
+.task-bubble-link-group>summary{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:11px;font-weight:700;cursor:pointer}
+.task-bubble-link-group-body{display:grid;gap:5px;padding-top:7px}
+
+.task-bubble-resource-panel>header h3{font-size:12px;margin:0}
+.task-bubble-resource-panel>header .btn{padding:5px 8px;font-size:10px}
+.task-bubble-resource-row{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;align-items:center;gap:7px;min-width:0;padding:7px;border:1px solid var(--gb);border-radius:10px;background:rgba(255,255,255,.26)}
+.task-bubble-resource-row input{width:15px;height:15px;margin:0;accent-color:var(--ac)}
+.task-bubble-resource-title{min-width:0;display:block;overflow-wrap:anywhere;color:var(--ink);font-size:12px}
+.task-bubble-resource-title small{display:block;color:var(--mut);font-size:10px;overflow-wrap:anywhere}
+.task-bubble-resource-row .btn{font-size:10px;padding:5px 7px}
+.task-bubble-switcher{position:sticky;top:12px;display:grid;gap:9px;padding:13px;border:1px solid var(--gb);border-radius:17px;background:rgba(255,255,255,.38);min-width:0}
+.task-bubble-switcher h2{font-size:13px;margin:0}
+.task-bubble-switch-list{display:grid;gap:6px}
+.task-bubble-switch-list .btn{min-width:0;text-align:left;white-space:normal;overflow-wrap:anywhere;display:grid;gap:2px}
+.task-bubble-switch-list small{font-size:10px;color:var(--mut);font-weight:500}
+.task-bubble-task-row.is-active{border-color:var(--ac);box-shadow:inset 3px 0 0 var(--ac)}
+.task-bubble-task-row.is-done{opacity:.72}
+.task-bubble-task-row>input{width:16px;height:16px;accent-color:var(--ac)}
+.task-bubble-task-row .btn{flex:0 0 auto}
+.task-bubble-link-actions{display:flex;gap:6px;flex-wrap:wrap}
+.task-bubble-link-actions .btn{font-size:10px;padding:5px 8px}
+.task-bubble-page .task-bubble-link-empty{font-size:11px}
+@media(max-width:900px){
+ .task-bubble-layout{grid-template-columns:minmax(0,1fr)}
+ .task-bubble-switcher{position:static;grid-row:1}
+ .task-bubble-switch-list{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
+}
+@media(max-width:620px){
+ .bub-group-head-row{grid-template-columns:22px 29px minmax(0,1fr);gap:7px;padding:10px}
+ .bub-group-date{grid-column:3;justify-self:start;padding:5px 8px}
+ .bub-group-head-row>.focus-bubble-launch{grid-column:3;justify-self:start}
+ .bubble-home-linked{grid-template-columns:minmax(0,1fr)}
+ .bubble-home-actions{grid-template-columns:1fr 1fr}
+ .bubble-home-actions .bubble-home-ai{grid-column:1/-1;grid-row:1}
+ .task-bubble-page-head{align-items:flex-start}
+ .task-bubble-page-actions{justify-content:flex-start}
+ .task-bubble-resources-grid{grid-template-columns:minmax(0,1fr)}
+ .task-bubble-section-note{line-height:1.4}
+ .task-bubble-resource-row{grid-template-columns:auto minmax(0,1fr) auto}
+ .task-bubble-resource-row .bubble-replace{grid-column:2/4;justify-self:end}
+ .task-bubble-task-row{align-items:flex-start;flex-wrap:wrap}
+ .task-bubble-task-row>a{flex-basis:calc(100% - 40px)}
+}
+</style>
 <style id="lifelink-ai-sidebar-fit-v1">
 /* The history rail is narrower than its desktop minimum on small phones. */
 @media(max-width:760px){
@@ -5036,6 +5141,7 @@ function reopenTask(task){
 function removeTask(task,reason='Deleted'){
   if(!task)return false;
   const taskId=String(task.id);
+  window.LifeLinkBubbleWorkspace?.discardUndoForTask(S,taskId);
   // Remove locally first. A disconnected or failing provider must never block
   // the user's explicit deletion from the LifeLink workspace.
   try{
@@ -5425,13 +5531,53 @@ function bubbleGroupInfo(task,tasks){
 }
 function bubbleGroups(){
  const tasks=bubbleTasks(),engine=window.LifeLinkBubbleEngine;
+ let groups=[];
  if(engine&&typeof engine.taskGroups==='function'){
   engine.bindState(S);
-  return engine.taskGroups(tasks);
+  groups=engine.taskGroups(tasks);
+ }else{
+  const map=new Map();
+  tasks.forEach(task=>{const info=bubbleGroupInfo(task,tasks);if(!map.has(info.key))map.set(info.key,{key:info.key,tasks:[],source:info.label});map.get(info.key).tasks.push(task)});
+  groups=Array.from(map.values());
  }
- const groups=new Map();
- tasks.forEach(task=>{const info=bubbleGroupInfo(task,tasks);if(!groups.has(info.key))groups.set(info.key,{key:info.key,tasks:[],source:info.label});groups.get(info.key).tasks.push(task)});
- return Array.from(groups.values());
+ const pendingByBubble=new Map();
+ (Array.isArray(S.bubbleUndo)?S.bubbleUndo:[]).forEach(entry=>{
+  const key=String(entry?.bubbleId||'');
+  if(!key||!Array.isArray(entry.tasks)||!entry.tasks.length)return;
+  if(!pendingByBubble.has(key))pendingByBubble.set(key,[]);
+  pendingByBubble.get(key).push(entry);
+ });
+ pendingByBubble.forEach((entries,key)=>{
+  const current=groups.find(group=>String(group.key)===key);
+  const latest=entries[entries.length-1];
+  let record=(S.bubbles||[]).find(item=>String(item?.id||'')===key);
+  if(!record&&engine?.ensureBubble)record=engine.ensureBubble(key);
+  const snapshots=entries.flatMap(entry=>entry.tasks||[]).filter(task=>task&&task.id);
+  if(!record){
+   record={id:key,title:String(latest?.bubbleTitle||snapshots[0]?.title||'Focus Bubble'),autoGenerated:true,
+    taskIds:[],resourceIds:(S.resources||[]).filter(item=>(item?.bubbleIds||[]).map(String).includes(key)).map(item=>String(item.id)),
+    eventIds:(S.events||[]).filter(item=>(item?.bubbleIds||[]).map(String).includes(key)).map(item=>String(item.id)),
+    createdAt:Date.now(),updatedAt:Date.now()};
+   if(!Array.isArray(S.bubbles))S.bubbles=[];
+   S.bubbles.push(record);
+  }
+  if(record){
+   record.taskIds=Array.from(new Set([...(record.taskIds||[]),...(current?.tasks||[]).map(task=>String(task.id)),...snapshots.map(task=>String(task.id))]));
+   if(latest?.bubbleTitle&&(!record.title||/^(?:task|focus) bubble$/i.test(String(record.title))))record.title=String(latest.bubbleTitle);
+  }
+  if(current){
+   const combined=new Map((current.tasks||[]).map(task=>[String(task.id),task]));
+   snapshots.forEach(task=>{if(!combined.has(String(task.id)))combined.set(String(task.id),task)});
+   current.tasks=Array.from(combined.values());
+   current.undoEntries=entries;
+   current.undoEntry=entries[entries.length-1];
+  }else{
+   const latest=entries[entries.length-1];
+   groups.push({key,tasks:snapshots,source:String(record?.title||latest?.bubbleTitle||snapshots[0]?.bubbleName||snapshots[0]?.title||'Focus Bubble'),
+    undoEntries:entries,undoEntry:latest,undoOnly:true});
+  }
+ });
+ return groups;
 }
 function aiOrganiserMarkTaskSurfaced(task,at=Date.now()){
  if(!task||task.aiManaged!==true||task.done||task.dismissed_at||task.dismissedAt)return false;
@@ -5444,22 +5590,76 @@ function aiOrganiserMarkTaskSurfaced(task,at=Date.now()){
  return true;
 }
 function bubbleGroup(group,index){
-  const tasks=group.tasks,collapsed=!!(U.taskGroupsCollapsed&&U.taskGroupsCollapsed[group.key]);
-  if(!collapsed)tasks.forEach(task=>aiOrganiserMarkTaskSurfaced(task));
-  const selectedIds=new Set((Array.isArray(U.bubbleGroupSelection)?U.bubbleGroupSelection:[]).map(String));
-  const children=tasks.map(task=>'<div class="bub-task-row" style="display:flex;align-items:center;gap:6px"><input type="checkbox" data-a="bubbleSelectTask" data-i="'+esc(task.id)+'" aria-label="Select '+esc(task.title)+' for a Focus Bubble" '+(selectedIds.has(String(task.id))?'checked':'')+'><a class="bub-task" data-task-id="'+esc(task.id)+'" href="#/task/'+encodeURIComponent(task.id)+'" style="flex:1;min-width:0"><span class="bub-task-title">'+esc(task.title)+'</span><span class="bub-task-meta">'+(task.due?esc(task.due):'No deadline')+'</span><span class="tag '+(PC[task.pri]||'')+'">'+esc(task.pri||'Medium')+'</span></a><button type="button" class="btn" data-a="del" data-i="'+esc(task.id)+'" title="Delete task" aria-label="Delete '+esc(task.title)+'">×</button></div>').join('');
-  const engine=window.LifeLinkBubbleEngine;
-  if(engine&&typeof engine.bindState==='function')engine.bindState(S);
-  const resources=engine&&typeof engine.resourcesForBubble==='function'?engine.resourcesForBubble(group.key):[];
-  const resourceRows=resources.map(resource=>'<span class="bubble-linked-item"><button type="button" class="btn" data-a="bubbleOpenResource" data-i="'+esc(resource.id)+'" data-bubble-id="'+esc(group.key)+'">↗ '+esc(resource.title||'Open resource')+'</button><button type="button" class="btn bubble-unlink" data-a="bubbleUnlinkResource" data-i="'+esc(resource.id)+'">×</button></span>').join('');
-  const events=engine&&typeof engine.eventsForBubble==='function'?engine.eventsForBubble(group.key):[];
-  const eventRows=events.map(event=>'<span class="bubble-linked-item"><button type="button" class="btn" data-a="bubbleOpenEvent" data-i="'+esc(event.id)+'">▦ '+esc(event.title||'Calendar event')+' · '+esc(event.date||'No date')+'</button><button type="button" class="btn bubble-unlink" data-a="bubbleUnlinkEvent" data-i="'+esc(event.id)+'">×</button></span>').join('');
-  const resourcePanel='<div class="bubble-linked-panel"><span class="sub">Linked resources</span>'+(resourceRows||'<span class="sub">None yet</span>')+'<button type="button" class="btn" data-a="bubbleLinkResource" data-i="'+encodeURIComponent(group.key)+'">＋ Link resource</button></div>';
-  const eventPanel='<div class="bubble-linked-panel"><span class="sub">Related calendar events</span>'+(eventRows||'<span class="sub">None yet</span>')+'<button type="button" class="btn" data-a="bubbleLinkEvent" data-i="'+encodeURIComponent(group.key)+'">＋ Link event</button></div>';
-  const pages=taskBubblePageItems(tasks,resources,events),launch=pages.length?'<button type="button" class="btn focus-bubble-launch" data-a="bubbleworkspace" data-i="'+encodeURIComponent(group.key)+'" title="Open linked pages side by side">Focus workspace</button>':'';
-  const resourceCount=resources.length?' · '+resources.length+' resource'+(resources.length===1?'':'s'):'';
-  const eventCount=events.length?' · '+events.length+' event'+(events.length===1?'':'s'):'';
-  return '<div class="bub-group'+(collapsed?' is-collapsed':'')+'"><div class="bub-group-head-row"><button type="button" class="bub-group-toggle" data-a="bubblecollapse" data-i="'+encodeURIComponent(group.key)+'" aria-expanded="'+(!collapsed)+'"><span class="num">'+(index+1)+'</span><span class="bub-group-title">'+esc(group.source)+'</span><span class="bub-group-count">'+tasks.length+' task'+(tasks.length===1?'':'s')+resourceCount+eventCount+'</span><span class="bub-group-chevron" aria-hidden="true"></span></button>'+launch+'</div><div class="bub-group-content"><div class="bub-group-content-inner">'+children+resourcePanel+eventPanel+'</div></div></div>';
+ const tasks=Array.isArray(group.tasks)?group.tasks:[];
+ const undoEntry=group.undoEntry||null;
+ const undoEntries=Array.isArray(group.undoEntries)?group.undoEntries:(undoEntry?[undoEntry]:[]);
+ const undoByTaskId=new Map();
+ undoEntries.forEach(entry=>(entry.tasks||[]).forEach(item=>undoByTaskId.set(String(item.id),entry)));
+ const undoIds=new Set(undoByTaskId.keys());
+ const activeTasks=tasks.filter(task=>!task.done&&!undoIds.has(String(task.id))&&!Number(task.dismissed_at||task.dismissedAt));
+ const allCompleted=tasks.length>0&&tasks.every(task=>task.done||undoByTaskId.get(String(task.id))?.outcome==='completed');
+ const undoOnly=!!undoEntry&&!activeTasks.length;
+ const collapsed=!!(U.taskGroupsCollapsed&&U.taskGroupsCollapsed[group.key]);
+ if(!collapsed)activeTasks.forEach(task=>aiOrganiserMarkTaskSurfaced(task));
+ const engine=window.LifeLinkBubbleEngine,workspace=window.LifeLinkBubbleWorkspace;
+ if(engine&&typeof engine.bindState==='function')engine.bindState(S);
+ const resources=engine&&typeof engine.resourcesForBubble==='function'?engine.resourcesForBubble(group.key):[];
+ const events=engine&&typeof engine.eventsForBubble==='function'?engine.eventsForBubble(group.key):[];
+ const stats=workspace?.summary?workspace.summary(tasks,resources,events):{taskCount:tasks.length,resourceCount:resources.length,eventCount:events.length,due:'',priority:'Medium'};
+ const due=stats.due||'No due date';
+ const selectedIds=new Set((Array.isArray(U.bubbleGroupSelection)?U.bubbleGroupSelection:[]).map(String));
+ const groupByName=(items,kind)=>{
+  const map=new Map();
+  (Array.isArray(items)?items:[]).forEach(item=>{
+   const label=String(item?.title||item?.name||item?.url||'Untitled').trim()||'Untitled';
+   const normal=label.toLowerCase().replace(/[^a-z0-9]+/g,' ').trim()||String(item?.id||'');
+   if(!map.has(normal))map.set(normal,{label,items:[]});
+   map.get(normal).items.push(item);
+  });
+  return Array.from(map.values()).map((entry,groupIndex)=>Object.assign(entry,{id:kind+'-'+groupIndex}));
+ };
+ const resourceGroups=groupByName(resources,'resource');
+ const eventGroups=groupByName(events,'event');
+ const resourceRows=resourceGroups.map(entry=>{
+  const rows=entry.items.map(resource=>{
+   const checked=workspace?.isChecked?workspace.isChecked(S,group.key,'resource',resource.id):false;
+   const secondary=String(resource.url||resource.kind||resource.type||'').replace(/^https?:\/\//,'').slice(0,90);
+   return '<div class="bubble-home-row"><input class="bub-group-check" type="checkbox" data-a="bubbleToggleItem" data-kind="resource" data-bubble-id="'+esc(group.key)+'" data-i="'+esc(resource.id)+'" '+(checked?'checked':'')+' aria-label="Check '+esc(entry.label)+'"><button type="button" class="btn" data-a="bubbleOpenResource" data-bubble-id="'+esc(group.key)+'" data-i="'+esc(resource.id)+'">'+esc(resource.title||'Open resource')+'</button><button type="button" class="btn" data-a="bubbleReplaceResource" data-bubble-id="'+esc(group.key)+'" data-i="'+esc(resource.id)+'" title="Replace resource">↻</button><button type="button" class="btn bubble-unlink" data-a="bubbleUnlinkResource" data-bubble-id="'+esc(group.key)+'" data-i="'+esc(resource.id)+'" aria-label="Remove '+esc(entry.label)+' from Bubble">×</button>'+(secondary?'<small>'+esc(secondary)+'</small>':'')+'</div>';
+  }).join('');
+  return '<details class="bubble-home-group" open><summary><span>'+esc(entry.label)+'</span><span>'+entry.items.length+'</span></summary><div class="bubble-home-group-body">'+rows+'</div></details>';
+ }).join('');
+ const eventRows=eventGroups.map(entry=>{
+  const rows=entry.items.map(event=>{
+   const checked=workspace?.isChecked?workspace.isChecked(S,group.key,'event',event.id):false;
+   return '<div class="bubble-home-row"><input class="bub-group-check" type="checkbox" data-a="bubbleToggleItem" data-kind="event" data-bubble-id="'+esc(group.key)+'" data-i="'+esc(event.id)+'" '+(checked?'checked':'')+' aria-label="Check '+esc(entry.label)+'"><button type="button" class="btn" data-a="bubbleOpenEvent" data-bubble-id="'+esc(group.key)+'" data-i="'+esc(event.id)+'">'+esc(event.title||'Calendar event')+'</button><button type="button" class="btn" data-a="bubbleReplaceEvent" data-bubble-id="'+esc(group.key)+'" data-i="'+esc(event.id)+'" title="Replace event">↻</button><button type="button" class="btn bubble-unlink" data-a="bubbleUnlinkEvent" data-bubble-id="'+esc(group.key)+'" data-i="'+esc(event.id)+'" aria-label="Remove '+esc(entry.label)+' from Bubble">×</button><small>'+esc(event.date||'No date')+(event.time?' · '+esc(event.time):'')+'</small></div>';
+  }).join('');
+  return '<details class="bubble-home-group" open><summary><span>'+esc(entry.label)+'</span><span>'+entry.items.length+'</span></summary><div class="bubble-home-group-body">'+rows+'</div></details>';
+ }).join('');
+ const taskRows=tasks.map(task=>{
+  const archivedEntry=undoByTaskId.get(String(task.id)),archived=!!archivedEntry,status=archived?(archivedEntry.outcome==='completed'?'Completed':'Dismissed'):(task.done?'Completed':'Active');
+  const selector=archived?'':'<input type="checkbox" data-a="bubbleSelectTask" data-i="'+esc(task.id)+'" aria-label="Select '+esc(task.title)+' for a Focus Bubble" '+(selectedIds.has(String(task.id))?'checked':'')+'>';
+  const isLive=(S.tasks||[]).some(item=>String(item.id)===String(task.id));
+  const deleteAction=isLive?'<button type="button" class="btn" data-a="del" data-i="'+esc(task.id)+'" title="Delete task" aria-label="Delete '+esc(task.title||'task')+'">Delete</button>':archived?'<button type="button" class="btn" data-a="bubbleDeleteUndoTask" data-bubble-id="'+esc(group.key)+'" data-i="'+esc(task.id)+'" title="Delete task permanently">Delete</button>':'';
+  return '<div class="bub-task-row" style="display:flex;align-items:center;gap:7px;min-width:0">'+selector+'<a class="bub-task" data-task-id="'+esc(task.id)+'" href="#/task/'+encodeURIComponent(task.id)+'" style="flex:1;min-width:0"><span class="bub-task-title">'+esc(task.title||'Untitled task')+'</span><span class="bub-task-meta">'+(task.due?esc(task.due):'No deadline')+' · '+status+'</span><span class="tag '+(PC[task.pri]||'')+'">'+esc(task.pri||'Medium')+'</span></a>'+deleteAction+'</div>';
+ }).join('');
+ const pages=taskBubblePageItems(tasks,resources,events);
+ return '<article class="bub-group'+(collapsed?' is-collapsed':'')+'" data-bubble-id="'+esc(group.key)+'">'+
+  '<div class="bub-group-head-row" data-a="bubblecollapse" data-i="'+encodeURIComponent(group.key)+'" role="group" aria-expanded="'+(!collapsed)+'" aria-label="Bubble header. Click the dotted header area to expand or collapse." title="Click inside the dotted header to expand or collapse">'+
+   '<input class="bub-group-check" type="checkbox" data-a="bubbleCompleteGroup" data-bubble-id="'+esc(group.key)+'" '+(allCompleted?'checked':'')+' '+(!activeTasks.length?'disabled':'')+' aria-label="Complete all tasks in '+esc(group.source)+'">'+
+   '<span class="bub-related-ai" aria-label="Related AI">✦</span>'+
+   '<div class="bub-group-title-link"><a href="#/task/'+encodeURIComponent(tasks[0]?.id||'')+'" data-a="bubbleOpen" data-i="'+esc(tasks[0]?.id||'')+'"><span class="bub-group-title">'+esc(group.source||'Focus Bubble')+'</span></a><span class="bub-group-count">'+stats.taskCount+' task'+(stats.taskCount===1?'':'s')+' · '+stats.resourceCount+' resources · '+stats.eventCount+' events'+(undoEntries.length?' · '+(undoEntry.outcome==='completed'?'Completed':'Dismissed')+' · '+undoEntries.length+' Undo step'+(undoEntries.length===1?'':'s'):'')+'</span></div>'+
+   '<button type="button" class="btn focus-bubble-launch" data-a="bubbleworkspace" data-i="'+encodeURIComponent(group.key)+'" title="Open the linked pages in the Focus workspace" '+(!pages.length?'disabled':'')+'>Focus workspace</button>'+
+   '<div class="bub-group-date"><small>Due date</small>'+esc(due)+'</div>'+
+  '</div>'+
+  '<div class="bub-group-content"><div class="bub-group-content-inner">'+
+   '<section class="bubble-home-linked-container"><h3 class="bubble-home-linked-title">Linked Resources:</h3><div class="bubble-home-linked">'+
+    '<section class="bubble-home-panel"><h3>Links</h3><div class="bubble-home-rows">'+(resourceRows||'<div class="bubble-home-empty">No links connected yet.</div>')+'</div><div class="bubble-home-add-actions"><button type="button" class="btn" data-a="bubbleLinkResource" data-i="'+encodeURIComponent(group.key)+'">Link existing</button><button type="button" class="btn" data-a="bubbleAddResource" data-bubble-id="'+esc(group.key)+'">＋ New link</button></div></section>'+
+    '<section class="bubble-home-panel"><h3>Calendar Events</h3><div class="bubble-home-rows">'+(eventRows||'<div class="bubble-home-empty">No calendar events linked yet.</div>')+'</div></section>'+
+   '</div></section>'+
+   '<div class="bubble-home-actions">'+(undoEntry?'<button type="button" class="btn" data-a="bubbleUndoGroup" data-bubble-id="'+esc(group.key)+'">Undo</button>':'<button type="button" class="btn" data-a="bubbleDismissGroup" data-bubble-id="'+esc(group.key)+'">Dismiss</button>')+'<button type="button" class="btn pri bubble-home-ai" data-a="bubbleAIOrganise" data-bubble-id="'+esc(group.key)+'" '+(!activeTasks.length?'disabled':'')+'><span>✦ AI Organise</span><small>Also runs automatically</small></button><button type="button" class="btn" data-a="bubbleLinkEvent" data-i="'+encodeURIComponent(group.key)+'">Link Events</button></div>'+
+   '<div class="task-bubble-task-list">'+taskRows+'</div>'+
+  '</div></div>'+
+ '</article>';
 }
 function taskAiLogHtml(task){
  const history=(Array.isArray(task.aiChangeLog)?task.aiChangeLog:[]).slice(-30).reverse();
@@ -5939,27 +6139,104 @@ function lifeLinkOpenTaskBubblePagesAutomatically(bubbleId,bubbleName,pages){
  return count;
 }
 function renderTaskBubblePage(taskId){
- const task=(S.tasks||[]).find(item=>String(item.id)===String(taskId||''));
- if(!task)return '<section class="glass card"><h1>Task not found</h1><p class="sub">This task may have been deleted or is no longer available.</p><a class="btn" href="#/todo">Back to To Do</a></section>';
- const engine=window.LifeLinkBubbleEngine;
+ const workspace=window.LifeLinkBubbleWorkspace,engine=window.LifeLinkBubbleEngine;
  if(engine)engine.bindState(S);
- const group=bubbleGroups().find(item=>item.tasks.some(entry=>String(entry.id)===String(task.id)));
- const tasks=group?.tasks||[task],bubbleId=String(group?.key||task.autoBubbleId||task.id),title=String(group?.source||task.title||'Task Bubble');
+ if(workspace)workspace.ensureState(S);
+ const routeId=String(taskId||'');
+ let task=(S.tasks||[]).find(item=>String(item.id)===routeId)||null;
+ let undoSource=null;
+ if(!task){
+  undoSource=(S.bubbleUndo||[]).find(entry=>(entry.tasks||[]).some(item=>String(item.id)===routeId))||null;
+  task=undoSource?.tasks?.find(item=>String(item.id)===routeId)||null;
+ }
+ if(!task)return '<section class="glass card"><h1>Bubble not found</h1><p class="sub">This task or Bubble is no longer available.</p><a class="btn" href="#/todo">Back to To Do</a></section>';
+ const group=bubbleGroups().find(item=>item.tasks.some(entry=>String(entry.id)===routeId));
+ const initialBubbleId=String(group?.key||task.autoBubbleId||(Array.isArray(task.bubbleIds)?task.bubbleIds.find(Boolean):'')||undoSource?.bubbleId||task.id);
+ const bubbleRecord=(S.bubbles||[]).find(item=>String(item?.id||'')===initialBubbleId);
+ const undoEntries=(Array.isArray(S.bubbleUndo)?S.bubbleUndo:[]).filter(entry=>String(entry?.bubbleId||'')===initialBubbleId&&Array.isArray(entry.tasks)&&entry.tasks.length);
+ const latestUndo=undoEntries[undoEntries.length-1]||(workspace?.latestUndo?workspace.latestUndo(S,initialBubbleId):null);
+ const undoByTaskId=new Map();
+ undoEntries.forEach(entry=>(entry.tasks||[]).forEach(item=>undoByTaskId.set(String(item.id),entry)));
+ const undoTaskIds=new Set(undoByTaskId.keys());
+ const completedUndoIds=new Set(Array.from(undoByTaskId).filter(([,entry])=>entry.outcome==='completed').map(([id])=>id));
+ const dismissedUndoIds=new Set(Array.from(undoByTaskId).filter(([,entry])=>entry.outcome==='dismissed').map(([id])=>id));
+ const taskIds=Array.from(new Set([
+  ...(Array.isArray(bubbleRecord?.taskIds)?bubbleRecord.taskIds:[]),
+  ...(Array.isArray(group?.tasks)?group.tasks.map(item=>item.id):[]),
+  ...undoEntries.flatMap(entry=>(entry.tasks||[]).map(item=>item.id)),
+  routeId
+ ].map(String)));
+ const taskMap=new Map();
+ taskIds.forEach(id=>{
+  const active=(S.tasks||[]).find(item=>String(item.id)===id);
+  const restored=[...undoEntries].reverse().flatMap(entry=>entry.tasks||[]).find(item=>String(item.id)===id);
+  const historical=(S.taskHistory||[]).find(item=>String(item.taskId||item.id)===id);
+  const source=active||restored||historical;
+  if(source)taskMap.set(id,source);
+ });
+ const tasks=Array.from(taskMap.values());
+ if(!tasks.length)tasks.push(task);
+ const bubbleId=initialBubbleId;
+ const title=String(bubbleRecord?.title||group?.source||task.title||'Task Bubble');
+ const activeTasks=tasks.filter(item=>!item.done&&!undoTaskIds.has(String(item.id))&&String(item.status||'')!=='dismissed'&&!Number(item.dismissed_at||item.dismissedAt));
+ const progressTasks=tasks.filter(item=>!dismissedUndoIds.has(String(item.id))).map(item=>completedUndoIds.has(String(item.id))?Object.assign({},item,{done:true}):item);
  const resources=engine&&typeof engine.resourcesForBubble==='function'?engine.resourcesForBubble(bubbleId):[];
  const events=engine&&typeof engine.eventsForBubble==='function'?engine.eventsForBubble(bubbleId):[];
+ const summary=workspace?.summary?workspace.summary(tasks,resources,events):{priority:'Medium',due:'',taskCount:tasks.length,resourceCount:resources.length,eventCount:events.length};
+ const progress=workspace?.progress?workspace.progress(S,bubbleId,progressTasks,resources,events):{percent:0,total:tasks.length+resources.length+events.length,completed:tasks.filter(item=>item.done).length};
+ const existingBubbleNote=(S.notes||[]).find(item=>String(item.bubbleId||'')===bubbleId);
+ const noteRecord=workspace?.ensureNote?workspace.ensureNote(S,bubbleId,title,tasks.map(item=>item.id),uid):(()=>{let note=existingBubbleNote;if(!note){note={id:uid(),title:title+' · Notes',body:'',inkStrokes:[],ts:Date.now(),bubbleId,taskIds:tasks.map(item=>String(item.id))};S.notes.push(note)}return note})();
+ if(!existingBubbleNote&&noteRecord)save({silent:true});
+ if(!U.bubbleNoteMode)U.bubbleNoteMode='type';
+ U.bubbleNoteId=noteRecord.id;
+ const noteMode=U.bubbleNoteMode==='write'?'write':'type';
+ U.tid=(activeTasks[0]||tasks[0])?.id||routeId;
+ const dateText=summary.due||'No due date';
+ const taskRows=tasks.map(item=>{
+  const id=String(item.id),archived=undoTaskIds.has(id),completed=!!item.done||completedUndoIds.has(id),dismissed=dismissedUndoIds.has(id)||String(item.status||'')==='dismissed';
+  const isActive=!archived&&!item.done&&!dismissed&&!String(item.status||'').startsWith('completed_');
+  const status=completed?'Completed':dismissed?'Dismissed':'Active';
+  const isLive=(S.tasks||[]).some(live=>String(live.id)===id);
+  const deleteAction=isLive?'<button type="button" class="btn" data-a="del" data-i="'+esc(id)+'" title="Delete task">Delete</button>':archived?'<button type="button" class="btn" data-a="bubbleDeleteUndoTask" data-bubble-id="'+esc(bubbleId)+'" data-i="'+esc(id)+'" title="Delete task permanently">Delete</button>':'';
+  return '<article class="task-bubble-task-row'+(completed?' is-done':'')+(id===routeId?' is-active':'')+'"><input type="checkbox" '+(completed?'checked':'')+' '+(!isActive?'disabled':'')+' data-a="bubbleTaskToggle" data-bubble-id="'+esc(bubbleId)+'" data-i="'+esc(item.id)+'" aria-label="Complete '+esc(item.title||'task')+'"><a href="#/task/'+encodeURIComponent(item.id)+'"><b>'+esc(item.title||'Untitled task')+'</b><small>'+(item.due?'Due '+esc(item.due):'No deadline')+' · '+esc(item.pri||'Medium')+' · '+status+'</small></a><button type="button" class="btn" data-a="edit" data-i="'+esc(item.id)+'" '+(!isActive?'disabled':'')+'>Edit</button>'+deleteAction+(tasks.length>1&&isActive?'<button type="button" class="btn" data-a="bubbleSplitTask" data-bubble-id="'+esc(bubbleId)+'" data-i="'+esc(item.id)+'">Split</button>':'')+'</article>';
+ }).join('');
  const linkGroups=taskBubblePageLinkGroups(tasks,resources,events);
  const linkCount=linkGroups.reduce((sum,item)=>sum+item.items.length,0);
- if(linkCount&&lifeLinkDesktopHostReady&&lifeLinkDesktopNativeWebsiteViewer){
-  const pages=linkGroups.flatMap(linkGroup=>linkGroup.items);
-  Promise.resolve().then(()=>lifeLinkOpenTaskBubblePagesAutomatically(bubbleId,title,pages));
- }
- const linkRows=linkGroups.map(linkGroup=>{
-  const rows=linkGroup.items.map(item=>'<div class="task-bubble-link-row"><button type="button" data-a="taskBubbleOpenLink" data-i="'+esc(encodeURIComponent(item.url))+'" data-bubble-id="'+esc(bubbleId)+'" data-bubble-name="'+esc(title)+'" data-link-title="'+esc(item.title)+'">↗ '+esc(item.title)+'<small>'+esc(item.url)+'</small></button>'+(item.resourceId?'<button type="button" class="btn bubble-unlink" data-a="bubbleUnlinkResource" data-i="'+esc(item.resourceId)+'" data-bubble-id="'+esc(bubbleId)+'" aria-label="Unlink '+esc(item.title)+'">×</button>':'')+'</div>').join('');
-  return linkGroup.items.length>1?'<details class="task-bubble-link-group"><summary>'+esc(linkGroup.host)+'<span class="task-bubble-link-count">'+linkGroup.items.length+' links</span></summary><div class="task-bubble-link-items">'+rows+'</div></details>':rows;
+ const linkItems=linkGroups.map(group=>{
+  const groupRows=group.items.map(item=>{
+   const resource=resources.find(entry=>String(entry.id)===String(item.resourceId));
+   const checked=resource&&workspace?.isChecked?workspace.isChecked(S,bubbleId,'resource',resource.id):false;
+   const openButton=resource
+    ?'<button type="button" class="bubble-home-open task-bubble-resource-title" data-a="bubbleOpenResource" data-bubble-id="'+esc(bubbleId)+'" data-i="'+esc(resource.id)+'">'+esc(item.title)+'<small>'+esc(item.url)+'</small></button>'
+    :'<button type="button" class="bubble-home-open task-bubble-resource-title" data-a="taskBubbleOpenLink" data-i="'+encodeURIComponent(item.url)+'" data-link-title="'+esc(item.title)+'" data-bubble-id="'+esc(bubbleId)+'" data-bubble-name="'+esc(title)+'">'+esc(item.title)+'<small>'+esc(item.url)+'</small></button>';
+   const checkBox=resource?'<input type="checkbox" data-a="bubbleToggleItem" data-kind="resource" data-bubble-id="'+esc(bubbleId)+'" data-i="'+esc(resource.id)+'" '+(checked?'checked':'')+' aria-label="Check '+esc(item.title)+'">':'';
+   const editActions=resource?'<button type="button" class="btn" data-a="bubbleReplaceResource" data-bubble-id="'+esc(bubbleId)+'" data-i="'+esc(resource.id)+'">Replace</button><button type="button" class="btn" data-a="bubbleUnlinkResource" data-bubble-id="'+esc(bubbleId)+'" data-i="'+esc(resource.id)+'" aria-label="Remove resource">×</button>':'';
+   return '<div class="task-bubble-resource-row">'+checkBox+openButton+editActions+'</div>';
+  }).join('');
+  return '<details class="task-bubble-link-group" open><summary><span>'+esc(group.host)+'</span><span>'+group.items.length+'</span></summary><div class="task-bubble-link-group-body">'+groupRows+'</div></details>';
  }).join('');
- const taskRows=tasks.map(item=>'<article class="task-bubble-task-row"><span class="num">✓</span><a href="#/task/'+encodeURIComponent(item.id)+'"><b>'+esc(item.title||'Untitled task')+'</b><small>'+(item.due?'Due '+esc(item.due):'No deadline')+' · '+esc(item.pri||'Medium')+(item.done?' · Completed':'')+'</small></a>'+(tasks.length>1?'<button type="button" class="btn" data-a="bubbleSplitTask" data-i="'+esc(encodeURIComponent(item.id))+'" data-bubble-id="'+esc(bubbleId)+'">Separate Bubble</button>':'')+'<button type="button" class="btn" data-a="edit" data-i="'+esc(item.id)+'">Edit</button></article>').join('');
- const eventHtml=events.length?'<section class="task-bubble-page-section"><div class="task-bubble-page-section-head"><h2>Calendar</h2><span class="tag">'+events.length+' linked</span></div>'+events.map(event=>'<div class="task-bubble-task-row"><span>▦</span><div style="flex:1;min-width:0"><b>'+esc(event.title||'Calendar event')+'</b><small>'+esc(event.date||'No date')+(event.time?' · '+esc(event.time):'')+'</small></div></div>').join('')+'</section>':'';
- return '<div class="task-bubble-page"><div class="task-bubble-page-head"><div class="task-bubble-page-head-copy"><div class="task-bubble-page-kicker">Task Bubble</div><h1>'+esc(title)+'</h1><p class="sub">'+tasks.length+' task'+(tasks.length===1?'':'s')+' · '+linkCount+' linked link'+(linkCount===1?'':'s')+'</p></div><div class="task-bubble-page-actions"><a class="btn" href="#/todo">← To Do</a><button type="button" class="btn" data-a="bubbleRename" data-i="'+esc(encodeURIComponent(bubbleId))+'">Rename</button>'+(bubbleGroups().some(item=>String(item.key)!==bubbleId)?'<button type="button" class="btn" data-a="bubbleMerge" data-i="'+esc(encodeURIComponent(bubbleId))+'">Merge</button>':'')+'<button type="button" class="btn pri" data-a="bubbleworkspace" data-i="'+esc(encodeURIComponent(bubbleId))+'">Open Focus workspace</button></div></div><section class="task-bubble-page-section"><div class="task-bubble-page-section-head"><h2>Tasks</h2><span class="tag">'+tasks.length+'</span></div><div class="task-bubble-task-list">'+taskRows+'</div></section><section class="task-bubble-page-section"><div class="task-bubble-page-section-head"><h2>Links</h2><span class="tag">'+linkCount+'</span></div><div class="task-bubble-link-list">'+(linkRows||'<div class="task-bubble-link-empty">No links are connected to this Bubble yet.</div>')+'</div></section>'+eventHtml+'</div>';
+ const eventItems=events.map(event=>{
+  const checked=workspace?.isChecked?workspace.isChecked(S,bubbleId,'event',event.id):false;
+  return '<div class="task-bubble-resource-row"><input type="checkbox" data-a="bubbleToggleItem" data-kind="event" data-bubble-id="'+esc(bubbleId)+'" data-i="'+esc(event.id)+'" '+(checked?'checked':'')+' aria-label="Check '+esc(event.title||'calendar event')+'"><button type="button" class="bubble-home-open task-bubble-resource-title" data-a="bubbleOpenEvent" data-bubble-id="'+esc(bubbleId)+'" data-i="'+esc(event.id)+'">'+esc(event.title||'Calendar event')+'<small>'+esc(event.date||'No date')+(event.time?' · '+esc(event.time):'')+'</small></button><button type="button" class="btn" data-a="bubbleReplaceEvent" data-bubble-id="'+esc(bubbleId)+'" data-i="'+esc(event.id)+'">Replace</button><button type="button" class="btn" data-a="bubbleUnlinkEvent" data-bubble-id="'+esc(bubbleId)+'" data-i="'+esc(event.id)+'" aria-label="Remove calendar event">×</button></div>';
+ }).join('');
+ const taskSwitches=activeTasks.slice(0,4).map(item=>'<button type="button" class="btn '+(String(item.id)===routeId?'pri':'')+'" data-a="bubbleSwitchTask" data-i="'+esc(item.id)+'"><span>'+esc(item.title||'Untitled task')+'</span><small>'+esc(item.pri||'Medium')+(item.due?' · '+esc(item.due):'')+'</small></button>').join('');
+ const otherTasks=(S.tasks||[]).filter(item=>!item.done&&!tasks.some(current=>String(current.id)===String(item.id))).sort((a,b)=>String(a.due||'9999').localeCompare(String(b.due||'9999'))).slice(0,Math.max(0,4-Math.min(4,activeTasks.length)));
+ const extraSwitches=otherTasks.map(item=>'<button type="button" class="btn" data-a="bubbleSwitchTask" data-i="'+esc(item.id)+'"><span>'+esc(item.title||'Untitled task')+'</span><small>'+esc(item.pri||'Medium')+(item.due?' · '+esc(item.due):'')+'</small></button>').join('');
+ const noteEditor=noteMode==='type'
+  ?'<textarea id="bubble-note-body" data-note-id="'+esc(noteRecord.id)+'" rows="7" spellcheck="true" autocorrect="on" autocapitalize="sentences" placeholder="Write notes for this Bubble. They also appear in the Notes tab…">'+esc(noteRecord.body||'')+'</textarea>'
+  :'<section class="note-whiteboard" aria-label="Bubble note whiteboard"><div class="note-whiteboard-head"><div><strong>Write freely</strong><span>This Bubble note is shared with the Notes tab.</span></div><div class="note-whiteboard-actions"><button class="btn '+((U.noteInkTool||'draw')==='draw'?'pri':'')+'" data-a="noteInkTool" data-i="draw">Pen</button><button class="btn '+(U.noteInkTool==='scribble'?'pri':'')+'" data-a="noteInkTool" data-i="scribble">Marker</button><button class="btn '+(U.noteInkTool==='erase'?'pri':'')+'" data-a="noteInkTool" data-i="erase">Eraser</button><button class="btn" data-a="bubbleNoteInkUndo" data-i="'+esc(noteRecord.id)+'">Undo</button><button class="btn" data-a="bubbleNoteInkClear" data-i="'+esc(noteRecord.id)+'">Clear</button></div></div><div class="note-ink-wrap"><canvas id="note-ink-canvas" aria-label="Bubble note writing surface. Draw with pen, mouse or finger." role="img"></canvas></div><div class="note-ink-help">Saved automatically · visible in Notes</div></section>';
+ const undoAvailable=!!latestUndo;
+ const pages=taskBubblePageItems(tasks,resources,events);
+ if(pages.length)lifeLinkOpenTaskBubblePagesAutomatically(bubbleId,title,pages);
+ const focusButton='<button type="button" class="btn" data-a="bubbleworkspace" data-i="'+encodeURIComponent(bubbleId)+'" '+(!pages.length?'disabled':'')+'>Focus workspace</button>';
+ const taskSummary=tasks.length+' task'+(tasks.length===1?'':'s')+' · '+resources.length+' resources · '+events.length+' events';
+ return '<div class="task-bubble-page"><header class="task-bubble-page-head"><div class="task-bubble-page-head-copy"><h1>'+esc(title)+'</h1><span class="task-bubble-priority">◆ '+esc(summary.priority||'Medium')+'</span><p class="sub">'+esc(taskSummary)+'</p></div><div class="bub-group-date"><small>Due date</small>'+esc(dateText)+'</div><div class="task-bubble-page-actions"><button type="button" class="btn pri" data-a="bubbleCompleteGroup" data-bubble-id="'+esc(bubbleId)+'" '+(!activeTasks.length?'disabled':'')+'>Complete</button><button type="button" class="btn" data-a="bubbleDismissGroup" data-bubble-id="'+esc(bubbleId)+'" '+(!activeTasks.length?'disabled':'')+'>Dismiss</button><button type="button" class="btn" data-a="bubbleUndoGroup" data-bubble-id="'+esc(bubbleId)+'" '+(!undoAvailable?'disabled':'')+'>Undo</button><small class="task-bubble-undo-note">For Complete and Dismiss, unless the task is deleted.</small><button type="button" class="btn" data-a="bubbleRename" data-i="'+encodeURIComponent(bubbleId)+'">Rename</button>'+(bubbleGroups().length>1?'<button type="button" class="btn" data-a="bubbleMerge" data-i="'+encodeURIComponent(bubbleId)+'">Merge</button>':'')+'<button type="button" class="btn" data-a="edit" data-i="'+esc((activeTasks[0]||tasks[0])?.id||routeId)+'">Edit</button></div></header>'+
+  '<div class="task-bubble-layout"><main class="task-bubble-main">'+
+   '<section class="task-bubble-page-section"><div class="task-bubble-page-section-head"><h2>Progress</h2><span class="tag">Automatic bar</span></div><div class="task-bubble-progress"><div class="task-bubble-progress-meta"><span>'+progress.completed+' of '+progress.total+' linked items complete</span><strong>'+progress.percent+'%</strong></div><div class="task-bubble-progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+progress.percent+'"><div class="task-bubble-progress-fill" style="width:'+progress.percent+'%"></div></div><div class="task-bubble-progress-meta"><span>'+activeTasks.length+' active tasks · '+resources.length+' links/apps · '+events.length+' events</span><button type="button" class="btn pri" data-a="bubbleAIOrganise" data-bubble-id="'+esc(bubbleId)+'">✦ To-do link for floating Island</button></div><p class="task-bubble-section-note">AI can organise your next steps here. You review proposed changes before they affect your tasks.</p></div></section>'+
+   '<section class="task-bubble-page-section"><div class="task-bubble-page-section-head"><h2>Notes <span class="sub">(Syncs with Notes tab)</span></h2><div class="task-bubble-notes-toolbar"><button type="button" class="btn '+(noteMode==='type'?'pri':'')+'" data-a="bubbleNoteMode" data-i="type" data-bubble-id="'+esc(bubbleId)+'" data-note-id="'+esc(noteRecord.id)+'">Type</button><button type="button" class="btn '+(noteMode==='write'?'pri':'')+'" data-a="bubbleNoteMode" data-i="write" data-bubble-id="'+esc(bubbleId)+'" data-note-id="'+esc(noteRecord.id)+'">Write</button></div></div><div class="task-bubble-note-editor">'+(noteMode==='type'?'<input id="bubble-note-title" data-note-id="'+esc(noteRecord.id)+'" aria-label="Bubble note title" value="'+esc(noteRecord.title||title+' · Notes')+'" placeholder="Note title">':'')+noteEditor+'</div></section>'+
+   '<section class="task-bubble-page-section"><div class="task-bubble-page-section-head"><h2>Resources</h2><span class="sub">Can add, replace &amp; remove · Checkable</span></div><div class="task-bubble-resources-grid"><section class="task-bubble-resource-panel"><header><h3>Links &amp; Apps</h3><div class="bubble-home-add-actions"><button type="button" class="btn" data-a="bubbleLinkResource" data-i="'+encodeURIComponent(bubbleId)+'">Link</button><button type="button" class="btn" data-a="bubbleAddResource" data-bubble-id="'+esc(bubbleId)+'">＋ New</button></div></header>'+(linkItems||'<div class="task-bubble-link-empty">No links or apps linked yet.</div>')+'</section><section class="task-bubble-resource-panel"><header><h3>Calendar</h3><div class="bubble-home-add-actions"><button type="button" class="btn" data-a="bubbleLinkEvent" data-i="'+encodeURIComponent(bubbleId)+'">Link</button><button type="button" class="btn" data-a="bubbleCreateEvent" data-bubble-id="'+esc(bubbleId)+'">＋ New</button></div></header>'+(eventItems||'<div class="task-bubble-link-empty">No upcoming events linked yet.</div>')+'</section></div><div class="task-bubble-link-actions">'+focusButton+'<a class="btn" href="#/notes">Open Notes tab</a></div></section>'+
+   '<section class="task-bubble-page-section"><div class="task-bubble-page-section-head"><h2>Tasks in this Bubble</h2><span class="tag">'+tasks.length+'</span></div><div class="task-bubble-task-list">'+taskRows+'</div></section>'+
+  '</main><aside class="task-bubble-switcher"><h2>Switch Tasks</h2><div class="task-bubble-switch-list">'+(taskSwitches+extraSwitches||'<span class="sub">No other active tasks</span>')+'</div><p class="task-bubble-section-note">Switch without leaving your current Bubble.</p></aside></div></div>';
 }
 
 function openTaskFocusWorkspace(encodedKey){
@@ -6458,6 +6735,7 @@ function render(){
   window.LifeLinkUIState?.afterRender(rt);
   if(noteInkObserver){noteInkObserver.disconnect();noteInkObserver=null}
   if(rt==='notes'&&U.noteEditorMode==='ink'&&U.nid)initNoteInkCanvas(U.nid);
+  if(rt==='task'&&U.bubbleNoteMode==='write'&&U.bubbleNoteId)initNoteInkCanvas(U.bubbleNoteId);
   applyLanguage($('main'));
   document.querySelectorAll('.dk').forEach(a=>a.classList.toggle('on',a.dataset.r==rt));
   updateAvatar();
@@ -12066,6 +12344,134 @@ const stopIslandDrag=e=>{
 };
 document.addEventListener('pointerup',stopIslandDrag);document.addEventListener('pointercancel',stopIslandDrag);
 
+function lifeLinkBubbleTasksForAction(bubbleId,activeOnly=false){
+ const key=String(bubbleId||''),record=(S.bubbles||[]).find(item=>String(item?.id||'')===key);
+ const ids=new Set((Array.isArray(record?.taskIds)?record.taskIds:[]).map(String));
+ (S.tasks||[]).forEach(task=>{
+  if(String(task.autoBubbleId||'')===key||(Array.isArray(task.bubbleIds)&&task.bubbleIds.map(String).includes(key)))ids.add(String(task.id));
+ });
+ const undo=window.LifeLinkBubbleWorkspace?.latestUndo(S,key);
+ (undo?.tasks||[]).forEach(task=>ids.add(String(task.id)));
+ const history=(S.taskHistory||[]).filter(item=>ids.has(String(item.taskId||item.id||'')));
+ const byId=new Map();
+ ids.forEach(id=>{
+  const task=(S.tasks||[]).find(item=>String(item.id)===id);
+  const snapshot=(undo?.tasks||[]).find(item=>String(item.id)===id);
+  const archived=history.find(item=>String(item.taskId||item.id)===id);
+  const item=task||snapshot||archived;
+  if(item)byId.set(id,item);
+ });
+ const result=Array.from(byId.values());
+ return activeOnly?result.filter(task=>{const live=(S.tasks||[]).find(item=>String(item.id)===String(task.id));return !!live&&!live.done&&!String(live.status||'').startsWith('completed_')&&live.status!=='dismissed'&&!Number(live.dismissed_at||live.dismissedAt)}):result;
+}
+function lifeLinkBubbleCompleteGroup(bubbleId){
+ const key=String(bubbleId||''),tasks=lifeLinkBubbleTasksForAction(key,true);
+ if(!key||!tasks.length){toast('There are no active tasks to complete in this Bubble.');return}
+ const workspace=window.LifeLinkBubbleWorkspace;
+ if(workspace){const undo=workspace.recordUndo(S,key,'completed',tasks);if(undo)undo.bubbleTitle=taskBubbleNameForId(key)}
+ tasks.forEach(task=>completeTask(task));
+ const engine=window.LifeLinkBubbleEngine;if(engine){engine.bindState(S);const record=engine.ensureBubble?.(key);if(record)record.taskIds=Array.from(new Set([...(record.taskIds||[]),...tasks.map(task=>String(task.id))]));}
+ save();render();toast('Bubble tasks completed · Undo is available in the expanded Bubble.');
+}
+function lifeLinkBubbleDismissGroup(bubbleId){
+ const key=String(bubbleId||''),tasks=lifeLinkBubbleTasksForAction(key,true);
+ if(!key||!tasks.length){toast('There are no active tasks to dismiss in this Bubble.');return}
+ askConfirm('Dismiss Bubble tasks','Dismiss '+tasks.length+' active task'+(tasks.length===1?'':'s')+' from this Bubble? You can undo this from the Bubble until those tasks are deleted.',()=>{
+  const workspace=window.LifeLinkBubbleWorkspace;
+  if(workspace){const undo=workspace.recordUndo(S,key,'dismissed',tasks);if(undo)undo.bubbleTitle=taskBubbleNameForId(key)}
+  tasks.forEach(task=>commitTaskDismissal(task,'Dismissed from Focus Bubble'));
+  save();render();toast('Bubble tasks dismissed · Undo is available in the expanded Bubble.');
+ });
+}
+function lifeLinkBubblePrepareProviderUndo(task,outcome){
+ if(!task||outcome!=='dismissed')return;
+ try{
+  const links=typeof googleTaskLinks==='function'?googleTaskLinks(task):[];
+  links.forEach(link=>{if(link.taskId){link.taskId='';link.remoteDeleted=true;}});
+  // Keep Google pendingDeletes intact. Google processes deletes before task
+  // pushes, so an in-flight/queued delete completes before the restored task
+  // is created under a fresh remote ID.
+ }catch(error){console.warn('Could not prepare Google task link for Bubble Undo:',error)}
+ try{
+  const state=microsoftSyncState(),links=typeof microsoftSyncItemLinks==='function'?microsoftSyncItemLinks(task,'task'):[];
+  const deletedKeys=new Set(links.filter(link=>link.taskId).map(link=>
+   String(link.accountId||'')+':'+String(link.listId||'')+':'+String(link.taskId||'')
+  ));
+  state.dismissedTaskIds=state.dismissedTaskIds.filter(value=>!deletedKeys.has(String(value)));
+  links.forEach(link=>{if(link.taskId){link.taskId='';link.remoteDeleted=true;}});
+  // Preserve Microsoft pendingDeletes as well. Microsoft task sync processes
+  // deletion queue entries before recreating tasks that now have no remote ID.
+  const primaryLink=links[0]||null;
+  if(primaryLink){
+   task.microsoft365TaskId=String(primaryLink.taskId||'');
+   task.microsoft365TaskListId=String(primaryLink.listId||'');
+   task.microsoft365RemoteDeleted=primaryLink.remoteDeleted===true;
+  }else task.microsoft365TaskId='';
+ }catch(error){console.warn('Could not prepare Microsoft task link for Bubble Undo:',error)}
+}
+function lifeLinkBubbleUndoGroup(bubbleId){
+ const key=String(bubbleId||''),workspace=window.LifeLinkBubbleWorkspace;
+ const entry=workspace?.takeUndo(S,key);
+ if(!entry){toast('There is no Bubble completion or dismissal to undo.');return}
+ let restored=0;
+ (entry.tasks||[]).forEach(snapshot=>{
+  if(!snapshot||!snapshot.id)return;
+  lifeLinkBubblePrepareProviderUndo(snapshot,entry.outcome);
+  let task=(S.tasks||[]).find(item=>String(item.id)===String(snapshot.id));
+  if(task){
+   Object.assign(task,cloneData(snapshot),{done:false,prog:Number(snapshot.prog)>=100?0:Number(snapshot.prog)||0,completed_at:0,completedAt:0,dismissed_at:0,dismissedAt:0,historyLogged:false});
+  }else{
+   task=cloneData(snapshot);task.done=false;task.prog=Number(task.prog)>=100?0:Number(task.prog)||0;
+   task.completed_at=0;task.completedAt=0;task.dismissed_at=0;task.dismissedAt=0;task.historyLogged=false;
+   S.tasks.push(task);
+  }
+  S.taskHistory=(S.taskHistory||[]).filter(item=>String(item.taskId||item.id)!==String(task.id));
+  (S.pageProgress||[]).forEach(page=>{if(String(page.taskId)===String(task.id)){page.status='open';page.completedAt=0;page.dismissedAt=0;page.updatedAt=Date.now()}});
+  if(typeof googleSyncQueueTask==='function')googleSyncQueueTask(task);
+  if(typeof microsoftSyncQueueTask==='function')microsoftSyncQueueTask(task);
+  restored++;
+ });
+ if(restored){
+  const engine=window.LifeLinkBubbleEngine;
+  if(engine){engine.bindState(S);const record=engine.ensureBubble?.(key);if(record){record.taskIds=Array.from(new Set([...(record.taskIds||[]),...entry.tasks.map(task=>String(task.id))]));if(entry.bubbleTitle&&(!record.title||/^(?:task|focus) bubble$/i.test(String(record.title))))record.title=String(entry.bubbleTitle);}}
+  save();render();toast(restored+' task'+(restored===1?'':'s')+' restored to the Bubble.');
+ }else{save();render();toast('No tasks from that Bubble action could be restored.')}
+}
+function lifeLinkBubbleDeleteUndoTask(taskId,bubbleId){
+ const id=String(taskId||''),key=String(bubbleId||'');
+ if(!id||!key){toast('This task could not be identified.');return}
+ const pending=(S.bubbleUndo||[]).some(entry=>String(entry?.bubbleId||'')===key&&(entry.tasks||[]).some(task=>String(task?.id||'')===id));
+ const archived=(S.taskHistory||[]).some(item=>String(item.taskId||item.id||'')===id);
+ if(!pending&&!archived){toast('This task is no longer available to delete.');return}
+ askConfirm('Delete task permanently','Delete this completed or dismissed task and remove it from every pending Bubble Undo step? This cannot be undone.',()=>{
+  window.LifeLinkBubbleWorkspace?.discardUndoForTask(S,id);
+  S.tasks=(S.tasks||[]).filter(item=>String(item.id)!==id);
+  S.taskHistory=(S.taskHistory||[]).filter(item=>String(item.taskId||item.id||'')!==id);
+  S.pageProgress=(S.pageProgress||[]).filter(item=>String(item.taskId||'')!==id);
+  (S.bubbles||[]).forEach(record=>{if(Array.isArray(record.taskIds))record.taskIds=record.taskIds.filter(value=>String(value)!==id)});
+  (S.notes||[]).forEach(note=>{if(Array.isArray(note.taskIds))note.taskIds=note.taskIds.filter(value=>String(value)!==id)});
+  save();render();toast('Task permanently deleted and removed from Bubble Undo history.');
+ });
+}
+function lifeLinkBubbleAIOrganise(bubbleId){
+ const key=String(bubbleId||''),tasks=lifeLinkBubbleTasksForAction(key,false);
+ if(!tasks.length){toast('This Bubble has no tasks to organise.');return}
+ const engine=window.LifeLinkBubbleEngine;if(engine)engine.bindState(S);
+ const resources=engine?.resourcesForBubble?engine.resourcesForBubble(key):[];
+ const events=engine?.eventsForBubble?engine.eventsForBubble(key):[];
+ const note=window.LifeLinkBubbleWorkspace?.noteForBubble(S,key);
+ const brief={
+  bubble:taskBubbleNameForId(key),
+  tasks:tasks.map(task=>({id:task.id,title:task.title,due:task.due||'',priority:task.pri||'Medium',completed:!!task.done,notes:String(task.notes||'').slice(0,700)})),
+  resources:resources.map(item=>({title:item.title||item.name||'Resource',kind:item.kind||item.type||'link'})),
+  events:events.map(item=>({title:item.title||'Calendar event',date:item.date||'',time:item.time||''})),
+  notes:String(note?.body||'').slice(0,1800)
+ };
+ const prompt='Organise this existing LifeLink Focus Bubble into a practical, prioritised next-step plan. Use only this supplied Bubble context: '+JSON.stringify(brief)+'. Return a concise sequence of actionable next steps, explain dependencies, identify which linked resources/events are relevant, and suggest a short progress checklist. Do not mark tasks complete or dismiss them, do not edit or create tasks/events/notes, and do not claim any provider sync occurred. Present proposed changes for my review only.';
+ const island=$('#island');
+ if(!island?.classList.contains('open')||islandMode!=='ai')openIsland('ai');
+ sendMsg(prompt);
+}
 const X=(i,b,clickEvent)=>{const taskId=String(i??''),t=S.tasks.find(x=>String(x.id)===taskId),delT=()=>{const current=S.tasks.find(x=>String(x.id)===taskId);if(!current){toast('This task is no longer available.');return}if(removeTask(current,'Deleted by user')){save();render();toast('Task deleted.')}};return{
  recentopen:()=>openRecentItem(i),
  workspaceSearchOpen:()=>{const id=String(i||''),[kind,...rest]=id.split(':'),recordId=rest.join(':'),found=quickCommandSearchCorpus().find(item=>item.id===id);if(!found){toast('That workspace item is no longer available.');return}if(kind==='task'){location.hash='#/task/'+encodeURIComponent(recordId);return}if(kind==='note'){U.nid=recordId;location.hash='#/notes';render();return}if(kind==='event'||kind==='google-event'){U.cm=new Date();location.hash='#/calendar';render();return}toast('This result cannot be opened directly yet.')},
@@ -12102,6 +12508,21 @@ const X=(i,b,clickEvent)=>{const taskId=String(i??''),t=S.tasks.find(x=>String(x
  recoveryTaskComplete:()=>{const task=S.tasks.find(x=>x.id===i);if(!task||task.done)return;const related=S.recoveryPlan&&S.recoveryPlan.steps.filter(x=>x.taskId===task.id);if(!related||!related.length||!related.every(x=>x.status==='done')){toast('Complete every recovery step for this task first.');return}askConfirm('Complete task','Mark "'+task.title+'" as completed?',()=>{completeTask(task);save();render();toast('Task completed')})},
  dismiss:()=>{if(!t||t.done)return;dismissTask(t)},
  bubbleworkspace:()=>openTaskFocusWorkspace(i),
+ bubbleOpen:()=>{const id=String(i||'');if(id)location.hash='#/task/'+encodeURIComponent(id)},
+ bubbleCompleteGroup:()=>lifeLinkBubbleCompleteGroup(String(b.dataset.bubbleId||i||'')),
+ bubbleDismissGroup:()=>lifeLinkBubbleDismissGroup(String(b.dataset.bubbleId||i||'')),
+ bubbleUndoGroup:()=>lifeLinkBubbleUndoGroup(String(b.dataset.bubbleId||i||'')),
+ bubbleDeleteUndoTask:()=>lifeLinkBubbleDeleteUndoTask(i,b.dataset.bubbleId),
+ bubbleAIOrganise:()=>lifeLinkBubbleAIOrganise(String(b.dataset.bubbleId||i||'')),
+ bubbleSwitchTask:()=>{const id=String(i||'');if(id)location.hash='#/task/'+encodeURIComponent(id)},
+ bubbleTaskToggle:()=>{const task=S.tasks.find(item=>String(item.id)===String(i));if(!task)return;const key=String(b.dataset.bubbleId||task.autoBubbleId||'');if(b.checked){if(window.LifeLinkBubbleWorkspace){const undo=window.LifeLinkBubbleWorkspace.recordUndo(S,key,'completed',[task]);if(undo)undo.bubbleTitle=taskBubbleNameForId(key)};if(completeTask(task)){save();render()}}else{if(reopenTask(task)){window.LifeLinkBubbleWorkspace?.discardUndoForTask(S,task.id);save();render()}}},
+ bubbleToggleItem:()=>{const key=String(b.dataset.bubbleId||''),kind=String(b.dataset.kind||'resource'),workspace=window.LifeLinkBubbleWorkspace;if(!workspace||!key||!workspace.setChecked(S,key,kind,i,b.checked))return;save();render()},
+ bubbleNoteMode:()=>{U.bubbleNoteMode=i==='write'?'write':'type';U.bubbleNoteId=String(b.dataset.noteId||U.bubbleNoteId||'');if(U.bubbleNoteMode==='write')U.noteInkTool=U.noteInkTool||'draw';render()},
+ bubbleNoteInkUndo:()=>{const note=S.notes.find(item=>String(item.id)===String(i));if(!note||!Array.isArray(note.inkStrokes)||!note.inkStrokes.length)return;note.inkStrokes.pop();save();render()},
+ bubbleNoteInkClear:()=>{const note=S.notes.find(item=>String(item.id)===String(i));if(!note||!Array.isArray(note.inkStrokes)||!note.inkStrokes.length)return;askConfirm('Clear Bubble handwriting','Remove all handwriting from this Bubble note?',()=>{note.inkStrokes=[];save();render()})},
+ bubbleReplaceResource:()=>{const key=String(b.dataset.bubbleId||''),oldId=String(i||''),engine=window.LifeLinkBubbleEngine;if(!key||!engine)return;engine.bindState(S);const options=(S.resources||[]).filter(item=>item&&item.url&&String(item.id)!==oldId&&!((item.bubbleIds||[]).map(String).includes(key))).map(item=>({value:String(item.id),label:String(item.title||item.url).slice(0,110)}));if(!options.length){toast('There are no replacement resources available.');return}ask('Replace Bubble resource',[['resource','Replacement','select',options]],{resource:options[0].value},data=>{const nextId=String(data.resource||'');if(!engine.linkResourceToBubble(nextId,key)){toast('The replacement could not be linked. The original resource was kept.');return}engine.unlinkResourceFromBubble(oldId,key);save();render();engine.openResource(nextId,{bubbleId:key,bubbleName:taskBubbleNameForId(key)});toast('Bubble resource replaced.')})},
+ bubbleReplaceEvent:()=>{const key=String(b.dataset.bubbleId||''),oldId=String(i||''),engine=window.LifeLinkBubbleEngine;if(!key||!engine)return;engine.bindState(S);const options=(S.events||[]).filter(item=>item&&!engine.eventIsPast(item)&&String(item.id)!==oldId&&!((item.bubbleIds||[]).map(String).includes(key))).map(item=>({value:String(item.id),label:String(item.title||'Calendar event').slice(0,90)+' · '+String(item.date||'No date')}));if(!options.length){toast('There are no replacement upcoming events available.');return}ask('Replace Bubble calendar event',[['event','Replacement event','select',options]],{event:options[0].value},data=>{const nextId=String(data.event||'');if(!engine.linkEventToBubble(nextId,key)){toast('The replacement event could not be linked. The original event was kept.');return}engine.unlinkEventFromBubble(oldId,key);save();render();toast('Bubble calendar event replaced.')})},
+
  bubbleSelectTask:()=>{const ids=new Set((Array.isArray(U.bubbleGroupSelection)?U.bubbleGroupSelection:[]).map(String));if(b.checked)ids.add(String(i));else ids.delete(String(i));U.bubbleGroupSelection=Array.from(ids);render()},
  bubbleClearSelection:()=>{U.bubbleGroupSelection=[];render()},
  bubbleCreateGroup:()=>{const ids=Array.from(new Set((Array.isArray(U.bubbleGroupSelection)?U.bubbleGroupSelection:[]).map(String))).filter(id=>(S.tasks||[]).some(task=>String(task.id)===id&&!task.done));if(ids.length<2){toast('Select at least two active tasks to create a Focus Bubble.');return}const engine=window.LifeLinkBubbleEngine;if(!engine){toast('The Bubble service is unavailable.');return}engine.bindState(S);ask('Create Focus Bubble',[['name','Bubble name*','text']],{name:'New Focus Bubble'},data=>{const name=String(data.name||'').trim();if(!name){toast('Enter a name for this Bubble.');return}const id=engine.createManualGroup(name,ids);if(!id){toast('The selected tasks could not be grouped.');return}U.bubbleGroupSelection=[];save();render();toast('Focus Bubble created. Its task and resource links are saved.')})},
@@ -12111,10 +12532,12 @@ const X=(i,b,clickEvent)=>{const taskId=String(i??''),t=S.tasks.find(x=>String(x
  bubbleOpenResource:()=>{if(window.LifeLinkBubbleEngine){window.LifeLinkBubbleEngine.bindState(S);const bubbleId=String(b.dataset.bubbleId||'');window.LifeLinkBubbleEngine.openResource(i,{bubbleId,bubbleName:taskBubbleNameForId(bubbleId),openExternal:!!(clickEvent?.ctrlKey&&clickEvent?.shiftKey)})}},
  taskBubbleOpenLink:()=>{let url;try{url=decodeURIComponent(String(i||''))}catch(error){toast('This Bubble link is invalid.');return}const safe=lpeSafePageUrl(url);if(!safe){toast('This Bubble link is no longer available.');return}const bubbleId=String(b.dataset.bubbleId||'');openBrowser(safe,{id:'bubble-page-link:'+safe,name:String(b.dataset.linkTitle||new URL(safe).hostname),url:safe,kind:'bubble-resource',openInNewPane:true,bubbleWindow:!!bubbleId,bubbleId,bubbleName:String(b.dataset.bubbleName||taskBubbleNameForId(bubbleId)),openExternal:!!(clickEvent?.ctrlKey&&clickEvent?.shiftKey)})},
  bubbleOpenEvent:()=>{const event=S.events.find(item=>String(item.id)===String(i));if(event){U.cm=new Date((event.date||ymd(new Date()))+'T00:00:00');location.hash='#/calendar'}},
+ bubbleAddResource:()=>{const key=String(b.dataset.bubbleId||'');if(!key){toast('This Bubble could not be identified.');return}const index=window.LifeLinkResourceIndex,engine=window.LifeLinkBubbleEngine;if(!index||!engine){toast('The Bubble resource service is unavailable.');return}engine.bindState(S);ask('Add link or app to Bubble',[['title','Name (optional)','text'],['url','URL*','text']],{},data=>{const raw=String(data.url||'').trim();if(!raw){toast('Enter a web address.');return}const url=/^https?:\/\//i.test(raw)?raw:'https://'+raw;let result;try{result=index.upsert(S,{sourceId:'lifelink:bubble:'+key,sourceItemId:uid(),type:'bubble-link',url,title:String(data.title||'').trim(),acquisition:'manual'})}catch(error){toast('That address could not be saved.');return}if(!result?.resource||!engine.linkResourceToBubble(result.resource.id,key)){toast('The link could not be attached to this Bubble.');return}save();render();toast('Link added to Bubble.')})},
+ bubbleCreateEvent:()=>{const key=String(b.dataset.bubbleId||'');if(!key){toast('This Bubble could not be identified.');return}ask('Add calendar event to Bubble',[['title','Event title*','text'],['date','Date*','date'],['time','Start time (optional)','time']],{},data=>{const title=String(data.title||'').trim(),date=String(data.date||'');if(!title||!isDate(date)){toast('Enter an event title and a valid date.');return}const time=String(data.time||'');if(time&&!isTime(time)){toast('Enter a valid event time.');return}const created={id:uid()};saveEv(created,{title,date,time});const saved=S.events.find(item=>String(item.id)===String(created.id))||S.events.find(item=>String(item.title||'').trim()===title&&String(item.date||'')===date&&String(item.time||'')===time);const engine=window.LifeLinkBubbleEngine;if(!saved||!engine){toast('The event was saved, but could not be linked to the Bubble.');return}engine.bindState(S);if(!engine.linkEventToBubble(saved.id,key)){toast('The event was saved, but could not be linked to the Bubble.');return}save();render();toast('Calendar event added to Bubble.')})},
  bubbleLinkResource:()=>{let key;try{key=decodeURIComponent(i)}catch(error){toast('This Bubble could not be identified.');return}const engine=window.LifeLinkBubbleEngine;if(!engine){toast('The Bubble linking service is unavailable.');return}engine.bindState(S);engine.reconcile(S);engine.ensureBubble?.(key);const options=S.resources.filter(item=>item&&item.url&&!((item.bubbleIds||[]).includes(key))).map(item=>({value:String(item.id),label:String(item.title||item.url).slice(0,110)}));if(!options.length){save();render();toast('There are no unlinked resources available.');return}ask('Link resource to Bubble',[['resource','Resource','select',options]],{resource:options[0].value},data=>{const id=String(data.resource||'');if(engine.linkResourceToBubble(id,key)){save();render();engine.openResource(id,{bubbleId:key,bubbleName:taskBubbleNameForId(key)});toast('Resource linked to Bubble and opened in WebView2.')}else toast('The resource could not be linked. Please try again.')})},
  bubbleUnlinkResource:()=>{const key=b.dataset.bubbleId||b.closest('.bub-group')?.querySelector('.bub-group-toggle')?.dataset.i;if(!key)return;const engine=window.LifeLinkBubbleEngine;if(engine){engine.bindState(S);if(engine.unlinkResourceFromBubble(i,decodeURIComponent(key))){save();render()}}},
  bubbleLinkEvent:()=>{let key;try{key=decodeURIComponent(i)}catch(error){toast('This Bubble could not be identified.');return}const engine=window.LifeLinkBubbleEngine;if(!engine){toast('The Bubble linking service is unavailable.');return}engine.bindState(S);engine.reconcile(S);engine.ensureBubble?.(key);const options=S.events.filter(item=>item&&!engine.eventIsPast(item)&&!((item.bubbleIds||[]).includes(key))).map(item=>({value:String(item.id),label:String(item.title||'Calendar event').slice(0,90)+' · '+String(item.date||'No date')}));if(!options.length){save();render();toast('There are no upcoming unlinked calendar events available.');return}ask('Link calendar event to Bubble',[['event','Calendar event','select',options]],{event:options[0].value},data=>{const id=String(data.event||'');if(engine.linkEventToBubble(id,key)){save();render();const event=S.events.find(item=>String(item.id)===id);const bubbleName=taskBubbleNameForId(key);const links=event?taskBubbleEventLinks(event):[];links.forEach((link,index)=>openBrowser(link.url,{id:'bubble-event:'+id+':'+index,name:link.title,url:link.url,kind:'bubble-resource',openInNewPane:true,bubbleWindow:true,bubbleId:key,bubbleName}));toast(links.length?'Calendar event linked and its links opened in WebView2.':'Calendar event linked to Bubble.')}else toast('The calendar event could not be linked.')})},
- bubbleUnlinkEvent:()=>{const key=b.closest('.bub-group')?.querySelector('.bub-group-toggle')?.dataset.i;if(!key)return;const engine=window.LifeLinkBubbleEngine;if(engine){engine.bindState(S);if(engine.unlinkEventFromBubble(i,decodeURIComponent(key))){save();render()}}},
+ bubbleUnlinkEvent:()=>{const key=b.dataset.bubbleId||b.closest('.bub-group')?.dataset.bubbleId||b.closest('.bub-group')?.querySelector('.bub-group-toggle')?.dataset.i;if(!key)return;const engine=window.LifeLinkBubbleEngine;if(engine){engine.bindState(S);if(engine.unlinkEventFromBubble(i,decodeURIComponent(key))){save();render()}}},
   bubblecollapse:()=>{let key;try{key=decodeURIComponent(i)}catch(error){return}const panel=b.closest('.bub-group'),body=panel&&panel.querySelector('.bub-group-content');if(!panel||!body)return;U.taskGroupsCollapsed=U.taskGroupsCollapsed||{};const collapsed=!panel.classList.contains('is-collapsed');U.taskGroupsCollapsed[key]=collapsed;b.setAttribute('aria-expanded',String(!collapsed));animateBubbleGroup(panel,body,collapsed)},
  todoSection:()=>{if(!['events','tasks'].includes(i))return;const panel=b.closest('.todo-section'),body=panel?.querySelector('.todo-section-body');if(!panel||!body)return;U.todoSections=U.todoSections||{};const collapsed=!panel.classList.contains('is-collapsed');U.todoSections[i]=collapsed;b.setAttribute('aria-expanded',String(!collapsed));animateTodoDisclosure(panel,body,collapsed)},
  todoEventGroup:()=>{let key;try{key=decodeURIComponent(i)}catch(error){return}const panel=b.closest('.todo-event-group'),body=panel?.querySelector('.todo-event-group-body');if(!panel||!body)return;U.todoEventGroups=U.todoEventGroups||{};const collapsed=!panel.classList.contains('is-collapsed');U.todoEventGroups[key]=collapsed;b.setAttribute('aria-expanded',String(!collapsed));animateTodoDisclosure(panel,body,collapsed)},
@@ -12303,7 +12726,8 @@ document.addEventListener('click',event=>{
 },true);
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target?.id==='google-app-search'&&S?.loggedIn){e.preventDefault();googleServiceQuery=e.target.value.trim();refreshGoogleService(googleServiceQuery)}});
 document.addEventListener('input',e=>{if(!S.loggedIn)return;const el=e.target;if(el instanceof HTMLSelectElement)return;const id=el.id,v=el.value,t=S.tasks.find(x=>x.id==U.tid),n=S.notes.find(x=>x.id==U.nid);
- if(id==='google-service-search'){filterGoogleServices(v)}else if(id==='google-app-search'){googleServiceQuery=v}else if(id=='q'){U.q=v;tl()}else if(id=='f'){U.f=v;tl()}else if(id==='todo-range'){U.todoRange=v;tl()}else if(id=='aq'){U.aq=v;al()}else if(id=='nq'){U.nq=v;nl()}else if(id=='cv'){U.cv=v;render()}
+ if(id==='bubble-note-body'||id==='bubble-note-title'){const note=(S.notes||[]).find(item=>String(item.id)===String(el.dataset.noteId||U.bubbleNoteId||''));if(note){note[id==='bubble-note-title'?'title':'body']=v;note.ts=Date.now();save({silent:true})}}
+ else if(id==='google-service-search'){filterGoogleServices(v)}else if(id==='google-app-search'){googleServiceQuery=v}else if(id=='q'){U.q=v;tl()}else if(id=='f'){U.f=v;tl()}else if(id==='todo-range'){U.todoRange=v;tl()}else if(id=='aq'){U.aq=v;al()}else if(id=='nq'){U.nq=v;nl()}else if(id=='cv'){U.cv=v;render()}
  else if((id=='nt'||id=='nb')&&n){n[id=='nt'?'title':'body']=v;n.ts=Date.now();save();$('#sv').textContent='Saved '+new Date().toLocaleTimeString();nl()}
  else if(id=='wn'&&t){t.notes=v;microsoftSyncQueueTask(t);googleSyncQueueTask(t);save()}else if(id=='wp'&&t){t.prog=+v;$('#wpv').textContent=v+'%';save()}else if(id==='settings-profile-name'||id==='island-profile-name'){S.name=v.trim()||'User';save();updateAvatar()}else if(id==='ai-learn-enabled'){S.aiLearning.enabled=el.checked;save();toast(el.checked?'Adaptive learning enabled':'Adaptive learning paused')}});
 
@@ -13291,6 +13715,7 @@ window.loadCollaborationMode = async function(button) {
 <script src="./lifelink-browser-vault.js"></script>
 <script src="./lifelink-resource-index.js"></script>
 <script src="./lifelink-resource-graph.js"></script>
+<script src="./lifelink-bubble-workspace.js"></script>
 <script src="./lifelink-bubble-engine.js"></script>
 <script src="./lifelink-page-intelligence.js"></script>
 <script src="./lifelink-integrations.js"></script>

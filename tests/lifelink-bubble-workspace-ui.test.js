@@ -1,0 +1,86 @@
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+
+const root = path.join(__dirname, '..');
+const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+const worker = fs.readFileSync(path.join(root, 'service-worker.js'), 'utf8');
+const engine = fs.readFileSync(path.join(root, 'lifelink-bubble-engine.js'), 'utf8');
+const moduleSource = fs.readFileSync(path.join(root, 'lifelink-bubble-workspace.js'), 'utf8');
+const homeStart = html.indexOf('function bubbleGroup(group,index){');
+const homeEnd = html.indexOf('function taskAiLogHtml(task){', homeStart);
+const pageStart = html.indexOf('function renderTaskBubblePage(taskId){');
+const pageEnd = html.indexOf('function openTaskFocusWorkspace(', pageStart);
+assert.ok(homeStart >= 0 && homeEnd > homeStart, 'Home Bubble cards must have an independently testable renderer');
+assert.ok(pageStart >= 0 && pageEnd > pageStart, 'Home and WebView2 must share the same expanded Bubble route renderer');
+const home = html.slice(homeStart, homeEnd);
+const page = html.slice(pageStart, pageEnd);
+const scriptOrder = [
+  html.indexOf('<script src="./lifelink-bubble-workspace.js"></script>'),
+  html.indexOf('<script src="./lifelink-bubble-engine.js"></script>')
+];
+assert.ok(scriptOrder[0] >= 0 && scriptOrder[0] < scriptOrder[1],
+  'Bubble workspace helpers must load before the Bubble engine can trigger an initial render');
+
+assert.ok(home.includes('Linked Resources:'), 'Home Bubble cards must label the shared Linked Resources container');
+assert.ok(html.includes('.bubble-home-linked{display:grid;grid-template-columns:minmax(0,1fr)'),
+  'Home Links and Calendar Events must stack in one shared Linked Resources container');
+for (const feature of [
+  'bubble-home-linked', 'bubble-home-panel', 'bubble-home-actions',
+  'bubbleCompleteGroup', 'bubbleDismissGroup', 'bubbleAIOrganise',
+  'bubbleLinkResource', 'bubbleLinkEvent', 'bubbleToggleItem',
+  'bubbleReplaceResource', 'bubbleReplaceEvent', 'Focus workspace'
+]) assert.ok(home.includes(feature), 'Home Bubble view must provide ' + feature);
+
+for (const feature of [
+  'task-bubble-layout', 'task-bubble-progress-track', 'task-bubble-progress-fill',
+  'task-bubble-notes-toolbar', 'bubble-note-body', 'note-ink-canvas',
+  'task-bubble-resources-grid', 'Links &amp; Apps', 'Calendar',
+  'task-bubble-switcher', 'Switch Tasks', 'bubbleUndoGroup',
+  'bubbleCompleteGroup', 'bubbleDismissGroup'
+]) assert.ok(page.includes(feature), 'Expanded Bubble must provide ' + feature);
+
+for (const action of [
+  'bubbleCompleteGroup:()=>lifeLinkBubbleCompleteGroup',
+  'bubbleDismissGroup:()=>lifeLinkBubbleDismissGroup',
+  'bubbleUndoGroup:()=>lifeLinkBubbleUndoGroup',
+  'bubbleAIOrganise:()=>lifeLinkBubbleAIOrganise',
+  'bubbleToggleItem:()=>',
+  'bubbleReplaceResource:()=>',
+  'bubbleReplaceEvent:()=>',
+  'bubbleNoteMode:()=>'
+]) assert.ok(html.includes(action), 'Bubble controls must have a live action handler: ' + action);
+
+assert.match(moduleSource, /function progress\(/, 'the shared module must compute Bubble progress');
+assert.match(moduleSource, /function ensureNote\(/, 'Bubble notes must be created and reused through shared state');
+assert.match(moduleSource, /function recordUndo\(/, 'group actions must capture an undo snapshot');
+assert.ok(html.includes("function lifeLinkBubbleDeleteUndoTask(taskId,bubbleId)"),
+  "dismissed tasks must have an explicit permanent-delete path");
+assert.ok(html.includes("bubbleDeleteUndoTask:()=>lifeLinkBubbleDeleteUndoTask"),
+  "archived Home and expanded task rows must expose permanent deletion");
+assert.ok(html.includes("lifeLinkBubblePrepareProviderUndo(snapshot,entry.outcome)"),
+  "Undo must prepare provider-specific task restoration before queueing the restored task");
+assert.ok(html.includes("Keep Google pendingDeletes intact") && html.includes("Preserve Microsoft pendingDeletes as well"),
+  "Undo must preserve provider delete queues so the old remote task is deleted before a restored task is recreated");
+assert.ok(html.includes("link.taskId='';link.remoteDeleted=true;"),
+  "Undo after a dismissal must clear deleted provider IDs so restored tasks are created under fresh remote IDs");
+assert.ok(html.includes("Linked Resources:"),
+  "the Home Bubble card must show the shared Linked Resources container");
+assert.match(html, /workspace\.recordUndo\(S,key,'completed'/,
+  'Bubble completion must create an undo snapshot before mutating tasks');
+assert.match(html, /workspace\.recordUndo\(S,key,'dismissed'/,
+  'Bubble dismissal must create an undo snapshot before removing tasks');
+assert.match(html, /LifeLinkBubbleWorkspace\?\.discardUndoForTask\(S,taskId\)/,
+  'permanent task deletion must remove that task from all Bubble undo snapshots');
+assert.match(html, /workspace\.ensureNote\(S,bubbleId,title/,
+  'Bubble notes must be real Notes-tab records associated by Bubble ID');
+assert.match(worker, /const VERSION = "v34-bubble-workspace-refresh"/,
+  'the offline app shell must advance its cache when Bubble workspace code changes');
+assert.match(worker, /new URL\("lifelink-bubble-workspace\.js", APP_BASE\)\.href/,
+  'the Bubble workspace module must be available to offline and installed clients');
+for (const declaration of [
+  '.task-bubble-layout', '.task-bubble-switcher', '.task-bubble-resources-grid',
+  '.bubble-home-linked', '@media(max-width:620px)'
+]) assert.ok(html.includes(declaration), 'Bubble responsive styles must include ' + declaration);
+
+console.log('LifeLink Home and expanded Bubble workspace structure, action wiring and offline assets passed.');
