@@ -1814,6 +1814,19 @@ public partial class MainWindow : Window
                             insertIndex ?? _workspacePanes.Count,
                             usePrimaryView: _workspacePanes.Count == 0);
                     }
+
+                    // Publish Bubble identity before releasing the gate. A second
+                    // request can now deduplicate against this pane even if it arrives
+                    // before the first request finishes its navigation setup.
+                    if (!reusedExistingBubblePane && isBubbleWindow)
+                    {
+                        pane.IsBubbleWindow = true;
+                        pane.BubbleResourceUrl = target.AbsoluteUri;
+                        pane.BubbleId = bubbleId;
+                        pane.BubbleName = string.IsNullOrWhiteSpace(bubbleName)
+                            ? "Task Bubble"
+                            : bubbleName.Trim()[..Math.Min(bubbleName.Trim().Length, 80)];
+                    }
                 }
                 finally
                 {
