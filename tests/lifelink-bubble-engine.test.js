@@ -200,6 +200,13 @@ assert.ok(appHtml.includes("data-bubble-name=\"'+esc(title)+'\"") &&
 assert.match(engineSource, /bubbleName:\s*String\(options\?\.bubbleName\s*\|\|\s*"Task Bubble"\)/,
   'resource opens must preserve the human-readable Bubble name as well as its ID');
 
+assert.ok(appHtml.includes('data-a="bubbleRename"') && appHtml.includes("engine.renameBubble(key,name)"),
+  'the Task Bubble page must expose a working rename action');
+assert.ok(appHtml.includes('data-a="bubbleMerge"') && appHtml.includes("engine.mergeBubbles(key,target)"),
+  'the Task Bubble page must expose a working merge action');
+assert.ok(appHtml.includes('data-a="bubbleSplitTask"') && appHtml.includes("engine.splitTaskFromBubble(key,taskId)"),
+  'multi-task Bubbles must expose a working split-task action');
+
 const legacyResourceState = {
   p: { automaticBubbles: false },
   tasks: [{ id: 'legacy-task', title: 'Legacy chemistry guide', links: [
@@ -258,5 +265,66 @@ assert.equal(engine.acceptSuggestion(pendingSuggestion.id), true,
 assert.equal(pendingSuggestion.status, 'accepted');
 assert.ok(engine.resourcesForBubble(pendingSuggestion.bubbleId).some(item => item.id === pendingSuggestion.resourceId),
   'accepting a suggestion must persist the many-to-many resource/Bubble link');
+
+// Exercise the manual Bubble operations exposed by the Task Bubble page.
+const manualState = {
+  p: { automaticBubbles: true },
+  tasks: [
+    { id: 'manual-one', title: 'Plan mathematics assignment', sid: 'manual-maths', createdAt: now - 2000, links: [] },
+    { id: 'manual-two', title: 'Research mathematics assignment', sid: 'manual-maths', createdAt: now - 1000, links: [] },
+    { id: 'manual-three', title: 'Draft history essay', sid: 'manual-history', createdAt: now, links: [] }
+  ],
+  events: [], links: [], pageProgress: [], recentlyOpened: [], customApps: [], apps: [],
+  bubbles: [], resources: [], bubbleSuggestions: [], resourcePreferences: {},
+  bubbleEngine: { version: 1, lastReconciledAt: 0 }
+};
+engine.bindState(manualState);
+engine.reconcile(manualState);
+const mathsBubble = manualState.bubbles.find(item => (item.taskIds || []).includes('manual-one'));
+const historyBubble = manualState.bubbles.find(item => (item.taskIds || []).includes('manual-three'));
+assert.ok(mathsBubble && historyBubble && mathsBubble.id !== historyBubble.id,
+  'manual management fixture must begin with two distinct automatic Bubbles');
+const soloResource = {
+  id: 'manual-resource-solo', title: 'Maths worksheet', url: 'https://manual.example/worksheet',
+  taskIds: ['manual-two'], bubbleIds: [mathsBubble.id]
+};
+const sharedResource = {
+  id: 'manual-resource-shared', title: 'Maths course outline', url: 'https://manual.example/course',
+  taskIds: ['manual-one', 'manual-two'], bubbleIds: [mathsBubble.id]
+};
+manualState.resources.push(soloResource, sharedResource);
+mathsBubble.resourceIds = [soloResource.id, sharedResource.id];
+assert.equal(engine.renameBubble(mathsBubble.id, 'Maths focus'), true,
+  'users must be able to rename a Bubble');
+assert.equal(mathsBubble.title, 'Maths focus');
+assert.equal(mathsBubble.titleManual, true);
+const splitId = engine.splitTaskFromBubble(mathsBubble.id, 'manual-two');
+assert.ok(splitId && splitId !== mathsBubble.id,
+  'a task in a multi-task Bubble must be separable into its own Bubble');
+assert.deepEqual(Array.from(mathsBubble.taskIds), ['manual-one']);
+assert.equal(manualState.tasks.find(item => item.id === 'manual-two').autoBubbleId, splitId);
+assert.deepEqual(Array.from(soloResource.bubbleIds), [splitId],
+  'a resource used only by the separated task must move with that task');
+assert.deepEqual(Array.from(sharedResource.bubbleIds).sort(), [mathsBubble.id, splitId].sort(),
+  'a resource shared with tasks left behind must remain linked to both Bubbles');
+engine.reconcile(manualState);
+assert.ok(manualState.bubbles.some(item => item.id === splitId),
+  'manual split assignments must survive automatic reconciliation');
+assert.equal(engine.mergeBubbles(splitId, historyBubble.id), true,
+  'users must be able to merge one Bubble into another');
+assert.ok(!manualState.bubbles.some(item => item.id === splitId),
+  'the source Bubble must be removed after a successful merge');
+assert.ok(manualState.tasks.find(item => item.id === 'manual-two').bubbleIds.includes(historyBubble.id),
+  'merged tasks must be reassigned to the destination Bubble');
+assert.ok(soloResource.bubbleIds.includes(historyBubble.id),
+  'resources belonging to a merged Bubble must follow it into the destination');
+assert.ok(sharedResource.bubbleIds.includes(mathsBubble.id) && sharedResource.bubbleIds.includes(historyBubble.id),
+  'resources still used by the source Bubble must retain that relationship after merging');
+engine.reconcile(manualState);
+assert.ok(historyBubble.taskIds.includes('manual-two') && historyBubble.taskIds.includes('manual-three'),
+  'manual merge assignments must persist across subsequent reconciliation');
+assert.equal(engine.renameBubble(historyBubble.id, 'Combined work'), true,
+  'merged Bubbles must remain renameable');
+assert.equal(historyBubble.title, 'Combined work');
 
 console.log('LifeLink Task Bubble Engine and Bubble UI tests passed.');
