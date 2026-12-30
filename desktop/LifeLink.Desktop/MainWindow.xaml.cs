@@ -634,7 +634,7 @@ public partial class MainWindow : Window
         {
             Margin = new Thickness(0),
             CornerRadius = new CornerRadius(18),
-            Background = Brushes.White,
+            Background = new SolidColorBrush(_lastViewerThemeDark == true ? Color.FromRgb(13, 14, 18) : Colors.White),
             BorderBrush = Brushes.Transparent,
             BorderThickness = new Thickness(0),
             ClipToBounds = true,
@@ -879,7 +879,7 @@ public partial class MainWindow : Window
             ResizeDirection = GridResizeDirection.Columns,
             ResizeBehavior = GridResizeBehavior.PreviousAndNext,
             ShowsPreview = true,
-            Background = new SolidColorBrush(Color.FromRgb(205, 216, 232)),
+            Background = new SolidColorBrush(_lastViewerThemeDark == true ? Color.FromRgb(55, 62, 74) : Color.FromRgb(205, 216, 232)),
             Cursor = Cursors.SizeWE,
             Focusable = false,
             IsTabStop = false
@@ -900,7 +900,7 @@ public partial class MainWindow : Window
             ResizeDirection = GridResizeDirection.Rows,
             ResizeBehavior = GridResizeBehavior.PreviousAndNext,
             ShowsPreview = true,
-            Background = new SolidColorBrush(Color.FromRgb(205, 216, 232)),
+            Background = new SolidColorBrush(_lastViewerThemeDark == true ? Color.FromRgb(55, 62, 74) : Color.FromRgb(205, 216, 232)),
             Cursor = Cursors.SizeNS,
             Focusable = false,
             IsTabStop = false
@@ -3363,6 +3363,12 @@ public partial class MainWindow : Window
         AppBottomBar.Background = panel;
         AppBottomBar.BorderBrush = edge;
         AppBottomBackdrop.Background = homeBackdrop;
+        var workspaceSurface = new SolidColorBrush(dark ? Color.FromRgb(13, 14, 18) : Colors.White);
+        foreach (var pane in _workspacePanes)
+            pane.Frame.Background = workspaceSurface;
+        var workspaceDivider = new SolidColorBrush(dark ? Color.FromRgb(55, 62, 74) : Color.FromRgb(205, 216, 232));
+        foreach (var splitter in BrowserWorkspaceGrid.Children.OfType<GridSplitter>())
+            splitter.Background = workspaceDivider;
         BottomBarAppsButton.Foreground = foreground;
         BottomBarHideButton.Foreground = foreground;
         foreach (var button in new[]
@@ -3668,6 +3674,12 @@ public partial class MainWindow : Window
             Activate();
             Topmost = true;
             Topmost = false;
+            var dark = _lastViewerThemeDark == true;
+            var historyForeground = new SolidColorBrush(dark ? Colors.White : Color.FromRgb(32, 41, 56));
+            var historyMuted = new SolidColorBrush(dark ? Color.FromRgb(160, 174, 195) : Color.FromRgb(100, 116, 139));
+            var historySurface = new SolidColorBrush(dark ? Color.FromRgb(15, 23, 42) : Color.FromRgb(247, 249, 253));
+            var historyCard = new SolidColorBrush(dark ? Color.FromRgb(27, 39, 59) : Colors.White);
+            var historyBorder = new SolidColorBrush(dark ? Color.FromRgb(52, 70, 98) : Color.FromRgb(220, 228, 239));
             var window = new Window
             {
                 Title = "LifeLink · Browsing history",
@@ -3677,20 +3689,20 @@ public partial class MainWindow : Window
                 MinWidth = 420,
                 MinHeight = 420,
                 WindowStartupLocation = WindowStartupLocation.CenterOwner,
-                Background = new SolidColorBrush(Color.FromRgb(15, 23, 42)),
-                Foreground = Brushes.White,
+                Background = historySurface,
+                Foreground = historyForeground,
                 FontFamily = new System.Windows.Media.FontFamily("Segoe UI"),
                 ShowInTaskbar = false,
                 Topmost = true
             };
             var root = new DockPanel { Margin = new Thickness(22) };
             var heading = new StackPanel { Margin = new Thickness(0, 0, 0, 16) };
-            heading.Children.Add(new TextBlock { Text = "Browsing history", FontSize = 24, FontWeight = FontWeights.SemiBold, Foreground = Brushes.White });
-            heading.Children.Add(new TextBlock { Text = "Your encrypted LifeLink WebView2 history", Margin = new Thickness(0, 5, 0, 0), FontSize = 12, Foreground = new SolidColorBrush(Color.FromRgb(160, 174, 195)) });
+            heading.Children.Add(new TextBlock { Text = "Browsing history", FontSize = 24, FontWeight = FontWeights.SemiBold, Foreground = historyForeground });
+            heading.Children.Add(new TextBlock { Text = "Your encrypted LifeLink WebView2 history", Margin = new Thickness(0, 5, 0, 0), FontSize = 12, Foreground = historyMuted });
             DockPanel.SetDock(heading, Dock.Top);
             root.Children.Add(heading);
 
-            var close = new Button { Content = "Close", Padding = new Thickness(16, 8, 16, 8), Margin = new Thickness(0, 14, 0, 0), HorizontalAlignment = HorizontalAlignment.Right, Background = new SolidColorBrush(Color.FromRgb(47, 69, 102)), Foreground = Brushes.White, BorderThickness = new Thickness(0) };
+            var close = new Button { Content = "Close", Padding = new Thickness(16, 8, 16, 8), Margin = new Thickness(0, 14, 0, 0), HorizontalAlignment = HorizontalAlignment.Right, Background = new SolidColorBrush(dark ? Color.FromRgb(47, 69, 102) : Color.FromRgb(230, 237, 247)), Foreground = historyForeground, BorderBrush = historyBorder, BorderThickness = new Thickness(1) };
             close.Click += (_, _) => window.Close();
             DockPanel.SetDock(close, Dock.Bottom);
             root.Children.Add(close);
@@ -3698,7 +3710,7 @@ public partial class MainWindow : Window
             var list = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Hidden, HorizontalScrollBarVisibility = ScrollBarVisibility.Hidden };
             var items = new StackPanel();
             if (entries.Length == 0)
-                items.Children.Add(new TextBlock { Text = "No saved browsing history yet.", Foreground = new SolidColorBrush(Color.FromRgb(185, 198, 216)), Margin = new Thickness(4, 18, 4, 4) });
+                items.Children.Add(new TextBlock { Text = "No saved browsing history yet.", Foreground = historyMuted, Margin = new Thickness(4, 18, 4, 4) });
             foreach (var entry in entries)
             {
                 var card = new Button
@@ -3706,17 +3718,17 @@ public partial class MainWindow : Window
                     HorizontalContentAlignment = HorizontalAlignment.Stretch,
                     Padding = new Thickness(13, 11, 13, 11),
                     Margin = new Thickness(0, 0, 0, 8),
-                    Background = new SolidColorBrush(Color.FromRgb(27, 39, 59)),
-                    Foreground = Brushes.White,
-                    BorderBrush = new SolidColorBrush(Color.FromRgb(52, 70, 98)),
+                    Background = historyCard,
+                    Foreground = historyForeground,
+                    BorderBrush = historyBorder,
                     BorderThickness = new Thickness(1),
                     Content = new StackPanel
                     {
                         Children =
                         {
                             new TextBlock { Text = entry.Title, FontSize = 13, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis },
-                            new TextBlock { Text = entry.Url, FontSize = 11, Foreground = new SolidColorBrush(Color.FromRgb(155, 174, 199)), TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 4, 0, 0) },
-                            new TextBlock { Text = entry.VisitedAt > 0 ? DateTimeOffset.FromUnixTimeMilliseconds(entry.VisitedAt).ToLocalTime().ToString("ddd, d MMM · h:mm tt") : "", FontSize = 10, Foreground = new SolidColorBrush(Color.FromRgb(128, 148, 175)), Margin = new Thickness(0, 5, 0, 0) }
+                            new TextBlock { Text = entry.Url, FontSize = 11, Foreground = historyMuted, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 4, 0, 0) },
+                            new TextBlock { Text = entry.VisitedAt > 0 ? DateTimeOffset.FromUnixTimeMilliseconds(entry.VisitedAt).ToLocalTime().ToString("ddd, d MMM · h:mm tt") : "", FontSize = 10, Foreground = historyMuted, Margin = new Thickness(0, 5, 0, 0) }
                         }
                     }
                 };
@@ -3861,6 +3873,12 @@ public partial class MainWindow : Window
 
     private string? ShowBrowserVaultPassphraseDialog(bool exists)
     {
+        var dark = _lastViewerThemeDark == true;
+        var dialogForeground = new SolidColorBrush(dark ? Color.FromRgb(245, 245, 247) : Color.FromRgb(28, 37, 54));
+        var dialogMuted = new SolidColorBrush(dark ? Color.FromRgb(170, 181, 198) : Color.FromRgb(86, 98, 119));
+        var dialogSurface = new SolidColorBrush(dark ? Color.FromRgb(24, 27, 34) : Color.FromRgb(247, 249, 253));
+        var inputSurface = new SolidColorBrush(dark ? Color.FromRgb(37, 41, 49) : Colors.White);
+        var inputBorder = new SolidColorBrush(dark ? Color.FromRgb(76, 84, 98) : Color.FromRgb(205, 216, 232));
         var dialog = new Window
         {
             Title = exists ? "Unlock Browser Vault" : "Create Browser Vault",
@@ -3871,7 +3889,8 @@ public partial class MainWindow : Window
             WindowStartupLocation = WindowStartupLocation.CenterOwner,
             ResizeMode = ResizeMode.NoResize,
             ShowInTaskbar = false,
-            Background = new SolidColorBrush(Color.FromRgb(247, 249, 253)),
+            Background = dialogSurface,
+            Foreground = dialogForeground,
             WindowStyle = WindowStyle.ToolWindow
         };
 
@@ -3881,7 +3900,7 @@ public partial class MainWindow : Window
             Text = exists ? "Unlock your Browser Vault" : "Create your Browser Vault passphrase",
             FontSize = 18,
             FontWeight = FontWeights.SemiBold,
-            Foreground = new SolidColorBrush(Color.FromRgb(28, 37, 54)),
+            Foreground = dialogForeground,
             Margin = new Thickness(0, 0, 0, 8)
         });
         panel.Children.Add(new TextBlock
@@ -3890,7 +3909,7 @@ public partial class MainWindow : Window
                 ? "Enter the passphrase for your encrypted browser data. Your website remains open."
                 : "Use at least 12 characters and confirm your passphrase. LifeLink cannot recover a forgotten passphrase.",
             TextWrapping = TextWrapping.Wrap,
-            Foreground = new SolidColorBrush(Color.FromRgb(86, 98, 119)),
+            Foreground = dialogMuted,
             Margin = new Thickness(0, 0, 0, 16)
         });
 
@@ -3899,7 +3918,10 @@ public partial class MainWindow : Window
             MinHeight = 40,
             Padding = new Thickness(10, 7, 10, 7),
             FontSize = 14,
-            Margin = new Thickness(0, 0, 0, 10)
+            Margin = new Thickness(0, 0, 0, 10),
+            Background = inputSurface,
+            Foreground = dialogForeground,
+            BorderBrush = inputBorder
         };
         panel.Children.Add(password);
 
@@ -3911,14 +3933,17 @@ public partial class MainWindow : Window
                 MinHeight = 40,
                 Padding = new Thickness(10, 7, 10, 7),
                 FontSize = 14,
-                Margin = new Thickness(0, 0, 0, 10)
+                Margin = new Thickness(0, 0, 0, 10),
+                Background = inputSurface,
+                Foreground = dialogForeground,
+                BorderBrush = inputBorder
             };
             panel.Children.Add(confirmation);
         }
 
         var error = new TextBlock
         {
-            Foreground = Brushes.Firebrick,
+            Foreground = new SolidColorBrush(dark ? Color.FromRgb(255, 130, 130) : Colors.Firebrick),
             TextWrapping = TextWrapping.Wrap,
             Margin = new Thickness(0, 0, 0, 10)
         };
@@ -3934,13 +3959,19 @@ public partial class MainWindow : Window
             Content = "Cancel",
             MinWidth = 90,
             Margin = new Thickness(0, 0, 8, 0),
-            IsCancel = true
+            IsCancel = true,
+            Background = inputSurface,
+            Foreground = dialogForeground,
+            BorderBrush = inputBorder
         };
         var submit = new Button
         {
             Content = exists ? "Unlock" : "Create vault",
             MinWidth = 110,
-            IsDefault = true
+            IsDefault = true,
+            Background = new SolidColorBrush(dark ? Color.FromRgb(53, 103, 183) : Color.FromRgb(63, 112, 207)),
+            Foreground = Brushes.White,
+            BorderBrush = new SolidColorBrush(dark ? Color.FromRgb(77, 128, 208) : Color.FromRgb(63, 112, 207))
         };
         string? result = null;
         submit.Click += (_, _) =>

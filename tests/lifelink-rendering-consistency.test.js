@@ -262,6 +262,18 @@ for (const property of [
 ]) assert.ok(viewerTheme.includes(property), 'native light/dark theme must update ' + property);
 assert.match(viewerTheme, /Background = new SolidColorBrush\(dark[\s\S]*?Color\.FromRgb\(9, 10, 13\)/,
   'the native desktop window background must follow dark mode');
+assert.ok(viewerTheme.includes('var workspaceSurface = new SolidColorBrush(dark ? Color.FromRgb(13, 14, 18) : Colors.White);'),
+  'existing WebView2 workspace panes must switch away from white backing surfaces in dark mode');
+assert.ok(viewerTheme.includes('foreach (var splitter in BrowserWorkspaceGrid.Children.OfType<GridSplitter>())'),
+  'existing workspace splitters must refresh their palette when the theme changes');
+assert.ok(desktopCode.includes('Background = new SolidColorBrush(_lastViewerThemeDark == true ? Color.FromRgb(55, 62, 74) : Color.FromRgb(205, 216, 232))'),
+  'newly created workspace splitters must use a dark-appropriate divider surface');
+assert.ok(desktopCode.includes('var historySurface = new SolidColorBrush(dark ? Color.FromRgb(15, 23, 42) : Color.FromRgb(247, 249, 253));') &&
+  desktopCode.includes('var historyCard = new SolidColorBrush(dark ? Color.FromRgb(27, 39, 59) : Colors.White);'),
+  'the browsing-history window and its cards must follow the selected native theme');
+assert.ok(desktopCode.includes('var dialogSurface = new SolidColorBrush(dark ? Color.FromRgb(24, 27, 34) : Color.FromRgb(247, 249, 253));') &&
+  desktopCode.includes('var inputSurface = new SolidColorBrush(dark ? Color.FromRgb(37, 41, 49) : Colors.White);'),
+  'the Browser Vault passphrase dialog and password fields must follow the selected native theme');
 assert.match(desktopCode, /var dark = _lastViewerThemeDark == true;/,
   'runtime-generated WebView2 app and window cards must use the currently selected palette');
 const railResize = desktopCode.match(/private void AppOverlayCanvas_SizeChanged\(object sender, SizeChangedEventArgs e\)\s*\{([\s\S]*?)\n    \}/);
