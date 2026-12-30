@@ -21,8 +21,8 @@ vm.runInNewContext(engineSource, context);
 const engine = window.LifeLinkBubbleEngine;
 assert.ok(engine, 'Bubble Engine API must initialise');
 
-const appHtml = fs.readFileSync('index.html', 'utf8');
-assert.ok(appHtml.includes("id:String(link.id||link.u||link.url||index)"),
+const quicklinkAppHtml = fs.readFileSync('index.html', 'utf8');
+assert.ok(quicklinkAppHtml.includes("id:String(link.id||link.u||link.url||index)"),
   'the full Resource Index snapshot must use the same raw stable quicklink item ID as the Bubble Engine');
 const now = Date.now();
 const dayOffset = days => {
