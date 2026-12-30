@@ -12256,6 +12256,111 @@ const stopIslandDrag=e=>{
 };
 document.addEventListener('pointerup',stopIslandDrag);document.addEventListener('pointercancel',stopIslandDrag);
 
+function lifeLinkBubbleTasksForAction(bubbleId,activeOnly=false){
+ const key=String(bubbleId||''),record=(S.bubbles||[]).find(item=>String(item?.id||'')===key);
+ const ids=new Set((Array.isArray(record?.taskIds)?record.taskIds:[]).map(String));
+ (S.tasks||[]).forEach(task=>{
+  if(String(task.autoBubbleId||'')===key||(Array.isArray(task.bubbleIds)&&task.bubbleIds.map(String).includes(key)))ids.add(String(task.id));
+ });
+ const undo=window.LifeLinkBubbleWorkspace?.latestUndo(S,key);
+ (undo?.tasks||[]).forEach(task=>ids.add(String(task.id)));
+ const history=(S.taskHistory||[]).filter(item=>ids.has(String(item.taskId||item.id||'')));
+ const byId=new Map();
+ ids.forEach(id=>{
+  const task=(S.tasks||[]).find(item=>String(item.id)===id);
+  const snapshot=(undo?.tasks||[]).find(item=>String(item.id)===id);
+  const archived=history.find(item=>String(item.taskId||item.id)===id);
+  const item=task||snapshot||archived;
+  if(item)byId.set(id,item);
+ });
+ const result=Array.from(byId.values());
+ return activeOnly?result.filter(task=>!task.done&&!String(task.status||'').startsWith('completed_')&&task.status!=='dismissed'):result;
+}
+function lifeLinkBubbleCompleteGroup(bubbleId){
+ const key=String(bubbleId||''),tasks=lifeLinkBubbleTasksForAction(key,true);
+ if(!key||!tasks.length){toast('There are no active tasks to complete in this Bubble.');return}
+ const workspace=window.LifeLinkBubbleWorkspace;
+ if(workspace)workspace.recordUndo(S,key,'completed',tasks);
+ tasks.forEach(task=>completeTask(task));
+ const engine=window.LifeLinkBubbleEngine;if(engine){engine.bindState(S);const record=engine.ensureBubble?.(key);if(record)record.taskIds=Array.from(new Set([...(record.taskIds||[]),...tasks.map(task=>String(task.id))]));}
+ save();render();toast('Bubble tasks completed · Undo is available in the expanded Bubble.');
+}
+function lifeLinkBubbleDismissGroup(bubbleId){
+ const key=String(bubbleId||''),tasks=lifeLinkBubbleTasksForAction(key,true);
+ if(!key||!tasks.length){toast('There are no active tasks to dismiss in this Bubble.');return}
+ askConfirm('Dismiss Bubble tasks','Dismiss '+tasks.length+' active task'+(tasks.length===1?'':'s')+' from this Bubble? You can undo this from the Bubble until those tasks are deleted.',()=>{
+  const workspace=window.LifeLinkBubbleWorkspace;
+  if(workspace)workspace.recordUndo(S,key,'dismissed',tasks);
+  tasks.forEach(task=>commitTaskDismissal(task,'Dismissed from Focus Bubble'));
+  save();render();toast('Bubble tasks dismissed · Undo is available in the expanded Bubble.');
+ });
+}
+function lifeLinkBubbleCancelProviderDeletes(task){
+ if(!task)return;
+ try{
+  const state=googleTaskSyncState(),links=typeof googleTaskLinks==='function'?googleTaskLinks(task):[];
+  state.pendingDeletes=state.pendingDeletes.filter(item=>!links.some(link=>
+   String(link.accountId||'')===String(item.accountId||'')&&String(link.listId||'')===String(item.listId||'')&&String(link.taskId||'')===String(item.taskId||'')
+  ));
+  clearTimeout(googleTaskSyncTimer);
+ }catch(error){console.warn('Could not clear queued Google deletion while undoing Bubble action:',error)}
+ try{
+  const state=microsoftSyncState(),links=typeof microsoftSyncItemLinks==='function'?microsoftSyncItemLinks(task,'task'):[];
+  state.pendingDeletes=state.pendingDeletes.filter(item=>!links.some(link=>
+   String(link.accountId||'')===String(item.accountId||'')&&String(link.listId||'')===String(item.listId||'')&&String(link.taskId||'')===String(item.taskId||'')
+  ));
+  const deletedKeys=new Set(links.map(link=>String(link.accountId||'')+':'+String(link.listId||'')+':'+String(link.taskId||'')));
+  state.dismissedTaskIds=state.dismissedTaskIds.filter(value=>!deletedKeys.has(String(value)));
+  clearTimeout(microsoftSyncDebounce);
+ }catch(error){console.warn('Could not clear queued Microsoft deletion while undoing Bubble action:',error)}
+}
+function lifeLinkBubbleUndoGroup(bubbleId){
+ const key=String(bubbleId||''),workspace=window.LifeLinkBubbleWorkspace;
+ const entry=workspace?.takeUndo(S,key);
+ if(!entry){toast('There is no Bubble completion or dismissal to undo.');return}
+ let restored=0;
+ (entry.tasks||[]).forEach(snapshot=>{
+  if(!snapshot||!snapshot.id)return;
+  lifeLinkBubbleCancelProviderDeletes(snapshot);
+  let task=(S.tasks||[]).find(item=>String(item.id)===String(snapshot.id));
+  if(task){
+   Object.assign(task,cloneData(snapshot),{done:false,prog:Number(snapshot.prog)>=100?0:Number(snapshot.prog)||0,completed_at:0,completedAt:0,dismissed_at:0,dismissedAt:0,historyLogged:false});
+  }else{
+   task=cloneData(snapshot);task.done=false;task.prog=Number(task.prog)>=100?0:Number(task.prog)||0;
+   task.completed_at=0;task.completedAt=0;task.dismissed_at=0;task.dismissedAt=0;task.historyLogged=false;
+   S.tasks.push(task);
+  }
+  S.taskHistory=(S.taskHistory||[]).filter(item=>String(item.taskId||item.id)!==String(task.id));
+  (S.pageProgress||[]).forEach(page=>{if(String(page.taskId)===String(task.id)){page.status='open';page.completedAt=0;page.dismissedAt=0;page.updatedAt=Date.now()}});
+  if(typeof googleSyncQueueTask==='function')googleSyncQueueTask(task);
+  if(typeof microsoftSyncQueueTask==='function')microsoftSyncQueueTask(task);
+  restored++;
+ });
+ if(restored){
+  const engine=window.LifeLinkBubbleEngine;
+  if(engine){engine.bindState(S);const record=engine.ensureBubble?.(key);if(record)record.taskIds=Array.from(new Set([...(record.taskIds||[]),...entry.tasks.map(task=>String(task.id))]));}
+  save();render();toast(restored+' task'+(restored===1?'':'s')+' restored to the Bubble.');
+ }else{save();render();toast('No tasks from that Bubble action could be restored.')}
+}
+function lifeLinkBubbleAIOrganise(bubbleId){
+ const key=String(bubbleId||''),tasks=lifeLinkBubbleTasksForAction(key,false);
+ if(!tasks.length){toast('This Bubble has no tasks to organise.');return}
+ const engine=window.LifeLinkBubbleEngine;if(engine)engine.bindState(S);
+ const resources=engine?.resourcesForBubble?engine.resourcesForBubble(key):[];
+ const events=engine?.eventsForBubble?engine.eventsForBubble(key):[];
+ const note=window.LifeLinkBubbleWorkspace?.noteForBubble(S,key);
+ const brief={
+  bubble:taskBubbleNameForId(key),
+  tasks:tasks.map(task=>({id:task.id,title:task.title,due:task.due||'',priority:task.pri||'Medium',completed:!!task.done,notes:String(task.notes||'').slice(0,700)})),
+  resources:resources.map(item=>({title:item.title||item.name||'Resource',kind:item.kind||item.type||'link'})),
+  events:events.map(item=>({title:item.title||'Calendar event',date:item.date||'',time:item.time||''})),
+  notes:String(note?.body||'').slice(0,1800)
+ };
+ const prompt='Organise this existing LifeLink Focus Bubble into a practical, prioritised next-step plan. Use only this supplied Bubble context: '+JSON.stringify(brief)+'. Return a concise sequence of actionable next steps, explain dependencies, identify which linked resources/events are relevant, and suggest a short progress checklist. Do not mark tasks complete or dismiss them, do not edit or create tasks/events/notes, and do not claim any provider sync occurred. Present proposed changes for my review only.';
+ const island=$('#island');
+ if(!island?.classList.contains('open')||islandMode!=='ai')openIsland('ai');
+ sendMsg(prompt);
+}
 const X=(i,b,clickEvent)=>{const taskId=String(i??''),t=S.tasks.find(x=>String(x.id)===taskId),delT=()=>{const current=S.tasks.find(x=>String(x.id)===taskId);if(!current){toast('This task is no longer available.');return}if(removeTask(current,'Deleted by user')){save();render();toast('Task deleted.')}};return{
  recentopen:()=>openRecentItem(i),
  workspaceSearchOpen:()=>{const id=String(i||''),[kind,...rest]=id.split(':'),recordId=rest.join(':'),found=quickCommandSearchCorpus().find(item=>item.id===id);if(!found){toast('That workspace item is no longer available.');return}if(kind==='task'){location.hash='#/task/'+encodeURIComponent(recordId);return}if(kind==='note'){U.nid=recordId;location.hash='#/notes';render();return}if(kind==='event'||kind==='google-event'){U.cm=new Date();location.hash='#/calendar';render();return}toast('This result cannot be opened directly yet.')},
