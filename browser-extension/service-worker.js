@@ -243,12 +243,17 @@ function flattenBookmarks(nodes, path, profile, out) {
 function flattenTopSites(items, profile, out) {
   const seen = new Set();
   let added = 0;
-  (Array.isArray(items) ? items : []).slice(0, 100).forEach((item, index) => {
+  const stableUrlId = value => {
+    let hash = 2166136261;
+    for (const char of String(value)) { hash ^= char.charCodeAt(0); hash = Math.imul(hash, 16777619); }
+    return (hash >>> 0).toString(36);
+  };
+  (Array.isArray(items) ? items : []).slice(0, 100).forEach(item => {
     const url = safeUrl(item && item.url);
     if (!url || seen.has(url)) return;
     seen.add(url);
     out.push({
-      kind: 'bookmark', id: 'top-site-' + String(index + 1),
+      kind: 'bookmark', id: 'top-site-' + stableUrlId(url),
       title: String(item.title || url).slice(0, 220), url,
       folder: 'New Tab Quicklinks',
       sourceBrowser: profile.browser, sourceProfile: profile.name,
