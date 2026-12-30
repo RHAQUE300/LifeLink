@@ -37,7 +37,7 @@ assert.ok(html.includes('function playLifeLinkSound('), 'UI must play the shared
 assert.ok(html.includes('lifeLinkSoundCategoryKeys'), 'sound categories must be independently configurable');
 assert.ok(html.includes("playLifeLinkSound('task-complete','feedback')"), 'task completion must use the sonic identity');
 assert.ok(html.includes("type:'lifelink.soundPreferences'"), 'desktop host must receive current lifecycle sound preferences');
-assert.match(worker, /const VERSION = "v32-native-island-webview2-surface"/,
+assert.match(worker, /const VERSION = "v33-native-glass-transparency"/,
   'PWA cache must be versioned after adding the Resource Index to the offline shell');
 assert.ok(worker.includes('assets/sounds/startup.wav') && worker.includes('assets/sounds/motif-master.wav'),
   'PWA must precache signature and lifecycle assets for offline playback');
