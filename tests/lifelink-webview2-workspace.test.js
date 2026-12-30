@@ -190,6 +190,11 @@ const openAppSource = host.slice(openAppStart, openAppEnd);
 assert.ok(openAppSource.indexOf('_workspacePaneCreationGate.WaitAsync()') < openAppSource.indexOf('var existingBubblePane = isBubbleWindow') &&
   openAppSource.indexOf('var existingBubblePane = isBubbleWindow') < openAppSource.indexOf('CreateWorkspacePaneAsync('),
   'Bubble pane deduplication must be rechecked inside the serialized creation gate to prevent simultaneous duplicate requests');
+const bubbleRegistration = openAppSource.indexOf('pane.BubbleResourceUrl = target.AbsoluteUri');
+const creationGateRelease = openAppSource.indexOf('_workspacePaneCreationGate.Release()');
+assert.ok(bubbleRegistration >= 0 && creationGateRelease > bubbleRegistration &&
+  openAppSource.indexOf('pane.IsBubbleWindow = true') < creationGateRelease,
+  'a newly created Bubble pane must publish its Bubble ID and canonical resource URL before the creation gate is released, so a simultaneous request can deduplicate it');
 assert.ok(openAppSource.includes('if (reusedExistingBubblePane)') &&
   openAppSource.includes('PostBubblePaneState("lifelink.bubblePaneOpened", bubbleId, target.AbsoluteUri)'),
   'a concurrent duplicate Bubble request must focus and acknowledge the existing pane without navigating it again');
