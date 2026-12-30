@@ -7,6 +7,17 @@ assert.equal(result.ok,true);assert.equal(result.added,2);
 const portal=state.resources.find(r=>r.title==='School Portal');portal.bubbleIds.push('b1');portal.taskIds.push('t1');
 result=index.syncSource(state,'edge-profile-1','bookmark',[{id:'a',title:'Portal refreshed',url:'https://school.example/home'}]);
 assert.equal(result.missing,1);assert.equal(state.resources.length,2);assert.equal(portal.availability,'available');assert.deepEqual(Array.from(portal.bubbleIds),['b1']);assert.deepEqual(Array.from(portal.taskIds),['t1']);assert.equal(portal.title,'School Portal');
+const availabilityState={resources:[
+ {id:'affected',availability:'available',sourceObservations:[{key:'edge:a',sourceId:'edge-profile-1',status:'present'}]},
+ {id:'unrelated',availability:'available',sourceObservations:[{key:'other:b',sourceId:'other-source',status:'present'}]},
+ {id:'legacy',availability:'available',sourceObservations:[]},
+ {id:'shared',availability:'available',sourceObservations:[{key:'edge:c',sourceId:'edge-profile-1',status:'present'},{key:'other:c',sourceId:'other-source',status:'present'}]}
+]};
+index.markSourceUnavailable(availabilityState,'edge-profile-1','disconnected');
+assert.equal(availabilityState.resources[0].availability,'source-unavailable');
+assert.equal(availabilityState.resources[1].availability,'available','a disconnected source must not mark an unrelated source resource unavailable');
+assert.equal(availabilityState.resources[2].availability,'available','a disconnected source must not alter a legacy resource with no source observations');
+assert.equal(availabilityState.resources[3].availability,'available','a resource with another live source must remain available when one source disconnects');
 index.markSourceUnavailable(state,'edge-profile-1','disconnected');assert.equal(portal.availability,'source-unavailable');
 index.syncSource(state,'manual-apps','app',[{id:'pwa',title:'School Portal',url:'https://school.example/home'}]);assert.equal(portal.availability,'available');
 assert.equal(index.list(state,{sourceId:'manual-apps'}).length,1);assert.equal(index.list(state,{query:'assignment'}).length,1);
