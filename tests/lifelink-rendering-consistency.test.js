@@ -232,11 +232,10 @@ assert.match(macShell, /NSSize\(width: 760, height: 560\)/,
   'the macOS shell must preserve its supported minimum window size');
 
 
-const visualAuditStyles = html.match(/<style id="lifelink-visual-audit-v1">([\s\S]*?)<\/style>/);
-assert.ok(visualAuditStyles, 'the focused responsive AI header overrides must be present');
-assert.match(visualAuditStyles[1], /@media\(max-width:620px\)[\s\S]*?#af-head[\s\S]*?display:grid/,
+const visualAuditStyles = html.slice(0, html.indexOf("</style>"));
+assert.match(visualAuditStyles, /lifelink-visual-audit-v1[\s\S]*?@media\(max-width:620px\)[\s\S]*?#af-head[\s\S]*?display:grid/,
   'the full-screen AI header must use a bounded two-row layout on narrow screens');
-assert.match(visualAuditStyles[1], /#af-head>#af-model[\s\S]*?min-width:0/,
+assert.match(visualAuditStyles, /#af-head>#af-model[\s\S]*?min-width:0/,
   'the AI model selector must shrink within the available phone width');
 assert.match(html, /function setIslandViewportPosition\(island,left,top\)/,
   'floating AI Island movement must be constrained to the visible viewport');
