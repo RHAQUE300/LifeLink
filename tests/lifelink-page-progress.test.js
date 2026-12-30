@@ -199,5 +199,6 @@ assert.ok(!html.includes("const actionList=tag==='ol'||"),
   'an arbitrary ordered list must not automatically be treated as a user checklist');
 assert.ok(html.includes('requirements?|prerequisites?|workflow|process)'),
   'procedural context must be used before extracting list items as actionable checklist steps');
-\nconsole.log('LifeLink Page Progress navigation, URL identity, native DOM interactions and confidence-gated tracking tests passed.');
+
+console.log('LifeLink Page Progress navigation, URL identity, native DOM interactions and confidence-gated tracking tests passed.');
 
