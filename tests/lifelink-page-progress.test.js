@@ -23,6 +23,10 @@ const page = {
 const state = { loggedIn: true, pageProgress: [page] };
 let nextId = 0;
 let saves = 0, renders = 0;
+const identityHelperStart = html.indexOf('function lpePageProgressKey(value){');
+const identityHelperEnd = html.indexOf('\nfunction lpeStepIdentity(', identityHelperStart);
+assert.ok(identityHelperStart >= 0 && identityHelperEnd > identityHelperStart, 'the production Page Progress URL identity helper must exist');
+
 const context = {
   S: state,
   lpeCurrentUrl: () => page.url,
@@ -37,7 +41,7 @@ const context = {
   toast: () => {}
 };
 vm.createContext(context);
-vm.runInContext(html.slice(start, end) + '\nthis.savePageProgress=lpeSavePageProgress;', context);
+vm.runInContext(html.slice(identityHelperStart, identityHelperEnd) + '\n' + html.slice(start, end) + '\nthis.savePageProgress=lpeSavePageProgress;', context);
 
 assert.equal(context.savePageProgress('Study guide', [
   { text: 'Solve question one', section: 'Work' },
