@@ -12383,42 +12383,31 @@ function lifeLinkBubbleDismissGroup(bubbleId){
   save();render();toast('Bubble tasks dismissed · Undo is available in the expanded Bubble.');
  });
 }
-function lifeLinkBubbleCancelProviderDeletes(task,outcome){
- if(!task)return;
+function lifeLinkBubblePrepareProviderUndo(task,outcome){
+ if(!task||outcome!=='dismissed')return;
  try{
-  const state=googleTaskSyncState(),links=typeof googleTaskLinks==='function'?googleTaskLinks(task):[];
-  const wasPending=new Set(state.pendingDeletes.map(item=>String(item.accountId||'')+':'+String(item.listId||'')+':'+String(item.taskId||'')));
-  state.pendingDeletes=state.pendingDeletes.filter(item=>!links.some(link=>
-   String(link.accountId||'')===String(item.accountId||'')&&String(link.listId||'')===String(item.listId||'')&&String(link.taskId||'')===String(item.taskId||'')
-  ));
-  if(outcome==='dismissed')links.forEach(link=>{
-   const key=String(link.accountId||'')+':'+String(link.listId||'')+':'+String(link.taskId||'');
-   if(link.taskId&&!wasPending.has(key)){link.taskId='';link.remoteDeleted=true;}
-  });
-  clearTimeout(googleTaskSyncTimer);
- }catch(error){console.warn('Could not clear queued Google deletion while undoing Bubble action:',error)}
+  const links=typeof googleTaskLinks==='function'?googleTaskLinks(task):[];
+  links.forEach(link=>{if(link.taskId){link.taskId='';link.remoteDeleted=true;}});
+  // Keep Google pendingDeletes intact. Google processes deletes before task
+  // pushes, so an in-flight/queued delete completes before the restored task
+  // is created under a fresh remote ID.
+ }catch(error){console.warn('Could not prepare Google task link for Bubble Undo:',error)}
  try{
   const state=microsoftSyncState(),links=typeof microsoftSyncItemLinks==='function'?microsoftSyncItemLinks(task,'task'):[];
-  const wasPending=new Set(state.pendingDeletes.map(item=>String(item.accountId||'')+':'+String(item.listId||'')+':'+String(item.taskId||'')));
-  state.pendingDeletes=state.pendingDeletes.filter(item=>!links.some(link=>
-   String(link.accountId||'')===String(item.accountId||'')&&String(link.listId||'')===String(item.listId||'')&&String(link.taskId||'')===String(item.taskId||'')
+  const deletedKeys=new Set(links.filter(link=>link.taskId).map(link=>
+   String(link.accountId||'')+':'+String(link.listId||'')+':'+String(link.taskId||'')
   ));
-  const deletedKeys=new Set(links.map(link=>String(link.accountId||'')+':'+String(link.listId||'')+':'+String(link.taskId||'')));
   state.dismissedTaskIds=state.dismissedTaskIds.filter(value=>!deletedKeys.has(String(value)));
-  if(outcome==='dismissed'){
-   links.forEach(link=>{
-    const key=String(link.accountId||'')+':'+String(link.listId||'')+':'+String(link.taskId||'');
-    if(link.taskId&&!wasPending.has(key)){link.taskId='';link.remoteDeleted=true;}
-   });
-   const primaryLink=links[0]||null;
-   if(primaryLink){
-    task.microsoft365TaskId=String(primaryLink.taskId||'');
-    task.microsoft365TaskListId=String(primaryLink.listId||'');
-    task.microsoft365RemoteDeleted=primaryLink.remoteDeleted===true;
-   }else task.microsoft365TaskId='';
-  }
-  clearTimeout(microsoftSyncDebounce);
- }catch(error){console.warn('Could not clear queued Microsoft deletion while undoing Bubble action:',error)}
+  links.forEach(link=>{if(link.taskId){link.taskId='';link.remoteDeleted=true;}});
+  // Preserve Microsoft pendingDeletes as well. Microsoft task sync processes
+  // deletion queue entries before recreating tasks that now have no remote ID.
+  const primaryLink=links[0]||null;
+  if(primaryLink){
+   task.microsoft365TaskId=String(primaryLink.taskId||'');
+   task.microsoft365TaskListId=String(primaryLink.listId||'');
+   task.microsoft365RemoteDeleted=primaryLink.remoteDeleted===true;
+  }else task.microsoft365TaskId='';
+ }catch(error){console.warn('Could not prepare Microsoft task link for Bubble Undo:',error)}
 }
 function lifeLinkBubbleUndoGroup(bubbleId){
  const key=String(bubbleId||''),workspace=window.LifeLinkBubbleWorkspace;
@@ -12427,7 +12416,7 @@ function lifeLinkBubbleUndoGroup(bubbleId){
  let restored=0;
  (entry.tasks||[]).forEach(snapshot=>{
   if(!snapshot||!snapshot.id)return;
-  lifeLinkBubbleCancelProviderDeletes(snapshot,entry.outcome);
+  lifeLinkBubblePrepareProviderUndo(snapshot,entry.outcome);
   let task=(S.tasks||[]).find(item=>String(item.id)===String(snapshot.id));
   if(task){
    Object.assign(task,cloneData(snapshot),{done:false,prog:Number(snapshot.prog)>=100?0:Number(snapshot.prog)||0,completed_at:0,completedAt:0,dismissed_at:0,dismissedAt:0,historyLogged:false});
