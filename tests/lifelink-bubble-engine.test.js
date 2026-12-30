@@ -21,6 +21,9 @@ vm.runInNewContext(engineSource, context);
 const engine = window.LifeLinkBubbleEngine;
 assert.ok(engine, 'Bubble Engine API must initialise');
 
+const appHtml = fs.readFileSync('index.html', 'utf8');
+assert.match(appHtml, /id:String\\(link\\.id\\|\\|link\\.u\\|\\|link\\.url\\|\\|index\\)/,
+  'the full Resource Index snapshot must use the same raw stable quicklink item ID as the Bubble Engine');
 const now = Date.now();
 const dayOffset = days => {
   const date = new Date();
@@ -42,7 +45,7 @@ assert.ok(indexedQuicklink, 'LifeLink quicklinks must enter the shared Resource 
 assert.equal(indexedQuicklink.sourceObservations.filter(item => item.sourceId === 'lifelink:quicklinks').length, 1,
   'Bubble Engine and Resource Index must use the same quicklink source identity');
 window.LifeLinkResourceIndex.syncSource(quicklinkState, 'lifelink:quicklinks', 'quicklink', [
-  { id: 'quicklink:quicklink-1', title: 'School portal', url: 'https://school.example/portal' }
+  { id: 'quicklink-1', title: 'School portal', url: 'https://school.example/portal' }
 ]);
 assert.equal(indexedQuicklink.sourceObservations.filter(item => item.sourceId === 'lifelink:quicklinks').length, 1,
   'a full quicklink snapshot must update the existing observation instead of creating an oscillating duplicate');
