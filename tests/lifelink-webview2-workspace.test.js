@@ -455,7 +455,7 @@ const navigationContext = {
   recentSafeUrl: value => { try { const url = new URL(String(value)); return ['http:','https:'].includes(url.protocol) ? url.href : ''; } catch { return ''; } },
   recordRecentlyOpened: () => { navigationRecents++; },
   lpeRenderProgressPanel: () => { progressRefreshes++; },
-  $: id => navigationNodes[id] || null,
+  $: selector => navigationNodes[String(selector||'').replace(/^#/,'')] || null,
   esc: value => String(value).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])),
   console,
 };
