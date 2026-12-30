@@ -23,7 +23,7 @@ assert.ok(scriptOrder[0] >= 0 && scriptOrder[0] < scriptOrder[1],
   'Bubble workspace helpers must load before the Bubble engine can trigger an initial render');
 
 assert.ok(home.includes('Linked Resources:'), 'Home Bubble cards must label the shared Linked Resources container');
-assert.match(html, /\\.bubble-home-linked\\{display:grid;grid-template-columns:minmax\\(0,1fr\\)/,
+assert.ok(html.includes('.bubble-home-linked{display:grid;grid-template-columns:minmax(0,1fr)'),
   'Home Links and Calendar Events must stack in one shared Linked Resources container');
 for (const feature of [
   'bubble-home-linked', 'bubble-home-panel', 'bubble-home-actions',
