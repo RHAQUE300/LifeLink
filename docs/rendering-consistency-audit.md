@@ -1,6 +1,6 @@
 # LifeLink rendering consistency audit
 
-Date: 26 December 2026
+Date: 30 December 2026
 
 ## Surfaces reviewed
 
@@ -13,10 +13,13 @@ Date: 26 December 2026
 1. The main workspace used semantic custom properties (--tx, --t, --muted, --bg, and --red) without defining them in its shared theme palette. Text, muted labels, status/error colour and focus-workspace surfaces could therefore fall back to inherited browser styling or lose their intended theme colour. The shared tokens are now defined for light and dark themes, and the focus-workspace background follows the selected light palette or dark background.
 2. Recents and Quick Links retained seven narrow columns below tablet width. This squeezed tile previews and labels on phones. They now use an auto-fit grid with a readable minimum tile width and responsive spacing.
 3. Both the main calendar and Google Calendar month view kept seven equal columns on narrow phones, compressing day cells and event chips. Each now preserves a readable minimum width inside a swipeable horizontal viewport, without changing the seven-day calendar model.
+4. The Task Bubble linked-items style block was missing its closing `</style>` before the Resource Index style element. The browser therefore treated the Resource Index opening tag as CSS text inside the previous block, so the Resource Index card's grid layout was not reliably applied. The style elements are now separated correctly.
+5. The AI assistant history rail used an 82%-width mobile drawer while its heading and chat list retained a 288px desktop minimum. On phones narrower than about 351px, their right edges could be clipped. The mobile rule now lets both children shrink to the actual rail width.
+6. The Windows WebView2 Open Windows rail was positioned at the pane's 88px top inset but used `canvas height - 80px` for its height. It therefore extended 8px beyond the overlay canvas. The rail and edge zone now use the same named 88px top and 18px bottom insets as the app pane.
 
 ## Cache and regression coverage
 
-The PWA shell version was advanced so installed clients refresh the updated rendering layer. A new regression test checks semantic theme-token coverage, missing custom-property references, CSS block integrity, unique style IDs, small-screen dashboard tile and calendar reflow, companion responsive breakpoints, and native desktop sizing invariants.
+The PWA's network-first navigation continues to refresh the inline rendering layer. The rendering regression now walks actual HTML raw-text elements (skipping script bodies and comments), rejects nested/unclosed style markup, checks real style-element IDs and ensures Resource Index styling is a distinct element. It also guards the narrow-screen AI history rail fit, theme-token coverage, missing custom-property references, balanced CSS, responsive Home/calendar layouts, companion breakpoints, and shared WebView2 pane/rail insets.
 
 ## Verification boundaries
 
