@@ -42,6 +42,7 @@ for (const feature of [
   'bubbleCompleteGroup', 'bubbleDismissGroup'
 ]) assert.ok(page.includes(feature), 'Expanded Bubble must provide ' + feature);
 assert.ok(!page.includes('Tasks in this Bubble') && !page.includes('task-bubble-task-row'), 'Expanded Bubble must not render the superseded standalone task list');
+assert.ok(!html.includes('task-bubble-task-row'), 'The obsolete task-row component must have no remaining stylesheet rules or render paths');
 
 for (const action of [
   'bubbleCompleteGroup:()=>lifeLinkBubbleCompleteGroup',
