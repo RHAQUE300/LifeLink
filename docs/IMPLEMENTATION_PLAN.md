@@ -4,9 +4,9 @@
 **Updated:** 30 December 2026  
 **Companion:** [Architecture](ARCHITECTURE.md)
 
-## Current build status — 30 December 2026 (Windows ARM64 development branch / PR #159)
+## Current build status — 30 December 2026 (merged Windows-first baseline)
 
-This snapshot records the merged mainline baseline plus the additional product implementation in the active Windows-first PR #159 branch. The PR branch is not yet merged. Automated checks cover source-level and build behaviour; they do not replace Surface Pro 11 acceptance or live provider-account testing.
+This snapshot reflects PR #159 merged into `main` at `bf93aac751a72e719481b25eb2627f282d7f762d` on 30 December 2026. The JavaScript regression workflow, Windows desktop build matrix, and Windows release workflow all completed successfully for that merge commit. These checks establish source-level, build, and packaging success; they do not replace Surface Pro 11 acceptance or live provider-account testing.
 
 | Area | Current status | Evidence / boundary |
 |---|---|---|
@@ -30,11 +30,12 @@ This snapshot records the merged mainline baseline plus the additional product i
 
 ### Validation and known boundaries
 
-- PRs #149, #151, #152, #153, #155, #156 and #157 are merged into `main`; PR #154 was superseded by #155 and was not merged.
-- The latest merge commit in this snapshot is `39a03ec4d63ea45ab65df73301235830a9793d17`.
-- The JavaScript regression workflow passed on the #156 merge commit (52 steps) and the #157 PR head (53 steps). The #157 Windows package matrix passed x64, x86 and ARM64; the immediately preceding mainline Windows package matrix also passed all three architectures.
-- GitHub Pages build and deployment passed on the #156 merge commit. Windows release publishing is tracked separately from the PR desktop build; do not describe a pending release run as completed.
-- The current GitHub release contains Windows ARM64, x64 and x86 Setup EXEs, standalone MSIs, portable ZIPs and Velopack update feeds.
+- PRs #149, #151, #152, #153, #155, #156, #157 and #159 are merged into `main`; PR #154 was superseded by #155 and was not merged.
+- The latest verified merge commit is `bf93aac751a72e719481b25eb2627f282d7f762d` (PR #159).
+- On that exact merge commit, `Check LifeLink JavaScript` (run `52679088237`), `Build LifeLink Desktop` (run `52679088294`), and `Release LifeLink Desktop (Windows)` (run `52679088200`) all completed successfully. The release workflow's x64/x86/ARM64 package-and-release job passed every step and retained the `LifeLink-Windows-Installers-and-Portable-Fallbacks` artifact.
+- The PR #159 pull-request checks also passed before merge: JavaScript regression run `52670623848` and Windows desktop build run `52670623865`.
+- GitHub Pages build and deployment passed on the #156 merge commit. The latest #159 merge validation additionally confirms the Windows release workflow completed successfully.
+- The release workflow packages Windows ARM64, x64 and x86 installers, portable fallbacks and update feeds. A successful CI release workflow is not a substitute for installing and exercising those packages on the target Surface Pro 11.
 - The Windows ARM64 package has not been manually exercised on the Surface Pro 11 in this repository validation pass. CI compile/package success is not a substitute for checking real WebView2 interaction, performance, sign-in, popup and app-launch behaviour.
 - Personal Microsoft consent and service coverage have not been confirmed against a live personal account in this pass. School/work tenant restrictions cannot be changed by LifeLink.
 - The current Windows packages are not signed with a LifeLink code-signing certificate; Windows SmartScreen/unknown-publisher prompts may appear.
