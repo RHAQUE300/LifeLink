@@ -493,3 +493,34 @@ assert.ok(appHtml.includes('data-a="bubbleClearSelection"') &&
   'users must be able to clear their current Bubble selection');
 
 console.log('LifeLink Task Bubble Engine and Bubble UI tests passed.');
+
+
+// Route-style fragments are page identities in many web apps and must survive.
+{
+  const isolated = { window: { addEventListener() {} }, URL, console,
+    document: { addEventListener() {}, querySelector() {}, querySelectorAll() { return []; } },
+    localStorage: { getItem() {}, setItem() {} }, setTimeout, clearTimeout, location: {} };
+  for (const file of ['lifelink-resource-index.js', 'lifelink-bubble-engine.js']) {
+    vm.runInNewContext(fs.readFileSync(require('node:path').join(__dirname, '..', file), 'utf8'), isolated);
+  }
+  const mail = 'https://mail.google.com/mail/u/0/';
+  const state = { p: {}, tasks: [
+    { id: 'a', title: 'Reply to landlord', links: [{ url: mail + '#inbox/AAA' }] },
+    { id: 'b', title: 'Pay invoice', links: [{ url: mail + '#inbox/BBB' }] }
+  ], resources: [{ id: 'resource:legacy', url: mail, title: 'Reply to landlord', taskIds: ['a', 'b'], bubbleIds: [] }] };
+  isolated.window.LifeLinkBubbleEngine.reconcile(state);
+  const owners = url => Array.from(state.resources.find(item => item.url === url).taskIds).join();
+  assert.equal(owners(mail + '#inbox/AAA'), 'a');
+  assert.equal(owners(mail + '#inbox/BBB'), 'b');
+  assert.equal(owners(mail), '', 'previously collapsed links must be released');
+  assert.equal(state.bubbles.length, 2, 'unrelated emails must not share a Bubble');
+  isolated.window.LifeLinkBubbleEngine.reconcile(state);
+  assert.ok(state.bubbles.every(item => !item.resourceIds.includes('resource:legacy')),
+    'the orphaned bare address must not be re-attached');
+  const index = isolated.window.LifeLinkResourceIndex;
+  assert.equal(index.safeUrl('https://x.test/#/projects/42'), 'https://x.test/#/projects/42');
+  assert.equal(index.safeUrl('https://x.test/a#section'), 'https://x.test/a');
+  assert.equal(index.safeUrl('https://x.test/cb#access_token=abc&state=1'), 'https://x.test/cb');
+  assert.equal(index.safeUrl('https://x.test/#/reset?code=123'), 'https://x.test/');
+  console.log('LifeLink route-fragment resource regressions passed.');
+}

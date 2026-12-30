@@ -7927,13 +7927,32 @@ function microsoftSyncFindRecord(value,keys,depth=0){
   for(const key of keys){const nested=value[key];if(nested&&typeof nested==="object"){if(Array.isArray(nested)){const found=nested.find(item=>item&&typeof item==="object"&&(item.id||item.taskId||item.task_id||item.eventId||item.event_id));if(found)return found}else{const found=microsoftSyncFindRecord(nested,keys,depth+1);if(found)return found}}}
   return null;
 }
+function microsoftSyncUtcInstant(value){
+  const raw=String(value?.dateTime||(typeof value==="string"?value:""));
+  const utc=/z$/i.test(raw)||/^(etc\/)?(utc|gmt)$/i.test(String(value?.timeZone||""));
+  if(!utc||!raw.includes("T")||/T00:00(:00(\.0+)?)?z?$/i.test(raw))return null;
+  const instant=new Date(raw.replace(/z$/i,"")+"Z");
+  return Number.isNaN(instant.getTime())?null:instant;
+}
+function microsoftSyncTaskDueAsWritten(task){
+  const value=task?.dueDateTime||task?.due_date_time;
+  return String(value?.dateTime||(typeof value==="string"?value:"")).slice(0,10);
+}
 function microsoftSyncTaskDue(task){
-  const raw=task?.dueDateTime?.dateTime||task?.due_date_time?.dateTime||task?.due_date_time||"";
-  return String(raw||"").slice(0,10);
+  const instant=microsoftSyncUtcInstant(task?.dueDateTime||task?.due_date_time);
+  if(!instant)return microsoftSyncTaskDueAsWritten(task);
+  return instant.getFullYear()+"-"+String(instant.getMonth()+1).padStart(2,"0")+"-"+String(instant.getDate()).padStart(2,"0");
+}
+function microsoftSyncTaskCompletedAt(task){
+  const instant=microsoftSyncUtcInstant(task?.completedDateTime);
+  return instant?instant.getTime():Date.parse(task?.completedDateTime?.dateTime||"")||0;
 }
 function microsoftSyncTaskStatus(task){return String(task?.status||"").toLowerCase()==="completed"}
 function microsoftSyncTaskImportance(task){const value=String(task?.importance||"normal").toLowerCase();return value==="high"?"High":value==="low"?"Low":"Medium"}
 function microsoftSyncTaskUpdated(task){return Date.parse(task?.lastModifiedDateTime||task?.last_modified_date_time||"")||0}
+function microsoftSyncResponseUpdated(record,fallback){
+  return Date.parse(record?.lastModifiedDateTime||record?.last_modified_date_time||"")||fallback;
+}
 function microsoftSyncQueueTask(task){
   if(!task||microsoftSyncApplyingRemote)return;
   task.updatedAt=Date.now();
@@ -7959,7 +7978,7 @@ async function microsoftSyncAllTasksInList(account,list){
 }
 function microsoftSyncApplyRemoteTask(local,remote,listId,account){
   const due=microsoftSyncTaskDue(remote),done=microsoftSyncTaskStatus(remote),remoteUpdated=microsoftSyncTaskUpdated(remote)||Date.now(),localSyncTime=Date.now();
-  const completedAt=done?(Date.parse(remote.completedDateTime?.dateTime||"")||remoteUpdated):0;
+  const completedAt=done?(microsoftSyncTaskCompletedAt(remote)||remoteUpdated):0;
   microsoftSyncApplyingRemote=true;
   try{
     const wasDone=!!local.done;
@@ -7972,7 +7991,7 @@ function microsoftSyncApplyRemoteTask(local,remote,listId,account){
     local.notes=String(remote.body?.content||local.notes||"").slice(0,8000);
     local.updatedAt=localSyncTime;
     microsoftSyncSaveItemLink(local,account,"task",{
-      taskId:String(remote.id||""),listId:String(listId||""),imported:true,remoteDeleted:false,
+      taskId:String(remote.id||""),listId:String(listId||""),imported:true,remoteDeleted:false,remoteStatus:String(remote.status||""),
       lastSyncedRemoteAt:remoteUpdated,lastSyncedLocalAt:localSyncTime,syncError:""
     });
   }finally{microsoftSyncApplyingRemote=false}
@@ -7984,25 +8003,27 @@ async function microsoftSyncPushTask(account,task,defaultListId){
   const listId=String(link?.listId||defaultListId||"");
   if(!listId)throw new Error("No Microsoft To Do task list is available for "+(account.alias||"this account")+".");
   const importance=String(task.pri||"Medium").toLowerCase()==="high"?"high":String(task.pri||"").toLowerCase()==="low"?"low":"normal";
-  const status=task.done?"completed":"notStarted",due=String(task.due||"").slice(0,10);
+  const status=task.done?"completed":link?.remoteStatus&&link.remoteStatus!=="completed"?link.remoteStatus:"notStarted",due=String(task.due||"").slice(0,10);
   const tz=Intl.DateTimeFormat().resolvedOptions().timeZone||"UTC";
-  let taskId=String(link?.taskId||""),result;
+  let taskId=String(link?.taskId||""),result,saved=null;
   if(taskId){
     const args={todo_task_list_id:listId,task_id:taskId,title:String(task.title||"Untitled task").slice(0,255),status,importance,body:{content:String(task.notes||""),contentType:"text"}};
     if(due)args.dueDateTime={dateTime:due+"T00:00:00",timeZone:tz};
     result=await microsoftSyncExecute(account,"MICROSOFT_365_UPDATE_TODO_TASK",args);
+    saved=microsoftSyncFindRecord(result,["task","data","result","output"]);
   }else{
     const args={list_id:listId,title:String(task.title||"Untitled task").slice(0,255),status,importance,body_content:String(task.notes||""),body_content_type:"text",time_zone:tz};
     if(due)args.due_date_time=due+"T00:00:00";
     result=await microsoftSyncExecute(account,"MICROSOFT_365_MICROSOFT_TODO_CREATE_TASK",args);
     const created=microsoftSyncFindRecord(result,["task","data","result","output"]);
+    saved=created;
     taskId=String(created?.id||created?.taskId||created?.task_id||"");
     if(!taskId)throw new Error("Microsoft To Do did not return the created task ID.");
   }
   const syncedAt=Date.now();
   microsoftSyncSaveItemLink(task,account,"task",{
-    taskId,listId,imported:false,remoteDeleted:false,
-    lastSyncedLocalAt:syncedAt,lastSyncedRemoteAt:syncedAt,syncError:""
+    taskId,listId,imported:false,remoteDeleted:false,remoteStatus:status,
+    lastSyncedLocalAt:syncedAt,lastSyncedRemoteAt:microsoftSyncResponseUpdated(saved,syncedAt),syncError:""
   });
   microsoftSyncCompleteAccountPush(task,account);
   return true;
@@ -8063,8 +8084,10 @@ async function microsoftSyncTasks(account){
       }else if(localChanged){
         await microsoftSyncPushTask(account,local,listId);
       }else{
+        const due=microsoftSyncTaskDue(remote);
+        if(local.due&&local.due!==due&&local.due===microsoftSyncTaskDueAsWritten(remote)){local.due=due;local.due_at=due}
         microsoftSyncSaveItemLink(local,account,"task",{
-          taskId:remoteId,listId,imported:link.imported===true,remoteDeleted:false,
+          taskId:remoteId,listId,imported:link.imported===true,remoteDeleted:false,remoteStatus:String(remote.status||""),
           lastSyncedRemoteAt:remoteUpdated||lastRemote,lastSyncedLocalAt:localUpdated||lastLocal,
           syncError:""
         });
@@ -8142,20 +8165,22 @@ function microsoftSyncApplyRemoteEvent(local,remote,account){
 async function microsoftSyncPushEvent(account,event){
   if(!event)return false;
   const link=microsoftSyncItemLink(event,account,"event");
-  const payload=microsoftSyncEventPayload(event);let eventId=String(link?.eventId||""),result;
+  const payload=microsoftSyncEventPayload(event);let eventId=String(link?.eventId||""),result,saved=null;
   if(eventId){
     const updatePayload={...payload,body:{contentType:"Text",content:payload.body}};
     result=await microsoftSyncExecute(account,"MICROSOFT_365_UPDATE_CALENDAR_EVENT",{event_id:eventId,...updatePayload});
+    saved=microsoftSyncFindRecord(result,["event","data","result","output"]);
   }else{
     result=await microsoftSyncExecute(account,"MICROSOFT_365_CALENDAR_CREATE_EVENT",payload);
     const created=microsoftSyncFindRecord(result,["event","data","result","output"]);
+    saved=created;
     eventId=String(created?.id||created?.eventId||created?.event_id||"");
     if(!eventId)throw new Error("Outlook Calendar did not return the created event ID.");
   }
   const syncedAt=Date.now();
   microsoftSyncSaveItemLink(event,account,"event",{
     eventId,imported:false,remoteDeleted:false,
-    lastSyncedLocalAt:syncedAt,lastSyncedRemoteAt:syncedAt,syncError:""
+    lastSyncedLocalAt:syncedAt,lastSyncedRemoteAt:microsoftSyncResponseUpdated(saved,syncedAt),syncError:""
   });
   microsoftSyncCompleteAccountPush(event,account);
   return true;
