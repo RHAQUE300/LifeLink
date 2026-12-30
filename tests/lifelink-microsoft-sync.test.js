@@ -1,5 +1,6 @@
 const fs = require("node:fs");
 const assert = require("node:assert/strict");
+const vm = require("node:vm");
 const html = fs.readFileSync("index.html", "utf8");
 
 for (const name of [
