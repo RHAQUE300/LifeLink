@@ -85,6 +85,7 @@ public partial class MainWindow : Window
     private bool _usingRecoveryProfile;
     private CoreWebView2Environment? _environment;
     private IReadOnlyList<LocalAppCard> _localApps = Array.Empty<LocalAppCard>();
+    private Task<IReadOnlyList<LocalAppCard>>? _initialDeviceInventoryTask;
     private readonly System.Threading.SemaphoreSlim _deviceInventoryLoadGate = new(1, 1);
     private readonly List<WorkspacePane> _workspacePanes = new();
     // Multiple Task Bubble links can arrive in one burst. Serialize pane creation
@@ -208,7 +209,8 @@ public partial class MainWindow : Window
             Directory.CreateDirectory(_appDataDirectory);
             _backgroundAgentBridge?.Start();
             StartupDiagnostics.Write("Background-agent signal watcher attached.");
-            await LoadDeviceInventoryAsync(notifyHost: false);
+            _initialDeviceInventoryTask = Task.Run(() => LocalAppLauncher.Load(_appDataDirectory));
+            StartupDiagnostics.Write("Windows device inventory discovery started in the background.");
             StartupDiagnostics.Write("Local app configuration loaded.");
 
             StatusText.Text = "Checking the Microsoft Edge browser runtime…";
@@ -2282,11 +2284,31 @@ public partial class MainWindow : Window
     {
         if (!_shellReady || LifeLinkView.CoreWebView2 is null) return;
         IReadOnlyList<BrowserProfileCard> browserProfiles;
-        try { browserProfiles = await Task.Run(DeviceInventory.DiscoverBrowserProfiles); }
+        var initialInventoryTask = _initialDeviceInventoryTask;
+        var browserProfilesTask = Task.Run(DeviceInventory.DiscoverBrowserProfiles);
+        try
+        {
+            // Start Menu, installed-PWA and registry discovery runs alongside the
+            // browser-profile scan. The shell remains responsive and hostReady carries
+            // a complete catalog without making WebView2 startup wait for discovery.
+            if (initialInventoryTask is not null)
+                await Task.WhenAll(browserProfilesTask, initialInventoryTask);
+            else
+                await browserProfilesTask;
+
+            browserProfiles = await browserProfilesTask;
+            if (initialInventoryTask is not null)
+                _localApps = await initialInventoryTask;
+        }
         catch (Exception ex)
         {
-            Debug.WriteLine("LifeLink browser profile discovery failed: " + ex.Message);
+            Debug.WriteLine("LifeLink device or browser profile discovery failed: " + ex.Message);
             browserProfiles = Array.Empty<BrowserProfileCard>();
+        }
+        finally
+        {
+            if (ReferenceEquals(_initialDeviceInventoryTask, initialInventoryTask))
+                _initialDeviceInventoryTask = null;
         }
         if (!_shellReady || LifeLinkView.CoreWebView2 is null) return;
         var payload = JsonSerializer.Serialize(new
