@@ -29,7 +29,7 @@ input:focus-visible{border-color:var(--accent);outline:2px solid color-mix(in sr
     <label for="email">LifeLink account email</label><input id="email" type="email" autocomplete="username" required>
     <label for="password">LifeLink account password</label><input id="password" type="password" autocomplete="current-password" required>
     <label for="passphrase">Browser Data Library passphrase</label><input id="passphrase" type="password" autocomplete="current-password" required>
-    <p class="muted">The account password is exchanged with LifeLink authentication and is not stored. The library passphrase stays in extension session memory and is cleared when Edge closes.</p>
+    <p class="muted">The account password is exchanged with LifeLink authentication and is not stored. The library passphrase stays in extension session memory and is cleared when the browser closes. Frequently visited or pinned New Tab quicklinks are a separate optional permission you can enable after connecting.</p>
     <button class="primary" id="connect" type="submit">Sign in and enable automatic import</button>
   </form>
 </section>
@@ -55,9 +55,11 @@ input:focus-visible{border-color:var(--accent);outline:2px solid color-mix(in sr
     <div class="line"><span>LifeLink account</span><span id="account">—</span></div>
     <div class="line"><span>Browser profile</span><span id="profile">—</span></div>
     <div class="line"><span>Bookmarks · History</span><span id="bookmarkHistory">—</span></div>
+    <div class="line"><span>New Tab quicklinks</span><span id="quicklinksCount">—</span></div>
     <div class="line"><span>Cookies · Downloads · Tabs</span><span id="cookieDownloads">—</span></div>
     <div class="line"><span>Cloud transfer</span><span id="cloudWrite">—</span></div>
   </div>
+  <div class="notice hidden" id="quicklinksOptIn"><b>Optional New Tab quicklinks</b><br>Allow LifeLink to read the browser-provided frequently visited sites and, where supported, pinned New Tab sites. The extension does not edit the browser list or read custom shortcut metadata that the browser does not expose.<br><button class="primary" id="enableQuicklinks" type="button">Enable New Tab quicklinks</button></div>
   <div class="notice" id="limitations">Import-only mode. Source browser data is never edited, restored, deleted or submitted. Saved passwords, browser autofill profiles and payment records are not exposed by the public Edge extension API.</div>
   <div class="footer"><button id="disconnect" type="button">Sign out of extension</button></div>
 </section>
