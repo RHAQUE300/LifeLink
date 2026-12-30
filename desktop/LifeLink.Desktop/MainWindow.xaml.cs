@@ -2266,7 +2266,7 @@ public partial class MainWindow : Window
             {
                 id = app.Id, name = app.Name, category = app.Category,
                 detail = app.Detail, kind = app.Kind, isPwa = app.IsPwa,
-                iconDataUri = app.IconDataUri
+                iconDataUri = app.IconDataUri, startUrl = app.StartUrl
             }),
             browserProfiles = browserProfiles.Select(profile => new
             {
