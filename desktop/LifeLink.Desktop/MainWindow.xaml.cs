@@ -568,7 +568,7 @@ public partial class MainWindow : Window
         })();");
         core.WebMessageReceived += LifeLink_WebMessageReceived;
         core.PermissionRequested += App_PermissionRequested;
-        core.NotificationReceived += (_, args) => HandleWebNotificationReceived(args, _workspacePanes.FirstOrDefault(pane => ReferenceEquals(pane.View.CoreWebView2, core)));
+        core.NotificationReceived += (_, args) => HandleWebNotificationReceived(args, null);
         core.NavigationStarting += LifeLink_NavigationStarting;
         core.NavigationCompleted += async (_, args) =>
         {
