@@ -45,8 +45,53 @@ assert.match(html, /function recentlyOpenedHtml\(expanded=false\)/,
 assert.match(html, /name="viewport" content="width=device-width,initial-scale=1"/,
   'the main app shell must keep a device-width viewport');
 
-function extractStyleBlocks(source) {
-  return [...source.matchAll(/<style\b[^>]*>([\s\S]*?)<\/style\s*>/gi)].map(match => match[1]);
+function extractStyleBlocks(source, name) {
+  // Walk actual HTML raw-text elements. A regex over the whole document also
+  // sees "<style>" strings inside JavaScript templates and can mistake nested,
+  // malformed style markup for a real element.
+  const lower = source.toLowerCase();
+  const blocks = [];
+  let cursor = 0;
+  while (cursor < source.length) {
+    const styleStart = lower.indexOf('<style', cursor);
+    const scriptStart = lower.indexOf('<script', cursor);
+    const commentStart = lower.indexOf('<!--', cursor);
+    const candidates = [styleStart, scriptStart, commentStart].filter(index => index >= 0);
+    if (!candidates.length) break;
+    const next = Math.min(...candidates);
+
+    if (next === commentStart) {
+      const commentEnd = lower.indexOf('-->', next + 4);
+      assert.ok(commentEnd >= 0, name + ' HTML comments must be closed');
+      cursor = commentEnd + 3;
+      continue;
+    }
+    if (next === scriptStart) {
+      const scriptOpenEnd = source.indexOf('>', next);
+      assert.ok(scriptOpenEnd >= 0, name + ' script opening tags must be closed');
+      const scriptClose = lower.indexOf('</script', scriptOpenEnd + 1);
+      assert.ok(scriptClose >= 0, name + ' script elements must be closed');
+      const scriptCloseEnd = source.indexOf('>', scriptClose);
+      assert.ok(scriptCloseEnd >= 0, name + ' script closing tags must be complete');
+      cursor = scriptCloseEnd + 1;
+      continue;
+    }
+
+    const tagEnd = source.indexOf('>', next);
+    assert.ok(tagEnd >= 0, name + ' style opening tags must be closed');
+    const close = lower.indexOf('</style', tagEnd + 1);
+    assert.ok(close >= 0, name + ' style elements must be closed');
+    const closeEnd = source.indexOf('>', close);
+    assert.ok(closeEnd >= 0, name + ' style closing tags must be complete');
+    const css = source.slice(tagEnd + 1, close);
+    assert.equal(css.toLowerCase().includes('<style'), false,
+      name + ' style elements must not contain nested style markup');
+    const tag = source.slice(next, tagEnd + 1);
+    const id = tag.match(/\bid=["']([^"']+)["']/i)?.[1] || null;
+    blocks.push({ id, css });
+    cursor = closeEnd + 1;
+  }
+  return blocks;
 }
 function assertBalancedCss(name, css) {
   let depth = 0, quote = '', escaped = false, comment = false, minDepth = 0;
@@ -69,13 +114,22 @@ function assertBalancedCss(name, css) {
   assert.equal(quote, '', name + ' CSS strings must be closed');
   assert.equal(comment, false, name + ' CSS comments must be closed');
 }
-const mainStyles = extractStyleBlocks(html);
-const popupStyles = extractStyleBlocks(popupHtml);
+const mainStyles = extractStyleBlocks(html, 'index.html');
+const popupStyles = extractStyleBlocks(popupHtml, 'browser-extension/popup.html');
 assert.ok(mainStyles.length >= 30, 'the main workspace style blocks must remain available');
-const styleIds = [...html.matchAll(/<style\b[^>]*\bid=["']([^"']+)["'][^>]*>/gi)].map(match => match[1]);
-assert.equal(new Set(styleIds).size, styleIds.length, 'style element IDs must remain unique');
-for (const [index, css] of mainStyles.entries()) assertBalancedCss('index.html style block ' + (index + 1), css);
-for (const [index, css] of popupStyles.entries()) assertBalancedCss('browser popup style block ' + (index + 1), css);
+const styleIds = mainStyles.map(block => block.id).filter(Boolean);
+assert.equal(new Set(styleIds).size, styleIds.length, 'actual style element IDs must remain unique');
+for (const [index, block] of mainStyles.entries()) assertBalancedCss('index.html style block ' + (index + 1), block.css);
+for (const [index, block] of popupStyles.entries()) assertBalancedCss('browser popup style block ' + (index + 1), block.css);
+
+const resourceIndexStyle = mainStyles.find(block => block.id === 'lifelink-resource-index-ui-v1');
+assert.ok(resourceIndexStyle, 'Resource Index styles must be a real, separately closed style element');
+assert.match(resourceIndexStyle.css, /\.ll-resource-index-card\s*\{[^}]*display:\s*grid/,
+  'Resource Index cards must receive their intended grid layout rather than losing it inside a malformed style block');
+const aiSidebarFitStyle = mainStyles.find(block => block.id === 'lifelink-ai-sidebar-fit-v1');
+assert.ok(aiSidebarFitStyle, 'the narrow-screen AI history rail fit correction must be present');
+assert.match(aiSidebarFitStyle.css, /@media\s*\(max-width:\s*760px\)[\s\S]*?#af-side \.af-side-h,\s*#af-list\s*\{\s*min-width:\s*0/,
+  'the AI history rail heading and list must be allowed to shrink below their desktop minimum on phones');
 assertBalancedCss('Developer Mode', devCss);
 assertBalancedCss('Collaboration Mode', collaborationCss);
 assertBalancedCss('Extension feature styles', extensionCss);
@@ -117,6 +171,14 @@ assert.match(panePosition[1], /AppPane\.Width = Math\.Max\(520, width - left - r
   'the Windows desktop app pane must size from the available canvas width');
 assert.match(panePosition[1], /AppPane\.Height = Math\.Max\(360, height - top - bottom\)/,
   'the Windows desktop app pane must size from the available canvas height');
+assert.match(desktopCode, /private const double AppWorkspaceTopInset = 88d;[\s\S]*?private const double AppWorkspaceBottomInset = 18d;/,
+  'WebView2 app pane and rail must share named top/bottom layout insets');
+const overlaySize = desktopCode.match(/private void AppOverlayCanvas_SizeChanged\([^)]*\)\s*\{([\s\S]*?)\n    \}/);
+assert.ok(overlaySize, 'the Windows desktop overlay resize handler must remain present');
+assert.match(overlaySize[1], /AppOverlayCanvas\.ActualHeight - AppWorkspaceTopInset - AppWorkspaceBottomInset/,
+  'the Open Windows rail must stop at the same bottom inset as the app pane instead of overflowing the canvas');
+assert.match(panePosition[1], /const double top = AppWorkspaceTopInset;[\s\S]*?const double bottom = AppWorkspaceBottomInset;/,
+  'the pane must use the same insets that constrain the rail');
 assert.match(desktopXaml, /SizeChanged="AppOverlayCanvas_SizeChanged"/,
   'Windows desktop overlays must recalculate when the window size changes');
 assert.match(macShell, /NSSize\(width: 760, height: 560\)/,
