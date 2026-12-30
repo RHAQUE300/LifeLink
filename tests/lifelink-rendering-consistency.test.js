@@ -230,5 +230,25 @@ assert.match(desktopXaml, /SizeChanged="AppOverlayCanvas_SizeChanged"/,
   'Windows desktop overlays must recalculate when the window size changes');
 assert.match(macShell, /NSSize\(width: 760, height: 560\)/,
   'the macOS shell must preserve its supported minimum window size');
+for (const name of [
+  'AppToolbarBackdrop','AppDockBackdrop','AppRailBackdrop','AppHomeBackdrop','AppBottomBackdrop',
+  'AppDockTitle','AppDockSubtitle','AppRailTitle','AppRailSubtitle','AppHomeBrand',
+  'AppDockCloseButton','AppHomeReturnButton','BottomBarAppsButton','BottomBarHideButton','ToggleBottomBarEyePupil'
+]) assert.match(desktopXaml, new RegExp('x:Name="' + name + '"'),
+  'the native ' + name + ' visual must be directly themeable');
+const nativeThemeStart = desktopCode.indexOf('private void ApplyViewerTheme(bool dark)');
+const nativeThemeEnd = desktopCode.indexOf('private void UpdateNavigationButtons()', nativeThemeStart);
+assert.ok(nativeThemeStart >= 0 && nativeThemeEnd > nativeThemeStart,
+  'native WebView2 theme updates must be maintained in one method');
+const nativeTheme = desktopCode.slice(nativeThemeStart, nativeThemeEnd);
+for (const property of [
+  'AppToolbarBackdrop.Background','AppDockPanel.Background','AppDockBackdrop.Background',
+  'AppRailPanel.Background','AppRailBackdrop.Background','AppHomeBar.Background','AppHomeBackdrop.Background',
+  'AppBottomBar.Background','AppBottomBackdrop.Background','AppDockTitle.Foreground','AppRailTitle.Foreground',
+  'AppHomeBrand.Foreground','RefreshAppRail();','RefreshAppDock();'
+]) assert.ok(nativeTheme.includes(property), 'native light/dark theme must update ' + property);
+assert.match(nativeTheme, /var foregroundColor = dark \? Color\.FromRgb\(245, 245, 247\)/);
+assert.match(nativeTheme, /var panelColor = dark \? Color\.FromArgb\(234, 20, 22, 27\)/);
+
 
 console.log('LifeLink rendering consistency, theme token, responsive layout, CSS integrity, and native shell layout regressions passed.');

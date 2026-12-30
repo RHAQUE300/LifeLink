@@ -26,3 +26,9 @@ The PWA's network-first navigation continues to refresh the inline rendering lay
 ## Verification boundaries
 
 This was a source-and-layout audit across the listed surfaces, supported by automated structural checks. No live user session or physical Windows/macOS device was available for screenshot-based visual comparison in this pass, so exact pixel rendering and device-specific font rasterisation are not claimed as visually certified. CI results are tracked on the consolidated pull request.
+
+## Native Windows overlay theme
+
+The WPF/WebView2 Apps dock, Open Windows rail, browser toolbar, home bar and bottom bar now switch their static backdrops, controls, text and dynamically generated cards from the selected LifeLink light/dark palette. Named backdrop and label elements keep palette application explicit, including app icons, active pane borders, section headings and bottom-bar controls. The WebView2 pane and rail continue to share the same top and bottom insets.
+
+The PWA shell cache is advanced to `v29-native-webview-dark-theme` and includes the Collaboration Mode stylesheet so offline clients receive the current companion layout and native-overlay styling.
