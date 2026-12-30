@@ -10,6 +10,9 @@ const app = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
 const readme = fs.readFileSync(path.join(root, 'desktop/README.md'), 'utf8');
 const nativeOverlay = fs.readFileSync(path.join(root, 'lifelink-native-overlay.js'), 'utf8');
 
+assert.match(host, /iconDataUri = app\.IconDataUri, startUrl = app\.StartUrl/,
+  'the native hostReady payload must expose the discovered installed-PWA start URL to the Apps catalogue and Resource Index');
+
 assert.match(xaml, /x:Name="LifeLinkView"/, 'the LifeLink shell WebView2 must remain mounted');
 assert.match(xaml, /x:Name="AppView"/, 'the primary website WebView2 must remain mounted');
 assert.match(xaml, /x:Name="BrowserWorkspaceGrid"[^>]*AllowDrop="True"[^>]*DragOver="WorkspaceGrid_DragOver"[^>]*Drop="WorkspaceGrid_Drop"/,
