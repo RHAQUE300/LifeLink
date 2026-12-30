@@ -25,14 +25,50 @@
     }
     return (result >>> 0).toString(36);
   };
+  const decodeFragment = value => {
+    try { return decodeURIComponent(String(value || "")); } catch (_) { return String(value || ""); }
+  };
+  const sensitiveFragment = value => {
+    const decoded = decodeFragment(value).replace(/\+/g, " ");
+    return decoded.split(/[&;]/).some(part => {
+      const key = decodeFragment(part.split("=")[0]).split("?").pop().split("/").pop().trim().toLowerCase();
+      return /^(?:access[_-]?token|id[_-]?token|refresh[_-]?token|oauth[_-]?token|token|secret|client[_-]?secret|password|passwd|session|sessionid|signature|sig|key|api[_-]?key|code|auth|authorization|auth_token)$/i.test(key);
+    });
+  };
+  const routeFragment = value => {
+    const decoded = decodeFragment(value);
+    return decoded.startsWith("!") || decoded.includes("/") || decoded.includes("=");
+  };
   const safeUrl = value => {
     try {
       const url = new URL(String(value || "").trim());
       if (!["http:", "https:"].includes(url.protocol) || url.username || url.password) return "";
-      const fragment = url.hash;
-      const isRoute = /^#!|[\/=]/.test(fragment) && !fragment.startsWith("#:~:");
-      const hasSecret = /(token|secret|password|passwd|session|signature|key|code|auth)[^=&\/]*=/i.test(fragment);
-      if (!isRoute || hasSecret) url.hash = "";
+      const fragment = url.hash.slice(1);
+      if (!fragment || sensitiveFragment(fragment) || !routeFragment(fragment)) url.hash = "";
+      return url.href;
+    } catch (_) {
+      return "";
+    }
+  };
+  const routeBaseUrl = value => {
+    try {
+      const url = new URL(String(value || "").trim());
+      const fragment = url.hash.slice(1);
+      if (!["http:", "https:"].includes(url.protocol) || url.username || url.password ||
+          !fragment || sensitiveFragment(fragment) || !routeFragment(fragment)) return "";
+      url.hash = "";
+      return url.href;
+    } catch (_) {
+      return "";
+    }
+  };
+  const bareSourceUrl = value => {
+    try {
+      const url = new URL(String(value || "").trim());
+      const fragment = url.hash.slice(1);
+      if (!["http:", "https:"].includes(url.protocol) || url.username || url.password ||
+          (fragment && (sensitiveFragment(fragment) || routeFragment(fragment)))) return "";
+      url.hash = "";
       return url.href;
     } catch (_) {
       return "";
@@ -331,12 +367,81 @@
     } catch (_) {
       // Resource indexing must never prevent the workspace from opening.
     }
+    migrateLegacyRouteResources(state);
     return changed;
+  }
+
+  function hasActiveBareSource(state, baseUrl) {
+    const urls = [];
+    (Array.isArray(state.tasks) ? state.tasks : []).forEach(task => {
+      (Array.isArray(task?.links) ? task.links : []).forEach(link => urls.push(link?.u || link?.url || link?.href));
+    });
+    (Array.isArray(state.pageProgress) ? state.pageProgress : []).forEach(item => urls.push(item?.url || item?.href));
+    (Array.isArray(state.links) ? state.links : []).forEach(item => urls.push(item?.u || item?.url || item?.href));
+    (Array.isArray(state.recentlyOpened) ? state.recentlyOpened : []).forEach(item => urls.push(item?.url || item?.href));
+    (Array.isArray(state.customApps) ? state.customApps : []).forEach(item => urls.push(item?.url || item?.startUrl));
+    try {
+      const records = typeof lifeLinkBrowserLibraryRecords === "function" ? lifeLinkBrowserLibraryRecords() : [];
+      (Array.isArray(records) ? records : []).forEach(item => urls.push(item?.url || item?.href));
+    } catch (_) {}
+    try {
+      if (typeof appShelfRecords === "function") {
+        const records = appShelfRecords();
+        (Array.isArray(records) ? records : []).forEach(item => urls.push(item?.url || item?.startUrl));
+      }
+    } catch (_) {}
+    return urls.some(value => bareSourceUrl(value) === baseUrl);
+  }
+
+  function migrateLegacyRouteResources(state) {
+    const resources = Array.isArray(state.resources) ? state.resources : [];
+    const routes = resources.filter(resource => resource && routeBaseUrl(resource.canonicalUrl || resource.url));
+    routes.forEach(route => {
+      const baseUrl = routeBaseUrl(route.canonicalUrl || route.url);
+      if (!baseUrl || hasActiveBareSource(state, baseUrl)) return;
+      const legacy = resources.find(resource =>
+        resource && resource !== route && !resource.supersededByRoute &&
+        bareSourceUrl(resource.canonicalUrl || resource.url) === baseUrl
+      );
+      if (!legacy) return;
+      // Source observations are authoritative even when a provider is temporarily locked
+      // and its current in-memory snapshot cannot be read.
+      const hasOtherLiveObservation = (Array.isArray(legacy.sourceObservations) ? legacy.sourceObservations : [])
+        .some(observation => observation && observation.type !== "task-link" &&
+          ["present", "source-unavailable"].includes(observation.status));
+      if (hasOtherLiveObservation) return;
+      const routeTaskIds = unique(Array.isArray(route.taskIds) ? route.taskIds : []);
+      const oldTaskIds = unique(Array.isArray(legacy.taskIds) ? legacy.taskIds : []);
+      const migratedTaskIds = oldTaskIds.filter(id => routeTaskIds.includes(id));
+      if (!migratedTaskIds.length) return;
+      legacy.taskIds = oldTaskIds.filter(id => !migratedTaskIds.includes(id));
+      const nowAt = now();
+      (Array.isArray(legacy.sourceObservations) ? legacy.sourceObservations : []).forEach(observation => {
+        if (!observation || observation.type !== "task-link") return;
+        if (migratedTaskIds.some(id => String(observation.sourceItemId || "").startsWith("task:" + id + ":link:"))) {
+          observation.status = "absent";
+          observation.lastAbsentAt = nowAt;
+        }
+      });
+      // Do not hide a legacy resource that still belongs to another task.
+      if (legacy.taskIds.length) return;
+      legacy.supersededByRoute = String(route.url || route.canonicalUrl || "");
+      (Array.isArray(state.bubbles) ? state.bubbles : []).forEach(bubble => {
+        if (!bubble || bubble.autoGenerated !== true ||
+            !(Array.isArray(legacy.bubbleIds) ? legacy.bubbleIds : []).includes(bubble.id) ||
+            legacy.bubbleLinkOverrides?.[bubble.id] === true) return;
+        const stillUsedByTask = (Array.isArray(bubble.taskIds) ? bubble.taskIds : [])
+          .some(id => legacy.taskIds.includes(String(id)));
+        if (stillUsedByTask) return;
+        legacy.bubbleIds = (Array.isArray(legacy.bubbleIds) ? legacy.bubbleIds : []).filter(id => id !== bubble.id);
+        bubble.resourceIds = (Array.isArray(bubble.resourceIds) ? bubble.resourceIds : []).filter(id => id !== legacy.id);
+      });
+    });
   }
 
   function taskResourceIds(state, taskId) {
     return state.resources
-      .filter(resource => Array.isArray(resource.taskIds) && resource.taskIds.includes(String(taskId)))
+      .filter(resource => !resource.supersededByRoute && Array.isArray(resource.taskIds) && resource.taskIds.includes(String(taskId)))
       .map(resource => resource.id);
   }
 
@@ -519,29 +624,6 @@
     ensureArrays(state);
     collectResources(state);
 
-    // Release legacy base-URL ownership when distinct route links now exist.
-    (Array.isArray(state.tasks) ? state.tasks : []).forEach(task => {
-      if (!task || !task.id) return;
-      const urls = (Array.isArray(task.links) ? task.links : [])
-        .map(link => safeUrl(link && (link.u || link.url || link.href))).filter(Boolean);
-      const tracked = (Array.isArray(state.pageProgress) ? state.pageProgress : [])
-        .filter(page => page && String(page.taskId || "") === String(task.id))
-        .map(page => safeUrl(page.url));
-      urls.filter(url => url.includes("#")).forEach(url => {
-        const base = url.slice(0, url.indexOf("#"));
-        if (urls.includes(base) || tracked.includes(base)) return;
-        state.resources.forEach(resource => {
-          if (!resource || safeUrl(resource.url) !== base || !Array.isArray(resource.taskIds)) return;
-          if (!resource.taskIds.includes(String(task.id))) return;
-          resource.taskIds = resource.taskIds.filter(id => id !== String(task.id));
-          if (resource.taskIds.length) return;
-          resource.supersededByRoute = true;
-          (state.bubbles || []).filter(bubble => bubble && bubble.autoGenerated === true)
-            .forEach(bubble => detachResourceFromBubble(resource, bubble));
-        });
-      });
-    });
-
     const tasks = (Array.isArray(state.tasks) ? state.tasks : [])
       .filter(task => task && task.id)
       .slice(-300);
@@ -613,10 +695,10 @@
     // overlap is intentionally stronger than unrelated URL/description text,
     // so a Bubble can collect several useful links without waiting for approval.
     state.resources.forEach(resource => {
+      if (resource?.supersededByRoute) return;
       const titleTokens = tokens(resource.title || "");
       const resourceTokens = tokens([resource.title, resource.description, resource.url].filter(Boolean).join(" "));
       if (!resourceTokens.length) return;
-      if (resource.supersededByRoute && !(resource.taskIds || []).length) return;
       assignedBubbles.forEach(bubble => {
         const bubbleTasks = tasks.filter(task => (bubble.taskIds || []).includes(String(task.id)));
         const activityTitleTokens = unique(bubbleTasks.flatMap(task => tokens(String(task.title || ""))));
