@@ -30,4 +30,5 @@ assert.ok(appHtml.includes('index.syncSource(S,sourceId,snapshot.type,snapshot.i
 assert.ok(appHtml.includes('lifeLinkBrowserVaultIsUnlocked()'),'locked Browser Vault must not be treated as an empty source snapshot');
 assert.ok(appHtml.includes("index.markSourceUnavailable(S,id,'vault-locked')"),'locking the Browser Vault must mark imported browser observations unavailable without clearing resources');
 assert.ok(appHtml.includes('app.isPwa&&(app.startUrl||app.url)'),'installed PWAs must be indexed from their native startUrl field');
+assert.ok(appHtml.includes("index.markSourceUnavailable(S,'windows:installed-pwas','desktop-unavailable')"),'the installed PWA source must become unavailable when the desktop host is disconnected instead of displaying stale availability');
 console.log('LifeLink Resource Index in-app management regressions passed.');
