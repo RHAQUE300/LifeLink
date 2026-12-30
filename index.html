@@ -1900,10 +1900,10 @@ html,body,*{scrollbar-width:none!important;scrollbar-color:transparent transpare
   box-sizing:border-box;
   min-width:0;
   min-height:0;
-  isolation:isolate;
-  contain:paint;
 }
 body.lifelink-native-host #island{
+  isolation:isolate;
+  contain:paint;
   background:rgb(248,250,255)!important;
   -webkit-backdrop-filter:none!important;
   backdrop-filter:none!important;
@@ -3113,7 +3113,7 @@ const NATIVE_COMPAT_KEY='lifelink.native.viewer.compat.v1',LPE_NUDGE_KEY='lifeli
 // The desktop companion provides a real top-level WebView2 surface and optional
 // local Windows/Waydroid launchers. A normal browser never receives this bridge.
 let lifeLinkDesktopHostReady=false,lifeLinkDesktopNativeWebsiteViewer=false,lifeLinkDesktopApps=[],lifeLinkDesktopBrowserProfiles=[],lifeLinkDesktopWebsiteUrl='';
-if(window.__LIFELINK_NATIVE_MAC__===true)document.body.classList.add('lifelink-native-host');
+if(window.__LIFELINK_NATIVE_MAC__===true||typeof window.chrome?.webview?.postMessage==='function')document.body.classList.add('lifelink-native-host');
 function lifeLinkIsNativeDesktopRuntime(){
   return lifeLinkDesktopHostReady===true||window.__LIFELINK_NATIVE_MAC__===true||typeof window.chrome?.webview?.postMessage==='function';
 }
