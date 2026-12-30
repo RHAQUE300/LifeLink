@@ -6,7 +6,7 @@
   const own=(value)=>!!value&&typeof value==="object"&&!Array.isArray(value);
   const text=(value,max=180)=>String(value==null?"":value).trim().slice(0,max);
   const clone=value=>JSON.parse(JSON.stringify(value));
-  const validDate=value=>/^\\d{4}-\\d{2}-\\d{2}$/.test(String(value||""))&&
+  const validDate=value=>/^\d{4}-\d{2}-\d{2}$/.test(String(value||""))&&
     !Number.isNaN(new Date(String(value)+"T00:00:00").getTime());
   function ensureState(state){
     if(!own(state))return null;
