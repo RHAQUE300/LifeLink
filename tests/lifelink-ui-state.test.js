@@ -653,6 +653,6 @@ assert.ok(worker.includes('lifelink-resource-graph.js'),
   'the offline shell must precache the shared Resource Graph module.');
 assert.ok(worker.includes('lifelink-microsoft-workspace.js'),
   'the offline shell must precache the Microsoft workspace module.');
-assert.ok(worker.includes('v27-route-resource-safety-and-collaboration-rendering'),
+assert.ok(worker.includes('v28-ai-island-viewport-layout'),
   'the shell cache version must advance when the Resource Index module is added.');
 
