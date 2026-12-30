@@ -183,3 +183,22 @@ This file records user-requested changes merged into `main`. Keep each entry ide
 - Added regression coverage for reorder, insertion and modified step text; wired it into JavaScript CI and Windows release validation.
 - JavaScript workflow passed 53 steps; Windows x64, x86 and ARM64 package builds and artifact uploads all passed.
 - Merge commit: `39a03ec4d63ea45ab65df73301235830a9793d17`.
+
+
+## 2026-12-30 — PR #159: Resource Index, Page Engine, AI app management and Windows WebView2 reliability
+- Added the first-class Resource Index with stable identities, non-destructive source reconciliation, approved Browser Vault sources, LifeLink quicklinks and installed-PWA metadata.
+- Added explainable Resource Graph relationships and user-managed Task Bubble creation, rename, split and merge workflows.
+- Hardened Page Engine identity and progress binding; low-confidence extraction remains reviewable rather than silently creating tasks.
+- Added consent-gated Smart Organise with preview, history and undo, plus account-scoped Microsoft Contacts and OneNote management surfaces.
+- Fixed Windows WebView2 pane lifecycle, Bubble identity, native notifications, installed-PWA start URL handoff and asynchronous app inventory loading.
+- JavaScript regression, Windows x64/x86/ARM64 build matrix and Windows release workflow all passed on the merge commit.
+- Merge commit: `bf93aac751a72e719481b25eb2627f282d7f762d`.
+
+## 2026-12-30 — PR #160: Route-specific Bubble identities and Microsoft sync correctness
+- Preserved route-style URL fragments as distinct Resource Index and Task Bubble identities while removing ordinary anchors and credential-bearing fragments.
+- Migrated legacy base-URL task ownership so separate routed pages no longer collapse into one Bubble; orphaned legacy resources are prevented from reattaching.
+- Corrected Microsoft To Do due-date conversion for UTC timestamps in the user's local calendar date, preserved date-only midnight values, and repaired untouched dates previously imported with the wrong date.
+- Preserved existing Microsoft To Do in-progress status during local edits and used provider modification timestamps from successful Microsoft To Do and Outlook Calendar pushes when available.
+- Added behavioural regression tests for route-fragment ownership, URL sanitisation, time-zone conversion, date repair, cleared dates, status preservation and subsequent remote edits.
+- Full JavaScript syntax/regression workflow passed on the PR head and again after merge. The post-merge Windows release workflow is tracked separately in `docs/IMPLEMENTATION_PLAN.md`.
+- Merge commit: `ed4208035f82d9cc4664337ec0678115e30b538f`.
