@@ -27,8 +27,8 @@ assert.match(html, /<link rel="stylesheet" href="\.\/lifelink-motion\.css" id="l
   'the main application must load the shared motion stylesheet after its component styles');
 assert.match(serviceWorker, /new URL\("lifelink-motion\.css", APP_BASE\)\.href/,
   'the PWA shell must precache the shared motion stylesheet');
-assert.match(serviceWorker, /const VERSION = "v26-resource-graph-microsoft-workspace-offline"/,
-  'the PWA shell cache must be versioned for the motion-system release');
+assert.match(serviceWorker, /const VERSION = "v27-visual-consistency-audit"/,
+  'the PWA shell cache must be versioned for the combined visual and motion-system release');
 
 for (const [token, value] of [
   ['--ll-motion-fast', '140ms'],
