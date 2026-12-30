@@ -10,6 +10,13 @@ const app = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
 const readme = fs.readFileSync(path.join(root, 'desktop/README.md'), 'utf8');
 const nativeOverlay = fs.readFileSync(path.join(root, 'lifelink-native-overlay.js'), 'utf8');
 
+assert.match(host, /LifeLinkView\.DefaultBackgroundColor = System\.Drawing\.Color\.White;/,
+  'the primary LifeLink WebView2 surface must not expose the host wallpaper through transparent page pixels');
+const paneBackgroundSet = host.indexOf('view.DefaultBackgroundColor = System.Drawing.Color.White;');
+const paneInitialize = host.indexOf('await view.EnsureCoreWebView2Async(_environment)', paneBackgroundSet);
+assert.ok(paneBackgroundSet >= 0 && paneInitialize > paneBackgroundSet,
+  'every Bubble and ordinary WebView2 pane must receive an opaque backing color before controller initialization');
+
 assert.match(host, /_initialDeviceInventoryTask = Task\.Run\(\(\) => LocalAppLauncher\.Load\(_appDataDirectory\)\)/,
   'initial Windows app discovery must start in the background without delaying WebView2 startup');
 assert.match(host, /await Task\.WhenAll\(browserProfilesTask, initialInventoryTask\)/,
