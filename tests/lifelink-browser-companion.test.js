@@ -244,7 +244,6 @@ assert.equal(
 assert.ok(!extension.includes("const missing = ['bookmarks', 'history', 'downloads', 'cookies', 'tabs', 'topSites']"),
   'the initial mandatory permission check must not require optional New Tab access');
 
-const vm = require('node:vm');
 const { TextEncoder, TextDecoder } = require('node:util');
 const vaultScope = { TextEncoder, TextDecoder, URL, btoa, atob, Date, String, Number, Map, Math, Object, Array, JSON, console };
 vaultScope.window = vaultScope;
