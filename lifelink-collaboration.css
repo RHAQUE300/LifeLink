@@ -16,8 +16,10 @@ body.ll-collab-open{overflow:hidden}
 .ll-collab-actions button:nth-child(3){background:transparent;color:#66738a}
 .ll-collab-chooser small{display:block;color:#8791a2;line-height:1.55;font-size:11px}
 #ll-collab-shell{display:grid;grid-template-rows:auto minmax(0,1fr);height:min(900px,100%);animation:llCollabIn var(--ll-motion-enter) var(--ll-motion-ease) both}
-.ll-collab-head{display:flex;align-items:center;justify-content:space-between;gap:18px;padding:20px 24px;border-bottom:1px solid #e6eaf2;background:rgba(255,255,255,.8)}
-.ll-collab-head h1{font-size:22px;margin:4px 0}
+.ll-collab-head{position:relative;top:auto;left:auto;right:auto;bottom:auto;transform:none;width:100%;max-width:none;min-height:0;z-index:auto;border-radius:0;display:flex;align-items:center;justify-content:space-between;gap:18px;padding:20px 24px;border-bottom:1px solid #e6eaf2;background:rgba(255,255,255,.8)}
+.ll-collab-head>div:first-child{flex:1 1 auto;min-width:0}
+.ll-collab-head h1{font-size:22px;margin:4px 0;min-width:0;overflow-wrap:anywhere}
+.ll-collab-head-actions{flex:0 0 auto;min-width:0}
 .ll-collab-head p{font-size:11px;color:#6e7a90;margin:0}
 .ll-collab-head-actions{display:flex;gap:7px;flex-wrap:wrap}
 .ll-collab-head-actions button{font-size:11px;padding:9px 12px}
