@@ -59,3 +59,13 @@ Microsoft Graph `dateTimeTimeZone` due values may carry Windows time-zone identi
 - The PWA shell cache advances to `v31-shared-island-webview2-surface` so installed clients receive the shared-surface update.
 
 Automated regression coverage verifies the shared open path, opaque light/dark surfaces and constrained body layout. A live Windows WebView2 visual retest remains necessary to confirm the screenshot symptom is gone on-device.
+
+
+## Native-only shared Island backing follow-up — 30 December 2026
+
+- The shared top-bar Island receives its opaque, isolated light/dark backing only in native WebView2 and native Mac hosts. The regular browser and installed PWA retain their existing translucent glass appearance.
+- Native host detection is enabled immediately for the WebView2/Mac bridge and again when the desktop host-ready handshake arrives, ensuring the shared AI, notification, settings, account and Google panels use the correct surface.
+- The shared Island body is constrained and independently scrollable, with responsive sizing for narrow viewports.
+- The PWA shell cache advances to `v32-native-island-webview2-surface` to deliver the corrected host-scoped styling.
+
+Automated rendering regressions verify native-host activation, light/dark opaque surfaces, preserved browser/PWA glass styling and the shared panel path. Live Windows WebView2 and native Mac visual confirmation remains outstanding.
