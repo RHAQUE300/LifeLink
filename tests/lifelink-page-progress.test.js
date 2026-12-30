@@ -185,7 +185,7 @@ assert.ok(html.includes('lpeTrackSuggestedProgress:()=>lpeTrackProgress(true)'),
   'low-confidence extraction must expose a user-reviewed checklist action');
 
 
-const navigationHandlerStart = html.indexOf("if(message.type==='lifelink.websiteNavigated')");
+const navigationHandlerStart = html.indexOf("if(message.type==='lifelink.websiteNavigation')");
 const navigationHandlerEnd = html.indexOf("}else if(message.type==='lifelink.websiteBookmark')", navigationHandlerStart);
 assert.ok(navigationHandlerStart >= 0 && navigationHandlerEnd > navigationHandlerStart,
   'native WebView2 navigation must be reconciled by the desktop message handler');
