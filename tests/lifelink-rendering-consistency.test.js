@@ -156,12 +156,50 @@ const expandedManager = {
 };
 assert.equal(clampIsland(expandedManager, 320, 600), false,
   'the expanded Google manager must keep its inset-based full-panel layout rather than being dragged/clamped as a floating card');
-assert.match(html, /window\.addEventListener\('resize',\(\)=>clampLifeLinkIslandPosition\(isl\)\)/,
-  'a resized desktop or WebView2 viewport must re-clamp a saved floating Island position');
-assert.match(html, /isl\.style\.right='auto';[\s\S]*?clampLifeLinkIslandPosition\(isl\)/,
-  'pointer dragging must clamp the Island before persisting its position');
+assert.match(html, /window\.addEventListener\('resize',\(\)=>constrainIslandToViewport\(\)\)/,
+  'a resized desktop or WebView2 viewport must re-constrain a saved floating Island position');
+assert.match(html, /setIslandViewportPosition\(isl,initialX\+/,
+  'pointer dragging must constrain the Island before persisting its position');
+assert.match(html, /function setIslandViewportPosition\(island,left,top\)/,
+  'floating AI Island movement must be constrained to the visible viewport');
+assert.match(html, /function constrainIslandToViewport\(\)/,
+  'saved AI Island positions must be re-constrained after viewport changes');
+assert.match(html, /constrainIslandToViewport\(\);\n\s*\}/,
+  'restored AI Island coordinates must be constrained after stored layout is applied');
 assert.match(html, /isl\.classList\.contains\('google-manager-open'\)/,
   'the expanded Google account manager must not enter the draggable floating-card mode');
+const viewportPositionMatch = html.match(/function setIslandViewportPosition\([\s\S]*?\n\}/);
+assert.ok(viewportPositionMatch, 'the AI Island must expose one shared viewport-safe positioning helper');
+const setIslandViewportPosition = vm.runInNewContext('(' + viewportPositionMatch[0] + ')', {
+  window: { innerWidth: 320, innerHeight: 600 }
+});
+const draggedIsland = {
+  classList: { contains: () => false },
+  style: { left: '0px', top: '0px', right: 'auto' },
+  offsetWidth: 120, offsetHeight: 200,
+  getBoundingClientRect: () => ({ left: 0, top: 0, width: 120, height: 200 })
+};
+setIslandViewportPosition(draggedIsland, 999, -100);
+assert.equal(draggedIsland.style.left, '188px', 'dragged Islands must not extend beyond the right viewport edge');
+assert.equal(draggedIsland.style.top, '12px', 'dragged Islands must retain a 12px top safety margin');
+const oversizedIsland = {
+  classList: { contains: () => false },
+  style: { left: '0px', top: '0px', right: 'auto' },
+  offsetWidth: 520, offsetHeight: 900,
+  getBoundingClientRect: () => ({ left: 0, top: 0, width: 520, height: 900 })
+};
+setIslandViewportPosition(oversizedIsland, 400, 500);
+assert.equal(oversizedIsland.style.left, '12px', 'oversized Islands must remain anchored at the viewport safety margin');
+assert.equal(oversizedIsland.style.top, '12px', 'oversized Islands must not be pushed below the visible viewport');
+const fixedManager = {
+  classList: { contains: name => name === 'google-manager-open' },
+  style: { left: '80px', top: '80px', right: 'auto' },
+  offsetWidth: 90, offsetHeight: 90,
+  getBoundingClientRect: () => ({ left: 80, top: 80, width: 90, height: 90 })
+};
+setIslandViewportPosition(fixedManager, 250, 500);
+assert.equal(fixedManager.style.left, '80px', 'the expanded Google manager must not be dragged as a floating Island');
+assert.equal(fixedManager.style.top, '80px', 'the expanded Google manager must retain its fixed inset geometry');
 assertBalancedCss('Developer Mode', devCss);
 assertBalancedCss('Collaboration Mode', collaborationCss);
 assertBalancedCss('Extension feature styles', extensionCss);

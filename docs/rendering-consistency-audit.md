@@ -45,3 +45,9 @@ Regression coverage now asserts the AI header's narrow-screen structure, viewpor
 ## Follow-up verification boundary
 
 These changes are source-driven and covered by the repository's regression suite and Windows compilation workflow. No attached live LifeLink session, running WebView2 window, or physical phone/Windows display was available for screenshot comparison in this pass. The audit therefore does not claim pixel-by-pixel visual certification or device-specific font rasterisation testing.
+
+## AI Island viewport safety
+
+The floating AI Island uses one viewport-safe position helper for dragging, restored saved coordinates and resize events. Its 12px safety margin applies on both axes, oversized floating cards remain anchored within the viewport, and the expanded Google account manager is excluded from floating-card movement. The PWA shell cache advances to `v30-ai-island-viewport-safety` so installed clients refresh the behaviour.
+
+Rendering regressions exercise right/bottom overflow, oversized Island bounds, Google manager exclusion, pointer dragging, restored positions and viewport resizing.
