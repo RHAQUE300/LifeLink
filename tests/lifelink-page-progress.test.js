@@ -26,6 +26,7 @@ let saves = 0, renders = 0;
 const context = {
   S: state,
   lpeCurrentUrl: () => page.url,
+  lpePageProgressKey: value => { const url = new URL(String(value || '')); url.hash = ''; return url.href; },
   lpeCurrentPage: () => page,
   lpeSanitisePageIntelligence: () => null,
   uid: () => 'new-step-' + (++nextId),
