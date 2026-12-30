@@ -12322,7 +12322,7 @@ function lifeLinkBubbleTasksForAction(bubbleId,activeOnly=false){
   if(item)byId.set(id,item);
  });
  const result=Array.from(byId.values());
- return activeOnly?result.filter(task=>!task.done&&!String(task.status||'').startsWith('completed_')&&task.status!=='dismissed'):result;
+ return activeOnly?result.filter(task=>{const live=(S.tasks||[]).find(item=>String(item.id)===String(task.id));return !!live&&!live.done&&!String(live.status||'').startsWith('completed_')&&live.status!=='dismissed'&&!Number(live.dismissed_at||live.dismissedAt)}):result;
 }
 function lifeLinkBubbleCompleteGroup(bubbleId){
  const key=String(bubbleId||''),tasks=lifeLinkBubbleTasksForAction(key,true);
