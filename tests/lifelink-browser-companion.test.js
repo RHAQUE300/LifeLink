@@ -76,7 +76,7 @@ for (const token of [
   'chrome.tabs.query({})',
   'chrome.topSites',
   'topSitesApi.get()',
-  'browser.topSites.get({ includePinned: true, limit: 100 })',
+  'topSitesApi.get({ includePinned: true, limit: 100 })',
   "folder: 'New Tab Quicklinks'",
   "const quicklinkCount = flattenTopSites(topSiteItems, profile, records)",
   'LifeLinkBrowserVault.mergeRecords',
