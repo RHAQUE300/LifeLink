@@ -71,7 +71,7 @@ assert.equal(dueContext.repairDue(clearedLocal,{dueDateTime:{dateTime:"2026-12-3
 const newerLocal={due:"2026-12-30",due_at:"2026-12-30"};
 assert.equal(dueContext.repairDue(newerLocal,{dueDateTime:{dateTime:"2026-12-30T17:30:00Z",timeZone:"UTC"}},{imported:true},101,100),false,
   "a local edit newer than the last sync must never be changed by repair");
-assert.match(html,/completedAt=Date\.parse\(remote\.completedDateTime/);
+assert.match(html,/completedAt:Date\.parse\(remote\.completedDateTime/);
 
 assert.match(html, /state\.pendingDeletes\.push/);
 assert.match(html, /microsoft365PendingPush=true/);
