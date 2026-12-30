@@ -145,8 +145,8 @@ const floatingIsland = {
   getBoundingClientRect: () => ({ left: -900, top: 9999, width: 296, height: 500 })
 };
 assert.equal(clampIsland(floatingIsland, 320, 600), true, 'saved Island coordinates must be clamped to a phone viewport');
-assert.equal(floatingIsland.style.left, '8px');
-assert.equal(floatingIsland.style.top, '92px');
+assert.equal(floatingIsland.style.left, '12px');
+assert.equal(floatingIsland.style.top, '88px');
 const expandedManager = {
   classList: { contains: name => name === 'google-manager-open' },
   style: { left: '220px', top: '180px', right: 'auto' },
