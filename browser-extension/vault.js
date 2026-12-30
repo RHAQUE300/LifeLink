@@ -178,7 +178,9 @@
       if (raw.updatedAt >= existing.updatedAt) map.set(key, { ...existing, ...raw });
       else map.set(key, { ...raw, ...existing });
     }
-    return [...map.values()].slice(0, MAX_RECORDS);
+    // Enforce per-kind retention after both sides have been merged; otherwise
+    // two individually capped page lists can double the retained page count.
+    return cleanRecords([...map.values()]);
   }
   async function deriveKey(passphrase, salt, iterations) {
     const material = await root.crypto.subtle.importKey('raw', encoder.encode(String(passphrase)), 'PBKDF2', false, ['deriveKey']);
