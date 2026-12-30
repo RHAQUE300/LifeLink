@@ -281,4 +281,6 @@ assert.ok(railResize, 'the native overlay resize handler must remain present');
 assert.match(railResize[1], /AppOverlayCanvas\.ActualHeight - AppWorkspaceTopInset - AppWorkspaceBottomInset/,
   'the Windows open-window rail must use the shared top and bottom workspace insets');
 
+assert.match(html, /justify-content:space-between;margin-bottom:8px;gap:6px;flex-wrap:wrap[\s\S]*?white-space:nowrap;flex:0 0 auto/,
+  'the compact AI Island header must wrap its action group instead of splitting New chat/Open full chat labels across lines');
 console.log('LifeLink rendering consistency, responsive AI Island, native theme, CSS integrity, and desktop layout regressions passed.');
