@@ -6025,12 +6025,17 @@ function al(){
  
  const drawerNav=tabs.querySelector('.ll-app-drawer-nav');
  if(drawerNav)drawerNav.classList.toggle('is-browser',U.appTab==='browser');
- if(mine){mine.classList.toggle('is-active',U.appTab==='mine');mine.setAttribute('aria-pressed',String(U.appTab==='mine'))}
- if(discover){discover.classList.toggle('is-active',U.appTab==='discover');discover.setAttribute('aria-pressed',String(U.appTab==='discover'))}
- if(connectors){connectors.classList.toggle('is-active',U.appTab==='connectors');connectors.setAttribute('aria-pressed',String(U.appTab==='connectors'))}
- if(browser){browser.classList.toggle('is-active',U.appTab==='browser');browser.setAttribute('aria-pressed',String(U.appTab==='browser'))}
- if(device){device.classList.toggle('is-active',U.appTab==='device');device.setAttribute('aria-pressed',String(U.appTab==='device'))}
- const resourcesTab=$('#app-tab-resources');if(resourcesTab){resourcesTab.classList.toggle('is-active',U.appTab==='resources');resourcesTab.setAttribute('aria-pressed',String(U.appTab==='resources'))}
+ // Resolve the freshly rendered controls from this drawer. The previous
+ // implementation referenced undeclared globals (mine/discover/connectors/
+ // browser/device/count), throwing a ReferenceError before the app content
+ // could be rendered.
+ const tabButtons=tabs.querySelectorAll('.ll-app-drawer-tab[data-i]');
+ tabButtons.forEach(button=>{
+  const active=button.dataset.i===U.appTab;
+  button.classList.toggle('is-active',active);
+  button.setAttribute('aria-pressed',String(active));
+ });
+ const count=tabs.querySelector('#app-count');
  if(count)count.textContent=appShelfRecords().length+' in My apps';
  grid.replaceChildren();
  if(U.appTab==='connectors'){
