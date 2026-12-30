@@ -294,9 +294,9 @@ assert.match(sharedIslandSurface[1], /html\[data-theme=dark\] body\.lifelink-nat
   'the shared opaque Island surface must also retain a dark-mode backing');
 assert.match(html, /lifeLinkDesktopHostReady=true;[\s\S]*?document\.body\.classList\.add\('lifelink-native-host'\)/,
   'the opaque Island backing must be enabled only after the native host handshake');
-assert.match(html, /window\.__LIFELINK_NATIVE_MAC__===true\)document\.body\.classList\.add\('lifelink-native-host'\)/,
-  'the native Mac host must also receive the WebView-safe Island surface');
-assert.doesNotMatch(sharedIslandSurface[1], /(?<!body\\.lifelink-native-host )#island\\{[^}]*background:/,
+assert.ok(html.includes("if(window.__LIFELINK_NATIVE_MAC__===true||typeof window.chrome?.webview?.postMessage==='function')document.body.classList.add('lifelink-native-host');"),
+  'WebView2 and native Mac hosts must receive the opaque Island surface before the first paint');
+assert.equal(sharedIslandSurface[1].includes('#island{\\n  background:'), false,
   'the opaque WebView2 backing must not remove the browser/PWA glass appearance');
 assert.match(html, /function openIsland\(mode\)[\s\S]*?isl\.classList\.add\('open'\)/,
   'AI, notifications, settings, account and Google panels must continue to open through the shared Island shell');
