@@ -930,11 +930,19 @@ header .smart-break-launcher{display:inline-grid;place-items:center;flex:0 0 38p
 .lpe-auto-complete-rule button[aria-pressed=true]{background:rgba(38,155,112,.13);border-color:rgba(38,155,112,.3)}
 @media(prefers-reduced-motion:reduce){.lpe-auto-complete-rule *{transition:none!important}}
 </style><style id="lifelink-focus-bubble-workspaces">
-.bub-group-head-row{display:flex;align-items:center;gap:8px;min-width:0}
-.bub-group-head-row>.bub-group-toggle{flex:1;min-width:0}
+.bub-group{width:100%;min-width:0;box-sizing:border-box}
+.bub-group-head-row{display:flex;align-items:center;gap:8px;width:100%;min-width:0;box-sizing:border-box}
+.bub-group-head-row>.bub-group-toggle{flex:1 1 auto;min-width:0}
+.bub-group-content,.bub-group-content-inner{display:block;width:100%;min-width:0;max-width:100%;box-sizing:border-box}
+.bub-task-row{display:grid!important;grid-template-columns:22px minmax(0,1fr) 36px;align-items:center;gap:8px;width:100%;min-width:0;max-width:100%;box-sizing:border-box}
+.bub-task-row>.bub-task{display:flex;width:100%;min-width:0;max-width:100%;box-sizing:border-box;overflow:hidden}
+.bub-task-row>.bub-task>.bub-task-title{flex:1 1 auto;min-width:0;overflow:hidden;overflow-wrap:anywhere}
+.bub-task-row>.bub-task>.bub-task-meta,.bub-task-row>.bub-task>.tag{flex:0 0 auto;white-space:nowrap}
+.bub-task-row>button{width:36px;min-width:36px;justify-self:end}
+.bubble-linked-panel{width:100%;min-width:0;max-width:100%;box-sizing:border-box}
 .focus-bubble-launch{flex:none;min-height:44px;padding:7px 11px;font-size:11px;white-space:nowrap}
 .focus-workspace-overlay{animation:llCardArrive var(--ll-motion-enter) var(--ll-motion-ease),var(--ll-motion-ease)}
-@media(max-width:480px){.bub-group-head-row{align-items:stretch;flex-wrap:wrap}.bub-group-head-row>.bub-group-toggle{flex-basis:100%}.focus-bubble-launch{margin-left:auto}}
+@media(max-width:480px){.bub-group-head-row{align-items:stretch;flex-wrap:wrap}.bub-group-head-row>.bub-group-toggle{flex-basis:100%}.focus-bubble-launch{margin-left:auto}.bub-task-row{grid-template-columns:20px minmax(0,1fr) 32px;gap:5px}.bub-task-row>button{width:32px;min-width:32px}}
 </style>
 <style id="lifelink-smart-break-and-bubble-motion">
 .smart-break-backdrop{position:fixed;inset:0;z-index:9998;background:rgba(5,8,16,.76);backdrop-filter:blur(8px) saturate(.68);-webkit-backdrop-filter:blur(8px) saturate(.68);animation:smartBreakBackdropIn var(--ll-motion-enter) var(--ll-motion-ease) both}
@@ -6023,6 +6031,14 @@ function al(){
   '<button class="ll-app-drawer-tab" data-a="apptab" data-i="resources" id="app-tab-resources" aria-label="Resources" title="Resources"><span aria-hidden="true">◇</span><small>Resources</small></button>'+
   '</div><div class="ll-app-drawer-tools"><span class="tag" id="app-count"></span></div></nav>';
  
+ // Resolve every tab from the newly-created navigation. Do not rely on browser
+ // named-element globals: dynamically inserted IDs are not guaranteed globals.
+ const mine=tabs.querySelector('#app-tab-mine'),
+       discover=tabs.querySelector('#app-tab-discover'),
+       connectors=tabs.querySelector('#app-tab-connectors'),
+       browser=tabs.querySelector('#app-tab-browser'),
+       device=tabs.querySelector('#app-tab-device'),
+       count=tabs.querySelector('#app-count');
  const drawerNav=tabs.querySelector('.ll-app-drawer-nav');
  if(drawerNav)drawerNav.classList.toggle('is-browser',U.appTab==='browser');
  if(mine){mine.classList.toggle('is-active',U.appTab==='mine');mine.setAttribute('aria-pressed',String(U.appTab==='mine'))}
