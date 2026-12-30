@@ -230,7 +230,7 @@ for (const name of themedChromeNames) {
   assert.match(desktopXaml, new RegExp('x:Name="' + name + '"'),
     'native WebView2 chrome must expose a named surface for theme updates: ' + name);
 }
-const viewerTheme = desktopCode.match(/private void ApplyViewerTheme\\(bool dark\\)\\s*\\{([\\s\\S]*?)\\n    \\}/);
+const viewerTheme = desktopCode.match(/private void ApplyViewerTheme\(bool dark\)\s*\{([\s\S]*?)\n    \}/);
 assert.ok(viewerTheme, 'the native WebView2 viewer must react to the active app theme');
 for (const assignment of [
   'AppToolbarBackdrop.Background = panelBackdrop',
