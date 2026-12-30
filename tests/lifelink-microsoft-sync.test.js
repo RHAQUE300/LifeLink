@@ -178,6 +178,16 @@ console.log("Microsoft To Do and Outlook Calendar multi-account bidirectional sy
     assert.equal(context.microsoftSyncTaskDue(due("2026-12-31T00:00:00")), "2026-12-31");
 
     process.env.TZ = "Australia/Sydney";
+    assert.equal(context.microsoftSyncTaskDue({ dueDateTime: { dateTime: "2026-12-30T17:30:00", timeZone: "Pacific Standard Time" } }), "2026-12-31",
+      "a Windows Pacific zone must be mapped to its IANA zone and converted to the user's local calendar date");
+    assert.equal(context.microsoftSyncTaskDue({ dueDateTime: { dateTime: "2026-12-30T17:30:00", timeZone: "AUS Eastern Standard Time" } }), "2026-12-30",
+      "a Windows Australian Eastern zone must be interpreted in Australia/Sydney rather than the host's timezone");
+    assert.equal(context.microsoftSyncTaskDue({ dueDateTime: { dateTime: "2026-06-30T17:30:00", timeZone: "Pacific Standard Time" } }), "2026-07-01",
+      "Windows zone mapping must apply daylight-saving rules for the represented date");
+    assert.equal(context.microsoftSyncTaskDue({ dueDateTime: { dateTime: "2026-12-30T23:30:00", timeZone: "Custom Microsoft Zone" } }), "2026-12-30",
+      "an unsupported custom Microsoft zone must retain its provider calendar date instead of assuming the host timezone");
+    assert.equal(context.microsoftSyncTaskDue({ dueDateTime: { dateTime: "2026-12-30T23:30:00" } }), "2026-12-30",
+      "an offsetless value without a declared source zone must retain its provider calendar date");
     assert.equal(context.microsoftSyncTaskDue({ dueDateTime: { dateTime: "2026-12-30T13:00:00+00:00" } }), "2026-12-31",
       "an explicit UTC offset must be parsed instead of appending a second Z");
     assert.equal(context.microsoftSyncTaskDue({ dueDateTime: { dateTime: "2026-12-30T13:00:00Z" } }), "2026-12-31",
