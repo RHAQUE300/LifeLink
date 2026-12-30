@@ -30,7 +30,7 @@ assert.match(html, /localChanged=localUpdated>lastLocal/);
 assert.match(html, /remoteUpdated>=localUpdated/);
 
 assert.match(html, /microsoftSyncRepairImportedTaskDue\(local,remote,link,localUpdated,lastLocal\)/);
-const dueStart = html.indexOf("function microsoftSyncDateTimeInstant(value,sourceTimeZone){");
+const dueStart = html.indexOf("function microsoftSyncSourceTimeZone(value){");
 const dueEnd = html.indexOf("function microsoftSyncTaskStatus(task)", dueStart);
 assert.ok(dueStart >= 0 && dueEnd > dueStart, "the timezone-aware Microsoft due-date helpers must exist");
 const dueContext = vm.createContext({ Date, Intl, String, Number, Object, RegExp });
@@ -39,6 +39,14 @@ assert.equal(dueContext.readDue({dueDateTime:{dateTime:"2026-12-30T17:30:00Z",ti
   "UTC timestamps must convert to the device's local calendar date");
 assert.equal(dueContext.readDue({dueDateTime:{dateTime:"2026-12-30T17:30:00",timeZone:"UTC"}},"Australia/Sydney"),"2026-12-31",
   "offsetless UTC dateTimeTimeZone values must be interpreted in their declared source zone");
+assert.equal(dueContext.readDue({dueDateTime:{dateTime:"2026-12-30T17:30:00",timeZone:"Pacific Standard Time"}},"Australia/Sydney"),"2026-12-31",
+  "Microsoft Windows Pacific Standard Time must resolve to an IANA zone and apply its DST offset");
+assert.equal(dueContext.readDue({dueDateTime:{dateTime:"2026-12-30T17:30:00",timeZone:"AUS Eastern Standard Time"}},"UTC"),"2026-12-30",
+  "Microsoft Windows Australian Eastern time must resolve to Australia/Sydney");
+assert.equal(dueContext.readDue({dueDateTime:{dateTime:"2026-12-30T23:30:00",timeZone:"Custom Microsoft Zone"}},"Australia/Sydney"),"2026-12-30",
+  "an unsupported custom source zone must preserve its calendar date instead of silently using the device zone");
+assert.equal(dueContext.readDue({dueDateTime:{dateTime:"2026-12-30T23:30:00"}},"Australia/Sydney"),"2026-12-30",
+  "an offsetless timestamp with no declared source zone must not be assumed to be UTC");
 assert.equal(dueContext.readDue({dueDateTime:{dateTime:"2026-12-30T18:00:00+00:00",timeZone:"UTC"}},"Australia/Sydney"),"2026-12-31",
   "timestamps with an explicit +00:00 offset must remain parseable and convert locally");
 assert.equal(dueContext.readDue({dueDateTime:{dateTime:"2026-12-30T18:00:00Z",timeZone:"UTC"}},"Australia/Sydney"),"2026-12-31",
