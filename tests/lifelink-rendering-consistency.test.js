@@ -266,7 +266,7 @@ assert.match(desktopCode, /var dark = _lastViewerThemeDark == true;/,
   'runtime-generated WebView2 app and window cards must use the currently selected palette');
 const railResize = desktopCode.match(/private void AppOverlayCanvas_SizeChanged\(object sender, SizeChangedEventArgs e\)\s*\{([\s\S]*?)\n    \}/);
 assert.ok(railResize, 'the native overlay resize handler must remain present');
-assert.match(railResize[1], /AppOverlayCanvas\.ActualHeight - 106/,
-  'the Windows open-window rail must preserve its 88px top and 18px bottom spacing');
+assert.match(railResize[1], /AppOverlayCanvas\.ActualHeight - AppWorkspaceTopInset - AppWorkspaceBottomInset/,
+  'the Windows open-window rail must use the shared top and bottom workspace insets');
 
 console.log('LifeLink rendering consistency, responsive AI Island, native theme, CSS integrity, and desktop layout regressions passed.');
