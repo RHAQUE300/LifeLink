@@ -8087,10 +8087,10 @@ function microsoftSyncSourceTimeZone(value){
 }
 function microsoftSyncDateTimeInstant(value){
   const raw=String(value?.dateTime||(typeof value==="string"?value:"")).trim();
-  if(!raw.includes("T")||/z$/i.test(raw)||/[+-]\\d{2}:\\d{2}$/.test(raw))return null;
+  if(!raw.includes("T")||/z$/i.test(raw)||/[+-]\d{2}:\d{2}$/.test(raw))return null;
   const sourceZone=microsoftSyncSourceTimeZone(value?.timeZone);
-  if(!sourceZone||/^(etc\\/)?(utc|gmt)$/i.test(sourceZone))return null;
-  const match=raw.match(/^(\\d{4})-(\\d{2})-(\\d{2})T(\\d{2}):(\\d{2})(?::(\\d{2})(?:\\.(\\d{1,9}))?)?$/);
+  if(!sourceZone||/^(etc\/)?(utc|gmt)$/i.test(sourceZone))return null;
+  const match=raw.match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2})(?:\\.(\d{1,9}))?)?$/);
   if(!match)return null;
   const year=Number(match[1]),month=Number(match[2]),day=Number(match[3]);
   const hour=Number(match[4]),minute=Number(match[5]),second=Number(match[6]||0);
