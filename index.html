@@ -7931,13 +7931,13 @@ function microsoftSyncUtcInstant(value,preserveUtcMidnight=true){
   const raw=String(value?.dateTime||(typeof value==="string"?value:"")).trim();
   const timeZone=String(value?.timeZone||"").trim();
   const hasZulu=/z$/i.test(raw);
-  const offsetMatch=raw.match(/([+-])(\\d{2}):(\\d{2})$/);
+  const offsetMatch=raw.match(/([+-])(\d{2}):(\d{2})$/);
   const hasExplicitOffset=!!offsetMatch;
-  const utcZone=/^(etc\\/)?(utc|gmt)$/i.test(timeZone);
+  const utcZone=/^(etc\/)?(utc|gmt)$/i.test(timeZone);
   const utc=hasZulu||hasExplicitOffset||utcZone;
   if(!utc||!raw.includes("T"))return null;
-  const isUtcMidnight=/T00:00(?::00(?:\\.0+)?)?(?:Z|[+-]00:00)?$/i.test(raw);
-  if(preserveUtcMidnight&&isUtcMidnight&&(hasZulu||utcZone||/\\+00:00$/.test(raw)))return null;
+  const isUtcMidnight=/T00:00(?::00(?:\.0+)?)?(?:Z|[+-]00:00)?$/i.test(raw);
+  if(preserveUtcMidnight&&isUtcMidnight&&(hasZulu||utcZone||/\+00:00$/.test(raw)))return null;
   const normalized=hasZulu?raw.slice(0,-1)+"Z":hasExplicitOffset?raw:raw+"Z";
   const instant=new Date(normalized);
   return Number.isNaN(instant.getTime())?null:instant;
