@@ -176,6 +176,8 @@ console.log("Microsoft To Do and Outlook Calendar multi-account bidirectional sy
     process.env.TZ = "America/New_York";
     assert.equal(context.microsoftSyncTaskDue(due("2026-12-31T05:00:00")), "2026-12-31");
     assert.equal(context.microsoftSyncTaskDue(due("2026-12-31T00:00:00")), "2026-12-31");
+
+    process.env.TZ = "Australia/Sydney";
     assert.equal(context.microsoftSyncTaskDue({ dueDateTime: { dateTime: "2026-12-30T13:00:00+00:00" } }), "2026-12-31",
       "an explicit UTC offset must be parsed instead of appending a second Z");
     assert.equal(context.microsoftSyncTaskDue({ dueDateTime: { dateTime: "2026-12-30T13:00:00Z" } }), "2026-12-31",
