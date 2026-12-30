@@ -185,10 +185,10 @@ console.log("Google bidirectional task/calendar sync and unified activity notifi
 
 
 // Task bubbles must expose deletion, and AI must be able to identify every surfaced task.
-assert.ok(html.includes('class="bub-task-row"') && html.includes('title="Delete task"'),
-  "task bubble rows must expose a delete action");
-assert.ok(html.includes('data-a="del" data-i="${t.id}">Delete task</button>'),
-  "the task detail view must expose a delete action");
+assert.ok(html.includes('class="bub-task-row"') && html.includes('data-a="del"') && html.includes('title="Delete task"'),
+  "Home and expanded Bubble task rows must expose a permanent delete action");
+assert.match(html, /data-a="del" data-i="[^"]+" title="Delete task"/,
+  "Bubble task deletion must be explicitly wired to the shared permanent delete action");
 assert.ok(html.includes("open.slice(0,200)"),
   "AI workspace context must include more than the previous 80-task window");
 assert.ok(html.includes("const target=a.n!=null?a.n:(a.match||title)") && html.includes("resolveTask(target,false)"),
