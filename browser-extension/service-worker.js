@@ -237,11 +237,56 @@ function flattenBookmarks(nodes, path, profile, out) {
   }
 }
 
+// Browser-defined New Tab shortcuts are represented as bookmark records so they
+// use the existing encrypted vault and Resource Index paths. The browser owns
+// the list; this function never edits or pins/unpins anything.
+function flattenTopSites(items, profile, out) {
+  const seen = new Set();
+  let added = 0;
+  const stableUrlId = value => {
+    let hash = 2166136261;
+    for (const char of String(value)) { hash ^= char.charCodeAt(0); hash = Math.imul(hash, 16777619); }
+    return (hash >>> 0).toString(36);
+  };
+  (Array.isArray(items) ? items : []).slice(0, 100).forEach(item => {
+    const url = safeUrl(item && item.url);
+    if (!url || seen.has(url)) return;
+    seen.add(url);
+    out.push({
+      kind: 'bookmark', id: 'top-site-' + stableUrlId(url),
+      title: String(item.title || url).slice(0, 220), url,
+      folder: 'New Tab Quicklinks',
+      sourceBrowser: profile.browser, sourceProfile: profile.name,
+      updatedAt: Date.now()
+    });
+    added++;
+  });
+  return added;
+}
+
 async function collectAllBrowserData(profile) {
   const permissionState = await chrome.permissions.getAll();
   const granted = new Set(permissionState.permissions || []);
   const missing = ['bookmarks', 'history', 'downloads', 'cookies', 'tabs'].filter(x => !granted.has(x));
   if (missing.length) throw new Error('Automatic import is paused because these read permissions are missing: ' + missing.join(', ') + '.');
+
+  let topSiteItems = [], topSitesError = '';
+  if (granted.has('topSites')) {
+    const firefoxTopSites = typeof browser !== 'undefined' &&
+      browser.topSites && typeof browser.topSites.get === 'function';
+    const topSitesApi = firefoxTopSites ? browser.topSites : chrome.topSites;
+    if (topSitesApi && typeof topSitesApi.get === 'function') {
+      try {
+        topSiteItems = firefoxTopSites
+          ? await topSitesApi.get({ includePinned: true, limit: 100 })
+          : await topSitesApi.get();
+      } catch (_) {
+        topSitesError = 'The browser granted New Tab quicklink access but could not return its current quicklink list.';
+      }
+    } else {
+      topSitesError = 'This browser does not expose a supported New Tab quicklink API.';
+    }
+  }
 
   let [bookmarkTree, historyRows, cookies, downloads, tabs, cookieStores] = await Promise.all([
     chrome.bookmarks.getTree(),
@@ -284,6 +329,7 @@ async function collectAllBrowserData(profile) {
 
   const records = [];
   flattenBookmarks(bookmarkTree, [], profile, records);
+  const quicklinkCount = flattenTopSites(topSiteItems, profile, records);
 
   for (const item of historyRows || []) {
     const url = safeUrl(item.url);
@@ -351,13 +397,19 @@ async function collectAllBrowserData(profile) {
   }
 
   const counts = {
-    bookmarks: bookmarkTree ? records.filter(x => x.kind === 'bookmark').length : 0,
+    bookmarks: bookmarkTree ? records.filter(x => x.kind === 'bookmark' && x.folder !== 'New Tab Quicklinks').length : 0,
+    quicklinks: quicklinkCount,
     history: (historyRows || []).length,
     cookies: (cookies || []).length,
     downloads: (downloads || []).length,
     tabs: (tabs || []).length
   };
   const unsupported = [...UNSUPPORTED];
+  if (!granted.has('topSites')) {
+    unsupported.push('New Tab quicklinks are off until you explicitly enable the optional Top Sites permission in the companion popup.');
+  } else if (topSitesError) {
+    unsupported.push(topSitesError);
+  }
   if (typeof chrome.cookies.getPartitionKey === 'function') {
     unsupported.push('Partitioned cookies are scanned for open top-level tab contexts only; closed contexts cannot be enumerated by the public browser API.');
   } else {
