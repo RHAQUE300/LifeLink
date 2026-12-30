@@ -526,9 +526,9 @@ console.log('LifeLink Task Bubble Engine and Bubble UI tests passed.');
   assert.equal(index.safeUrl('https://x.test/a#section'), 'https://x.test/a');
   assert.equal(index.safeUrl('https://x.test/cb#access_token=abc&state=1'), 'https://x.test/cb');
   assert.equal(index.safeUrl('https://x.test/#/reset?code=123'), 'https://x.test/');
-  assert.equal(index.safeUrl('https://x.test/cb#%61ccess_token=abc'), 'https://x.test/',
+  assert.equal(index.safeUrl('https://x.test/cb#%61ccess_token=abc'), 'https://x.test/cb',
     'encoded credential names are stripped from fragments');
-  assert.equal(index.safeUrl('https://x.test/cb#/route?access_token=abc'), 'https://x.test/',
+  assert.equal(index.safeUrl('https://x.test/cb#/route?access_token=abc'), 'https://x.test/cb',
     'credentials embedded in routed fragments are stripped');
 
   const protectedRouteState = () => ({
