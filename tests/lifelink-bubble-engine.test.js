@@ -48,7 +48,8 @@ window.LifeLinkResourceIndex.syncSource(quicklinkState, 'lifelink:quicklinks', '
   { id: 'quicklink-1', title: 'School portal', url: 'https://school.example/portal' }
 ]);
 assert.equal(indexedQuicklink.sourceObservations.filter(item => item.sourceId === 'lifelink:quicklinks').length, 1,
-  'a full quicklink snapshot must update the existing observation instead of creating an oscillating duplicate');
+  'a full quicklink snapshot must update the existing observation instead of creating an oscillating duplicate: ' +
+  JSON.stringify({ sourceRefs: indexedQuicklink.sourceRefs, observations: indexedQuicklink.sourceObservations }));
 const state = {
   p: { automaticBubbles: true },
   tasks: [
