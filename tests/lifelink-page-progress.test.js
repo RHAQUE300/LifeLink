@@ -42,7 +42,7 @@ const context = {
   toast: () => {}
 };
 vm.createContext(context);
-vm.runInContext(html.slice(identityHelperStart, identityHelperEnd) + '\n' + html.slice(start, end) + '\nthis.savePageProgress=lpeSavePageProgress;', context);
+vm.runInContext(html.slice(start, end) + '\nthis.savePageProgress=lpeSavePageProgress;', context);
 
 assert.equal(context.savePageProgress('Study guide', [
   { text: 'Solve question one', section: 'Work' },
