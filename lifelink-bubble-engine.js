@@ -160,9 +160,6 @@
     };
     const sourceId = asText(input.sourceId || sourceGroups[input.type] || "lifelink-local", 180);
     const sourceItemId = asText(input.sourceItemId || input.sourceRef || input.url, 240);
-    // Resource Index sourceRefs are canonical sourceId:itemId keys. Keep the
-    // Bubble Engine's legacy array on that same identity format as well.
-    const sourceRef = asText(sourceId + ":" + sourceItemId, 430);
     let indexedResource = null;
     if (window.LifeLinkResourceIndex && typeof window.LifeLinkResourceIndex.upsert === "function") {
       const indexed = window.LifeLinkResourceIndex.upsert(state, {
@@ -172,6 +169,14 @@
       });
       indexedResource = indexed?.resource || null;
     }
+    // The Resource Index owns canonical source observation keys. Reuse the key
+    // it actually persisted so legacy refs and newer source records cannot drift.
+    const sourceRef = asText(
+      indexedResource?.sourceObservations?.find(item =>
+        item && item.sourceId === sourceId && item.sourceItemId === sourceItemId
+      )?.key || sourceId + ":" + sourceItemId,
+      430
+    );
     const url = safeUrl(input.url);
     if (!url) return null;
     const id = "resource:" + hash(url);
