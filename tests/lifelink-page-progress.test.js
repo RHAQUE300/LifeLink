@@ -159,6 +159,7 @@ const autoContext = {
   activeBrowserApp: {url:''},
   location: {href:'https://lifelink.example/'},
   lpePageProgressKey: progressContext.pageKey,
+  lpePageStepsAreHighConfidence: steps => Array.isArray(steps) && steps.length >= 2 && steps.every(step => Number(step?.confidence) >= 0.82),
   lpeSafePageUrl: value => new URL(value).href,
   lpeSanitisePageIntelligence: value => value,
   lpeSavePageProgress: () => { automaticCreates++; return true; },
