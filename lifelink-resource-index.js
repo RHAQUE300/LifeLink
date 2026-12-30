@@ -2,7 +2,7 @@
 (function(root){
 'use strict';
 const text=(v,n=500)=>String(v==null?'':v).replace(/\s+/g,' ').trim().slice(0,n);
-const safeUrl=value=>{try{const u=new URL(String(value||'').trim());if(!['http:','https:'].includes(u.protocol)||u.username||u.password)return '';u.hash='';return u.href;}catch(_){return '';}};
+const safeUrl=value=>{try{const u=new URL(String(value||'').trim());if(!['http:','https:'].includes(u.protocol)||u.username||u.password)return '';const f=u.hash;const isRoute=/^#!|[\\/=]/.test(f)&&!f.startsWith('#:~:');const hasSecret=/(token|secret|password|passwd|session|signature|key|code|auth)[^=&\\/]*=/i.test(f);if(!isRoute||hasSecret)u.hash='';return u.href;}catch(_){return '';}};
 const hash=value=>{let h=2166136261;for(const c of String(value)){h^=c.charCodeAt(0);h=Math.imul(h,16777619);}return(h>>>0).toString(36);};
 const unique=values=>Array.from(new Set((Array.isArray(values)?values:[]).filter(Boolean).map(String)));
 function ensure(state){
