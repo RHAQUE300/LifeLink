@@ -181,6 +181,13 @@ assert.match(devCss, /@media\(max-width:900px\)/, 'Developer Mode must retain it
 assert.match(devCss, /@media\(max-width:620px\)/, 'Developer Mode must retain its phone layout');
 assert.match(collaborationCss, /@media\(max-width:900px\)/, 'Collaboration Mode must collapse its side panel at tablet widths');
 assert.match(collaborationCss, /@media\(max-width:620px\)/, 'Collaboration Mode must stack its workspace cards on phones');
+const collaborationHeader = collaborationCss.match(/\.ll-collab-head\{([^}]*)\}/)?.[1] || '';
+for (const declaration of ['position:relative','top:auto','left:auto','right:auto','bottom:auto','transform:none','width:100%','max-width:none','z-index:auto','border-radius:0']) {
+  assert.ok(collaborationHeader.replace(/\s/g,'').includes(declaration),
+    'Collaboration Mode header must reset global fixed navigation styles: ' + declaration);
+}
+assert.match(html, /max-height:min\(82vh,calc\(100vh - 96px\)\)/,
+  'the floating AI Island must remain reachable below its fixed top offset on short viewports');
 assert.match(popupHtml, /@media\(prefers-color-scheme:dark\)/, 'the browser companion popup must retain its dark appearance');
 assert.match(popupHtml, /body\{width:380px/, 'the browser companion popup must retain its supported fixed popup width');
 assert.match(worker, /const VERSION = "v28-route-safety-webview-theme"/,
