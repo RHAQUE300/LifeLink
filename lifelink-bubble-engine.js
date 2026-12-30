@@ -854,7 +854,11 @@
     bubble.updatedAt = now();
     taskResourceIds(state, taskKey).forEach(resourceId => {
       const resource = state.resources.find(item => item && String(item.id) === String(resourceId));
-      if (resource) attachResourceToBubble(state, resource, newBubble, "manual");
+      if (!resource) return;
+      const sharedWithRemainingTask = (Array.isArray(resource.taskIds) ? resource.taskIds : [])
+        .some(id => String(id) !== taskKey && members.includes(String(id)));
+      if (!sharedWithRemainingTask) detachResourceFromBubble(resource, bubble);
+      attachResourceToBubble(state, resource, newBubble, "manual");
     });
     return newId;
   }
