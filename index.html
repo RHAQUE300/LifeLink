@@ -6075,27 +6075,81 @@ function lifeLinkOpenTaskBubblePagesAutomatically(bubbleId,bubbleName,pages){
  return count;
 }
 function renderTaskBubblePage(taskId){
- const task=(S.tasks||[]).find(item=>String(item.id)===String(taskId||''));
- if(!task)return '<section class="glass card"><h1>Task not found</h1><p class="sub">This task may have been deleted or is no longer available.</p><a class="btn" href="#/todo">Back to To Do</a></section>';
- const engine=window.LifeLinkBubbleEngine;
+ const workspace=window.LifeLinkBubbleWorkspace,engine=window.LifeLinkBubbleEngine;
  if(engine)engine.bindState(S);
- const group=bubbleGroups().find(item=>item.tasks.some(entry=>String(entry.id)===String(task.id)));
- const tasks=group?.tasks||[task],bubbleId=String(group?.key||task.autoBubbleId||task.id),title=String(group?.source||task.title||'Task Bubble');
+ if(workspace)workspace.ensureState(S);
+ const routeId=String(taskId||'');
+ let task=(S.tasks||[]).find(item=>String(item.id)===routeId)||null;
+ let undoSource=null;
+ if(!task){
+  undoSource=(S.bubbleUndo||[]).find(entry=>(entry.tasks||[]).some(item=>String(item.id)===routeId))||null;
+  task=undoSource?.tasks?.find(item=>String(item.id)===routeId)||null;
+ }
+ if(!task)return '<section class="glass card"><h1>Bubble not found</h1><p class="sub">This task or Bubble is no longer available.</p><a class="btn" href="#/todo">Back to To Do</a></section>';
+ const group=bubbleGroups().find(item=>item.tasks.some(entry=>String(entry.id)===routeId));
+ const initialBubbleId=String(group?.key||task.autoBubbleId||(Array.isArray(task.bubbleIds)?task.bubbleIds.find(Boolean):'')||undoSource?.bubbleId||task.id);
+ const bubbleRecord=(S.bubbles||[]).find(item=>String(item?.id||'')===initialBubbleId);
+ const latestUndo=workspace?.latestUndo?workspace.latestUndo(S,initialBubbleId):null;
+ const taskIds=Array.from(new Set([
+  ...(Array.isArray(bubbleRecord?.taskIds)?bubbleRecord.taskIds:[]),
+  ...(Array.isArray(group?.tasks)?group.tasks.map(item=>item.id):[]),
+  ...(Array.isArray(latestUndo?.tasks)?latestUndo.tasks.map(item=>item.id):[]),
+  routeId
+ ].map(String)));
+ const taskMap=new Map();
+ taskIds.forEach(id=>{
+  const active=(S.tasks||[]).find(item=>String(item.id)===id);
+  const restored=(latestUndo?.tasks||[]).find(item=>String(item.id)===id);
+  const historical=(S.taskHistory||[]).find(item=>String(item.taskId||item.id)===id);
+  const source=active||restored||historical;
+  if(source)taskMap.set(id,source);
+ });
+ const tasks=Array.from(taskMap.values());
+ if(!tasks.length)tasks.push(task);
+ const bubbleId=initialBubbleId;
+ const title=String(bubbleRecord?.title||group?.source||task.title||'Task Bubble');
+ const activeTasks=tasks.filter(item=>!item.done&&String(item.status||'')!=='dismissed'&&!Number(item.dismissed_at||item.dismissedAt));
  const resources=engine&&typeof engine.resourcesForBubble==='function'?engine.resourcesForBubble(bubbleId):[];
  const events=engine&&typeof engine.eventsForBubble==='function'?engine.eventsForBubble(bubbleId):[];
+ const summary=workspace?.summary?workspace.summary(tasks,resources,events):{priority:'Medium',due:'',taskCount:tasks.length,resourceCount:resources.length,eventCount:events.length};
+ const progress=workspace?.progress?workspace.progress(S,bubbleId,tasks,resources,events):{percent:0,total:tasks.length+resources.length+events.length,completed:tasks.filter(item=>item.done).length};
+ const noteRecord=workspace?.ensureNote?workspace.ensureNote(S,bubbleId,title,tasks.map(item=>item.id),uid):(()=>{let note=S.notes.find(item=>String(item.bubbleId||'')===bubbleId);if(!note){note={id:uid(),title:title+' · Notes',body:'',inkStrokes:[],ts:Date.now(),bubbleId,taskIds:tasks.map(item=>String(item.id))};S.notes.push(note)}return note})();
+ if(!U.bubbleNoteMode)U.bubbleNoteMode='type';
+ U.bubbleNoteId=noteRecord.id;
+ const noteMode=U.bubbleNoteMode==='write'?'write':'type';
+ U.tid=(activeTasks[0]||tasks[0])?.id||routeId;
+ const dateText=summary.due||'No due date';
+ const taskRows=tasks.map(item=>{
+  const isActive=!item.done&&!String(item.status||'').startsWith('completed_');
+  return '<article class="task-bubble-task-row'+(item.done?' is-done':'')+(String(item.id)===routeId?' is-active':'')+'"><input type="checkbox" '+(item.done?'checked':'')+' '+(!isActive?'disabled':'')+' data-a="bubbleTaskToggle" data-bubble-id="'+esc(bubbleId)+'" data-i="'+esc(item.id)+'" aria-label="Complete '+esc(item.title||'task')+'"><a href="#/task/'+encodeURIComponent(item.id)+'"><b>'+esc(item.title||'Untitled task')+'</b><small>'+(item.due?'Due '+esc(item.due):'No deadline')+' · '+esc(item.pri||'Medium')+(item.done?' · Completed':'')+'</small></a><button type="button" class="btn" data-a="edit" data-i="'+esc(item.id)+'">Edit</button></article>';
+ }).join('');
  const linkGroups=taskBubblePageLinkGroups(tasks,resources,events);
  const linkCount=linkGroups.reduce((sum,item)=>sum+item.items.length,0);
- if(linkCount&&lifeLinkDesktopHostReady&&lifeLinkDesktopNativeWebsiteViewer){
-  const pages=linkGroups.flatMap(linkGroup=>linkGroup.items);
-  Promise.resolve().then(()=>lifeLinkOpenTaskBubblePagesAutomatically(bubbleId,title,pages));
- }
- const linkRows=linkGroups.map(linkGroup=>{
-  const rows=linkGroup.items.map(item=>'<div class="task-bubble-link-row"><button type="button" data-a="taskBubbleOpenLink" data-i="'+esc(encodeURIComponent(item.url))+'" data-bubble-id="'+esc(bubbleId)+'" data-bubble-name="'+esc(title)+'" data-link-title="'+esc(item.title)+'">↗ '+esc(item.title)+'<small>'+esc(item.url)+'</small></button>'+(item.resourceId?'<button type="button" class="btn bubble-unlink" data-a="bubbleUnlinkResource" data-i="'+esc(item.resourceId)+'" data-bubble-id="'+esc(bubbleId)+'" aria-label="Unlink '+esc(item.title)+'">×</button>':'')+'</div>').join('');
-  return linkGroup.items.length>1?'<details class="task-bubble-link-group"><summary>'+esc(linkGroup.host)+'<span class="task-bubble-link-count">'+linkGroup.items.length+' links</span></summary><div class="task-bubble-link-items">'+rows+'</div></details>':rows;
+ const linkItems=resources.map(resource=>{
+  const checked=workspace?.isChecked?workspace.isChecked(S,bubbleId,'resource',resource.id):false;
+  return '<div class="task-bubble-resource-row"><input type="checkbox" data-a="bubbleToggleItem" data-kind="resource" data-bubble-id="'+esc(bubbleId)+'" data-i="'+esc(resource.id)+'" '+(checked?'checked':'')+' aria-label="Check '+esc(resource.title||'resource')+'"><button type="button" class="bubble-home-open task-bubble-resource-title" data-a="bubbleOpenResource" data-bubble-id="'+esc(bubbleId)+'" data-i="'+esc(resource.id)+'">'+esc(resource.title||resource.name||'Open resource')+'<small>'+esc(String(resource.url||resource.kind||'').replace(/^https?:\/\//,'').slice(0,140))+'</small></button><button type="button" class="btn" data-a="bubbleReplaceResource" data-bubble-id="'+esc(bubbleId)+'" data-i="'+esc(resource.id)+'">Replace</button><button type="button" class="btn" data-a="bubbleUnlinkResource" data-bubble-id="'+esc(bubbleId)+'" data-i="'+esc(resource.id)+'" aria-label="Remove resource">×</button></div>';
  }).join('');
- const taskRows=tasks.map(item=>'<article class="task-bubble-task-row"><span class="num">✓</span><a href="#/task/'+encodeURIComponent(item.id)+'"><b>'+esc(item.title||'Untitled task')+'</b><small>'+(item.due?'Due '+esc(item.due):'No deadline')+' · '+esc(item.pri||'Medium')+(item.done?' · Completed':'')+'</small></a>'+(tasks.length>1?'<button type="button" class="btn" data-a="bubbleSplitTask" data-i="'+esc(encodeURIComponent(item.id))+'" data-bubble-id="'+esc(bubbleId)+'">Separate Bubble</button>':'')+'<button type="button" class="btn" data-a="edit" data-i="'+esc(item.id)+'">Edit</button></article>').join('');
- const eventHtml=events.length?'<section class="task-bubble-page-section"><div class="task-bubble-page-section-head"><h2>Calendar</h2><span class="tag">'+events.length+' linked</span></div>'+events.map(event=>'<div class="task-bubble-task-row"><span>▦</span><div style="flex:1;min-width:0"><b>'+esc(event.title||'Calendar event')+'</b><small>'+esc(event.date||'No date')+(event.time?' · '+esc(event.time):'')+'</small></div></div>').join('')+'</section>':'';
- return '<div class="task-bubble-page"><div class="task-bubble-page-head"><div class="task-bubble-page-head-copy"><div class="task-bubble-page-kicker">Task Bubble</div><h1>'+esc(title)+'</h1><p class="sub">'+tasks.length+' task'+(tasks.length===1?'':'s')+' · '+linkCount+' linked link'+(linkCount===1?'':'s')+'</p></div><div class="task-bubble-page-actions"><a class="btn" href="#/todo">← To Do</a><button type="button" class="btn" data-a="bubbleRename" data-i="'+esc(encodeURIComponent(bubbleId))+'">Rename</button>'+(bubbleGroups().some(item=>String(item.key)!==bubbleId)?'<button type="button" class="btn" data-a="bubbleMerge" data-i="'+esc(encodeURIComponent(bubbleId))+'">Merge</button>':'')+'<button type="button" class="btn pri" data-a="bubbleworkspace" data-i="'+esc(encodeURIComponent(bubbleId))+'">Open Focus workspace</button></div></div><section class="task-bubble-page-section"><div class="task-bubble-page-section-head"><h2>Tasks</h2><span class="tag">'+tasks.length+'</span></div><div class="task-bubble-task-list">'+taskRows+'</div></section><section class="task-bubble-page-section"><div class="task-bubble-page-section-head"><h2>Links</h2><span class="tag">'+linkCount+'</span></div><div class="task-bubble-link-list">'+(linkRows||'<div class="task-bubble-link-empty">No links are connected to this Bubble yet.</div>')+'</div></section>'+eventHtml+'</div>';
+ const eventItems=events.map(event=>{
+  const checked=workspace?.isChecked?workspace.isChecked(S,bubbleId,'event',event.id):false;
+  return '<div class="task-bubble-resource-row"><input type="checkbox" data-a="bubbleToggleItem" data-kind="event" data-bubble-id="'+esc(bubbleId)+'" data-i="'+esc(event.id)+'" '+(checked?'checked':'')+' aria-label="Check '+esc(event.title||'calendar event')+'"><button type="button" class="bubble-home-open task-bubble-resource-title" data-a="bubbleOpenEvent" data-bubble-id="'+esc(bubbleId)+'" data-i="'+esc(event.id)+'">'+esc(event.title||'Calendar event')+'<small>'+esc(event.date||'No date')+(event.time?' · '+esc(event.time):'')+'</small></button><button type="button" class="btn" data-a="bubbleReplaceEvent" data-bubble-id="'+esc(bubbleId)+'" data-i="'+esc(event.id)+'">Replace</button><button type="button" class="btn" data-a="bubbleUnlinkEvent" data-bubble-id="'+esc(bubbleId)+'" data-i="'+esc(event.id)+'" aria-label="Remove calendar event">×</button></div>';
+ }).join('');
+ const taskSwitches=tasks.filter(item=>!item.done).slice(0,4).map(item=>'<button type="button" class="btn '+(String(item.id)===routeId?'pri':'')+'" data-a="bubbleSwitchTask" data-i="'+esc(item.id)+'"><span>'+esc(item.title||'Untitled task')+'</span><small>'+esc(item.pri||'Medium')+(item.due?' · '+esc(item.due):'')+'</small></button>').join('');
+ const otherTasks=(S.tasks||[]).filter(item=>!item.done&&!tasks.some(current=>String(current.id)===String(item.id))).sort((a,b)=>String(a.due||'9999').localeCompare(String(b.due||'9999'))).slice(0,Math.max(0,4-Math.min(4,activeTasks.length)));
+ const extraSwitches=otherTasks.map(item=>'<button type="button" class="btn" data-a="bubbleSwitchTask" data-i="'+esc(item.id)+'"><span>'+esc(item.title||'Untitled task')+'</span><small>'+esc(item.pri||'Medium')+(item.due?' · '+esc(item.due):'')+'</small></button>').join('');
+ const noteEditor=noteMode==='type'
+  ?'<textarea id="bubble-note-body" data-note-id="'+esc(noteRecord.id)+'" rows="7" spellcheck="true" autocorrect="on" autocapitalize="sentences" placeholder="Write notes for this Bubble. They also appear in the Notes tab…">'+esc(noteRecord.body||'')+'</textarea>'
+  :'<section class="note-whiteboard" aria-label="Bubble note whiteboard"><div class="note-whiteboard-head"><div><strong>Write freely</strong><span>This Bubble note is shared with the Notes tab.</span></div><div class="note-whiteboard-actions"><button class="btn '+((U.noteInkTool||'draw')==='draw'?'pri':'')+'" data-a="noteInkTool" data-i="draw">Pen</button><button class="btn '+(U.noteInkTool==='scribble'?'pri':'')+'" data-a="noteInkTool" data-i="scribble">Marker</button><button class="btn '+(U.noteInkTool==='erase'?'pri':'')+'" data-a="noteInkTool" data-i="erase">Eraser</button><button class="btn" data-a="bubbleNoteInkUndo" data-i="'+esc(noteRecord.id)+'">Undo</button><button class="btn" data-a="bubbleNoteInkClear" data-i="'+esc(noteRecord.id)+'">Clear</button></div></div><div class="note-ink-wrap"><canvas id="note-ink-canvas" aria-label="Bubble note writing surface. Draw with pen, mouse or finger." role="img"></canvas></div><div class="note-ink-help">Saved automatically · visible in Notes</div></section>';
+ const undoAvailable=!!latestUndo;
+ const pages=taskBubblePageItems(tasks,resources,events);
+ const focusButton='<button type="button" class="btn" data-a="bubbleworkspace" data-i="'+encodeURIComponent(bubbleId)+'" '+(!pages.length?'disabled':'')+'>Focus workspace</button>';
+ const taskSummary=tasks.length+' task'+(tasks.length===1?'':'s')+' · '+resources.length+' resources · '+events.length+' events';
+ return '<div class="task-bubble-page"><header class="task-bubble-page-head"><div class="task-bubble-page-head-copy"><span class="task-bubble-priority">◆ '+esc(summary.priority||'Medium')+'</span><h1>'+esc(title)+'</h1><p class="sub">'+esc(taskSummary)+'</p></div><div class="bub-group-date"><small>Due date</small>'+esc(dateText)+'</div><div class="task-bubble-page-actions"><button type="button" class="btn pri" data-a="bubbleCompleteGroup" data-bubble-id="'+esc(bubbleId)+'" '+(!activeTasks.length?'disabled':'')+'>Complete</button><button type="button" class="btn" data-a="bubbleDismissGroup" data-bubble-id="'+esc(bubbleId)+'" '+(!activeTasks.length?'disabled':'')+'>Dismiss</button><button type="button" class="btn" data-a="bubbleUndoGroup" data-bubble-id="'+esc(bubbleId)+'" '+(!undoAvailable?'disabled':'')+'>Undo</button><button type="button" class="btn" data-a="edit" data-i="'+esc((activeTasks[0]||tasks[0])?.id||routeId)+'">Edit</button></div></header>'+
+  '<div class="task-bubble-layout"><main class="task-bubble-main">'+
+   '<section class="task-bubble-page-section"><div class="task-bubble-page-section-head"><h2>Progress</h2><span class="tag">Automatic bar</span></div><div class="task-bubble-progress"><div class="task-bubble-progress-meta"><span>'+progress.completed+' of '+progress.total+' linked items complete</span><strong>'+progress.percent+'%</strong></div><div class="task-bubble-progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+progress.percent+'"><div class="task-bubble-progress-fill" style="width:'+progress.percent+'%"></div></div><div class="task-bubble-progress-meta"><span>'+activeTasks.length+' active tasks · '+resources.length+' links/apps · '+events.length+' events</span><button type="button" class="btn pri" data-a="bubbleAIOrganise" data-bubble-id="'+esc(bubbleId)+'">✦ To-do link for floating Island</button></div><p class="task-bubble-section-note">AI can organise your next steps here. You review proposed changes before they affect your tasks.</p></div></section>'+
+   '<section class="task-bubble-page-section"><div class="task-bubble-page-section-head"><h2>Notes <span class="sub">(Syncs with Notes tab)</span></h2><div class="task-bubble-notes-toolbar"><button type="button" class="btn '+(noteMode==='type'?'pri':'')+'" data-a="bubbleNoteMode" data-i="type" data-bubble-id="'+esc(bubbleId)+'" data-note-id="'+esc(noteRecord.id)+'">Type</button><button type="button" class="btn '+(noteMode==='write'?'pri':'')+'" data-a="bubbleNoteMode" data-i="write" data-bubble-id="'+esc(bubbleId)+'" data-note-id="'+esc(noteRecord.id)+'">Write</button></div></div><div class="task-bubble-note-editor">'+(noteMode==='type'?'<input id="bubble-note-title" data-note-id="'+esc(noteRecord.id)+'" aria-label="Bubble note title" value="'+esc(noteRecord.title||title+' · Notes')+'" placeholder="Note title">':'')+noteEditor+'</div></section>'+
+   '<section class="task-bubble-page-section"><div class="task-bubble-page-section-head"><h2>Resources</h2><span class="sub">Can add, replace &amp; remove · Checkable</span></div><div class="task-bubble-resources-grid"><section class="task-bubble-resource-panel"><header><h3>Links &amp; Apps</h3><button type="button" class="btn" data-a="bubbleLinkResource" data-i="'+encodeURIComponent(bubbleId)+'">＋ Add</button></header>'+(linkItems||'<div class="task-bubble-link-empty">No links or apps linked yet.</div>')+'</section><section class="task-bubble-resource-panel"><header><h3>Calendar</h3><button type="button" class="btn" data-a="bubbleLinkEvent" data-i="'+encodeURIComponent(bubbleId)+'">＋ Add</button></header>'+(eventItems||'<div class="task-bubble-link-empty">No upcoming events linked yet.</div>')+'</section></div><div class="task-bubble-link-actions">'+focusButton+'<a class="btn" href="#/notes">Open Notes tab</a></div></section>'+
+   '<section class="task-bubble-page-section"><div class="task-bubble-page-section-head"><h2>Tasks in this Bubble</h2><span class="tag">'+tasks.length+'</span></div><div class="task-bubble-task-list">'+taskRows+'</div></section>'+
+  '</main><aside class="task-bubble-switcher"><h2>Switch Tasks</h2><div class="task-bubble-switch-list">'+(taskSwitches+extraSwitches||'<span class="sub">No other active tasks</span>')+'</div><p class="task-bubble-section-note">Switch without leaving your current Bubble.</p></aside></div></div>';
 }
 
 function openTaskFocusWorkspace(encodedKey){
