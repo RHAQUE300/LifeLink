@@ -373,8 +373,8 @@ assert.ok(focusWorkspaceSource.includes('firstBubblePane ??= existingBubblePane'
   'the first requested Bubble link must remain the selected pane after the workspace is assembled');
 
 
-assert.match(host, /core\.NotificationReceived \+= \(_, args\) => HandleWebNotificationReceived\(args, _workspacePanes\.FirstOrDefault\(pane => ReferenceEquals\(pane\.View\.CoreWebView2, core\)\)\)/,
-  'the primary LifeLink WebView2 must resolve its active workspace pane dynamically without registering duplicate notification handlers');
+assert.match(host, /core\.NotificationReceived \+= \(_, args\) => HandleWebNotificationReceived\(args, null\)/,
+  'LifeLink shell WebView2 notifications must be intercepted by the native host');
 assert.match(host, /core\.NotificationReceived \+= \(_, args\) => HandleWebNotificationReceived\(args, pane\)/,
   'every independent website pane must forward WebView2 notifications into LifeLink');
 assert.match(host, /args\.Handled = true[\s\S]*?PostWebNotificationMessage/,
