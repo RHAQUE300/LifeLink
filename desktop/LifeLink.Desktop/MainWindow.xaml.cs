@@ -1013,6 +1013,7 @@ public partial class MainWindow : Window
     private void RefreshAppRail()
     {
         if (AppRailItems is null) return;
+        var dark = _lastViewerThemeDark == true;
         AppRailItems.Children.Clear();
 
         var panes = _workspacePanes.OrderByDescending(item => item.LastActivatedUtc).ToArray();
@@ -1052,20 +1053,21 @@ public partial class MainWindow : Window
                 TextWrapping = TextWrapping.Wrap,
                 Margin = new Thickness(5, 8, 5, 8),
                 FontSize = 11,
-                Foreground = new SolidColorBrush(Color.FromRgb(100, 116, 139))
+                Foreground = new SolidColorBrush(dark ? Color.FromRgb(161, 169, 183) : Color.FromRgb(100, 116, 139))
             });
     }
 
     private void AddAppRailSectionHeading(string title, int count, bool isBubble)
     {
+        var dark = _lastViewerThemeDark == true;
         AppRailItems.Children.Add(new TextBlock
         {
             Text = (isBubble ? "●  " : "") + title + "  ·  " + count,
             FontSize = 10,
             FontWeight = FontWeights.Bold,
             Foreground = new SolidColorBrush(isBubble
-                ? Color.FromRgb(65, 100, 165)
-                : Color.FromRgb(100, 116, 139)),
+                ? (dark ? Color.FromRgb(135, 169, 226) : Color.FromRgb(65, 100, 165))
+                : (dark ? Color.FromRgb(161, 169, 183) : Color.FromRgb(100, 116, 139))),
             Margin = new Thickness(4, 10, 4, 5),
             TextTrimming = TextTrimming.CharacterEllipsis,
             ToolTip = title
@@ -1074,6 +1076,7 @@ public partial class MainWindow : Window
 
     private Button CreateAppRailPaneButton(WorkspacePane pane)
     {
+        var dark = _lastViewerThemeDark == true;
         var host = Uri.TryCreate(pane.Url, UriKind.Absolute, out var uri) ? uri.Host : pane.Url;
         var card = new StackPanel { Margin = new Thickness(0) };
         card.Children.Add(new TextBlock
@@ -1081,7 +1084,7 @@ public partial class MainWindow : Window
             Text = pane.Name,
             FontSize = 12,
             FontWeight = FontWeights.SemiBold,
-            Foreground = new SolidColorBrush(Color.FromRgb(32, 41, 56)),
+            Foreground = new SolidColorBrush(dark ? Color.FromRgb(245, 245, 247) : Color.FromRgb(32, 41, 56)),
             TextTrimming = TextTrimming.CharacterEllipsis
         });
         card.Children.Add(new TextBlock
@@ -1089,7 +1092,7 @@ public partial class MainWindow : Window
             Text = host,
             FontSize = 10,
             Margin = new Thickness(1, 3, 1, 0),
-            Foreground = new SolidColorBrush(Color.FromRgb(101, 116, 139)),
+            Foreground = new SolidColorBrush(dark ? Color.FromRgb(161, 169, 183) : Color.FromRgb(101, 116, 139)),
             TextTrimming = TextTrimming.CharacterEllipsis
         });
 
@@ -1099,10 +1102,12 @@ public partial class MainWindow : Window
             Tag = pane.Id,
             Content = card,
             Style = (Style)FindResource("OpenWindowCardButton"),
-            Background = new SolidColorBrush(Color.FromArgb(242, 255, 255, 255)),
+            Background = new SolidColorBrush(dark
+                ? Color.FromArgb(242, 36, 39, 46)
+                : Color.FromArgb(242, 255, 255, 255)),
             BorderBrush = new SolidColorBrush(isActive
-                ? Color.FromRgb(55, 112, 190)
-                : Color.FromRgb(225, 231, 239)),
+                ? (dark ? Color.FromRgb(116, 155, 220) : Color.FromRgb(55, 112, 190))
+                : (dark ? Color.FromArgb(74, 255, 255, 255) : Color.FromRgb(225, 231, 239))),
             BorderThickness = new Thickness(isActive ? 2 : 1),
             ToolTip = pane.Name + Environment.NewLine + pane.Url
         };
@@ -1133,6 +1138,7 @@ public partial class MainWindow : Window
     {
         if (AppDockItems is null) return;
         AppDockItems.Children.Clear();
+        var dark = _lastViewerThemeDark == true;
         var apps = _workspaceApps.Values
             .Where(app => app.IsMyApp && TryGetSafeWebUri(app.Url, out _))
             .OrderByDescending(GetWorkspaceAppPriority)
@@ -1147,8 +1153,8 @@ public partial class MainWindow : Window
             var iconSurface = new Border
             {
                 Width = 54, Height = 54, CornerRadius = new CornerRadius(17),
-                Background = new SolidColorBrush(Color.FromRgb(235, 241, 250)),
-                BorderBrush = new SolidColorBrush(Color.FromRgb(224, 232, 243)),
+                Background = new SolidColorBrush(dark ? Color.FromRgb(43, 47, 56) : Color.FromRgb(235, 241, 250)),
+                BorderBrush = new SolidColorBrush(dark ? Color.FromArgb(76, 255, 255, 255) : Color.FromRgb(224, 232, 243)),
                 BorderThickness = new Thickness(1),
                 HorizontalAlignment = HorizontalAlignment.Center,
                 ClipToBounds = true
@@ -1165,13 +1171,13 @@ public partial class MainWindow : Window
             tile.Children.Add(new TextBlock
             {
                 Text = app.Name, FontSize = 11, FontWeight = FontWeights.SemiBold,
-                Foreground = new SolidColorBrush(Color.FromRgb(32, 41, 56)),
+                Foreground = new SolidColorBrush(dark ? Color.FromRgb(245, 245, 247) : Color.FromRgb(32, 41, 56)),
                 TextAlignment = TextAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis,
                 Margin = new Thickness(2, 9, 2, 2), MaxWidth = 116
             });
             tile.Children.Add(new TextBlock
             {
-                Text = host, FontSize = 9, Foreground = new SolidColorBrush(Color.FromRgb(101, 116, 139)),
+                Text = host, FontSize = 9, Foreground = new SolidColorBrush(dark ? Color.FromRgb(161, 169, 183) : Color.FromRgb(101, 116, 139)),
                 TextAlignment = TextAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis,
                 Margin = new Thickness(2, 0, 2, 0), MaxWidth = 116
             });
@@ -1184,8 +1190,8 @@ public partial class MainWindow : Window
                 Height = 132,
                 Padding = new Thickness(8),
                 Margin = new Thickness(5),
-                Background = new SolidColorBrush(Color.FromArgb(226, 255, 255, 255)),
-                BorderBrush = new SolidColorBrush(Color.FromRgb(225, 231, 239)),
+                Background = new SolidColorBrush(dark ? Color.FromArgb(232, 36, 39, 46) : Color.FromArgb(226, 255, 255, 255)),
+                BorderBrush = new SolidColorBrush(dark ? Color.FromArgb(74, 255, 255, 255) : Color.FromRgb(225, 231, 239)),
                 BorderThickness = new Thickness(1),
                 Cursor = Cursors.Hand,
                 FocusVisualStyle = null,
@@ -1216,7 +1222,7 @@ public partial class MainWindow : Window
                 Text = "Your web apps from My Apps will appear here.",
                 TextWrapping = TextWrapping.Wrap,
                 FontSize = 11,
-                Foreground = new SolidColorBrush(Color.FromRgb(100, 116, 139)),
+                Foreground = new SolidColorBrush(dark ? Color.FromRgb(161, 169, 183) : Color.FromRgb(100, 116, 139)),
                 Margin = new Thickness(12, 14, 12, 14)
             });
     }
@@ -3292,15 +3298,29 @@ public partial class MainWindow : Window
     {
         if (_lastViewerThemeDark == dark) return;
         _lastViewerThemeDark = dark;
-        var edge = new SolidColorBrush(dark ? Colors.Black : Colors.White);
-        var foreground = new SolidColorBrush(dark ? Color.FromRgb(245, 245, 247) : Color.FromRgb(32, 41, 56));
-        var surface = new SolidColorBrush(dark ? Color.FromArgb(244, 20, 20, 22) : Color.FromArgb(244, 255, 255, 255));
-        var inner = new SolidColorBrush(dark ? Color.FromArgb(232, 42, 42, 45) : Color.FromArgb(232, 248, 250, 253));
-        // The outer native window is intentionally frameless; only its controls keep themed edges.
+        var edgeColor = dark ? Color.FromArgb(52, 255, 255, 255) : Colors.White;
+        var foregroundColor = dark ? Color.FromRgb(245, 245, 247) : Color.FromRgb(32, 41, 56);
+        var mutedColor = dark ? Color.FromRgb(161, 169, 183) : Color.FromRgb(100, 116, 139);
+        var surfaceColor = dark ? Color.FromArgb(244, 24, 26, 31) : Color.FromArgb(244, 255, 255, 255);
+        var innerColor = dark ? Color.FromArgb(232, 37, 40, 47) : Color.FromArgb(232, 248, 250, 253);
+        var panelColor = dark ? Color.FromArgb(234, 20, 22, 27) : Color.FromArgb(221, 242, 245, 250);
+        var panelBackdropColor = dark ? Color.FromArgb(206, 28, 31, 38) : Color.FromArgb(191, 234, 240, 248);
+        var homeBackdropColor = dark ? Color.FromArgb(210, 29, 32, 39) : Color.FromArgb(200, 245, 247, 250);
+        var edge = new SolidColorBrush(edgeColor);
+        var foreground = new SolidColorBrush(foregroundColor);
+        var muted = new SolidColorBrush(mutedColor);
+        var surface = new SolidColorBrush(surfaceColor);
+        var inner = new SolidColorBrush(innerColor);
+        var panel = new SolidColorBrush(panelColor);
+        var panelBackdrop = new SolidColorBrush(panelBackdropColor);
+        var homeBackdrop = new SolidColorBrush(homeBackdropColor);
+        Background = new SolidColorBrush(dark ? Color.FromRgb(9, 10, 13) : Color.FromRgb(238, 243, 251));
+        AppPane.Background = new SolidColorBrush(dark ? Color.FromRgb(13, 14, 18) : Colors.White);
         AppPane.BorderBrush = Brushes.Transparent;
         AppPane.BorderThickness = new Thickness(0);
         AppToolbar.BorderBrush = edge;
         AppToolbar.Background = surface;
+        AppToolbarBackdrop.Background = panelBackdrop;
         CloseAppButton.BorderBrush = edge;
         CloseAppButton.Background = surface;
         CloseAppButton.Foreground = foreground;
@@ -3308,12 +3328,50 @@ public partial class MainWindow : Window
         AddressBox.Foreground = foreground;
         AddressBox.CaretBrush = foreground;
         AddressBox.BorderBrush = edge;
-        foreach (var button in new[] { BackButton, ForwardButton, RefreshButton })
+        AppDockPanel.Background = panel;
+        AppDockPanel.BorderBrush = edge;
+        AppDockBackdrop.Background = panelBackdrop;
+        AppDockTitle.Foreground = foreground;
+        AppDockSubtitle.Foreground = muted;
+        AppDockCloseButton.Background = inner;
+        AppDockCloseButton.BorderBrush = edge;
+        AppDockCloseButton.Foreground = foreground;
+        AppRailPanel.Background = panel;
+        AppRailPanel.BorderBrush = edge;
+        AppRailBackdrop.Background = panelBackdrop;
+        AppRailTitle.Foreground = foreground;
+        AppRailSubtitle.Foreground = muted;
+        AppHomeBar.Background = panel;
+        AppHomeBar.BorderBrush = edge;
+        AppHomeBackdrop.Background = homeBackdrop;
+        AppHomeBrand.Foreground = foreground;
+        ToggleBottomBarButton.Background = inner;
+        ToggleBottomBarButton.BorderBrush = edge;
+        ToggleBottomBarButton.Foreground = foreground;
+        ToggleBottomBarEyeIcon.Stroke = foreground;
+        ToggleBottomBarEyePupil.Stroke = foreground;
+        ToggleBottomBarEyeSlash.Stroke = foreground;
+        AppHomeReturnButton.Background = inner;
+        AppHomeReturnButton.BorderBrush = edge;
+        AppHomeReturnButton.Foreground = foreground;
+        AppBottomBar.Background = panel;
+        AppBottomBar.BorderBrush = edge;
+        AppBottomBackdrop.Background = homeBackdrop;
+        BottomBarAppsButton.Foreground = foreground;
+        BottomBarHideButton.Foreground = foreground;
+        foreach (var button in new[]
+        {
+            BackButton, ForwardButton, RefreshButton, AppDockLauncherButton,
+            FillLoginButton, ProxyButton, BookmarkButton
+        })
         {
             button.Background = inner;
             button.Foreground = foreground;
             button.BorderBrush = edge;
         }
+        // Rebuild dynamic cards with the same palette as the surrounding chrome.
+        RefreshAppRail();
+        RefreshAppDock();
     }
 
     private void UpdateNavigationButtons()
