@@ -214,6 +214,19 @@ assert.match(panePosition[1], /const double top = AppWorkspaceTopInset;[\s\S]*?c
 assert.match(desktopXaml, /SizeChanged="AppOverlayCanvas_SizeChanged"/,
   'Windows desktop overlays must recalculate when the window size changes');
 assert.match(macShell, /NSSize\(width: 760, height: 560\)/,
+assert.match(desktopXaml, /x:Name="AppDockBackdrop"/);
+assert.match(desktopXaml, /x:Name="AppRailBackdrop"/);
+assert.match(desktopXaml, /x:Name="AppHomeBackdrop"/);
+assert.match(desktopXaml, /x:Name="AppBottomBackdrop"/);
+assert.match(desktopCode, /AppDockBackdrop\.Background = panelBackdrop/);
+assert.match(desktopCode, /AppRailBackdrop\.Background = panelBackdrop/);
+assert.match(desktopCode, /AppHomeBackdrop\.Background = homeBackdrop/);
+assert.match(desktopCode, /AppBottomBackdrop\.Background = homeBackdrop/);
+assert.match(desktopCode, /var foregroundColor = dark \? Color\.FromRgb\(245, 245, 247\)/);
+assert.match(desktopCode, /var panelColor = dark \? Color\.FromArgb\(234, 20, 22, 27\)/);
+assert.match(desktopCode, /var mutedColor = dark \? Color\.FromRgb\(161, 169, 183\)/,
+  'Windows WebView2 dark mode must use readable foreground, muted and panel colours across every overlay surface');
+
   'the macOS shell must preserve its supported minimum window size');
 
 console.log('LifeLink rendering consistency, theme token, responsive layout, CSS integrity, and native shell layout regressions passed.');
