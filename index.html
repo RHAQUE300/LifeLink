@@ -5535,23 +5535,27 @@ function bubbleGroups(){
   tasks.forEach(task=>{const info=bubbleGroupInfo(task,tasks);if(!map.has(info.key))map.set(info.key,{key:info.key,tasks:[],source:info.label});map.get(info.key).tasks.push(task)});
   groups=Array.from(map.values());
  }
- const latestByBubble=new Map();
- [...(Array.isArray(S.bubbleUndo)?S.bubbleUndo:[])].reverse().forEach(entry=>{
+ const pendingByBubble=new Map();
+ (Array.isArray(S.bubbleUndo)?S.bubbleUndo:[]).forEach(entry=>{
   const key=String(entry?.bubbleId||'');
-  if(key&&!latestByBubble.has(key)&&Array.isArray(entry.tasks)&&entry.tasks.length)
-   latestByBubble.set(key,entry);
+  if(!key||!Array.isArray(entry.tasks)||!entry.tasks.length)return;
+  if(!pendingByBubble.has(key))pendingByBubble.set(key,[]);
+  pendingByBubble.get(key).push(entry);
  });
- latestByBubble.forEach((entry,key)=>{
+ pendingByBubble.forEach((entries,key)=>{
   const current=groups.find(group=>String(group.key)===key);
-  const snapshots=entry.tasks.filter(task=>task&&task.id);
+  const record=(S.bubbles||[]).find(item=>String(item?.id||'')===key);
+  const snapshots=entries.flatMap(entry=>entry.tasks||[]).filter(task=>task&&task.id);
   if(current){
    const combined=new Map((current.tasks||[]).map(task=>[String(task.id),task]));
    snapshots.forEach(task=>{if(!combined.has(String(task.id)))combined.set(String(task.id),task)});
    current.tasks=Array.from(combined.values());
-   current.undoEntry=entry;
+   current.undoEntries=entries;
+   current.undoEntry=entries[entries.length-1];
   }else{
-   const record=(S.bubbles||[]).find(item=>String(item?.id||'')===key);
-   groups.push({key,tasks:snapshots,source:String(record?.title||entry.bubbleTitle||snapshots[0]?.bubbleName||snapshots[0]?.title||'Focus Bubble'),undoEntry:entry,undoOnly:true});
+   const latest=entries[entries.length-1];
+   groups.push({key,tasks:snapshots,source:String(record?.title||latest?.bubbleTitle||snapshots[0]?.bubbleName||snapshots[0]?.title||'Focus Bubble'),
+    undoEntries:entries,undoEntry:latest,undoOnly:true});
   }
  });
  return groups;
