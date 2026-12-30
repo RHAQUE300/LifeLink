@@ -65,6 +65,8 @@ public partial class MainWindow : Window
     }
 
     private const int MaxWorkspacePanes = 16;
+    private const double AppWorkspaceTopInset = 88d;
+    private const double AppWorkspaceBottomInset = 18d;
     private const string WorkspaceAppDragFormat = "LifeLink.WebWorkspaceApp";
     private const string WorkspacePaneDragFormat = "LifeLink.WebWorkspacePane";
     private const string LifeLinkUrl = "https://rhaque300.github.io/LifeLink/";
@@ -4360,7 +4362,10 @@ public partial class MainWindow : Window
 
     private void AppOverlayCanvas_SizeChanged(object sender, SizeChangedEventArgs e)
     {
-        var height = Math.Max(300, AppOverlayCanvas.ActualHeight - 80);
+        // Keep the rail inside the same top/bottom insets as the workspace pane.
+        // The previous -80 calculation let it extend 8px beyond the Canvas.
+        var height = Math.Max(300,
+            AppOverlayCanvas.ActualHeight - AppWorkspaceTopInset - AppWorkspaceBottomInset);
         AppRailPanel.Height = height;
         AppRailEdgeZone.Height = height;
         PositionAppPane(center: false);
@@ -4374,8 +4379,8 @@ public partial class MainWindow : Window
 
         const double left = 18;
         const double right = 18;
-        const double top = 88;
-        const double bottom = 18d;
+        const double top = AppWorkspaceTopInset;
+        const double bottom = AppWorkspaceBottomInset;
         AppPane.Width = Math.Max(520, width - left - right);
         AppPane.Height = Math.Max(360, height - top - bottom);
         AppDockPanel.Width = Math.Max(360, (AppPane.Width - 36) / 2);
