@@ -5638,7 +5638,8 @@ function bubbleGroup(group,index){
  const taskRows=tasks.map(task=>{
   const archivedEntry=undoByTaskId.get(String(task.id)),archived=!!archivedEntry,status=archived?(archivedEntry.outcome==='completed'?'Completed':'Dismissed'):(task.done?'Completed':'Active');
   const selector=archived?'':'<input type="checkbox" data-a="bubbleSelectTask" data-i="'+esc(task.id)+'" aria-label="Select '+esc(task.title)+' for a Focus Bubble" '+(selectedIds.has(String(task.id))?'checked':'')+'>';
-  const deleteAction=(S.tasks||[]).some(item=>String(item.id)===String(task.id))?'<button type="button" class="btn" data-a="del" data-i="'+esc(task.id)+'" title="Delete task" aria-label="Delete '+esc(task.title||'task')+'">Delete</button>':'';
+  const isLive=(S.tasks||[]).some(item=>String(item.id)===String(task.id));
+  const deleteAction=isLive?'<button type="button" class="btn" data-a="del" data-i="'+esc(task.id)+'" title="Delete task" aria-label="Delete '+esc(task.title||'task')+'">Delete</button>':archived?'<button type="button" class="btn" data-a="bubbleDeleteUndoTask" data-bubble-id="'+esc(group.key)+'" data-i="'+esc(task.id)+'" title="Delete task permanently">Delete</button>':'';
   return '<div class="bub-task-row" style="display:flex;align-items:center;gap:7px;min-width:0">'+selector+'<a class="bub-task" data-task-id="'+esc(task.id)+'" href="#/task/'+encodeURIComponent(task.id)+'" style="flex:1;min-width:0"><span class="bub-task-title">'+esc(task.title||'Untitled task')+'</span><span class="bub-task-meta">'+(task.due?esc(task.due):'No deadline')+' · '+status+'</span><span class="tag '+(PC[task.pri]||'')+'">'+esc(task.pri||'Medium')+'</span></a>'+deleteAction+'</div>';
  }).join('');
  const pages=taskBubblePageItems(tasks,resources,events);
@@ -6195,7 +6196,8 @@ function renderTaskBubblePage(taskId){
   const id=String(item.id),archived=undoTaskIds.has(id),completed=!!item.done||completedUndoIds.has(id),dismissed=dismissedUndoIds.has(id)||String(item.status||'')==='dismissed';
   const isActive=!archived&&!item.done&&!dismissed&&!String(item.status||'').startsWith('completed_');
   const status=completed?'Completed':dismissed?'Dismissed':'Active';
-  const deleteAction=(S.tasks||[]).some(live=>String(live.id)===id)?'<button type="button" class="btn" data-a="del" data-i="'+esc(id)+'" title="Delete task">Delete</button>':'';
+  const isLive=(S.tasks||[]).some(live=>String(live.id)===id);
+  const deleteAction=isLive?'<button type="button" class="btn" data-a="del" data-i="'+esc(id)+'" title="Delete task">Delete</button>':archived?'<button type="button" class="btn" data-a="bubbleDeleteUndoTask" data-bubble-id="'+esc(bubbleId)+'" data-i="'+esc(id)+'" title="Delete task permanently">Delete</button>':'';
   return '<article class="task-bubble-task-row'+(completed?' is-done':'')+(id===routeId?' is-active':'')+'"><input type="checkbox" '+(completed?'checked':'')+' '+(!isActive?'disabled':'')+' data-a="bubbleTaskToggle" data-bubble-id="'+esc(bubbleId)+'" data-i="'+esc(item.id)+'" aria-label="Complete '+esc(item.title||'task')+'"><a href="#/task/'+encodeURIComponent(item.id)+'"><b>'+esc(item.title||'Untitled task')+'</b><small>'+(item.due?'Due '+esc(item.due):'No deadline')+' · '+esc(item.pri||'Medium')+' · '+status+'</small></a><button type="button" class="btn" data-a="edit" data-i="'+esc(item.id)+'" '+(!isActive?'disabled':'')+'>Edit</button>'+deleteAction+(tasks.length>1&&isActive?'<button type="button" class="btn" data-a="bubbleSplitTask" data-bubble-id="'+esc(bubbleId)+'" data-i="'+esc(item.id)+'">Split</button>':'')+'</article>';
  }).join('');
  const linkGroups=taskBubblePageLinkGroups(tasks,resources,events);
@@ -12428,6 +12430,22 @@ function lifeLinkBubbleUndoGroup(bubbleId){
   save();render();toast(restored+' task'+(restored===1?'':'s')+' restored to the Bubble.');
  }else{save();render();toast('No tasks from that Bubble action could be restored.')}
 }
+function lifeLinkBubbleDeleteUndoTask(taskId,bubbleId){
+ const id=String(taskId||''),key=String(bubbleId||'');
+ if(!id||!key){toast('This task could not be identified.');return}
+ const pending=(S.bubbleUndo||[]).some(entry=>String(entry?.bubbleId||'')===key&&(entry.tasks||[]).some(task=>String(task?.id||'')===id));
+ const archived=(S.taskHistory||[]).some(item=>String(item.taskId||item.id||'')===id);
+ if(!pending&&!archived){toast('This task is no longer available to delete.');return}
+ askConfirm('Delete task permanently','Delete this completed or dismissed task and remove it from every pending Bubble Undo step? This cannot be undone.',()=>{
+  window.LifeLinkBubbleWorkspace?.discardUndoForTask(S,id);
+  S.tasks=(S.tasks||[]).filter(item=>String(item.id)!==id);
+  S.taskHistory=(S.taskHistory||[]).filter(item=>String(item.taskId||item.id||'')!==id);
+  S.pageProgress=(S.pageProgress||[]).filter(item=>String(item.taskId||'')!==id);
+  (S.bubbles||[]).forEach(record=>{if(Array.isArray(record.taskIds))record.taskIds=record.taskIds.filter(value=>String(value)!==id)});
+  (S.notes||[]).forEach(note=>{if(Array.isArray(note.taskIds))note.taskIds=note.taskIds.filter(value=>String(value)!==id)});
+  save();render();toast('Task permanently deleted and removed from Bubble Undo history.');
+ });
+}
 function lifeLinkBubbleAIOrganise(bubbleId){
  const key=String(bubbleId||''),tasks=lifeLinkBubbleTasksForAction(key,false);
  if(!tasks.length){toast('This Bubble has no tasks to organise.');return}
@@ -12487,6 +12505,7 @@ const X=(i,b,clickEvent)=>{const taskId=String(i??''),t=S.tasks.find(x=>String(x
  bubbleCompleteGroup:()=>lifeLinkBubbleCompleteGroup(String(b.dataset.bubbleId||i||'')),
  bubbleDismissGroup:()=>lifeLinkBubbleDismissGroup(String(b.dataset.bubbleId||i||'')),
  bubbleUndoGroup:()=>lifeLinkBubbleUndoGroup(String(b.dataset.bubbleId||i||'')),
+ bubbleDeleteUndoTask:()=>lifeLinkBubbleDeleteUndoTask(i,b.dataset.bubbleId),
  bubbleAIOrganise:()=>lifeLinkBubbleAIOrganise(String(b.dataset.bubbleId||i||'')),
  bubbleSwitchTask:()=>{const id=String(i||'');if(id)location.hash='#/task/'+encodeURIComponent(id)},
  bubbleTaskToggle:()=>{const task=S.tasks.find(item=>String(item.id)===String(i));if(!task)return;const key=String(b.dataset.bubbleId||task.autoBubbleId||'');if(b.checked){if(window.LifeLinkBubbleWorkspace){const undo=window.LifeLinkBubbleWorkspace.recordUndo(S,key,'completed',[task]);if(undo)undo.bubbleTitle=taskBubbleNameForId(key)};if(completeTask(task)){save();render()}}else{if(reopenTask(task)){window.LifeLinkBubbleWorkspace?.discardUndoForTask(S,task.id);save();render()}}},
