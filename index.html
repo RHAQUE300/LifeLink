@@ -4171,7 +4171,7 @@ function lpeNativeHtml(root,baseUrl){
    const items=Array.from(node.children).filter(child=>String(child.tagName||'').toLowerCase()==='li'),labels=items.map(stepText);
    const previous=node.previousElementSibling,parentPrevious=node.parentElement?.previousElementSibling;
    const context=[previous?.textContent||'',parentPrevious?.textContent||'',node.parentElement?.getAttribute?.('class')||'',node.getAttribute('aria-label')||''].join(' ');
-   const actionList=tag==='ol'||/\b(steps?|instructions?|directions?|procedure|checklist|to[\s-]?do|actions?)\b/i.test(context);
+   const actionList=/\b(steps?|instructions?|directions?|procedure|checklist|to[\s-]?do|actions?|requirements?|prerequisites?|workflow|process)\b/i.test(context);
    if(actionList&&items.length>=2&&labels.every(t=>t.length>=8&&t.length<=500)&&steps.length+items.length<=100){
     return '<div class="lpe-native-steps">'+items.map((li,index)=>{
      const slot=steps.length;steps.push({text:labels[index],section:String(previous?.textContent||parentPrevious?.textContent||'').trim().slice(0,180),confidence:tag==='ol'?0.94:0.86});
