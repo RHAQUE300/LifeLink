@@ -4,6 +4,10 @@ on:
   pull_request:
     paths:
       - 'index.html'
+      - 'lifelink-microsoft-workspace.js'
+      - 'lifelink-resource-graph.js'
+      - '.github/workflows/build-desktop.yml'
+      - '.github/workflows/build-macos.yml'
       - 'lifelink-ui-state.js'
       - 'lifelink-native-overlay.js'
       - 'lifelink-browser-vault.js'
@@ -32,6 +36,14 @@ on:
       - main
     paths:
       - 'index.html'
+      - 'lifelink-collaboration.js'
+      - 'lifelink-collaboration.css'
+      - 'lifelink-bubble-engine.js'
+      - 'lifelink-microsoft-workspace.js'
+      - 'lifelink-resource-graph.js'
+      - 'lifelink-resource-index.js'
+      - '.github/workflows/build-desktop.yml'
+      - '.github/workflows/build-macos.yml'
       - 'lifelink-ui-state.js'
       - 'lifelink-native-overlay.js'
       - 'lifelink-browser-vault.js'
