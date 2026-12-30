@@ -1893,9 +1893,9 @@ html,body,*{scrollbar-width:none!important;scrollbar-color:transparent transpare
 }
 </style>
 <style id="lifelink-shared-island-webview2-surface-v1">
-/* The top-bar Island is shared by AI, notifications, settings, account and
-   Google panels. Keep browser/PWA glass styling intact; only native hosts
-   receive an opaque backing to avoid WebView desktop-surface bleed-through. */
+/* Keep the shared Island's glass material in every host. Native WebView2
+   still needs a stable compositing layer, but must not replace translucency
+   with a solid fill or disable backdrop blur. */
 #island{
   box-sizing:border-box;
   min-width:0;
@@ -1903,16 +1903,21 @@ html,body,*{scrollbar-width:none!important;scrollbar-color:transparent transpare
 }
 body.lifelink-native-host #island{
   isolation:isolate;
-  background:rgb(248,250,255)!important;
-  -webkit-backdrop-filter:none!important;
-  backdrop-filter:none!important;
+  background:rgba(248,250,255,.72)!important;
+  -webkit-backdrop-filter:blur(24px) saturate(1.5)!important;
+  backdrop-filter:blur(24px) saturate(1.5)!important;
+  border-color:rgba(255,255,255,.62)!important;
 }
 #island-header{
   box-sizing:border-box;
   min-width:0;
   flex:0 0 auto;
 }
-body.lifelink-native-host #island-header{background:rgb(241,245,252)!important}
+body.lifelink-native-host #island-header{
+  background:rgba(241,245,252,.62)!important;
+  -webkit-backdrop-filter:blur(18px) saturate(1.4);
+  backdrop-filter:blur(18px) saturate(1.4);
+}
 #island-title{min-width:0;overflow-wrap:anywhere}
 #island-header>span{min-width:0;max-width:70%;align-items:center;flex-wrap:wrap}
 #island-body{
@@ -1926,15 +1931,27 @@ body.lifelink-native-host #island-header{background:rgb(241,245,252)!important}
 #island-body>*{min-width:0;max-width:100%}
 #island-body input,#island-body select,#island-body textarea{max-width:100%;min-width:0}
 #island-body img,#island-body video,#island-body iframe{max-width:100%}
-body.lifelink-native-host #island-body{background:rgb(248,250,255)}
-html[data-theme=dark] body.lifelink-native-host #island{
-  background:rgb(18,20,26)!important;
-  border-color:rgba(255,255,255,.16)!important;
-  -webkit-backdrop-filter:none!important;
-  backdrop-filter:none!important;
+body.lifelink-native-host #island-body{
+  background:rgba(248,250,255,.48);
+  -webkit-backdrop-filter:blur(14px) saturate(1.35);
+  backdrop-filter:blur(14px) saturate(1.35);
 }
-html[data-theme=dark] body.lifelink-native-host #island-header{background:rgb(25,28,36)!important}
-html[data-theme=dark] body.lifelink-native-host #island-body{background:rgb(18,20,26)}
+html[data-theme=dark] body.lifelink-native-host #island{
+  background:rgba(18,20,26,.78)!important;
+  border-color:rgba(255,255,255,.18)!important;
+  -webkit-backdrop-filter:blur(24px) saturate(1.45)!important;
+  backdrop-filter:blur(24px) saturate(1.45)!important;
+}
+html[data-theme=dark] body.lifelink-native-host #island-header{
+  background:rgba(25,28,36,.68)!important;
+  -webkit-backdrop-filter:blur(18px) saturate(1.4);
+  backdrop-filter:blur(18px) saturate(1.4);
+}
+html[data-theme=dark] body.lifelink-native-host #island-body{
+  background:rgba(18,20,26,.56);
+  -webkit-backdrop-filter:blur(14px) saturate(1.35);
+  backdrop-filter:blur(14px) saturate(1.35);
+}
 @media(max-width:560px){
   #island{max-height:calc(100dvh - 104px);max-width:calc(100vw - 24px)}
   #island-header{gap:8px;padding:10px 12px}

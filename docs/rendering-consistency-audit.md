@@ -69,3 +69,13 @@ Automated regression coverage verifies the shared open path, opaque light/dark s
 - The PWA shell cache advances to `v32-native-island-webview2-surface` to deliver the corrected host-scoped styling.
 
 Automated rendering regressions verify native-host activation, light/dark opaque surfaces, preserved browser/PWA glass styling and the shared panel path. Live Windows WebView2 and native Mac visual confirmation remains outstanding.
+
+
+## Native glass transparency restoration — 31 December 2026
+
+- Restored translucent glass materials on the shared AI, notifications, settings, account and Google Island in native WebView2 and macOS hosts. The native host-specific rules now use semi-transparent light/dark RGBA surfaces and backdrop blur/saturation rather than opaque RGB fills and `backdrop-filter:none`.
+- Kept the responsive sizing, constrained media/control widths and independent Island body scrolling from the shared-surface fix.
+- Advanced the PWA shell cache to `v33-native-glass-transparency` so installed clients receive the corrected rendering layer.
+- Added regression assertions for native light/dark transparency, blur, and the absence of opaque/blur-disabling overrides.
+
+CI validates the source-level glass rules. A live WebView2/macOS visual retest is still required to certify the final compositing appearance on-device.
