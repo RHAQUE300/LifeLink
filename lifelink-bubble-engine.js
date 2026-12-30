@@ -267,7 +267,7 @@
         type: "quicklink",
         title: link.t || link.title || link.name,
         url: link.u || link.url || link.href,
-        sourceItemId: (() => { const id = String(link.id || link.u || link.url || index); return id.startsWith('quicklink:') ? id : 'quicklink:' + id; })()
+        sourceItemId: String(link.id || link.u || link.url || index)
       });
     });
 
