@@ -183,7 +183,7 @@ assert.match(collaborationCss, /@media\(max-width:900px\)/, 'Collaboration Mode 
 assert.match(collaborationCss, /@media\(max-width:620px\)/, 'Collaboration Mode must stack its workspace cards on phones');
 assert.match(popupHtml, /@media\(prefers-color-scheme:dark\)/, 'the browser companion popup must retain its dark appearance');
 assert.match(popupHtml, /body\{width:380px/, 'the browser companion popup must retain its supported fixed popup width');
-assert.match(worker, /const VERSION = "v26-resource-graph-microsoft-workspace-offline"/,
+assert.match(worker, /const VERSION = "v28-route-safety-webview-theme"/,
   'the PWA shell and assets must be refreshed when the rendering layer changes');
 assert.match(worker, /lifelink-native-overlay\.js/,
   'the multi-overlay coordinator must be part of the offline app shell');
@@ -213,6 +213,36 @@ assert.match(panePosition[1], /const double top = AppWorkspaceTopInset;[\s\S]*?c
   'the pane must use the same insets that constrain the rail');
 assert.match(desktopXaml, /SizeChanged="AppOverlayCanvas_SizeChanged"/,
   'Windows desktop overlays must recalculate when the window size changes');
+const themedChromeNames = [
+  'AppToolbarBackdrop', 'AppDockBackdrop', 'AppDockTitle', 'AppDockSubtitle',
+  'AppDockCloseButton', 'AppRailBackdrop', 'AppRailTitle', 'AppRailSubtitle',
+  'AppHomeBackdrop', 'AppHomeBrand', 'ToggleBottomBarEyePupil',
+  'AppHomeReturnButton', 'AppBottomBackdrop', 'BottomBarAppsButton', 'BottomBarHideButton'
+];
+for (const name of themedChromeNames) {
+  assert.match(desktopXaml, new RegExp('x:Name="' + name + '"'),
+    'native WebView2 chrome must expose a named surface for theme updates: ' + name);
+}
+const viewerTheme = desktopCode.match(/private void ApplyViewerTheme\\(bool dark\\)\\s*\\{([\\s\\S]*?)\\n    \\}/);
+assert.ok(viewerTheme, 'the native WebView2 viewer must react to the active app theme');
+for (const assignment of [
+  'AppToolbarBackdrop.Background = panelBackdrop',
+  'AppDockBackdrop.Background = panelBackdrop',
+  'AppRailBackdrop.Background = panelBackdrop',
+  'AppHomeBackdrop.Background = homeBackdrop',
+  'AppBottomBackdrop.Background = homeBackdrop',
+  'AppDockTitle.Foreground = foreground',
+  'AppRailTitle.Foreground = foreground',
+  'AppHomeBrand.Foreground = foreground',
+  'ToggleBottomBarEyePupil.Stroke = foreground',
+  'BottomBarAppsButton.Foreground = foreground'
+]) {
+  assert.ok(viewerTheme[1].includes(assignment),
+    'native WebView2 theme updates must include ' + assignment);
+}
+assert.match(desktopCode, /var dark = _lastViewerThemeDark == true;[\\s\\S]*?Color.FromRgb\\(161, 169, 183\\)/,
+  'Open Windows rail text and cards must use readable dark-theme colours');
+
 assert.match(macShell, /NSSize\(width: 760, height: 560\)/,
   'the macOS shell must preserve its supported minimum window size');
 
