@@ -8023,6 +8023,99 @@ function microsoftSyncFindRecord(value,keys,depth=0){
   for(const key of keys){const nested=value[key];if(nested&&typeof nested==="object"){if(Array.isArray(nested)){const found=nested.find(item=>item&&typeof item==="object"&&(item.id||item.taskId||item.task_id||item.eventId||item.event_id));if(found)return found}else{const found=microsoftSyncFindRecord(nested,keys,depth+1);if(found)return found}}}
   return null;
 }
+function microsoftSyncSourceTimeZone(value){
+  const zone=String(value||"").trim();
+  if(!zone)return "";
+  const windowsZones={
+    "Dateline Standard Time":"Etc/GMT+12",
+    "UTC-11":"Etc/GMT+11",
+    "Aleutian Standard Time":"America/Adak",
+    "Hawaiian Standard Time":"Pacific/Honolulu",
+    "Alaskan Standard Time":"America/Anchorage",
+    "Pacific Standard Time":"America/Los_Angeles",
+    "US Mountain Standard Time":"America/Phoenix",
+    "Mountain Standard Time":"America/Denver",
+    "Central Standard Time":"America/Chicago",
+    "Eastern Standard Time":"America/New_York",
+    "Atlantic Standard Time":"America/Halifax",
+    "Newfoundland Standard Time":"America/St_Johns",
+    "Greenland Standard Time":"America/Nuuk",
+    "SA Pacific Standard Time":"America/Bogota",
+    "Pacific SA Standard Time":"America/Santiago",
+    "Argentina Standard Time":"America/Argentina/Buenos_Aires",
+    "Montevideo Standard Time":"America/Montevideo",
+    "Greenwich Standard Time":"Atlantic/Reykjavik",
+    "GMT Standard Time":"Europe/London",
+    "Romance Standard Time":"Europe/Paris",
+    "W. Europe Standard Time":"Europe/Berlin",
+    "Central Europe Standard Time":"Europe/Budapest",
+    "E. Europe Standard Time":"Europe/Chisinau",
+    "FLE Standard Time":"Europe/Kyiv",
+    "Turkey Standard Time":"Europe/Istanbul",
+    "Russian Standard Time":"Europe/Moscow",
+    "Israel Standard Time":"Asia/Jerusalem",
+    "Arab Standard Time":"Asia/Riyadh",
+    "Arabian Standard Time":"Asia/Dubai",
+    "Iran Standard Time":"Asia/Tehran",
+    "India Standard Time":"Asia/Kolkata",
+    "Bangladesh Standard Time":"Asia/Dhaka",
+    "SE Asia Standard Time":"Asia/Bangkok",
+    "China Standard Time":"Asia/Shanghai",
+    "Singapore Standard Time":"Asia/Singapore",
+    "Taipei Standard Time":"Asia/Taipei",
+    "Tokyo Standard Time":"Asia/Tokyo",
+    "Korea Standard Time":"Asia/Seoul",
+    "North Asia Standard Time":"Asia/Novosibirsk",
+    "West Asia Standard Time":"Asia/Tashkent",
+    "Caucasus Standard Time":"Asia/Tbilisi",
+    "AUS Eastern Standard Time":"Australia/Sydney",
+    "E. Australia Standard Time":"Australia/Brisbane",
+    "Tasmania Standard Time":"Australia/Hobart",
+    "Cen. Australia Standard Time":"Australia/Adelaide",
+    "AUS Central Standard Time":"Australia/Darwin",
+    "W. Australia Standard Time":"Australia/Perth",
+    "Lord Howe Standard Time":"Australia/Lord_Howe",
+    "New Zealand Standard Time":"Pacific/Auckland",
+    "Fiji Standard Time":"Pacific/Fiji",
+    "South Africa Standard Time":"Africa/Johannesburg",
+    "Egypt Standard Time":"Africa/Cairo",
+    "E. Africa Standard Time":"Africa/Nairobi",
+    "Morocco Standard Time":"Africa/Casablanca"
+  };
+  const key=Object.keys(windowsZones).find(name=>name.toLowerCase()===zone.toLowerCase());
+  return key?windowsZones[key]:zone;
+}
+function microsoftSyncDateTimeInstant(value){
+  const raw=String(value?.dateTime||(typeof value==="string"?value:"")).trim();
+  if(!raw.includes("T")||/z$/i.test(raw)||/[+-]\\d{2}:\\d{2}$/.test(raw))return null;
+  const sourceZone=microsoftSyncSourceTimeZone(value?.timeZone);
+  if(!sourceZone||/^(etc\\/)?(utc|gmt)$/i.test(sourceZone))return null;
+  const match=raw.match(/^(\\d{4})-(\\d{2})-(\\d{2})T(\\d{2}):(\\d{2})(?::(\\d{2})(?:\\.(\\d{1,9}))?)?$/);
+  if(!match)return null;
+  const year=Number(match[1]),month=Number(match[2]),day=Number(match[3]);
+  const hour=Number(match[4]),minute=Number(match[5]),second=Number(match[6]||0);
+  const millisecond=Number(String(match[7]||"").slice(0,3).padEnd(3,"0"));
+  const wallClockUtc=Date.UTC(year,month-1,day,hour,minute,second,millisecond);
+  if(!Number.isFinite(wallClockUtc))return null;
+  try{
+    const formatter=new Intl.DateTimeFormat("en-US",{
+      timeZone:sourceZone,year:"numeric",month:"2-digit",day:"2-digit",
+      hour:"2-digit",minute:"2-digit",second:"2-digit",hourCycle:"h23"
+    });
+    let candidate=wallClockUtc;
+    for(let attempt=0;attempt<6;attempt++){
+      const parts=formatter.formatToParts(new Date(candidate));
+      const fields={};
+      for(const part of parts)if(part.type!=="literal")fields[part.type]=Number(part.value);
+      if(!fields.year||!fields.month||!fields.day||!Number.isFinite(fields.hour))return null;
+      const representedAsUtc=Date.UTC(fields.year,fields.month-1,fields.day,fields.hour,fields.minute,fields.second,millisecond);
+      const adjustment=wallClockUtc-representedAsUtc;
+      if(adjustment===0)return new Date(candidate);
+      candidate+=adjustment;
+    }
+  }catch(_){return null;}
+  return null;
+}
 function microsoftSyncUtcInstant(value,preserveUtcMidnight=true){
   const raw=String(value?.dateTime||(typeof value==="string"?value:"")).trim();
   const timeZone=String(value?.timeZone||"").trim();
@@ -8043,7 +8136,8 @@ function microsoftSyncTaskDueAsWritten(task){
   return String(value?.dateTime||(typeof value==="string"?value:"")).slice(0,10);
 }
 function microsoftSyncTaskDue(task){
-  const instant=microsoftSyncUtcInstant(task?.dueDateTime||task?.due_date_time);
+  const value=task?.dueDateTime||task?.due_date_time;
+  const instant=microsoftSyncUtcInstant(value)||microsoftSyncDateTimeInstant(value);
   if(!instant)return microsoftSyncTaskDueAsWritten(task);
   return instant.getFullYear()+"-"+String(instant.getMonth()+1).padStart(2,"0")+"-"+String(instant.getDate()).padStart(2,"0");
 }
