@@ -1800,6 +1800,44 @@ html,body,*{scrollbar-width:none!important;scrollbar-color:transparent transpare
 .task-bubble-link-row small{display:block;color:var(--mut);font-size:10px;overflow-wrap:anywhere}
 .task-bubble-link-empty{padding:12px;border:1px dashed var(--gb);border-radius:12px;color:var(--mut);font-size:13px}
 @media(max-width:560px){.task-bubble-page-section{padding:12px}.task-bubble-link-row{align-items:flex-start}}
+</style><style id="lifelink-visual-audit-v1">
+/* Keep the AI header's model and actions inside the usable width on phones. */
+@media(max-width:620px){
+  #af-head{
+    display:grid;
+    grid-template-columns:auto minmax(0,1fr) auto;
+    grid-template-rows:auto auto;
+    align-items:center;
+    gap:6px 9px;
+    padding:10px 12px;
+  }
+  #af-head>#af-toggle{grid-column:1;grid-row:1}
+  #af-head>b{
+    grid-column:2;grid-row:1;min-width:0;
+    overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+    font-size:15px!important;
+  }
+  #af-head>#af-model{
+    grid-column:2;grid-row:2;box-sizing:border-box;
+    width:100%!important;max-width:190px!important;min-width:0;
+  }
+  #af-head>#af-new{grid-column:3;grid-row:2;white-space:nowrap;min-width:0}
+  #af-head>button[aria-label="Close"]{grid-column:3;grid-row:1;white-space:nowrap}
+  #af-head>.sp,#af-head>.lbl,#af-prov{display:none!important}
+}
+@media(max-width:420px){
+  #af-head{grid-template-columns:32px minmax(0,1fr) auto;gap:6px;padding:9px 10px}
+  #af-head>b{font-size:14px!important}
+  #af-head>#af-model{font-size:11px!important;padding:5px 7px!important}
+  #af-head>#af-new,#af-head>button[aria-label="Close"]{padding:5px 8px;font-size:12px}
+  #af-side{width:min(86vw,320px)}
+  #af-side .af-side-h,#af-side #af-list{min-width:0}
+  #af-side .af-side-h{gap:8px;flex-wrap:wrap}
+  #af-input{padding:8px 10px calc(12px + env(safe-area-inset-bottom))}
+  #af-msgs{padding:14px 12px 8px}
+  #af-file-tools{align-items:stretch}
+  .af-file-actions{flex-wrap:wrap}
+}
 </style></head><body><div id="ll-startup-screen" role="status" aria-live="polite"><div class="ll-startup-inner"><div class="ll-startup-brand"><img src="./lifelink-logo.webp" alt=""><strong>LifeLink</strong></div><div class="ll-startup-status"><span id="ll-startup-label">Starting LifeLink…</span><div class="ll-startup-track"><i id="ll-startup-progress"></i></div></div></div></div>
 
 <header class="glass" id="app-header" style="display:none">
@@ -10276,6 +10314,29 @@ async function openGoogleMessage(messageId){
   catch(error){googleServiceError=String(error?.message||error||'Could not open message')}
   finally{googleServiceLoading=false;renderGoogleService()}
 }
+function setIslandViewportPosition(island,left,top){
+  if(!island||island.classList.contains('google-manager-open'))return;
+  const margin=12,rect=island.getBoundingClientRect();
+  const width=Math.min(island.offsetWidth||rect.width,Math.max(0,window.innerWidth-margin*2));
+  const height=Math.min(island.offsetHeight||rect.height,Math.max(0,window.innerHeight-margin*2));
+  const maxLeft=Math.max(margin,window.innerWidth-width-margin);
+  const maxTop=Math.max(margin,window.innerHeight-height-margin);
+  const safeLeft=Number.isFinite(left)?left:island.offsetLeft;
+  const safeTop=Number.isFinite(top)?top:island.offsetTop;
+  island.style.left=Math.min(maxLeft,Math.max(margin,safeLeft))+'px';
+  island.style.top=Math.min(maxTop,Math.max(margin,safeTop))+'px';
+  island.style.right='auto';
+}
+function constrainIslandToViewport(){
+  const island=$('#island');
+  if(!island||island.classList.contains('google-manager-open'))return;
+  if(!island.style.left&&!island.style.top)return;
+  setIslandViewportPosition(
+    island,
+    island.style.left?Number.parseFloat(island.style.left):island.offsetLeft,
+    island.style.top?Number.parseFloat(island.style.top):island.offsetTop
+  );
+}
 function applyLifeLinkUiLayout(){
   if(!S?.loggedIn)return;
   const layout=S.uiLayout&&typeof S.uiLayout==='object'?S.uiLayout:{};
@@ -10288,6 +10349,7 @@ function applyLifeLinkUiLayout(){
   }
   if(typeof layout.dockOpenWidth==='string'&&/^\d+(?:\.\d+)?px$/.test(layout.dockOpenWidth))
     document.documentElement.style.setProperty('--dock-open-width',layout.dockOpenWidth);
+  constrainIslandToViewport();
 }
 function openIsland(mode){
   const isl=$('#island'),tit=$('#island-title'),body=$('#island-body'),exp=$('#island-expand');
@@ -11765,7 +11827,7 @@ function clearResetFlag(n){}
 let isDragging=false,startX,startY,initialX,initialY,dragPointerId=null;
 const isl=$('#island'),ish=$('#island-header');
 ish.onpointerdown=e=>{
-  if(e.target.closest('button'))return;
+  if(isl.classList.contains('google-manager-open')||e.target.closest('button'))return;
   isDragging=true;dragPointerId=e.pointerId;isl.classList.add('dragging');
   startX=e.clientX;startY=e.clientY;initialX=isl.offsetLeft;initialY=isl.offsetTop;
   try{ish.setPointerCapture(e.pointerId)}catch{}
@@ -11773,7 +11835,7 @@ ish.onpointerdown=e=>{
 };
 document.addEventListener('pointermove',e=>{
   if(!isDragging||e.pointerId!==dragPointerId)return;
-  isl.style.left=(initialX+(e.clientX-startX))+'px';isl.style.top=(initialY+(e.clientY-startY))+'px';isl.style.right='auto';
+  setIslandViewportPosition(isl,initialX+(e.clientX-startX),initialY+(e.clientY-startY));
 });
 const stopIslandDrag=e=>{
   if(isDragging&&(e.pointerId===undefined||e.pointerId===dragPointerId)){
@@ -11783,6 +11845,7 @@ const stopIslandDrag=e=>{
   }
 };
 document.addEventListener('pointerup',stopIslandDrag);document.addEventListener('pointercancel',stopIslandDrag);
+window.addEventListener('resize',()=>{if(!isDragging)constrainIslandToViewport()});
 
 const X=(i,b,clickEvent)=>{const taskId=String(i??''),t=S.tasks.find(x=>String(x.id)===taskId),delT=()=>{const current=S.tasks.find(x=>String(x.id)===taskId);if(!current){toast('This task is no longer available.');return}if(removeTask(current,'Deleted by user')){save();render();toast('Task deleted.')}};return{
  recentopen:()=>openRecentItem(i),
