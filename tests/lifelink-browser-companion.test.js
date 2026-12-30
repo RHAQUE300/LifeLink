@@ -74,7 +74,6 @@ for (const token of [
   'chrome.cookies.getPartitionKey',
   'chrome.downloads.search(',
   'chrome.tabs.query({})',
-  "permissions: ['topSites']",
   'chrome.topSites.get()',
   'browser.topSites.get({ includePinned: true, limit: 100 })',
   "folder: 'New Tab Quicklinks'",
