@@ -17,3 +17,5 @@ assert.ok(source.includes("const content='<p>'") && source.includes('page_title:
   source.includes("'MICROSOFT_365_CREATE_ME_SECTIONS_PAGES',{section_id:state.selectedSectionId,page_title:data.title,html_content:content}"),
   'OneNote page creation must pass an HTML body fragment and title separately because the connector wraps the fragment in a complete document');
 assert.ok(source.includes("const display=name||emails[0].address||'New contact'"),'email-only Outlook contacts must receive a usable display name');
+assert.match(source,/const v=\{given,surname,display,emails,mobile:/,'Outlook contact create and update payloads must retain normalized email addresses');
+assert.match(source,/email_addresses:v\.emails/,'Outlook contact update must send the retained email address list');
