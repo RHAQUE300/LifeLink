@@ -929,6 +929,17 @@
       if (!sharedWithRemainingTask) detachResourceFromBubble(resource, bubble);
       attachResourceToBubble(state, resource, newBubble, "manual");
     });
+    (state.events || []).forEach(event => {
+      if (!event) return;
+      const relatedTasks = unique([event.taskId, ...(Array.isArray(event.taskIds) ? event.taskIds : [])]
+        .filter(Boolean).map(String));
+      if (!relatedTasks.includes(taskKey)) return;
+      const sharedWithRemainingTask = relatedTasks.some(id => id !== taskKey && members.includes(id));
+      if (!sharedWithRemainingTask && (event.bubbleIds || []).map(String).includes(bubbleKey)) {
+        detachEventFromBubble(event, bubble);
+      }
+      attachEventToBubble(state, event, newBubble, "manual");
+    });
     return newId;
   }
 
