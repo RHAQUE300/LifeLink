@@ -1,6 +1,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const assert = require('node:assert/strict');
+const vm = require('node:vm');
 
 const root = path.resolve(__dirname, '..');
 const xaml = fs.readFileSync(path.join(root, 'desktop/LifeLink.Desktop/MainWindow.xaml'), 'utf8');
@@ -415,3 +416,67 @@ assert.match(host, /CloseWebNotificationsForPane\(pane\)/);
 assert.match(host, /PostWebNotificationMessage\(new \{ type = "lifelink\.webNotificationDetached", id = entry\.Key \}\)/);
 
 console.log('WebView2 workspace, multi-overlay compositor and storage-maintenance regressions passed.');
+
+
+// Exercise the actual desktop-navigation message handler. Successful in-app
+// navigation must move Page Progress to the current URL, without creating tasks.
+// Same-document hash changes retain the current reader; real page changes clear
+// the old reader snapshot. Failed navigation must not overwrite the last good URL.
+const desktopHandlerStart = app.indexOf('function lifeLinkDesktopMessage(event){');
+const desktopHandlerEnd = app.indexOf('\n(function connectLifeLinkDesktopHost()', desktopHandlerStart);
+assert.ok(desktopHandlerStart >= 0 && desktopHandlerEnd > desktopHandlerStart,
+  'the production desktop message handler must remain independently testable');
+const navigationNodes = {
+  'browser-url': { value: 'https://example.test/guide' },
+  'browser-status': { textContent: '' },
+  'lpe-native-view': { style: { display: 'none' }, innerHTML: '' }
+};
+let navigationHistory = 0, navigationTabs = 0, navigationRecents = 0, progressRefreshes = 0;
+const navigationContext = {
+  location: { href: 'https://lifelink.example/' },
+  URL,
+  activeBrowserApp: { kind: 'web', url: 'https://example.test/guide' },
+  activeLPEModel: { strategy: 'native', finalUrl: 'https://example.test/guide', steps: [] },
+  lpeFetchToken: 10,
+  lifeLinkDesktopWebsiteUrl: '',
+  lpeSafePageUrl: value => { try { const url = new URL(String(value)); return ['http:','https:'].includes(url.protocol) ? url.href : ''; } catch { return ''; } },
+  lpePageProgressKey: value => { try { const url = new URL(String(value)); if (!['http:','https:'].includes(url.protocol)) return ''; url.hash=''; return url.href; } catch { return ''; } },
+  lifeLinkBrowserRecordHistory: () => { navigationHistory++; },
+  lifeLinkBrowserRecordActiveTab: () => { navigationTabs++; },
+  recentSafeUrl: value => { try { const url = new URL(String(value)); return ['http:','https:'].includes(url.protocol) ? url.href : ''; } catch { return ''; } },
+  recordRecentlyOpened: () => { navigationRecents++; },
+  lpeRenderProgressPanel: () => { progressRefreshes++; },
+  $: id => navigationNodes[id] || null,
+  esc: value => String(value).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])),
+  console,
+};
+vm.createContext(navigationContext);
+vm.runInContext(app.slice(desktopHandlerStart, desktopHandlerEnd) + '\nglobalThis.dispatchDesktopMessage=lifeLinkDesktopMessage;', navigationContext);
+navigationContext.dispatchDesktopMessage({ data: {
+  type: 'lifelink.websiteNavigation', url: 'https://example.test/guide/next', title: 'Next guide', succeeded: true
+}});
+assert.equal(navigationContext.activeBrowserApp.url, 'https://example.test/guide/next');
+assert.equal(navigationNodes['browser-url'].value, 'https://example.test/guide/next');
+assert.equal(navigationContext.activeLPEModel, null, 'a different page must not retain the previous page-reader model');
+assert.equal(navigationContext.lpeFetchToken, 11, 'in-flight old-page reads must be invalidated after navigation');
+assert.equal(progressRefreshes, 1, 'Page Progress controls must rebind to the newly active page');
+assert.equal(navigationHistory, 1);
+assert.equal(navigationTabs, 1);
+assert.equal(navigationRecents, 1);
+assert.equal(navigationContext.S, undefined, 'navigation itself must not create or mutate task records');
+
+navigationContext.activeLPEModel = { strategy: 'native', finalUrl: 'https://example.test/guide/next', steps: [] };
+navigationContext.dispatchDesktopMessage({ data: {
+  type: 'lifelink.websiteNavigation', url: 'https://example.test/guide/next#section-two', title: 'Next guide', succeeded: true
+}});
+assert.ok(navigationContext.activeLPEModel, 'in-page hash navigation must preserve the same document reader');
+assert.equal(navigationContext.lpeFetchToken, 11, 'hash-only movement must not invalidate the current document');
+assert.equal(navigationContext.activeBrowserApp.url, 'https://example.test/guide/next#section-two');
+
+const lastGoodUrl = navigationContext.activeBrowserApp.url;
+navigationContext.dispatchDesktopMessage({ data: {
+  type: 'lifelink.websiteNavigation', url: 'https://example.test/unavailable', title: 'Unavailable', succeeded: false
+}});
+assert.equal(navigationContext.activeBrowserApp.url, lastGoodUrl, 'failed navigation must not replace the current Page Progress identity');
+assert.equal(navigationHistory, 2, 'failed navigation must not become browser history');
+assert.match(navigationNodes['browser-status'].textContent, /failed/i);

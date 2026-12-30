@@ -3834,21 +3834,35 @@ function lifeLinkDesktopMessage(event){
  }else if(message.type==='lifelink.websiteClosed'){
   closeBrowser();
  }else if(message.type==='lifelink.websiteNavigation'){
-  lifeLinkDesktopWebsiteUrl=String(message.url||'');
-  if(message.succeeded!==false){
-   lifeLinkBrowserRecordHistory(message.url,message.title||'');lifeLinkBrowserRecordActiveTab(message.url,message.title||'');
-   const safe=recentSafeUrl(message.url);
-   if(safe)recordRecentlyOpened({type:'web',id:safe,name:message.title||new URL(safe).hostname.replace(/^www\./,''),url:safe});
-  }
-
   const navigated=lpeSafePageUrl(message.url,location.href);
-  if(navigated&&activeBrowserApp&&activeBrowserApp.kind!=='drive-file'){
-   activeBrowserApp.url=navigated;$('#browser-url').value=navigated;lpeFetchToken++;activeLPEModel=null;
-   const panel=$('#lpe-native-view');
-   if(panel){panel.style.display='block';panel.innerHTML='<article class="lpe-native-article"><div class="sub" style="font-size:11px;margin-bottom:10px">LifeLink · Page Engine</div><h1>'+esc(message.title||new URL(navigated).hostname)+'</h1><p class="sub">The live website navigated. Choose Read in the desktop toolbar to capture this page into LifeLink.</p></article>';}
-   const status=$('#browser-status');if(status)status.textContent=message.succeeded===false?'Website navigation failed':'Website changed · ready to read';
-   lpeRefreshToolbar();
+  if(navigated)lifeLinkDesktopWebsiteUrl=navigated;
+  const status=$('#browser-status');
+  if(message.succeeded===false){
+   if(status)status.textContent='Website navigation failed';
+   return;
   }
+  if(!navigated)return;
+  lifeLinkBrowserRecordHistory(navigated,message.title||'');
+  lifeLinkBrowserRecordActiveTab(navigated,message.title||'');
+  const safe=recentSafeUrl(navigated);
+  if(safe)recordRecentlyOpened({type:'web',id:safe,name:message.title||new URL(safe).hostname.replace(/^www\./,''),url:safe});
+  if(activeBrowserApp&&activeBrowserApp.kind!=='drive-file'){
+   const previousKey=lpePageProgressKey(activeBrowserApp.url||$('#browser-url')?.value||'');
+   const nextKey=lpePageProgressKey(navigated);
+   activeBrowserApp.url=navigated;
+   const address=$('#browser-url');if(address)address.value=navigated;
+   if(previousKey!==nextKey){
+    lpeFetchToken++;
+    activeLPEModel=null;
+    const panel=$('#lpe-native-view');
+    if(panel){panel.style.display='block';panel.innerHTML='<article class="lpe-native-article"><div class="sub" style="font-size:11px;margin-bottom:10px">LifeLink · Page Engine</div><h1>'+esc(message.title||new URL(navigated).hostname)+'</h1><p class="sub">The live website navigated. Choose Read in the desktop toolbar to capture this page into LifeLink.</p></article>';}
+   }
+   // Rebind the checklist/task controls to the newly active URL. A navigation
+   // never creates a Page Progress record or task; only an explicit user action
+   // or the existing confidence-gated reader may do that.
+   lpeRenderProgressPanel();
+  }
+  if(status)status.textContent='Website changed · ready to read';
  }else if(message.type==='lifelink.websiteBookmark'){
   lifeLinkBrowserSaveBookmark(String(message.url||''),String(message.title||''));
  }else if(message.type==='lifelink.websiteDownload'){
