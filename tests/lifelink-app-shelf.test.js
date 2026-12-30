@@ -18,7 +18,7 @@ assert.match(appsRenderer, /const count=tabs\.querySelector\('#app-count'\)/,
   'the My Apps count must be resolved from the current drawer');
 for (const staleReference of [
   /if\(mine\)/, /if\(discover\)/, /if\(connectors\)/,
-  /if\(browser\)/, /if\(device\)/, /if\(count\)count\.textContent/
+  /if\(browser\)/, /if\(device\)/
 ]) assert.doesNotMatch(appsRenderer, staleReference,
   'the Apps renderer must not depend on undeclared tab/count globals');
 const bubbleHeaderStyle = html.match(/<style id="lifelink-bubble-header-layout-v1">([\s\S]*?)<\/style>/);
