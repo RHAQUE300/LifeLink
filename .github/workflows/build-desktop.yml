@@ -42,10 +42,10 @@ jobs:
         rid: [win-arm64, win-x64, win-x86]
     steps:
       - name: Check out repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Set up .NET 10
-        uses: actions/setup-dotnet@v4
+        uses: actions/setup-dotnet@v6
         with:
           dotnet-version: '10.0.x'
 
@@ -130,7 +130,7 @@ jobs:
 
 
       - name: Upload Windows installer and portable fallback
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: LifeLink-Windows-${{ matrix.rid }}-Packages
           path: |
@@ -142,7 +142,7 @@ jobs:
           retention-days: 30
 
       - name: Upload Windows desktop runtime
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: LifeLink-Desktop-${{ matrix.rid }}
           path: artifacts/LifeLink-Desktop-${{ matrix.rid }}/
