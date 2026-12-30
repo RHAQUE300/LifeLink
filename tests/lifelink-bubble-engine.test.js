@@ -433,6 +433,9 @@ assert.deepEqual(Array.from(moveSoloResource.bubbleIds), [movedGroupId],
 assert.deepEqual(Array.from(moveSoloEvent.bubbleIds), [movedGroupId],
   'reconciliation must not restore task-only calendar events to the old Bubble');
 
+// The engine is state-bound by design; restore the earlier fixture before
+// asserting its invalid one-task group and rename behaviour.
+engine.bindState(userGroupState);
 assert.equal(engine.createManualGroup('One task is not a group', ['group-task-three']), '',
   'creating a Bubble from fewer than two tasks must be rejected');
 engine.bindState(userGroupState);
