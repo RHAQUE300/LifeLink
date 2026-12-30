@@ -26,3 +26,22 @@ The PWA's network-first navigation continues to refresh the inline rendering lay
 ## Verification boundaries
 
 This was a source-and-layout audit across the listed surfaces, supported by automated structural checks. No live user session or physical Windows/macOS device was available for screenshot-based visual comparison in this pass, so exact pixel rendering and device-specific font rasterisation are not claimed as visually certified. CI results are tracked on the consolidated pull request.
+
+## Follow-up visual consistency pass
+
+Date: 30 December 2026
+
+The follow-up source audit covered the AI Island and full-screen AI header as well as the native Windows WebView2 app dock, open-window rail, home bar and bottom bar.
+
+Additional defects corrected:
+
+4. The floating AI Island persisted absolute coordinates without constraining them when the display or browser viewport became smaller. It could be moved partly or fully off-screen and remain there after a resize. Island movement now clamps to a 12px viewport margin, saved positions are re-constrained when restored or resized, and the full-screen Google manager is excluded from drag handling.
+5. The full-screen AI header retained a single flex row at phone widths. The model selector, chat actions and close control could compete for the same narrow line. A compact two-row grid places the title and close action above the model selector and new-chat action, and the chat history/input areas reclaim their minimum widths on small phones.
+6. Windows WebView2 dark mode only recoloured the browser toolbar and address field. The Apps dock, open-window rail, generated app tiles, generated window cards, home bar and bottom bar retained light surfaces and dark text. All native chrome and dynamically generated cards now use the selected palette, including muted labels, active borders and icon tiles.
+7. The Windows open-window rail and its edge activation zone were sized from canvas height minus 80px while beginning 88px down the canvas. This extended both overlays 8px beyond the available area. Their height now leaves the intended 18px bottom inset.
+
+Regression coverage now asserts the AI header's narrow-screen structure, viewport-clamped Island handling, maximised-manager drag exclusion, native theme propagation into both static and generated UI, and the rail's top/bottom geometry. The PWA cache version is advanced to invalidate the older shell.
+
+## Follow-up verification boundary
+
+These changes are source-driven and covered by the repository's regression suite and Windows compilation workflow. No attached live LifeLink session, running WebView2 window, or physical phone/Windows display was available for screenshot comparison in this pass. The audit therefore does not claim pixel-by-pixel visual certification or device-specific font rasterisation testing.
