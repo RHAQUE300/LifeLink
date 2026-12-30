@@ -11,7 +11,7 @@ assert.ok(bubble, 'the shared Bubble workspace helper must be available');
 const state = { tasks: [], resources: [], events: [], notes: [], bubbles: [] };
 bubble.ensureState(state);
 assert.deepEqual(Object.keys(state.bubbleChecklist), []);
-assert.deepEqual(state.bubbleUndo, []);
+assert.equal(state.bubbleUndo.length, 0);
 
 const tasks = [
   { id: 'task-1', title: 'Prepare report', pri: 'Medium', due: '2027-01-05', done: true },
