@@ -29,12 +29,12 @@ assert.match(html, /remoteChanged=remoteUpdated>lastRemote/);
 assert.match(html, /localChanged=localUpdated>lastLocal/);
 assert.match(html, /remoteUpdated>=localUpdated/);
 
-assert.match(html, /microsoftSyncRepairImportedTaskDue\\(local,remote,link,localUpdated,lastLocal\\)/);
+assert.match(html, /microsoftSyncRepairImportedTaskDue\(local,remote,link,localUpdated,lastLocal\)/);
 const dueStart = html.indexOf("function microsoftSyncDateTimeInstant(value,sourceTimeZone){");
 const dueEnd = html.indexOf("function microsoftSyncTaskStatus(task)", dueStart);
 assert.ok(dueStart >= 0 && dueEnd > dueStart, "the timezone-aware Microsoft due-date helpers must exist");
 const dueContext = vm.createContext({ Date, Intl, String, Number, Object, RegExp });
-vm.runInContext(html.slice(dueStart, dueEnd) + "\\nthis.readDue=microsoftSyncTaskDue;this.repairDue=microsoftSyncRepairImportedTaskDue;", dueContext);
+vm.runInContext(html.slice(dueStart, dueEnd) + "\nthis.readDue=microsoftSyncTaskDue;this.repairDue=microsoftSyncRepairImportedTaskDue;", dueContext);
 assert.equal(dueContext.readDue({dueDateTime:{dateTime:"2026-12-30T17:30:00Z",timeZone:"UTC"}},"Australia/Sydney"),"2026-12-31",
   "UTC timestamps must convert to the device's local calendar date");
 assert.equal(dueContext.readDue({dueDateTime:{dateTime:"2026-12-30T17:30:00",timeZone:"UTC"}},"Australia/Sydney"),"2026-12-31",
@@ -63,7 +63,7 @@ assert.equal(dueContext.repairDue(clearedLocal,{dueDateTime:{dateTime:"2026-12-3
 const newerLocal={due:"2026-12-30",due_at:"2026-12-30"};
 assert.equal(dueContext.repairDue(newerLocal,{dueDateTime:{dateTime:"2026-12-30T17:30:00Z",timeZone:"UTC"}},{imported:true},101,100),false,
   "a local edit newer than the last sync must never be changed by repair");
-assert.match(html,/completedAt=Date\\.parse\\(remote\\.completedDateTime/);
+assert.match(html,/completedAt=Date\.parse\(remote\.completedDateTime/);
 
 assert.match(html, /state\.pendingDeletes\.push/);
 assert.match(html, /microsoft365PendingPush=true/);
