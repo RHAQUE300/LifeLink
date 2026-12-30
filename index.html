@@ -6132,17 +6132,23 @@ function renderTaskBubblePage(taskId){
  const group=bubbleGroups().find(item=>item.tasks.some(entry=>String(entry.id)===routeId));
  const initialBubbleId=String(group?.key||task.autoBubbleId||(Array.isArray(task.bubbleIds)?task.bubbleIds.find(Boolean):'')||undoSource?.bubbleId||task.id);
  const bubbleRecord=(S.bubbles||[]).find(item=>String(item?.id||'')===initialBubbleId);
- const latestUndo=workspace?.latestUndo?workspace.latestUndo(S,initialBubbleId):null;
+ const undoEntries=(Array.isArray(S.bubbleUndo)?S.bubbleUndo:[]).filter(entry=>String(entry?.bubbleId||'')===initialBubbleId&&Array.isArray(entry.tasks)&&entry.tasks.length);
+ const latestUndo=undoEntries[undoEntries.length-1]||(workspace?.latestUndo?workspace.latestUndo(S,initialBubbleId):null);
+ const undoByTaskId=new Map();
+ undoEntries.forEach(entry=>(entry.tasks||[]).forEach(item=>undoByTaskId.set(String(item.id),entry)));
+ const undoTaskIds=new Set(undoByTaskId.keys());
+ const completedUndoIds=new Set(Array.from(undoByTaskId).filter(([,entry])=>entry.outcome==='completed').map(([id])=>id));
+ const dismissedUndoIds=new Set(Array.from(undoByTaskId).filter(([,entry])=>entry.outcome==='dismissed').map(([id])=>id));
  const taskIds=Array.from(new Set([
   ...(Array.isArray(bubbleRecord?.taskIds)?bubbleRecord.taskIds:[]),
   ...(Array.isArray(group?.tasks)?group.tasks.map(item=>item.id):[]),
-  ...(Array.isArray(latestUndo?.tasks)?latestUndo.tasks.map(item=>item.id):[]),
+  ...undoEntries.flatMap(entry=>(entry.tasks||[]).map(item=>item.id)),
   routeId
  ].map(String)));
  const taskMap=new Map();
  taskIds.forEach(id=>{
   const active=(S.tasks||[]).find(item=>String(item.id)===id);
-  const restored=(latestUndo?.tasks||[]).find(item=>String(item.id)===id);
+  const restored=[...undoEntries].reverse().flatMap(entry=>entry.tasks||[]).find(item=>String(item.id)===id);
   const historical=(S.taskHistory||[]).find(item=>String(item.taskId||item.id)===id);
   const source=active||restored||historical;
   if(source)taskMap.set(id,source);
@@ -6151,9 +6157,6 @@ function renderTaskBubblePage(taskId){
  if(!tasks.length)tasks.push(task);
  const bubbleId=initialBubbleId;
  const title=String(bubbleRecord?.title||group?.source||task.title||'Task Bubble');
- const undoTaskIds=new Set((Array.isArray(latestUndo?.tasks)?latestUndo.tasks:[]).map(item=>String(item.id)));
- const completedUndoIds=new Set(latestUndo?.outcome==='completed'?Array.from(undoTaskIds):[]);
- const dismissedUndoIds=new Set(latestUndo?.outcome==='dismissed'?Array.from(undoTaskIds):[]);
  const activeTasks=tasks.filter(item=>!item.done&&!undoTaskIds.has(String(item.id))&&String(item.status||'')!=='dismissed'&&!Number(item.dismissed_at||item.dismissedAt));
  const progressTasks=tasks.filter(item=>!dismissedUndoIds.has(String(item.id))).map(item=>completedUndoIds.has(String(item.id))?Object.assign({},item,{done:true}):item);
  const resources=engine&&typeof engine.resourcesForBubble==='function'?engine.resourcesForBubble(bubbleId):[];
