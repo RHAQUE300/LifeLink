@@ -5550,7 +5550,7 @@ function bubbleGroups(){
   const snapshots=entries.flatMap(entry=>entry.tasks||[]).filter(task=>task&&task.id);
   if(record){
    record.taskIds=Array.from(new Set([...(record.taskIds||[]),...(current?.tasks||[]).map(task=>String(task.id)),...snapshots.map(task=>String(task.id))]));
-   if(latest?.bubbleTitle)record.title=String(latest.bubbleTitle);
+   if(latest?.bubbleTitle&&(!record.title||/^(?:task|focus) bubble$/i.test(String(record.title))))record.title=String(latest.bubbleTitle);
   }
   if(current){
    const combined=new Map((current.tasks||[]).map(task=>[String(task.id),task]));
@@ -12399,7 +12399,7 @@ function lifeLinkBubbleUndoGroup(bubbleId){
  });
  if(restored){
   const engine=window.LifeLinkBubbleEngine;
-  if(engine){engine.bindState(S);const record=engine.ensureBubble?.(key);if(record){record.taskIds=Array.from(new Set([...(record.taskIds||[]),...entry.tasks.map(task=>String(task.id))]));if(entry.bubbleTitle)record.title=String(entry.bubbleTitle);}}
+  if(engine){engine.bindState(S);const record=engine.ensureBubble?.(key);if(record){record.taskIds=Array.from(new Set([...(record.taskIds||[]),...entry.tasks.map(task=>String(task.id))]));if(entry.bubbleTitle&&(!record.title||/^(?:task|focus) bubble$/i.test(String(record.title))))record.title=String(entry.bubbleTitle);}}
   save();render();toast(restored+' task'+(restored===1?'':'s')+' restored to the Bubble.');
  }else{save();render();toast('No tasks from that Bubble action could be restored.')}
 }
