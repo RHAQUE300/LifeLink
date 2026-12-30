@@ -10301,6 +10301,29 @@ function clampLifeLinkIslandPosition(island,viewportWidth=innerWidth,viewportHei
   island.style.right='auto';
   return true;
 }
+function setIslandViewportPosition(island,left,top){
+  if(!island||island.classList.contains('google-manager-open'))return;
+  const margin=12,rect=island.getBoundingClientRect();
+  const width=Math.min(island.offsetWidth||rect.width,Math.max(0,window.innerWidth-margin*2));
+  const height=Math.min(island.offsetHeight||rect.height,Math.max(0,window.innerHeight-margin*2));
+  const maxLeft=Math.max(margin,window.innerWidth-width-margin);
+  const maxTop=Math.max(margin,window.innerHeight-height-margin);
+  const safeLeft=Number.isFinite(left)?left:island.offsetLeft;
+  const safeTop=Number.isFinite(top)?top:island.offsetTop;
+  island.style.left=Math.min(maxLeft,Math.max(margin,safeLeft))+'px';
+  island.style.top=Math.min(maxTop,Math.max(margin,safeTop))+'px';
+  island.style.right='auto';
+}
+function constrainIslandToViewport(){
+  const island=$('#island');
+  if(!island||island.classList.contains('google-manager-open'))return;
+  if(!island.style.left&&!island.style.top)return;
+  setIslandViewportPosition(
+    island,
+    island.style.left?Number.parseFloat(island.style.left):island.offsetLeft,
+    island.style.top?Number.parseFloat(island.style.top):island.offsetTop
+  );
+}
 function applyLifeLinkUiLayout(){
   if(!S?.loggedIn)return;
   const layout=S.uiLayout&&typeof S.uiLayout==='object'?S.uiLayout:{};
@@ -10314,6 +10337,7 @@ function applyLifeLinkUiLayout(){
   }
   if(typeof layout.dockOpenWidth==='string'&&/^\d+(?:\.\d+)?px$/.test(layout.dockOpenWidth))
     document.documentElement.style.setProperty('--dock-open-width',layout.dockOpenWidth);
+  constrainIslandToViewport();
 }
 function openIsland(mode){
   const isl=$('#island'),tit=$('#island-title'),body=$('#island-body'),exp=$('#island-expand');
@@ -11800,12 +11824,9 @@ ish.onpointerdown=e=>{
 };
 document.addEventListener('pointermove',e=>{
   if(!isDragging||e.pointerId!==dragPointerId)return;
-  isl.style.left=(initialX+(e.clientX-startX))+'px';
-  isl.style.top=(initialY+(e.clientY-startY))+'px';
-  isl.style.right='auto';
-  clampLifeLinkIslandPosition(isl);
+  setIslandViewportPosition(isl,initialX+(e.clientX-startX),initialY+(e.clientY-startY));
 });
-window.addEventListener('resize',()=>clampLifeLinkIslandPosition(isl));
+window.addEventListener('resize',()=>constrainIslandToViewport());
 const stopIslandDrag=e=>{
   if(isDragging&&(e.pointerId===undefined||e.pointerId===dragPointerId)){
     isDragging=false;dragPointerId=null;isl.classList.remove('dragging');
@@ -12738,7 +12759,46 @@ async function aiExportMessage(index,format){
       zip.file("mimetype",mimes[format],{compression:"STORE"});
       if(format==="epub"){
         zip.file("META-INF/container.xml",'<?xml version="1.0"?><container xmlns="urn:oasis:names:tc:opendocument:xmlns:container" version="1.0"><rootfiles><rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/></rootfiles></container>');
-        zip.file("OEBPS/chapter.xhtml",'<?xml version="1.0" encoding="UTF-8"?><html xmlns="http://www.w3.org/1999/xhtml"><head><title>LifeLink AI</title></head><body>'+text.split(/\n+/).map(x=>'<p>'+aiEscapeXml(x)+'</p>').join("")+'</body></html>');
+        zip.file("OEBPS/chapter.xhtml",'<?xml version="1.0" encoding="UTF-8"?><html xmlns="http://www.w3.org/1999/xhtml"><head><title>LifeLink AI</title><style id="lifelink-visual-audit-v1">
+/* Keep the AI header's model and actions inside the usable width on phones. */
+@media(max-width:620px){
+  #af-head{
+    display:grid;
+    grid-template-columns:auto minmax(0,1fr) auto;
+    grid-template-rows:auto auto;
+    align-items:center;
+    gap:6px 9px;
+    padding:10px 12px;
+  }
+  #af-head>#af-toggle{grid-column:1;grid-row:1}
+  #af-head>b{
+    grid-column:2;grid-row:1;min-width:0;
+    overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+    font-size:15px!important;
+  }
+  #af-head>#af-model{
+    grid-column:2;grid-row:2;box-sizing:border-box;
+    width:100%!important;max-width:190px!important;min-width:0;
+  }
+  #af-head>#af-new{grid-column:3;grid-row:2;white-space:nowrap;min-width:0}
+  #af-head>button[aria-label="Close"]{grid-column:3;grid-row:1;white-space:nowrap}
+  #af-head>.sp,#af-head>.lbl,#af-prov{display:none!important}
+}
+@media(max-width:420px){
+  #af-head{grid-template-columns:32px minmax(0,1fr) auto;gap:6px;padding:9px 10px}
+  #af-head>b{font-size:14px!important}
+  #af-head>#af-model{font-size:11px!important;padding:5px 7px!important}
+  #af-head>#af-new,#af-head>button[aria-label="Close"]{padding:5px 8px;font-size:12px}
+  #af-side{width:min(86vw,320px)}
+  #af-side .af-side-h,#af-side #af-list{min-width:0}
+  #af-side .af-side-h{gap:8px;flex-wrap:wrap}
+  #af-input{padding:8px 10px calc(12px + env(safe-area-inset-bottom))}
+  #af-msgs{padding:14px 12px 8px}
+  #af-file-tools{align-items:stretch}
+  .af-file-actions{flex-wrap:wrap}
+}
+</style>
+</head><body>'+text.split(/\n+/).map(x=>'<p>'+aiEscapeXml(x)+'</p>').join("")+'</body></html>');
         zip.file("OEBPS/content.opf",'<?xml version="1.0"?><package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="id"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:identifier id="id">lifelink-ai-answer</dc:identifier><dc:title>LifeLink AI answer</dc:title><dc:language>en</dc:language></metadata><manifest><item id="chapter" href="chapter.xhtml" media-type="application/xhtml+xml"/></manifest><spine><itemref idref="chapter"/></spine></package>');
       }else{
         const ns='xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:table="urn:oasis:names:tc:opendocument:xmlns:table:1.0" xmlns:draw="urn:oasis:names:tc:opendocument:xmlns:drawing:1.0"';
