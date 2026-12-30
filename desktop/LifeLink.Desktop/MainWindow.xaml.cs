@@ -85,6 +85,7 @@ public partial class MainWindow : Window
     private bool _usingRecoveryProfile;
     private CoreWebView2Environment? _environment;
     private IReadOnlyList<LocalAppCard> _localApps = Array.Empty<LocalAppCard>();
+    private readonly System.Threading.SemaphoreSlim _deviceInventoryLoadGate = new(1, 1);
     private readonly List<WorkspacePane> _workspacePanes = new();
     // Multiple Task Bubble links can arrive in one burst. Serialize pane creation
     // so WebView2 initialization and activation cannot race each other.
@@ -207,7 +208,7 @@ public partial class MainWindow : Window
             Directory.CreateDirectory(_appDataDirectory);
             _backgroundAgentBridge?.Start();
             StartupDiagnostics.Write("Background-agent signal watcher attached.");
-            _localApps = LocalAppLauncher.Load(_appDataDirectory);
+            await LoadDeviceInventoryAsync(notifyHost: false);
             StartupDiagnostics.Write("Local app configuration loaded.");
 
             StatusText.Text = "Checking the Microsoft Edge browser runtime…";
@@ -259,6 +260,37 @@ public partial class MainWindow : Window
                 "LifeLink startup error",
                 MessageBoxButton.OK,
                 MessageBoxImage.Error);
+        }
+    }
+
+    private async Task LoadDeviceInventoryAsync(bool notifyHost)
+    {
+        await _deviceInventoryLoadGate.WaitAsync();
+        try
+        {
+            // PowerShell Start Menu/PWA discovery and registry enumeration can be slow.
+            // Keep all of that work off the WPF dispatcher so startup and Apps remain responsive.
+            var discoveredApps = await Task.Run(() => LocalAppLauncher.Load(_appDataDirectory));
+            _localApps = discoveredApps;
+            StartupDiagnostics.Write("Local app configuration and Windows device inventory loaded.");
+            if (notifyHost) SendHostReady();
+        }
+        finally
+        {
+            _deviceInventoryLoadGate.Release();
+        }
+    }
+
+    private async Task RefreshDeviceInventoryAsync()
+    {
+        try
+        {
+            await LoadDeviceInventoryAsync(notifyHost: true);
+        }
+        catch (Exception ex)
+        {
+            StartupDiagnostics.Write("Windows device inventory refresh failed.", ex);
+            StatusText.Text = "Could not refresh the Windows app inventory: " + ex.Message;
         }
     }
 
@@ -2200,8 +2232,7 @@ public partial class MainWindow : Window
                     break;
 
                 case "lifelink.refreshDeviceInventory":
-                    _localApps = LocalAppLauncher.Load(_appDataDirectory);
-                    SendHostReady();
+                    _ = RefreshDeviceInventoryAsync();
                     break;
 
                 case "lifelink.refreshBrowserProfiles":
