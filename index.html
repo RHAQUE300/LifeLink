@@ -1906,6 +1906,10 @@ html,body,*{scrollbar-width:none!important;scrollbar-color:transparent transpare
 .task-bubble-resources-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .task-bubble-resource-panel{display:grid;align-content:start;gap:7px;min-width:0;border:1px solid var(--gb);border-radius:13px;padding:10px;background:rgba(255,255,255,.22)}
 .task-bubble-resource-panel>header{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.task-bubble-link-group{border:1px solid var(--gb);border-radius:10px;padding:7px;background:rgba(255,255,255,.18)}
+.task-bubble-link-group>summary{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:11px;font-weight:700;cursor:pointer}
+.task-bubble-link-group-body{display:grid;gap:5px;padding-top:7px}
+
 .task-bubble-resource-panel>header h3{font-size:12px;margin:0}
 .task-bubble-resource-panel>header .btn{padding:5px 8px;font-size:10px}
 .task-bubble-resource-row{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;align-items:center;gap:7px;min-width:0;padding:7px;border:1px solid var(--gb);border-radius:10px;background:rgba(255,255,255,.26)}
@@ -6195,9 +6199,18 @@ function renderTaskBubblePage(taskId){
  }).join('');
  const linkGroups=taskBubblePageLinkGroups(tasks,resources,events);
  const linkCount=linkGroups.reduce((sum,item)=>sum+item.items.length,0);
- const linkItems=resources.map(resource=>{
-  const checked=workspace?.isChecked?workspace.isChecked(S,bubbleId,'resource',resource.id):false;
-  return '<div class="task-bubble-resource-row"><input type="checkbox" data-a="bubbleToggleItem" data-kind="resource" data-bubble-id="'+esc(bubbleId)+'" data-i="'+esc(resource.id)+'" '+(checked?'checked':'')+' aria-label="Check '+esc(resource.title||'resource')+'"><button type="button" class="bubble-home-open task-bubble-resource-title" data-a="bubbleOpenResource" data-bubble-id="'+esc(bubbleId)+'" data-i="'+esc(resource.id)+'">'+esc(resource.title||resource.name||'Open resource')+'<small>'+esc(String(resource.url||resource.kind||'').replace(/^https?:\/\//,'').slice(0,140))+'</small></button><button type="button" class="btn" data-a="bubbleReplaceResource" data-bubble-id="'+esc(bubbleId)+'" data-i="'+esc(resource.id)+'">Replace</button><button type="button" class="btn" data-a="bubbleUnlinkResource" data-bubble-id="'+esc(bubbleId)+'" data-i="'+esc(resource.id)+'" aria-label="Remove resource">×</button></div>';
+ const linkItems=linkGroups.map(group=>{
+  const groupRows=group.items.map(item=>{
+   const resource=resources.find(entry=>String(entry.id)===String(item.resourceId));
+   const checked=resource&&workspace?.isChecked?workspace.isChecked(S,bubbleId,'resource',resource.id):false;
+   const openButton=resource
+    ?'<button type="button" class="bubble-home-open task-bubble-resource-title" data-a="bubbleOpenResource" data-bubble-id="'+esc(bubbleId)+'" data-i="'+esc(resource.id)+'">'+esc(item.title)+'<small>'+esc(item.url)+'</small></button>'
+    :'<button type="button" class="bubble-home-open task-bubble-resource-title" data-a="taskBubbleOpenLink" data-i="'+encodeURIComponent(item.url)+'" data-link-title="'+esc(item.title)+'" data-bubble-id="'+esc(bubbleId)+'" data-bubble-name="'+esc(title)+'">'+esc(item.title)+'<small>'+esc(item.url)+'</small></button>';
+   const checkBox=resource?'<input type="checkbox" data-a="bubbleToggleItem" data-kind="resource" data-bubble-id="'+esc(bubbleId)+'" data-i="'+esc(resource.id)+'" '+(checked?'checked':'')+' aria-label="Check '+esc(item.title)+'">':'';
+   const editActions=resource?'<button type="button" class="btn" data-a="bubbleReplaceResource" data-bubble-id="'+esc(bubbleId)+'" data-i="'+esc(resource.id)+'">Replace</button><button type="button" class="btn" data-a="bubbleUnlinkResource" data-bubble-id="'+esc(bubbleId)+'" data-i="'+esc(resource.id)+'" aria-label="Remove resource">×</button>':'';
+   return '<div class="task-bubble-resource-row">'+checkBox+openButton+editActions+'</div>';
+  }).join('');
+  return '<details class="task-bubble-link-group" open><summary><span>'+esc(group.host)+'</span><span>'+group.items.length+'</span></summary><div class="task-bubble-link-group-body">'+groupRows+'</div></details>';
  }).join('');
  const eventItems=events.map(event=>{
   const checked=workspace?.isChecked?workspace.isChecked(S,bubbleId,'event',event.id):false;
