@@ -10,8 +10,32 @@ const app = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
 const readme = fs.readFileSync(path.join(root, 'desktop/README.md'), 'utf8');
 const nativeOverlay = fs.readFileSync(path.join(root, 'lifelink-native-overlay.js'), 'utf8');
 
-assert.match(host, /LifeLinkView\.DefaultBackgroundColor = System\.Drawing\.Color\.White;/,
-  'the primary LifeLink WebView2 surface must not expose the host wallpaper through transparent page pixels');
+assert.match(host, /LifeLinkView\.DefaultBackgroundColor = System\.Drawing\.Color\.FromArgb\(0, 0, 0, 0\);/,
+  'the LifeLink shell must expose alpha only for its clipped native popup composition layer');
+assert.match(host, /AppPane\.Effect = new BlurEffect[\s\S]*?Radius = 18[\s\S]*?KernelType = KernelType\.Gaussian/,
+  'native popup surfaces must blur the independent WebView2 workspace behind the clipped transparent shell');
+assert.match(host, /void ClearOverlay\(\)[\s\S]*?AppPane\.Effect = null;/,
+  'the native backdrop blur must be removed when the final popup closes');
+assert.match(host, /document\.documentElement\.classList\.add\('lifelink-native-overlay-active'\)/,
+  'native transparency must activate only after the desktop confirms an underlying workspace overlay is visible');
+assert.match(host, /document\.documentElement\.classList\.remove\('lifelink-native-overlay-active'\)/,
+  'native transparency must be disabled as soon as the overlay host is hidden or the final popup closes');
+assert.match(app, /html\.lifelink-native-overlay-active body\{[\s\S]*?background:transparent!important/,
+  'the shell page must become transparent only during native overlay composition');
+const popupSurfaceStart = app.indexOf('<style id="lifelink-native-popup-backdrop-v1">');
+const popupSurfaceEnd = app.indexOf('</style>', popupSurfaceStart);
+assert.ok(popupSurfaceStart >= 0 && popupSurfaceEnd > popupSurfaceStart,
+  'the app must define a shared popup glass material contract');
+const popupSurface = app.slice(popupSurfaceStart, popupSurfaceEnd);
+for (const selector of ['#modal-backdrop','.smart-break-backdrop','.ll-vault-dialog-backdrop','#modal-card','#island','#toast','#browser-modal','#ai-full','#pwa-install-notice','.dismiss-reason-picker','.smart-break-panel','.ll-vault-dialog','.focus-workspace-overlay','.task-bubble-switcher','.task-bubble-more-menu','.popover-panel','.dropdown-menu','.context-menu','[role="dialog"]','[role="menu"]','[popover]']) {
+  assert.ok(popupSurface.includes(selector), 'shared glass styling must cover ' + selector);
+}
+assert.ok(popupSurface.includes('html[data-theme="dark"] #modal-card') &&
+  popupSurface.includes('background:rgba(19,22,30,.80)'),
+  'popup materials must remain translucent in dark mode');
+assert.ok(popupSurface.includes('backdrop-filter:blur(24px) saturate(1.45)'),
+  'popup surfaces must preserve backdrop blur and saturation');
+
 const paneBackgroundSet = host.indexOf('view.DefaultBackgroundColor = System.Drawing.Color.White;');
 const paneInitialize = host.indexOf('await view.EnsureCoreWebView2Async(_environment)', paneBackgroundSet);
 assert.ok(paneBackgroundSet >= 0 && paneInitialize > paneBackgroundSet,
