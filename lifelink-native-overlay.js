@@ -30,7 +30,10 @@
     // inside feature roots; the old top-level-only scan silently missed them.
     const overlaySelector = [
       '#modal-backdrop', '#modal-card', '#island', '#toast', '#browser-modal',
-      '#ai-full', '#pwa-install-notice', '.smart-break-backdrop',
+      '#ai-full', '#pwa-install-notice', '.modal', '.modal-dialog', '.modal-card',
+      '.popup', '.popup-card', '.popup-panel', '.prompt', '.prompt-dialog',
+      '.popover', '.popover-panel', '.dropdown-menu', '.context-menu',
+      '.smart-break-backdrop',
       '.smart-break-panel', '.ll-vault-dialog-backdrop', '.ll-vault-dialog',
       '.focus-workspace-overlay', '.dismiss-reason-picker',
       '.task-bubble-switcher', '.task-bubble-more-menu',
@@ -43,10 +46,11 @@
       '#pwa-install-notice', '.smart-break-panel', '.ll-vault-dialog',
       '.focus-workspace-overlay', '.dismiss-reason-picker',
       '.task-bubble-switcher', '.task-bubble-more-menu',
-      '.modal', '.modal-dialog', '.modal-content', '.popup',
+      '.modal', '.modal-dialog', '.modal-content', '.modal-card', '.popup',
       '.popup-card', '.popup-panel', '.prompt', '.prompt-dialog',
       '.popover', '.popover-panel', '.dropdown-menu', '.context-menu',
-      '.notification-popup', '[role="dialog"]', '[role="alertdialog"]',
+      '.notification-popup', '.dialog', '.dialog-panel', '.menu-panel',
+      '.command-menu', '.quick-menu', '.tooltip-popup', '[role="dialog"]', '[role="alertdialog"]',
       '[role="menu"]', '[role="listbox"]', '[aria-modal="true"]',
       '[popover]', 'dialog[open]', '[data-popup]'
     ].join(',');
