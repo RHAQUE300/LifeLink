@@ -86,15 +86,17 @@
       const positionedOverlay =
         (style.position === 'fixed' && Number.isFinite(zIndex) && zIndex >= 40) ||
         (style.position === 'absolute' && Number.isFinite(zIndex) && zIndex >= 10);
-      if (!semanticOverlay && !positionedOverlay) continue;
 
-      // Navigation chrome is fixed too, but it is not a popup surface.
-      if (element.matches('#app-header,#dock,#ll-startup-screen')) continue;
-
+      // Apply the glass material to nested panel/content elements as well as
+      // the outer positioned overlay. A modal's inner card is often static.
       if (popupSurface && !isBackdrop) {
         currentPopupSurfaces.add(element);
         element.classList.add('lifelink-native-popup-surface');
       }
+      if (!semanticOverlay && !positionedOverlay) continue;
+
+      // Navigation chrome is fixed too, but it is not a popup surface.
+      if (element.matches('#app-header,#dock,#ll-startup-screen')) continue;
 
       if (resizeObserver && !observedOverlays.has(element)) {
         try {
