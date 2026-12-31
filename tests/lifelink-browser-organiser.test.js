@@ -63,10 +63,11 @@ assert.ok(html.includes('String(item.date||"").length===10&&isDate(String(item.d
 assert.ok(html.includes('outcome:"calendar_ignored_after_repeated_exposure"'));
 assert.ok(html.includes('explicitCalendarFeedback'));
 const calendarMarkup=html.slice(html.indexOf('function taskCalendarActivitiesHtml('),html.indexOf('\nfunction ',html.indexOf('function taskCalendarActivitiesHtml(')+15));
-assert.ok(calendarMarkup.includes('aiOrganiserMarkCalendarActivitySurfaced(item)'));
-assert.ok(calendarMarkup.includes("item.status==='open'"), 'Only open calendar activities remain in the list.');
-assert.ok(!calendarMarkup.includes('data-a="calendarActivityReopen"'), 'Closed calendar activities must not be rendered with a Reopen action.');
-assert.ok(!calendarMarkup.includes('data-a="calendarActivityComplete"') || calendarMarkup.includes('item.status===\'open\''), 'Only open rows may expose activity actions.');
+assert.ok(calendarMarkup.includes('todo-event-group-bar'), 'Home must use the grouped Events accordion copied from To Do.');
+assert.ok(calendarMarkup.includes('data-a="eventtick"'), 'Home event occurrences must retain the To Do completion interaction.');
+assert.ok(calendarMarkup.includes('data-a="todoEventGroup"'), 'Home event groups must retain the To Do disclosure interaction.');
+assert.ok(!calendarMarkup.includes('aiOrganiserMarkCalendarActivitySurfaced(item)'), 'Replacing the old Home calendar-activity list must not falsely record AI suggestions as visibly surfaced.');
+assert.ok(!calendarMarkup.includes('data-a="calendarActivityComplete"') && !calendarMarkup.includes('data-a="calendarActivityDismiss"'), 'The replacement must not retain the old calendar-activity action path.');
 assert.ok(html.includes("fetch(LL_CONFIG.apiUrl+'/api/chat'"));
 assert.ok(html.includes("model:($('#af-model')&&$('#af-model').value)||'auto'"));
 assert.ok(worker.includes('"microsoft_teams"'));
