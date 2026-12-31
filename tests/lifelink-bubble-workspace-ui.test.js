@@ -24,7 +24,9 @@ assert.ok(scriptOrder[0] >= 0 && scriptOrder[0] < scriptOrder[1],
 
 assert.ok(home.includes('Linked Resources:'), 'Home Bubble cards must label the shared Linked Resources container');
 assert.ok(!home.includes('bub-task-row') && !home.includes('task-bubble-task-list'), 'Home must not append the superseded task-row renderer beneath the definitive Bubble card');
-assert.ok(!home.includes('dotted') && !home.includes('dashed'), 'Home Bubble header must not retain dotted/dashed annotation treatments');
+assert.ok(home.includes('bubblecollapse'), 'The dotted Home Bubble header must toggle expansion and collapse');
+assert.match(html, /\.bub-group-head-row[\\s\\S]*?border:\\s*1\\.5px dotted/, 'Home Bubble header must visibly use the dotted clickable boundary from the reference');
+assert.match(html, /\.task-bubble-switcher[\\s\\S]*?position:\\s*absolute/, 'Switch Tasks must overlap the right edge of the expanded workspace on desktop');
 assert.ok(html.includes('.bubble-home-linked{display:grid;grid-template-columns:minmax(0,1fr)'),
   'Home Links and Calendar Events must stack in one shared Linked Resources container');
 for (const feature of [
@@ -88,3 +90,7 @@ for (const declaration of [
 ]) assert.ok(html.includes(declaration), 'Bubble responsive styles must include ' + declaration);
 
 console.log('LifeLink Home and expanded Bubble workspace structure, action wiring and offline assets passed.');
+
+assert.match(html, /For both Complete &amp; Dismiss unless deleted/, 'Expanded header must explain Undo coverage');
+assert.match(html, /To-do list link for the floating Island, made from AI/, 'Progress must describe the AI-created floating Island todo link');
+assert.match(html, /<button type="button" class="btn" data-a="edit"/, 'Expanded header must retain Edit');
