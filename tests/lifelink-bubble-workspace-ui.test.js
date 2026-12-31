@@ -95,7 +95,7 @@ for (const declaration of [
 
 assert.match(html, /For both Complete &amp; Dismiss unless deleted/, 'Expanded header must explain Undo coverage');
 assert.match(html, /\.task-bubble-page\{text-align:left\}/, 'Bubble text must default to left alignment.');
-assert.match(html, /To-do list link for the floating Island, made from AI/, 'Progress must describe the AI-created floating Island todo link');
+assert.match(html, /To-do list link for floating Island, made from AI/, 'Progress must use the floating Island todo-link wording from the picture');
 assert.match(html, /<button type="button" class="btn" data-a="edit"/, 'Expanded header must retain Edit');
 
 assert.doesNotMatch(page, /task-bubble-more-actions|bubbleRename|bubbleMerge|>More</,
