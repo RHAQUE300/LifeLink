@@ -584,7 +584,7 @@ for (const selector of [
   'details:has(>summary):not(.task-outcomes-disclosure):not(.recent-open-disclosure)',
   'details:not(.task-outcomes-disclosure):not(.recent-open-disclosure)>summary::after',
   'details:not(.task-outcomes-disclosure):not(.recent-open-disclosure)[open]>summary::after',
-  'details:has(>summary):not(.task-outcomes-disclosure):not(.recent-open-disclosure):hover',
+  'details:has(>summary):not(.task-outcomes-disclosure):not(.recent-open-disclosure):not([open])',
   '.bub-group-toggle', '.bub-group-chevron', '.todo-section-chevron',
   '.todo-event-group-chevron', '.todo-section-bar', '.todo-event-group-bar'
 ]) {
@@ -596,10 +596,15 @@ assert.ok(canonicalDisclosureCss.includes('padding:13px 15px!important') &&
   canonicalDisclosureCss.includes('background:transparent!important') &&
   canonicalDisclosureCss.includes('text-align:left!important'),
   'disclosure headers must preserve To Do geometry while allowing the full card to carry hover shading');
-assert.ok(canonicalDisclosureCss.includes('.bub-group:hover{background:rgba(79,124,255,.095)!important}') &&
-  canonicalDisclosureCss.includes('.todo-section:hover') &&
-  canonicalDisclosureCss.includes('.todo-event-group:hover'),
-  'custom expandable cards must shade their complete outer surface on hover');
+assert.ok(canonicalDisclosureCss.includes('background:rgba(120,130,150,.065)!important') &&
+  canonicalDisclosureCss.includes('.bub-group.is-collapsed') &&
+  canonicalDisclosureCss.includes('.todo-section.is-collapsed') &&
+  canonicalDisclosureCss.includes('.todo-event-group.is-collapsed') &&
+  canonicalDisclosureCss.includes('background:rgba(120,130,150,.09)!important'),
+  'collapsed and actively pressed disclosure cards must use a subtle full-card grey shade');
+assert.ok(!canonicalDisclosureCss.includes('79,124,255') &&
+  !canonicalDisclosureCss.includes(':hover{background:'),
+  'disclosure cards must not use a blue or hover-only shaded state');
 assert.ok(!disclosureAlignment.includes('.recent-open-summary') &&
   !disclosureAlignment.includes('.task-outcomes-summary') &&
   !canonicalDisclosureCss.includes('details.task-outcomes-disclosure') &&
