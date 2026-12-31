@@ -207,8 +207,8 @@ assert.match(worker, /lifelink-native-overlay\.js/,
   'the multi-overlay coordinator must be part of the offline app shell');
 assert.match(nativeOverlay, /lifelink\.nativeOverlayBounds/,
   'the shared overlay module must publish native clipping geometry');
-assert.match(nativeOverlay, /style\.position !== 'fixed'/,
-  'the overlay coordinator must ignore ordinary page content');
+assert.match(nativeOverlay, /style\.position === 'fixed'[\s\S]*?style\.position === 'absolute'/,
+  'the overlay coordinator must include fixed and nested absolute popup surfaces while ignoring ordinary page content');
 assert.match(checkWorkflow, /node tests\/lifelink-rendering-consistency\.test\.js/,
   'the rendering audit regression test must run in the JavaScript CI workflow');
 assert.match(checkWorkflow, /node tests\/lifelink-macos-shell\.test\.js/,
