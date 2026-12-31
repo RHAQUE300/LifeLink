@@ -544,3 +544,17 @@ assert.equal(navigationContext.activeBrowserApp.url, lastGoodUrl, 'failed naviga
 assert.equal(navigationContext.lifeLinkDesktopWebsiteUrl, lastGoodDesktopUrl, 'failed navigation must not change the Browser Vault autofill site identity');
 assert.equal(navigationHistory, 2, 'failed navigation must not become browser history');
 assert.match(navigationNodes['browser-status'].textContent, /failed/i);
+
+assert.match(app, /if\(S\?\.loggedIn\)refreshRecentOpenCard\(\);/,
+  'Home Recents must refresh after the native desktop host handshake');
+assert.match(app, /if\(quickLinks&&markup\)quickLinks\.insertAdjacentHTML\('beforebegin',markup\)/,
+  'Recents must be inserted into an already-rendered Home page when host readiness arrives late');
+const disclosureAlignmentStart = app.indexOf('<style id="lifelink-left-aligned-disclosures-v1">');
+const disclosureAlignmentEnd = app.indexOf('</style>', disclosureAlignmentStart);
+assert.ok(disclosureAlignmentStart >= 0 && disclosureAlignmentEnd > disclosureAlignmentStart,
+  'the global left-aligned disclosure rule must be present');
+const disclosureAlignment = app.slice(disclosureAlignmentStart, disclosureAlignmentEnd);
+assert.ok(disclosureAlignment.includes('details>summary') &&
+  disclosureAlignment.includes('text-align:left!important') &&
+  disclosureAlignment.includes('justify-content:flex-start!important'),
+  'plus/minus dropdown and accordion headings must remain left-aligned');
