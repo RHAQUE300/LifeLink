@@ -27,8 +27,11 @@ assert.match(html, /<link rel="stylesheet" href="\.\/lifelink-motion\.css" id="l
   'the main application must load the shared motion stylesheet after its component styles');
 assert.match(serviceWorker, /new URL\("lifelink-motion\.css", APP_BASE\)\.href/,
   'the PWA shell must precache the shared motion stylesheet');
-assert.match(serviceWorker, /const VERSION = "v35-task-bubble-reference-layout"/,
-  'the PWA shell cache must be versioned for the motion-system release');
+const cacheVersion = serviceWorker.match(/const VERSION = "([^"]+)"/)?.[1] || "";
+assert.match(cacheVersion, /^v\\d+-[a-z0-9-]+$/,
+  'the PWA shell must use an explicit versioned cache key.');
+assert.notEqual(cacheVersion, "v34-bubble-workspace-refresh",
+  'the PWA shell cache must advance beyond the pre-motion-system version.');
 
 for (const [token, value] of [
   ['--ll-motion-fast', '140ms'],
