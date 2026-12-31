@@ -5393,20 +5393,22 @@ function taskOutcomeYearSummary(records,year,now=new Date()){
 }
 function changeTaskStatsYear(delta){
  const current=new Date().getFullYear(),selected=Number(U.taskStatsYear)||current;
+ U.taskStatsYearManual=true;
  U.taskStatsYear=Math.max(2000,Math.min(current,selected+Number(delta||0)));
  render();
 }
 function taskStatsHtml(){
  const records=taskOutcomeDataset(),today=ymd(new Date()),now=new Date(),currentYear=now.getFullYear();
- const selectedYear=Math.max(2000,Math.min(currentYear,Number(U.taskStatsYear)||currentYear));
+ const selectedYear=U.taskStatsYearManual?Math.max(2000,Math.min(currentYear,Number(U.taskStatsYear)||currentYear)):currentYear;
  U.taskStatsYear=selectedYear;
+ U.taskStatsYearAutoFor=currentYear;
  const annual=taskOutcomeYearSummary(records,selectedYear,now),total=annual.total;
  const recoveryActive=recoveryModeIsActive();
  const metric=(label,count,color)=>'<div class="task-outcome-metric"><span class="sub">'+label+'</span><strong style="color:'+color+'">'+count+'</strong><span class="sub">'+(total?Math.round(count/total*100):0)+'% of '+total+'</span></div>';
  const overview='<div class="task-outcomes-overview">'+metric('Completed',annual.completed,'#269b70')+metric('Dismissed',annual.dismissed,'#a477d1')+metric('Overdue',recoveryActive&&annual.currentYear?0:annual.overdue,'#d65b70')+metric('Open / on track',annual.open,'var(--tx)')+'</div>';
  const monthNames=['January','February','March','April','May','June','July','August','September','October','November','December'];
  const monthly='<section class="task-yearly-breakdown" aria-label="'+selectedYear+' monthly task outcomes" style="margin-top:14px"><div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px">'+annual.months.map(item=>'<div style="min-width:0;padding:9px;border:1px solid var(--gb);border-radius:12px;background:rgba(120,130,150,.045)"><b style="display:block;font-size:11px">'+monthNames[item.month]+'</b><span class="sub" style="display:block;font-size:10px;margin-top:4px">'+item.completed+' completed · '+item.dismissed+' dismissed</span></div>').join('')+'</div></section>';
- const yearPicker='<div class="task-year-picker" style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 12px"><button class="btn" type="button" aria-label="Previous year" onclick="changeTaskStatsYear(-1)"'+(selectedYear<=2000?' disabled':'')+'>‹</button><strong>'+selectedYear+(selectedYear===currentYear?' · Current year':' · Year in review')+'</strong><button class="btn" type="button" aria-label="Next year" onclick="changeTaskStatsYear(1)"'+(selectedYear>=currentYear?' disabled':'')+'>›</button></div>';
+ const yearPicker='<div class="task-year-picker" style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 12px"><button class="btn" type="button" aria-label="Previous year" onclick="event.stopPropagation();changeTaskStatsYear(-1)"'+(selectedYear<=2000?' disabled':'')+'>‹</button><strong>'+selectedYear+(selectedYear===currentYear?' · Current year':' · Year in review')+'</strong><button class="btn" type="button" aria-label="Next year" onclick="event.stopPropagation();changeTaskStatsYear(1)"'+(selectedYear>=currentYear?' disabled':'')+'>›</button></div>';
  const nowStart=new Date(now.getFullYear(),now.getMonth(),now.getDate()),start=nowStart,end=new Date(now.getFullYear(),now.getMonth(),now.getDate()+1),todayKey=ymd(start);
  const activePages=(S.pageProgress||[]).filter(page=>!['completed','dismissed','archived'].includes(page.status||'open')&&((Number(page.createdAt)>=start.getTime()&&Number(page.createdAt)<end.getTime())||(Number(page.updatedAt)>=start.getTime()&&Number(page.updatedAt)<end.getTime())));
  const pageTaskIds=new Set(activePages.map(page=>String(page.taskId||'')).filter(Boolean));
