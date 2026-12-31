@@ -2052,7 +2052,92 @@ html[data-theme=dark] body.lifelink-native-host #island-body{
   #island-header{gap:8px;padding:10px 12px}
   #island-body{padding:12px}
 }
-</style></head><body><div id="ll-startup-screen" role="status" aria-live="polite"><div class="ll-startup-inner"><div class="ll-startup-brand"><img src="./lifelink-logo.webp" alt=""><strong>LifeLink</strong></div><div class="ll-startup-status"><span id="ll-startup-label">Starting LifeLink…</span><div class="ll-startup-track"><i id="ll-startup-progress"></i></div></div></div></div>
+</style><style id="lifelink-task-bubble-reference-layout-v1">
+/* Match the supplied two-state Bubble reference. */
+.bub-group-head-row{
+  position:relative;
+  border:1.5px dotted rgba(79,124,255,.68)!important;
+  border-radius:13px!important;
+  margin:10px 10px 0!important;
+  padding:12px!important;
+  cursor:pointer;
+  background:rgba(255,255,255,.18);
+}
+.bub-group-head-row:focus-within{outline:2px solid rgba(79,124,255,.22);outline-offset:2px}
+.bub-group-head-row .bub-group-title-link a{display:block;min-width:0}
+.bub-group-head-row>.focus-bubble-launch{border-radius:999px!important}
+.bub-group-content{padding-top:10px}
+.task-bubble-page-head{
+  position:static!important;top:auto!important;left:auto!important;transform:none!important;
+  width:auto!important;max-width:none!important;z-index:auto!important;
+  display:grid!important;
+  grid-template-columns:minmax(180px,1fr) auto auto;
+  align-items:center;
+  gap:12px;
+}
+.task-bubble-page-head-copy{min-width:0}
+
+.task-bubble-more-actions{position:relative;display:inline-flex;align-items:center}
+.task-bubble-more-actions>summary{list-style:none;cursor:pointer}
+.task-bubble-more-actions>summary::-webkit-details-marker{display:none}
+.task-bubble-more-menu{
+  position:absolute;right:0;top:calc(100% + 6px);z-index:12;
+  display:grid;gap:6px;min-width:132px;padding:8px;
+  border:1px solid var(--border,rgba(100,115,145,.24));border-radius:12px;
+  background:var(--panel,rgba(248,250,255,.98));box-shadow:0 12px 28px rgba(20,35,65,.18)
+}
+.task-bubble-more-menu .btn{width:100%;text-align:left;justify-content:flex-start}
+
+.task-bubble-resource-panel>header{
+  position:static!important;top:auto!important;left:auto!important;transform:none!important;
+  width:auto!important;max-width:none!important;z-index:auto!important;
+}
+.task-bubble-page-actions{
+  display:flex;
+  align-items:center;
+  justify-content:flex-start;
+  gap:7px;
+  flex-wrap:wrap;
+  min-width:0;
+}
+.task-bubble-page-actions .task-bubble-undo-note{flex-basis:100%;max-width:none}
+.task-bubble-page-head>.bub-group-date{grid-column:3;grid-row:1;min-width:104px}
+.task-bubble-layout{position:relative!important;display:block!important;min-width:0}
+.task-bubble-main{padding-right:0}
+.task-bubble-switcher{
+  position:absolute!important;
+  z-index:5;
+  top:0;
+  right:0;
+  width:238px;
+  max-height:min(72vh,680px);
+  overflow:auto;
+  box-shadow:0 12px 34px rgba(25,40,75,.14);
+  background:rgba(248,250,255,.94);
+  backdrop-filter:blur(18px) saturate(1.35);
+}
+.task-bubble-page-section-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.task-bubble-progress-track{height:14px}
+.task-bubble-resources-grid{align-items:stretch}
+@media(max-width:900px){
+  .task-bubble-layout{display:grid!important;grid-template-columns:minmax(0,1fr)!important;gap:12px}
+  .task-bubble-main{padding-right:0}
+  .task-bubble-switcher{
+    position:static!important;
+    width:auto;
+    max-height:none;
+    grid-row:1;
+  }
+}
+@media(max-width:620px){
+  .bub-group-head-row{margin:8px 8px 0!important;padding:9px!important}
+  .task-bubble-page-head{grid-template-columns:minmax(0,1fr) auto!important;align-items:start!important}
+  .task-bubble-page-head-copy{grid-column:1/-1}
+  .task-bubble-page-actions{grid-column:1/-1}
+  .task-bubble-page-head>.bub-group-date{grid-column:2;grid-row:1;justify-self:end}
+}
+</style>
+</head><body><div id="ll-startup-screen" role="status" aria-live="polite"><div class="ll-startup-inner"><div class="ll-startup-brand"><img src="./lifelink-logo.webp" alt=""><strong>LifeLink</strong></div><div class="ll-startup-status"><span id="ll-startup-label">Starting LifeLink…</span><div class="ll-startup-track"><i id="ll-startup-progress"></i></div></div></div></div>
 
 <header class="glass" id="app-header" style="display:none">
   <a class="logo" href="#/home" aria-label="LifeLink home" aria-keyshortcuts="Alt+H" title="Home · Alt+H (Option+H on Mac; Ctrl+Alt+H on Chromebook)">
@@ -6200,9 +6285,9 @@ function renderTaskBubblePage(taskId){
  if(pages.length)lifeLinkOpenTaskBubblePagesAutomatically(bubbleId,title,pages);
  const focusButton='<button type="button" class="btn" data-a="bubbleworkspace" data-i="'+encodeURIComponent(bubbleId)+'" '+(!pages.length?'disabled':'')+'>Focus workspace</button>';
  const taskSummary=tasks.length+' task'+(tasks.length===1?'':'s')+' · '+resources.length+' resources · '+events.length+' events';
- return '<div class="task-bubble-page"><header class="task-bubble-page-head"><div class="task-bubble-page-head-copy"><h1>'+esc(title)+'</h1><span class="task-bubble-priority">◆ '+esc(summary.priority||'Medium')+'</span><p class="sub">'+esc(taskSummary)+'</p></div><div class="bub-group-date"><small>Due date</small>'+esc(dateText)+'</div><div class="task-bubble-page-actions"><button type="button" class="btn pri" data-a="bubbleCompleteGroup" data-bubble-id="'+esc(bubbleId)+'" '+(!activeTasks.length?'disabled':'')+'>Complete</button><button type="button" class="btn" data-a="bubbleDismissGroup" data-bubble-id="'+esc(bubbleId)+'" '+(!activeTasks.length?'disabled':'')+'>Dismiss</button><button type="button" class="btn" data-a="bubbleUndoGroup" data-bubble-id="'+esc(bubbleId)+'" '+(!undoAvailable?'disabled':'')+'>Undo</button><small class="task-bubble-undo-note">For Complete and Dismiss, unless the task is deleted.</small><button type="button" class="btn" data-a="bubbleRename" data-i="'+encodeURIComponent(bubbleId)+'">Rename</button>'+(bubbleGroups().length>1?'<button type="button" class="btn" data-a="bubbleMerge" data-i="'+encodeURIComponent(bubbleId)+'">Merge</button>':'')+'<button type="button" class="btn" data-a="edit" data-i="'+esc((activeTasks[0]||tasks[0])?.id||routeId)+'">Edit</button></div></header>'+
+ return '<div class="task-bubble-page"><header class="task-bubble-page-head"><div class="task-bubble-page-head-copy"><h1>'+esc(title)+'</h1><span class="task-bubble-priority">◆ '+esc(summary.priority||'Medium')+'</span></div><div class="task-bubble-page-actions"><button type="button" class="btn pri" data-a="bubbleCompleteGroup" data-bubble-id="'+esc(bubbleId)+'" '+(!activeTasks.length?'disabled':'')+'>Complete</button><button type="button" class="btn" data-a="bubbleDismissGroup" data-bubble-id="'+esc(bubbleId)+'" '+(!activeTasks.length?'disabled':'')+'>Dismiss</button><button type="button" class="btn" data-a="bubbleUndoGroup" data-bubble-id="'+esc(bubbleId)+'" '+(!undoAvailable?'disabled':'')+'>Undo</button><small class="task-bubble-undo-note">For both Complete &amp; Dismiss unless deleted.</small><button type="button" class="btn" data-a="edit" data-i="'+esc((activeTasks[0]||tasks[0])?.id||routeId)+'">Edit</button><details class="task-bubble-more-actions"><summary class="btn" aria-label="More Bubble actions">More</summary><div class="task-bubble-more-menu"><button type="button" class="btn" data-a="bubbleRename" data-i="'+encodeURIComponent(bubbleId)+'">Rename</button>'+(bubbleGroups().length>1?'<button type="button" class="btn" data-a="bubbleMerge" data-i="'+encodeURIComponent(bubbleId)+'">Merge</button>':'')+'</div></details></div><div class="bub-group-date"><small>Due Date</small>'+esc(dateText)+'</div></header>'+
   '<div class="task-bubble-layout"><main class="task-bubble-main">'+
-   '<section class="task-bubble-page-section"><div class="task-bubble-page-section-head"><h2>Progress</h2><span class="tag">Automatic bar</span></div><div class="task-bubble-progress"><div class="task-bubble-progress-meta"><span>'+progress.completed+' of '+progress.total+' linked items complete</span><strong>'+progress.percent+'%</strong></div><div class="task-bubble-progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+progress.percent+'"><div class="task-bubble-progress-fill" style="width:'+progress.percent+'%"></div></div><div class="task-bubble-progress-meta"><span>'+activeTasks.length+' active tasks · '+resources.length+' links/apps · '+events.length+' events</span><button type="button" class="btn pri" data-a="bubbleAIOrganise" data-bubble-id="'+esc(bubbleId)+'">✦ To-do link for floating Island</button></div><p class="task-bubble-section-note">AI can organise your next steps here. You review proposed changes before they affect your tasks.</p></div></section>'+
+   '<section class="task-bubble-page-section"><div class="task-bubble-page-section-head"><h2>Progress</h2><span class="tag">Automatic bar</span></div><div class="task-bubble-progress"><div class="task-bubble-progress-meta"><span>'+progress.completed+' of '+progress.total+' linked items complete</span><strong>'+progress.percent+'%</strong></div><div class="task-bubble-progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+progress.percent+'"><div class="task-bubble-progress-fill" style="width:'+progress.percent+'%"></div></div><div class="task-bubble-progress-meta"><span>'+activeTasks.length+' active tasks · '+resources.length+' links/apps · '+events.length+' events</span><button type="button" class="btn pri" data-a="bubbleAIOrganise" data-bubble-id="'+esc(bubbleId)+'">✦ AI Organise</button></div><p class="task-bubble-section-note">To-do list link for the floating Island, made from AI. AI can organise next steps automatically; you review proposed changes before they affect your tasks.</p></div></section>'+
    '<section class="task-bubble-page-section"><div class="task-bubble-page-section-head"><h2>Notes <span class="sub">(Syncs with Notes tab)</span></h2><div class="task-bubble-notes-toolbar"><button type="button" class="btn '+(noteMode==='type'?'pri':'')+'" data-a="bubbleNoteMode" data-i="type" data-bubble-id="'+esc(bubbleId)+'" data-note-id="'+esc(noteRecord.id)+'">Type</button><button type="button" class="btn '+(noteMode==='write'?'pri':'')+'" data-a="bubbleNoteMode" data-i="write" data-bubble-id="'+esc(bubbleId)+'" data-note-id="'+esc(noteRecord.id)+'">Write</button></div></div><div class="task-bubble-note-editor">'+(noteMode==='type'?'<input id="bubble-note-title" data-note-id="'+esc(noteRecord.id)+'" aria-label="Bubble note title" value="'+esc(noteRecord.title||title+' · Notes')+'" placeholder="Note title">':'')+noteEditor+'</div></section>'+
    '<section class="task-bubble-page-section"><div class="task-bubble-page-section-head"><h2>Resources</h2><span class="sub">Can add, replace &amp; remove · Checkable</span></div><div class="task-bubble-resources-grid"><section class="task-bubble-resource-panel"><header><h3>Links &amp; Apps</h3><div class="bubble-home-add-actions"><button type="button" class="btn" data-a="bubbleLinkResource" data-i="'+encodeURIComponent(bubbleId)+'">Link</button><button type="button" class="btn" data-a="bubbleAddResource" data-bubble-id="'+esc(bubbleId)+'">＋ New</button></div></header>'+(linkItems||'<div class="task-bubble-link-empty">No links or apps linked yet.</div>')+'</section><section class="task-bubble-resource-panel"><header><h3>Calendar</h3><div class="bubble-home-add-actions"><button type="button" class="btn" data-a="bubbleLinkEvent" data-i="'+encodeURIComponent(bubbleId)+'">Link</button><button type="button" class="btn" data-a="bubbleCreateEvent" data-bubble-id="'+esc(bubbleId)+'">＋ New</button></div></header>'+(eventItems||'<div class="task-bubble-link-empty">No upcoming events linked yet.</div>')+'</section></div><div class="task-bubble-link-actions">'+focusButton+'<a class="btn" href="#/notes">Open Notes tab</a></div></section>'+
   '</main><aside class="task-bubble-switcher"><h2>Switch Tasks</h2><div class="task-bubble-switch-list">'+(taskSwitches+extraSwitches||'<span class="sub">No other active tasks</span>')+'</div><p class="task-bubble-section-note">Switch without leaving your current Bubble.</p></aside></div></div>';

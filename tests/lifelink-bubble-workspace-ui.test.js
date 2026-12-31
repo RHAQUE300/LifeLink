@@ -24,7 +24,11 @@ assert.ok(scriptOrder[0] >= 0 && scriptOrder[0] < scriptOrder[1],
 
 assert.ok(home.includes('Linked Resources:'), 'Home Bubble cards must label the shared Linked Resources container');
 assert.ok(!home.includes('bub-task-row') && !home.includes('task-bubble-task-list'), 'Home must not append the superseded task-row renderer beneath the definitive Bubble card');
-assert.ok(!home.includes('dotted') && !home.includes('dashed'), 'Home Bubble header must not retain dotted/dashed annotation treatments');
+assert.ok(home.includes('bubblecollapse'), 'The dotted Home Bubble header must toggle expansion and collapse');
+assert.ok(html.includes('border:1.5px dotted'), 'Home Bubble header must visibly use the dotted clickable boundary from the reference');
+assert.ok(html.includes('position:absolute!important'), 'Switch Tasks must overlap the right edge of the expanded workspace on desktop');
+assert.ok(html.includes('.task-bubble-page-head{') && html.includes('position:static!important;top:auto!important;left:auto!important;transform:none!important;'), 'Expanded Bubble header must be isolated from the global fixed navigation header styles');
+assert.ok(html.includes('.task-bubble-resource-panel>header{') && html.includes('width:auto!important;max-width:none!important;z-index:auto!important;'), 'Resource panel headers must remain in normal document flow');
 assert.ok(html.includes('.bubble-home-linked{display:grid;grid-template-columns:minmax(0,1fr)'),
   'Home Links and Calendar Events must stack in one shared Linked Resources container');
 for (const feature of [
@@ -78,7 +82,7 @@ assert.match(html, /LifeLinkBubbleWorkspace\?\.discardUndoForTask\(S,taskId\)/,
   'permanent task deletion must remove that task from all Bubble undo snapshots');
 assert.match(html, /workspace\.ensureNote\(S,bubbleId,title/,
   'Bubble notes must be real Notes-tab records associated by Bubble ID');
-assert.match(worker, /const VERSION = "v34-bubble-workspace-refresh"/,
+assert.match(worker, /const VERSION = "v35-task-bubble-reference-layout"/,
   'the offline app shell must advance its cache when Bubble workspace code changes');
 assert.match(worker, /new URL\("lifelink-bubble-workspace\.js", APP_BASE\)\.href/,
   'the Bubble workspace module must be available to offline and installed clients');
@@ -87,4 +91,10 @@ for (const declaration of [
   '.bubble-home-linked', '@media(max-width:620px)'
 ]) assert.ok(html.includes(declaration), 'Bubble responsive styles must include ' + declaration);
 
-console.log('LifeLink Home and expanded Bubble workspace structure, action wiring and offline assets passed.');
+assert.match(html, /For both Complete &amp; Dismiss unless deleted/, 'Expanded header must explain Undo coverage');
+assert.match(html, /To-do list link for the floating Island, made from AI/, 'Progress must describe the AI-created floating Island todo link');
+assert.match(html, /<button type="button" class="btn" data-a="edit"/, 'Expanded header must retain Edit');
+
+assert.ok(page.includes('class="task-bubble-more-actions"') && page.includes('data-a="bubbleRename"') && page.includes('data-a="bubbleMerge"'),
+  'Secondary Bubble actions must remain available without crowding the primary Complete, Dismiss, Undo and Edit row');
+console.log('LifeLink Home and expanded Bubble workspace reference layout, action wiring and offline assets passed.');
