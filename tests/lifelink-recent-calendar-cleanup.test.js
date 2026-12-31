@@ -52,7 +52,8 @@ assert.doesNotMatch(html, /localStorage\.setItem\([^\n]*lifeLinkBrowserPendingHi
 assert.match(html, /recent-open-preview[^}]*border-radius:/, 'Recents previews must use rounded thumbnail shapes.');
 assert.match(html, /details\.recent-open-disclosure[^]*recent-open-item:is\(:hover,:active,:focus,:focus-visible\)[^]*\.recent-open-copy b[^]*color:var\(--tx\)!important/, 'First-row snapshot labels must stay neutral while their nested buttons are hovered, active, or focused.');
 assert.match(html, /recent-open-item:is\(:hover,:active,:focus,:focus-visible\)[^]*-webkit-text-fill-color:var\(--tx\)!important[^]*text-shadow:none!important/, 'First-row snapshot text must override inherited button text-fill, filters, and text-shadow effects.');
-assert.match(html, /const passiveCalendarFeedback=[\s\S]*?\.filter\(item=>item&&item\.trackable===true&&item\.status===\"open\"/, 'Only still-open optional calendar activities may become passive ignored-after-exposure feedback.');\nassert.match(html, /const explicitCalendarFeedback=[\s\S]*?\[\"completed\",\"dismissed\"\]/, 'Explicit calendar completion and dismissal must remain distinct AI feedback outcomes.');
+assert.match(html, /const passiveCalendarFeedback=[\s\S]*?\.filter\(item=>item&&item\.trackable===true&&item\.status===\"open\"/, 'Only still-open optional calendar activities may become passive ignored-after-exposure feedback.');
+assert.match(html, /const explicitCalendarFeedback=[\s\S]*?\[\"completed\",\"dismissed\"\]/, 'Explicit calendar completion and dismissal must remain distinct AI feedback outcomes.');
 assert.doesNotMatch(html, /Monthly task outcomes|Chart display controls|task-period-selector|taskchartseries|taskchartanimation|taskchartcollision/, 'Monthly outcomes and graph controls must be removed.');
 const taskStatsStart = html.indexOf('function taskStatsHtml(){');
 const taskStatsEnd = html.indexOf("document.addEventListener('toggle'", taskStatsStart);
