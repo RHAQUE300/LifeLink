@@ -24,7 +24,7 @@ assert.ok(scriptOrder[0] >= 0 && scriptOrder[0] < scriptOrder[1],
 
 assert.ok(home.includes('Linked Resources:'), 'Home Bubble cards must label the shared Linked Resources container');
 assert.ok(!home.includes('bub-task-row') && !home.includes('task-bubble-task-list'), 'Home must not append the superseded task-row renderer beneath the definitive Bubble card');
-assert.ok(home.includes('bubblecollapse'), 'The clean Home Bubble header must toggle expansion and collapse');
+assert.ok(home.includes('bubblecollapse'), 'The Home Bubble header must toggle expansion and collapse');
 const homeHeaderStyles = Array.from(html.matchAll(/\.bub-group-head-row\{([^}]*)\}/g), match => match[1]);
 const cleanHomeHeaderStyle = homeHeaderStyles.find(style => /cursor:pointer/.test(style) && /border:0!important/.test(style));
 assert.ok(cleanHomeHeaderStyle, 'Home Bubble must retain a clickable header without a separate annotation border');
@@ -37,8 +37,7 @@ assert.ok(html.includes('.bubble-home-linked{display:grid;grid-template-columns:
 for (const feature of [
   'bubble-home-linked', 'bubble-home-panel', 'bubble-home-actions',
   'bubbleCompleteGroup', 'bubbleDismissGroup', 'bubbleAIOrganise',
-  'bubbleLinkResource', 'bubbleLinkEvent', 'bubbleToggleItem',
-  'bubbleReplaceResource', 'bubbleReplaceEvent', 'Focus workspace'
+  'bubbleLinkEvent', 'Focus workspace'
 ]) assert.ok(home.includes(feature), 'Home Bubble view must provide ' + feature);
 
 for (const feature of [
@@ -85,7 +84,7 @@ assert.match(html, /LifeLinkBubbleWorkspace\?\.discardUndoForTask\(S,taskId\)/,
   'permanent task deletion must remove that task from all Bubble undo snapshots');
 assert.match(html, /workspace\.ensureNote\(S,bubbleId,title/,
   'Bubble notes must be real Notes-tab records associated by Bubble ID');
-assert.match(worker, /const VERSION = "v36-task-bubble-clean-header"/,
+assert.match(worker, /const VERSION = "v37-task-bubble-picture-only"/,
   'the offline app shell must advance its cache when Bubble workspace code changes');
 assert.match(worker, /new URL\("lifelink-bubble-workspace\.js", APP_BASE\)\.href/,
   'the Bubble workspace module must be available to offline and installed clients');
@@ -95,9 +94,22 @@ for (const declaration of [
 ]) assert.ok(html.includes(declaration), 'Bubble responsive styles must include ' + declaration);
 
 assert.match(html, /For both Complete &amp; Dismiss unless deleted/, 'Expanded header must explain Undo coverage');
+assert.match(html, /\.task-bubble-page\{text-align:left\}/, 'Bubble text must default to left alignment.');
 assert.match(html, /To-do list link for the floating Island, made from AI/, 'Progress must describe the AI-created floating Island todo link');
 assert.match(html, /<button type="button" class="btn" data-a="edit"/, 'Expanded header must retain Edit');
 
-assert.ok(page.includes('class="task-bubble-more-actions"') && page.includes('data-a="bubbleRename"') && page.includes('data-a="bubbleMerge"'),
-  'Secondary Bubble actions must remain available without crowding the primary Complete, Dismiss, Undo and Edit row');
+assert.doesNotMatch(page, /task-bubble-more-actions|bubbleRename|bubbleMerge|>More</,
+  'The expanded Bubble must not display unpictured More, Rename or Merge controls.');
+assert.doesNotMatch(page, /Open Notes tab|Focus workspace|bubbleLinkResource|bubbleAddResource|bubbleLinkEvent|bubbleCreateEvent|bubbleReplaceResource|bubbleUnlinkResource|bubbleReplaceEvent|bubbleUnlinkEvent/,
+  'The expanded Bubble must not display unpictured shortcut, resource-creation or per-item action buttons.');
+assert.match(page, /To-do list link for floating Island, made from AI/,
+  'Progress must show the floating Island todo-list link from the reference.');
+assert.doesNotMatch(page, /AI Organise|active tasks ·|linked items complete/,
+  'Progress must not add unpictured counts or an AI Organise button.');
+assert.doesNotMatch(page, /bubble-note-title|noteInkTool|bubbleNoteInkUndo|bubbleNoteInkClear/,
+  'Notes must not add unpictured title or handwriting-toolbar controls.');
+assert.doesNotMatch(page, /Switch without leaving/,
+  'Switch Tasks must not add unpictured helper copy.');
+assert.doesNotMatch(home, /bubbleLinkResource|bubbleAddResource|bubbleToggleItem|bubbleReplaceResource|bubbleUnlinkResource|>Undo</,
+  'Home Bubbles must show only the picture-specified controls and linked item names.');
 console.log('LifeLink Home and expanded Bubble workspace reference layout, action wiring and offline assets passed.');

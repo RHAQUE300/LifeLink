@@ -226,10 +226,9 @@ assert.ok(appHtml.includes("data-bubble-name=\"'+esc(title)+'\"") &&
 assert.match(engineSource, /bubbleName:\s*String\(options\?\.bubbleName\s*\|\|\s*"Task Bubble"\)/,
   'resource opens must preserve the human-readable Bubble name as well as its ID');
 
-assert.ok(appHtml.includes('data-a="bubbleRename"') && appHtml.includes("engine.renameBubble(key,name)"),
-  'the Task Bubble page must expose a working rename action');
-assert.ok(appHtml.includes('data-a="bubbleMerge"') && appHtml.includes("engine.mergeBubbles(key,target)"),
-  'the Task Bubble page must expose a working merge action');
+assert.ok(!appHtml.includes('data-a="bubbleRename"') && !appHtml.includes('data-a="bubbleMerge"') &&
+  appHtml.includes("engine.renameBubble(key,name)") && appHtml.includes("engine.mergeBubbles(key,target)"),
+  'Rename and Merge engine operations must remain intact without displaying unpictured Bubble buttons.');
 assert.ok(!appHtml.includes('data-a="bubbleSplitTask"'),
   'the definitive Bubble workspace must not reintroduce the superseded split action from legacy task rows');
 assert.ok(engineSource.includes('splitTaskFromBubble'),
