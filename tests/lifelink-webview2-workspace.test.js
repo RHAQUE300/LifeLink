@@ -35,6 +35,18 @@ assert.ok(popupSurface.includes('html[data-theme="dark"] #modal-card') &&
   'popup materials must remain translucent in dark mode');
 assert.ok(popupSurface.includes('backdrop-filter:blur(24px) saturate(1.45)'),
   'popup surfaces must preserve backdrop blur and saturation');
+assert.ok(popupSurface.includes('.lifelink-native-popup-surface') &&
+  popupSurface.includes('html[data-theme="dark"] .lifelink-native-popup-surface'),
+  'every discovered popup panel must receive the same light/dark translucent glass material');
+assert.match(nativeOverlay, /querySelectorAll\('body \\*'\)/,
+  'native overlay discovery must traverse nested popup elements throughout the document');
+assert.match(nativeOverlay, /\[role="alertdialog"\][\s\S]*?\[data-popup\]/,
+  'native overlay discovery must include ordinary prompts, semantic dialogs and custom popup surfaces');
+assert.match(nativeOverlay, /position === 'absolute'[\s\S]*?zIndex >= 10/,
+  'nested positioned menus and prompts must be included even when they are not fixed body children');
+assert.match(nativeOverlay, /lifelink-native-popup-surface/,
+  'discovered popup panels must receive the shared translucent glass material');
+
 
 const paneBackgroundSet = host.indexOf('view.DefaultBackgroundColor = System.Drawing.Color.White;');
 const paneInitialize = host.indexOf('await view.EnsureCoreWebView2Async(_environment)', paneBackgroundSet);
