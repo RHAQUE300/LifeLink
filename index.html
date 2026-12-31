@@ -2281,6 +2281,28 @@ html.lifelink-native-overlay-active body{
   html[data-theme="dark"] .focus-workspace-overlay{background:rgba(19,22,30,.98)!important}
 }
 </style>
+<style id="lifelink-left-aligned-disclosures-v1">
+/* Every expandable dropdown/accordion that uses a plus-minus indicator
+   keeps its heading text anchored to the left edge. */
+details>summary,
+.todo-section-bar,
+.todo-event-group-bar,
+.bub-group-toggle,
+.recent-open-summary,
+.task-outcomes-summary{
+ text-align:left!important;
+}
+.task-outcomes-summary-heading,
+.recent-open-heading{
+ justify-content:flex-start!important;
+ text-align:left!important;
+}
+.todo-section-name,
+.todo-event-group-bar,
+.bub-group-toggle{
+ text-align:left!important;
+}
+</style>
 </head><body><div id="ll-startup-screen" role="status" aria-live="polite"><div class="ll-startup-inner"><div class="ll-startup-brand"><img src="./lifelink-logo.webp" alt=""><strong>LifeLink</strong></div><div class="ll-startup-status"><span id="ll-startup-label">Starting LifeLink…</span><div class="ll-startup-track"><i id="ll-startup-progress"></i></div></div></div></div>
 
 <header class="glass" id="app-header" style="display:none">
@@ -4282,6 +4304,7 @@ function lifeLinkDesktopMessage(event){
   const desktopNotificationLabel=$('#desktop-notification-status');
   if(desktopNotificationLabel)desktopNotificationLabel.textContent=desktopNotificationStatus();
   lifeLinkUpdateAppsNavigation();
+  if(S?.loggedIn)refreshRecentOpenCard();
   try{
    window.chrome?.webview?.postMessage({type:'lifelink.soundPreferences',volume:lifeLinkSoundLevel(),systemEnabled:S?.p?.systemSounds!==false});
    window.chrome?.webview?.postMessage({type:'lifelink.motionPreferences',reduced:S?.p?.motion==='reduced'});
@@ -5091,9 +5114,14 @@ function recentlyOpenedHtml(expanded=false){
 function refreshRecentOpenCard(){
  const recent=document.querySelector('.recent-open-card');
  if(!lifeLinkRecentsAreAvailable()){recent?.remove();return}
- if(!recent)return;
- const expanded=recent.querySelector('details.recent-open-disclosure')?.open===true;
- recent.outerHTML=recentlyOpenedHtml(expanded);
+ const expanded=recent?.querySelector('details.recent-open-disclosure')?.open===true;
+ const markup=recentlyOpenedHtml(expanded);
+ if(recent){recent.outerHTML=markup;return}
+ // The desktop host handshake can arrive after Home's first render. In that
+ // case Recents was omitted before the native runtime became available.
+ // Insert it beside the other Home cards as soon as the host is ready.
+ const quickLinks=document.querySelector('.quick-links-card');
+ if(quickLinks&&markup)quickLinks.insertAdjacentHTML('beforebegin',markup);
 }
 function openRecentItem(id){
  if(!lifeLinkRecentsAreAvailable())return;
