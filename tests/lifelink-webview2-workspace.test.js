@@ -565,7 +565,7 @@ assert.ok(canonicalDisclosureStart >= 0 && canonicalDisclosureEnd > canonicalDis
   'the To Do canonical disclosure styling must be present globally');
 const canonicalDisclosureCss = app.slice(canonicalDisclosureStart, canonicalDisclosureEnd);
 for (const selector of [
-  'details:has(>summary)', 'details>summary::before', 'details[open]>summary::before',
+  'details:has(>summary)', 'details>summary::after', 'details[open]>summary::after',
   '.bub-group-toggle', '.bub-group-chevron', '.todo-section-chevron',
   '.todo-event-group-chevron', '.todo-section-bar', '.todo-event-group-bar'
 ]) {
@@ -573,6 +573,7 @@ for (const selector of [
     'canonical To Do disclosure styling must cover ' + selector);
 }
 assert.ok(canonicalDisclosureCss.includes('padding:13px 15px!important') &&
+  canonicalDisclosureCss.includes('margin:0 0 0 auto!important') &&
   canonicalDisclosureCss.includes('background:rgba(120,130,150,.07)!important') &&
   canonicalDisclosureCss.includes('text-align:left!important'),
   'every plus/minus disclosure must share the To Do accordion header geometry and alignment');
