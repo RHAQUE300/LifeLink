@@ -53,8 +53,7 @@ const annualStart=html.indexOf('function taskOutcomeYearSummary(');
 const annualEnd=html.indexOf('\nfunction changeTaskStatsYear',annualStart);
 assert.ok(annualStart>=0&&annualEnd>annualStart,'Annual outcome aggregation must be independently testable.');
 const annualSource=html.slice(annualStart,annualEnd);
-const annualContext={Date,Array,Number,String,Math,ymd:date=>date.toISOString().slice(0,10),isDate:value=>/^\\d{4}-\\d{2}-\\d{2}$/.test(String(value))};
-const annualSummary=Function('return ('+annualSource+'; taskOutcomeYearSummary)')();
+const annualSummary=Function('ymd','isDate',annualSource+'; return taskOutcomeYearSummary;')((date)=>date.toISOString().slice(0,10),(value)=>/^\\d{4}-\\d{2}-\\d{2}$/.test(String(value)));
 const at=(value)=>new Date(value+'T12:00:00').getTime();
 const annualRecords=[
  {id:'c-2026',status:'completed',completedAt:at('2026-04-02')},
