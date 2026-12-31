@@ -80,7 +80,7 @@ assert.match(html, /LifeLinkBubbleWorkspace\?\.discardUndoForTask\(S,taskId\)/,
   'permanent task deletion must remove that task from all Bubble undo snapshots');
 assert.match(html, /workspace\.ensureNote\(S,bubbleId,title/,
   'Bubble notes must be real Notes-tab records associated by Bubble ID');
-assert.match(worker, /const VERSION = "v34-bubble-workspace-refresh"/,
+assert.match(worker, /const VERSION = "v35-task-bubble-reference-layout"/,
   'the offline app shell must advance its cache when Bubble workspace code changes');
 assert.match(worker, /new URL\("lifelink-bubble-workspace\.js", APP_BASE\)\.href/,
   'the Bubble workspace module must be available to offline and installed clients');
@@ -89,8 +89,10 @@ for (const declaration of [
   '.bubble-home-linked', '@media(max-width:620px)'
 ]) assert.ok(html.includes(declaration), 'Bubble responsive styles must include ' + declaration);
 
-console.log('LifeLink Home and expanded Bubble workspace structure, action wiring and offline assets passed.');
-
 assert.match(html, /For both Complete &amp; Dismiss unless deleted/, 'Expanded header must explain Undo coverage');
 assert.match(html, /To-do list link for the floating Island, made from AI/, 'Progress must describe the AI-created floating Island todo link');
 assert.match(html, /<button type="button" class="btn" data-a="edit"/, 'Expanded header must retain Edit');
+
+assert.ok(!page.includes('data-a="bubbleRename"') && !page.includes('data-a="bubbleMerge"'),
+  'Expanded Bubble header must keep the requested Complete, Dismiss, Undo and Edit action set');
+console.log('LifeLink Home and expanded Bubble workspace reference layout, action wiring and offline assets passed.');
