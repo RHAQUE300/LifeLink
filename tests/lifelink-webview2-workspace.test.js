@@ -40,6 +40,10 @@ assert.ok(popupSurface.includes('.lifelink-native-popup-surface') &&
   'every discovered popup panel must receive the same light/dark translucent glass material');
 assert.match(nativeOverlay, /querySelectorAll\('body \\*'\)/,
   'native overlay discovery must traverse nested popup elements throughout the document');
+assert.match(nativeOverlay, /'.modal-card'[\s\S]*?'.context-menu'/,
+  'desktop overlay detection must include custom modal cards, popovers, dropdowns and context menus');
+assert.match(popupSurface, /background:rgba\(248,250,255,\.82\)!important/);
+assert.match(popupSurface, /html\[data-theme="dark"\] \.lifelink-native-popup-surface\{\s*background:rgba\(19,22,30,\.80\)!important/);
 assert.match(nativeOverlay, /\[role="alertdialog"\][\s\S]*?\[data-popup\]/,
   'native overlay discovery must include ordinary prompts, semantic dialogs and custom popup surfaces');
 assert.match(nativeOverlay, /position === 'absolute'[\s\S]*?zIndex >= 10/,
