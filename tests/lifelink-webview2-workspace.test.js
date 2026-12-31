@@ -558,3 +558,25 @@ assert.ok(disclosureAlignment.includes('details>summary') &&
   disclosureAlignment.includes('text-align:left!important') &&
   disclosureAlignment.includes('justify-content:flex-start!important'),
   'plus/minus dropdown and accordion headings must remain left-aligned');
+
+const canonicalDisclosureStart = app.indexOf('<style id="lifelink-todo-canonical-disclosures-v1">');
+const canonicalDisclosureEnd = app.indexOf('</style>', canonicalDisclosureStart);
+assert.ok(canonicalDisclosureStart >= 0 && canonicalDisclosureEnd > canonicalDisclosureStart,
+  'the To Do canonical disclosure styling must be present globally');
+const canonicalDisclosureCss = app.slice(canonicalDisclosureStart, canonicalDisclosureEnd);
+for (const selector of [
+  'details:has(>summary)', 'details>summary::before', 'details[open]>summary::before',
+  '.bub-group-toggle', '.bub-group-chevron', '.todo-section-chevron',
+  '.todo-event-group-chevron', '.todo-section-bar', '.todo-event-group-bar'
+]) {
+  assert.ok(canonicalDisclosureCss.includes(selector),
+    'canonical To Do disclosure styling must cover ' + selector);
+}
+assert.ok(canonicalDisclosureCss.includes('padding:13px 15px!important') &&
+  canonicalDisclosureCss.includes('background:rgba(120,130,150,.07)!important') &&
+  canonicalDisclosureCss.includes('text-align:left!important'),
+  'every plus/minus disclosure must share the To Do accordion header geometry and alignment');
+assert.ok(canonicalDisclosureCss.includes('border-radius:15px!important') &&
+  canonicalDisclosureCss.includes('border:1px solid var(--gb)!important'),
+  'every expandable details menu must use the To Do accordion surface treatment');
+
