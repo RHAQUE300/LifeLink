@@ -25,9 +25,10 @@ assert.ok(scriptOrder[0] >= 0 && scriptOrder[0] < scriptOrder[1],
 assert.ok(home.includes('Linked Resources:'), 'Home Bubble cards must label the shared Linked Resources container');
 assert.ok(!home.includes('bub-task-row') && !home.includes('task-bubble-task-list'), 'Home must not append the superseded task-row renderer beneath the definitive Bubble card');
 assert.ok(home.includes('bubblecollapse'), 'The clean Home Bubble header must toggle expansion and collapse');
-assert.doesNotMatch(html, /border:\\s*[^;]*(?:dotted|dashed)/i, 'Home Bubble must not display annotation-style dotted or dashed region boundaries');
-assert.match(html, /\.bub-group-head-row\\{[\\s\\S]*?cursor:pointer/, 'Home Bubble header must remain an obvious clickable expand/collapse target');
-assert.match(html, /\.bub-group-head-row\\{[\\s\\S]*?border:0!important/, 'Home Bubble header must use the clean integrated layout without a separate annotation border');
+const homeHeaderStyle = html.match(/\.bub-group-head-row\{([^}]*)\}/)?.[1] || '';
+assert.match(homeHeaderStyle, /cursor:pointer/, 'Home Bubble header must remain an obvious clickable expand/collapse target');
+assert.match(homeHeaderStyle, /border:0!important/, 'Home Bubble header must use the clean integrated layout without a separate annotation border');
+assert.doesNotMatch(homeHeaderStyle, /border[^;]*(?:dotted|dashed)/i, 'Home Bubble must not display annotation-style dotted or dashed region boundaries');
 assert.ok(html.includes('position:absolute!important'), 'Switch Tasks must overlap the right edge of the expanded workspace on desktop');
 assert.ok(html.includes('.task-bubble-page-head{') && html.includes('position:static!important;top:auto!important;left:auto!important;transform:none!important;'), 'Expanded Bubble header must be isolated from the global fixed navigation header styles');
 assert.ok(html.includes('.task-bubble-resource-panel>header{') && html.includes('width:auto!important;max-width:none!important;z-index:auto!important;'), 'Resource panel headers must remain in normal document flow');
