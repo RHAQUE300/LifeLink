@@ -38,7 +38,7 @@ assert.ok(popupSurface.includes('backdrop-filter:blur(24px) saturate(1.45)'),
 assert.ok(popupSurface.includes('.lifelink-native-popup-surface') &&
   popupSurface.includes('html[data-theme="dark"] .lifelink-native-popup-surface'),
   'every discovered popup panel must receive the same light/dark translucent glass material');
-assert.match(nativeOverlay, /querySelectorAll\('body \\*'\)/,
+assert.match(nativeOverlay, /querySelectorAll\('body \*'\)/,
   'native overlay discovery must traverse nested popup elements throughout the document');
 assert.match(nativeOverlay, /\[role="alertdialog"\][\s\S]*?\[data-popup\]/,
   'native overlay discovery must include ordinary prompts, semantic dialogs and custom popup surfaces');
