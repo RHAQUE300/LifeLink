@@ -199,7 +199,7 @@ assert.ok(html.includes('top:80px;right:24px;width:400px;max-height:min(82vh,cal
 assert.match(popupHtml, /@media\(prefers-color-scheme:dark\)/, 'the browser companion popup must retain its dark appearance');
 assert.match(popupHtml, /body\{width:380px/, 'the browser companion popup must retain its supported fixed popup width');
 const cacheVersion = worker.match(/const VERSION = "([^"]+)"/)?.[1] || "";
-assert.match(cacheVersion, /^v\\d+-[a-z0-9-]+$/,
+assert.match(cacheVersion, /^v\d+-[a-z0-9-]+$/,
   'the PWA shell must use an explicit versioned cache key.');
 assert.notEqual(cacheVersion, "v34-bubble-workspace-refresh",
   'the PWA shell and assets must be refreshed beyond the pre-rendering cache version.');
