@@ -46,3 +46,35 @@ assert.doesNotMatch(html, /details::details-content\s*\{[^}]*block-size:0!import
   'no dropdown component may force its native disclosure body to zero height.');
 assert.doesNotMatch(html, /interpolate-size:\s*allow-keywords/i,
   'dropdowns must not use unstable intrinsic-height interpolation.');
+
+ 
+// Annual statistics must roll forward by calendar year without deleting archived history.
+const annualStart=html.indexOf('function taskOutcomeYearSummary(');
+const annualEnd=html.indexOf('\nfunction changeTaskStatsYear',annualStart);
+assert.ok(annualStart>=0&&annualEnd>annualStart,'Annual outcome aggregation must be independently testable.');
+const annualSource=html.slice(annualStart,annualEnd);
+const annualContext={Date,Array,Number,String,Math,ymd:date=>date.toISOString().slice(0,10),isDate:value=>/^\\d{4}-\\d{2}-\\d{2}$/.test(String(value))};
+const annualSummary=Function('return ('+annualSource+'; taskOutcomeYearSummary)')();
+const at=(value)=>new Date(value+'T12:00:00').getTime();
+const annualRecords=[
+ {id:'c-2026',status:'completed',completedAt:at('2026-04-02')},
+ {id:'d-2026',status:'dismissed',dismissedAt:at('2026-11-09')},
+ {id:'c-2027',status:'completed',completedAt:at('2027-01-01')},
+ {id:'open-2027',status:'open',createdAt:at('2027-01-01'),due:'2027-01-01'},
+ {id:'old-open',status:'open',createdAt:at('2026-01-01'),due:'2026-01-02'}
+];
+const year2026=annualSummary(annualRecords,2026,new Date('2027-01-01T12:00:00'));
+assert.equal(year2026.completed,1,'Last year must retain its completed outcomes.');
+assert.equal(year2026.dismissed,1,'Last year must retain its dismissed outcomes.');
+assert.equal(year2026.months.length,12,'Every year must include all twelve months.');
+assert.equal(year2026.months[0].completed,0,'Months without activity must remain as zero buckets.');
+assert.equal(year2026.months[3].completed,1,'Completed outcomes must be grouped by their actual completion date.');
+assert.equal(year2026.months[10].dismissed,1,'Dismissed outcomes must be grouped by their actual dismissal date.');
+assert.equal(year2026.open,0,'Historical years must not inherit today's live open tasks.');
+const year2027=annualSummary(annualRecords,2027,new Date('2027-01-01T12:00:00'));
+assert.equal(year2027.completed,1,'New-year totals must start from the new calendar year.');
+assert.equal(year2027.open,1,'Current-year open tasks must be counted separately.');
+assert.equal(year2027.overdue,0,'A task due today must not be marked overdue.');
+assert.match(html,/changeTaskStatsYear\(-1\)/,'Home statistics must allow reviewing the previous year.');
+assert.match(html,/U\.taskStatsYear=selectedYear/,'The selected year must be normalised and retained during rendering.');
+assert.match(html,/task-yearly-breakdown/,'Home statistics must show a monthly breakdown for the selected year.');
