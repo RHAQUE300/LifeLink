@@ -487,14 +487,12 @@ engine.bindState(userGroupState);
 assert.equal(engine.renameBubble(userGroupId, 'Chemistry revision'), true);
 assert.equal(userGroupState.bubbles[0].title, 'Chemistry revision');
 
-assert.ok(appHtml.includes('data-a="bubbleSelectTask"') &&
-  appHtml.includes('data-a="bubbleCreateGroup"') &&
-  appHtml.includes('bubbleCreateGroup:()=>') &&
-  appHtml.includes('engine.createManualGroup(name,ids)'),
-  'the task workspace must expose selection and creation controls for user-managed Focus Bubbles');
-assert.ok(appHtml.includes('data-a="bubbleClearSelection"') &&
-  appHtml.includes('bubbleClearSelection:()=>'),
-  'users must be able to clear their current Bubble selection');
+assert.ok(!appHtml.includes('data-a="bubbleSelectTask"') &&
+  !appHtml.includes('data-a="bubbleCreateGroup"') &&
+  !appHtml.includes('bubble-group-tools'),
+  'the definitive Bubble workspace must not render the superseded manual-selection toolbar or its dead controls');
+assert.ok(engineSource.includes('createManualGroup'),
+  'the Bubble engine retains its manual grouping API without leaking the obsolete selection UI into the rendered design');
 
 console.log('LifeLink Task Bubble Engine and Bubble UI tests passed.');
 
