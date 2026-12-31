@@ -1636,6 +1636,29 @@ body:not(.rm) :is(details.task-outcomes-disclosure,details.recent-open-disclosur
 .ll-startup-brand img{width:62px;height:62px;object-fit:contain;flex:none}.ll-startup-brand strong{font-size:clamp(28px,5vw,38px);font-weight:750;letter-spacing:-.045em;color:#1d2433}
 .ll-startup-status{display:flex;align-items:center;gap:12px}.ll-startup-status span{font-size:12px;color:#59657b;text-align:left;flex:0 0 145px}.ll-startup-track{flex:1;min-width:120px}
 .ll-startup-track{height:7px;border-radius:99px;background:rgba(80,105,150,.16);overflow:hidden}.ll-startup-track i{display:block;height:100%;width:8%;border-radius:99px;background:linear-gradient(90deg,#6aa0ff,#7fe6bd);transition:width var(--ll-motion-slow) var(--ll-motion-ease)}
+/* The startup bar is indeterminate: it must keep moving even while an async
+   startup stage is waiting on network, storage or native-host readiness. */
+.ll-startup-track{position:relative}
+.ll-startup-track i#ll-startup-progress{
+  position:absolute;left:0;top:0;width:35%!important;height:100%;
+  transform:translate3d(-110%,0,0);will-change:transform;
+  animation:llStartupIndicatorTravel 1.15s linear infinite!important;
+  transition:none!important;
+}
+@keyframes llStartupIndicatorTravel{
+  from{transform:translate3d(-110%,0,0)}
+  to{transform:translate3d(285%,0,0)}
+}
+@media(prefers-reduced-motion:reduce){
+  .ll-startup-track i#ll-startup-progress{
+    width:100%!important;transform:none!important;animation:none!important;
+    will-change:auto;opacity:.72
+  }
+}
+body.rm .ll-startup-track i#ll-startup-progress{
+  width:100%!important;transform:none!important;animation:none!important;
+  will-change:auto;opacity:.72
+}
 .ll-auth-shell{min-height:75vh;display:grid;place-items:center;padding:18px 0}.ll-auth-card{width:min(440px,94vw);min-height:560px;padding:34px 36px;display:flex;flex-direction:column;text-align:center}
 .ll-auth-logo{width:58px;height:58px;object-fit:contain;display:block;margin:0 auto 15px}.ll-auth-card h1{font-size:26px;margin:0 0 5px}
 .ll-auth-card .ll-auth-sub{font-size:13px;margin:0 0 20px;color:var(--mut)}.ll-auth-form{text-align:left;display:flex;flex-direction:column;flex:1}
