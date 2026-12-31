@@ -7,6 +7,7 @@
   let observer = null;
   let resizeObserver = null;
   const observedOverlays = new WeakSet();
+  const markedPopupSurfaces = new Set();
 
   function hasNativeBridge() {
     return !!(root.chrome && root.chrome.webview &&
@@ -24,10 +25,35 @@
     const overlays = [];
     let hasRunningTransition = false;
 
-    // LifeLink's floating islands and dialogs are independent direct body
-    // children. Discovering by computed style prevents feature-specific
-    // allowlists from silently missing new overlays added in later releases.
-    for (const element of Array.from(doc.body.children || [])) {
+    // Discover popup surfaces throughout the complete document, not only
+    // direct body children. Prompts, menus and nested dialogs are often mounted
+    // inside feature roots; the old top-level-only scan silently missed them.
+    const overlaySelector = [
+      '#modal-backdrop', '#modal-card', '#island', '#toast', '#browser-modal',
+      '#ai-full', '#pwa-install-notice', '.smart-break-backdrop',
+      '.smart-break-panel', '.ll-vault-dialog-backdrop', '.ll-vault-dialog',
+      '.focus-workspace-overlay', '.dismiss-reason-picker',
+      '.task-bubble-switcher', '.task-bubble-more-menu',
+      '[role="dialog"]', '[role="alertdialog"]', '[role="menu"]',
+      '[role="listbox"]', '[aria-modal="true"]', '[popover]',
+      'dialog[open]', '[data-popup]', '[data-overlay]'
+    ].join(',');
+    const popupSurfaceSelector = [
+      '#modal-card', '#island', '#toast', '#browser-modal', '#ai-full',
+      '#pwa-install-notice', '.smart-break-panel', '.ll-vault-dialog',
+      '.focus-workspace-overlay', '.dismiss-reason-picker',
+      '.task-bubble-switcher', '.task-bubble-more-menu',
+      '.modal', '.modal-dialog', '.modal-content', '.popup',
+      '.popup-card', '.popup-panel', '.prompt', '.prompt-dialog',
+      '.popover', '.popover-panel', '.dropdown-menu', '.context-menu',
+      '.notification-popup', '[role="dialog"]', '[role="alertdialog"]',
+      '[role="menu"]', '[role="listbox"]', '[aria-modal="true"]',
+      '[popover]', 'dialog[open]', '[data-popup]'
+    ].join(',');
+    const backdropSelector = '#modal-backdrop,.smart-break-backdrop,.ll-vault-dialog-backdrop';
+    const currentPopupSurfaces = new Set();
+
+    for (const element of Array.from(doc.querySelectorAll('body *'))) {
       let style;
       try {
         style = root.getComputedStyle(element);
@@ -35,12 +61,36 @@
         continue;
       }
 
-      const zIndex = Number.parseFloat(style.zIndex);
-      if (style.position !== 'fixed' ||
-          !Number.isFinite(zIndex) || zIndex < 40 ||
-          style.display === 'none' || style.visibility !== 'visible') {
+      if (element.hidden || style.display === 'none' ||
+          style.visibility !== 'visible' || Number.parseFloat(style.opacity) <= 0.01) {
         continue;
       }
+
+      const zIndex = Number.parseFloat(style.zIndex);
+      let semanticOverlay = false;
+      let popupSurface = false;
+      let isBackdrop = false;
+      try {
+        semanticOverlay = element.matches(overlaySelector) ||
+          element.matches(':popover-open');
+        popupSurface = element.matches(popupSurfaceSelector);
+        isBackdrop = element.matches(backdropSelector);
+      } catch {
+        // Unsupported selector features fall back to computed positioning.
+      }
+      const positionedOverlay =
+        (style.position === 'fixed' && Number.isFinite(zIndex) && zIndex >= 40) ||
+        (style.position === 'absolute' && Number.isFinite(zIndex) && zIndex >= 10);
+      if (!semanticOverlay && !positionedOverlay) continue;
+
+      // Navigation chrome is fixed too, but it is not a popup surface.
+      if (element.matches('#app-header,#dock,#ll-startup-screen')) continue;
+
+      if (popupSurface && !isBackdrop) {
+        currentPopupSurfaces.add(element);
+        element.classList.add('lifelink-native-popup-surface');
+      }
+
       if (resizeObserver && !observedOverlays.has(element)) {
         try {
           resizeObserver.observe(element);
@@ -87,6 +137,14 @@
         // Browser animation inspection is optional; geometry remains valid.
       }
     }
+
+    for (const element of markedPopupSurfaces) {
+      if (!currentPopupSurfaces.has(element)) {
+        element.classList.remove('lifelink-native-popup-surface');
+        markedPopupSurfaces.delete(element);
+      }
+    }
+    for (const element of currentPopupSurfaces) markedPopupSurfaces.add(element);
 
     try {
       root.chrome.webview.postMessage({
