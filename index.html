@@ -2265,6 +2265,26 @@ html[data-theme="dark"] .focus-workspace-overlay{background:rgba(19,22,30,.88)!i
 /* Only the clipped LifeLink shell layer becomes transparent while the native
    workspace is underneath it. The regular page and all external WebView panes
    retain their opaque page backing, preventing wallpaper bleed-through. */
+/* One shared glass material is also applied at runtime to popup panels
+   discovered anywhere in the DOM, including feature-owned nested prompts. */
+.lifelink-native-popup-surface{
+  background:rgba(248,250,255,.82)!important;
+  border-color:rgba(255,255,255,.56);
+  box-shadow:0 18px 54px rgba(22,34,60,.22),inset 0 1px 0 rgba(255,255,255,.46);
+  -webkit-backdrop-filter:blur(24px) saturate(1.45);
+  backdrop-filter:blur(24px) saturate(1.45);
+}
+html[data-theme="dark"] .lifelink-native-popup-surface{
+  background:rgba(19,22,30,.80)!important;
+  border-color:rgba(255,255,255,.17);
+  box-shadow:0 20px 58px rgba(0,0,0,.42),inset 0 1px 0 rgba(255,255,255,.08);
+  -webkit-backdrop-filter:blur(26px) saturate(1.4);
+  backdrop-filter:blur(26px) saturate(1.4);
+}
+@supports not (backdrop-filter:blur(1px)){
+  .lifelink-native-popup-surface{background:rgba(248,250,255,.97)!important}
+  html[data-theme="dark"] .lifelink-native-popup-surface{background:rgba(19,22,30,.98)!important}
+}
 html.lifelink-native-overlay-active,
 html.lifelink-native-overlay-active body{
   background:transparent!important;
