@@ -570,7 +570,7 @@ const disclosureAlignmentEnd = app.indexOf('</style>', disclosureAlignmentStart)
 assert.ok(disclosureAlignmentStart >= 0 && disclosureAlignmentEnd > disclosureAlignmentStart,
   'the global left-aligned disclosure rule must be present');
 const disclosureAlignment = app.slice(disclosureAlignmentStart, disclosureAlignmentEnd);
-assert.ok(disclosureAlignment.includes('details>summary') &&
+assert.ok(disclosureAlignment.includes('details:not(.task-outcomes-disclosure):not(.recent-open-disclosure)>summary') &&
   disclosureAlignment.includes('text-align:left!important') &&
   disclosureAlignment.includes('justify-content:flex-start!important'),
   'plus/minus dropdown and accordion headings must remain left-aligned');
