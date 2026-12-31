@@ -311,14 +311,19 @@ assert.match(html, /function openIsland\(mode\)[\s\S]*?isl\.classList\.add\('ope
 
 console.log('LifeLink rendering consistency, responsive AI Island, native theme, CSS integrity, and desktop layout regressions passed.');
 
-const popupGlass = html.match(/<style id="lifelink-unified-popup-glass-v1">([\\s\\S]*?)<\\/style>/);
-assert.ok(popupGlass, 'all app popups must share the unified glass surface contract');
+const popupGlassStart = html.indexOf('<style id="lifelink-unified-popup-glass-v1">');
+const popupGlassEnd = html.indexOf('</style>', popupGlassStart);
+assert.ok(popupGlassStart >= 0 && popupGlassEnd > popupGlassStart,
+  'all app popups must share the unified glass surface contract');
+const popupGlass = html.slice(popupGlassStart, popupGlassEnd);
 for (const selector of ['#modal-card','#toast','#pwa-install-notice','#island','#browser-modal','#ai-full','.task-bubble-switcher','.task-bubble-more-menu','.popover-panel','.dropdown-menu','.context-menu','[role="dialog"]','[role="menu"]','[popover]']) {
-  assert.ok(popupGlass[1].includes(selector), 'unified popup glass must cover ' + selector);
+  assert.ok(popupGlass.includes(selector), 'unified popup glass must cover ' + selector);
 }
-assert.match(popupGlass[1], /body\\.lifelink-native-host[\\s\\S]*?backdrop-filter:blur\\(24px\\) saturate\\(1\\.5\\)/,
-  'native WebView2 and Mac popup surfaces must use the same stable glass blur');
-assert.match(popupGlass[1], /html\\[data-theme="dark"\\][\\s\\S]*?--ll-popup-light-strong:rgba\\(20,23,31,\\.95\\)/,
+assert.ok(popupGlass.includes('body.lifelink-native-host') && popupGlass.includes('backdrop-filter:blur(24px) saturate(1.5)'),
+  'native WebView2 and Mac popup surfaces must use the shared stable glass blur');
+assert.ok(popupGlass.includes('--ll-popup-light-strong:rgba(20,23,31,.95)'),
   'dark-mode popup surfaces must retain a translucent dark material');
-assert.match(popupGlass[1], /@supports not \\(\\(backdrop-filter:blur\\(1px\\)\\)\\)/,
+assert.ok(popupGlass.includes('@supports not ((backdrop-filter:blur(1px)))'),
   'browsers without backdrop-filter must receive a sufficiently opaque fallback');
+assert.ok(html.indexOf('lifelink-unified-popup-glass-v1') < html.indexOf('</head><body>'),
+  'the unified popup stylesheet must be installed in the real document head, not embedded export content');
