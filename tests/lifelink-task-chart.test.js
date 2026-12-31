@@ -69,7 +69,7 @@ assert.equal(year2026.months.length,12,'Every year must include all twelve month
 assert.equal(year2026.months[0].completed,0,'Months without activity must remain as zero buckets.');
 assert.equal(year2026.months[3].completed,1,'Completed outcomes must be grouped by their actual completion date.');
 assert.equal(year2026.months[10].dismissed,1,'Dismissed outcomes must be grouped by their actual dismissal date.');
-assert.equal(year2026.open,0,'Historical years must not inherit today's live open tasks.');
+assert.equal(year2026.open,0,'Historical years must not inherit current live open tasks.');
 const year2027=annualSummary(annualRecords,2027,new Date('2027-01-01T12:00:00'));
 assert.equal(year2027.completed,1,'New-year totals must start from the new calendar year.');
 assert.equal(year2027.open,1,'Current-year open tasks must be counted separately.');
