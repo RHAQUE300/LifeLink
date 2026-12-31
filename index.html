@@ -2345,7 +2345,19 @@ details:has(>summary):not(.task-outcomes-disclosure):not(.recent-open-disclosure
   border:1px solid var(--gb)!important;
   border-radius:15px!important;
   overflow:hidden!important;
-  background:rgba(120,130,150,.025)!important;
+  background:transparent!important;
+}
+details:has(>summary):not(.task-outcomes-disclosure):not(.recent-open-disclosure):not([open]),
+.bub-group.is-collapsed,
+.todo-section.is-collapsed,
+.todo-event-group.is-collapsed{
+  background:rgba(120,130,150,.065)!important;
+}
+details:has(>summary):not(.task-outcomes-disclosure):not(.recent-open-disclosure):has(>summary:active),
+.bub-group:has(>.bub-group-head .bub-group-toggle:active),
+.todo-section:has(.todo-section-bar:active),
+.todo-event-group:has(.todo-event-group-bar:active){
+  background:rgba(120,130,150,.09)!important;
 }
 details:not(.task-outcomes-disclosure):not(.recent-open-disclosure)>summary{
   display:flex!important;
@@ -2396,7 +2408,7 @@ details:not(.task-outcomes-disclosure):not(.recent-open-disclosure)[open]>summar
     linear-gradient(currentColor 0 0) center/10px 1.6px no-repeat,
     linear-gradient(currentColor 0 0) center/1.6px 0 no-repeat!important;
 }
-body:not(.rm) details:has(>summary):not(.task-outcomes-disclosure):not(.recent-open-disclosure):hover{background:rgba(79,124,255,.095)!important}
+
 details:not(.task-outcomes-disclosure):not(.recent-open-disclosure)>summary:focus-visible{outline:2px solid var(--ac)!important;outline-offset:-2px!important}
 details:not(.task-outcomes-disclosure):not(.recent-open-disclosure)>summary:focus:not(:focus-visible){outline:none!important}
 .bub-group{
@@ -2422,7 +2434,6 @@ details:not(.task-outcomes-disclosure):not(.recent-open-disclosure)>summary:focu
   cursor:pointer;
   font:inherit;
 }
-.bub-group:hover{background:rgba(79,124,255,.095)!important}
 .bub-group-toggle:hover{background:transparent!important}
 .bub-group-chevron,.todo-section-chevron,.todo-event-group-chevron{
   position:relative!important;
@@ -2462,8 +2473,7 @@ details:not(.task-outcomes-disclosure):not(.recent-open-disclosure)>summary:focu
   text-align:left!important;
   background:transparent!important;
 }
-body:not(.rm) .todo-section:hover,
-body:not(.rm) .todo-event-group:hover{background:rgba(79,124,255,.095)!important}
+
 @media(prefers-reduced-motion:reduce){
   details:not(.task-outcomes-disclosure):not(.recent-open-disclosure)>summary::after,.bub-group-chevron,.todo-section-chevron,.todo-event-group-chevron{transition:none!important}
 }
