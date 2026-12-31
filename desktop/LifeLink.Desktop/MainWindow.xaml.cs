@@ -11,6 +11,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Media.Effects;
 using System.Windows.Media.Imaging;
 using System.Windows.Media.Animation;
 using System.Windows.Threading;
@@ -226,9 +227,14 @@ public partial class MainWindow : Window
             StartupDiagnostics.Write("WebView2 browser environment initialized. Recovery profile=" + _usingRecoveryProfile);
 
             StatusText.Text = "Connecting the LifeLink workspace…";
-            // Keep website pixels opaque. Transparent WebView2 surfaces reveal
-            // the WPF host (including desktop wallpaper) through pages such as Gmail.
-            LifeLinkView.DefaultBackgroundColor = System.Drawing.Color.White;
+            // The LifeLink shell controller supports alpha so clipped native popup
+            // surfaces can reveal the independently hosted workspace underneath.
+            // Its document paints an opaque page background during normal use, and
+            // external website panes retain opaque backing to protect pages such as Gmail.
+            // The LifeLink shell uses a transparent controller surface only for native
+            // popup composition. Its document paints an opaque page background during
+            // normal use; external website panes remain explicitly opaque.
+            LifeLinkView.DefaultBackgroundColor = System.Drawing.Color.FromArgb(0, 0, 0, 0);
             await LifeLinkView.EnsureCoreWebView2Async(_environment)
                 .WaitAsync(TimeSpan.FromSeconds(BrowserInitializationTimeoutSeconds));
             StartupDiagnostics.Write("LifeLink WebView2 control initialized.");
@@ -4395,6 +4401,9 @@ public partial class MainWindow : Window
         {
             LifeLinkView.Clip = null;
             Panel.SetZIndex(LifeLinkView, 0);
+            AppPane.Effect = null;
+            if (LifeLinkView.CoreWebView2 is { } core)
+                _ = core.ExecuteScriptAsync("document.documentElement.classList.remove('lifelink-native-overlay-active')");
         }
 
         if (AppOverlayCanvas.Visibility != Visibility.Visible ||
@@ -4453,6 +4462,18 @@ public partial class MainWindow : Window
         overlayClip.Freeze();
         LifeLinkView.Clip = overlayClip;
         Panel.SetZIndex(LifeLinkView, 100);
+        if (LifeLinkView.CoreWebView2 is { } core)
+            _ = core.ExecuteScriptAsync("document.documentElement.classList.add('lifelink-native-overlay-active')");
+
+        // WebView2's backdrop-filter cannot sample pixels from a separate WPF
+        // composition surface. Blur the independently hosted workspace beneath
+        // the clipped, translucent LifeLink shell overlays instead.
+        AppPane.Effect = new BlurEffect
+        {
+            Radius = 18,
+            KernelType = KernelType.Gaussian,
+            RenderingBias = RenderingBias.Performance
+        };
     }
 
     private void AppOverlayCanvas_SizeChanged(object sender, SizeChangedEventArgs e)

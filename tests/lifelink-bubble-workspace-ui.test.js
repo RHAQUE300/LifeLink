@@ -14,6 +14,14 @@ const pageEnd = html.indexOf('function openTaskFocusWorkspace(', pageStart);
 assert.ok(homeStart >= 0 && homeEnd > homeStart, 'Home Bubble cards must have an independently testable renderer');
 assert.ok(pageStart >= 0 && pageEnd > pageStart, 'Home and WebView2 must share the same expanded Bubble route renderer');
 const home = html.slice(homeStart, homeEnd);
+const statsStart = html.indexOf('function taskStatsHtml(){');
+const statsEnd = html.indexOf("\ndocument.addEventListener('toggle'", statsStart);
+assert.ok(statsStart >= 0 && statsEnd > statsStart, 'Home task statistics must expose the active Bubble accordion renderer.');
+const homeStats = html.slice(statsStart, statsEnd);
+assert.ok(homeStats.includes('class="todo-section') && homeStats.includes('data-a="todoSection" data-i="bubbles"'),
+  'Home Active task bubbles must use the same accordion section and button control as the To Do page');
+assert.ok(homeStats.includes('todo-section-body task-bubbles-content'),
+  'Home must keep all existing Bubble cards, suggestions, bookmarks and New task action inside the shared section body');
 const page = html.slice(pageStart, pageEnd);
 const scriptOrder = [
   html.indexOf('<script src="./lifelink-bubble-workspace.js"></script>'),
@@ -84,7 +92,7 @@ assert.match(html, /LifeLinkBubbleWorkspace\?\.discardUndoForTask\(S,taskId\)/,
   'permanent task deletion must remove that task from all Bubble undo snapshots');
 assert.match(html, /workspace\.ensureNote\(S,bubbleId,title/,
   'Bubble notes must be real Notes-tab records associated by Bubble ID');
-assert.match(worker, /const VERSION = "v37-task-bubble-picture-only"/,
+assert.match(worker, /const VERSION = "v38-native-popup-backdrop-and-home-accordion"/,
   'the offline app shell must advance its cache when Bubble workspace code changes');
 assert.match(worker, /new URL\("lifelink-bubble-workspace\.js", APP_BASE\)\.href/,
   'the Bubble workspace module must be available to offline and installed clients');

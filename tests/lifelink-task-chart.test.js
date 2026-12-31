@@ -26,8 +26,8 @@ for (const label of ['Completed', 'Dismissed', 'Overdue', 'Open / on track']) {
 }
 assert.match(homeStats, /Daily progress/,
   'the non-graph daily progress indicator must remain available.');
-assert.match(homeStats, /task-bubbles-disclosure/,
-  'active task bubbles must remain in their own dropdown.');
+assert.match(homeStats, /class="todo-section[\s\S]*?data-a="todoSection" data-i="bubbles"/,
+  'active task bubbles must use the shared To Do page accordion section.');
 const homeCalendarStart = html.indexOf('function taskCalendarActivitiesHtml(){');
 const homeCalendarEnd = html.indexOf('\nfunction taskOutcomeYearSummary', homeCalendarStart);
 assert.ok(homeCalendarStart >= 0 && homeCalendarEnd > homeCalendarStart,

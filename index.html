@@ -2167,6 +2167,120 @@ html[data-theme=dark] body.lifelink-native-host #island-body{
 .task-bubble-switch-list .btn span{text-align:left}
 @media(max-width:900px){.task-bubble-switcher{position:static!important;width:auto;max-height:none;grid-row:1}}
 </style>
+<style id="lifelink-native-popup-backdrop-v1">
+/* Popup material is translucent in every host. Native overlay mode reveals the
+   independently hosted WebView2 workspace underneath; the desktop host blurs
+   that workspace while this transparent shell layer is active. */
+#modal-backdrop{
+  background:rgba(32,46,76,.30);
+  -webkit-backdrop-filter:blur(16px) saturate(1.25);
+  backdrop-filter:blur(16px) saturate(1.25);
+}
+.smart-break-backdrop,.ll-vault-dialog-backdrop{
+  -webkit-backdrop-filter:blur(16px) saturate(1.2);
+  backdrop-filter:blur(16px) saturate(1.2);
+}
+#modal-card,#island,#toast,#browser-modal,#ai-full,#pwa-install-notice,
+.dismiss-reason-picker,.smart-break-panel,.ll-vault-dialog,.focus-workspace-overlay,
+.task-bubble-switcher,.task-bubble-more-menu,
+.modal-card,.popup-card,.popover-panel,.dropdown-menu,.context-menu,
+[role="dialog"],[role="menu"],[popover]{
+  border-color:rgba(255,255,255,.56);
+  box-shadow:0 18px 54px rgba(22,34,60,.22),inset 0 1px 0 rgba(255,255,255,.46);
+  -webkit-backdrop-filter:blur(24px) saturate(1.45);
+  backdrop-filter:blur(24px) saturate(1.45);
+}
+#modal-card{background:rgba(248,250,255,.78)}
+#island{background:rgba(248,250,255,.72)}
+#island-header{background:rgba(245,248,255,.58)}
+#island-body{background:rgba(248,250,255,.40)}
+#toast{background:rgba(248,250,255,.76)}
+#browser-modal{background:rgba(248,250,255,.78)}
+#ai-full{background:rgba(244,247,253,.72)}
+#pwa-install-notice{background:rgba(248,250,255,.78)}
+.dismiss-reason-picker{background:rgba(248,250,255,.82);-webkit-backdrop-filter:blur(24px) saturate(1.45);backdrop-filter:blur(24px) saturate(1.45)}
+.smart-break-panel{background:rgba(248,250,255,.82)!important;-webkit-backdrop-filter:blur(26px) saturate(1.5)!important;backdrop-filter:blur(26px) saturate(1.5)!important}
+.ll-vault-dialog{background:rgba(248,250,255,.82)!important;-webkit-backdrop-filter:blur(24px) saturate(1.45)!important;backdrop-filter:blur(24px) saturate(1.45)!important}
+.focus-workspace-overlay{background:rgba(248,250,255,.86)!important;-webkit-backdrop-filter:blur(24px) saturate(1.4);backdrop-filter:blur(24px) saturate(1.4)}
+.task-bubble-switcher,.task-bubble-more-menu,.modal-card,.popup-card,
+.popover-panel,.dropdown-menu,.context-menu,[role="dialog"],[role="menu"],[popover]{
+  background:rgba(248,250,255,.82);
+}
+html[data-theme="dark"] #modal-backdrop{background:rgba(0,0,0,.40)}
+html[data-theme="dark"] #modal-card,
+html[data-theme="dark"] #island,
+html[data-theme="dark"] #toast,
+html[data-theme="dark"] #browser-modal,
+html[data-theme="dark"] #ai-full,
+html[data-theme="dark"] #pwa-install-notice,
+html[data-theme="dark"] .dismiss-reason-picker,
+html[data-theme="dark"] .smart-break-panel,
+html[data-theme="dark"] .ll-vault-dialog,
+html[data-theme="dark"] .focus-workspace-overlay,
+html[data-theme="dark"] .task-bubble-switcher,
+html[data-theme="dark"] .task-bubble-more-menu,
+html[data-theme="dark"] .modal-card,
+html[data-theme="dark"] .popup-card,
+html[data-theme="dark"] .popover-panel,
+html[data-theme="dark"] .dropdown-menu,
+html[data-theme="dark"] .context-menu,
+html[data-theme="dark"] [role="dialog"],
+html[data-theme="dark"] [role="menu"],
+html[data-theme="dark"] [popover]{
+  background:rgba(19,22,30,.80);
+  border-color:rgba(255,255,255,.17);
+  box-shadow:0 20px 58px rgba(0,0,0,.42),inset 0 1px 0 rgba(255,255,255,.08);
+  -webkit-backdrop-filter:blur(26px) saturate(1.4);
+  backdrop-filter:blur(26px) saturate(1.4);
+}
+html[data-theme="dark"] #island-header{background:rgba(28,31,40,.64)}
+html[data-theme="dark"] #island-body{background:rgba(19,22,30,.48)}
+html[data-theme="dark"] .dismiss-reason-picker{background:rgba(19,22,30,.84)}
+html[data-theme="dark"] .smart-break-panel{background:rgba(19,22,30,.84)!important}
+html[data-theme="dark"] .ll-vault-dialog{background:rgba(19,22,30,.84)!important}
+html[data-theme="dark"] .focus-workspace-overlay{background:rgba(19,22,30,.88)!important}
+/* Only the clipped LifeLink shell layer becomes transparent while the native
+   workspace is underneath it. The regular page and all external WebView panes
+   retain their opaque page backing, preventing wallpaper bleed-through. */
+html.lifelink-native-overlay-active,
+html.lifelink-native-overlay-active body{
+  background:transparent!important;
+  background-image:none!important;
+  background-attachment:initial!important;
+}
+@supports not (backdrop-filter:blur(1px)){
+  #modal-card,#island,#toast,#browser-modal,#ai-full,#pwa-install-notice,
+  .dismiss-reason-picker,.smart-break-panel,.ll-vault-dialog,.focus-workspace-overlay,
+  .task-bubble-switcher,.task-bubble-more-menu,.modal-card,.popup-card,
+  .popover-panel,.dropdown-menu,.context-menu,[role="dialog"],[role="menu"],[popover]{
+    background:rgba(248,250,255,.97);
+  }
+  .smart-break-panel,.ll-vault-dialog{background:rgba(248,250,255,.97)!important}
+  html[data-theme="dark"] #modal-card,
+  html[data-theme="dark"] #island,
+  html[data-theme="dark"] #toast,
+  html[data-theme="dark"] #browser-modal,
+  html[data-theme="dark"] #ai-full,
+  html[data-theme="dark"] #pwa-install-notice,
+  html[data-theme="dark"] .dismiss-reason-picker,
+  html[data-theme="dark"] .smart-break-panel,
+  html[data-theme="dark"] .ll-vault-dialog,
+  html[data-theme="dark"] .focus-workspace-overlay,
+  html[data-theme="dark"] .task-bubble-switcher,
+  html[data-theme="dark"] .task-bubble-more-menu,
+  html[data-theme="dark"] .modal-card,
+  html[data-theme="dark"] .popup-card,
+  html[data-theme="dark"] .popover-panel,
+  html[data-theme="dark"] .dropdown-menu,
+  html[data-theme="dark"] .context-menu,
+  html[data-theme="dark"] [role="dialog"],
+  html[data-theme="dark"] [role="menu"],
+  html[data-theme="dark"] [popover]{background:rgba(19,22,30,.98)}
+  html[data-theme="dark"] .smart-break-panel,
+  html[data-theme="dark"] .ll-vault-dialog{background:rgba(19,22,30,.98)!important}
+  html[data-theme="dark"] .focus-workspace-overlay{background:rgba(19,22,30,.98)!important}
+}
+</style>
 </head><body><div id="ll-startup-screen" role="status" aria-live="polite"><div class="ll-startup-inner"><div class="ll-startup-brand"><img src="./lifelink-logo.webp" alt=""><strong>LifeLink</strong></div><div class="ll-startup-status"><span id="ll-startup-label">Starting LifeLink…</span><div class="ll-startup-track"><i id="ll-startup-progress"></i></div></div></div></div>
 
 <header class="glass" id="app-header" style="display:none">
@@ -2609,7 +2723,7 @@ if(!userAccounts||typeof userAccounts!=='object'||Array.isArray(userAccounts))us
 /* Legacy cleanup migration removed: existing notifications and activity are preserved. */
 let S = null;
 
-const U={q:'',f:'All',s:'Deadline',aq:'',ac:'All',appTab:'mine',nq:'',nid:null,nf:'All',cm:new Date(),cv:'Month',tid:null,todoRange:'upcoming',todoSections:{events:true,tasks:true},todoEventGroups:{},noteEditorMode:'type',noteInkTool:'draw'};
+const U={q:'',f:'All',s:'Deadline',aq:'',ac:'All',appTab:'mine',nq:'',nid:null,nf:'All',cm:new Date(),cv:'Month',tid:null,todoRange:'upcoming',todoSections:{events:true,tasks:true,bubbles:true},todoEventGroups:{},noteEditorMode:'type',noteInkTool:'draw'};
 
 const nameFromEmail=e=>{const n=String(e||'').split('@')[0];return n?n.charAt(0).toUpperCase()+n.slice(1):'User'};
 const cloneData=o=>JSON.parse(JSON.stringify(o));
@@ -2709,7 +2823,7 @@ const save=(options={})=>{
           aq:String(U.aq||''),ac:String(U.ac||'All'),appTab:String(U.appTab||'mine'),
           nq:String(U.nq||''),nf:String(U.nf||'All'),cv:String(U.cv||'Month'),
           todoRange:String(U.todoRange||'upcoming'),
-          todoSections:U.todoSections&&typeof U.todoSections==='object'?cloneData(U.todoSections):{events:true,tasks:true},
+          todoSections:U.todoSections&&typeof U.todoSections==='object'?cloneData(U.todoSections):{events:true,tasks:true,bubbles:true},
           todoEventGroups:U.todoEventGroups&&typeof U.todoEventGroups==='object'?cloneData(U.todoEventGroups):{},
           noteEditorMode:String(U.noteEditorMode||'type'),noteInkTool:String(U.noteInkTool||'draw'),
           cm:U.cm instanceof Date&&!isNaN(U.cm)?U.cm.toISOString():null
@@ -5476,7 +5590,8 @@ function taskStatsHtml(){
  const capacityWarning=plannedToday>Math.max(1,dailyAverage)&&plannedToday>=3?'<div class="capacity-nudge"><b>Today may be over capacity</b><span>'+plannedToday+' tasks are planned for today; your 30-day average is '+dailyAverage.toFixed(1)+' completions per day. Consider moving or dropping one.</span></div>':'';
  const recoveryNudge=recoveryActive?'<div class="recovery-mode-banner"><span>▶ Recovery Mode · penalties paused for '+Math.max(0,Math.ceil((S.recoveryMode.until-Date.now())/3600000))+'h</span><b>Focusing on '+(recoveryModeTaskIds().length||'0')+' essential tasks</b></div>':'';
  const activeBubbleCount=openT().length;
- const bubbleDisclosure='<details class="task-bubbles-disclosure"><summary><span>Active task bubbles</span><span class="tag">'+activeBubbleCount+' active</span></summary><div class="task-bubbles-content">'+(groups||smartNudgeHtml('tasks'))+'<div id="task-bubble-suggestions">'+(U.taskStatsExpanded&&window.LifeLinkBubbleEngine?window.LifeLinkBubbleEngine.suggestionsHtml():'')+'</div>'+localBookmarkBubblesHtml()+'<button class="btn pri" data-a="newtask">New task</button></div></details>';
+ const bubbleCollapsed=U.todoSections?.bubbles!==false;
+ const bubbleDisclosure='<section class="todo-section'+(bubbleCollapsed?' is-collapsed':'')+'"><button type="button" class="todo-section-bar" data-a="todoSection" data-i="bubbles" aria-expanded="'+(!bubbleCollapsed)+'"><span class="todo-section-icon">✦</span><span class="todo-section-name">Active task bubbles</span><span class="todo-section-count">'+activeBubbleCount+' active</span><span class="todo-section-meta">Grouped by task and linked resources</span><span class="todo-section-chevron" aria-hidden="true"></span></button><div class="todo-section-body task-bubbles-content">'+(groups||smartNudgeHtml('tasks'))+'<div id="task-bubble-suggestions">'+(U.taskStatsExpanded&&window.LifeLinkBubbleEngine?window.LifeLinkBubbleEngine.suggestionsHtml():'')+'</div>'+localBookmarkBubblesHtml()+'<button class="btn pri" data-a="newtask">New task</button></div></section>';
  const daily='<section class="task-period-view task-daily-view">'+recoveryNudge+capacityWarning+'<div class="task-daily-heading"><div><h3>Daily progress</h3></div><strong>'+progress+'%</strong></div><div class="task-daily-progress" role="progressbar" aria-label="Daily progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+progress+'"><i style="width:'+progress+'%"></i></div>'+bubbleDisclosure+taskCalendarActivitiesHtml()+'</section>';
  const summary='<summary class="task-outcomes-summary"><div class="task-outcomes-summary-heading"><h2 style="margin:0">Task Outcomes</h2></div>'+yearPicker+overview+monthly+'</summary>';
  return '<section class="glass card task-outcomes-card"><details class="task-outcomes-disclosure"'+(U.taskStatsExpanded?' open':'')+'>'+summary+'<div class="task-outcomes-expanded">'+daily+'</div></details></section>';
@@ -12666,7 +12781,7 @@ const X=(i,b,clickEvent)=>{const taskId=String(i??''),t=S.tasks.find(x=>String(x
  bubbleLinkEvent:()=>{let key;try{key=decodeURIComponent(i)}catch(error){toast('This Bubble could not be identified.');return}const engine=window.LifeLinkBubbleEngine;if(!engine){toast('The Bubble linking service is unavailable.');return}engine.bindState(S);engine.reconcile(S);engine.ensureBubble?.(key);const options=S.events.filter(item=>item&&!engine.eventIsPast(item)&&!((item.bubbleIds||[]).includes(key))).map(item=>({value:String(item.id),label:String(item.title||'Calendar event').slice(0,90)+' · '+String(item.date||'No date')}));if(!options.length){save();render();toast('There are no upcoming unlinked calendar events available.');return}ask('Link calendar event to Bubble',[['event','Calendar event','select',options]],{event:options[0].value},data=>{const id=String(data.event||'');if(engine.linkEventToBubble(id,key)){save();render();const event=S.events.find(item=>String(item.id)===id);const bubbleName=taskBubbleNameForId(key);const links=event?taskBubbleEventLinks(event):[];links.forEach((link,index)=>openBrowser(link.url,{id:'bubble-event:'+id+':'+index,name:link.title,url:link.url,kind:'bubble-resource',openInNewPane:true,bubbleWindow:true,bubbleId:key,bubbleName}));toast(links.length?'Calendar event linked and its links opened in WebView2.':'Calendar event linked to Bubble.')}else toast('The calendar event could not be linked.')})},
  bubbleUnlinkEvent:()=>{const key=b.dataset.bubbleId||b.closest('.bub-group')?.dataset.bubbleId||b.closest('.bub-group')?.querySelector('.bub-group-toggle')?.dataset.i;if(!key)return;const engine=window.LifeLinkBubbleEngine;if(engine){engine.bindState(S);if(engine.unlinkEventFromBubble(i,decodeURIComponent(key))){save();render()}}},
   bubblecollapse:()=>{let key;try{key=decodeURIComponent(i)}catch(error){return}const panel=b.closest('.bub-group'),body=panel&&panel.querySelector('.bub-group-content');if(!panel||!body)return;U.taskGroupsCollapsed=U.taskGroupsCollapsed||{};const collapsed=!panel.classList.contains('is-collapsed');U.taskGroupsCollapsed[key]=collapsed;b.setAttribute('aria-expanded',String(!collapsed));animateBubbleGroup(panel,body,collapsed)},
- todoSection:()=>{if(!['events','tasks'].includes(i))return;const panel=b.closest('.todo-section'),body=panel?.querySelector('.todo-section-body');if(!panel||!body)return;U.todoSections=U.todoSections||{};const collapsed=!panel.classList.contains('is-collapsed');U.todoSections[i]=collapsed;b.setAttribute('aria-expanded',String(!collapsed));animateTodoDisclosure(panel,body,collapsed)},
+ todoSection:()=>{if(!['events','tasks','bubbles'].includes(i))return;const panel=b.closest('.todo-section'),body=panel?.querySelector('.todo-section-body');if(!panel||!body)return;U.todoSections=U.todoSections||{};const collapsed=!panel.classList.contains('is-collapsed');U.todoSections[i]=collapsed;b.setAttribute('aria-expanded',String(!collapsed));animateTodoDisclosure(panel,body,collapsed)},
  todoEventGroup:()=>{let key;try{key=decodeURIComponent(i)}catch(error){return}const panel=b.closest('.todo-event-group'),body=panel?.querySelector('.todo-event-group-body');if(!panel||!body)return;U.todoEventGroups=U.todoEventGroups||{};const collapsed=!panel.classList.contains('is-collapsed');U.todoEventGroups[key]=collapsed;b.setAttribute('aria-expanded',String(!collapsed));animateTodoDisclosure(panel,body,collapsed)},
 
  newtask:()=>ask('New task',F,{pri:S.p.dPri},o=>{addTask(o);render()}),
