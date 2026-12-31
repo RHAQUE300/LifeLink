@@ -581,21 +581,30 @@ assert.ok(canonicalDisclosureStart >= 0 && canonicalDisclosureEnd > canonicalDis
   'the To Do canonical disclosure styling must be present globally');
 const canonicalDisclosureCss = app.slice(canonicalDisclosureStart, canonicalDisclosureEnd);
 for (const selector of [
-  'details:has(>summary)', 'details>summary::after', 'details[open]>summary::after',
+  'details:has(>summary):not(.task-outcomes-disclosure):not(.recent-open-disclosure)',
+  'details:not(.task-outcomes-disclosure):not(.recent-open-disclosure)>summary::after',
+  'details:not(.task-outcomes-disclosure):not(.recent-open-disclosure)[open]>summary::after',
+  'details:has(>summary):not(.task-outcomes-disclosure):not(.recent-open-disclosure):hover',
   '.bub-group-toggle', '.bub-group-chevron', '.todo-section-chevron',
   '.todo-event-group-chevron', '.todo-section-bar', '.todo-event-group-bar'
 ]) {
   assert.ok(canonicalDisclosureCss.includes(selector),
-    'canonical To Do disclosure styling must cover ' + selector);
+    'full-card disclosure styling must cover ' + selector);
 }
 assert.ok(canonicalDisclosureCss.includes('padding:13px 15px!important') &&
   canonicalDisclosureCss.includes('margin:0 0 0 auto!important') &&
-  canonicalDisclosureCss.includes('background:rgba(120,130,150,.07)!important') &&
+  canonicalDisclosureCss.includes('background:transparent!important') &&
   canonicalDisclosureCss.includes('text-align:left!important'),
-  'every plus/minus disclosure must share the To Do accordion header geometry and alignment');
-assert.ok(canonicalDisclosureCss.includes('border-radius:15px!important') &&
-  canonicalDisclosureCss.includes('border:1px solid var(--gb)!important'),
-  'every expandable details menu must use the To Do accordion surface treatment');
+  'disclosure headers must preserve To Do geometry while allowing the full card to carry hover shading');
+assert.ok(canonicalDisclosureCss.includes('.bub-group:hover{background:rgba(79,124,255,.095)!important}') &&
+  canonicalDisclosureCss.includes('.todo-section:hover') &&
+  canonicalDisclosureCss.includes('.todo-event-group:hover'),
+  'custom expandable cards must shade their complete outer surface on hover');
+assert.ok(!disclosureAlignment.includes('.recent-open-summary') &&
+  !disclosureAlignment.includes('.task-outcomes-summary') &&
+  !canonicalDisclosureCss.includes('details.task-outcomes-disclosure') &&
+  !canonicalDisclosureCss.includes('details.recent-open-disclosure'),
+  'Home Task Outcomes and Recents must remain excluded from the disclosure styling changes');
 
 const startupStyleStart = app.indexOf('<style id="lifelink-startup-auth-notifications">');
 const startupStyleEnd = app.indexOf('</style>', startupStyleStart);
