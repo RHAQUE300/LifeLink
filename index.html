@@ -5385,7 +5385,7 @@ function taskOutcomeYearSummary(records,year,now=new Date()){
  const currentYear=now.getFullYear()===year;
  const today=ymd(now);
  const live=currentYear?(Array.isArray(records)?records:[]).filter(item=>item&&item.status==='open'&&(
-  stampYear(item.createdAt)===year||(/^\\d{4}-\\d{2}-\\d{2}$/.test(String(item.due||''))&&Number(String(item.due).slice(0,4))===year)
+  stampYear(item.createdAt)===year||(isDate(String(item.due||''))&&String(item.due).slice(0,4)===String(year))
  )):[];
  const overdue=live.filter(item=>item.due&&isDate(item.due)&&item.due<today).length;
  const open=Math.max(0,live.length-overdue);
