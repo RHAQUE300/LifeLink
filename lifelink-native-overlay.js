@@ -57,8 +57,17 @@
     ].join(',');
     const backdropSelector = '#modal-backdrop,.smart-break-backdrop,.ll-vault-dialog-backdrop';
     const currentPopupSurfaces = new Set();
+    const matches = (element, selector) => {
+      try { return typeof element.matches === 'function' && element.matches(selector); }
+      catch { return false; }
+    };
+    // Lightweight document shims used by the compositor tests may not expose
+    // querySelectorAll; production WebView2 documents always use full traversal.
+    const candidates = typeof doc.querySelectorAll === 'function'
+      ? Array.from(doc.querySelectorAll('body *'))
+      : Array.from(doc.body.children || []);
 
-    for (const element of Array.from(doc.querySelectorAll('body *'))) {
+    for (const element of candidates) {
       let style;
       try {
         style = root.getComputedStyle(element);
@@ -76,10 +85,10 @@
       let popupSurface = false;
       let isBackdrop = false;
       try {
-        semanticOverlay = element.matches(overlaySelector) ||
-          element.matches(':popover-open');
-        popupSurface = element.matches(popupSurfaceSelector);
-        isBackdrop = element.matches(backdropSelector);
+        semanticOverlay = matches(element, overlaySelector) ||
+          matches(element, ':popover-open');
+        popupSurface = matches(element, popupSurfaceSelector);
+        isBackdrop = matches(element, backdropSelector);
       } catch {
         // Unsupported selector features fall back to computed positioning.
       }
@@ -96,7 +105,7 @@
       if (!semanticOverlay && !positionedOverlay) continue;
 
       // Navigation chrome is fixed too, but it is not a popup surface.
-      if (element.matches('#app-header,#dock,#ll-startup-screen')) continue;
+      if (matches(element, '#app-header,#dock,#ll-startup-screen')) continue;
 
       if (resizeObserver && !observedOverlays.has(element)) {
         try {
