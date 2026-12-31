@@ -308,7 +308,7 @@ assert.match(app, /S\?\.p\?\.recentSnapshotsEnabled!==true/,
 
 assert.match(app, /<script src="\.\/lifelink-native-overlay\.js"><\/script>/,
   'the shared native-overlay coordinator must load with the LifeLink shell');
-assert.match(nativeOverlay, /querySelectorAll\('body \\*'\)/,
+assert.ok(nativeOverlay.includes("doc.querySelectorAll('body *')"),
   'the compositor must discover nested popup surfaces throughout the document');
 assert.match(nativeOverlay, /style\.position === 'fixed'[\s\S]*?style\.position === 'absolute'/,
   'the compositor must include fixed and nested absolute popup surfaces');
