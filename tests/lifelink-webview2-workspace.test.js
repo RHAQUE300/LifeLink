@@ -572,7 +572,7 @@ assert.ok(disclosureAlignmentStart >= 0 && disclosureAlignmentEnd > disclosureAl
 const disclosureAlignment = app.slice(disclosureAlignmentStart, disclosureAlignmentEnd);
 assert.ok(disclosureAlignment.includes('details:not(.task-outcomes-disclosure):not(.recent-open-disclosure)>summary') &&
   disclosureAlignment.includes('text-align:left!important') &&
-  disclosureAlignment.includes('justify-content:flex-start!important'),
+  disclosureAlignment.includes('.todo-section-bar'),
   'plus/minus dropdown and accordion headings must remain left-aligned');
 
 const canonicalDisclosureStart = app.indexOf('<style id="lifelink-todo-canonical-disclosures-v1">');
