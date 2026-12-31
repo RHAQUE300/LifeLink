@@ -581,3 +581,17 @@ assert.ok(canonicalDisclosureCss.includes('border-radius:15px!important') &&
   canonicalDisclosureCss.includes('border:1px solid var(--gb)!important'),
   'every expandable details menu must use the To Do accordion surface treatment');
 
+const startupStyleStart = app.indexOf('<style id="lifelink-startup-auth-notifications">');
+const startupStyleEnd = app.indexOf('</style>', startupStyleStart);
+assert.ok(startupStyleStart >= 0 && startupStyleEnd > startupStyleStart,
+  'the startup screen must retain its dedicated style block');
+const startupCss = app.slice(startupStyleStart, startupStyleEnd);
+assert.ok(startupCss.includes('@keyframes llStartupIndicatorTravel') &&
+  startupCss.includes('animation:llStartupIndicatorTravel 1.15s linear infinite!important') &&
+  startupCss.includes('transform:translate3d(-110%,0,0)') &&
+  startupCss.includes('transform:translate3d(285%,0,0)'),
+  'the startup loading indicator must continuously travel across the track while startup work is pending');
+assert.ok(startupCss.includes('@media(prefers-reduced-motion:reduce)') &&
+  startupCss.includes('body.rm .ll-startup-track i#ll-startup-progress') &&
+  startupCss.includes('animation:none!important'),
+  'the startup indicator must provide a stable reduced-motion state without hiding the loading signal');
