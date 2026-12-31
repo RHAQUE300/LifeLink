@@ -5357,15 +5357,35 @@ function aiOrganiserMarkCalendarActivitySurfaced(activity,at=Date.now()){
  return true;
 }
 function taskCalendarActivitiesHtml(){
- const activities=(Array.isArray(S.calendarActivityOutcomes)?S.calendarActivityOutcomes:[]).filter(item=>item&&item.trackable===true&&item.status==='open').slice().sort((a,b)=>String(a.date||'').localeCompare(String(b.date||''))||String(a.title||'').localeCompare(String(b.title||'')));
- if(!activities.length)return '';
- activities.forEach(item=>aiOrganiserMarkCalendarActivitySurfaced(item));
- const rows=activities.map(item=>{
-  const status=item.date&&item.date<ymd(new Date())?'Past date · not marked complete':'Upcoming';
-  const actions='<button class="btn pri" data-a="calendarActivityComplete" data-i="'+esc(item.sourceId)+'">Complete</button><button class="btn" data-a="calendarActivityDismiss" data-i="'+esc(item.sourceId)+'">Dismiss</button>';
-  return '<div class="task-calendar-row"><div class="task-calendar-info"><div class="task-calendar-title">'+esc(item.title)+'</div><div class="task-calendar-meta">'+esc(item.date||'Date not set')+' · '+esc(item.service||'Calendar')+' · '+esc(status)+'</div></div><div class="task-calendar-actions">'+actions+'</div></div>';
- }).join('');
- return '<section class="task-calendar-card"><details class="task-calendar-disclosure"><summary><span>Calendar activities</span><span class="tag">'+activities.length+' open</span></summary><div class="task-calendar-list">'+rows+'</div></details></section>';
+ const today=ymd(new Date()),range='upcoming';
+ const dateAllowed=date=>range==='all'||(range==='today'?date===today:!date||date>=today);
+ const dismissedCalendarSources=new Set((S.calendarActivityOutcomes||[]).filter(item=>item&&item.status==='dismissed').map(item=>String(item.sourceId||'')));
+ const local=(S.events||[]).filter(event=>!dismissedCalendarSources.has('lifelink:calendar:'+String(event.id))&&dateAllowed(String(event.date||'')))
+  .map(event=>({kind:'local',id:event.id,title:event.title||'Untitled event',date:event.date||'',time:event.time||'',source:'LifeLink calendar',event}));
+ const remote=(googleCalendarEvents||[]).filter(event=>event.status!=='cancelled'&&!calendarRemoteEventIsRepresented(event)&&!dismissedCalendarSources.has('google:calendar:'+googleCalendarEventKey(event))&&!dismissedCalendarSources.has('google:calendar:'+String(event.id))&&dateAllowed(googleEventDay(event)))
+  .map(event=>({kind:'google',id:event.id,title:event.summary||'Untitled event',date:googleEventDay(event),time:googleEventTime(event),source:'Google Calendar',event}));
+ const eventItems=[...local,...remote].sort((a,b)=>(a.date+'T'+(a.time||'00:00')).localeCompare(b.date+'T'+(b.time||'00:00')));
+ const eventGroups=new Map();
+ eventItems.forEach(item=>{
+  const key=String(item.title||'Untitled event').trim().toLocaleLowerCase()||'untitled event';
+  if(!eventGroups.has(key))eventGroups.set(key,{key,title:item.title,items:[]});
+  eventGroups.get(key).items.push(item);
+ });
+ const groups=Array.from(eventGroups.values()).sort((a,b)=>(a.items[0]?.date||'').localeCompare(b.items[0]?.date||'')||a.title.localeCompare(b.title));
+ const eventCount=eventItems.length,eventCollapsed=U.todoSections?.events!==false;
+ const eventHtml=groups.map(group=>{
+  const collapsed=U.todoEventGroups?.[group.key]!==false,count=group.items.length;
+  const dots='<span class="todo-stack-visual" aria-label="'+count+' grouped occurrence'+(count===1?'':'s')+'">'+Array.from({length:Math.min(count,4)},(_,n)=>'<i style="--stack:'+n+'"></i>').join('')+'</span>';
+  const occurrences=group.items.map(item=>{
+   const action=item.kind==='local'?'evedit':'gcalopen',eventKey=item.kind+':'+item.id,checked=!!(S.todoEventDone&&S.todoEventDone[eventKey]);
+   return '<div class="todo-event-occurrence'+(checked?' is-done':'')+'"><input type="checkbox" style="width:auto;flex:none" data-a="eventtick" data-i="'+esc(eventKey)+'" '+(checked?'checked':'')+' aria-label="Mark '+esc(group.title)+' on '+esc(item.date)+' complete"><button class="todo-event-open" data-a="'+action+'" data-i="'+esc(item.id)+'"><span class="todo-event-date">'+esc(item.date||'Date not set')+'</span><b>'+esc(item.time||'All day')+'</b><span class="todo-event-name">'+esc(item.title||'Untitled event')+'</span><span class="todo-event-source">'+esc(item.source)+'</span><span class="todo-event-open-label">Open ↗</span></button></div>';
+  }).join('');
+  if(count===1)return '<div class="todo-event-single">'+occurrences+'</div>';
+  return '<article class="todo-event-group'+(collapsed?' is-collapsed':'')+'"><button type="button" class="todo-event-group-bar" data-a="todoEventGroup" data-i="'+encodeURIComponent(group.key)+'" aria-expanded="'+(!collapsed)+'">'+dots+'<span class="todo-event-group-title">'+esc(group.title)+'</span><span class="todo-event-group-count">'+count+'×</span><span class="todo-event-group-chevron" aria-hidden="true"></span></button><div class="todo-event-group-body">'+occurrences+'</div></article>';
+ }).join('')||empty('No events in this date range.');
+ const eventMeta=eventCount?'Grouped by event name':'Calendar is clear';
+ const section='<section class="todo-section'+(eventCollapsed?' is-collapsed':'')+'"><button type="button" class="todo-section-bar" data-a="todoSection" data-i="events" aria-expanded="'+(!eventCollapsed)+'"><span class="todo-section-icon">▦</span><span class="todo-section-name">Events</span><span class="todo-section-count">'+eventCount+' '+(eventCount===1?'event':'events')+'</span><span class="todo-section-meta">'+eventMeta+'</span><span class="todo-section-chevron" aria-hidden="true"></span></button><div class="todo-section-body">'+eventHtml+'</div></section>';
+ return '<section class="task-calendar-card">'+section+'</section>';
 }
 function taskOutcomeYearSummary(records,year,now=new Date()){
  const months=Array.from({length:12},(_,month)=>({month,completed:0,dismissed:0}));
