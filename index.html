@@ -2327,17 +2327,10 @@ html.lifelink-native-overlay-active body{
 <style id="lifelink-left-aligned-disclosures-v1">
 /* Every expandable dropdown/accordion that uses a plus-minus indicator
    keeps its heading text anchored to the left edge. */
-details>summary,
+details:not(.task-outcomes-disclosure):not(.recent-open-disclosure)>summary,
 .todo-section-bar,
 .todo-event-group-bar,
-.bub-group-toggle,
-.recent-open-summary,
-.task-outcomes-summary{
- text-align:left!important;
-}
-.task-outcomes-summary-heading,
-.recent-open-heading{
- justify-content:flex-start!important;
+.bub-group-toggle{
  text-align:left!important;
 }
 .todo-section-name,
@@ -2348,13 +2341,13 @@ details>summary,
 </style>
 <style id="lifelink-todo-canonical-disclosures-v1">
 /* Every plus/minus disclosure uses the To Do accordion as its canonical surface. */
-details:has(>summary){
+details:has(>summary):not(.task-outcomes-disclosure):not(.recent-open-disclosure){
   border:1px solid var(--gb)!important;
   border-radius:15px!important;
   overflow:hidden!important;
   background:rgba(120,130,150,.025)!important;
 }
-details>summary{
+details:not(.task-outcomes-disclosure):not(.recent-open-disclosure)>summary{
   display:flex!important;
   align-items:center!important;
   justify-content:flex-start!important;
@@ -2363,7 +2356,7 @@ details>summary{
   padding:13px 15px!important;
   border:0!important;
   border-radius:0!important;
-  background:rgba(120,130,150,.07)!important;
+  background:transparent!important;
   color:var(--tx)!important;
   text-align:left!important;
   cursor:pointer;
@@ -2371,12 +2364,12 @@ details>summary{
   user-select:none;
   font:inherit;
 }
-details>summary::-webkit-details-marker{display:none!important}
-details>summary::marker{content:""!important}
-details>summary>*{min-width:0}
-details>summary>*+*{margin-inline-start:0!important}
-details>summary::before{content:none!important;display:none!important}
-details>summary::after{
+details:not(.task-outcomes-disclosure):not(.recent-open-disclosure)>summary::-webkit-details-marker{display:none!important}
+details:not(.task-outcomes-disclosure):not(.recent-open-disclosure)>summary::marker{content:""!important}
+details:not(.task-outcomes-disclosure):not(.recent-open-disclosure)>summary>*{min-width:0}
+details:not(.task-outcomes-disclosure):not(.recent-open-disclosure)>summary>*+*{margin-inline-start:0!important}
+details:not(.task-outcomes-disclosure):not(.recent-open-disclosure)>summary::before{content:none!important;display:none!important}
+details:not(.task-outcomes-disclosure):not(.recent-open-disclosure)>summary::after{
   content:""!important;
   display:inline-block!important;
   position:relative!important;
@@ -2397,15 +2390,15 @@ details>summary::after{
   line-height:0!important;
   transition:background-size var(--ll-motion-normal) var(--ll-motion-ease)!important;
 }
-details[open]>summary::after{
+details:not(.task-outcomes-disclosure):not(.recent-open-disclosure)[open]>summary::after{
   content:""!important;
   background:
     linear-gradient(currentColor 0 0) center/10px 1.6px no-repeat,
     linear-gradient(currentColor 0 0) center/1.6px 0 no-repeat!important;
 }
-body:not(.rm) details>summary:hover{color:var(--tx)!important;background:rgba(79,124,255,.095)!important}
-details>summary:focus-visible{outline:2px solid var(--ac)!important;outline-offset:-2px!important}
-details>summary:focus:not(:focus-visible){outline:none!important}
+body:not(.rm) details:has(>summary):not(.task-outcomes-disclosure):not(.recent-open-disclosure):hover{background:rgba(79,124,255,.095)!important}
+details:not(.task-outcomes-disclosure):not(.recent-open-disclosure)>summary:focus-visible{outline:2px solid var(--ac)!important;outline-offset:-2px!important}
+details:not(.task-outcomes-disclosure):not(.recent-open-disclosure)>summary:focus:not(:focus-visible){outline:none!important}
 .bub-group{
   border:1px solid var(--gb)!important;
   border-radius:15px!important;
@@ -2423,13 +2416,14 @@ details>summary:focus:not(:focus-visible){outline:none!important}
   padding:13px 15px!important;
   border:0!important;
   border-radius:0!important;
-  background:rgba(120,130,150,.07)!important;
+  background:transparent!important;
   color:var(--tx)!important;
   text-align:left!important;
   cursor:pointer;
   font:inherit;
 }
-.bub-group-toggle:hover{background:rgba(79,124,255,.095)!important}
+.bub-group:hover{background:rgba(79,124,255,.095)!important}
+.bub-group-toggle:hover{background:transparent!important}
 .bub-group-chevron,.todo-section-chevron,.todo-event-group-chevron{
   position:relative!important;
   top:0!important;
@@ -2463,12 +2457,15 @@ details>summary:focus:not(:focus-visible){outline:none!important}
     linear-gradient(currentColor 0 0) center/10px 1.6px no-repeat,
     linear-gradient(currentColor 0 0) center/1.6px 10px no-repeat!important;
 }
-.todo-section-bar,.todo-event-group-bar{
+ .todo-section-bar,.todo-event-group-bar{
   justify-content:flex-start!important;
   text-align:left!important;
+  background:transparent!important;
 }
+body:not(.rm) .todo-section:hover,
+body:not(.rm) .todo-event-group:hover{background:rgba(79,124,255,.095)!important}
 @media(prefers-reduced-motion:reduce){
-  details>summary::after,.bub-group-chevron,.todo-section-chevron,.todo-event-group-chevron{transition:none!important}
+  details:not(.task-outcomes-disclosure):not(.recent-open-disclosure)>summary::after,.bub-group-chevron,.todo-section-chevron,.todo-event-group-chevron{transition:none!important}
 }
 </style>
 </head><body><div id="ll-startup-screen" role="status" aria-live="polite"><div class="ll-startup-inner"><div class="ll-startup-brand"><img src="./lifelink-logo.webp" alt=""><strong>LifeLink</strong></div><div class="ll-startup-status"><span id="ll-startup-label">Starting LifeLink…</span><div class="ll-startup-track"><i id="ll-startup-progress"></i></div></div></div></div>
