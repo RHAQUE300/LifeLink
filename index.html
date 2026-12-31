@@ -5367,15 +5367,49 @@ function taskCalendarActivitiesHtml(){
  }).join('');
  return '<section class="task-calendar-card"><details class="task-calendar-disclosure"><summary><span>Calendar activities</span><span class="tag">'+activities.length+' open</span></summary><div class="task-calendar-list">'+rows+'</div></details></section>';
 }
+function taskOutcomeYearSummary(records,year,now=new Date()){
+ const months=Array.from({length:12},(_,month)=>({month,completed:0,dismissed:0}));
+ let completed=0,dismissed=0;
+ const stampYear=value=>{const stamp=Number(value)||0;return stamp>0?new Date(stamp).getFullYear():0};
+ const stampMonth=value=>{const stamp=Number(value)||0;return stamp>0?new Date(stamp).getMonth():-1};
+ (Array.isArray(records)?records:[]).forEach(item=>{
+  if(!item)return;
+  const completedAt=Number(item.completedAt)||Number(item.chartCompletedAt)||0;
+  const dismissedAt=Number(item.dismissedAt)||Number(item.chartDismissedAt)||0;
+  const outcome=item.status==='completed'?completedAt:item.status==='dismissed'?dismissedAt:0;
+  if(!outcome||stampYear(outcome)!==year)return;
+  const month=stampMonth(outcome);if(month<0||month>11)return;
+  if(item.status==='completed'){completed++;months[month].completed++}
+  else if(item.status==='dismissed'){dismissed++;months[month].dismissed++}
+ });
+ const currentYear=now.getFullYear()===year;
+ const today=ymd(now);
+ const live=currentYear?(Array.isArray(records)?records:[]).filter(item=>item&&item.status==='open'&&(
+  stampYear(item.createdAt)===year||(isDate(String(item.due||''))&&String(item.due).slice(0,4)===String(year))
+ )):[];
+ const overdue=live.filter(item=>item.due&&isDate(item.due)&&item.due<today).length;
+ const open=Math.max(0,live.length-overdue);
+ return {year,completed,dismissed,overdue,open,total:completed+dismissed+live.length,months,currentYear};
+}
+function changeTaskStatsYear(delta){
+ const current=new Date().getFullYear(),selected=Number(U.taskStatsYear)||current;
+ U.taskStatsYearManual=true;
+ U.taskStatsYear=Math.max(2000,Math.min(current,selected+Number(delta||0)));
+ render();
+}
 function taskStatsHtml(){
- const records=taskOutcomeDataset(),today=ymd(new Date()),total=records.length;
- const completedCount=records.filter(item=>item.status==='completed').length;
- const dismissedCount=records.filter(item=>item.status==='dismissed').length;
- const recoveryActive=recoveryModeIsActive(),overdueCount=recoveryActive?0:records.filter(item=>item.status==='open'&&item.due&&isDate(item.due)&&item.due<today).length;
- const onTrackCount=Math.max(0,total-completedCount-dismissedCount-overdueCount);
+ const records=taskOutcomeDataset(),today=ymd(new Date()),now=new Date(),currentYear=now.getFullYear();
+ const selectedYear=U.taskStatsYearManual?Math.max(2000,Math.min(currentYear,Number(U.taskStatsYear)||currentYear)):currentYear;
+ U.taskStatsYear=selectedYear;
+ U.taskStatsYearAutoFor=currentYear;
+ const annual=taskOutcomeYearSummary(records,selectedYear,now),total=annual.total;
+ const recoveryActive=recoveryModeIsActive();
  const metric=(label,count,color)=>'<div class="task-outcome-metric"><span class="sub">'+label+'</span><strong style="color:'+color+'">'+count+'</strong><span class="sub">'+(total?Math.round(count/total*100):0)+'% of '+total+'</span></div>';
- const overview='<div class="task-outcomes-overview">'+metric('Completed',completedCount,'#269b70')+metric('Dismissed',dismissedCount,'#a477d1')+metric('Overdue',overdueCount,'#d65b70')+metric('Open / on track',onTrackCount,'var(--tx)')+'</div>';
- const now=new Date(),start=new Date(now.getFullYear(),now.getMonth(),now.getDate()),end=new Date(now.getFullYear(),now.getMonth(),now.getDate()+1),todayKey=ymd(start);
+ const overview='<div class="task-outcomes-overview">'+metric('Completed',annual.completed,'#269b70')+metric('Dismissed',annual.dismissed,'#a477d1')+metric('Overdue',recoveryActive&&annual.currentYear?0:annual.overdue,'#d65b70')+metric('Open / on track',annual.open,'var(--tx)')+'</div>';
+ const monthNames=['January','February','March','April','May','June','July','August','September','October','November','December'];
+ const monthly='<section class="task-yearly-breakdown" aria-label="'+selectedYear+' monthly task outcomes" style="margin-top:14px"><div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px">'+annual.months.map(item=>'<div style="min-width:0;padding:9px;border:1px solid var(--gb);border-radius:12px;background:rgba(120,130,150,.045)"><b style="display:block;font-size:11px">'+monthNames[item.month]+'</b><span class="sub" style="display:block;font-size:10px;margin-top:4px">'+item.completed+' completed · '+item.dismissed+' dismissed</span></div>').join('')+'</div></section>';
+ const yearPicker='<div class="task-year-picker" style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 12px"><button class="btn" type="button" aria-label="Previous year" onclick="event.stopPropagation();changeTaskStatsYear(-1)"'+(selectedYear<=2000?' disabled':'')+'>‹</button><strong>'+selectedYear+(selectedYear===currentYear?' · Current year':' · Year in review')+'</strong><button class="btn" type="button" aria-label="Next year" onclick="event.stopPropagation();changeTaskStatsYear(1)"'+(selectedYear>=currentYear?' disabled':'')+'>›</button></div>';
+ const nowStart=new Date(now.getFullYear(),now.getMonth(),now.getDate()),start=nowStart,end=new Date(now.getFullYear(),now.getMonth(),now.getDate()+1),todayKey=ymd(start);
  const activePages=(S.pageProgress||[]).filter(page=>!['completed','dismissed','archived'].includes(page.status||'open')&&((Number(page.createdAt)>=start.getTime()&&Number(page.createdAt)<end.getTime())||(Number(page.updatedAt)>=start.getTime()&&Number(page.updatedAt)<end.getTime())));
  const pageTaskIds=new Set(activePages.map(page=>String(page.taskId||'')).filter(Boolean));
  const progressRecords=records.filter(item=>!pageTaskIds.has(String(item.id)));
@@ -5394,7 +5428,7 @@ function taskStatsHtml(){
  const activeBubbleCount=openT().length;
  const bubbleDisclosure='<details class="task-bubbles-disclosure"><summary><span>Active task bubbles</span><span class="tag">'+activeBubbleCount+' active</span></summary><div class="task-bubbles-content">'+(groups||smartNudgeHtml('tasks'))+'<div id="task-bubble-suggestions">'+(U.taskStatsExpanded&&window.LifeLinkBubbleEngine?window.LifeLinkBubbleEngine.suggestionsHtml():'')+'</div>'+localBookmarkBubblesHtml()+'<button class="btn pri" data-a="newtask">New task</button></div></details>';
  const daily='<section class="task-period-view task-daily-view">'+recoveryNudge+capacityWarning+'<div class="task-daily-heading"><div><h3>Daily progress</h3></div><strong>'+progress+'%</strong></div><div class="task-daily-progress" role="progressbar" aria-label="Daily progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+progress+'"><i style="width:'+progress+'%"></i></div>'+bubbleDisclosure+taskCalendarActivitiesHtml()+'</section>';
- const summary='<summary class="task-outcomes-summary"><div class="task-outcomes-summary-heading"><h2 style="margin:0">Task Outcomes</h2></div>'+overview+'</summary>';
+ const summary='<summary class="task-outcomes-summary"><div class="task-outcomes-summary-heading"><h2 style="margin:0">Task Outcomes</h2></div>'+yearPicker+overview+monthly+'</summary>';
  return '<section class="glass card task-outcomes-card"><details class="task-outcomes-disclosure"'+(U.taskStatsExpanded?' open':'')+'>'+summary+'<div class="task-outcomes-expanded">'+daily+'</div></details></section>';
 }
 document.addEventListener('toggle',event=>{
