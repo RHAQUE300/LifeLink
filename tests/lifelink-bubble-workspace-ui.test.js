@@ -23,6 +23,8 @@ assert.ok(scriptOrder[0] >= 0 && scriptOrder[0] < scriptOrder[1],
   'Bubble workspace helpers must load before the Bubble engine can trigger an initial render');
 
 assert.ok(home.includes('Linked Resources:'), 'Home Bubble cards must label the shared Linked Resources container');
+assert.ok(!home.includes('bub-task-row') && !home.includes('task-bubble-task-list'), 'Home must not append the superseded task-row renderer beneath the definitive Bubble card');
+assert.ok(!home.includes('dotted') && !home.includes('dashed'), 'Home Bubble header must not retain dotted/dashed annotation treatments');
 assert.ok(html.includes('.bubble-home-linked{display:grid;grid-template-columns:minmax(0,1fr)'),
   'Home Links and Calendar Events must stack in one shared Linked Resources container');
 for (const feature of [
@@ -39,6 +41,8 @@ for (const feature of [
   'task-bubble-switcher', 'Switch Tasks', 'bubbleUndoGroup',
   'bubbleCompleteGroup', 'bubbleDismissGroup'
 ]) assert.ok(page.includes(feature), 'Expanded Bubble must provide ' + feature);
+assert.ok(!page.includes('Tasks in this Bubble') && !page.includes('task-bubble-task-row'), 'Expanded Bubble must not render the superseded standalone task list');
+assert.ok(!html.includes('task-bubble-task-row'), 'The obsolete task-row component must have no remaining stylesheet rules or render paths');
 
 for (const action of [
   'bubbleCompleteGroup:()=>lifeLinkBubbleCompleteGroup',

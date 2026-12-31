@@ -230,8 +230,10 @@ assert.ok(appHtml.includes('data-a="bubbleRename"') && appHtml.includes("engine.
   'the Task Bubble page must expose a working rename action');
 assert.ok(appHtml.includes('data-a="bubbleMerge"') && appHtml.includes("engine.mergeBubbles(key,target)"),
   'the Task Bubble page must expose a working merge action');
-assert.ok(appHtml.includes('data-a="bubbleSplitTask"') && appHtml.includes("engine.splitTaskFromBubble(key,taskId)"),
-  'multi-task Bubbles must expose a working split-task action');
+assert.ok(!appHtml.includes('data-a="bubbleSplitTask"'),
+  'the definitive Bubble workspace must not reintroduce the superseded split action from legacy task rows');
+assert.ok(engineSource.includes('splitTaskFromBubble'),
+  'the underlying task-splitting engine operation remains available without rendering legacy Bubble controls');
 
 const legacyResourceState = {
   p: { automaticBubbles: false },
@@ -485,14 +487,12 @@ engine.bindState(userGroupState);
 assert.equal(engine.renameBubble(userGroupId, 'Chemistry revision'), true);
 assert.equal(userGroupState.bubbles[0].title, 'Chemistry revision');
 
-assert.ok(appHtml.includes('data-a="bubbleSelectTask"') &&
-  appHtml.includes('data-a="bubbleCreateGroup"') &&
-  appHtml.includes('bubbleCreateGroup:()=>') &&
-  appHtml.includes('engine.createManualGroup(name,ids)'),
-  'the task workspace must expose selection and creation controls for user-managed Focus Bubbles');
-assert.ok(appHtml.includes('data-a="bubbleClearSelection"') &&
-  appHtml.includes('bubbleClearSelection:()=>'),
-  'users must be able to clear their current Bubble selection');
+assert.ok(!appHtml.includes('data-a="bubbleSelectTask"') &&
+  !appHtml.includes('data-a="bubbleCreateGroup"') &&
+  !appHtml.includes('bubble-group-tools'),
+  'the definitive Bubble workspace must not render the superseded manual-selection toolbar or its dead controls');
+assert.ok(engineSource.includes('createManualGroup'),
+  'the Bubble engine retains its manual grouping API without leaking the obsolete selection UI into the rendered design');
 
 console.log('LifeLink Task Bubble Engine and Bubble UI tests passed.');
 

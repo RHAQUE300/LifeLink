@@ -184,11 +184,12 @@ assert.ok(html.includes("googleaccountadd:()=>{closeModal();startGoogleConnect(t
 console.log("Google bidirectional task/calendar sync and unified activity notification regression checks passed.");
 
 
-// Task bubbles must expose deletion, and AI must be able to identify every surfaced task.
-assert.ok(html.includes('class="bub-task-row"') && html.includes('data-a="del"') && html.includes('title="Delete task"'),
-  "Home and expanded Bubble task rows must expose a permanent delete action");
-assert.match(html, /data-a="del" data-i="[^"]+" title="Delete task"/,
-  "Bubble task deletion must be explicitly wired to the shared permanent delete action");
+// The definitive Bubble UI replaces the old task-row list. Permanent deletion
+// remains available from the task editor and shared delete handler, not legacy rows.
+assert.ok(!html.includes('class="bub-task-row"') && !html.includes('task-bubble-task-row'),
+  "Home and expanded Bubble must not restore the superseded task-row renderer");
+assert.ok(html.includes('data-a="del"') && html.includes("function removeTask(task,reason='Deleted'){"),
+  "Permanent task deletion must remain available through the shared task editor/delete handler");
 assert.ok(html.includes("open.slice(0,200)"),
   "AI workspace context must include more than the previous 80-task window");
 assert.ok(html.includes("const target=a.n!=null?a.n:(a.match||title)") && html.includes("resolveTask(target,false)"),
