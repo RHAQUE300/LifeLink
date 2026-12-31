@@ -38,7 +38,7 @@ assert.ok(html.includes('lifeLinkSoundCategoryKeys'), 'sound categories must be 
 assert.ok(html.includes("playLifeLinkSound('task-complete','feedback')"), 'task completion must use the sonic identity');
 assert.ok(html.includes("type:'lifelink.soundPreferences'"), 'desktop host must receive current lifecycle sound preferences');
 const cacheVersion = worker.match(/const VERSION = "([^"]+)"/)?.[1] || "";
-assert.match(cacheVersion, /^v\\d+-[a-z0-9-]+$/,
+assert.match(cacheVersion, /^v\d+-[a-z0-9-]+$/,
   'PWA shell cache must use an explicit versioned cache key.');
 assert.notEqual(cacheVersion, "v34-bubble-workspace-refresh",
   'PWA cache must advance beyond the pre-Resource Index shell version.');
