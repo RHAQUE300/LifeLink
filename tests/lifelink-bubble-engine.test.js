@@ -230,8 +230,10 @@ assert.ok(appHtml.includes('data-a="bubbleRename"') && appHtml.includes("engine.
   'the Task Bubble page must expose a working rename action');
 assert.ok(appHtml.includes('data-a="bubbleMerge"') && appHtml.includes("engine.mergeBubbles(key,target)"),
   'the Task Bubble page must expose a working merge action');
-assert.ok(appHtml.includes('data-a="bubbleSplitTask"') && appHtml.includes("engine.splitTaskFromBubble(key,taskId)"),
-  'multi-task Bubbles must expose a working split-task action');
+assert.ok(!appHtml.includes('data-a="bubbleSplitTask"'),
+  'the definitive Bubble workspace must not reintroduce the superseded split action from legacy task rows');
+assert.ok(engineSource.includes('splitTaskFromBubble'),
+  'the underlying task-splitting engine operation remains available without rendering legacy Bubble controls');
 
 const legacyResourceState = {
   p: { automaticBubbles: false },
