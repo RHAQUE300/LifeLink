@@ -27,8 +27,8 @@ assert.ok(!home.includes('bub-task-row') && !home.includes('task-bubble-task-lis
 assert.ok(home.includes('bubblecollapse'), 'The dotted Home Bubble header must toggle expansion and collapse');
 assert.ok(html.includes('border:1.5px dotted'), 'Home Bubble header must visibly use the dotted clickable boundary from the reference');
 assert.ok(html.includes('position:absolute!important'), 'Switch Tasks must overlap the right edge of the expanded workspace on desktop');
-assert.ok(html.includes('.task-bubble-page-head{\\n  position:static!important'), 'Expanded Bubble header must be isolated from the global fixed navigation header styles');
-assert.ok(html.includes('.task-bubble-resource-panel>header{\\n  position:static!important'), 'Resource panel headers must remain in normal document flow');
+assert.ok(html.includes('.task-bubble-page-head{') && html.includes('position:static!important;top:auto!important;left:auto!important;transform:none!important;'), 'Expanded Bubble header must be isolated from the global fixed navigation header styles');
+assert.ok(html.includes('.task-bubble-resource-panel>header{') && html.includes('width:auto!important;max-width:none!important;z-index:auto!important;'), 'Resource panel headers must remain in normal document flow');
 assert.ok(html.includes('.bubble-home-linked{display:grid;grid-template-columns:minmax(0,1fr)'),
   'Home Links and Calendar Events must stack in one shared Linked Resources container');
 for (const feature of [
