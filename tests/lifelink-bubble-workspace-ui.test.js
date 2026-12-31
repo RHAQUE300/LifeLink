@@ -15,7 +15,7 @@ assert.ok(homeStart >= 0 && homeEnd > homeStart, 'Home Bubble cards must have an
 assert.ok(pageStart >= 0 && pageEnd > pageStart, 'Home and WebView2 must share the same expanded Bubble route renderer');
 const home = html.slice(homeStart, homeEnd);
 const statsStart = html.indexOf('function taskStatsHtml(){');
-const statsEnd = html.indexOf("\\ndocument.addEventListener('toggle'", statsStart);
+const statsEnd = html.indexOf("\ndocument.addEventListener('toggle'", statsStart);
 assert.ok(statsStart >= 0 && statsEnd > statsStart, 'Home task statistics must expose the active Bubble accordion renderer.');
 const homeStats = html.slice(statsStart, statsEnd);
 assert.ok(homeStats.includes('class="todo-section') && homeStats.includes('data-a="todoSection" data-i="bubbles"'),
