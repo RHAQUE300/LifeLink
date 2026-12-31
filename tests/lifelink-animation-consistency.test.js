@@ -28,7 +28,7 @@ assert.match(html, /<link rel="stylesheet" href="\.\/lifelink-motion\.css" id="l
 assert.match(serviceWorker, /new URL\("lifelink-motion\.css", APP_BASE\)\.href/,
   'the PWA shell must precache the shared motion stylesheet');
 const cacheVersion = serviceWorker.match(/const VERSION = "([^"]+)"/)?.[1] || "";
-assert.match(cacheVersion, /^v\\d+-[a-z0-9-]+$/,
+assert.match(cacheVersion, /^v\d+-[a-z0-9-]+$/,
   'the PWA shell must use an explicit versioned cache key.');
 assert.notEqual(cacheVersion, "v34-bubble-workspace-refresh",
   'the PWA shell cache must advance beyond the pre-motion-system version.');
