@@ -41,7 +41,7 @@ assert.match(homeCalendar, /data-a="eventtick"/,
   'Home calendar occurrences must retain the To Do completion interaction.');
 assert.match(homeCalendar, /data-a="todoEventGroup"/,
   'Home calendar event groups must retain the To Do expand/collapse interaction.');
-assert.match(homeCalendar, /item\\.kind==='local'\\?'evedit':'gcalopen'/,
+assert.match(homeCalendar, /item\.kind==='local'\?'evedit':'gcalopen'/,
   'Home local and Google calendar events must retain the To Do event-opening actions.');
 assert.match(homeStats, /const activeBubbleCount=openT\\(\\)\\.length/,
   'the active task dropdown must display the current active count.');
