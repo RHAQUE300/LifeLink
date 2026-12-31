@@ -28,13 +28,23 @@ assert.match(homeStats, /Daily progress/,
   'the non-graph daily progress indicator must remain available.');
 assert.match(homeStats, /task-bubbles-disclosure/,
   'active task bubbles must remain in their own dropdown.');
-assert.match(html, /task-calendar-disclosure/,
-  'calendar activities must remain in their own dropdown.');
-assert.match(homeStats, /const activeBubbleCount=openT\(\)\.length/,
+const homeCalendarStart = html.indexOf('function taskCalendarActivitiesHtml(){');
+const homeCalendarEnd = html.indexOf('\nfunction taskOutcomeYearSummary', homeCalendarStart);
+assert.ok(homeCalendarStart >= 0 && homeCalendarEnd > homeCalendarStart,
+  'the Home calendar accordion renderer must remain independently identifiable.');
+const homeCalendar = html.slice(homeCalendarStart, homeCalendarEnd);
+assert.match(homeCalendar, /class="todo-section/,
+  'Home must use the same Events accordion shell as the To Do page.');
+assert.match(homeCalendar, /todo-event-group-bar/,
+  'Home must use the To Do grouped-event accordion rows.');
+assert.match(homeCalendar, /data-a="eventtick"/,
+  'Home calendar occurrences must retain the To Do completion interaction.');
+assert.match(homeCalendar, /data-a="todoEventGroup"/,
+  'Home calendar event groups must retain the To Do expand/collapse interaction.');
+assert.match(homeCalendar, /item\.kind==='local'\?'evedit':'gcalopen'/,
+  'Home local and Google calendar events must retain the To Do event-opening actions.');
+assert.match(homeStats, /const activeBubbleCount=openT\(\)\.length;/,
   'the active task dropdown must display the current active count.');
-assert.match(html, /activities\.length\+' open/,
-  'the calendar dropdown must display the current open-activity count.');
-
 console.log('LifeLink graph-removal and Task Outcomes summary tests passed.');
 
 
