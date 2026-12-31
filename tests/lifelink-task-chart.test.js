@@ -29,7 +29,7 @@ assert.match(homeStats, /Daily progress/,
 assert.match(homeStats, /task-bubbles-disclosure/,
   'active task bubbles must remain in their own dropdown.');
 const homeCalendarStart = html.indexOf('function taskCalendarActivitiesHtml(){');
-const homeCalendarEnd = html.indexOf('\\nfunction taskOutcomeYearSummary', homeCalendarStart);
+const homeCalendarEnd = html.indexOf('\nfunction taskOutcomeYearSummary', homeCalendarStart);
 assert.ok(homeCalendarStart >= 0 && homeCalendarEnd > homeCalendarStart,
   'the Home calendar accordion renderer must remain independently identifiable.');
 const homeCalendar = html.slice(homeCalendarStart, homeCalendarEnd);
