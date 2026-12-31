@@ -2281,6 +2281,153 @@ html.lifelink-native-overlay-active body{
   html[data-theme="dark"] .focus-workspace-overlay{background:rgba(19,22,30,.98)!important}
 }
 </style>
+<style id="lifelink-left-aligned-disclosures-v1">
+/* Every expandable dropdown/accordion that uses a plus-minus indicator
+   keeps its heading text anchored to the left edge. */
+details>summary,
+.todo-section-bar,
+.todo-event-group-bar,
+.bub-group-toggle,
+.recent-open-summary,
+.task-outcomes-summary{
+ text-align:left!important;
+}
+.task-outcomes-summary-heading,
+.recent-open-heading{
+ justify-content:flex-start!important;
+ text-align:left!important;
+}
+.todo-section-name,
+.todo-event-group-bar,
+.bub-group-toggle{
+ text-align:left!important;
+}
+</style>
+<style id="lifelink-todo-canonical-disclosures-v1">
+/* Every plus/minus disclosure uses the To Do accordion as its canonical surface. */
+details:has(>summary){
+  border:1px solid var(--gb)!important;
+  border-radius:15px!important;
+  overflow:hidden!important;
+  background:rgba(120,130,150,.025)!important;
+}
+details>summary{
+  display:flex!important;
+  align-items:center!important;
+  justify-content:flex-start!important;
+  gap:10px!important;
+  min-width:0!important;
+  padding:13px 15px!important;
+  border:0!important;
+  border-radius:0!important;
+  background:rgba(120,130,150,.07)!important;
+  color:var(--tx)!important;
+  text-align:left!important;
+  cursor:pointer;
+  list-style:none!important;
+  user-select:none;
+  font:inherit;
+}
+details>summary::-webkit-details-marker{display:none!important}
+details>summary::marker{content:""!important}
+details>summary>*{min-width:0}
+details>summary>*+*{margin-inline-start:0!important}
+details>summary::before{content:none!important;display:none!important}
+details>summary::after{
+  content:""!important;
+  display:inline-block!important;
+  position:relative!important;
+  top:0!important;
+  flex:0 0 12px!important;
+  width:12px!important;
+  height:12px!important;
+  margin:0 0 0 auto!important;
+  padding:0!important;
+  border:0!important;
+  border-radius:0!important;
+  background:
+    linear-gradient(currentColor 0 0) center/10px 1.6px no-repeat,
+    linear-gradient(currentColor 0 0) center/1.6px 10px no-repeat!important;
+  box-shadow:none!important;
+  color:var(--mut)!important;
+  font-size:0!important;
+  line-height:0!important;
+  transition:background-size var(--ll-motion-normal) var(--ll-motion-ease)!important;
+}
+details[open]>summary::after{
+  content:""!important;
+  background:
+    linear-gradient(currentColor 0 0) center/10px 1.6px no-repeat,
+    linear-gradient(currentColor 0 0) center/1.6px 0 no-repeat!important;
+}
+body:not(.rm) details>summary:hover{color:var(--tx)!important;background:rgba(79,124,255,.095)!important}
+details>summary:focus-visible{outline:2px solid var(--ac)!important;outline-offset:-2px!important}
+details>summary:focus:not(:focus-visible){outline:none!important}
+.bub-group{
+  border:1px solid var(--gb)!important;
+  border-radius:15px!important;
+  overflow:hidden!important;
+  background:rgba(120,130,150,.025)!important;
+}
+.bub-group-head{margin:0!important}
+.bub-group-toggle{
+  display:flex!important;
+  width:100%!important;
+  align-items:center!important;
+  justify-content:flex-start!important;
+  gap:10px!important;
+  min-width:0!important;
+  padding:13px 15px!important;
+  border:0!important;
+  border-radius:0!important;
+  background:rgba(120,130,150,.07)!important;
+  color:var(--tx)!important;
+  text-align:left!important;
+  cursor:pointer;
+  font:inherit;
+}
+.bub-group-toggle:hover{background:rgba(79,124,255,.095)!important}
+.bub-group-chevron,.todo-section-chevron,.todo-event-group-chevron{
+  position:relative!important;
+  top:0!important;
+  display:inline-block!important;
+  flex:0 0 12px!important;
+  width:12px!important;
+  height:12px!important;
+  margin-left:0!important;
+  border:0!important;
+  border-radius:0!important;
+  background:
+    linear-gradient(currentColor 0 0) center/10px 1.6px no-repeat,
+    linear-gradient(currentColor 0 0) center/1.6px 10px no-repeat!important;
+  box-shadow:none!important;
+  color:var(--mut)!important;
+  transform:none!important;
+  transition:background-size var(--ll-motion-normal) var(--ll-motion-ease)!important;
+}
+.bub-group-chevron:before,.bub-group-chevron:after,
+.todo-section-chevron:before,.todo-section-chevron:after,
+.todo-event-group-chevron:before,.todo-event-group-chevron:after{content:none!important;display:none!important}
+.bub-group:not(.is-collapsed) .bub-group-chevron,
+.todo-section:not(.is-collapsed) .todo-section-chevron,
+.todo-event-group:not(.is-collapsed) .todo-event-group-chevron{
+  background:linear-gradient(currentColor 0 0) center/10px 1.6px no-repeat!important;
+}
+.bub-group.is-collapsed .bub-group-chevron,
+.todo-section.is-collapsed .todo-section-chevron,
+.todo-event-group.is-collapsed .todo-event-group-chevron{
+  background:
+    linear-gradient(currentColor 0 0) center/10px 1.6px no-repeat,
+    linear-gradient(currentColor 0 0) center/1.6px 10px no-repeat!important;
+}
+.todo-section-bar,.todo-event-group-bar{
+  justify-content:flex-start!important;
+  text-align:left!important;
+}
+@media(prefers-reduced-motion:reduce){
+  details>summary::after,.bub-group-chevron,.todo-section-chevron,.todo-event-group-chevron{transition:none!important}
+}
+</style>
 </head><body><div id="ll-startup-screen" role="status" aria-live="polite"><div class="ll-startup-inner"><div class="ll-startup-brand"><img src="./lifelink-logo.webp" alt=""><strong>LifeLink</strong></div><div class="ll-startup-status"><span id="ll-startup-label">Starting LifeLink…</span><div class="ll-startup-track"><i id="ll-startup-progress"></i></div></div></div></div>
 
 <header class="glass" id="app-header" style="display:none">
@@ -4282,6 +4429,7 @@ function lifeLinkDesktopMessage(event){
   const desktopNotificationLabel=$('#desktop-notification-status');
   if(desktopNotificationLabel)desktopNotificationLabel.textContent=desktopNotificationStatus();
   lifeLinkUpdateAppsNavigation();
+  if(S?.loggedIn)refreshRecentOpenCard();
   try{
    window.chrome?.webview?.postMessage({type:'lifelink.soundPreferences',volume:lifeLinkSoundLevel(),systemEnabled:S?.p?.systemSounds!==false});
    window.chrome?.webview?.postMessage({type:'lifelink.motionPreferences',reduced:S?.p?.motion==='reduced'});
@@ -5091,9 +5239,14 @@ function recentlyOpenedHtml(expanded=false){
 function refreshRecentOpenCard(){
  const recent=document.querySelector('.recent-open-card');
  if(!lifeLinkRecentsAreAvailable()){recent?.remove();return}
- if(!recent)return;
- const expanded=recent.querySelector('details.recent-open-disclosure')?.open===true;
- recent.outerHTML=recentlyOpenedHtml(expanded);
+ const expanded=recent?.querySelector('details.recent-open-disclosure')?.open===true;
+ const markup=recentlyOpenedHtml(expanded);
+ if(recent){recent.outerHTML=markup;return}
+ // The desktop host handshake can arrive after Home's first render. In that
+ // case Recents was omitted before the native runtime became available.
+ // Insert it beside the other Home cards as soon as the host is ready.
+ const quickLinks=document.querySelector('.quick-links-card');
+ if(quickLinks&&markup)quickLinks.insertAdjacentHTML('beforebegin',markup);
 }
 function openRecentItem(id){
  if(!lifeLinkRecentsAreAvailable())return;

@@ -544,3 +544,40 @@ assert.equal(navigationContext.activeBrowserApp.url, lastGoodUrl, 'failed naviga
 assert.equal(navigationContext.lifeLinkDesktopWebsiteUrl, lastGoodDesktopUrl, 'failed navigation must not change the Browser Vault autofill site identity');
 assert.equal(navigationHistory, 2, 'failed navigation must not become browser history');
 assert.match(navigationNodes['browser-status'].textContent, /failed/i);
+
+assert.match(app, /if\(S\?\.loggedIn\)refreshRecentOpenCard\(\);/,
+  'Home Recents must refresh after the native desktop host handshake');
+assert.match(app, /if\(quickLinks&&markup\)quickLinks\.insertAdjacentHTML\('beforebegin',markup\)/,
+  'Recents must be inserted into an already-rendered Home page when host readiness arrives late');
+const disclosureAlignmentStart = app.indexOf('<style id="lifelink-left-aligned-disclosures-v1">');
+const disclosureAlignmentEnd = app.indexOf('</style>', disclosureAlignmentStart);
+assert.ok(disclosureAlignmentStart >= 0 && disclosureAlignmentEnd > disclosureAlignmentStart,
+  'the global left-aligned disclosure rule must be present');
+const disclosureAlignment = app.slice(disclosureAlignmentStart, disclosureAlignmentEnd);
+assert.ok(disclosureAlignment.includes('details>summary') &&
+  disclosureAlignment.includes('text-align:left!important') &&
+  disclosureAlignment.includes('justify-content:flex-start!important'),
+  'plus/minus dropdown and accordion headings must remain left-aligned');
+
+const canonicalDisclosureStart = app.indexOf('<style id="lifelink-todo-canonical-disclosures-v1">');
+const canonicalDisclosureEnd = app.indexOf('</style>', canonicalDisclosureStart);
+assert.ok(canonicalDisclosureStart >= 0 && canonicalDisclosureEnd > canonicalDisclosureStart,
+  'the To Do canonical disclosure styling must be present globally');
+const canonicalDisclosureCss = app.slice(canonicalDisclosureStart, canonicalDisclosureEnd);
+for (const selector of [
+  'details:has(>summary)', 'details>summary::after', 'details[open]>summary::after',
+  '.bub-group-toggle', '.bub-group-chevron', '.todo-section-chevron',
+  '.todo-event-group-chevron', '.todo-section-bar', '.todo-event-group-bar'
+]) {
+  assert.ok(canonicalDisclosureCss.includes(selector),
+    'canonical To Do disclosure styling must cover ' + selector);
+}
+assert.ok(canonicalDisclosureCss.includes('padding:13px 15px!important') &&
+  canonicalDisclosureCss.includes('margin:0 0 0 auto!important') &&
+  canonicalDisclosureCss.includes('background:rgba(120,130,150,.07)!important') &&
+  canonicalDisclosureCss.includes('text-align:left!important'),
+  'every plus/minus disclosure must share the To Do accordion header geometry and alignment');
+assert.ok(canonicalDisclosureCss.includes('border-radius:15px!important') &&
+  canonicalDisclosureCss.includes('border:1px solid var(--gb)!important'),
+  'every expandable details menu must use the To Do accordion surface treatment');
+
