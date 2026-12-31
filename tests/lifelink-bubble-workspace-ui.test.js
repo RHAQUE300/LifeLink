@@ -95,6 +95,6 @@ assert.match(html, /For both Complete &amp; Dismiss unless deleted/, 'Expanded h
 assert.match(html, /To-do list link for the floating Island, made from AI/, 'Progress must describe the AI-created floating Island todo link');
 assert.match(html, /<button type="button" class="btn" data-a="edit"/, 'Expanded header must retain Edit');
 
-assert.ok(!page.includes('data-a="bubbleRename"') && !page.includes('data-a="bubbleMerge"'),
-  'Expanded Bubble header must keep the requested Complete, Dismiss, Undo and Edit action set');
+assert.ok(page.includes('class="task-bubble-more-actions"') && page.includes('data-a="bubbleRename"') && page.includes('data-a="bubbleMerge"'),
+  'Secondary Bubble actions must remain available without crowding the primary Complete, Dismiss, Undo and Edit row');
 console.log('LifeLink Home and expanded Bubble workspace reference layout, action wiring and offline assets passed.');
