@@ -10356,7 +10356,7 @@ function lifeLinkAIApprovalQueueHtml(){
  const organiser=window.LifeLinkAIGovernance?.ensure(S),items=organiser?.pendingApprovals||[];
  const titleFor=action=>({'task-update':'Update task','task-create':'Create task','task-completion':'Mark task complete','calendar-classification':'Classify calendar activity','preference-update':'Update learned preferences'}[action.type]||'AI suggestion');
  if(!items.length)return '<div class="glass card" style="padding:12px;margin:12px 0"><h3>AI suggestions · 0 awaiting review</h3></div>';
- return '<div class="glass card" style="padding:12px;margin:12px 0"><h3>AI suggestions · '+items.length+' awaiting review</h3>'+items.slice(0,40).map(action=>{
+ return '<div class="glass card" style="padding:12px;margin:12px 0"><h3>AI suggestions · '+items.length+' awaiting review</h3>'+items.slice(-40).reverse().map(action=>{
   const target=action.type==='task-update'||action.type==='task-completion'?(S.tasks||[]).find(task=>String(task.id)===String(action.targetId)):null;
   const heading=action.type==='task-update'||action.type==='task-completion'?(target?.title||action.taskTitle||action.title):action.taskTitle||action.title;
   const detail=action.type==='task-create'||action.type==='task-update'?action.brief:action.type==='task-completion'?action.evidence:action.type==='calendar-classification'?action.rationale:action.learnedPreferences;
@@ -10377,6 +10377,8 @@ function lifeLinkSetAIOrganiserPermission(category,enabled){
   const removed=(organiser.pendingConnectorSources||[]).filter(source=>governance.sourceCategory(source)===category);
   organiser.pendingConnectorSources=(organiser.pendingConnectorSources||[]).filter(source=>governance.sourceCategory(source)!==category);
   removed.forEach(source=>{delete organiser.sourceHashes?.[source.id];delete organiser.eventReviewHashes?.[source.id];});
+  const prefixes={calendar:['lifelink:calendar:'],browser:['browser:bookmark:','browser:history:','browser:tab:','browser:download:'],page:['browser:page:','page-intelligence:'],google:['google:'],microsoft:['microsoft:','teams:'],files:['file:','spreadsheet:'],tasks:['existing-task:','task:']}[category]||[];
+  [organiser.sourceHashes,organiser.eventReviewHashes].forEach(map=>{if(map&&typeof map==='object')Object.keys(map).forEach(key=>{if(prefixes.some(prefix=>key.startsWith(prefix)))delete map[key];});});
   if(category==='tasks'){organiser.learnedPreferences='';organiser.feedbackHash='';organiser.reviewedFeedbackHash='';}
  }
  save();render();return true;
