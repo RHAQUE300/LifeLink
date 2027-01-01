@@ -55,6 +55,9 @@ assert.ok(shell.includes("https://rhaque300.github.io/LifeLink/search.html"),"th
 const page=fs.readFileSync(new URL("../search.html",import.meta.url),"utf8");
 assert.ok(page.includes("YOUR INDEPENDENT WEB INDEX"),"Search must communicate its independent-index identity");
 assert.ok(page.includes("LIFELINK SYNTHESIS"),"Search must provide a distinct source-grounded AI synthesis surface");
+assert.doesNotMatch(page,/A search engine that grows from public websites|Start with a question\. LifeLink will search|Independent index · Transparent coverage · No ad-ranked placements|LifeLink Search only returns pages it has actually indexed/,
+  'standalone Search must not render muted explanatory helper copy');
+assert.match(page,/Contribute publicly/,'public source submission must remain explicit after removing the explanation block');
 const inlineScripts=page.split("<script>").slice(1).map(chunk=>chunk.split("</script>")[0]).filter(source=>source.trim());
 for(let i=0;i<inlineScripts.length;i++)new vm.Script(inlineScripts[i],{filename:"search.html inline script "+(i+1)});
 
