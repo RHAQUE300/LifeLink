@@ -17,6 +17,8 @@ on:
       - 'browser-extension/**'
       - 'macos/**'
       - 'lifelink-icon-192.png'
+      - 'tests/**'
+      - '.github/workflows/release-windows-arm64.yml'
   workflow_dispatch:
 
 permissions:
@@ -76,31 +78,39 @@ jobs:
       - name: Run JavaScript and workspace regression tests
         shell: pwsh
         run: |
-          node --check lifelink-browser-vault.js
-          node tests/lifelink-browser-vault.test.js
-          node tests/lifelink-app-shelf.test.js
-          node tests/lifelink-task-chart.test.js
-          node tests/lifelink-recent-calendar-cleanup.test.js
-          node tests/lifelink-browser-library.test.js
-          node tests/lifelink-native-browser-runtime.test.js
-          node tests/lifelink-desktop-updater.test.js
-          node tests/lifelink-browser-companion.test.js
-          node tests/lifelink-browser-reset.test.js
-          node tests/lifelink-browser-background.test.js
-          node tests/lifelink-workspace-search.test.js
-          node tests/lifelink-deferred-features.test.js
-          node tests/lifelink-microsoft-context.test.js
-          node tests/lifelink-page-progress.test.js
-          node --check lifelink-page-intelligence.js
-          node --check lifelink-integrations.js
-          node --check cloudflare-worker.js
-          node --check dev-mode.js
-          node --check service-worker.js
-          node --check browser-extension/content.js
-          node --check browser-extension/service-worker.js
-          node --check browser-extension/popup.js
-          node -e "JSON.parse(require('node:fs').readFileSync('browser-extension/manifest.json','utf8'))"
-          node -e "JSON.parse(require('node:fs').readFileSync('browser-extension/manifest.firefox.json','utf8'))"
+          function Invoke-NodeCommand {
+            param([string[]]$Arguments)
+            & node @Arguments
+            if ($LASTEXITCODE -ne 0) {
+              throw "Node command failed with exit code $LASTEXITCODE; command: node $($Arguments -join ' ')"
+            }
+          }
+
+          Invoke-NodeCommand -Arguments @("tests/lifelink-browser-vault.test.js")
+          Invoke-NodeCommand -Arguments @("tests/lifelink-app-shelf.test.js")
+          Invoke-NodeCommand -Arguments @("tests/lifelink-task-chart.test.js")
+          Invoke-NodeCommand -Arguments @("tests/lifelink-recent-calendar-cleanup.test.js")
+          Invoke-NodeCommand -Arguments @("tests/lifelink-browser-library.test.js")
+          Invoke-NodeCommand -Arguments @("tests/lifelink-native-browser-runtime.test.js")
+          Invoke-NodeCommand -Arguments @("tests/lifelink-desktop-updater.test.js")
+          Invoke-NodeCommand -Arguments @("tests/lifelink-browser-companion.test.js")
+          Invoke-NodeCommand -Arguments @("tests/lifelink-browser-reset.test.js")
+          Invoke-NodeCommand -Arguments @("tests/lifelink-browser-background.test.js")
+          Invoke-NodeCommand -Arguments @("tests/lifelink-workspace-search.test.js")
+          Invoke-NodeCommand -Arguments @("tests/lifelink-deferred-features.test.js")
+          Invoke-NodeCommand -Arguments @("tests/lifelink-microsoft-context.test.js")
+          Invoke-NodeCommand -Arguments @("tests/lifelink-page-progress.test.js")
+          Invoke-NodeCommand -Arguments @("--check", "lifelink-browser-vault.js")
+          Invoke-NodeCommand -Arguments @("--check", "lifelink-page-intelligence.js")
+          Invoke-NodeCommand -Arguments @("--check", "lifelink-integrations.js")
+          Invoke-NodeCommand -Arguments @("--check", "cloudflare-worker.js")
+          Invoke-NodeCommand -Arguments @("--check", "dev-mode.js")
+          Invoke-NodeCommand -Arguments @("--check", "service-worker.js")
+          Invoke-NodeCommand -Arguments @("--check", "browser-extension/content.js")
+          Invoke-NodeCommand -Arguments @("--check", "browser-extension/service-worker.js")
+          Invoke-NodeCommand -Arguments @("--check", "browser-extension/popup.js")
+          Invoke-NodeCommand -Arguments @("-e", "JSON.parse(require('node:fs').readFileSync('browser-extension/manifest.json','utf8'))")
+          Invoke-NodeCommand -Arguments @("-e", "JSON.parse(require('node:fs').readFileSync('browser-extension/manifest.firefox.json','utf8'))")
 
       - name: Set up .NET 10
         uses: actions/setup-dotnet@v6

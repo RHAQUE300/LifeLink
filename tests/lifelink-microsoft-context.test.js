@@ -1,8 +1,9 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
+const readUtf8 = path => fs.readFileSync(path, 'utf8').replace(/\r\n/g, '\n');
 
-const html = fs.readFileSync('index.html', 'utf8');
+const html = readUtf8('index.html');
 
 async function main(){
 
