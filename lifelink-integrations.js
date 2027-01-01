@@ -352,5 +352,4 @@
     observer.observe(root.document.documentElement, {attributes:true, attributeFilter:['data-theme','style','class']});
     if (root.document.body) observer.observe(root.document.body, {attributes:true, attributeFilter:['style','class']});
   }
-  root.addEventListener('storage', event => { if (event.key === key) publish(); });
 })(typeof window !== 'undefined' ? window : null);
