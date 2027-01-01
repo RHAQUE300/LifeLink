@@ -88,7 +88,7 @@
       if (!sources.length && type !== "preference-update") { skipped++; return; }
       const signature = JSON.stringify([type, String(targetId || ""), sourceIds.slice().sort(), clean(title, 180)]);
       if (pending.some(item => item && item.signature === signature)) return;
-      if (pending.length >= 120) { skipped++; return; }
+      if (pending.length >= 40) { skipped++; return; }
       const action = Object.assign({
         id: clean(makeId(), 120),
         type,
