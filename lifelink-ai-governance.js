@@ -56,13 +56,18 @@
     const at = needle ? raw.toLowerCase().indexOf(needle) : -1;
     const start = at >= 0 ? Math.max(0, at - 220) : 0;
     const end = at >= 0 ? Math.min(raw.length, at + needle.length + 220) : Math.min(raw.length, 620);
+    let safeUrl = "";
+    try {
+      const parsed = new URL(String(source && source.url || ""));
+      if (["http:", "https:"].includes(parsed.protocol) && !parsed.username && !parsed.password) safeUrl = parsed.href.slice(0, 1200);
+    } catch (_) {}
     return {
       id: clean(source && source.id, 220),
       service: clean(source && source.service, 60),
       kind: clean(source && source.kind, 30),
       title: clean(source && source.title, 180),
       when: clean(source && source.when, 60),
-      url: /^https?:\/\/\S+$/i.test(String(source && source.url || "")) ? String(source.url).slice(0, 1200) : "",
+      url: safeUrl,
       hash: clean(source && source.hash, 80),
       text: raw.slice(start, end).slice(0, 700)
     };
