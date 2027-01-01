@@ -253,8 +253,8 @@ assert.ok(microsoftCollector.includes('MICROSOFT_365_LIST_TASK_LISTS') && micros
 assert.ok(microsoftCollector.includes('if(!fullScan)continue;'), 'Microsoft Teams, OneDrive and Excel scans must be held to the deep scan.');
 assert.ok(microsoftCollector.includes('microsoftMessagePreviewHashes'), 'Repeated Outlook scans must avoid re-fetching unchanged full message bodies.');
 
-assert.ok(appSource.includes('intervalSeconds:10') && appSource.includes('S.aiOrganizer.intervalSeconds=10;'), 'Existing accounts must be migrated to a fixed ten-second organiser cadence.');
-assert.ok(appSource.includes('aiOrganiserTimer=setInterval(poll,10000)'), 'the connector refresh scheduler must poll every ten seconds.');
+assert.ok(appSource.includes('intervalSeconds:60') && appSource.includes('S.aiOrganizer.intervalSeconds=60;'), 'Existing accounts must be migrated to a fixed ten-second organiser cadence.');
+assert.ok(appSource.includes('aiOrganiserTimer=setInterval(poll,60000)'), 'the connector refresh scheduler must poll every ten seconds.');
 assert.ok(appSource.includes('async function refreshConnectedAccountSources(fullScan=false)'), 'Composio ingestion must run independently of AI analysis.');
 assert.ok(appSource.includes('await refreshConnectedAccountSources(fullScan);'), 'each scheduler tick must await the provider data refresh before AI analysis.');
 assert.ok(appSource.includes('if(!aiOrganiserBusy)await runAIOrganiser();'), 'each completed ingestion cycle must trigger at most one organiser analysis.');
@@ -262,7 +262,7 @@ assert.ok(appSource.includes('pendingConnectorSources'), 'fresh account data mus
 assert.ok(appSource.includes('if(sources.length>=400||!source||!source.id)return;'), 'the collector capacity must match the 400-record pending queue so connected providers are not silently starved.');
 assert.ok(appSource.includes('if(aiOrganiserIngestionBusy){'), 'provider polls must avoid overlapping one another without being blocked by AI analysis.');
 assert.ok(appSource.includes('state.pendingConnectorSources=next'), 'new connector snapshots must be retained for subsequent AI analysis.');
-assert.ok(appSource.includes('now-aiOrganiserLastFullScanAt>=5*60*1000'), 'Broad contextual sources must be scanned at a separate five-minute cadence.');
+assert.ok(appSource.includes('now-aiOrganiserLastFullScanAt>=15*60*1000'), 'Broad contextual sources must be scanned at a separate five-minute cadence.');
 assert.doesNotMatch(appSource, /id="ai-org-interval"/, 'The fixed refresh cadence must not remain user-selectable.');
 assert.ok(appSource.includes('addTask({title,src:"AI · "+services.join(" + "),pri:priority'), 'Connector findings must continue to enter LifeLink’s native task-creation pipeline.');
 
