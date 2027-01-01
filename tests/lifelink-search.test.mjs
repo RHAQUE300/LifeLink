@@ -12,8 +12,8 @@ assert.equal(buildFtsQuery("LifeLink search engine"),'"lifelink"* AND "search"* 
 const workerSource=fs.readFileSync(new URL("../lifelink-search-worker.js",import.meta.url),"utf8");
 assert.ok(workerSource.includes("snippet(lifelink_search_fts,3"),"FTS snippet must target the body column");
 assert.ok(workerSource.includes("bm25(lifelink_search_fts,0.0,8.0,3.0,1.0"),"BM25 must specify all FTS column weights");
-assert.equal(robotsAllows("User-agent: *\nDisallow: /private\nAllow: /private/public","/private/a"),false);
-assert.equal(robotsAllows("User-agent: *\nDisallow: /private\nAllow: /private/public","/private/public/x"),true);
+assert.equal(robotsAllows("User-agent: *\\nDisallow: /private\\nAllow: /private/public","/private/a"),false);
+assert.equal(robotsAllows("User-agent: *\\nDisallow: /private\\nAllow: /private/public","/private/public/x"),true);
 const p=extractHtmlPage('<title>Example &amp; Test</title><meta name="description" content="A useful page"><p>Searchable text</p><script>secret()</script><a href="/next">Next</a>',"https://example.com/");
 assert.equal(p.title,"Example & Test");assert.equal(p.description,"A useful page");assert.ok(p.body.includes("Searchable text"));assert.ok(!p.body.includes("secret"));assert.deepEqual(p.links,["https://example.com/next"]);
 
@@ -27,8 +27,8 @@ const crawlerDb={
  batch:async statements=>{crawlerQueries.push(...statements.map(x=>({sql:x.sql,params:x.params})));return{success:true}}
 };
 await runLifeLinkSearchCrawler({LIFELINK_SEARCH_DB:crawlerDb});
-assert.ok(crawlerQueries.some(x=>x.sql.includes("last_crawled_at<=?")),"only stale seeds should be selected for refresh");
-assert.ok(crawlerQueries.some(x=>x.sql.includes("WHERE url=? AND status IN ('indexed','failed')")),"refresh must requeue only the seed URL");
+assert.ok(crawlerQueries.some(x=>x.sql?.includes("last_crawled_at<=?")),"only stale seeds should be selected for refresh");
+assert.ok(crawlerQueries.some(x=>x.sql?.includes("WHERE url=? AND status IN ('indexed','failed')")),"refresh must requeue only the seed URL");
 assert.ok(!crawlerQueries.some(x=>x.sql?.includes("WHERE host=? AND status='indexed'")),"refresh must not reset every indexed page on a host");
 
 console.log("LifeLink Search core tests passed.");
