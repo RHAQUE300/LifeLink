@@ -97,3 +97,43 @@ assert.ok(html.includes('message.webUrl||message.web_url||channel.webUrl||chat.w
 assert.ok(html.includes('"teams-message":6'));
 assert.ok(html.includes('Teams chat and channel messages may contain direct requests'));
 console.log('LifeLink Vault and browser-intelligence regression tests passed.');
+
+const freshDefaults = html.slice(html.indexOf('function freshUserData('), html.indexOf('\nlet currentEmail'));
+assert.ok(freshDefaults.includes('aiOrganizer:{enabled:false,intervalSeconds:60,automationConsentVersion:0'),
+  'automatic organisation must be disabled by default for new accounts.');
+const loadMigration = html.slice(html.indexOf('function loadUserSession()'), html.indexOf('\ntry{loadUserSession();'));
+assert.ok(loadMigration.includes('const hasOrganiserConsent=S.aiOrganizer.automationConsentVersion===1'),
+  'legacy organiser state must not silently inherit automatic processing without the new consent version.');
+assert.ok(loadMigration.includes('S.aiOrganizer.pendingConnectorSources=[]') &&
+  loadMigration.includes('S.aiOrganizer.googleMessagePreviewHashes={}') &&
+  loadMigration.includes('S.aiOrganizer.microsoftMessagePreviewHashes={}'),
+  'legacy queued connector content and preview caches must be cleared until the user opts in.');
+assert.ok(loadMigration.includes('S.aiOrganizer.intervalSeconds=60'),
+  'the persisted organiser polling interval must be normalised to one minute.');
+assert.ok(html.includes("askConfirm('Enable automatic organisation'"),
+  'enabling automatic organisation must require an explicit, informative confirmation.');
+assert.ok(html.includes('function lifeLinkRevokeAIOrganiserConsent()'),
+  'users must be able to revoke automatic organiser context permission.');
+assert.ok(html.includes('S.aiOrganizer.pendingConnectorSources=[]') &&
+  html.includes('S.aiOrganizer.googleMessagePreviewHashes={}') &&
+  html.includes('S.aiOrganizer.microsoftMessagePreviewHashes={}'),
+  'revoking permission must clear queued connector content and source preview caches.');
+assert.ok(html.includes('aiOrganiserTimer=setInterval(poll,60000)'),
+  'background organiser checks must not poll every ten seconds.');
+assert.ok(html.includes('now-aiOrganiserLastFullScanAt>=15*60*1000'),
+  'deep connector scans must be rate-limited to fifteen minutes.');
+assert.ok(html.includes("S.aiOrganizer?.enabled===true?'checked':''"),
+  'the settings control must reflect explicit opt-in, not an implicit enabled default.');
+
+assert.ok(html.includes('function aiOrganiserConsentIsCurrent(consentAt)'),
+  'connector and organiser work must revalidate the active consent generation.');
+assert.ok(html.includes('aiOrganiserAbortController.abort()'),
+  'pausing or revoking organiser consent must abort an in-flight AI request.');
+assert.ok(html.includes('signal:requestController.signal'),
+  'the organiser AI request must be cancellable when permission is withdrawn.');
+assert.ok(html.includes('if(opts.signal?.aborted)throw new Error'),
+  'an AI request cancelled while awaiting first-use approval must not be sent afterwards.');
+assert.ok(html.includes('if(!aiOrganiserConsentIsCurrent(consentAt))return'),
+  'connector ingestion must discard results if permission changes while a connector request is in flight.');
+
+assert.ok(html.includes('<p style="margin:6px 0 10px">Off by default. When enabled, LifeLink periodically reviews relevant information') && !html.includes('<p class="sub" style="font-size:12px;margin:6px 0 10px">Off by default.'), 'the new permission notice must remain readable body copy rather than muted helper text.');
