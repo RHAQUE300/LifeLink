@@ -2605,6 +2605,27 @@ details:not(.task-outcomes-disclosure):not(.recent-open-disclosure)>summary:focu
   details:not(.task-outcomes-disclosure):not(.recent-open-disclosure)>summary::after,.bub-group-chevron,.todo-section-chevron,.todo-event-group-chevron{transition:none!important}
 }
 </style>
+<style id="lifelink-app-title-centering-final-v1">
+/* Centre the title itself, not a grid cell: symmetric inset keeps its midpoint
+   identical to the card midpoint while leaving the icon and disclosure visible. */
+#al .ll-app-tile>summary{position:relative!important}
+#al .ll-app-tile>summary>.ll-app-tile-copy{
+  position:absolute!important;inset:0!important;left:0!important;top:0!important;
+  transform:none!important;box-sizing:border-box!important;
+  display:flex!important;align-items:center!important;justify-content:center!important;
+  width:auto!important;max-width:none!important;min-width:0!important;
+  padding:0 56px!important;margin:0!important;text-align:center!important;
+  pointer-events:none!important;
+}
+#al .ll-app-tile>summary>.ll-app-tile-copy>.ll-app-tile-title{
+  display:block!important;box-sizing:border-box!important;width:100%!important;
+  max-width:100%!important;margin:0!important;text-align:center!important;
+  white-space:normal!important;overflow-wrap:anywhere!important;
+}
+@media(max-width:420px){
+  #al .ll-app-tile>summary>.ll-app-tile-copy{padding-right:48px!important;padding-left:48px!important}
+}
+</style>
 </head><body><div id="ll-startup-screen" role="status" aria-live="polite"><div class="ll-startup-inner"><div class="ll-startup-brand"><img src="./lifelink-logo.webp" alt=""><strong>LifeLink</strong></div><div class="ll-startup-status"><span id="ll-startup-label">Starting LifeLink…</span><div class="ll-startup-track"><i id="ll-startup-progress"></i></div></div></div></div>
 
 <header class="glass" id="app-header" style="display:none">
@@ -13984,27 +14005,7 @@ async function aiExportMessage(index,format){
       zip.file("mimetype",mimes[format],{compression:"STORE"});
       if(format==="epub"){
         zip.file("META-INF/container.xml",'<?xml version="1.0"?><container xmlns="urn:oasis:names:tc:opendocument:xmlns:container" version="1.0"><rootfiles><rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/></rootfiles></container>');
-        zip.file("OEBPS/chapter.xhtml",'<?xml version="1.0" encoding="UTF-8"?><html xmlns="http://www.w3.org/1999/xhtml"><head><title>LifeLink AI</title><style id="lifelink-app-title-centering-final-v1">
-/* Centre the title itself, not a grid cell: symmetric inset keeps its midpoint
-   identical to the card midpoint while leaving the icon and disclosure visible. */
-#al .ll-app-tile>summary{position:relative!important}
-#al .ll-app-tile>summary>.ll-app-tile-copy{
-  position:absolute!important;inset:0!important;left:0!important;top:0!important;
-  transform:none!important;box-sizing:border-box!important;
-  display:flex!important;align-items:center!important;justify-content:center!important;
-  width:auto!important;max-width:none!important;min-width:0!important;
-  padding:0 56px!important;margin:0!important;text-align:center!important;
-  pointer-events:none!important;
-}
-#al .ll-app-tile>summary>.ll-app-tile-copy>.ll-app-tile-title{
-  display:block!important;box-sizing:border-box!important;width:100%!important;
-  max-width:100%!important;margin:0!important;text-align:center!important;
-  white-space:normal!important;overflow-wrap:anywhere!important;
-}
-@media(max-width:420px){
-  #al .ll-app-tile>summary>.ll-app-tile-copy{padding-right:48px!important;padding-left:48px!important}
-}
-</style>
+        zip.file("OEBPS/chapter.xhtml",'<?xml version="1.0" encoding="UTF-8"?><html xmlns="http://www.w3.org/1999/xhtml"><head><title>LifeLink AI</title>
 </head><body>'+text.split(/\n+/).map(x=>'<p>'+aiEscapeXml(x)+'</p>').join("")+'</body></html>');
         zip.file("OEBPS/content.opf",'<?xml version="1.0"?><package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="id"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:identifier id="id">lifelink-ai-answer</dc:identifier><dc:title>LifeLink AI answer</dc:title><dc:language>en</dc:language></metadata><manifest><item id="chapter" href="chapter.xhtml" media-type="application/xhtml+xml"/></manifest><spine><itemref idref="chapter"/></spine></package>');
       }else{
