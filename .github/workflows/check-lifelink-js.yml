@@ -53,6 +53,7 @@ on:
       - 'lifelink-native-overlay.js'
       - 'lifelink-browser-vault.js'
       - 'lifelink-page-intelligence.js'
+      - 'lifelink-ai-governance.js'
       - 'lifelink-integrations.js'
       - 'lifelink-network.js'
       - 'lifelink-extensions.css'
