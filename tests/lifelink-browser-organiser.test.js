@@ -124,3 +124,14 @@ assert.ok(html.includes('now-aiOrganiserLastFullScanAt>=15*60*1000'),
   'deep connector scans must be rate-limited to fifteen minutes.');
 assert.ok(html.includes("S.aiOrganizer?.enabled===true?'checked':''"),
   'the settings control must reflect explicit opt-in, not an implicit enabled default.');
+
+assert.ok(html.includes('function aiOrganiserConsentIsCurrent(consentAt)'),
+  'connector and organiser work must revalidate the active consent generation.');
+assert.ok(html.includes('aiOrganiserAbortController.abort()'),
+  'pausing or revoking organiser consent must abort an in-flight AI request.');
+assert.ok(html.includes('signal:requestController.signal'),
+  'the organiser AI request must be cancellable when permission is withdrawn.');
+assert.ok(html.includes('if(opts.signal?.aborted)throw new Error'),
+  'an AI request cancelled while awaiting first-use approval must not be sent afterwards.');
+assert.ok(html.includes('if(!aiOrganiserConsentIsCurrent(consentAt))return'),
+  'connector ingestion must discard results if permission changes while a connector request is in flight.');
