@@ -2,8 +2,14 @@
 
 LifeLink Search is a first-party LifeLink app tile backed by an independent, domain-scoped public web index. It does not proxy Google or Bing and does not claim complete-web coverage. It starts with a small curated public-interest source collection plus domains deliberately contributed by users, crawls same-host links, respects robots.txt and builds its own index.
 
+## LifeLink interface integration
+
+Search is not a separate web page or a visual recreation of LifeLink. The Search tile navigates to the native `#/search` route in `index.html`. The existing application header, dock, AI / notifications / settings / account Islands, modal surfaces, typography, glass styles, colour scheme and user preferences remain the same live DOM and settings state as the rest of LifeLink. Changing Theme, Background, Glass blur, Glass opacity, Text size, Animations or Density in LifeLink Settings automatically changes the Search route because the existing `applyPrefs()` function applies those settings to the same document. Search reuses the existing authenticated Supabase client; it does not create a second login session.
+
 ## Components
-- search.html: standalone LifeLink app opened in the existing WebView2 workspace.
+- index.html#/search: native route inside the exact LifeLink single-page app shell. Search uses the same header, dock, Islands, global styles, controls and live `S.p` settings / `applyPrefs()` as every other LifeLink route.
+- lifelink-search-ui.js: Search UI and API controller. It reuses LifeLink's existing Supabase client/session and calls the authenticated Search endpoints.
+- search.html: compatibility redirect to `index.html#/search`; it does not contain a separate theme or UI.
 - lifelink-search-worker.js: crawler, safe URL handling, FTS query builder, authenticated API and AI answer orchestration.
 - migrations/0001_lifelink_search.sql: Cloudflare D1 schema and FTS5 index.
 - cloudflare-worker.js: independent /api/search routes; the previous Gemini-powered endpoint is removed.
@@ -41,4 +47,4 @@ Only public HTTP(S) HTML pages on a hostname explicitly contributed in the app a
 ## Honest coverage limits
 This is a real independent crawler/index foundation, not a Google-scale index. Initial coverage is limited to contributed domains. It does not yet ingest Common Crawl archives, crawl the whole web, index binary documents or provide image/video search. Those require separate scale-out work and resource/policy review.
 
-Run node tests/lifelink-search.test.mjs and the existing full LifeLink JavaScript workflow.
+Run `node tests/lifelink-search.test.mjs` and the existing full LifeLink JavaScript workflow. Search's API and full-text query remain independent of the shell; an empty index will honestly return no indexed results until the queued pages are crawled and indexed.
