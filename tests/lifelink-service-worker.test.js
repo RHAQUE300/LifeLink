@@ -121,7 +121,7 @@ async function dispatchFetch(request) {
   assert.match(await searchNavigationResponse.text(), /search\.html/,
     'standalone Search navigation loads its own page');
   const cachedSearchPage = await cachedShell.match('https://example.test/lifelink/search.html');
-  assert.match(await cachedSearchPage.text(), /search\.html/,
+  assert.match(await cachedSearchPage.clone().text(), /search\.html/,
     'standalone Search page is cached under its own URL');
   const cachedMainShell = await cachedShell.match('https://example.test/lifelink/');
   assert.match(await cachedMainShell.text(), /cached:/,
