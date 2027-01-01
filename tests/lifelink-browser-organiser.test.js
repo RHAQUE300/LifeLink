@@ -135,3 +135,5 @@ assert.ok(html.includes('if(opts.signal?.aborted)throw new Error'),
   'an AI request cancelled while awaiting first-use approval must not be sent afterwards.');
 assert.ok(html.includes('if(!aiOrganiserConsentIsCurrent(consentAt))return'),
   'connector ingestion must discard results if permission changes while a connector request is in flight.');
+
+assert.ok(html.includes('<p style="margin:6px 0 10px">Off by default. When enabled, LifeLink periodically reviews relevant information') && !html.includes('<p class="sub" style="font-size:12px;margin:6px 0 10px">Off by default.'), 'the new permission notice must remain readable body copy rather than muted helper text.');
