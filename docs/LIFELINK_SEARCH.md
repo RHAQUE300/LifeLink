@@ -9,17 +9,31 @@ LifeLink Search is a first-party LifeLink app tile backed by an independent, dom
 - cloudflare-worker.js: independent /api/search routes; the previous Gemini-powered endpoint is removed.
 - AI answers use the existing OpenRouter free-model route only. Basic indexed search works without an AI key.
 
-## Free Cloudflare setup
-1. Create a D1 database named lifelink-search in the account hosting the LifeLink API Worker.
-2. Apply: wrangler d1 migrations apply lifelink-search --remote.
-3. Add a D1 binding named LIFELINK_SEARCH_DB to the existing lifelink-api Worker.
-4. Add a Cron Trigger every 15 minutes. Each run processes at most five pages.
-5. Deploy cloudflare-worker.js and lifelink-search-worker.js.
+## Cloudflare setup and cost requirements
+
+D1 is available on both Cloudflare Workers Free and Workers Paid plans, subject to each plan's D1 quotas. The crawler/API runtime is a separate cost consideration.
+
+**Important: the existing `lifelink-api` Worker currently reports `usage_model: standard`. Cloudflare documents the Standard usage model as part of Workers Paid, which has a minimum account charge of US$5/month.** The connected Cloudflare session did not expose billing-read access, so the account's active subscription and spending limits could not be independently confirmed. No subscription was activated by this repository work. See the [official Workers pricing and limits](https://developers.cloudflare.com/workers/platform/pricing/).
+
+The current crawler processes up to five pages per scheduled invocation. Workers Free allows 10 ms CPU per invocation, including Cron Triggers; the current batch crawler has not been verified to fit that limit. Do not describe the current production configuration as zero-cost or enable recurring crawling on a Free plan without redesigning and measuring the per-invocation CPU usage.
+
+### Deployment steps (Workers Standard only, pending owner billing approval)
+1. Use the existing D1 database named `lifelink-search` in the account hosting the LifeLink API Worker.
+2. Apply: `wrangler d1 migrations apply lifelink-search --remote`.
+3. Keep the D1 binding named `LIFELINK_SEARCH_DB` on `lifelink-api`.
+4. Only after confirming the existing Workers Paid subscription is acceptable, configure the Cron Trigger (currently intended every 15 minutes; each run processes at most five pages).
+5. Deploy `cloudflare-worker.js` and `lifelink-search-worker.js`.
 6. Sign into LifeLink and open the Search tile. Until the binding and migration exist, Search shows a setup-required state rather than falling back to third-party or paid search.
 
-The repository intentionally does not add a wrangler.toml because the existing Worker is dashboard-managed and a guessed config could overwrite its production bindings.
+The repository intentionally does not add a `wrangler.toml` because the existing Worker is dashboard-managed and a guessed config could overwrite its production bindings.
 
-The migration includes a starter collection (MDN, Python documentation, NASA, NIST, WHO, NOAA, the Library of Congress and the UN). The scheduled crawler gradually processes these sources; robots.txt and availability may limit individual domains. The crawler refreshes only the seed page for a source after seven days; it does not reset every already-indexed child page during a refresh.
+### Current production status (2027-01-01)
+- D1 database and migration are present; eight curated seed URLs are queued.
+- No pages have been indexed yet.
+- Worker version 64 contains the independent Search API and legacy LifeLink AI response compatibility.
+- The Cron Trigger is intentionally disabled until the owner confirms the existing Workers Paid billing arrangement. No recurring crawler execution is active.
+
+The migration includes a starter collection (MDN, Python documentation, NASA, NIST, WHO, NOAA, the Library of Congress and the UN). The crawler refreshes only the seed page for a source after seven days; it does not reset every already-indexed child page during a refresh.
 
 ## Crawl policy
 Only public HTTP(S) HTML pages on a hostname explicitly contributed in the app are eligible. Crawling stays on that host, rejects cross-host redirects, follows robots.txt, rejects IP literals and local/internal hostnames, limits response size, link count, depth and pages per scheduled run, and backs off failed URLs. No Vault, browser history, cookies, credentials or private app content is indexed. Source submissions contribute to a shared index and may become searchable by other LifeLink users.
