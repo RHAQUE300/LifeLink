@@ -1,15 +1,16 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
+const readUtf8 = path => readUtf8(path).replace(/\r\n/g, '\n');
 const vm = require('node:vm');
 
-const html = fs.readFileSync('index.html', 'utf8');
-const desktop = fs.readFileSync('desktop/LifeLink.Desktop/MainWindow.xaml.cs', 'utf8');
-const desktopXaml = fs.readFileSync('desktop/LifeLink.Desktop/MainWindow.xaml', 'utf8');
-const inventory = fs.readFileSync('desktop/LifeLink.Desktop/DeviceInventory.cs', 'utf8');
-const protocol = fs.readFileSync('desktop/LifeLink.Desktop/DesktopProtocolRouter.cs', 'utf8');
-const vault = fs.readFileSync('lifelink-browser-vault.js', 'utf8');
-const desktopBuildWorkflow = fs.readFileSync('.github/workflows/build-desktop.yml', 'utf8');
-const macBuildWorkflow = fs.readFileSync('.github/workflows/build-macos.yml', 'utf8');
+const html = readUtf8('index.html');
+const desktop = readUtf8('desktop/LifeLink.Desktop/MainWindow.xaml.cs');
+const desktopXaml = readUtf8('desktop/LifeLink.Desktop/MainWindow.xaml');
+const inventory = readUtf8('desktop/LifeLink.Desktop/DeviceInventory.cs');
+const protocol = readUtf8('desktop/LifeLink.Desktop/DesktopProtocolRouter.cs');
+const vault = readUtf8('lifelink-browser-vault.js');
+const desktopBuildWorkflow = readUtf8('.github/workflows/build-desktop.yml');
+const macBuildWorkflow = readUtf8('.github/workflows/build-macos.yml');
 
 // Never repeat the destructive global activity cleanup.
 assert.equal(html.includes('runGlobalActivityCleanup'), false);
