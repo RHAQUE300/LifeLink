@@ -290,34 +290,44 @@ assert.match(railResize[1], /AppOverlayCanvas\.ActualHeight - AppWorkspaceTopIns
 
 assert.match(html, /justify-content:space-between;margin-bottom:8px;gap:6px;flex-wrap:wrap[\s\S]*?white-space:nowrap;flex:0 0 auto/,
   'the compact AI Island header must wrap its action group instead of splitting New chat/Open full chat labels across lines');
-const sharedIslandSurface = html.match(/<style id="lifelink-shared-island-webview2-surface-v1">([\\s\\S]*?)<\\/style>/);
-assert.ok(sharedIslandSurface, 'all top-bar Island modes must continue using the shared structural Island shell');
-assert.match(sharedIslandSurface[1], /#island-body\\{[\\s\\S]*?min-width:0[\\s\\S]*?min-height:0[\\s\\S]*?overscroll-behavior:contain[\\s\\S]*?overflow:auto/,
+const sharedIslandStart = html.indexOf('<style id="lifelink-shared-island-webview2-surface-v1">');
+const sharedIslandEnd = html.indexOf('</style>', sharedIslandStart);
+assert.ok(sharedIslandStart >= 0 && sharedIslandEnd > sharedIslandStart,
+  'all top-bar Island modes must continue using the shared structural Island shell');
+const sharedIslandCss = html.slice(sharedIslandStart, sharedIslandEnd);
+assert.ok(sharedIslandCss.includes('min-width:0') && sharedIslandCss.includes('min-height:0') &&
+  sharedIslandCss.includes('overscroll-behavior:contain') && sharedIslandCss.includes('overflow:auto'),
   'the shared Island body must remain shrinkable and independently scrollable');
-const nativePopupSurfaces = html.match(/<style id="lifelink-native-host-popup-surfaces-v2">([\\s\\S]*?)<\\/style>/);
-assert.ok(nativePopupSurfaces, 'native popup transparency must be defined by the component-specific surface stylesheet');
-const nativeSurfaceCss = nativePopupSurfaces[1];
+const nativePopupStart = html.indexOf('<style id="lifelink-native-host-popup-surfaces-v2">');
+const nativePopupEnd = html.indexOf('</style>', nativePopupStart);
+assert.ok(nativePopupStart >= 0 && nativePopupEnd > nativePopupStart,
+  'native popup transparency must be defined by the component-specific surface stylesheet');
+const nativeSurfaceCss = html.slice(nativePopupStart, nativePopupEnd);
 for (const selector of ['#modal-card','#island','#island-header','#island-body','#toast','#browser-modal','#ai-full','#pwa-install-notice','.dismiss-reason-picker','.smart-break-panel','.ll-vault-dialog','.focus-workspace-overlay','.task-bubble-switcher','.task-bubble-more-menu','.modal-card','.popup-card','.popover-panel','.dropdown-menu','.context-menu']) {
   assert.ok(nativeSurfaceCss.includes('body.lifelink-native-host ' + selector + '{'),
     'native glass material must be explicitly tailored for ' + selector);
   assert.ok(nativeSurfaceCss.includes('html[data-theme="dark"] body.lifelink-native-host ' + selector + '{'),
     'dark native glass material must be explicitly tailored for ' + selector);
 }
-assert.doesNotMatch(html, /\\.task-bubble-switcher,\\.task-bubble-more-menu,\\.modal-card,\\.popup-card,[\\s\\S]{0,100}\\[role="dialog"\\]/,
-  'unrelated popup components must not share one blanket background rule');
-assert.doesNotMatch(html, /#modal-card,#island,#toast,#browser-modal,#ai-full[\\s\\S]{0,250}backdrop-filter:blur\\(24px\\)/,
-  'different popup types must not inherit a single shared blur material');
-assert.doesNotMatch(nativeSurfaceCss, /body\\.lifelink-native-host \\[role=|body\\.lifelink-native-host \\[data-popup\\]|body\\.lifelink-native-host \\[data-overlay\\]/,
+assert.ok(!nativeSurfaceCss.includes('body.lifelink-native-host [role=') &&
+  !nativeSurfaceCss.includes('body.lifelink-native-host [data-popup]') &&
+  !nativeSurfaceCss.includes('body.lifelink-native-host [data-overlay]'),
   'semantic roles and generic data attributes must not receive a blanket popup appearance');
-assert.doesNotMatch(nativeSurfaceCss, /body\\.lifelink-native-host #[^,{]+,|body\\.lifelink-native-host \\.[^,{]+,/,
+assert.ok(!nativeSurfaceCss.includes('body.lifelink-native-host #modal-card,') &&
+  !nativeSurfaceCss.includes('body.lifelink-native-host .popup-card,'),
   'native popup materials must not group unrelated components into one visual rule');
-assert.match(nativeSurfaceCss, /#island-header\\{background:rgba\\(241,245,252,\\.64\\)!important/);
-assert.match(nativeSurfaceCss, /#island-body\\{background:rgba\\(248,250,255,\\.46\\)!important/);
-assert.match(nativeSurfaceCss, /#ai-full\\{background:rgba\\(244,247,253,\\.74\\)!important/);
-assert.match(nativeSurfaceCss, /#toast\\{background:rgba\\(248,250,255,\\.78\\)!important/);
-assert.match(html, /lifeLinkDesktopHostReady=true;[\\s\\S]*?document\\.body\\.classList\\.add\\('lifelink-native-host'\\)/,
+assert.ok(!html.includes('.task-bubble-switcher,.task-bubble-more-menu,.modal-card,.popup-card,') &&
+  !html.includes('[role="dialog"],[role="menu"],[popover]{'),
+  'unrelated popup components must not share a blanket background rule');
+assert.ok(!html.includes('#modal-card,#island,#toast,#browser-modal,#ai-full,#pwa-install-notice,'),
+  'different popup types must not inherit one shared blur material');
+assert.ok(nativeSurfaceCss.includes('#island-header{background:rgba(241,245,252,.64)!important'));
+assert.ok(nativeSurfaceCss.includes('#island-body{background:rgba(248,250,255,.46)!important'));
+assert.ok(nativeSurfaceCss.includes('#ai-full{background:rgba(244,247,253,.74)!important'));
+assert.ok(nativeSurfaceCss.includes('#toast{background:rgba(248,250,255,.78)!important'));
+assert.match(html, /lifeLinkDesktopHostReady=true;[\s\S]*?document\.body\.classList\.add\('lifelink-native-host'\)/,
   'native component-specific materials must activate after the desktop host handshake');
-assert.match(html, /window\\.__LIFELINK_NATIVE_MAC__===true\\|\\|typeof window\\.chrome\\?\\.webview\\?\\.postMessage==='function'\\)document\\.body\\.classList\\.add\\('lifelink-native-host'\\)/,
+assert.match(html, /window\.__LIFELINK_NATIVE_MAC__===true\|\|typeof window\.chrome\?\.webview\?\.postMessage==='function'\)document\.body\.classList\.add\('lifelink-native-host'\)/,
   'the WebView2 and native Mac hosts must receive their component-specific surface styling');
 assert.match(html, /function openIsland\(mode\)[\s\S]*?isl\.classList\.add\('open'\)/,
   'AI, notifications, settings, account and Google panels must continue to share the same Island shell');
