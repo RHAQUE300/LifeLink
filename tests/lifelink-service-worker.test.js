@@ -95,6 +95,8 @@ async function dispatchFetch(request) {
     'the Microsoft Contacts and OneNote workspace module is part of the offline application shell');
   assert.ok(coreUrls.includes('https://example.test/lifelink/lifelink-bubble-engine.js'),
     'the Bubble Engine module is part of the offline application shell');
+  assert.ok(coreUrls.includes('https://example.test/lifelink/search.html'),
+    'the standalone Search page is available in the offline shell');
   assert.ok(coreUrls.includes('https://example.test/lifelink/offline.html'),
     'the offline fallback page is precached');
 
