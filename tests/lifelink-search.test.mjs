@@ -96,7 +96,7 @@ assert.doesNotMatch(searchUi,/The independent index is connected and has .* acti
 
 assert.doesNotMatch(shell,/Discover the open web through LifeLink's independent index|Search results are grounded in pages LifeLink has actually indexed|LifeLink may crawl public HTML pages|Grounded in indexed source excerpts|Start with a question\. LifeLink searches pages it has actually indexed/,
   "the native Search page must not render grey explanatory descriptions");
-assert.ok(shell.includes('No indexed pages matched yet') && shell.includes('Pages indexed') && shell.includes('Public sources'),
+assert.ok(searchUi.includes('No indexed pages matched yet') && shell.includes('Pages indexed') && shell.includes('Public sources'),
   "Search must retain concise empty-result and index-count labels");
 assert.ok(!shell.includes('id="lks-index-note"') && !shell.includes('id="lks-answer-note"'),
   "Search must not render empty helper-note containers");
