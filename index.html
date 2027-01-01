@@ -10184,10 +10184,12 @@ async function refreshConnectedAccountSources(fullScan=false){
     if(!await ensureSupabaseClient())throw new Error("LifeLink connector sign-in is unavailable. Sign in again.");
     const deepScan=fullScan||aiOrganiserPendingDeepScan;
     aiOrganiserPendingDeepScan=false;
-    await Promise.all([
-      aiOrganiserCollectGoogle(freshSources,warnings,deepScan).catch(error=>warnings.push("Google: "+String(error&&error.message||error).slice(0,150))),
-      aiOrganiserCollectMicrosoft(freshSources,warnings,deepScan).catch(error=>warnings.push("Microsoft: "+String(error&&error.message||error).slice(0,150)))
-    ]);
+    const permissions=window.LifeLinkAIGovernance?.ensure(S)?.sourcePermissions||{};
+    const jobs=[];
+    if(permissions.google===true)jobs.push(aiOrganiserCollectGoogle(freshSources,warnings,deepScan).catch(error=>warnings.push("Google: "+String(error&&error.message||error).slice(0,150))));
+    if(permissions.microsoft===true)jobs.push(aiOrganiserCollectMicrosoft(freshSources,warnings,deepScan).catch(error=>warnings.push("Microsoft: "+String(error&&error.message||error).slice(0,150))));
+    if(!jobs.length)return;
+    await Promise.all(jobs);
     const state=S.aiOrganizer||(S.aiOrganizer={enabled:true,intervalSeconds:10,preferences:"",sourceHashes:{},lastChecked:0,lastRun:0});
     const hashes=state.sourceHashes||(state.sourceHashes={});
     const previous=Array.isArray(state.pendingConnectorSources)?state.pendingConnectorSources:[];
@@ -10233,7 +10235,9 @@ function aiOrganiserTokenSimilarity(left,right){
   return overlap/Math.max(1,Math.min(a.size,b.size));
 }
 function aiOrganiserCollectBrowser(sources){
-  const allowed=new Set(["bookmark","history","tab","download","page"]);
+  const permissions=window.LifeLinkAIGovernance?.ensure(S)?.sourcePermissions||{};
+  const allowed=new Set([...(permissions.browser===true?["bookmark","history","tab","download"]:[]),...(permissions.page===true?["page"]:[])]);
+  if(!allowed.size)return;
   const publicRecords=typeof lifeLinkBrowserPublicRead==="function"?lifeLinkBrowserPublicRead():[];
   const protectedRecords=typeof lifeLinkBrowserVaultIsUnlocked==="function"&&lifeLinkBrowserVaultIsUnlocked()&&Array.isArray(lifeLinkBrowserVaultRecords)?lifeLinkBrowserVaultRecords:[];
   const records=[...(Array.isArray(publicRecords)?publicRecords:[]),...protectedRecords]
@@ -10546,7 +10550,7 @@ async function runAIOrganiser(){
       })) : [];
     const taskFeedback=[...explicitTaskFeedback,...explicitCalendarFeedback,...passiveTaskFeedback,...passiveCalendarFeedback].slice(-60);
     const feedbackHash=aiOrganiserHash(JSON.stringify(taskFeedback));
-    const feedbackChanged=taskFeedback.length>0&&feedbackHash!==String(state.reviewedFeedbackHash||state.feedbackHash||"");
+    const feedbackChanged=taskContextAllowed&&taskFeedback.length>0&&feedbackHash!==String(state.reviewedFeedbackHash||state.feedbackHash||"");
     state.lastChecked=Date.now();
     if(!changed.length&&!feedbackChanged){
       state.pendingConnectorSources=(Array.isArray(state.pendingConnectorSources)?state.pendingConnectorSources:[])
@@ -10605,7 +10609,8 @@ async function runAIOrganiser(){
     }catch(error){throw new Error("AI organiser returned an unreadable plan. Changes were not marked as processed.")}
     const queuedResult=governance.queuePlan(S,parsed,sourcePayload,{now:Date.now(),createId:()=>uid(),feedbackChanged,feedbackHash});
     if(feedbackChanged)state.reviewedFeedbackHash=feedbackHash;
-    const processedHashes=new Map(sourcePayload.map(source=>[source.id,aiOrganiserHash(source.title+"|"+source.when+"|"+source.text)]));
+    (Array.isArray(parsed.calendarActivities)?parsed.calendarActivities:[]).forEach(decision=>{const source=sourcePayload.find(item=>item.id===String(decision?.sourceId||""));if(source&&source.kind==="event")eventReviewHashes[source.id]=source.hash;});
+    const processedHashes=new Map(sourcePayload.map(source=>[source.id,source.hash]));
     for(const source of sourcePayload)hashes[source.id]=processedHashes.get(source.id);
     if(Array.isArray(state.pendingConnectorSources)){
       state.pendingConnectorSources=state.pendingConnectorSources.filter(source=>processedHashes.get(source.id)!==source.hash);
