@@ -66,9 +66,11 @@ assert.match(html,/microsoftSyncItemLink\(task,account,"task"\)/);
 assert.match(html,/microsoftSyncItemLink\(event,account,"event"\)/);
 assert.doesNotMatch(html,/const accountResults=await Promise\.allSettled\(accounts\.map/);
 assert.match(html, /data-a="microsoftsyncevents"/);
-assert.ok(html.includes("Automatic two-way sync currently covers LifeLink tasks") &&
-  html.includes("not yet continuously mirrored both ways"),
-  "the Microsoft sync UI must clearly distinguish active task/calendar sync from connector-only services");
+assert.ok(html.includes("Enable two-way Microsoft To Do task sync") &&
+  html.includes("Enable two-way Outlook Calendar sync"),
+  "the Microsoft sync UI must retain direct controls for its supported two-way sync paths");
+assert.doesNotMatch(html,/Automatic two-way sync currently covers LifeLink tasks|not yet continuously mirrored both ways/,
+  "Microsoft sync scope must not be explained in muted helper paragraphs");
 assert.ok(html.includes("No active Microsoft 365 connection is available"),
   "a missing unified Microsoft 365 account must be surfaced as an actionable sync error");
 assert.ok(html.includes("queueGoogleCalendarMirror(local)"),
