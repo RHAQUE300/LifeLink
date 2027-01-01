@@ -87,6 +87,8 @@ async function dispatchFetch(request) {
   const coreUrls = [...cachedShell.entries.keys()];
   assert.ok(coreUrls.includes('https://example.test/lifelink/lifelink-ui-state.js'),
     'the UI-state module is part of the offline application shell');
+  assert.ok(coreUrls.includes('https://example.test/lifelink/lifelink-ai-governance.js'),
+    'the AI governance module is part of the offline application shell');
   assert.ok(coreUrls.includes('https://example.test/lifelink/lifelink-resource-index.js'),
     'the Resource Index module is part of the offline application shell');
   assert.ok(coreUrls.includes('https://example.test/lifelink/lifelink-resource-graph.js'),
