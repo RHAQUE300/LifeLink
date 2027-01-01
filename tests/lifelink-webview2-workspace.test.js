@@ -297,7 +297,7 @@ assert.match(nativeOverlay, /style\.position === 'absolute'[\s\S]*?zIndex >= 10/
   'nested absolute popup panels must be included alongside fixed LifeLink overlays');
 assert.match(nativeOverlay, /\[role="alertdialog"\][\s\S]*?\[data-overlay\]/,
   'semantic dialogs and custom prompt surfaces must be discoverable without feature-specific IDs');
-assert.match(nativeOverlay, /style\\.position === 'fixed'[\\s\\S]*?zIndex >= 40/,
+assert.match(nativeOverlay, /style\.position === 'fixed'[\s\S]*?zIndex >= 40/,
   'only fixed overlays above the shell stacking threshold may be raised above native browser panes');
 assert.match(nativeOverlay, /getAnimations\(\)/,
   'native overlay geometry must stay synchronized during CSS transitions');
