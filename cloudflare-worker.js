@@ -1,3 +1,4 @@
+import { handleLifeLinkSearchRequest, runLifeLinkSearchCrawler } from "./lifelink-search-worker.js";
 const ALLOWED_ORIGIN = "https://rhaque300.github.io";
 
 const corsHeaders = {
@@ -1363,6 +1364,9 @@ async function composioGoogleRoute(request, env, url, user) {
 }
 
 export default {
+  async scheduled(controller, env, ctx) {
+    ctx.waitUntil(runLifeLinkSearchCrawler(env).catch(error => console.error("LifeLink Search scheduled crawl failed:", error?.message || error)));
+  },
   async fetch(request, env) {
     const origin = request.headers.get("Origin");
     const url = new URL(request.url);
@@ -1472,35 +1476,13 @@ export default {
       return new Response(upstream.body, { status: upstream.status, headers: responseHeaders });
     }
 
-    // Shared authenticated web search endpoint for AI and other LifeLink features.
-    if (url.pathname === "/api/search") {
-      if (request.method !== "POST") return json({ error: "Method not allowed" }, 405);
-      const user = await verifyUser(request, env);
-      if (!user) return json({ error: "Authentication required" }, 401);
-      if (!env.GEMINI_API_KEY) return json({ error: "Live web search is not configured" }, 503);
-      if (!env.MY_RATE_LIMITER) return json({ error: "Rate limiter is not configured" }, 500);
-      const { success } = await env.MY_RATE_LIMITER.limit({ key: user.id });
-      if (!success) return json({ error: "Rate limit exceeded. Please try again in one minute." }, 429);
-      const contentLength = Number(request.headers.get("Content-Length") || 0);
-      if (contentLength > 10000) return json({ error: "Request too large" }, 413);
-      let body;
-      try { body = await request.json(); } catch { return json({ error: "Invalid JSON" }, 400); }
-      const query = typeof body.query === "string" ? body.query.trim() : "";
-      if (query.length < 3 || query.length > 1200) return json({ error: "Search query must be between 3 and 1,200 characters" }, 400);
-      try {
-        const result = await searchWithGemini([{ role: "user", content: query }], env);
-        return json({
-          query,
-          text: result.text,
-          sources: result.citations,
-          provider: "gemini-3.1-flash-lite",
-          webSearch: true
-        });
-      } catch (error) {
-        console.error("LifeLink web search endpoint failed:", error.message);
-        return json({ error: "Live web search is temporarily unavailable" }, 502);
-      }
-    }
+    // First-party independent LifeLink Search index (no Google/Bing proxy or paid fallback).
+    const lifeLinkSearchResponse = await handleLifeLinkSearchRequest(request, env, url, {
+      verifyUser,
+      json,
+      answerWithFreeAI: env.OPENROUTER_API_KEY ? (messages) => PROVIDERS.openrouter(messages, env) : null
+    });
+    if (lifeLinkSearchResponse) return lifeLinkSearchResponse;
 
     // Unified Google Workspace connection through the Composio Google Super toolkit.
     if (url.pathname.startsWith("/api/google/composio/")) {
