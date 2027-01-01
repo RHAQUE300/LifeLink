@@ -303,6 +303,10 @@ for (const selector of ['#modal-card','#island','#island-header','#island-body',
   assert.ok(nativeSurfaceCss.includes('html[data-theme="dark"] body.lifelink-native-host ' + selector + '{'),
     'dark native glass material must be explicitly tailored for ' + selector);
 }
+assert.doesNotMatch(html, /\\.task-bubble-switcher,\\.task-bubble-more-menu,\\.modal-card,\\.popup-card,[\\s\\S]{0,100}\\[role="dialog"\\]/,
+  'unrelated popup components must not share one blanket background rule');
+assert.doesNotMatch(html, /#modal-card,#island,#toast,#browser-modal,#ai-full[\\s\\S]{0,250}backdrop-filter:blur\\(24px\\)/,
+  'different popup types must not inherit a single shared blur material');
 assert.doesNotMatch(nativeSurfaceCss, /body\\.lifelink-native-host \\[role=|body\\.lifelink-native-host \\[data-popup\\]|body\\.lifelink-native-host \\[data-overlay\\]/,
   'semantic roles and generic data attributes must not receive a blanket popup appearance');
 assert.doesNotMatch(nativeSurfaceCss, /body\\.lifelink-native-host #[^,{]+,|body\\.lifelink-native-host \\.[^,{]+,/,
