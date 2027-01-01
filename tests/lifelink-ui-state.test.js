@@ -653,6 +653,6 @@ assert.ok(worker.includes('lifelink-resource-graph.js'),
   'the offline shell must precache the shared Resource Graph module.');
 assert.ok(worker.includes('lifelink-microsoft-workspace.js'),
   'the offline shell must precache the Microsoft workspace module.');
-assert.ok(worker.includes('v43-app-title-left-no-descriptions'),
+assert.ok(worker.includes('v44-component-specific-popup-materials'),
   'the shell cache version must advance when the Task Bubble reference layout changes.');
 
