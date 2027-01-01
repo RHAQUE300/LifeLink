@@ -5212,7 +5212,7 @@ function lpeShowExternalFallback(target,app,reason){
  if(!panel||!safeUrl)return;
  const name=String(app?.name||new URL(safeUrl).hostname).slice(0,180);
  const explanation=String(reason||'This browser could not safely retrieve the website content.').slice(0,500);
- panel.innerHTML='<article class="lpe-native-article"><div class="sub" style="font-size:11px;margin-bottom:10px">LifeLink · browser-only preview</div><h1>'+esc(name)+'</h1><div class="lpe-native-notice"><span><b>This site cannot be reconstructed in this browser.</b><br>'+esc(explanation)+'</span></div><p style="margin-top:20px"><a class="btn pri" href="'+esc(safeUrl)+'" target="_blank" rel="noopener noreferrer">↗ Open original website</a></p><p class="sub" style="font-size:11px;margin-top:18px;overflow-wrap:anywhere">'+esc(safeUrl)+'</p></article>';
+ panel.innerHTML='<article class="lpe-native-article"><div class="sub" style="font-size:11px;margin-bottom:10px">LifeLink · browser-only preview</div><h1>'+esc(name)+'</h1><div class="lpe-native-notice"><b>Preview unavailable.</b></div><p style="margin-top:20px"><a class="btn pri" href="'+esc(safeUrl)+'" target="_blank" rel="noopener noreferrer">↗ Open original website</a></p></article>';
  panel.style.display='block';
  const status=$('#browser-status');if(status)status.textContent='Site requires the native website runtime';
  const mode=$('#browser-mode-label');if(mode)mode.textContent='Native website runtime unavailable';
