@@ -10485,7 +10485,7 @@ async function runAIOrganiser(){
       const task=(S.tasks||[]).find(item=>item.id===String(proposal.taskId||""));
       const cited=validCitations(proposal.sourceIds),confidence=Number(proposal.confidence);
       const hasActionablePage=cited.some(source=>source.kind==="browser-page"&&/\b(deadline|due date|submit|submission|assignment|required|must complete|need to|action required|apply by|upload by|respond by|register by)\b/i.test(source.text));
-      if(!task||task.done||!cited.length||(!cited.some(source=>!String(source.kind||"").startsWith("browser-"))&&!hasActionablePage)||!Number.isFinite(confidence)||confidence<0.78){skipped.push("invalid task update or browser-only evidence");continue}
+      if(!window.LifeLinkAIGovernance.isSourceAllowed("tasks",sourcePermissions)||!task||task.done||!cited.length||(!cited.some(source=>!String(source.kind||"").startsWith("browser-"))&&!hasActionablePage)||!Number.isFinite(confidence)||confidence<0.78){skipped.push("task access disabled or invalid task update evidence");continue}
       if(!task.aiSourceHashes||typeof task.aiSourceHashes!=='object')task.aiSourceHashes={};
       const fresh=cited.filter(source=>task.aiSourceHashes[source.id]!==aiOrganiserHash(source.title+'|'+source.when+'|'+source.text));
       if(!fresh.length)continue;
@@ -10518,7 +10518,7 @@ async function runAIOrganiser(){
       const title=String(proposal&&proposal.title||"").trim().replace(/\s+/g," ").slice(0,120);
       const cited=validCitations(proposal.sourceIds),confidence=Number(proposal&&proposal.confidence);
       const hasActionablePage=cited.some(source=>source.kind==="browser-page"&&/\b(deadline|due date|submit|submission|assignment|required|must complete|need to|action required|apply by|upload by|respond by|register by)\b/i.test(source.text));
-      if(!title||!cited.length||(!cited.some(source=>!String(source.kind||"").startsWith("browser-"))&&!hasActionablePage)||!Number.isFinite(confidence)||confidence<0.78){skipped.push("invalid, weak or browser-only task evidence");continue}
+      if(!window.LifeLinkAIGovernance.isSourceAllowed("tasks",sourcePermissions)||!title||!cited.length||(!cited.some(source=>!String(source.kind||"").startsWith("browser-"))&&!hasActionablePage)||!Number.isFinite(confidence)||confidence<0.78){skipped.push("task access disabled or invalid task evidence");continue}
       if(cited.every(source=>acceptedSourceIds.has(source.id)))continue;
       const due=String(proposal.due||"").trim(),dueEvidence=String(proposal.dueEvidence||"").trim();
       if(due&&(!/^\d{4}-\d{2}-\d{2}$/.test(due)||Number.isNaN(Date.parse(due+"T00:00:00Z"))||new Date(due+"T00:00:00Z").toISOString().slice(0,10)!==due||!dueEvidence||!cited.some(source=>source.text.toLowerCase().includes(dueEvidence.toLowerCase())))){skipped.push("unsupported task deadline");continue}
@@ -10545,7 +10545,7 @@ async function runAIOrganiser(){
     const completedByEvidence=[];
     for(const proposal of (Array.isArray(parsed.completions)?parsed.completions:[]).slice(0,8)){
       const task=(S.tasks||[]).find(item=>String(item.id)===String(proposal.taskId||""));
-      if(!task||task.done||!aiOrganiserCompletionEvidenceIsValid(task,proposal,sourceById)){skipped.push("submission completion lacked authoritative source confirmation");continue}
+      if(!window.LifeLinkAIGovernance.isSourceAllowed("tasks",sourcePermissions)||!task||task.done||!aiOrganiserCompletionEvidenceIsValid(task,proposal,sourceById)){skipped.push("task access disabled or submission completion lacked authoritative source confirmation");continue}
       const sources=validCitations(proposal.sourceIds);
       if(window.LifeLinkAIGovernance.actionRequiresApproval('completeTask',state.actionPolicy)){
         if(!Array.isArray(state.pendingApprovals))state.pendingApprovals=[];
