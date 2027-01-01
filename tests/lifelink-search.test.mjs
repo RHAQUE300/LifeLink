@@ -74,7 +74,7 @@ assert.ok(!redirect.includes("YOUR INDEPENDENT WEB INDEX") && !redirect.includes
   "search.html must no longer ship a separately styled interface");
 
 new vm.Script(searchUi,{filename:"lifelink-search-ui.js"});
-assert.ok(searchUi.includes("ensureSupabaseClient()") && searchUi.includes("supabaseClient.auth.getSession()"),
+assert.ok(searchUi.includes("ensureSupabaseClient()") && searchUi.includes("typeof supabaseClient !== \'undefined\' ? supabaseClient : null") && searchUi.includes("client.auth.getSession()"),
   "Search must reuse the existing LifeLink authenticated Supabase session");
 assert.ok(!searchUi.includes("createClient("),
   "Search must not create a second Supabase client or separate auth state");
