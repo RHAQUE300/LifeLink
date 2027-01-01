@@ -284,3 +284,7 @@ assert.doesNotMatch(html,/AI suggestions are previewed before applying|Only app 
   'the Apps shelf must not render muted AI privacy/process explanatory copy');
 assert.ok(html.includes("description:String(app.detail||app.description||'').slice(0,160)"),
   'the AI organiser must continue to receive short app descriptions');
+assert.doesNotMatch(html,/Protect sensitive browser data with a private passphrase|Use at least 12 characters and keep your passphrase safe|Check GitHub Releases for the latest LifeLink Desktop version|Optional device-local webpage screenshots for Recents|This slider controls LifeLink interaction sounds and ambience only|LifeLink is checking this note for clear actions/,
+  'the main app must not restore muted explanatory paragraphs');
+assert.ok(html.includes('id="ll-vault-dialog-error"') && html.includes('id="lifelink-desktop-update-status"'),
+  'removing helper copy must preserve Vault errors and live desktop update status');
