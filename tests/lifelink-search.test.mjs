@@ -62,6 +62,8 @@ const integrations=fs.readFileSync(new URL("../lifelink-integrations.js",import.
 assert.ok(integrations.includes("lifelink.app-settings.v1"),"the main LifeLink app must persist its active appearance for standalone apps");
 assert.ok(integrations.includes("lifelink.app-settings"),"the main LifeLink app must broadcast appearance changes live");
 assert.ok(integrations.includes("MutationObserver"),"appearance changes must be propagated automatically when app settings change");
+assert.ok(!integrations.includes("if (event.key === key) publish()"),"a second app tab must not overwrite newer shared settings with its stale appearance");
+assert.ok(page.includes("event.origin!==location.origin"),"Search must reject cross-origin appearance messages");
 assert.ok(page.includes("applyAppSettings"),"LifeLink Search must consume the shared app appearance settings");
 assert.ok(page.includes("new BroadcastChannel(CHANNEL_NAME)"),"LifeLink Search must update while it is open when app settings change");
 assert.ok(page.includes('data-theme=dark'),"Search must use the LifeLink dark appearance tokens");
