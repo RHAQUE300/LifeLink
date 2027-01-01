@@ -17,6 +17,23 @@ assert.deepEqual(Array.from(governance.SOURCE_KEYS), ["calendar", "browser", "pa
 for (const key of governance.SOURCE_KEYS) assert.equal(organiser.sourcePermissions[key], false, key + " must default to denied");
 assert.equal(governance.canUseTaskContext(state), false);
 
+const migrationState = {
+  aiOrganizer: {
+    pendingConnectorSources: [
+      { id: "google:mail:1", service: "Google Gmail", kind: "email", title: "Old mail" },
+      { id: "local:unknown:1", service: "Unknown", kind: "unclassified", title: "Unknown" }
+    ],
+    pendingApprovals: [{
+      id: "old-review", type: "task-create", title: "Old suggestion",
+      sources: [{ id: "google:mail:1", service: "Google Gmail", kind: "email" }]
+    }]
+  }
+};
+governance.ensure(migrationState);
+assert.equal(migrationState.aiOrganizer.pendingConnectorSources.length, 0, "legacy connector snapshots must be purged when no source permissions have been granted");
+assert.equal(migrationState.aiOrganizer.pendingApprovals.length, 0, "legacy pending actions must be purged when their source permission is absent");
+assert.equal(migrationState.aiOrganizer.approvalHistory[0].details, "Source permission not granted");
+
 const sources = [
   { id: "cal-1", service: "LifeLink Calendar", kind: "event", title: "Study", text: "Study for the exam" },
   { id: "google-1", service: "Google Calendar", kind: "event", title: "Meeting", text: "Team meeting" },
