@@ -14,6 +14,16 @@ assert.ok(appsRendererStart >= 0 && appsRendererEnd > appsRendererStart,
 const appsRenderer = html.slice(appsRendererStart, appsRendererEnd);
 assert.match(appsRenderer, /tabs\.querySelectorAll\('\.ll-app-drawer-tab\[data-i\]'\)/,
   'Apps tabs must be resolved from the drawer after its markup is rendered');
+assert.doesNotMatch(appsRenderer, /data-i="resources"|app-tab-resources/,
+  'the Apps drawer must not expose a Resources tab');
+assert.match(appsRenderer, /\['mine','discover','connectors','browser','device'\]\.includes\(U\.appTab\)/,
+  'stale Resources tab state must safely fall back to My apps');
+assert.ok(html.includes('grid-template-columns:repeat(5,66px)') &&
+  html.includes('grid-template-columns:repeat(5,minmax(0,1fr))'),
+  'the five remaining Apps tabs must fit desktop and responsive layouts');
+assert.ok(html.includes('function lifeLinkSyncResourceIndexSources(') &&
+  html.includes('window.LifeLinkResourceIndex'),
+  'removing the Apps tab must preserve the shared Resource Index used by Bubble linking');
 assert.match(appsRenderer, /const count=tabs\.querySelector\('#app-count'\)/,
   'the My Apps count must be resolved from the current drawer');
 for (const staleReference of [
@@ -129,21 +139,8 @@ assert.ok(desktopWindow.includes('iconDataUri = app.IconDataUri'),
   'the desktop bridge must provide native app icons to the shared UI');
 
 
-assert.ok(html.includes('data-i="resources" id="app-tab-resources"'), 'Apps must expose the Resource Index as a first-class tab');
-assert.ok(html.includes('grid-template-columns:repeat(6,66px)') && html.includes('grid-template-columns:repeat(6,minmax(0,1fr))'), 'the six Apps tabs must fit desktop and responsive layouts');
-assert.ok(html.includes("if(U.appTab==='resources')") &&
-  html.includes('const index=window.LifeLinkResourceIndex') &&
-  html.includes("const query=U.resourceQuery||'',availability=U.resourceAvailability||'all'") &&
-  html.includes('index.list(S,{query})'),
-  'the Resource Index tab must render indexed resources, support searching and filter availability');
-assert.ok(html.includes("resourceopen:()=>") && html.includes("openBrowser(resource.url"),
-  'a resource entry must open its original destination through the shared Workspace Runtime');
-assert.ok(html.includes("resourcefilter:()=>") && html.includes("resource.sourceObservations") && html.includes("resourceadd:()=>") && html.includes("resourcelink:()=>") && html.includes("resourceunlink:()=>") && html.includes("resourcerename:()=>"),
-  'resource search and source-availability metadata must be visible in the Apps Resource Index');
 
 
-assert.ok(html.includes("Suggested Bubble links") && html.includes("resourcesuggestionaccept:()=>") && html.includes("resourcesuggestiondismiss:()=>"),
-  'ambiguous Resource Index matches must be reviewable and reversible from the Apps UI');
 console.log('LifeLink app shelf, Resource Index and shared icon tests passed.');
 
 assert.ok(html.includes("ll-app-tile-mode-'+(mode==='discover'?'discover':'compact')"), 'app tiles must distinguish Discover from compact shelf tiles');

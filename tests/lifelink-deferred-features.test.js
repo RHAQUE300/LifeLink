@@ -183,11 +183,11 @@ assert.ok(!idxContent.includes('bubbleSuggestionAccept'), 'Automatic Bubble link
 // Connectors layout, multi-account Composio ingestion and guaranteed refresh cadence.
 const drawerCssStart = appSource.indexOf('<style id="lifelink-app-drawer-browser-layout-v1">');
 const drawerCssEnd = appSource.indexOf('</style>', drawerCssStart);
-assert.ok(drawerCssStart >= 0 && drawerCssEnd > drawerCssStart, 'Six-tab drawer layout must remain testable.');
+assert.ok(drawerCssStart >= 0 && drawerCssEnd > drawerCssStart, 'Five-tab drawer layout must remain testable.');
 const drawerCss = appSource.slice(drawerCssStart, drawerCssEnd);
-assert.ok(drawerCss.includes('grid-template-columns:repeat(6,66px)'), 'Desktop App navigation must keep all six circular selectors on one row.');
-assert.ok(drawerCss.includes('grid-template-columns:repeat(6,minmax(0,1fr))'), 'Responsive App navigation must keep all six circular selectors on one row.');
-assert.doesNotMatch(drawerCss, /grid-template-columns:repeat\(5,/, 'No breakpoint may wrap the sixth circular selector onto a second row.');
+assert.ok(drawerCss.includes('grid-template-columns:repeat(5,66px)'), 'Desktop App navigation must keep all five circular selectors on one row.');
+assert.ok(drawerCss.includes('grid-template-columns:repeat(5,minmax(0,1fr))'), 'Responsive App navigation must keep all five circular selectors on one row.');
+assert.doesNotMatch(drawerCss, /grid-template-columns:repeat\(6,/, 'No breakpoint may retain a sixth circular selector after the Resources tab is removed.');
 
 const connectorsStart = appSource.indexOf("if(U.appTab==='connectors'){");
 const connectorsEnd = appSource.indexOf("if(U.appTab==='device'){", connectorsStart);
