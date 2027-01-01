@@ -152,7 +152,7 @@ assert.doesNotMatch(html, /ll-app-tile-status|status\.textContent=stateText\|\|'
 assert.doesNotMatch(html,/subtitle\.className='ll-app-tile-subtitle'|detail\.className='sub';const description=String\(app\.detail\|\|app\.url/,
   'app cards must not render app descriptions or category/description subtitles in Discover');
 const appCardStart=html.indexOf('function appCardNode(');
-const appCardEnd=html.indexOf('\\nfunction ',appCardStart+1);
+const appCardEnd=html.indexOf('function ',appCardStart+1);
 const appCardRenderer=html.slice(appCardStart,appCardEnd<0?undefined:appCardEnd);
 assert.ok(appCardRenderer.includes('copy.append(title);') && !appCardRenderer.includes('copy.append(title,subtitle)'),
   'every app card mode must render only the app title in its heading');
