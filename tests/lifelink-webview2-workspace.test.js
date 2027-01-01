@@ -44,11 +44,11 @@ for (const selector of ['#modal-card','#island','#island-header','#island-body',
   assert.ok(nativeSurface.includes('html[data-theme="dark"] body.lifelink-native-host ' + selector + '{'),
     'dark native surface treatment must be individually defined for ' + selector);
 }
-assert.ok(nativeSurface.includes('#island-header{background:rgba(241,245,252,.64)!important') &&
-  nativeSurface.includes('#island-body{background:rgba(248,250,255,.46)!important'),
+assert.ok(nativeSurface.includes('#island-header{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;background:rgba(241,245,252,.64)!important') &&
+  nativeSurface.includes('#island-body{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;background:rgba(248,250,255,.46)!important'),
   'the shared Island header and body must retain their distinct layered fills');
-assert.ok(nativeSurface.includes('#ai-full{background:rgba(244,247,253,.74)!important') &&
-  nativeSurface.includes('#toast{background:rgba(248,250,255,.78)!important'),
+assert.ok(nativeSurface.includes('#ai-full{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;background:rgba(244,247,253,.74)!important') &&
+  nativeSurface.includes('#toast{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;background:rgba(248,250,255,.78)!important'),
   'the full AI window and toast must retain distinct component-specific fills');
 assert.ok(!nativeSurface.includes('[role="dialog"]') && !nativeSurface.includes('[role="menu"]') &&
   !nativeSurface.includes('[popover]') && !nativeSurface.includes('[data-popup]'),
