@@ -97,3 +97,26 @@ assert.ok(html.includes('message.webUrl||message.web_url||channel.webUrl||chat.w
 assert.ok(html.includes('"teams-message":6'));
 assert.ok(html.includes('Teams chat and channel messages may contain direct requests'));
 console.log('LifeLink Vault and browser-intelligence regression tests passed.');
+
+const freshDefaults = html.slice(html.indexOf('function freshUserData('), html.indexOf('\nlet currentEmail'));
+assert.ok(freshDefaults.includes('aiOrganizer:{enabled:false,intervalSeconds:60,automationConsentVersion:0'),
+  'automatic organisation must be disabled by default for new accounts.');
+const loadMigration = html.slice(html.indexOf('function loadUserSession()'), html.indexOf('\ntry{loadUserSession();'));
+assert.ok(loadMigration.includes('S.aiOrganizer.automationConsentVersion===1&&S.aiOrganizer.enabled===true'),
+  'legacy organiser state must not silently inherit automatic processing without the new consent version.');
+assert.ok(loadMigration.includes('S.aiOrganizer.intervalSeconds=60'),
+  'the persisted organiser polling interval must be normalised to one minute.');
+assert.ok(html.includes("askConfirm('Enable automatic organisation'"),
+  'enabling automatic organisation must require an explicit, informative confirmation.');
+assert.ok(html.includes('function lifeLinkRevokeAIOrganiserConsent()'),
+  'users must be able to revoke automatic organiser context permission.');
+assert.ok(html.includes('S.aiOrganizer.pendingConnectorSources=[]') &&
+  html.includes('S.aiOrganizer.googleMessagePreviewHashes={}') &&
+  html.includes('S.aiOrganizer.microsoftMessagePreviewHashes={}'),
+  'revoking permission must clear queued connector content and source preview caches.');
+assert.ok(html.includes('aiOrganiserTimer=setInterval(poll,60000)'),
+  'background organiser checks must not poll every ten seconds.');
+assert.ok(html.includes('now-aiOrganiserLastFullScanAt>=15*60*1000'),
+  'deep connector scans must be rate-limited to fifteen minutes.');
+assert.ok(html.includes("S.aiOrganizer?.enabled===true?'checked':''"),
+  'the settings control must reflect explicit opt-in, not an implicit enabled default.');
