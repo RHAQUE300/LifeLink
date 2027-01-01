@@ -594,6 +594,7 @@ for (const selector of [
 assert.ok(canonicalDisclosureCss.includes('padding:13px 15px!important') &&
   canonicalDisclosureCss.includes('margin:0 0 0 auto!important') &&
   canonicalDisclosureCss.includes('background:transparent!important') &&
+  canonicalDisclosureCss.includes('.bub-group,.todo-section,.todo-event-group') &&
   canonicalDisclosureCss.includes('text-align:left!important'),
   'disclosure headers must preserve To Do geometry while allowing the full card to carry hover shading');
 assert.ok(canonicalDisclosureCss.includes('background:rgba(120,130,150,.065)!important') &&
