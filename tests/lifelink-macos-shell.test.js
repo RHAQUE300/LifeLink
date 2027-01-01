@@ -35,12 +35,14 @@ assert.ok(workflow.includes('LifeLink-macOS-Universal-Portable.zip'),
   'the workflow must keep a portable app ZIP as a fallback');
 assert.ok(workflow.includes('ditto -c -k --sequesterRsrc --keepParent'),
   'the portable ZIP must preserve macOS app-bundle metadata');
-assert.ok(workflow.includes('  release:\n    types: [published]'),
-  'every published LifeLink release must trigger a universal macOS build');
+assert.ok(workflow.includes('  workflow_run:\n    workflows: ["Release LifeLink Desktop (Windows)"]\n    types: [completed]\n    branches: [main]') &&
+  workflow.includes("github.event.workflow_run.conclusion == 'success'"),
+  'every successful Windows release workflow must trigger a universal macOS build');
 assert.ok(workflow.includes("      - 'macos/**'") &&
   workflow.includes("      - '.github/workflows/build-macos.yml'"),
   'macOS host and packaging changes must trigger a universal rebuild');
 assert.ok(workflow.includes('EVENT_RELEASE_TAG') &&
+  workflow.includes('"$GITHUB_EVENT_NAME" == "workflow_run"') &&
   workflow.includes('gh release list --repo RHAQUE300/LifeLink --limit 1'),
   'automatic builds must attach to the exact published release or latest release after macOS-only changes');
 assert.ok(readme.includes('LifeLink-macOS-Universal.dmg'),
