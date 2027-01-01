@@ -19,7 +19,7 @@ LifeLink Search is a first-party LifeLink app tile backed by an independent, dom
 
 The repository intentionally does not add a wrangler.toml because the existing Worker is dashboard-managed and a guessed config could overwrite its production bindings.
 
-The migration includes a starter collection (MDN, Python documentation, NASA, NIST, WHO, NOAA, the Library of Congress and the UN). The scheduled crawler gradually processes these sources; robots.txt and availability may limit individual domains. Completed indexed pages are eligible for scheduled refresh.
+The migration includes a starter collection (MDN, Python documentation, NASA, NIST, WHO, NOAA, the Library of Congress and the UN). The scheduled crawler gradually processes these sources; robots.txt and availability may limit individual domains. The crawler refreshes only the seed page for a source after seven days; it does not reset every already-indexed child page during a refresh.
 
 ## Crawl policy
 Only public HTTP(S) HTML pages on a hostname explicitly contributed in the app are eligible. Crawling stays on that host, rejects cross-host redirects, follows robots.txt, rejects IP literals and local/internal hostnames, limits response size, link count, depth and pages per scheduled run, and backs off failed URLs. No Vault, browser history, cookies, credentials or private app content is indexed. Source submissions contribute to a shared index and may become searchable by other LifeLink users.
