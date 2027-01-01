@@ -45,6 +45,10 @@ assert.match(html, /function recentlyOpenedHtml\(expanded=false\)/,
   'the responsive preview styles must continue to target the native desktop Recents UI');
 assert.doesNotMatch(html,/AI suggestions are previewed before applying|Only app names, categories and short descriptions are shared; app URLs, credentials and connected account contents are excluded|Use a focused session while working through your recovery sequence|Connect your accounts once\./,
   'main workspace must not render the muted explanatory copy removed from settings, recovery and Apps');
+assert.doesNotMatch(html,/Events sync directly with your primary Google Calendar|Syncs with Notes tab|LifeLink needs \$\{access\.missing\.length\} additional Google permission|Review and edit the suggested checklist before adding it to Page Progress|This is a readable reconstruction\. Site scripts/,
+  'remaining muted relationship, sync and Page Engine explanations must stay removed');
+assert.ok(html.includes('Syncing…') && html.includes('Loading Google accounts…') && html.includes('googleServiceError'),
+  'live sync/loading states and connector errors must remain available');
 assert.match(html, /name="viewport" content="width=device-width,initial-scale=1"/,
   'the main app shell must keep a device-width viewport');
 
