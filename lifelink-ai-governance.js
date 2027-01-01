@@ -142,10 +142,11 @@
     (Array.isArray(parsed && parsed.calendarActivities) ? parsed.calendarActivities : []).slice(0, 32).forEach(decision => {
       const sourceId = clean(decision && decision.sourceId, 220);
       const source = sourceById.get(sourceId);
-      if (!source || source.kind !== "event") { skipped++; return; }
+      const confidence = Number(decision && decision.confidence);
+      if (!source || source.kind !== "event" || !Number.isFinite(confidence) || confidence < 0.78) { skipped++; return; }
       add("calendar-classification", sourceId, source.title || "Calendar activity", {
         trackable: decision.trackable === true,
-        confidence: Number(decision.confidence) || 0,
+        confidence,
         rationale: clean(decision.rationale, 300),
         category: clean(decision.category, 50)
       }, [sourceId], "");
