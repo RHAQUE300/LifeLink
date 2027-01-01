@@ -4,12 +4,21 @@ on:
   workflow_dispatch:
     inputs:
       release_tag:
-        description: 'Existing GitHub release tag to attach the macOS packages to (for example v1.1.20). Leave blank to build artifacts only.'
+        description: 'Existing GitHub release tag to attach the macOS packages to. Leave blank to build artifacts only.'
         required: false
         type: string
+  release:
+    types: [published]
+  push:
+    branches: [main]
+    paths:
+      - 'macos/**'
+      - 'lifelink-icon-192.png'
+      - '.github/workflows/build-macos.yml'
 
-# macOS builds are manually dispatched so hosted-runner capacity cannot block
-# pull-request checks or Windows releases. Supply release_tag to publish assets.
+# Build universal macOS packages for published releases and macOS-host changes.
+# A push-triggered build attaches to the latest published release; a release
+# event attaches to that exact release. Manual dispatch remains available.
 # Never cancel an active universal package build; let in-flight builds finish.
 concurrency:
   group: macos-build-manual
@@ -120,11 +129,23 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
-      - name: Publish packages to an existing GitHub release
-        if: ${{ inputs.release_tag != '' }}
+      - name: Publish packages to the matching GitHub release
+        if: ${{ github.event_name == 'release' || github.event_name == 'push' || inputs.release_tag != '' }}
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REQUESTED_RELEASE_TAG: ${{ inputs.release_tag }}
+          EVENT_RELEASE_TAG: ${{ github.event.release.tag_name }}
         run: |
-          TAG="${{ inputs.release_tag }}"
+          TAG="$REQUESTED_RELEASE_TAG"
+          if [[ -z "$TAG" ]]; then
+            TAG="$EVENT_RELEASE_TAG"
+          fi
+          if [[ -z "$TAG" && "$GITHUB_EVENT_NAME" == "push" ]]; then
+            TAG="$(gh release list --repo RHAQUE300/LifeLink --limit 1 --json tagName --jq '.[0].tagName')"
+          fi
+          if [[ -z "$TAG" ]]; then
+            echo "No published LifeLink release was found to attach the macOS packages to."
+            exit 1
+          fi
           gh release view "$TAG" --repo RHAQUE300/LifeLink
           gh release upload "$TAG" artifacts/LifeLink-macOS-Universal.dmg artifacts/LifeLink-macOS-Universal-Portable.zip --repo RHAQUE300/LifeLink --clobber
