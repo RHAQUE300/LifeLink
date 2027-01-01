@@ -264,7 +264,12 @@ assert.ok(appSource.includes('if(aiOrganiserIngestionBusy){'), 'provider polls m
 assert.ok(appSource.includes('state.pendingConnectorSources=next'), 'new connector snapshots must be retained for subsequent AI analysis.');
 assert.ok(appSource.includes('now-aiOrganiserLastFullScanAt>=5*60*1000'), 'Broad contextual sources must be scanned at a separate five-minute cadence.');
 assert.doesNotMatch(appSource, /id="ai-org-interval"/, 'The fixed refresh cadence must not remain user-selectable.');
-assert.ok(appSource.includes('addTask({title,src:"AI · "+services.join(" + "),pri:priority'), 'Connector findings must continue to enter LifeLink’s native task-creation pipeline.');
+const approvalHandler = appSource.slice(appSource.indexOf('function lifeLinkApproveAIAction(id)'), appSource.indexOf('\nasync function runAIOrganiser('));
+const organiserRun = appSource.slice(appSource.indexOf('async function runAIOrganiser(){'), appSource.indexOf('\nlet aiOrganiserTimer=null'));
+assert.ok(approvalHandler.includes("addTask({title,src:'AI · '+services.join(' + '),pri:priority"), 'Connector findings must continue to enter LifeLink’s native task-creation pipeline after explicit approval.');
+assert.ok(organiserRun.includes('governance.queuePlan(S,parsed,sourcePayload'), 'AI organiser findings must be queued before any task changes.');
+assert.equal(organiserRun.includes('addTask('), false, 'the background organiser must not create tasks without approval.');
+assert.equal(organiserRun.includes('completeTask('), false, 'the background organiser must not complete tasks without approval.');
 
 
 assert.doesNotMatch(appSource, /taskChart|task-chart-(?:wrap|svg|line|legend)/,
