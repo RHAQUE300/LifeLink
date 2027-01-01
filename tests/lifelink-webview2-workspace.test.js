@@ -35,7 +35,6 @@ assert.ok(popupSurface.includes('html[data-theme="dark"] #modal-card') &&
   'popup materials must remain translucent in dark mode');
 assert.ok(popupSurface.includes('backdrop-filter:blur(24px) saturate(1.45)'),
   'popup surfaces must preserve backdrop blur and saturation');
-
 const paneBackgroundSet = host.indexOf('view.DefaultBackgroundColor = System.Drawing.Color.White;');
 const paneInitialize = host.indexOf('await view.EnsureCoreWebView2Async(_environment)', paneBackgroundSet);
 assert.ok(paneBackgroundSet >= 0 && paneInitialize > paneBackgroundSet,
@@ -544,3 +543,70 @@ assert.equal(navigationContext.activeBrowserApp.url, lastGoodUrl, 'failed naviga
 assert.equal(navigationContext.lifeLinkDesktopWebsiteUrl, lastGoodDesktopUrl, 'failed navigation must not change the Browser Vault autofill site identity');
 assert.equal(navigationHistory, 2, 'failed navigation must not become browser history');
 assert.match(navigationNodes['browser-status'].textContent, /failed/i);
+
+assert.match(app, /if\(S\?\.loggedIn\)refreshRecentOpenCard\(\);/,
+  'Home Recents must refresh after the native desktop host handshake');
+assert.match(app, /if\(quickLinks&&markup\)quickLinks\.insertAdjacentHTML\('beforebegin',markup\)/,
+  'Recents must be inserted into an already-rendered Home page when host readiness arrives late');
+const disclosureAlignmentStart = app.indexOf('<style id="lifelink-left-aligned-disclosures-v1">');
+const disclosureAlignmentEnd = app.indexOf('</style>', disclosureAlignmentStart);
+assert.ok(disclosureAlignmentStart >= 0 && disclosureAlignmentEnd > disclosureAlignmentStart,
+  'the global left-aligned disclosure rule must be present');
+const disclosureAlignment = app.slice(disclosureAlignmentStart, disclosureAlignmentEnd);
+assert.ok(disclosureAlignment.includes('details:not(.task-outcomes-disclosure):not(.recent-open-disclosure)>summary') &&
+  disclosureAlignment.includes('text-align:left!important') &&
+  disclosureAlignment.includes('.todo-section-bar'),
+  'plus/minus dropdown and accordion headings must remain left-aligned');
+
+const canonicalDisclosureStart = app.indexOf('<style id="lifelink-todo-canonical-disclosures-v1">');
+const canonicalDisclosureEnd = app.indexOf('</style>', canonicalDisclosureStart);
+assert.ok(canonicalDisclosureStart >= 0 && canonicalDisclosureEnd > canonicalDisclosureStart,
+  'the To Do canonical disclosure styling must be present globally');
+const canonicalDisclosureCss = app.slice(canonicalDisclosureStart, canonicalDisclosureEnd);
+for (const selector of [
+  'details:has(>summary):not(.task-outcomes-disclosure):not(.recent-open-disclosure)',
+  'details:not(.task-outcomes-disclosure):not(.recent-open-disclosure)>summary::after',
+  'details:not(.task-outcomes-disclosure):not(.recent-open-disclosure)[open]>summary::after',
+  'details:has(>summary):not(.task-outcomes-disclosure):not(.recent-open-disclosure):not([open])',
+  '.bub-group-toggle', '.bub-group-chevron', '.todo-section-chevron',
+  '.todo-event-group-chevron', '.todo-section-bar', '.todo-event-group-bar'
+]) {
+  assert.ok(canonicalDisclosureCss.includes(selector),
+    'full-card disclosure styling must cover ' + selector);
+}
+assert.ok(canonicalDisclosureCss.includes('padding:13px 15px!important') &&
+  canonicalDisclosureCss.includes('margin:0 0 0 auto!important') &&
+  canonicalDisclosureCss.includes('background:transparent!important') &&
+  canonicalDisclosureCss.includes('.bub-group,.todo-section,.todo-event-group') &&
+  canonicalDisclosureCss.includes('text-align:left!important'),
+  'disclosure headers must preserve To Do geometry while allowing the full card to carry hover shading');
+assert.ok(canonicalDisclosureCss.includes('background:rgba(120,130,150,.065)!important') &&
+  canonicalDisclosureCss.includes('.bub-group.is-collapsed') &&
+  canonicalDisclosureCss.includes('.todo-section.is-collapsed') &&
+  canonicalDisclosureCss.includes('.todo-event-group.is-collapsed') &&
+  canonicalDisclosureCss.includes('background:rgba(120,130,150,.09)!important'),
+  'collapsed and actively pressed disclosure cards must use a subtle full-card grey shade');
+assert.ok(!canonicalDisclosureCss.includes('79,124,255') &&
+  canonicalDisclosureCss.includes('.bub-group-toggle:hover{background:transparent!important}') &&
+  canonicalDisclosureCss.includes('background:transparent!important'),
+  'disclosure cards must not use blue hover shading and their headers must remain transparent');
+assert.ok(!disclosureAlignment.includes('.recent-open-summary') &&
+  !disclosureAlignment.includes('.task-outcomes-summary') &&
+  !canonicalDisclosureCss.includes('details.task-outcomes-disclosure') &&
+  !canonicalDisclosureCss.includes('details.recent-open-disclosure'),
+  'Home Task Outcomes and Recents must remain excluded from the disclosure styling changes');
+
+const startupStyleStart = app.indexOf('<style id="lifelink-startup-auth-notifications">');
+const startupStyleEnd = app.indexOf('</style>', startupStyleStart);
+assert.ok(startupStyleStart >= 0 && startupStyleEnd > startupStyleStart,
+  'the startup screen must retain its dedicated style block');
+const startupCss = app.slice(startupStyleStart, startupStyleEnd);
+assert.ok(startupCss.includes('@keyframes llStartupIndicatorTravel') &&
+  startupCss.includes('animation:llStartupIndicatorTravel 1.15s linear infinite!important') &&
+  startupCss.includes('transform:translate3d(-110%,0,0)') &&
+  startupCss.includes('transform:translate3d(285%,0,0)'),
+  'the startup loading indicator must continuously travel across the track while startup work is pending');
+assert.ok(startupCss.includes('@media(prefers-reduced-motion:reduce)') &&
+  startupCss.includes('body.rm .ll-startup-track i#ll-startup-progress') &&
+  startupCss.includes('animation:none!important'),
+  'the startup indicator must provide a stable reduced-motion state without hiding the loading signal');
