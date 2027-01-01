@@ -570,9 +570,9 @@ const disclosureAlignmentEnd = app.indexOf('</style>', disclosureAlignmentStart)
 assert.ok(disclosureAlignmentStart >= 0 && disclosureAlignmentEnd > disclosureAlignmentStart,
   'the global left-aligned disclosure rule must be present');
 const disclosureAlignment = app.slice(disclosureAlignmentStart, disclosureAlignmentEnd);
-assert.ok(disclosureAlignment.includes('details>summary') &&
+assert.ok(disclosureAlignment.includes('details:not(.task-outcomes-disclosure):not(.recent-open-disclosure)>summary') &&
   disclosureAlignment.includes('text-align:left!important') &&
-  disclosureAlignment.includes('justify-content:flex-start!important'),
+  disclosureAlignment.includes('.todo-section-bar'),
   'plus/minus dropdown and accordion headings must remain left-aligned');
 
 const canonicalDisclosureStart = app.indexOf('<style id="lifelink-todo-canonical-disclosures-v1">');
@@ -581,21 +581,37 @@ assert.ok(canonicalDisclosureStart >= 0 && canonicalDisclosureEnd > canonicalDis
   'the To Do canonical disclosure styling must be present globally');
 const canonicalDisclosureCss = app.slice(canonicalDisclosureStart, canonicalDisclosureEnd);
 for (const selector of [
-  'details:has(>summary)', 'details>summary::after', 'details[open]>summary::after',
+  'details:has(>summary):not(.task-outcomes-disclosure):not(.recent-open-disclosure)',
+  'details:not(.task-outcomes-disclosure):not(.recent-open-disclosure)>summary::after',
+  'details:not(.task-outcomes-disclosure):not(.recent-open-disclosure)[open]>summary::after',
+  'details:has(>summary):not(.task-outcomes-disclosure):not(.recent-open-disclosure):not([open])',
   '.bub-group-toggle', '.bub-group-chevron', '.todo-section-chevron',
   '.todo-event-group-chevron', '.todo-section-bar', '.todo-event-group-bar'
 ]) {
   assert.ok(canonicalDisclosureCss.includes(selector),
-    'canonical To Do disclosure styling must cover ' + selector);
+    'full-card disclosure styling must cover ' + selector);
 }
 assert.ok(canonicalDisclosureCss.includes('padding:13px 15px!important') &&
   canonicalDisclosureCss.includes('margin:0 0 0 auto!important') &&
-  canonicalDisclosureCss.includes('background:rgba(120,130,150,.07)!important') &&
+  canonicalDisclosureCss.includes('background:transparent!important') &&
+  canonicalDisclosureCss.includes('.bub-group,.todo-section,.todo-event-group') &&
   canonicalDisclosureCss.includes('text-align:left!important'),
-  'every plus/minus disclosure must share the To Do accordion header geometry and alignment');
-assert.ok(canonicalDisclosureCss.includes('border-radius:15px!important') &&
-  canonicalDisclosureCss.includes('border:1px solid var(--gb)!important'),
-  'every expandable details menu must use the To Do accordion surface treatment');
+  'disclosure headers must preserve To Do geometry while allowing the full card to carry hover shading');
+assert.ok(canonicalDisclosureCss.includes('background:rgba(120,130,150,.065)!important') &&
+  canonicalDisclosureCss.includes('.bub-group.is-collapsed') &&
+  canonicalDisclosureCss.includes('.todo-section.is-collapsed') &&
+  canonicalDisclosureCss.includes('.todo-event-group.is-collapsed') &&
+  canonicalDisclosureCss.includes('background:rgba(120,130,150,.09)!important'),
+  'collapsed and actively pressed disclosure cards must use a subtle full-card grey shade');
+assert.ok(!canonicalDisclosureCss.includes('79,124,255') &&
+  canonicalDisclosureCss.includes('.bub-group-toggle:hover{background:transparent!important}') &&
+  canonicalDisclosureCss.includes('background:transparent!important'),
+  'disclosure cards must not use blue hover shading and their headers must remain transparent');
+assert.ok(!disclosureAlignment.includes('.recent-open-summary') &&
+  !disclosureAlignment.includes('.task-outcomes-summary') &&
+  !canonicalDisclosureCss.includes('details.task-outcomes-disclosure') &&
+  !canonicalDisclosureCss.includes('details.recent-open-disclosure'),
+  'Home Task Outcomes and Recents must remain excluded from the disclosure styling changes');
 
 const startupStyleStart = app.indexOf('<style id="lifelink-startup-auth-notifications">');
 const startupStyleEnd = app.indexOf('</style>', startupStyleStart);
