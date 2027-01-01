@@ -23,7 +23,7 @@ assert.ok(inventory.includes('ReadPasswordCsvExports(warnings, detectedProfiles)
 assert.ok(desktop.includes('message.TryGetProperty("includeProtectedData"'));
 assert.ok(!/if \(includeHistory\)[\s\S]{0,1000}ReadChromiumPasswords/.test(inventory));
 const browserCollector = html.slice(html.indexOf('function aiOrganiserCollectBrowser('), html.indexOf('\nasync function runAIOrganiser('));
-assert.ok(browserCollector.includes('new Set(["bookmark","history","tab","download","page"])'));
+assert.ok(browserCollector.includes("permissions.browser===true") && browserCollector.includes("permissions.page===true"), "browser metadata and deliberately read pages require separate permissions");
 assert.ok(browserCollector.includes('Page deliberately read inside LifeLink'));
 assert.ok(browserCollector.includes('String(item.pageText||"").slice(0,4200)'));
 assert.ok(html.includes('"browser-page":5') && html.includes('source.kind==="browser-page"'),
@@ -49,7 +49,18 @@ assert.ok(archive.includes('aiManaged:task.aiManaged===true'));
 assert.ok(html.includes('aiSourceServices:Array.isArray(item.aiSourceServices)'));
 assert.ok(html.includes('learnedPreferences'));
 assert.ok(html.includes('feedbackHash=aiOrganiserHash(JSON.stringify(taskFeedback))'));
-assert.ok(html.includes('state.feedbackHash=feedbackHash'));
+assert.ok(html.includes('state.reviewedFeedbackHash=feedbackHash'));
+assert.ok(html.includes("S.aiOrganizer.feedbackHash=String(action.feedbackHash||'')"));
+const organiserRun=html.slice(html.indexOf('async function runAIOrganiser(){'),html.indexOf('\nlet aiOrganiserTimer=null'));
+assert.ok(organiserRun.includes('governance.filterSources(S,sources)'), 'the AI organiser must filter sources through explicit permissions');
+assert.ok(organiserRun.includes('governance.queuePlan(S,parsed,sourcePayload'), 'AI-generated changes must enter the review queue');
+assert.equal(organiserRun.includes('completeTask(task)'), false, 'the background organiser must never complete tasks directly');
+assert.equal(organiserRun.includes('addTask({title'), false, 'the background organiser must never create tasks directly');
+assert.ok(html.includes('function lifeLinkApproveAIAction(id)'), 'the user must have an explicit approval action');
+assert.ok(html.includes('function lifeLinkRejectAIAction(id)'), 'the user must be able to reject suggestions');
+assert.ok(html.includes('sourcePermissions:{calendar:false,browser:false,page:false,google:false,microsoft:false,files:false,tasks:false}'), 'new source categories must default to denied');
+assert.ok(html.includes('function lifeLinkSetAIOrganiserPermission(category,enabled)'), 'source permissions must be user-configurable');
+assert.ok(html.includes('Source permission revoked'), 'revoking permission must clear pending suggestions from that source');
 assert.ok(html.includes('function aiOrganiserMarkTaskSurfaced('));
 assert.ok(html.includes('aiSurfaceDays)>=3'));
 assert.ok(html.includes('outcome:"ignored_after_repeated_exposure"'));
