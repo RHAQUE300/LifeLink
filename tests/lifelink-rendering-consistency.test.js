@@ -298,35 +298,34 @@ const sharedIslandCss = html.slice(sharedIslandStart, sharedIslandEnd);
 assert.ok(sharedIslandCss.includes('min-width:0') && sharedIslandCss.includes('min-height:0') &&
   sharedIslandCss.includes('overscroll-behavior:contain') && sharedIslandCss.includes('overflow:auto'),
   'the shared Island body must remain shrinkable and independently scrollable');
-const nativePopupStart = html.indexOf('<style id="lifelink-native-host-popup-surfaces-v3">');
+const nativePopupStart = html.indexOf('<style id="lifelink-native-host-popup-surfaces-v4">');
 const nativePopupEnd = html.indexOf('</style>', nativePopupStart);
 assert.ok(nativePopupStart >= 0 && nativePopupEnd > nativePopupStart,
   'native popup transparency must be defined by the component-specific surface stylesheet');
 const nativeSurfaceCss = html.slice(nativePopupStart, nativePopupEnd);
-for (const [tone, index] of [['primary',0],['secondary',1],['tertiary',2]]) {
-  assert.ok(html.includes(`d.style.setProperty('--ll-theme-${tone}-rgb',paletteRgb(B[${index}]))`),
-    'the selected LifeLink background palette must expose its ' + tone + ' RGB colour to native popup surfaces');
-  assert.ok(nativeSurfaceCss.includes(`var(--ll-theme-${tone}-rgb)`),
-    'native popup surfaces must use the active ' + tone + ' palette colour');
-}
-assert.ok(nativeSurfaceCss.includes('rgba(var(--ll-theme-primary-rgb),') &&
-  nativeSurfaceCss.includes('rgba(var(--ll-theme-secondary-rgb),') &&
-  nativeSurfaceCss.includes('rgba(var(--ll-theme-tertiary-rgb),'),
-  'light native popup materials must use RGBA washes from LifeLink palette colours without requiring color-mix support');
-assert.ok(nativeSurfaceCss.includes('radial-gradient(60% 50% at 8% 0%,rgba(var(--ll-theme-primary-rgb),.24)') &&
-  nativeSurfaceCss.includes('rgba(var(--ll-theme-secondary-rgb),.20)') &&
-  nativeSurfaceCss.includes('rgba(var(--ll-theme-tertiary-rgb),.18)'),
-  'the full AI surface must blend all three active LifeLink palette colours using broadly supported RGBA gradients');
+assert.doesNotMatch(html, /--ll-theme-(?:primary|secondary|tertiary)(?:-rgb)?/,
+  'native popup materials must not introduce accent-palette colours into popup surfaces');
+assert.ok(nativeSurfaceCss.includes('background:rgba(255,255,255,.10)!important') &&
+  nativeSurfaceCss.includes('border-color:rgba(255,255,255,.48)!important'),
+  'every light native popup must use the same low-opacity neutral glass so the exact workspace colour beneath remains dominant');
+assert.ok(nativeSurfaceCss.includes('background:rgba(12,14,20,.16)!important') &&
+  nativeSurfaceCss.includes('border-color:rgba(255,255,255,.16)!important'),
+  'every dark native popup must use the same neutral glass while preserving the underlying workspace colour');
+assert.ok(nativeSurfaceCss.includes('box-shadow:0 16px 44px rgba(25,38,68,.18),inset 0 1px 0 rgba(255,255,255,.22)!important') &&
+  nativeSurfaceCss.includes('box-shadow:0 18px 50px rgba(0,0,0,.40),inset 0 1px 0 rgba(255,255,255,.08)!important'),
+  'popup separation must come from consistent elevation and edge definition, not a different fill colour');
 for (const selector of ['#modal-card','#island','#island-header','#island-body','#toast','#browser-modal','#ai-full','#pwa-install-notice','.dismiss-reason-picker','.smart-break-panel','.ll-vault-dialog','.focus-workspace-overlay','.task-bubble-switcher','.task-bubble-more-menu','.modal-card','.popup-card','.popover-panel','.dropdown-menu','.context-menu','.modal','.modal-dialog','.popup','.popup-panel','.prompt','.prompt-dialog','.popover','.dialog','.dialog-panel','.menu-panel','.command-menu','.quick-menu','.tooltip-popup','.notification-popup']) {
   assert.ok(nativeSurfaceCss.includes('body.lifelink-native-host ' + selector + '{'),
     'native glass material must be explicitly tailored for ' + selector);
   assert.ok(nativeSurfaceCss.includes('html[data-theme="dark"] body.lifelink-native-host ' + selector + '{'),
     'dark native glass material must be explicitly tailored for ' + selector);
 }
-assert.ok(!nativeSurfaceCss.includes('body.lifelink-native-host [role=') &&
-  !nativeSurfaceCss.includes('body.lifelink-native-host [data-popup]') &&
-  !nativeSurfaceCss.includes('body.lifelink-native-host [data-overlay]'),
-  'semantic roles and generic data attributes must not receive a blanket popup appearance');
+for (const selector of ['[role="dialog"]','[role="alertdialog"]','[role="menu"]','[role="listbox"]','[aria-modal="true"]','[popover]','dialog[open]','[data-popup]']) {
+  assert.ok(nativeSurfaceCss.includes('body.lifelink-native-host ' + selector + '{'),
+    'every semantic popup type must receive the shared neutral glass material: ' + selector);
+  assert.ok(nativeSurfaceCss.includes('html[data-theme="dark"] body.lifelink-native-host ' + selector + '{'),
+    'every semantic popup type must receive the shared dark neutral glass material: ' + selector);
+}
 assert.ok(!nativeSurfaceCss.includes('body.lifelink-native-host #modal-card,') &&
   !nativeSurfaceCss.includes('body.lifelink-native-host .popup-card,'),
   'native popup materials must not group unrelated components into one visual rule');
@@ -335,10 +334,13 @@ assert.ok(!html.includes('.task-bubble-switcher,.task-bubble-more-menu,.modal-ca
   'unrelated popup components must not share a blanket background rule');
 assert.ok(!html.includes('#modal-card,#island,#toast,#browser-modal,#ai-full,#pwa-install-notice,'),
   'different popup types must not inherit one shared blur material');
-assert.ok(nativeSurfaceCss.includes('#island-header{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;background:rgba(241,245,252,.64)!important'));
-assert.ok(nativeSurfaceCss.includes('#island-body{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;background:rgba(248,250,255,.46)!important'));
-assert.ok(nativeSurfaceCss.includes('#ai-full{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;background:rgba(244,247,253,.74)!important'));
-assert.ok(nativeSurfaceCss.includes('#toast{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;background:rgba(248,250,255,.78)!important'));
+for (const selector of ['#island-header','#island-body','#ai-full','#toast']) {
+  assert.ok(nativeSurfaceCss.includes('body.lifelink-native-host ' + selector +
+    '{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;' +
+    (selector === '#island' ? 'isolation:auto!important;' : '') +
+    'background:rgba(255,255,255,.10)!important;border-color:rgba(255,255,255,.48)!important;'),
+    selector + ' must use the same neutral glass fill as every other native popup');
+}
 assert.ok(!nativeSurfaceCss.includes('backdrop-filter:blur(') &&
   nativeSurfaceCss.includes('backdrop-filter:none!important'),
   'native popup panels must rely on the WPF backdrop blur rather than trying to sample another composition surface');
