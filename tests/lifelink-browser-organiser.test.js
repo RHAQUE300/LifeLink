@@ -23,7 +23,9 @@ assert.ok(inventory.includes('ReadPasswordCsvExports(warnings, detectedProfiles)
 assert.ok(desktop.includes('message.TryGetProperty("includeProtectedData"'));
 assert.ok(!/if \(includeHistory\)[\s\S]{0,1000}ReadChromiumPasswords/.test(inventory));
 const browserCollector = html.slice(html.indexOf('function aiOrganiserCollectBrowser('), html.indexOf('\nasync function runAIOrganiser('));
-assert.ok(browserCollector.includes('new Set(["bookmark","history","tab","download","page"])'));
+assert.ok(browserCollector.includes('permissions.browserMetadata?["bookmark","history","tab","download"]:[]'));
+assert.ok(browserCollector.includes('permissions.pageIntelligence?["page"]:[]'), 'page text must require its own context permission');
+assert.ok(html.includes('if(aiOrganiserContextEnabled("browserMetadata")||aiOrganiserContextEnabled("pageIntelligence"))aiOrganiserCollectBrowser(sources);'));
 assert.ok(browserCollector.includes('Page deliberately read inside LifeLink'));
 assert.ok(browserCollector.includes('String(item.pageText||"").slice(0,4200)'));
 assert.ok(html.includes('"browser-page":5') && html.includes('source.kind==="browser-page"'),
@@ -62,6 +64,7 @@ assert.ok(html.includes('const passiveCalendarFeedback='));
 assert.ok(html.includes('String(item.date||"").length===10&&isDate(String(item.date||""))'), 'undated calendar items must not be inferred as ignored');
 assert.ok(html.includes('outcome:"calendar_ignored_after_repeated_exposure"'));
 assert.ok(html.includes('explicitCalendarFeedback'));
+assert.ok(html.includes('aiOrganiserSourceAllowed({service:item.service||"LifeLink Calendar",kind:"event"})'), 'calendar outcome learning must be restricted by the originating calendar permission');
 const calendarMarkup=html.slice(html.indexOf('function taskCalendarActivitiesHtml('),html.indexOf('\nfunction ',html.indexOf('function taskCalendarActivitiesHtml(')+15));
 assert.ok(calendarMarkup.includes('todo-event-group-bar'), 'Home must use the grouped Events accordion copied from To Do.');
 assert.ok(calendarMarkup.includes('data-a="eventtick"'), 'Home event occurrences must retain the To Do completion interaction.');

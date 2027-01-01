@@ -45,6 +45,7 @@ const pages = Array.from({ length: 15 }, (_, index) => ({
 }));
 
 const context = {
+  aiOrganiserContextEnabled: key => key === 'microsoftContacts' || key === 'microsoftOneNote',
   aiOrganiserMicrosoftPages: async (account, toolSlug, args, arrayKeys, maxPages, maxItems, tokenField) => {
     calls.push({ toolSlug, args, arrayKeys, maxPages, maxItems, tokenField });
     if (toolSlug === 'MICROSOFT_365_LIST_USER_CONTACTS') return { items: [contact] };
@@ -113,9 +114,18 @@ assert.equal(pageCall.args.section_id, 'section-1');
 assert.equal(calls.filter(call => call.toolSlug === 'MICROSOFT_365_GET_ME_SECTION_PAGE_CONTENT').length, 10,
   'the collector must fetch content only for the ten-page bounded set');
 assert.equal(warnings.length, 0, 'a successful personal-account scan must not emit connector warnings');
+const deniedCalls=[];
+const deniedCollector=vm.runInNewContext(collector+'\nthis.collect=aiOrganiserCollectMicrosoftContactsAndOneNote;',{
+  aiOrganiserContextEnabled:()=>false,
+  aiOrganiserMicrosoftPages:async(...args)=>{deniedCalls.push(args);throw new Error('Permission should block this call');},
+  aiOrganiserMicrosoft:async(...args)=>{deniedCalls.push(args);throw new Error('Permission should block this call');}
+});
+await deniedCollector({id:'acct-2',alias:'LifeLink Personal Microsoft 365'},[],[]);
+assert.equal(deniedCalls.length,0,'disabled Microsoft Contacts and OneNote permissions must block provider reads entirely');
+
 
 assert.ok(collector.includes('if(page.content)') || collector.includes('page.content'));
-assert.ok(html.includes('if(toolkit==="microsoft_365"&&fullScan){\n      await aiOrganiserCollectMicrosoftContactsAndOneNote'),
+assert.ok(html.includes('if(toolkit==="microsoft_365"&&fullScan&&(aiOrganiserContextEnabled("microsoftContacts")||aiOrganiserContextEnabled("microsoftOneNote"))){\n      await aiOrganiserCollectMicrosoftContactsAndOneNote'),
   'Contacts and OneNote must run only during the deep scan for a unified Microsoft 365 account');
 
 console.log('Microsoft personal Contacts and OneNote context regressions passed.');

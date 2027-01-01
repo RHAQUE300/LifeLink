@@ -238,9 +238,9 @@ const googleCollectorEnd = appSource.indexOf('\n\n\nasync function aiOrganiserCo
 assert.ok(googleCollectorStart >= 0 && googleCollectorEnd > googleCollectorStart, 'Google Composio collector must remain testable.');
 const googleCollector = appSource.slice(googleCollectorStart, googleCollectorEnd);
 assert.ok(googleCollector.includes('.filter(account=>String(account.status||"").toUpperCase()==="ACTIVE"&&connectorAccountIsEnabled("google",account.id))') && googleCollector.includes('for(const account of accounts)'), 'Google ingestion must visit every active, enabled connected account, not only the selected account.');
-assert.ok(googleCollector.includes('requestGoogleService("gmail.list"') && googleCollector.includes('requestGoogleService("gmail.get"'), 'Gmail must be read through Composio for each Google account.');
-assert.ok(googleCollector.includes('googleServiceApiCall("tasks"') && googleCollector.includes('kind:"existing-task"'), 'Google Tasks must be read through the account-scoped Composio path.');
-assert.ok(googleCollector.includes('if(fullScan)') && googleCollector.includes('calendar.list') && googleCollector.includes('drive.list'), 'Calendar and Drive context must be confined to the slower deep scan.');
+assert.ok(googleCollector.includes('if(aiOrganiserContextEnabled("googleGmail"))work.push') && googleCollector.includes('requestGoogleService("gmail.list"') && googleCollector.includes('requestGoogleService("gmail.get"'), 'Gmail reads must be separately permission-gated for each Google account.');
+assert.ok(googleCollector.includes('if(aiOrganiserContextEnabled("googleTasks"))work.push') && googleCollector.includes('googleServiceApiCall("tasks"') && googleCollector.includes('kind:"existing-task"'), 'Google Tasks reads must be separately permission-gated through the account-scoped Composio path.');
+assert.ok(googleCollector.includes('if(fullScan)') && googleCollector.includes('if(aiOrganiserContextEnabled("googleCalendar"))work.push') && googleCollector.includes('if(aiOrganiserContextEnabled("googleDrive"))work.push') && googleCollector.includes('calendar.list') && googleCollector.includes('drive.list'), 'Calendar and Drive context must be separately permission-gated and confined to the slower deep scan.');
 assert.ok(googleCollector.includes('google:"+account.id+":gmail:') && googleCollector.includes('google:"+account.id+":task:'), 'Google source identifiers must be account-scoped to prevent cross-account collisions.');
 assert.ok(googleCollector.includes('googleMessagePreviewHashes'), 'Repeated Gmail scans must avoid re-fetching unchanged full message bodies.');
 
@@ -248,13 +248,14 @@ const microsoftCollectorStart = appSource.indexOf('async function aiOrganiserCol
 const microsoftCollectorEnd = appSource.indexOf('\n\n\nlet aiOrganiserIngestionBusy', microsoftCollectorStart);
 assert.ok(microsoftCollectorStart >= 0 && microsoftCollectorEnd > microsoftCollectorStart, 'Microsoft Composio collector must remain testable.');
 const microsoftCollector = appSource.slice(microsoftCollectorStart, microsoftCollectorEnd);
-assert.ok(microsoftCollector.includes('const mailAndCalendar=[') && microsoftCollector.includes('if(fullScan)mailAndCalendar.push('), 'Outlook email must run on each fast scan while calendar waits for the deep scan.');
-assert.ok(microsoftCollector.includes('MICROSOFT_365_LIST_TASK_LISTS') && microsoftCollector.includes('MICROSOFT_365_LIST_TASKS'), 'Microsoft To Do task lists must be polled during every fast scan.');
-assert.ok(microsoftCollector.includes('if(!fullScan)continue;'), 'Microsoft Teams, OneDrive and Excel scans must be held to the deep scan.');
+assert.ok(microsoftCollector.includes('const mailAndCalendar=[]') && microsoftCollector.includes('if(aiOrganiserContextEnabled("microsoftMail"))mailAndCalendar.push(') && microsoftCollector.includes('if(fullScan&&aiOrganiserContextEnabled("microsoftCalendar"))mailAndCalendar.push('), 'Outlook messages and calendar must each require their own context permission.');
+assert.ok(microsoftCollector.includes('if(toolkit==="microsoft_365"&&aiOrganiserContextEnabled("microsoftTasks"))') && microsoftCollector.includes('MICROSOFT_365_LIST_TASK_LISTS') && microsoftCollector.includes('MICROSOFT_365_LIST_TASKS'), 'Microsoft To Do task lists must require their own context permission.');
+assert.ok(microsoftCollector.includes('if(!fullScan)continue;') && microsoftCollector.includes('aiOrganiserContextEnabled("microsoftTeams")') && microsoftCollector.includes('aiOrganiserContextEnabled("microsoftFiles")'), 'Microsoft Teams, OneDrive and Excel scans must be permission-gated and held to the deep scan.');
 assert.ok(microsoftCollector.includes('microsoftMessagePreviewHashes'), 'Repeated Outlook scans must avoid re-fetching unchanged full message bodies.');
 
-assert.ok(appSource.includes('intervalSeconds:10') && appSource.includes('S.aiOrganizer.intervalSeconds=10;'), 'Existing accounts must be migrated to a fixed ten-second organiser cadence.');
-assert.ok(appSource.includes('aiOrganiserTimer=setInterval(poll,10000)'), 'the connector refresh scheduler must poll every ten seconds.');
+assert.ok(appSource.includes('intervalSeconds:60') && appSource.includes('S.aiOrganizer.intervalSeconds=60;'), 'Existing accounts must migrate to the lower-cost sixty-second active organiser baseline.');
+assert.ok(appSource.includes('aiOrganiserTimer=setTimeout(poll,delay)') && appSource.includes('return visible?(hasExternalContext?60000:180000):300000;'), 'the organiser must use recursive adaptive polling: 60 seconds for active connected sources, 3 minutes for local-only work, and 5 minutes while hidden.');
+assert.ok(appSource.includes('document.addEventListener("visibilitychange",aiOrganiserWakeHandler)') && appSource.includes('window.addEventListener("focus",aiOrganiserWakeHandler)'), 'the organiser must wake promptly when the workspace becomes active.');
 assert.ok(appSource.includes('async function refreshConnectedAccountSources(fullScan=false)'), 'Composio ingestion must run independently of AI analysis.');
 assert.ok(appSource.includes('await refreshConnectedAccountSources(fullScan);'), 'each scheduler tick must await the provider data refresh before AI analysis.');
 assert.ok(appSource.includes('if(!aiOrganiserBusy)await runAIOrganiser();'), 'each completed ingestion cycle must trigger at most one organiser analysis.');
@@ -264,7 +265,7 @@ assert.ok(appSource.includes('if(aiOrganiserIngestionBusy){'), 'provider polls m
 assert.ok(appSource.includes('state.pendingConnectorSources=next'), 'new connector snapshots must be retained for subsequent AI analysis.');
 assert.ok(appSource.includes('now-aiOrganiserLastFullScanAt>=5*60*1000'), 'Broad contextual sources must be scanned at a separate five-minute cadence.');
 assert.doesNotMatch(appSource, /id="ai-org-interval"/, 'The fixed refresh cadence must not remain user-selectable.');
-assert.ok(appSource.includes('addTask({title,src:"AI · "+services.join(" + "),pri:priority'), 'Connector findings must continue to enter LifeLink’s native task-creation pipeline.');
+assert.ok(appSource.includes('aiOrganiserStageProposal("task-create"') && appSource.includes('addTask({title,src:"AI · "+services.join(" + "),pri:item.priority'), 'Connector findings must enter the native task-creation pipeline through the approval-aware proposal path.');
 
 
 assert.doesNotMatch(appSource, /taskChart|task-chart-(?:wrap|svg|line|legend)/,

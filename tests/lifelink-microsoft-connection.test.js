@@ -83,9 +83,9 @@ for (const slug of [
 ]) assert.ok(organiser.includes(slug), "Teams collector must use the Microsoft 365 toolkit tool " + slug);
 assert.doesNotMatch(organiser, /MICROSOFT_TEAMS_/);
 assert.match(html, /if\(toolkit==="microsoft_teams"\)/);
-assert.match(html, /if\(toolkit==="microsoft_365"\)/);
-assert.match(html, /toolkit==="one_drive"\|\|toolkit==="microsoft_365"/);
-assert.match(html, /toolkit==="excel"\|\|toolkit==="microsoft_365"/);
+assert.match(html, /if\(toolkit==="microsoft_365"&&aiOrganiserContextEnabled\("microsoftTasks"\)\)/);
+assert.match(html, /aiOrganiserContextEnabled\("microsoftFiles"\)&&\(toolkit==="one_drive"\|\|toolkit==="microsoft_365"\)/);
+assert.match(html, /aiOrganiserContextEnabled\("microsoftFiles"\)&&\(toolkit==="excel"\|\|toolkit==="microsoft_365"\)/);
 assert.match(html, /worksheet_id_or_name:sheetName/);
 assert.match(html, /search_scope:"drive"/);
 assert.match(organiser, /MICROSOFT_365_SEARCH_ITEMS/);
@@ -93,7 +93,7 @@ assert.match(organiser, /MICROSOFT_365_EXCEL_SEARCH_FILES/);
 assert.match(organiser, /MICROSOFT_365_LIST_WORKSHEETS/);
 assert.match(organiser, /MICROSOFT_365_GET_WORKBOOK_USED_RANGE/);
 assert.match(organiser, /2,100,"skiptoken"/);
-assert.match(html, /if\(toolkit==="microsoft_365"&&fullScan&&microsoftAccountSupportsOrganisationServices\(account\)\)/);
+assert.match(html, /if\(toolkit==="microsoft_365"&&fullScan&&aiOrganiserContextEnabled\("microsoftTeams"\)&&microsoftAccountSupportsOrganisationServices\(account\)\)/);
 assert.match(html, /function microsoftAccountSupportsOrganisationServices\(account\)/);
 
 
