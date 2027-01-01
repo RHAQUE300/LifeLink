@@ -1,7 +1,7 @@
 const fs = require('node:fs');
 const vm = require('node:vm');
 const assert = require('node:assert/strict');
-const readUtf8 = path => readUtf8(path).replace(/\r\n/g, '\n');
+const readUtf8 = path => fs.readFileSync(path, 'utf8').replace(/\r\n/g, '\n');
 const pageSource = readUtf8('lifelink-page-intelligence.js');
 const pageWindow = {};
 vm.runInNewContext(pageSource, { window: pageWindow, globalThis: pageWindow, URL, console });
