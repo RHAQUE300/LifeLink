@@ -153,7 +153,7 @@
 
     if (opts.feedbackChanged && typeof (parsed && parsed.learnedPreferences) === "string") {
       const learnedPreferences = clean(parsed.learnedPreferences, 1600);
-      if (learnedPreferences.length >= 12) add("preference-update", "", "Update learned preferences", { learnedPreferences }, [], "");
+      if (learnedPreferences.length >= 12) add("preference-update", "", "Update learned preferences", { learnedPreferences, feedbackHash: clean(opts.feedbackHash, 100) }, [], "");
     }
     return { queued, skipped };
   }
