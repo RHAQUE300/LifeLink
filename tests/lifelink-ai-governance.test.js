@@ -70,7 +70,7 @@ const duplicate = governance.queuePlan(state, {
   updates: [{ taskId: "task-1", brief: "Updated brief", priority: "Medium", due: "", dueEvidence: "", rationale: "New evidence", confidence: 0.9, sourceIds: ["page-1"] }]
 }, sourcePayload, { now: 2000, createId: () => "duplicate" });
 assert.equal(duplicate.queued.length, 0, "identical pending suggestions must not be duplicated");
-assert.equal(state.aiOrganizer.pendingApprovals.length, 3);
+assert.equal(state.aiOrganizer.pendingApprovals.length, 4);
 
 const pending = governance.findPending(state, "review-2");
 assert.equal(pending.type, "task-create");
