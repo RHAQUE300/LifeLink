@@ -66,3 +66,7 @@ assert.ok(page.includes("applyAppSettings"),"LifeLink Search must consume the sh
 assert.ok(page.includes("new BroadcastChannel(CHANNEL_NAME)"),"LifeLink Search must update while it is open when app settings change");
 assert.ok(page.includes('data-theme=dark'),"Search must use the LifeLink dark appearance tokens");
 assert.ok(page.includes('Plus Jakarta Sans'),"Search must use LifeLink's application typography");
+
+for (const token of ['--ll-accent','--ll-blur','--ll-ink','--ll-muted','--ll-glass','--ll-glass-border']) {
+  assert.ok(page.includes(token), 'Search must map the LifeLink app setting ' + token);
+}
