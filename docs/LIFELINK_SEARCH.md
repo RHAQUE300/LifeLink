@@ -33,9 +33,9 @@ The current crawler processes up to five pages per scheduled invocation. Workers
 
 The repository intentionally does not add a `wrangler.toml` because the existing Worker is dashboard-managed and a guessed config could overwrite its production bindings.
 
-### Current production status (2027-01-01)
-- D1 database and migration are present; eight curated seed URLs are queued.
-- No pages have been indexed yet.
+### Current production status (2027-01-02)
+- D1 database and migration are present. A live D1 check on 2027-01-02 confirmed eight active seed sources, eight queued URLs, zero indexed pages and zero failed URLs.
+- No pages have been indexed yet; no Cron Trigger is active.
 - Worker version 64 contains the independent Search API and legacy LifeLink AI response compatibility.
 - The Cron Trigger is intentionally disabled until the owner confirms the existing Workers Paid billing arrangement. No recurring crawler execution is active.
 
