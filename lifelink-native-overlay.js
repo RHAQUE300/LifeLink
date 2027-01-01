@@ -24,10 +24,39 @@
     const overlays = [];
     let hasRunningTransition = false;
 
-    // LifeLink's floating islands and dialogs are independent direct body
-    // children. Discovering by computed style prevents feature-specific
-    // allowlists from silently missing new overlays added in later releases.
-    for (const element of Array.from(doc.body.children || [])) {
+    // Floating Islands and prompts can be mounted inside feature roots, so
+    // inspect the full document subtree rather than only direct body children.
+    // Semantic selectors cover dialogs and popup panels even when their own
+    // positioning is static; computed positioning also catches new fixed and
+    // absolutely-positioned overlays without requiring a feature-specific ID.
+    const overlaySelector = [
+      '#modal-backdrop', '#modal-card', '#island', '#toast', '#browser-modal',
+      '#ai-full', '#pwa-install-notice', '.modal', '.modal-dialog', '.modal-card',
+      '.popup', '.popup-card', '.popup-panel', '.prompt', '.prompt-dialog',
+      '.popover', '.popover-panel', '.dropdown-menu', '.context-menu',
+      '.smart-break-backdrop', '.smart-break-panel',
+      '.ll-vault-dialog-backdrop', '.ll-vault-dialog',
+      '.focus-workspace-overlay', '.dismiss-reason-picker',
+      '.task-bubble-switcher', '.task-bubble-more-menu',
+      '.notification-popup', '.dialog', '.dialog-panel', '.menu-panel',
+      '.command-menu', '.quick-menu', '.tooltip-popup',
+      '[role="dialog"]', '[role="alertdialog"]', '[role="menu"]',
+      '[role="listbox"]', '[aria-modal="true"]', '[popover]',
+      'dialog[open]', '[data-popup]', '[data-overlay]'
+    ].join(',');
+    const matches = (element, selector) => {
+      try {
+        return typeof element.matches === 'function' && element.matches(selector);
+      } catch {
+        return false;
+      }
+    };
+    // Lightweight compositor test shims may expose only body.children.
+    const candidates = typeof doc.querySelectorAll === 'function'
+      ? Array.from(doc.querySelectorAll('body *'))
+      : Array.from(doc.body.children || []);
+
+    for (const element of candidates) {
       let style;
       try {
         style = root.getComputedStyle(element);
@@ -35,12 +64,21 @@
         continue;
       }
 
-      const zIndex = Number.parseFloat(style.zIndex);
-      if (style.position !== 'fixed' ||
-          !Number.isFinite(zIndex) || zIndex < 40 ||
-          style.display === 'none' || style.visibility !== 'visible') {
+      if (element.hidden || style.display === 'none' ||
+          style.visibility !== 'visible' || Number.parseFloat(style.opacity) <= 0.01) {
         continue;
       }
+
+      const zIndex = Number.parseFloat(style.zIndex);
+      const semanticOverlay = matches(element, overlaySelector) ||
+        matches(element, ':popover-open');
+      const positionedOverlay =
+        (style.position === 'fixed' && Number.isFinite(zIndex) && zIndex >= 40) ||
+        (style.position === 'absolute' && Number.isFinite(zIndex) && zIndex >= 10);
+
+      // Fixed navigation chrome is not a popup surface.
+      if (matches(element, '#app-header,#dock,#ll-startup-screen')) continue;
+      if (!semanticOverlay && !positionedOverlay) continue;
       if (resizeObserver && !observedOverlays.has(element)) {
         try {
           resizeObserver.observe(element);
