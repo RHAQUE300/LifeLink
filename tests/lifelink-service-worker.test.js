@@ -95,6 +95,8 @@ async function dispatchFetch(request) {
     'the Microsoft Contacts and OneNote workspace module is part of the offline application shell');
   assert.ok(coreUrls.includes('https://example.test/lifelink/lifelink-bubble-engine.js'),
     'the Bubble Engine module is part of the offline application shell');
+  assert.ok(coreUrls.includes('https://example.test/lifelink/search.html'),
+    'the standalone Search page is available in the offline shell');
   assert.ok(coreUrls.includes('https://example.test/lifelink/offline.html'),
     'the offline fallback page is precached');
 
@@ -107,11 +109,27 @@ async function dispatchFetch(request) {
   const navigation = await dispatchFetch({ url: 'https://example.test/lifelink/', method: 'GET', mode: 'navigate' });
   assert.ok(navigation.responsePromise, 'same-origin navigation is intercepted');
   const navigationResponse = await navigation.responsePromise;
-  const navigationText = await navigationResponse.text();
+  const navigationText = await navigationResponse.clone().text();
   assert.match(navigationText, /cached:/,
     'offline navigation falls back to the cached application shell');
   assert.doesNotMatch(navigationText, /foreign-navigation-content/,
     'offline navigation must not return a matching entry from an unrelated origin cache');
+
+  networkAvailable = true;
+  const searchNavigation = await dispatchFetch({ url: 'https://example.test/lifelink/search.html', method: 'GET', mode: 'navigate' });
+  const searchNavigationResponse = await searchNavigation.responsePromise;
+  assert.match(await searchNavigationResponse.text(), /search\.html/,
+    'standalone Search navigation loads its own page');
+  const cachedSearchPage = await cachedShell.match('https://example.test/lifelink/search.html');
+  assert.match(await cachedSearchPage.clone().text(), /search\.html/,
+    'standalone Search page is cached under its own URL');
+  const cachedMainShell = await cachedShell.match('https://example.test/lifelink/');
+  assert.match(await cachedMainShell.text(), /cached:/,
+    'opening Search must not overwrite the offline main app shell');
+  networkAvailable = false;
+  const offlineSearch = await dispatchFetch({ url: 'https://example.test/lifelink/search.html', method: 'GET', mode: 'navigate' });
+  assert.match(await (await offlineSearch.responsePromise).text(), /search\.html/,
+    'the standalone Search page remains available offline after first visit');
 
   const asset = await dispatchFetch({ url: 'https://example.test/lifelink/lifelink-ui-state.js', method: 'GET', mode: 'cors' });
   assert.ok(asset.responsePromise, 'same-origin static assets are intercepted');
