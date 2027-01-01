@@ -7071,7 +7071,7 @@ function al(){
  const entries=appShelfRecords();
  lifeLinkPublishDesktopAppCatalog();
  const groups=new Map();entries.forEach(app=>{const category=String(app.category||'Other');if(!groups.has(category))groups.set(category,[]);groups.get(category).push(app)});
- groups.forEach((items,category)=>{const heading=document.createElement('h2');heading.className='ll-app-shelf-category';heading.textContent=category;heading.style.gridColumn='1/-1';grid.appendChild(heading);items.forEach(app=>grid.appendChild(appCardNode(app,'mine','Added to My apps','Open app ↗','appopen',app.id,{name:'appremove',id:app.id,label:'Remove from My apps'})))});
+ groups.forEach((items,category)=>{const heading=document.createElement('h2');heading.className='ll-app-shelf-category';heading.textContent=category;heading.style.gridColumn='1/-1';grid.appendChild(heading);items.forEach(app=>grid.appendChild(appCardNode(app,'mine','Added to My apps','Open app ↗','appopen',app.id,app.id==='lifelink:search'?null:{name:'appremove',id:app.id,label:'Remove from My apps'})))});
  if(U.appHistoryOpen)lifeLinkAppShelfHistoryPanel(grid);
  if(!entries.length){const empty=document.createElement('div');empty.className='glass card smart-nudge';empty.style.padding='20px';empty.style.gridColumn='1/-1';const title=document.createElement('b');title.textContent='Your app shelf is empty';empty.appendChild(title);const text=document.createElement('p');text.className='sub';text.textContent='Add a desktop app from On device, a website from Discover, or a discovered site/PWA from Browser.';empty.appendChild(text);const button=document.createElement('button');button.className='btn pri';button.textContent='Explore apps';button.dataset.a='apptab';button.dataset.i='discover';empty.appendChild(button);grid.appendChild(empty)}
 }
@@ -7614,6 +7614,7 @@ function appShelfRecords(){
   const saved=S.appLaunchPreferences?.[String(id)]||{},override=S.appShelfOverrides?.[String(id)]||{};
   return {...app,...(saved.url?{url:saved.url}:{}),...(override.category?{category:override.category}:{})};
  }).filter(app=>app&&!String(app.id||'').startsWith('never-device:'));
+ if(!records.some(app=>app.id==='lifelink:search'))records.push({id:'lifelink:search',name:'LifeLink Search',category:'Research & Learning',detail:'Independent web search and AI research',url:'https://rhaque300.github.io/LifeLink/search.html',kind:'lifelink-native'});
  const order=Array.isArray(S.appShelfOrder)?S.appShelfOrder.map(String):[];
  return records.sort((a,b)=>{
   const ai=order.indexOf(String(a.id)),bi=order.indexOf(String(b.id));
