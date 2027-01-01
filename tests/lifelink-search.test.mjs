@@ -50,25 +50,42 @@ assert.equal(searchPayload.sources[0].url,"https://example.org/page","legacy Lif
 assert.equal(searchPayload.answer,searchPayload.text,"new Search clients and legacy AI callers must share the same answer");
 console.log("LifeLink Search core tests passed.");
 const shell=fs.readFileSync(new URL("../index.html",import.meta.url),"utf8");
-assert.ok(shell.includes("id:'lifelink:search'"),"LifeLink Search must be a built-in My Apps tile");
-assert.ok(shell.includes("https://rhaque300.github.io/LifeLink/search.html"),"the built-in tile must open the standalone Search app");
-const page=fs.readFileSync(new URL("../search.html",import.meta.url),"utf8");
-assert.ok(page.includes("YOUR INDEPENDENT WEB INDEX"),"Search must communicate its independent-index identity");
-assert.ok(page.includes("LIFELINK SYNTHESIS"),"Search must provide a distinct source-grounded AI synthesis surface");
-const inlineScripts=page.split("<script>").slice(1).map(chunk=>chunk.split("</script>")[0]).filter(source=>source.trim());
-for(let i=0;i<inlineScripts.length;i++)new vm.Script(inlineScripts[i],{filename:"search.html inline script "+(i+1)});
-
+const searchUi=fs.readFileSync(new URL("../lifelink-search-ui.js",import.meta.url),"utf8");
+const redirect=fs.readFileSync(new URL("../search.html",import.meta.url),"utf8");
 const integrations=fs.readFileSync(new URL("../lifelink-integrations.js",import.meta.url),"utf8");
-assert.ok(integrations.includes("lifelink.app-settings.v1"),"the main LifeLink app must persist its active appearance for standalone apps");
-assert.ok(integrations.includes("lifelink.app-settings"),"the main LifeLink app must broadcast appearance changes live");
-assert.ok(integrations.includes("MutationObserver"),"appearance changes must be propagated automatically when app settings change");
-assert.ok(!integrations.includes("if (event.key === key) publish()"),"a second app tab must not overwrite newer shared settings with its stale appearance");
-assert.ok(page.includes("event.origin!==location.origin"),"Search must reject cross-origin appearance messages");
-assert.ok(page.includes("applyAppSettings"),"LifeLink Search must consume the shared app appearance settings");
-assert.ok(page.includes("new BroadcastChannel(CHANNEL_NAME)"),"LifeLink Search must update while it is open when app settings change");
-assert.ok(page.includes('data-theme=dark'),"Search must use the LifeLink dark appearance tokens");
-assert.ok(page.includes('Plus Jakarta Sans'),"Search must use LifeLink's application typography");
+const serviceWorker=fs.readFileSync(new URL("../service-worker.js",import.meta.url),"utf8");
+assert.ok(shell.includes('id="app-header"') && shell.includes('id="dock"') && shell.includes('id="island"'),
+  "Search must be rendered inside LifeLink\'s real shared application shell");
+assert.ok(shell.includes("search:()=>") && shell.includes('id="lifelink-search-app"'),
+  "Search must be a native LifeLink SPA route, not a separately styled page");
+const searchTileAction="if(String(i)===\'lifelink:search\'){location.hash=\'#/search\';return}";
+assert.equal(shell.split(searchTileAction).length-1,2,
+  "both Search tile launch actions must navigate to the native Search route");
+assert.ok(shell.includes("if(rt===\'search\')window.LifeLinkSearchUI?.mount();"),
+  "the Search interface must mount after the existing LifeLink router renders it");
+assert.ok(shell.includes('<script src="./lifelink-search-ui.js"></script>'),
+  "the Search behaviour module must load with the main LifeLink application");
+assert.ok(shell.includes("url:\'https://rhaque300.github.io/LifeLink/index.html#/search\'"),
+  "the built-in Search tile must point to the main LifeLink app route");
 
-for (const token of ['--ll-accent','--ll-blur','--ll-ink','--ll-muted','--ll-glass','--ll-glass-border']) {
-  assert.ok(page.includes(token), 'Search must map the LifeLink app setting ' + token);
+assert.ok(redirect.includes("./index.html#/search"),
+  "legacy search.html links must redirect into the real LifeLink app shell");
+assert.ok(!redirect.includes("YOUR INDEPENDENT WEB INDEX") && !redirect.includes(":root{font-family:Inter"),
+  "search.html must no longer ship a separately styled interface");
+
+new vm.Script(searchUi,{filename:"lifelink-search-ui.js"});
+assert.ok(searchUi.includes("ensureSupabaseClient()") && searchUi.includes("supabaseClient.auth.getSession()"),
+  "Search must reuse the existing LifeLink authenticated Supabase session");
+assert.ok(!searchUi.includes("createClient("),
+  "Search must not create a second Supabase client or separate auth state");
+for (const endpoint of ["/api/search/status","/api/search","/api/search/seeds"]) {
+  assert.ok(searchUi.includes(endpoint), "the native Search UI must retain the real API endpoint " + endpoint);
 }
+assert.ok(searchUi.includes("{ query: value, ai: true, limit: 12 }"),
+  "Search must send the entered query to the independent full-text search API");
+assert.ok(searchUi.includes("No indexed pages matched yet") && searchUi.includes("no pages have been indexed yet"),
+  "Search must explicitly explain when the independent index has no indexed pages");
+assert.ok(!integrations.includes("lifelink.app-settings.v1"),
+  "the obsolete separate-settings bridge must be removed because Search now shares the actual LifeLink document and preferences");
+assert.ok(serviceWorker.includes('new URL("lifelink-search-ui.js", APP_BASE).href'),
+  "the native Search behaviour module must be included in the offline application shell");
