@@ -33,11 +33,15 @@ for (const selector of ['#modal-backdrop','.smart-break-backdrop','.ll-vault-dia
 assert.ok(popupBackdrop.includes('background:rgba(32,46,76,.30)') &&
   popupBackdrop.includes('backdrop-filter:blur(16px) saturate(1.25)'),
   'modal scrims must retain their separate dimming and backdrop blur');
-const nativeSurfaceStart = app.indexOf('<style id="lifelink-native-host-popup-surfaces-v2">');
+const nativeSurfaceStart = app.indexOf('<style id="lifelink-native-host-popup-surfaces-v3">');
 const nativeSurfaceEnd = app.indexOf('</style>', nativeSurfaceStart);
 assert.ok(nativeSurfaceStart >= 0 && nativeSurfaceEnd > nativeSurfaceStart,
   'native popup surfaces must use the component-specific material contract');
 const nativeSurface = app.slice(nativeSurfaceStart, nativeSurfaceEnd);
+assert.ok(nativeSurface.includes('rgba(var(--ll-theme-primary-rgb),') &&
+  nativeSurface.includes('rgba(var(--ll-theme-secondary-rgb),') &&
+  nativeSurface.includes('rgba(var(--ll-theme-tertiary-rgb),'),
+  'native WebView2 popup colours must follow the selected LifeLink UI palette without relying on color-mix support');
 for (const selector of ['#modal-card','#island','#island-header','#island-body','#toast','#browser-modal','#ai-full','#pwa-install-notice','.dismiss-reason-picker','.smart-break-panel','.ll-vault-dialog','.focus-workspace-overlay','.task-bubble-switcher','.task-bubble-more-menu','.modal-card','.popup-card','.popover-panel','.dropdown-menu','.context-menu','.modal','.modal-dialog','.popup','.popup-panel','.prompt','.prompt-dialog','.popover','.dialog','.dialog-panel','.menu-panel','.command-menu','.quick-menu','.tooltip-popup','.notification-popup']) {
   assert.ok(nativeSurface.includes('body.lifelink-native-host ' + selector + '{'),
     'native surface treatment must be individually defined for ' + selector);

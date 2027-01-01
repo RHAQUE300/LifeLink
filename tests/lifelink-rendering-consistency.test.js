@@ -298,11 +298,25 @@ const sharedIslandCss = html.slice(sharedIslandStart, sharedIslandEnd);
 assert.ok(sharedIslandCss.includes('min-width:0') && sharedIslandCss.includes('min-height:0') &&
   sharedIslandCss.includes('overscroll-behavior:contain') && sharedIslandCss.includes('overflow:auto'),
   'the shared Island body must remain shrinkable and independently scrollable');
-const nativePopupStart = html.indexOf('<style id="lifelink-native-host-popup-surfaces-v2">');
+const nativePopupStart = html.indexOf('<style id="lifelink-native-host-popup-surfaces-v3">');
 const nativePopupEnd = html.indexOf('</style>', nativePopupStart);
 assert.ok(nativePopupStart >= 0 && nativePopupEnd > nativePopupStart,
   'native popup transparency must be defined by the component-specific surface stylesheet');
 const nativeSurfaceCss = html.slice(nativePopupStart, nativePopupEnd);
+for (const [tone, index] of [['primary',0],['secondary',1],['tertiary',2]]) {
+  assert.ok(html.includes(`d.style.setProperty('--ll-theme-${tone}-rgb',paletteRgb(B[${index}]))`),
+    'the selected LifeLink background palette must expose its ' + tone + ' RGB colour to native popup surfaces');
+  assert.ok(nativeSurfaceCss.includes(`var(--ll-theme-${tone}-rgb)`),
+    'native popup surfaces must use the active ' + tone + ' palette colour');
+}
+assert.ok(nativeSurfaceCss.includes('rgba(var(--ll-theme-primary-rgb),') &&
+  nativeSurfaceCss.includes('rgba(var(--ll-theme-secondary-rgb),') &&
+  nativeSurfaceCss.includes('rgba(var(--ll-theme-tertiary-rgb),'),
+  'light native popup materials must use RGBA washes from LifeLink palette colours without requiring color-mix support');
+assert.ok(nativeSurfaceCss.includes('radial-gradient(60% 50% at 8% 0%,rgba(var(--ll-theme-primary-rgb),.24)') &&
+  nativeSurfaceCss.includes('rgba(var(--ll-theme-secondary-rgb),.20)') &&
+  nativeSurfaceCss.includes('rgba(var(--ll-theme-tertiary-rgb),.18)'),
+  'the full AI surface must blend all three active LifeLink palette colours using broadly supported RGBA gradients');
 for (const selector of ['#modal-card','#island','#island-header','#island-body','#toast','#browser-modal','#ai-full','#pwa-install-notice','.dismiss-reason-picker','.smart-break-panel','.ll-vault-dialog','.focus-workspace-overlay','.task-bubble-switcher','.task-bubble-more-menu','.modal-card','.popup-card','.popover-panel','.dropdown-menu','.context-menu','.modal','.modal-dialog','.popup','.popup-panel','.prompt','.prompt-dialog','.popover','.dialog','.dialog-panel','.menu-panel','.command-menu','.quick-menu','.tooltip-popup','.notification-popup']) {
   assert.ok(nativeSurfaceCss.includes('body.lifelink-native-host ' + selector + '{'),
     'native glass material must be explicitly tailored for ' + selector);
