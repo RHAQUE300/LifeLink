@@ -32,6 +32,7 @@ const app=fs.readFileSync(path.join(__dirname,'..','index.html'),'utf8');
 assert.ok(app.includes('<script src="./lifelink-ai-governance.js"></script>'),'governance must load before the application script');
 assert.ok(app.includes("sourcePermissions:{google:false,microsoft:false,browser:false,page:false,calendar:false,tasks:false}"),'new accounts must explicitly opt in to every AI source category');
 assert.ok(app.includes("isSourceAllowed('google',sourcePermissions)")&&app.includes("isSourceAllowed('microsoft',sourcePermissions)"),'Google and Microsoft ingestion must be permission-gated');
+assert.ok(app.includes('isSourceAllowed("tasks",sourcePermissions)'),'task creation, updates and completion must stop when task context access is disabled');
 assert.ok(app.includes("isSourceAllowed('browser',sourcePermissions)")&&app.includes("isSourceAllowed('page',sourcePermissions)")&&app.includes("isSourceAllowed('calendar',sourcePermissions)")&&app.includes("isSourceAllowed('tasks',sourcePermissions)"),'local and browser source categories must be permission-gated');
 assert.ok(app.includes("actionRequiresApproval('completeTask',state.actionPolicy)"),'AI completion must pass through the approval policy');
 assert.ok(app.includes('data-a="aiapproval"')&&app.includes('Confirm completion')&&app.includes('Keep task open'),'completion proposals must expose explicit approve and reject controls');
