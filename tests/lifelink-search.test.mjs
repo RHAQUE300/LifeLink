@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import vm from "node:vm";
-import {safePublicUrl,normaliseSeedUrl,buildFtsQuery,extractHtmlPage,robotsAllows,runLifeLinkSearchCrawler} from "../lifelink-search-worker.js";
+import {safePublicUrl,normaliseSeedUrl,buildFtsQuery,extractHtmlPage,robotsAllows,runLifeLinkSearchCrawler,handleLifeLinkSearchRequest} from "../lifelink-search-worker.js";
 assert.equal(safePublicUrl("javascript:alert(1)"),null);
 assert.equal(safePublicUrl("http://127.0.0.1/"),null);
 assert.equal(safePublicUrl("http://localhost/"),null);
@@ -32,6 +32,22 @@ assert.ok(crawlerQueries.some(x=>x.sql?.includes("last_crawled_at<=?")),"only st
 assert.ok(crawlerQueries.some(x=>x.sql?.includes("WHERE url=? AND status IN ('indexed','failed')")),"refresh must requeue only the seed URL");
 assert.ok(!crawlerQueries.some(x=>x.sql?.includes("WHERE host=? AND status='indexed'")),"refresh must not reset every indexed page on a host");
 
+const searchDb={
+ prepare(sql){return{first:async()=>({n:1}),bind(){return{
+  all:async()=>sql.startsWith("SELECT p.url,p.host,p.title")?{results:[{url:"https://example.org/page",host:"example.org",title:"Example Search Result",description:"Example description",excerpt:"Indexed evidence",indexed_at:1234}]}:{results:[]},
+  first:async()=>({n:1})
+ }}}}
+};
+const searchRequest=new Request("https://lifelink-api.example/api/search",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({query:"example search",ai:true,limit:10})});
+const searchResponse=await handleLifeLinkSearchRequest(searchRequest,{LIFELINK_SEARCH_DB:searchDb,MY_RATE_LIMITER:{limit:async()=>({success:true})},OPENROUTER_API_KEY:"configured"},new URL(searchRequest.url),{
+ verifyUser:async()=>({id:"test-user"}),
+ json:(data,status=200)=>new Response(JSON.stringify(data),{status,headers:{"Content-Type":"application/json"}}),
+ answerWithFreeAI:async()=>"A source-grounded answer [1]."
+});
+const searchPayload=await searchResponse.json();
+assert.equal(searchPayload.text,"A source-grounded answer [1].","legacy LifeLink AI callers must keep receiving text");
+assert.equal(searchPayload.sources[0].url,"https://example.org/page","legacy LifeLink AI callers must keep receiving sources");
+assert.equal(searchPayload.answer,searchPayload.text,"new Search clients and legacy AI callers must share the same answer");
 console.log("LifeLink Search core tests passed.");
 const shell=fs.readFileSync(new URL("../index.html",import.meta.url),"utf8");
 assert.ok(shell.includes("id:'lifelink:search'"),"LifeLink Search must be a built-in My Apps tile");
