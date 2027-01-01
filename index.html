@@ -2305,6 +2305,152 @@ html.lifelink-native-overlay-active body{
   html[data-theme="dark"] .focus-workspace-overlay{background:rgba(19,22,30,.98)!important}
 }
 </style>
+<style id="lifelink-native-host-popup-surfaces-v1">
+/* Native WebView2 cannot sample the separate WPF composition surface with
+   backdrop-filter. Keep every LifeLink Island/prompt translucent so the host
+   can reveal and blur the native workspace beneath the clipped WebView. */
+body.lifelink-native-host #island{isolation:auto!important}
+body.lifelink-native-host #modal-card,
+body.lifelink-native-host #island,
+body.lifelink-native-host #toast,
+body.lifelink-native-host #browser-modal,
+body.lifelink-native-host #ai-full,
+body.lifelink-native-host #pwa-install-notice,
+body.lifelink-native-host .dismiss-reason-picker,
+body.lifelink-native-host .smart-break-panel,
+body.lifelink-native-host .ll-vault-dialog,
+body.lifelink-native-host .focus-workspace-overlay,
+body.lifelink-native-host .task-bubble-switcher,
+body.lifelink-native-host .task-bubble-more-menu,
+body.lifelink-native-host .modal,
+body.lifelink-native-host .modal-dialog,
+body.lifelink-native-host .modal-card,
+body.lifelink-native-host .popup,
+body.lifelink-native-host .popup-card,
+body.lifelink-native-host .popup-panel,
+body.lifelink-native-host .prompt,
+body.lifelink-native-host .prompt-dialog,
+body.lifelink-native-host .popover,
+body.lifelink-native-host .popover-panel,
+body.lifelink-native-host .dropdown-menu,
+body.lifelink-native-host .context-menu,
+body.lifelink-native-host .dialog,
+body.lifelink-native-host .dialog-panel,
+body.lifelink-native-host .menu-panel,
+body.lifelink-native-host .command-menu,
+body.lifelink-native-host .quick-menu,
+body.lifelink-native-host .tooltip-popup,
+body.lifelink-native-host [role="dialog"],
+body.lifelink-native-host [role="alertdialog"],
+body.lifelink-native-host [role="menu"],
+body.lifelink-native-host [role="listbox"],
+body.lifelink-native-host [aria-modal="true"],
+body.lifelink-native-host [popover],
+body.lifelink-native-host dialog[open],
+body.lifelink-native-host [data-popup],
+body.lifelink-native-host [data-overlay]{
+  border-color:rgba(255,255,255,.56);
+  -webkit-backdrop-filter:blur(24px) saturate(1.45);
+  backdrop-filter:blur(24px) saturate(1.45);
+}
+body.lifelink-native-host .popup,
+body.lifelink-native-host .popup-card,
+body.lifelink-native-host .popup-panel,
+body.lifelink-native-host .prompt,
+body.lifelink-native-host .prompt-dialog,
+body.lifelink-native-host .popover,
+body.lifelink-native-host .popover-panel,
+body.lifelink-native-host .dropdown-menu,
+body.lifelink-native-host .context-menu,
+body.lifelink-native-host .dialog,
+body.lifelink-native-host .dialog-panel,
+body.lifelink-native-host .menu-panel,
+body.lifelink-native-host .command-menu,
+body.lifelink-native-host .quick-menu,
+body.lifelink-native-host .tooltip-popup,
+body.lifelink-native-host [role="dialog"],
+body.lifelink-native-host [role="alertdialog"],
+body.lifelink-native-host [role="menu"],
+body.lifelink-native-host [role="listbox"],
+body.lifelink-native-host [aria-modal="true"],
+body.lifelink-native-host [popover],
+body.lifelink-native-host dialog[open],
+body.lifelink-native-host [data-popup],
+body.lifelink-native-host [data-overlay]{
+  background:rgba(248,250,255,.82);
+}
+html[data-theme="dark"] body.lifelink-native-host #modal-card,
+html[data-theme="dark"] body.lifelink-native-host #island,
+html[data-theme="dark"] body.lifelink-native-host #toast,
+html[data-theme="dark"] body.lifelink-native-host #browser-modal,
+html[data-theme="dark"] body.lifelink-native-host #ai-full,
+html[data-theme="dark"] body.lifelink-native-host #pwa-install-notice,
+html[data-theme="dark"] body.lifelink-native-host .dismiss-reason-picker,
+html[data-theme="dark"] body.lifelink-native-host .smart-break-panel,
+html[data-theme="dark"] body.lifelink-native-host .ll-vault-dialog,
+html[data-theme="dark"] body.lifelink-native-host .focus-workspace-overlay,
+html[data-theme="dark"] body.lifelink-native-host .task-bubble-switcher,
+html[data-theme="dark"] body.lifelink-native-host .task-bubble-more-menu,
+html[data-theme="dark"] body.lifelink-native-host .modal,
+html[data-theme="dark"] body.lifelink-native-host .modal-dialog,
+html[data-theme="dark"] body.lifelink-native-host .modal-card,
+html[data-theme="dark"] body.lifelink-native-host .popup,
+html[data-theme="dark"] body.lifelink-native-host .popup-card,
+html[data-theme="dark"] body.lifelink-native-host .popup-panel,
+html[data-theme="dark"] body.lifelink-native-host .prompt,
+html[data-theme="dark"] body.lifelink-native-host .prompt-dialog,
+html[data-theme="dark"] body.lifelink-native-host .popover,
+html[data-theme="dark"] body.lifelink-native-host .popover-panel,
+html[data-theme="dark"] body.lifelink-native-host .dropdown-menu,
+html[data-theme="dark"] body.lifelink-native-host .context-menu,
+html[data-theme="dark"] body.lifelink-native-host .dialog,
+html[data-theme="dark"] body.lifelink-native-host .dialog-panel,
+html[data-theme="dark"] body.lifelink-native-host .menu-panel,
+html[data-theme="dark"] body.lifelink-native-host .command-menu,
+html[data-theme="dark"] body.lifelink-native-host .quick-menu,
+html[data-theme="dark"] body.lifelink-native-host .tooltip-popup,
+html[data-theme="dark"] body.lifelink-native-host [role="dialog"],
+html[data-theme="dark"] body.lifelink-native-host [role="alertdialog"],
+html[data-theme="dark"] body.lifelink-native-host [role="menu"],
+html[data-theme="dark"] body.lifelink-native-host [role="listbox"],
+html[data-theme="dark"] body.lifelink-native-host [aria-modal="true"],
+html[data-theme="dark"] body.lifelink-native-host [popover],
+html[data-theme="dark"] body.lifelink-native-host dialog[open],
+html[data-theme="dark"] body.lifelink-native-host [data-popup],
+html[data-theme="dark"] body.lifelink-native-host [data-overlay]{
+  border-color:rgba(255,255,255,.17);
+  box-shadow:0 20px 58px rgba(0,0,0,.42),inset 0 1px 0 rgba(255,255,255,.08);
+  -webkit-backdrop-filter:blur(26px) saturate(1.4);
+  backdrop-filter:blur(26px) saturate(1.4);
+}
+html[data-theme="dark"] body.lifelink-native-host .popup,
+html[data-theme="dark"] body.lifelink-native-host .popup-card,
+html[data-theme="dark"] body.lifelink-native-host .popup-panel,
+html[data-theme="dark"] body.lifelink-native-host .prompt,
+html[data-theme="dark"] body.lifelink-native-host .prompt-dialog,
+html[data-theme="dark"] body.lifelink-native-host .popover,
+html[data-theme="dark"] body.lifelink-native-host .popover-panel,
+html[data-theme="dark"] body.lifelink-native-host .dropdown-menu,
+html[data-theme="dark"] body.lifelink-native-host .context-menu,
+html[data-theme="dark"] body.lifelink-native-host .dialog,
+html[data-theme="dark"] body.lifelink-native-host .dialog-panel,
+html[data-theme="dark"] body.lifelink-native-host .menu-panel,
+html[data-theme="dark"] body.lifelink-native-host .command-menu,
+html[data-theme="dark"] body.lifelink-native-host .quick-menu,
+html[data-theme="dark"] body.lifelink-native-host .tooltip-popup,
+html[data-theme="dark"] body.lifelink-native-host [role="dialog"],
+html[data-theme="dark"] body.lifelink-native-host [role="alertdialog"],
+html[data-theme="dark"] body.lifelink-native-host [role="menu"],
+html[data-theme="dark"] body.lifelink-native-host [role="listbox"],
+html[data-theme="dark"] body.lifelink-native-host [aria-modal="true"],
+html[data-theme="dark"] body.lifelink-native-host [popover],
+html[data-theme="dark"] body.lifelink-native-host dialog[open],
+html[data-theme="dark"] body.lifelink-native-host [data-popup],
+html[data-theme="dark"] body.lifelink-native-host [data-overlay]{
+  background:rgba(19,22,30,.82);
+}
+</style>
+
 <style id="lifelink-left-aligned-disclosures-v1">
 /* Every expandable dropdown/accordion that uses a plus-minus indicator
    keeps its heading text anchored to the left edge. */
