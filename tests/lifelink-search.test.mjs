@@ -57,6 +57,10 @@ assert.ok(page.includes("YOUR INDEPENDENT WEB INDEX"),"Search must communicate i
 assert.ok(page.includes("LIFELINK SYNTHESIS"),"Search must provide a distinct source-grounded AI synthesis surface");
 assert.doesNotMatch(page,/A search engine that grows from public websites|Start with a question\. LifeLink will search|Independent index · Transparent coverage · No ad-ranked placements|LifeLink Search only returns pages it has actually indexed/,
   'standalone Search must not render muted explanatory helper copy');
+assert.doesNotMatch(page,/LifeLink will crawl public HTML pages on this domain|Contributions may become searchable by other LifeLink users|Generated from indexed excerpts\. Check original sources before relying on important information/,
+  'Search must not render additional muted contribution or synthesis explanations');
+assert.ok(page.includes('id="seed-status"') && page.includes('Search results'),
+  'the Search contribution feedback and results view must remain functional');
 assert.match(page,/Contribute publicly/,'public source submission must remain explicit after removing the explanation block');
 const inlineScripts=page.split("<script>").slice(1).map(chunk=>chunk.split("</script>")[0]).filter(source=>source.trim());
 for(let i=0;i<inlineScripts.length;i++)new vm.Script(inlineScripts[i],{filename:"search.html inline script "+(i+1)});
