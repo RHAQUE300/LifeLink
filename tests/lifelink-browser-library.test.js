@@ -83,11 +83,11 @@ assert.ok(html.includes('grid-template-columns:repeat(auto-fill,minmax(min(100%,
 assert.ok(html.includes('#al .ll-app-tile>summary>.ll-app-tile-status{grid-column:2;grid-row:2;'), 'app status badges must sit beneath the app name instead of stealing its text width');
 assert.ok(html.includes('#al .ll-app-tile>summary::after{grid-column:3;grid-row:1/span 2;'), 'the app tile chevron must have its own narrow column');
 assert.match(html,/\.ll-app-drawer-nav\{display:flex;align-items:center;justify-content:flex-start/,'Apps navigation must use a stable left-anchored flex row');
-assert.match(html,/\.ll-app-drawer-tabs\{display:grid;grid-template-columns:repeat\(5,66px\\)/,'the five circle tabs must occupy their own fixed-width layout group');
+assert.match(html,/\.ll-app-drawer-tabs\{display:grid;grid-template-columns:repeat\(5,66px\)/,'the five circle tabs must occupy their own fixed-width layout group');
 assert.match(html,/\.ll-app-drawer-tools\{display:flex;align-items:center/,'count and desktop handoff must use a separate tools group');
 assert.match(html,/\.ll-app-drawer-nav\.is-browser \.ll-app-drawer-tools\{display:none!important\}/,'Browser must hide the tools group without changing the tab group');
-assert.match(html,/\.ll-app-drawer-tabs\{grid-template-columns:repeat\(5,minmax\(0,1fr\)\\);gap:clamp\(4px,1\.6vw,9px\);width:100%;max-width:420px\}/,'tablet sizing must be applied to the tab group consistently');
-assert.match(html,/\.ll-app-drawer-tabs\{grid-template-columns:repeat\(5,minmax\(0,1fr\)\\);gap:5px;width:100%\}/,'phone sizing must be applied to the tab group consistently');
+assert.match(html,/\.ll-app-drawer-tabs\{grid-template-columns:repeat\(5,minmax\(0,1fr\)\);gap:clamp\(4px,1\.6vw,9px\);width:100%;max-width:420px\}/,'tablet sizing must be applied to the tab group consistently');
+assert.match(html,/\.ll-app-drawer-tabs\{grid-template-columns:repeat\(5,minmax\(0,1fr\)\);gap:5px;width:100%\}/,'phone sizing must be applied to the tab group consistently');
 assert.match(html,/tabs\.innerHTML='<nav class="ll-app-drawer-nav" aria-label="App drawer"><div class="ll-app-drawer-tabs">/,'the DOM must isolate all five tabs in their own container');
 assert.match(html,/\/div><div class="ll-app-drawer-tools"><span class="tag" id="app-count"><\/span>/,'the auxiliary controls must live outside the tab group');
 assert.equal(html.includes('ll-app-drawer-spacer'),false,'no flex spacer may sit between the tabs and auxiliary controls');
