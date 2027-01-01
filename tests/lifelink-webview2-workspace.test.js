@@ -291,10 +291,12 @@ assert.match(app, /S\?\.p\?\.recentSnapshotsEnabled!==true/,
 
 assert.match(app, /<script src="\.\/lifelink-native-overlay\.js"><\/script>/,
   'the shared native-overlay coordinator must load with the LifeLink shell');
-assert.match(nativeOverlay, /Array\.from\(doc\.body\.children/,
-  'the compositor must discover all top-level LifeLink overlay surfaces');
-assert.match(nativeOverlay, /style\.position !== 'fixed'/,
-  'only fixed-position UI overlays may be raised above native browser panes');
+assert.match(nativeOverlay, /doc\.querySelectorAll\('body \*'\)/,
+  'the compositor must discover nested Island, prompt and menu surfaces throughout the document');
+assert.match(nativeOverlay, /style\.position === 'absolute'[\s\S]*?zIndex >= 10/,
+  'nested absolute popup panels must be included alongside fixed LifeLink overlays');
+assert.match(nativeOverlay, /\[role="alertdialog"\][\s\S]*?\[data-overlay\]/,
+  'semantic dialogs and custom prompt surfaces must be discoverable without feature-specific IDs');
 assert.match(nativeOverlay, /zIndex < 40/,
   'ordinary fixed page controls must remain below the native workspace');
 assert.match(nativeOverlay, /getAnimations\(\)/,
