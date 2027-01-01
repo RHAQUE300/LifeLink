@@ -653,8 +653,10 @@ assert.ok(worker.includes('lifelink-resource-graph.js'),
   'the offline shell must precache the shared Resource Graph module.');
 assert.ok(worker.includes('lifelink-microsoft-workspace.js'),
   'the offline shell must precache the Microsoft workspace module.');
-assert.ok(worker.includes('v48-native-neutral-glass-surfaces'),
-  'the shell cache version must advance when the shared native neutral-glass material changes.');
+assert.ok(worker.includes('v49-adaptive-ai-governance'),
+  'the shell cache version must advance when the AI governance module is added.');
+assert.ok(worker.includes('lifelink-ai-governance.js'),
+  'the offline shell must precache the AI governance module.');
 assert.ok(worker.includes('lifelink-search-ui.js'),
   'the offline shell must precache the native Search UI module.');
 
