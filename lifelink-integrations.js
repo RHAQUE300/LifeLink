@@ -318,38 +318,3 @@
     } catch(error) { if (typeof root.toast === 'function') root.toast('OAuth callback: '+text(error.message || error,240)); }
   })();
 })(typeof window !== 'undefined' ? window : globalThis);
-
-/* Keep standalone LifeLink app surfaces in sync with the active workspace appearance. */
-(function syncLifeLinkAppAppearance(root) {
-  'use strict';
-  if (!root || !root.document) return;
-  const key = 'lifelink.app-settings.v1';
-  const channelName = 'lifelink.app-settings';
-  let channel = null;
-  try { if (typeof root.BroadcastChannel === 'function') channel = new root.BroadcastChannel(channelName); } catch (_) {}
-  function publish() {
-    try {
-      const html = root.document.documentElement;
-      const style = root.getComputedStyle(html);
-      const variables = {};
-      for (const name of ['--ac','--bl','--ink','--mut','--g','--gb','--ll-motion-normal','--ll-motion-slow','--ll-motion-ease']) {
-        const value = style.getPropertyValue(name).trim();
-        if (value) variables[name] = value;
-      }
-      const settings = {
-        theme: html.getAttribute('data-theme') === 'dark' ? 'dark' : 'light',
-        accent: variables['--ac'] || '',
-        variables,
-        updatedAt: Date.now()
-      };
-      root.localStorage.setItem(key, JSON.stringify(settings));
-      if (channel) channel.postMessage(settings);
-    } catch (_) { /* Appearance sync must never block the workspace. */ }
-  }
-  publish();
-  if (typeof root.MutationObserver === 'function') {
-    const observer = new root.MutationObserver(publish);
-    observer.observe(root.document.documentElement, {attributes:true, attributeFilter:['data-theme','style','class']});
-    if (root.document.body) observer.observe(root.document.body, {attributes:true, attributeFilter:['style','class']});
-  }
-})(typeof window !== 'undefined' ? window : null);
