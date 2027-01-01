@@ -6375,6 +6375,50 @@ calendar:()=>{const c=U.cm,y=c.getFullYear(),m=c.getMonth(),wk=U.cv=='Week',W=S.
  return '<div class="notes-heading"><div><h1>Notes</h1></div><button class="btn pri" data-a="newnote">＋ New note</button></div><div class="notes-layout"><aside class="glass card notes-list-card"><input id="nq" placeholder="Search notes" value="'+esc(U.nq||'')+'"><div id="nl"></div></aside><section class="glass card notes-editor-card">'+editor+'</section></div>';
 },
 apps:()=>`<h1 id="apps-page-title">Apps</h1><p id="apps-page-description" class="sub" hidden></p><div id="app-tabs"></div><div id="app-tools"></div><div id="al" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:12px"></div>`,
+search:()=>`<section id="lifelink-search-app" aria-labelledby="lifelink-search-title">
+  <div class="row" style="align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap;border:0;padding:0;margin-bottom:14px">
+    <div><h1 id="lifelink-search-title">LifeLink Search</h1><p class="sub" style="margin:4px 0 0">Discover the open web through LifeLink's independent index.</p></div>
+    <span id="lks-status" class="tag" role="status" aria-live="polite">Connecting to the independent index…</span>
+  </div>
+  <section class="glass card" aria-label="Search the independent index" style="margin-bottom:14px">
+    <form id="lks-form" class="row" style="border:0;padding:0;gap:8px;flex-wrap:wrap">
+      <input id="lks-query" type="search" maxlength="240" autocomplete="off" placeholder="What are you trying to discover?" aria-label="Search LifeLink's independent index" style="flex:1;min-width:220px">
+      <button id="lks-submit" class="btn pri" type="submit">Search</button>
+      <button id="lks-add-source" class="btn" type="button" aria-expanded="false" aria-controls="lks-source-panel">＋ Contribute a source</button>
+    </form>
+    <div class="row" style="border:0;padding:8px 0 0;gap:6px;flex-wrap:wrap">
+      <button class="btn" type="button" data-lks-query="open source accessibility tools" style="font-size:11px;padding:5px 10px">Open-source accessibility tools</button>
+      <button class="btn" type="button" data-lks-query="climate adaptation research" style="font-size:11px;padding:5px 10px">Climate adaptation research</button>
+      <button class="btn" type="button" data-lks-query="how does photosynthesis work" style="font-size:11px;padding:5px 10px">How photosynthesis works</button>
+    </div>
+    <p id="lks-index-note" class="sub" style="margin:9px 0 0;font-size:11px">Search results are grounded in pages LifeLink has actually indexed. Coverage grows as public sources are crawled.</p>
+  </section>
+  <section id="lks-source-panel" class="glass card" hidden aria-label="Contribute a public website" style="margin-bottom:14px">
+    <h2>Contribute a public website</h2>
+    <p class="sub" style="font-size:12px">LifeLink may crawl public HTML pages on this domain, subject to robots.txt and the crawl limits. Contributions become part of a shared index and may be searchable by other LifeLink users.</p>
+    <form id="lks-source-form" class="row" style="border:0;padding:0;gap:8px;flex-wrap:wrap">
+      <input id="lks-source-url" type="url" maxlength="2048" placeholder="https://example.org" aria-label="Public website address" required style="flex:1;min-width:220px">
+      <button id="lks-source-submit" class="btn pri" type="submit">Contribute</button>
+      <button id="lks-source-cancel" class="btn" type="button">Cancel</button>
+    </form>
+    <p id="lks-source-status" class="sub" role="status" aria-live="polite" style="font-size:11px;margin:8px 0 0"></p>
+  </section>
+  <section class="glass card" aria-label="Index coverage" style="margin-bottom:14px">
+    <div class="row" style="border:0;padding:0;gap:20px;flex-wrap:wrap">
+      <div><span class="sub" style="display:block;margin:0;font-size:10px">Pages indexed</span><b id="lks-pages">—</b></div>
+      <div><span class="sub" style="display:block;margin:0;font-size:10px">Public sources</span><b id="lks-sources">—</b></div>
+      <div id="lks-result-count" class="sub" style="margin:0 0 0 auto;font-size:11px">Independent index</div>
+    </div>
+  </section>
+  <section id="lks-answer" class="glass card" hidden aria-label="AI answer" style="margin-bottom:14px">
+    <div class="row" style="border:0;padding:0;gap:8px"><span class="tag">LifeLink synthesis</span><span class="sub" style="font-size:10px;margin:0">Grounded in indexed source excerpts</span></div>
+    <p id="lks-answer-text" style="white-space:pre-wrap;line-height:1.7;margin:12px 0 6px"></p>
+    <p id="lks-answer-note" class="sub" style="font-size:10px;margin:0"></p>
+  </section>
+  <section id="lks-results" aria-live="polite" aria-label="Search results">
+    <div class="glass card"><b>Search with a sense of direction.</b><p class="sub" style="margin:5px 0 0;font-size:12px">Start with a question. LifeLink searches pages it has actually indexed and shows the supporting sources.</p></div>
+  </section>
+</section>`,
 
  activity:()=>{const normal=S.notifs.filter(n=>!notificationIsSystem(n)),unread=normal.filter(n=>!n.read).length,allRead=unread===0;return `<h1>Notifications</h1><p class="sub">${unread} unread · ${normal.length} regular notifications · system notices are in the corner bubble</p><div class="row" style="border:0;flex-wrap:wrap">${['All','Tasks','Messages','Websites','Education','Files','Calendar'].map(f=>`<button class="btn${U.nf==f?' pri':''}" data-a="nf" data-i="${f}">${f}</button>`).join('')}<button class="btn" data-a="readall" style="margin-left:auto">${allRead?'Mark all as unread':'Mark all as read'}</button><button class="btn" data-a="dismissall">Dismiss all</button></div>${renderNotificationList()}`},
 recovery:()=>{const today=ymd(new Date()),allLate=S.tasks.filter(t=>!t.done&&t.due&&t.due<today).sort((a,b)=>a.due.localeCompare(b.due)),late=recoveryModeIsActive()?allLate.filter(task=>recoveryModeTaskIds().includes(String(task.id))):allLate,full=T.brk?S.p.bLen*60:T.len*60,tot=(S.sessions||[]).reduce((a,x)=>a+x.min,0),td=(S.sessions||[]).filter(x=>new Date(x.ts).toDateString()==new Date().toDateString()).reduce((a,x)=>a+x.min,0);
@@ -7252,6 +7296,7 @@ function render(){
   if(appsRouteBlocked)history.replaceState({},document.title,location.pathname+location.search+'#/home');
   const rt=appsRouteBlocked?'home':(Object.prototype.hasOwnProperty.call(V,r)?r:'home');
   $('main').innerHTML=V[rt](id);
+  if(rt==='search')window.LifeLinkSearchUI?.mount();
   window.LifeLinkUIState?.afterRender(rt);
   if(noteInkObserver){noteInkObserver.disconnect();noteInkObserver=null}
   if(rt==='notes'&&U.noteEditorMode==='ink'&&U.nid)initNoteInkCanvas(U.nid);
@@ -7614,7 +7659,7 @@ function appShelfRecords(){
   const saved=S.appLaunchPreferences?.[String(id)]||{},override=S.appShelfOverrides?.[String(id)]||{};
   return {...app,...(saved.url?{url:saved.url}:{}),...(override.category?{category:override.category}:{})};
  }).filter(app=>app&&!String(app.id||'').startsWith('never-device:'));
- if(!records.some(app=>app.id==='lifelink:search'))records.push({id:'lifelink:search',name:'LifeLink Search',category:'Research & Learning',detail:'Independent web search and AI research',url:'https://rhaque300.github.io/LifeLink/search.html',kind:'lifelink-native'});
+ if(!records.some(app=>app.id==='lifelink:search'))records.push({id:'lifelink:search',name:'LifeLink Search',category:'Research & Learning',detail:'Independent web search and AI research',url:'https://rhaque300.github.io/LifeLink/index.html#/search',kind:'lifelink-native'});
  const order=Array.isArray(S.appShelfOrder)?S.appShelfOrder.map(String):[];
  return records.sort((a,b)=>{
   const ai=order.indexOf(String(a.id)),bi=order.indexOf(String(b.id));
@@ -13129,6 +13174,7 @@ const X=(i,b,clickEvent)=>{const taskId=String(i??''),t=S.tasks.find(x=>String(x
  appadd:()=>addAppToShelf(i),
  appremove:()=>removeAppFromShelf(i),
  appopen:()=>{
+   if(String(i)==='lifelink:search'){location.hash='#/search';return}
    const app=i==='connected:github'
      ?{id:'connected:github',name:'GitHub',category:'Connected account',url:'https://github.com/'}
      :appShelfRecords().find(item=>item.id===i);
@@ -13147,6 +13193,7 @@ const X=(i,b,clickEvent)=>{const taskId=String(i??''),t=S.tasks.find(x=>String(x
    else toast('This tile has no web destination yet.');
  },
  appweb:()=>{
+   if(String(i)==='lifelink:search'){location.hash='#/search';return}
    const app=i==='connected:github'
      ?{id:'connected:github',name:'GitHub',category:'Connected account',url:'https://github.com/'}
      :appShelfRecords().find(item=>item.id===i);
@@ -14238,4 +14285,5 @@ window.loadCollaborationMode = async function(button) {
 <script src="./lifelink-page-intelligence.js"></script>
 <script src="./lifelink-integrations.js"></script>
 <script src="./lifelink-microsoft-workspace.js"></script>
+<script src="./lifelink-search-ui.js"></script>
 </body></html>
