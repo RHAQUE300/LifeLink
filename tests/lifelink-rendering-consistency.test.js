@@ -303,7 +303,7 @@ const nativePopupEnd = html.indexOf('</style>', nativePopupStart);
 assert.ok(nativePopupStart >= 0 && nativePopupEnd > nativePopupStart,
   'native popup transparency must be defined by the component-specific surface stylesheet');
 const nativeSurfaceCss = html.slice(nativePopupStart, nativePopupEnd);
-for (const selector of ['#modal-card','#island','#island-header','#island-body','#toast','#browser-modal','#ai-full','#pwa-install-notice','.dismiss-reason-picker','.smart-break-panel','.ll-vault-dialog','.focus-workspace-overlay','.task-bubble-switcher','.task-bubble-more-menu','.modal-card','.popup-card','.popover-panel','.dropdown-menu','.context-menu']) {
+for (const selector of ['#modal-card','#island','#island-header','#island-body','#toast','#browser-modal','#ai-full','#pwa-install-notice','.dismiss-reason-picker','.smart-break-panel','.ll-vault-dialog','.focus-workspace-overlay','.task-bubble-switcher','.task-bubble-more-menu','.modal-card','.popup-card','.popover-panel','.dropdown-menu','.context-menu','.modal','.modal-dialog','.popup','.popup-panel','.prompt','.prompt-dialog','.popover','.dialog','.dialog-panel','.menu-panel','.command-menu','.quick-menu','.tooltip-popup','.notification-popup']) {
   assert.ok(nativeSurfaceCss.includes('body.lifelink-native-host ' + selector + '{'),
     'native glass material must be explicitly tailored for ' + selector);
   assert.ok(nativeSurfaceCss.includes('html[data-theme="dark"] body.lifelink-native-host ' + selector + '{'),
@@ -325,6 +325,9 @@ assert.ok(nativeSurfaceCss.includes('#island-header{background:rgba(241,245,252,
 assert.ok(nativeSurfaceCss.includes('#island-body{background:rgba(248,250,255,.46)!important'));
 assert.ok(nativeSurfaceCss.includes('#ai-full{background:rgba(244,247,253,.74)!important'));
 assert.ok(nativeSurfaceCss.includes('#toast{background:rgba(248,250,255,.78)!important'));
+assert.ok(!nativeSurfaceCss.includes('backdrop-filter:blur(') &&
+  nativeSurfaceCss.includes('backdrop-filter:none!important'),
+  'native popup panels must rely on the WPF backdrop blur rather than trying to sample another composition surface');
 assert.match(html, /lifeLinkDesktopHostReady=true;[\s\S]*?document\.body\.classList\.add\('lifelink-native-host'\)/,
   'native component-specific materials must activate after the desktop host handshake');
 assert.match(html, /window\.__LIFELINK_NATIVE_MAC__===true\|\|typeof window\.chrome\?\.webview\?\.postMessage==='function'\)document\.body\.classList\.add\('lifelink-native-host'\)/,
