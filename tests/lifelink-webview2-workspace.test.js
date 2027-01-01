@@ -603,8 +603,9 @@ assert.ok(canonicalDisclosureCss.includes('background:rgba(120,130,150,.065)!imp
   canonicalDisclosureCss.includes('background:rgba(120,130,150,.09)!important'),
   'collapsed and actively pressed disclosure cards must use a subtle full-card grey shade');
 assert.ok(!canonicalDisclosureCss.includes('79,124,255') &&
-  !canonicalDisclosureCss.includes(':hover{background:'),
-  'disclosure cards must not use a blue or hover-only shaded state');
+  canonicalDisclosureCss.includes('.bub-group-toggle:hover{background:transparent!important}') &&
+  canonicalDisclosureCss.includes('background:transparent!important'),
+  'disclosure cards must not use blue hover shading and their headers must remain transparent');
 assert.ok(!disclosureAlignment.includes('.recent-open-summary') &&
   !disclosureAlignment.includes('.task-outcomes-summary') &&
   !canonicalDisclosureCss.includes('details.task-outcomes-disclosure') &&
