@@ -29,7 +29,7 @@ const crawlerDb={
 await runLifeLinkSearchCrawler({LIFELINK_SEARCH_DB:crawlerDb});
 assert.ok(crawlerQueries.some(x=>x.sql.includes("last_crawled_at<=?")),"only stale seeds should be selected for refresh");
 assert.ok(crawlerQueries.some(x=>x.sql.includes("WHERE url=? AND status IN ('indexed','failed')")),"refresh must requeue only the seed URL");
-assert.ok(!crawlerQueries.some(x=>x.sql.includes("WHERE host=? AND status='indexed'")),"refresh must not reset every indexed page on a host");
+assert.ok(!crawlerQueries.some(x=>x.sql?.includes("WHERE host=? AND status='indexed'")),"refresh must not reset every indexed page on a host");
 
 console.log("LifeLink Search core tests passed.");
 const shell=fs.readFileSync(new URL("../index.html",import.meta.url),"utf8");
