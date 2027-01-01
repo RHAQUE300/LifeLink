@@ -7,8 +7,10 @@ on:
         description: 'Existing GitHub release tag to attach the macOS packages to. Leave blank to build artifacts only.'
         required: false
         type: string
-  release:
-    types: [published]
+  workflow_run:
+    workflows: ["Release LifeLink Desktop (Windows)"]
+    types: [completed]
+    branches: [main]
   push:
     branches: [main]
     paths:
@@ -16,9 +18,8 @@ on:
       - 'lifelink-icon-192.png'
       - '.github/workflows/build-macos.yml'
 
-# Build universal macOS packages for published releases and macOS-host changes.
-# A push-triggered build attaches to the latest published release; a release
-# event attaches to that exact release. Manual dispatch remains available.
+# Build universal macOS packages after each successful Windows release workflow
+# and after macOS-host changes. Manual dispatch remains available.
 # Never cancel an active universal package build; let in-flight builds finish.
 concurrency:
   group: macos-build-manual
@@ -29,6 +30,7 @@ permissions:
 
 jobs:
   build:
+    if: ${{ github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success' }}
     name: Build universal macOS app, DMG and portable ZIP
     runs-on: macos-15
     steps:
@@ -130,7 +132,7 @@ jobs:
           retention-days: 30
 
       - name: Publish packages to the matching GitHub release
-        if: ${{ github.event_name == 'release' || github.event_name == 'push' || inputs.release_tag != '' }}
+        if: ${{ github.event_name == 'workflow_run' || github.event_name == 'push' || inputs.release_tag != '' }}
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           REQUESTED_RELEASE_TAG: ${{ inputs.release_tag }}
@@ -140,7 +142,7 @@ jobs:
           if [[ -z "$TAG" ]]; then
             TAG="$EVENT_RELEASE_TAG"
           fi
-          if [[ -z "$TAG" && "$GITHUB_EVENT_NAME" == "push" ]]; then
+          if [[ -z "$TAG" && ( "$GITHUB_EVENT_NAME" == "push" || "$GITHUB_EVENT_NAME" == "workflow_run" ) ]]; then
             TAG="$(gh release list --repo RHAQUE300/LifeLink --limit 1 --json tagName --jq '.[0].tagName')"
           fi
           if [[ -z "$TAG" ]]; then
