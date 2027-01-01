@@ -3237,7 +3237,7 @@ function stopLifeLinkAmbience(){
 function updateLifeLinkAmbientUI(){
   const button=document.getElementById('toggle-lifelink-ambience'),status=document.getElementById('lifelink-ambience-status'),playing=!!lifeLinkAmbientState;
   if(button){button.textContent=playing?'Stop ambience':'Start ambience';button.setAttribute('aria-pressed',playing?'true':'false')}
-  if(status)status.textContent=playing?'Playing · '+({brown:'Brown noise',white:'White noise',rain:'Gentle rain',forest:'Forest breeze',stream:'Flowing stream'}[lifeLinkAmbientState.type]||'Ambience'):'Stopped · starts only when you choose';
+  if(status)status.textContent=playing?'Playing · '+({brown:'Brown noise',white:'White noise',rain:'Gentle rain',forest:'Forest breeze',stream:'Flowing stream'}[lifeLinkAmbientState.type]||'Ambience'):'Stopped';
 }
 async function toggleLifeLinkAmbience(){if(lifeLinkAmbientState){stopLifeLinkAmbience();return}const type=document.getElementById('s_ambientSound')?.value||S?.p?.ambientSound||'brown';await startLifeLinkAmbience(type)}
 function selectLifeLinkAmbience(type){if(S?.p)S.p.ambientSound=type;if(lifeLinkAmbientState)void startLifeLinkAmbience(type)}
