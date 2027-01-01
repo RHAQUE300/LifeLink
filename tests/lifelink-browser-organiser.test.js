@@ -102,8 +102,12 @@ const freshDefaults = html.slice(html.indexOf('function freshUserData('), html.i
 assert.ok(freshDefaults.includes('aiOrganizer:{enabled:false,intervalSeconds:60,automationConsentVersion:0'),
   'automatic organisation must be disabled by default for new accounts.');
 const loadMigration = html.slice(html.indexOf('function loadUserSession()'), html.indexOf('\ntry{loadUserSession();'));
-assert.ok(loadMigration.includes('S.aiOrganizer.automationConsentVersion===1&&S.aiOrganizer.enabled===true'),
+assert.ok(loadMigration.includes('const hasOrganiserConsent=S.aiOrganizer.automationConsentVersion===1'),
   'legacy organiser state must not silently inherit automatic processing without the new consent version.');
+assert.ok(loadMigration.includes('S.aiOrganizer.pendingConnectorSources=[]') &&
+  loadMigration.includes('S.aiOrganizer.googleMessagePreviewHashes={}') &&
+  loadMigration.includes('S.aiOrganizer.microsoftMessagePreviewHashes={}'),
+  'legacy queued connector content and preview caches must be cleared until the user opts in.');
 assert.ok(loadMigration.includes('S.aiOrganizer.intervalSeconds=60'),
   'the persisted organiser polling interval must be normalised to one minute.');
 assert.ok(html.includes("askConfirm('Enable automatic organisation'"),
