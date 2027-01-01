@@ -290,26 +290,48 @@ assert.match(railResize[1], /AppOverlayCanvas\.ActualHeight - AppWorkspaceTopIns
 
 assert.match(html, /justify-content:space-between;margin-bottom:8px;gap:6px;flex-wrap:wrap[\s\S]*?white-space:nowrap;flex:0 0 auto/,
   'the compact AI Island header must wrap its action group instead of splitting New chat/Open full chat labels across lines');
-const sharedIslandSurface = html.match(/<style id="lifelink-shared-island-webview2-surface-v1">([\s\S]*?)<\/style>/);
-assert.ok(sharedIslandSurface, 'all top-bar Island modes must use the shared WebView2-safe surface rules');
-assert.match(sharedIslandSurface[1], /body\.lifelink-native-host #island\{[\s\S]*?background:rgba\(248,250,255,\.72\)!important[\s\S]*?backdrop-filter:blur\(24px\) saturate\(1\.5\)!important/,
-  'native Island hosts must retain a translucent glass surface and backdrop blur');
-assert.match(sharedIslandSurface[1], /body\.lifelink-native-host #island-header\{[\s\S]*?background:rgba\(241,245,252,\.62\)!important[\s\S]*?backdrop-filter:blur\(18px\) saturate\(1\.4\)/,
-  'native Island headers must preserve the layered translucent glass material');
-assert.match(sharedIslandSurface[1], /body\.lifelink-native-host #island-body\{[\s\S]*?background:rgba\(248,250,255,\.48\)[\s\S]*?backdrop-filter:blur\(14px\) saturate\(1\.35\)/,
-  'native Island bodies must preserve subtle transparency and blur');
-assert.match(sharedIslandSurface[1], /html\[data-theme=dark\] body\.lifelink-native-host #island\{[\s\S]*?background:rgba\(18,20,26,\.78\)!important[\s\S]*?backdrop-filter:blur\(24px\) saturate\(1\.45\)!important/,
-  'native dark-mode Islands must use translucent dark glass rather than opaque fills');
-assert.doesNotMatch(sharedIslandSurface[1], /backdrop-filter:none|background:rgb\(/,
-  'native Island rules must not disable blur or force solid RGB surfaces');
-assert.match(sharedIslandSurface[1], /#island-body\{[\s\S]*?min-width:0[\s\S]*?min-height:0[\s\S]*?overscroll-behavior:contain[\s\S]*?overflow:auto/,
+const sharedIslandStart = html.indexOf('<style id="lifelink-shared-island-webview2-surface-v1">');
+const sharedIslandEnd = html.indexOf('</style>', sharedIslandStart);
+assert.ok(sharedIslandStart >= 0 && sharedIslandEnd > sharedIslandStart,
+  'all top-bar Island modes must continue using the shared structural Island shell');
+const sharedIslandCss = html.slice(sharedIslandStart, sharedIslandEnd);
+assert.ok(sharedIslandCss.includes('min-width:0') && sharedIslandCss.includes('min-height:0') &&
+  sharedIslandCss.includes('overscroll-behavior:contain') && sharedIslandCss.includes('overflow:auto'),
   'the shared Island body must remain shrinkable and independently scrollable');
-assert.match(html, /\[data-theme=dark\] #modal-card,\[data-theme=dark\] #island\{background:rgba\(14,14,15,\.82\);/,
-  'the browser/PWA dark Island must preserve its existing translucent glass surface');
+const nativePopupStart = html.indexOf('<style id="lifelink-native-host-popup-surfaces-v2">');
+const nativePopupEnd = html.indexOf('</style>', nativePopupStart);
+assert.ok(nativePopupStart >= 0 && nativePopupEnd > nativePopupStart,
+  'native popup transparency must be defined by the component-specific surface stylesheet');
+const nativeSurfaceCss = html.slice(nativePopupStart, nativePopupEnd);
+for (const selector of ['#modal-card','#island','#island-header','#island-body','#toast','#browser-modal','#ai-full','#pwa-install-notice','.dismiss-reason-picker','.smart-break-panel','.ll-vault-dialog','.focus-workspace-overlay','.task-bubble-switcher','.task-bubble-more-menu','.modal-card','.popup-card','.popover-panel','.dropdown-menu','.context-menu','.modal','.modal-dialog','.popup','.popup-panel','.prompt','.prompt-dialog','.popover','.dialog','.dialog-panel','.menu-panel','.command-menu','.quick-menu','.tooltip-popup','.notification-popup']) {
+  assert.ok(nativeSurfaceCss.includes('body.lifelink-native-host ' + selector + '{'),
+    'native glass material must be explicitly tailored for ' + selector);
+  assert.ok(nativeSurfaceCss.includes('html[data-theme="dark"] body.lifelink-native-host ' + selector + '{'),
+    'dark native glass material must be explicitly tailored for ' + selector);
+}
+assert.ok(!nativeSurfaceCss.includes('body.lifelink-native-host [role=') &&
+  !nativeSurfaceCss.includes('body.lifelink-native-host [data-popup]') &&
+  !nativeSurfaceCss.includes('body.lifelink-native-host [data-overlay]'),
+  'semantic roles and generic data attributes must not receive a blanket popup appearance');
+assert.ok(!nativeSurfaceCss.includes('body.lifelink-native-host #modal-card,') &&
+  !nativeSurfaceCss.includes('body.lifelink-native-host .popup-card,'),
+  'native popup materials must not group unrelated components into one visual rule');
+assert.ok(!html.includes('.task-bubble-switcher,.task-bubble-more-menu,.modal-card,.popup-card,') &&
+  !html.includes('[role="dialog"],[role="menu"],[popover]{'),
+  'unrelated popup components must not share a blanket background rule');
+assert.ok(!html.includes('#modal-card,#island,#toast,#browser-modal,#ai-full,#pwa-install-notice,'),
+  'different popup types must not inherit one shared blur material');
+assert.ok(nativeSurfaceCss.includes('#island-header{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;background:rgba(241,245,252,.64)!important'));
+assert.ok(nativeSurfaceCss.includes('#island-body{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;background:rgba(248,250,255,.46)!important'));
+assert.ok(nativeSurfaceCss.includes('#ai-full{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;background:rgba(244,247,253,.74)!important'));
+assert.ok(nativeSurfaceCss.includes('#toast{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;background:rgba(248,250,255,.78)!important'));
+assert.ok(!nativeSurfaceCss.includes('backdrop-filter:blur(') &&
+  nativeSurfaceCss.includes('backdrop-filter:none!important'),
+  'native popup panels must rely on the WPF backdrop blur rather than trying to sample another composition surface');
 assert.match(html, /lifeLinkDesktopHostReady=true;[\s\S]*?document\.body\.classList\.add\('lifelink-native-host'\)/,
-  'native glass styling must be enabled after the desktop host handshake');
+  'native component-specific materials must activate after the desktop host handshake');
 assert.match(html, /window\.__LIFELINK_NATIVE_MAC__===true\|\|typeof window\.chrome\?\.webview\?\.postMessage==='function'\)document\.body\.classList\.add\('lifelink-native-host'\)/,
-  'the WebView2 and native Mac hosts must receive the shared glass styling');
+  'the WebView2 and native Mac hosts must receive their component-specific surface styling');
 assert.match(html, /function openIsland\(mode\)[\s\S]*?isl\.classList\.add\('open'\)/,
   'AI, notifications, settings, account and Google panels must continue to share the same Island shell');
 

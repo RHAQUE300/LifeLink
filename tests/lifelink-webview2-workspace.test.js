@@ -22,19 +22,37 @@ assert.match(host, /document\.documentElement\.classList\.remove\('lifelink-nati
   'native transparency must be disabled as soon as the overlay host is hidden or the final popup closes');
 assert.match(app, /html\.lifelink-native-overlay-active body\{[\s\S]*?background:transparent!important/,
   'the shell page must become transparent only during native overlay composition');
-const popupSurfaceStart = app.indexOf('<style id="lifelink-native-popup-backdrop-v1">');
-const popupSurfaceEnd = app.indexOf('</style>', popupSurfaceStart);
-assert.ok(popupSurfaceStart >= 0 && popupSurfaceEnd > popupSurfaceStart,
-  'the app must define a shared popup glass material contract');
-const popupSurface = app.slice(popupSurfaceStart, popupSurfaceEnd);
-for (const selector of ['#modal-backdrop','.smart-break-backdrop','.ll-vault-dialog-backdrop','#modal-card','#island','#toast','#browser-modal','#ai-full','#pwa-install-notice','.dismiss-reason-picker','.smart-break-panel','.ll-vault-dialog','.focus-workspace-overlay','.task-bubble-switcher','.task-bubble-more-menu','.popover-panel','.dropdown-menu','.context-menu','[role="dialog"]','[role="menu"]','[popover]']) {
-  assert.ok(popupSurface.includes(selector), 'shared glass styling must cover ' + selector);
+const popupBackdropStart = app.indexOf('<style id="lifelink-native-popup-backdrop-v1">');
+const popupBackdropEnd = app.indexOf('</style>', popupBackdropStart);
+assert.ok(popupBackdropStart >= 0 && popupBackdropEnd > popupBackdropStart,
+  'the app must retain a distinct backdrop/scrim material for modal transitions');
+const popupBackdrop = app.slice(popupBackdropStart, popupBackdropEnd);
+for (const selector of ['#modal-backdrop','.smart-break-backdrop','.ll-vault-dialog-backdrop']) {
+  assert.ok(popupBackdrop.includes(selector), 'modal backdrop treatment must cover ' + selector);
 }
-assert.ok(popupSurface.includes('html[data-theme="dark"] #modal-card') &&
-  popupSurface.includes('background:rgba(19,22,30,.80)'),
-  'popup materials must remain translucent in dark mode');
-assert.ok(popupSurface.includes('backdrop-filter:blur(24px) saturate(1.45)'),
-  'popup surfaces must preserve backdrop blur and saturation');
+assert.ok(popupBackdrop.includes('background:rgba(32,46,76,.30)') &&
+  popupBackdrop.includes('backdrop-filter:blur(16px) saturate(1.25)'),
+  'modal scrims must retain their separate dimming and backdrop blur');
+const nativeSurfaceStart = app.indexOf('<style id="lifelink-native-host-popup-surfaces-v2">');
+const nativeSurfaceEnd = app.indexOf('</style>', nativeSurfaceStart);
+assert.ok(nativeSurfaceStart >= 0 && nativeSurfaceEnd > nativeSurfaceStart,
+  'native popup surfaces must use the component-specific material contract');
+const nativeSurface = app.slice(nativeSurfaceStart, nativeSurfaceEnd);
+for (const selector of ['#modal-card','#island','#island-header','#island-body','#toast','#browser-modal','#ai-full','#pwa-install-notice','.dismiss-reason-picker','.smart-break-panel','.ll-vault-dialog','.focus-workspace-overlay','.task-bubble-switcher','.task-bubble-more-menu','.modal-card','.popup-card','.popover-panel','.dropdown-menu','.context-menu','.modal','.modal-dialog','.popup','.popup-panel','.prompt','.prompt-dialog','.popover','.dialog','.dialog-panel','.menu-panel','.command-menu','.quick-menu','.tooltip-popup','.notification-popup']) {
+  assert.ok(nativeSurface.includes('body.lifelink-native-host ' + selector + '{'),
+    'native surface treatment must be individually defined for ' + selector);
+  assert.ok(nativeSurface.includes('html[data-theme="dark"] body.lifelink-native-host ' + selector + '{'),
+    'dark native surface treatment must be individually defined for ' + selector);
+}
+assert.ok(nativeSurface.includes('#island-header{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;background:rgba(241,245,252,.64)!important') &&
+  nativeSurface.includes('#island-body{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;background:rgba(248,250,255,.46)!important'),
+  'the shared Island header and body must retain their distinct layered fills');
+assert.ok(nativeSurface.includes('#ai-full{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;background:rgba(244,247,253,.74)!important') &&
+  nativeSurface.includes('#toast{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;background:rgba(248,250,255,.78)!important'),
+  'the full AI window and toast must retain distinct component-specific fills');
+assert.ok(!nativeSurface.includes('[role="dialog"]') && !nativeSurface.includes('[role="menu"]') &&
+  !nativeSurface.includes('[popover]') && !nativeSurface.includes('[data-popup]'),
+  'generic semantic roles must not receive the native popup material automatically');
 const paneBackgroundSet = host.indexOf('view.DefaultBackgroundColor = System.Drawing.Color.White;');
 const paneInitialize = host.indexOf('await view.EnsureCoreWebView2Async(_environment)', paneBackgroundSet);
 assert.ok(paneBackgroundSet >= 0 && paneInitialize > paneBackgroundSet,

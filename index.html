@@ -252,7 +252,8 @@ main.in{animation:pg var(--ll-motion-enter) var(--ll-motion-ease)}@keyframes pg{
 [data-theme=dark] .btn.pri,[data-theme=dark] .dk.go,[data-theme=dark] .ai-msg.user{background:#f5f5f7;color:#000000;border-color:#f5f5f7}
 [data-theme=dark] .btn.pri:hover{background:#ffffff;opacity:1}
 [data-theme=dark] #modal-backdrop{background:rgba(0,0,0,.68);backdrop-filter:blur(8px)}
-[data-theme=dark] #modal-card,[data-theme=dark] #island{background:rgba(14,14,15,.82);backdrop-filter:blur(var(--bl,22px)) saturate(1.35);-webkit-backdrop-filter:blur(var(--bl,22px)) saturate(1.35);border:1px solid rgba(255,255,255,.16);box-shadow:0 24px 64px rgba(0,0,0,.9),inset 0 1px 0 rgba(255,255,255,.16)}
+[data-theme=dark] #modal-card{background:rgba(14,14,15,.86);backdrop-filter:blur(var(--bl,22px)) saturate(1.35);-webkit-backdrop-filter:blur(var(--bl,22px)) saturate(1.35);border:1px solid rgba(255,255,255,.16);box-shadow:0 24px 64px rgba(0,0,0,.9),inset 0 1px 0 rgba(255,255,255,.16)}
+[data-theme=dark] #island{background:rgba(14,14,15,.82);backdrop-filter:blur(var(--bl,22px)) saturate(1.35);-webkit-backdrop-filter:blur(var(--bl,22px)) saturate(1.35);border:1px solid rgba(255,255,255,.16);box-shadow:0 24px 64px rgba(0,0,0,.9),inset 0 1px 0 rgba(255,255,255,.16)}
 [data-theme=dark] #browser-modal{background:rgba(14,14,15,.96);border:1px solid rgba(255,255,255,.16);box-shadow:0 8px 28px rgba(0,0,0,.3)}
 [data-theme=dark] .ai-msg.bot{background:rgba(255,255,255,.07);border-color:rgba(255,255,255,.12)}
 [data-theme=dark] .ai-chip{background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.15)}
@@ -269,7 +270,8 @@ main.in{animation:pg var(--ll-motion-enter) var(--ll-motion-ease)}@keyframes pg{
 [data-theme=dark] .vd{background:rgba(255,255,255,.16)}
 [data-theme=dark] .dk.on{background:rgba(255,255,255,.16);box-shadow:0 2px 10px rgba(0,0,0,.5)}
 [data-theme=dark] .row{border-color:rgba(255,255,255,.09)}
-[data-theme=dark] #island-header,[data-theme=dark] #browser-toolbar{background:rgba(255,255,255,.04);border-color:rgba(255,255,255,.1)}
+[data-theme=dark] #island-header{background:rgba(255,255,255,.04);border-color:rgba(255,255,255,.1)}
+[data-theme=dark] #browser-toolbar{background:rgba(255,255,255,.04);border-color:rgba(255,255,255,.1)}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 /* ===== full-screen AI (glassmorphic + smooth morph transition) ===== */
 #ai-full{
@@ -2200,20 +2202,25 @@ html[data-theme=dark] body.lifelink-native-host #island-body{
   -webkit-backdrop-filter:blur(16px) saturate(1.25);
   backdrop-filter:blur(16px) saturate(1.25);
 }
-.smart-break-backdrop,.ll-vault-dialog-backdrop{
-  -webkit-backdrop-filter:blur(16px) saturate(1.2);
-  backdrop-filter:blur(16px) saturate(1.2);
-}
-#modal-card,#island,#toast,#browser-modal,#ai-full,#pwa-install-notice,
-.dismiss-reason-picker,.smart-break-panel,.ll-vault-dialog,.focus-workspace-overlay,
-.task-bubble-switcher,.task-bubble-more-menu,
-.modal-card,.popup-card,.popover-panel,.dropdown-menu,.context-menu,
-[role="dialog"],[role="menu"],[popover]{
-  border-color:rgba(255,255,255,.56);
-  box-shadow:0 18px 54px rgba(22,34,60,.22),inset 0 1px 0 rgba(255,255,255,.46);
-  -webkit-backdrop-filter:blur(24px) saturate(1.45);
-  backdrop-filter:blur(24px) saturate(1.45);
-}
+.smart-break-backdrop{-webkit-backdrop-filter:blur(16px) saturate(1.2);backdrop-filter:blur(16px) saturate(1.2)}
+.ll-vault-dialog-backdrop{-webkit-backdrop-filter:blur(14px) saturate(1.15);backdrop-filter:blur(14px) saturate(1.15)}
+#modal-card{border-color:rgba(255,255,255,.62);box-shadow:0 20px 60px rgba(40,60,120,.28);-webkit-backdrop-filter:blur(24px) saturate(1.5);backdrop-filter:blur(24px) saturate(1.5)}
+#island{border-color:rgba(255,255,255,.58);box-shadow:0 16px 48px rgba(30,40,90,.22);-webkit-backdrop-filter:blur(22px) saturate(1.45);backdrop-filter:blur(22px) saturate(1.45)}
+#toast{border-color:rgba(255,255,255,.62);box-shadow:0 10px 30px rgba(30,40,90,.16);-webkit-backdrop-filter:blur(16px) saturate(1.3);backdrop-filter:blur(16px) saturate(1.3)}
+#browser-modal{border-color:rgba(255,255,255,.58);box-shadow:0 22px 64px rgba(30,40,90,.24);-webkit-backdrop-filter:blur(22px) saturate(1.4);backdrop-filter:blur(22px) saturate(1.4)}
+#ai-full{border-color:rgba(255,255,255,.60);box-shadow:0 24px 72px rgba(30,40,90,.26);-webkit-backdrop-filter:blur(28px) saturate(1.5);backdrop-filter:blur(28px) saturate(1.5)}
+#pwa-install-notice{border-color:rgba(255,255,255,.64);box-shadow:0 14px 42px rgba(30,40,90,.18);-webkit-backdrop-filter:blur(20px) saturate(1.35);backdrop-filter:blur(20px) saturate(1.35)}
+.dismiss-reason-picker{border-color:rgba(255,255,255,.60);box-shadow:0 16px 44px rgba(30,40,90,.2);-webkit-backdrop-filter:blur(24px) saturate(1.45);backdrop-filter:blur(24px) saturate(1.45)}
+.smart-break-panel{border-color:rgba(255,255,255,.66);box-shadow:0 22px 58px rgba(30,40,90,.22);-webkit-backdrop-filter:blur(26px) saturate(1.5);backdrop-filter:blur(26px) saturate(1.5)}
+.ll-vault-dialog{border-color:rgba(255,255,255,.58);box-shadow:0 18px 52px rgba(30,40,90,.2);-webkit-backdrop-filter:blur(24px) saturate(1.45);backdrop-filter:blur(24px) saturate(1.45)}
+.focus-workspace-overlay{border-color:rgba(255,255,255,.68);box-shadow:0 26px 80px rgba(30,40,90,.24);-webkit-backdrop-filter:blur(24px) saturate(1.4);backdrop-filter:blur(24px) saturate(1.4)}
+.task-bubble-switcher{border-color:rgba(255,255,255,.62);box-shadow:0 16px 46px rgba(30,40,90,.2);-webkit-backdrop-filter:blur(22px) saturate(1.4);backdrop-filter:blur(22px) saturate(1.4)}
+.task-bubble-more-menu{border-color:rgba(255,255,255,.58);box-shadow:0 12px 34px rgba(30,40,90,.18);-webkit-backdrop-filter:blur(18px) saturate(1.35);backdrop-filter:blur(18px) saturate(1.35)}
+.modal-card{border-color:rgba(255,255,255,.62);box-shadow:0 18px 50px rgba(30,40,90,.2);-webkit-backdrop-filter:blur(22px) saturate(1.4);backdrop-filter:blur(22px) saturate(1.4)}
+.popup-card{border-color:rgba(255,255,255,.56);box-shadow:0 14px 40px rgba(30,40,90,.18);-webkit-backdrop-filter:blur(20px) saturate(1.35);backdrop-filter:blur(20px) saturate(1.35)}
+.popover-panel{border-color:rgba(255,255,255,.54);box-shadow:0 10px 28px rgba(30,40,90,.16);-webkit-backdrop-filter:blur(16px) saturate(1.3);backdrop-filter:blur(16px) saturate(1.3)}
+.dropdown-menu{border-color:rgba(255,255,255,.58);box-shadow:0 12px 32px rgba(30,40,90,.18);-webkit-backdrop-filter:blur(18px) saturate(1.35);backdrop-filter:blur(18px) saturate(1.35)}
+.context-menu{border-color:rgba(255,255,255,.52);box-shadow:0 8px 24px rgba(30,40,90,.18);-webkit-backdrop-filter:blur(14px) saturate(1.25);backdrop-filter:blur(14px) saturate(1.25)}
 #modal-card{background:rgba(248,250,255,.78)}
 #island{background:rgba(248,250,255,.72)}
 #island-header{background:rgba(245,248,255,.58)}
@@ -2226,37 +2233,31 @@ html[data-theme=dark] body.lifelink-native-host #island-body{
 .smart-break-panel{background:rgba(248,250,255,.82)!important;-webkit-backdrop-filter:blur(26px) saturate(1.5)!important;backdrop-filter:blur(26px) saturate(1.5)!important}
 .ll-vault-dialog{background:rgba(248,250,255,.82)!important;-webkit-backdrop-filter:blur(24px) saturate(1.45)!important;backdrop-filter:blur(24px) saturate(1.45)!important}
 .focus-workspace-overlay{background:rgba(248,250,255,.86)!important;-webkit-backdrop-filter:blur(24px) saturate(1.4);backdrop-filter:blur(24px) saturate(1.4)}
-.task-bubble-switcher,.task-bubble-more-menu,.modal-card,.popup-card,
-.popover-panel,.dropdown-menu,.context-menu,[role="dialog"],[role="menu"],[popover]{
-  background:rgba(248,250,255,.82);
-}
+.task-bubble-switcher{background:rgba(248,250,255,.88)}
+.task-bubble-more-menu{background:rgba(248,250,255,.84)}
+.modal-card{background:rgba(248,250,255,.85)}
+.popup-card{background:rgba(248,250,255,.83)}
+.popover-panel{background:rgba(248,250,255,.87)}
+.dropdown-menu{background:rgba(248,250,255,.89)}
+.context-menu{background:rgba(248,250,255,.91)}
 html[data-theme="dark"] #modal-backdrop{background:rgba(0,0,0,.40)}
-html[data-theme="dark"] #modal-card,
-html[data-theme="dark"] #island,
-html[data-theme="dark"] #toast,
-html[data-theme="dark"] #browser-modal,
-html[data-theme="dark"] #ai-full,
-html[data-theme="dark"] #pwa-install-notice,
-html[data-theme="dark"] .dismiss-reason-picker,
-html[data-theme="dark"] .smart-break-panel,
-html[data-theme="dark"] .ll-vault-dialog,
-html[data-theme="dark"] .focus-workspace-overlay,
-html[data-theme="dark"] .task-bubble-switcher,
-html[data-theme="dark"] .task-bubble-more-menu,
-html[data-theme="dark"] .modal-card,
-html[data-theme="dark"] .popup-card,
-html[data-theme="dark"] .popover-panel,
-html[data-theme="dark"] .dropdown-menu,
-html[data-theme="dark"] .context-menu,
-html[data-theme="dark"] [role="dialog"],
-html[data-theme="dark"] [role="menu"],
-html[data-theme="dark"] [popover]{
-  background:rgba(19,22,30,.80);
-  border-color:rgba(255,255,255,.17);
-  box-shadow:0 20px 58px rgba(0,0,0,.42),inset 0 1px 0 rgba(255,255,255,.08);
-  -webkit-backdrop-filter:blur(26px) saturate(1.4);
-  backdrop-filter:blur(26px) saturate(1.4);
-}
+html[data-theme="dark"] #modal-card{background:rgba(19,22,30,.86);border-color:rgba(255,255,255,.18);box-shadow:0 20px 60px rgba(0,0,0,.44)}
+html[data-theme="dark"] #island{background:rgba(19,22,30,.80);border-color:rgba(255,255,255,.17);box-shadow:0 18px 54px rgba(0,0,0,.40)}
+html[data-theme="dark"] #toast{background:rgba(24,28,38,.78);border-color:rgba(255,255,255,.16);box-shadow:0 10px 30px rgba(0,0,0,.32)}
+html[data-theme="dark"] #browser-modal{background:rgba(18,21,29,.86);border-color:rgba(255,255,255,.18);box-shadow:0 22px 64px rgba(0,0,0,.46)}
+html[data-theme="dark"] #ai-full{background:rgba(17,20,28,.82);border-color:rgba(255,255,255,.2);box-shadow:0 24px 72px rgba(0,0,0,.5)}
+html[data-theme="dark"] #pwa-install-notice{background:rgba(25,29,39,.84);border-color:rgba(255,255,255,.17);box-shadow:0 14px 42px rgba(0,0,0,.34)}
+html[data-theme="dark"] .dismiss-reason-picker{background:rgba(24,28,38,.84);border-color:rgba(255,255,255,.18)}
+html[data-theme="dark"] .smart-break-panel{background:rgba(20,24,33,.86)!important;border-color:rgba(255,255,255,.18)}
+html[data-theme="dark"] .ll-vault-dialog{background:rgba(22,26,36,.84)!important;border-color:rgba(255,255,255,.16)}
+html[data-theme="dark"] .focus-workspace-overlay{background:rgba(17,21,30,.88)!important;border-color:rgba(255,255,255,.2)}
+html[data-theme="dark"] .task-bubble-switcher{background:rgba(23,27,37,.88);border-color:rgba(255,255,255,.17)}
+html[data-theme="dark"] .task-bubble-more-menu{background:rgba(27,31,42,.86);border-color:rgba(255,255,255,.16)}
+html[data-theme="dark"] .modal-card{background:rgba(22,26,36,.86);border-color:rgba(255,255,255,.18)}
+html[data-theme="dark"] .popup-card{background:rgba(25,29,39,.84);border-color:rgba(255,255,255,.16)}
+html[data-theme="dark"] .popover-panel{background:rgba(29,33,44,.86);border-color:rgba(255,255,255,.15)}
+html[data-theme="dark"] .dropdown-menu{background:rgba(24,28,38,.88);border-color:rgba(255,255,255,.17)}
+html[data-theme="dark"] .context-menu{background:rgba(30,34,45,.90);border-color:rgba(255,255,255,.16)}
 html[data-theme="dark"] #island-header{background:rgba(28,31,40,.64)}
 html[data-theme="dark"] #island-body{background:rgba(19,22,30,.48)}
 html[data-theme="dark"] .dismiss-reason-picker{background:rgba(19,22,30,.84)}
@@ -2273,182 +2274,112 @@ html.lifelink-native-overlay-active body{
   background-attachment:initial!important;
 }
 @supports not (backdrop-filter:blur(1px)){
-  #modal-card,#island,#toast,#browser-modal,#ai-full,#pwa-install-notice,
-  .dismiss-reason-picker,.smart-break-panel,.ll-vault-dialog,.focus-workspace-overlay,
-  .task-bubble-switcher,.task-bubble-more-menu,.modal-card,.popup-card,
-  .popover-panel,.dropdown-menu,.context-menu,[role="dialog"],[role="menu"],[popover]{
-    background:rgba(248,250,255,.97);
-  }
-  .smart-break-panel,.ll-vault-dialog{background:rgba(248,250,255,.97)!important}
-  html[data-theme="dark"] #modal-card,
-  html[data-theme="dark"] #island,
-  html[data-theme="dark"] #toast,
-  html[data-theme="dark"] #browser-modal,
-  html[data-theme="dark"] #ai-full,
-  html[data-theme="dark"] #pwa-install-notice,
-  html[data-theme="dark"] .dismiss-reason-picker,
-  html[data-theme="dark"] .smart-break-panel,
-  html[data-theme="dark"] .ll-vault-dialog,
-  html[data-theme="dark"] .focus-workspace-overlay,
-  html[data-theme="dark"] .task-bubble-switcher,
-  html[data-theme="dark"] .task-bubble-more-menu,
-  html[data-theme="dark"] .modal-card,
-  html[data-theme="dark"] .popup-card,
-  html[data-theme="dark"] .popover-panel,
-  html[data-theme="dark"] .dropdown-menu,
-  html[data-theme="dark"] .context-menu,
-  html[data-theme="dark"] [role="dialog"],
-  html[data-theme="dark"] [role="menu"],
-  html[data-theme="dark"] [popover]{background:rgba(19,22,30,.98)}
-  html[data-theme="dark"] .smart-break-panel,
-  html[data-theme="dark"] .ll-vault-dialog{background:rgba(19,22,30,.98)!important}
-  html[data-theme="dark"] .focus-workspace-overlay{background:rgba(19,22,30,.98)!important}
+  #modal-card{background:rgba(248,250,255,.97)}
+  #island{background:rgba(248,250,255,.96)}
+  #toast{background:rgba(248,250,255,.96)}
+  #browser-modal{background:rgba(248,250,255,.97)}
+  #ai-full{background:rgba(244,247,253,.97)}
+  #pwa-install-notice{background:rgba(248,250,255,.97)}
+  .dismiss-reason-picker{background:rgba(248,250,255,.97)}
+  .smart-break-panel{background:rgba(248,250,255,.97)!important}
+  .ll-vault-dialog{background:rgba(248,250,255,.97)!important}
+  .focus-workspace-overlay{background:rgba(248,250,255,.98)!important}
+  .task-bubble-switcher{background:rgba(248,250,255,.98)}
+  .task-bubble-more-menu{background:rgba(248,250,255,.97)}
+  .modal-card{background:rgba(248,250,255,.97)}
+  .popup-card{background:rgba(248,250,255,.96)}
+  .popover-panel{background:rgba(248,250,255,.97)}
+  .dropdown-menu{background:rgba(248,250,255,.98)}
+  .context-menu{background:rgba(248,250,255,.98)}
+  html[data-theme="dark"] #modal-card{background:rgba(19,22,30,.98)}
+  html[data-theme="dark"] #island{background:rgba(19,22,30,.98)}
+  html[data-theme="dark"] #toast{background:rgba(24,28,38,.98)}
+  html[data-theme="dark"] #browser-modal{background:rgba(18,21,29,.98)}
+  html[data-theme="dark"] #ai-full{background:rgba(17,20,28,.98)}
+  html[data-theme="dark"] #pwa-install-notice{background:rgba(25,29,39,.98)}
+  html[data-theme="dark"] .dismiss-reason-picker{background:rgba(24,28,38,.98)}
+  html[data-theme="dark"] .smart-break-panel{background:rgba(20,24,33,.98)!important}
+  html[data-theme="dark"] .ll-vault-dialog{background:rgba(22,26,36,.98)!important}
+  html[data-theme="dark"] .focus-workspace-overlay{background:rgba(17,21,30,.98)!important}
+  html[data-theme="dark"] .task-bubble-switcher{background:rgba(23,27,37,.98)}
+  html[data-theme="dark"] .task-bubble-more-menu{background:rgba(27,31,42,.98)}
+  html[data-theme="dark"] .modal-card{background:rgba(22,26,36,.98)}
+  html[data-theme="dark"] .popup-card{background:rgba(25,29,39,.98)}
+  html[data-theme="dark"] .popover-panel{background:rgba(29,33,44,.98)}
+  html[data-theme="dark"] .dropdown-menu{background:rgba(24,28,38,.98)}
+  html[data-theme="dark"] .context-menu{background:rgba(30,34,45,.98)}
 }
 </style>
-<style id="lifelink-native-host-popup-surfaces-v1">
-/* Native WebView2 cannot sample the separate WPF composition surface with
-   backdrop-filter. Keep every LifeLink Island/prompt translucent so the host
-   can reveal and blur the native workspace beneath the clipped WebView. */
-body.lifelink-native-host #island{isolation:auto!important}
-body.lifelink-native-host #modal-card,
-body.lifelink-native-host #island,
-body.lifelink-native-host #toast,
-body.lifelink-native-host #browser-modal,
-body.lifelink-native-host #ai-full,
-body.lifelink-native-host #pwa-install-notice,
-body.lifelink-native-host .dismiss-reason-picker,
-body.lifelink-native-host .smart-break-panel,
-body.lifelink-native-host .ll-vault-dialog,
-body.lifelink-native-host .focus-workspace-overlay,
-body.lifelink-native-host .task-bubble-switcher,
-body.lifelink-native-host .task-bubble-more-menu,
-body.lifelink-native-host .modal,
-body.lifelink-native-host .modal-dialog,
-body.lifelink-native-host .modal-card,
-body.lifelink-native-host .popup,
-body.lifelink-native-host .popup-card,
-body.lifelink-native-host .popup-panel,
-body.lifelink-native-host .prompt,
-body.lifelink-native-host .prompt-dialog,
-body.lifelink-native-host .popover,
-body.lifelink-native-host .popover-panel,
-body.lifelink-native-host .dropdown-menu,
-body.lifelink-native-host .context-menu,
-body.lifelink-native-host .dialog,
-body.lifelink-native-host .dialog-panel,
-body.lifelink-native-host .menu-panel,
-body.lifelink-native-host .command-menu,
-body.lifelink-native-host .quick-menu,
-body.lifelink-native-host .tooltip-popup,
-body.lifelink-native-host [role="dialog"],
-body.lifelink-native-host [role="alertdialog"],
-body.lifelink-native-host [role="menu"],
-body.lifelink-native-host [role="listbox"],
-body.lifelink-native-host [aria-modal="true"],
-body.lifelink-native-host [popover],
-body.lifelink-native-host dialog[open],
-body.lifelink-native-host [data-popup],
-body.lifelink-native-host [data-overlay]{
-  border-color:rgba(255,255,255,.56);
-  -webkit-backdrop-filter:blur(24px) saturate(1.45);
-  backdrop-filter:blur(24px) saturate(1.45);
-}
-body.lifelink-native-host .popup,
-body.lifelink-native-host .popup-card,
-body.lifelink-native-host .popup-panel,
-body.lifelink-native-host .prompt,
-body.lifelink-native-host .prompt-dialog,
-body.lifelink-native-host .popover,
-body.lifelink-native-host .popover-panel,
-body.lifelink-native-host .dropdown-menu,
-body.lifelink-native-host .context-menu,
-body.lifelink-native-host .dialog,
-body.lifelink-native-host .dialog-panel,
-body.lifelink-native-host .menu-panel,
-body.lifelink-native-host .command-menu,
-body.lifelink-native-host .quick-menu,
-body.lifelink-native-host .tooltip-popup,
-body.lifelink-native-host [role="dialog"],
-body.lifelink-native-host [role="alertdialog"],
-body.lifelink-native-host [role="menu"],
-body.lifelink-native-host [role="listbox"],
-body.lifelink-native-host [aria-modal="true"],
-body.lifelink-native-host [popover],
-body.lifelink-native-host dialog[open],
-body.lifelink-native-host [data-popup],
-body.lifelink-native-host [data-overlay]{
-  background:rgba(248,250,255,.82);
-}
-html[data-theme="dark"] body.lifelink-native-host #modal-card,
-html[data-theme="dark"] body.lifelink-native-host #island,
-html[data-theme="dark"] body.lifelink-native-host #toast,
-html[data-theme="dark"] body.lifelink-native-host #browser-modal,
-html[data-theme="dark"] body.lifelink-native-host #ai-full,
-html[data-theme="dark"] body.lifelink-native-host #pwa-install-notice,
-html[data-theme="dark"] body.lifelink-native-host .dismiss-reason-picker,
-html[data-theme="dark"] body.lifelink-native-host .smart-break-panel,
-html[data-theme="dark"] body.lifelink-native-host .ll-vault-dialog,
-html[data-theme="dark"] body.lifelink-native-host .focus-workspace-overlay,
-html[data-theme="dark"] body.lifelink-native-host .task-bubble-switcher,
-html[data-theme="dark"] body.lifelink-native-host .task-bubble-more-menu,
-html[data-theme="dark"] body.lifelink-native-host .modal,
-html[data-theme="dark"] body.lifelink-native-host .modal-dialog,
-html[data-theme="dark"] body.lifelink-native-host .modal-card,
-html[data-theme="dark"] body.lifelink-native-host .popup,
-html[data-theme="dark"] body.lifelink-native-host .popup-card,
-html[data-theme="dark"] body.lifelink-native-host .popup-panel,
-html[data-theme="dark"] body.lifelink-native-host .prompt,
-html[data-theme="dark"] body.lifelink-native-host .prompt-dialog,
-html[data-theme="dark"] body.lifelink-native-host .popover,
-html[data-theme="dark"] body.lifelink-native-host .popover-panel,
-html[data-theme="dark"] body.lifelink-native-host .dropdown-menu,
-html[data-theme="dark"] body.lifelink-native-host .context-menu,
-html[data-theme="dark"] body.lifelink-native-host .dialog,
-html[data-theme="dark"] body.lifelink-native-host .dialog-panel,
-html[data-theme="dark"] body.lifelink-native-host .menu-panel,
-html[data-theme="dark"] body.lifelink-native-host .command-menu,
-html[data-theme="dark"] body.lifelink-native-host .quick-menu,
-html[data-theme="dark"] body.lifelink-native-host .tooltip-popup,
-html[data-theme="dark"] body.lifelink-native-host [role="dialog"],
-html[data-theme="dark"] body.lifelink-native-host [role="alertdialog"],
-html[data-theme="dark"] body.lifelink-native-host [role="menu"],
-html[data-theme="dark"] body.lifelink-native-host [role="listbox"],
-html[data-theme="dark"] body.lifelink-native-host [aria-modal="true"],
-html[data-theme="dark"] body.lifelink-native-host [popover],
-html[data-theme="dark"] body.lifelink-native-host dialog[open],
-html[data-theme="dark"] body.lifelink-native-host [data-popup],
-html[data-theme="dark"] body.lifelink-native-host [data-overlay]{
-  border-color:rgba(255,255,255,.17);
-  box-shadow:0 20px 58px rgba(0,0,0,.42),inset 0 1px 0 rgba(255,255,255,.08);
-  -webkit-backdrop-filter:blur(26px) saturate(1.4);
-  backdrop-filter:blur(26px) saturate(1.4);
-}
-html[data-theme="dark"] body.lifelink-native-host .popup,
-html[data-theme="dark"] body.lifelink-native-host .popup-card,
-html[data-theme="dark"] body.lifelink-native-host .popup-panel,
-html[data-theme="dark"] body.lifelink-native-host .prompt,
-html[data-theme="dark"] body.lifelink-native-host .prompt-dialog,
-html[data-theme="dark"] body.lifelink-native-host .popover,
-html[data-theme="dark"] body.lifelink-native-host .popover-panel,
-html[data-theme="dark"] body.lifelink-native-host .dropdown-menu,
-html[data-theme="dark"] body.lifelink-native-host .context-menu,
-html[data-theme="dark"] body.lifelink-native-host .dialog,
-html[data-theme="dark"] body.lifelink-native-host .dialog-panel,
-html[data-theme="dark"] body.lifelink-native-host .menu-panel,
-html[data-theme="dark"] body.lifelink-native-host .command-menu,
-html[data-theme="dark"] body.lifelink-native-host .quick-menu,
-html[data-theme="dark"] body.lifelink-native-host .tooltip-popup,
-html[data-theme="dark"] body.lifelink-native-host [role="dialog"],
-html[data-theme="dark"] body.lifelink-native-host [role="alertdialog"],
-html[data-theme="dark"] body.lifelink-native-host [role="menu"],
-html[data-theme="dark"] body.lifelink-native-host [role="listbox"],
-html[data-theme="dark"] body.lifelink-native-host [aria-modal="true"],
-html[data-theme="dark"] body.lifelink-native-host [popover],
-html[data-theme="dark"] body.lifelink-native-host dialog[open],
-html[data-theme="dark"] body.lifelink-native-host [data-popup],
-html[data-theme="dark"] body.lifelink-native-host [data-overlay]{
-  background:rgba(19,22,30,.82);
-}
+<style id="lifelink-native-host-popup-surfaces-v2">
+/* Each native-host surface keeps its own material. WPF blurs the workspace
+   beneath the clipped overlay; these per-component fills control only tint,
+   opacity and edge treatment, not a shared popup-wide visual preset. */
+body.lifelink-native-host #modal-card{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;background:rgba(248,250,255,.84)!important;border-color:rgba(255,255,255,.68)!important;box-shadow:0 20px 60px rgba(20,32,58,.24)!important}
+body.lifelink-native-host #island{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;isolation:auto!important;background:rgba(248,250,255,.72)!important;border-color:rgba(255,255,255,.62)!important;box-shadow:0 16px 48px rgba(30,40,90,.22)!important}
+body.lifelink-native-host #island-header{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;background:rgba(241,245,252,.64)!important;border-bottom-color:rgba(45,58,82,.09)!important}
+body.lifelink-native-host #island-body{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;background:rgba(248,250,255,.46)!important}
+body.lifelink-native-host #toast{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;background:rgba(248,250,255,.78)!important;border-color:rgba(255,255,255,.68)!important;box-shadow:0 10px 30px rgba(25,38,68,.17)!important}
+body.lifelink-native-host #browser-modal{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;background:rgba(248,250,255,.80)!important;border-color:rgba(255,255,255,.64)!important;box-shadow:0 22px 64px rgba(25,38,68,.24)!important}
+body.lifelink-native-host #ai-full{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;background:rgba(244,247,253,.74)!important;border-color:rgba(255,255,255,.66)!important;box-shadow:0 24px 72px rgba(25,38,68,.26)!important}
+body.lifelink-native-host #pwa-install-notice{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;background:rgba(248,250,255,.80)!important;border-color:rgba(255,255,255,.68)!important;box-shadow:0 14px 42px rgba(25,38,68,.18)!important}
+body.lifelink-native-host .dismiss-reason-picker{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;background:rgba(248,250,255,.84)!important;border-color:rgba(255,255,255,.66)!important;box-shadow:0 16px 44px rgba(25,38,68,.2)!important}
+body.lifelink-native-host .smart-break-panel{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;background:rgba(248,250,255,.84)!important;border-color:rgba(255,255,255,.7)!important;box-shadow:0 22px 58px rgba(25,38,68,.22)!important}
+body.lifelink-native-host .ll-vault-dialog{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;background:rgba(248,250,255,.82)!important;border-color:rgba(255,255,255,.62)!important;box-shadow:0 18px 52px rgba(25,38,68,.2)!important}
+body.lifelink-native-host .focus-workspace-overlay{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;background:rgba(248,250,255,.88)!important;border-color:rgba(255,255,255,.72)!important;box-shadow:0 26px 80px rgba(25,38,68,.24)!important}
+body.lifelink-native-host .task-bubble-switcher{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;background:rgba(248,250,255,.90)!important;border-color:rgba(255,255,255,.68)!important;box-shadow:0 16px 46px rgba(25,38,68,.2)!important}
+body.lifelink-native-host .task-bubble-more-menu{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;background:rgba(248,250,255,.86)!important;border-color:rgba(255,255,255,.62)!important;box-shadow:0 12px 34px rgba(25,38,68,.18)!important}
+body.lifelink-native-host .modal-card{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;background:rgba(248,250,255,.86)!important;border-color:rgba(255,255,255,.66)!important;box-shadow:0 18px 50px rgba(25,38,68,.2)!important}
+body.lifelink-native-host .popup-card{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;background:rgba(248,250,255,.84)!important;border-color:rgba(255,255,255,.60)!important;box-shadow:0 14px 40px rgba(25,38,68,.18)!important}
+body.lifelink-native-host .popover-panel{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;background:rgba(248,250,255,.88)!important;border-color:rgba(255,255,255,.58)!important;box-shadow:0 10px 28px rgba(25,38,68,.16)!important}
+body.lifelink-native-host .dropdown-menu{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;background:rgba(248,250,255,.90)!important;border-color:rgba(255,255,255,.62)!important;box-shadow:0 12px 32px rgba(25,38,68,.18)!important}
+body.lifelink-native-host .context-menu{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;background:rgba(248,250,255,.92)!important;border-color:rgba(255,255,255,.56)!important;box-shadow:0 8px 24px rgba(25,38,68,.18)!important}
+html[data-theme="dark"] body.lifelink-native-host #modal-card{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;background:rgba(19,22,30,.88)!important;border-color:rgba(255,255,255,.2)!important;box-shadow:0 20px 60px rgba(0,0,0,.46)!important}
+html[data-theme="dark"] body.lifelink-native-host #island{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;background:rgba(18,20,26,.80)!important;border-color:rgba(255,255,255,.18)!important;box-shadow:0 18px 54px rgba(0,0,0,.42)!important}
+html[data-theme="dark"] body.lifelink-native-host #island-header{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;background:rgba(25,28,36,.68)!important;border-bottom-color:rgba(255,255,255,.08)!important}
+html[data-theme="dark"] body.lifelink-native-host #island-body{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;background:rgba(18,20,26,.56)!important}
+html[data-theme="dark"] body.lifelink-native-host #toast{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;background:rgba(24,27,36,.82)!important;border-color:rgba(255,255,255,.18)!important;box-shadow:0 10px 30px rgba(0,0,0,.36)!important}
+html[data-theme="dark"] body.lifelink-native-host #browser-modal{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;background:rgba(18,21,29,.88)!important;border-color:rgba(255,255,255,.2)!important;box-shadow:0 22px 64px rgba(0,0,0,.48)!important}
+html[data-theme="dark"] body.lifelink-native-host #ai-full{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;background:rgba(17,20,28,.84)!important;border-color:rgba(255,255,255,.2)!important;box-shadow:0 24px 72px rgba(0,0,0,.52)!important}
+html[data-theme="dark"] body.lifelink-native-host #pwa-install-notice{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;background:rgba(25,29,39,.86)!important;border-color:rgba(255,255,255,.18)!important;box-shadow:0 14px 42px rgba(0,0,0,.38)!important}
+html[data-theme="dark"] body.lifelink-native-host .dismiss-reason-picker{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;background:rgba(24,28,38,.86)!important;border-color:rgba(255,255,255,.2)!important}
+html[data-theme="dark"] body.lifelink-native-host .smart-break-panel{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;background:rgba(20,24,33,.88)!important;border-color:rgba(255,255,255,.2)!important}
+html[data-theme="dark"] body.lifelink-native-host .ll-vault-dialog{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;background:rgba(22,26,36,.86)!important;border-color:rgba(255,255,255,.18)!important}
+html[data-theme="dark"] body.lifelink-native-host .focus-workspace-overlay{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;background:rgba(17,21,30,.90)!important;border-color:rgba(255,255,255,.22)!important}
+html[data-theme="dark"] body.lifelink-native-host .task-bubble-switcher{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;background:rgba(23,27,37,.90)!important;border-color:rgba(255,255,255,.2)!important}
+html[data-theme="dark"] body.lifelink-native-host .task-bubble-more-menu{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;background:rgba(27,31,42,.88)!important;border-color:rgba(255,255,255,.18)!important}
+html[data-theme="dark"] body.lifelink-native-host .modal-card{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;background:rgba(22,26,36,.88)!important;border-color:rgba(255,255,255,.2)!important}
+html[data-theme="dark"] body.lifelink-native-host .popup-card{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;background:rgba(25,29,39,.86)!important;border-color:rgba(255,255,255,.18)!important}
+html[data-theme="dark"] body.lifelink-native-host .popover-panel{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;background:rgba(29,33,44,.88)!important;border-color:rgba(255,255,255,.17)!important}
+html[data-theme="dark"] body.lifelink-native-host .dropdown-menu{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;background:rgba(24,28,38,.90)!important;border-color:rgba(255,255,255,.19)!important}
+html[data-theme="dark"] body.lifelink-native-host .context-menu{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;background:rgba(30,34,45,.92)!important;border-color:rgba(255,255,255,.18)!important}
+body.lifelink-native-host .modal{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;background:rgba(248,250,255,.82)!important;border-color:rgba(255,255,255,.60)!important;box-shadow:0 14px 42px rgba(25,38,68,.18)!important}
+html[data-theme="dark"] body.lifelink-native-host .modal{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;background:rgba(22,26,36,.84)!important;border-color:rgba(255,255,255,.18)!important;box-shadow:0 16px 46px rgba(0,0,0,.38)!important}
+body.lifelink-native-host .modal-dialog{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;background:rgba(248,250,255,.85)!important;border-color:rgba(255,255,255,.60)!important;box-shadow:0 14px 42px rgba(25,38,68,.18)!important}
+html[data-theme="dark"] body.lifelink-native-host .modal-dialog{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;background:rgba(24,28,38,.86)!important;border-color:rgba(255,255,255,.18)!important;box-shadow:0 16px 46px rgba(0,0,0,.38)!important}
+body.lifelink-native-host .popup{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;background:rgba(248,250,255,.84)!important;border-color:rgba(255,255,255,.60)!important;box-shadow:0 14px 42px rgba(25,38,68,.18)!important}
+html[data-theme="dark"] body.lifelink-native-host .popup{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;background:rgba(25,29,39,.85)!important;border-color:rgba(255,255,255,.18)!important;box-shadow:0 16px 46px rgba(0,0,0,.38)!important}
+body.lifelink-native-host .popup-panel{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;background:rgba(248,250,255,.83)!important;border-color:rgba(255,255,255,.60)!important;box-shadow:0 14px 42px rgba(25,38,68,.18)!important}
+html[data-theme="dark"] body.lifelink-native-host .popup-panel{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;background:rgba(25,29,39,.84)!important;border-color:rgba(255,255,255,.18)!important;box-shadow:0 16px 46px rgba(0,0,0,.38)!important}
+body.lifelink-native-host .prompt{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;background:rgba(248,250,255,.85)!important;border-color:rgba(255,255,255,.60)!important;box-shadow:0 14px 42px rgba(25,38,68,.18)!important}
+html[data-theme="dark"] body.lifelink-native-host .prompt{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;background:rgba(22,26,36,.86)!important;border-color:rgba(255,255,255,.18)!important;box-shadow:0 16px 46px rgba(0,0,0,.38)!important}
+body.lifelink-native-host .prompt-dialog{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;background:rgba(248,250,255,.87)!important;border-color:rgba(255,255,255,.60)!important;box-shadow:0 14px 42px rgba(25,38,68,.18)!important}
+html[data-theme="dark"] body.lifelink-native-host .prompt-dialog{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;background:rgba(24,28,38,.87)!important;border-color:rgba(255,255,255,.18)!important;box-shadow:0 16px 46px rgba(0,0,0,.38)!important}
+body.lifelink-native-host .popover{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;background:rgba(248,250,255,.88)!important;border-color:rgba(255,255,255,.60)!important;box-shadow:0 14px 42px rgba(25,38,68,.18)!important}
+html[data-theme="dark"] body.lifelink-native-host .popover{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;background:rgba(29,33,44,.88)!important;border-color:rgba(255,255,255,.18)!important;box-shadow:0 16px 46px rgba(0,0,0,.38)!important}
+body.lifelink-native-host .dialog{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;background:rgba(248,250,255,.84)!important;border-color:rgba(255,255,255,.60)!important;box-shadow:0 14px 42px rgba(25,38,68,.18)!important}
+html[data-theme="dark"] body.lifelink-native-host .dialog{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;background:rgba(23,27,37,.84)!important;border-color:rgba(255,255,255,.18)!important;box-shadow:0 16px 46px rgba(0,0,0,.38)!important}
+body.lifelink-native-host .dialog-panel{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;background:rgba(248,250,255,.86)!important;border-color:rgba(255,255,255,.60)!important;box-shadow:0 14px 42px rgba(25,38,68,.18)!important}
+html[data-theme="dark"] body.lifelink-native-host .dialog-panel{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;background:rgba(25,29,39,.86)!important;border-color:rgba(255,255,255,.18)!important;box-shadow:0 16px 46px rgba(0,0,0,.38)!important}
+body.lifelink-native-host .menu-panel{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;background:rgba(248,250,255,.89)!important;border-color:rgba(255,255,255,.60)!important;box-shadow:0 14px 42px rgba(25,38,68,.18)!important}
+html[data-theme="dark"] body.lifelink-native-host .menu-panel{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;background:rgba(24,28,38,.89)!important;border-color:rgba(255,255,255,.18)!important;box-shadow:0 16px 46px rgba(0,0,0,.38)!important}
+body.lifelink-native-host .command-menu{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;background:rgba(248,250,255,.90)!important;border-color:rgba(255,255,255,.60)!important;box-shadow:0 14px 42px rgba(25,38,68,.18)!important}
+html[data-theme="dark"] body.lifelink-native-host .command-menu{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;background:rgba(26,30,41,.90)!important;border-color:rgba(255,255,255,.18)!important;box-shadow:0 16px 46px rgba(0,0,0,.38)!important}
+body.lifelink-native-host .quick-menu{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;background:rgba(248,250,255,.90)!important;border-color:rgba(255,255,255,.60)!important;box-shadow:0 14px 42px rgba(25,38,68,.18)!important}
+html[data-theme="dark"] body.lifelink-native-host .quick-menu{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;background:rgba(26,30,41,.90)!important;border-color:rgba(255,255,255,.18)!important;box-shadow:0 16px 46px rgba(0,0,0,.38)!important}
+body.lifelink-native-host .tooltip-popup{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;background:rgba(248,250,255,.92)!important;border-color:rgba(255,255,255,.60)!important;box-shadow:0 14px 42px rgba(25,38,68,.18)!important}
+html[data-theme="dark"] body.lifelink-native-host .tooltip-popup{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;background:rgba(30,34,45,.92)!important;border-color:rgba(255,255,255,.18)!important;box-shadow:0 16px 46px rgba(0,0,0,.38)!important}
+body.lifelink-native-host .notification-popup{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;background:rgba(248,250,255,.80)!important;border-color:rgba(255,255,255,.60)!important;box-shadow:0 14px 42px rgba(25,38,68,.18)!important}
+html[data-theme="dark"] body.lifelink-native-host .notification-popup{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;background:rgba(24,27,36,.82)!important;border-color:rgba(255,255,255,.18)!important;box-shadow:0 16px 46px rgba(0,0,0,.38)!important}
 </style>
 
 <style id="lifelink-left-aligned-disclosures-v1">
