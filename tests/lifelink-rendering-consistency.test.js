@@ -43,6 +43,8 @@ assert.match(renderCss, /@media\(max-width:620px\)\{\s*\.calendar-horizontal-scr
   'both seven-day calendars must preserve readable minimum day-column widths on phones');
 assert.match(html, /function recentlyOpenedHtml\(expanded=false\)/,
   'the responsive preview styles must continue to target the native desktop Recents UI');
+assert.doesNotMatch(html,/AI suggestions are previewed before applying|Only app names, categories and short descriptions are shared; app URLs, credentials and connected account contents are excluded|Use a focused session while working through your recovery sequence|Connect your accounts once\./,
+  'main workspace must not render the muted explanatory copy removed from settings, recovery and Apps');
 assert.match(html, /name="viewport" content="width=device-width,initial-scale=1"/,
   'the main app shell must keep a device-width viewport');
 
