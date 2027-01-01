@@ -280,3 +280,7 @@ assert.throws(()=>organiserContext.parseAppShelfPlan(JSON.stringify({apps:[
 ]}),organiserApps),/invalid app, category or order/,'unknown categories must be rejected');
 assert.ok(html.includes("const safeApps=apps.map((app,index)=>({id:String(app.id),name:String(app.name||'App').slice(0,100),category:String(app.category||'Other').slice(0,80),description:String(app.detail||app.description||'').slice(0,160),currentOrder:index}))"),
   'the AI organiser must send only app identity and short descriptive metadata, never URLs or account content');
+assert.doesNotMatch(html,/AI suggestions are previewed before applying|Only app names, categories and short descriptions are shared; app URLs, credentials and connected account contents are excluded/,
+  'the Apps shelf must not render muted AI privacy/process explanatory copy');
+assert.ok(html.includes("description:String(app.detail||app.description||'').slice(0,160)"),
+  'the AI organiser must continue to receive short app descriptions');
