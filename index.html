@@ -2605,6 +2605,27 @@ details:not(.task-outcomes-disclosure):not(.recent-open-disclosure)>summary:focu
   details:not(.task-outcomes-disclosure):not(.recent-open-disclosure)>summary::after,.bub-group-chevron,.todo-section-chevron,.todo-event-group-chevron{transition:none!important}
 }
 </style>
+<style id="lifelink-app-title-centering-final-v1">
+/* Centre the title itself, not a grid cell: symmetric inset keeps its midpoint
+   identical to the card midpoint while leaving the icon and disclosure visible. */
+#al .ll-app-tile>summary{position:relative!important}
+#al .ll-app-tile>summary>.ll-app-tile-copy{
+  position:absolute!important;inset:0!important;left:0!important;top:0!important;
+  transform:none!important;box-sizing:border-box!important;
+  display:flex!important;align-items:center!important;justify-content:center!important;
+  width:auto!important;max-width:none!important;min-width:0!important;
+  padding:0 56px!important;margin:0!important;text-align:center!important;
+  pointer-events:none!important;
+}
+#al .ll-app-tile>summary>.ll-app-tile-copy>.ll-app-tile-title{
+  display:block!important;box-sizing:border-box!important;width:100%!important;
+  max-width:100%!important;margin:0!important;text-align:center!important;
+  white-space:normal!important;overflow-wrap:anywhere!important;
+}
+@media(max-width:420px){
+  #al .ll-app-tile>summary>.ll-app-tile-copy{padding-right:48px!important;padding-left:48px!important}
+}
+</style>
 </head><body><div id="ll-startup-screen" role="status" aria-live="polite"><div class="ll-startup-inner"><div class="ll-startup-brand"><img src="./lifelink-logo.webp" alt=""><strong>LifeLink</strong></div><div class="ll-startup-status"><span id="ll-startup-label">Starting LifeLink…</span><div class="ll-startup-track"><i id="ll-startup-progress"></i></div></div></div></div>
 
 <header class="glass" id="app-header" style="display:none">
@@ -6918,10 +6939,10 @@ function appCardNode(app,mode,stateText,actionLabel,actionName,actionId,secondAc
  const icon=lifeLinkAppIconNode(app,'ll-app-tile-icon');
  const copy=document.createElement('span');copy.className='ll-app-tile-copy';
  const title=document.createElement('strong');title.className='ll-app-tile-title';title.textContent=app.name||'App';
- if(mode==='discover'){const subtitle=document.createElement('span');subtitle.className='ll-app-tile-subtitle';const description=String(app.detail||'').replace(/\s+/g,' ').trim();subtitle.textContent=[app.category||'Website',description.length>52?description.slice(0,49).trimEnd()+'…':description].filter(Boolean).join(' · ');copy.append(title,subtitle)}else copy.append(title);
+ copy.append(title);
  summary.append(icon,copy);card.appendChild(summary);
  const body=document.createElement('div');body.className='ll-app-tile-body';
- if(mode==='discover'&&(app.detail||app.url)){const detail=document.createElement('p');detail.className='sub';const description=String(app.detail||app.url||'').replace(/\s+/g,' ').trim();detail.textContent=description.length>76?description.slice(0,73).trimEnd()+'…':description;body.appendChild(detail)}
+
  if(actionName==='appopen'){
   const preference=appLaunchPreference(app),candidates=appDesktopCandidates(app);preferredLaunch=preference.mode;
   const settings=document.createElement('div');settings.style.display='grid';settings.style.gap='10px';

@@ -278,9 +278,8 @@ assert.ok(appSource.includes('explicitTaskFeedback') && appSource.includes('Dele
   'Task feedback must distinguish deletion/irrelevance from fatigue or blockers.');
 assert.ok(appSource.includes('When the pass is driven only by task feedback') && appSource.includes('update learnedPreferences only'),
   'A feedback-only learning pass must not create, update or dismiss tasks.');
-assert.ok(appSource.includes("description.length>52") && appSource.includes("description.length>76"),
-  'Discover app descriptions must be concise in both tile previews and expanded details.');
-assert.ok(appSource.includes("if(mode==='discover'") && appSource.includes("else copy.append(title)"),
-  'My Apps tiles must not display descriptions; Discover tiles may show brief descriptions.');
+assert.ok(appSource.includes("copy.append(title);") &&
+  !appSource.includes("description.length>52") && !appSource.includes("description.length>76"),
+  'All app card modes must show the app name without descriptions or category/description subtitles.');
 
 console.log('LifeLink deferred-feature tests passed.');

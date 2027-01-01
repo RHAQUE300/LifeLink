@@ -144,10 +144,15 @@ assert.ok(desktopWindow.includes('iconDataUri = app.IconDataUri'),
 console.log('LifeLink app shelf, Resource Index and shared icon tests passed.');
 
 assert.ok(html.includes("ll-app-tile-mode-'+(mode==='discover'?'discover':'compact')"), 'app tiles must distinguish Discover from compact shelf tiles');
-assert.ok(html.includes('position:absolute!important;left:50%!important;top:50%!important;transform:translate(-50%,-50%)!important;') && html.includes('width:calc(100% - 112px)') && html.includes('text-align:center'), 'app titles must be positioned at the exact horizontal and vertical centre of each card, clear of its icon and disclosure control');
+assert.ok(html.includes('inset:0!important;left:0!important;top:0!important;') &&
+  html.includes('justify-content:center!important') && html.includes('align-items:center!important') &&
+  html.includes('padding:0 56px!important') && html.includes('text-align:center!important'),
+  'the title element itself must be centred in a full-card overlay with symmetric icon/disclosure clearance');
 assert.doesNotMatch(html, /ll-app-tile-status|status\.textContent=stateText\|\|'Available'|status\.textContent='On device'/, 'app cards must not render the small status pill');
-assert.ok(html.includes("if(mode==='discover'){const subtitle"), 'only Discover app tiles may render description subtitles');
-assert.ok(html.includes("if(mode==='discover'&&(app.detail||app.url))"), 'only Discover app tiles may render expanded descriptions');
+assert.doesNotMatch(html,/subtitle\.className='ll-app-tile-subtitle'|detail\.className='sub';const description=String\(app\.detail\|\|app\.url/,
+  'app cards must not render app descriptions or category/description subtitles in Discover');
+assert.ok(html.includes('copy.append(title);'),
+  'app card headings must append the app title without a description subtitle');
 assert.ok(html.includes('.ll-app-tile-mode-compact .ll-app-tile-subtitle{display:none!important}'), 'compact app tiles must hide legacy description text');
 
 
