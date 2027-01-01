@@ -1148,9 +1148,9 @@ details>summary::after{content:none!important;display:none!important;background:
 </style>
 <style id="lifelink-browser-library-polish-v2">
 #al .ll-app-tile,#al .ll-browser-site-tile{box-sizing:border-box;display:block;min-width:0;min-height:0;padding:0!important;overflow:hidden;border-radius:19px}
-#al .ll-app-tile-mode-compact .ll-app-tile-subtitle{display:none!important} #al .ll-app-tile-mode-compact .ll-app-tile-body>p.sub{display:none!important} #al .ll-app-tile>summary{box-sizing:border-box;display:grid;grid-template-columns:38px minmax(0,1fr) 16px;grid-template-rows:minmax(0,1fr);align-items:center;column-gap:11px;min-height:82px;padding:13px 16px;list-style:none;cursor:pointer}
+#al .ll-app-tile-mode-compact .ll-app-tile-subtitle{display:none!important} #al .ll-app-tile-mode-compact .ll-app-tile-body>p.sub{display:none!important} #al .ll-app-tile>summary{position:relative;box-sizing:border-box;display:grid;grid-template-columns:38px minmax(0,1fr) 16px;grid-template-rows:minmax(0,1fr);align-items:center;column-gap:11px;min-height:82px;padding:13px 16px;list-style:none;cursor:pointer}
 #al .ll-app-tile>summary>.ll-app-tile-icon{grid-column:1;grid-row:1/span 2;align-self:center}
-#al .ll-app-tile>summary>.ll-app-tile-copy{grid-column:1/-1;grid-row:1;justify-self:center;align-self:center;width:100%;max-width:calc(100% - 64px);text-align:center}
+#al .ll-app-tile>summary>.ll-app-tile-copy{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display:grid;justify-items:center;width:calc(100% - 112px);max-width:none;min-width:0;text-align:center}
 #al .ll-app-tile>summary::after{grid-column:3;grid-row:1/span 2;align-self:center}
 #al .ll-browser-site-tile>summary{box-sizing:border-box;display:grid;grid-template-columns:38px minmax(0,1fr) auto 16px;align-items:center;gap:11px;min-height:74px;padding:14px 16px;list-style:none;cursor:pointer}
 #al .ll-app-tile>summary::-webkit-details-marker,#al .ll-browser-site-tile>summary::-webkit-details-marker{display:none}
@@ -1404,7 +1404,7 @@ details>summary{gap:8px!important}
 /* App shelf and Browser disclosures use the same plus/minus affordance as native dropdowns. */
 #al .ll-app-tile>summary{grid-template-columns:38px minmax(0,1fr) 18px!important;grid-template-rows:minmax(0,1fr)!important}
 #al .ll-app-tile>summary>.ll-app-tile-icon{grid-column:1;grid-row:1;align-self:center}
-#al .ll-app-tile>summary>.ll-app-tile-copy{grid-column:1/-1!important;grid-row:1!important;justify-self:center;align-self:center;width:100%;max-width:calc(100% - 64px);text-align:center}
+#al .ll-app-tile>summary>.ll-app-tile-copy{position:absolute!important;left:50%!important;top:50%!important;transform:translate(-50%,-50%)!important;display:grid;justify-items:center;width:calc(100% - 112px);max-width:none;min-width:0;text-align:center}
 #al .ll-app-tile>summary::before{grid-column:3;grid-row:1}
 #al .ll-browser-site-tile>summary{grid-template-columns:38px minmax(0,1fr) auto 18px!important}
 #al .ll-browser-site-tile>summary::before{grid-column:4;grid-row:1}
@@ -1450,7 +1450,7 @@ details>summary{gap:8px!important}
 }
 @media(max-width:420px){
   #al .ll-app-tile>summary{grid-template-columns:32px minmax(0,1fr) 18px!important}
-  #al .ll-app-tile>summary>.ll-app-tile-copy{max-width:calc(100% - 56px)}
+  #al .ll-app-tile>summary>.ll-app-tile-copy{width:calc(100% - 96px)}
   #al .ll-browser-site-tile>summary{grid-template-columns:32px minmax(0,1fr) 18px!important}
 }
 </style>
