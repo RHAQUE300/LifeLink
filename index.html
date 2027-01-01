@@ -2976,7 +2976,7 @@ function freshUserData(name){
     apps:[],
     customApps:[],
     links:[{t:'Google Classroom',u:'https://classroom.google.com'},{t:'Gmail',u:'https://mail.google.com'},{t:'Google Drive',u:'https://drive.google.com'},{t:'Notion',u:'https://www.notion.so'}],
-    aiOrganizer:{enabled:true,intervalSeconds:30,preferences:'',sourceHashes:{},lastChecked:0,lastRun:0},
+    aiOrganizer:{enabled:true,intervalSeconds:30,preferences:'',sourceHashes:{},sourcePermissions:{calendar:false,browser:false,page:false,google:false,microsoft:false,files:false,tasks:false},pendingApprovals:[],approvalHistory:[],lastChecked:0,lastRun:0},
     p:{theme:'light',cursor:'chroma',bg:'pastel',blur:18,op:55,fs:15,motion:'on',density:'cozy',nTasks:true,nMsgs:true,nEdu:true,nFiles:true,nCal:true,nSys:true,nBrowser:false,desktopNotifs:true,notificationSounds:true,clickSounds:true,systemSounds:true,appSounds:true,feedbackSounds:true,soundVolume:72,ambientSound:'brown',dPri:'Medium',hideDone:false,confirmDel:true,wk:'Sun',fLen:25,bLen:5,autoB:false,automaticBubbles:true,aiHistory:true,aiSidebar:true,logoSize:28,logoIcon:'default'}
   };
 }
@@ -3080,6 +3080,7 @@ function loadUserSession(){
   S.aiOrganizer=Object.assign({enabled:true,intervalSeconds:10,preferences:'',sourceHashes:{},lastChecked:0,lastRun:0},S.aiOrganizer);
   S.aiOrganizer.enabled=S.aiOrganizer.enabled!==false;
   S.aiOrganizer.intervalSeconds=10;
+  window.LifeLinkAIGovernance?.ensure(S);
   if(typeof S.aiOrganizer.preferences!=='string')S.aiOrganizer.preferences='';
   if(!S.aiOrganizer.sourceHashes||typeof S.aiOrganizer.sourceHashes!=='object'||Array.isArray(S.aiOrganizer.sourceHashes))S.aiOrganizer.sourceHashes={};
   if(!Number.isFinite(+S.next)||+S.next<1)S.next=S.tasks.reduce((highest,t)=>Math.max(highest,+t.n||0),0)+1;
@@ -6439,7 +6440,7 @@ search:()=>`<section id="lifelink-search-app" aria-labelledby="lifelink-search-t
  activity:()=>{const normal=S.notifs.filter(n=>!notificationIsSystem(n)),unread=normal.filter(n=>!n.read).length,allRead=unread===0;return `<h1>Notifications</h1><p class="sub">${unread} unread · ${normal.length} regular notifications · system notices are in the corner bubble</p><div class="row" style="border:0;flex-wrap:wrap">${['All','Tasks','Messages','Websites','Education','Files','Calendar'].map(f=>`<button class="btn${U.nf==f?' pri':''}" data-a="nf" data-i="${f}">${f}</button>`).join('')}<button class="btn" data-a="readall" style="margin-left:auto">${allRead?'Mark all as unread':'Mark all as read'}</button><button class="btn" data-a="dismissall">Dismiss all</button></div>${renderNotificationList()}`},
 recovery:()=>{const today=ymd(new Date()),allLate=S.tasks.filter(t=>!t.done&&t.due&&t.due<today).sort((a,b)=>a.due.localeCompare(b.due)),late=recoveryModeIsActive()?allLate.filter(task=>recoveryModeTaskIds().includes(String(task.id))):allLate,full=T.brk?S.p.bLen*60:T.len*60,tot=(S.sessions||[]).reduce((a,x)=>a+x.min,0),td=(S.sessions||[]).filter(x=>new Date(x.ts).toDateString()==new Date().toDateString()).reduce((a,x)=>a+x.min,0);
  return `<h1>Task Recovery</h1>${recoveryModeIsActive()?'<div class="recovery-mode-banner"><span>Recovery Mode active · '+Math.max(0,Math.ceil((S.recoveryMode.until-Date.now())/3600000))+'h remaining</span><b>Penalties paused · '+late.length+' essential tasks selected</b></div>':''}<div class="glass card" style="margin-bottom:14px"><div class="row" style="align-items:center;border:0;flex-wrap:wrap"><div style="flex:1;min-width:180px"><h2 style="margin:0">Overdue tasks</h2>${late.length?'<p class="sub" style="margin:4px 0 0">'+late.length+' unfinished task'+(late.length===1?'':'s')+' past their due date</p>':''}</div><span class="tag">${late.length?'Needs attention':'All caught up'}</span></div>${late.length?late.map((t,i)=>`<div class="row" style="align-items:center;gap:10px"><span class="tag">${esc(t.due)}</span><a href="#/task/${t.id}" style="flex:1;min-width:0">${esc(t.title)}</a><span class="sub" style="margin:0">${t.pri?esc(t.pri):''}</span><button class="btn" data-a="recoverytask" data-i="${t.id}">Get help</button></div>`).join(''):'<p class="sub">No overdue tasks.</p>'}<div class="row" style="border:0;margin-top:12px"><button class="btn pri" data-a="recoveryplan" ${late.length?'':'disabled'}>✦ ${S.recoveryPlan&&S.recoveryPlan.steps&&S.recoveryPlan.steps.length?'Rebuild recovery sequence':'Build my recovery sequence'}</button><a class="btn" href="#/todo">View all tasks</a></div></div>${recoveryChecklistHtml()}<div class="glass card focus-timer-card"><h2>Focus timer</h2><div id="tm" style="font-size:64px;font-weight:300;letter-spacing:2px;text-align:center;margin:8px 0">${fmt(T.left)}</div><div class="row" style="justify-content:center;border:0">${[25,45,60].map(m=>`<button class="btn${T.len==m?' pri':''}" data-a="tset" data-i="${m}">${m} min</button>`).join('')}<button class="btn" data-a="tcus">Custom</button><button class="btn pri" data-a="tgo">${T.run?'Pause':T.left<full?'Resume':'Start focus'}</button><button class="btn" data-a="trs">Reset</button></div></div>`},
-settings:()=>`<h1>Settings</h1><p class="sub">Account: <b>${esc(currentEmail)}</b></p><div class="col"><div class="glass card"><h2>LifeLink updates</h2><div class="row" style="border:0;flex-wrap:wrap"><button class="btn pri" type="button" onclick="lifeLinkRequestDesktopUpdate()">↻ Check for updates</button><span id="lifelink-desktop-update-status" class="sub" style="margin:0"></span></div></div><div id="lifelink-recents-settings-card" class="glass card" style="${lifeLinkRecentsAreAvailable()?'':'display:none'}"><h2>Recents</h2><div class="row"><label for="lifelink-recent-snapshots" style="flex:1">Show webpage snapshots in Recents</label><input id="lifelink-recent-snapshots" type="checkbox" ${S.p?.recentSnapshotsEnabled===true?'checked':''} style="width:auto"></div></div><div class="glass card"><h2>Language</h2><select id="lifelink-language" aria-label="Interface language" style="max-width:320px"><option value="en" ${((S.p||{}).language||"en")==="en"?"selected":""}>English</option><option value="es" ${S.p.language==="es"?"selected":""}>Español</option><option value="fr" ${S.p.language==="fr"?"selected":""}>Français</option><option value="de" ${S.p.language==="de"?"selected":""}>Deutsch</option><option value="ar" ${S.p.language==="ar"?"selected":""}>العربية</option><option value="hi" ${S.p.language==="hi"?"selected":""}>हिन्दी</option></select></div><div class="glass card"><h2>Developer Mode</h2><div class="row"><label for="lifelink-dev-mode" style="flex:1">Enable Developer Mode</label><input id="lifelink-dev-mode" type="checkbox" ${S.p?.developerModeEnabled===true?'checked':''} style="width:auto"></div></div><div class="glass card"><h2>Profile</h2><input id="settings-profile-name" value="${esc(S.name)}" aria-label="Display name"><button class="btn" data-a="logout" style="margin-top:12px;color:#d6335c">Sign Out</button></div><div class="glass card"><h2>Uninstall LifeLink</h2><button class="btn" data-a="uninstallHelp">Show uninstall steps</button></div><div class="glass card"><h2>Backup &amp; restore</h2><div class="row" style="border:0;flex-wrap:wrap;gap:8px"><button class="btn pri" data-a="exportbackup">↓ Export JSON</button><button class="btn" data-a="importbackup">↑ Import JSON</button><input id="lifelink-backup-file" type="file" accept="application/json,.json" hidden></div></div><div class="glass card"><h2>Local bookmarks &amp; tab groups</h2><button class="btn" data-a="importbookmarks">＋ Import bookmarks / tab groups</button></div><div class="glass card"><h2>AI Organiser</h2><div class="row"><label for="ai-org-enabled" style="flex:1">Automatic organisation</label><input id="ai-org-enabled" type="checkbox" ${S.aiOrganizer?.enabled!==false?'checked':''} style="width:auto"></div><label for="ai-org-priorities">Your priorities and rules</label><textarea id="ai-org-priorities" rows="4" placeholder="Example: Work deadlines come first. University assignments are important. Messages from my manager should be treated as urgent. Keep personal errands below work commitments.">${esc(S.aiOrganizer?.preferences||'')}</textarea><p class="sub" style="font-size:12px;margin:6px 0 0">Last account refresh: ${S.aiOrganizer?.connectorLastRefresh?ago(S.aiOrganizer.connectorLastRefresh):'Waiting for first refresh'} · Last AI analysis: ${S.aiOrganizer?.lastChecked?ago(S.aiOrganizer.lastChecked):'Waiting'}.</p></div><div class="glass card"><h2>Security</h2><button class="btn" data-a="pwreset">Reset password</button></div>`
+settings:()=>`<h1>Settings</h1><p class="sub">Account: <b>${esc(currentEmail)}</b></p><div class="col"><div class="glass card"><h2>LifeLink updates</h2><div class="row" style="border:0;flex-wrap:wrap"><button class="btn pri" type="button" onclick="lifeLinkRequestDesktopUpdate()">↻ Check for updates</button><span id="lifelink-desktop-update-status" class="sub" style="margin:0"></span></div></div><div id="lifelink-recents-settings-card" class="glass card" style="${lifeLinkRecentsAreAvailable()?'':'display:none'}"><h2>Recents</h2><div class="row"><label for="lifelink-recent-snapshots" style="flex:1">Show webpage snapshots in Recents</label><input id="lifelink-recent-snapshots" type="checkbox" ${S.p?.recentSnapshotsEnabled===true?'checked':''} style="width:auto"></div></div><div class="glass card"><h2>Language</h2><select id="lifelink-language" aria-label="Interface language" style="max-width:320px"><option value="en" ${((S.p||{}).language||"en")==="en"?"selected":""}>English</option><option value="es" ${S.p.language==="es"?"selected":""}>Español</option><option value="fr" ${S.p.language==="fr"?"selected":""}>Français</option><option value="de" ${S.p.language==="de"?"selected":""}>Deutsch</option><option value="ar" ${S.p.language==="ar"?"selected":""}>العربية</option><option value="hi" ${S.p.language==="hi"?"selected":""}>हिन्दी</option></select></div><div class="glass card"><h2>Developer Mode</h2><div class="row"><label for="lifelink-dev-mode" style="flex:1">Enable Developer Mode</label><input id="lifelink-dev-mode" type="checkbox" ${S.p?.developerModeEnabled===true?'checked':''} style="width:auto"></div></div><div class="glass card"><h2>Profile</h2><input id="settings-profile-name" value="${esc(S.name)}" aria-label="Display name"><button class="btn" data-a="logout" style="margin-top:12px;color:#d6335c">Sign Out</button></div><div class="glass card"><h2>Uninstall LifeLink</h2><button class="btn" data-a="uninstallHelp">Show uninstall steps</button></div><div class="glass card"><h2>Backup &amp; restore</h2><div class="row" style="border:0;flex-wrap:wrap;gap:8px"><button class="btn pri" data-a="exportbackup">↓ Export JSON</button><button class="btn" data-a="importbackup">↑ Import JSON</button><input id="lifelink-backup-file" type="file" accept="application/json,.json" hidden></div></div><div class="glass card"><h2>Local bookmarks &amp; tab groups</h2><button class="btn" data-a="importbookmarks">＋ Import bookmarks / tab groups</button></div><div class="glass card"><h2>AI Organiser</h2><div class="row"><label for="ai-org-enabled" style="flex:1">Automatic organisation</label><input id="ai-org-enabled" type="checkbox" ${S.aiOrganizer?.enabled!==false?'checked':''} style="width:auto"></div><label for="ai-org-priorities">Your priorities and rules</label><textarea id="ai-org-priorities" rows="4" placeholder="Example: Work deadlines come first. University assignments are important. Messages from my manager should be treated as urgent. Keep personal errands below work commitments.">${esc(S.aiOrganizer?.preferences||'')}</textarea><p class="sub" style="font-size:12px;margin:6px 0 0">Last account refresh: ${S.aiOrganizer?.connectorLastRefresh?ago(S.aiOrganizer.connectorLastRefresh):'Waiting for first refresh'} · Last AI analysis: ${S.aiOrganizer?.lastChecked?ago(S.aiOrganizer.lastChecked):'Waiting'}.</p>${lifeLinkAIOrganiserPermissionsHtml()}${lifeLinkAIApprovalQueueHtml()}</div><div class="glass card"><h2>Security</h2><button class="btn" data-a="pwreset">Reset password</button></div>`
  +SET.map(([h,f])=>`<div class="glass card"><h2>${h}</h2>${f.filter(([k])=>!(lifeLinkDesktopHostReady&&k==='desktopNotifs')).map(([k,l,t,o])=>`<div class="row"><label for="s_${k}" style="flex:1">${l}</label>${ctl(k,t,o)}</div>`).join('')}${h=='Appearance'?'<div class="row"><span style="flex:1">Profile icon / Custom picture (supports large MB images)</span><label class="btn">Upload<input id="settings-profile-image" type="file" accept="image/*" hidden></label><button class="btn" data-a="nologo">Reset</button></div>':''}${h=='Notifications & sounds'?'<div class="row" style="flex-wrap:wrap"><label for="s_soundVolume" style="flex:1;min-width:145px">LifeLink sound volume</label><input id="s_soundVolume" data-s="soundVolume" type="range" min="0" max="100" step="1" value="'+Math.round(Number(S.p.soundVolume??72))+'" style="width:min(260px,48%)"><span id="s_soundVolume_value" class="tag">'+Math.round(Number(S.p.soundVolume??72))+'%</span></div><div class="glass card" style="padding:12px;margin:0 0 12px"><div style="font-weight:600;margin-bottom:4px">Focus ambience</div><div class="row" style="border:0;padding:0;flex-wrap:wrap"><label for="s_ambientSound" style="flex:1;min-width:130px">Soundscape</label><select id="s_ambientSound" data-s="ambientSound" style="width:auto;min-width:150px"><option value="brown"'+((S.p.ambientSound||'brown')==='brown'?' selected':'')+'>Brown noise</option><option value="white"'+(S.p.ambientSound==='white'?' selected':'')+'>White noise</option><option value="rain"'+(S.p.ambientSound==='rain'?' selected':'')+'>Gentle rain</option><option value="forest"'+(S.p.ambientSound==='forest'?' selected':'')+'>Forest breeze</option><option value="stream"'+(S.p.ambientSound==='stream'?' selected':'')+'>Flowing stream</option></select><button class="btn" id="toggle-lifelink-ambience" type="button" onclick="toggleLifeLinkAmbience()">Start ambience</button></div><p id="lifelink-ambience-status" class="sub" style="font-size:11px;margin:7px 0 0">Stopped</p></div><div class="row" style="border:0;flex-wrap:wrap"><span id="desktop-notification-status" class="sub" style="flex:1;min-width:180px">'+desktopNotificationStatus()+'</span><button class="btn" id="test-lifelink-sounds" type="button" onclick="previewLifeLinkSounds()">Test sounds</button><button class="btn pri" id="request-desktop-notifications" type="button" onclick="enableDesktopNotifications()"'+(lifeLinkDesktopHostReady?' hidden':'')+'>Enable desktop alerts</button></div>':''}</div>`).join('')
 +`<div class="glass card">
   <h2>AI model</h2>
@@ -10340,6 +10341,132 @@ function aiOrganiserCompletionEvidenceIsValid(task,completion,sourceById){
   return explicitlyLinked;
  });
 }
+
+function lifeLinkAIOrganiserPermissionsHtml(){
+ const governance=window.LifeLinkAIGovernance,organiser=governance?.ensure(S);
+ if(!organiser)return '';
+ const labels=[['calendar','LifeLink calendar'],['browser','Browser metadata'],['page','Pages read in LifeLink'],['google','Google services'],['microsoft','Microsoft services'],['files','Files and spreadsheets'],['tasks','LifeLink tasks and outcomes']];
+ return '<div class="glass card" style="padding:12px;margin:12px 0"><h3>AI context permissions</h3>'+labels.map(([key,label])=>'<div class="row"><label for="ai-org-source-'+key+'" style="flex:1">'+label+'</label><input id="ai-org-source-'+key+'" type="checkbox" style="width:auto" '+(organiser.sourcePermissions[key]===true?'checked':'')+' onchange="lifeLinkSetAIOrganiserPermission(\\''+key+'\\',this.checked)"></div>').join('')+'</div>';
+}
+function lifeLinkAIApprovalQueueHtml(){
+ const organiser=window.LifeLinkAIGovernance?.ensure(S),items=organiser?.pendingApprovals||[];
+ const titleFor=action=>({'task-update':'Update task','task-create':'Create task','task-completion':'Mark task complete','calendar-classification':'Classify calendar activity','preference-update':'Update learned preferences'}[action.type]||'AI suggestion');
+ if(!items.length)return '<div class="glass card" style="padding:12px;margin:12px 0"><h3>AI suggestions · 0 awaiting review</h3></div>';
+ return '<div class="glass card" style="padding:12px;margin:12px 0"><h3>AI suggestions · '+items.length+' awaiting review</h3>'+items.slice(0,40).map(action=>{
+  const target=action.type==='task-update'||action.type==='task-completion'?(S.tasks||[]).find(task=>String(task.id)===String(action.targetId)):null;
+  const heading=action.type==='task-update'||action.type==='task-completion'?(target?.title||action.taskTitle||action.title):action.taskTitle||action.title;
+  const detail=action.type==='task-create'||action.type==='task-update'?action.brief:action.type==='task-completion'?action.evidence:action.type==='calendar-classification'?action.rationale:action.learnedPreferences;
+  const evidence=action.dueEvidence||action.evidence||'';
+  const sourceRows=(action.sources||[]).map(source=>'<div style="font-size:12px;margin-top:4px">'+esc(source.service)+' · '+esc(source.title)+(source.url?' · <a href="'+esc(source.url)+'" target="_blank" rel="noopener">Open source</a>':'')+'</div>').join('');
+  return '<article class="glass card" style="padding:12px;margin:10px 0"><div style="font-weight:700">'+esc(titleFor(action))+' · '+esc(heading||'Suggestion')+'</div>'+(detail?'<div style="margin-top:7px;white-space:pre-wrap">'+esc(detail)+'</div>':'')+(evidence?'<blockquote style="margin:8px 0;padding:8px 10px">'+esc(evidence)+'</blockquote>':'')+sourceRows+'<div class="row" style="border:0;padding:8px 0 0"><button class="btn pri" type="button" onclick="lifeLinkApproveAIAction(\\''+esc(action.id)+'\\')">Approve</button><button class="btn" type="button" onclick="lifeLinkRejectAIAction(\\''+esc(action.id)+'\\')">Reject</button></div></article>';
+ }).join('')+'</div>';
+}
+function lifeLinkSetAIOrganiserPermission(category,enabled){
+ const governance=window.LifeLinkAIGovernance,organiser=governance?.ensure(S);
+ if(!organiser||!governance.SOURCE_KEYS.includes(category))return false;
+ organiser.sourcePermissions[category]=enabled===true;save();render();return true;
+}
+function lifeLinkAIApprovalSourcesAllowed(action){
+ const governance=window.LifeLinkAIGovernance,organiser=governance?.ensure(S);
+ if(!governance||!organiser)return false;
+ if(action.type==='preference-update')return organiser.sourcePermissions.tasks===true;
+ return (Array.isArray(action.sources)?action.sources:[]).every(source=>{
+  const category=governance.sourceCategory(source);
+  return !!category&&organiser.sourcePermissions[category]===true;
+ });
+}
+function lifeLinkRejectAIAction(id){
+ const action=window.LifeLinkAIGovernance?.resolvePending(S,id,'rejected','Rejected by user');
+ if(!action)return false;
+ save();render();toast('AI suggestion rejected');return true;
+}
+function lifeLinkApproveAIAction(id){
+ const governance=window.LifeLinkAIGovernance,action=governance?.findPending(S,id);
+ if(!action||!S?.loggedIn)return false;
+ if(!lifeLinkAIApprovalSourcesAllowed(action)){toast('Enable the required source permission before approving this suggestion.');return false;}
+ const sourceById=new Map((action.sources||[]).map(source=>[String(source.id),source]));
+ const cited=(action.sourceIds||[]).map(sourceId=>sourceById.get(String(sourceId))).filter(Boolean);
+ const confidence=Number(action.confidence)||0;
+ const hasActionablePage=cited.some(source=>source.kind==='browser-page'&&/\\b(deadline|due date|submit|submission|assignment|required|must complete|need to|action required|apply by|upload by|respond by|register by)\\b/i.test(source.text||''));
+ const browserOnly=cited.length>0&&!cited.some(source=>!String(source.kind||'').startsWith('browser-'))&&!hasActionablePage;
+ const validDue=(due,evidence,sources)=>{
+  if(!due)return true;
+  return /^\\d{4}-\\d{2}-\\d{2}$/.test(due)&&!Number.isNaN(Date.parse(due+'T00:00:00Z'))&&new Date(due+'T00:00:00Z').toISOString().slice(0,10)===due&&!!evidence&&sources.some(source=>String(source.text||'').toLowerCase().includes(String(evidence).toLowerCase()));
+ };
+ try{
+  if(action.type==='preference-update'){
+   const learned=String(action.learnedPreferences||'').trim().slice(0,1600);
+   if(learned.length<12)throw new Error('The preference suggestion is empty or too short.');
+   S.aiOrganizer.learnedPreferences=learned;S.aiOrganizer.feedbackHash=String(action.feedbackHash||'');
+  }else if(action.type==='task-update'){
+   const task=(S.tasks||[]).find(item=>String(item.id)===String(action.targetId));
+   if(!task||task.done)throw new Error('This task no longer exists or is already complete.');
+   if(!cited.length||browserOnly||confidence<0.78)throw new Error('The task update does not have sufficient permitted evidence.');
+   const before=action.before||{};
+   if(String(task.notes||'')!==String(before.notes||'')||String(task.due||'')!==String(before.due||'')||String(task.pri||'Medium')!==String(before.priority||'Medium')||String(task.src||'')!==String(before.source||''))throw new Error('The task changed after this suggestion was prepared. Run the organiser again.');
+   const fresh=cited.filter(source=>!task.aiSourceHashes||task.aiSourceHashes[source.id]!==source.hash);
+   if(!fresh.length)throw new Error('The cited sources have already been applied to this task.');
+   const brief=String(action.brief||'').replace(/\\s+/g,' ').trim().slice(0,3000);
+   if(!brief)throw new Error('The revised task brief is empty.');
+   const due=String(action.due||'').trim(),dueEvidence=String(action.dueEvidence||'').trim();
+   if(!validDue(due,dueEvidence,fresh))throw new Error('The proposed deadline is not supported by an exact source quote.');
+   if(!Array.isArray(task.aiSources))task.aiSources=[];
+   task.aiSources=Array.from(new Set([...task.aiSources,...fresh.map(source=>source.id)])).slice(-300);
+   if(!task.aiSourceHashes||typeof task.aiSourceHashes!=='object')task.aiSourceHashes={};
+   fresh.forEach(source=>task.aiSourceHashes[source.id]=source.hash);
+   if(task.aiManaged){
+    const prior=Array.isArray(task.aiSourceServices)?task.aiSourceServices:String(task.src||'').replace(/^AI\\s*·\\s*/i,'').split(/\\s*\\+\\s*/).filter(Boolean);
+    task.aiSourceServices=Array.from(new Set([...prior,...fresh.map(source=>source.service)].filter(Boolean))).sort((a,b)=>a.localeCompare(b));
+    task.src='AI · '+task.aiSourceServices.join(' + ');task.notes=brief;
+    if(due&&!task.dueManual&&due!==task.due){task.aiPreviousDue=task.due||'';task.due=due;}
+    if(['High','Medium','Low'].includes(action.priority)&&!task.priorityManual)task.pri=action.priority;
+   }
+   fresh.filter(source=>source.url).forEach(source=>{if(!Array.isArray(task.links))task.links=[];if(!task.links.some(link=>link.u===source.url))task.links.push({t:(source.service+': '+source.title).slice(0,100),u:source.url})});
+   task.links=(task.links||[]).slice(-12);
+   if(!Array.isArray(task.aiChangeLog))task.aiChangeLog=[];
+   task.aiChangeLog.push({at:Date.now(),kind:'updated',summary:String(action.rationale||'New information was approved.',220),found:fresh.slice(0,5).map(source=>(source.service?source.service+': ':'')+source.title),changed:['User approved the AI task update']});
+   task.aiChangeLog=task.aiChangeLog.slice(-30);
+  }else if(action.type==='task-create'){
+   const title=String(action.taskTitle||'').trim().replace(/\\s+/g,' ').slice(0,120),brief=String(action.brief||'').trim().slice(0,3000);
+   if(!title||!cited.length||browserOnly||confidence<0.78)throw new Error('The new task does not have sufficient permitted evidence.');
+   const due=String(action.due||'').trim(),dueEvidence=String(action.dueEvidence||'').trim();
+   if(!validDue(due,dueEvidence,cited))throw new Error('The proposed deadline is not supported by an exact source quote.');
+   const sourceIds=cited.map(source=>source.id),fingerprint='ai-organiser:'+aiOrganiserHash(sourceIds.slice().sort().join('|')+'|'+aiOrganiserNormaliseTitle(title));
+   const duplicate=(S.tasks||[]).some(task=>task.sid===fingerprint||(task.aiSources||[]).some(sourceId=>sourceIds.includes(sourceId))&&aiOrganiserTokenSimilarity(task.title,title)>=0.72||cited.some(source=>source.url&&(task.links||[]).some(link=>link.u===source.url))&&aiOrganiserTokenSimilarity(task.title,title)>=0.78);
+   if(duplicate)throw new Error('A matching task already exists.');
+   if(openT().length>=25)throw new Error('The task limit has been reached.');
+   const priority=['High','Medium','Low'].includes(action.priority)?action.priority:'Medium';
+   const services=Array.from(new Set(cited.map(source=>source.service))).slice(0,3);
+   const task=addTask({title,src:'AI · '+services.join(' + '),pri:priority,due,sid:fingerprint,notify:false});
+   if(!task)throw new Error('LifeLink could not create the task.');
+   task.aiManaged=true;task.priorityManual=false;task.aiSources=sourceIds;task.aiSourceHashes=Object.fromEntries(cited.map(source=>[source.id,source.hash]));
+   task.aiSourceServices=services.slice().sort((a,b)=>a.localeCompare(b));
+   task.notes=brief||String(action.rationale||'Action identified in connected information.');
+   if(Array.isArray(action.steps)&&action.steps.length&&!brief)task.notes+='\\n\\nSuggested next steps:\\n- '+action.steps.join('\\n- ');
+   task.links=cited.filter(source=>source.url).map(source=>({t:(source.service+': '+source.title).slice(0,100),u:source.url})).slice(0,8);
+   task.aiChangeLog=[{at:Date.now(),kind:'created',summary:String(action.rationale||'User-approved action identified in connected information.',220),found:cited.slice(0,5).map(source=>(source.service?source.service+': ':'')+source.title),changed:['Created task: '+title,'Priority: '+priority,...(due?['Deadline: '+due]:[])]}];
+  }else if(action.type==='task-completion'){
+   const task=(S.tasks||[]).find(item=>String(item.id)===String(action.targetId));
+   if(!task||task.done||!aiOrganiserCompletionEvidenceIsValid(task,action,sourceById))throw new Error('The source does not contain authoritative completion evidence for this task.');
+   task.aiCompletionEvidence={quote:String(action.evidence||'').slice(0,420),sourceIds:cited.map(source=>source.id),confirmedAt:Date.now(),approvedByUser:true};
+   if(!completeTask(task))throw new Error('LifeLink could not complete the task.');
+  }else if(action.type==='calendar-classification'){
+   const source=sourceById.get(String(action.targetId));
+   if(!source||source.kind!=='event'||confidence<0.78)throw new Error('The calendar suggestion is no longer valid.');
+   const fixed=/\\b(excursions?|conferences?|meetings?|appointments?|exams?|examinations?|tests?|assessments?|ceremonies|graduations?|weddings?|funerals?|flights?|airports?|holidays?|trips?|travel|concerts?|performances?|assemblies|work shifts?|shifts?|classes|lessons?|workshops?|interviews?|dentists?|doctors?|medical|parent[- ]teacher|sports matches|competitions?|tournaments?|open days)\\b/i;
+   const trackable=action.trackable===true&&!fixed.test(source.title+' '+source.text);
+   const dateMatch=String(source.when||'').match(/\\d{4}-\\d{2}-\\d{2}/),date=dateMatch?dateMatch[0]:'';
+   const eventTime=(String(source.when||'').match(/T(\\d{2}:\\d{2})/)||[])[1]||'';
+   if(!Array.isArray(S.calendarActivityOutcomes))S.calendarActivityOutcomes=[];
+   const existing=S.calendarActivityOutcomes.find(item=>item.sourceId===String(action.targetId));
+   if(existing){existing.trackable=trackable;existing.title=source.title;existing.date=date||existing.date||'';existing.time=eventTime||existing.time||'';existing.service=source.service;existing.category=String(action.category||existing.category||'activity').slice(0,50);existing.rationale=String(action.rationale||'').slice(0,300);existing.reviewedAt=Date.now();existing.reviewHash=source.hash;}
+   else S.calendarActivityOutcomes.push({id:uid(),sourceId:String(action.targetId),title:source.title,date,time:eventTime,service:source.service,category:String(action.category||'activity').slice(0,50),rationale:String(action.rationale||'').slice(0,300),trackable,status:'open',createdAt:date&&isDate(date)?new Date(date+'T00:00:00').getTime():Date.now(),completedAt:0,dismissedAt:0,reviewedAt:Date.now(),reviewHash:source.hash});
+  }else throw new Error('This suggestion type is not supported.');
+  governance.resolvePending(S,id,'approved','Applied after explicit user approval');
+  save();render();badge();toast('AI suggestion approved');return true;
+ }catch(error){toast(String(error?.message||error).slice(0,220));return false;}
+}
+
 async function runAIOrganiser(){
   if(aiOrganiserBusy||!S||!S.loggedIn||!supabaseSession?.access_token||S.aiOrganizer?.enabled===false)return;
   aiOrganiserBusy=true;
@@ -14298,7 +14425,7 @@ window.loadCollaborationMode = async function(button) {
 <script src="./lifelink-resource-graph.js"></script>
 <script src="./lifelink-bubble-workspace.js"></script>
 <script src="./lifelink-bubble-engine.js"></script>
-<script src="./lifelink-page-intelligence.js"></script>
+<script src="./lifelink-page-intelligence.js"></script><script src="./lifelink-ai-governance.js"></script>
 <script src="./lifelink-integrations.js"></script>
 <script src="./lifelink-microsoft-workspace.js"></script>
 <script src="./lifelink-search-ui.js"></script>
