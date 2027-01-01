@@ -103,7 +103,26 @@ async function dispatchFetch(request) {
   assert.equal(claimedClients, true, 'activation claims existing clients');
   assert.equal(cacheStore.has('lifelink-shell-old'), false, 'activation removes stale LifeLink shell caches');
 
+  networkAvailable = true;
+  const searchNavigation = await dispatchFetch({
+    url: 'https://example.test/lifelink/search.html', method: 'GET', mode: 'navigate'
+  });
+  assert.ok(searchNavigation.responsePromise, 'same-origin feature-page navigation is handled');
+  const searchResponse = await searchNavigation.responsePromise;
+  assert.match(await searchResponse.text(), /network:.*search\.html/,
+    'feature pages are served from the network while online');
+  assert.match(await (await cachedShell.match('https://example.test/lifelink/')).clone().text(), /^cached:/,
+    'a feature-page navigation must not overwrite the cached app-root shell');
+  assert.match(await (await cachedShell.match('https://example.test/lifelink/index.html')).clone().text(), /^cached:/,
+    'a feature-page navigation must not overwrite the cached index.html shell');
+
   networkAvailable = false;
+  const offlineFeatureNavigation = await dispatchFetch({
+    url: 'https://example.test/lifelink/search.html', method: 'GET', mode: 'navigate'
+  });
+  assert.ok(offlineFeatureNavigation.responsePromise, 'same-origin feature-page navigation remains intercepted offline');
+  assert.match(await (await offlineFeatureNavigation.responsePromise).text(), /cached:.*offline\.html/,
+    'offline feature-page navigation falls back to the dedicated offline page without corrupting the app shell');
   const navigation = await dispatchFetch({ url: 'https://example.test/lifelink/', method: 'GET', mode: 'navigate' });
   assert.ok(navigation.responsePromise, 'same-origin navigation is intercepted');
   const navigationResponse = await navigation.responsePromise;
