@@ -4,6 +4,7 @@ on:
   pull_request:
     paths:
       - 'index.html'
+      - 'lifelink-adaptive-intelligence.js'
       - 'lifelink-microsoft-workspace.js'
       - 'lifelink-resource-graph.js'
       - '.github/workflows/build-desktop.yml'
@@ -40,6 +41,7 @@ on:
       - main
     paths:
       - 'index.html'
+      - 'lifelink-adaptive-intelligence.js'
       - 'lifelink-collaboration.js'
       - 'lifelink-collaboration.css'
       - 'lifelink-bubble-engine.js'
@@ -138,6 +140,10 @@ jobs:
         run: node tests/lifelink-workspace-search.test.js
       - name: Check Page Intelligence module
         run: node --check lifelink-page-intelligence.js
+      - name: Check LifeLink Adaptive Intelligence JavaScript
+        run: node --check lifelink-adaptive-intelligence.js
+      - name: Run Adaptive Intelligence authority and approval regressions
+        run: node tests/lifelink-adaptive-intelligence.test.js
       - name: Check REST integrations module
         run: node --check lifelink-integrations.js
       - name: Run deferred-feature regression tests
