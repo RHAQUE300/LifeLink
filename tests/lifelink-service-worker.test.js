@@ -109,7 +109,7 @@ async function dispatchFetch(request) {
   const navigation = await dispatchFetch({ url: 'https://example.test/lifelink/', method: 'GET', mode: 'navigate' });
   assert.ok(navigation.responsePromise, 'same-origin navigation is intercepted');
   const navigationResponse = await navigation.responsePromise;
-  const navigationText = await navigationResponse.text();
+  const navigationText = await navigationResponse.clone().text();
   assert.match(navigationText, /cached:/,
     'offline navigation falls back to the cached application shell');
   assert.doesNotMatch(navigationText, /foreign-navigation-content/,
