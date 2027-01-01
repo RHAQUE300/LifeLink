@@ -70,12 +70,10 @@ nestedMenu.selectors = ['.dropdown-menu'];
 nestedMenu.parentElement = island;
 
 const document = {
-  body: {
-    children: [island, aiFull, hiddenModal, lowPriorityControl, nonFixed],
-    querySelectorAll(selector) {
-      assert.equal(selector, 'body *');
-      return [island, aiFull, hiddenModal, lowPriorityControl, nonFixed, nestedPrompt, nestedMenu];
-    }
+  body: { children: [island, aiFull, hiddenModal, lowPriorityControl, nonFixed] },
+  querySelectorAll(selector) {
+    assert.equal(selector, 'body *');
+    return [island, aiFull, hiddenModal, lowPriorityControl, nonFixed, nestedPrompt, nestedMenu];
   },
   documentElement: { clientWidth: 1000, clientHeight: 700 },
   addEventListener(name, callback, capture) {
