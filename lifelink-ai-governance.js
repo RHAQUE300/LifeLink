@@ -16,6 +16,26 @@
     });
     if (!Array.isArray(organiser.pendingApprovals)) organiser.pendingApprovals = [];
     if (!Array.isArray(organiser.approvalHistory)) organiser.approvalHistory = [];
+    if (Array.isArray(organiser.pendingConnectorSources)) {
+      organiser.pendingConnectorSources = organiser.pendingConnectorSources.filter(source => {
+        const category = sourceCategory(source);
+        return !!category && organiser.sourcePermissions[category] === true;
+      });
+    }
+    organiser.pendingApprovals = organiser.pendingApprovals.filter(action => {
+      const permitted = action && action.type === "preference-update"
+        ? organiser.sourcePermissions.tasks === true
+        : Array.isArray(action && action.sources) && action.sources.length > 0 && action.sources.every(source => {
+          const category = sourceCategory(source);
+          return !!category && organiser.sourcePermissions[category] === true;
+        });
+      if (!permitted && action) organiser.approvalHistory.push({
+        id: action.id, type: action.type, title: action.title, targetId: action.targetId,
+        outcome: "rejected", reviewedAt: Date.now(), details: "Source permission not granted"
+      });
+      return !!permitted;
+    });
+    organiser.approvalHistory = organiser.approvalHistory.slice(-100);
     return organiser;
   }
 
