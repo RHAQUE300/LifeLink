@@ -3,7 +3,7 @@ const fs = require("node:fs");
 const vm = require("node:vm");
 
 const window = {};
-vm.runInNewContext(fs.readFileSync("lifelink-ai-governance.js", "utf8"), { window, Date, Math, String, Number, Array, Set, Object, JSON });
+vm.runInNewContext(fs.readFileSync("lifelink-ai-governance.js", "utf8"), { window, Date, Math, String, Number, Array, Set, Object, JSON, URL });
 const governance = window.LifeLinkAIGovernance;
 assert.ok(governance, "the governance module should expose its API");
 
@@ -60,6 +60,11 @@ assert.deepEqual(Array.from(state.aiOrganizer.pendingApprovals.map(item => item.
 assert.equal(state.aiOrganizer.pendingApprovals[0].before.notes, "Submit the final assignment");
 assert.ok(state.aiOrganizer.pendingApprovals[2].sources[0].text.includes("assignment was submitted successfully"));
 assert.equal(state.aiOrganizer.pendingApprovals[0].createdAt, 1234);
+
+const unsafeSnapshot = governance.queuePlan(state, {
+  tasks: [{ title: "Unsafe source link", brief: "Inspect", confidence: 0.9, sourceIds: ["unsafe"] }]
+}, [{ id: "unsafe", service: "Google Mail", kind: "email", title: "Unsafe", text: "Source", url: "https://user:pass@example.com/message", hash: "h3" }], { createId: () => "unsafe-review" });
+assert.equal(unsafeSnapshot.queued[0].sources[0].url, "", "credential-bearing source URLs must never be stored in the review queue");
 
 const duplicate = governance.queuePlan(state, {
   updates: [{ taskId: "task-1", brief: "Updated brief", priority: "Medium", due: "", dueEvidence: "", rationale: "New evidence", confidence: 0.9, sourceIds: ["page-1"] }]
