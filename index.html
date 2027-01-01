@@ -10356,7 +10356,7 @@ function lifeLinkAIApprovalQueueHtml(){
  const organiser=window.LifeLinkAIGovernance?.ensure(S),items=organiser?.pendingApprovals||[];
  const titleFor=action=>({'task-update':'Update task','task-create':'Create task','task-completion':'Mark task complete','calendar-classification':'Classify calendar activity','preference-update':'Update learned preferences'}[action.type]||'AI suggestion');
  if(!items.length)return '<div class="glass card" style="padding:12px;margin:12px 0"><h3>AI suggestions · 0 awaiting review</h3></div>';
- return '<div class="glass card" style="padding:12px;margin:12px 0"><h3>AI suggestions · '+items.length+' awaiting review</h3>'+items.slice(-40).reverse().map(action=>{
+ return '<div class="glass card" style="padding:12px;margin:12px 0"><h3>AI suggestions · '+items.length+' awaiting review</h3>'+items.slice().reverse().map(action=>{
   const target=action.type==='task-update'||action.type==='task-completion'?(S.tasks||[]).find(task=>String(task.id)===String(action.targetId)):null;
   const heading=action.type==='task-update'||action.type==='task-completion'?(target?.title||action.taskTitle||action.title):action.taskTitle||action.title;
   const detail=action.type==='task-create'||action.type==='task-update'?action.brief:action.type==='task-completion'?action.evidence:action.type==='calendar-classification'?action.rationale:action.learnedPreferences;
