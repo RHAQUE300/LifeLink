@@ -285,5 +285,3 @@ assert.doesNotMatch(html,/AI suggestions are previewed before applying|Only app 
   'the Apps shelf and Settings must not render muted explanatory paragraphs');
 assert.ok(html.includes("description:String(app.detail||app.description||'').slice(0,160)"),
   'short app descriptions must remain available to AI organisation');
-assert.doesNotMatch(html,/AI suggestions are previewed before applying|Only app names, categories and short descriptions are shared; app URLs, credentials and connected account contents are excluded|Protect sensitive browser data with a private passphrase|Connected Gmail, Outlook and task lists are checked every 10 seconds while LifeLink is open|Calm, understated interaction sounds designed to stay out of the way/,
-  'the Apps shelf and Settings must not render muted explanatory paragraphs');
