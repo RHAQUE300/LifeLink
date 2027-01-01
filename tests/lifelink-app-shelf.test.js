@@ -144,7 +144,7 @@ assert.ok(desktopWindow.includes('iconDataUri = app.IconDataUri'),
 console.log('LifeLink app shelf, Resource Index and shared icon tests passed.');
 
 assert.ok(html.includes("ll-app-tile-mode-'+(mode==='discover'?'discover':'compact')"), 'app tiles must distinguish Discover from compact shelf tiles');
-assert.ok(html.includes('#al .ll-app-tile>summary>.ll-app-tile-copy{grid-column:1/-1!important;grid-row:1!important;') && html.includes('text-align:center'), 'app titles must be centred across the full card content area');
+assert.ok(html.includes('position:absolute!important;left:50%!important;top:50%!important;transform:translate(-50%,-50%)!important;') && html.includes('width:calc(100% - 112px)') && html.includes('text-align:center'), 'app titles must be positioned at the exact horizontal and vertical centre of each card, clear of its icon and disclosure control');
 assert.doesNotMatch(html, /ll-app-tile-status|status\.textContent=stateText\|\|'Available'|status\.textContent='On device'/, 'app cards must not render the small status pill');
 assert.ok(html.includes("if(mode==='discover'){const subtitle"), 'only Discover app tiles may render description subtitles');
 assert.ok(html.includes("if(mode==='discover'&&(app.detail||app.url))"), 'only Discover app tiles may render expanded descriptions');
