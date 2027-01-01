@@ -1,6 +1,6 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
-const readUtf8 = path => readUtf8(path).replace(/\r\n/g, '\n');
+const readUtf8 = path => fs.readFileSync(path, 'utf8').replace(/\r\n/g, '\n');
 const vm = require('node:vm');
 
 const html = readUtf8('index.html');
