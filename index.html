@@ -9597,7 +9597,10 @@ function startMicrosoftSyncLoop(){
 
 
 /* ---------- AI connector organiser helpers ---------- */
-let aiOrganiserBusy=false;
+let aiOrganiserBusy=false,aiOrganiserAbortController=null;
+function aiOrganiserConsentIsCurrent(consentAt){
+  return !!(S?.loggedIn&&S.aiOrganizer?.enabled===true&&S.aiOrganizer.automationConsentVersion===1&&Number(S.aiOrganizer.automationConsentAt||0)===consentAt);
+}
 function aiOrganiserClean(value,max=5000){
   if(value===null||value===undefined)return "";
   let text=typeof value==="string"?value:JSON.stringify(value);
@@ -10195,15 +10198,18 @@ async function refreshConnectedAccountSources(fullScan=false){
     return;
   }
   aiOrganiserIngestionBusy=true;
+  const consentAt=Number(S.aiOrganizer.automationConsentAt)||0;
   const freshSources=[],warnings=[];
   try{
     if(!await ensureSupabaseClient())throw new Error("LifeLink connector sign-in is unavailable. Sign in again.");
+    if(!aiOrganiserConsentIsCurrent(consentAt))return;
     const deepScan=fullScan||aiOrganiserPendingDeepScan;
     aiOrganiserPendingDeepScan=false;
     await Promise.all([
       aiOrganiserCollectGoogle(freshSources,warnings,deepScan).catch(error=>warnings.push("Google: "+String(error&&error.message||error).slice(0,150))),
       aiOrganiserCollectMicrosoft(freshSources,warnings,deepScan).catch(error=>warnings.push("Microsoft: "+String(error&&error.message||error).slice(0,150)))
     ]);
+    if(!aiOrganiserConsentIsCurrent(consentAt))return;
     const state=S.aiOrganizer||(S.aiOrganizer={enabled:false,intervalSeconds:60,automationConsentVersion:0,preferences:"",sourceHashes:{},lastChecked:0,lastRun:0});
     const hashes=state.sourceHashes||(state.sourceHashes={});
     const previous=Array.isArray(state.pendingConnectorSources)?state.pendingConnectorSources:[];
@@ -10360,9 +10366,13 @@ function aiOrganiserCompletionEvidenceIsValid(task,completion,sourceById){
 async function runAIOrganiser(){
   if(aiOrganiserBusy||!S||!S.loggedIn||!supabaseSession?.access_token||S.aiOrganizer?.enabled!==true)return;
   aiOrganiserBusy=true;
+  const consentAt=Number(S.aiOrganizer.automationConsentAt)||0;
+  const requestController=new AbortController();
+  aiOrganiserAbortController=requestController;
   const warnings=[],sources=[];
   try{
     if(!await ensureSupabaseClient())throw new Error("LifeLink AI sign-in is unavailable. Sign in again.");
+    if(!aiOrganiserConsentIsCurrent(consentAt))return;
     (Array.isArray(S.events)?S.events:[]).forEach(event=>{
       if(!event||!event.id||!event.date)return;
       aiOrganiserAddSource(sources,{id:"lifelink:calendar:"+event.id,service:"LifeLink Calendar",kind:"event",title:event.title||"Calendar event",when:String(event.date)+(event.time?"T"+event.time:""),text:"User-created LifeLink calendar event. Title: "+(event.title||"")+". Date: "+event.date+". Time: "+(event.time||"All day")+". Details: "+String(event.description||event.notes||"")});
@@ -10480,7 +10490,8 @@ async function runAIOrganiser(){
       "AI task and optional-calendar outcome feedback (completed, dismissed, deleted and cautious repeated non-engagement): "+JSON.stringify(taskFeedback),
       "Changed connector records (may be empty during a feedback-only learning pass): "+JSON.stringify(sourcePayload)
     ].join("\n\n");
-    const reply=await callLLM([{role:"user",text:prompt}],{sys:"You are a strict JSON extraction engine for LifeLink. Do not browse. Output valid JSON only.",webSearch:false,timeout:120000});
+    const reply=await callLLM([{role:"user",text:prompt}],{sys:"You are a strict JSON extraction engine for LifeLink. Do not browse. Output valid JSON only.",webSearch:false,timeout:120000,signal:requestController.signal});
+    if(requestController.signal.aborted||!aiOrganiserConsentIsCurrent(consentAt))return;
     let parsed;
     try{
       const fence=String.fromCharCode(96).repeat(3),clean=String(reply).trim().replace(new RegExp("^"+fence+"(?:json)?\\s*","i"),"").replace(new RegExp("\\s*"+fence+"$"),"");
@@ -10599,13 +10610,17 @@ async function runAIOrganiser(){
     save();render();badge();
     // Changes are recorded on their task bubbles; avoid interruptive organiser toasts.
   }catch(error){
-    if(S?.aiOrganizer){S.aiOrganizer.lastStatus="Check failed: "+String(error&&error.message||error).slice(0,180);S.aiOrganizer.lastChecked=Date.now();save()}
-    console.warn("LifeLink automatic organiser check failed:",error);
-  }finally{aiOrganiserBusy=false}
+    if(!requestController.signal.aborted&&aiOrganiserConsentIsCurrent(consentAt)&&S?.aiOrganizer){S.aiOrganizer.lastStatus="Check failed: "+String(error&&error.message||error).slice(0,180);S.aiOrganizer.lastChecked=Date.now();save()}
+    if(!requestController.signal.aborted)console.warn("LifeLink automatic organiser check failed:",error);
+  }finally{
+    if(aiOrganiserAbortController===requestController)aiOrganiserAbortController=null;
+    aiOrganiserBusy=false;
+  }
 }
 let aiOrganiserTimer=null,aiOrganiserLastFullScanAt=0;
 function stopAIOrganiserLoop(){
   if(aiOrganiserTimer){clearInterval(aiOrganiserTimer);aiOrganiserTimer=null}
+  if(aiOrganiserAbortController){aiOrganiserAbortController.abort();aiOrganiserAbortController=null}
 }
 function lifeLinkRevokeAIOrganiserConsent(){
   if(!S?.aiOrganizer)return;
@@ -12628,6 +12643,7 @@ async function callLLM(msgs,opts={}){
   const {data:{session},error:se}=await supabaseClient.auth.getSession();
   if(se||!session?.access_token)throw new Error('Please sign in again to use LifeLink AI.');
   if(!(await ensureAIFirstUseAcknowledged()))throw new Error('LifeLink AI was not approved. No data was sent to an AI provider.');
+  if(opts.signal?.aborted)throw new Error('The AI request was cancelled before data was sent.');
   const fullMsgs=[{role:'system',text:opts.sys!=null?opts.sys:aiSystemPrompt()},...msgs].slice(-20);
   const latestUser=[...fullMsgs].reverse().find(m=>m.role==='user');
   const webSearch=opts.webSearch===false?false:(opts.webSearch===true||shouldUseWebSearch(latestUser&&latestUser.text));
