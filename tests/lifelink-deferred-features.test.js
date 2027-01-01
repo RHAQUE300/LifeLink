@@ -1,7 +1,8 @@
 const fs = require('node:fs');
 const vm = require('node:vm');
 const assert = require('node:assert/strict');
-const pageSource = fs.readFileSync('lifelink-page-intelligence.js', 'utf8');
+const readUtf8 = path => readUtf8(path).replace(/\r\n/g, '\n');
+const pageSource = readUtf8('lifelink-page-intelligence.js');
 const pageWindow = {};
 vm.runInNewContext(pageSource, { window: pageWindow, globalThis: pageWindow, URL, console });
 const analyse = pageWindow.LifeLinkPageIntelligence.analyse;
@@ -18,14 +19,14 @@ assert.equal(faq.pageType, 'FAQ');
 assert.ok(faq.schemaTypes.includes('Question'));
 const bland = analyse('<title>Home</title><p>Welcome to our website. We provide information.</p>');
 assert.equal(bland.actions.length, 0);
-const integrationsSource = fs.readFileSync('lifelink-integrations.js', 'utf8');
+const integrationsSource = readUtf8('lifelink-integrations.js');
 const oauthStart = integrationsSource.slice(integrationsSource.indexOf('async function startOAuth'), integrationsSource.indexOf('async function finishOAuth'));
 assert.ok(oauthStart.indexOf("root.open('about:blank'") < oauthStart.indexOf('await root.crypto.subtle.digest'), 'Browser OAuth tab must be reserved before the first asynchronous PKCE operation.');
 const integrationWindow = {
   crypto: { getRandomValues: a => a }, location: { search:'', origin:'https://example.test', pathname:'/LifeLink/' },
   localStorage: { getItem:()=>null }, sessionStorage: { getItem:()=>null }
 };
-vm.runInNewContext(fs.readFileSync('lifelink-integrations.js', 'utf8'), { window:integrationWindow, globalThis:integrationWindow, URL, URLSearchParams, TextEncoder, AbortSignal, console });
+vm.runInNewContext(readUtf8('lifelink-integrations.js'), { window:integrationWindow, globalThis:integrationWindow, URL, URLSearchParams, TextEncoder, AbortSignal, console });
 const api = integrationWindow.LifeLinkIntegrations;
 assert.equal(api.validateConnector({name:'Example',baseUrl:'https://api.example.com/',authType:'none'}).ok,true);
 assert.equal(api.validateConnector({name:'Bad',baseUrl:'http://api.example.com/',authType:'none'}).ok,false);
@@ -34,10 +35,10 @@ assert.throws(()=>api.safeEndpoint({baseUrl:'https://api.example.com/'},'https:/
 assert.throws(()=>api.safeEndpoint({baseUrl:'https://api.example.com/'},'//evil.example/x'),/relative API path/);
 assert.equal(api.safeEndpoint({baseUrl:'https://api.example.com/v1/'},'tasks',{limit:5}).href,'https://api.example.com/v1/tasks?limit=5');
 assert.deepEqual(JSON.parse(JSON.stringify(api.redact({title:'safe',access_token:'secret',nested:{api_key:'hidden'}},0))),{title:'safe',access_token:'[redacted]',nested:{api_key:'[redacted]'}});
-const appSource = fs.readFileSync('index.html', 'utf8');
-const desktopSource = fs.readFileSync('desktop/LifeLink.Desktop/MainWindow.xaml.cs', 'utf8');
+const appSource = readUtf8('index.html');
+const desktopSource = readUtf8('desktop/LifeLink.Desktop/MainWindow.xaml.cs');
 const idxContent = appSource;
-const workerSource = fs.readFileSync('cloudflare-worker.js', 'utf8');
+const workerSource = readUtf8('cloudflare-worker.js');
 assert.ok(workerSource.includes('if (operation === "calendar.list")') && workerSource.includes('if (["calendar.create", "calendar.update"].includes(operation))') && workerSource.includes('if (operation === "calendar.delete")'), 'Google Calendar list, create, update and delete must share the validated Worker API.');
 assert.equal((workerSource.match(/if \(\["calendar\.create", "calendar\.update"\]\.includes\(operation\)\)/g)||[]).length,1,'Only one Google Calendar create/update handler may be active.');
 assert.ok(workerSource.includes('Event end must be after its start'), 'Google Calendar writes must validate event end/start ordering.');
@@ -68,7 +69,7 @@ assert.ok(taskStatsSource.includes('task-outcomes-disclosure'), 'Overall Task Ou
 assert.ok(taskStatsSource.includes('Open / on track'), 'The Open / on track figure must remain in the summary.');
 assert.ok(taskStatsSource.includes('taskCalendarActivitiesHtml()'), 'Calendar activities must be contained in the Task Outcomes dropdown.');
 assert.ok(!taskStatsSource.includes('task-outcomes-summary::before'), 'Task Outcomes must not show a plus/minus indicator.');
-const bubbleDisclosureSource = fs.readFileSync('lifelink-bubble-engine.js', 'utf8');
+const bubbleDisclosureSource = readUtf8('lifelink-bubble-engine.js');
 assert.ok(appSource.includes("if(disclosure.open&&slot&&window.LifeLinkBubbleEngine)slot.innerHTML=window.LifeLinkBubbleEngine.suggestionsHtml();") && bubbleDisclosureSource.includes('const exposureChanged = pending.some(markSuggestionSurfaced);') && bubbleDisclosureSource.includes('const ignoredChanged = learnIgnoredSuggestions(state);'), 'Collapsed recommendations must not be surfaced or counted as ignored until the user opens Task Outcomes.');
 assert.ok(appSource.includes("(U.taskStatsExpanded?' open':'')"), 'Task Outcomes expanded state must survive homepage rerenders.');
 assert.ok(appSource.includes("disclosure.querySelector('#task-bubble-suggestions')") && appSource.includes('slot.innerHTML=window.LifeLinkBubbleEngine.suggestionsHtml()'), 'Recommendations must only be surfaced after the user opens Task Outcomes.');
@@ -120,7 +121,7 @@ assert.ok(appSource.includes('id="lifelink-disclosure-stability-v1"'), 'Stable d
 assert.ok(appSource.includes('block-size:auto!important;') && appSource.includes('transition:none!important;'), 'Native details-content interpolation must not collapse dropdowns during toggles.');
 assert.ok(appSource.includes("details[open]>summary::before{content:'−'!important}"), 'Disclosure plus icons must switch to a minus when expanded.');
 
-const bubbleSource = fs.readFileSync('lifelink-bubble-engine.js', 'utf8');
+const bubbleSource = readUtf8('lifelink-bubble-engine.js');
 const bubbleWindow = { URL, console, open(){} };
 vm.runInNewContext(bubbleSource, { window:bubbleWindow, globalThis:bubbleWindow, URL, console, Date, Math, Set, Map, Array, String, Number, Object, JSON });
 const bubbleApi = bubbleWindow.LifeLinkBubbleEngine;
@@ -175,7 +176,7 @@ assert.ok((bubbleState.resourcePreferences||{})[bubbleApi.resourcePreferenceKey(
 
 assert.ok(idxContent.includes('Launch web version ↗'),'desktop tiles must expose the web launch action when Desktop is primary');
 assert.ok(idxContent.includes('lifeLinkDesktopHostReady&&hasExactDesktop'),'a matching installed app should default to Desktop in the desktop runtime');
-const bubbleEngineSourceForUI = fs.readFileSync('lifelink-bubble-engine.js', 'utf8');
+const bubbleEngineSourceForUI = readUtf8('lifelink-bubble-engine.js');
 assert.ok(bubbleEngineSourceForUI.includes('function reconcile(state)') && bubbleEngineSourceForUI.includes('attachResourceToBubble(state, resource, bubble, "auto")'), 'Related resources must be linked to Task Bubbles automatically without an approval prompt.');
 assert.ok(bubbleEngineSourceForUI.includes('function linkResourceToBubble') && bubbleEngineSourceForUI.includes('function unlinkResourceFromBubble'), 'Automatic resource links must retain manual link and unlink overrides.');
 assert.ok(!idxContent.includes('bubbleSuggestionAccept'), 'Automatic Bubble linking must not require manual suggestion approval.');
