@@ -10346,7 +10346,7 @@ function lifeLinkAIOrganiserPermissionsHtml(){
  const governance=window.LifeLinkAIGovernance,organiser=governance?.ensure(S);
  if(!organiser)return '';
  const labels=[['calendar','LifeLink calendar'],['browser','Browser metadata'],['page','Pages read in LifeLink'],['google','Google services'],['microsoft','Microsoft services'],['files','Files and spreadsheets'],['tasks','LifeLink tasks and outcomes']];
- return '<div class="glass card" style="padding:12px;margin:12px 0"><h3>AI context permissions</h3>'+labels.map(([key,label])=>'<div class="row"><label for="ai-org-source-'+key+'" style="flex:1">'+label+'</label><input id="ai-org-source-'+key+'" type="checkbox" style="width:auto" '+(organiser.sourcePermissions[key]===true?'checked':'')+' onchange="lifeLinkSetAIOrganiserPermission(\\''+key+'\\',this.checked)"></div>').join('')+'</div>';
+ return '<div class="glass card" style="padding:12px;margin:12px 0"><h3>AI context permissions</h3>'+labels.map(([key,label])=>'<div class="row"><label for="ai-org-source-'+key+'" style="flex:1">'+label+'</label><input id="ai-org-source-'+key+'" type="checkbox" style="width:auto" '+(organiser.sourcePermissions[key]===true?'checked':'')+' onchange="lifeLinkSetAIOrganiserPermission(\''+key+'\',this.checked)"></div>').join('')+'</div>';
 }
 function lifeLinkAIApprovalQueueHtml(){
  const organiser=window.LifeLinkAIGovernance?.ensure(S),items=organiser?.pendingApprovals||[];
@@ -10358,7 +10358,7 @@ function lifeLinkAIApprovalQueueHtml(){
   const detail=action.type==='task-create'||action.type==='task-update'?action.brief:action.type==='task-completion'?action.evidence:action.type==='calendar-classification'?action.rationale:action.learnedPreferences;
   const evidence=action.dueEvidence||action.evidence||'';
   const sourceRows=(action.sources||[]).map(source=>'<div style="font-size:12px;margin-top:4px">'+esc(source.service)+' · '+esc(source.title)+(source.url?' · <a href="'+esc(source.url)+'" target="_blank" rel="noopener">Open source</a>':'')+'</div>').join('');
-  return '<article class="glass card" style="padding:12px;margin:10px 0"><div style="font-weight:700">'+esc(titleFor(action))+' · '+esc(heading||'Suggestion')+'</div>'+(detail?'<div style="margin-top:7px;white-space:pre-wrap">'+esc(detail)+'</div>':'')+(evidence?'<blockquote style="margin:8px 0;padding:8px 10px">'+esc(evidence)+'</blockquote>':'')+sourceRows+'<div class="row" style="border:0;padding:8px 0 0"><button class="btn pri" type="button" onclick="lifeLinkApproveAIAction(\\''+esc(action.id)+'\\')">Approve</button><button class="btn" type="button" onclick="lifeLinkRejectAIAction(\\''+esc(action.id)+'\\')">Reject</button></div></article>';
+  return '<article class="glass card" style="padding:12px;margin:10px 0"><div style="font-weight:700">'+esc(titleFor(action))+' · '+esc(heading||'Suggestion')+'</div>'+(detail?'<div style="margin-top:7px;white-space:pre-wrap">'+esc(detail)+'</div>':'')+(evidence?'<blockquote style="margin:8px 0;padding:8px 10px">'+esc(evidence)+'</blockquote>':'')+sourceRows+'<div class="row" style="border:0;padding:8px 0 0"><button class="btn pri" type="button" onclick="lifeLinkApproveAIAction(\''+esc(action.id)+'\')">Approve</button><button class="btn" type="button" onclick="lifeLinkRejectAIAction(\''+esc(action.id)+'\')">Reject</button></div></article>';
  }).join('')+'</div>';
 }
 function lifeLinkSetAIOrganiserPermission(category,enabled){
@@ -10387,11 +10387,11 @@ function lifeLinkApproveAIAction(id){
  const sourceById=new Map((action.sources||[]).map(source=>[String(source.id),source]));
  const cited=(action.sourceIds||[]).map(sourceId=>sourceById.get(String(sourceId))).filter(Boolean);
  const confidence=Number(action.confidence)||0;
- const hasActionablePage=cited.some(source=>source.kind==='browser-page'&&/\\b(deadline|due date|submit|submission|assignment|required|must complete|need to|action required|apply by|upload by|respond by|register by)\\b/i.test(source.text||''));
+ const hasActionablePage=cited.some(source=>source.kind==='browser-page'&&/\b(deadline|due date|submit|submission|assignment|required|must complete|need to|action required|apply by|upload by|respond by|register by)\b/i.test(source.text||''));
  const browserOnly=cited.length>0&&!cited.some(source=>!String(source.kind||'').startsWith('browser-'))&&!hasActionablePage;
  const validDue=(due,evidence,sources)=>{
   if(!due)return true;
-  return /^\\d{4}-\\d{2}-\\d{2}$/.test(due)&&!Number.isNaN(Date.parse(due+'T00:00:00Z'))&&new Date(due+'T00:00:00Z').toISOString().slice(0,10)===due&&!!evidence&&sources.some(source=>String(source.text||'').toLowerCase().includes(String(evidence).toLowerCase()));
+  return /^\d{4}-\d{2}-\d{2}$/.test(due)&&!Number.isNaN(Date.parse(due+'T00:00:00Z'))&&new Date(due+'T00:00:00Z').toISOString().slice(0,10)===due&&!!evidence&&sources.some(source=>String(source.text||'').toLowerCase().includes(String(evidence).toLowerCase()));
  };
  try{
   if(action.type==='preference-update'){
@@ -10406,7 +10406,7 @@ function lifeLinkApproveAIAction(id){
    if(String(task.notes||'')!==String(before.notes||'')||String(task.due||'')!==String(before.due||'')||String(task.pri||'Medium')!==String(before.priority||'Medium')||String(task.src||'')!==String(before.source||''))throw new Error('The task changed after this suggestion was prepared. Run the organiser again.');
    const fresh=cited.filter(source=>!task.aiSourceHashes||task.aiSourceHashes[source.id]!==source.hash);
    if(!fresh.length)throw new Error('The cited sources have already been applied to this task.');
-   const brief=String(action.brief||'').replace(/\\s+/g,' ').trim().slice(0,3000);
+   const brief=String(action.brief||'').replace(/\s+/g,' ').trim().slice(0,3000);
    if(!brief)throw new Error('The revised task brief is empty.');
    const due=String(action.due||'').trim(),dueEvidence=String(action.dueEvidence||'').trim();
    if(!validDue(due,dueEvidence,fresh))throw new Error('The proposed deadline is not supported by an exact source quote.');
@@ -10415,7 +10415,7 @@ function lifeLinkApproveAIAction(id){
    if(!task.aiSourceHashes||typeof task.aiSourceHashes!=='object')task.aiSourceHashes={};
    fresh.forEach(source=>task.aiSourceHashes[source.id]=source.hash);
    if(task.aiManaged){
-    const prior=Array.isArray(task.aiSourceServices)?task.aiSourceServices:String(task.src||'').replace(/^AI\\s*·\\s*/i,'').split(/\\s*\\+\\s*/).filter(Boolean);
+    const prior=Array.isArray(task.aiSourceServices)?task.aiSourceServices:String(task.src||'').replace(/^AI\s*·\s*/i,'').split(/\s*\+\s*/).filter(Boolean);
     task.aiSourceServices=Array.from(new Set([...prior,...fresh.map(source=>source.service)].filter(Boolean))).sort((a,b)=>a.localeCompare(b));
     task.src='AI · '+task.aiSourceServices.join(' + ');task.notes=brief;
     if(due&&!task.dueManual&&due!==task.due){task.aiPreviousDue=task.due||'';task.due=due;}
@@ -10427,7 +10427,7 @@ function lifeLinkApproveAIAction(id){
    task.aiChangeLog.push({at:Date.now(),kind:'updated',summary:String(action.rationale||'New information was approved.',220),found:fresh.slice(0,5).map(source=>(source.service?source.service+': ':'')+source.title),changed:['User approved the AI task update']});
    task.aiChangeLog=task.aiChangeLog.slice(-30);
   }else if(action.type==='task-create'){
-   const title=String(action.taskTitle||'').trim().replace(/\\s+/g,' ').slice(0,120),brief=String(action.brief||'').trim().slice(0,3000);
+   const title=String(action.taskTitle||'').trim().replace(/\s+/g,' ').slice(0,120),brief=String(action.brief||'').trim().slice(0,3000);
    if(!title||!cited.length||browserOnly||confidence<0.78)throw new Error('The new task does not have sufficient permitted evidence.');
    const due=String(action.due||'').trim(),dueEvidence=String(action.dueEvidence||'').trim();
    if(!validDue(due,dueEvidence,cited))throw new Error('The proposed deadline is not supported by an exact source quote.');
@@ -10442,7 +10442,7 @@ function lifeLinkApproveAIAction(id){
    task.aiManaged=true;task.priorityManual=false;task.aiSources=sourceIds;task.aiSourceHashes=Object.fromEntries(cited.map(source=>[source.id,source.hash]));
    task.aiSourceServices=services.slice().sort((a,b)=>a.localeCompare(b));
    task.notes=brief||String(action.rationale||'Action identified in connected information.');
-   if(Array.isArray(action.steps)&&action.steps.length&&!brief)task.notes+='\\n\\nSuggested next steps:\\n- '+action.steps.join('\\n- ');
+   if(Array.isArray(action.steps)&&action.steps.length&&!brief)task.notes+='\n\nSuggested next steps:\n- '+action.steps.join('\n- ');
    task.links=cited.filter(source=>source.url).map(source=>({t:(source.service+': '+source.title).slice(0,100),u:source.url})).slice(0,8);
    task.aiChangeLog=[{at:Date.now(),kind:'created',summary:String(action.rationale||'User-approved action identified in connected information.',220),found:cited.slice(0,5).map(source=>(source.service?source.service+': ':'')+source.title),changed:['Created task: '+title,'Priority: '+priority,...(due?['Deadline: '+due]:[])]}];
   }else if(action.type==='task-completion'){
@@ -10453,10 +10453,10 @@ function lifeLinkApproveAIAction(id){
   }else if(action.type==='calendar-classification'){
    const source=sourceById.get(String(action.targetId));
    if(!source||source.kind!=='event'||confidence<0.78)throw new Error('The calendar suggestion is no longer valid.');
-   const fixed=/\\b(excursions?|conferences?|meetings?|appointments?|exams?|examinations?|tests?|assessments?|ceremonies|graduations?|weddings?|funerals?|flights?|airports?|holidays?|trips?|travel|concerts?|performances?|assemblies|work shifts?|shifts?|classes|lessons?|workshops?|interviews?|dentists?|doctors?|medical|parent[- ]teacher|sports matches|competitions?|tournaments?|open days)\\b/i;
+   const fixed=/\b(excursions?|conferences?|meetings?|appointments?|exams?|examinations?|tests?|assessments?|ceremonies|graduations?|weddings?|funerals?|flights?|airports?|holidays?|trips?|travel|concerts?|performances?|assemblies|work shifts?|shifts?|classes|lessons?|workshops?|interviews?|dentists?|doctors?|medical|parent[- ]teacher|sports matches|competitions?|tournaments?|open days)\b/i;
    const trackable=action.trackable===true&&!fixed.test(source.title+' '+source.text);
-   const dateMatch=String(source.when||'').match(/\\d{4}-\\d{2}-\\d{2}/),date=dateMatch?dateMatch[0]:'';
-   const eventTime=(String(source.when||'').match(/T(\\d{2}:\\d{2})/)||[])[1]||'';
+   const dateMatch=String(source.when||'').match(/\d{4}-\d{2}-\d{2}/),date=dateMatch?dateMatch[0]:'';
+   const eventTime=(String(source.when||'').match(/T(\d{2}:\d{2})/)||[])[1]||'';
    if(!Array.isArray(S.calendarActivityOutcomes))S.calendarActivityOutcomes=[];
    const existing=S.calendarActivityOutcomes.find(item=>item.sourceId===String(action.targetId));
    if(existing){existing.trackable=trackable;existing.title=source.title;existing.date=date||existing.date||'';existing.time=eventTime||existing.time||'';existing.service=source.service;existing.category=String(action.category||existing.category||'activity').slice(0,50);existing.rationale=String(action.rationale||'').slice(0,300);existing.reviewedAt=Date.now();existing.reviewHash=source.hash;}
