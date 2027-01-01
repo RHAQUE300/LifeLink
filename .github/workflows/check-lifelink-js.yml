@@ -26,6 +26,10 @@ on:
       - 'lifelink-bubble-engine.js'
       - 'lifelink-resource-index.js'
       - 'cloudflare-worker.js'
+      - 'lifelink-search-worker.js'
+      - 'search.html'
+      - 'migrations/**'
+      - 'docs/LIFELINK_SEARCH.md'
       - 'service-worker.js'
       - 'browser-extension/**'
       - 'manifest.webmanifest'
@@ -58,6 +62,10 @@ on:
       - 'dev-mode.js'
       - 'dev-mode.css'
       - 'cloudflare-worker.js'
+      - 'lifelink-search-worker.js'
+      - 'search.html'
+      - 'migrations/**'
+      - 'docs/LIFELINK_SEARCH.md'
       - 'service-worker.js'
       - 'browser-extension/**'
       - 'manifest.webmanifest'
@@ -149,7 +157,9 @@ jobs:
       - name: Run zero-cost AI routing regression tests
         run: node tests/lifelink-free-tier.test.js
       - name: Check Cloudflare Worker JavaScript
-        run: node --check cloudflare-worker.js
+        run: node --check cloudflare-worker.js && node --check lifelink-search-worker.js
+      - name: Run independent LifeLink Search core regressions
+        run: node tests/lifelink-search.test.mjs
       - name: Check LifeLink Developer Mode JavaScript
         run: node --check dev-mode.js
       - name: Check LifeLink Resource Index JavaScript
