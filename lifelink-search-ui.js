@@ -30,11 +30,6 @@
     status.classList.toggle('is-error', !!error);
   }
 
-  function setNote(message) {
-    const note = byId('lks-index-note');
-    if (note) note.textContent = message;
-  }
-
   async function accessToken() {
     if (typeof ensureSupabaseClient !== 'function' || !(await ensureSupabaseClient())) {
       throw new Error('LifeLink sign-in is unavailable. Reload LifeLink and try again.');
@@ -100,17 +95,9 @@
       if (pageCount) pageCount.textContent = pages.toLocaleString();
       if (sourceCount) sourceCount.textContent = sources.toLocaleString();
       setStatus('Index connected');
-      if (!pages) {
-        setNote('The independent index is connected and has ' + sources +
-          ' active public sources, but no pages have been indexed yet. Search results will appear once the crawler has populated the index.');
-      } else {
-        setNote('Searching ' + pages.toLocaleString() + ' indexed pages from ' + sources +
-          ' active public sources. Coverage is limited to pages LifeLink has actually crawled.');
-      }
       return data;
     } catch (error) {
       setStatus(error.code === 'SEARCH_INDEX_NOT_CONFIGURED' ? 'Index setup required' : 'Index unavailable', true);
-      setNote(error.message || 'The independent Search service could not be reached.');
       throw error;
     }
   }
@@ -121,10 +108,7 @@
     results.replaceChildren();
     const card = node('section', 'glass card');
     const heading = node('h2', '', 'No indexed pages matched yet');
-    const message = Number(data.indexedPages) === 0
-      ? 'LifeLink Search is connected, but its independent index currently contains no pages. The crawler must index public pages before searches can return results.'
-      : 'No pages in the current LifeLink index matched this query. Try different words or contribute another public source.';
-    card.append(heading, node('p', 'sub', message));
+    card.appendChild(heading);
     const add = node('button', 'btn', '＋ Contribute a public source');
     add.type = 'button';
     add.addEventListener('click', () => openSourcePanel(scope));
@@ -136,18 +120,16 @@
     const results = byId('lks-results', scope);
     const answer = byId('lks-answer', scope);
     const answerText = byId('lks-answer-text', scope);
-    const answerNote = byId('lks-answer-note', scope);
     const count = byId('lks-result-count', scope);
-    if (!results || !answer || !answerText || !answerNote) return;
+    if (!results || !answer || !answerText) return;
 
     const items = Array.isArray(data.results) ? data.results : [];
     if (count) count.textContent = items.length + ' results · ' +
       (Number(data.indexedPages) || 0).toLocaleString() + ' pages indexed';
 
-    answer.hidden = !data.answer && !data.answerError;
+    answer.hidden = !data.answer;
     answerText.textContent = data.answer || '';
-    answerNote.textContent = data.answerError || data.coverageNote ||
-      'AI answers use indexed excerpts only. Check the original sources for important information.';
+    if (data.answerError) setStatus('AI answer unavailable', true);
 
     if (!items.length) {
       showEmpty(scope, data);
