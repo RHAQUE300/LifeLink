@@ -33,7 +33,7 @@ assert.ok(crawlerQueries.some(x=>x.sql?.includes("WHERE url=? AND status IN ('in
 assert.ok(!crawlerQueries.some(x=>x.sql?.includes("WHERE host=? AND status='indexed'")),"refresh must not reset every indexed page on a host");
 
 const searchDb={
- prepare(sql){return{bind(){return{
+ prepare(sql){return{first:async()=>({n:1}),bind(){return{
   all:async()=>sql.startsWith("SELECT p.url,p.host,p.title")?{results:[{url:"https://example.org/page",host:"example.org",title:"Example Search Result",description:"Example description",excerpt:"Indexed evidence",indexed_at:1234}]}:{results:[]},
   first:async()=>({n:1})
  }}}}
