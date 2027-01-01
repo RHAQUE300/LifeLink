@@ -10441,7 +10441,7 @@ function lifeLinkApproveAIAction(id){
    fresh.filter(source=>source.url).forEach(source=>{if(!Array.isArray(task.links))task.links=[];if(!task.links.some(link=>link.u===source.url))task.links.push({t:(source.service+': '+source.title).slice(0,100),u:source.url})});
    task.links=(task.links||[]).slice(-12);
    if(!Array.isArray(task.aiChangeLog))task.aiChangeLog=[];
-   task.aiChangeLog.push({at:Date.now(),kind:'updated',summary:String(action.rationale||'New information was approved.',220),found:fresh.slice(0,5).map(source=>(source.service?source.service+': ':'')+source.title),changed:['User approved the AI task update']});
+   task.aiChangeLog.push({at:Date.now(),kind:'updated',summary:String(action.rationale||'New information was approved.').slice(0,220),found:fresh.slice(0,5).map(source=>(source.service?source.service+': ':'')+source.title),changed:['User approved the AI task update']});
    task.aiChangeLog=task.aiChangeLog.slice(-30);
   }else if(action.type==='task-create'){
    const title=String(action.taskTitle||'').trim().replace(/\s+/g,' ').slice(0,120),brief=String(action.brief||'').trim().slice(0,3000);
@@ -10449,7 +10449,7 @@ function lifeLinkApproveAIAction(id){
    const due=String(action.due||'').trim(),dueEvidence=String(action.dueEvidence||'').trim();
    if(!validDue(due,dueEvidence,cited))throw new Error('The proposed deadline is not supported by an exact source quote.');
    const sourceIds=cited.map(source=>source.id),fingerprint='ai-organiser:'+aiOrganiserHash(sourceIds.slice().sort().join('|')+'|'+aiOrganiserNormaliseTitle(title));
-   const duplicate=(S.tasks||[]).some(task=>task.sid===fingerprint||(task.aiSources||[]).some(sourceId=>sourceIds.includes(sourceId))&&aiOrganiserTokenSimilarity(task.title,title)>=0.72||cited.some(source=>source.url&&(task.links||[]).some(link=>link.u===source.url))&&aiOrganiserTokenSimilarity(task.title,title)>=0.78);
+   const duplicate=(S.tasks||[]).some(task=>task.sid===fingerprint||(task.aiSources||[]).some(sourceId=>sourceIds.includes(sourceId))&&aiOrganiserTokenSimilarity(task.title,title)>=0.72||cited.some(source=>source.url&&(Array.isArray(task.links)?task.links:[]).some(link=>link&&link.u===source.url))&&aiOrganiserTokenSimilarity(task.title,title)>=0.78);
    if(duplicate)throw new Error('A matching task already exists.');
    if(openT().length>=25)throw new Error('The task limit has been reached.');
    const priority=['High','Medium','Low'].includes(action.priority)?action.priority:'Medium';
@@ -10461,7 +10461,7 @@ function lifeLinkApproveAIAction(id){
    task.notes=brief||String(action.rationale||'Action identified in connected information.');
    if(Array.isArray(action.steps)&&action.steps.length&&!brief)task.notes+='\n\nSuggested next steps:\n- '+action.steps.join('\n- ');
    task.links=cited.filter(source=>source.url).map(source=>({t:(source.service+': '+source.title).slice(0,100),u:source.url})).slice(0,8);
-   task.aiChangeLog=[{at:Date.now(),kind:'created',summary:String(action.rationale||'User-approved action identified in connected information.',220),found:cited.slice(0,5).map(source=>(source.service?source.service+': ':'')+source.title),changed:['Created task: '+title,'Priority: '+priority,...(due?['Deadline: '+due]:[])]}];
+   task.aiChangeLog=[{at:Date.now(),kind:'created',summary:String(action.rationale||'User-approved action identified in connected information.').slice(0,220),found:cited.slice(0,5).map(source=>(source.service?source.service+': ':'')+source.title),changed:['Created task: '+title,'Priority: '+priority,...(due?['Deadline: '+due]:[])]}];
   }else if(action.type==='task-completion'){
    const task=(S.tasks||[]).find(item=>String(item.id)===String(action.targetId));
    if(!task||task.done||!aiOrganiserCompletionEvidenceIsValid(task,action,sourceById))throw new Error('The source does not contain authoritative completion evidence for this task.');
