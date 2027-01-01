@@ -3080,7 +3080,13 @@ function loadUserSession(){
   S.aiOrganizer=Object.assign({enabled:false,intervalSeconds:60,automationConsentVersion:0,automationConsentAt:0,preferences:'',sourceHashes:{},lastChecked:0,lastRun:0},S.aiOrganizer);
   S.aiOrganizer.automationConsentVersion=Number(S.aiOrganizer.automationConsentVersion)||0;
   S.aiOrganizer.automationConsentAt=Number(S.aiOrganizer.automationConsentAt)||0;
-  S.aiOrganizer.enabled=S.aiOrganizer.automationConsentVersion===1&&S.aiOrganizer.enabled===true;
+  const hasOrganiserConsent=S.aiOrganizer.automationConsentVersion===1;
+  S.aiOrganizer.enabled=hasOrganiserConsent&&S.aiOrganizer.enabled===true;
+  if(!hasOrganiserConsent){
+    S.aiOrganizer.pendingConnectorSources=[];
+    S.aiOrganizer.googleMessagePreviewHashes={};
+    S.aiOrganizer.microsoftMessagePreviewHashes={};
+  }
   S.aiOrganizer.intervalSeconds=60;
   if(typeof S.aiOrganizer.preferences!=='string')S.aiOrganizer.preferences='';
   if(!S.aiOrganizer.sourceHashes||typeof S.aiOrganizer.sourceHashes!=='object'||Array.isArray(S.aiOrganizer.sourceHashes))S.aiOrganizer.sourceHashes={};
