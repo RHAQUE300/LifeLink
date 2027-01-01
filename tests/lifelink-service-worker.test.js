@@ -113,6 +113,22 @@ async function dispatchFetch(request) {
   assert.doesNotMatch(navigationText, /foreign-navigation-content/,
     'offline navigation must not return a matching entry from an unrelated origin cache');
 
+  networkAvailable = true;
+  const searchNavigation = await dispatchFetch({ url: 'https://example.test/lifelink/search.html', method: 'GET', mode: 'navigate' });
+  const searchNavigationResponse = await searchNavigation.responsePromise;
+  assert.match(await searchNavigationResponse.text(), /search\.html/,
+    'standalone Search navigation loads its own page');
+  const cachedSearchPage = await cachedShell.match('https://example.test/lifelink/search.html');
+  assert.match(await cachedSearchPage.text(), /search\.html/,
+    'standalone Search page is cached under its own URL');
+  const cachedMainShell = await cachedShell.match('https://example.test/lifelink/');
+  assert.match(await cachedMainShell.text(), /cached:/,
+    'opening Search must not overwrite the offline main app shell');
+  networkAvailable = false;
+  const offlineSearch = await dispatchFetch({ url: 'https://example.test/lifelink/search.html', method: 'GET', mode: 'navigate' });
+  assert.match(await (await offlineSearch.responsePromise).text(), /search\.html/,
+    'the standalone Search page remains available offline after first visit');
+
   const asset = await dispatchFetch({ url: 'https://example.test/lifelink/lifelink-ui-state.js', method: 'GET', mode: 'cors' });
   assert.ok(asset.responsePromise, 'same-origin static assets are intercepted');
   const assetResponse = await asset.responsePromise;
