@@ -10368,7 +10368,18 @@ function lifeLinkAIApprovalQueueHtml(){
 function lifeLinkSetAIOrganiserPermission(category,enabled){
  const governance=window.LifeLinkAIGovernance,organiser=governance?.ensure(S);
  if(!organiser||!governance.SOURCE_KEYS.includes(category))return false;
- organiser.sourcePermissions[category]=enabled===true;save();render();return true;
+ organiser.sourcePermissions[category]=enabled===true;
+ if(enabled!==true){
+  organiser.pendingApprovals.slice().forEach(action=>{
+   const affected=action.type==='preference-update'&&category==='tasks'||(action.sources||[]).some(source=>governance.sourceCategory(source)===category);
+   if(affected)governance.resolvePending(S,action.id,'rejected','Source permission revoked');
+  });
+  const removed=(organiser.pendingConnectorSources||[]).filter(source=>governance.sourceCategory(source)===category);
+  organiser.pendingConnectorSources=(organiser.pendingConnectorSources||[]).filter(source=>governance.sourceCategory(source)!==category);
+  removed.forEach(source=>{delete organiser.sourceHashes?.[source.id];delete organiser.eventReviewHashes?.[source.id];});
+  if(category==='tasks'){organiser.learnedPreferences='';organiser.feedbackHash='';organiser.reviewedFeedbackHash='';}
+ }
+ save();render();return true;
 }
 function lifeLinkAIApprovalSourcesAllowed(action){
  const governance=window.LifeLinkAIGovernance,organiser=governance?.ensure(S);
