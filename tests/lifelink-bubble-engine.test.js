@@ -101,9 +101,9 @@ assert.ok(!state.events.find(event => event.id === 'e3').bubbleIds?.length,
   'past calendar event relationships must be removed during reconciliation');
 assert.equal(engine.eventIsPast(state.events.find(event => event.id === 'e3')), true);
 assert.equal(engine.eventIsPast(state.events.find(event => event.id === 'e1')), false);
-const twoMinutesAgo = new Date(Date.now() - 2 * 60 * 1000);
-const pastTime = String(twoMinutesAgo.getHours()).padStart(2, '0') + ':' + String(twoMinutesAgo.getMinutes()).padStart(2, '0');
-assert.equal(engine.eventIsPast({ date: dayOffset(0), time: pastTime }), true,
+const referenceTime = new Date();
+referenceTime.setHours(12, 0, 0, 0);
+assert.equal(engine.eventIsPast({ date: dayOffset(0), time: '11:58' }, referenceTime.getTime()), true,
   'same-day calendar events must stop linking after their scheduled time, not only at midnight');
 const resource = state.resources.find(item => item.title === 'Chemistry revision notes');
 assert.ok(resource, 'quick links must be indexed as resources');
