@@ -92,7 +92,7 @@ assert.match(html, /LifeLinkBubbleWorkspace\?\.discardUndoForTask\(S,taskId\)/,
   'permanent task deletion must remove that task from all Bubble undo snapshots');
 assert.match(html, /workspace\.ensureNote\(S,bubbleId,title/,
   'Bubble notes must be real Notes-tab records associated by Bubble ID');
-assert.match(worker, /const VERSION = "v39-universal-desktop-popup-glass"/,
+assert.match(worker, /const VERSION = "v40-restore-native-popup-transparency"/,
   'the offline app shell must advance its cache when Bubble workspace code changes');
 assert.match(worker, /new URL\("lifelink-bubble-workspace\.js", APP_BASE\)\.href/,
   'the Bubble workspace module must be available to offline and installed clients');

@@ -35,23 +35,6 @@ assert.ok(popupSurface.includes('html[data-theme="dark"] #modal-card') &&
   'popup materials must remain translucent in dark mode');
 assert.ok(popupSurface.includes('backdrop-filter:blur(24px) saturate(1.45)'),
   'popup surfaces must preserve backdrop blur and saturation');
-assert.ok(popupSurface.includes('.lifelink-native-popup-surface') &&
-  popupSurface.includes('html[data-theme="dark"] .lifelink-native-popup-surface'),
-  'every discovered popup panel must receive the same light/dark translucent glass material');
-assert.match(nativeOverlay, /querySelectorAll\('body \*'\)/,
-  'native overlay discovery must traverse nested popup elements throughout the document');
-assert.match(nativeOverlay, /\[role="alertdialog"\][\s\S]*?\[data-popup\]/,
-  'native overlay discovery must include ordinary prompts, semantic dialogs and custom popup surfaces');
-assert.match(nativeOverlay, /'.modal-card'[\s\S]*?'.context-menu'/,
-  'desktop overlay detection must include custom modal cards, popovers, dropdowns and context menus');
-assert.match(popupSurface, /background:rgba\(248,250,255,\.82\)!important/);
-assert.match(popupSurface, /html\[data-theme="dark"\] \.lifelink-native-popup-surface\{\s*background:rgba\(19,22,30,\.80\)!important/);
-assert.match(nativeOverlay, /position === 'absolute'[\s\S]*?zIndex >= 10/,
-  'nested positioned menus and prompts must be included even when they are not fixed body children');
-assert.match(nativeOverlay, /lifelink-native-popup-surface/,
-  'discovered popup panels must receive the shared translucent glass material');
-
-
 const paneBackgroundSet = host.indexOf('view.DefaultBackgroundColor = System.Drawing.Color.White;');
 const paneInitialize = host.indexOf('await view.EnsureCoreWebView2Async(_environment)', paneBackgroundSet);
 assert.ok(paneBackgroundSet >= 0 && paneInitialize > paneBackgroundSet,
@@ -308,12 +291,12 @@ assert.match(app, /S\?\.p\?\.recentSnapshotsEnabled!==true/,
 
 assert.match(app, /<script src="\.\/lifelink-native-overlay\.js"><\/script>/,
   'the shared native-overlay coordinator must load with the LifeLink shell');
-assert.ok(nativeOverlay.includes("doc.querySelectorAll('body *')"),
-  'the compositor must discover nested popup surfaces throughout the document');
-assert.match(nativeOverlay, /style\.position === 'fixed'[\s\S]*?style\.position === 'absolute'/,
-  'the compositor must include fixed and nested absolute popup surfaces');
-assert.match(nativeOverlay, /zIndex >= 40[\s\S]*?zIndex >= 10/,
-  'fixed app overlays and nested absolute menus must use their respective stacking thresholds');
+assert.match(nativeOverlay, /Array\.from\(doc\.body\.children/,
+  'the compositor must discover all top-level LifeLink overlay surfaces');
+assert.match(nativeOverlay, /style\.position !== 'fixed'/,
+  'only fixed-position UI overlays may be raised above native browser panes');
+assert.match(nativeOverlay, /zIndex < 40/,
+  'ordinary fixed page controls must remain below the native workspace');
 assert.match(nativeOverlay, /getAnimations\(\)/,
   'native overlay geometry must stay synchronized during CSS transitions');
 assert.match(host, /case "lifelink\.nativeOverlayBounds":/,
