@@ -80,9 +80,9 @@ assert.doesNotMatch(html,/data-ll-reveal/,'the Browser Vault prompt must not inc
 assert.doesNotMatch(html,/Your app shelf contains only apps you have added and accounts you have connected\./,'the obsolete Apps page introduction must be removed');
 assert.ok(html.includes('id="apps-page-description" class="sub" hidden'), 'the empty description slot must stay hidden and leave no gap');
 assert.ok(html.includes('grid-template-columns:repeat(auto-fill,minmax(min(100%,280px),1fr))!important'), 'My apps cards must use a readable minimum width');
-assert.ok(html.includes('inset:0!important;left:0!important;top:0!important;') &&
-  html.includes('justify-content:center!important') && html.includes('padding:0 56px!important') &&
-  html.includes('text-align:center!important'), 'app titles must be centred using a full-card overlay with symmetric clearance');
+assert.ok(html.includes('id="lifelink-app-title-left-align-v1"') &&
+  html.includes('grid-column:2!important') && html.includes('justify-items:start!important') &&
+  html.includes('text-align:left!important'), 'app titles must be left-aligned in the summary text column');
 assert.doesNotMatch(html,/ll-app-tile-status/,'app cards must not render a status pill');
 assert.doesNotMatch(html,/subtitle\.className='ll-app-tile-subtitle'|detail\.className='sub';const description=String\(app\.detail\|\|app\.url/,
   'Discover cards must not render app descriptions');
