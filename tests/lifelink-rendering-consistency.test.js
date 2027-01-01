@@ -207,8 +207,12 @@ assert.match(worker, /lifelink-native-overlay\.js/,
   'the multi-overlay coordinator must be part of the offline app shell');
 assert.match(nativeOverlay, /lifelink\.nativeOverlayBounds/,
   'the shared overlay module must publish native clipping geometry');
-assert.match(nativeOverlay, /style\.position !== 'fixed'/,
-  'the overlay coordinator must ignore ordinary page content');
+assert.match(nativeOverlay, /doc\.querySelectorAll\('body \*'\)/,
+  'the overlay coordinator must inspect nested popup and Island surfaces throughout the document');
+assert.match(nativeOverlay, /style\.position === 'absolute'[\s\S]*?zIndex >= 10/,
+  'nested positioned popup menus must be included even when they are not fixed body children');
+assert.match(nativeOverlay, /\[role="alertdialog"\][\s\S]*?\[data-overlay\]/,
+  'semantic prompts and custom popup surfaces must be included in native clipping');
 assert.match(checkWorkflow, /node tests\/lifelink-rendering-consistency\.test\.js/,
   'the rendering audit regression test must run in the JavaScript CI workflow');
 assert.match(checkWorkflow, /node tests\/lifelink-macos-shell\.test\.js/,
