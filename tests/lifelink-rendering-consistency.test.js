@@ -321,10 +321,10 @@ assert.ok(!html.includes('.task-bubble-switcher,.task-bubble-more-menu,.modal-ca
   'unrelated popup components must not share a blanket background rule');
 assert.ok(!html.includes('#modal-card,#island,#toast,#browser-modal,#ai-full,#pwa-install-notice,'),
   'different popup types must not inherit one shared blur material');
-assert.ok(nativeSurfaceCss.includes('#island-header{background:rgba(241,245,252,.64)!important'));
-assert.ok(nativeSurfaceCss.includes('#island-body{background:rgba(248,250,255,.46)!important'));
-assert.ok(nativeSurfaceCss.includes('#ai-full{background:rgba(244,247,253,.74)!important'));
-assert.ok(nativeSurfaceCss.includes('#toast{background:rgba(248,250,255,.78)!important'));
+assert.ok(nativeSurfaceCss.includes('#island-header{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;background:rgba(241,245,252,.64)!important'));
+assert.ok(nativeSurfaceCss.includes('#island-body{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;background:rgba(248,250,255,.46)!important'));
+assert.ok(nativeSurfaceCss.includes('#ai-full{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;background:rgba(244,247,253,.74)!important'));
+assert.ok(nativeSurfaceCss.includes('#toast{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;background:rgba(248,250,255,.78)!important'));
 assert.ok(!nativeSurfaceCss.includes('backdrop-filter:blur(') &&
   nativeSurfaceCss.includes('backdrop-filter:none!important'),
   'native popup panels must rely on the WPF backdrop blur rather than trying to sample another composition surface');
