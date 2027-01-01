@@ -35,6 +35,14 @@ assert.ok(workflow.includes('LifeLink-macOS-Universal-Portable.zip'),
   'the workflow must keep a portable app ZIP as a fallback');
 assert.ok(workflow.includes('ditto -c -k --sequesterRsrc --keepParent'),
   'the portable ZIP must preserve macOS app-bundle metadata');
+assert.ok(workflow.includes('  release:\n    types: [published]'),
+  'every published LifeLink release must trigger a universal macOS build');
+assert.ok(workflow.includes("      - 'macos/**'") &&
+  workflow.includes("      - '.github/workflows/build-macos.yml'"),
+  'macOS host and packaging changes must trigger a universal rebuild');
+assert.ok(workflow.includes('EVENT_RELEASE_TAG') &&
+  workflow.includes('gh release list --repo RHAQUE300/LifeLink --limit 1'),
+  'automatic builds must attach to the exact published release or latest release after macOS-only changes');
 assert.ok(readme.includes('LifeLink-macOS-Universal.dmg'),
   'the README must identify the primary DMG installer');
 assert.ok(readme.includes('LifeLink-macOS-Universal-Portable.zip'),
