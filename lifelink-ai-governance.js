@@ -10,11 +10,11 @@
  function sourceCategory(source){
   const kind=String(source?.kind||'').toLowerCase();
   const service=String(source?.service||'').toLowerCase();
-  if(kind==='event'||/calendar/.test(service))return 'calendar';
+  if(/microsoft|outlook|teams|onedrive|excel|onenote/.test(service))return 'microsoft';
+  if(/google|gmail|drive/.test(service))return 'google';
+  if(kind==='event'||/lifelink calendar/.test(service))return 'calendar';
   if(kind.startsWith('browser-')||['bookmark','history','tab','download','page'].includes(kind))return 'browser';
   if(kind==='page-intelligence'||kind==='webview-page')return 'page';
-  if(/microsoft|outlook|teams|onedrive|excel|onenote/.test(service))return 'microsoft';
-  if(/google|gmail|drive|google tasks/.test(service))return 'google';
   if(kind==='existing-task'||kind==='task'||kind==='task-feedback')return 'tasks';
   return null;
  }
