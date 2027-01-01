@@ -1,7 +1,7 @@
 /* LifeLink PWA service worker.
    Cache only the application shell and same-origin static assets.
    Authentication, account data, AI, APIs and third-party services are never cached. */
-const VERSION = "v44-component-specific-popup-materials";
+const VERSION = "v45-navigation-shell-cache-isolation";
 const SHELL_CACHE = "lifelink-shell-" + VERSION;
 const ASSET_CACHE = "lifelink-assets-" + VERSION;
 const APP_BASE = new URL(self.registration.scope);
@@ -71,13 +71,16 @@ self.addEventListener("fetch", event => {
   const url = new URL(request.url);
   if (url.origin !== self.location.origin || !url.pathname.startsWith(APP_BASE.pathname)) return;
 
-  // Navigation is network-first so deployed fixes are picked up promptly.
-  // A previously cached app shell is used only when the network is unavailable.
+  // Only the app root and index.html may refresh the offline app-shell keys.
+  // Other same-origin pages (for example search.html) must never replace them.
   if (request.mode === "navigate") {
+    const isAppShellNavigation =
+      url.pathname === APP_BASE.pathname ||
+      url.pathname === new URL("index.html", APP_BASE).pathname;
     event.respondWith((async () => {
       try {
         const response = await fetch(request);
-        if (response && response.ok && response.type !== "opaque") {
+        if (isAppShellNavigation && response && response.ok && response.type !== "opaque") {
           const cache = await caches.open(SHELL_CACHE);
           await cache.put(APP_ROOT, response.clone());
           await cache.put(INDEX_URL, response.clone());
@@ -85,10 +88,13 @@ self.addEventListener("fetch", event => {
         return response;
       } catch {
         const shellCache = await caches.open(SHELL_CACHE);
-        return (await shellCache.match(request)) ||
-          (await shellCache.match(APP_ROOT)) ||
-          (await shellCache.match(INDEX_URL)) ||
-          (await shellCache.match(OFFLINE_URL));
+        if (isAppShellNavigation) {
+          return (await shellCache.match(request)) ||
+            (await shellCache.match(APP_ROOT)) ||
+            (await shellCache.match(INDEX_URL)) ||
+            (await shellCache.match(OFFLINE_URL));
+        }
+        return (await shellCache.match(request)) || (await shellCache.match(OFFLINE_URL));
       }
     })());
     return;
