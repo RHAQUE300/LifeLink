@@ -83,9 +83,22 @@ for (const endpoint of ["/api/search/status","/api/search","/api/search/seeds"])
 }
 assert.ok(searchUi.includes("{ query: value, ai: true, limit: 12 }"),
   "Search must send the entered query to the independent full-text search API");
-assert.ok(searchUi.includes("No indexed pages matched yet") && searchUi.includes("no pages have been indexed yet"),
-  "Search must explicitly explain when the independent index has no indexed pages");
+assert.ok(searchUi.includes("No indexed pages matched yet") &&
+  !searchUi.includes("The crawler must index public pages before searches can return results"),
+  "Search must retain a concise no-results state without the explanatory paragraph");
 assert.ok(!integrations.includes("lifelink.app-settings.v1"),
   "the obsolete separate-settings bridge must be removed because Search now shares the actual LifeLink document and preferences");
 assert.ok(serviceWorker.includes('new URL("lifelink-search-ui.js", APP_BASE).href'),
   "the native Search behaviour module must be included in the offline application shell");
+
+assert.doesNotMatch(searchUi,/The independent index is connected and has .* active public sources|Coverage is limited to pages LifeLink has actually crawled|AI answers use indexed excerpts only\. Check the original sources/,
+  "the native Search UI must not render muted coverage or answer footnotes");
+
+assert.doesNotMatch(shell,/Discover the open web through LifeLink's independent index|Search results are grounded in pages LifeLink has actually indexed|LifeLink may crawl public HTML pages|Grounded in indexed source excerpts|Start with a question\. LifeLink searches pages it has actually indexed/,
+  "the native Search page must not render grey explanatory descriptions");
+assert.ok(searchUi.includes('No indexed pages matched yet') && shell.includes('Pages indexed') && shell.includes('Public sources'),
+  "Search must retain concise empty-result and index-count labels");
+assert.ok(!shell.includes('id="lks-index-note"') && !shell.includes('id="lks-answer-note"'),
+  "Search must not render empty helper-note containers");
+assert.ok(searchUi.includes("Index connected") && searchUi.includes("Index unavailable") && searchUi.includes("AI answer unavailable"),
+  "Search must retain concise runtime and error statuses");
