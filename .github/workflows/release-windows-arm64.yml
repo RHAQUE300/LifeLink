@@ -1,8 +1,9 @@
 name: Release LifeLink Desktop (Windows)
 
 on:
-  # Publish Windows packages from app/source changes. macOS packaging is a
-  # separate manual workflow so a hosted Mac runner never blocks Windows.
+  # Publish Windows packages only when desktop/web app sources change.
+  # Backend Search code, tests and workflow-only edits must not create releases.
+  # macOS packaging is handled by the separate universal macOS workflow.
   push:
     branches:
       - main
@@ -11,14 +12,11 @@ on:
       - 'scripts/**'
       - 'index.html'
       - 'lifelink*.js'
-      - 'cloudflare-worker.js'
+      - '!lifelink-search-worker.js'
       - 'dev-mode.js'
       - 'service-worker.js'
       - 'browser-extension/**'
-      - 'macos/**'
       - 'lifelink-icon-192.png'
-      - 'tests/**'
-      - '.github/workflows/release-windows-arm64.yml'
   workflow_dispatch:
 
 permissions:
