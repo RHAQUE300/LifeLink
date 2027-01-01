@@ -31,6 +31,8 @@ await runLifeLinkSearchCrawler({LIFELINK_SEARCH_DB:crawlerDb});
 assert.ok(crawlerQueries.some(x=>x.sql?.includes("last_crawled_at<=?")),"only stale seeds should be selected for refresh");
 assert.ok(crawlerQueries.some(x=>x.sql?.includes("WHERE url=? AND status IN ('indexed','failed')")),"refresh must requeue only the seed URL");
 assert.ok(!crawlerQueries.some(x=>x.sql?.includes("WHERE host=? AND status='indexed'")),"refresh must not reset every indexed page on a host");
+assert.ok(workerSource.includes('blockedByRobots||attempts>=5?"failed":"queued"'),"robots-blocked sources must leave the active queue immediately");
+assert.ok(workerSource.includes("last_crawled_at=? WHERE host=?"),"robots-blocked sources must receive a cooldown before seed refresh");
 
 const searchDb={
  prepare(sql){return{first:async()=>({n:1}),bind(){return{
