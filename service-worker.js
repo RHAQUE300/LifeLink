@@ -1,7 +1,7 @@
 /* LifeLink PWA service worker.
    Cache only the application shell and same-origin static assets.
    Authentication, account data, AI, APIs and third-party services are never cached. */
-const VERSION = "v48-native-neutral-glass-surfaces";
+const VERSION = "v49-adaptive-ai-governance";
 const SHELL_CACHE = "lifelink-shell-" + VERSION;
 const ASSET_CACHE = "lifelink-assets-" + VERSION;
 const APP_BASE = new URL(self.registration.scope);
@@ -17,6 +17,7 @@ const CORE_FILES = [
   new URL("lifelink-icon-192.png", APP_BASE).href,
   new URL("lifelink-logo.webp", APP_BASE).href,
   new URL("lifelink-page-intelligence.js", APP_BASE).href,
+  new URL("lifelink-ai-governance.js", APP_BASE).href,
   new URL("lifelink-native-overlay.js", APP_BASE).href,
   new URL("lifelink-integrations.js", APP_BASE).href,
   new URL("lifelink-ui-state.js", APP_BASE).href,
