@@ -9,6 +9,7 @@ assert.equal(safePublicUrl("https://example.com/a#x").href,"https://example.com/
 assert.equal(normaliseSeedUrl("https://example.com/path?q=1").href,"https://example.com/");
 assert.equal(normaliseSeedUrl("file:///etc/passwd"),null);
 assert.equal(buildFtsQuery("LifeLink search engine"),'"lifelink"* AND "search"* AND "engine"*');
+assert.equal(buildFtsQuery("Search search engine!"),'"search"* AND "engine"*',"FTS query terms should be deduplicated and punctuation-safe");
 const workerSource=fs.readFileSync(new URL("../lifelink-search-worker.js",import.meta.url),"utf8");
 assert.ok(workerSource.includes("snippet(lifelink_search_fts,3"),"FTS snippet must target the body column");
 assert.ok(workerSource.includes("bm25(lifelink_search_fts,0.0,8.0,3.0,1.0"),"BM25 must specify all FTS column weights");
