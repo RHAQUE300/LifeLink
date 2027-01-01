@@ -335,4 +335,11 @@ assert.match(html, /window\.__LIFELINK_NATIVE_MAC__===true\|\|typeof window\.chr
 assert.match(html, /function openIsland\(mode\)[\s\S]*?isl\.classList\.add\('open'\)/,
   'AI, notifications, settings, account and Google panels must continue to share the same Island shell');
 
+
+assert.doesNotMatch(html,/AI suggestions are previewed before applying|Only app names, categories and short descriptions are shared; app URLs, credentials and connected account contents are excluded|Events sync directly with your primary Google Calendar|Connect Google in Settings to sync your calendar|Syncs with Notes tab|The crawler must index public pages before searches can return results|Review and edit the suggested checklist before adding it to Page Progress|password recovery is not enabled in this website preview/,
+  'the main app must not render muted explanatory copy in Apps, Search, sync or Page Engine');
+assert.ok(html.includes('id="ll-vault-dialog-error"') && html.includes('id="lifelink-desktop-update-status"') &&
+  html.includes('Loading Google accounts…') && html.includes('Index connected'),
+  'removing helper paragraphs must preserve actionable errors, connection states and status feedback');
+
 console.log('LifeLink rendering consistency, responsive AI Island, native theme, CSS integrity, and desktop layout regressions passed.');
